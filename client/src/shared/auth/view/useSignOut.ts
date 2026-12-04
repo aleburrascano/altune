@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { ApiError, NetworkError, isSessionFetchFailure } from '@shared/failure';
 
 import { withinAuthDeadline } from '@shared/auth/core/authDeadline';
-import { authSource } from '@shared/auth/ports/authSource';
+import type { AuthSource } from '@shared/auth/ports/authSource';
+import { useAuthServices } from '@shared/auth/view/AuthProvider';
 import { forgetPreviousUsersLocalData } from '@shared/auth/view/userLocalData';
+import { useSessionLifecycle } from '@shared/session';
 import { warn } from '@shared/log';
 
 export type SignOutResult =
@@ -36,36 +38,38 @@ function signOutFailed(error: unknown): SignOutResult {
   return { status: 'error', error: cause };
 }
 
-async function endLocalSession(): Promise<void> {
-  await authSource()
+async function endLocalSession(source: AuthSource): Promise<void> {
+  await source
     .clearPersistedSession()
     .catch((error: unknown) =>
       warn('[auth] clearing persisted session failed', signOutFailureFields(error)),
     );
-  await withinAuthDeadline(authSource().signOut({ scope: 'local' }), 'sign-out-local').catch(
+  await withinAuthDeadline(source.signOut({ scope: 'local' }), 'sign-out-local').catch(
     (error: unknown) => warn('[auth] local sign out failed', signOutFailureFields(error)),
   );
 }
 
 export function useSignOut() {
   const queryClient = useQueryClient();
+  const lifecycle = useSessionLifecycle();
+  const { source, expiry } = useAuthServices();
   const [state, setState] = useState<SignOutResult>({ status: 'idle' });
 
   async function failSignOut(error: unknown): Promise<void> {
-    await endLocalSession();
-    forgetPreviousUsersLocalData(queryClient);
+    await endLocalSession(source);
+    forgetPreviousUsersLocalData(queryClient, lifecycle, expiry);
     setState(signOutFailed(error));
   }
 
   async function signOut(): Promise<void> {
     setState({ status: 'loading' });
     try {
-      const { error } = await withinAuthDeadline(authSource().signOut(), 'sign-out');
+      const { error } = await withinAuthDeadline(source.signOut(), 'sign-out');
       if (error) {
         await failSignOut(error);
         return;
       }
-      forgetPreviousUsersLocalData(queryClient);
+      forgetPreviousUsersLocalData(queryClient, lifecycle, expiry);
       setState({ status: 'ok' });
     } catch (error) {
       await failSignOut(error);

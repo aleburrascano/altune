@@ -7,7 +7,8 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
 import { testOffline } from '@testing/fakes/offline/testOffline';
 
-import { installAuthClient, useSession } from '@shared/auth';
+import { createAppAuth, useSession, type AppAuth } from '@shared/auth';
+import { TestServices } from '@testing/testServices';
 import { authClientOver } from '@testing/fakeAuthClient';
 
 const { pinnedStore } = testOffline;
@@ -17,7 +18,7 @@ type Listener = (event: AuthChangeEvent, session: Session | null) => void;
 function installAuth() {
   let listener: Listener | null = null;
 
-  installAuthClient(
+  const appAuth = createAppAuth(
     authClientOver({
       onAuthStateChange: (cb: Listener) => {
         listener = cb;
@@ -28,6 +29,7 @@ function installAuth() {
   );
 
   return {
+    appAuth,
     emit(event: AuthChangeEvent, session: Session | null): void {
       if (!listener) throw new Error('onAuthStateChange was never subscribed to');
       listener(event, session);
@@ -45,9 +47,13 @@ function makeSession(userId: string): Session {
   };
 }
 
-function makeWrapper(queryClient: QueryClient) {
+function makeWrapper(queryClient: QueryClient, appAuth: AppAuth) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    return (
+      <TestServices auth={appAuth}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </TestServices>
+    );
   };
 }
 
@@ -58,7 +64,9 @@ const emissionArb = fc.option(idArb, { nil: null });
 function driveSequenceAndAssertLaw(sequence: (string | null)[]): void {
   const auth = installAuth();
   const queryClient = new QueryClient();
-  const { unmount } = renderHook(() => useSession(), { wrapper: makeWrapper(queryClient) });
+  const { unmount } = renderHook(() => useSession(), {
+    wrapper: makeWrapper(queryClient, auth.appAuth),
+  });
 
   let previous: string | null | undefined;
   for (const emission of sequence) {

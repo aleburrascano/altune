@@ -3,15 +3,14 @@ export {
   guardedMutationOptions,
   type SessionFenced,
   onlyWhileTheStartingSessionLasts,
-  pinStartingSession,
 } from '@shared/session/shell/guardedMutation';
+export { createSessionLifecycle } from '@shared/session/shell/sessionLifecycle';
+export type {
+  IdentityListener,
+  SessionLifecycle,
+  SignOutCleanup,
+} from '@shared/session/ports/sessionLifecycle';
 export {
-  currentSessionEpoch,
-  hasSignedInUser,
-  isSameSession,
-  notifyIdentityChange,
-  onIdentityChange,
-  onSignOut,
-  primeSignedInState,
-  runSignOutCleanups,
-} from '@shared/session/shell/signOutCleanup';
+  SessionLifecycleProvider,
+  useSessionLifecycle,
+} from '@shared/session/view/SessionLifecycleProvider';

@@ -1,27 +1,13 @@
-export {
-  authIntentClient,
-  installAuthClient,
-  requestPasswordReset,
-  signInWithPassword,
-  signOutOtherSessions,
-  signUp,
-  startOAuth,
-  supabase,
-  updatePassword,
-} from '@shared/auth/adapters/supabase/authActions';
-export type { AuthClient } from '@shared/auth/adapters/supabase/authActions';
+export { createAppAuth } from '@shared/auth/adapters/supabase/authActions';
+export type { AppAuth, AuthClient } from '@shared/auth/adapters/supabase/authActions';
 export { appAuthParts, createAuthClient } from '@shared/auth/adapters/supabase/authClient';
 export { withAuthDeadline, withinAuthDeadline } from '@shared/auth/core/authDeadline';
 export { primeSignedInUser } from '@shared/auth/shell/primeSignedInUser';
-export {
-  markSessionExpired,
-  stampCredentials,
-  clearSessionExpired,
-  getSessionExpired,
-  renewSessionCredentials,
-  subscribeSessionExpired,
-} from '@shared/auth/core/sessionExpired';
-export type { CredentialStamp } from '@shared/auth/core/sessionExpired';
+export type { AuthSource } from '@shared/auth/ports/authSource';
+export { createSessionExpiry } from '@shared/auth/core/sessionExpired';
+export type { CredentialStamp, SessionExpiry } from '@shared/auth/core/sessionExpired';
+export { AuthProvider, useAuthServices } from '@shared/auth/view/AuthProvider';
+export type { AuthServices } from '@shared/auth/view/AuthProvider';
 export { useSessionExpired } from '@shared/auth/view/sessionExpired';
 export { useSession } from '@shared/auth/view/useSession';
 export type { SessionState } from '@shared/auth/view/useSession';

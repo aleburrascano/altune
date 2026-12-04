@@ -1,6 +1,8 @@
 import TrackPlayer from 'react-native-track-player';
 
+import type { AuthSource } from '@shared/auth';
 import type { PlaybackTrack } from '@shared/catalog';
+import type { SessionLifecycle } from '@shared/session';
 
 import { createLoadTokens, type LoadToken, type LoadTokens } from '@features/player/core/loadToken';
 import type { PlayerStores } from '@features/player/core/playerStores';
@@ -49,6 +51,8 @@ export interface PrefetchState {
 
 export interface NativeSession {
   port: PlaybackPort;
+  lifecycle: SessionLifecycle;
+  authSource: Pick<AuthSource, 'getSession'>;
   stores: PlayerStores;
   artworkPlaceholderUri: () => string;
   ensureSetup: () => Promise<void>;
@@ -66,6 +70,8 @@ export interface NativeSession {
 
 export interface NativeSessionDeps {
   port: PlaybackPort;
+  lifecycle: SessionLifecycle;
+  authSource: Pick<AuthSource, 'getSession'>;
   stores: PlayerStores;
   artworkPlaceholderUri: () => string;
 }
@@ -73,6 +79,8 @@ export interface NativeSessionDeps {
 export function createNativeSession(deps: NativeSessionDeps): NativeSession {
   return {
     port: deps.port,
+    lifecycle: deps.lifecycle,
+    authSource: deps.authSource,
     stores: deps.stores,
     artworkPlaceholderUri: deps.artworkPlaceholderUri,
     ensureSetup: createEnsurePlayerSetup(TrackPlayer),

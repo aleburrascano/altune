@@ -3,13 +3,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, act } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 
-import { supabase, useSignOut } from '@shared/auth';
+import { useSignOut } from '@shared/auth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+import { testAppAuth, TestServices } from '@testing/testServices';
 const { __http } = require('@testing/doubles/fetch.js');
+
+const supabase = { auth: testAppAuth.auth };
 
 function makeWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    return (
+      <TestServices>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </TestServices>
+    );
   };
 }
 

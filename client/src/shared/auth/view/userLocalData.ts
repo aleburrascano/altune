@@ -1,11 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { runSignOutCleanups } from '@shared/session';
+import type { SessionLifecycle } from '@shared/session';
 
-import { clearSessionExpired } from '@shared/auth/core/sessionExpired';
+import type { SessionExpiry } from '@shared/auth/core/sessionExpired';
 
-export function forgetPreviousUsersLocalData(queryClient: QueryClient): void {
+export function forgetPreviousUsersLocalData(
+  queryClient: QueryClient,
+  session: Pick<SessionLifecycle, 'runSignOutCleanups'>,
+  expiry: Pick<SessionExpiry, 'clearSessionExpired'>,
+): void {
   queryClient.clear();
-  clearSessionExpired();
-  runSignOutCleanups();
+  expiry.clearSessionExpired();
+  session.runSignOutCleanups();
 }

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { TestServices } from '@testing/testServices';
 import { fakeOf, recordedRequests } from '@testing/typedDoubles';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useEffect, type ReactElement } from 'react';
@@ -72,16 +73,18 @@ function Harness({
 function renderWith(tracks: TrackResponse[]) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const ui = (list: TrackResponse[]) => (
-    <QueryClientProvider client={client}>
-      <HttpLibraryPorts>
-        <Harness
-          tracks={list}
-          expose={(c) => {
-            controller = c;
-          }}
-        />
-      </HttpLibraryPorts>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={client}>
+        <HttpLibraryPorts>
+          <Harness
+            tracks={list}
+            expose={(c) => {
+              controller = c;
+            }}
+          />
+        </HttpLibraryPorts>
+      </QueryClientProvider>
+    </TestServices>
   );
   const utils = render(ui(tracks));
   return { rerenderWith: (list: TrackResponse[]) => utils.rerender(ui(list)) };

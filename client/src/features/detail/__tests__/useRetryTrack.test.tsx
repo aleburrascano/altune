@@ -2,7 +2,7 @@ import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 
 import { useRetryTrack } from '@features/detail/view/useRetryTrack';
 import {

@@ -1,6 +1,6 @@
 import { deviceFileStore, type FileStore } from '@shared/files';
 import { systemRandom } from '@shared/id';
-import { onIdentityChange, onSignOut } from '@shared/session';
+import { onIdentityChange, onSignOut } from '@testing/testServices';
 import { monotonicNow } from '@shared/timing';
 import { httpOfflinePort } from '@testing/testApi';
 import { createPinnedFiles } from '@features/offline/adapters/storage/pinnedFiles';

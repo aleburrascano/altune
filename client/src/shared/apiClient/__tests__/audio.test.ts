@@ -6,12 +6,11 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 import { asTrackId } from '@shared/catalog';
 import { instanceOrFail, unvalidatedTrackId } from '@testing/typedDoubles';
 import { ContractError } from '@shared/failure';
-import { clearSessionExpired, getSessionExpired } from '@shared/auth';
+import { clearSessionExpired, getSessionExpired, runSignOutCleanups } from '@testing/testServices';
 import {
   installSessionLookup,
   type SessionLookup,
 } from '@shared/apiClient/__tests__/sessionLookup';
-import { runSignOutCleanups } from '@shared/session';
 
 const { __http } = require('@testing/doubles/fetch.js');
 const { audioStreamUrl, audioRequestHeaders, recoverAudio, fetchAudioUrls } = testApis.audio;

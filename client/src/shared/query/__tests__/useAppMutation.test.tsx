@@ -4,7 +4,8 @@ import { isCancelledError, QueryClient, QueryClientProvider } from '@tanstack/re
 import { act, renderHook } from '@testing-library/react-native';
 
 import { ApiError, NetworkError } from '@shared/failure';
-import { runSignOutCleanups, guardedMutationOptions } from '@shared/session';
+import { guardedMutationOptions } from '@shared/session';
+import { runSignOutCleanups, testLifecycle, TestServices } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 import { parseJson } from '@testing/typedDoubles';
 
@@ -74,7 +75,9 @@ function newClient(): QueryClient {
 
 function render<T>(queryClient: QueryClient, hook: () => T) {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </TestServices>
   );
   return renderHook(hook, { wrapper });
 }
@@ -162,7 +165,7 @@ describe('useAppMutation()', () => {
     const { result } = render(newClient(), () =>
       useAppMutation({
         action: 'demo.fenced',
-        ...guardedMutationOptions({
+        ...guardedMutationOptions(testLifecycle, {
           mutationFn: async (_: void) => 'ok',
           onMutate: () => {
             runSignOutCleanups();
@@ -280,7 +283,7 @@ describe('appMutationCache() and appQueryCache()', () => {
     const { result } = render(newClient(), () =>
       useAppMutation({
         action: 'demo.fenced',
-        ...guardedMutationOptions({
+        ...guardedMutationOptions(testLifecycle, {
           mutationFn: async (_: void) => 'ok',
           onMutate: () => {
             runSignOutCleanups();

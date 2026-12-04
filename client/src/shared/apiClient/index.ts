@@ -10,7 +10,12 @@ import type { createTracksApi } from '@shared/apiClient/adapters/tracks';
 
 export { ApiError, NetworkError } from '@shared/failure';
 export { createApiClient, openStreamRequest, systemFetch } from '@shared/apiClient/adapters/http';
-export type { ApiClient, ApiClientConfig } from '@shared/apiClient/adapters/http';
+export type {
+  ApiAuth,
+  ApiClient,
+  ApiClientConfig,
+  ApiSessionExpiry,
+} from '@shared/apiClient/adapters/http';
 export { ENDPOINT_LIMITS } from '@shared/apiClient/core/endpointLimits';
 
 export { createAudioApi } from '@shared/apiClient/adapters/audio';

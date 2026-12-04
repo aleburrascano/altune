@@ -1,5 +1,5 @@
 import { readDetailHandoff } from '@shared/navigation';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 
 import { stashHandoffForDetail } from '@features/discovery/core/stashHandoffForDetail';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';

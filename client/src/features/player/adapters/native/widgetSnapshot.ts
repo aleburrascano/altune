@@ -2,7 +2,7 @@ import TrackPlayer, { Event, State, type Progress } from 'react-native-track-pla
 
 import type { PlaybackTrack } from '@shared/catalog';
 import type { QueueSource, QueueStoreAccess } from '@features/player/core/queueTypes';
-import { hasSignedInUser, onIdentityChange, onSignOut } from '@shared/session';
+import type { SessionLifecycle } from '@shared/session';
 import { warn } from '@shared/log';
 import { withDeadline } from '@shared/timing';
 
@@ -35,9 +35,10 @@ class CoverWriteTimeoutError extends Error {
 export function createWidgetSnapshotPublisher(
   widget: WidgetBridge,
   queue: QueueStoreAccess,
+  lifecycle: SessionLifecycle,
 ): () => () => void {
   return () => {
-    const publisher = new SnapshotPublisher(widget, queue);
+    const publisher = new SnapshotPublisher(widget, queue, lifecycle);
     const unsubscribes = publisher.subscribe();
     publisher.request();
     return () => {
@@ -51,6 +52,7 @@ class SnapshotPublisher {
   constructor(
     private readonly widget: WidgetBridge,
     private readonly queue: QueueStoreAccess,
+    private readonly lifecycle: SessionLifecycle,
   ) {}
 
   private stopped = false;
@@ -78,8 +80,8 @@ class SnapshotPublisher {
     return [
       this.queue.subscribe(this.request),
       TrackPlayer.addEventListener(Event.PlaybackState, this.request).remove,
-      onIdentityChange(() => queueMicrotask(this.request)),
-      onSignOut(this.clear),
+      this.lifecycle.onIdentityChange(() => queueMicrotask(this.request)),
+      this.lifecycle.onSignOut(this.clear),
     ];
   }
 
@@ -101,13 +103,13 @@ class SnapshotPublisher {
   }
 
   private async publishCurrent(): Promise<void> {
-    const track = hasSignedInUser() ? this.queue.getState().currentTrack() : null;
+    const track = this.lifecycle.hasSignedInUser() ? this.queue.getState().currentTrack() : null;
     this.writeIfChanged(JSON.stringify(await this.snapshotOf(track)));
     if (track !== null) this.downloadCoverOnce(track.artworkUrl);
   }
 
   private async snapshotOf(track: PlaybackTrack | null): Promise<object> {
-    if (!hasSignedInUser()) return SIGNED_OUT;
+    if (!this.lifecycle.hasSignedInUser()) return SIGNED_OUT;
     if (track === null) return { signedIn: true, nowPlaying: null };
     const player = await playerStatus();
     return {
@@ -147,7 +149,7 @@ class SnapshotPublisher {
 
   private republishWhenWritten(attempt: CoverState): void {
     if (this.isSuperseded(attempt) || !attempt.written) return;
-    if (isStillCurrent(this.queue, attempt.artworkUrl)) this.request();
+    if (isStillCurrent(this.queue, this.lifecycle, attempt.artworkUrl)) this.request();
   }
 
   private isSuperseded(attempt: CoverState): boolean {
@@ -162,8 +164,12 @@ class SnapshotPublisher {
   }
 }
 
-function isStillCurrent(queue: QueueStoreAccess, artworkUrl: string): boolean {
-  return hasSignedInUser() && queue.getState().currentTrack()?.artworkUrl === artworkUrl;
+function isStillCurrent(
+  queue: QueueStoreAccess,
+  lifecycle: SessionLifecycle,
+  artworkUrl: string,
+): boolean {
+  return lifecycle.hasSignedInUser() && queue.getState().currentTrack()?.artworkUrl === artworkUrl;
 }
 
 function writeCover(

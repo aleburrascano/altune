@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
+import { testAppAuth } from '@testing/testServices';
 import type { ReactNode } from 'react';
 
 import { SignInProvider, useAuthPort } from '@features/signIn/view/SignInProvider';
@@ -27,6 +28,7 @@ describe('SignInProvider', () => {
     function wrapper({ children }: WrapperProps) {
       return (
         <SignInProvider
+          auth={testAppAuth}
           port={port}
           browser={browser}
           lockout={createAttemptLockoutStore()}

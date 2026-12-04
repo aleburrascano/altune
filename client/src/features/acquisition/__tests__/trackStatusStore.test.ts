@@ -14,7 +14,7 @@ import {
   toReady,
   toTrackStatus,
 } from '@shared/catalog';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 import { flushOutbox } from '@shared/telemetry';
 import { signInTestUser } from '@testing/signInTestUser';
 import { flushPromises } from '@testing/flushPromises';

@@ -1,4 +1,5 @@
 import React from 'react';
+import { TestServices } from '@testing/testServices';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
@@ -44,16 +45,18 @@ function renderSheet(options: RenderOptions = {}) {
   const onClose = jest.fn();
   const resolveTrackIds = options.resolveTrackIds ?? (() => Promise.resolve([asTrackId('t1')]));
   const utils = render(
-    <QueryClientProvider client={queryClient}>
-      <PlaylistsProvider port={apiClientPlaylistsPort}>
-        <AddToPlaylistSheet
-          visible={options.visible ?? true}
-          label={options.label ?? '1 track'}
-          resolveTrackIds={resolveTrackIds}
-          onClose={onClose}
-        />
-      </PlaylistsProvider>
-    </QueryClientProvider>,
+    <TestServices>
+      <QueryClientProvider client={queryClient}>
+        <PlaylistsProvider port={apiClientPlaylistsPort}>
+          <AddToPlaylistSheet
+            visible={options.visible ?? true}
+            label={options.label ?? '1 track'}
+            resolveTrackIds={resolveTrackIds}
+            onClose={onClose}
+          />
+        </PlaylistsProvider>
+      </QueryClientProvider>
+    </TestServices>,
   );
   return { ...utils, onClose, queryClient };
 }
@@ -361,16 +364,18 @@ describe('AddToPlaylistSheet(): the playlist query is enabled only while visible
       __http.reply('GET /v1/playlists', { status: 200, json: { items: [], total: 0 } });
       const queryClient = freshClient();
       const { rerender } = render(
-        <QueryClientProvider client={queryClient}>
-          <PlaylistsProvider port={apiClientPlaylistsPort}>
-            <AddToPlaylistSheet
-              visible={false}
-              label="1 track"
-              resolveTrackIds={() => Promise.resolve([asTrackId('t1')])}
-              onClose={jest.fn()}
-            />
-          </PlaylistsProvider>
-        </QueryClientProvider>,
+        <TestServices>
+          <QueryClientProvider client={queryClient}>
+            <PlaylistsProvider port={apiClientPlaylistsPort}>
+              <AddToPlaylistSheet
+                visible={false}
+                label="1 track"
+                resolveTrackIds={() => Promise.resolve([asTrackId('t1')])}
+                onClose={jest.fn()}
+              />
+            </PlaylistsProvider>
+          </QueryClientProvider>
+        </TestServices>,
       );
 
       await act(async () => {
@@ -384,16 +389,18 @@ describe('AddToPlaylistSheet(): the playlist query is enabled only while visible
       expect(__http.countFor('POST /v1/playlists/p1/tracks/batch')).toBe(0);
 
       rerender(
-        <QueryClientProvider client={queryClient}>
-          <PlaylistsProvider port={apiClientPlaylistsPort}>
-            <AddToPlaylistSheet
-              visible
-              label="1 track"
-              resolveTrackIds={() => Promise.resolve([asTrackId('t1')])}
-              onClose={jest.fn()}
-            />
-          </PlaylistsProvider>
-        </QueryClientProvider>,
+        <TestServices>
+          <QueryClientProvider client={queryClient}>
+            <PlaylistsProvider port={apiClientPlaylistsPort}>
+              <AddToPlaylistSheet
+                visible
+                label="1 track"
+                resolveTrackIds={() => Promise.resolve([asTrackId('t1')])}
+                onClose={jest.fn()}
+              />
+            </PlaylistsProvider>
+          </QueryClientProvider>
+        </TestServices>,
       );
 
       await act(async () => {

@@ -1,8 +1,7 @@
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
-import { authIntentClient, supabase } from '@shared/auth';
-import { onSignOut } from '@shared/session';
+import { onSignOut, testAppAuth, TestServices } from '@testing/testServices';
 
 import { createAttemptLockoutStore } from '@features/signIn/core/attemptLockoutStore';
 import { createRecoveryUnlockStore } from '@features/signIn/core/recoveryUnlockStore';
@@ -20,16 +19,8 @@ import { supabaseAuthReasons } from '@features/signIn/adapters/supabase/authErro
 import type { AuthLinkIntent } from '@features/signIn/core/parseAuthLink';
 import { partialOf } from '@testing/typedDoubles';
 
-const appAuthClientModule: unknown = require('@testing/appAuthClient.js');
-
-function ensureAppAuthClient(): void {
-  const ensure: unknown = Reflect.get(Object(appAuthClientModule), 'ensureAppAuthClient');
-  if (typeof ensure !== 'function') throw new Error('appAuthClient.js has no ensureAppAuthClient');
-  Reflect.apply(ensure, undefined, []);
-}
-
-type SupabaseAuthClient = typeof supabase.auth;
-type AuthClient = ReturnType<typeof authIntentClient>;
+type SupabaseAuthClient = typeof testAppAuth.auth;
+type AuthClient = ReturnType<typeof testAppAuth.authIntentClient>;
 
 export const recovery = createRecoveryUnlockStore(onSignOut);
 
@@ -47,7 +38,7 @@ function newIntents(): AuthIntents {
   return createAuthIntents({
     recovery,
     health,
-    authClient: () => authOverride ?? authIntentClient(),
+    authClient: () => authOverride ?? testAppAuth.authIntentClient(),
   });
 }
 
@@ -78,8 +69,7 @@ export function createSupabaseAuthMock<M extends keyof SupabaseAuthClient>(
 ): Record<M, jest.Mock> {
   const mocked = methods.map((method) => [method, jest.fn()] as const);
   const mockedByMethod = partialOf<Record<M, jest.Mock>>(Object.fromEntries(mocked));
-  ensureAppAuthClient();
-  Object.assign(supabase.auth, mockedByMethod);
+  Object.assign(testAppAuth.auth, mockedByMethod);
   beforeEach(() => {
     for (const [, mock] of mocked) mock.mockReset();
     resetLockouts();
@@ -125,6 +115,7 @@ export function authPortWrapper(
 ) {
   return function AuthPortWrapper({ children }: AuthPortWrapperProps): ReactElement {
     const props = {
+      auth: testAppAuth,
       port,
       browser,
       lockout,
@@ -133,7 +124,7 @@ export function authPortWrapper(
       health,
       children,
     };
-    return createElement(SignInProvider, props);
+    return createElement(TestServices, null, createElement(SignInProvider, props));
   };
 }
 

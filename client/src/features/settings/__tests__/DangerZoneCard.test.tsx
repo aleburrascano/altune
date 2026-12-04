@@ -6,7 +6,8 @@ import { signInTestUser } from '@testing/signInTestUser';
 
 import { ApiError } from '@shared/apiClient';
 import { asTrackId } from '@shared/catalog';
-import { installAuthClient, useSignOut, type SignOutResult } from '@shared/auth';
+import { useSignOut, type SignOutResult } from '@shared/auth';
+import { TestServices } from '@testing/testServices';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 
 import { useRemoveDownloads } from '@features/settings/view/useDownloads';
@@ -14,7 +15,7 @@ import { downloadStats } from '@features/settings/core/downloadStatsModel';
 import { DangerZoneCard } from '@features/settings/view/DangerZoneCard';
 import { partialOf, rawSession } from '@testing/typedDoubles';
 import type { ClearHistoryState } from '@features/settings/core/dangerZoneActions';
-import { scriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
+import { scriptedAuth, type ScriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const { pinnedStore } = testOffline;
@@ -238,9 +239,11 @@ describe('DangerZoneCard sign-out failure', () => {
 
   function renderCard(): void {
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <Harness />
-      </QueryClientProvider>,
+      <TestServices auth={auth.appAuth}>
+        <QueryClientProvider client={new QueryClient()}>
+          <Harness />
+        </QueryClientProvider>
+      </TestServices>,
     );
   }
 
@@ -252,11 +255,12 @@ describe('DangerZoneCard sign-out failure', () => {
   let logs: RecordedLogs;
   let outcome: SignOutOutcome;
   let signOutCalls: number;
+  let auth: ScriptedAuth;
 
   beforeEach(async () => {
     signOutCalls = 0;
     outcome = () => ({ error: null });
-    scriptedAuth(installAuthClient, rawSession({ access_token: 'tok' }), () => {
+    auth = scriptedAuth(rawSession({ access_token: 'tok' }), () => {
       signOutCalls += 1;
       return outcome();
     });

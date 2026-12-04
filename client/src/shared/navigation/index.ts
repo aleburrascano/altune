@@ -11,5 +11,9 @@ export type { TabRoot } from '@shared/navigation/core/tabRoot';
 export { tabRootFromSegments } from '@shared/navigation/core/tabRoot';
 export type { FocusEffect, FocusSource } from '@shared/navigation/core/focusSource';
 export { createFocusControl } from '@shared/navigation/core/focusSource';
-export { detailHref, readDetailHandoff } from '@shared/navigation/core/detailHandoff';
+export {
+  clearDetailHandoffs,
+  detailHref,
+  readDetailHandoff,
+} from '@shared/navigation/core/detailHandoff';
 export type { DetailHandoff, DetailHref } from '@shared/navigation/core/detailHandoff';

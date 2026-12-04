@@ -9,6 +9,7 @@ import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import type { TrackIdentity } from '@features/detail/view/useOwnedTrack';
 import { createAppTelemetry, followSignedInUser, installTelemetry } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
+import { testLifecycle } from '@testing/testServices';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { signInAsA } from '@features/detail/__tests__/switchableSession';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -98,7 +99,13 @@ describe('useResolvedOwnedTrack', () => {
 
 describe('cross-account acquisition-status leak on a shared device', () => {
   beforeEach(() => {
-    installTelemetry(createAppTelemetry({ store: memoryOutboxStore(), send: sendTestTelemetry }));
+    installTelemetry(
+      createAppTelemetry({
+        store: memoryOutboxStore(),
+        send: sendTestTelemetry,
+        session: testLifecycle,
+      }),
+    );
     followSignedInUser();
   });
 

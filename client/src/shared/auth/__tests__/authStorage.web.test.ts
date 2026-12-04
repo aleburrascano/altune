@@ -2,7 +2,8 @@ import { createElement, type PropsWithChildren } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 
-import { createAuthClient, installAuthClient, useSession } from '@shared/auth';
+import { createAppAuth, createAuthClient, useSession } from '@shared/auth';
+import { TestServices } from '@testing/testServices';
 import { createAuthStorage as createWebAuthStorage } from '@shared/auth/adapters/storage/authStorage.web';
 import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
 
@@ -313,11 +314,14 @@ describe('the wired real client — a session written by sign-in is readable aft
       data: { session: { access_token: 'access-token', user: { id: 'user-1' } } },
     });
 
-    installAuthClient(client);
     const queryClient = new QueryClient();
     const { result } = renderHook(() => useSession(), {
       wrapper: ({ children }: PropsWithChildren) =>
-        createElement(QueryClientProvider, { client: queryClient }, children),
+        createElement(
+          TestServices,
+          { auth: createAppAuth(client) },
+          createElement(QueryClientProvider, { client: queryClient }, children),
+        ),
     });
 
     await waitFor(() => {

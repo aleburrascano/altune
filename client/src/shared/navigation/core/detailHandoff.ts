@@ -1,6 +1,5 @@
 import type { DiscoveryResult } from '@shared/catalog';
 import { randomBase36, systemRandom } from '@shared/id';
-import { onSignOut } from '@shared/session';
 
 export interface DetailHandoff {
   readonly result: DiscoveryResult;
@@ -48,8 +47,6 @@ export function readDetailHandoff(
   return handoffsByAnyRouteParam.get(id) ?? null;
 }
 
-function clearDetailHandoffs(): void {
+export function clearDetailHandoffs(): void {
   handoffs.clear();
 }
-
-onSignOut(clearDetailHandoffs);

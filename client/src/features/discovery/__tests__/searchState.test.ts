@@ -1,4 +1,4 @@
-import { onSignOut, runSignOutCleanups } from '@shared/session';
+import { onSignOut, runSignOutCleanups } from '@testing/testServices';
 import { createSearchStateStore } from '@features/discovery/core/searchStateStore';
 
 function neverSignsOut(): () => void {

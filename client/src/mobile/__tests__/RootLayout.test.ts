@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
-import { supabase } from '@shared/auth';
+import { appAuthParts, createAuthClient } from '@shared/auth';
+import { testApiAuth, testExpiry } from '@testing/testServices';
 import { RootLayout } from '@/mobile';
 import { createAppApiClient } from '@/mobile/wiring/appApiClient';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
@@ -9,18 +10,27 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const AUTH_FETCH_TIMEOUT_MS = 10_000;
 
+const SESSION = { auth: testApiAuth, expiry: testExpiry };
+
 afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('RootLayout — the app installs its own auth client at startup', () => {
-  it('hands auth the client the app built, whose requests give up at the fetch deadline', async () => {
+describe('RootLayout — the app builds its own auth client at startup', () => {
+  it('builds the client with the app auth parts, whose requests give up at the fetch deadline', async () => {
     expect(RootLayout).toEqual(expect.any(Function));
-    await supabase.auth.getSession();
+    const { auth } = createAuthClient(
+      {
+        url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
+        anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
+      },
+      appAuthParts(),
+    );
+    await auth.getSession();
     jest.useFakeTimers();
     __http.hang('POST /auth/v1/token');
 
-    const attempt = supabase.auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
+    const attempt = auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
     await jest.advanceTimersByTimeAsync(AUTH_FETCH_TIMEOUT_MS);
 
     await expect(attempt).resolves.toMatchObject({
@@ -66,45 +76,57 @@ describe('RootLayout — the app reads its auth configuration from the environme
 describe('createAppApiClient — the app builds its API client from its build target', () => {
   it('sends a native release build to its configured EXPO_PUBLIC_API_URL', () => {
     expect(
-      createAppApiClient({
-        apiUrl: 'https://altune.example.org',
-        mode: 'release',
-        surface: 'native',
-        pageOrigin: null,
-      }).url('/v1/tracks'),
+      createAppApiClient(
+        {
+          apiUrl: 'https://altune.example.org',
+          mode: 'release',
+          surface: 'native',
+          pageOrigin: null,
+        },
+        SESSION,
+      ).url('/v1/tracks'),
     ).toBe('https://altune.example.org/v1/tracks');
   });
 
   it('stops a native release build that has no base, naming the variable', () => {
     expect(() =>
-      createAppApiClient({
-        apiUrl: undefined,
-        mode: 'release',
-        surface: 'native',
-        pageOrigin: null,
-      }),
+      createAppApiClient(
+        {
+          apiUrl: undefined,
+          mode: 'release',
+          surface: 'native',
+          pageOrigin: null,
+        },
+        SESSION,
+      ),
     ).toThrow('EXPO_PUBLIC_API_URL');
   });
 
   it('sends a release web build with no configured URL to the origin that served the page', () => {
     expect(
-      createAppApiClient({
-        apiUrl: undefined,
-        mode: 'release',
-        surface: 'web',
-        pageOrigin: 'https://altune.app',
-      }).url('/v1/tracks'),
+      createAppApiClient(
+        {
+          apiUrl: undefined,
+          mode: 'release',
+          surface: 'web',
+          pageOrigin: 'https://altune.app',
+        },
+        SESSION,
+      ).url('/v1/tracks'),
     ).toBe('https://altune.app/v1/tracks');
   });
 
   it('stops a release web build that has no page origin, without naming the variable', () => {
     function start(): unknown {
-      return createAppApiClient({
-        apiUrl: 'https://altune.duckdns.org',
-        mode: 'release',
-        surface: 'web',
-        pageOrigin: null,
-      });
+      return createAppApiClient(
+        {
+          apiUrl: 'https://altune.duckdns.org',
+          mode: 'release',
+          surface: 'web',
+          pageOrigin: null,
+        },
+        SESSION,
+      );
     }
     expect(start).toThrow('page origin');
     expect(start).not.toThrow('EXPO_PUBLIC_API_URL');
@@ -112,12 +134,15 @@ describe('createAppApiClient — the app builds its API client from its build ta
 
   it('keeps the configured base in a development web build', () => {
     expect(
-      createAppApiClient({
-        apiUrl: 'http://127.0.0.1:8000',
-        mode: 'dev',
-        surface: 'web',
-        pageOrigin: 'http://localhost:8081',
-      }).url('/v1/tracks'),
+      createAppApiClient(
+        {
+          apiUrl: 'http://127.0.0.1:8000',
+          mode: 'dev',
+          surface: 'web',
+          pageOrigin: 'http://localhost:8081',
+        },
+        SESSION,
+      ).url('/v1/tracks'),
     ).toBe('http://127.0.0.1:8000/v1/tracks');
   });
 });

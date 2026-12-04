@@ -6,6 +6,7 @@ import type { PlaylistsPort } from '@features/playlists';
 import { useAppMutation, useOptimisticMutation } from '@shared/query';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { signInTestUser } from '@testing/signInTestUser';
+import { testLifecycle, TestServices } from '@testing/testServices';
 import { libraryPlaylists } from '@/mobile/bridges/libraryToPlaylists';
 
 let port: PlaylistsPort;
@@ -23,7 +24,11 @@ function wrapper({ children }: WrapperProps) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <TestServices>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </TestServices>
+  );
 }
 
 async function playlistNames(): Promise<string[]> {
@@ -33,7 +38,7 @@ async function playlistNames(): Promise<string[]> {
 
 describe('the library bridge to playlists', () => {
   it('lets library create a playlist on the playlists port', async () => {
-    const slot = libraryPlaylists(port);
+    const slot = libraryPlaylists(port, testLifecycle);
     const { result } = renderHook(
       () => useAppMutation(slot.createMutation(slot.createAttemptKeys())),
       { wrapper },
@@ -48,7 +53,7 @@ describe('the library bridge to playlists', () => {
 
   it('lets library rename a playlist on the playlists port', async () => {
     const created = await port.createPlaylist({ name: 'Focus' }, 'key-1');
-    const slot = libraryPlaylists(port);
+    const slot = libraryPlaylists(port, testLifecycle);
     const { result } = renderHook(() => useOptimisticMutation(slot.renameMutation(created.id)), {
       wrapper,
     });
@@ -62,7 +67,7 @@ describe('the library bridge to playlists', () => {
 
   it('lets library delete a playlist on the playlists port', async () => {
     const created = await port.createPlaylist({ name: 'Focus' }, 'key-1');
-    const slot = libraryPlaylists(port);
+    const slot = libraryPlaylists(port, testLifecycle);
     const { result } = renderHook(() => useAppMutation(slot.deleteMutation(created.id)), {
       wrapper,
     });

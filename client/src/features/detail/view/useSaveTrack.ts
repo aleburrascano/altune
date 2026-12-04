@@ -20,7 +20,7 @@ import {
 } from '@shared/catalog';
 import { removeTrackFromCaches, replaceTrackInCaches, upsertTrackInCaches } from '@shared/events';
 import { useAppMutation } from '@shared/query';
-import { guardedMutationOptions } from '@shared/session';
+import { guardedMutationOptions, useSessionLifecycle } from '@shared/session';
 import { enqueueCritical } from '@shared/telemetry';
 import {
   type SaveFailure,
@@ -180,9 +180,10 @@ export function useSaveTrack(): SaveTrack {
   const handoff = useDetailHandoff();
   const port = useDetailPort();
   const acquisition = useDetailAcquisition();
+  const session = useSessionLifecycle();
 
   const mutation = useAppMutation({
-    ...guardedMutationOptions<TrackResponse, CreateTrackRequest, SaveContext>({
+    ...guardedMutationOptions<TrackResponse, CreateTrackRequest, SaveContext>(session, {
       mutationFn: (body) => sendSave(port, acquisition, body),
       onMutate: (body) => placeOptimistic(queryClient, acquisition, body),
       onSuccess: (saved, body, context) => {

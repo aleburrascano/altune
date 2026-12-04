@@ -4,7 +4,8 @@ import { render, screen } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import { transientRetryOptions } from '@testing/transientRetryOptions';
 import { applyServerEvent } from '@shared/events';
-import { notifyIdentityChange } from '@shared/session';
+import { createSessionLifecycle } from '@shared/session';
+import { TestServices } from '@testing/testServices';
 import { OfflineReconcileBridge } from '@features/offline';
 import { readPinnedOwner } from '@testing/fakes/offline/pinnedOwner';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
@@ -20,6 +21,7 @@ import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 const INDEX_URI = 'file:///document/offline/pinned.json';
 
 const { pinnedStore } = testOffline;
+const lifecycle = createSessionLifecycle({ warn: () => undefined });
 
 function newQueryClient(): QueryClient {
   return new QueryClient({
@@ -38,13 +40,12 @@ describe('mh09: the pinned-store machinery never starts on web', () => {
       );
       const { createOffline } = require('@features/offline');
       const { deviceFileStore } = require('@shared/files');
-      const { onIdentityChange, onSignOut } = require('@shared/session');
       const store = createOffline({
         port: { fetchAudioUrls: () => new Promise<never>(() => undefined) },
         now: () => 0,
         random: () => 0.5,
-        onSignOut,
-        onIdentityChange,
+        onSignOut: lifecycle.onSignOut,
+        onIdentityChange: lifecycle.onIdentityChange,
         fileStore: deviceFileStore,
       }).pinnedStore;
       loaded = { ...store.getState().entries };
@@ -59,7 +60,19 @@ describe('mh09: the pinned-store machinery never starts on web', () => {
 
 describe('mh09: an identity change never claims pinned downloads on web', () => {
   it('does not claim pinned downloads for a signed-in user on web', () => {
-    notifyIdentityChange('user-a');
+    jest.isolateModules(() => {
+      const { createOffline } = require('@features/offline');
+      const { deviceFileStore } = require('@shared/files');
+      createOffline({
+        port: { fetchAudioUrls: () => new Promise<never>(() => undefined) },
+        now: () => 0,
+        random: () => 0.5,
+        onSignOut: lifecycle.onSignOut,
+        onIdentityChange: lifecycle.onIdentityChange,
+        fileStore: deviceFileStore,
+      });
+    });
+    lifecycle.notifyIdentityChange('user-a');
 
     expect(readPinnedOwner()).toBeNull();
   });
@@ -110,20 +123,24 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
   it('renders no offline downloads card on web', () => {
     render(
       React.createElement(
-        QueryClientProvider,
-        { client: newQueryClient() },
+        TestServices,
+        null,
         React.createElement(
-          FeaturePorts,
-          {
-            ports: httpFeaturePorts,
-            offline: testOffline,
-            acquisition: testAcquisition,
-            queueStore: testQueue,
-          },
+          QueryClientProvider,
+          { client: newQueryClient() },
           React.createElement(
-            MemoryThemePreference,
-            null,
-            React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
+            FeaturePorts,
+            {
+              ports: httpFeaturePorts,
+              offline: testOffline,
+              acquisition: testAcquisition,
+              queueStore: testQueue,
+            },
+            React.createElement(
+              MemoryThemePreference,
+              null,
+              React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
+            ),
           ),
         ),
       ),

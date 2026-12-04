@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
+import { testAppAuth, testLifecycle, TestServices } from '@testing/testServices';
 import { partialOf } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
 import {
@@ -19,7 +20,13 @@ import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
 
 const stores = createPlayerStores();
 const port = createTestPlaybackHttp({ pinnedUri: () => undefined });
-const session = createNativeSession({ port, stores, artworkPlaceholderUri: () => '' });
+const session = createNativeSession({
+  port,
+  stores,
+  lifecycle: testLifecycle,
+  authSource: testAppAuth.source,
+  artworkPlaceholderUri: () => '',
+});
 const navigation = {
   openPlayer: () => undefined,
   openLyrics: () => undefined,
@@ -108,18 +115,22 @@ function renderWebPlayback(now: () => number) {
   const audio = new FakeAudio();
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
-      PlayerProvider,
-      {
-        port,
-        native: createTrackPlayerPlayback(session, testQueue),
-        navigation,
-        stores,
-        queue: testPlayerQueue,
-      },
+      TestServices,
+      null,
       createElement(
-        WebPlaybackProvider,
-        { createAudio: () => partialOf<HTMLAudioElement>(audio), now },
-        children,
+        PlayerProvider,
+        {
+          port,
+          native: createTrackPlayerPlayback(session, testQueue),
+          navigation,
+          stores,
+          queue: testPlayerQueue,
+        },
+        createElement(
+          WebPlaybackProvider,
+          { createAudio: () => partialOf<HTMLAudioElement>(audio), now },
+          children,
+        ),
       ),
     );
   const rendered = renderHook(() => usePlayback(), { wrapper });

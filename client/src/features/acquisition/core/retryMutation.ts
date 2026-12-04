@@ -2,7 +2,7 @@ import type { MutationKey } from '@tanstack/react-query';
 
 import type { AppMutationOptions } from '@shared/query';
 import type { TrackId } from '@shared/catalog';
-import { guardedMutationOptions, type SessionFenced } from '@shared/session';
+import { guardedMutationOptions, type SessionFenced, type SessionLifecycle } from '@shared/session';
 import {
   recordRetryRequest,
   retryFailureOutcome,
@@ -41,10 +41,11 @@ function recordedFailure<TContext extends object>(
 }
 
 function guardedRetry<TContext extends object>(
+  session: SessionLifecycle,
   port: AcquisitionPort,
   options: RetryOptions<TContext>,
 ) {
-  return guardedMutationOptions({
+  return guardedMutationOptions(session, {
     mutationFn: (trackId: TrackId) => sendRetry(port, trackId, options.entryPoint),
     onMutate: options.onMutate,
     onError: recordedFailure(options.entryPoint, options.onError),
@@ -52,11 +53,12 @@ function guardedRetry<TContext extends object>(
 }
 
 export function retryAcquisitionMutation<TContext extends object>(
+  session: SessionLifecycle,
   port: AcquisitionPort,
   options: RetryOptions<TContext>,
 ): AppMutationOptions<void, Error, TrackId, SessionFenced<TContext>> {
   return {
-    ...guardedRetry(port, options),
+    ...guardedRetry(session, port, options),
     ...(options.mutationKey ? { mutationKey: options.mutationKey } : {}),
     action: options.action,
     trackIdOf: (trackId: TrackId) => trackId,

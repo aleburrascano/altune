@@ -6,12 +6,16 @@ import { altuneWidgetBridge } from '@features/player/adapters/native/altuneWidge
 import { asPlaylistId, asTrackId, asUserId, type PlaybackTrack } from '@shared/catalog';
 import { fakeSubscription, listenerFor, trackPlayerDouble } from '@testing/fakes/trackPlayerDouble';
 import { fieldOf, mockMember } from '@testing/typedDoubles';
-import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
+import { notifyIdentityChange, runSignOutCleanups, testLifecycle } from '@testing/testServices';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 import { testQueue } from '@testing/fakes/queue/testQueue';
 
-const startWidgetSnapshotPublisher = createWidgetSnapshotPublisher(altuneWidgetBridge, testQueue);
+const startWidgetSnapshotPublisher = createWidgetSnapshotPublisher(
+  altuneWidgetBridge,
+  testQueue,
+  testLifecycle,
+);
 
 const player = trackPlayerDouble;
 

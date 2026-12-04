@@ -2,6 +2,7 @@ import { use, useState, type ComponentProps, type ReactElement, type ReactNode }
 import { QueryClient, QueryClientContext } from '@tanstack/react-query';
 
 import type { TrackPlayback } from '@shared/catalog';
+import { TestServices } from '@testing/testServices';
 import { makeIdlePlayback } from '@testing/factories';
 import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDiscoverPort';
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
@@ -39,16 +40,18 @@ export function TestDiscovery({
   const [fallbackClient] = useState(() => new QueryClient());
   const queryClient = use(QueryClientContext) ?? fallbackClient;
   return (
-    <DiscoveryProvider
-      discover={discover ?? createMemoryDiscoverPort()}
-      favorites={favorites ?? createMemoryFavoritesPort()}
-      searchState={searchState ?? memorySearchState()}
-      unreleasedHits={unreleasedHits ?? rendersNothing}
-      clearHistory={clearHistory ?? discoverClearHistoryOverHttp(queryClient)}
-    >
-      <DiscoveryPlaybackProvider playback={playback ?? makeIdlePlayback()}>
-        {children}
-      </DiscoveryPlaybackProvider>
-    </DiscoveryProvider>
+    <TestServices>
+      <DiscoveryProvider
+        discover={discover ?? createMemoryDiscoverPort()}
+        favorites={favorites ?? createMemoryFavoritesPort()}
+        searchState={searchState ?? memorySearchState()}
+        unreleasedHits={unreleasedHits ?? rendersNothing}
+        clearHistory={clearHistory ?? discoverClearHistoryOverHttp(queryClient)}
+      >
+        <DiscoveryPlaybackProvider playback={playback ?? makeIdlePlayback()}>
+          {children}
+        </DiscoveryPlaybackProvider>
+      </DiscoveryProvider>
+    </TestServices>
   );
 }

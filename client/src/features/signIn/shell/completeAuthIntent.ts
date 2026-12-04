@@ -1,4 +1,4 @@
-import { type authIntentClient, withAuthDeadline } from '@shared/auth';
+import { type AppAuth, withAuthDeadline } from '@shared/auth';
 import { warn } from '@shared/log';
 import { unhandled } from '@shared/failure';
 import {
@@ -24,7 +24,7 @@ import {
 import { userIdOrNull, type UserId } from '@shared/catalog';
 import { isPresent } from '@features/signIn/core/isPresent';
 
-type AuthClient = ReturnType<typeof authIntentClient>;
+type AuthClient = ReturnType<AppAuth['authIntentClient']>;
 
 type Recovery = Pick<RecoveryUnlockStore, 'mark'>;
 

@@ -15,7 +15,6 @@ import {
   syncQueueIndex,
 } from '@features/player/adapters/native/queuePlan';
 import { primeSignedInUser } from '@shared/auth';
-import { hasSignedInUser } from '@shared/session';
 import { wallNow } from '@shared/timing';
 import {
   discardPrefetchedAudio,
@@ -89,9 +88,12 @@ async function retryNativeQueueReset(session: NativeSession): Promise<void> {
   }
 }
 
-function whenSignedIn<Args extends unknown[]>(handler: (...args: Args) => void) {
+function whenSignedIn<Args extends unknown[]>(
+  session: NativeSession,
+  whenSignedInDo: (...args: Args) => void,
+) {
   return (...args: Args): void => {
-    if (hasSignedInUser()) handler(...args);
+    if (session.lifecycle.hasSignedInUser()) whenSignedInDo(...args);
   };
 }
 
@@ -199,7 +201,7 @@ function handleRemoteDuck(
     reportingRemoteCommand(session, queue, 'remoteDuckPause', () => TrackPlayer.pause());
     return;
   }
-  if (!hasSignedInUser()) return;
+  if (!session.lifecycle.hasSignedInUser()) return;
   reportingRemoteCommand(session, queue, 'remoteDuckPlay', () => TrackPlayer.play());
 }
 
@@ -224,7 +226,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): () => Promise<
   return () =>
     bootPlaybackService(
       deps.session,
-      createWidgetSnapshotPublisher(deps.widget, deps.queue),
+      createWidgetSnapshotPublisher(deps.widget, deps.queue, deps.session.lifecycle),
       deps.audioReplaced,
       deps.queue,
     );
@@ -238,7 +240,7 @@ async function bootPlaybackService(
 ): Promise<void> {
   const { playStart, queueLock, stores, syncGuard } = session;
   audioReplaced.subscribe((trackId) => evictCached(session, trackId));
-  void primeSignedInUser();
+  void primeSignedInUser(session.authSource, session.lifecycle);
   startWidgetCommands(session, queue, { playPrevious: () => playPreviousRemotely(session) });
   startSnapshotPublisher();
 
@@ -249,14 +251,14 @@ async function bootPlaybackService(
   });
   TrackPlayer.addEventListener(
     Event.RemotePlay,
-    whenSignedIn(() => {
+    whenSignedIn(session, () => {
       playStart.markPlayRequested('remote');
       reportingRemoteCommand(session, queue, 'remotePlay', () => TrackPlayer.play());
     }),
   );
   TrackPlayer.addEventListener(
     Event.RemoteNext,
-    whenSignedIn(() => {
+    whenSignedIn(session, () => {
       void reportingQueueFailure(
         stores,
         () => currentQueueTrackKey(queue),
@@ -267,7 +269,7 @@ async function bootPlaybackService(
   );
   TrackPlayer.addEventListener(
     Event.RemotePrevious,
-    whenSignedIn(() => {
+    whenSignedIn(session, () => {
       void reportingQueueFailure(
         stores,
         () => currentQueueTrackKey(queue),
@@ -278,7 +280,7 @@ async function bootPlaybackService(
   );
   TrackPlayer.addEventListener(
     Event.RemoteSeek,
-    whenSignedIn((data: RemoteSeekEvent) => {
+    whenSignedIn(session, (data: RemoteSeekEvent) => {
       reportingRemoteCommand(session, queue, 'remoteSeek', () => TrackPlayer.seekTo(data.position));
     }),
   );

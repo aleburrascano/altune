@@ -2,6 +2,7 @@ import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
+import { testAppAuth, testLifecycle, TestServices } from '@testing/testServices';
 import { partialOf } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
 import {
@@ -17,7 +18,13 @@ import { WebPlaybackProvider } from '@features/player/view/WebPlaybackProvider';
 
 const stores = createPlayerStores();
 const port = createTestPlaybackHttp({ pinnedUri: () => undefined });
-const session = createNativeSession({ port, stores, artworkPlaceholderUri: () => '' });
+const session = createNativeSession({
+  port,
+  stores,
+  lifecycle: testLifecycle,
+  authSource: testAppAuth.source,
+  artworkPlaceholderUri: () => '',
+});
 const navigation = {
   openPlayer: () => undefined,
   openLyrics: () => undefined,
@@ -58,15 +65,19 @@ describe('mh08: the web provider presigns every library source', () => {
     const audio = fakeAudioElement();
     const wrapper = ({ children }: { children: React.ReactNode }) =>
       React.createElement(
-        PlayerProvider,
-        {
-          port,
-          native: createTrackPlayerPlayback(session, testQueue),
-          navigation,
-          stores,
-          queue: testPlayerQueue,
-        },
-        React.createElement(WebPlaybackProvider, { createAudio: () => audio }, children),
+        TestServices,
+        null,
+        React.createElement(
+          PlayerProvider,
+          {
+            port,
+            native: createTrackPlayerPlayback(session, testQueue),
+            navigation,
+            stores,
+            queue: testPlayerQueue,
+          },
+          React.createElement(WebPlaybackProvider, { createAudio: () => audio }, children),
+        ),
       );
     const { result } = renderHook(() => usePlayback(), { wrapper });
 

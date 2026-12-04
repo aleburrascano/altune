@@ -1,5 +1,4 @@
 import { getConfig } from '@testing-library/react-native/build/config';
-import { supabase } from '@shared/auth';
 import { warn } from '@shared/log';
 import { subscribeAppState, type AppLifecycleState } from '@shared/lifecycle';
 import {
@@ -15,6 +14,7 @@ import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { signInTestUser } from '@testing/signInTestUser';
 import { sendTestTelemetry } from '@testing/testApi';
+import { testAppAuth, testLifecycle } from '@testing/testServices';
 
 beforeEach(async () => {
   recordLogs();
@@ -22,8 +22,8 @@ beforeEach(async () => {
 });
 
 describe('setup-after-env', () => {
-  it('installs the app auth client, so code that reads the session has one', () => {
-    const storageKey: unknown = Reflect.get(supabase.auth, 'storageKey');
+  it('builds the test auth client over the app storage, so code that reads the session has one', () => {
+    const storageKey: unknown = Reflect.get(testAppAuth.auth, 'storageKey');
     expect(storageKey).toBe('sb-fixture-auth-token');
   });
 
@@ -39,6 +39,7 @@ describe('setup-after-env', () => {
         createAppTelemetry({
           store: createOutboxStore(createMemoryFileStore(), { warn }),
           send: sendTestTelemetry,
+          session: testLifecycle,
         }),
       );
       __http.fail(EVENT_ROUTES);

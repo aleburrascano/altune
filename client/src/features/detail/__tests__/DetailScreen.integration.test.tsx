@@ -6,7 +6,7 @@ import {
   listTracksResponseFactory,
   trackResponseFactory,
 } from '@testing/factories';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 
 import { DetailScreen } from '@features/detail/view/DetailScreen';
 import {

@@ -1,10 +1,9 @@
-import { signInWithPassword } from '@shared/auth';
-
 import type { SignInFailureReason } from '@features/signIn/core/errors';
 import {
   useAttemptLockout,
   useAuthPort,
   useSignInHealth,
+  useSignInAuth,
 } from '@features/signIn/view/SignInProvider';
 
 import { useAsyncAuthAction } from '@features/signIn/view/useAsyncAuthAction';
@@ -17,13 +16,14 @@ type SignInResult =
 
 export function useSignIn() {
   const authPort = useAuthPort();
+  const auth = useSignInAuth();
   const lockout = useAttemptLockout();
   const health = useSignInHealth();
   const { state, run } = useAsyncAuthAction<SignInResult, [string, string]>(
     lockout.guard(
       'sign-in',
       async (email: string, password: string) => {
-        const { error } = await signInWithPassword({ email, password });
+        const { error } = await auth.signInWithPassword({ email, password });
         if (!error) {
           health.recordSignInOk();
           return { kind: 'ok' } as const;

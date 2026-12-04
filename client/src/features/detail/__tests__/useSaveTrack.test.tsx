@@ -6,7 +6,7 @@ import { asTrackId, isFailed, isPending } from '@shared/catalog';
 import type { CreateTrackRequest, TrackResponse, DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory, trackResponseFactory } from '@testing/factories';
 import { discoveryKeys, libraryKeys } from '@shared/query';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 import { useSaveTrack, useTrackSave } from '@features/detail/view/useSaveTrack';
 import { ownedTrack } from '@features/detail/core/ownedTrack';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError, NetworkError } from '@shared/failure';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups, TestServices } from '@testing/testServices';
 import { useDiscoverLogic } from '@features/discovery/view/useDiscoverLogic';
 import { MAX_QUERY_LENGTH, SEARCH_PAGE_SIZE } from '@features/discovery/core/searchPaging';
 import { DiscoverBody } from '@features/discovery/view/DiscoverBody';
@@ -76,11 +76,13 @@ interface WrapperProps {
 
 function wrapper({ children }: WrapperProps) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TestDiscovery discover={port} searchState={searchState}>
-        {children}
-      </TestDiscovery>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={queryClient}>
+        <TestDiscovery discover={port} searchState={searchState}>
+          {children}
+        </TestDiscovery>
+      </QueryClientProvider>
+    </TestServices>
   );
 }
 

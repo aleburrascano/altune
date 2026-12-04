@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory, discoverySearchResponseFactory } from '@testing/factories';
 import type { Navigator } from '@shared/navigation';
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups } from '@testing/testServices';
 
 import { DetailScreen } from '@features/detail/view/DetailScreen';
 import {

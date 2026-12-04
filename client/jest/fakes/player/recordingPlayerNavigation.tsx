@@ -8,6 +8,7 @@ import {
   type PlayerNavigation,
 } from '@features/player';
 import { createTestPlaybackHttp } from '@testing/testApi';
+import { testAppAuth, testLifecycle, TestServices } from '@testing/testServices';
 import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 
 type NavigationStep = 'player' | 'lyrics' | 'queue' | 'close';
@@ -22,7 +23,13 @@ export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
   const steps: NavigationStep[] = [];
   const stores = createPlayerStores();
   const port = createTestPlaybackHttp({ pinnedUri: () => undefined });
-  const session = createNativeSession({ port, stores, artworkPlaceholderUri: () => '' });
+  const session = createNativeSession({
+    port,
+    lifecycle: testLifecycle,
+    authSource: testAppAuth.source,
+    stores,
+    artworkPlaceholderUri: () => '',
+  });
   const navigation: PlayerNavigation = {
     openPlayer: () => {
       steps.push('player');
@@ -39,15 +46,17 @@ export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
   };
   function wrapper({ children }: PropsWithChildren): ReactElement {
     return (
-      <PlayerProvider
-        port={port}
-        native={createTrackPlayerPlayback(session, testQueue)}
-        navigation={navigation}
-        stores={stores}
-        queue={testPlayerQueue}
-      >
-        {children}
-      </PlayerProvider>
+      <TestServices>
+        <PlayerProvider
+          port={port}
+          native={createTrackPlayerPlayback(session, testQueue)}
+          navigation={navigation}
+          stores={stores}
+          queue={testPlayerQueue}
+        >
+          {children}
+        </PlayerProvider>
+      </TestServices>
     );
   }
   return { navigation, steps, wrapper };

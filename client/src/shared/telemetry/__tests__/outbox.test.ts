@@ -1,6 +1,6 @@
 import { warn } from '@shared/log';
 import { asUserId } from '@shared/catalog';
-import { notifyIdentityChange, runSignOutCleanups } from '@shared/session';
+import { notifyIdentityChange, runSignOutCleanups, testLifecycle } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 import { parseJson } from '@testing/typedDoubles';
 
@@ -33,7 +33,7 @@ let telemetry: Telemetry;
 const booted: Telemetry[] = [];
 
 function boot(clock: Partial<TelemetryClock> = {}): Telemetry {
-  telemetry = createAppTelemetry({ store, clock, send: sendTestTelemetry });
+  telemetry = createAppTelemetry({ store, clock, send: sendTestTelemetry, session: testLifecycle });
   booted.push(telemetry);
   return telemetry;
 }
@@ -894,7 +894,7 @@ describe('Replacing the installed telemetry stops the instance it replaces', () 
   it('stops answering sign-out, so the old instance leaves its own outbox file alone', async () => {
     const oldStore = createOutboxStore(createMemoryFileStore(), { warn });
     telemetryDoor.installTelemetry(
-      createAppTelemetry({ store: oldStore, send: sendTestTelemetry }),
+      createAppTelemetry({ store: oldStore, send: sendTestTelemetry, session: testLifecycle }),
     );
     serverReplies(HTTP_UNAVAILABLE);
     await telemetryDoor.enqueueCritical(event({ search_id: 'a' }));

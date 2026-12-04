@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { TestServices } from '@testing/testServices';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { asTrackId } from '@shared/catalog';
@@ -19,16 +20,18 @@ describe('the detail bridge to playlists', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     render(
-      <QueryClientProvider client={queryClient}>
-        <PlaylistsProvider port={port}>
-          <PlaylistSheet
-            visible
-            label="Track One"
-            resolveTrackIds={() => Promise.resolve([asTrackId('t1')])}
-            onClose={onClose}
-          />
-        </PlaylistsProvider>
-      </QueryClientProvider>,
+      <TestServices>
+        <QueryClientProvider client={queryClient}>
+          <PlaylistsProvider port={port}>
+            <PlaylistSheet
+              visible
+              label="Track One"
+              resolveTrackIds={() => Promise.resolve([asTrackId('t1')])}
+              onClose={onClose}
+            />
+          </PlaylistsProvider>
+        </QueryClientProvider>
+      </TestServices>,
     );
 
     await waitFor(() => expect(screen.getByText('Focus')).toBeTruthy());

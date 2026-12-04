@@ -43,7 +43,8 @@ function freshTelemetry() {
   const { warn } = require('../src/shared/log');
   const store = telemetry.createOutboxStore(createMemoryFileStore(), { warn });
   const { sendTestTelemetry } = require('./testApi');
-  return telemetry.createAppTelemetry({ store, send: sendTestTelemetry });
+  const { testLifecycle } = require('./testServices');
+  return telemetry.createAppTelemetry({ store, send: sendTestTelemetry, session: testLifecycle });
 }
 
 function installFreshTelemetry() {
@@ -64,10 +65,6 @@ function resetAppStateSource() {
   require('../src/shared/lifecycle').setAppStateSource();
 }
 
-const { ensureAppAuthClient } = require('./appAuthClient.js');
-
-beforeAll(ensureAppAuthClient);
-
 function fireFakeTimersBeforeStopping() {
   if ('clock' in setTimeout) jest.runOnlyPendingTimers();
 }
@@ -84,8 +81,8 @@ afterEach(stopTelemetryWork);
 afterAll(stopTelemetryWork);
 
 beforeEach(() => {
-  ensureAppAuthClient();
   resetLogger();
+  require('./testServices').restoreTestSessionLookup();
   resetAppStateSource();
   require('expo-file-system').__fs.reset();
   require('expo-secure-store').__secureStore.reset();

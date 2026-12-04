@@ -1,11 +1,12 @@
 import type { Session } from '@supabase/supabase-js';
-import { installFetch, instanceOrFail, rawSession, rawUser } from '@testing/typedDoubles';
+import { installFetch, instanceOrFail, rawUser } from '@testing/typedDoubles';
+import { seedTestUserSession } from '@testing/signInTestUser';
 import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { LONG_REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
 import { ContractError, NetworkError } from '@shared/failure';
-import { installAuthClient, useSession, useSignOut } from '@shared/auth';
+import { useSession, useSignOut } from '@shared/auth';
 import { detailKeys, libraryKeys } from '@shared/query';
 
 import { makeWrapper } from '@testing/makeWrapper';
@@ -46,7 +47,7 @@ function backfillQueries(): string[] {
 const retryOptions = retryOptionsWithJitter();
 
 function signedIn() {
-  scriptedAuth(installAuthClient, rawSession({ access_token: 'tok' }));
+  seedTestUserSession();
 }
 
 function deferred() {
@@ -166,17 +167,21 @@ describe('settings mutations racing a sign-out', () => {
   let auth: ScriptedAuth;
 
   async function bootAsUserA(queryClient: QueryClient) {
-    auth = scriptedAuth(installAuthClient, sessionFor(USER_A, 'token-a'), () => {
+    auth = scriptedAuth(sessionFor(USER_A, 'token-a'), () => {
       auth.emit('SIGNED_OUT', null);
       return { error: null };
     });
-    const session = renderHook(() => useSession(), { wrapper: makeWrapper(queryClient) });
+    const session = renderHook(() => useSession(), {
+      wrapper: makeWrapper(queryClient, auth.appAuth),
+    });
     await waitFor(() => expect(session.result.current.status).toBe('signed-in'));
     return session;
   }
 
   async function signOutThenSignInAsUserB(queryClient: QueryClient): Promise<void> {
-    const signOut = renderHook(() => useSignOut(), { wrapper: makeWrapper(queryClient) });
+    const signOut = renderHook(() => useSignOut(), {
+      wrapper: makeWrapper(queryClient, auth.appAuth),
+    });
     await act(async () => {
       await signOut.result.current.signOut();
     });

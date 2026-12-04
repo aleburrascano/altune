@@ -1,7 +1,7 @@
 import { useQueueStore } from '@features/player/view/usePlayerQueue';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { onSignOut } from '@shared/session';
+import { useSessionLifecycle } from '@shared/session';
 import type { PlaybackContextValue } from '@features/player/ports/ports';
 import { type PlaybackState, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { PlaybackContext } from '@features/player/view/usePlayback';
@@ -25,6 +25,7 @@ function withTrack(next: PlaybackTrack | null) {
 export function TrackPlayerPlaybackProvider({ children }: { children: ReactNode }) {
   const playback = useNativePlayback();
   const queue = usePlayerQueue().store;
+  const { onSignOut } = useSessionLifecycle();
   const [displayed, setDisplayed] = useState<DisplayedTrack>(() => ({
     track: null,
     syncedQueueTrack: queue.getState().currentTrack(),
@@ -76,7 +77,7 @@ export function TrackPlayerPlaybackProvider({ children }: { children: ReactNode 
     setDisplayed({ track: currentQueueTrack, syncedQueueTrack: currentQueueTrack });
   }
 
-  useEffect(() => onSignOut(() => setDisplayed(withTrack(null))), []);
+  useEffect(() => onSignOut(() => setDisplayed(withTrack(null))), [onSignOut]);
 
   useQueueResume();
 

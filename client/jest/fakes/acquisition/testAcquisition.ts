@@ -1,24 +1,33 @@
-import { onSignOut } from '@shared/session';
 import { createAcquisition, type AcquisitionPort } from '@features/acquisition';
 import { httpAcquisitionPort } from '@testing/testApi';
+import { testLifecycle } from '@testing/testServices';
 import { detailAcquisition } from '@/mobile/bridges/detailToAcquisition';
 import { acquisitionEffects } from '@/mobile/bridges/eventsToAcquisition';
 import { libraryAcquisition } from '@/mobile/bridges/libraryToAcquisition';
 
-export const testAcquisition = createAcquisition({ onSignOut });
+export const testAcquisition = createAcquisition({ onSignOut: testLifecycle.onSignOut });
 
-export const testDetailAcquisition = detailAcquisition(testAcquisition, httpAcquisitionPort);
+export const testDetailAcquisition = detailAcquisition(
+  testAcquisition,
+  httpAcquisitionPort,
+  testLifecycle,
+);
 
-export const testLibraryAcquisition = libraryAcquisition(testAcquisition, httpAcquisitionPort);
+export const testLibraryAcquisition = libraryAcquisition(
+  testAcquisition,
+  httpAcquisitionPort,
+  testLifecycle,
+);
 
 export function libraryAcquisitionOn(port: AcquisitionPort) {
-  return libraryAcquisition(testAcquisition, port);
+  return libraryAcquisition(testAcquisition, port, testLifecycle);
 }
 
 export function freshLibraryAcquisition() {
   return libraryAcquisition(
     createAcquisition({ onSignOut: () => () => undefined }),
     httpAcquisitionPort,
+    testLifecycle,
   );
 }
 

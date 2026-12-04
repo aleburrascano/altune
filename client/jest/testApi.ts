@@ -1,5 +1,6 @@
 import { createApiClient, systemFetch } from '@shared/apiClient';
 import { createTelemetrySender } from '@shared/telemetry';
+import { testApiAuth, testExpiry } from '@testing/testServices';
 import { createHttpAcquisitionPort } from '@features/acquisition';
 import { createHttpDetailPort } from '@features/detail';
 import { createHttpDiscoverPort, createHttpFavoritesPort } from '@features/discovery';
@@ -31,6 +32,8 @@ export function createTestApiClient() {
     baseUrl: TEST_API_BASE,
     fetch: systemFetch,
     random: steppingRandom(),
+    auth: testApiAuth,
+    expiry: testExpiry,
   });
 }
 

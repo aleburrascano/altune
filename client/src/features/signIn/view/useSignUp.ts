@@ -1,9 +1,9 @@
 import { warn } from '@shared/log';
-import { signUp } from '@shared/auth';
+import { type AppAuth } from '@shared/auth';
 
 import { supabaseErrorDetail, type SignUpFailureReason } from '@features/signIn/core/errors';
 import { authRedirectUrl } from '@features/signIn/core/authRedirect';
-import { useAuthPort } from '@features/signIn/view/SignInProvider';
+import { useAuthPort, useSignInAuth } from '@features/signIn/view/SignInProvider';
 
 import { useAsyncAuthAction } from '@features/signIn/view/useAsyncAuthAction';
 
@@ -16,7 +16,7 @@ type SignUpResult =
 
 type SettledSignUp = Exclude<SignUpResult, { kind: 'idle' | 'pending' }>;
 
-type SignUpResponseData = Awaited<ReturnType<typeof signUp>>['data'];
+type SignUpResponseData = Awaited<ReturnType<AppAuth['signUp']>>['data'];
 
 function signUpOutcome(data: SignUpResponseData): SettledSignUp {
   if (data.session) return { kind: 'ok' };
@@ -34,9 +34,10 @@ function signUpOutcome(data: SignUpResponseData): SettledSignUp {
 
 export function useSignUp() {
   const authPort = useAuthPort();
+  const auth = useSignInAuth();
   const { state, run } = useAsyncAuthAction<SignUpResult, [string, string]>(
     async (email, password) => {
-      const { data: response, error } = await signUp({
+      const { data: response, error } = await auth.signUp({
         email,
         password,
         options: { emailRedirectTo: authRedirectUrl('confirm') },

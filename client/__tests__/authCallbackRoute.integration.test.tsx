@@ -4,11 +4,11 @@ import { Text } from 'react-native';
 import { type ReactNode, useEffect } from 'react';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 
-import { authIntentClient, installAuthClient } from '@shared/auth';
+import { createAppAuth, type AppAuth } from '@shared/auth';
 import { authClientOver } from '@testing/fakeAuthClient';
 
 import { useNavigator } from '@shared/navigation';
-import { onSignOut } from '@shared/session';
+import { onSignOut, TestServices } from '@testing/testServices';
 import {
   AuthGate,
   createAttemptLockoutStore,
@@ -51,7 +51,12 @@ let exchangeCodeForSession: jest.Mock;
 
 const recovery = createRecoveryUnlockStore(onSignOut);
 const health = createSignInHealth();
-const intents = createAuthIntents({ recovery, health, authClient: authIntentClient });
+let appAuth: AppAuth;
+const intents = createAuthIntents({
+  recovery,
+  health,
+  authClient: () => appAuth.authIntentClient(),
+});
 const lockout = createAttemptLockoutStore();
 
 const links: Parameters<typeof startAppAuthDeepLinks>[0] = {
@@ -63,7 +68,7 @@ const links: Parameters<typeof startAppAuthDeepLinks>[0] = {
 };
 
 function installFakeAuth(): void {
-  installAuthClient(
+  appAuth = createAppAuth(
     authClientOver({
       getSession: async () => ({ data: { session: current }, error: null }),
       onAuthStateChange: (cb: AuthCallback) => {
@@ -100,6 +105,7 @@ const browser = { openAuthSession: jest.fn(), dismissAuthSession: jest.fn() };
 function Ports({ children }: { children: ReactNode }) {
   return (
     <SignInProvider
+      auth={appAuth}
       port={port}
       browser={browser}
       lockout={lockout}
@@ -114,9 +120,11 @@ function Ports({ children }: { children: ReactNode }) {
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
-    <QueryClientProvider client={client}>
-      <Ports>{children}</Ports>
-    </QueryClientProvider>
+    <TestServices auth={appAuth}>
+      <QueryClientProvider client={client}>
+        <Ports>{children}</Ports>
+      </QueryClientProvider>
+    </TestServices>
   );
 }
 

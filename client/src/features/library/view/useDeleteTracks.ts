@@ -12,7 +12,11 @@ import {
   type TrackCachePlacement,
   TRACK_CACHE_FAMILIES,
 } from '@shared/events';
-import { currentSessionEpoch, isSameSession, guardedMutationOptions } from '@shared/session';
+import {
+  guardedMutationOptions,
+  useSessionLifecycle,
+  type SessionLifecycle,
+} from '@shared/session';
 import {
   useLibraryAcquisition,
   useLibraryOfflineSlot,
@@ -188,21 +192,23 @@ async function runBulkDelete(
   return summarizeRun(trackIds, { sent, failures: failures.filter(Boolean) }, handle.stopped());
 }
 
-function createRunHandle(stops: Set<() => void>): RunHandle {
+function createRunHandle(session: SessionLifecycle, stops: Set<() => void>): RunHandle {
   let stopped = false;
-  const epoch = currentSessionEpoch();
+  const epoch = session.currentSessionEpoch();
   const stop = () => (stopped = true);
   stops.add(stop);
-  const inStartingSession = () => isSameSession(epoch);
+  function inStartingSession(): boolean {
+    return session.isSameSession(epoch);
+  }
   return { stopped: () => stopped, inStartingSession, finish: () => stops.delete(stop) };
 }
 
-function useUnmountStop(): () => RunHandle {
+function useUnmountStop(session: SessionLifecycle): () => RunHandle {
   const [stops] = useState(() => new Set<() => void>());
   useEffect(() => {
     return () => stops.forEach((stop) => stop());
   }, [stops]);
-  return () => createRunHandle(stops);
+  return () => createRunHandle(session, stops);
 }
 
 function logBulkFailure(warn: LibraryWarn) {
@@ -273,12 +279,13 @@ function deleteFailedAlert(surface: string, lead: string, error: unknown): Failu
 
 export function useDeleteTracks() {
   const queryClient = useQueryClient();
-  const startRun = useUnmountStop();
+  const session = useSessionLifecycle();
+  const startRun = useUnmountStop(session);
   const port = useLibraryPort();
   const { store: pinned } = useLibraryOfflineSlot();
   const acquisition = useLibraryAcquisition();
   return useAppMutation({
-    ...guardedMutationOptions({
+    ...guardedMutationOptions(session, {
       mutationFn: (trackIds: readonly TrackId[]) =>
         runBulkDelete(queryClient, acquisition, pinned, startRun(), trackIds, port),
       onSuccess: (summary: DeleteTracksResult) => reportBulkOutcome(port, summary),
@@ -342,12 +349,13 @@ function undoFailedRemoval(
 }
 
 function deleteTrackOptions(
+  session: SessionLifecycle,
   queryClient: QueryClient,
   acquisition: LibraryAcquisition,
   pinned: PinnedStore,
   port: LibraryPort,
 ) {
-  return guardedMutationOptions({
+  return guardedMutationOptions(session, {
     mutationFn: (trackId: TrackId) => deleteOne(port, trackId),
     onMutate: removeOptimistically(queryClient, acquisition),
     onSuccess: confirmRemoval(pinned),
@@ -360,8 +368,9 @@ export function useDeleteTrack() {
   const port = useLibraryPort();
   const { store: pinned } = useLibraryOfflineSlot();
   const acquisition = useLibraryAcquisition();
+  const session = useSessionLifecycle();
   return useAppMutation({
-    ...deleteTrackOptions(queryClient, acquisition, pinned, port),
+    ...deleteTrackOptions(session, queryClient, acquisition, pinned, port),
     action: 'library.delete_track',
     trackIdOf: (trackId: TrackId) => trackId,
   });

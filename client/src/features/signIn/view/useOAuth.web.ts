@@ -1,21 +1,22 @@
-import { startOAuth, withAuthDeadline } from '@shared/auth';
+import { withAuthDeadline, type AppAuth } from '@shared/auth';
 import {
   thrownFailure,
   type OAuthFailure,
   type OAuthProvider,
 } from '@features/signIn/core/oauthResult';
 import { authRedirectUrl } from '@features/signIn/core/authRedirect';
-import { useAuthPort } from '@features/signIn/view/SignInProvider';
+import { useAuthPort, useSignInAuth } from '@features/signIn/view/SignInProvider';
 import type { AuthPort } from '@features/signIn/ports/ports';
 
 import { useOAuthFlow } from '@features/signIn/view/useOAuthFlow';
 
 async function redirectToProvider(
+  auth: AppAuth,
   authPort: AuthPort,
   provider: OAuthProvider,
 ): Promise<OAuthFailure | null> {
   const { error } = await withAuthDeadline(
-    startOAuth({
+    auth.startOAuth({
       provider,
       options: { redirectTo: authRedirectUrl('callback') },
     }),
@@ -24,26 +25,29 @@ async function redirectToProvider(
 }
 
 async function attemptWebRedirect(
+  auth: AppAuth,
   authPort: AuthPort,
   provider: OAuthProvider,
 ): Promise<OAuthFailure | null> {
   try {
-    return await redirectToProvider(authPort, provider);
+    return await redirectToProvider(auth, authPort, provider);
   } catch (err) {
     return thrownFailure(err);
   }
 }
 
 async function beginWebRedirect(
+  auth: AppAuth,
   authPort: AuthPort,
   provider: OAuthProvider,
 ): Promise<OAuthFailure | null> {
-  const failure = await attemptWebRedirect(authPort, provider);
+  const failure = await attemptWebRedirect(auth, authPort, provider);
   if (failure) authPort.reportSignInFailure(failure.reason);
   return failure;
 }
 
 export function useOAuth() {
   const authPort = useAuthPort();
-  return useOAuthFlow((provider) => beginWebRedirect(authPort, provider));
+  const auth = useSignInAuth();
+  return useOAuthFlow((provider) => beginWebRedirect(auth, authPort, provider));
 }

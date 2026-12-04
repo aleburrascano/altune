@@ -5,6 +5,7 @@ import {
   type OutboxEntry,
 } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
+import { testLifecycle } from '@testing/testServices';
 import { deviceFileStore } from '@shared/files';
 import { warn } from '@shared/log';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
@@ -34,6 +35,7 @@ function bootApp() {
   const app = createAppTelemetry({
     store: createOutboxStore(deviceFileStore, { warn }),
     send: sendTestTelemetry,
+    session: testLifecycle,
   });
   booted.push(app);
   return app;

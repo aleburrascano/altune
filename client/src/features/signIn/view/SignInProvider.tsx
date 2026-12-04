@@ -1,6 +1,7 @@
 import { createContext, use } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
+import type { AppAuth } from '@shared/auth';
 import type { SignInHealth } from '@features/signIn/core/signInHealth';
 import type { RecoveryUnlockSource } from '@features/signIn/core/recoveryUnlockSource';
 import type {
@@ -11,6 +12,7 @@ import type {
 } from '@features/signIn/ports/ports';
 
 interface AuthPorts {
+  auth: AppAuth;
   port: AuthPort;
   browser: AuthBrowser;
   lockout: AttemptLockout;
@@ -26,6 +28,7 @@ interface SignInProviderProps extends AuthPorts {
 }
 
 export function SignInProvider({
+  auth,
   port,
   browser,
   lockout,
@@ -34,7 +37,7 @@ export function SignInProvider({
   health,
   children,
 }: SignInProviderProps): ReactElement {
-  const ports = { port, browser, lockout, recovery, intents, health };
+  const ports = { auth, port, browser, lockout, recovery, intents, health };
   return <AuthPortContext.Provider value={ports}>{children}</AuthPortContext.Provider>;
 }
 
@@ -42,6 +45,10 @@ function useAuthPorts(): AuthPorts {
   const ports = use(AuthPortContext);
   if (ports === null) throw new Error('no auth port provided: mount SignInProvider');
   return ports;
+}
+
+export function useSignInAuth(): AppAuth {
+  return useAuthPorts().auth;
 }
 
 export function useAuthPort(): AuthPort {

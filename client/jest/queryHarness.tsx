@@ -19,6 +19,7 @@ import {
   type FeaturePortSet,
 } from '@testing/fakes/mobile/featurePorts';
 import { testOffline } from '@testing/fakes/offline/testOffline';
+import { testLifecycle, TestServices } from '@testing/testServices';
 import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 
 function deliverInsideAct(callback: () => void): void {
@@ -52,17 +53,19 @@ export function createWrapper(
   const searchState = createSearchStateStore(() => () => undefined);
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
-      <QueryClientProvider client={client}>
-        <FeaturePorts
-          ports={ports}
-          searchState={searchState}
-          offline={testOffline}
-          acquisition={testAcquisition}
-          queueStore={testQueue}
-        >
-          <TestPlaybackPorts playback={playback}>{children}</TestPlaybackPorts>
-        </FeaturePorts>
-      </QueryClientProvider>
+      <TestServices>
+        <QueryClientProvider client={client}>
+          <FeaturePorts
+            ports={ports}
+            searchState={searchState}
+            offline={testOffline}
+            acquisition={testAcquisition}
+            queueStore={testQueue}
+          >
+            <TestPlaybackPorts playback={playback}>{children}</TestPlaybackPorts>
+          </FeaturePorts>
+        </QueryClientProvider>
+      </TestServices>
     );
   };
 }
@@ -82,17 +85,19 @@ export function createPortWrapper(
   return function Wrapper({ children }: { children: React.ReactNode }) {
     const acquisitionPort = ports.acquisition ?? httpFeaturePorts.acquisition;
     return (
-      <QueryClientProvider client={client}>
-        <TestAcquisitionProvider>
-          <DetailProvider
-            playlistSheet={detailPlaylistSheet}
-            port={ports.detail}
-            acquisition={detailAcquisition(testAcquisition, acquisitionPort)}
-          >
-            <TestPlaybackPorts playback={idlePlayback}>{children}</TestPlaybackPorts>
-          </DetailProvider>
-        </TestAcquisitionProvider>
-      </QueryClientProvider>
+      <TestServices>
+        <QueryClientProvider client={client}>
+          <TestAcquisitionProvider>
+            <DetailProvider
+              playlistSheet={detailPlaylistSheet}
+              port={ports.detail}
+              acquisition={detailAcquisition(testAcquisition, acquisitionPort, testLifecycle)}
+            >
+              <TestPlaybackPorts playback={idlePlayback}>{children}</TestPlaybackPorts>
+            </DetailProvider>
+          </TestAcquisitionProvider>
+        </QueryClientProvider>
+      </TestServices>
     );
   };
 }

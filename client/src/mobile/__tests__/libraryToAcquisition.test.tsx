@@ -13,6 +13,7 @@ import {
 } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { signInTestUser } from '@testing/signInTestUser';
+import { testLifecycle } from '@testing/testServices';
 
 const TRACK = asTrackId('t1');
 const READY = { acquisitionStatus: 'ready', failureMessage: null } as const;
@@ -64,7 +65,7 @@ describe('the library bridge to acquisition', () => {
         </QueryClientProvider>
       );
     }
-    const slot = libraryAcquisition(testAcquisition, memory.port);
+    const slot = libraryAcquisition(testAcquisition, memory.port, testLifecycle);
     const { result } = renderHook(
       () =>
         useAppMutation(

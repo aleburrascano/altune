@@ -2,6 +2,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { ApiError } from '@shared/failure';
 import { createAppTelemetry, type Telemetry } from '@shared/telemetry';
 import { sendTestTelemetry, testApiClient } from '@testing/testApi';
+import { testLifecycle } from '@testing/testServices';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
@@ -86,6 +87,7 @@ beforeEach(async () => {
   telemetry = createAppTelemetry({
     store: memoryOutboxStore(),
     send: sendTestTelemetry,
+    session: testLifecycle,
     clock: { now: () => now },
     appVersion: () => configuredVersion ?? 'dev',
   });

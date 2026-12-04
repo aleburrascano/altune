@@ -6,7 +6,7 @@ import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { fieldOf, parseJson, unvalidatedTrackId } from '@testing/typedDoubles';
 
 import { asTrackId, asUserId, type TrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { notifyIdentityChange } from '@shared/session';
+import { notifyIdentityChange } from '@testing/testServices';
 
 import { redactPlaybackErrorMessage } from '@features/player/core/errors';
 import {

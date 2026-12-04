@@ -3,8 +3,9 @@ import type { Session } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 
-import { installAuthClient, useSession } from '@shared/auth';
+import { useSession } from '@shared/auth';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
+import { TestServices } from '@testing/testServices';
 import { rawUser } from '@testing/typedDoubles';
 
 const USER_A = rawUser({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
@@ -35,11 +36,13 @@ function sessionFor(user: Session['user'], token: string): Session {
 }
 
 export async function signInAsA(): Promise<SwitchableSession> {
-  const auth = scriptedAuth(installAuthClient, sessionFor(USER_A, 'token-a'));
+  const auth = scriptedAuth(sessionFor(USER_A, 'token-a'));
   const queryClient = new QueryClient();
   const session = renderHook(() => useSession(), {
     wrapper: ({ children }: WrapperProps) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <TestServices auth={auth.appAuth}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </TestServices>
     ),
   });
   await waitFor(() => expect(session.result.current.status).toBe('signed-in'));

@@ -1,5 +1,5 @@
 import { CORRELATION_HEADER } from '@shared/apiClient';
-import { markSessionExpired, stampCredentials, type CredentialStamp } from '@shared/auth';
+import type { CredentialStamp, SessionExpiry } from '@shared/auth';
 import { HTTP_UNAUTHORIZED } from '@shared/failure';
 import { recordEvent } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
@@ -36,6 +36,7 @@ export interface StreamIO {
   openRequest(): StreamRequest;
   random(): number;
   newCorrelationId(): string;
+  expiry: Pick<SessionExpiry, 'stampCredentials' | 'markSessionExpired'>;
   warn(message: string, error: unknown): void;
 }
 
@@ -97,7 +98,7 @@ export class SSEClient {
   }
 
   private async openStream(): Promise<void> {
-    const sentWith = stampCredentials();
+    const sentWith = this.io.expiry.stampCredentials();
     let token: string | null;
     try {
       token = await this.getToken();
@@ -183,7 +184,7 @@ export class SSEClient {
   }
 
   private refuse({ xhr, correlationId, sentWith }: OpenedRequest): void {
-    if (xhr.status === HTTP_UNAUTHORIZED) markSessionExpired(sentWith);
+    if (xhr.status === HTTP_UNAUTHORIZED) this.io.expiry.markSessionExpired(sentWith);
     this.onError(new SSEHttpError(xhr.status, correlationId));
     this.scheduleReconnect(retryAfterMs(xhr.getResponseHeader('Retry-After'), wallNow()));
   }

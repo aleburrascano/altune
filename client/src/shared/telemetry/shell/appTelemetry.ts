@@ -4,13 +4,12 @@ import { randomUuid, systemRandom } from '@shared/id';
 import { wallNow } from '@shared/timing';
 import { isAppActive, subscribeAppState } from '@shared/lifecycle';
 import { warn } from '@shared/log';
-import { onIdentityChange, onSignOut } from '@shared/session';
 
 import { eventPath } from '@shared/telemetry/core/eventRoute';
 import type { SendEvent, TelemetryClock, TelemetryDeps } from '@shared/telemetry/ports/telemetry';
 import { createTelemetry } from '@shared/telemetry/shell/telemetry';
 
-const systemDeps: Omit<TelemetryDeps, 'store' | 'send'> = {
+const systemDeps: Omit<TelemetryDeps, 'store' | 'send' | 'session'> = {
   clock: {
     now: wallNow,
     tick: () => performance.now(),
@@ -18,7 +17,6 @@ const systemDeps: Omit<TelemetryDeps, 'store' | 'send'> = {
     newId: () => randomUuid(),
   },
   appState: { isActive: isAppActive, subscribe: subscribeAppState },
-  session: { onSignOut, onIdentityChange },
   log: { warn },
   appVersion,
 };
@@ -33,9 +31,10 @@ export function createTelemetrySender({ apiFetch }: Pick<ApiClient, 'apiFetch'>)
   };
 }
 
-type AppTelemetryOverrides = Partial<Omit<TelemetryDeps, 'clock' | 'store'>> & {
+type AppTelemetryOverrides = Partial<Omit<TelemetryDeps, 'clock' | 'store' | 'session'>> & {
   store: TelemetryDeps['store'];
   send: TelemetryDeps['send'];
+  session: TelemetryDeps['session'];
   clock?: Partial<TelemetryClock>;
 };
 

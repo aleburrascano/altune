@@ -31,16 +31,3 @@ export interface AuthSource {
   signOut(options?: SignOutOptions): Promise<SignOutReply>;
   clearPersistedSession(): Promise<void>;
 }
-
-let provided: AuthSource | undefined;
-
-export function provideAuthSource(source: AuthSource): void {
-  provided = source;
-}
-
-export function authSource(): AuthSource {
-  if (provided === undefined) {
-    throw new Error('auth has no source: the auth adapter provides one when it loads');
-  }
-  return provided;
-}

@@ -2,6 +2,8 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
+import type { SessionLifecycle } from '@shared/session';
+import { TestServices } from '@testing/testServices';
 import { OfflineReconcileBridge } from '@features/offline';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
@@ -12,7 +14,7 @@ import { httpFeaturePorts } from '@testing/testApi';
 import { SettingsScreen } from '@features/settings';
 import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 
-const ensureAppAuthClient: () => void = require('@testing/appAuthClient.js').ensureAppAuthClient;
+let lifecycle: SessionLifecycle;
 
 const INDEX_URI = 'file:///document/offline/pinned.json';
 
@@ -23,13 +25,12 @@ const hangingOfflinePort = {
 function freshOffline() {
   const { deviceFileStore } = require('@shared/files');
   const { createOffline } = require('@features/offline');
-  const { onIdentityChange, onSignOut } = require('@shared/session');
   return createOffline({
     port: hangingOfflinePort,
     now: () => 0,
     random: () => 0.5,
-    onSignOut,
-    onIdentityChange,
+    onSignOut: lifecycle.onSignOut,
+    onIdentityChange: lifecycle.onIdentityChange,
     fileStore: deviceFileStore,
   });
 }
@@ -37,7 +38,7 @@ function freshOffline() {
 function loadFresh<T>(load: () => T): T {
   let loaded!: T;
   jest.isolateModules(() => {
-    ensureAppAuthClient();
+    lifecycle = require('@shared/session').createSessionLifecycle({ warn: () => undefined });
     loaded = load();
     const { createAppTelemetry, installTelemetry } = require('@shared/telemetry');
     const { memoryOutboxStore } = require('@testing/fakes/telemetry/memoryOutbox');
@@ -45,6 +46,7 @@ function loadFresh<T>(load: () => T): T {
     const StoppedTelemetry = createAppTelemetry({
       store: memoryOutboxStore(),
       send: sendTestTelemetry,
+      session: lifecycle,
     });
     StoppedTelemetry.dispose();
     installTelemetry(StoppedTelemetry);
@@ -78,7 +80,7 @@ describe('mh09: an identity change never claims pinned downloads on web', () => 
   function ownerAfterSignIn(): string | null {
     return loadFresh(() => {
       freshOffline();
-      require('@shared/session').notifyIdentityChange('user-a');
+      lifecycle.notifyIdentityChange('user-a');
       return require('@testing/fakes/offline/pinnedOwner').readPinnedOwner();
     });
   }
@@ -153,20 +155,24 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
     });
     render(
       React.createElement(
-        QueryClientProvider,
-        { client },
+        TestServices,
+        null,
         React.createElement(
-          FeaturePorts,
-          {
-            ports: httpFeaturePorts,
-            offline: testOffline,
-            acquisition: testAcquisition,
-            queueStore: testQueue,
-          },
+          QueryClientProvider,
+          { client },
           React.createElement(
-            MemoryThemePreference,
-            null,
-            React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
+            FeaturePorts,
+            {
+              ports: httpFeaturePorts,
+              offline: testOffline,
+              acquisition: testAcquisition,
+              queueStore: testQueue,
+            },
+            React.createElement(
+              MemoryThemePreference,
+              null,
+              React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
+            ),
           ),
         ),
       ),

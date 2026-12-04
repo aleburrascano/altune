@@ -1,3 +1,4 @@
+import { TestServices } from '@testing/testServices';
 import { fieldOf, parseJson, partialOf, recordedRequests } from '@testing/typedDoubles';
 import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import {
@@ -562,18 +563,20 @@ describe('useDeleteTracks', () => {
     function portWrapper(queryClient: ReturnType<typeof setup>['queryClient'], port: LibraryPort) {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
-          <QueryClientProvider client={queryClient}>
-            <TestPlaybackPorts>
-              <LibraryProvider
-                acquisition={testLibraryAcquisition}
-                playlists={libraryPlaylists()}
-                offline={libraryPinned}
-                port={port}
-              >
-                {children}
-              </LibraryProvider>
-            </TestPlaybackPorts>
-          </QueryClientProvider>
+          <TestServices>
+            <QueryClientProvider client={queryClient}>
+              <TestPlaybackPorts>
+                <LibraryProvider
+                  acquisition={testLibraryAcquisition}
+                  playlists={libraryPlaylists()}
+                  offline={libraryPinned}
+                  port={port}
+                >
+                  {children}
+                </LibraryProvider>
+              </TestPlaybackPorts>
+            </QueryClientProvider>
+          </TestServices>
         );
       };
     }
@@ -948,18 +951,20 @@ describe('useDeleteTrack', () => {
     function portWrapper(queryClient: ReturnType<typeof setup>['queryClient'], port: LibraryPort) {
       return function Wrapper({ children }: { children: ReactNode }) {
         return (
-          <QueryClientProvider client={queryClient}>
-            <TestPlaybackPorts>
-              <LibraryProvider
-                acquisition={testLibraryAcquisition}
-                playlists={libraryPlaylists()}
-                offline={libraryPinned}
-                port={port}
-              >
-                {children}
-              </LibraryProvider>
-            </TestPlaybackPorts>
-          </QueryClientProvider>
+          <TestServices>
+            <QueryClientProvider client={queryClient}>
+              <TestPlaybackPorts>
+                <LibraryProvider
+                  acquisition={testLibraryAcquisition}
+                  playlists={libraryPlaylists()}
+                  offline={libraryPinned}
+                  port={port}
+                >
+                  {children}
+                </LibraryProvider>
+              </TestPlaybackPorts>
+            </QueryClientProvider>
+          </TestServices>
         );
       };
     }

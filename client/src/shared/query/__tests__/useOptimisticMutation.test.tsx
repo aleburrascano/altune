@@ -3,7 +3,7 @@ import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 
-import { runSignOutCleanups } from '@shared/session';
+import { runSignOutCleanups, TestServices } from '@testing/testServices';
 import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -44,7 +44,11 @@ function newClient(): ObservedQueryClient {
 
 function wrapperFor(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    return (
+      <TestServices>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </TestServices>
+    );
   };
 }
 

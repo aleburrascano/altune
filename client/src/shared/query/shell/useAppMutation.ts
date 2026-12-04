@@ -14,9 +14,9 @@ import {
 import { correlationIdOf, httpStatusOf } from '@shared/failure';
 import {
   onlyWhileTheStartingSessionLasts,
-  pinStartingSession,
   SessionEndedError,
-  isSameSession,
+  useSessionLifecycle,
+  type SessionLifecycle,
 } from '@shared/session';
 import type { TrackId } from '@shared/catalog';
 import { reportClientError, recordUserAction, type UserActionPayload } from '@shared/telemetry';
@@ -157,16 +157,18 @@ type SuccessCallback<TData, TVariables, TCache> = (
 ) => void;
 
 function takenInThisSession<TCache>(
+  session: SessionLifecycle,
   snapshot: Snapshot<TCache> | undefined,
 ): snapshot is Snapshot<TCache> {
-  return isSameSession(snapshot?.epoch);
+  return session.isSameSession(snapshot?.epoch);
 }
 
 function onlyInTheStartingSession<TData, TVariables, TCache>(
+  session: SessionLifecycle,
   onSuccess: SuccessCallback<TData, TVariables, TCache>,
 ): SuccessCallback<TData, TVariables, TCache> {
   return (settled, variables, snapshot, run) => {
-    if (takenInThisSession(snapshot)) onSuccess(settled, variables, snapshot, run);
+    if (takenInThisSession(session, snapshot)) onSuccess(settled, variables, snapshot, run);
   };
 }
 
@@ -189,6 +191,7 @@ export function useOptimisticMutation<TData, TVariables, TCache>(
   options: OptimisticMutationOptions<TData, TVariables, TCache>,
 ) {
   const queryClient = useQueryClient();
+  const session = useSessionLifecycle();
   const { queryKey, alertOnError } = options;
   function keysNoEventCovers(variables: TVariables): readonly QueryKey[] {
     return options.invalidate?.(variables) ?? NO_KEYS;
@@ -202,7 +205,7 @@ export function useOptimisticMutation<TData, TVariables, TCache>(
 
   const optimisticWrite = (variables: TVariables, epoch: number): Snapshot<TCache> => {
     const previous = queryClient.getQueryData<TCache>(queryKey);
-    if (isSameSession(epoch)) writeOptimistic(previous, variables);
+    if (session.isSameSession(epoch)) writeOptimistic(previous, variables);
     return { previous, epoch };
   };
 
@@ -215,20 +218,22 @@ export function useOptimisticMutation<TData, TVariables, TCache>(
 
   return useAppMutation<TData, Error, TVariables, Snapshot<TCache>>({
     action: options.action,
-    mutationFn: onlyWhileTheStartingSessionLasts(options.mutationFn),
+    mutationFn: onlyWhileTheStartingSessionLasts(session, options.mutationFn),
     onMutate: async (variables, run) => {
-      const epoch = pinStartingSession(run);
+      const epoch = session.pinStartingSession(run);
       await queryClient.cancelQueries({ queryKey });
       return optimisticWrite(variables, epoch);
     },
-    ...(options.onSuccess ? { onSuccess: onlyInTheStartingSession(options.onSuccess) } : {}),
+    ...(options.onSuccess
+      ? { onSuccess: onlyInTheStartingSession(session, options.onSuccess) }
+      : undefined),
     onError: (error, variables, context) => {
-      if (!takenInThisSession(context)) return;
+      if (!takenInThisSession(session, context)) return;
       rollback(variables, context);
       alertAfterRollback(options.action, alertOnError, variables, error);
     },
     onSettled: (_data, _error, variables, context) => {
-      if (!takenInThisSession(context)) return undefined;
+      if (!takenInThisSession(session, context)) return undefined;
       return Promise.all(
         keysNoEventCovers(variables).map((key) => queryClient.invalidateQueries({ queryKey: key })),
       );

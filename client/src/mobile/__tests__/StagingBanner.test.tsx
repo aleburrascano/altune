@@ -2,9 +2,7 @@ import { render } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
-import { installAuthClient } from '@shared/auth';
 import { ThemePreferenceProvider, ThemeProvider, createThemePreference } from '@shared/ui';
-import { authClientOver } from '@testing/fakeAuthClient';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 
 import { RootLayout } from '@/mobile';
@@ -61,18 +59,18 @@ describe('the root layout on the staging build', () => {
 
   it('shows the banner above the auth gate even while the gate shows a screen of its own', async () => {
     process.env.EXPO_PUBLIC_SUPABASE_URL = STAGING_URL;
-    installAuthClient(
-      authClientOver({
-        getSession: () => new Promise(() => undefined),
-        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
-      }),
+    renderRouter(
+      {
+        _layout: RootLayout,
+        index: () => <Text>home</Text>,
+        '(auth)/sign-in': () => <Text>sign-in-screen</Text>,
+      },
+      { initialUrl: '/' },
     );
 
-    renderRouter({ _layout: RootLayout, index: () => <Text>home</Text> }, { initialUrl: '/' });
-
-    expect(await screen.findByText(BANNER_TEXT)).toBeTruthy();
-    expect(screen.getByTestId('auth-splash')).toBeTruthy();
+    expect(await screen.findByText('sign-in-screen')).toBeTruthy();
+    expect(screen.getByText(BANNER_TEXT)).toBeTruthy();
     const tree = JSON.stringify(screen.toJSON());
-    expect(tree.indexOf(BANNER_TEXT)).toBeLessThan(tree.indexOf('auth-splash'));
+    expect(tree.indexOf(BANNER_TEXT)).toBeLessThan(tree.indexOf('sign-in-screen'));
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { trackIdentityKey, type DiscoveryResult } from '@shared/catalog';
-import { currentSessionEpoch, isSameSession } from '@shared/session';
+import { useSessionLifecycle, type SessionLifecycle } from '@shared/session';
 
 import { runBounded, type BatchOutcome } from '@shared/concurrency';
 
@@ -149,33 +149,36 @@ function useSaveAllState(candidates: readonly DiscoveryResult[]) {
 }
 
 function _runBatch(
+  session: SessionLifecycle,
   pending: readonly DiscoveryResult[],
   args: AlbumSaveAllArgs,
 ): Promise<BatchOutcome<DiscoveryResult>> {
   const saveOne = (track: DiscoveryResult): Promise<unknown> =>
     args.save.mutateAsync(toCreateTrackRequest(enrichAlbumTrack(track, args.album)));
-  const epoch = currentSessionEpoch();
-  return runBounded(pending, SAVE_ALL_CONCURRENCY, saveOne, () => isSameSession(epoch));
+  const epoch = session.currentSessionEpoch();
+  return runBounded(pending, SAVE_ALL_CONCURRENCY, saveOne, () => session.isSameSession(epoch));
 }
 
 function _startBatch(
+  session: SessionLifecycle,
   pending: readonly DiscoveryResult[],
   args: AlbumSaveAllArgs,
   state: ReturnType<typeof useSaveAllState>,
 ): void {
   state.clear();
   state.setBatch(pending);
-  void _runBatch(pending, args)
+  void _runBatch(session, pending, args)
     .then(state.record)
     .finally(() => state.setBatch(null));
 }
 
 export function useAlbumSaveAll(args: AlbumSaveAllArgs): AlbumSaveAll {
+  const session = useSessionLifecycle();
   const state = useSaveAllState(args.candidates);
   const onSaveAll = (): void => {
     if (state.activeRef.current || !args.libraryComplete) return;
     const pending = _notYetSaved(_unownedTracks(args.candidates), state.saved);
-    if (pending.length > 0) _startBatch(pending, args, state);
+    if (pending.length > 0) _startBatch(session, pending, args, state);
   };
   return {
     lastBatch: state.lastBatch,

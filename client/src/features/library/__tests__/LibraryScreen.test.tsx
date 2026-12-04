@@ -1,4 +1,5 @@
 import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
+import { TestServices } from '@testing/testServices';
 import { libraryAcquisitionOn } from '@testing/fakes/acquisition/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/acquisition/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -46,22 +47,24 @@ let port: LibraryPort;
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
-    <QueryClientProvider client={client}>
-      <TestAcquisitionProvider>
-        <PlaylistsProvider port={playlistsPort}>
-          <TestPlaybackPorts playback={idlePlayback}>
-            <LibraryProvider
-              acquisition={libraryAcquisitionOn(acquisitionPort)}
-              playlists={libraryPlaylists(playlistsPort)}
-              offline={libraryPinned}
-              port={port}
-            >
-              {children}
-            </LibraryProvider>
-          </TestPlaybackPorts>
-        </PlaylistsProvider>
-      </TestAcquisitionProvider>
-    </QueryClientProvider>
+    <TestServices>
+      <QueryClientProvider client={client}>
+        <TestAcquisitionProvider>
+          <PlaylistsProvider port={playlistsPort}>
+            <TestPlaybackPorts playback={idlePlayback}>
+              <LibraryProvider
+                acquisition={libraryAcquisitionOn(acquisitionPort)}
+                playlists={libraryPlaylists(playlistsPort)}
+                offline={libraryPinned}
+                port={port}
+              >
+                {children}
+              </LibraryProvider>
+            </TestPlaybackPorts>
+          </PlaylistsProvider>
+        </TestAcquisitionProvider>
+      </QueryClientProvider>
+    </TestServices>
   );
 }
 
@@ -76,22 +79,24 @@ afterEach(() => client.clear());
 warmUpFirstRender(async () => {
   const warmUpClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={warmUpClient}>
-      <TestAcquisitionProvider>
-        <PlaylistsProvider port={playlistsPort}>
-          <TestPlaybackPorts playback={idlePlayback}>
-            <LibraryProvider
-              acquisition={libraryAcquisitionOn(acquisitionPort)}
-              playlists={libraryPlaylists(playlistsPort)}
-              offline={libraryPinned}
-              port={createMemoryLibraryPort()}
-            >
-              <LibraryScreen navigator={navigator} />
-            </LibraryProvider>
-          </TestPlaybackPorts>
-        </PlaylistsProvider>
-      </TestAcquisitionProvider>
-    </QueryClientProvider>,
+    <TestServices>
+      <QueryClientProvider client={warmUpClient}>
+        <TestAcquisitionProvider>
+          <PlaylistsProvider port={playlistsPort}>
+            <TestPlaybackPorts playback={idlePlayback}>
+              <LibraryProvider
+                acquisition={libraryAcquisitionOn(acquisitionPort)}
+                playlists={libraryPlaylists(playlistsPort)}
+                offline={libraryPinned}
+                port={createMemoryLibraryPort()}
+              >
+                <LibraryScreen navigator={navigator} />
+              </LibraryProvider>
+            </TestPlaybackPorts>
+          </PlaylistsProvider>
+        </TestAcquisitionProvider>
+      </QueryClientProvider>
+    </TestServices>,
   );
   await waitFor(() => expect(screen.getByTestId('library-empty')).toBeTruthy());
   warmUpClient.clear();
