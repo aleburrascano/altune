@@ -1,9 +1,15 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { stateOf } from '@testing/nodeProps';
-import type { DiscoveryResult } from '@shared/catalog';
+import { asTrackId, type DiscoveryResult, type TrackResponse } from '@shared/catalog';
 import { AlbumDetailBody } from '@features/detail/view/AlbumDetailBody';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
+import {
+  discoveryResultFactory,
+  discoverySearchResponseFactory,
+  listTracksResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import {
   createRecordingPorts,
   createTestQueryClient,
@@ -22,18 +28,80 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const UNOWNED_TRACK_COUNT = 3;
 const LIBRARY_TRACKS = 'GET /v1/tracks';
+const LIBRARY_PAGE_SIZE = 200;
 
-function replyWithLibrary(items: readonly object[]): void {
+type Sources = DiscoveryResult['sources'];
+
+const DEEZER_ALBUM_SOURCES: Sources = [
+  { provider: 'deezer', external_id: 'd1', url: 'https://deezer.example/d1' },
+];
+
+function rumours(sources: Sources): DiscoveryResult {
+  return discoveryResultFactory.build({
+    kind: 'album',
+    title: 'Rumours',
+    subtitle: 'Fleetwood Mac',
+    image_url: null,
+    confidence: 'high',
+    sources,
+    extras: {},
+  });
+}
+
+function sourcedAlbum(): DiscoveryResult {
+  return rumours(DEEZER_ALBUM_SOURCES);
+}
+
+function libraryAlbum(): DiscoveryResult {
+  return rumours([]);
+}
+
+interface DreamsOptions {
+  title?: string;
+  sources?: Sources;
+  extras?: Record<string, unknown>;
+}
+
+function dreams({
+  title = 'Dreams',
+  sources = [{ provider: 'deezer', external_id: 'd-dreams', url: 'https://d/dreams' }],
+  extras = {},
+}: DreamsOptions = {}): DiscoveryResult {
+  return discoveryResultFactory.build({
+    kind: 'track',
+    title,
+    subtitle: 'Fleetwood Mac',
+    image_url: null,
+    confidence: 'high',
+    sources,
+    extras,
+  });
+}
+
+function searchResponseBody() {
+  return discoverySearchResponseFactory.build({
+    query: 'rumours fleetwood mac',
+    query_norm: 'rumours fleetwood mac',
+    results: [sourcedAlbum()],
+  });
+}
+
+function replyWithLibrary(items: TrackResponse[]): void {
   __http.reply(LIBRARY_TRACKS, {
     status: 200,
-    json: { items, total: items.length, limit: 200, offset: 0, has_more: false },
+    json: listTracksResponseFactory.build({
+      items,
+      limit: LIBRARY_PAGE_SIZE,
+      offset: 0,
+      has_more: false,
+    }),
   });
 }
 
 function replyWithLibraryChain(): void {
   replyWithLibrary([
-    {
-      id: 'trk-1',
+    trackResponseFactory.build({
+      id: asTrackId('trk-1'),
       title: 'The Chain',
       artist: 'Fleetwood Mac',
       album: 'Rumours',
@@ -48,7 +116,7 @@ function replyWithLibraryChain(): void {
       album_artist: 'Fleetwood Mac',
       isrc: null,
       audio_ref: null,
-    },
+    }),
   ]);
 }
 
@@ -60,62 +128,16 @@ warmUpFirstRender(async () => {
   await signInTestUser();
   __http.replyAll({ status: 200, json: { items: [], provider_name: 'deezer', status: 'ok' } });
   replyWithLibraryChain();
-  __http.reply('GET /v1/discovery/search', {
-    status: 200,
-    json: {
-      query: 'rumours fleetwood mac',
-      query_norm: 'rumours fleetwood mac',
-      results: [
-        {
-          kind: 'album',
-          title: 'Rumours',
-          subtitle: 'Fleetwood Mac',
-          image_url: null,
-          confidence: 'high',
-          sources: [{ provider: 'deezer', external_id: 'd1', url: 'https://deezer.example/d1' }],
-          extras: {},
-        },
-      ],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 1,
-      offset: 0,
-      has_more: false,
-    },
-  });
+  __http.reply('GET /v1/discovery/search', { status: 200, json: searchResponseBody() });
   __http.reply(ALBUM_TRACKS, {
     status: 200,
-    json: {
-      items: [
-        {
-          kind: 'track',
-          title: 'Dreams',
-          subtitle: 'Fleetwood Mac',
-          image_url: null,
-          confidence: 'high',
-          sources: [{ provider: 'deezer', external_id: 'd-dreams', url: 'https://d/dreams' }],
-          extras: {},
-        },
-      ],
-      provider_name: 'deezer',
-      status: 'ok',
-    },
+    json: { items: [dreams()], provider_name: 'deezer', status: 'ok' },
   });
 
   render(
     <AlbumDetailBody
       chrome={{ title: 'Rumours', artworkUrl: null, onBack: jest.fn() }}
-      result={{
-        kind: 'album',
-        title: 'Rumours',
-        subtitle: 'Fleetwood Mac',
-        image_url: null,
-        confidence: 'high',
-        sources: [],
-        extras: {},
-      }}
+      result={libraryAlbum()}
       detailRoute="/library/detail"
     />,
     { wrapper: playbackWithNavigator(createTestQueryClient({ mutations: true })) },
@@ -131,43 +153,7 @@ describe('a library album\'s "More from this album" section', () => {
 
   const SEARCH = 'GET /v1/discovery/search';
 
-  function libraryAlbum(): DiscoveryResult {
-    return {
-      kind: 'album',
-      title: 'Rumours',
-      subtitle: 'Fleetwood Mac',
-      image_url: null,
-      confidence: 'high',
-      sources: [],
-      extras: {},
-    };
-  }
-
-  const searchResponse = {
-    status: 200,
-    json: {
-      query: 'rumours fleetwood mac',
-      query_norm: 'rumours fleetwood mac',
-      results: [
-        {
-          kind: 'album',
-          title: 'Rumours',
-          subtitle: 'Fleetwood Mac',
-          image_url: null,
-          confidence: 'high',
-          sources: [{ provider: 'deezer', external_id: 'd1', url: 'https://deezer.example/d1' }],
-          extras: {},
-        },
-      ],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 1,
-      offset: 0,
-      has_more: false,
-    },
-  };
+  const searchResponse = { status: 200, json: searchResponseBody() };
 
   function renderBody(ports?: RecordingFeaturePorts) {
     const client = createTestQueryClient({ mutations: true });
@@ -214,21 +200,7 @@ describe('a library album\'s "More from this album" section', () => {
       __http.reply(SEARCH, searchResponse);
       __http.reply(ALBUM_TRACKS, {
         status: 200,
-        json: {
-          items: [
-            {
-              kind: 'track',
-              title: 'Dreams',
-              subtitle: 'Fleetwood Mac',
-              image_url: null,
-              confidence: 'high',
-              sources: [{ provider: 'deezer', external_id: 'd-dreams', url: 'https://d/dreams' }],
-              extras: {},
-            },
-          ],
-          provider_name: 'deezer',
-          status: 'ok',
-        },
+        json: { items: [dreams()], provider_name: 'deezer', status: 'ok' },
       });
     });
 
@@ -314,18 +286,6 @@ describe('a library album\'s "More from this album" section', () => {
 });
 
 describe('the tracklist error', () => {
-  function sourcedAlbum(): DiscoveryResult {
-    return {
-      kind: 'album',
-      title: 'Rumours',
-      subtitle: 'Fleetwood Mac',
-      image_url: null,
-      confidence: 'high',
-      sources: [{ provider: 'deezer', external_id: 'd1', url: 'https://deezer.example/d1' }],
-      extras: {},
-    };
-  }
-
   function renderBody() {
     return render(
       <AlbumDetailBody
@@ -368,41 +328,16 @@ describe('the tracklist error', () => {
 });
 
 describe('AlbumDetailBody: the Save N pill', () => {
-  function sourcedAlbum(): DiscoveryResult {
-    return {
-      kind: 'album',
-      title: 'Rumours',
-      subtitle: 'Fleetwood Mac',
-      image_url: null,
-      confidence: 'high',
-      sources: [{ provider: 'deezer', external_id: 'd1', url: 'https://deezer.example/d1' }],
-      extras: {},
-    };
-  }
-
   const ALBUM_TRACKS_ITEMS = {
     status: 200,
-    json: {
-      items: [
-        {
-          kind: 'track',
-          title: 'Dreams',
-          subtitle: 'Fleetwood Mac',
-          image_url: null,
-          confidence: 'high',
-          sources: [{ provider: 'deezer', external_id: 'd-dreams', url: 'https://d/dreams' }],
-          extras: {},
-        },
-      ],
-      total: 1,
-    },
+    json: { items: [dreams()], total: 1 },
   };
 
   function saveResponse() {
     return {
       status: 201,
-      json: {
-        id: 'server-1',
+      json: trackResponseFactory.build({
+        id: asTrackId('server-1'),
         title: 'Dreams',
         artist: 'Fleetwood Mac',
         album: 'Rumours',
@@ -417,7 +352,7 @@ describe('AlbumDetailBody: the Save N pill', () => {
         album_artist: null,
         isrc: null,
         audio_ref: null,
-      },
+      }),
     };
   }
 
@@ -440,12 +375,13 @@ describe('AlbumDetailBody: the Save N pill', () => {
     __http.reply(ALBUM_TRACKS, {
       status: 200,
       json: {
-        items: Array.from({ length: count }, (_, index) => ({
-          ...ALBUM_TRACKS_ITEMS.json.items[0],
-          title: `Track ${index + 1}`,
-          sources: [{ provider: 'deezer', external_id: `d-${index}`, url: `https://d/${index}` }],
-          extras,
-        })),
+        items: Array.from({ length: count }, (_, index) =>
+          dreams({
+            title: `Track ${index + 1}`,
+            sources: [{ provider: 'deezer', external_id: `d-${index}`, url: `https://d/${index}` }],
+            extras,
+          }),
+        ),
         provider_name: 'deezer',
         status: 'ok',
       },
@@ -527,53 +463,18 @@ describe('AlbumDetailBody: the facts row', () => {
     __http.reply(ALBUM_TRACKS, {
       status: 200,
       json: {
-        items: [
-          {
-            kind: 'track',
-            title: 'Dreams',
-            subtitle: 'Fleetwood Mac',
-            image_url: null,
-            confidence: 'high',
-            sources: [{ provider: 'deezer', external_id: 'd-dreams', url: 'https://d/dreams' }],
-            extras: { duration_seconds: 257 },
-          },
-        ],
+        items: [dreams({ extras: { duration_seconds: 257 } })],
         provider_name: 'deezer',
         status: 'ok',
       },
     });
   });
 
-  function sourcedAlbum(): DiscoveryResult {
-    return {
-      kind: 'album',
-      title: 'Rumours',
-      subtitle: 'Fleetwood Mac',
-      image_url: null,
-      confidence: 'high',
-      sources: [{ provider: 'deezer', external_id: 'd1', url: 'https://deezer.example/d1' }],
-      extras: {},
-    };
-  }
-
   beforeEach(() => {
     __http.replyAll({ status: 200, json: { items: [], total: 0 } });
     __http.reply(ALBUM_TRACKS, {
       status: 200,
-      json: {
-        items: [
-          {
-            kind: 'track',
-            title: 'Dreams',
-            subtitle: 'Fleetwood Mac',
-            image_url: null,
-            confidence: 'high',
-            sources: [{ provider: 'deezer', external_id: 'd-dreams', url: 'https://d/dreams' }],
-            extras: { duration_seconds: 257 },
-          },
-        ],
-        total: 1,
-      },
+      json: { items: [dreams({ extras: { duration_seconds: 257 } })], total: 1 },
     });
   });
 

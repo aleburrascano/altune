@@ -2,6 +2,11 @@ import { QueryClient } from '@tanstack/react-query';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { ListPlaylistsResponse, PlaylistDetailResponse, TrackResponse } from '@shared/catalog';
 import { playlistKeys } from '@shared/query';
+import {
+  playlistDetailResponseFactory,
+  playlistResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import { PLAYLIST_HANDLERS } from '@shared/events';
 import type { JsonObject } from '@shared/files';
 import type { ServerEvent } from '@shared/events';
@@ -15,7 +20,7 @@ const LISTED_COUNT = 9;
 const NUMERIC_ID = 7;
 
 function makeTrack(id: string): TrackResponse {
-  return {
+  return trackResponseFactory.build({
     id: asTrackId(id),
     title: `Track ${id}`,
     artist: 'Artist One',
@@ -31,7 +36,7 @@ function makeTrack(id: string): TrackResponse {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-  };
+  });
 }
 
 function makeTracks(count: number): TrackResponse[] {
@@ -39,26 +44,25 @@ function makeTracks(count: number): TrackResponse[] {
 }
 
 function seedPlaylist(queryClient: QueryClient, tracks: TrackResponse[]): void {
-  queryClient.setQueryData<PlaylistDetailResponse>(playlistKeys.detail(asPlaylistId('p1')), {
-    id: asPlaylistId('p1'),
-    name: 'Everything',
-    track_count: tracks.length,
-    preview_artwork_urls: [],
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z',
-    total_duration_seconds: 0,
-    tracks,
-  });
+  queryClient.setQueryData<PlaylistDetailResponse>(
+    playlistKeys.detail(asPlaylistId('p1')),
+    playlistDetailResponseFactory.build({
+      id: asPlaylistId('p1'),
+      name: 'Everything',
+      created_at: '2024-01-01T00:00:00Z',
+      updated_at: '2024-01-01T00:00:00Z',
+      tracks,
+    }),
+  );
   queryClient.setQueryData<ListPlaylistsResponse>(playlistKeys.list, {
     items: [
-      {
+      playlistResponseFactory.build({
         id: asPlaylistId('p1'),
         name: 'Everything',
         track_count: tracks.length,
-        preview_artwork_urls: [],
         created_at: '2024-01-01T00:00:00Z',
         updated_at: '2024-01-01T00:00:00Z',
-      },
+      }),
     ],
     total: 1,
   });

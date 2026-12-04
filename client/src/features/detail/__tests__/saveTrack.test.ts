@@ -1,5 +1,6 @@
 import type { CreateTrackRequest, AcquisitionStatus, DiscoveryResult } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import {
   optimisticTrack,
   saveIdempotencyKey,
@@ -28,7 +29,7 @@ describe('save cache', () => {
   };
 
   function result(overrides: ResultOverrides = {}): DiscoveryResult {
-    return {
+    return discoveryResultFactory.build({
       kind: 'track',
       title: overrides.title ?? 'Song',
       subtitle: overrides.subtitle === undefined ? 'Artist' : overrides.subtitle,
@@ -36,7 +37,7 @@ describe('save cache', () => {
       confidence: 'high',
       sources: overrides.sources ?? [],
       extras: overrides.extras ?? {},
-    };
+    });
   }
 
   describe('toCreateTrackRequest', () => {
@@ -392,7 +393,7 @@ describe('save control state', () => {
     });
 
     it('returns null for a failed track that only carries an in-flight save placeholder id', () => {
-      const result: DiscoveryResult = {
+      const result: DiscoveryResult = discoveryResultFactory.build({
         kind: 'track',
         title: 'Song',
         subtitle: 'Artist',
@@ -400,7 +401,7 @@ describe('save control state', () => {
         confidence: 'high',
         sources: [],
         extras: {},
-      };
+      });
       const placeholderId = optimisticTrack(
         toCreateTrackRequest(result),
         '2026-01-01T00:00:00Z',

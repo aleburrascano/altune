@@ -2,13 +2,14 @@ import { TestDetailProvider } from '@testing/fakes/detail/TestDetailProvider';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { asTrackId } from '@shared/catalog';
 import type { AlbumDetailState } from '@features/detail/view/useAlbumDetailState';
 import { ownedTrack } from '@features/detail/core/ownedTrack';
 import { AlbumTrackList } from '@features/detail/view/AlbumTrackList';
 
 function track(title: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title,
     subtitle: 'Fleetwood Mac',
@@ -16,7 +17,7 @@ function track(title: string): DiscoveryResult {
     confidence: 'high',
     sources: [{ provider: 'deezer', external_id: `d-${title}`, url: `https://d/${title}` }],
     extras: {},
-  };
+  });
 }
 
 const DREAMS = track('Dreams');

@@ -15,6 +15,7 @@ import type { LibraryPort } from '@features/library/ports/ports';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
+import { playlistDetailResponseFactory } from '@testing/factories';
 
 const playlistsPort = createMemoryPlaylistsPort();
 const navigator: Navigator = {
@@ -32,7 +33,7 @@ interface WrapperProps {
 }
 
 function playlist(id: string, name: string): PlaylistDetailResponse {
-  return {
+  return playlistDetailResponseFactory.build({
     id: asPlaylistId(id),
     name,
     track_count: TRACK_COUNT,
@@ -41,7 +42,7 @@ function playlist(id: string, name: string): PlaylistDetailResponse {
     updated_at: '2024-01-01T00:00:00Z',
     total_duration_seconds: 0,
     tracks: [],
-  };
+  });
 }
 
 function failingOnce(port: LibraryPort): LibraryPort {

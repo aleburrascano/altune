@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { styleOf } from '@testing/nodeProps';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { darkTheme } from '@shared/ui';
 
 import { AlbumRail } from '@features/detail/view/AlbumRail';
@@ -22,7 +23,7 @@ afterEach(() => {
 });
 
 function album(title: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'album',
     title,
     subtitle: null,
@@ -30,7 +31,7 @@ function album(title: string): DiscoveryResult {
     confidence: 'high',
     sources: [{ provider: 'test', external_id: title, url: `https://altune.test/${title}` }],
     extras: { record_type: 'album' },
-  };
+  });
 }
 
 function renderRail(items: DiscoveryResult[] = [album('A1'), album('A2')]) {

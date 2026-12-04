@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { useResultTap } from '@features/discovery/view/useResultTap';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import { discoverEnv, type TestEnv } from '@features/discovery/__tests__/discoverEnv';
 import { readDetailHandoff } from '@shared/navigation';
 import { runSignOutCleanups } from '@shared/session';
@@ -56,20 +57,13 @@ function pushedHandoff(call: number) {
 function responseFixture(
   overrides: Partial<DiscoverySearchResponse> = {},
 ): DiscoverySearchResponse {
-  return {
+  const defaults = discoverySearchResponseFactory.build({
     query: 'Radiohead',
     query_norm: 'radiohead',
     search_id: 'search-1',
     results: [resultFixture({ title: 'first' }), resultFixture({ title: 'second' })],
-    sections: [],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
-    total: 2,
-    offset: 0,
-    has_more: false,
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 beforeEach(async () => {

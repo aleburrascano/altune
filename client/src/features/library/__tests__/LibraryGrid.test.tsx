@@ -6,6 +6,7 @@ import type { ListRefresh } from '@features/library/core/libraryView';
 import { AlbumsGrid, ArtistsGrid } from '@features/library/view/GroupGrids';
 import { PlaylistsGrid } from '@features/library/view/PlaylistsGrid';
 import { setPlatformOS } from '@testing/setPlatformOS';
+import { playlistResponseFactory } from '@testing/factories';
 import { WINDOW_WIDTH, setWindowWidth } from '@features/library/__tests__/setWindowWidth';
 
 function idleRefresh(): ListRefresh {
@@ -131,14 +132,16 @@ const probeArtistList = Array.from({ length: 12 }, (_, i) => ({
   most_recent_added_at: '2026-01-01T00:00:00Z',
 }));
 
-const probePlaylistList = Array.from({ length: 11 }, (_, i) => ({
-  id: probeAsPlaylistId(i === 0 ? 'pl-probe' : `pl-${i}`),
-  name: `Road Trip ${i}`,
-  track_count: 12,
-  preview_artwork_urls: [],
-  created_at: '2026-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z',
-}));
+const probePlaylistList = Array.from({ length: 11 }, (_, i) =>
+  playlistResponseFactory.build({
+    id: probeAsPlaylistId(i === 0 ? 'pl-probe' : `pl-${i}`),
+    name: `Road Trip ${i}`,
+    track_count: 12,
+    preview_artwork_urls: [],
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  }),
+);
 
 function probeAlbums(paging?: ReturnType<typeof probePaging>) {
   const pagingProps = paging ? { paging } : undefined;

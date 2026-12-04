@@ -3,7 +3,12 @@ import { styleOf as flatStyle } from '@testing/nodeProps';
 import { fieldOf, pushedHref, requestWhere } from '@testing/typedDoubles';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 
-import type { DiscoveryResult } from '@shared/catalog';
+import { asTrackId, type DiscoveryResult } from '@shared/catalog';
+import {
+  discoveryResultFactory,
+  listTracksResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import { ArtistDetailBody } from '@features/detail/view/ArtistDetailBody';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { readDetailHandoff } from '@shared/navigation';
@@ -30,7 +35,7 @@ let navigator: RecordingNavigator;
 const SEARCH = 'GET /v1/discovery/search';
 
 function libraryArtist(): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'artist',
     title: 'Boards of Canada',
     subtitle: null,
@@ -38,7 +43,7 @@ function libraryArtist(): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: {},
-  };
+  });
 }
 
 function bodyWrapper(ports: RecordingFeaturePorts = createRecordingPorts()) {
@@ -121,8 +126,8 @@ function collectTestIds(node: unknown, out: string[] = []): string[] {
 }
 
 function libraryTrackRow(index: number, artist: string) {
-  return {
-    id: `lib-track-${index}`,
+  return trackResponseFactory.build({
+    id: asTrackId(`lib-track-${index}`),
     title: `Song ${index}`,
     artist,
     album: 'An Album',
@@ -137,7 +142,7 @@ function libraryTrackRow(index: number, artist: string) {
     album_artist: artist,
     isrc: null,
     audio_ref: null,
-  };
+  });
 }
 
 const TRACK_CAP = 5;
@@ -160,7 +165,12 @@ describe('ArtistDetailBody: section composition, top-tracks cap, explore toggle 
     const rows = Array.from({ length: 7 }, (_, i) => libraryTrackRow(i, 'Boards of Canada'));
     __http.reply(TRACKS, {
       status: 200,
-      json: { items: rows, total: rows.length, limit: 200, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({
+        items: rows,
+        limit: 200,
+        offset: 0,
+        has_more: false,
+      }),
     });
   });
 
@@ -212,7 +222,7 @@ describe('ArtistDetailBody: section composition, top-tracks cap, explore toggle 
     __http.replyAll({ status: 200, json: { items: [], total: 0 } });
     __http.reply(TRACKS, {
       status: 200,
-      json: { items: [], total: 0, limit: 200, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ items: [], limit: 200, offset: 0, has_more: false }),
     });
 
     renderLibraryArtistBody();
@@ -226,7 +236,7 @@ function replyLibraryTracks(count: number) {
   const rows = Array.from({ length: count }, (_, i) => libraryTrackRow(i, 'Boards of Canada'));
   __http.reply(TRACKS, {
     status: 200,
-    json: { items: rows, total: rows.length, limit: 200, offset: 0, has_more: false },
+    json: listTracksResponseFactory.build({ items: rows, limit: 200, offset: 0, has_more: false }),
   });
 }
 
@@ -459,7 +469,13 @@ describe('ArtistDetailBody: incomplete library track lookup', () => {
     const rows = [libraryTrackRow(0, 'Boards of Canada')];
     __http.reply(TRACKS, {
       status: 200,
-      json: { items: rows, total: 1000, limit: 200, offset: 0, has_more: true },
+      json: listTracksResponseFactory.build({
+        items: rows,
+        total: 1000,
+        limit: 200,
+        offset: 0,
+        has_more: true,
+      }),
     });
     renderLibraryArtistBody();
 
@@ -470,7 +486,12 @@ describe('ArtistDetailBody: incomplete library track lookup', () => {
     const rows = [libraryTrackRow(0, 'Boards of Canada')];
     __http.reply(TRACKS, {
       status: 200,
-      json: { items: rows, total: 1, limit: 200, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({
+        items: rows,
+        limit: 200,
+        offset: 0,
+        has_more: false,
+      }),
     });
     renderLibraryArtistBody();
 

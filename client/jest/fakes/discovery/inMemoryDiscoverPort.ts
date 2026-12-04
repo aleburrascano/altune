@@ -4,6 +4,7 @@ import type {
   DiscoverySearchResponse,
   DiscoverySuggestResponse,
 } from '@shared/catalog';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import type { DiscoverPort } from '@features/discovery';
 
 const SUGGESTION_KIND = 'query';
@@ -50,18 +51,14 @@ function searchPage(
 ): DiscoverySearchResponse {
   const offset = params.offset ?? 0;
   const results = windowOf(discovery, { limit: params.limit, offset });
-  return {
+  return discoverySearchResponseFactory.build({
     query: params.q,
     query_norm: params.q.trim().toLowerCase(),
-    results,
-    sections: [],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
+    results: [...results],
     total: discovery.length,
     offset,
     has_more: offset + results.length < discovery.length,
-  };
+  });
 }
 
 function suggestionsFor(

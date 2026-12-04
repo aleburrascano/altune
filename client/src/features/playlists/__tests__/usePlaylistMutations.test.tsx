@@ -34,6 +34,11 @@ import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
 import { signInTestUser } from '@testing/signInTestUser';
+import {
+  playlistDetailResponseFactory,
+  playlistResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import { runSignOutCleanups } from '@shared/session';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
@@ -62,15 +67,15 @@ afterEach(() => {
 });
 
 function makePlaylist(overrides: Partial<PlaylistResponse> = {}): PlaylistResponse {
-  return {
+  const defaults = playlistResponseFactory.build({
     id: asPlaylistId('p1'),
     name: 'Focus',
     track_count: 5,
     preview_artwork_urls: [],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 function makeList(items: PlaylistResponse[]): ListPlaylistsResponse {
@@ -78,26 +83,24 @@ function makeList(items: PlaylistResponse[]): ListPlaylistsResponse {
 }
 
 function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return Object.assign(
-    {
-      id: asTrackId('t1'),
-      title: 'Track One',
-      artist: 'Artist One',
-      album: null,
-      duration_seconds: 180,
-      added_at: '2024-01-01T00:00:00Z',
-      acquisition_status: 'ready',
-      artwork_url: null,
-      failure_reason: null,
-      year: null,
-      genre: null,
-      track_number: null,
-      album_artist: null,
-      isrc: null,
-      audio_ref: null,
-    },
-    overrides,
-  );
+  const defaults = trackResponseFactory.build({
+    id: asTrackId('t1'),
+    title: 'Track One',
+    artist: 'Artist One',
+    album: null,
+    duration_seconds: 180,
+    added_at: '2024-01-01T00:00:00Z',
+    acquisition_status: 'ready',
+    artwork_url: null,
+    failure_reason: null,
+    year: null,
+    genre: null,
+    track_number: null,
+    album_artist: null,
+    isrc: null,
+    audio_ref: null,
+  });
+  return Object.assign(defaults, overrides);
 }
 
 function makeDetail(
@@ -105,17 +108,14 @@ function makeDetail(
   tracks: TrackResponse[],
   overrides: Partial<PlaylistDetailResponse> = {},
 ): PlaylistDetailResponse {
-  return {
+  const defaults = playlistDetailResponseFactory.build({
     id: asPlaylistId(id),
     name: 'Focus',
-    track_count: tracks.length,
-    preview_artwork_urls: [],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    total_duration_seconds: 0,
     tracks,
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 type PlaylistCreateRequest = { method: string; path: string; headers: Record<string, string> };
@@ -1258,14 +1258,14 @@ describe('useRemoveTracksFromPlaylist(): law — the remove patch is the order-p
 
 describe('create', () => {
   function created(id: string, name: string) {
-    return {
-      id,
+    return playlistResponseFactory.build({
+      id: asPlaylistId(id),
       name,
       track_count: 0,
       preview_artwork_urls: [],
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
-    };
+    });
   }
 
   function freshClient() {
@@ -1837,14 +1837,14 @@ describe('after sign-out', () => {
   }
 
   function playlist(id: string, name: string, trackCount = 0): PlaylistResponse {
-    return {
+    return playlistResponseFactory.build({
       id: asPlaylistId(id),
       name,
       track_count: trackCount,
       preview_artwork_urls: [],
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
-    };
+    });
   }
 
   const USER_B_PLAYLISTS = { items: [playlist('b1', 'B Mix', 3)] };
@@ -1999,14 +1999,16 @@ describe('failure_shown surfaces recorded by the playlist mutations', () => {
       .filter((event) => event.type === 'failure_shown')
       .map((event) => event.payload.surface);
   }
-  const okCreated = (id: string, name: string) => ({
-    id,
-    name,
-    track_count: 0,
-    preview_artwork_urls: [],
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z',
-  });
+  function okCreated(id: string, name: string) {
+    return playlistResponseFactory.build({
+      id: asPlaylistId(id),
+      name,
+      track_count: 0,
+      preview_artwork_urls: [],
+      created_at: '2024-01-01T00:00:00Z',
+      updated_at: '2024-01-01T00:00:00Z',
+    });
+  }
 
   it('records playlist.create when creating fails', async () => {
     __http.reply('POST /v1/playlists', { status: 500 });

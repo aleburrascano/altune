@@ -1,4 +1,5 @@
 import { trackIdentityKey, asTrackId, type DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
@@ -41,7 +42,7 @@ function saveDouble(): SaveTrack {
 }
 
 function trackResult(extras: Record<string, unknown> = {}): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title: 'Rollacoasta',
     subtitle: 'Grip',
@@ -49,7 +50,7 @@ function trackResult(extras: Record<string, unknown> = {}): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras,
-  };
+  });
 }
 
 beforeEach(() => {

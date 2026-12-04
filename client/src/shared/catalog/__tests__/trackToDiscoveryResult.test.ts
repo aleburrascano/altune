@@ -1,9 +1,10 @@
 import { trackToDiscoveryResult, asTrackId } from '@shared/catalog';
 import type { FeaturedArtist, TrackResponse } from '@shared/catalog';
 import { parseJson, partialOf } from '@testing/typedDoubles';
+import { trackResponseFactory } from '@testing/factories';
 
 function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return partialOf<TrackResponse>({
+  const defaults = trackResponseFactory.build({
     id: asTrackId('track-1'),
     title: 'Midnight City',
     artist: 'M83',
@@ -19,8 +20,8 @@ function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-    ...overrides,
   });
+  return partialOf<TrackResponse>({ ...defaults, ...overrides });
 }
 
 describe('trackToDiscoveryResult — fixed shape', () => {

@@ -1,4 +1,5 @@
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import {
   albumYear,
   formatRuntime,
@@ -6,7 +7,7 @@ import {
 } from '@features/detail/core/formatters';
 
 function album(extras: Record<string, unknown>): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'album',
     title: 'Album',
     subtitle: 'Artist',
@@ -14,7 +15,7 @@ function album(extras: Record<string, unknown>): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras,
-  };
+  });
 }
 
 describe('formatRuntime', () => {

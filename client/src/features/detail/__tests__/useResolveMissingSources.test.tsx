@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { partialOf } from '@testing/typedDoubles';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 
 import { useResolveMissingSources } from '@features/detail/view/useResolveMissingSources';
 import { createMemoryDetailPort } from '@testing/fakes/detail/inMemoryDetailPort';
@@ -9,7 +10,7 @@ import type { DetailWarning, RecordingDetailPort } from '@testing/fakes/detail/i
 import { createPortWrapper, createTestQueryClient } from '@testing/queryHarness';
 
 function track(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
-  return {
+  const defaults = discoveryResultFactory.build({
     kind: 'track',
     title: 'Karma Police',
     subtitle: 'Radiohead',
@@ -17,8 +18,8 @@ function track(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: {},
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 const source = partialOf<DiscoveryResult['sources'][number]>({

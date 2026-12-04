@@ -1,5 +1,11 @@
 import { render, screen } from '@testing-library/react-native';
-import type { DiscoveryResult } from '@shared/catalog';
+import { asTrackId, type DiscoveryResult } from '@shared/catalog';
+import {
+  discoveryResultFactory,
+  discoverySearchResponseFactory,
+  listTracksResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import { runSignOutCleanups } from '@shared/session';
 
 import { DetailScreen } from '@features/detail/view/DetailScreen';
@@ -22,7 +28,7 @@ const ARTIST_CONTENT = 'GET /v1/discovery/artists/deezer/a1/content';
 const LIBRARY_TRACKS = 'GET /v1/tracks';
 
 function resolved(kind: 'album' | 'artist', title: string, subtitle: string | null, id: string) {
-  return {
+  return discoveryResultFactory.build({
     kind,
     title,
     subtitle,
@@ -30,11 +36,11 @@ function resolved(kind: 'album' | 'artist', title: string, subtitle: string | nu
     confidence: 'high',
     sources: [{ provider: 'deezer', external_id: id, url: `https://d/${id}` }],
     extras: {},
-  };
+  });
 }
 
 function discoveredTrack(title: string, subtitle: string, id: string) {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title,
     subtitle,
@@ -42,12 +48,12 @@ function discoveredTrack(title: string, subtitle: string, id: string) {
     confidence: 'high',
     sources: [{ provider: 'deezer', external_id: id, url: `https://d/${id}` }],
     extras: {},
-  };
+  });
 }
 
 function libraryTrack(id: string, title: string, artist: string, album: string) {
-  return {
-    id,
+  return trackResponseFactory.build({
+    id: asTrackId(id),
     title,
     artist,
     album,
@@ -62,28 +68,21 @@ function libraryTrack(id: string, title: string, artist: string, album: string) 
     album_artist: artist,
     isrc: null,
     audio_ref: null,
-  };
+  });
 }
 
 function replyWithCatalogue(): void {
   __http.replyAll({ status: 200, json: { items: [], total: 0 } });
   __http.reply(SEARCH, {
     status: 200,
-    json: {
+    json: discoverySearchResponseFactory.build({
       query: 'q',
       query_norm: 'q',
       results: [
         resolved('album', 'Rumours', 'Fleetwood Mac', 'd1'),
         resolved('artist', 'Boards of Canada', null, 'a1'),
       ],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 2,
-      offset: 0,
-      has_more: false,
-    },
+    }),
   });
   __http.reply(ALBUM_TRACKS, {
     status: 200,
@@ -106,7 +105,7 @@ function replyWithCatalogue(): void {
   });
   __http.reply(LIBRARY_TRACKS, {
     status: 200,
-    json: {
+    json: listTracksResponseFactory.build({
       items: [
         libraryTrack('trk-chain', 'The Chain', 'Fleetwood Mac', 'Rumours'),
         libraryTrack(
@@ -116,17 +115,16 @@ function replyWithCatalogue(): void {
           'Music Has the Right to Children',
         ),
       ],
-      total: 2,
       limit: 200,
       offset: 0,
       has_more: false,
-    },
+    }),
   });
 }
 
 function libraryResult(kind: 'album' | 'artist'): DiscoveryResult {
   return kind === 'album'
-    ? {
+    ? discoveryResultFactory.build({
         kind: 'album',
         title: 'Rumours',
         subtitle: 'Fleetwood Mac',
@@ -134,8 +132,8 @@ function libraryResult(kind: 'album' | 'artist'): DiscoveryResult {
         confidence: 'high',
         sources: [],
         extras: {},
-      }
-    : {
+      })
+    : discoveryResultFactory.build({
         kind: 'artist',
         title: 'Boards of Canada',
         subtitle: null,
@@ -143,7 +141,7 @@ function libraryResult(kind: 'album' | 'artist'): DiscoveryResult {
         confidence: 'high',
         sources: [],
         extras: {},
-      };
+      });
 }
 
 function renderDetail(result: DiscoveryResult): void {

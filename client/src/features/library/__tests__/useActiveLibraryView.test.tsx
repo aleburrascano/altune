@@ -11,6 +11,7 @@ import {
   type PlaylistResponse,
   type TrackResponse,
 } from '@shared/catalog';
+import { playlistResponseFactory } from '@testing/factories';
 import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
 import type { LibraryPort } from '@features/library/ports/ports';
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
@@ -77,14 +78,14 @@ function artist(key: string): ArtistGroup {
 }
 
 function playlist(id: string, name: string, createdAt: string): PlaylistResponse {
-  return {
+  return playlistResponseFactory.build({
     id: asPlaylistId(id),
     name,
     track_count: 0,
     preview_artwork_urls: [],
     created_at: createdAt,
     updated_at: createdAt,
-  };
+  });
 }
 
 const onlyPlaylist = playlist('p1', 'Only Playlist', '2026-01-01T00:00:00Z');

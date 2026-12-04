@@ -5,7 +5,7 @@ import {
   asPlaylistId,
   asTrackId,
 } from '@shared/catalog';
-import { trackResponseFactory } from '@testing/factories';
+import { playlistDetailResponseFactory, trackResponseFactory } from '@testing/factories';
 
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';
@@ -33,16 +33,13 @@ function track(id: string, status: TrackResponse['acquisition_status'] = 'ready'
 }
 
 function playlist(tracks: TrackResponse[]): PlaylistDetailResponse {
-  return {
+  return playlistDetailResponseFactory.build({
     id: PLAYLIST_ID,
     name: 'Road Trip',
-    track_count: tracks.length,
-    preview_artwork_urls: [],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    total_duration_seconds: 0,
     tracks,
-  };
+  });
 }
 
 beforeEach(() => {

@@ -3,6 +3,8 @@ import { lastRequest } from '@testing/typedDoubles';
 
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { libraryKeys } from '@shared/query';
+import { asTrackId, type TrackResponse } from '@shared/catalog';
+import { listTracksResponseFactory, trackResponseFactory } from '@testing/factories';
 
 import {
   useLibraryTracksForAlbum,
@@ -20,8 +22,8 @@ describe('useLibraryTracks', () => {
   const TRACKS = 'GET /v1/tracks';
 
   function row(i: number, album: string) {
-    return {
-      id: `t${i}`,
+    return trackResponseFactory.build({
+      id: asTrackId(`t${i}`),
       title: `T${i}`,
       artist: 'Artist',
       album,
@@ -36,11 +38,16 @@ describe('useLibraryTracks', () => {
       album_artist: 'Artist',
       isrc: null,
       audio_ref: null,
-    };
+    });
   }
 
-  function page(rows: unknown[], hasMore: boolean) {
-    const body = { items: rows, total: 0, limit: LOOKUP_LIMIT, offset: 0, has_more: hasMore };
+  function page(rows: TrackResponse[], hasMore: boolean) {
+    const body = listTracksResponseFactory.build({
+      items: rows,
+      limit: LOOKUP_LIMIT,
+      offset: 0,
+      has_more: hasMore,
+    });
     return { status: 200, json: body };
   }
 

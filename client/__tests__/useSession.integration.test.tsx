@@ -18,6 +18,7 @@ import {
 } from '@shared/auth';
 import type { DiscoveryResult } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { startAppServerEvents } from '@shared/events';
 import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { detailHref, readDetailHandoff } from '@shared/navigation';
@@ -475,7 +476,7 @@ describe('acquisition and telemetry state across an account switch', () => {
 describe('search state across an identity change', () => {
   const searchState = createSearchStateStore(onSignOut);
 
-  const TAPPED: DiscoveryResult = {
+  const TAPPED: DiscoveryResult = discoveryResultFactory.build({
     kind: 'track',
     title: 'Anti-Hero',
     subtitle: 'Taylor Swift',
@@ -483,7 +484,7 @@ describe('search state across an identity change', () => {
     confidence: 'high',
     sources: [],
     extras: {},
-  };
+  });
 
   let auth: ScriptedAuth;
   let tappedHandoffId = '';

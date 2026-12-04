@@ -1,5 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
 import { partialOf } from '@testing/typedDoubles';
+import {
+  listTracksResponseFactory,
+  playlistDetailResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { ListTracksResponse, TrackResponse, PlaylistDetailResponse } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
@@ -15,7 +20,7 @@ import {
 } from '@shared/events';
 
 function makeTrack(id: string): TrackResponse {
-  return partialOf<TrackResponse>({
+  return trackResponseFactory.build({
     id: asTrackId(id),
     title: id,
     artist: 'A',
@@ -24,14 +29,13 @@ function makeTrack(id: string): TrackResponse {
 }
 
 function makePage(items: TrackResponse[]): ListTracksResponse {
-  return { items, total: items.length, limit: 20, offset: 0, has_more: false };
+  return listTracksResponseFactory.build({ items, limit: 20 });
 }
 
 function makePlaylist(tracks: TrackResponse[]): PlaylistDetailResponse {
-  return partialOf<PlaylistDetailResponse>({
+  return playlistDetailResponseFactory.build({
     id: asPlaylistId('p1'),
     name: 'P',
-    track_count: tracks.length,
     tracks,
   });
 }

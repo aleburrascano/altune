@@ -1,6 +1,15 @@
 import { faker } from '@faker-js/faker';
 import { Factory } from 'fishery';
-import { asTrackId, type TrackResponse } from '@shared/catalog';
+import {
+  asPlaylistId,
+  asTrackId,
+  type DiscoveryResult,
+  type DiscoverySearchResponse,
+  type ListTracksResponse,
+  type PlaylistDetailResponse,
+  type PlaylistResponse,
+  type TrackResponse,
+} from '@shared/catalog';
 import type { usePlayback } from '@features/player';
 
 type PlaybackContextValue = ReturnType<typeof usePlayback>;
@@ -24,6 +33,62 @@ export const trackResponseFactory = Factory.define<TrackResponse>(() => ({
   isrc: faker.string.alphanumeric({ length: 12, casing: 'upper' }),
   audio_ref: null,
 }));
+
+export const listTracksResponseFactory = Factory.define<ListTracksResponse>(({ params }) => ({
+  items: [],
+  total: params.items?.length ?? 0,
+  limit: 200,
+  offset: 0,
+  has_more: false,
+}));
+
+export const playlistResponseFactory = Factory.define<PlaylistResponse>(() => ({
+  id: asPlaylistId(faker.string.uuid()),
+  name: faker.music.album(),
+  track_count: 0,
+  preview_artwork_urls: [],
+  created_at: faker.date.past({ refDate: REFERENCE_DATE }).toISOString(),
+  updated_at: REFERENCE_DATE.toISOString(),
+}));
+
+export const playlistDetailResponseFactory = Factory.define<PlaylistDetailResponse>(
+  ({ params }) => ({
+    ...playlistResponseFactory.build({ track_count: params.tracks?.length ?? 0 }),
+    total_duration_seconds: 0,
+    tracks: [],
+  }),
+);
+
+export const discoveryResultFactory = Factory.define<DiscoveryResult>(() => ({
+  kind: 'track',
+  title: faker.music.songName(),
+  subtitle: faker.person.fullName(),
+  image_url: null,
+  confidence: 'high',
+  sources: [
+    {
+      provider: 'deezer',
+      external_id: faker.string.numeric(8),
+      url: faker.internet.url(),
+    },
+  ],
+  extras: {},
+}));
+
+export const discoverySearchResponseFactory = Factory.define<DiscoverySearchResponse>(
+  ({ params }) => ({
+    query: 'query',
+    query_norm: 'query',
+    results: [],
+    sections: [],
+    providers: [],
+    partial: false,
+    cache: { hit: false, fetched_at: null },
+    total: params.results?.length ?? 0,
+    offset: 0,
+    has_more: false,
+  }),
+);
 
 export function makeIdlePlayback(
   overrides: Partial<PlaybackContextValue> = {},

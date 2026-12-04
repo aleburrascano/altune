@@ -58,7 +58,7 @@ import {
 } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { flushPromises } from '@testing/flushPromises';
 import { trackResponseFactory } from '@testing/factories';
-import { mocksOf, parseJson } from '@testing/typedDoubles';
+import { mocksOf, parseJson, pick } from '@testing/typedDoubles';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 let currentPort: PlaybackPort;
@@ -195,7 +195,7 @@ describe('restoring the saved queue', () => {
     id: string,
     acquisitionStatus: AcquisitionStatus = 'ready',
   ): TrackResponse {
-    return {
+    return trackResponseFactory.build({
       id: asTrackId(id),
       title: `Title ${id}`,
       artist: 'Artist',
@@ -211,7 +211,7 @@ describe('restoring the saved queue', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    };
+    });
   }
 
   function validWire(): Record<string, unknown> {
@@ -366,14 +366,17 @@ describe('restoring the saved queue', () => {
     function savedWithCurrentTrack(): Record<string, unknown> {
       return {
         ...validWire(),
-        current_track: {
-          id: 'y',
-          title: 'Title y',
-          artist: 'Artist',
-          artwork_url: null,
-          duration_seconds: 200,
-          acquisition_status: 'ready',
-        },
+        current_track: pick(
+          trackResponseFactory.build({
+            id: asTrackId('y'),
+            title: 'Title y',
+            artist: 'Artist',
+            artwork_url: null,
+            duration_seconds: 200,
+            acquisition_status: 'ready',
+          }),
+          ['id', 'title', 'artist', 'artwork_url', 'duration_seconds', 'acquisition_status'],
+        ),
       };
     }
 
@@ -494,7 +497,7 @@ describe('a restore whose native load fails', () => {
   });
 
   function trackResponse(id: string): TrackResponse {
-    return {
+    return trackResponseFactory.build({
       id: asTrackId(id),
       title: `Title ${id}`,
       artist: 'Artist',
@@ -510,7 +513,7 @@ describe('a restore whose native load fails', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    };
+    });
   }
 
   const wire = {
@@ -961,7 +964,7 @@ describe('saving the queue state', () => {
 
   describe('useQueueResume — duplicate track ids round-trip to the playing copy', () => {
     function trackResponse(id: string): TrackResponse {
-      return {
+      return trackResponseFactory.build({
         id: asTrackId(id),
         title: id,
         artist: 'Artist',
@@ -977,7 +980,7 @@ describe('saving the queue state', () => {
         album_artist: null,
         isrc: null,
         audio_ref: null,
-      };
+      });
     }
 
     function queueOf(...ids: string[]): PlaybackTrack[] {
@@ -1441,7 +1444,7 @@ describe('resuming through a memory playback port', () => {
   const NOW = '2026-01-01T00:00:00Z';
 
   function libraryRow(id: string): TrackResponse {
-    return {
+    return trackResponseFactory.build({
       id: asTrackId(id),
       title: `Title ${id}`,
       artist: 'Artist',
@@ -1457,7 +1460,7 @@ describe('resuming through a memory playback port', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    };
+    });
   }
 
   function queueState(ids: string[]): QueueToSave {

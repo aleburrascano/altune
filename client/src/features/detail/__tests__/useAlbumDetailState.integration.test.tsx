@@ -1,7 +1,12 @@
 import { testAcquisition } from '@testing/fakes/acquisition/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { parseJson } from '@testing/typedDoubles';
-import type { DiscoveryResult } from '@shared/catalog';
+import { asTrackId, type DiscoveryResult } from '@shared/catalog';
+import {
+  discoveryResultFactory,
+  listTracksResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 
 import { useAlbumDetailState } from '@features/detail/view/useAlbumDetailState';
 import { createTestQueryClient, signInTestUser } from '@testing/queryHarness';
@@ -12,7 +17,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const ALBUM_TRACK_COUNT = 2;
 
-const albumResult: DiscoveryResult = {
+const albumResult: DiscoveryResult = discoveryResultFactory.build({
   kind: 'album',
   title: 'In Rainbows',
   subtitle: 'Radiohead',
@@ -20,10 +25,10 @@ const albumResult: DiscoveryResult = {
   confidence: 'high',
   sources: [{ provider: 'deezer', external_id: 'alb1', url: 'https://deezer/alb1' }],
   extras: {},
-};
+});
 
 function albumTrack(title: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title,
     subtitle: 'Radiohead',
@@ -31,12 +36,12 @@ function albumTrack(title: string): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: {},
-  };
+  });
 }
 
 function savedTrack() {
-  return {
-    id: 'srv-1',
+  return trackResponseFactory.build({
+    id: asTrackId('srv-1'),
     title: 'Nude',
     artist: 'Radiohead',
     album: 'In Rainbows',
@@ -51,7 +56,7 @@ function savedTrack() {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-  };
+  });
 }
 
 async function renderAlbum(tracks: readonly DiscoveryResult[]) {
@@ -87,7 +92,7 @@ beforeEach(async () => {
   await signInTestUser();
   __http.reply('GET /v1/tracks', {
     status: 200,
-    json: { items: [], total: 0, limit: 200, offset: 0, has_more: false },
+    json: listTracksResponseFactory.build({ items: [], limit: 200, offset: 0, has_more: false }),
   });
   __http.reply('POST /v1/tracks', { status: 201, json: savedTrack() });
   __http.reply(EVENT_ROUTES, { status: 202 });

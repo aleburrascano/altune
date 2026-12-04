@@ -8,6 +8,7 @@ import { useRefreshFromFirstPage } from '@features/discovery/view/useSearchRefre
 import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
 import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
@@ -46,19 +47,15 @@ function wrapper({ children }: { children: React.ReactNode }) {
 }
 
 function pageOf(offset: number, searchId: string, titles: string[]): DiscoverySearchResponse {
-  return {
+  return discoverySearchResponseFactory.build({
     query: 'q',
     query_norm: 'q',
     search_id: searchId,
     results: titles.map((title) => resultFixture({ title })),
-    sections: [],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
     total: 9,
     offset,
     has_more: true,
-  };
+  });
 }
 
 const RETRY_WINDOW_MS = 200;

@@ -9,6 +9,7 @@ import { MAX_QUERY_LENGTH, SEARCH_PAGE_SIZE } from '@features/discovery/core/sea
 import { DiscoverBody } from '@features/discovery/view/DiscoverBody';
 import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import type { DiscoverPort } from '@features/discovery/ports/ports';
 import type { DiscoverySearchResponse, SearchHistoryItem } from '@shared/catalog';
@@ -58,18 +59,7 @@ const port: DiscoverPort = {
 };
 
 function searchResponseFixture(query: string): DiscoverySearchResponse {
-  return {
-    query,
-    query_norm: query,
-    results: [],
-    sections: [],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
-    total: 0,
-    offset: 0,
-    has_more: false,
-  };
+  return discoverySearchResponseFactory.build({ query, query_norm: query });
 }
 
 let queryClient: QueryClient;
@@ -249,19 +239,15 @@ describe('useDiscoverLogic keeps the history list when clearing it fails', () =>
 
 describe('useDiscoverLogic recovers from failures', () => {
   function page(offset: number): DiscoverySearchResponse {
-    return {
+    return discoverySearchResponseFactory.build({
       query: 'radiohead',
       query_norm: 'radiohead',
       search_id: 's',
       results: Array.from({ length: SEARCH_PAGE_SIZE }, () => resultFixture()),
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
       total: 100,
       offset,
       has_more: true,
-    };
+    });
   }
 
   function Probe() {
@@ -334,19 +320,14 @@ describe('useDiscoverLogic recovers from failures', () => {
 
 describe('useDiscoverLogic history invalidation', () => {
   function page(offset: number): DiscoverySearchResponse {
-    return {
+    return discoverySearchResponseFactory.build({
       query: 'radiohead',
       query_norm: 'radiohead',
       search_id: 'search-1',
-      results: [],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
       total: 100,
       offset,
       has_more: true,
-    };
+    });
   }
 
   beforeEach(() => {
@@ -389,19 +370,13 @@ describe('useDiscoverLogic history tap', () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     searchState.set('', '');
-    portSearch.mockReset().mockResolvedValue({
-      query: 'ab',
-      query_norm: 'ab',
-      search_id: 's1',
-      results: [],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 0,
-      offset: 0,
-      has_more: false,
-    });
+    portSearch.mockReset().mockResolvedValue(
+      discoverySearchResponseFactory.build({
+        query: 'ab',
+        query_norm: 'ab',
+        search_id: 's1',
+      }),
+    );
     portSuggest.mockReset().mockResolvedValue({ suggestions: [] });
     portHistory.mockReset().mockResolvedValue({ items: [] });
   });
@@ -439,19 +414,15 @@ describe('useDiscoverLogic history tap', () => {
 
 describe('useDiscoverLogic refresh failure', () => {
   function page(offset: number, title = 'old'): DiscoverySearchResponse {
-    return {
+    return discoverySearchResponseFactory.build({
       query: 'radiohead',
       query_norm: 'radiohead',
       search_id: 's',
       results: Array.from({ length: SEARCH_PAGE_SIZE }, () => resultFixture({ title })),
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
       total: 100,
       offset,
       has_more: true,
-    };
+    });
   }
 
   async function loadTwoPages() {
@@ -537,19 +508,11 @@ describe('useDiscoverLogic refresh failure', () => {
 
 describe('a direct account switch with Discover still mounted', () => {
   function page() {
-    return {
+    return discoverySearchResponseFactory.build({
       query: 'radiohead',
       query_norm: 'radiohead',
       search_id: 's1',
-      results: [],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 0,
-      offset: 0,
-      has_more: false,
-    };
+    });
   }
 
   beforeEach(() => {
@@ -616,19 +579,12 @@ describe('a direct account switch with Discover still mounted', () => {
 const DEBOUNCE_SETTLED_MS = 400;
 
 function submitPage(query: string): DiscoverySearchResponse {
-  return {
+  return discoverySearchResponseFactory.build({
     query,
     query_norm: query,
     search_id: `search-${query}`,
     results: [resultFixture({ title: query })],
-    sections: [],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
-    total: 1,
-    offset: 0,
-    has_more: false,
-  };
+  });
 }
 
 async function settle(ms: number = DEBOUNCE_SETTLED_MS) {

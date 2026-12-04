@@ -6,6 +6,7 @@ import { track } from '@features/library/__tests__/trackMutationFixtures';
 import { httpLibraryPort } from '@features/library/adapters/http/libraryHttp';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
+import { listTracksResponseFactory } from '@testing/factories';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
@@ -28,13 +29,13 @@ function wirePage(tracks: readonly TrackResponse[], query: URLSearchParams): Lis
   const limit = Number(query.get('limit'));
   const offset = Number(query.get('offset'));
   const items = tracks.slice(offset, offset + limit);
-  return {
+  return listTracksResponseFactory.build({
     items,
     total: tracks.length,
     limit,
     offset,
     has_more: offset + items.length < tracks.length,
-  };
+  });
 }
 
 function serveLibraryOverHttp(seeded: readonly TrackResponse[]): LibraryPort {

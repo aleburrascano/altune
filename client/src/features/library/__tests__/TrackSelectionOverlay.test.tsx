@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { useEffect, type ReactElement } from 'react';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { TrackResponse } from '@shared/catalog';
-import { trackResponseFactory } from '@testing/factories';
+import { playlistResponseFactory, trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import {
   useTrackSelection,
@@ -138,14 +138,14 @@ describe('track selection reconciles against the live track list (#791)', () => 
       status: 200,
       json: {
         items: [
-          {
+          playlistResponseFactory.build({
             id: asPlaylistId('p1'),
             name: 'Focus',
             track_count: 0,
             preview_artwork_urls: [],
             created_at: '2024-01-01T00:00:00Z',
             updated_at: '2024-01-01T00:00:00Z',
-          },
+          }),
         ],
         total: 1,
       },

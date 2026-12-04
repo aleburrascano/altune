@@ -24,6 +24,7 @@ import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { flushPromises } from '@testing/flushPromises';
+import { listTracksResponseFactory, trackResponseFactory } from '@testing/factories';
 
 const { __http } = require('@testing/doubles/fetch.js');
 const __crypto = cryptoDouble;
@@ -36,7 +37,7 @@ beforeEach(() => {
 });
 
 function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return partialOf<TrackResponse>({
+  const defaults = trackResponseFactory.build({
     id: asTrackId('t1'),
     title: 'Kid A',
     artist: 'Radiohead',
@@ -52,8 +53,8 @@ function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-    ...overrides,
   });
+  return partialOf<TrackResponse>({ ...defaults, ...overrides });
 }
 
 function baseCreateBody(): CreateTrackRequest {
@@ -75,7 +76,7 @@ describe('getTracks', () => {
   it('sends q and sort together when the search box and a sort chip are both set', async () => {
     __http.reply('GET /v1/tracks', {
       status: 200,
-      json: { items: [], total: 0, limit: 20, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 20 }),
     });
 
     await getTracks({ limit: 20, offset: 0, q: 'kid a', sort: 'az' });
@@ -90,7 +91,7 @@ describe('getTracks', () => {
   it('sends only limit and offset when rehydrating a queue with neither q nor sort set', async () => {
     __http.reply('GET /v1/tracks', {
       status: 200,
-      json: { items: [], total: 0, limit: 50, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 50 }),
     });
 
     await getTracks({ limit: 50, offset: 0 });
@@ -105,7 +106,7 @@ describe('getTracks', () => {
   it('sends q alone for a title lookup with no sort chip active', async () => {
     __http.reply('GET /v1/tracks', {
       status: 200,
-      json: { items: [], total: 0, limit: 200, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 200 }),
     });
 
     await getTracks({ limit: 200, offset: 0, q: 'Kid A' });
@@ -118,7 +119,7 @@ describe('getTracks', () => {
   it('omits q when it is the empty string, rather than sending an empty search term', async () => {
     __http.reply('GET /v1/tracks', {
       status: 200,
-      json: { items: [], total: 0, limit: 20, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 20 }),
     });
 
     await getTracks({ limit: 20, offset: 0, q: '' });
@@ -130,7 +131,7 @@ describe('getTracks', () => {
   it('stringifies a zero limit and offset rather than omitting them', async () => {
     __http.reply('GET /v1/tracks', {
       status: 200,
-      json: { items: [], total: 0, limit: 0, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 0 }),
     });
 
     await getTracks({ limit: 0, offset: 0 });
@@ -311,7 +312,7 @@ describe('listTracksFeaturing', () => {
   it('sends mbid alone when only mbid is known', async () => {
     __http.reply('GET /v1/tracks/featuring', {
       status: 200,
-      json: { items: [], total: 0, limit: 0, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 0 }),
     });
 
     await listTracksFeaturing({ name: '', mbid: 'mbid-1', deezer_id: null });
@@ -325,7 +326,7 @@ describe('listTracksFeaturing', () => {
   it('sends deezer_id 0 because 0 is a valid id and the guard checks != null, not truthiness', async () => {
     __http.reply('GET /v1/tracks/featuring', {
       status: 200,
-      json: { items: [], total: 0, limit: 0, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 0 }),
     });
 
     await listTracksFeaturing({ name: '', mbid: null, deezer_id: 0 });
@@ -337,7 +338,7 @@ describe('listTracksFeaturing', () => {
   it('sends name alone when neither identifier is known', async () => {
     __http.reply('GET /v1/tracks/featuring', {
       status: 200,
-      json: { items: [], total: 0, limit: 0, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 0 }),
     });
 
     await listTracksFeaturing({ name: 'Thom Yorke', mbid: null, deezer_id: null });
@@ -351,7 +352,7 @@ describe('listTracksFeaturing', () => {
   it('omits name when it is the empty string, distinct from a real deezer_id of 0', async () => {
     __http.reply('GET /v1/tracks/featuring', {
       status: 200,
-      json: { items: [], total: 0, limit: 0, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 0 }),
     });
 
     await listTracksFeaturing({ name: '', mbid: null, deezer_id: null });
@@ -362,7 +363,7 @@ describe('listTracksFeaturing', () => {
   it('sends all three identity params together when all are known', async () => {
     __http.reply('GET /v1/tracks/featuring', {
       status: 200,
-      json: { items: [], total: 0, limit: 0, offset: 0, has_more: false },
+      json: listTracksResponseFactory.build({ limit: 0 }),
     });
 
     await listTracksFeaturing({ name: 'Thom Yorke', mbid: 'mbid-1', deezer_id: 42 });
@@ -449,13 +450,13 @@ describe('getAllTracks', () => {
   function page(items: { id: string }[], offset: number, total: number, hasMore: boolean) {
     return {
       status: 200,
-      json: {
+      json: listTracksResponseFactory.build({
         items: items.map((it) => trackResponse({ id: asTrackId(it.id) })),
         total,
         limit: 2000,
         offset,
         has_more: hasMore,
-      },
+      }),
     };
   }
 
@@ -523,8 +524,8 @@ describe('getAllTracks', () => {
 
 describe('wire parsing', () => {
   function fullTrack(): Record<string, unknown> {
-    return {
-      id: 't1',
+    return trackResponseFactory.build({
+      id: asTrackId('t1'),
       title: 'Kid A',
       artist: 'Radiohead',
       album: null,
@@ -539,7 +540,7 @@ describe('wire parsing', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-    };
+    });
   }
 
   describe('parseTrackResponse', () => {
@@ -631,7 +632,7 @@ describe('wire parsing', () => {
     it('parses a page and maps each item through the track parser', async () => {
       __http.reply('GET /v1/tracks', {
         status: 200,
-        json: { items: [fullTrack()], total: 1, limit: 20, offset: 0, has_more: false },
+        json: { ...listTracksResponseFactory.build({ limit: 20 }), items: [fullTrack()], total: 1 },
       });
 
       const page = await getTracks({ limit: 20, offset: 0 });
@@ -643,7 +644,7 @@ describe('wire parsing', () => {
     it('rejects a body whose items field is not an array', async () => {
       __http.reply('GET /v1/tracks', {
         status: 200,
-        json: { items: 'nope', total: 0, limit: 0, offset: 0, has_more: false },
+        json: { ...listTracksResponseFactory.build({ limit: 0 }), items: 'nope' },
       });
 
       await expect(getTracks({ limit: 20, offset: 0 })).rejects.toThrow(ContractError);
@@ -682,7 +683,7 @@ describe('getAllTracks truncation and cancellation', () => {
   function fullPage(offset: number) {
     return {
       status: 200,
-      json: {
+      json: listTracksResponseFactory.build({
         items: Array.from({ length: 2000 }, (_, i) =>
           trackResponse({ id: asTrackId(`t${offset + i}`) }),
         ),
@@ -690,7 +691,7 @@ describe('getAllTracks truncation and cancellation', () => {
         limit: 2000,
         offset,
         has_more: true,
-      },
+      }),
     };
   }
 
@@ -707,13 +708,10 @@ describe('getAllTracks truncation and cancellation', () => {
   it('reports truncated: false when the library fits under the cap', async () => {
     __http.reply('GET /v1/tracks', {
       status: 200,
-      json: {
+      json: listTracksResponseFactory.build({
         items: [trackResponse({ id: asTrackId('a') })],
-        total: 1,
         limit: 2000,
-        offset: 0,
-        has_more: false,
-      },
+      }),
     });
 
     await expect(getAllTracks({})).resolves.toMatchObject({ truncated: false });
@@ -752,13 +750,10 @@ describe('getAllTracks truncation and cancellation', () => {
       const controller = polyfillController();
       __http.reply('GET /v1/tracks', {
         status: 200,
-        json: {
+        json: listTracksResponseFactory.build({
           items: [trackResponse({ id: asTrackId('a') }), trackResponse({ id: asTrackId('b') })],
-          total: 2,
           limit: 2000,
-          offset: 0,
-          has_more: false,
-        },
+        }),
       });
 
       const all = await getAllTracks({ signal: controller.signal });

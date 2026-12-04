@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { DiscographySections } from '@features/detail/view/DiscographySections';
 
 import { propOf, styleOf } from '@testing/nodeProps';
@@ -16,7 +17,7 @@ beforeEach(() => {
 });
 
 function album(extras: Record<string, unknown>): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'album',
     title: 'Zero Tracks',
     subtitle: null,
@@ -24,11 +25,11 @@ function album(extras: Record<string, unknown>): DiscoveryResult {
     confidence: 'high',
     sources: [{ provider: 'test', external_id: 'ext-1', url: 'https://altune.test/a1' }],
     extras,
-  };
+  });
 }
 
 function savedAlbum(title: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'album',
     title,
     subtitle: 'Prolific Artist',
@@ -36,7 +37,7 @@ function savedAlbum(title: string): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: { record_type: 'album', track_count: 3 },
-  };
+  });
 }
 
 describe('DiscographySections(): a track_count of 0 is announced exactly as it is shown', () => {
@@ -69,7 +70,7 @@ describe('DiscographySections(): "See all" on a discography longer than the rail
 });
 
 function release(title: string, recordType: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'album',
     title,
     subtitle: null,
@@ -77,7 +78,7 @@ function release(title: string, recordType: string): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: { record_type: recordType, track_count: 1 },
-  };
+  });
 }
 
 function releases(count: number, recordType: string, prefix: string): DiscoveryResult[] {

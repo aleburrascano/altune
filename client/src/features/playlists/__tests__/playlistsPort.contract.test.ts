@@ -4,6 +4,7 @@ import { installFetch, parseJson } from '@testing/typedDoubles';
 import type { PlaylistResponse } from '@shared/catalog';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { signInTestUser } from '@testing/signInTestUser';
+import { playlistResponseFactory, trackResponseFactory } from '@testing/factories';
 import { ApiError } from '@shared/failure';
 
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
@@ -26,8 +27,8 @@ function bodyOf(init: RequestInit | undefined): Record<string, unknown> {
 }
 
 function wireTrack(id: string): Record<string, unknown> {
-  return {
-    id,
+  return trackResponseFactory.build({
+    id: asTrackId(id),
     title: id,
     artist: 'Artist',
     album: null,
@@ -41,7 +42,7 @@ function wireTrack(id: string): Record<string, unknown> {
     isrc: null,
     acquisition_status: 'ready',
     failure_reason: null,
-  };
+  });
 }
 
 function serveFakeServer(): PlaylistsPort {
@@ -73,14 +74,14 @@ function serveFakeServer(): PlaylistsPort {
     } else if (path === PLAYLISTS_PATH && method === 'POST') {
       const id = `p${nextId++}`;
       const now = '2026-01-01T00:00:00Z';
-      const summary: PlaylistResponse = {
+      const summary: PlaylistResponse = playlistResponseFactory.build({
         id: asPlaylistId(id),
         name: String(bodyOf(init).name),
         track_count: 0,
         preview_artwork_urls: [],
         created_at: now,
         updated_at: now,
-      };
+      });
       rows.set(id, { summary, trackIds: [] });
       reply('POST', path, { json: summary });
     } else if (one !== undefined && method === 'GET') {

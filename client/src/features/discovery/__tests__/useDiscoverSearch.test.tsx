@@ -16,6 +16,7 @@ import { useDiscoverSearch } from '@features/discovery/view/useDiscoverSearch';
 import { TestDiscovery, memorySearchState } from '@features/discovery/__tests__/fakes';
 import { httpDiscoverPort } from '@features/discovery/adapters/http/discoveryHttp';
 import { resultFixture } from '@features/discovery/__tests__/fixtures';
+import { discoverySearchResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
@@ -78,23 +79,20 @@ function wrapper({ children }: { children: React.ReactNode }) {
 }
 
 function endlessPage(offset: number): DiscoverySearchResponse {
-  return {
+  return discoverySearchResponseFactory.build({
     query: 'radiohead',
     query_norm: 'radiohead',
     search_id: 'search-1',
     results: Array.from({ length: SEARCH_PAGE_SIZE }, (_, index) =>
       resultFixture({ title: `result-${offset + index}` }),
     ),
-    sections: [],
     providers: [
       { provider: 'spotify', status: 'ok', result_count: SEARCH_PAGE_SIZE, latency_ms: 80 },
     ],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
     total: 10_000,
     offset,
     has_more: true,
-  };
+  });
 }
 
 type SearchHook = ReturnType<typeof useDiscoverSearch>;
@@ -183,23 +181,20 @@ describe('useDiscoverSearch merges its pages once and retains a bounded number o
 
 describe('useDiscoverSearch refresh', () => {
   function page(offset: number): DiscoverySearchResponse {
-    return {
+    return discoverySearchResponseFactory.build({
       query: 'radiohead',
       query_norm: 'radiohead',
       search_id: 'search-1',
       results: Array.from({ length: SEARCH_PAGE_SIZE }, (_, index) =>
         resultFixture({ title: `result-${offset + index}` }),
       ),
-      sections: [],
       providers: [
         { provider: 'spotify', status: 'ok', result_count: SEARCH_PAGE_SIZE, latency_ms: 80 },
       ],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
       total: 10_000,
       offset,
       has_more: true,
-    };
+    });
   }
 
   beforeEach(() => {
@@ -243,19 +238,15 @@ describe('useDiscoverSearch refresh', () => {
 
 describe('held-slate paging', () => {
   function page(offset: number, searchId: string): DiscoverySearchResponse {
-    return {
+    return discoverySearchResponseFactory.build({
       query: 'q',
       query_norm: 'q',
       search_id: searchId,
       results: Array.from({ length: SEARCH_PAGE_SIZE }, () => resultFixture()),
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
       total: 100,
       offset,
       has_more: true,
-    };
+    });
   }
 
   beforeEach(() => {
@@ -328,19 +319,15 @@ describe('held slate belongs to its query', () => {
 
 describe('next page failure', () => {
   function page(offset: number): DiscoverySearchResponse {
-    return {
+    return discoverySearchResponseFactory.build({
       query: 'q',
       query_norm: 'q',
       search_id: 's',
       results: Array.from({ length: SEARCH_PAGE_SIZE }, () => resultFixture()),
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
       total: 100,
       offset,
       has_more: true,
-    };
+    });
   }
 
   beforeEach(() => {
@@ -442,19 +429,12 @@ describe('a search backend that never answers reaches the error state quickly', 
 
 describe('useDiscoverSearch history saving', () => {
   function singlePage(): DiscoverySearchResponse {
-    return {
+    return discoverySearchResponseFactory.build({
       query: 'radiohead',
       query_norm: 'radiohead',
       search_id: 'search-1',
       results: [resultFixture()],
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: 1,
-      offset: 0,
-      has_more: false,
-    };
+    });
   }
 
   beforeEach(() => {

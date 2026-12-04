@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react-native';
 import { fakeOf, pushedHref } from '@testing/typedDoubles';
 import type { ImperativeRouter } from 'expo-router';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { readDetailHandoff } from '@shared/navigation';
 import { runSignOutCleanups } from '@shared/session';
 
@@ -13,7 +14,7 @@ import {
 } from '@features/detail/__tests__/recordingNavigator';
 
 function track(title: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title,
     subtitle: 'Artist',
@@ -21,7 +22,7 @@ function track(title: string): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: {},
-  };
+  });
 }
 
 beforeEach(() => {

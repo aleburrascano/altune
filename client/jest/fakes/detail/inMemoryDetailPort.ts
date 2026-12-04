@@ -2,11 +2,14 @@ import type {
   DiscoveryResult,
   DiscoverySearchResponse,
   CreateTrackRequest,
-  ListTracksResponse,
   TrackResponse,
 } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
-import { partialOf } from '../../typedDoubles';
+import {
+  discoverySearchResponseFactory,
+  listTracksResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import type { DetailPort } from '@features/detail';
 
 type ArtistContentResponse = Awaited<ReturnType<DetailPort['getArtistContent']>>;
@@ -87,7 +90,7 @@ function emptyDeezer(): DeezerEnrichmentResponse {
 }
 
 function trackFrom(body: CreateTrackRequest, id: string): TrackResponse {
-  return partialOf<TrackResponse>({
+  return trackResponseFactory.build({
     id: asTrackId(id),
     title: body.title,
     artist: body.artist,
@@ -95,6 +98,7 @@ function trackFrom(body: CreateTrackRequest, id: string): TrackResponse {
     duration_seconds: body.duration_seconds,
     added_at: '2024-01-01T00:00:00Z',
     acquisition_status: 'pending',
+    failure_reason: null,
     artwork_url: body.artwork_url,
     year: body.year,
     genre: body.genre,
@@ -107,14 +111,13 @@ function trackFrom(body: CreateTrackRequest, id: string): TrackResponse {
 
 function trackPage(items: readonly TrackResponse[], limit: number, offset: number) {
   const served = windowOf(items, { limit, offset });
-  const response: ListTracksResponse = {
-    items: served,
+  return listTracksResponseFactory.build({
+    items: [...served],
     total: items.length,
     limit,
     offset,
     has_more: offset + served.length < items.length,
-  };
-  return response;
+  });
 }
 
 function discoveryPage(
@@ -123,18 +126,14 @@ function discoveryPage(
 ): DiscoverySearchResponse {
   const offset = params.offset ?? 0;
   const results = windowOf(discovery, { limit: params.limit, offset });
-  return {
+  return discoverySearchResponseFactory.build({
     query: params.q,
     query_norm: params.q.trim().toLowerCase(),
-    results,
-    sections: [],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
+    results: [...results],
     total: discovery.length,
     offset,
     has_more: offset + results.length < discovery.length,
-  };
+  });
 }
 
 export type DetailWarning = [message: string, detail: Record<string, unknown>];

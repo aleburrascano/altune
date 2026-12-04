@@ -1,11 +1,12 @@
 import { detailHref, readDetailHandoff } from '@shared/navigation';
 import { runSignOutCleanups } from '@shared/session';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 
 const SHORT_PREFIX_DASH_COUNT = /^[a-z0-9]{1,8}-\d+$/;
 
 function makeResult(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title: 'Track A',
     subtitle: 'Artist A',
@@ -14,7 +15,7 @@ function makeResult(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
     sources: [],
     extras: {},
     ...overrides,
-  };
+  });
 }
 
 beforeEach(() => {

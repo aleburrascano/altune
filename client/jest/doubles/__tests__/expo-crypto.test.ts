@@ -1,8 +1,5 @@
 import * as Crypto from 'expo-crypto';
-
-const {
-  __crypto,
-}: { __crypto: { nextUuid(id: string): void; reset(): void } } = require('expo-crypto');
+import { __crypto } from '@testing/doubles/expo-crypto.js';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

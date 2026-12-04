@@ -5,7 +5,11 @@ type Json = Record<string, unknown>;
 
 const SPEC_PATH = path.join(__dirname, '..', '..', 'services', 'go-api', 'openapi.json');
 
-const spec: Json = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
+const spec: unknown = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
+
+function isJson(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 function member(value: unknown, key: string, where: string): unknown {
   if (typeof value !== 'object' || value === null || !(key in value)) {
@@ -35,9 +39,13 @@ export function queryParameterSchema(route: string, name: string): Json {
     `parameters of GET ${route}`,
   );
   if (!Array.isArray(parameters)) throw new Error(`openapi.json parameters of GET ${route}`);
-  const found = parameters.find((parameter) => parameter.in === 'query' && parameter.name === name);
-  if (!found) throw new Error(`openapi.json has no query parameter ${name} on GET ${route}`);
-  return found.schema;
+  const found: unknown = parameters.find(
+    (parameter: unknown) =>
+      isJson(parameter) && parameter['in'] === 'query' && parameter['name'] === name,
+  );
+  const schema = member(found, 'schema', `schema of query parameter ${name} on GET ${route}`);
+  if (!isJson(schema)) throw new Error(`openapi.json schema of ${name} is not an object`);
+  return schema;
 }
 
 export function schemaPropertyTypes(name: string): Record<string, string[]> {
@@ -50,5 +58,10 @@ export function schemaPropertyTypes(name: string): Record<string, string[]> {
   if (typeof properties !== 'object' || properties === null) {
     throw new Error(`openapi.json ${name}.properties is not an object`);
   }
-  return Object.fromEntries(Object.entries(properties).map(([key, prop]) => [key, [prop.type]]));
+  return Object.fromEntries(
+    Object.entries(properties).map(([key, prop]): [string, string[]] => [
+      key,
+      [String(isJson(prop) ? prop['type'] : undefined)],
+    ]),
+  );
 }

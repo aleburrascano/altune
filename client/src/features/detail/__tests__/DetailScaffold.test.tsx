@@ -6,10 +6,13 @@ import { DetailBodyLayout } from '@features/detail/view/DetailBodyLayout';
 import { DetailScaffold } from '@features/detail/view/DetailScaffold';
 import { DiscographySections } from '@features/detail/view/DiscographySections';
 import { propOf } from '@testing/nodeProps';
+import { discoveryResultFactory } from '@testing/factories';
 import { fieldOf } from '@testing/typedDoubles';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@testing/setWindowWidth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+
+const ALBUM_COUNT = 3;
 
 beforeEach(() => {
   recordLogs();
@@ -286,15 +289,17 @@ describe('DetailScaffold', () => {
       renderScaffold({
         children: (
           <DiscographySections
-            albums={[1, 2, 3].map((n) => ({
-              kind: 'album' as const,
-              title: `A${n}`,
-              subtitle: null,
-              image_url: null,
-              confidence: 'high' as const,
-              sources: [],
-              extras: { record_type: 'album', track_count: 1 },
-            }))}
+            albums={Array.from({ length: ALBUM_COUNT }, (_unused, i) =>
+              discoveryResultFactory.build({
+                kind: 'album',
+                title: `A${i + 1}`,
+                subtitle: null,
+                image_url: null,
+                confidence: 'high',
+                sources: [],
+                extras: { record_type: 'album', track_count: 1 },
+              }),
+            )}
             onAlbumPress={jest.fn()}
           />
         ),

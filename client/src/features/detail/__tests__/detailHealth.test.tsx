@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import {
   driveAppState,
   type AppStateDriver,
@@ -33,7 +34,7 @@ let appState: AppStateDriver;
 const ALBUM_TRACKS_PATH = 'GET /v1/discovery/albums/spotify/album-1/tracks';
 
 function albumResult(): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'album',
     title: 'OK Computer',
     subtitle: 'Radiohead',
@@ -41,7 +42,7 @@ function albumResult(): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: {},
-  };
+  });
 }
 
 function emptyTallyPayload(): Record<string, number> {

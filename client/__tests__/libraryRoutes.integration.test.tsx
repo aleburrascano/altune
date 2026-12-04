@@ -2,7 +2,8 @@ import { Text } from 'react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { FeaturingRoute, LibraryRoute, PlaylistRoute } from '@/mobile';
-import { trackResponseFactory } from '@testing/factories';
+import { listTracksResponseFactory, trackResponseFactory } from '@testing/factories';
+import type { TrackResponse } from '@shared/catalog';
 import { recordedRequests } from '@testing/typedDoubles';
 import {
   createPlaybackWrapper,
@@ -14,10 +15,15 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const PAGE_LIMIT = 100;
 
-function page(items: unknown[]) {
+function page(items: TrackResponse[]) {
   return {
     status: 200,
-    json: { items, total: items.length, limit: PAGE_LIMIT, offset: 0, has_more: false },
+    json: listTracksResponseFactory.build({
+      items,
+      limit: PAGE_LIMIT,
+      offset: 0,
+      has_more: false,
+    }),
   };
 }
 

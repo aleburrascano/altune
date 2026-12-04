@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { readDetailHandoff } from '@shared/navigation';
 
 import { useLateralNav } from '@features/detail/view/useDetailNavigation';
@@ -22,7 +23,7 @@ beforeEach(() => {
 });
 
 function artist(title: string): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'artist',
     title,
     subtitle: null,
@@ -30,7 +31,7 @@ function artist(title: string): DiscoveryResult {
     confidence: 'high',
     sources: [{ provider: 'deezer', external_id: title, url: `https://deezer/${title}` }],
     extras: {},
-  };
+  });
 }
 
 type Search = { q: string; kinds: readonly string[] | undefined; limit: number | undefined };

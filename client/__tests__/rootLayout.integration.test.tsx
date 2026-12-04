@@ -17,8 +17,8 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 import { installAuthClient } from '@shared/auth';
 import { useKeyboardShortcuts, useWideWebLayout } from '@shared/ui';
 import { authClientOver } from '@testing/fakeAuthClient';
-import { makeIdlePlayback } from '@testing/factories';
-import { asTrackId } from '@shared/catalog';
+import { makeIdlePlayback, playlistResponseFactory } from '@testing/factories';
+import { asPlaylistId, asTrackId } from '@shared/catalog';
 import { fieldOf, partialOf, setGlobal } from '@testing/typedDoubles';
 import { setWindowWidth } from '@testing/setWindowWidth';
 
@@ -178,14 +178,14 @@ function selected(testID: string): boolean {
   return fieldOf(screen.getByTestId(testID).props.accessibilityState, 'selected') === true;
 }
 
-const LATE_NIGHT = {
-  id: 'p7',
+const LATE_NIGHT = playlistResponseFactory.build({
+  id: asPlaylistId('p7'),
   name: 'Late Night',
   track_count: 3,
   preview_artwork_urls: [],
   created_at: '2024-01-01T00:00:00Z',
   updated_at: '2024-01-01T00:00:00Z',
-};
+});
 
 describe('app chrome: the sidebar highlights the active route and navigates on press', () => {
   it('highlights Library in the sidebar on a playlist opened under Library', async () => {

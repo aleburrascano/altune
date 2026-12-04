@@ -1,5 +1,11 @@
 import { trackIdentityKey, asPlaylistId, asTrackId } from '@shared/catalog';
-import { parseJson, partialOf, recordedRequests } from '@testing/typedDoubles';
+import { parseJson, partialOf, pick, recordedRequests } from '@testing/typedDoubles';
+import {
+  listTracksResponseFactory,
+  playlistDetailResponseFactory,
+  playlistResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import {
   testAcquisition,
   testAcquisitionEffects,
@@ -48,7 +54,7 @@ function serverEvent(type: string, data: JsonObject = {}): ServerEvent {
 }
 
 function trackFixture(overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return partialOf<TrackResponse>({
+  const defaults = trackResponseFactory.build({
     id: asTrackId('t1'),
     title: 'Original Title',
     artist: 'Original Artist',
@@ -64,8 +70,24 @@ function trackFixture(overrides: Partial<TrackResponse> = {}): TrackResponse {
     album_artist: null,
     isrc: null,
     audio_ref: null,
-    ...overrides,
   });
+  return partialOf<TrackResponse>({ ...defaults, ...overrides });
+}
+
+const TRACK_ADDED_FIELDS = ['id', 'title', 'artist', 'added_at', 'acquisition_status'] as const;
+
+function trackAddedData(overrides: JsonObject = {}): JsonObject {
+  const required = pick(
+    trackResponseFactory.build({
+      id: asTrackId('t1'),
+      title: 'Song Title',
+      artist: 'The Artist',
+      added_at: '2026-01-01T00:00:00Z',
+      acquisition_status: 'pending',
+    }),
+    TRACK_ADDED_FIELDS,
+  );
+  return { ...required, ...overrides };
 }
 
 function seedTrackPages(
@@ -76,7 +98,7 @@ function seedTrackPages(
   const key = libraryKeys.tracks('', 'recent');
   const data: TrackPages = {
     pageParams: [0],
-    pages: [{ items, total, limit: 20, offset: 0, has_more: false }],
+    pages: [listTracksResponseFactory.build({ items, total, limit: 20 })],
   };
   queryClient.setQueryData(key, data);
   return key;
@@ -89,7 +111,7 @@ function readTrackPages(queryClient: QueryClient, key: readonly unknown[]): List
 function playlistDetailFixture(
   overrides: Partial<PlaylistDetailResponse> = {},
 ): PlaylistDetailResponse {
-  return {
+  const defaults = playlistDetailResponseFactory.build({
     id: asPlaylistId('p1'),
     name: 'Old Name',
     track_count: 0,
@@ -98,20 +120,20 @@ function playlistDetailFixture(
     updated_at: '2026-01-01T00:00:00Z',
     total_duration_seconds: 0,
     tracks: [],
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 function playlistSummaryFixture(overrides: Partial<PlaylistResponse> = {}): PlaylistResponse {
-  return {
+  const defaults = playlistResponseFactory.build({
     id: asPlaylistId('p1'),
     name: 'Old Name',
     track_count: 0,
     preview_artwork_urls: [],
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 const effects = { ...noEventEffects, ...testAcquisitionEffects };
@@ -171,11 +193,7 @@ describe('track_added_to_library', () => {
     applyServerEvent(
       queryClient,
       serverEvent('track_added_to_library', {
-        id: 't1',
-        title: 'Song Title',
-        artist: 'The Artist',
-        added_at: '2026-01-01T00:00:00Z',
-        acquisition_status: 'pending',
+        ...trackAddedData(),
         album: 'The Album',
         duration_seconds: 210,
         artwork_url: 'https://cdn/art.png',
@@ -218,17 +236,7 @@ describe('track_added_to_library', () => {
     const queryClient = makeClient();
     const key = seedTrackPages(queryClient, []);
 
-    applyServerEvent(
-      queryClient,
-      serverEvent('track_added_to_library', {
-        id: 't1',
-        title: 'Song Title',
-        artist: 'The Artist',
-        added_at: '2026-01-01T00:00:00Z',
-        acquisition_status: 'pending',
-      }),
-      effects,
-    );
+    applyServerEvent(queryClient, serverEvent('track_added_to_library', trackAddedData()), effects);
 
     const page = readTrackPages(queryClient, key);
     expect(page.items[0]).toEqual(
@@ -261,14 +269,7 @@ describe('track_added_to_library', () => {
 
     applyServerEvent(
       queryClient,
-      serverEvent('track_added_to_library', {
-        id: 't1',
-        title: 'Song Title',
-        artist: 'The Artist',
-        added_at: '2026-01-01T00:00:00Z',
-        acquisition_status: 'pending',
-        duration_seconds: '210',
-      }),
+      serverEvent('track_added_to_library', trackAddedData({ duration_seconds: '210' })),
       effects,
     );
 
@@ -307,13 +308,7 @@ describe('track_added_to_library', () => {
 
     applyServerEvent(
       spy,
-      serverEvent('track_added_to_library', {
-        id: 't1',
-        title: 'Song Title',
-        artist: 'The Artist',
-        added_at: '2026-01-01T00:00:00Z',
-        acquisition_status: 'queued',
-      }),
+      serverEvent('track_added_to_library', trackAddedData({ acquisition_status: 'queued' })),
       effects,
     );
 
@@ -335,13 +330,7 @@ describe('track_added_to_library', () => {
 
     applyServerEvent(
       queryClient,
-      serverEvent('track_added_to_library', {
-        id: 't1',
-        title: 'Song Title',
-        artist: 42,
-        added_at: '2026-01-01T00:00:00Z',
-        acquisition_status: 'pending',
-      }),
+      serverEvent('track_added_to_library', trackAddedData({ artist: 42 })),
       effects,
     );
 
@@ -351,13 +340,7 @@ describe('track_added_to_library', () => {
   it('replaying the same event twice does not duplicate the track', () => {
     const queryClient = makeClient();
     const key = seedTrackPages(queryClient, []);
-    const payload = {
-      id: 't1',
-      title: 'Song Title',
-      artist: 'The Artist',
-      added_at: '2026-01-01T00:00:00Z',
-      acquisition_status: 'pending',
-    };
+    const payload = trackAddedData();
 
     applyServerEvent(queryClient, serverEvent('track_added_to_library', payload), effects);
     applyServerEvent(queryClient, serverEvent('track_added_to_library', payload), effects);
@@ -1282,11 +1265,7 @@ describe('invalidate-only events', () => {
 describe('downloads bar title', () => {
   function addedToLibraryEvent(overrides: JsonObject = {}): ServerEvent {
     return serverEvent('track_added_to_library', {
-      id: 't1',
-      title: 'Song Title',
-      artist: 'The Artist',
-      added_at: '2026-01-01T00:00:00Z',
-      acquisition_status: 'pending',
+      ...trackAddedData(),
       album: null,
       duration_seconds: null,
       artwork_url: 'https://cdn/art.png',
@@ -1382,7 +1361,7 @@ describe('acquisition event bursts at scale', () => {
   type RowReads = { count: number };
 
   function trackFixture(id: string, overrides: Partial<TrackResponse> = {}): TrackResponse {
-    return partialOf<TrackResponse>({
+    const defaults = trackResponseFactory.build({
       id: asTrackId(id),
       title: `Title ${id}`,
       artist: 'Artist',
@@ -1398,8 +1377,8 @@ describe('acquisition event bursts at scale', () => {
       album_artist: null,
       isrc: null,
       audio_ref: null,
-      ...overrides,
     });
+    return partialOf<TrackResponse>({ ...defaults, ...overrides });
   }
 
   function countedTrack(id: string, reads: RowReads): TrackResponse {
@@ -1418,13 +1397,13 @@ describe('acquisition event bursts at scale', () => {
   }
 
   function listResponse(items: TrackResponse[], offset: number): ListTracksResponse {
-    return {
+    return listTracksResponseFactory.build({
       items,
       total: LIBRARY_SIZE,
       limit: PAGE_SIZE,
       offset,
       has_more: offset + items.length < LIBRARY_SIZE,
-    };
+    });
   }
 
   function seedCaches(client: QueryClient, reads: RowReads): void {
@@ -1442,16 +1421,16 @@ describe('acquisition event bursts at scale', () => {
         0,
       ),
     );
-    client.setQueryData<PlaylistDetailResponse>(playlistKeys.detail(asPlaylistId('p1')), {
-      id: asPlaylistId('p1'),
-      name: 'Imported',
-      track_count: PAGE_SIZE,
-      preview_artwork_urls: [],
-      created_at: '2026-01-01T00:00:00Z',
-      updated_at: '2026-01-01T00:00:00Z',
-      total_duration_seconds: 0,
-      tracks: rowIds(0, PAGE_SIZE).map((id) => countedTrack(id, reads)),
-    });
+    client.setQueryData<PlaylistDetailResponse>(
+      playlistKeys.detail(asPlaylistId('p1')),
+      playlistDetailResponseFactory.build({
+        id: asPlaylistId('p1'),
+        name: 'Imported',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        tracks: rowIds(0, PAGE_SIZE).map((id) => countedTrack(id, reads)),
+      }),
+    );
   }
 
   const importedIds = Array.from({ length: IMPORTED_TRACKS }, (_, i) => `row${i * 83}`);
@@ -1558,16 +1537,17 @@ describe('acquisition event bursts at scale', () => {
     function seedSmallCaches(client: QueryClient): void {
       const items = rowIds(1, 3).map((id) => trackFixture(id));
       client.setQueryData<TrackPages>(LIBRARY_KEY, {
-        pages: [{ items, total: 3, limit: 20, offset: 0, has_more: false }],
+        pages: [listTracksResponseFactory.build({ items, total: 3, limit: 20 })],
         pageParams: [0],
       });
-      client.setQueryData<ListTracksResponse>(libraryKeys.lookup('q'), {
-        items: rowIds(1, 3).map((id) => trackFixture(id)),
-        total: 3,
-        limit: 20,
-        offset: 0,
-        has_more: false,
-      });
+      client.setQueryData<ListTracksResponse>(
+        libraryKeys.lookup('q'),
+        listTracksResponseFactory.build({
+          items: rowIds(1, 3).map((id) => trackFixture(id)),
+          total: 3,
+          limit: 20,
+        }),
+      );
     }
 
     it('settles to the cache that applying each event in turn produces', async () => {

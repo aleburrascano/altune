@@ -1,4 +1,4 @@
-const { assertSupportedNode } = require('../requireNode22');
+import { assertSupportedNode } from '@testing/requireNode22';
 
 describe('assertSupportedNode', () => {
   it('throws naming the running version, Node 22 and worktree-deps.sh when below Node 22', () => {

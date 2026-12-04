@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import { act, renderHook } from '@testing-library/react-native';
 import { asTrackId, type DiscoveryResult } from '@shared/catalog';
-import { makeIdlePlayback } from '@testing/factories';
+import { discoveryResultFactory, makeIdlePlayback } from '@testing/factories';
 
 import { usePreviewPlayback } from '@features/discovery/view/usePreviewPlayback';
 
@@ -12,7 +12,7 @@ type PlaybackContextValue = ReturnType<typeof makeIdlePlayback>;
 const PREVIEW_URL = 'https://cdn.example/preview.mp3';
 
 function resultFixture(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {
-  return {
+  const defaults = discoveryResultFactory.build({
     kind: 'track',
     title: 'The Title',
     subtitle: 'The Artist',
@@ -20,8 +20,8 @@ function resultFixture(overrides: Partial<DiscoveryResult> = {}): DiscoveryResul
     confidence: 'high',
     sources: [{ provider: 'deezer', external_id: 'ext-1', url: 'https://x' }],
     extras: { preview_url: PREVIEW_URL },
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 function makePlayback(overrides: Partial<PlaybackContextValue> = {}): PlaybackContextValue {

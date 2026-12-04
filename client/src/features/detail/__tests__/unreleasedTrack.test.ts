@@ -1,7 +1,8 @@
 import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
+import { discoveryResultFactory } from '@testing/factories';
 import { isAcquirable, unreleasedAsResult } from '@features/detail/core/unreleasedTrack';
 
-const ARTIST: DiscoveryResult = {
+const ARTIST: DiscoveryResult = discoveryResultFactory.build({
   kind: 'artist',
   title: 'Ken Carson',
   subtitle: null,
@@ -9,7 +10,7 @@ const ARTIST: DiscoveryResult = {
   confidence: 'high',
   sources: [],
   extras: {},
-};
+});
 
 const DREAM: UnreleasedTrack = {
   key: '1',

@@ -28,52 +28,46 @@ import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { recordingDialogs } from '@features/library/__tests__/recordingDialogs';
 import type { LibraryPort } from '@features/library/ports/ports';
-import { trackResponseFactory } from '@testing/factories';
+import {
+  listTracksResponseFactory,
+  playlistDetailResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
 type AcquisitionPort = MemoryAcquisitionPort['port'];
 
 export function track(id: string, overrides: Partial<TrackResponse> = {}): TrackResponse {
-  return trackResponseFactory.build(
-    Object.assign(
-      {
-        id: asTrackId(id),
-        title: `Track ${id}`,
-        artist: 'An Artist',
-        album: null,
-        duration_seconds: 180,
-        added_at: '2024-01-01T00:00:00Z',
-        acquisition_status: 'ready',
-        artwork_url: null,
-        failure_reason: null,
-        year: null,
-        genre: null,
-        track_number: null,
-        album_artist: null,
-        isrc: null,
-        audio_ref: null,
-      },
-      overrides,
-    ),
-  );
+  return trackResponseFactory.build({
+    id: asTrackId(id),
+    title: `Track ${id}`,
+    artist: 'An Artist',
+    album: null,
+    duration_seconds: 180,
+    added_at: '2024-01-01T00:00:00Z',
+    artwork_url: null,
+    year: null,
+    genre: null,
+    track_number: null,
+    album_artist: null,
+    isrc: null,
+    ...overrides,
+  });
 }
 
 export function page(items: TrackResponse[], total = items.length): ListTracksResponse {
-  return { items, total, limit: 20, offset: 0, has_more: false };
+  return listTracksResponseFactory.build({ items, total, limit: 20 });
 }
 
 export function playlist(tracks: TrackResponse[]): PlaylistDetailResponse {
-  return {
+  return playlistDetailResponseFactory.build({
     id: asPlaylistId('pl1'),
     name: 'Road Trip',
-    track_count: tracks.length,
-    preview_artwork_urls: [],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    total_duration_seconds: 0,
     tracks,
-  };
+  });
 }
 
 export const TRACKS_KEY = libraryKeys.tracks('', 'added');
@@ -152,7 +146,7 @@ export const READY: TrackStatus = { acquisitionStatus: 'ready', failureMessage: 
 
 export function libraryOf(tracks: TrackResponse[]): InfiniteData<ListTracksResponse> {
   return {
-    pages: [{ items: tracks, total: tracks.length, limit: 20, offset: 0, has_more: false }],
+    pages: [listTracksResponseFactory.build({ items: tracks, limit: 20 })],
     pageParams: [0],
   };
 }

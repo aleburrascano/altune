@@ -1,28 +1,48 @@
 import type { Session } from '@supabase/supabase-js';
 import { parseTrackKey, type TrackId, type TrackKey } from '@shared/catalog';
 
+function assertIs<T>(_value: unknown): asserts _value is T {}
+
+export function trusted<T>(value: unknown): T {
+  assertIs<T>(value);
+  return value;
+}
+
+export function without<T extends object, K extends keyof T>(value: T, ...keys: K[]): Omit<T, K> {
+  const copy: Partial<T> = { ...value };
+  for (const key of keys) delete copy[key];
+  return trusted<Omit<T, K>>(copy);
+}
+
+export function pick<T extends object, K extends keyof T>(
+  value: T,
+  keys: readonly K[],
+): Pick<T, K> {
+  return trusted<Pick<T, K>>(Object.fromEntries(keys.map((key) => [key, value[key]])));
+}
+
 export function rawSession(raw: object): Session {
-  const session: Session = JSON.parse(JSON.stringify(raw));
-  return session;
+  return trusted<Session>(JSON.parse(JSON.stringify(raw)));
 }
 
 export function rawUser(raw: object): Session['user'] {
-  const user: Session['user'] = JSON.parse(JSON.stringify(raw));
-  return user;
+  return trusted<Session['user']>(JSON.parse(JSON.stringify(raw)));
 }
 
 export function fakeOf<T extends object>(double: object): T {
-  return new Proxy(Object.create(null), {
-    get: (_target, key) => Reflect.get(double, key),
-    set: (_target, key, value) => Reflect.set(double, key, value),
-    has: (_target, key) => Reflect.has(double, key),
-    deleteProperty: (_target, key) => Reflect.deleteProperty(double, key),
-    ownKeys: () => Reflect.ownKeys(double),
-    getOwnPropertyDescriptor: (_target, key) => {
-      const descriptor = Reflect.getOwnPropertyDescriptor(double, key);
-      return descriptor === undefined ? undefined : { ...descriptor, configurable: true };
-    },
-  });
+  return trusted<T>(
+    new Proxy(trusted<object>(Object.create(null)), {
+      get: (_target, key): unknown => Reflect.get(double, key),
+      set: (_target, key, value) => Reflect.set(double, key, value),
+      has: (_target, key) => Reflect.has(double, key),
+      deleteProperty: (_target, key) => Reflect.deleteProperty(double, key),
+      ownKeys: () => Reflect.ownKeys(double),
+      getOwnPropertyDescriptor: (_target, key) => {
+        const descriptor = Reflect.getOwnPropertyDescriptor(double, key);
+        return descriptor === undefined ? undefined : { ...descriptor, configurable: true };
+      },
+    }),
+  );
 }
 
 export function mockOf(fn: unknown): jest.Mock {
@@ -40,8 +60,7 @@ type RecordedHttpRequest = {
 };
 
 export function recordedRequests<T = RecordedHttpRequest>(): T[] {
-  const requests: T[] = require('./doubles/fetch.js').__http.requests;
-  return requests;
+  return trusted<T[]>(require('@testing/doubles/fetch.js').__http.requests);
 }
 
 export function requestWhere<T = RecordedHttpRequest>(matches: (request: T) => boolean): T {
@@ -49,13 +68,11 @@ export function requestWhere<T = RecordedHttpRequest>(matches: (request: T) => b
 }
 
 export function lastRequest<T = RecordedHttpRequest>(): T {
-  const request: T = require('./doubles/fetch.js').__http.last();
-  return request;
+  return trusted<T>(require('@testing/doubles/fetch.js').__http.last());
 }
 
 export function heldAnswer(route: string, reply: object): () => void {
-  const answer: () => void = require('./doubles/fetch.js').__http.hold(route, reply);
-  return answer;
+  return require('@testing/doubles/fetch.js').__http.hold(route, reply);
 }
 
 export function presentOrFail<T>(value: T | null | undefined): T {
@@ -70,14 +87,11 @@ export function trackKeyOf(raw: string): TrackKey {
 }
 
 export function partialOf<T>(raw: unknown): T {
-  const holder: { raw: any } = { raw };
-  const value: T = holder.raw;
-  return value;
+  return trusted<T>(raw);
 }
 
 export function parseJson<T>(text: string): T {
-  const value: T = JSON.parse(text);
-  return value;
+  return trusted<T>(JSON.parse(text));
 }
 
 export function installFetch(impl: (url: string, init?: RequestInit) => Promise<Response>): void {
@@ -91,7 +105,7 @@ export function fieldOf(value: unknown, name: string): unknown {
 export type PushedHref = { pathname: string; params: { handoff: string; where?: string } };
 
 export function pushedHref(push: jest.Mock, call = 0): PushedHref {
-  const href: unknown = push.mock.calls[call]?.[0];
+  const href = callArg(push, call, 0);
   const params = fieldOf(href, 'params');
   const pathname = fieldOf(href, 'pathname');
   const handoff = fieldOf(params, 'handoff');
@@ -106,8 +120,7 @@ export function pushedHref(push: jest.Mock, call = 0): PushedHref {
 
 export function callArg(mock: jest.Mock, call: number, arg: number): unknown {
   const args: unknown = mock.mock.calls[call];
-  const found: unknown = Array.isArray(args) ? args[arg] : undefined;
-  return found;
+  return Array.isArray(args) ? fieldOf(args, String(arg)) : undefined;
 }
 
 export function mockMember(host: unknown, name: string): jest.Mock {
@@ -124,8 +137,7 @@ export function instanceOrFail<T>(value: unknown, type: abstract new (...args: n
 }
 
 export function unvalidatedTrackId(raw: string): TrackId {
-  const unchecked: TrackId = JSON.parse(JSON.stringify(raw));
-  return unchecked;
+  return trusted<TrackId>(raw);
 }
 
 export function setGlobal(name: string, value: unknown): void {

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { asPlaylistId, type PlaylistDetailResponse } from '@shared/catalog';
+import { playlistDetailResponseFactory } from '@testing/factories';
 import { playlistKeys } from '@shared/query';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { usePlaylistDetail } from '@features/library/view/usePlaylistDetail';
@@ -11,16 +12,12 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import type { LibraryPort } from '@features/library/ports/ports';
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
-const detail: PlaylistDetailResponse = {
+const detail: PlaylistDetailResponse = playlistDetailResponseFactory.build({
   id: asPlaylistId('p1'),
   name: 'Mix',
-  track_count: 0,
-  preview_artwork_urls: [],
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
-  total_duration_seconds: 0,
-  tracks: [],
-};
+});
 
 let client: QueryClient;
 let port: LibraryPort & { getPlaylist: jest.Mock };

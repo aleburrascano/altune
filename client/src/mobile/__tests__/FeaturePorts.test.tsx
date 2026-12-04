@@ -4,7 +4,11 @@ import type { PropsWithChildren } from 'react';
 
 import { useAcquisition } from '@features/acquisition';
 import { AddToPlaylistSheet } from '@features/playlists';
-import { trackResponseFactory } from '@testing/factories';
+import {
+  discoveryResultFactory,
+  playlistDetailResponseFactory,
+  trackResponseFactory,
+} from '@testing/factories';
 import { TestPlaybackPorts } from '@testing/fakes/player/TestPlaybackPorts';
 import { createMemoryAcquisitionPort } from '@testing/fakes/acquisition/inMemoryAcquisitionPort';
 import { DetailScreen } from '@features/detail';
@@ -202,16 +206,12 @@ describe('FeaturePorts', () => {
   });
 
   it('hands the library sidebar the library port it was given', async () => {
-    const playlist = {
+    const playlist = playlistDetailResponseFactory.build({
       id: asPlaylistId('p1'),
       name: 'Late Night',
-      track_count: 0,
-      preview_artwork_urls: [],
       created_at: '2024-01-01T00:00:00Z',
       updated_at: '2024-01-01T00:00:00Z',
-      total_duration_seconds: 0,
-      tracks: [],
-    };
+    });
     const memory = {
       ...httpFeaturePorts,
       library: createMemoryLibraryPort({ playlists: [playlist] }),
@@ -231,7 +231,7 @@ describe('FeaturePorts', () => {
   });
 
   it('hands the detail screen the detail port it was given', async () => {
-    const album: DiscoveryResult = {
+    const album: DiscoveryResult = discoveryResultFactory.build({
       kind: 'album',
       title: 'Kid A',
       subtitle: 'Radiohead',
@@ -239,7 +239,7 @@ describe('FeaturePorts', () => {
       confidence: 'high',
       sources: [{ provider: 'deezer', external_id: '9', url: 'https://example.test/9' }],
       extras: {},
-    };
+    });
     const tracks = {
       items: [{ ...album, kind: 'track' as const, title: 'Everything In Its Right Place' }],
       provider_name: 'memory',
@@ -260,7 +260,7 @@ describe('FeaturePorts', () => {
   });
 
   it('throws for the detail port when nothing provides it', () => {
-    const album: DiscoveryResult = {
+    const album: DiscoveryResult = discoveryResultFactory.build({
       kind: 'album',
       title: 'Kid A',
       subtitle: 'Radiohead',
@@ -268,7 +268,7 @@ describe('FeaturePorts', () => {
       confidence: 'high',
       sources: [],
       extras: {},
-    };
+    });
     const handoff = readDetailHandoff(detailHref('/discover/detail', album).params.handoff);
     if (handoff === null) throw new Error('the handoff just stored was not found');
 

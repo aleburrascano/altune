@@ -5,7 +5,8 @@ import { mockOf, parseJson, pushedHref, requestWhere } from '@testing/typedDoubl
 import { MotionPreferenceProvider } from '@shared/ui';
 import { fixedMotion } from '@testing/fixedMotionPreference';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type { DiscoveryResult } from '@shared/catalog';
+import { asTrackId, type DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory, trackResponseFactory } from '@testing/factories';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { readDetailHandoff } from '@shared/navigation';
 
@@ -36,7 +37,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const UNRELEASED = 'GET /v1/discovery/artists/spotify/artist-1/unreleased';
 
-const ARTIST: DiscoveryResult = {
+const ARTIST: DiscoveryResult = discoveryResultFactory.build({
   kind: 'artist',
   title: 'Juice WRLD',
   subtitle: null,
@@ -44,7 +45,7 @@ const ARTIST: DiscoveryResult = {
   confidence: 'high',
   sources: [{ provider: 'spotify', external_id: 'artist-1', url: 'https://s.example/1' }],
   extras: {},
-};
+});
 
 const CANCUN = {
   genius_id: 123,
@@ -120,8 +121,8 @@ const OWNED_LOOT = {
 function savedTrack() {
   return {
     status: 201,
-    json: {
-      id: 'track-9',
+    json: trackResponseFactory.build({
+      id: asTrackId('track-9'),
       title: 'Dream',
       artist: 'Juice WRLD',
       album: 'UNRELEASED',
@@ -134,7 +135,7 @@ function savedTrack() {
       genre: null,
       track_number: null,
       album_artist: null,
-    },
+    }),
   };
 }
 

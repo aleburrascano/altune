@@ -11,19 +11,19 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
 import { signInTestUser } from '@testing/signInTestUser';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
+import { playlistResponseFactory } from '@testing/factories';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
 function playlist(overrides: Partial<PlaylistResponse> = {}): PlaylistResponse {
-  return {
+  const defaults = playlistResponseFactory.build({
     id: asPlaylistId('p1'),
     name: 'Focus',
     track_count: 3,
-    preview_artwork_urls: [],
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
-    ...overrides,
-  };
+  });
+  return { ...defaults, ...overrides };
 }
 
 function freshClient(): QueryClient {

@@ -10,6 +10,8 @@ import {
 } from '@shared/apiClient';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
+import { discoveryResultFactory } from '@testing/factories';
+import { without } from '@testing/typedDoubles';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -454,14 +456,16 @@ describe('enrichment responses violating the null-object contract', () => {
 });
 
 describe('content fetch responses are parsed, not cast', () => {
-  const trackItem = {
-    kind: 'track',
-    title: 'Dreams',
-    subtitle: 'Fleetwood Mac',
-    confidence: 'high',
-    sources: [{ provider: 'deezer', external_id: 'd-1', url: 'https://deezer/1' }],
-    extras: {},
-  };
+  const trackItem = without(
+    discoveryResultFactory.build({
+      kind: 'track',
+      title: 'Dreams',
+      subtitle: 'Fleetwood Mac',
+      confidence: 'high',
+      sources: [{ provider: 'deezer', external_id: 'd-1', url: 'https://deezer/1' }],
+    }),
+    'image_url',
+  );
 
   it('resolves the items of a well-formed album-tracks response, nulling the fields the wire omits', async () => {
     __http.reply('GET /v1/discovery/albums/musicbrainz/mb-1/tracks', {

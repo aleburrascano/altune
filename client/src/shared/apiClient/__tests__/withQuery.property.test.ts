@@ -10,6 +10,7 @@ import {
 } from '@shared/apiClient';
 import type { DiscoveryKind, DiscoverySearchResponse } from '@shared/catalog';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
+import { discoverySearchResponseFactory } from '@testing/factories';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -18,18 +19,7 @@ beforeEach(() => {
 });
 
 function minimalSearchResponse(): DiscoverySearchResponse {
-  return {
-    query: 'q',
-    query_norm: 'q',
-    results: [],
-    sections: [],
-    providers: [],
-    partial: false,
-    cache: { hit: false, fetched_at: null },
-    total: 0,
-    offset: 0,
-    has_more: false,
-  };
+  return discoverySearchResponseFactory.build({ query: 'q', query_norm: 'q' });
 }
 
 function questionMarkCount(url: string): number {

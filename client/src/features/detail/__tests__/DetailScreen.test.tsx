@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory, discoverySearchResponseFactory } from '@testing/factories';
 import type { Navigator } from '@shared/navigation';
 import { runSignOutCleanups } from '@shared/session';
 
@@ -27,7 +28,7 @@ interface RecordedRequest {
 const SEARCH = 'GET /v1/discovery/search';
 
 function track(title: string, extras: DiscoveryResult['extras'] = {}): DiscoveryResult {
-  return {
+  return discoveryResultFactory.build({
     kind: 'track',
     title,
     subtitle: 'Artist',
@@ -35,7 +36,7 @@ function track(title: string, extras: DiscoveryResult['extras'] = {}): Discovery
     confidence: 'high',
     sources: [],
     extras,
-  };
+  });
 }
 
 interface ScreenOptions {
@@ -67,18 +68,11 @@ function renderScreen(
 function searchResponse(results: DiscoveryResult[]) {
   return {
     status: 200,
-    json: {
+    json: discoverySearchResponseFactory.build({
       query: 'Radiohead',
       query_norm: 'radiohead',
       results,
-      sections: [],
-      providers: [],
-      partial: false,
-      cache: { hit: false, fetched_at: null },
-      total: results.length,
-      offset: 0,
-      has_more: false,
-    },
+    }),
   };
 }
 
