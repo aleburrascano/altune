@@ -37,14 +37,14 @@ const RETRYABLE_CLIENT_STATUSES: ReadonlySet<number> = new Set([
   HTTP_TOO_MANY_REQUESTS,
 ]);
 
-type OutboxDeps = {
+interface OutboxDeps {
   clock: TelemetryClock;
   store: OutboxStore;
   appState: TelemetryAppState;
   log: TelemetryLog;
   recordEvent: RecordEvent;
   onSignOut: (listener: () => void) => () => void;
-};
+}
 
 type SendOutcome = 'sent' | 'dropped' | 'retry' | 'offline';
 
@@ -72,7 +72,7 @@ function toWire(entry: OutboxEntry): ClientEvent {
 
 export function createOutbox(deps: OutboxDeps) {
   const { clock, store, appState, log, recordEvent, onSignOut } = deps;
-  let queue: OutboxEntry[] = [];
+  let queue: readonly OutboxEntry[] = [];
   let flushing = false;
   let listening = false;
   let restored = false;
@@ -103,7 +103,7 @@ export function createOutbox(deps: OutboxDeps) {
     queue = capCritical(dedupeById([...store.load(), ...queue]));
   }
 
-  function commit(next: OutboxEntry[]): void {
+  function commit(next: readonly OutboxEntry[]): void {
     if (disposed) return;
     queue = next;
     store.save(queue);

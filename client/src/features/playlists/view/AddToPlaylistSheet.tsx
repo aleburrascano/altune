@@ -35,12 +35,12 @@ function reportUnresolvedTracks(error: unknown): void {
   warn('[playlists] could not resolve the tracks to add; closing the sheet', error);
 }
 
-type AddToPlaylistSheetProps = {
+interface AddToPlaylistSheetProps {
   visible: boolean;
   label: string;
   resolveTrackIds: () => Promise<TrackId[]>;
   onClose: () => void;
-};
+}
 
 export function AddToPlaylistSheet({
   visible,

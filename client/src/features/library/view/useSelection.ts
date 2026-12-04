@@ -1,18 +1,21 @@
 import { useState, useEffect } from 'react';
 import { parseTrackIds, type TrackId, type TrackResponse } from '@shared/catalog';
 
-export type Selection = {
+export interface Selection {
   active: boolean;
-  ids: TrackId[];
+  ids: readonly TrackId[];
   count: number;
   has: (id: TrackId) => boolean;
   begin: (id: TrackId) => void;
   toggle: (id: TrackId) => void;
-  selectAll: (ids: TrackId[]) => void;
+  selectAll: (ids: readonly TrackId[]) => void;
   clear: () => void;
-};
+}
 
-type SelectionView = { active: boolean; revision: number };
+interface SelectionView {
+  active: boolean;
+  revision: number;
+}
 
 const NOTHING_SELECTED: SelectionView = { active: false, revision: 0 };
 
@@ -25,7 +28,7 @@ function toggleIn(selected: Set<TrackId>, id: TrackId): boolean {
   return selected.size > 0;
 }
 
-function replaceAll(selected: Set<TrackId>, ids: TrackId[]): void {
+function replaceAll(selected: Set<TrackId>, ids: readonly TrackId[]): void {
   selected.clear();
   for (const id of ids) selected.add(id);
 }
@@ -64,13 +67,13 @@ export function useSelection(): Selection {
 
 type Actions = Pick<Selection, 'clear' | 'selectAll'>;
 
-function survivors(idsKey: string, tracks: TrackResponse[]): [TrackId[], TrackId[]] {
+function survivors(idsKey: string, tracks: readonly TrackResponse[]): [TrackId[], TrackId[]] {
   const live = new Set<string>(tracks.map((t) => t.id));
   const current = parseTrackIds(idsKey.split('\n'));
   return [current, current.filter((id) => live.has(id))];
 }
 
-function reconcile(idsKey: string, tracks: TrackResponse[], actions: Actions): void {
+function reconcile(idsKey: string, tracks: readonly TrackResponse[], actions: Actions): void {
   if (idsKey === '') return;
   const [current, kept] = survivors(idsKey, tracks);
   if (kept.length === current.length) return;
@@ -78,7 +81,10 @@ function reconcile(idsKey: string, tracks: TrackResponse[], actions: Actions): v
   else actions.selectAll(kept);
 }
 
-export function useReconcileSelection(selection: Selection, tracks: TrackResponse[]): void {
+export function useReconcileSelection(
+  selection: Selection,
+  tracks: readonly TrackResponse[],
+): void {
   const { ids, clear, selectAll } = selection;
   const idsKey = ids.join('\n');
   useEffect(() => {

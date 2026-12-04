@@ -4,12 +4,14 @@ import { provideAuthSource } from '@shared/auth/ports/authSource';
 
 type Auth = SupabaseClient['auth'];
 
-type PasswordChange = { password: string };
+interface PasswordChange {
+  password: string;
+}
 
-export type AuthClient = {
+export interface AuthClient {
   readonly auth: Auth;
   clearPersistedSession(): Promise<void>;
-};
+}
 
 let installed: AuthClient | undefined;
 

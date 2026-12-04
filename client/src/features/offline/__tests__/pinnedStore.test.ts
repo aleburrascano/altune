@@ -66,9 +66,18 @@ const HTTP_NOT_FOUND = 404;
 
 type AudioUrlsReply = ResolvedAudioUrl[] | number;
 type AudioUrlsAnswer = (trackIds: string[]) => AudioUrlsReply | Promise<AudioUrlsReply>;
-type AudioUrlsBody = { track_ids: string[] };
-type WireAudioUrl = { track_id: string; url: string; version: string };
-type WireAudioUrlsReply = { status: number; json: { urls: WireAudioUrl[] } };
+interface AudioUrlsBody {
+  track_ids: string[];
+}
+interface WireAudioUrl {
+  track_id: string;
+  url: string;
+  version: string;
+}
+interface WireAudioUrlsReply {
+  status: number;
+  json: { urls: WireAudioUrl[] };
+}
 
 let answerAudioUrls: AudioUrlsAnswer = noAudioUrls;
 const onceAnswers: AudioUrlsAnswer[] = [];
@@ -126,10 +135,10 @@ const SETTLE_ROUNDS = 20;
 const TWO_IDS = 2;
 const THREE_IDS = 3;
 
-type PendingCall = {
+interface PendingCall {
   ids: readonly string[];
   resolve: (reply: AudioUrlsReply) => void;
-};
+}
 
 function captureAudioUrlCalls(): PendingCall[] {
   const calls: PendingCall[] = [];
@@ -2939,7 +2948,10 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
 describe('work stays bounded on a large pinned library', () => {
   const LIBRARY_SIZE = 1200;
 
-  type Counts = { audioLists: number; indexWrites: number };
+  interface Counts {
+    audioLists: number;
+    indexWrites: number;
+  }
 
   function counting(store: MemoryFileStore): { store: MemoryFileStore; counts: Counts } {
     const counts: Counts = { audioLists: 0, indexWrites: 0 };

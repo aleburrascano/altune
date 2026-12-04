@@ -21,7 +21,7 @@ export interface QueueState {
 }
 
 export interface QueueView {
-  ordered: PlaybackTrack[];
+  ordered: readonly PlaybackTrack[];
   currentIndex: number;
 }
 

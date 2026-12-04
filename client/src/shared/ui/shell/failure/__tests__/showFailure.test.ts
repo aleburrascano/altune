@@ -11,8 +11,13 @@ const SETTLE_TICKS = 20;
 const MAX_RECORDED_MESSAGE = 200;
 const OVERFLOW = 50;
 
-type RecordedEvent = { type: string; payload: Record<string, unknown> };
-type RecordedRequest = { body: string };
+interface RecordedEvent {
+  type: string;
+  payload: Record<string, unknown>;
+}
+interface RecordedRequest {
+  body: string;
+}
 
 let dialogs: RecordedDialogs;
 

@@ -10,7 +10,10 @@ import {
   webFileStoreOver,
 } from '@shared/files/__tests__/webStorage';
 
-type DownloadProgress = { bytesWritten: number; totalBytes: number };
+interface DownloadProgress {
+  bytesWritten: number;
+  totalBytes: number;
+}
 
 const __fs = fileSystemDouble;
 

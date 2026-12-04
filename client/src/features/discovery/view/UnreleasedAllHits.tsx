@@ -7,7 +7,7 @@ import { spacing } from '@shared/ui';
 import { UnreleasedHitsSlot } from '@features/discovery/view/DiscoveryProvider';
 
 interface UnreleasedAllHitsProps {
-  hits: UnreleasedSearchHit[];
+  hits: readonly UnreleasedSearchHit[];
 }
 
 export function UnreleasedAllHits({ hits }: UnreleasedAllHitsProps): ReactElement {

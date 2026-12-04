@@ -13,7 +13,9 @@ import { SettingsCard, SettingsRow } from '@features/settings/view/SettingsCard'
 
 type Backfill = ReturnType<typeof useBackfillFeatured>;
 
-type LibraryCardProps = { retryOptions: RetryOptions };
+interface LibraryCardProps {
+  retryOptions: RetryOptions;
+}
 
 export function LibraryCard({ retryOptions }: LibraryCardProps): ReactElement {
   const backfill = useBackfillFeatured(retryOptions);

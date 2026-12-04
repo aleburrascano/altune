@@ -10,7 +10,7 @@ import { SectionLabel } from '@features/discovery/view/SectionLabel';
 const UNRELEASED_SECTION_CAP = 5;
 
 interface UnreleasedSectionProps {
-  hits: UnreleasedSearchHit[];
+  hits: readonly UnreleasedSearchHit[];
 }
 
 export function UnreleasedSection({ hits }: UnreleasedSectionProps): ReactElement | null {

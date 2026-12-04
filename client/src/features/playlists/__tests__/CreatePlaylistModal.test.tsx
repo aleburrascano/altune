@@ -3,10 +3,10 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { CreatePlaylistModal } from '@features/playlists';
 import { stateOf } from '@testing/nodeProps';
 
-type RenderOptions = {
+interface RenderOptions {
   visible?: boolean;
   loading?: boolean;
-};
+}
 
 function renderModal(options: RenderOptions = {}) {
   const onCreate = jest.fn();

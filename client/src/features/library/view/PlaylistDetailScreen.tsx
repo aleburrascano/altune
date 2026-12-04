@@ -15,15 +15,19 @@ import {
 } from '@features/library/view/PlaylistDetailContent';
 import { apiFailureClassOf, describeError } from '@shared/failure';
 
-type ScreenQuery = {
+interface ScreenQuery {
   playlist: PlaylistDetailResponse | undefined;
   isLoading: boolean;
   isRefetching: boolean;
   error: Error | null;
   refetch: () => void;
-};
+}
 
-type StatesProps = { router: Navigator; playlistId: PlaylistId; state: ScreenQuery };
+interface StatesProps {
+  router: Navigator;
+  playlistId: PlaylistId;
+  state: ScreenQuery;
+}
 
 function HeroSkeleton(): ReactElement {
   return (
@@ -50,7 +54,11 @@ function usePlaylistScreenQuery(playlistId: PlaylistId): ScreenQuery {
   return { playlist, isLoading, isRefetching, error, refetch: () => void refetch() };
 }
 
-type FailedProps = { state: ScreenQuery; onBack: () => void; onLibrary: () => void };
+interface FailedProps {
+  state: ScreenQuery;
+  onBack: () => void;
+  onLibrary: () => void;
+}
 
 function PlaylistDetailFailedView({ state, onBack, onLibrary }: FailedProps): ReactElement {
   const { error, refetch } = state;
@@ -78,7 +86,10 @@ function PlaylistDetailStates(props: StatesProps): ReactElement {
   return <PlaylistDetailContent {...loadedProps(props, playlist)} />;
 }
 
-type PlaylistDetailScreenProps = { playlistId: PlaylistId; navigator: Navigator };
+interface PlaylistDetailScreenProps {
+  playlistId: PlaylistId;
+  navigator: Navigator;
+}
 
 export function PlaylistDetailScreen({
   playlistId,
@@ -115,7 +126,9 @@ function PlaylistNotFound({
 
 type LoadErrorProps = Pick<PlaylistDetailFailureProps, 'error' | 'onRetry'>;
 
-type ErrorBodyProps = { body: string };
+interface ErrorBodyProps {
+  body: string;
+}
 
 function PlaylistErrorBody({ body }: ErrorBodyProps): ReactElement {
   return (

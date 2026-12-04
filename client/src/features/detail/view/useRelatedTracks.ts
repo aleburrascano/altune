@@ -10,16 +10,16 @@ import { useContentFetchRetry } from '@features/detail/view/useContentFetchRetry
 
 const RELATED_LIMIT = 20;
 
-type UseRelatedTracksParams = {
-  sources: DiscoverySource[];
-};
+interface UseRelatedTracksParams {
+  sources: readonly DiscoverySource[];
+}
 
-type UseRelatedTracksReturn = {
-  relatedTracks: DiscoveryResult[];
+interface UseRelatedTracksReturn {
+  relatedTracks: readonly DiscoveryResult[];
   isLoading: boolean;
   isError: boolean;
   failure: ContentFailure | null;
-};
+}
 
 function fetchRelated(
   port: DetailPort,
@@ -50,7 +50,7 @@ function useRelatedTracksQuery(scSource: DiscoverySource | null) {
 
 type RelatedTracksQuery = ReturnType<typeof useRelatedTracksQuery>;
 
-function relatedTracksItems(query: RelatedTracksQuery): DiscoveryResult[] {
+function relatedTracksItems(query: RelatedTracksQuery): readonly DiscoveryResult[] {
   return query.data?.status === 'ok' ? query.data.items : [];
 }
 

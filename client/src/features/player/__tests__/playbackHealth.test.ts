@@ -114,7 +114,10 @@ async function settleRequests(): Promise<void> {
   });
 }
 
-type SentRequest = { path: string; body: string };
+interface SentRequest {
+  path: string;
+  body: string;
+}
 const TWO_REQUESTS = 2;
 const EXTRA_OUTCOMES = 3;
 const FAILURE_EVERY = 5;

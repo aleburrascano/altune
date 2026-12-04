@@ -6,12 +6,12 @@ import type { LateralNavHandle } from '@features/detail/view/useDetailNavigation
 
 import { sharedStyles } from '@features/detail/view/detailStyles';
 
-type SecondaryLineArgs = {
+interface SecondaryLineArgs {
   isArtist: boolean;
   artist: string | null;
-  albumCollaborators: FeaturedArtist[];
+  albumCollaborators: readonly FeaturedArtist[];
   lateralNav: LateralNavHandle;
-};
+}
 
 export function secondaryLine({
   isArtist,

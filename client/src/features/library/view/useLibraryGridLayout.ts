@@ -18,11 +18,11 @@ import {
 export const GRID_GAP = spacing.md;
 
 type LibraryGridKind = 'cover' | 'avatar';
-type LibraryGridLayout = {
+interface LibraryGridLayout {
   columns: number;
   cellSize: number;
   onLayout: (event: LayoutChangeEvent) => void;
-};
+}
 
 function clampedAtZero(value: number): number {
   return Math.max(0, value);

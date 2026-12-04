@@ -10,14 +10,17 @@ import { reportStorageFull, type LibraryOffline } from '@features/library/view/u
 import { pinnedStatusDisplay } from '@features/library/core/pinnedStatusDisplay';
 import type { ShowFailure } from '@features/library/core/errors';
 
-export type DangerAction = { label: string; onPress: () => void };
+export interface DangerAction {
+  label: string;
+  onPress: () => void;
+}
 
-type QueueActions = {
+interface QueueActions {
   playNext: (track: PlaybackTrack) => void;
   addToQueue: (track: PlaybackTrack) => void;
-};
+}
 
-export type TrackMenuItemOptions = {
+export interface TrackMenuItemOptions {
   offline: LibraryOffline;
   queue: QueueActions;
   onViewDetails: () => void;
@@ -26,7 +29,7 @@ export type TrackMenuItemOptions = {
   onAddToPlaylist?: () => void;
   danger: DangerAction;
   showFailure: ShowFailure;
-};
+}
 
 function pinItem(trackId: TrackId, label: string, opts: TrackMenuItemOptions): ContextMenuItem {
   return {

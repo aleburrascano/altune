@@ -18,7 +18,9 @@ const { getSession, onAuthStateChange, signOut } = createSupabaseAuthMock(
 const VERIFIED_USER = asUserId('user-a');
 const OTHER_USER = asUserId('user-b');
 
-type WatchedUser = { userId: UserId };
+interface WatchedUser {
+  userId: UserId;
+}
 
 beforeEach(() => {
   recovery.clear();

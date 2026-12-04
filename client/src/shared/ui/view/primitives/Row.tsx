@@ -4,13 +4,13 @@ import type { StyleProp, ViewStyle } from 'react-native';
 
 import { spacing } from '@shared/ui/core/theme/tokens';
 
-export type RowProps = {
+export interface RowProps {
   children: ReactNode;
   leading?: ReactNode;
   trailing?: ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
-};
+}
 
 export function Row({ children, leading, trailing, style, testID }: RowProps) {
   return (

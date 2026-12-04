@@ -38,7 +38,10 @@ afterEach(() => {
   installWorkingLocalStorage();
 });
 
-type WebStorageScenario = { storage: AuthClientParts['storage']; backing: Map<string, string> };
+interface WebStorageScenario {
+  storage: AuthClientParts['storage'];
+  backing: Map<string, string>;
+}
 
 function webStorageUnder(
   scenario: 'with-local-storage' | 'no-window' | 'no-local-storage',

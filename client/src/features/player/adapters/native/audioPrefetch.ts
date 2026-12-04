@@ -123,7 +123,10 @@ function tracePrefetchFailure(
   recordPrefetchOutcome(stores.health, stage);
 }
 
-type ResolvedAudio = { url: string; version: string };
+interface ResolvedAudio {
+  url: string;
+  version: string;
+}
 
 class StageFailure {
   constructor(

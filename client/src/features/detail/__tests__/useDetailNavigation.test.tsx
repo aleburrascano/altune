@@ -34,9 +34,17 @@ function artist(title: string): DiscoveryResult {
   });
 }
 
-type Search = { q: string; kinds: readonly string[] | undefined; limit: number | undefined };
+interface Search {
+  q: string;
+  kinds: readonly string[] | undefined;
+  limit: number | undefined;
+}
 type Searches = Search[];
-type CountingPort = { port: DetailPort; searches: Searches; warnings: DetailWarning[] };
+interface CountingPort {
+  port: DetailPort;
+  searches: Searches;
+  warnings: DetailWarning[];
+}
 
 function countingPort(port: RecordingDetailPort): CountingPort {
   const searches: Searches = [];

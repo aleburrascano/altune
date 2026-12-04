@@ -5,13 +5,13 @@ const KEY_PREFIX = 'altune:file:';
 const ROOT = 'localstorage://document';
 const CONSERVATIVE_AVAILABLE_BYTES = 5 * 1024 * 1024;
 
-type KeyValueStore = {
+interface KeyValueStore {
   readonly length: number;
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
   key(index: number): string | null | undefined;
-};
+}
 
 class WebDownloadUnsupportedError extends Error {
   constructor() {
@@ -20,8 +20,17 @@ class WebDownloadUnsupportedError extends Error {
   }
 }
 
-type FileCtx = { storage: KeyValueStore; key: string; uri: string };
-type DirCtx = { storage: KeyValueStore; uri: string; path: string; marker: string };
+interface FileCtx {
+  storage: KeyValueStore;
+  key: string;
+  uri: string;
+}
+interface DirCtx {
+  storage: KeyValueStore;
+  uri: string;
+  path: string;
+  marker: string;
+}
 
 function relativePath(uri: string): string {
   return uri.slice(ROOT.length + 1);

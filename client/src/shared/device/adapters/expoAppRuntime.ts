@@ -5,7 +5,10 @@ import type { AppRuntime, UpdatesState } from '@shared/device/ports/appRuntime';
 
 export interface ExpoSources {
   readonly constants: {
-    readonly expoConfig: { readonly version?: string; readonly scheme?: string | string[] } | null;
+    readonly expoConfig: {
+      readonly version?: string;
+      readonly scheme?: string | readonly string[];
+    } | null;
     readonly executionEnvironment: string;
   };
   readonly updates: UpdatesState;

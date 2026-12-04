@@ -1,6 +1,9 @@
 import { currentSessionEpoch, isSameSession } from '@shared/session';
 
-export type CredentialStamp = { readonly epoch: number; readonly renewal: number };
+export interface CredentialStamp {
+  readonly epoch: number;
+  readonly renewal: number;
+}
 
 let expired = false;
 let renewal = 0;

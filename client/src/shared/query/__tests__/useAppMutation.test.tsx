@@ -21,8 +21,15 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const SERVICE_UNAVAILABLE = 503;
 
-type SentRequest = { path: string; body: string };
-type SentEvent = { type: string; correlation_id?: string; payload: Record<string, unknown> };
+interface SentRequest {
+  path: string;
+  body: string;
+}
+interface SentEvent {
+  type: string;
+  correlation_id?: string;
+  payload: Record<string, unknown>;
+}
 
 beforeEach(async () => {
   await signInTestUser();
@@ -47,7 +54,10 @@ async function userActions(): Promise<Record<string, unknown>[]> {
   );
 }
 
-type ClientErrorSummary = { source: unknown; message: unknown };
+interface ClientErrorSummary {
+  source: unknown;
+  message: unknown;
+}
 
 async function clientErrors(): Promise<ClientErrorSummary[]> {
   const events = await sentEvents('client_error');

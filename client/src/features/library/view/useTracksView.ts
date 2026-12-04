@@ -20,7 +20,7 @@ import {
 import { type ActiveView } from '@features/library/view/LibraryListParts';
 import { TracksList } from '@features/library/view/TracksList';
 
-type TracksViewDeps = {
+interface TracksViewDeps {
   query: string;
   sort: SortKey;
   isActive: boolean;
@@ -31,13 +31,13 @@ type TracksViewDeps = {
   onTrackPress: (track: TrackResponse) => void;
   onTrackMore: (track: TrackResponse, anchor: MenuAnchor) => void;
   showFailure: ShowFailure;
-};
+}
 
-type TracksView = {
+interface TracksView {
   view: ActiveView;
-  tracks: TrackResponse[];
+  tracks: readonly TrackResponse[];
   shuffleWholeLibrary: () => Promise<void>;
-};
+}
 
 async function runOnce(
   inFlight: { current: boolean },

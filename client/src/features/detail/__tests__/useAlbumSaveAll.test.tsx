@@ -197,9 +197,15 @@ describe('useAlbumSaveAll across sign-out', () => {
   });
 });
 
-type SaveAllProps = { candidates: readonly DiscoveryResult[] };
-type SaveRequest = { title: string };
-type SaveAllHandle = { current: { onSaveAll: () => void } };
+interface SaveAllProps {
+  candidates: readonly DiscoveryResult[];
+}
+interface SaveRequest {
+  title: string;
+}
+interface SaveAllHandle {
+  current: { onSaveAll: () => void };
+}
 
 function recordingSave() {
   const titles: string[] = [];

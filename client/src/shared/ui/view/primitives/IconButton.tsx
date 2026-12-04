@@ -6,7 +6,7 @@ import type { TrackId } from '@shared/catalog';
 import { recordUserAction } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 
-export type IconButtonProps = {
+export interface IconButtonProps {
   action: string;
   trackId?: TrackId | undefined;
   icon: ComponentType<{ size?: number; color?: string }>;
@@ -16,7 +16,7 @@ export type IconButtonProps = {
   color?: string;
   disabled?: boolean;
   testID?: string;
-};
+}
 
 export function IconButton({
   action,

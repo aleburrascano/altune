@@ -4,7 +4,11 @@ import type { RecoveryUnlockSource } from '@features/signIn/core/recoveryUnlockS
 
 const RECOVERY_UNLOCK_WINDOW_MS = 300_000;
 
-type RecoveryUnlock = { userId: UserId; openedAt: number; openedTick: number };
+interface RecoveryUnlock {
+  userId: UserId;
+  openedAt: number;
+  openedTick: number;
+}
 
 export interface RecoveryUnlockStore extends RecoveryUnlockSource {
   mark(userId: UserId, now?: number, tick?: number): void;

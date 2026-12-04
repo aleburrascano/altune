@@ -46,7 +46,11 @@ const __fs = fileSystemDouble;
 
 const INDEX_URI = 'file:///document/offline/pinned.json';
 
-type State = { entries: Record<string, PinnedEntry>; queue: TrackId[]; isWorking: boolean };
+interface State {
+  entries: Record<string, PinnedEntry>;
+  queue: readonly TrackId[];
+  isWorking: boolean;
+}
 type Update = Partial<State> | ((s: State) => Partial<State>);
 
 beforeEach(() => {
@@ -299,8 +303,14 @@ describe('a failed byte transfer is retried like any other transient failure', (
   });
 });
 
-type SentEvent = { type: string; payload?: Record<string, unknown> };
-type SentRequest = { path: string; body: string };
+interface SentEvent {
+  type: string;
+  payload?: Record<string, unknown>;
+}
+interface SentRequest {
+  path: string;
+  body: string;
+}
 
 describe('download_failed telemetry', () => {
   beforeEach(async () => {

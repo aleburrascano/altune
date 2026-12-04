@@ -12,12 +12,12 @@ import {
   sliceCodePoints,
 } from '@features/discovery/core/searchPaging';
 
-type UseDebouncedSearchOptions = {
+interface UseDebouncedSearchOptions {
   debounceMs: number;
   onExplicitCommit?: (query: string) => void;
-};
+}
 
-type UseDebouncedSearchReturn = {
+interface UseDebouncedSearchReturn {
   inputValue: string;
   committedQuery: string;
   isExplicitSubmit: boolean;
@@ -25,9 +25,12 @@ type UseDebouncedSearchReturn = {
   onSubmit: () => void;
   onClear: () => void;
   setQuery: (query: string) => void;
-};
+}
 
-type Commit = { query: string; isExplicit: boolean };
+interface Commit {
+  query: string;
+  isExplicit: boolean;
+}
 
 const NO_COMMIT: Commit = { query: '', isExplicit: false };
 

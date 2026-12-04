@@ -3,8 +3,13 @@ import { hashKey, useQueryClient, type QueryClient, type QueryKey } from '@tanst
 import type { DiscoverySearchResponse } from '@shared/catalog';
 import type { SearchPageParam, SearchPages } from '@features/discovery/core/searchPaging';
 
-type HeldSlate = { key: QueryKey; pages: SearchPages | undefined };
-type RefetchResult = { isError: boolean };
+interface HeldSlate {
+  key: QueryKey;
+  pages: SearchPages | undefined;
+}
+interface RefetchResult {
+  isError: boolean;
+}
 type Refetch = () => Promise<RefetchResult>;
 
 function sameKey(a: QueryKey, b: QueryKey): boolean {
@@ -20,13 +25,13 @@ function isInFlight(queryClient: QueryClient, queryKey: QueryKey): boolean {
   return queryClient.isFetching({ queryKey, exact: true }) > 0;
 }
 
-type RefreshDeps = {
+interface RefreshDeps {
   queryClient: QueryClient;
   queryKey: QueryKey;
   refetch: Refetch;
   setHeld: (held: HeldSlate | undefined) => void;
   setFailedKey: (key: QueryKey | null) => void;
-};
+}
 
 function snapshotAndTrim(queryClient: QueryClient, queryKey: QueryKey) {
   const snapshot = queryClient.getQueryData<SearchPages>(queryKey);

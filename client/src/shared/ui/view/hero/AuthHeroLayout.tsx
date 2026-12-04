@@ -38,7 +38,9 @@ const eqStyles = StyleSheet.create({
   bar: { width: EQ_BAR_WIDTH, borderRadius: EQ_BAR_RADIUS },
 });
 
-type EqBarProps = { height: number };
+interface EqBarProps {
+  height: number;
+}
 
 function EqBar({ height }: EqBarProps) {
   const theme = useTheme();
@@ -55,12 +57,12 @@ function EqGlyph() {
   );
 }
 
-type AuthHeroLayoutProps = {
+interface AuthHeroLayoutProps {
   tagline?: string;
   children: ReactNode;
   background?: boolean;
   testID?: string;
-};
+}
 
 export function AuthHeroLayout({
   tagline,

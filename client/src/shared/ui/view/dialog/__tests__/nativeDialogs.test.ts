@@ -2,7 +2,11 @@ import type { AlertButton } from 'react-native';
 
 import { createNativeDialogs } from '@shared/ui';
 
-type ShownAlert = { title: string; message: string; buttons: AlertButton[] | undefined };
+interface ShownAlert {
+  title: string;
+  message: string;
+  buttons: AlertButton[] | undefined;
+}
 
 interface RecordingAlert {
   shown: ShownAlert[];

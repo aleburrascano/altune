@@ -1,7 +1,10 @@
 import type { InfiniteData } from '@tanstack/react-query';
 import type { DiscoverySearchResponse } from '@shared/catalog';
 
-export type SearchPageParam = { offset: number; searchId: string | undefined };
+export interface SearchPageParam {
+  offset: number;
+  searchId: string | undefined;
+}
 
 export type SearchPages = InfiniteData<DiscoverySearchResponse, SearchPageParam>;
 

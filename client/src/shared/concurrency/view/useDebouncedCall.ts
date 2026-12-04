@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
 
-type DebouncedCall = {
+interface DebouncedCall {
   schedule: (run: () => void) => void;
   cancel: () => void;
-};
+}
 
-type TimerRef = { current: ReturnType<typeof setTimeout> | null };
+interface TimerRef {
+  current: ReturnType<typeof setTimeout> | null;
+}
 
 function clearPending(timer: TimerRef): void {
   if (timer.current !== null) clearTimeout(timer.current);

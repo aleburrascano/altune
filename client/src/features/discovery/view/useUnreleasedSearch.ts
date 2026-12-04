@@ -20,7 +20,7 @@ function unreleasedSearchOptions(trimmed: string, port: DiscoverPort) {
   };
 }
 
-export function useUnreleasedSearch(committedQuery: string): UnreleasedSearchHit[] {
+export function useUnreleasedSearch(committedQuery: string): readonly UnreleasedSearchHit[] {
   const trimmed = normalizeQuery(committedQuery);
   const options = unreleasedSearchOptions(trimmed, useDiscoverPort());
   const { data: response, error } = useQuery(options);

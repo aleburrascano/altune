@@ -96,11 +96,16 @@ export function conformsTo<Wire>(_schema?: Wire): <T extends Wire>(value: T) => 
   return (value) => value;
 }
 
+interface ListEnvelope<T> {
+  items: readonly T[];
+  total: number;
+}
+
 export function parseListEnvelope<T>(
   r: Record<string, unknown>,
   at: string,
   parseItem: (item: unknown, at: string) => T,
-): { items: T[]; total: number } {
+): ListEnvelope<T> {
   return {
     items: parseArray(r.items, `${at}.items`, parseItem),
     total: asNumber(r.total, `${at}.total`),

@@ -33,7 +33,7 @@ export function telemetryVersion(): string {
   return telemetryVersionOf(build.commit, appVersionLabel());
 }
 
-export function declaredAppScheme(): string | string[] | undefined {
+export function declaredAppScheme(): string | readonly string[] | undefined {
   return runtime.declaredScheme();
 }
 

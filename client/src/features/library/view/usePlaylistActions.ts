@@ -10,8 +10,8 @@ import {
 } from '@features/library/core/listPaging';
 import { useLoggedLibraryQueryFailure } from '@features/library/view/useLoggedLibraryQueryFailure';
 
-export type PlaylistActionsState = {
-  playlists: PlaylistResponse[];
+export interface PlaylistActionsState {
+  playlists: readonly PlaylistResponse[];
   playlistsError: Error | null;
   isLoadingPlaylists: boolean;
   createModalVisible: boolean;
@@ -26,7 +26,7 @@ export type PlaylistActionsState = {
   isFetchingMorePlaylists: boolean;
   morePlaylistsFailed: boolean;
   retryMorePlaylists: () => void;
-};
+}
 
 export function usePlaylistActions(): PlaylistActionsState {
   const port = useLibraryPort();

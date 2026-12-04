@@ -8,7 +8,10 @@ const RECOVERY_MEMORY_MS = 10 * 60_000;
 
 const MAX_TRACKED_RECOVERIES = 64;
 
-type RecoveryRun = { attempts: number; lastAttemptAt: number };
+interface RecoveryRun {
+  attempts: number;
+  lastAttemptAt: number;
+}
 
 export interface RecoveryBudget {
   claim(key: TrackKey, now: number): boolean;

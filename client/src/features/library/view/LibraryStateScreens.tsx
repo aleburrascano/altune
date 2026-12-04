@@ -24,7 +24,12 @@ export function LibrarySkeletonScreen(): ReactElement {
   );
 }
 
-type CenterProps = { testID: string; title: string; body: string; children: ReactElement };
+interface CenterProps {
+  testID: string;
+  title: string;
+  body: string;
+  children: ReactElement;
+}
 
 function SubText({ body }: { body: string }): ReactElement {
   return (

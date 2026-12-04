@@ -240,7 +240,7 @@ export function isInFlight(entry: DownloadEntry): boolean {
   return entry.phase !== 'done' && entry.phase !== 'failed';
 }
 
-export function aggregatePhase(items: DownloadEntry[]): DownloadPhase | undefined {
+export function aggregatePhase(items: readonly DownloadEntry[]): DownloadPhase | undefined {
   if (items.length === 0) return undefined;
   const active = items.filter((e) => e.phase !== 'done');
   if (active.length === 0) return 'done';

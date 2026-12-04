@@ -25,7 +25,9 @@ const NATIVE_REPEAT: Record<QueueRepeatMode, RepeatMode> = {
 
 type WidgetAction = () => Promise<void>;
 
-export type WidgetCommandActions = { playPrevious: WidgetAction };
+export interface WidgetCommandActions {
+  playPrevious: WidgetAction;
+}
 
 export function startWidgetCommands(
   session: NativeSession,

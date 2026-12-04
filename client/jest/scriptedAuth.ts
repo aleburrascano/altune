@@ -7,10 +7,10 @@ import { authClientOver } from '@testing/fakeAuthClient';
 type AuthListener = (event: AuthChangeEvent, session: Session | null) => void;
 export type SignOutOutcome = () => { error: { message: string; status: number } | null };
 
-export type ScriptedAuth = {
+export interface ScriptedAuth {
   switchTo(session: Session): void;
   emit(event: AuthChangeEvent, session: Session | null): void;
-};
+}
 
 export function scriptedAuth(
   install: typeof installAuthClient,

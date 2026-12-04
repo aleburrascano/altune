@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 
-type SingleFlightActionOptions<T> = {
+interface SingleFlightActionOptions<T> {
   open: boolean;
   resolve: () => Promise<T[]>;
   onResolveError?: (error: unknown) => void;
   onClose: () => void;
-};
+}
 
-type SingleFlightAction<T> = {
+interface SingleFlightAction<T> {
   resolving: boolean;
-  run: (dispatch: (items: T[]) => void) => Promise<void>;
+  run: (dispatch: (items: readonly T[]) => void) => Promise<void>;
   close: () => void;
   closeAfter: (delayMs: number, beforeClose: () => void) => void;
   cancelScheduledClose: () => void;
-};
+}
 
-type TimerRef = { current: ReturnType<typeof setTimeout> | null };
+interface TimerRef {
+  current: ReturnType<typeof setTimeout> | null;
+}
 
 function cancelTimer(timer: TimerRef): void {
   if (timer.current) {
@@ -68,7 +70,7 @@ export function useSingleFlightAction<T>({
     }, delayMs);
   }
 
-  function run(dispatch: (items: T[]) => void): Promise<void> {
+  function run(dispatch: (items: readonly T[]) => void): Promise<void> {
     if (dispatchedRef.current) return Promise.resolve();
     dispatchedRef.current = true;
     setResolving(true);

@@ -23,7 +23,10 @@ class MalformedSSEEventError extends Error {
   }
 }
 
-type WireField = { name: string; value: string };
+interface WireField {
+  name: string;
+  value: string;
+}
 
 function fieldOf(line: string): WireField {
   const colon = line.indexOf(':');
@@ -34,7 +37,7 @@ function fieldOf(line: string): WireField {
 export type ParsedBlock = ServerEvent | MalformedSSEEventError;
 
 interface ParsedChunk {
-  blocks: ParsedBlock[];
+  blocks: readonly ParsedBlock[];
   remainder: string;
   lastEventId: string;
 }
@@ -53,19 +56,24 @@ function withUnixLineEndings(text: string): string {
 interface BlockFields {
   id: string;
   type: string;
-  dataLines: string[];
+  dataLines: readonly string[];
 }
 
-function applyField(fields: BlockFields, field: WireField): void {
-  if (field.name === 'id') fields.id = field.value;
-  else if (field.name === 'event') fields.type = field.value;
-  else if (field.name === 'data') fields.dataLines.push(field.value);
+function valuesOf(fields: readonly WireField[], name: string): string[] {
+  const values: string[] = [];
+  for (const field of fields) {
+    if (field.name === name) values.push(field.value);
+  }
+  return values;
 }
 
 function collectFields(block: string): BlockFields {
-  const fields: BlockFields = { id: '', type: 'message', dataLines: [] };
-  for (const line of block.split('\n')) applyField(fields, fieldOf(line));
-  return fields;
+  const fields = block.split('\n').map(fieldOf);
+  return {
+    id: valuesOf(fields, 'id').pop() ?? '',
+    type: valuesOf(fields, 'event').pop() ?? 'message',
+    dataLines: valuesOf(fields, 'data'),
+  };
 }
 
 function parsedObject(payload: string): Record<string, unknown> | null {
@@ -91,7 +99,7 @@ function parseBlock(block: string): ParsedBlock | null {
   return parsePayload(id, type, dataLines.join('\n'));
 }
 
-function latestEventId(blocks: ParsedBlock[], fallback: string): string {
+function latestEventId(blocks: readonly ParsedBlock[], fallback: string): string {
   let latest = fallback;
   for (const block of blocks) {
     if (isServerEvent(block) && block.id) latest = block.id;

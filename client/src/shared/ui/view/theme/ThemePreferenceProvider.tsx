@@ -9,10 +9,10 @@ import type {
 
 const ThemePreferenceContext = createContext<ThemePreferenceStore | null>(null);
 
-type ThemePreferenceProviderProps = {
+interface ThemePreferenceProviderProps {
   store: ThemePreferenceStore;
   children: ReactNode;
-};
+}
 
 export function ThemePreferenceProvider({ store, children }: ThemePreferenceProviderProps) {
   return (

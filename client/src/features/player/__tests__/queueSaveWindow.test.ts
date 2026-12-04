@@ -23,7 +23,7 @@ function load(queue: PlaybackTrack[], index: number): void {
   testQueue.getState().loadQueue(queue, index, null);
 }
 
-function sorted(ids: string[]): string[] {
+function sorted(ids: readonly string[]): string[] {
   return [...ids].sort();
 }
 

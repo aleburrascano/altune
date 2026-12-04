@@ -10,16 +10,21 @@ function reportUnrecognizedFailure(err: unknown): void {
   warn('[auth] an auth action failed for an unrecognized reason', thrownErrorDetail(err));
 }
 
-type ThrownAuthFailure = { kind: 'error'; reason: 'network' | 'unknown' };
+interface ThrownAuthFailure {
+  kind: 'error';
+  reason: 'network' | 'unknown';
+}
 
 type AuthActionState<O> = { kind: 'idle' } | { kind: 'pending' } | ThrownAuthFailure | O;
 
-type AsyncAuthAction<O, A extends unknown[]> = {
+interface AsyncAuthAction<O, A extends unknown[]> {
   state: AuthActionState<O>;
   run: (...args: A) => Promise<void>;
-};
+}
 
-type InFlightRef = { current: boolean };
+interface InFlightRef {
+  current: boolean;
+}
 
 async function releaseWhenSettled(
   body: (started: (work: Promise<unknown>) => void) => Promise<void>,

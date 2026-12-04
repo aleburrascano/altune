@@ -23,11 +23,11 @@ import { DetailScaffold, type DetailChrome } from '@features/detail/view/DetailS
 import { DiscographySections } from '@features/detail/view/DiscographySections';
 import { ArtistUnreleased } from '@features/detail/view/ArtistUnreleased';
 
-type ArtistDetailBodyProps = {
+interface ArtistDetailBodyProps {
   chrome: DetailChrome;
   result: DiscoveryResult;
   detailRoute: DetailRoute;
-};
+}
 
 function artistFactsFor(artist: ArtistDetailState) {
   const releases = artist.hasSources ? artist.apiAlbums.length : artist.libraryAlbums.length;

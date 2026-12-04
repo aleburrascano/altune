@@ -10,26 +10,37 @@ const CHIPS: ChipItem[] = [
   { key: 'artists', label: 'Artists' },
 ];
 
-type ChipViewProps = { action: string; label: string; selected: boolean; testID: string };
+interface ChipViewProps {
+  action: string;
+  label: string;
+  selected: boolean;
+  testID: string;
+}
 
-type RailStyleProps = { style: ViewStyle; contentContainerStyle: ViewStyle };
+interface RailStyleProps {
+  style: ViewStyle;
+  contentContainerStyle: ViewStyle;
+}
 
-type ChipItem = { key: LibraryChip; label: string };
+interface ChipItem {
+  key: LibraryChip;
+  label: string;
+}
 
 function chipKey(chip: ChipItem): string {
   return chip.key;
 }
 
-type ChipButtonProps = {
+interface ChipButtonProps {
   chip: ChipItem;
   value: LibraryChip;
   onChange: (chip: LibraryChip) => void;
-};
+}
 
-type LibraryChipsProps = {
+interface LibraryChipsProps {
   value: LibraryChip;
   onChange: (chip: LibraryChip) => void;
-};
+}
 
 function chipViewProps(chip: ChipItem, selected: boolean): ChipViewProps {
   return {

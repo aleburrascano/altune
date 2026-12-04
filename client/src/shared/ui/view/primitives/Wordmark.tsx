@@ -3,9 +3,9 @@ import { Text as RNText, View } from 'react-native';
 import { fontFamily } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 
-export type WordmarkProps = {
+export interface WordmarkProps {
   size?: number;
-};
+}
 
 export function Wordmark({ size = 28 }: WordmarkProps) {
   const theme = useTheme();

@@ -277,10 +277,10 @@ export function signalInit(signal: AbortSignal | undefined): RequestInit | undef
 
 type MutationMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-type MutationInit = {
+interface MutationInit {
   headers?: Record<string, string>;
   signal?: AbortSignal;
-};
+}
 
 function jsonRequest(method: MutationMethod, body: unknown, init?: MutationInit): RequestInit {
   return {

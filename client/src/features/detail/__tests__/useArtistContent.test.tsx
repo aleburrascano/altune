@@ -109,9 +109,15 @@ describe('useArtistContent sends the ids the search card knows', () => {
   });
 });
 
-type ContentOverrides = { topStatus?: string; albumsStatus?: string };
+interface ContentOverrides {
+  topStatus?: string;
+  albumsStatus?: string;
+}
 
-type SentEvent = { type: string; payload: Record<string, unknown> };
+interface SentEvent {
+  type: string;
+  payload: Record<string, unknown>;
+}
 
 describe('logging degraded content', () => {
   function contentResponse(overrides: ContentOverrides): ArtistContentResponse {
@@ -281,7 +287,9 @@ describe('useArtistContent reopened against the 30-minute content cache window',
   });
 });
 
-type ArtistContentProps = { sources: DiscoverySource[] };
+interface ArtistContentProps {
+  sources: DiscoverySource[];
+}
 
 describe('useArtistContent through the detail port', () => {
   function track(title: string): ArtistContentResponse['top_tracks']['items'][number] {

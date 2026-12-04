@@ -32,12 +32,12 @@ function freshClient(): QueryClient {
   });
 }
 
-type RenderOptions = {
+interface RenderOptions {
   visible?: boolean;
   label?: string;
   resolveTrackIds?: () => Promise<TrackId[]>;
   queryClient?: QueryClient;
-};
+}
 
 function renderSheet(options: RenderOptions = {}) {
   const queryClient = options.queryClient ?? freshClient();

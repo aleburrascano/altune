@@ -21,11 +21,11 @@ export interface PlaylistSheetViewProps {
 
 type PlaylistSheetView = ComponentType<PlaylistSheetViewProps>;
 
-type DetailDeps = {
+interface DetailDeps {
   port: DetailPort;
   playlistSheet: PlaylistSheetView;
   acquisition: DetailAcquisition;
-};
+}
 
 const DetailContext = createContext<DetailDeps | null>(null);
 const DetailPlaybackContext = createContext<TrackPlayback | null>(null);

@@ -1,18 +1,18 @@
 import { NativeModule, requireOptionalNativeModule } from 'expo';
 
-export type WidgetCommandEvent = {
+export interface WidgetCommandEvent {
   command: string;
-};
+}
 
 export type WidgetCommandListener = (event: WidgetCommandEvent) => void;
 
-export type WidgetCommandSubscription = {
+export interface WidgetCommandSubscription {
   remove(): void;
-};
+}
 
-type AltuneWidgetEvents = {
+interface AltuneWidgetEvents extends Record<string, WidgetCommandListener> {
   onWidgetCommand: WidgetCommandListener;
-};
+}
 
 declare class AltuneWidgetNativeModule extends NativeModule<AltuneWidgetEvents> {
   writeSnapshot(json: string): void;
@@ -27,7 +27,9 @@ const subscriptionWherePlatformHasNoWidget: WidgetCommandSubscription = {
   remove: () => undefined,
 };
 
-export function addWidgetCommandListener(listener: WidgetCommandListener): WidgetCommandSubscription {
+export function addWidgetCommandListener(
+  listener: WidgetCommandListener,
+): WidgetCommandSubscription {
   if (!altuneWidgetOnIos) return subscriptionWherePlatformHasNoWidget;
   return altuneWidgetOnIos.addListener('onWidgetCommand', listener);
 }

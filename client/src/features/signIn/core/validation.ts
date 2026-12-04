@@ -29,11 +29,11 @@ function passwordsMatch(password: string, confirm: string): boolean {
   return confirm.length > 0 && password === confirm;
 }
 
-type NewPasswordFormState = {
+interface NewPasswordFormState {
   showPasswordError: boolean;
   showConfirmError: boolean;
   valid: boolean;
-};
+}
 
 export function newPasswordFormState(password: string, confirm: string): NewPasswordFormState {
   const issues = validatePassword(password);

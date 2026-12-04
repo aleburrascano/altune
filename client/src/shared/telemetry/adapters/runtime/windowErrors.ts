@@ -2,17 +2,22 @@ type ChainUncaughtErrors = (onError: (error: unknown) => void) => void;
 
 type ChainUnhandledRejections = (onRejection: (reason: unknown) => void) => void;
 
-type WindowErrorEvent = { error?: unknown; message?: string };
+interface WindowErrorEvent {
+  error?: unknown;
+  message?: string;
+}
 
-type WindowRejectionEvent = { reason: unknown };
+interface WindowRejectionEvent {
+  reason: unknown;
+}
 
-export type WindowEvents = {
+export interface WindowEvents {
   addEventListener(type: 'error', listener: (event: WindowErrorEvent) => void): void;
   addEventListener(
     type: 'unhandledrejection',
     listener: (event: WindowRejectionEvent) => void,
   ): void;
-};
+}
 
 export function chainWindowUncaughtErrors(win: WindowEvents | undefined): ChainUncaughtErrors {
   return (onError) => {

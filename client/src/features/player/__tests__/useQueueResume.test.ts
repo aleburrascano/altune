@@ -617,7 +617,9 @@ describe('saving the queue state', () => {
     fetchAudioUrls.mockReset().mockImplementation(async () => []);
   });
 
-  type NativeItem = { id: string };
+  interface NativeItem {
+    id: string;
+  }
   const player = nativePlayer;
   const mockedSave = saveQueueState;
   const mockedFetchUrls = fetchAudioUrls;

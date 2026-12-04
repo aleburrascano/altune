@@ -4,16 +4,16 @@ import { formatDuration, type TextTone } from '@shared/ui';
 import { trackExtras } from '@features/detail/core/trackExtras';
 import { formatRuntime } from '@features/detail/core/formatters';
 
-export type DetailFact = {
+export interface DetailFact {
   label: string;
   value: string;
   tone?: TextTone;
-};
+}
 
-export type ArtistFactsInput = {
+export interface ArtistFactsInput {
   releases: number;
   inLibrary: number;
-};
+}
 
 function releasesFact(releases: number): DetailFact | null {
   return releases > 0 ? { label: 'Releases', value: String(releases) } : null;
@@ -51,12 +51,12 @@ export function buildAlbumFacts(
   return [tracksFact(tracks), runtimeFact(tracks), releasedFact(year)];
 }
 
-export type TrackFactsInput = {
+export interface TrackFactsInput {
   durationSeconds: number | null;
   year: string | null;
   source: PlaybackSource | null;
   isPreview: boolean;
-};
+}
 
 function lengthFact(durationSeconds: number | null): DetailFact | null {
   if (durationSeconds == null || durationSeconds <= 0) return null;

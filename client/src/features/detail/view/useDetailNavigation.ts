@@ -37,21 +37,24 @@ export function useOpenUnreleased(
 
 type LateralNavState = 'idle' | 'searching';
 
-export type LateralNavHandle = {
+export interface LateralNavHandle {
   navigateTo: (query: string, kind: DiscoveryKind) => Promise<void>;
   state: LateralNavState;
   error: string | null;
-};
+}
 
-type View = { state: LateralNavState; error: string | null };
+interface View {
+  state: LateralNavState;
+  error: string | null;
+}
 type Outcome = { picked: DiscoveryResult } | { message: string };
-type Load = () => Promise<DiscoveryResult[]>;
+type Load = () => Promise<readonly DiscoveryResult[]>;
 type Task = () => Promise<Outcome>;
 type OnPicked = (picked: DiscoveryResult) => void;
-type Gate = {
+interface Gate {
   busy: MutableRefObject<boolean>;
   setView: (view: View) => void;
-};
+}
 
 const IDLE: View = { state: 'idle', error: null };
 const SEARCHING: View = { state: 'searching', error: null };
@@ -62,7 +65,10 @@ function notFoundMessage(kind: DiscoveryKind, query: string): string {
   return `${kindLabel} not found: "${query}"`;
 }
 
-type Search = { query: string; kind: DiscoveryKind };
+interface Search {
+  query: string;
+  kind: DiscoveryKind;
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -77,11 +83,11 @@ function fetchResolved(
   port: DetailPort,
   query: string,
   kind: DiscoveryKind,
-): Promise<DiscoveryResult[]> {
+): Promise<readonly DiscoveryResult[]> {
   return qc.fetchQuery({ ...resolveEntityQuery(kind, query, 1, port), retry: false });
 }
 
-function outcomeOf(results: DiscoveryResult[], { query, kind }: Search): Outcome {
+function outcomeOf(results: readonly DiscoveryResult[], { query, kind }: Search): Outcome {
   const picked = results[0];
   return picked === undefined ? { message: notFoundMessage(kind, query) } : { picked };
 }

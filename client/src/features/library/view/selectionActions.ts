@@ -15,29 +15,34 @@ import {
 import type { DangerAction } from '@features/library/view/trackMenuItems';
 import type { ShowFailure } from '@features/library/core/errors';
 
-export type SelectionAction = {
+export interface SelectionAction {
   key: string;
   label: string;
   icon: LucideIcon;
   onPress: () => void;
   tone?: 'danger';
   disabled?: boolean;
-};
+}
 
-type SelectionQueue = { addToQueueMany: (tracks: readonly PlaybackTrack[]) => void };
+interface SelectionQueue {
+  addToQueueMany: (tracks: readonly PlaybackTrack[]) => void;
+}
 
-type SelectionActionOptions = {
+interface SelectionActionOptions {
   offline: LibraryOffline;
   queue: SelectionQueue;
   onAddToPlaylist: () => void;
   onDone: () => void;
   danger: DangerAction;
   showFailure: ShowFailure;
-};
+}
 
 type OfflineEligibility = ReturnType<typeof offlineEligibility>;
 
-function playlistAction(selected: TrackResponse[], opts: SelectionActionOptions): SelectionAction {
+function playlistAction(
+  selected: readonly TrackResponse[],
+  opts: SelectionActionOptions,
+): SelectionAction {
   return {
     key: 'playlist',
     label: 'Add to Playlist',
@@ -47,11 +52,11 @@ function playlistAction(selected: TrackResponse[], opts: SelectionActionOptions)
   };
 }
 
-function removeDownloads(trackIds: TrackId[], opts: SelectionActionOptions): void {
+function removeDownloads(trackIds: readonly TrackId[], opts: SelectionActionOptions): void {
   void opts.offline.unpinMany(trackIds).then((batch) => reportUnpinBatch(opts.showFailure, batch));
 }
 
-function addDownloads(trackIds: TrackId[], opts: SelectionActionOptions): void {
+function addDownloads(trackIds: readonly TrackId[], opts: SelectionActionOptions): void {
   void opts.offline.pinMany(trackIds).then((batch) => reportPinBatch(opts.showFailure, batch));
 }
 
@@ -62,7 +67,10 @@ function pressOffline(eligibility: OfflineEligibility, opts: SelectionActionOpti
   opts.onDone();
 }
 
-function offlineAction(selected: TrackResponse[], opts: SelectionActionOptions): SelectionAction {
+function offlineAction(
+  selected: readonly TrackResponse[],
+  opts: SelectionActionOptions,
+): SelectionAction {
   const eligibility = offlineEligibility(selected, opts.offline.statusOf);
   return {
     key: 'offline',
@@ -74,19 +82,22 @@ function offlineAction(selected: TrackResponse[], opts: SelectionActionOptions):
 }
 
 function offlineActions(
-  selected: TrackResponse[],
+  selected: readonly TrackResponse[],
   opts: SelectionActionOptions,
 ): SelectionAction[] {
   if (!opts.offline.supported) return [];
   return [offlineAction(selected, opts)];
 }
 
-function queueReady(ready: TrackResponse[], opts: SelectionActionOptions): void {
+function queueReady(ready: readonly TrackResponse[], opts: SelectionActionOptions): void {
   opts.queue.addToQueueMany(ready.map((t) => toPlaybackTrack(t)));
   opts.onDone();
 }
 
-function queueAction(selected: TrackResponse[], opts: SelectionActionOptions): SelectionAction {
+function queueAction(
+  selected: readonly TrackResponse[],
+  opts: SelectionActionOptions,
+): SelectionAction {
   const ready = selected.filter((t) => isReady(t.acquisition_status));
   return {
     key: 'queue',
@@ -97,7 +108,10 @@ function queueAction(selected: TrackResponse[], opts: SelectionActionOptions): S
   };
 }
 
-function dangerAction(selected: TrackResponse[], opts: SelectionActionOptions): SelectionAction {
+function dangerAction(
+  selected: readonly TrackResponse[],
+  opts: SelectionActionOptions,
+): SelectionAction {
   return {
     key: 'danger',
     label: opts.danger.label,
@@ -108,16 +122,22 @@ function dangerAction(selected: TrackResponse[], opts: SelectionActionOptions): 
   };
 }
 
-function leadActions(selected: TrackResponse[], opts: SelectionActionOptions): SelectionAction[] {
+function leadActions(
+  selected: readonly TrackResponse[],
+  opts: SelectionActionOptions,
+): SelectionAction[] {
   return [playlistAction(selected, opts), ...offlineActions(selected, opts)];
 }
 
-function tailActions(selected: TrackResponse[], opts: SelectionActionOptions): SelectionAction[] {
+function tailActions(
+  selected: readonly TrackResponse[],
+  opts: SelectionActionOptions,
+): SelectionAction[] {
   return [queueAction(selected, opts), dangerAction(selected, opts)];
 }
 
 export function buildSelectionActions(
-  selected: TrackResponse[],
+  selected: readonly TrackResponse[],
   opts: SelectionActionOptions,
 ): SelectionAction[] {
   return [...leadActions(selected, opts), ...tailActions(selected, opts)];

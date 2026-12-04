@@ -9,11 +9,11 @@ import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playl
 import type { LibraryAcquisition, LibraryOfflineSlot } from '@features/library';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
-type HttpLibraryPortsProps = {
+interface HttpLibraryPortsProps {
   acquisition?: LibraryAcquisition;
   offline?: LibraryOfflineSlot;
   children: ReactNode;
-};
+}
 
 export function HttpLibraryPorts({
   acquisition = testLibraryAcquisition,

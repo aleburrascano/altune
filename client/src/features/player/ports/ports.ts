@@ -10,7 +10,7 @@ import type {
 import type { LibraryTrack, QueueToSave, SavedQueue } from '@features/player/core/savedQueue';
 
 export interface AllTracks {
-  items: LibraryTrack[];
+  items: readonly LibraryTrack[];
   truncated: boolean;
 }
 

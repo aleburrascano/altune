@@ -4,17 +4,24 @@ import { StyleSheet, View } from 'react-native';
 
 import { ModalFrame, Text, spacing, useTheme, sheetGrabber, sheetTopRadius } from '@shared/ui';
 
-type UnreleasedVersionsSheetProps = {
+interface UnreleasedVersionsSheetProps {
   track: UnreleasedTrack;
   visible: boolean;
   onClose: () => void;
-};
+}
 
 const CLOSE_ACTION = 'detail.artist.unreleased.versions.close';
 
-type TrackProps = { track: UnreleasedTrack };
-type QualityProps = { quality: string | null };
-type VersionRowProps = { version: UnreleasedVersion; testID: string };
+interface TrackProps {
+  track: UnreleasedTrack;
+}
+interface QualityProps {
+  quality: string | null;
+}
+interface VersionRowProps {
+  version: UnreleasedVersion;
+  testID: string;
+}
 
 function QualityText({ quality }: QualityProps): ReactElement | null {
   if (quality === null) return null;

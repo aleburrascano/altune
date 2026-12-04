@@ -524,7 +524,7 @@ describe('getAllTracks', () => {
 
 describe('wire parsing', () => {
   function fullTrack(): Record<string, unknown> {
-    return trackResponseFactory.build({
+    const track = trackResponseFactory.build({
       id: asTrackId('t1'),
       title: 'Kid A',
       artist: 'Radiohead',
@@ -541,6 +541,7 @@ describe('wire parsing', () => {
       isrc: null,
       audio_ref: null,
     });
+    return { ...track };
   }
 
   describe('parseTrackResponse', () => {

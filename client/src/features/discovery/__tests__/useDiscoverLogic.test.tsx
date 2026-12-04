@@ -32,11 +32,17 @@ const FOUR_SEARCHES = 4;
 const SHORT_WAIT_MS = 50;
 const MIN_QUERY_LENGTH = 2;
 
-type SearchParams = { q: string };
+interface SearchParams {
+  q: string;
+}
 
-type ClearHistoryEvent = { payload?: { source?: string } };
+interface ClearHistoryEvent {
+  payload?: { source?: string };
+}
 
-type LogicResult = { current: ReturnType<typeof useDiscoverLogic> };
+interface LogicResult {
+  current: ReturnType<typeof useDiscoverLogic>;
+}
 
 interface PageRequest {
   offset: number;
@@ -721,7 +727,10 @@ describe('useDiscoverLogic submit and history', () => {
 });
 
 describe('useDiscoverLogic keeps the previous results while the next search loads', () => {
-  type Deferred = { resolve: (page: DiscoverySearchResponse) => void; reject: (e: Error) => void };
+  interface Deferred {
+    resolve: (page: DiscoverySearchResponse) => void;
+    reject: (e: Error) => void;
+  }
   const pending = new Map<string, Deferred>();
 
   function holdSearches() {

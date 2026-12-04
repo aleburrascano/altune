@@ -19,7 +19,10 @@ export interface AuthPort extends AuthReasons {
   reportSignInFailure(reason: SignInFailureReason): void;
 }
 
-export type AuthSessionResult = { type: string; url?: string };
+export interface AuthSessionResult {
+  type: string;
+  url?: string;
+}
 
 export interface AuthBrowser {
   openAuthSession(url: string, redirectUrl: string): Promise<AuthSessionResult>;
@@ -28,7 +31,10 @@ export interface AuthBrowser {
 
 export type LockoutAction = 'sign-in' | 'reset-request';
 
-export type LockedOut = { kind: 'error'; reason: 'too_many_attempts' };
+export interface LockedOut {
+  kind: 'error';
+  reason: 'too_many_attempts';
+}
 
 export interface AttemptLockout {
   guard<A extends [string, ...unknown[]], R extends { kind: string }>(
@@ -38,7 +44,9 @@ export interface AttemptLockout {
   ): (...args: A) => Promise<R | LockedOut>;
 }
 
-export type AuthRouter = { replace(href: '/library' | '/reset-password'): void };
+export interface AuthRouter {
+  replace(href: '/library' | '/reset-password'): void;
+}
 
 export interface AuthIntents {
   complete(intent: AuthLinkIntent, router: AuthRouter): Promise<AuthIntentResult>;

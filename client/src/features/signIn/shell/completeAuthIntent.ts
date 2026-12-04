@@ -28,7 +28,10 @@ type AuthClient = ReturnType<typeof authIntentClient>;
 
 type Recovery = Pick<RecoveryUnlockStore, 'mark'>;
 
-type Services = { recovery: Recovery; health: Pick<SignInHealth, 'recordSignInOk'> };
+interface Services {
+  recovery: Recovery;
+  health: Pick<SignInHealth, 'recordSignInOk'>;
+}
 
 type AuthIntentDeps = Services & { authClient: () => AuthClient };
 

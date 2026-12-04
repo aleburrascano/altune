@@ -22,7 +22,7 @@ export interface TelemetryAppState {
 }
 
 export interface TelemetryLog {
-  warn: (message: string, ...details: unknown[]) => void;
+  warn: (message: string, ...details: readonly unknown[]) => void;
 }
 
 export interface TelemetrySession {

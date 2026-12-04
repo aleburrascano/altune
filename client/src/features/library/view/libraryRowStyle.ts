@@ -26,11 +26,11 @@ const styles = StyleSheet.create({
   },
 });
 
-type WideRowPressableState = {
+interface WideRowPressableState {
   pressed: boolean;
   hovered?: boolean;
   focused?: boolean;
-};
+}
 
 function wideRowBaseStyle(theme: Theme, state: WideRowPressableState) {
   return {
@@ -39,7 +39,11 @@ function wideRowBaseStyle(theme: Theme, state: WideRowPressableState) {
   };
 }
 
-type WideRowArgs = { theme: Theme; isPlaying: boolean; state: WideRowPressableState };
+interface WideRowArgs {
+  theme: Theme;
+  isPlaying: boolean;
+  state: WideRowPressableState;
+}
 
 function wideRowHoverStyle({ theme, isPlaying, state }: WideRowArgs) {
   return [

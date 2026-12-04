@@ -11,7 +11,7 @@ import { useTracksView } from '@features/library/view/useTracksView';
 import type { LibraryChip, SortKey } from '@features/library/core/libraryView';
 import type { ActiveView } from '@features/library/view/LibraryListParts';
 
-type ActiveLibraryViewDeps = {
+interface ActiveLibraryViewDeps {
   pl: PlaylistActionsState;
   navigation: ReturnType<typeof libraryNavigation>;
   selection: Selection;
@@ -19,14 +19,14 @@ type ActiveLibraryViewDeps = {
   playback: PlaybackState;
   retryMutation: ReturnType<typeof useRetryAcquisition>;
   onTrackMore: (track: TrackResponse, anchor: MenuAnchor) => void;
-};
+}
 
-type ActiveLibraryView = {
+interface ActiveLibraryView {
   active: ActiveView;
-  tracks: TrackResponse[];
-  playlists: PlaylistResponse[];
+  tracks: readonly TrackResponse[];
+  playlists: readonly PlaylistResponse[];
   shuffleWholeLibrary: () => Promise<void>;
-};
+}
 
 export function useActiveLibraryView(
   chip: LibraryChip,

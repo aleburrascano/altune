@@ -30,7 +30,10 @@ function SidebarPlaylistLabel({ name, color }: { name: string; color: string }) 
   );
 }
 
-type RowProps = { playlist: PlaylistResponse; navigator: Navigator };
+interface RowProps {
+  playlist: PlaylistResponse;
+  navigator: Navigator;
+}
 
 function SidebarPlaylistRow({ playlist, navigator }: RowProps) {
   const theme = useTheme();
@@ -110,7 +113,10 @@ function SidebarPlaylistsErrorHint({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-type RowsProps = { playlists: PlaylistResponse[]; navigator: Navigator };
+interface RowsProps {
+  playlists: readonly PlaylistResponse[];
+  navigator: Navigator;
+}
 
 function SidebarPlaylistRows({ playlists, navigator }: RowsProps) {
   return (
@@ -123,14 +129,16 @@ function SidebarPlaylistRows({ playlists, navigator }: RowsProps) {
 }
 
 function sidebarPlaylistsView(
-  playlists: PlaylistResponse[],
+  playlists: readonly PlaylistResponse[],
   isLoading: boolean,
   error: Error | null,
 ) {
   return asyncView({ isLoading, isError: error != null, isEmpty: playlists.length === 0 });
 }
 
-type SidebarPlaylistsProps = { navigator: Navigator };
+interface SidebarPlaylistsProps {
+  navigator: Navigator;
+}
 
 export function SidebarPlaylists({ navigator }: SidebarPlaylistsProps) {
   const { playlists, playlistsError, isLoadingPlaylists, refetchPlaylists } = usePlaylistActions();

@@ -24,7 +24,7 @@ export interface AlbumGroup extends ArtistGroup {
 }
 
 interface GroupsPage<Group> {
-  items: Group[];
+  items: readonly Group[];
   total: number;
 }
 

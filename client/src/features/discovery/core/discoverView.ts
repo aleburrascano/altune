@@ -3,17 +3,17 @@ import type { DiscoverySearchResponse } from '@shared/catalog';
 
 export type DiscoverView = 'loading' | 'empty-no-query' | 'results' | 'zero-results' | 'full-error';
 
-export type SearchCorrection = {
+export interface SearchCorrection {
   corrected: string;
   original: string;
-};
+}
 
-export type DiscoverHookState = {
+export interface DiscoverHookState {
   query: string;
   isLoading: boolean;
   data: DiscoverySearchResponse | undefined;
   error: Error | null;
-};
+}
 
 const DISCOVER_VIEW_FOR_ASYNC_VIEW: Record<AsyncView, DiscoverView> = {
   loading: 'loading',

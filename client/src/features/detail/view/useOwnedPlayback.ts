@@ -21,20 +21,20 @@ import { resolveOwnedTrackAtActionTime } from '@features/detail/view/useOwnedTra
 import { useRetryTrack } from '@features/detail/view/useRetryTrack';
 import type { SaveTrack } from '@features/detail/view/useSaveTrack';
 
-export type OwnedPlaybackContext = {
+export interface OwnedPlaybackContext {
   title: string | null;
   image: string | null;
   enrich: (track: DiscoveryResult) => DiscoveryResult;
   retryEntryPoint: RetryEntryPoint;
-};
+}
 
-export type OwnedPlayback = {
+export interface OwnedPlayback {
   owned: OwnedSplit;
   playButton: { label: string; disabled: boolean };
   onPlayOwned: () => void;
   ownedFor: (track: DiscoveryResult) => OwnedTrack | null;
   onQuickSave: (track: DiscoveryResult) => void;
-};
+}
 
 function ownedFor(track: DiscoveryResult): OwnedTrack | null {
   return ownedFromTrackInfo(trackExtras(track.extras));

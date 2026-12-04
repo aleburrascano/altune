@@ -110,18 +110,22 @@ async function upcomingHeldNatively(fence: Fence): Promise<AddTrack[]> {
   return activeIndex === undefined ? [] : (held ?? []).slice(activeIndex + 1);
 }
 
-async function restoreUpcoming(previous: AddTrack[], fence: Fence): Promise<void> {
+async function restoreUpcoming(previous: readonly AddTrack[], fence: Fence): Promise<void> {
   fence();
   if (previous.length > 0)
-    await TrackPlayer.add(previous).catch((error: unknown) => {
+    await TrackPlayer.add([...previous]).catch((error: unknown) => {
       warnPlayback('restoring upcoming tracks failed', { count: previous.length }, error);
     });
 }
 
-async function addWindow(window: AddTrack[], previous: AddTrack[], fence: Fence): Promise<boolean> {
+async function addWindow(
+  window: readonly AddTrack[],
+  previous: readonly AddTrack[],
+  fence: Fence,
+): Promise<boolean> {
   try {
     fence();
-    if (window.length > 0) await TrackPlayer.add(window);
+    if (window.length > 0) await TrackPlayer.add([...window]);
     return true;
   } catch (err) {
     await restoreUpcoming(previous, fence);
@@ -137,7 +141,7 @@ async function detachUpcoming(fence: Fence): Promise<AddTrack[]> {
 }
 
 async function replaceUpcomingOrRestore(
-  window: AddTrack[],
+  window: readonly AddTrack[],
   token: LoadToken,
   fence: Fence,
 ): Promise<boolean> {

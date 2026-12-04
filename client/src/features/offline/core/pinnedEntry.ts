@@ -9,12 +9,15 @@ export type PinnedEntry =
 
 type PinnedStatus = PinnedEntry['status'];
 
-export type NarrowedIndex = { entries: Record<string, PinnedEntry>; dropped: number };
+export interface NarrowedIndex {
+  entries: Record<string, PinnedEntry>;
+  dropped: number;
+}
 
-export type EntriesChange = {
+export interface EntriesChange {
   entries: Record<string, PinnedEntry>;
   ids: readonly string[];
-};
+}
 
 export function changeOf(
   entries: Record<string, PinnedEntry>,

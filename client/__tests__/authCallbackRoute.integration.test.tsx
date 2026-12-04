@@ -25,8 +25,14 @@ import AuthConfirmRoute from '@/app/auth/confirm';
 import AuthRecoveryRoute from '@/app/auth/recovery';
 
 type AuthCallback = (event: string, session: unknown) => void;
-type Session = { access_token: string; user: { id: string } };
-type Verification = { data: { user: { id: string } }; error: null };
+interface Session {
+  access_token: string;
+  user: { id: string };
+}
+interface Verification {
+  data: { user: { id: string } };
+  error: null;
+}
 
 const RN = require('react-native');
 const NATIVE_OS = 'ios';

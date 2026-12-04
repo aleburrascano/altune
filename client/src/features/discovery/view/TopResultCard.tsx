@@ -23,10 +23,19 @@ function pressedStyle({ pressed }: PressableInteractionState) {
   return pressed ? styles.pressed : null;
 }
 
-type TopResultTextProps = { item: DiscoveryResult; label: string };
-type TopResultTitleProps = { title: string };
-type TopResultSubtitleProps = { subtitle: string | null };
-type TopResultKindProps = { label: string };
+interface TopResultTextProps {
+  item: DiscoveryResult;
+  label: string;
+}
+interface TopResultTitleProps {
+  title: string;
+}
+interface TopResultSubtitleProps {
+  subtitle: string | null;
+}
+interface TopResultKindProps {
+  label: string;
+}
 
 function TopResultTitle({ title }: TopResultTitleProps): ReactElement {
   return (

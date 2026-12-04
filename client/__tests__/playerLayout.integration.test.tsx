@@ -121,7 +121,10 @@ describe('player layout: does not mount keyboard shortcuts on its own', () => {
   const { Stack } = require('expo-router');
   const RootStack = () => <Stack screenOptions={{ headerShown: false }} />;
 
-  type KeyListener = { type: string; listener: (event: unknown) => void };
+  interface KeyListener {
+    type: string;
+    listener: (event: unknown) => void;
+  }
   const host = partialOf<{
     addEventListener?: unknown;
     removeEventListener?: unknown;

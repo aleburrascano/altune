@@ -1,6 +1,8 @@
 type PropRecord = Readonly<Record<string, unknown>>;
 
-type WithProps = { readonly props: unknown };
+interface WithProps {
+  readonly props: unknown;
+}
 
 function isPropRecord(value: unknown): value is PropRecord {
   return typeof value === 'object' && value !== null;

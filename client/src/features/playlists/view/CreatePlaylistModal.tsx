@@ -2,12 +2,12 @@ import { useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Text, spacing, ModalFrame, TextField } from '@shared/ui';
-type CreatePlaylistModalProps = {
+interface CreatePlaylistModalProps {
   visible: boolean;
   onClose: () => void;
   onCreate: (name: string) => void;
   loading?: boolean;
-};
+}
 
 export function CreatePlaylistModal({
   visible,

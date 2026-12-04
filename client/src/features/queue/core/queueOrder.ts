@@ -8,6 +8,7 @@ import {
 } from '@features/queue/core/queueState';
 
 type TrackList = readonly PlaybackTrack[];
+type Arrange = (items: readonly number[]) => number[];
 
 export interface UserQueued {
   upNext: readonly number[];
@@ -27,11 +28,10 @@ export function reorderTail(
   order: readonly number[],
   keepThrough: number,
   queued: UserQueued,
-  arrange: (rest: number[]) => void,
+  arrange: Arrange,
 ): number[] {
   const { next, rest, last } = partitionTail(order.slice(keepThrough + 1), queued);
-  arrange(rest);
-  return [...order.slice(0, keepThrough + 1), ...next, ...rest, ...last];
+  return [...order.slice(0, keepThrough + 1), ...next, ...arrange(rest), ...last];
 }
 
 function unplayedQueued(state: QueueState, played: ReadonlySet<number>): UserQueued {
@@ -49,8 +49,8 @@ function playingFirst(
 ) {
   const { next, rest, last } = partitionTail(order.slice(currentIndex + 1), queued);
   const pool = [...order.slice(0, currentIndex), ...rest];
-  fisherYates(random)(pool);
-  return [order[currentIndex]!, ...next, ...pool, ...last];
+  const playing = order.slice(currentIndex, currentIndex + 1);
+  return [...playing, ...next, ...fisherYates(random)(pool), ...last];
 }
 
 export function withWholeQueueShuffled(state: QueueState, random: Random): Partial<QueueState> {
@@ -66,28 +66,32 @@ export function withWholeQueueShuffled(state: QueueState, random: Random): Parti
   return { playOrder: shuffledOrder, currentIndex: 0, ...queued, shuffled: true };
 }
 
-export function listOrderAfter(current: number | undefined): (items: number[]) => void {
+export function listOrderAfter(current: number | undefined): Arrange {
   return (items) => {
-    ascending(items);
-    if (current === undefined) return;
-    const split = items.findIndex((i) => i > current);
-    if (split > 0) items.push(...items.splice(0, split));
+    const sorted = ascending(items);
+    if (current === undefined) return sorted;
+    const split = sorted.findIndex((i) => i > current);
+    return split > 0 ? [...sorted.slice(split), ...sorted.slice(0, split)] : sorted;
   };
 }
 
-export function fisherYates(random: Random): (items: number[]) => void {
+export function fisherYates(random: Random): Arrange {
   return (items) => {
-    for (let i = items.length - 1; i > 0; i--) {
+    const shuffled = [...items];
+    for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
-      const tmp = items[i]!;
-      items[i] = items[j]!;
-      items[j] = tmp;
+      const atI = shuffled[i];
+      const atJ = shuffled[j];
+      if (atI === undefined || atJ === undefined) continue;
+      shuffled[i] = atJ;
+      shuffled[j] = atI;
     }
+    return shuffled;
   };
 }
 
-function ascending(items: number[]): void {
-  items.sort((a, b) => a - b);
+function ascending(items: readonly number[]): number[] {
+  return [...items].sort((a, b) => a - b);
 }
 
 export function withAppended(state: QueueState, tracks: TrackList): Partial<QueueState> {

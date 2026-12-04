@@ -3,15 +3,15 @@ import { StyleSheet, View } from 'react-native';
 import { Text, spacing, Tappable } from '@shared/ui';
 import type { ListPaging, SortKey } from '@features/library/core/libraryView';
 
-export type ActiveView = {
+export interface ActiveView {
   content: ReactElement;
   count: number;
   noun: string;
-  options: { key: SortKey; label: string }[];
+  options: readonly { key: SortKey; label: string }[];
   isLoading: boolean;
   error: Error | null;
   onRetry: () => void;
-};
+}
 
 export function LibraryEmptyMessage({ label }: { label: string }): ReactElement {
   return (
@@ -27,11 +27,11 @@ const styles = StyleSheet.create({
   empty: { flex: 1, alignItems: 'center', paddingTop: spacing['3xl'] },
 });
 
-type ListLoadingMoreFooterProps = {
+interface ListLoadingMoreFooterProps {
   loading: boolean;
   failed: boolean;
   onRetry: (() => void) | undefined;
-};
+}
 
 const RETRY_LABEL = "Couldn't load more. Tap to retry";
 
@@ -79,7 +79,9 @@ function ListLoadingMoreFooter({
   return loading ? <LoadingFooter /> : null;
 }
 
-type ListPagingFooterProps = { paging: ListPaging | undefined };
+interface ListPagingFooterProps {
+  paging: ListPaging | undefined;
+}
 
 export function ListPagingFooter({ paging }: ListPagingFooterProps): ReactElement | null {
   return (

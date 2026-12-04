@@ -1,16 +1,29 @@
-export type AuthUser = { readonly id: string; readonly email?: string | undefined };
+export interface AuthUser {
+  readonly id: string;
+  readonly email?: string | undefined;
+}
 
-export type AuthSession = { readonly user: AuthUser };
+export interface AuthSession {
+  readonly user: AuthUser;
+}
 
 export type AuthStateListener = (event: string, session: AuthSession | null) => void;
 
-export type SessionRead = { data: { session: AuthSession | null } };
+export interface SessionRead {
+  data: { session: AuthSession | null };
+}
 
-export type AuthSubscription = { data: { subscription: { unsubscribe(): void } } };
+export interface AuthSubscription {
+  data: { subscription: { unsubscribe(): void } };
+}
 
-export type SignOutOptions = { scope: 'local' };
+export interface SignOutOptions {
+  scope: 'local';
+}
 
-export type SignOutReply = { error: unknown };
+export interface SignOutReply {
+  error: unknown;
+}
 
 export interface AuthSource {
   getSession(): Promise<SessionRead>;

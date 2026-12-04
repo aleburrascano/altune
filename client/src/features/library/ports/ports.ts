@@ -32,7 +32,7 @@ interface AllTracksParams {
 }
 
 interface AllTracks {
-  items: TrackResponse[];
+  items: readonly TrackResponse[];
   truncated: boolean;
 }
 
@@ -43,7 +43,7 @@ interface PlaylistsPageParams {
 
 interface DiscoverySearchParams {
   q: string;
-  kinds?: DiscoveryKind[];
+  kinds?: readonly DiscoveryKind[];
   limit?: number;
   offset?: number;
   saveHistory?: boolean;

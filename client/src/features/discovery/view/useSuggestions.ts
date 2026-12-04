@@ -13,14 +13,14 @@ export const SEARCH_DEBOUNCE_MS = 300;
 
 const SUGGESTION_LIMIT = 5;
 
-const NO_SUGGESTIONS: DiscoverySuggestion[] = [];
+const NO_SUGGESTIONS: readonly DiscoverySuggestion[] = [];
 
 export type SuggestionDisplay = 'shown' | 'hidden';
 
 export function visibleSuggestions(
   display: SuggestionDisplay,
   response: DiscoverySuggestResponse | undefined,
-): DiscoverySuggestion[] {
+): readonly DiscoverySuggestion[] {
   if (display === 'hidden' || response === undefined) return NO_SUGGESTIONS;
   return response.suggestions;
 }
@@ -40,7 +40,10 @@ export function useAutocompleteSuggestions(
   return { data: response, error };
 }
 
-type SuggestGate = { display: SuggestionDisplay; settled: boolean };
+interface SuggestGate {
+  display: SuggestionDisplay;
+  settled: boolean;
+}
 
 function useSuggestQuery(query: string, gate: SuggestGate) {
   const port = useDiscoverPort();
@@ -58,21 +61,21 @@ function suggestQueryOptions(port: DiscoverPort, query: string, gate: SuggestGat
   };
 }
 
-type SearchInput = {
+interface SearchInput {
   inputValue: string;
   onChangeText: (text: string) => void;
   onSubmit: () => void;
   setQuery: (query: string) => void;
-};
+}
 
-type SuggestionVisibility = {
+interface SuggestionVisibility {
   isFocused: boolean;
   setIsFocused: Dispatch<SetStateAction<boolean>>;
   canShowSuggestions: boolean;
   onChangeText: (text: string) => void;
   onSubmit: () => void;
   onSuggestionSelect: (text: string) => void;
-};
+}
 
 type SuggestionHandlers = Pick<
   SuggestionVisibility,

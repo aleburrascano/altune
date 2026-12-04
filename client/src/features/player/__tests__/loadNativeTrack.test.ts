@@ -796,7 +796,9 @@ describe('reorderUpcomingNative against native auto-advance and reorder bursts',
     installMemoryPort();
   });
 
-  type NativeItem = { id: string };
+  interface NativeItem {
+    id: string;
+  }
   const player = trackPlayerMocks;
 
   let nativeQueue: NativeItem[];
@@ -966,7 +968,9 @@ describe('reorderUpcomingNative against the live store queue', () => {
     installMemoryPort();
   });
 
-  type NativeItem = { id: string };
+  interface NativeItem {
+    id: string;
+  }
   const player = trackPlayerMocks;
 
   let nativeQueue: NativeItem[];

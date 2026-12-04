@@ -7,7 +7,10 @@ const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 const AUTH_FAILURES_PATH = '/v1/public/auth-failures';
 
-type Subject = { port: AuthPort; reported: () => readonly string[] };
+interface Subject {
+  port: AuthPort;
+  reported: () => readonly string[];
+}
 
 const realFetch = global.fetch;
 

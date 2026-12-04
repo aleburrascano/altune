@@ -184,7 +184,9 @@ const ART_1 = 'https://art/1.jpg';
 const ART_2 = 'https://art/2.jpg';
 const LAST_INDEX = 2;
 
-type StateEvent = { state: State.Stopped | State.Playing | State.Paused };
+interface StateEvent {
+  state: State.Stopped | State.Playing | State.Paused;
+}
 
 describe('startWidgetSnapshotPublisher, from a caller', () => {
   let stopPublisher: () => void;

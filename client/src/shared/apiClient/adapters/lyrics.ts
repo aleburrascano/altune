@@ -13,19 +13,19 @@ type Schemas = components['schemas'];
 const asWireLine = conformsTo<Schemas['SyncedLineDTO']>();
 const asWireLyrics = conformsTo<Omit<Schemas['LyricsResponseDTO'], 'degraded'>>();
 
-export type SyncedLine = {
+export interface SyncedLine {
   timecode: string;
   line: string;
   milliseconds: number;
   duration: number;
-};
+}
 
-export type LyricsResponse = {
+export interface LyricsResponse {
   plain: string;
-  synced_lines: SyncedLine[];
-  writers: string[];
+  synced_lines: readonly SyncedLine[];
+  writers: readonly string[];
   copyright: string;
-};
+}
 
 function parseSyncedLine(value: unknown, at: string): SyncedLine {
   const r = asRecord(value, at);
@@ -50,10 +50,10 @@ function parseLyricsResponse(value: unknown, at = 'LyricsResponse'): LyricsRespo
   });
 }
 
-type LyricsParams = {
+interface LyricsParams {
   title: string;
   subtitle?: string | null | undefined;
-};
+}
 
 export function createLyricsApi({ apiFetch }: Pick<ApiClient, 'apiFetch'>) {
   async function getLyrics(params: LyricsParams, signal?: AbortSignal): Promise<LyricsResponse> {

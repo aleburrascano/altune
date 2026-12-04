@@ -17,8 +17,8 @@ type AlbumMoreTracksRowActions = Pick<
   'ownedFor' | 'isSavingInBatch' | 'onTrackPress' | 'onQuickSave'
 >;
 
-type AlbumMoreTracksProps = {
-  tracks: DiscoveryResult[];
+interface AlbumMoreTracksProps {
+  tracks: readonly DiscoveryResult[];
   baseIndex: number;
   expanded: boolean;
   onToggle: () => void;
@@ -28,9 +28,12 @@ type AlbumMoreTracksProps = {
   rowActions: AlbumMoreTracksRowActions;
   failure: ContentFailure | null;
   onRetry: () => void;
-};
+}
 
-type MoreTracksFailureProps = { failure: ContentFailure; onRetry: () => void };
+interface MoreTracksFailureProps {
+  failure: ContentFailure;
+  onRetry: () => void;
+}
 
 function moreTracksErrorProps(props: MoreTracksFailureProps) {
   return {

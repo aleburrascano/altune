@@ -78,7 +78,10 @@ const LOOKUP_MAX_PAGES = 5;
 const LARGE_ALBUM_SIZE = 20;
 const MAX_ROUNDS = 50;
 
-type Deferred = { resolve: () => void; reject: (e: unknown) => void };
+interface Deferred {
+  resolve: () => void;
+  reject: (e: unknown) => void;
+}
 
 function savingPort(seed: MemoryDetailSeed) {
   const memory = createMemoryDetailPort(seed);

@@ -1,11 +1,12 @@
 import type { DiscoveryResult } from '@shared/catalog';
+import type { JsonObject } from '@shared/files';
 
-type ImpressionRow = {
+interface ImpressionRow extends JsonObject {
   result_signature: string;
   position: number;
   provider: string | null;
   confidence: string;
-};
+}
 
 export function buildImpressionRows(results: readonly DiscoveryResult[]): ImpressionRow[] {
   return results.map((r, position) => ({

@@ -9,11 +9,11 @@ import {
   type TrackSelectionController,
 } from '@features/library/view/useTrackSelection';
 
-type Deps = {
+interface Deps {
   queue: LibraryQueueControls;
   navigation: ReturnType<typeof libraryNavigation>;
   pl: PlaylistActionsState;
-};
+}
 
 const REMOVE_TITLE = 'Remove from Library';
 
@@ -26,14 +26,14 @@ function removeTrackDanger(track: TrackResponse, remove: (id: TrackId) => void) 
   return { label: REMOVE_TITLE, onPress: () => confirmRemove(message, () => remove(track.id)) };
 }
 
-function removeManyDanger(removeMany: (ids: TrackId[]) => void) {
-  const onRemove = (ids: TrackId[], clear: () => void): void => {
+function removeManyDanger(removeMany: (ids: readonly TrackId[]) => void) {
+  function onRemove(ids: readonly TrackId[], clear: () => void): void {
     const message = `Remove ${ids.length} ${countLabel(ids.length, 'track')} from your library?`;
     confirmRemove(message, () => {
       removeMany(ids);
       clear();
     });
-  };
+  }
   return { label: 'Remove', onRemove };
 }
 

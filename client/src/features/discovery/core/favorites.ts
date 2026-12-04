@@ -1,9 +1,9 @@
 import type { DiscoveryKind, FavoriteKey } from '@shared/catalog';
 
-type Shown = {
+interface Shown {
   title: string;
   image_url?: string | undefined;
-};
+}
 
 export type FavoriteRef = Shown & {
   kind: DiscoveryKind;
@@ -18,4 +18,7 @@ export type Favorite = Shown & {
   subtitle?: string | undefined;
 };
 
-export type FavoritesResponse = { total: number; items: Favorite[] };
+export interface FavoritesResponse {
+  total: number;
+  items: readonly Favorite[];
+}

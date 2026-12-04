@@ -4,9 +4,9 @@ import type { ReactElement } from 'react';
 import type { DownloadStats } from '@features/settings/core/downloadStatsModel';
 import { SettingsCard, SettingsRow } from '@features/settings/view/SettingsCard';
 
-type OfflineDownloadsCardProps = {
+interface OfflineDownloadsCardProps {
   stats: DownloadStats;
-};
+}
 
 export function OfflineDownloadsCard({ stats }: OfflineDownloadsCardProps): ReactElement {
   return (

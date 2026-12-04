@@ -1,22 +1,22 @@
 import { useState } from 'react';
 import type { PressableStateCallbackType, StyleProp, ViewStyle } from 'react-native';
 
-type InteractionState = {
+interface InteractionState {
   hovered: boolean;
   focused: boolean;
-};
+}
 
 export type PressableInteractionState = PressableStateCallbackType & InteractionState;
 
 type InteractionStyle = (state: PressableInteractionState) => StyleProp<ViewStyle>;
 
-type PressableInteractionProps = {
+interface PressableInteractionProps {
   onHoverIn: () => void;
   onHoverOut: () => void;
   onFocus: () => void;
   onBlur: () => void;
   style: (state: PressableStateCallbackType) => StyleProp<ViewStyle>;
-};
+}
 
 type Setter = (value: boolean) => void;
 

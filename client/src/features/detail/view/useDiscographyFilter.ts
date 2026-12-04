@@ -12,24 +12,28 @@ const RECORD_TYPES: readonly { type: string; label: string }[] = [
 
 type SectionView = 'capped' | 'full';
 
-export type RecordTypeGroup = { type: string; label: string; count: number };
+export interface RecordTypeGroup {
+  type: string;
+  label: string;
+  count: number;
+}
 
-export type DiscographyFilter = {
+export interface DiscographyFilter {
   present: readonly RecordTypeGroup[];
   active: RecordTypeGroup;
-  items: DiscoveryResult[];
-  capped: DiscoveryResult[];
+  items: readonly DiscoveryResult[];
+  capped: readonly DiscoveryResult[];
   hasMore: boolean;
   select: (type: string) => void;
   expand: () => void;
-};
+}
 
 function bucketFor(album: DiscoveryResult): string {
   const type = albumExtras(album.extras).recordType?.toLowerCase() ?? 'album';
   return type === 'compilation' ? 'album' : type;
 }
 
-function groupByRecordType(albums: DiscoveryResult[]): Map<string, DiscoveryResult[]> {
+function groupByRecordType(albums: readonly DiscoveryResult[]): Map<string, DiscoveryResult[]> {
   const grouped = new Map<string, DiscoveryResult[]>();
   for (const album of albums) {
     const bucket = bucketFor(album);
@@ -49,15 +53,24 @@ function presentGroups(grouped: Map<string, DiscoveryResult[]>): RecordTypeGroup
   return present;
 }
 
-function activeGroupOf(present: RecordTypeGroup[], selected: string | null): RecordTypeGroup {
+function activeGroupOf(
+  present: readonly RecordTypeGroup[],
+  selected: string | null,
+): RecordTypeGroup {
   return present.find((t) => t.type === selected) ?? present[0]!;
+}
+
+interface SectionWindow {
+  items: readonly DiscoveryResult[];
+  capped: readonly DiscoveryResult[];
+  hasMore: boolean;
 }
 
 function windowOf(
   grouped: Map<string, DiscoveryResult[]>,
   active: RecordTypeGroup,
   view: SectionView,
-): { items: DiscoveryResult[]; capped: DiscoveryResult[]; hasMore: boolean } {
+): SectionWindow {
   const items = grouped.get(active.type) ?? [];
   const capped = view === 'full' ? items : items.slice(0, SECTION_CAP);
   const hasMore = view === 'capped' && items.length > SECTION_CAP;
@@ -68,7 +81,7 @@ type DerivedFilter = Omit<DiscographyFilter, 'select' | 'expand'>;
 
 function activeAndWindow(
   grouped: Map<string, DiscoveryResult[]>,
-  present: RecordTypeGroup[],
+  present: readonly RecordTypeGroup[],
   selected: string | null,
   view: SectionView,
 ) {
@@ -77,7 +90,7 @@ function activeAndWindow(
 }
 
 function deriveFilter(
-  albums: DiscoveryResult[],
+  albums: readonly DiscoveryResult[],
   selected: string | null,
   view: SectionView,
 ): DerivedFilter | null {
@@ -97,7 +110,7 @@ function selectHandler(
   };
 }
 
-export function useDiscographyFilter(albums: DiscoveryResult[]): DiscographyFilter | null {
+export function useDiscographyFilter(albums: readonly DiscoveryResult[]): DiscographyFilter | null {
   const [view, setView] = useState<SectionView>('capped');
   const [selected, setSelected] = useState<string | null>(null);
   const derived = deriveFilter(albums, selected, view);

@@ -7,11 +7,11 @@ export type AuthFailureCause =
   | 'otp_type_not_allowed_for_path'
   | 'verification_named_no_user';
 
-export type AuthIntentFailure = {
+export interface AuthIntentFailure {
   kind: 'failure';
   cause: AuthFailureCause;
   error?: SupabaseErrorDetail;
-};
+}
 
 export type AuthIntentResult =
   { kind: 'success' } | AuthIntentFailure | { kind: 'deduped' } | { kind: 'ignored' };

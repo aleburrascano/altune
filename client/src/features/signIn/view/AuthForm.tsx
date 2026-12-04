@@ -6,7 +6,7 @@ import { Button, Text, spacing, AuthHeroLayout } from '@shared/ui';
 import { AuthErrorBanner } from '@features/signIn/view/AuthErrorBanner';
 import { OAuthButtons } from '@features/signIn/view/OAuthButtons';
 
-type AuthFormProps = {
+interface AuthFormProps {
   screenTestID: string;
   tagline: string;
   submitLabel: string;
@@ -20,7 +20,7 @@ type AuthFormProps = {
   linkQuestion: string;
   linkAction: string;
   children: ReactNode;
-};
+}
 
 export function AuthForm({
   screenTestID,

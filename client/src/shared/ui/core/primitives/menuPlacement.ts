@@ -2,11 +2,11 @@ import { spacing } from '@shared/ui/core/theme/tokens';
 
 const ESTIMATED_ITEM_HEIGHT = 48;
 
-export type MenuAnchor = {
+export interface MenuAnchor {
   top: number;
   bottom: number;
   right: number;
-};
+}
 
 export type MenuPlacement = { right: number; top: number } | { right: number; bottom: number };
 

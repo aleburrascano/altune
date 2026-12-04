@@ -24,18 +24,32 @@ import { AlbumCardsSkeleton } from '@features/detail/view/DetailSkeleton';
 import { SectionError } from '@features/detail/view/Section';
 import { UnreleasedRow } from '@features/detail/view/ArtistUnreleased';
 
-type ArtistProps = { artist: DiscoveryResult };
-type ListProps = ArtistProps & { tracks: UnreleasedTrack[] };
-type RowInfo = { item: UnreleasedTrack };
-type RetryProps = { onRetry: () => void };
-type ControlsProps = { tracks: UnreleasedTrack[]; shownCount: number; choice: ViewChoice };
-type BodyProps = {
+interface ArtistProps {
+  artist: DiscoveryResult;
+}
+type ListProps = ArtistProps & { tracks: readonly UnreleasedTrack[] };
+interface RowInfo {
+  item: UnreleasedTrack;
+}
+interface RetryProps {
+  onRetry: () => void;
+}
+interface ControlsProps {
+  tracks: readonly UnreleasedTrack[];
+  shownCount: number;
+  choice: ViewChoice;
+}
+interface BodyProps {
   artist: DiscoveryResult;
   state: UnreleasedTracksState;
   choice: ViewChoice;
-  shown: UnreleasedTrack[];
-};
-type ScreenProps = { handoff: DetailHandoff; navigator: Navigator; where?: string | undefined };
+  shown: readonly UnreleasedTrack[];
+}
+interface ScreenProps {
+  handoff: DetailHandoff;
+  navigator: Navigator;
+  where?: string | undefined;
+}
 type BodyOwnProps = ArtistProps & { where?: string | undefined };
 
 const INITIAL_ROWS_RENDERED = 12;
@@ -61,7 +75,7 @@ function isWhere(value: string | undefined): value is UnreleasedWhere {
   return WHERES.some((where) => where === value);
 }
 
-function railFirstChipWhere(tracks: UnreleasedTrack[]): UnreleasedWhere {
+function railFirstChipWhere(tracks: readonly UnreleasedTrack[]): UnreleasedWhere {
   return tracks.some((t) => t.off_streaming) ? 'released' : 'unreleased';
 }
 
@@ -75,10 +89,15 @@ function rowRenderer(artist: DiscoveryResult) {
   };
 }
 
-type ListState = { isPending: boolean };
+interface ListState {
+  isPending: boolean;
+}
 type ListFrameProps = ListProps & ListState;
 
-type NoteProps = { testID: string; text: string };
+interface NoteProps {
+  testID: string;
+  text: string;
+}
 
 function Note({ testID, text }: NoteProps): ReactElement {
   return (
@@ -123,11 +142,14 @@ function isWhat(value: string): value is UnreleasedWhat {
   return value === 'all' || value === 'playable';
 }
 
-function initialWhereFor(tracks: UnreleasedTrack[], where: string | undefined): UnreleasedWhere {
+function initialWhereFor(
+  tracks: readonly UnreleasedTrack[],
+  where: string | undefined,
+): UnreleasedWhere {
   return isWhere(where) ? where : railFirstChipWhere(tracks);
 }
 
-function useViewChoice(tracks: UnreleasedTrack[], where: string | undefined) {
+function useViewChoice(tracks: readonly UnreleasedTrack[], where: string | undefined) {
   const initialWhere = initialWhereFor(tracks, where);
   const [sort, setSort] = useState<UnreleasedSort>('popular');
   const [pickedWhere, setWhere] = useState<UnreleasedWhere | null>(null);
@@ -137,7 +159,7 @@ function useViewChoice(tracks: UnreleasedTrack[], where: string | undefined) {
 
 type ViewChoice = ReturnType<typeof useViewChoice>;
 
-function whereGroups(tracks: UnreleasedTrack[]): ChipGroup[] {
+function whereGroups(tracks: readonly UnreleasedTrack[]): ChipGroup[] {
   const released = unreleasedView(tracks, 'popular', 'released', 'all').length;
   return [
     { type: 'released', label: 'Released', count: released },
@@ -145,7 +167,7 @@ function whereGroups(tracks: UnreleasedTrack[]): ChipGroup[] {
   ];
 }
 
-function whatGroups(tracks: UnreleasedTrack[], where: UnreleasedWhere): ChipGroup[] {
+function whatGroups(tracks: readonly UnreleasedTrack[], where: UnreleasedWhere): ChipGroup[] {
   const inWhere = unreleasedView(tracks, 'popular', where, 'all');
   const playable = unreleasedView(tracks, 'popular', where, 'playable');
   return [
@@ -187,7 +209,7 @@ function ViewControls(props: ControlsProps): ReactElement {
   );
 }
 
-function whereChips(tracks: UnreleasedTrack[], choice: ViewChoice) {
+function whereChips(tracks: readonly UnreleasedTrack[], choice: ViewChoice) {
   return {
     ...CHIP_IDS,
     groups: whereGroups(tracks),
@@ -197,7 +219,7 @@ function whereChips(tracks: UnreleasedTrack[], choice: ViewChoice) {
   };
 }
 
-function whatChips(tracks: UnreleasedTrack[], choice: ViewChoice) {
+function whatChips(tracks: readonly UnreleasedTrack[], choice: ViewChoice) {
   return {
     ...CHIP_IDS,
     groups: whatGroups(tracks, choice.where),

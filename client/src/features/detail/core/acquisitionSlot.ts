@@ -15,7 +15,9 @@ export interface RetryOptions {
   onError: (failure: RetryFailure, trackId: TrackId) => void;
 }
 
-type EpochStamp = { epoch: number };
+interface EpochStamp {
+  epoch: number;
+}
 
 export type RetryEpochContext = Record<string, never> & EpochStamp;
 

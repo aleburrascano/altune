@@ -9,13 +9,13 @@ import type { ListPaging, ListRefresh } from '@features/library/core/libraryView
 
 type Cell = { kind: 'create' } | { kind: 'playlist'; playlist: PlaylistResponse };
 
-type PlaylistsGridProps = {
-  playlists: PlaylistResponse[];
+interface PlaylistsGridProps {
+  playlists: readonly PlaylistResponse[];
   refresh: ListRefresh;
   onPlaylistPress: (playlist: PlaylistResponse) => void;
   onCreatePress: () => void;
   paging?: ListPaging;
-};
+}
 
 export function PlaylistsGrid({
   playlists,

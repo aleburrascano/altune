@@ -94,7 +94,9 @@ function useOneRunPerTrack<TData, TContext>(
   return { ...run, mutate: mutateOnce, isInFlight };
 }
 
-type ReacquireContext = { epoch: number };
+interface ReacquireContext {
+  epoch: number;
+}
 
 function reacquireEndpoint(trackId: TrackId) {
   return `POST /v1/tracks/${trackId}/reacquire`;
@@ -164,7 +166,9 @@ export function useReacquireTrack(): TrackMutation<void, ReacquireContext> {
   return useOneRunPerTrack(useReacquireMutation(), trackMutationKeys.reacquire);
 }
 
-type PriorAcquisition = { prior: AcquisitionTransition | undefined };
+interface PriorAcquisition {
+  prior: AcquisitionTransition | undefined;
+}
 type RetryContext = PriorAcquisition & { epoch: number };
 type EntryPoint = RetryEntryPoint | undefined;
 type InFlightCheck = (trackId: TrackId) => boolean;
@@ -233,13 +237,13 @@ function skipReason(trackId: TrackId, isInFlight: InFlightCheck): RetrySkipReaso
   return undefined;
 }
 
-type GuardedTapArgs = {
+interface GuardedTapArgs {
   acquisition: LibraryAcquisition;
   trackId: TrackId;
   entryPoint: EntryPoint;
   isInFlight: InFlightCheck;
   mutate: MutateFn;
-};
+}
 
 function guardedTap({
   acquisition,

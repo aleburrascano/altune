@@ -137,11 +137,11 @@ export function optimisticTrack(body: CreateTrackRequest, addedAt: string): Trac
   };
 }
 
-export type SaveFailure = {
+export interface SaveFailure {
   copy: ErrorCopy;
   isRetryable: boolean;
   trackId?: TrackId;
-};
+}
 
 export type SaveControlState = 'add' | 'saving' | 'ready' | 'failed' | 'rejected';
 

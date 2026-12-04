@@ -14,20 +14,26 @@ import { TrackSaveControl } from '@features/detail/view/SaveControls';
 
 const TRACK_CAP = 5;
 
-type TopTracksProps = { artist: ArtistDetailState; artistResult: DiscoveryResult };
+interface TopTracksProps {
+  artist: ArtistDetailState;
+  artistResult: DiscoveryResult;
+}
 type TopTracksShown = 'capped' | 'all';
 type TopTrackRowsProps = TopTracksProps & { shown: TopTracksShown };
 
-type ArtistTopTrackRowProps = {
+interface ArtistTopTrackRowProps {
   track: DiscoveryResult;
   index: number;
   owned: OwnedTrack | null;
   fallbackArtist: string;
   onPress: () => void;
   onQuickSave: () => void;
-};
+}
 
-function visibleTopTracks(artist: ArtistDetailState, shown: TopTracksShown): DiscoveryResult[] {
+function visibleTopTracks(
+  artist: ArtistDetailState,
+  shown: TopTracksShown,
+): readonly DiscoveryResult[] {
   if (artist.hasSources || shown === 'all') return artist.topTracks;
   return artist.topTracks.slice(0, TRACK_CAP);
 }
@@ -86,12 +92,12 @@ function topTrackHandlers(artist: ArtistDetailState, track: DiscoveryResult) {
   };
 }
 
-type TopTrackRowArgs = {
+interface TopTrackRowArgs {
   artist: ArtistDetailState;
   artistResult: DiscoveryResult;
   track: DiscoveryResult;
   index: number;
-};
+}
 
 function topTrackRowProps({ artist, artistResult, track, index }: TopTrackRowArgs) {
   return {

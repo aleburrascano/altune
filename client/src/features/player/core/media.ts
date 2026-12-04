@@ -9,8 +9,8 @@ export interface SyncedLine {
 
 export interface Lyrics {
   plain: string;
-  synced_lines: SyncedLine[];
-  writers: string[];
+  synced_lines: readonly SyncedLine[];
+  writers: readonly string[];
   copyright: string;
 }
 

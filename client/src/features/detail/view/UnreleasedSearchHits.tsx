@@ -6,7 +6,7 @@ import type { DiscoveryResult, UnreleasedSearchHit } from '@shared/catalog';
 import { UnreleasedRow } from '@features/detail/view/ArtistUnreleased';
 
 interface UnreleasedSearchHitsProps {
-  hits: UnreleasedSearchHit[];
+  hits: readonly UnreleasedSearchHit[];
   limit?: number;
 }
 

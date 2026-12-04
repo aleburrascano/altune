@@ -76,14 +76,21 @@ function libraryIdsToSign(tracks: readonly PlaybackTrack[]): TrackId[] {
   return ids;
 }
 
-function presignFailed(session: NativeSession, ids: TrackId[], err: unknown): ResolvedUrls {
+function presignFailed(
+  session: NativeSession,
+  ids: readonly TrackId[],
+  err: unknown,
+): ResolvedUrls {
   const { stores } = session;
   warnPlayback('presign failed', { trackIds: ids }, err);
   recordPresignFailed(stores.health);
   return { urls: new Map(), denied: classifyPlaybackFailure(err) === 'auth', presigned: false };
 }
 
-async function fetchResolvedUrls(session: NativeSession, ids: TrackId[]): Promise<ResolvedUrls> {
+async function fetchResolvedUrls(
+  session: NativeSession,
+  ids: readonly TrackId[],
+): Promise<ResolvedUrls> {
   const { port, stores } = session;
   try {
     const resolved = await port.fetchAudioUrls(ids);

@@ -17,12 +17,12 @@ import {
 
 export type LibrarySort = 'recent' | 'az' | 'year';
 
-export type LibraryQuery = {
+export interface LibraryQuery {
   q?: string;
   sort?: LibrarySort;
   limit?: number;
   offset?: number;
-};
+}
 
 type Schemas = components['schemas'];
 

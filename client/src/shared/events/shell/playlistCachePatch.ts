@@ -12,8 +12,8 @@ import { playlistKeys } from '@shared/query';
 import type { EventCache } from '@shared/events/core/eventCache';
 
 interface PlaylistPages {
-  pages: ListPlaylistsResponse[];
-  pageParams: number[];
+  pages: readonly ListPlaylistsResponse[];
+  pageParams: readonly number[];
 }
 
 function revisePlaylistEverywhere(

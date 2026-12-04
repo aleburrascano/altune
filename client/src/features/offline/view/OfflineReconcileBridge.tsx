@@ -2,7 +2,9 @@ import { useEffect, type ReactElement } from 'react';
 
 import { offlineDownloadsSupported } from '@features/offline/core/offlineSupport';
 
-type OfflineReconcileBridgeProps = { reconcile: () => void };
+interface OfflineReconcileBridgeProps {
+  reconcile: () => void;
+}
 
 export function OfflineReconcileBridge({
   reconcile,

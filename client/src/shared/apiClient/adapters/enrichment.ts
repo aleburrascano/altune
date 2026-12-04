@@ -56,11 +56,11 @@ function discoveryEntityPath(
   return `/v1/discovery/${kind}/${encodeURIComponent(provider)}/${encodeURIComponent(externalId)}/${tail}`;
 }
 
-export type ContentFetchResponse = {
-  items: DiscoveryResult[];
+export interface ContentFetchResponse {
+  items: readonly DiscoveryResult[];
   provider_name: string;
   status: DiscoveryProviderStatus;
-};
+}
 
 function parseStringArray(value: unknown, at: string): string[] {
   return parseArray(value, at, asString);
@@ -101,7 +101,7 @@ function setIdsParam(
   if (knownIds !== undefined && knownIds.length > 0) params.set('ids', sourceIdList(knownIds));
 }
 
-export type AlbumTracksRequest = {
+export interface AlbumTracksRequest {
   provider: string;
   externalId: string;
   limit?: number | undefined;
@@ -110,20 +110,20 @@ export type AlbumTracksRequest = {
   mbExternalId?: string | undefined;
   knownIds?: readonly DiscoverySource[] | undefined;
   signal?: AbortSignal | undefined;
-};
+}
 
-export type EnrichmentResponse = {
+export interface EnrichmentResponse {
   has_content: boolean;
   mbid: string;
-  genres: string[];
+  genres: readonly string[];
   year: number;
   rating: number;
   rating_votes: number;
   primary_type: string;
-  secondary_types: string[];
+  secondary_types: readonly string[];
   external_ids: Record<string, string>;
   artwork_url: string;
-};
+}
 
 function parseEnrichmentResponse(value: unknown, at = 'EnrichmentResponse'): EnrichmentResponse {
   const r = asRecord(value, at);
@@ -151,17 +151,17 @@ function kindTitleQs(
   return qs;
 }
 
-export type DeezerEnrichmentResponse = {
+export interface DeezerEnrichmentResponse {
   has_content: boolean;
   bpm: number;
   gain: number;
   explicit: boolean;
   label: string;
-  genres: string[];
+  genres: readonly string[];
   upc: string;
   record_type: string;
-  featured_artists?: unknown[];
-};
+  featured_artists?: readonly unknown[];
+}
 
 function parseDeezerEnrichmentResponse(
   value: unknown,
@@ -185,10 +185,10 @@ function parseDeezerEnrichmentResponse(
   };
 }
 
-export type ArtistContentResponse = {
+export interface ArtistContentResponse {
   top_tracks: ContentFetchResponse;
   albums: ContentFetchResponse;
-};
+}
 
 function parseArtistContentResponse(
   value: unknown,
@@ -201,27 +201,31 @@ function parseArtistContentResponse(
   };
 }
 
-export type ArtistContentOptions = {
+export interface ArtistContentOptions {
   tracksLimit?: number;
   albumsLimit?: number;
   knownIds?: readonly DiscoverySource[];
-};
+}
 
 const AUDIO_PROVIDER = /^[a-z][a-z0-9]{1,31}$/;
 
-export type UnreleasedAudioLink = { provider: string; external_id: string; url: string };
+export interface UnreleasedAudioLink {
+  provider: string;
+  external_id: string;
+  url: string;
+}
 
-export type UnreleasedVersion = {
+export interface UnreleasedVersion {
   title: string;
   label: string | null;
   quality: string | null;
-  audio_links: UnreleasedAudioLink[];
+  audio_links: readonly UnreleasedAudioLink[];
   open_url: string | null;
   open_host: string | null;
   extras: Record<string, unknown>;
-};
+}
 
-export type UnreleasedTrack = {
+export interface UnreleasedTrack {
   key: string;
   genius_id: number | null;
   tracker_key: string | null;
@@ -233,15 +237,18 @@ export type UnreleasedTrack = {
   release_date: string | null;
   has_media: boolean | null;
   off_streaming: boolean;
-  audio_links: UnreleasedAudioLink[];
+  audio_links: readonly UnreleasedAudioLink[];
   open_url: string | null;
   open_host: string | null;
-  versions: UnreleasedVersion[];
+  versions: readonly UnreleasedVersion[];
   best_version_title: string | null;
   extras: Record<string, unknown>;
-};
+}
 
-export type UnreleasedTracksResponse = { items: UnreleasedTrack[]; pending: boolean };
+export interface UnreleasedTracksResponse {
+  items: readonly UnreleasedTrack[];
+  pending: boolean;
+}
 
 function nullableHttpsUrl(value: unknown, at: string): string | null {
   return value == null ? null : asHttpsUrl(value, at);
@@ -372,10 +379,10 @@ function parseUnreleasedTrack(value: unknown, at: string): UnreleasedTrack {
   return { ...parseUnreleasedIdentity(r, at), ...parseUnreleasedDetails(r, at) };
 }
 
-export type UnreleasedTracksRequest = {
+export interface UnreleasedTracksRequest {
   name: string;
   knownIds?: readonly DiscoverySource[];
-};
+}
 
 function unreleasedParams({ name, knownIds }: UnreleasedTracksRequest): URLSearchParams {
   const params = new URLSearchParams({ name });
@@ -412,11 +419,17 @@ function parseUnreleasedTracksResponse(value: unknown): UnreleasedTracksResponse
   };
 }
 
-export type UnreleasedArtist = { provider: string; external_id: string; name: string };
+export interface UnreleasedArtist {
+  provider: string;
+  external_id: string;
+  name: string;
+}
 
 export type UnreleasedSearchHit = UnreleasedTrack & { artist: UnreleasedArtist };
 
-export type UnreleasedSearchResponse = { items: UnreleasedSearchHit[] };
+export interface UnreleasedSearchResponse {
+  items: readonly UnreleasedSearchHit[];
+}
 
 function parseUnreleasedArtist(value: unknown, at: string): UnreleasedArtist {
   const r = asRecord(value, at);

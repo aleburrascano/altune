@@ -2,7 +2,9 @@ import { createLinkEvents } from '@features/signIn/adapters/native/linkEvents';
 import { setPlatformOS } from '@testing/setPlatformOS';
 
 type LinkingSource = Parameters<typeof createLinkEvents>[0];
-type UrlEvent = { url: string };
+interface UrlEvent {
+  url: string;
+}
 
 type UrlHandler = (event: UrlEvent) => void;
 

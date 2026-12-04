@@ -21,21 +21,25 @@ const BANNER_HEIGHT = 318;
 const BAR_HEIGHT = 52;
 const SCROLL_TAIL = 140;
 
-export type DetailChrome = {
+export interface DetailChrome {
   title: string;
   secondary?: ReactNode;
   artworkUrl: string | null;
   onBack: () => void;
-};
+}
 
 export type DetailScaffoldProps = DetailChrome & {
   actions: ReactNode;
   facts?: ReactNode;
-  menuItems?: ContextMenuItem[];
+  menuItems?: readonly ContextMenuItem[];
   children: ReactNode;
 };
 
-type ChromeOpacityInput = { scrollY: Animated.Value; bannerHeight: number; insetTop: number };
+interface ChromeOpacityInput {
+  scrollY: Animated.Value;
+  bannerHeight: number;
+  insetTop: number;
+}
 
 function chromeInterpolation(barTop: number) {
   return {
@@ -50,12 +54,12 @@ function chromeOpacityFor(input: ChromeOpacityInput): Animated.AnimatedInterpola
   return input.scrollY.interpolate(chromeInterpolation(barTop));
 }
 
-type ScaffoldChrome = {
+interface ScaffoldChrome {
   bannerHeight: number;
   insetTop: number;
   chromeOpacity: Animated.AnimatedInterpolation<number>;
   scrollY: Animated.Value;
-};
+}
 
 function useScaffoldChrome(): ScaffoldChrome {
   const insets = useSafeAreaInsets();
@@ -123,7 +127,10 @@ function ScrollingContent(props: ScrollingContentProps): ReactElement {
   );
 }
 
-type ChromeFillProps = { height: number; opacity: Animated.AnimatedInterpolation<number> };
+interface ChromeFillProps {
+  height: number;
+  opacity: Animated.AnimatedInterpolation<number>;
+}
 
 function chromeColorStyle(theme: Theme) {
   return { backgroundColor: theme.color.canvas, borderBottomColor: theme.color.border };
@@ -202,7 +209,10 @@ function BannerGradient({ canvas }: { canvas: string }): ReactElement {
   return <LinearGradient {...gradientProps(canvas)} />;
 }
 
-type BannerImageProps = { title: string; artworkUrl: string | null };
+interface BannerImageProps {
+  title: string;
+  artworkUrl: string | null;
+}
 
 function imageProps(props: BannerImageProps) {
   return {
@@ -219,7 +229,10 @@ function BannerImage(props: BannerImageProps): ReactElement {
   return <Image {...imageProps(props)} />;
 }
 
-type BannerTextProps = { title: string; secondary?: ReactNode };
+interface BannerTextProps {
+  title: string;
+  secondary?: ReactNode;
+}
 
 function BannerText({ title, secondary }: BannerTextProps): ReactElement {
   return (
@@ -232,12 +245,12 @@ function BannerText({ title, secondary }: BannerTextProps): ReactElement {
   );
 }
 
-type DetailHeroBannerProps = {
+interface DetailHeroBannerProps {
   title: string;
   secondary?: ReactNode;
   artworkUrl: string | null;
   height: number;
-};
+}
 
 function DetailHeroBanner(props: DetailHeroBannerProps): ReactElement {
   const canvas = useTheme().color.canvas;

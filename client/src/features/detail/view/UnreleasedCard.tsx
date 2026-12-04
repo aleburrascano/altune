@@ -11,10 +11,20 @@ import type {
 } from '@features/detail/view/useUnreleasedTracks';
 import { RELATED_CARD_WIDTH, sharedStyles } from '@features/detail/view/detailStyles';
 
-type UnreleasedRowProps = { track: UnreleasedTrack };
-type UnreleasedCardProps = { track: UnreleasedTrack; card: UnreleasedCardModel };
-type VersionsButtonProps = { track: UnreleasedTrack; onOpen: () => void };
-type PressState = { pressed: boolean };
+interface UnreleasedRowProps {
+  track: UnreleasedTrack;
+}
+interface UnreleasedCardProps {
+  track: UnreleasedTrack;
+  card: UnreleasedCardModel;
+}
+interface VersionsButtonProps {
+  track: UnreleasedTrack;
+  onOpen: () => void;
+}
+interface PressState {
+  pressed: boolean;
+}
 
 type HintOf = (track: UnreleasedTrack) => string | null;
 
@@ -81,7 +91,10 @@ function CardHint({ track, card }: UnreleasedCardProps): ReactElement | null {
   );
 }
 
-type UnreleasedCoverProps = { track: UnreleasedTrack; artist: DiscoveryResult };
+interface UnreleasedCoverProps {
+  track: UnreleasedTrack;
+  artist: DiscoveryResult;
+}
 
 function UnreleasedCover({ track, artist }: UnreleasedCoverProps): ReactElement {
   return (
@@ -166,7 +179,10 @@ function unreleasedRowProps({ track, card }: UnreleasedCardProps) {
   };
 }
 
-type VersionsAccess = { onOpen: () => void; onLongPress: (() => void) | undefined };
+interface VersionsAccess {
+  onOpen: () => void;
+  onLongPress: (() => void) | undefined;
+}
 type UnreleasedCardViewProps = UnreleasedCoverProps & {
   card: UnreleasedCardModel;
   versions: VersionsAccess;

@@ -7,15 +7,20 @@ import type { ColorScheme } from '@shared/ui/core/theme/theme';
 const PREF_DIR = 'preferences';
 const PREF_FILE = 'theme.json';
 
-type ThemeLog = { warn: (message: string, ...details: unknown[]) => void };
+interface ThemeLog {
+  warn: (message: string, ...details: readonly unknown[]) => void;
+}
 
-type ThemePreferenceDeps = { files: FileStore; log: ThemeLog };
+interface ThemePreferenceDeps {
+  files: FileStore;
+  log: ThemeLog;
+}
 
-export type ThemePreferenceState = {
+export interface ThemePreferenceState {
   scheme: ColorScheme;
   setScheme: (scheme: ColorScheme) => void;
   toggle: () => void;
-};
+}
 
 export type ThemePreferenceStore = ReturnType<typeof createThemePreference>;
 

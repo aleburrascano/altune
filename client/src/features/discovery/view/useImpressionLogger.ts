@@ -5,16 +5,24 @@ import { useRecordEvent } from '@shared/telemetry';
 import { buildImpressionRows } from '@features/discovery/core/buildImpressionRows';
 import type { DiscoverySearchResponse } from '@shared/catalog';
 
-type ViewableItem = { key: string; isViewable: boolean };
+interface ViewableItem {
+  key: string;
+  isViewable: boolean;
+}
 
-type ViewableItemsChange = { viewableItems: readonly ViewableItem[] };
+interface ViewableItemsChange {
+  viewableItems: readonly ViewableItem[];
+}
 
-export type ImpressionHandlers = {
+export interface ImpressionHandlers {
   viewabilityConfig: { itemVisiblePercentThreshold: number };
   onViewableItemsChanged: (info: ViewableItemsChange) => void;
-};
+}
 
-type UnreportedSearch = { searchId: string; results: DiscoverySearchResponse['results'] };
+interface UnreportedSearch {
+  searchId: string;
+  results: DiscoverySearchResponse['results'];
+}
 
 function unreportedSearch(
   response: DiscoverySearchResponse | undefined,

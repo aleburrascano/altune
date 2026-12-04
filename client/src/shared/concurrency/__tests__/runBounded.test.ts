@@ -3,7 +3,10 @@ import { runBounded } from '@shared/concurrency';
 const limit = 4;
 
 describe('runBounded', () => {
-  type Deferred = { resolve: () => void; reject: (e: unknown) => void };
+  interface Deferred {
+    resolve: () => void;
+    reject: (e: unknown) => void;
+  }
 
   function tracker() {
     let active = 0;

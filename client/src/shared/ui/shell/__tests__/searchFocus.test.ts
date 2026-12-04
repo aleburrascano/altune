@@ -3,7 +3,10 @@ import { createSearchFocus } from '@shared/ui';
 const FOCUS_REQUEST_TTL_MS = 5_000;
 const DISCOVER_ROUTE = '/discover';
 
-type RecordingNavigator = { push: (href: string) => void; pushes: string[] };
+interface RecordingNavigator {
+  push: (href: string) => void;
+  pushes: string[];
+}
 
 function createMemoryNavigator(): RecordingNavigator {
   const pushes: string[] = [];

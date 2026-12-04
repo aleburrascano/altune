@@ -29,13 +29,13 @@ type ActionHeroProps = Pick<HeroProps, 'onPlay' | 'onShuffle' | 'onAddTracks'>;
 type RowStateProps = Pick<PlaylistTrackRowProps, 'track' | 'selection' | 'isPlaying' | 'retry'>;
 type RowHandlerProps = Pick<PlaylistTrackRowProps, 'onPlay' | 'onOpen' | 'onMore'>;
 
-type RowContext = {
+interface RowContext {
   trackSelection: TrackSelectionController;
   playlistPlayback: ReturnType<typeof usePlaylistPlayback>;
   navigateToTrack: ReturnType<typeof libraryNavigation>['navigateToTrack'];
   playingTrackId: TrackId | null;
   retry: ReturnType<typeof useRetryAcquisition>;
-};
+}
 
 type TrackListProps = DetailProps & { ctx: RowContext };
 
@@ -178,7 +178,10 @@ function useRowContext(props: DetailProps): RowContext {
   return { trackSelection, playlistPlayback, navigateToTrack, ...useRowServices() };
 }
 
-type OverlayProps = { controller: TrackSelectionController; tracks: TrackResponse[] };
+interface OverlayProps {
+  controller: TrackSelectionController;
+  tracks: readonly TrackResponse[];
+}
 
 function SelectionOverlay({ controller, tracks }: OverlayProps): ReactElement {
   const barVisible = controller.selection.active;

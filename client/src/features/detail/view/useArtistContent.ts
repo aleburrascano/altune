@@ -17,17 +17,17 @@ import type { DetailPort } from '@features/detail/ports/ports';
 import { useDetailPort } from '@features/detail/view/DetailProvider';
 import { useContentFetchRetry } from '@features/detail/view/useContentFetchRetry';
 
-type ContentFetchContext = {
+interface ContentFetchContext {
   provider: string;
   externalId: string;
   knownIds: readonly DiscoverySource[];
-};
+}
 
-type ContentReport = {
+interface ContentReport {
   port: DetailPort;
   content: ArtistContentResponse;
   ctx: ContentFetchContext;
-};
+}
 
 type ContentSide = 'top_tracks' | 'albums';
 
@@ -50,20 +50,20 @@ function isFullyServed(content: ArtistContentResponse): boolean {
   return !hasDegradedStatus(content.top_tracks) && !hasDegradedStatus(content.albums);
 }
 
-type UseArtistContentParams = {
-  sources: DiscoverySource[];
+interface UseArtistContentParams {
+  sources: readonly DiscoverySource[];
   enabled?: boolean;
-};
+}
 
-type UseArtistContentReturn = {
-  topTracks: DiscoveryResult[];
-  albums: DiscoveryResult[];
+interface UseArtistContentReturn {
+  topTracks: readonly DiscoveryResult[];
+  albums: readonly DiscoveryResult[];
   isLoading: boolean;
   isErrorAlbums: boolean;
   tracksFailure: ContentFailure | null;
   albumsFailure: ContentFailure | null;
   refetch: () => void;
-};
+}
 
 const TOP_TRACKS_LIMIT = 5;
 

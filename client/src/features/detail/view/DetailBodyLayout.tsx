@@ -4,12 +4,12 @@ import { StyleSheet, View } from 'react-native';
 import { useWideWebLayout, spacing } from '@shared/ui';
 import { DETAIL_GUTTER, WIDE_LEFT_COLUMN_WIDTH } from '@features/detail/view/detailStyles';
 
-type DetailBodyLayoutProps = {
+interface DetailBodyLayoutProps {
   hero?: ReactNode;
   actions: ReactNode;
   facts?: ReactNode;
   children: ReactNode;
-};
+}
 
 type CompactBodyProps = Omit<DetailBodyLayoutProps, 'hero'>;
 
@@ -34,7 +34,10 @@ function WideLeftColumn({ hero, actions }: WideLeftColumnProps): ReactElement {
   );
 }
 
-type WideRightColumnProps = { facts: ReactNode; children: ReactNode };
+interface WideRightColumnProps {
+  facts: ReactNode;
+  children: ReactNode;
+}
 
 function WideRightColumn({ facts, children }: WideRightColumnProps): ReactElement {
   return (

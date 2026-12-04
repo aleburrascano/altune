@@ -17,7 +17,11 @@ import { ArtistDetailBody } from '@features/detail/view/ArtistDetailBody';
 import type { DetailChrome } from '@features/detail/view/DetailScaffold';
 import { secondaryLine } from '@features/detail/view/secondaryLine';
 
-type DetailScreenProps = { handoff: DetailHandoff; tabRoot: TabRoot; navigator: Navigator };
+interface DetailScreenProps {
+  handoff: DetailHandoff;
+  tabRoot: TabRoot;
+  navigator: Navigator;
+}
 type ContentProps = Omit<DetailScreenProps, 'navigator'>;
 
 export function DetailScreen({ handoff, tabRoot, navigator }: DetailScreenProps): ReactElement {

@@ -40,10 +40,10 @@ function useRecordHistoryMutation(): UseMutationResult<void, Error, string, unde
 
 const CLEAR_RETRY_LIMIT = 5;
 
-type ClearSearchHistory = {
+interface ClearSearchHistory {
   clear: () => void;
   error: Error | null;
-};
+}
 
 export function useDiscoverClearSearchHistory(): ClearSearchHistory {
   const clearHistory = useClearHistoryPort();

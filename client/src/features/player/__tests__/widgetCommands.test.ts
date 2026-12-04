@@ -167,10 +167,10 @@ async function settleMany(): Promise<void> {
   for (let round = 0; round < SETTLE_ROUNDS; round += 1) await settle();
 }
 
-type UnhandledRejections = {
+interface UnhandledRejections {
   reasons: unknown[];
   stop: () => void;
-};
+}
 
 function collectUnhandledRejections(): UnhandledRejections {
   const reasons: unknown[] = [];
@@ -181,13 +181,13 @@ function collectUnhandledRejections(): UnhandledRejections {
   return { reasons, stop: () => process.off('unhandledRejection', onUnhandled) };
 }
 
-type HeadlessBoot = {
+interface HeadlessBoot {
   send: (command: string) => void;
   calls: (method: string) => unknown[];
   reloads: () => number;
   signOut: () => void;
   repeatMode: () => string;
-};
+}
 
 const signedInSession = { data: { session: { user: { id: 'user-1' } } }, error: null };
 const noSession = { data: { session: null }, error: null };

@@ -11,11 +11,11 @@ import { Text } from '@shared/ui/view/primitives/Text';
 
 type BannerTone = 'danger' | 'info';
 
-type BannerBase = {
+interface BannerBase {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
-};
+}
 
 export type BannerProps =
   (BannerBase & { tone?: 'info' }) | (BannerBase & { tone: 'danger'; surface: string });

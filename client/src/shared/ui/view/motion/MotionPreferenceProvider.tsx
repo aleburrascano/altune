@@ -5,7 +5,10 @@ import { platformMotionPreference } from '@shared/ui/view/motion/platformMotionP
 
 const MotionPreferenceContext = createContext<MotionPreference>(platformMotionPreference);
 
-type MotionPreferenceProviderProps = { preference: MotionPreference; children: ReactNode };
+interface MotionPreferenceProviderProps {
+  preference: MotionPreference;
+  children: ReactNode;
+}
 
 export function MotionPreferenceProvider({
   preference,

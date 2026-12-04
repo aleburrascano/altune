@@ -1,6 +1,9 @@
 import { clamp } from '@shared/math';
 
-export type BatchOutcome<T> = { succeeded: readonly T[]; failed: readonly T[] };
+export interface BatchOutcome<T> {
+  succeeded: readonly T[];
+  failed: readonly T[];
+}
 
 function laneCount(limit: number, itemCount: number): number {
   return clamp(limit, 1, itemCount);

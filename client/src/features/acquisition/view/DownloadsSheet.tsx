@@ -8,7 +8,7 @@ import { Text, radius, spacing, useTheme, Artwork, ModalFrame, sheetGrabber } fr
 
 interface DownloadsSheetProps {
   visible: boolean;
-  items: DownloadEntry[];
+  items: readonly DownloadEntry[];
   onClose: () => void;
 }
 

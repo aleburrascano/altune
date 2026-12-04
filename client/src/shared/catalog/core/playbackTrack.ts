@@ -49,10 +49,15 @@ export function canPlay(acquisitionStatus: string | undefined | null): boolean {
   return isReady(acquisitionStatus);
 }
 
+interface PlayableQueue {
+  readonly playable: readonly PlaybackTrack[];
+  readonly startIndex: number;
+}
+
 export function buildPlayableQueue(
   tracks: readonly TrackResponse[],
   targetTrackId: TrackId | null,
-): { playable: PlaybackTrack[]; startIndex: number } {
+): PlayableQueue {
   const playable: PlaybackTrack[] = [];
   for (const t of tracks) {
     if (canPlay(t.acquisition_status)) playable.push(toPlaybackTrack(t));

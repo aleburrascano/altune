@@ -15,7 +15,7 @@ import {
 import type { DiscoverySuggestion } from '@shared/catalog';
 
 interface SuggestionsListProps {
-  suggestions: DiscoverySuggestion[];
+  suggestions: readonly DiscoverySuggestion[];
   onSelect: (text: string) => void;
 }
 

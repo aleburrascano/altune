@@ -27,7 +27,11 @@ const BAD_GATEWAY = {
   json: { error: { code: 'bad_gateway', message: 'bad gateway' } },
 };
 
-type WireRequest = { method: string; path: string; query: string };
+interface WireRequest {
+  method: string;
+  path: string;
+  query: string;
+}
 
 function page(over: object) {
   return { scanned: 0, updated: 0, truncated: false, next_offset: 0, ...over };

@@ -6,16 +6,23 @@ export type PinnedStatus = 'queued' | 'downloading' | 'ready' | 'failed';
 
 export type PinAdmission = 'accepted' | 'storage-full';
 
-export type PinBatchResult = { requested: number; failed: number; refused?: 'storage-full' };
+export interface PinBatchResult {
+  requested: number;
+  failed: number;
+  refused?: 'storage-full';
+}
 
-export type UnpinBatchResult = { requested: number; failed: number };
+export interface UnpinBatchResult {
+  requested: number;
+  failed: number;
+}
 
 export interface PinnedState {
   entries: Record<string, { status: PinnedStatus }>;
   pin: (trackId: TrackId) => PinAdmission;
   unpin: (trackId: TrackId) => void;
-  pinMany: (trackIds: TrackId[]) => Promise<PinBatchResult>;
-  unpinMany: (trackIds: TrackId[]) => Promise<UnpinBatchResult>;
+  pinMany: (trackIds: readonly TrackId[]) => Promise<PinBatchResult>;
+  unpinMany: (trackIds: readonly TrackId[]) => Promise<UnpinBatchResult>;
 }
 
 export type PinnedStore = Pick<StoreApi<PinnedState>, 'getState' | 'getInitialState' | 'subscribe'>;

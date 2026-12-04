@@ -160,7 +160,7 @@ function probeTrack(id: string, overrides: Record<string, unknown> = {}) {
   });
 }
 
-type ProbeListOverrides = {
+interface ProbeListOverrides {
   onPlay?: jest.Mock;
   onPress?: jest.Mock;
   onMore?: jest.Mock;
@@ -171,7 +171,7 @@ type ProbeListOverrides = {
     onRetryNextPage: jest.Mock;
   };
   selection?: ReturnType<typeof probeSelection>;
-};
+}
 
 function renderProbeTracksList(tracks: TrackResponse[], overrides: ProbeListOverrides = {}) {
   return render(

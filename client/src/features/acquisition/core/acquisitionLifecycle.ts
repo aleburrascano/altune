@@ -3,10 +3,10 @@ import { unhandled } from '@shared/failure';
 
 export type LifecyclePhase = 'finding' | 'downloading' | 'finishing' | 'done' | 'failed';
 
-export type LifecycleState = {
+export interface LifecycleState {
   status: AcquisitionStatus | undefined;
   phase: LifecyclePhase | undefined;
-};
+}
 
 export type LifecycleEvent =
   | { type: 'started' }

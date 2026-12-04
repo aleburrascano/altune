@@ -14,16 +14,16 @@ import {
 import { useSaveTrack } from '@features/detail/view/useSaveTrack';
 import { useOwnedPlayback } from '@features/detail/view/useOwnedPlayback';
 
-export type ArtistDetailState = {
+export interface ArtistDetailState {
   hasSources: boolean;
-  topTracks: DiscoveryResult[];
+  topTracks: readonly DiscoveryResult[];
   isLoadingTracks: boolean;
   libraryTracksComplete: boolean;
   isErrorTracks: boolean;
   tracksFailure: ContentFailure | null;
   refetchTracks: () => void;
-  libraryAlbums: DiscoveryResult[];
-  apiAlbums: DiscoveryResult[];
+  libraryAlbums: readonly DiscoveryResult[];
+  apiAlbums: readonly DiscoveryResult[];
   isLoadingAlbums: boolean;
   isErrorAlbums: boolean;
   albumsFailure: ContentFailure | null;
@@ -40,7 +40,7 @@ export type ArtistDetailState = {
   owned: OwnedSplit;
   playButton: { label: string; disabled: boolean };
   onPlayOwned: () => void;
-};
+}
 
 function discoveredSourcesOrOwn(
   artist: DiscoveryResult,
@@ -51,7 +51,7 @@ function discoveredSourcesOrOwn(
 
 type ShownTopTracks = Pick<ArtistDetailState, 'topTracks' | 'isLoadingTracks' | 'tracksFailure'>;
 
-function libraryTopTracks(libraryTracks: DiscoveryResult[]): ShownTopTracks {
+function libraryTopTracks(libraryTracks: readonly DiscoveryResult[]): ShownTopTracks {
   return { topTracks: libraryTracks, isLoadingTracks: false, tracksFailure: null };
 }
 

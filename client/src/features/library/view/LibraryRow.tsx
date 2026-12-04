@@ -24,7 +24,7 @@ import { libraryRowWideStyle, WIDE_TRACK_COLUMNS } from '@features/library/view/
 import type { TrackResponse } from '@shared/catalog';
 import { isFailedTrack, isReady } from '@shared/catalog';
 
-type WideRowProps = {
+interface WideRowProps {
   track: TrackResponse;
   a11yLabel: string;
   pinned: ReturnType<typeof usePinnedStatus>;
@@ -35,7 +35,7 @@ type WideRowProps = {
   retrying: boolean;
   isPlaying: boolean;
   onLongPress?: (() => void) | undefined;
-};
+}
 
 function wideDuration(track: TrackResponse): string {
   if (track.duration_seconds == null || track.duration_seconds <= 0) return '';
@@ -82,7 +82,10 @@ function WideDuration({ track }: { track: TrackResponse }): ReactElement {
   );
 }
 
-type WideRowIdentityProps = { track: TrackResponse; isPlaying: boolean };
+interface WideRowIdentityProps {
+  track: TrackResponse;
+  isPlaying: boolean;
+}
 
 function WideRowIdentity({ track, isPlaying }: WideRowIdentityProps): ReactElement {
   return (
@@ -106,13 +109,13 @@ function WideRowFailure(props: {
   );
 }
 
-type WideStatusProps = {
+interface WideStatusProps {
   track: TrackResponse;
   pinned: ReturnType<typeof usePinnedStatus>;
   retrying: boolean;
   onRetry?: (() => void) | undefined;
   onMore: (anchor: MenuAnchor) => void;
-};
+}
 
 function WideRowStatus(props: WideStatusProps): ReactElement {
   const { track, pinned, retrying, onRetry, onMore } = props;
@@ -164,7 +167,7 @@ const wideStyles = StyleSheet.create({
   },
 });
 
-type LibraryRowProps = {
+interface LibraryRowProps {
   track: TrackResponse;
   onPlay?: () => void;
   onPress: () => void;
@@ -174,7 +177,7 @@ type LibraryRowProps = {
   isPlaying?: boolean;
   selectable?: { selected: boolean; onToggle: () => void } | undefined;
   onLongPress?: (() => void) | undefined;
-};
+}
 
 export function LibraryRow({
   track,

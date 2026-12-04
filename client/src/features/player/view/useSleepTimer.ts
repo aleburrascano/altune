@@ -12,11 +12,11 @@ function minutesRemaining(endsAt: number | null, now: number): number {
 
 const SLEEP_OPTIONS_MIN = [15, 30, 45, 60];
 
-export type SleepOptions = {
+export interface SleepOptions {
   valueLabel: string;
   subtitle: string | undefined;
-  options: ActionSheetOption[];
-};
+  options: readonly ActionSheetOption[];
+}
 
 function useNow(endsAt: number | null): number {
   const [now, setNow] = useState(wallNow);

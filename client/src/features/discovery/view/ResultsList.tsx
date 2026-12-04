@@ -13,7 +13,7 @@ import type { ResultTapHandler } from '@features/discovery/view/useResultTap';
 import type { ImpressionHandlers } from '@features/discovery/view/useImpressionLogger';
 import type { SearchCorrection } from '@features/discovery/core/discoverView';
 
-export type ResultsCommonProps = {
+export interface ResultsCommonProps {
   onResultTap: ResultTapHandler;
   impression: ImpressionHandlers;
   onRefresh: () => void;
@@ -24,17 +24,17 @@ export type ResultsCommonProps = {
   onRetryNextPage?: (() => void) | undefined;
   correction: SearchCorrection | null;
   onSearchOriginal: () => void;
-};
+}
 
-type ResultsListProps<T> = {
-  data: T[];
+interface ResultsListProps<T> {
+  data: readonly T[];
   keyExtractor: (item: T, index: number) => string;
   renderItem: ListRenderItem<T>;
   headerExtra?: ReactNode;
   footerExtra?: ReactNode;
   common: ResultsCommonProps;
   pairFirstItemWithHeader?: boolean;
-};
+}
 
 const noopSeparators = {
   highlight: () => undefined,
@@ -46,9 +46,16 @@ function pairedHeaderInfo<T>(item: T): ListRenderItemInfo<T> {
   return { item, index: 0, separators: noopSeparators };
 }
 
-type PairedHeaderProps<T> = { headerExtra: ReactNode; item: T; renderItem: ListRenderItem<T> };
+interface PairedHeaderProps<T> {
+  headerExtra: ReactNode;
+  item: T;
+  renderItem: ListRenderItem<T>;
+}
 
-type PairedItemProps<T> = { item: T; renderItem: ListRenderItem<T> };
+interface PairedItemProps<T> {
+  item: T;
+  renderItem: ListRenderItem<T>;
+}
 
 function PairedItem<T>({ item, renderItem }: PairedItemProps<T>): ReactNode {
   return renderItem(pairedHeaderInfo(item));
@@ -77,13 +84,13 @@ function CorrectionHeader({ common }: { common: ResultsCommonProps }): ReactElem
   );
 }
 
-type ResultsHeaderProps<T> = {
+interface ResultsHeaderProps<T> {
   common: ResultsCommonProps;
   paired: boolean;
   headerExtra: ReactNode;
   firstItem: T | undefined;
   renderItem: ListRenderItem<T>;
-};
+}
 
 function pairedOrExtra<T>(props: ResultsHeaderProps<T>): ReactNode {
   const { paired, headerExtra, firstItem, renderItem } = props;
@@ -100,14 +107,14 @@ function ResultsHeader<T>(props: ResultsHeaderProps<T>): ReactElement {
   );
 }
 
-type ResultsFlatListProps<T> = {
-  items: T[];
+interface ResultsFlatListProps<T> {
+  items: readonly T[];
   header: ReactElement;
   keyExtractor: (item: T, index: number) => string;
   renderItem: ListRenderItem<T>;
   common: ResultsCommonProps;
   footerExtra?: ReactNode;
-};
+}
 
 function flatListImpressionProps(common: ResultsCommonProps) {
   return {
@@ -157,7 +164,7 @@ function ResultsFlatList<T>(props: ResultsFlatListProps<T>): ReactElement {
 }
 
 function usePairedFirstItem<T>(
-  items: T[],
+  items: readonly T[],
   pairFirstItemWithHeader: boolean | undefined,
   headerExtra: ReactNode,
 ) {
@@ -172,7 +179,11 @@ function resultsHeaderProps<T>(props: ResultsListProps<T>, paired: boolean): Res
   return { common, paired, headerExtra, firstItem: props.data[0], renderItem };
 }
 
-function resultsFlatListProps<T>(props: ResultsListProps<T>, listItems: T[], header: ReactElement) {
+function resultsFlatListProps<T>(
+  props: ResultsListProps<T>,
+  listItems: readonly T[],
+  header: ReactElement,
+) {
   const { keyExtractor, renderItem, common, footerExtra } = props;
   return { items: listItems, header, keyExtractor, renderItem, common, footerExtra };
 }

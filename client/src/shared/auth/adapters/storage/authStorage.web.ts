@@ -1,11 +1,11 @@
 import { browserStorage } from '@shared/files';
 import { warn } from '@shared/log';
 
-type AuthStorage = {
+interface AuthStorage {
   getItem: (key: string) => Promise<string | null>;
   setItem: (key: string, value: string) => Promise<void>;
   removeItem: (key: string) => Promise<void>;
-};
+}
 
 function readWebStorage(fallback: Map<string, string>, key: string): Promise<string | null> {
   if (fallback.has(key)) return Promise.resolve(fallback.get(key) ?? null);

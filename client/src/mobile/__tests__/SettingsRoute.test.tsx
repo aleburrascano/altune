@@ -10,7 +10,10 @@ const { __http } = require('@testing/doubles/fetch.js');
 const FIRST_BACKOFF_WINDOW_MS = 1_000;
 const ATTEMPT_AND_ONE_RETRY = 2;
 
-type WireRequest = { method: string; path: string };
+interface WireRequest {
+  method: string;
+  path: string;
+}
 
 function backfillRequests(): WireRequest[] {
   return __http.requests.filter(

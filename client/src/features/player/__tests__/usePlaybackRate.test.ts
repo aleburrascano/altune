@@ -12,7 +12,9 @@ const FAST_RATE = 1.5;
 
 const WithPlayer = playerContext();
 
-type ProviderProps = { children: React.ReactNode };
+interface ProviderProps {
+  children: React.ReactNode;
+}
 
 function chipLabelAt(rate: number): string {
   testStores().rate.setState({ rate });

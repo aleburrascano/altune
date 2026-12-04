@@ -2,7 +2,10 @@ import { declaredAppScheme, webOrigin } from '@shared/device';
 import { schemePrefix } from '@features/signIn/core/appScheme';
 import { isPresent } from '@features/signIn/core/isPresent';
 
-export type AuthLinkHost = { scheme: string; origin: string | null };
+export interface AuthLinkHost {
+  scheme: string;
+  origin: string | null;
+}
 
 const APP_SCHEME = schemePrefix(declaredAppScheme());
 

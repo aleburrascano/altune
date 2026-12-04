@@ -29,8 +29,8 @@ function byTrackPosition(a: DiscoveryResult, b: DiscoveryResult): number {
   return pa - pb;
 }
 
-export type AlbumDetailState = {
-  tracks: DiscoveryResult[];
+export interface AlbumDetailState {
+  tracks: readonly DiscoveryResult[];
   isLoading: boolean;
   isError: boolean;
   failure: ContentFailure | null;
@@ -38,7 +38,7 @@ export type AlbumDetailState = {
   hasSources: boolean;
   moreExpanded: boolean;
   setMoreExpanded: Dispatch<SetStateAction<boolean>>;
-  moreTracks: DiscoveryResult[];
+  moreTracks: readonly DiscoveryResult[];
   discoveryError: boolean;
   discoveryFailure: ContentFailure | null;
   discoveryRefetch: () => void;
@@ -52,7 +52,7 @@ export type AlbumDetailState = {
   owned: OwnedSplit;
   playButton: { label: string; disabled: boolean };
   onPlayOwned: () => void;
-};
+}
 
 type AlbumSource = DiscoveryResult['sources'][number];
 
@@ -79,7 +79,11 @@ function albumTracksArgs(album: DiscoveryResult, source: AlbumSource | undefined
 
 type ShownTracks = Pick<AlbumDetailState, 'tracks' | 'isLoading' | 'failure'>;
 
-type LocalAlbumTracks = { tracks: DiscoveryResult[]; hasAny: boolean; discoveryLoading: boolean };
+interface LocalAlbumTracks {
+  tracks: readonly DiscoveryResult[];
+  hasAny: boolean;
+  discoveryLoading: boolean;
+}
 
 function localShownTracks(local: LocalAlbumTracks): ShownTracks {
   const isLoading = local.hasAny && local.discoveryLoading;

@@ -345,7 +345,9 @@ describe('useActiveLibraryView — shuffleWholeLibrary', () => {
 describe('useActiveLibraryView — playlist press', () => {
   const second = playlist('p2', 'Second Playlist', '2025-06-01T00:00:00Z');
 
-  type NavigatedLibraryProps = { push: jest.Mock };
+  interface NavigatedLibraryProps {
+    push: jest.Mock;
+  }
 
   function NavigatedLibrary({ push }: NavigatedLibraryProps): ReactElement {
     const router: Navigator = { push, replace: jest.fn(), back: jest.fn(), canGoBack: () => false };

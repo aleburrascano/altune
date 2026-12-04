@@ -12,7 +12,7 @@ import { LibraryEmptyMessage, ListPagingFooter } from '@features/library/view/Li
 import { listContent } from '@features/library/view/listContentStyles';
 import { GRID_GAP } from '@features/library/view/useLibraryGridLayout';
 import type { ListPaging, ListRefresh } from '@features/library/core/libraryView';
-type LibraryGridProps<TItem> = {
+interface LibraryGridProps<TItem> {
   testID: string;
   data: readonly TItem[];
   keyExtractor: (item: TItem) => string;
@@ -23,7 +23,7 @@ type LibraryGridProps<TItem> = {
   emptyLabel?: string;
   paging?: ListPaging | undefined;
   onLayout?: (event: LayoutChangeEvent) => void;
-};
+}
 
 export function LibraryGrid<TItem>({
   testID,

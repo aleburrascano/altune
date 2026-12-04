@@ -53,7 +53,7 @@ export function replaceTrackInCaches(
   );
 }
 
-function dedupById(items: TrackResponse[]): TrackResponse[] {
+function dedupById(items: readonly TrackResponse[]): TrackResponse[] {
   const seen = new Set<string>();
   return items.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
 }
@@ -135,7 +135,10 @@ export function captureTrackPlacements(cache: EventCache, trackId: TrackId): Tra
   return TRACK_CACHE_FAMILY_LIST.flatMap((family) => placementsInFamily(cache, family, trackId));
 }
 
-function reinsert(items: TrackResponse[], placement: TrackCachePlacement): TrackResponse[] {
+function reinsert(
+  items: readonly TrackResponse[],
+  placement: TrackCachePlacement,
+): TrackResponse[] {
   const next = [...items];
   for (const index of placement.indices) {
     next.splice(Math.min(index, next.length), 0, placement.track);

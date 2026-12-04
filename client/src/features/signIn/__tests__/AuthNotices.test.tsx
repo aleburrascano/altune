@@ -24,7 +24,9 @@ beforeEach(() => {
   supabaseSignOut.mockResolvedValue({ error: null });
 });
 
-type SignOutReply = { error: null };
+interface SignOutReply {
+  error: null;
+}
 
 function holdSignOut(): () => void {
   let release: ((reply: SignOutReply) => void) | null = null;

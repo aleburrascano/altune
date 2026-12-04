@@ -7,7 +7,10 @@ import {
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { flushPromises } from '@testing/flushPromises';
 
-type Gate = { promise: Promise<void>; fail: (error: Error) => void };
+interface Gate {
+  promise: Promise<void>;
+  fail: (error: Error) => void;
+}
 
 function neverFails(): void {
   return undefined;

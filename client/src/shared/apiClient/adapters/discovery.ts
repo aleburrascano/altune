@@ -256,13 +256,15 @@ function parseDiscoverySearchHistoryResponse(value: unknown): DiscoverySearchHis
   return parseListEnvelope(r, at, parseSearchHistoryItem);
 }
 
-type SearchHistoryParams = { limit?: number };
+interface SearchHistoryParams {
+  limit?: number;
+}
 
 export function createDiscoveryApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
   async function searchDiscovery(
     params: {
       q: string;
-      kinds?: DiscoveryKind[];
+      kinds?: readonly DiscoveryKind[];
       limit?: number;
       offset?: number;
       saveHistory?: boolean;

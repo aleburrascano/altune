@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { isCancelledError } from '@tanstack/react-query';
 
 import { ApiError, correlationIdOf } from '@shared/failure';
+import type { JsonObject } from '@shared/files';
 
 import { useRecordEvent } from '@shared/telemetry';
 import { useReportedFailures } from '@features/discovery/view/DiscoveryProvider';
@@ -9,11 +10,11 @@ import { useReportedFailures } from '@features/discovery/view/DiscoveryProvider'
 export type QueryFailureSource =
   'search' | 'unreleased_search' | 'suggest' | 'history' | 'record_history' | 'clear_history';
 
-type SearchFailedPayload = {
+interface SearchFailedPayload extends JsonObject {
   source: QueryFailureSource;
   status?: number;
   correlationId?: string;
-};
+}
 
 function searchFailedPayload(error: Error, source: QueryFailureSource): SearchFailedPayload {
   const payload: SearchFailedPayload = { source };

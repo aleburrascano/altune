@@ -16,7 +16,10 @@ function useOnChromeRoute(): boolean {
   return first === '(tabs)' || first === 'player';
 }
 
-export type AppChromeProps = { isWideWeb: boolean; children: ReactNode };
+export interface AppChromeProps {
+  isWideWeb: boolean;
+  children: ReactNode;
+}
 
 function navigateToTab(router: ReturnType<typeof useRouter>) {
   return (route: TabRoute) => router.push(`/${route}`);

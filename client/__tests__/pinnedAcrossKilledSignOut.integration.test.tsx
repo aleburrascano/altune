@@ -13,19 +13,19 @@ import { scriptedAuth } from '@testing/scriptedAuth';
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 describe('pinned downloads across a killed sign-out', () => {
-  type FsDouble = {
+  interface FsDouble {
     seedFile(uri: string, contents: string): void;
     readFile(uri: string): string | undefined;
     allFiles(): Record<string, string>;
-  };
+  }
 
-  type App = {
+  interface App {
     react: typeof React;
     query: typeof ReactQuery;
     testing: typeof RenderTesting;
     auth: typeof AuthDoor;
     pinned: Offline;
-  };
+  }
 
   const USER_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const USER_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

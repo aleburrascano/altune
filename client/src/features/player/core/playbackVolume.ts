@@ -8,10 +8,10 @@ export function toVolume(value: number): Volume {
   return clamped as Volume;
 }
 
-type PlaybackVolumeState = {
+interface PlaybackVolumeState {
   volume: Volume;
   setVolume: (volume: Volume) => void;
-};
+}
 
 export type PlaybackVolumeStore = StoreApi<PlaybackVolumeState>;
 

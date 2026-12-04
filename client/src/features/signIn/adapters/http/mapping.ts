@@ -1,6 +1,9 @@
 import type { SignInFailureReason } from '@features/signIn/core/errors';
 
-export type SignInFailureReportWire = { reason: SignInFailureReason; app_version: string };
+export interface SignInFailureReportWire {
+  reason: SignInFailureReason;
+  app_version: string;
+}
 
 export function toFailureReportWire(
   reason: SignInFailureReason,

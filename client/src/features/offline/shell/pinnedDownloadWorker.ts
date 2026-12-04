@@ -18,17 +18,20 @@ import {
 } from '@features/offline/core/pinnedEntry';
 import { warn } from '@shared/log';
 
-type QueueState = {
+interface QueueState {
   entries: Record<string, PinnedEntry>;
   lastChange?: EntriesChange | undefined;
-  queue: TrackId[];
+  queue: readonly TrackId[];
   isWorking: boolean;
-};
+}
 
 type Setter = (partial: Partial<QueueState> | ((s: QueueState) => Partial<QueueState>)) => void;
 type Getter = () => QueueState;
 
-export type PinnedStorage = { files: PinnedFiles; index: PinnedIndex };
+export interface PinnedStorage {
+  files: PinnedFiles;
+  index: PinnedIndex;
+}
 
 type Stopped = () => boolean;
 
@@ -137,8 +140,14 @@ function stillDownloadingAfter(ms: number, isStillDownloading: () => boolean): P
   return new Promise((resolve) => setTimeout(() => resolve(isStillDownloading()), ms));
 }
 
-type DownloadedFile = { uri: string; version: string };
-type FailedAttempt = { error: unknown; url: string | undefined };
+interface DownloadedFile {
+  uri: string;
+  version: string;
+}
+interface FailedAttempt {
+  error: unknown;
+  url: string | undefined;
+}
 type Attempt = Result<DownloadedFile, FailedAttempt>;
 
 function recordDownloadFailed(trackId: TrackId, willRetry: boolean): void {
@@ -159,14 +168,14 @@ function warnAttemptFailed(trackId: TrackId, attempt: FailedAttempt, retryIn: nu
   });
 }
 
-type DownloadJob = {
+interface DownloadJob {
   trackId: TrackId;
   isStillDownloading: () => boolean;
   port: OfflinePort;
   random: Random;
   stopped: Stopped;
   storage: PinnedStorage;
-};
+}
 
 async function downloadWithRetries(job: DownloadJob, attemptNumber = 1): Promise<Attempt> {
   const outcome = await attemptDownload(job);

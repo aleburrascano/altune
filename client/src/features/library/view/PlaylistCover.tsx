@@ -5,13 +5,18 @@ import { Music } from 'lucide-react-native';
 
 import { radius, useTheme } from '@shared/ui';
 
-type PlaylistCoverProps = {
-  artworkUrls: string[];
+interface PlaylistCoverProps {
+  artworkUrls: readonly string[];
   size: number;
-};
+}
 
-type CoverCellProps = { url: string | undefined; half: number };
-type EmptyCellProps = { half: number };
+interface CoverCellProps {
+  url: string | undefined;
+  half: number;
+}
+interface EmptyCellProps {
+  half: number;
+}
 
 const EMPTY_ICON_SCALE = 0.3;
 const EMPTY_ICON_PROPS = { strokeWidth: 1.5, style: { opacity: EMPTY_ICON_SCALE } };

@@ -10,7 +10,7 @@ import type { SearchHistoryItem } from '@shared/catalog';
 const HISTORY_LABEL_MAX_CHARS = 40;
 
 interface RecentSearchesProps {
-  historyItems: SearchHistoryItem[];
+  historyItems: readonly SearchHistoryItem[];
   onHistoryTap: (item: SearchHistoryItem) => void;
   onClearHistory: () => void;
   clearHistoryFailed?: boolean | undefined;
@@ -47,7 +47,9 @@ function NoHistory(): ReactElement {
   );
 }
 
-type PressState = { pressed: boolean };
+interface PressState {
+  pressed: boolean;
+}
 
 function clearStyle({ pressed }: PressState) {
   return pressed ? PRESSED_STYLE : null;

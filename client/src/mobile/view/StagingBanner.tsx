@@ -10,7 +10,9 @@ function isStagingBuild(supabaseUrl: string | undefined): boolean {
   return (supabaseUrl ?? '').includes(STAGING_SUPABASE_PROJECT_REF);
 }
 
-export type StagingBannerProps = { supabaseUrl: string | undefined };
+export interface StagingBannerProps {
+  supabaseUrl: string | undefined;
+}
 
 export function StagingBanner({ supabaseUrl }: StagingBannerProps) {
   return isStagingBuild(supabaseUrl) ? <StagingNotice /> : null;

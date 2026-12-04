@@ -54,7 +54,7 @@ function searchQueryFn(
 
 function nextSearchPageParam(
   lastPage: DiscoverySearchResponse,
-  pages: DiscoverySearchResponse[],
+  pages: readonly DiscoverySearchResponse[],
 ): SearchPageParam | undefined {
   if (pages.length >= MAX_SEARCH_PAGES) return undefined;
   if (!lastPage.has_more) return undefined;
@@ -69,12 +69,12 @@ function retryTransientOnce(failureCount: number, error: Error): boolean {
   return isRetryable(error) && failureCount < SEARCH_RETRY_COUNT;
 }
 
-type SearchQueryArgs = {
+interface SearchQueryArgs {
   port: DiscoverPort;
   queryKey: QueryKey;
   queryClient: ReturnType<typeof useQueryClient>;
   trimmed: string;
-};
+}
 
 function useSearchInfiniteQuery(args: SearchQueryArgs) {
   return useInfiniteQuery<DiscoverySearchResponse, Error, SearchPages, QueryKey, SearchPageParam>({
@@ -142,7 +142,9 @@ export function useDiscoverSearch(query: string) {
   };
 }
 
-function mergePages(pages: DiscoverySearchResponse[] = []): DiscoverySearchResponse | undefined {
+function mergePages(
+  pages: readonly DiscoverySearchResponse[] = [],
+): DiscoverySearchResponse | undefined {
   const [first] = pages;
   if (first === undefined) return undefined;
   return {
@@ -153,7 +155,7 @@ function mergePages(pages: DiscoverySearchResponse[] = []): DiscoverySearchRespo
   };
 }
 
-function mergeProviders(pages: DiscoverySearchResponse[]): DiscoveryProviderInfo[] {
+function mergeProviders(pages: readonly DiscoverySearchResponse[]): DiscoveryProviderInfo[] {
   const byProvider = new Map<string, DiscoveryProviderInfo>();
   for (const page of pages) {
     for (const info of page.providers) {

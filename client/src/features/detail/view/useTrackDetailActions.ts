@@ -19,12 +19,12 @@ function releasedYear(mbYear: number | undefined, extrasYear: number | null): st
   return extrasYear != null ? String(extrasYear) : null;
 }
 
-type PlayRequestInput = {
+interface PlayRequestInput {
   source: PlaybackSource;
   track: DiscoveryResult;
   durationSeconds: number | null | undefined;
   searchId: string | null | undefined;
-};
+}
 
 function trackPlayIdentity(track: DiscoveryResult) {
   return { title: track.title, artist: track.subtitle ?? '', artworkUrl: track.image_url };
@@ -40,9 +40,9 @@ function playRequest({ source, track, durationSeconds, searchId }: PlayRequestIn
   };
 }
 
-export type TrackDetailActions = {
+export interface TrackDetailActions {
   albumName: string | null;
-  featured: FeaturedArtist[];
+  featured: readonly FeaturedArtist[];
   durationSeconds: number | null;
   year: string | null;
   source: PlaybackSource | null;
@@ -60,7 +60,7 @@ export type TrackDetailActions = {
   onReportWrongAlbum: () => void;
   onAlbumPress: () => void;
   onFeaturedPress: (featuredArtist: FeaturedArtist) => void;
-};
+}
 
 export function useTrackDetailActions({
   result: track,
@@ -72,7 +72,7 @@ export function useTrackDetailActions({
   result: DiscoveryResult;
   lateralNav: LateralNavHandle;
   detailRoute: DetailRoute;
-  deezerFeatured?: FeaturedArtist[] | undefined;
+  deezerFeatured?: readonly FeaturedArtist[] | undefined;
   mbYear?: number | undefined;
 }): TrackDetailActions {
   const onFeaturedPress = useOpenFeaturing(detailRoute);

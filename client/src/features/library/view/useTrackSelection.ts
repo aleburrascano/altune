@@ -16,7 +16,7 @@ import {
 export type TrackSelectionOptions = TrackMenuOptions & {
   selectionDanger: {
     label: string;
-    onRemove: (ids: TrackId[], clear: () => void) => void;
+    onRemove: (ids: readonly TrackId[], clear: () => void) => void;
   };
 };
 
@@ -24,10 +24,10 @@ export type TrackSelectionController = TrackMenuController & {
   selection: Selection;
   bulkSheetVisible: boolean;
   closeBulkSheet: () => void;
-  selectedIds: (tracks: TrackResponse[]) => TrackId[];
-  selectionActionsFor: (tracks: TrackResponse[]) => SelectionAction[];
-  allSelected: (tracks: TrackResponse[]) => boolean;
-  toggleSelectAll: (tracks: TrackResponse[]) => void;
+  selectedIds: (tracks: readonly TrackResponse[]) => TrackId[];
+  selectionActionsFor: (tracks: readonly TrackResponse[]) => SelectionAction[];
+  allSelected: (tracks: readonly TrackResponse[]) => boolean;
+  toggleSelectAll: (tracks: readonly TrackResponse[]) => void;
 };
 
 export function useTrackSelection(opts: TrackSelectionOptions): TrackSelectionController {
@@ -40,13 +40,13 @@ export function useTrackSelection(opts: TrackSelectionOptions): TrackSelectionCo
 
 type RemoveSelected = TrackSelectionOptions['selectionDanger'];
 
-type SelectionActionDeps = {
+interface SelectionActionDeps {
   selection: Selection;
   opts: TrackSelectionOptions;
   openBulkSheet: () => void;
-};
+}
 
-function selectedIds(selection: Selection, tracks: TrackResponse[]): TrackId[] {
+function selectedIds(selection: Selection, tracks: readonly TrackResponse[]): TrackId[] {
   const ids: TrackId[] = [];
   for (const t of tracks) {
     if (selection.has(t.id)) ids.push(t.id);
@@ -54,11 +54,11 @@ function selectedIds(selection: Selection, tracks: TrackResponse[]): TrackId[] {
   return ids;
 }
 
-function allSelected(selection: Selection, tracks: TrackResponse[]): boolean {
+function allSelected(selection: Selection, tracks: readonly TrackResponse[]): boolean {
   return tracks.length > 0 && tracks.every((t) => selection.has(t.id));
 }
 
-function toggleSelectAll(selection: Selection, tracks: TrackResponse[]): void {
+function toggleSelectAll(selection: Selection, tracks: readonly TrackResponse[]): void {
   if (allSelected(selection, tracks)) {
     selection.clear();
   } else {
@@ -90,7 +90,7 @@ function useBulkSheet(selection: Selection) {
 
 function removeSelectedAction(
   selection: Selection,
-  tracks: TrackResponse[],
+  tracks: readonly TrackResponse[],
   removeSelected: RemoveSelected,
 ): DangerAction {
   return {
@@ -99,7 +99,7 @@ function removeSelectedAction(
   };
 }
 
-function selectionActionOptions(deps: SelectionActionDeps, tracks: TrackResponse[]) {
+function selectionActionOptions(deps: SelectionActionDeps, tracks: readonly TrackResponse[]) {
   return {
     queue: deps.opts.queue,
     onAddToPlaylist: deps.openBulkSheet,

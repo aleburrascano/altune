@@ -11,14 +11,14 @@ import type { FailureAlert } from '@shared/ui';
 import type { ShowFailure } from '@features/library/core/errors';
 import { isReady } from '@shared/catalog';
 
-export type LibraryOffline = {
+export interface LibraryOffline {
   supported: boolean;
   statusOf: (trackId: TrackId) => PinnedStatus | undefined;
   pin: (trackId: TrackId) => PinAdmission;
   unpin: (trackId: TrackId) => void;
-  pinMany: (trackIds: TrackId[]) => Promise<PinBatchResult>;
-  unpinMany: (trackIds: TrackId[]) => Promise<UnpinBatchResult>;
-};
+  pinMany: (trackIds: readonly TrackId[]) => Promise<PinBatchResult>;
+  unpinMany: (trackIds: readonly TrackId[]) => Promise<UnpinBatchResult>;
+}
 
 export function useLibraryOffline(): LibraryOffline {
   const { supported, store } = useLibraryOfflineSlot();
@@ -39,10 +39,16 @@ export function usePinnedStatus(trackId: TrackId): PinnedStatus | undefined {
   return supported ? status : undefined;
 }
 
+interface OfflineEligibility {
+  downloadableIds: readonly TrackId[];
+  pinnedCount: number;
+  allPinned: boolean;
+}
+
 export function offlineEligibility(
   tracks: readonly TrackResponse[],
   statusOf: LibraryOffline['statusOf'],
-): { downloadableIds: TrackId[]; pinnedCount: number; allPinned: boolean } {
+): OfflineEligibility {
   const downloadableIds: TrackId[] = [];
   for (const t of tracks) {
     if (isReady(t.acquisition_status)) downloadableIds.push(t.id);

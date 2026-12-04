@@ -4,14 +4,14 @@ import { countLabel } from '@shared/ui';
 
 export type DownloadUsage = 'none' | 'leftover' | 'tracks';
 
-export type DownloadStats = {
+export interface DownloadStats {
   downloadCount: number;
   downloadBytes: number;
   downloadSize: string;
   usage: DownloadUsage;
   usageLabel: string;
   usageDetail: string | undefined;
-};
+}
 
 export const LEFTOVER_FILES_LABEL = 'Leftover download files';
 

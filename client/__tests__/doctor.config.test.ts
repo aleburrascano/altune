@@ -4,7 +4,10 @@ import { basename, dirname, extname, join } from 'node:path';
 import doctorConfig from '@/../doctor.config';
 import { parseJson, partialOf } from '@testing/typedDoubles';
 
-type Override = { files: string[]; rules: string[] };
+interface Override {
+  files: string[];
+  rules: string[];
+}
 
 const mobileRoot = join(__dirname, '..');
 

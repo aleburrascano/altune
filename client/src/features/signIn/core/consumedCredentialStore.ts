@@ -1,6 +1,9 @@
 import type { AuthIntentResult } from '@features/signIn/core/authIntent';
 
-export type CredentialConsumption = { credential: string; outcome: Promise<AuthIntentResult> };
+export interface CredentialConsumption {
+  credential: string;
+  outcome: Promise<AuthIntentResult>;
+}
 
 export interface ConsumedCredentialStore {
   active(): CredentialConsumption | null;

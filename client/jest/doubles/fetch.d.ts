@@ -1,11 +1,11 @@
-export type HttpReply = {
+export interface HttpReply {
   status?: number;
   json?: unknown;
   malformed?: boolean;
   headers?: Record<string, string | number>;
-};
+}
 
-export type RecordedRequest = {
+export interface RecordedRequest {
   url: string;
   path: string;
   query: string;
@@ -13,7 +13,7 @@ export type RecordedRequest = {
   headers: Record<string, string>;
   body: string;
   signal: AbortSignal;
-};
+}
 
 type Route = string | readonly string[];
 

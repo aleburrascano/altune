@@ -5,13 +5,16 @@ const ID_RANDOM_RADIX = 36;
 const ID_RANDOM_START = 2;
 const ID_RANDOM_END = 10;
 
-type SessionState = { sessionId: string; lastActivity: number };
+interface SessionState {
+  sessionId: string;
+  lastActivity: number;
+}
 
-type EventSessionDeps = {
+interface EventSessionDeps {
   clock: TelemetryClock;
   appState: TelemetryAppState;
   onSignOut: (listener: () => void) => () => void;
-};
+}
 
 function makeSessionId(seed: number, random: number): string {
   const suffix = random.toString(ID_RANDOM_RADIX).slice(ID_RANDOM_START, ID_RANDOM_END);

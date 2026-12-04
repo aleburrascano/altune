@@ -5,11 +5,11 @@ import { partialOf, presentOrFail } from '@testing/typedDoubles';
 import type * as authDoor from '@shared/auth';
 import { authClientOver } from '@testing/fakeAuthClient';
 
-type Modules = {
+interface Modules {
   registry: typeof signOutCleanup;
   primeSignedInUser: typeof authDoor.primeSignedInUser;
   warn: jest.Mock;
-};
+}
 
 function freshModules(getSession: () => Promise<unknown>): Modules {
   let modules!: Modules;

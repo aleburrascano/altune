@@ -60,21 +60,24 @@ function _notYetSaved(
 
 const NO_CLAIMS: ReadonlySet<string> = new Set<string>();
 
-type AlbumSaveAllArgs = {
+interface AlbumSaveAllArgs {
   album: DiscoveryResult;
   candidates: readonly DiscoveryResult[];
   libraryComplete: boolean;
   save: ReturnType<typeof useSaveTrack>;
-};
+}
 
-export type LastBatch = { saved: number; failed: number };
+export interface LastBatch {
+  saved: number;
+  failed: number;
+}
 
-type AlbumSaveAll = {
+interface AlbumSaveAll {
   lastBatch: LastBatch | null;
   savingAll: boolean;
   isSavingInBatch: (track: DiscoveryResult) => boolean;
   onSaveAll: () => void;
-};
+}
 
 function _isClaimed(claims: ReadonlySet<string>, track: DiscoveryResult): boolean {
   const identity = _trackIdentity(track);

@@ -5,16 +5,23 @@ import type { EntriesChange, PinnedEntry } from '@features/offline/core/pinnedEn
 
 type PinAdmission = 'accepted' | 'storage-full';
 
-export type PinBatchResult = { requested: number; failed: number; refused?: 'storage-full' };
+export interface PinBatchResult {
+  requested: number;
+  failed: number;
+  refused?: 'storage-full';
+}
 
-type UnpinBatchResult = { requested: number; failed: number };
+interface UnpinBatchResult {
+  requested: number;
+  failed: number;
+}
 
 type UnpinAllOutcome = 'all-removed' | 'partial';
 
-export type PinnedState = {
+export interface PinnedState {
   entries: Record<string, PinnedEntry>;
   lastChange: EntriesChange | undefined;
-  queue: TrackId[];
+  queue: readonly TrackId[];
   isWorking: boolean;
   lastUnpinAll: UnpinAllOutcome | undefined;
   pin: (trackId: TrackId) => PinAdmission;
@@ -23,6 +30,6 @@ export type PinnedState = {
   unpinMany: (trackIds: readonly TrackId[]) => Promise<UnpinBatchResult>;
   unpinAll: () => UnpinAllOutcome;
   reconcile: () => void;
-};
+}
 
 export type PinnedStore = UseBoundStore<StoreApi<PinnedState>>;

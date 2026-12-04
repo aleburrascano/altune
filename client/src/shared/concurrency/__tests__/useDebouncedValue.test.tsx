@@ -5,7 +5,9 @@ import { useDebouncedValue } from '@shared/concurrency';
 const DELAY_MS = 300;
 const JUST_BEFORE_MS = 299;
 
-type ValueProps = { value: string };
+interface ValueProps {
+  value: string;
+}
 
 function renderDebounced(initial: string) {
   return renderHook(({ value }: ValueProps) => useDebouncedValue(value, DELAY_MS), {

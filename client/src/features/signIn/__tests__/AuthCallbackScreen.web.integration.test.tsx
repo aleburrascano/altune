@@ -66,7 +66,10 @@ function holdExchange(): (reply: ExchangeReply) => void {
   return (reply) => release?.(reply);
 }
 
-type AddressBar = { writes: string[]; restore(): void };
+interface AddressBar {
+  writes: string[];
+  restore(): void;
+}
 
 function watchAddressBar(): AddressBar {
   const original = window.history.replaceState.bind(window.history);

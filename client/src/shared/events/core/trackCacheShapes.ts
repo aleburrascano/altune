@@ -2,8 +2,8 @@ import type { ListTracksResponse, TrackResponse, PlaylistDetailResponse } from '
 import { libraryKeys, playlistKeys } from '@shared/query';
 
 export interface TrackPages {
-  pages: ListTracksResponse[];
-  pageParams: unknown[];
+  pages: readonly ListTracksResponse[];
+  pageParams: readonly unknown[];
 }
 
 export type TrackCacheShape = 'paged' | 'flat' | 'playlistDetails';
@@ -25,7 +25,10 @@ export const TRACK_CACHE_FAMILIES = {
 export const TRACK_CACHE_FAMILY_LIST: readonly TrackCacheFamily[] =
   Object.values(TRACK_CACHE_FAMILIES);
 
-export type MapItems = (items: TrackResponse[], pageIndex: number) => TrackResponse[];
+export type MapItems = (
+  items: readonly TrackResponse[],
+  pageIndex: number,
+) => readonly TrackResponse[];
 
 type AdjustTotal = (total: number, before: number, after: number) => number;
 

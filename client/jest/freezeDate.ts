@@ -17,7 +17,9 @@ const EVERY_TIMER_BUT_DATE: Config.FakeableAPI[] = [
   'clearTimeout',
 ];
 
-export type FrozenDate = { advance(ms: number): void };
+export interface FrozenDate {
+  advance(ms: number): void;
+}
 
 export function freezeDate(now: number): FrozenDate {
   jest.useFakeTimers({ doNotFake: EVERY_TIMER_BUT_DATE, now });

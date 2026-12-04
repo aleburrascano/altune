@@ -10,7 +10,7 @@ export function DiscographySections({
   albums,
   onAlbumPress,
 }: {
-  albums: DiscoveryResult[];
+  albums: readonly DiscoveryResult[];
   onAlbumPress: (album: DiscoveryResult) => void;
 }): ReactElement | null {
   const filter = useDiscographyFilter(albums);
@@ -43,16 +43,20 @@ export function DiscographySections({
   );
 }
 
-export type ChipGroup = { type: string; label: string; count: number };
+export interface ChipGroup {
+  type: string;
+  label: string;
+  count: number;
+}
 
-type FilterChipsProps = {
+interface FilterChipsProps {
   groups: readonly ChipGroup[];
   activeType: string;
   onSelect: (type: string) => void;
   action: string;
   testIDPrefix: string;
   isActionPerChip?: boolean | undefined;
-};
+}
 
 type ChipProps = Omit<FilterChipsProps, 'groups' | 'activeType'> & {
   group: ChipGroup;

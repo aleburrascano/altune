@@ -8,23 +8,30 @@ import { LibraryGrid } from '@features/library/view/LibraryGrid';
 import { useLibraryGridLayout, GRID_GAP } from '@features/library/view/useLibraryGridLayout';
 import type { ListPaging, ListRefresh } from '@features/library/core/libraryView';
 
-type AlbumsGridProps = {
-  albums: AlbumGroup[];
+interface AlbumsGridProps {
+  albums: readonly AlbumGroup[];
   emptyLabel: string;
   refresh: ListRefresh;
   onAlbumPress: (album: AlbumGroup) => void;
   paging?: ListPaging;
-};
+}
 
-type AlbumTileProps = { album: AlbumGroup; onPress: (album: AlbumGroup) => void };
+interface AlbumTileProps {
+  album: AlbumGroup;
+  onPress: (album: AlbumGroup) => void;
+}
 
-type PressState = { pressed: boolean };
+interface PressState {
+  pressed: boolean;
+}
 
 function albumTileStyle({ pressed }: PressState) {
   return [styles.gridItem, pressed ? PRESSED_STYLE : null];
 }
 
-type AlbumCoverProps = { uri: AlbumGroup['artwork_url'] };
+interface AlbumCoverProps {
+  uri: AlbumGroup['artwork_url'];
+}
 
 function AlbumCover({ uri }: AlbumCoverProps): ReactElement {
   const theme = useTheme();
@@ -36,7 +43,9 @@ function AlbumCover({ uri }: AlbumCoverProps): ReactElement {
   );
 }
 
-type AlbumCaptionProps = { album: AlbumGroup };
+interface AlbumCaptionProps {
+  album: AlbumGroup;
+}
 
 function AlbumCaption({ album }: AlbumCaptionProps): ReactElement {
   const year = album.year != null ? ` · ${album.year}` : '';
@@ -110,19 +119,24 @@ const coverImageProps = { style: styles.coverImage, contentFit: 'cover' } as con
 const albumTitleProps = { variant: 'label', numberOfLines: 1 } as const;
 const albumSubtitleProps = { variant: 'caption', tone: 'secondary', numberOfLines: 1 } as const;
 
-type ArtistsGridProps = {
-  artists: ArtistGroup[];
+interface ArtistsGridProps {
+  artists: readonly ArtistGroup[];
   emptyLabel: string;
   refresh: ListRefresh;
   onArtistPress: (artist: ArtistGroup) => void;
   paging?: ListPaging;
-};
+}
 
 const AVATAR_SIZE = 100;
 
-type ArtistTileProps = { artist: ArtistGroup; onPress: (artist: ArtistGroup) => void };
+interface ArtistTileProps {
+  artist: ArtistGroup;
+  onPress: (artist: ArtistGroup) => void;
+}
 
-type ArtistAvatarProps = { uri: ArtistGroup['artwork_url'] };
+interface ArtistAvatarProps {
+  uri: ArtistGroup['artwork_url'];
+}
 
 function ArtistAvatar({ uri }: ArtistAvatarProps): ReactElement {
   const theme = useTheme();

@@ -1,5 +1,11 @@
 import { useState, type ReactElement } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import {
   Card,
@@ -39,7 +45,11 @@ function GridCardArt({ item }: { item: DiscoveryResult }): ReactElement {
   );
 }
 
-type GridCardBodyProps = { item: DiscoveryResult; cardStyle: (ViewStyle | null)[]; testID: string };
+interface GridCardBodyProps {
+  item: DiscoveryResult;
+  cardStyle: StyleProp<ViewStyle>;
+  testID: string;
+}
 
 function GridCardBody({ item, cardStyle, testID }: GridCardBodyProps): ReactElement {
   return (
@@ -52,7 +62,10 @@ function GridCardBody({ item, cardStyle, testID }: GridCardBodyProps): ReactElem
   );
 }
 
-type GridContext = { columns: number; onPress: ResultTapHandler };
+interface GridContext {
+  columns: number;
+  onPress: ResultTapHandler;
+}
 
 function restingGridCardStyle() {
   return [styles.gridCard];
@@ -82,7 +95,11 @@ function gridCardSlotStyle(columns: number) {
   return () => slot;
 }
 
-type GridResultCardProps = { item: DiscoveryResult; position: number; grid: GridContext };
+interface GridResultCardProps {
+  item: DiscoveryResult;
+  position: number;
+  grid: GridContext;
+}
 
 function GridResultCard({ item, position, grid }: GridResultCardProps): ReactElement {
   const theme = useTheme();
@@ -105,7 +122,7 @@ function GridResultCard({ item, position, grid }: GridResultCardProps): ReactEle
   );
 }
 
-type SectionGridProps = { items: DiscoveryResult[] } & GridContext;
+type SectionGridProps = { items: readonly DiscoveryResult[] } & GridContext;
 
 function GridResultCards({ items, columns, onPress }: SectionGridProps): ReactElement[] {
   const grid = { columns, onPress };

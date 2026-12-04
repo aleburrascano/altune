@@ -40,7 +40,9 @@ const DEFAULT_SORTS: Record<LibraryChip, SortKey> = {
   artists: 'az',
 };
 
-type LibraryScreenProps = { navigator: Navigator };
+interface LibraryScreenProps {
+  navigator: Navigator;
+}
 
 export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
   const theme = useTheme();

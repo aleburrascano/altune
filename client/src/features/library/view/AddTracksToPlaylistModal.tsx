@@ -17,16 +17,19 @@ import {
   type SearchApi,
 } from '@features/library/view/useAddableTracks';
 
-type AddTracksToPlaylistModalProps = {
+interface AddTracksToPlaylistModalProps {
   visible: boolean;
   playlistName: string;
-  existingTrackIds: TrackId[];
+  existingTrackIds: readonly TrackId[];
   adding: boolean;
-  onAdd: (trackIds: TrackId[]) => void;
+  onAdd: (trackIds: readonly TrackId[]) => void;
   onClose: () => void;
-};
+}
 
-type SectionProps = { props: AddTracksToPlaylistModalProps; state: AddableTracksState };
+interface SectionProps {
+  props: AddTracksToPlaylistModalProps;
+  state: AddableTracksState;
+}
 
 const SEARCH_BAR_CONFIG = {
   testID: 'add-tracks-search',

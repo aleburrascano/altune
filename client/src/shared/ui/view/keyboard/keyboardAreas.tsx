@@ -6,12 +6,12 @@ export function dismissKeyboard(): void {
   Keyboard.dismiss();
 }
 
-export type DismissKeyboardAreaProps = {
+export interface DismissKeyboardAreaProps {
   children: ReactNode;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   onDismiss?: () => void;
-};
+}
 
 export function DismissKeyboardArea(props: DismissKeyboardAreaProps): ReactElement {
   const { children, testID, style, onDismiss = dismissKeyboard } = props;

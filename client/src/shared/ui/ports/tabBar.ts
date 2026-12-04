@@ -1,7 +1,18 @@
-type TabRoute = { key: string; name: string };
-type TabDescriptor = { options: { title?: string | undefined; href?: unknown } };
-type TabPressEvent = { type: 'tabPress'; target: string; canPreventDefault: true };
-type TabPressResult = { defaultPrevented: boolean };
+interface TabRoute {
+  key: string;
+  name: string;
+}
+interface TabDescriptor {
+  options: { title?: string | undefined; href?: unknown };
+}
+interface TabPressEvent {
+  type: 'tabPress';
+  target: string;
+  canPreventDefault: true;
+}
+interface TabPressResult {
+  defaultPrevented: boolean;
+}
 
 export interface TabBarProps {
   state: { index: number; routes: readonly TabRoute[] };

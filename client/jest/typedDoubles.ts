@@ -50,14 +50,14 @@ export function mockOf(fn: unknown): jest.Mock {
   throw new Error('expected a jest mock function');
 }
 
-type RecordedHttpRequest = {
+interface RecordedHttpRequest {
   method: string;
   path: string;
   query: string;
   headers: Record<string, string>;
   body: string;
   signal: AbortSignal;
-};
+}
 
 export function recordedRequests<T = RecordedHttpRequest>(): T[] {
   return trusted<T[]>(require('@testing/doubles/fetch.js').__http.requests);
@@ -102,7 +102,10 @@ export function fieldOf(value: unknown, name: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, name) : undefined;
 }
 
-export type PushedHref = { pathname: string; params: { handoff: string; where?: string } };
+export interface PushedHref {
+  pathname: string;
+  params: { handoff: string; where?: string };
+}
 
 export function pushedHref(push: jest.Mock, call = 0): PushedHref {
   const href = callArg(push, call, 0);

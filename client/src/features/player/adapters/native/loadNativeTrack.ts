@@ -85,12 +85,12 @@ async function rollbackUnlessStale(
 
 async function addAllOrRollback(
   session: NativeSession,
-  tracks: AddTrack[],
+  tracks: readonly AddTrack[],
   token: LoadToken,
   fence: Fence,
 ): Promise<void> {
   try {
-    await TrackPlayer.add(tracks);
+    await TrackPlayer.add([...tracks]);
   } catch (err) {
     await rollbackUnlessStale(session, token, fence);
     throw err;
@@ -128,7 +128,7 @@ async function startAt(plan: StartPlan, fence: Fence): Promise<void> {
 
 async function addAndStart(
   session: NativeSession,
-  native: AddTrack[],
+  native: readonly AddTrack[],
   plan: StartPlan,
   fence: Fence,
 ): Promise<void> {

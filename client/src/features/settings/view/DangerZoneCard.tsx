@@ -31,8 +31,16 @@ const DANGER_ZONE_ICONS: Record<DangerZoneActionKey, ComponentType<LucideProps>>
 type DangerZoneCardProps = Parameters<typeof buildDangerZoneActions>[0];
 type Action = ReturnType<typeof buildDangerZoneActions>[number];
 
-type DangerZoneRowProps = { action: Action; first: boolean; onPress: () => void };
-type DangerZoneConfirmProps = { action: Action; visible: boolean; onClose: () => void };
+interface DangerZoneRowProps {
+  action: Action;
+  first: boolean;
+  onPress: () => void;
+}
+interface DangerZoneConfirmProps {
+  action: Action;
+  visible: boolean;
+  onClose: () => void;
+}
 
 function statusLabel({ status }: Action['row']): ReactElement | null {
   if (!status) return null;

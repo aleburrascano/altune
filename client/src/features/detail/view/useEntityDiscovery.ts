@@ -20,11 +20,11 @@ type ReadQueryFields<T> = Pick<
   'data' | 'isLoading' | 'isError' | 'error' | 'refetch'
 >;
 
-type SearchedEntity = {
+interface SearchedEntity {
   kind: DiscoveryKind;
   title: string;
   artist: string | null;
-};
+}
 
 function warnSearchFailure(port: DetailPort, error: Error, searched: SearchedEntity): void {
   port.warn('[detail] discovery search failed', { ...searched, error: error.message });
@@ -41,26 +41,26 @@ function useLoggedSearchFailure(error: Error | null, searched: SearchedEntity): 
   }, [port, error, kind, title, artist]);
 }
 
-type AlbumSearchInput = {
+interface AlbumSearchInput {
   albumTitle: string;
   artist: string | null;
   canFetch: boolean;
   port: DetailPort;
-};
+}
 
-type AlbumSearch = {
+interface AlbumSearch {
   searchResult: DiscoveryResult | null;
   isSearching: boolean;
   searchFailure: ContentFailure | null;
   refetchSearch: () => Promise<unknown>;
-};
+}
 
 function albumSearchQuery({ albumTitle, artist, canFetch, port }: AlbumSearchInput) {
   const searchQuery = `${albumTitle} ${artist ?? ''}`.trim();
   return { ...resolveEntityQuery('album', searchQuery, 1, port), enabled: canFetch };
 }
 
-function albumSearchOf(search: ReadQueryFields<DiscoveryResult[]>): AlbumSearch {
+function albumSearchOf(search: ReadQueryFields<readonly DiscoveryResult[]>): AlbumSearch {
   return {
     searchResult: search.data?.[0] ?? null,
     isSearching: search.isLoading,
@@ -80,13 +80,15 @@ type AlbumSource = DiscoveryResult['sources'][number];
 
 type AlbumTracksPage = Awaited<ReturnType<DetailPort['getAlbumTracks']>>;
 
-type QuerySignal = { signal: AbortSignal };
+interface QuerySignal {
+  signal: AbortSignal;
+}
 
-type AlbumTracksInput = {
+interface AlbumTracksInput {
   searchResult: DiscoveryResult | null;
   canFetch: boolean;
   port: DetailPort;
-};
+}
 
 type AlbumTracksQueryInput = AlbumTracksInput & { source: AlbumSource | undefined };
 
@@ -95,12 +97,12 @@ type AlbumTracksRequestInput = QuerySignal & {
   source: AlbumSource;
 };
 
-type DiscoveredTracks = {
-  tracks: DiscoveryResult[];
+interface DiscoveredTracks {
+  tracks: readonly DiscoveryResult[];
   isLoadingTracks: boolean;
   tracksFailure: ContentFailure | null;
   refetchTracks: () => Promise<unknown>;
-};
+}
 
 function albumTracksRequest({ searchResult, source, signal }: AlbumTracksRequestInput) {
   return {
@@ -130,9 +132,11 @@ function albumTracksQuery(input: AlbumTracksQueryInput) {
   } as const;
 }
 
+const NO_TRACKS: readonly DiscoveryResult[] = [];
+
 function discoveredTracksOf(query: ReadQueryFields<AlbumTracksPage>): DiscoveredTracks {
   const { data: tracksData, isLoading: isLoadingTracks, refetch: refetchTracks } = query;
-  const tracks: DiscoveryResult[] = tracksData?.items ?? [];
+  const tracks = tracksData === undefined ? NO_TRACKS : tracksData.items;
   const tracksFailure = contentFailure(query.isError, query.error, tracksData);
   return { tracks, isLoadingTracks, tracksFailure, refetchTracks };
 }

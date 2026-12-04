@@ -27,24 +27,24 @@ export const PLAYLIST_SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'az', label: 'A–Z' },
 ];
 
-export type ListRefresh = {
+export interface ListRefresh {
   onRefresh: () => void;
   refreshing: boolean;
-};
+}
 
-export type ListPaging = {
+export interface ListPaging {
   onEndReached: () => void;
   isFetchingNextPage: boolean;
   nextPageFailed: boolean;
   onRetryNextPage: () => void;
-};
+}
 
-type LibrarySectionInput = {
+interface LibrarySectionInput {
   isLoading: boolean;
   error: unknown;
   count: number;
   showEmpty: boolean;
-};
+}
 
 export function librarySection(input: LibrarySectionInput): AsyncView {
   const { isLoading, error, count, showEmpty } = input;

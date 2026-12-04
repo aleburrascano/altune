@@ -11,7 +11,7 @@ import type { UnreleasedSearchResponse } from '@features/discovery/core/unreleas
 
 interface SearchParams {
   q: string;
-  kinds?: DiscoveryKind[];
+  kinds?: readonly DiscoveryKind[];
   limit?: number;
   offset?: number;
   saveHistory?: boolean;

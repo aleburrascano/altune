@@ -27,9 +27,16 @@ const source = partialOf<DiscoveryResult['sources'][number]>({
   external_id: 'abc',
 });
 
-type Search = { q: string; kinds: readonly string[] | undefined };
+interface Search {
+  q: string;
+  kinds: readonly string[] | undefined;
+}
 type Searches = Search[];
-type CountingPort = { port: DetailPort; searches: Searches; warnings: DetailWarning[] };
+interface CountingPort {
+  port: DetailPort;
+  searches: Searches;
+  warnings: DetailWarning[];
+}
 
 function countingPort(port: RecordingDetailPort): CountingPort {
   const searches: Searches = [];

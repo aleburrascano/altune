@@ -33,7 +33,10 @@ function resultOf(
   });
 }
 
-type AbortableRequest = { path: string; signal: AbortSignal };
+interface AbortableRequest {
+  path: string;
+  signal: AbortSignal;
+}
 
 function requestFor(spec: string): AbortableRequest {
   const path = spec.slice(spec.indexOf(' ') + 1);

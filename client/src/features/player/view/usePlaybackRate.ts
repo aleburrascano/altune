@@ -10,10 +10,10 @@ function rateLabel(rate: number): string {
   return `${String(rate)}×`;
 }
 
-export type SpeedOptions = {
+export interface SpeedOptions {
   valueLabel: string;
-  options: ActionSheetOption[];
-};
+  options: readonly ActionSheetOption[];
+}
 
 export function useSpeedOptions(): SpeedOptions {
   const { setRate: applyRate } = usePlayback();

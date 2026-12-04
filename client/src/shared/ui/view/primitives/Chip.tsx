@@ -12,12 +12,12 @@ import type { TrackId } from '@shared/catalog';
 import { recordUserAction } from '@shared/telemetry';
 import { tapAction } from '@shared/ui/core/telemetry/tapAction';
 
-type ChipBase = {
+interface ChipBase {
   label: string;
   selected?: boolean;
   icon?: ReactNode;
   testID?: string;
-};
+}
 
 export type ChipProps =
   | (ChipBase & { onPress?: undefined; action?: undefined; trackId?: undefined })
@@ -73,7 +73,9 @@ function handleChipPress(
   onPress();
 }
 
-type PressState = { pressed: boolean };
+interface PressState {
+  pressed: boolean;
+}
 
 const pressableBase = {
   accessibilityRole: 'button',

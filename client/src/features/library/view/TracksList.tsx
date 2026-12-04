@@ -20,12 +20,12 @@ import { LibraryRow } from '@features/library/view/LibraryRow';
 import { WideTrackHeader } from '@features/library/view/WideTrackHeader';
 import type { ListPaging, ListRefresh } from '@features/library/core/libraryView';
 import { canRetry, isReady } from '@shared/catalog';
-type TracksListHeaderProps = {
+interface TracksListHeaderProps {
   isWide: boolean;
   showShuffle: boolean;
   onShuffleAll: (() => void) | undefined;
   shuffleBusy: boolean;
-};
+}
 
 function TracksListHeader(props: TracksListHeaderProps): ReactElement {
   const { isWide, showShuffle, onShuffleAll, shuffleBusy } = props;
@@ -39,8 +39,8 @@ function TracksListHeader(props: TracksListHeaderProps): ReactElement {
   );
 }
 
-type TracksListProps = {
-  tracks: TrackResponse[];
+interface TracksListProps {
+  tracks: readonly TrackResponse[];
   emptyLabel: string;
   refresh: ListRefresh;
   onPlay: (track: TrackResponse) => void;
@@ -53,7 +53,7 @@ type TracksListProps = {
   onShuffleAll?: () => void;
   shuffleBusy?: boolean;
   selection?: Selection;
-};
+}
 
 function ShuffleAllIcon({ busy }: { busy: boolean }): ReactElement {
   const theme = useTheme();
@@ -73,7 +73,9 @@ function shuffleAllProps(onPress: () => void, busy: boolean) {
   return { ...shuffleAllStatic, onPress, disabled: busy, accessibilityState: { busy } };
 }
 
-type PressState = { pressed: boolean };
+interface PressState {
+  pressed: boolean;
+}
 
 function useShuffleAllStyle() {
   const theme = useTheme();
@@ -96,11 +98,11 @@ type TrackRowHandlers = Pick<
   'onPlay' | 'onPress' | 'onMore' | 'onRetry' | 'isRetrying' | 'isPlaying'
 >;
 
-type TrackRowProps = {
+interface TrackRowProps {
   track: TrackResponse;
   handlers: TrackRowHandlers;
   selection: Selection | undefined;
-};
+}
 
 function trackCallbacks(track: TrackResponse, handlers: TrackRowHandlers) {
   const { onPlay, onPress, onMore, onRetry } = handlers;
@@ -160,14 +162,14 @@ function rowStatusProps(track: TrackResponse, handlers: TrackRowHandlers) {
   return { retrying: handlers.isRetrying(track.id), isPlaying: handlers.isPlaying(track.id) };
 }
 
-type SelectableTrackRowProps = {
+interface SelectableTrackRowProps {
   track: TrackResponse;
   handlers: TrackRowHandlers;
   begin: Selection['begin'] | undefined;
   toggle: Selection['toggle'] | undefined;
   selecting: boolean | undefined;
   selected: boolean | undefined;
-};
+}
 
 function SelectableTrackRow({
   track,

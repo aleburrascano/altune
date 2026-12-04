@@ -3,7 +3,10 @@ import { partialOf } from '@testing/typedDoubles';
 
 type Handler = (error: unknown, isFatal?: boolean) => void;
 
-type Host = { ErrorUtils?: unknown; window?: unknown };
+interface Host {
+  ErrorUtils?: unknown;
+  window?: unknown;
+}
 
 const host = partialOf<Host>(globalThis);
 const original = { ErrorUtils: host.ErrorUtils, window: host.window };

@@ -71,12 +71,12 @@ describe('apiClient config', () => {
 
 const CONFIGURED = 'https://altune.duckdns.org';
 
-type Build = {
+interface Build {
   configured: string | undefined;
   mode: 'dev' | 'release';
   surface: config.AppSurface;
   pageOrigin: string | null;
-};
+}
 
 function installedFor(build: Build): string {
   return config.resolveApiBase(

@@ -10,8 +10,13 @@ import { Text } from '@shared/ui/view/primitives/Text';
 import { spacing } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 
-type ScreenBoundaryProps = { children: ReactNode };
-type ScreenBoundaryState = { error: Error | null; componentStack: string | null };
+interface ScreenBoundaryProps {
+  children: ReactNode;
+}
+interface ScreenBoundaryState {
+  error: Error | null;
+  componentStack: string | null;
+}
 
 function ScreenErrorFallback({
   error,

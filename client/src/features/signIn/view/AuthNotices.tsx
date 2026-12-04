@@ -4,11 +4,11 @@ import { StyleSheet, View } from 'react-native';
 import { useSignOut } from '@shared/auth';
 import { useNavigator } from '@shared/navigation';
 import { Button, Text, spacing, useTheme } from '@shared/ui';
-type AuthFullScreenNoticeProps = {
+interface AuthFullScreenNoticeProps {
   children: ReactNode;
   padded?: boolean;
   testID?: string;
-};
+}
 
 export function AuthFullScreenNotice({
   children,

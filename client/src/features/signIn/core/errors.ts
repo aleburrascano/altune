@@ -43,14 +43,17 @@ export function authErrorText(reason: AuthErrorReason, generic: string): string 
   return generic;
 }
 
-export type SupabaseAuthErrorLike = {
+export interface SupabaseAuthErrorLike {
   name?: string | undefined;
   code?: string | undefined;
   status?: number | undefined;
   message?: string | undefined;
-};
+}
 
-export type ThrownErrorDetail = { name: string; message: string };
+export interface ThrownErrorDetail {
+  name: string;
+  message: string;
+}
 
 export type SupabaseErrorDetail = Pick<
   SupabaseAuthErrorLike,

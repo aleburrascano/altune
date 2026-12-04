@@ -8,8 +8,8 @@ export interface LogEntry {
 }
 
 export interface Logger {
-  warn(message: string, ...details: unknown[]): void;
-  error(message: string, ...details: unknown[]): void;
+  warn(message: string, ...details: readonly unknown[]): void;
+  error(message: string, ...details: readonly unknown[]): void;
 }
 
 type ConsoleSink = Pick<Console, 'warn' | 'error'>;
@@ -44,10 +44,10 @@ export function setLogger(next: Logger = consoleLogger()): void {
   current = next;
 }
 
-export function warn(message: string, ...details: unknown[]): void {
+export function warn(message: string, ...details: readonly unknown[]): void {
   current.warn(message, ...details);
 }
 
-export function error(message: string, ...details: unknown[]): void {
+export function error(message: string, ...details: readonly unknown[]): void {
   current.error(message, ...details);
 }

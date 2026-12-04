@@ -46,7 +46,7 @@ function toUnreleasedHit(wire: WireUnreleasedHit): UnreleasedSearchHit {
 }
 
 interface WireUnreleasedSearch {
-  items: WireUnreleasedHit[];
+  items: readonly WireUnreleasedHit[];
 }
 
 export function toUnreleasedSearch(wire: WireUnreleasedSearch): UnreleasedSearchResponse {

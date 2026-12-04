@@ -37,7 +37,7 @@ import type {
 import type { DiscoverView, SearchCorrection } from '@features/discovery/core/discoverView';
 import type { ResultsFilter } from '@features/discovery/view/useResultsFilter';
 
-export type ResultsSlice = {
+export interface ResultsSlice {
   view: DiscoverView;
   searchData: DiscoverySearchResponse | undefined;
   resultsIncomplete: boolean;
@@ -47,31 +47,31 @@ export type ResultsSlice = {
   setFilter: Dispatch<SetStateAction<ResultsFilter>>;
   onResultTap: ResultTapHandler;
   impression: ImpressionHandlers;
-  unreleased: UnreleasedSearchHit[];
+  unreleased: readonly UnreleasedSearchHit[];
   correction: SearchCorrection | null;
   onSearchOriginal: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
   refreshFailed: boolean;
-};
+}
 
-export type PaginationSlice = {
+export interface PaginationSlice {
   onEndReached: () => void;
   isFetchingNextPage: boolean;
   nextPageFailed: boolean;
   onRetryNextPage: () => void;
-};
+}
 
-export type HistorySlice = {
-  items: SearchHistoryItem[];
+export interface HistorySlice {
+  items: readonly SearchHistoryItem[];
   failed: boolean;
   clearFailed: boolean;
   onTap: (item: SearchHistoryItem) => void;
   onRetry: () => void;
   onClear: () => void;
-};
+}
 
-export type DiscoverLogic = {
+export interface DiscoverLogic {
   inputValue: string;
   pending: boolean;
   onChangeText: (text: string) => void;
@@ -80,18 +80,18 @@ export type DiscoverLogic = {
   isFocused: boolean;
   setIsFocused: Dispatch<SetStateAction<boolean>>;
   showSuggestions: boolean;
-  suggestionItems: DiscoverySuggestion[];
+  suggestionItems: readonly DiscoverySuggestion[];
   onSuggestionSelect: (text: string) => void;
   results: ResultsSlice;
   pagination: PaginationSlice;
   history: HistorySlice;
-};
+}
 
-type HistoryParts = {
+interface HistoryParts {
   history: ReturnType<typeof useSearchHistory>;
   clearHistory: ReturnType<typeof useDiscoverClearSearchHistory>;
   onSuggestionSelect: (text: string) => void;
-};
+}
 
 type HistoryStatus = Pick<HistorySlice, 'items' | 'failed' | 'clearFailed'>;
 type HistoryActions = Pick<HistorySlice, 'onTap' | 'onRetry' | 'onClear'>;

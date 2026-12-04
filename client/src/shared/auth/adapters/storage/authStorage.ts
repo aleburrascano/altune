@@ -2,11 +2,11 @@ import * as SecureStore from 'expo-secure-store';
 
 import { warn as logWarning } from '@shared/log';
 
-export type AuthStorage = {
+export interface AuthStorage {
   getItem: (key: string) => Promise<string | null>;
   setItem: (key: string, value: string) => Promise<void>;
   removeItem: (key: string) => Promise<void>;
-};
+}
 
 const KEYCHAIN_OPTS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 

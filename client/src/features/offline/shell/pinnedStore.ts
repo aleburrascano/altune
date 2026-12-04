@@ -91,7 +91,10 @@ function awaitBatchSettled(
 const UNPIN_CHUNK = 64;
 const UNPIN_DEADLINE_MS = 30_000;
 
-type UnpinRun = { deleteFailed: TrackId[]; untried: number };
+interface UnpinRun {
+  deleteFailed: readonly TrackId[];
+  untried: number;
+}
 
 type UnpinSetter = (updater: (s: PinnedState) => Partial<PinnedState>) => void;
 
@@ -174,7 +177,7 @@ function warnUnpinIncomplete(requested: number, run: UnpinRun): void {
 type SubscribeSignOut = (listener: () => void) => () => void;
 type SubscribeIdentity = (listener: (userId: UserId | null) => void) => () => void;
 
-export type OfflineDeps = {
+export interface OfflineDeps {
   port: OfflinePort;
   now: Clock;
   random: Random;
@@ -183,7 +186,7 @@ export type OfflineDeps = {
   fileStore: FileStore;
   files?: PinnedFiles;
   index?: PinnedIndex;
-};
+}
 
 type StartQueue = (
   set: Parameters<typeof runDownloadQueue>[0],

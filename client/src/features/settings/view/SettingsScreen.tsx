@@ -19,7 +19,9 @@ import { LibraryCard } from '@features/settings/view/LibraryCard';
 import { OfflineDownloadsCard } from '@features/settings/view/OfflineDownloadsCard';
 import { SettingsCard, SettingsRow } from '@features/settings/view/SettingsCard';
 
-type SettingsScreenProps = { retryOptions: RetryOptions };
+interface SettingsScreenProps {
+  retryOptions: RetryOptions;
+}
 
 export function SettingsScreen({ retryOptions }: SettingsScreenProps): ReactElement {
   const theme = useTheme();

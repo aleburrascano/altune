@@ -86,7 +86,9 @@ describe('useSessionExpired — liveness through a mounted consumer', () => {
 });
 
 describe('unsubscribe on unmount — a later event no longer reaches an unmounted consumer', () => {
-  type CountingGateProps = { onRender: (expired: boolean) => void };
+  interface CountingGateProps {
+    onRender: (expired: boolean) => void;
+  }
 
   function CountingGate({ onRender }: CountingGateProps) {
     const expired = useSessionExpired();

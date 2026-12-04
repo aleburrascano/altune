@@ -12,11 +12,11 @@ import { testPlayerQueue, testQueue } from '@testing/fakes/queue/testQueue';
 
 type NavigationStep = 'player' | 'lyrics' | 'queue' | 'close';
 
-export type RecordingPlayerNavigation = {
+export interface RecordingPlayerNavigation {
   navigation: PlayerNavigation;
   steps: NavigationStep[];
   wrapper: (props: PropsWithChildren) => ReactElement;
-};
+}
 
 export function createRecordingPlayerNavigation(): RecordingPlayerNavigation {
   const steps: NavigationStep[] = [];

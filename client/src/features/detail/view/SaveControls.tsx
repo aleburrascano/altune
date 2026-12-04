@@ -24,10 +24,10 @@ import { sharedStyles } from '@features/detail/view/detailStyles';
 import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import { useResolvedOwnedTrack, type TrackIdentity } from '@features/detail/view/useOwnedTrack';
 
-type SaveGlyphProps = {
+interface SaveGlyphProps {
   state: SaveControlState;
   addSize: number;
-};
+}
 
 const RESULT_GLYPHS = {
   ready: { Icon: Check, size: 18, tone: 'success' },
@@ -43,7 +43,7 @@ function SaveGlyph({ state, addSize }: SaveGlyphProps): ReactElement {
   return <Icon size={size} color={color[tone]} />;
 }
 
-type SavePillShellProps = {
+interface SavePillShellProps {
   onPress: () => void;
   disabled: boolean;
   interactive: boolean;
@@ -51,7 +51,7 @@ type SavePillShellProps = {
   accessibilityState?: { disabled?: boolean; busy?: boolean };
   testID?: string;
   children: ReactNode;
-};
+}
 
 function pillStyle(theme: Theme, shell: SavePillShellProps) {
   return ({ pressed }: { pressed: boolean }) => [
@@ -100,13 +100,16 @@ const savePillShellStyles = StyleSheet.create({
 
 const SIZE = 40;
 
-type SaveControlTrack = {
+interface SaveControlTrack {
   owned: OwnedTrack | null;
   title: string;
   artist?: string | null | undefined;
-};
+}
 
-type TrackSaveLook = { effective: SaveControlState; interactive: boolean };
+interface TrackSaveLook {
+  effective: SaveControlState;
+  interactive: boolean;
+}
 
 function useOwnSaveState({ owned, title, artist }: SaveControlTrack): SaveControlState {
   const identity: TrackIdentity | undefined = artist != null ? { title, artist } : undefined;
@@ -184,7 +187,11 @@ const trackSaveControlStyles = StyleSheet.create({
   },
 });
 
-type TrackSavePillProps = { save: SaveState; onSave: () => void; title: string };
+interface TrackSavePillProps {
+  save: SaveState;
+  onSave: () => void;
+  title: string;
+}
 
 function savePillA11y({ save, title }: TrackSavePillProps) {
   const interactive = saveControlInteractive(save);
@@ -221,7 +228,11 @@ export function TrackSavePill(props: TrackSavePillProps): ReactElement {
   );
 }
 
-type SaveAllPillProps = { unownedCount: number; saving: boolean; onSave: () => void };
+interface SaveAllPillProps {
+  unownedCount: number;
+  saving: boolean;
+  onSave: () => void;
+}
 
 function saveAllShellProps(props: SaveAllPillProps) {
   return {

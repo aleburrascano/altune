@@ -8,7 +8,7 @@ import type { OwnedTrack } from '@features/detail/core/ownedTrack';
 import { sharedStyles } from '@features/detail/view/detailStyles';
 import { TrackSaveControl } from '@features/detail/view/SaveControls';
 
-type AlbumTrackRowProps = {
+interface AlbumTrackRowProps {
   track: DiscoveryResult;
   index: number;
   subtitle: string;
@@ -16,9 +16,12 @@ type AlbumTrackRowProps = {
   onPress: () => void;
   onQuickSave: () => void;
   savingInBatch?: boolean;
-};
+}
 
-type RowPlace = { position: number; duration: string | null };
+interface RowPlace {
+  position: number;
+  duration: string | null;
+}
 
 function rowPositionAndDuration(track: DiscoveryResult, index: number): RowPlace {
   const te = trackExtras(track.extras);
@@ -31,7 +34,9 @@ function rowLabel(position: number, title: string, duration: string | null): str
   return `Track ${position}: ${title}${duration ? `, ${duration}` : ''}`;
 }
 
-type RowSubtitleProps = { subtitle: string };
+interface RowSubtitleProps {
+  subtitle: string;
+}
 
 function RowSubtitle({ subtitle }: RowSubtitleProps): ReactElement | null {
   return subtitle.length > 0 ? (
@@ -41,7 +46,9 @@ function RowSubtitle({ subtitle }: RowSubtitleProps): ReactElement | null {
   ) : null;
 }
 
-type RowDurationProps = { duration: string | null };
+interface RowDurationProps {
+  duration: string | null;
+}
 
 function RowDuration({ duration }: RowDurationProps): ReactElement | null {
   return duration ? (

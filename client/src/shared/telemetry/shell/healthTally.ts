@@ -4,23 +4,23 @@ import { recordEvent } from '@shared/telemetry/shell/currentTelemetry';
 
 export const HEALTH_BATCH = 25;
 
-type HealthTallyOptions<K extends string> = {
+interface HealthTallyOptions<K extends string> {
   eventType: OperationalEventType;
   keys: readonly K[];
   onFlushFailure: (error: unknown) => void;
-};
+}
 
-type HealthTally<K extends string> = {
+interface HealthTally<K extends string> {
   count: (key: K) => void;
   flush: () => void;
   reset: () => void;
-};
+}
 
-type TallyState = {
+interface TallyState {
   tally: Record<string, number>;
   outcomes: number;
   listening: boolean;
-};
+}
 
 function emptyTally(keys: readonly string[]): Record<string, number> {
   return Object.fromEntries(keys.map((key) => [key, 0]));

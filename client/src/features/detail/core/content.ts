@@ -5,65 +5,68 @@ import type {
   DiscoverySource,
 } from '@shared/catalog';
 
-export type ContentFetchResponse = {
-  items: DiscoveryResult[];
+export interface ContentFetchResponse {
+  items: readonly DiscoveryResult[];
   provider_name: string;
   status: DiscoveryProviderStatus;
-};
+}
 
-export type ArtistContentResponse = {
+export interface ArtistContentResponse {
   top_tracks: ContentFetchResponse;
   albums: ContentFetchResponse;
-};
+}
 
-export type ArtistContentOptions = {
+export interface ArtistContentOptions {
   tracksLimit?: number;
   albumsLimit?: number;
   knownIds?: readonly DiscoverySource[];
-};
+}
 
 export type { AlbumTracksRequest, EnrichmentResponse } from '@shared/apiClient';
 
-export type DeezerEnrichmentResponse = {
+export interface DeezerEnrichmentResponse {
   has_content: boolean;
   bpm: number;
   gain: number;
   explicit: boolean;
   label: string;
-  genres: string[];
+  genres: readonly string[];
   upc: string;
   record_type: string;
-  featured_artists?: unknown[];
-};
+  featured_artists?: readonly unknown[];
+}
 
-export type EnrichmentLookup = {
+export interface EnrichmentLookup {
   kind: DiscoveryKind;
   title?: string | undefined;
   subtitle?: string | null | undefined;
   mbid?: string | undefined;
   signal?: AbortSignal | undefined;
-};
+}
 
-export type DeezerLookup = {
+export interface DeezerLookup {
   kind: DiscoveryKind;
   title: string;
   subtitle?: string | null | undefined;
   signal?: AbortSignal | undefined;
-};
+}
 
-export type LibraryAlbum = {
+export interface LibraryAlbum {
   album: string;
   artist: string;
   artwork_url: string | null;
   year: number | null;
   track_count: number;
-};
+}
 
-export type LibraryAlbumsQuery = {
+export interface LibraryAlbumsQuery {
   q?: string;
   sort?: 'recent' | 'az' | 'year';
   limit?: number;
   offset?: number;
-};
+}
 
-export type LibraryAlbumsPage = { items: LibraryAlbum[]; total: number };
+export interface LibraryAlbumsPage {
+  items: readonly LibraryAlbum[];
+  total: number;
+}

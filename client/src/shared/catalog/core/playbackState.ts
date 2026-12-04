@@ -21,19 +21,24 @@ export interface PlaybackState {
   readonly errorKind: PlaybackErrorKind | null;
 }
 
+interface StartQueueOptions {
+  readonly autoplay?: boolean;
+  readonly startPositionMs?: number;
+}
+
 export interface QueueTransport {
-  startQueue: (
+  readonly startQueue: (
     orderedTracks: readonly PlaybackTrack[],
     startIndex: number,
-    options?: { autoplay?: boolean; startPositionMs?: number },
+    options?: StartQueueOptions,
   ) => Promise<void>;
-  skipToQueueIndex: (index: number) => Promise<void>;
-  reorderUpcoming: (upcomingTracks: readonly PlaybackTrack[]) => Promise<void>;
-  appendToQueue: (track: PlaybackTrack) => Promise<void>;
-  insertNext: (track: PlaybackTrack, position: number) => Promise<void>;
-  skipNext: () => Promise<void>;
-  skipPrevious: () => Promise<void>;
-  removeQueueIndex: (index: number) => Promise<void>;
+  readonly skipToQueueIndex: (index: number) => Promise<void>;
+  readonly reorderUpcoming: (upcomingTracks: readonly PlaybackTrack[]) => Promise<void>;
+  readonly appendToQueue: (track: PlaybackTrack) => Promise<void>;
+  readonly insertNext: (track: PlaybackTrack, position: number) => Promise<void>;
+  readonly skipNext: () => Promise<void>;
+  readonly skipPrevious: () => Promise<void>;
+  readonly removeQueueIndex: (index: number) => Promise<void>;
 }
 
 export interface TrackPlayback extends PlaybackState {

@@ -3,12 +3,12 @@ import { View, type StyleProp, type ViewProps, type ViewStyle } from 'react-nati
 
 export function dismissKeyboard(): void {}
 
-export type DismissKeyboardAreaProps = {
+export interface DismissKeyboardAreaProps {
   children: ReactNode;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   onDismiss?: () => void;
-};
+}
 
 export function DismissKeyboardArea(props: DismissKeyboardAreaProps): ReactElement {
   const { children, testID, style } = props;
@@ -19,7 +19,9 @@ export function DismissKeyboardArea(props: DismissKeyboardAreaProps): ReactEleme
   );
 }
 
-type PreventableEvent = { preventDefault: () => void };
+interface PreventableEvent {
+  preventDefault: () => void;
+}
 
 type MouseDownProps = ViewProps & { onMouseDown: (event: PreventableEvent) => void };
 

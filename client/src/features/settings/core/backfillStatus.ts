@@ -5,11 +5,11 @@ type BackfillStatus = 'idle' | 'pending' | 'error' | 'success';
 
 type ActionTone = Extract<TextTone, 'danger' | 'success' | 'accent'>;
 
-type BackfillState = {
+interface BackfillState {
   status: BackfillStatus;
   error: unknown;
   data: { updated: number; scanned: number } | undefined;
-};
+}
 
 const ACTION_LABELS: Record<BackfillStatus, string> = {
   idle: 'Run',

@@ -4,7 +4,7 @@ import { Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react-na
 
 import { IconButton } from '@shared/ui';
 
-export type TransportControlsProps = {
+export interface TransportControlsProps {
   shuffled: boolean;
   repeatMode: RepeatMode;
   hasNext: boolean;
@@ -20,7 +20,7 @@ export type TransportControlsProps = {
   onNext: () => void;
   onCycleRepeat: () => void;
   center: ReactNode;
-};
+}
 
 function shuffleLook(p: TransportControlsProps) {
   return {
