@@ -2,12 +2,19 @@ import { getConfig } from '@testing-library/react-native/build/config';
 import { supabase } from '@shared/auth';
 import { warn } from '@shared/log';
 import { subscribeAppState, type AppLifecycleState } from '@shared/lifecycle';
-import { enqueueCritical } from '@shared/telemetry';
+import {
+  createAppTelemetry,
+  createOutboxStore,
+  enqueueCritical,
+  installTelemetry,
+} from '@shared/telemetry';
 import { __http } from '@testing/doubles/fetch.js';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
+import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { signInTestUser } from '@testing/signInTestUser';
+import { sendTestTelemetry } from '@testing/testApi';
 
 beforeEach(async () => {
   recordLogs();
@@ -26,8 +33,19 @@ describe('setup-after-env', () => {
 
   describe('outbox reset between tests', () => {
     beforeAll(async () => {
+      recordLogs();
+      await signInTestUser();
+      installTelemetry(
+        createAppTelemetry({
+          store: createOutboxStore(createMemoryFileStore(), { warn }),
+          send: sendTestTelemetry,
+        }),
+      );
       __http.fail(EVENT_ROUTES);
       await enqueueCritical({ type: 'user_action' });
+      __http.reply(EVENT_ROUTES, { status: 204 });
+      await enqueueCritical({ type: 'user_action' });
+      expect(__http.countFor(EVENT_ROUTES)).toBe(1);
     });
 
     it('starts the next test with no backoff suppressing the flush', async () => {
