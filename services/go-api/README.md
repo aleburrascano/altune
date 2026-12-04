@@ -38,7 +38,7 @@ Enforced by `containedctx` in `.golangci.strict.yml`.
 Enforced by `wrapcheck` in `.golangci.strict.yml`.
 
 ### Rule 18: no package-level mutable state
-No package-level `var` that non-test code changes, and none holding a `sync` or `atomic` type, in any package under `internal/`, `cmd/` and `scripts/`, test support included. A token source, counter set or cache is built once in the composition root and passed in; a test builds its own. Enforced by `lintdoors --shape`, which misses a change through a method call.
+No package-level `var` that non-test code changes, and none holding a `sync` or `atomic` type, in every package of the module outside `testdata`, test support included. A token source, counter set or cache is built once in the composition root and passed in; a test builds its own. Enforced by `lintdoors --shape`, which misses a change through a method call.
 
 ### Rule 20: package names are one plain word
 Lowercase, no underscore, never `util`, `common`, `helper` or `misc`. Enforced by `lintdoors --shape`.

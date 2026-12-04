@@ -1,6 +1,7 @@
 package dbtest
 
 import (
+	"altune/go-api/internal/shared/background"
 	"altune/go-api/internal/shared/clock"
 	"context"
 	"crypto/sha256"
@@ -24,6 +25,7 @@ const (
 	schemaPrefix       = "testdb_"
 	staleSchemaAge     = 6 * time.Hour
 	schemaSetupTimeout = 2 * time.Minute
+	schemaDropTimeout  = 10 * time.Second
 	grantsMigration    = "052_app_role_grants.sql"
 )
 
@@ -70,14 +72,23 @@ func findOrCreateSchema(ctx context.Context, conn *pgx.Conn, id string) (string,
 	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+quoted); err != nil {
 		return "", fmt.Errorf("create schema %s: %w", name, err)
 	}
-	if _, err := conn.Exec(ctx, "SET search_path TO "+quoted+", public"); err != nil {
-		return "", fmt.Errorf("select schema %s: %w", name, err)
-	}
-	if err := applyMigrations(ctx, conn); err != nil {
-		_, _ = conn.Exec(ctx, "DROP SCHEMA IF EXISTS "+quoted+" CASCADE")
-		return "", fmt.Errorf("migrate schema %s: %w", name, err)
+	if err := migrateSchema(ctx, conn, quoted); err != nil {
+		dropCtx, cancel := background.Detach(ctx, schemaDropTimeout)
+		defer cancel()
+		_, _ = conn.Exec(dropCtx, "DROP SCHEMA IF EXISTS "+quoted+" CASCADE")
+		return "", fmt.Errorf("prepare schema %s: %w", name, err)
 	}
 	return name, nil
+}
+
+func migrateSchema(ctx context.Context, conn *pgx.Conn, quoted string) error {
+	if _, err := conn.Exec(ctx, "SET search_path TO "+quoted+", public"); err != nil {
+		return fmt.Errorf("select it: %w", err)
+	}
+	if err := applyMigrations(ctx, conn); err != nil {
+		return fmt.Errorf("migrate it: %w", err)
+	}
+	return nil
 }
 
 func withSearchPath(base, schema string) (string, error) {

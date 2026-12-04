@@ -61,7 +61,7 @@ func TestTx_RollsBackWhatTheTestWroteWhenItEnds(t *testing.T) {
 }
 
 func TestDatabaseURL_ConcurrentCallersShareOneSchema(t *testing.T) {
-	const callers = 6
+	const callers = 24
 	urls := make(chan string, callers)
 	for range callers {
 		t.Run("caller", func(t *testing.T) {
