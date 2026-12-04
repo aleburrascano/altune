@@ -43,11 +43,44 @@ Before copying, the sync compares the two schemas:
 - `FAILED: prod has migration <v> that staging lacks`, or `FAILED: staging has migration <v> with no file`: the migration is named in the line.
 - `FAILED: <table>.<column> differs: prod <type>, staging <type>`: a column differs between tiers. Fix the schema, not the sync.
 
+## Sign-in: self-hosted GoTrue
+
+After the cut-over (#4103), staging signs in through GoTrue (`supabase/auth`, version and digest pinned in `deploy/compose.gotrue.yml`) at `https://staging.altune.app/auth/v1`, writing the `auth` schema of `altune_staging` on `altune-pg`. It is its own Compose project (`auth`, container `altune-staging-gotrue`, 128 MB, 0.25 CPU), so `release.sh` and `staging.sh` never restart it. Caddy routes `/auth/v1/*` on the staging site block to it, answers 404 for `/auth/v1/admin` and below, and strips the prefix. Its settings are the env file `~/altune-gotrue/staging.env` (mode 600), made from `deploy/gotrue/staging.env.example`, which says what each variable does. Sessions end only after 90 days with no use. Sign-up is locked; mail goes through Resend SMTP.
+
+go-api and overseer read `SUPABASE_PROJECT_URL`, `SUPABASE_JWT_JWKS_URL` and `OVERSEER_SUPABASE_URL` from `.env.staging`, now `https://staging.altune.app` (`deploy/.env.staging.example`). The Supabase staging project is no longer read.
+
+Start or restart, after any change to the env file:
+
+```bash
+bash deploy/ops/gotrue-up.sh staging
+```
+
+It refuses to start while the env file holds a `__SET_ON_VM__` value (the Google secret, the Resend key). It recreates the container every time, so a rerun (including after a restore) is a few seconds without sign-in. Check:
+
+```bash
+bash deploy/ops/gotrue-check.sh staging
+```
+
+Rotate the signing key. Tokens signed with the old key stay valid for up to an hour, and go-api re-reads the JWKS on a signature it does not know.
+
+1. `bash deploy/ops/gotrue-up.sh keygen` prints a new private ES256 JWK array and changes nothing.
+2. Edit `GOTRUE_JWT_KEYS` to a two-entry array: the new private JWK, then the old key with its `"d"` removed and `"key_ops":["verify"]`. GoTrue's decoder takes exactly one entry whose `key_ops` holds `sign` (a second one fails validation with "multiple signing keys") and serves every entry's public key.
+3. `bash deploy/ops/gotrue-up.sh staging`, then `gotrue-check.sh staging`.
+4. After an hour, drop the old public entry from `GOTRUE_JWT_KEYS` and run `gotrue-up.sh staging` again.
+
+A lost env file logs everyone out and loses no data: delete nothing in the database, remove the file and run `gotrue-up.sh staging`, which makes a new key and resets the role's password to the new one.
+
+Roll back to Supabase sign-in: restore `.env.staging` from `*.bak-gotrue-<stamp>` and `bash deploy/release.sh staging <sha>`; roll the staging web release back with `web-release.sh staging <previous-sha>` (the old bundle is still allowed by the staging CSP, which keeps the Supabase hosts until the retire step); then `docker compose -f deploy/compose.gotrue.yml stop` (`GOTRUE_SECRETS_DIR=~/altune-gotrue` set). Leave the Caddy route, the `auth` ownership and the Google redirect URI in place. Accounts made on GoTrue stay in `auth.users`, so the erasure job keeps their data; they just cannot sign in on Supabase.
+
+After a restore of `altune_staging` from a dump (`--no-owner` hands every object to the restorer), run `gotrue-up.sh staging` again so `altune_staging_auth` owns `auth`.
+
 ## Sign-up lock
 
-Staging has `disable_signup: true`, so nobody can register on their own. To add a tester, create the user by hand in the staging Supabase dashboard (as for the owner above), with the same email as their prod account so the sync matches it.
+Staging has `GOTRUE_DISABLE_SIGNUP=true`, so nobody can register on their own, and Caddy answers 404 on `/auth/v1/admin`, so there is no public way to add a user. No tester tool exists yet (#4103, owner decision 2026-12-04): all testers already exist in the copied `auth` schema. Before the first new tester is needed, add a `gotrue-admin.sh create-user` tool; the new user's email must match their prod account so the sync matches it. The Supabase dashboard no longer creates staging users.
 
 ## Auth settings as code
+
+After the GoTrue cut-over the nightly `supabase-auth.sh diff staging` still reads the retired Supabase staging project: it stays green and checks nothing until the retire step drops it. Staging's own settings are `deploy/gotrue/staging.env.example` and `gotrue-check.sh staging`.
 
 `services/supabase/auth/base.json` holds the settings both tiers share. `prod.json` and `staging.json` hold the per-tier keys (the sign-up lock, `uri_allow_list`). To change a setting, edit the JSON, then run both:
 

@@ -1,0 +1,29 @@
+name: auth
+
+services:
+  gotrue:
+    image: supabase/auth:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
+    container_name: altune-staging-gotrue
+    restart: unless-stopped
+    stop_grace_period: 20s
+    env_file:
+      - ${GOTRUE_SECRETS_DIR:?set by deploy/ops/gotrue-up.sh}/staging.env
+    mem_limit: 128m
+    cpus: 0.25
+    networks:
+      - edge
+      - pg
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9999/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+networks:
+  edge:
+    external: true
+    name: go-api_default
+  pg:
+    external: true
+    name: altune-pg
