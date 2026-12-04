@@ -2,6 +2,10 @@ www.altune.app {
 	redir https://altune.app{uri} permanent
 }
 
+anisette.altune.app {
+	reverse_proxy sidestore-anisette:6969
+}
+
 altune.duckdns.org, altune.app, api.altune.app {
 	log
 	@notOta not path /updates/*

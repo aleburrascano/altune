@@ -37,6 +37,9 @@ write_stub_config() {
 :8090 {
 	respond "overseer {method} {uri}" 200
 }
+:6969 {
+	respond "anisette {method} {uri}" 200
+}
 EOF
     cat >"$WORK/edge.Caddyfile" <<'EOF'
 {
@@ -57,6 +60,7 @@ start_containers() {
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-stub" --network "$RUN_ID" \
         --network-alias altune-go-api-blue --network-alias altune-staging-go-api-blue \
         --network-alias altune-overseer --network-alias altune-staging-overseer \
+        --network-alias sidestore-anisette \
         -v "$WORK/stub.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-edge" --network "$RUN_ID" \
         -v "$WORK/edge.Caddyfile:/etc/caddy/Caddyfile:ro" \
@@ -445,6 +449,11 @@ CASE="altune.app: www permanently redirects to the apex, keeping path and query"
 [ "$(fetch_status "$WWW" "/library?x=1")" = 301 ] || fail "$WWW answered $(fetch_status "$WWW" "/library?x=1"), expected 301"
 fetch "$WWW" "/library?x=1" >/dev/null
 [ "$(header_of Location)" = "https://altune.app/library?x=1" ] || fail "$WWW redirected to '$(header_of Location)'"
+
+CASE="anisette.altune.app: every path reaches the SideStore anisette server and nothing else"
+expect_body anisette.altune.app /v3/client_info "anisette GET /v3/client_info"
+expect_body anisette.altune.app /v3/get_headers "anisette POST /v3/get_headers" POST
+expect_body anisette.altune.app /health "anisette GET /health"
 
 skip "mh11: the Supabase redirect allow-list after the change is a superset of before" \
     "web sign-in redirects"
