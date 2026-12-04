@@ -2,12 +2,8 @@ import { QueryClient } from '@tanstack/react-query';
 
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { libraryKeys, playlistKeys } from '@shared/query';
-import {
-  applyServerEvent,
-  EVENT_INVALIDATES,
-  SERVER_EVENT_TYPES,
-  type ServerEvent,
-} from '@shared/events';
+import { EVENT_INVALIDATES, SERVER_EVENT_TYPES, type ServerEvent } from '@shared/events';
+import { applyServerEvent } from '@testing/testServices';
 
 import { recordingCache } from '@shared/events/__tests__/recordingCache';
 

@@ -3,8 +3,12 @@ import { fakeOf, pushedHref } from '@testing/typedDoubles';
 import type { ImperativeRouter } from 'expo-router';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
-import { readDetailHandoff } from '@shared/navigation';
-import { runSignOutCleanups } from '@testing/testServices';
+import {
+  readDetailHandoff,
+  runSignOutCleanups,
+  testDetailHandoffs,
+  TestServices,
+} from '@testing/testServices';
 
 import { detailRouteFor, featuringHref, openDetail } from '@features/detail/core/detailNavigation';
 import { useOpenDetail, useOpenFeaturing } from '@features/detail/view/useDetailNavigation';
@@ -56,7 +60,7 @@ describe('openDetail', () => {
     const router = fakeOf<ImperativeRouter>({ push });
     const result = track('Midnight City');
 
-    openDetail(router, '/discover/detail', result);
+    openDetail(router, testDetailHandoffs, '/discover/detail', result);
 
     expect(push).toHaveBeenCalledTimes(1);
     const href = pushedHref(push);
@@ -72,7 +76,7 @@ describe('useOpenDetail', () => {
     const result = track('Midnight City');
 
     const { result: hook } = renderHook(() => useOpenDetail('/library/detail'), {
-      wrapper: navigatorWrapper(navigator),
+      wrapper: navigatorWrapper(navigator, TestServices),
     });
     hook.current(result);
 

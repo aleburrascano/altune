@@ -4,7 +4,13 @@ import { useEffect } from 'react';
 import type { ApiAuth, ApiClient } from '@shared/apiClient';
 import { useAuthServices, useSession } from '@shared/auth';
 import { useSessionLifecycle } from '@shared/session';
-import { sendScreenView, startAppServerEvents, useScreenViews } from '@shared/events';
+import {
+  sendScreenView,
+  startAppServerEvents,
+  useScreenViews,
+  useTrackCache,
+} from '@shared/events';
+import { useAppStateHub } from '@shared/lifecycle';
 import { useRouteSegments } from '@shared/navigation';
 import { useTelemetry } from '@shared/telemetry';
 import { useAcquisition } from '@features/acquisition';
@@ -24,6 +30,8 @@ export function ServerEventsBridge({ api, auth }: ServerEventsBridgeProps): null
   const session = useSessionLifecycle();
   const { expiry } = useAuthServices();
   const telemetry = useTelemetry();
+  const appState = useAppStateHub();
+  const trackCache = useTrackCache();
   useEffect(
     () =>
       startAppServerEvents(
@@ -33,9 +41,20 @@ export function ServerEventsBridge({ api, auth }: ServerEventsBridgeProps): null
           ...eventEffects(offline),
         },
         api,
-        { auth, expiry, session, telemetry },
+        { appState, auth, expiry, session, telemetry, trackCache },
       ),
-    [queryClient, offline, acquisition, api, auth, expiry, session, telemetry],
+    [
+      queryClient,
+      offline,
+      acquisition,
+      api,
+      appState,
+      auth,
+      expiry,
+      session,
+      telemetry,
+      trackCache,
+    ],
   );
   return null;
 }

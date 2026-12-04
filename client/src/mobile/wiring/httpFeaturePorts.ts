@@ -25,7 +25,7 @@ export interface FeaturePortSet {
 }
 
 interface FeaturePortServices {
-  telemetry: Pick<Telemetry, 'recordEvent'>;
+  telemetry: Pick<Telemetry, 'recordEvent' | 'onBackground'>;
   alerts: LibraryAlerts;
 }
 

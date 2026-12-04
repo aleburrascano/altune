@@ -16,7 +16,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 
-import { createAppDevice } from '@/mobile/wiring/appDevice';
+import { createEnvDevice } from '@/mobile/wiring/appDevice';
+import { AuthDeepLinkBridge } from '@/mobile/wiring/AuthDeepLinkBridge';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
 import { AuthProvider, createSessionExpiry } from '@shared/auth';
 import { createSessionLifecycle, SessionLifecycleProvider } from '@shared/session';
@@ -25,7 +26,9 @@ import type { AppSurface } from '@shared/apiConfig';
 import { warn } from '@shared/log';
 import { createQueryClient } from '@shared/query';
 import { StagingBanner } from '@/mobile/view/StagingBanner';
-import { clearDetailHandoffs, useNavigator } from '@shared/navigation';
+import { createDetailHandoffs, DetailHandoffsProvider } from '@shared/navigation';
+import { AppStateProvider, createAppStateHub, nativeAppStateSource } from '@shared/lifecycle';
+import { createTrackCache, TrackCacheProvider } from '@shared/events';
 import {
   AuthGate,
   createAttemptLockoutStore,
@@ -36,8 +39,6 @@ import {
   createHttpAuthPort,
   nativeAuthBrowser,
   nativeLinkEvents,
-  startAppAuthDeepLinks,
-  useAuthLinkHost,
 } from '@features/signIn';
 import { createSearchStateStore } from '@features/discovery';
 import {
@@ -80,7 +81,6 @@ import {
   platformDialogs,
   tapFeedback,
   themes,
-  useShowFailure,
   useThemePreference,
 } from '@shared/ui';
 import { AppChrome } from '@/mobile/view/AppChrome';
@@ -104,16 +104,15 @@ function appSurface(): AppSurface {
 
 const sessionLifecycle = createSessionLifecycle({ warn });
 const { onIdentityChange, onSignOut } = sessionLifecycle;
-onSignOut(clearDetailHandoffs);
+const appState = createAppStateHub(nativeAppStateSource);
+const detailHandoffs = createDetailHandoffs({ onSignOut });
+const trackCache = createTrackCache();
 const sessionExpiry = createSessionExpiry(sessionLifecycle);
 const appAuth = createRootAuth({
   url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
   anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
 });
-const device = createAppDevice({
-  platform: Platform.OS,
-  commit: publicEnv(process.env.EXPO_PUBLIC_BUILD_COMMIT),
-});
+const device = createEnvDevice(Platform.OS);
 const apiClient = createAppApiClient(
   {
     apiUrl: publicEnv(process.env.EXPO_PUBLIC_API_URL),
@@ -127,6 +126,7 @@ const telemetry = createAppTelemetry({
   store: createOutboxStore(deviceFileStore, { warn }),
   send: createTelemetrySender(apiClient),
   session: sessionLifecycle,
+  appState,
   appVersion: device.appVersion,
 });
 const dialogs = platformDialogs;
@@ -199,22 +199,6 @@ function ConnectedOfflineReconcile() {
   return <OfflineReconcileBridge reconcile={reconcile} />;
 }
 
-function AuthDeepLinkBridge() {
-  const router = useNavigator();
-  const host = useAuthLinkHost();
-  const showFailureAlert = useShowFailure();
-
-  useEffect(
-    () =>
-      startAppAuthDeepLinks(nativeLinkEvents, router, authIntents, {
-        host,
-        showFailure: showFailureAlert,
-      }),
-    [router, host, showFailureAlert],
-  );
-  return null;
-}
-
 const WIDE_PLAYER_SCREEN_OPTIONS = { animation: 'none' as const };
 
 const NARROW_PLAYER_SCREEN_OPTIONS = {
@@ -245,17 +229,23 @@ function PlayerProviders({ children }: PlayerProvidersProps) {
 export default function RootLayout() {
   return (
     <SessionLifecycleProvider lifecycle={sessionLifecycle}>
-      <DeviceProvider device={device}>
-        <TelemetryProvider telemetry={telemetry}>
-          <DialogsProvider dialogs={dialogs}>
-            <AuthProvider source={appAuth.source} expiry={sessionExpiry}>
-              <ThemePreferenceProvider store={themePreference}>
-                <ThemedRoot />
-              </ThemePreferenceProvider>
-            </AuthProvider>
-          </DialogsProvider>
-        </TelemetryProvider>
-      </DeviceProvider>
+      <AppStateProvider hub={appState}>
+        <DetailHandoffsProvider handoffs={detailHandoffs}>
+          <TrackCacheProvider trackCache={trackCache}>
+            <DeviceProvider device={device}>
+              <TelemetryProvider telemetry={telemetry}>
+                <DialogsProvider dialogs={dialogs}>
+                  <AuthProvider source={appAuth.source} expiry={sessionExpiry}>
+                    <ThemePreferenceProvider store={themePreference}>
+                      <ThemedRoot />
+                    </ThemePreferenceProvider>
+                  </AuthProvider>
+                </DialogsProvider>
+              </TelemetryProvider>
+            </DeviceProvider>
+          </TrackCacheProvider>
+        </DetailHandoffsProvider>
+      </AppStateProvider>
     </SessionLifecycleProvider>
   );
 }
@@ -309,7 +299,7 @@ function ThemedRoot() {
                 <SafeAreaProvider>
                   <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
                   <SystemNavigationBar scheme={scheme} />
-                  <AuthDeepLinkBridge />
+                  <AuthDeepLinkBridge links={nativeLinkEvents} intents={authIntents} />
                   <StagingBanner supabaseUrl={publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL)} />
                   <AuthGate>
                     <ServerEventsBridge api={apiClient} auth={appAuth.auth} />

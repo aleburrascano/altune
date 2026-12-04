@@ -1,5 +1,4 @@
-import { detailHref, readDetailHandoff } from '@shared/navigation';
-import { runSignOutCleanups } from '@testing/testServices';
+import { detailHref, readDetailHandoff, runSignOutCleanups } from '@testing/testServices';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 

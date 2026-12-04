@@ -21,7 +21,7 @@ interface DetailHttpDeps {
 
 export function createHttpDetailPort(
   { discovery, enrichment, library, tracks }: DetailHttpDeps,
-  telemetry: Pick<Telemetry, 'recordEvent'>,
+  telemetry: Pick<Telemetry, 'recordEvent' | 'onBackground'>,
 ): DetailPort {
   const { searchDiscovery } = discovery;
   const {

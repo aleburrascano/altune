@@ -7,7 +7,7 @@ import {
   type AppForeground,
   type ServerEventsClientFactory,
 } from '@shared/events/shell/startServerEvents';
-import { onSignOut, runSignOutCleanups } from '@testing/testServices';
+import { onSignOut, runSignOutCleanups, testTrackCache } from '@testing/testServices';
 import { playlistKeys } from '@shared/query';
 import { testApiClient } from '@testing/testApi';
 
@@ -88,6 +88,7 @@ function start({
     onSignOut,
     warn: (message, detail) => warnings.push([message, detail]),
     effects,
+    trackCache: testTrackCache,
   });
   running = stop;
   function client(index: number): FakeClient {

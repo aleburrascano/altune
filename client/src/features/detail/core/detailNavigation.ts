@@ -1,6 +1,5 @@
 import type { DiscoveryResult, FeaturedArtist } from '@shared/catalog';
-import { detailHref } from '@shared/navigation';
-import type { Href, Navigator, TabRoot } from '@shared/navigation';
+import type { DetailHandoffs, Href, Navigator, TabRoot } from '@shared/navigation';
 import type { UnreleasedWhere } from '@features/detail/core/unreleasedView';
 
 export type DetailRoute = `/${TabRoot}/detail`;
@@ -17,10 +16,11 @@ function featuringRouteFor(detailRoute: DetailRoute): FeaturingRoute {
 
 export function openDetail(
   navigator: Navigator,
+  handoffs: DetailHandoffs,
   detailRoute: DetailRoute,
   result: DiscoveryResult,
 ): void {
-  navigator.push(detailHref(detailRoute, result));
+  navigator.push(handoffs.href(detailRoute, result));
 }
 
 export function featuringHref(detailRoute: DetailRoute, artist: FeaturedArtist): Href {
@@ -39,10 +39,11 @@ function unreleasedRouteFor(detailRoute: DetailRoute): UnreleasedRoute {
 }
 
 export function unreleasedHref(
+  handoffs: DetailHandoffs,
   detailRoute: DetailRoute,
   artist: DiscoveryResult,
   where: UnreleasedWhere,
 ): Href {
-  const { pathname, params } = detailHref(unreleasedRouteFor(detailRoute), artist);
+  const { pathname, params } = handoffs.href(unreleasedRouteFor(detailRoute), artist);
   return { pathname, params: { ...params, where } };
 }

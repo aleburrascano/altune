@@ -21,9 +21,11 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { asTrackId } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import { startAppServerEvents } from '@shared/events';
-import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
-import { detailHref, readDetailHandoff } from '@shared/navigation';
+import { driveAppState, testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import {
+  detailHref,
+  readDetailHandoff,
+  testTrackCache,
   onSignOut,
   routeTestApiThrough,
   runSignOutCleanups,
@@ -99,6 +101,7 @@ function startOutboxOverDevice(): void {
       store: createOutboxStore(deviceFileStore, { warn }),
       send: sendTestTelemetry,
       session: testLifecycle,
+      appState: testAppState,
       appVersion: testDevice.appVersion,
     }),
   );
@@ -272,7 +275,14 @@ describe('server event stream across an account switch', () => {
           cache,
           { ...noEventEffects, ...testAcquisitionEffects },
           testApiClient,
-          { auth: testApiAuth, expiry: testExpiry, session: testLifecycle },
+          {
+            appState: testAppState,
+            auth: testApiAuth,
+            expiry: testExpiry,
+            session: testLifecycle,
+            telemetry: testTelemetry,
+            trackCache: testTrackCache,
+          },
         ),
       [cache],
     );

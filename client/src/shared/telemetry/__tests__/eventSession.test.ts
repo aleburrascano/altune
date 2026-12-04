@@ -10,7 +10,7 @@ import * as telemetryDoor from '@shared/telemetry';
 import { createAppTelemetry } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
-import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
+import { driveAppState, testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 
 const SESSION_INACTIVITY_MS = 1_800_000;
 const SESSION_ID_SHAPE = /^[0-9a-z]+-[0-9a-z]{1,8}$/;
@@ -40,6 +40,7 @@ function loadFreshSession(initialNow: number) {
     store: memoryOutboxStore(),
     send: sendTestTelemetry,
     session: testLifecycle,
+    appState: testAppState,
     appVersion: testDevice.appVersion,
     clock: { now: clock.now, tick: clock.monotonic },
   });

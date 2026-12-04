@@ -6,7 +6,7 @@ import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { createAppTelemetry, createOutboxStore, withEnvelope } from '@shared/telemetry';
 import type { DiscoveryEvent } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
-import { testDevice, testLifecycle } from '@testing/testServices';
+import { testAppState, testDevice, testLifecycle } from '@testing/testServices';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -194,6 +194,7 @@ describe('security: no auth material reaches this slice or the disk it writes to
       store,
       send: sendTestTelemetry,
       session: testLifecycle,
+      appState: testAppState,
       appVersion: testDevice.appVersion,
       clock: { random: () => PREDICTABLE_RANDOM },
     });

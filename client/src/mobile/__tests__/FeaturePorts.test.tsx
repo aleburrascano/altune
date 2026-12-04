@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TestServices } from '@testing/testServices';
+import { detailHref, readDetailHandoff, TestServices } from '@testing/testServices';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 
@@ -19,12 +19,7 @@ import { createMemoryDiscoverPort } from '@testing/fakes/discovery/inMemoryDisco
 import { createMemoryFavoritesPort } from '@testing/fakes/discovery/inMemoryFavoritesPort';
 import { LibraryScreen, SidebarPlaylists, usePlaylistActions } from '@features/library';
 import { asPlaylistId, asTrackId, type DiscoveryResult } from '@shared/catalog';
-import {
-  createFocusControl,
-  detailHref,
-  readDetailHandoff,
-  type Navigator,
-} from '@shared/navigation';
+import { createFocusControl, type Navigator } from '@shared/navigation';
 import { createMemoryPlaylistsPort } from '@testing/fakes/playlists/inMemoryPlaylistsPort';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { SettingsScreen } from '@features/settings';

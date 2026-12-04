@@ -221,6 +221,43 @@ const syntaxBannedEverywhere = [
   },
 ];
 
+const NO_MODULE_STATE = `Module-level state hides a dependency from the root: build the instance in src/mobile and pass it down (see client/src/mobile/README.md). A read-only lookup table is typed ReadonlySet or ReadonlyMap. Read client/src/README.md.`;
+
+const MUTABLE_COLLECTION = '/^(Map|Set|WeakMap|WeakSet)$/';
+
+const READONLY_TYPE =
+  ':not([id.typeAnnotation.typeAnnotation.typeName.name=/^Readonly(Map|Set)$/])';
+
+const moduleStateSelectors = [
+  { selector: "Program > VariableDeclaration[kind='let']", message: NO_MODULE_STATE },
+  {
+    selector: "Program > ExportNamedDeclaration > VariableDeclaration[kind='let']",
+    message: NO_MODULE_STATE,
+  },
+  {
+    selector: `Program > VariableDeclaration > VariableDeclarator[init.type='NewExpression'][init.callee.name=${MUTABLE_COLLECTION}]${READONLY_TYPE}`,
+    message: NO_MODULE_STATE,
+  },
+  {
+    selector: `Program > ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[init.type='NewExpression'][init.callee.name=${MUTABLE_COLLECTION}]${READONLY_TYPE}`,
+    message: NO_MODULE_STATE,
+  },
+  {
+    selector:
+      "Program > :matches(VariableDeclaration, ExportNamedDeclaration > VariableDeclaration) > VariableDeclarator:matches([init.callee.name='create'], [init.callee.callee.name='create'])",
+    message: NO_MODULE_STATE,
+  },
+];
+
+const noModuleLevelState = {
+  name: 'noModuleLevelState',
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: [...TEST_FILES, 'src/mobile/**'],
+  rules: {
+    'no-restricted-syntax': ['error', ...syntaxBannedEverywhere, ...moduleStateSelectors],
+  },
+};
+
 const noAbortApisTheHermesPolyfillLacks = {
   name: 'noAbortApisTheHermesPolyfillLacks',
   files: ['src/**/*.{ts,tsx}'],
@@ -249,6 +286,7 @@ const noInlinePlatformBranchesInFeatureUi = {
     'no-restricted-syntax': [
       'error',
       ...syntaxBannedEverywhere,
+      ...moduleStateSelectors,
       {
         selector: "MemberExpression[object.name='Platform'][property.name='OS']",
         message:
@@ -663,6 +701,7 @@ const jsxOnlyInView = {
     'no-restricted-syntax': [
       'error',
       ...syntaxBannedEverywhere,
+      ...moduleStateSelectors,
       { selector: 'JSXElement', message: JSX_ONLY_IN_VIEW },
       { selector: 'JSXFragment', message: JSX_ONLY_IN_VIEW },
     ],
@@ -806,6 +845,7 @@ const styleRulesConfig = [
   typeScriptPluginRegisteredDirectlyRatherThanViaExpoConfig,
   rulesWrittenForTheWebAndWrongForReactNative,
   noAbortApisTheHermesPolyfillLacks,
+  noModuleLevelState,
   noInlinePlatformBranchesInFeatureUi,
   browserGlobalsOnlyInWebCode,
   reactCompilerRulesRestoredToErrors,

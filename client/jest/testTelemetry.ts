@@ -2,6 +2,7 @@ import { warn } from '@shared/log';
 import { createAppTelemetry, createOutboxStore, type Telemetry } from '@shared/telemetry';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { sendTestTelemetry } from '@testing/testApiClient';
+import { testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { testDevice } from '@testing/testDevice';
 import { testLifecycle } from '@testing/testSession';
 
@@ -10,6 +11,7 @@ export function createTestTelemetry(): Telemetry {
     store: createOutboxStore(createMemoryFileStore(), { warn }),
     send: (event) => sendTestTelemetry(event),
     session: testLifecycle,
+    appState: testAppState,
     appVersion: testDevice.appVersion,
   });
 }
@@ -47,6 +49,7 @@ export const testTelemetry: Telemetry = {
   recordUserAction: (...args) => live().recordUserAction(...args),
   recordFailureShown: (...args) => live().recordFailureShown(...args),
   setOutboxOwner: (...args) => live().setOutboxOwner(...args),
+  onBackground: (...args) => live().onBackground(...args),
   dispose: () => live().dispose(),
   stop: () => live().stop(),
   followSignedInUser: () => live().followSignedInUser(),

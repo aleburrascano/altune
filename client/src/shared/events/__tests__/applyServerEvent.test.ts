@@ -22,10 +22,9 @@ import type {
 } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
 import { testOffline } from '@testing/fakes/offline/testOffline';
-import { testTelemetry } from '@testing/testServices';
+import { applyServerEvent, testTelemetry } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 
-import { applyServerEvent } from '@shared/events';
 import { settleTrackPatches } from '@shared/events/__tests__/settleTrackPatches';
 import type { JsonObject } from '@shared/files';
 import type { ServerEvent } from '@shared/events';

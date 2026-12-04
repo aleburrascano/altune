@@ -3,6 +3,7 @@ import {
   useLibraryQueuePlayback,
 } from '@features/library/view/LibraryProvider';
 import { playingLibraryTrackId, type TrackId, type TrackResponse } from '@shared/catalog';
+import { useDetailHandoffs } from '@shared/navigation';
 import type { ComponentProps, ReactElement } from 'react';
 import { FlatList, StyleSheet, View, type FlatListProps, type ListRenderItem } from 'react-native';
 import { Button, Text, spacing, useWideWebLayout } from '@shared/ui';
@@ -172,7 +173,7 @@ function useRowServices(): Pick<RowContext, 'playingTrackId' | 'retry'> {
 
 function useRowContext(props: DetailProps): RowContext {
   const queue = useLibraryQueuePlayback();
-  const { navigateToTrack } = libraryNavigation(props.router);
+  const { navigateToTrack } = libraryNavigation(props.router, useDetailHandoffs());
   const trackSelection = usePlaylistTrackRemoval({ ...props, queue, navigateToTrack });
   const playlistPlayback = usePlaylistPlayback(props.playlistId, props.playlist, queue);
   return { trackSelection, playlistPlayback, navigateToTrack, ...useRowServices() };

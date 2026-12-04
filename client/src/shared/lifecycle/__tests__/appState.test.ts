@@ -1,16 +1,16 @@
-import {
-  isAppActive,
-  setAppStateSource,
-  subscribeAppState,
-  type AppLifecycleState,
-} from '@shared/lifecycle';
-import { driveAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
+import { createAppStateHub, type AppLifecycleState } from '@shared/lifecycle';
+import { createAppStateDriver } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 
-describe('appState', () => {
+function hubOver(initial?: AppLifecycleState) {
+  const app = createAppStateDriver(initial);
+  return { app, hub: createAppStateHub(app.source) };
+}
+
+describe('createAppStateHub', () => {
   it('calls the listener on each app state change', () => {
-    const app = driveAppState();
+    const { app, hub } = hubOver();
     const listener = jest.fn();
-    subscribeAppState(listener);
+    hub.subscribe(listener);
 
     app.change('background');
     app.change('active');
@@ -19,9 +19,9 @@ describe('appState', () => {
   });
 
   it('stops calling the listener once unsubscribed', () => {
-    const app = driveAppState();
+    const { app, hub } = hubOver();
     const listener = jest.fn();
-    const unsubscribe = subscribeAppState(listener);
+    const unsubscribe = hub.subscribe(listener);
 
     unsubscribe();
     app.change('background');
@@ -30,11 +30,11 @@ describe('appState', () => {
   });
 
   it('keeps calling the other listeners when one unsubscribes', () => {
-    const app = driveAppState();
+    const { app, hub } = hubOver();
     const leaving = jest.fn();
     const staying = jest.fn();
-    const unsubscribe = subscribeAppState(leaving);
-    subscribeAppState(staying);
+    const unsubscribe = hub.subscribe(leaving);
+    hub.subscribe(staying);
 
     unsubscribe();
     app.change('inactive');
@@ -44,9 +44,9 @@ describe('appState', () => {
   });
 
   it('lets the driver count who is listening, one fewer after an unsubscribe', () => {
-    const app = driveAppState();
-    const unsubscribe = subscribeAppState(jest.fn());
-    subscribeAppState(jest.fn());
+    const { app, hub } = hubOver();
+    const unsubscribe = hub.subscribe(jest.fn());
+    hub.subscribe(jest.fn());
     const listening = app.listenerCount();
 
     unsubscribe();
@@ -55,44 +55,34 @@ describe('appState', () => {
   });
 
   it('reports whether the app is active from the current state', () => {
-    const app = driveAppState('active');
-    expect(isAppActive()).toBe(true);
+    const { app, hub } = hubOver('active');
+    expect(hub.isActive()).toBe(true);
 
     app.change('background');
 
-    expect(isAppActive()).toBe(false);
+    expect(hub.isActive()).toBe(false);
   });
 
-  it('starts from the state the driver was given', () => {
-    driveAppState('background');
-    expect(isAppActive()).toBe(false);
+  it('starts from the state the source was given', () => {
+    const { hub } = hubOver('background');
+    expect(hub.isActive()).toBe(false);
   });
 
-  it('keeps a listener that subscribed before the source changed', () => {
-    const listener = jest.fn();
-    subscribeAppState(listener);
+  it('keeps two hubs apart, each hearing only its own source', () => {
+    const first = hubOver();
+    const second = hubOver();
+    const heard = jest.fn();
+    second.hub.subscribe(heard);
 
-    const app = driveAppState();
-    app.change('background');
+    first.app.change('background');
 
-    expect(listener).toHaveBeenCalledWith('background');
-  });
-
-  it('stops hearing a source once another replaces it', () => {
-    const listener = jest.fn();
-    subscribeAppState(listener);
-    const replaced = driveAppState();
-
-    driveAppState();
-    replaced.change('background');
-
-    expect(listener).not.toHaveBeenCalled();
+    expect(heard).not.toHaveBeenCalled();
   });
 
   it('hands every change of a source the app sets to each listener', () => {
     const published: AppLifecycleState[] = [];
     const publishers: ((state: AppLifecycleState) => void)[] = [];
-    setAppStateSource({
+    const hub = createAppStateHub({
       current: () => 'unknown',
       onChange: (publish) => {
         publishers.push(publish);
@@ -100,10 +90,10 @@ describe('appState', () => {
       },
     });
 
-    subscribeAppState((state) => published.push(state));
+    hub.subscribe((state) => published.push(state));
     for (const publish of publishers) publish('extension');
 
     expect(published).toEqual(['extension']);
-    expect(isAppActive()).toBe(false);
+    expect(hub.isActive()).toBe(false);
   });
 });

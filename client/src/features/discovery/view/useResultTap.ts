@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { Navigator } from '@shared/navigation';
+import { useDetailHandoffs, type DetailHandoffs, type Navigator } from '@shared/navigation';
 import { useRecordEvent } from '@shared/telemetry';
 import type { DiscoverEnv } from '@features/discovery/view/screenEnv';
 import { useOnFocus } from '@features/discovery/view/useOnFocus';
@@ -90,6 +90,7 @@ function recordResultClicked({ recordEvent, searchData, tapped, position }: Resu
 interface TapDeps {
   dismissKeyboard: () => void;
   gate: TapGate;
+  handoffs: DetailHandoffs;
   recordEvent: ReturnType<typeof useRecordEvent>;
   router: Navigator;
   searchData: DiscoverySearchResponse | undefined;
@@ -103,7 +104,7 @@ function handleResultTap(deps: TapDeps, tapped: DiscoveryResult, position: numbe
   if (!deps.gate.tryLock()) return;
   deps.dismissKeyboard();
   recordResultClicked(tapArgs(deps, tapped, position));
-  deps.router.push(stashHandoffForDetail(tapped, deps.searchData?.search_id));
+  deps.router.push(stashHandoffForDetail(deps.handoffs, tapped, deps.searchData?.search_id));
 }
 
 export function useResultTap(
@@ -111,11 +112,16 @@ export function useResultTap(
   { navigator: router, focus, dismissKeyboard }: DiscoverEnv,
 ): ResultTapHandler {
   const recordEvent = useRecordEvent();
+  const handoffs = useDetailHandoffs();
   const [gate] = useState(createTapGate);
   useOnFocus(focus, () => {
     gate.release();
     return undefined;
   });
   return (tapped, position) =>
-    handleResultTap({ dismissKeyboard, gate, recordEvent, router, searchData }, tapped, position);
+    handleResultTap(
+      { dismissKeyboard, gate, handoffs, recordEvent, router, searchData },
+      tapped,
+      position,
+    );
 }

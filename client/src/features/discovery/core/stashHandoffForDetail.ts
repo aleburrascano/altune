@@ -1,9 +1,10 @@
-import { detailHref, type DetailHref } from '@shared/navigation';
+import type { DetailHandoffs, DetailHref } from '@shared/navigation';
 import type { DiscoveryResult } from '@shared/catalog';
 
 export function stashHandoffForDetail(
+  handoffs: DetailHandoffs,
   result: DiscoveryResult,
   searchId?: string,
 ): DetailHref<'/discover/detail'> {
-  return detailHref('/discover/detail', result, searchId);
+  return handoffs.href('/discover/detail', result, searchId);
 }

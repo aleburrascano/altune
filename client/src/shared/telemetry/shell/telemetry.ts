@@ -65,6 +65,10 @@ export function createTelemetry(deps: TelemetryDeps) {
     recordUserAction: user.recordUserAction,
     recordFailureShown: user.recordFailureShown,
     setOutboxOwner: outbox.setOwner,
+    onBackground: (listener: () => void): (() => void) =>
+      appState.subscribe((status) => {
+        if (status === 'background') listener();
+      }),
     dispose,
     stop,
     followSignedInUser: (): (() => void) => {

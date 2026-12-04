@@ -27,6 +27,7 @@ import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import {
   driveAppState,
+  testAppState,
   type AppStateDriver,
 } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { isEventPath } from '@testing/eventRoutes';
@@ -43,6 +44,7 @@ function boot(clock: Partial<TelemetryClock> = {}): Telemetry {
     clock,
     send: sendTestTelemetry,
     session: testLifecycle,
+    appState: testAppState,
     appVersion: testDevice.appVersion,
   });
   booted.push(telemetry);
@@ -914,6 +916,7 @@ describe('Disposing a telemetry instance stops it while the one built next carri
       store: oldStore,
       send: sendTestTelemetry,
       session: testLifecycle,
+      appState: testAppState,
       appVersion: testDevice.appVersion,
     });
     serverReplies(HTTP_UNAVAILABLE);

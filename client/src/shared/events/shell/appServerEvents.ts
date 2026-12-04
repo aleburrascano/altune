@@ -4,7 +4,7 @@ import { openStreamRequest, type ApiAuth, type ApiClient } from '@shared/apiClie
 import { withinAuthDeadline, type SessionExpiry } from '@shared/auth';
 import type { SessionLifecycle } from '@shared/session';
 import { systemRandom } from '@shared/id';
-import { isAppActive, subscribeAppState } from '@shared/lifecycle';
+import type { AppStateHub } from '@shared/lifecycle';
 import { warn } from '@shared/log';
 import type { Telemetry } from '@shared/telemetry';
 
@@ -12,9 +12,11 @@ import type { EventEffects } from '@shared/events/core/serverEventTypes';
 import { SSEClient } from '@shared/events/shell/sseClient';
 import type { StreamIO } from '@shared/events/shell/sseClient';
 import { startServerEvents } from '@shared/events/shell/startServerEvents';
-import type { AppForeground } from '@shared/events/shell/startServerEvents';
+import type { TrackCache } from '@shared/events/shell/trackCachePatch';
 
 export interface AppServerEventsServices {
+  readonly appState: AppStateHub;
+  readonly trackCache: TrackCache;
   readonly auth: ApiAuth;
   readonly expiry: SessionExpiry;
   readonly session: Pick<SessionLifecycle, 'onSignOut'>;
@@ -41,13 +43,11 @@ function createStreamIO(
   };
 }
 
-const foreground: AppForeground = { isActive: isAppActive, subscribe: subscribeAppState };
-
 export function startAppServerEvents(
   cache: QueryClient,
   effects: EventEffects,
   api: Pick<ApiClient, 'newCorrelationId' | 'url'>,
-  { auth, expiry, session, telemetry }: AppServerEventsServices,
+  { appState, auth, expiry, session, telemetry, trackCache }: AppServerEventsServices,
 ): () => void {
   const streamIO = createStreamIO(api, expiry, telemetry);
   return startServerEvents({
@@ -56,10 +56,11 @@ export function startAppServerEvents(
     createClient: (url, getToken, onEvent, onError) =>
       new SSEClient(url, getToken, onEvent, onError, streamIO),
     getToken: () => getAccessToken(auth),
-    foreground,
+    foreground: appState,
     onSignOut: session.onSignOut,
     warn,
     effects,
+    trackCache,
   });
 }
 

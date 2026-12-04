@@ -10,7 +10,9 @@ export interface SignInHealth {
   flush(): void;
 }
 
-export function createSignInHealth(telemetry: Pick<Telemetry, 'recordEvent'>): SignInHealth {
+export function createSignInHealth(
+  telemetry: Pick<Telemetry, 'recordEvent' | 'onBackground'>,
+): SignInHealth {
   const health = createHealthTally<HealthKey>({
     telemetry,
     eventType: 'playback_health',

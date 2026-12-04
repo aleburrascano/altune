@@ -1,5 +1,4 @@
-import { detailHref } from '@shared/navigation';
-import type { Navigator } from '@shared/navigation';
+import type { DetailHandoffs, Navigator } from '@shared/navigation';
 import { trackToDiscoveryResult } from '@shared/catalog';
 import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
 import type { DiscoveryResult, PlaylistResponse, TrackResponse } from '@shared/catalog';
@@ -8,11 +7,10 @@ import {
   artistToDiscoveryResult,
 } from '@features/library/core/libraryToDiscovery';
 
-function toDetail(item: DiscoveryResult) {
-  return detailHref('/library/detail', item);
-}
-
-function buildNavigation(navigator: Navigator) {
+function buildNavigation(navigator: Navigator, handoffs: DetailHandoffs) {
+  function toDetail(item: DiscoveryResult) {
+    return handoffs.href('/library/detail', item);
+  }
   return {
     navigateToTrack: (t: TrackResponse) => navigator.push(toDetail(trackToDiscoveryResult(t))),
     navigateToAlbum: (a: AlbumGroup) => navigator.push(toDetail(albumToDiscoveryResult(a))),
@@ -21,6 +19,6 @@ function buildNavigation(navigator: Navigator) {
   };
 }
 
-export function libraryNavigation(navigator: Navigator) {
-  return buildNavigation(navigator);
+export function libraryNavigation(navigator: Navigator, handoffs: DetailHandoffs) {
+  return buildNavigation(navigator, handoffs);
 }

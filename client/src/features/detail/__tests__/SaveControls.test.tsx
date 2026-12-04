@@ -18,6 +18,7 @@ import {
   testLifecycle,
   testTelemetry,
 } from '@testing/testServices';
+import { testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { signInAsA } from '@features/detail/__tests__/switchableSession';
 import {
@@ -647,6 +648,7 @@ describe('cross-account acquisition-status leak on a shared device', () => {
         store: memoryOutboxStore(),
         send: sendTestTelemetry,
         session: testLifecycle,
+        appState: testAppState,
         appVersion: testDevice.appVersion,
       }),
     );

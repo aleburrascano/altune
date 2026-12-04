@@ -42,7 +42,7 @@ function resetLogger() {
 }
 
 function resetAppStateSource() {
-  require('../src/shared/lifecycle').setAppStateSource();
+  require('./testServices').resetTestAppState();
 }
 
 function fireFakeTimersBeforeStopping() {

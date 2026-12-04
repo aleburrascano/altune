@@ -14,7 +14,7 @@ import {
   playingLibraryTrackId,
   buildPlayableQueue,
 } from '@shared/catalog';
-import { detailHref, type Navigator } from '@shared/navigation';
+import { useDetailHandoffs, type Navigator } from '@shared/navigation';
 import {
   asyncView,
   Button,
@@ -79,6 +79,7 @@ export function FeaturingScreen({
   const playingId = playingLibraryTrackId(useLibraryPlayback());
   const queue = useLibraryQueuePlayback();
   const { explore, exploring } = useExploreArtist(router);
+  const handoffs = useDetailHandoffs();
 
   const goBack = () => goBackOrToLibrary(router);
   const tracks = featuring?.items ?? [];
@@ -91,7 +92,7 @@ export function FeaturingScreen({
   };
 
   const openTrackDetail = (track: TrackResponse): void => {
-    router.push(detailHref(detailPath, trackToDiscoveryResult(track)));
+    router.push(handoffs.href(detailPath, trackToDiscoveryResult(track)));
   };
 
   const menu = useTrackMenu({

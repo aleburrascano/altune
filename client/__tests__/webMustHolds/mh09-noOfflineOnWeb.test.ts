@@ -85,7 +85,7 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
     return loadFresh(() => {
       const offline = freshOffline();
       const { pinnedStore } = offline;
-      const { applyServerEvent } = require('@shared/events/shell/applyServerEvent');
+      const { applyServerEvent } = require('@testing/testTrackCache');
       const { eventEffects: freshEffects } = require('@/mobile/bridges/eventsToOffline');
       const { noEventEffects } = require('@testing/fakes/events/noEventEffects');
       const { QueryClient } = require('@tanstack/react-query');

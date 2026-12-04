@@ -14,3 +14,4 @@ export { startAppAuthDeepLinks } from '@features/signIn/shell/authDeepLinks';
 export { createHttpAuthPort } from '@features/signIn/adapters/http/signInHttp';
 export { nativeAuthBrowser } from '@features/signIn/adapters/native/authBrowser';
 export { nativeLinkEvents } from '@features/signIn/adapters/native/nativeLinkEvents';
+export type { AuthIntents, LinkEvents } from '@features/signIn/ports/ports';

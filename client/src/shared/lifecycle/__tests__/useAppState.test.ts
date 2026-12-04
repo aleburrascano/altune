@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 
 import { useAppStateChange, useIsForeground, type AppLifecycleState } from '@shared/lifecycle';
+import { TestServices } from '@testing/testServices';
 import {
   driveAppState,
   type AppStateDriver,
@@ -17,7 +18,7 @@ beforeEach(() => {
 describe('useAppStateChange', () => {
   it('forwards change events to the callback and stops once unmounted', () => {
     const onChange = jest.fn();
-    const { unmount } = renderHook(() => useAppStateChange(onChange));
+    const { unmount } = renderHook(() => useAppStateChange(onChange), { wrapper: TestServices });
 
     app.change('background');
     expect(onChange).toHaveBeenCalledWith('background');
@@ -32,6 +33,7 @@ describe('useAppStateChange', () => {
     const second = jest.fn();
     const { rerender } = renderHook(({ cb }: { cb: Listener }) => useAppStateChange(cb), {
       initialProps: { cb: first },
+      wrapper: TestServices,
     });
 
     rerender({ cb: second });
@@ -45,12 +47,12 @@ describe('useAppStateChange', () => {
 describe('useIsForeground', () => {
   it('starts from whether the app is active', () => {
     driveAppState('background');
-    const { result } = renderHook(() => useIsForeground());
+    const { result } = renderHook(() => useIsForeground(), { wrapper: TestServices });
     expect(result.current).toBe(false);
   });
 
   it('follows the app into the background and back', () => {
-    const { result } = renderHook(() => useIsForeground());
+    const { result } = renderHook(() => useIsForeground(), { wrapper: TestServices });
     expect(result.current).toBe(true);
 
     act(() => app.change('background'));

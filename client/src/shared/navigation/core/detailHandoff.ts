@@ -11,42 +11,51 @@ export interface DetailHref<P extends string> {
   params: { handoff: string };
 }
 
+export interface DetailHandoffs {
+  href<P extends string>(pathname: P, tapped: DiscoveryResult, searchId?: string): DetailHref<P>;
+  read(id: string | readonly string[] | undefined): DetailHandoff | null;
+}
+
+interface DetailHandoffsDeps {
+  onSignOut: (cleanup: () => void) => unknown;
+}
+
+const TAPPED_FIELD = 'result';
+
+function handoffOf(tapped: DiscoveryResult, searchId: string | null): DetailHandoff {
+  return { [TAPPED_FIELD]: tapped, searchId };
+}
+
 const MAX_HANDOFFS = 100;
 
 const PREFIX_LENGTH = 8;
 
-const SESSION_PREFIX = randomBase36(systemRandom, PREFIX_LENGTH);
+export function createDetailHandoffs({ onSignOut }: DetailHandoffsDeps): DetailHandoffs {
+  const prefix = randomBase36(systemRandom, PREFIX_LENGTH);
+  const handoffs = new Map<string, DetailHandoff>();
+  const byAnyRouteParam: ReadonlyMap<unknown, DetailHandoff> = handoffs;
+  let nextSeq = 0;
 
-const handoffs = new Map<string, DetailHandoff>();
-let nextSeq = 0;
+  onSignOut(() => {
+    handoffs.clear();
+  });
 
-function registerDetailHandoff(result: DiscoveryResult, searchId?: string): string {
-  nextSeq += 1;
-  const id = `${SESSION_PREFIX}-${nextSeq}`;
-  handoffs.set(id, { result, searchId: searchId ?? null });
-  for (const oldest of handoffs.keys()) {
-    if (handoffs.size <= MAX_HANDOFFS) break;
-    handoffs.delete(oldest);
+  function register(tapped: DiscoveryResult, searchId?: string): string {
+    nextSeq += 1;
+    const id = `${prefix}-${nextSeq}`;
+    handoffs.set(id, handoffOf(tapped, searchId ?? null));
+    for (const oldest of handoffs.keys()) {
+      if (handoffs.size <= MAX_HANDOFFS) break;
+      handoffs.delete(oldest);
+    }
+    return id;
   }
-  return id;
-}
 
-export function detailHref<P extends string>(
-  pathname: P,
-  result: DiscoveryResult,
-  searchId?: string,
-): DetailHref<P> {
-  return { pathname, params: { handoff: registerDetailHandoff(result, searchId) } };
-}
-
-const handoffsByAnyRouteParam: ReadonlyMap<unknown, DetailHandoff> = handoffs;
-
-export function readDetailHandoff(
-  id: string | readonly string[] | undefined,
-): DetailHandoff | null {
-  return handoffsByAnyRouteParam.get(id) ?? null;
-}
-
-export function clearDetailHandoffs(): void {
-  handoffs.clear();
+  return {
+    href: (pathname, tapped, searchId) => ({
+      pathname,
+      params: { handoff: register(tapped, searchId) },
+    }),
+    read: (id) => byAnyRouteParam.get(id) ?? null,
+  };
 }

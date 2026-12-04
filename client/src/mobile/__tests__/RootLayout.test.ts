@@ -1,7 +1,9 @@
 import { Platform } from 'react-native';
 
+import { signInTestUser } from '@testing/signInTestUser';
+import { lastRequest } from '@testing/typedDoubles';
 import { testApiAuth, testDevice, testExpiry } from '@testing/testServices';
-import { createAppDevice } from '@/mobile/wiring/appDevice';
+import { createEnvDevice } from '@/mobile/wiring/appDevice';
 import { createRootAuth } from '@/mobile/wiring/rootAuth';
 import { createAppApiClient } from '@/mobile/wiring/appApiClient';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
@@ -34,8 +36,6 @@ describe('RootLayout — the app builds its own auth client at startup', () => {
     });
   });
 });
-
-const STARTS_WITH_THE_SHORT_COMMIT = /^0123456789ab\//;
 
 function afterStartupWith<T>(env: Record<string, string>, read: () => T): T {
   const previous = Object.fromEntries(
@@ -143,19 +143,52 @@ describe('createAppApiClient — the app builds its API client from its build ta
   });
 });
 
-describe('createAppDevice — the app builds its device from the build it was given', () => {
-  it('names the build commit in the telemetry version', () => {
-    const device = createAppDevice({ platform: 'android', commit: '0123456789abcdef' });
-    expect(device.telemetryVersion()).toMatch(STARTS_WITH_THE_SHORT_COMMIT);
+describe('createEnvDevice — the build commit in the environment reaches the request header', () => {
+  const SHORT_COMMIT_IN_HEADER = /^0123456789ab\//;
+  const NO_COMMIT_IN_HEADER = /^dev/;
+
+  async function appVersionSentWith(env: Record<string, string>): Promise<string | undefined> {
+    const previous = publicEnv(process.env.EXPO_PUBLIC_BUILD_COMMIT);
+    Object.assign(process.env, env);
+    try {
+      const device = createEnvDevice('android');
+      await signInTestUser();
+      __http.reply('GET /v1/library/tracks', { status: 200, json: [] });
+      const client = createAppApiClient(
+        {
+          apiUrl: 'https://altune.example.org',
+          mode: 'release',
+          surface: 'native',
+          pageOrigin: null,
+        },
+        { auth: testApiAuth, expiry: testExpiry, device },
+      );
+      await client.apiFetch('/v1/library/tracks');
+      return lastRequest().headers['X-Altune-App-Version'];
+    } finally {
+      if (previous === undefined) delete process.env.EXPO_PUBLIC_BUILD_COMMIT;
+      else process.env.EXPO_PUBLIC_BUILD_COMMIT = previous;
+    }
+  }
+
+  it('sends the commit named by EXPO_PUBLIC_BUILD_COMMIT', async () => {
+    await expect(
+      appVersionSentWith({ EXPO_PUBLIC_BUILD_COMMIT: '0123456789abcdef' }),
+    ).resolves.toMatch(SHORT_COMMIT_IN_HEADER);
   });
 
+  it('sends a dev version when the environment names no commit', async () => {
+    delete process.env.EXPO_PUBLIC_BUILD_COMMIT;
+    await expect(appVersionSentWith({})).resolves.toMatch(NO_COMMIT_IN_HEADER);
+  });
+});
+
+describe('createEnvDevice — the app builds its device from the platform it runs on', () => {
   it('names the platform the app runs on', () => {
-    expect(createAppDevice({ platform: Platform.OS, commit: undefined }).platformName()).toBe(
-      Platform.OS,
-    );
+    expect(createEnvDevice(Platform.OS).platformName()).toBe(Platform.OS);
   });
 
   it('reads the version from the expo runtime', () => {
-    expect(createAppDevice({ platform: 'ios', commit: undefined }).appVersion()).not.toBe('dev');
+    expect(createEnvDevice('ios').appVersion()).not.toBe('dev');
   });
 });

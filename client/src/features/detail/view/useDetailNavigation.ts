@@ -1,7 +1,7 @@
 import { useRef, useState, type MutableRefObject } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { DiscoveryResult, DiscoveryKind, FeaturedArtist } from '@shared/catalog';
-import type { Navigator } from '@shared/navigation';
+import { useDetailHandoffs, type Navigator } from '@shared/navigation';
 import {
   openDetail,
   type DetailRoute,
@@ -20,7 +20,8 @@ export function useDetailNavigator(): Navigator {
 
 export function useOpenDetail(detailRoute: DetailRoute): (picked: DiscoveryResult) => void {
   const navigator = useDetailNavigator();
-  return (picked) => openDetail(navigator, detailRoute, picked);
+  const handoffs = useDetailHandoffs();
+  return (picked) => openDetail(navigator, handoffs, detailRoute, picked);
 }
 
 export function useOpenFeaturing(detailRoute: DetailRoute): (artist: FeaturedArtist) => void {
@@ -32,7 +33,8 @@ export function useOpenUnreleased(
   detailRoute: DetailRoute,
 ): (artist: DiscoveryResult, where: UnreleasedWhere) => void {
   const navigator = useDetailNavigator();
-  return (artist, where) => navigator.push(unreleasedHref(detailRoute, artist, where));
+  const handoffs = useDetailHandoffs();
+  return (artist, where) => navigator.push(unreleasedHref(handoffs, detailRoute, artist, where));
 }
 
 type LateralNavState = 'idle' | 'searching';

@@ -43,7 +43,7 @@ const HEALTH_KEYS = [
 
 type HealthKey = (typeof HEALTH_KEYS)[number];
 
-export function createPlaybackHealth(telemetry: Pick<Telemetry, 'recordEvent'>) {
+export function createPlaybackHealth(telemetry: Pick<Telemetry, 'recordEvent' | 'onBackground'>) {
   return createHealthTally<HealthKey>({
     telemetry,
     eventType: 'playback_health',

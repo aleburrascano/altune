@@ -16,6 +16,7 @@ import {
   testLifecycle,
   TestServices,
 } from '@testing/testServices';
+import { testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import {
   createAppTelemetry,
   createOutboxStore,
@@ -95,6 +96,7 @@ function followingTelemetry(): FollowingTelemetry {
     store,
     send,
     session: testLifecycle,
+    appState: testAppState,
     appVersion: testDevice.appVersion,
   });
   replaceTestTelemetry(telemetry);

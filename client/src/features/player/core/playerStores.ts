@@ -22,7 +22,9 @@ export interface PlayerStores {
   health: PlaybackHealth;
 }
 
-export function createPlayerStores(telemetry: Pick<Telemetry, 'recordEvent'>): PlayerStores {
+export function createPlayerStores(
+  telemetry: Pick<Telemetry, 'recordEvent' | 'onBackground'>,
+): PlayerStores {
   return {
     error: createPlaybackErrorStore(),
     rate: createPlaybackRateStore(),
