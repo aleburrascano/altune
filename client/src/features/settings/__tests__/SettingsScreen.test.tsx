@@ -6,6 +6,7 @@ import { NetworkError } from '@shared/apiClient';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { SettingsScreen } from '@features/settings';
+import { idleAccount } from '@features/settings/__tests__/fakes';
 import { makeWrapper } from '@testing/makeWrapper';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
 const RETRY_BACKOFF_BASE_MS = 1_000;
@@ -47,7 +48,7 @@ afterEach(() => {
 describe('settings mutation failures', () => {
   it('backfill: a rejected run shows a failure state, not the idle Run label', async () => {
     __http.fail(BACKFILL_ROUTE, new NetworkError('timeout', 'request timed out'));
-    render(<SettingsScreen retryOptions={retryOptions} />, { wrapper });
+    render(<SettingsScreen retryOptions={retryOptions} account={idleAccount} />, { wrapper });
     expect(backfillRow().getByText('Run')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('settings-backfill-featured'));
@@ -63,7 +64,7 @@ describe('settings mutation failures', () => {
     __http.reply(BACKFILL_ROUTE, {
       json: { updated: 2, scanned: 9, truncated: false, next_offset: 9 },
     });
-    render(<SettingsScreen retryOptions={retryOptions} />, { wrapper });
+    render(<SettingsScreen retryOptions={retryOptions} account={idleAccount} />, { wrapper });
 
     fireEvent.press(screen.getByTestId('settings-backfill-featured'));
 
@@ -76,7 +77,7 @@ describe('settings mutation failures', () => {
     ['missing fields', {}],
   ])('backfill: a malformed response (%s) shows a sane fallback', async (_label, json) => {
     __http.reply(BACKFILL_ROUTE, { status: 200, json });
-    render(<SettingsScreen retryOptions={retryOptions} />, { wrapper });
+    render(<SettingsScreen retryOptions={retryOptions} account={idleAccount} />, { wrapper });
 
     fireEvent.press(screen.getByTestId('settings-backfill-featured'));
 
@@ -94,7 +95,7 @@ describe('settings mutation failures', () => {
       status: HTTP_UNAVAILABLE,
       json: { error: { code: 'unavailable', message: 'unavailable' } },
     });
-    render(<SettingsScreen retryOptions={retryOptions} />, { wrapper });
+    render(<SettingsScreen retryOptions={retryOptions} account={idleAccount} />, { wrapper });
 
     fireEvent.press(screen.getByTestId('settings-clear-search-history'));
     fireEvent.press(screen.getByTestId('settings-confirm-clear-history-confirm'));
@@ -109,7 +110,7 @@ describe('settings mutation failures', () => {
 
   it('clear history: a successful clear still shows Cleared with no failure copy', async () => {
     __http.reply(CLEAR_HISTORY_ROUTE, { status: 204 });
-    render(<SettingsScreen retryOptions={retryOptions} />, { wrapper });
+    render(<SettingsScreen retryOptions={retryOptions} account={idleAccount} />, { wrapper });
 
     fireEvent.press(screen.getByTestId('settings-clear-search-history'));
     fireEvent.press(screen.getByTestId('settings-confirm-clear-history-confirm'));

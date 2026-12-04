@@ -104,14 +104,14 @@ Each folder under `client/src/features/` carries the name of the backend module 
 - **LyricsProvider** — outbound port: `ResolveTrackID(artist, title) → Lookup(trackID) → DeezerLyrics` via Deezer's internal GraphQL. "No lyrics" returns empty value + nil error (negative-cacheable). Defined in `services/go-api/internal/search/internal/ports/ports.go`.
 - **LyricsCache** — outbound port: read-through cache of `DeezerLyrics` keyed by normalized `(artist, title)`. Long TTL positive, short TTL negative. Redis-backed, no-op when absent. Defined in `services/go-api/internal/search/internal/ports/ports.go`.
 
-- **Queue** — the runtime playback sequence: ordered tracks, current index, shuffle state, repeat mode. Created on play-from-playlist/library/search. Client-managed; server persists a snapshot for resume-on-reopen. Defined in `client/src/features/queue/core/queueStore.ts`.
+- **Queue** — the runtime playback sequence: ordered tracks, current index, shuffle state, repeat mode. Created on play-from-playlist/library/search. Client-managed; server persists a snapshot for resume-on-reopen. Defined in `client/src/features/playback/core/queueStore.ts`.
 - **Playback** — the bounded context that persists a user's Queue snapshot for resume-on-reopen and enriches its current track. Code in services/go-api/internal/playback/.
 - **QueuePosition** — a position-only save of the persisted queue snapshot: `(CurrentIdx, CurrentTrackId, PositionMs)`, no track lists. Applies only when the stored queue holds `CurrentTrackId` at `CurrentIdx`; ordered against full saves by the same stale-write guard. Sent via `PUT /v1/playback/queue-state/position`. Defined in `services/go-api/internal/playback/internal/domain/queue_position.go`.
-- **RepeatMode** — three-state enum: `off` (stop at end), `all` (loop queue), `one` (loop current track). Defined in `client/src/features/queue/core/queueState.ts`.
+- **RepeatMode** — three-state enum: `off` (stop at end), `all` (loop queue), `one` (loop current track). Defined in `client/src/features/playback/core/queueState.ts`.
 - **Detail** — the client screen for one artist, album or track: its header, tracks or albums, and the MusicBrainz and lyrics enrichments read live on open. Code in `client/src/features/search/` (the detail screens).
 - **Settings** — the client screen for a user's preferences (appearance, library, offline downloads) and sign-out. Code in `client/src/features/settings/`.
 - **Player** — the client feature that plays the current track, through react-native-track-player on native and the browser's audio on the web, and draws the mini player, full player, lyrics and queue screens. Code in `client/src/features/playback/`.
-- **SignIn** — the client screens for signing in, signing up, resetting a password and returning from an email link, and the gate that keeps a signed-out user on them. Code in `client/src/features/signIn/`.
+- **SignIn** — the client screens for signing in, signing up, resetting a password and returning from an email link, and the gate that keeps a signed-out user on them. Code in `client/src/features/account/`.
 - **Offline** — playback with no network, from tracks the user pinned and the app downloaded to the device. Native only; web has no offline downloads. Code in `client/src/features/offline/`.
 
 

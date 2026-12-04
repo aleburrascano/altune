@@ -17,6 +17,7 @@ import { useAcquisition } from '@features/download';
 import { useOffline } from '@features/offline';
 import { acquisitionEffects } from '@/mobile/bridges/eventsToDownload';
 import { eventEffects } from '@/mobile/bridges/eventsToOffline';
+import { screenViewRoute } from '@/mobile/wiring/screenViewRoute';
 
 interface ServerEventsBridgeProps {
   api: Pick<ApiClient, 'newCorrelationId' | 'url'>;
@@ -60,7 +61,7 @@ export function ServerEventsBridge({ api, auth }: ServerEventsBridgeProps): null
 }
 
 export function ScreenViewsBridge(): null {
-  const route = '/' + useRouteSegments().join('/');
+  const route = screenViewRoute(useRouteSegments());
   const { status } = useSession();
   const telemetry = useTelemetry();
   useScreenViews(route, status === 'signed-in' ? 'signed-in' : 'signed-out', (viewedRoute) =>

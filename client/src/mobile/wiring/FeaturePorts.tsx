@@ -19,7 +19,6 @@ import { libraryOffline } from '@/mobile/bridges/libraryToOffline';
 import { libraryPlaylists } from '@/mobile/bridges/libraryPlaylists';
 import { settingsDownloads } from '@/mobile/bridges/settingsToOffline';
 import { settingsClearHistory } from '@/mobile/bridges/settingsToSearch';
-import { useSettingsAccount } from '@/mobile/bridges/settingsToAccount';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
 
 interface PortsProps {
@@ -94,7 +93,6 @@ export function FeaturePorts({
 }: FeaturePortsProps): ReactElement {
   const queryClient = useQueryClient();
   const session = useSessionLifecycle();
-  const settingsAccount = useSettingsAccount();
   return (
     <QueueProvider store={queueStore}>
       <OfflineProvider offline={offline}>
@@ -104,7 +102,6 @@ export function FeaturePorts({
               port={ports.settings}
               clearHistory={settingsClearHistory(queryClient, ports.searchHistory, session)}
               downloads={settingsDownloads(offline)}
-              account={settingsAccount}
             >
               <CatalogPorts ports={ports} offline={offline} acquisition={acquisition}>
                 <DiscoveryPorts ports={ports} searchState={searchState}>

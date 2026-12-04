@@ -14,7 +14,7 @@ import { eventEffects } from '@/mobile/bridges/eventsToOffline';
 import { testQueue } from '@testing/fakes/playback/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { httpFeaturePorts } from '@testing/testApi';
-import { SettingsScreen } from '@features/settings';
+import { SettingsScreenWithAccount } from '@testing/fakes/mobile/SettingsScreenWithAccount';
 import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 
 const INDEX_URI = 'file:///document/offline/pinned.json';
@@ -138,7 +138,9 @@ describe('mh09: the settings screen omits the offline downloads card on web', ()
             React.createElement(
               MemoryThemePreference,
               null,
-              React.createElement(SettingsScreen, { retryOptions: transientRetryOptions }),
+              React.createElement(SettingsScreenWithAccount, {
+                retryOptions: transientRetryOptions,
+              }),
             ),
           ),
         ),

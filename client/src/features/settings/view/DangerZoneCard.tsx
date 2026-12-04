@@ -87,7 +87,10 @@ function withIcon(action: DangerZoneAction): Action {
 
 export function DangerZoneCard({ accountAction, ...own }: DangerZoneCardProps): ReactElement {
   const [confirming, setConfirming] = useState<string | null>(null);
-  const actions = [...buildDangerZoneActions(own).map(withIcon), accountAction];
+  const actions = [
+    ...buildDangerZoneActions(own).map(withIcon),
+    { ...accountAction, key: `account:${accountAction.key}` },
+  ];
   const visibleRows = actions.filter(({ row }) => row.hidden !== true);
   const close = (): void => setConfirming(null);
 

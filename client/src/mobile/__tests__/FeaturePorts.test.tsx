@@ -25,7 +25,7 @@ import { asPlaylistId, asTrackId, type DiscoveryResult } from '@shared/catalog';
 import { createFocusControl, type Navigator } from '@shared/navigation';
 import { createMemoryPlaylistsPort } from '@testing/fakes/library/inMemoryPlaylistsPort';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
-import { SettingsScreen } from '@features/settings';
+import { SettingsScreenWithAccount } from '@testing/fakes/mobile/SettingsScreenWithAccount';
 import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 import { createMemorySettingsPort } from '@testing/fakes/settings/inMemorySettingsPort';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -149,7 +149,7 @@ describe('FeaturePorts', () => {
     const memory = { ...httpFeaturePorts, settings: createMemorySettingsPort({ pages: [page] }) };
 
     const Ports = providing(memory);
-    render(<SettingsScreen retryOptions={retryOptionsWithJitter()} />, {
+    render(<SettingsScreenWithAccount retryOptions={retryOptionsWithJitter()} />, {
       wrapper: ({ children }: PropsWithChildren) => (
         <TestServices>
           <QueryClientProvider client={new QueryClient()}>
@@ -311,7 +311,7 @@ describe('FeaturePorts', () => {
 
   it('throws for the settings port when nothing provides it', () => {
     expect(() =>
-      render(<SettingsScreen retryOptions={retryOptionsWithJitter()} />, {
+      render(<SettingsScreenWithAccount retryOptions={retryOptionsWithJitter()} />, {
         wrapper: ({ children }: PropsWithChildren) => (
           <TestServices>
             <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
