@@ -1825,7 +1825,7 @@ export interface components {
     };
     ProviderLink: {
       ExternalID: string;
-      Provider: number;
+      Provider: string;
       URL: string;
     };
     ProviderOutcomesDTO: {

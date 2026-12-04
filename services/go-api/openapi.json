@@ -13700,7 +13700,7 @@
             "type": "string"
           },
           "Provider": {
-            "type": "integer"
+            "type": "string"
           },
           "URL": {
             "type": "string"

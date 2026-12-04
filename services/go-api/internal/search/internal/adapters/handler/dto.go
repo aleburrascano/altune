@@ -112,7 +112,7 @@ type CollapsedArtistDTO struct {
 }
 
 type ProviderLink struct {
-	Provider   WireProviderNumber        `json:"Provider"`
+	Provider   string                    `json:"Provider"`
 	ExternalID domain.ProviderExternalID `json:"ExternalID"`
 	URL        string                    `json:"URL"`
 }
