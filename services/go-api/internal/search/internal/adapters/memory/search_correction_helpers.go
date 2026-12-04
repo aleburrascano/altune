@@ -10,11 +10,11 @@ import (
 )
 
 type QueryFakeProvider struct {
-	Provider       domain.ProviderName
+	Provider       domain.Provider
 	ResultsByQuery map[string][]domain.SearchResult
 }
 
-func (p *QueryFakeProvider) Name() domain.ProviderName { return p.Provider }
+func (p *QueryFakeProvider) Name() domain.Provider { return p.Provider }
 
 func (p *QueryFakeProvider) Search(_ context.Context, query string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
 	return p.ResultsByQuery[query], nil

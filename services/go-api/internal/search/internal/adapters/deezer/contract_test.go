@@ -74,7 +74,7 @@ func TestProviderContracts_ArtistAndAlbum(t *testing.T) {
 
 func TestAdapterNames(t *testing.T) {
 	tests := []struct {
-		got, want domain.ProviderName
+		got, want domain.Provider
 	}{
 		{(&deezer.DeezerAdapter{}).Name(), domain.ProviderDeezer},
 	}
@@ -97,7 +97,7 @@ func TestAdapterSupportedKinds_allThree(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.ProviderKey
+		got  domain.Provider
 		want string
 	}{
 		{(&deezer.DeezerAdapter{}).ArtworkSource(), "deezer"},

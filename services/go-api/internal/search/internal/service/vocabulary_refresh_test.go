@@ -15,12 +15,12 @@ import (
 )
 
 type fakeChartProvider struct {
-	name    domain.ProviderName
+	name    domain.Provider
 	entries []domain.SpellingHintsEntry
 	err     error
 }
 
-func (f *fakeChartProvider) Name() domain.ProviderName { return f.name }
+func (f *fakeChartProvider) Name() domain.Provider { return f.name }
 
 func (f *fakeChartProvider) FetchCharts(_ context.Context, _ int) ([]domain.SpellingHintsEntry, error) {
 	return f.entries, f.err
@@ -105,7 +105,7 @@ func TestVocabularyRefresh_AllProvidersFail(t *testing.T) {
 	if err == nil {
 		t.Fatal("RunOnce = nil, want a failure naming the providers that broke")
 	}
-	for _, provider := range []domain.ProviderName{domain.ProviderDeezer, domain.ProviderTheAudioDB} {
+	for _, provider := range []domain.Provider{domain.ProviderDeezer, domain.ProviderTheAudioDB} {
 		if !strings.Contains(err.Error(), provider.String()) {
 			t.Errorf("error %q does not name provider %q", err, provider)
 		}

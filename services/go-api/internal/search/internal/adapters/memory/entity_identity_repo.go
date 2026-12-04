@@ -15,7 +15,7 @@ type IdentityRepo struct {
 	rows map[ports.IdentityRef]ports.IdentityHit
 }
 
-func (r *IdentityRepo) Seed(kind domain.ResultKind, mbid string, xref map[domain.ProviderKey]string) {
+func (r *IdentityRepo) Seed(kind domain.ResultKind, mbid string, xref map[domain.Provider]string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.rows == nil {
@@ -26,7 +26,7 @@ func (r *IdentityRepo) Seed(kind domain.ResultKind, mbid string, xref map[domain
 	}
 }
 
-func (r *IdentityRepo) LookupByProviderID(_ context.Context, kind domain.ResultKind, provider domain.ProviderKey, externalID string) (string, map[domain.ProviderKey]string, bool) {
+func (r *IdentityRepo) LookupByProviderID(_ context.Context, kind domain.ResultKind, provider domain.Provider, externalID string) (string, map[domain.Provider]string, bool) {
 	if provider == "" || externalID == "" {
 		return "", nil, false
 	}

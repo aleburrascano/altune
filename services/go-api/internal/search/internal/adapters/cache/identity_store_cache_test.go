@@ -15,7 +15,7 @@ const deezerArtist27IdentityKey = "discovery:identity:v1:artist:7fb1f072d9817471
 func TestRedisIdentityStore_Lookup_ReadThroughBackfill(t *testing.T) {
 	_, client := newRedis(t)
 	inner := &recordingIdentityStore{
-		mbid: "qa-mbid-backfill", xref: map[domain.ProviderKey]string{"deezer": "dz-1"}, found: true,
+		mbid: "qa-mbid-backfill", xref: map[domain.Provider]string{"deezer": "dz-1"}, found: true,
 	}
 	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 	ctx := t.Context()
@@ -44,10 +44,10 @@ func TestRedisIdentityStore_Lookup_ReadThroughBackfill(t *testing.T) {
 
 func TestRedisIdentityStore_BackfillsUnderTheV1KeyForThirtyDays(t *testing.T) {
 	server, client := newRedis(t)
-	inner := &recordingIdentityStore{mbid: "mbid-27", xref: map[domain.ProviderKey]string{"deezer": "27"}, found: true}
+	inner := &recordingIdentityStore{mbid: "mbid-27", xref: map[domain.Provider]string{"deezer": "27"}, found: true}
 	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 
-	store.LookupByProviderID(t.Context(), domain.ResultKindArtist, domain.ProviderKeyDeezer, "27")
+	store.LookupByProviderID(t.Context(), domain.ResultKindArtist, domain.ProviderDeezer, "27")
 
 	assertStored(t, server, deezerArtist27IdentityKey, 30*24*time.Hour)
 	if got, _ := server.Get(deezerArtist27IdentityKey); got != `{"mbid":"mbid-27","xref":{"deezer":"27"}}` {
@@ -64,7 +64,7 @@ func TestRedisIdentityStore_ReadsACachedEntryWrittenUnderTheV1Key(t *testing.T) 
 	inner := &recordingIdentityStore{}
 	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 
-	mbid, xref, ok := store.LookupByProviderID(t.Context(), domain.ResultKindAlbum, domain.ProviderKeyITunes, "1440818839")
+	mbid, xref, ok := store.LookupByProviderID(t.Context(), domain.ResultKindAlbum, domain.ProviderITunes, "1440818839")
 	if !ok || mbid != "mbid-itunes" || xref["itunes"] != "1440818839" {
 		t.Errorf("lookup = (%q,%v,%v), want the cached entry", mbid, xref, ok)
 	}
@@ -81,7 +81,7 @@ func TestRedisIdentityStore_ACachedEntryWithoutAnMBIDFallsThroughToTheDurableSto
 	inner := &recordingIdentityStore{mbid: "mbid-27", found: true}
 	store := built(cache.NewRedisIdentityStore(inner, client, testSignal()))
 
-	mbid, _, ok := store.LookupByProviderID(t.Context(), domain.ResultKindArtist, domain.ProviderKeyDeezer, "27")
+	mbid, _, ok := store.LookupByProviderID(t.Context(), domain.ResultKindArtist, domain.ProviderDeezer, "27")
 	if !ok || mbid != "mbid-27" || inner.calls() != 1 {
 		t.Errorf("lookup = (%q,%v) after %d durable lookups, want the durable mbid-27 after 1", mbid, ok, inner.calls())
 	}
@@ -96,7 +96,7 @@ func TestRedisIdentityStore_AnEmptyProviderOrIDIsAMissWithoutALookup(t *testing.
 	if _, _, ok := store.LookupByProviderID(ctx, domain.ResultKindArtist, "", "27"); ok {
 		t.Error("an empty provider hit, want a miss")
 	}
-	if _, _, ok := store.LookupByProviderID(ctx, domain.ResultKindArtist, domain.ProviderKeyDeezer, ""); ok {
+	if _, _, ok := store.LookupByProviderID(ctx, domain.ResultKindArtist, domain.ProviderDeezer, ""); ok {
 		t.Error("an empty external id hit, want a miss")
 	}
 	if inner.calls() != 0 {
@@ -106,7 +106,7 @@ func TestRedisIdentityStore_AnEmptyProviderOrIDIsAMissWithoutALookup(t *testing.
 
 func TestRedisIdentityStore_NilClient_DelegatesToInner(t *testing.T) {
 	inner := &recordingIdentityStore{
-		mbid: "mbid-1", xref: map[domain.ProviderKey]string{"deezer": "9"}, found: true,
+		mbid: "mbid-1", xref: map[domain.Provider]string{"deezer": "9"}, found: true,
 	}
 	store := built(cache.NewRedisIdentityStore(inner, nil, testSignal()))
 
@@ -121,7 +121,7 @@ func TestRedisIdentityStore_NilClient_DelegatesToInner(t *testing.T) {
 
 func TestRedisIdentityStore_Lookup_AFailedBackfillIsLoggedAndStillAnswers(t *testing.T) {
 	logs := logging.CaptureText(t, slog.LevelDebug)
-	inner := &recordingIdentityStore{mbid: "mbid-1", xref: map[domain.ProviderKey]string{"deezer": "9"}, found: true}
+	inner := &recordingIdentityStore{mbid: "mbid-1", xref: map[domain.Provider]string{"deezer": "9"}, found: true}
 	store := built(cache.NewRedisIdentityStore(inner, unreachableRedisClient(t), testSignal()))
 
 	mbid, _, ok := store.LookupByProviderID(t.Context(), domain.ResultKindArtist, "deezer", "9")

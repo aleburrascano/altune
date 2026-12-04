@@ -28,7 +28,7 @@ const itunesUserAgent = "Altune/1.0 (music manager; self-hosted)"
 
 func (a *ITunesAdapter) SearchTimeout() time.Duration { return itunesSearchTimeout }
 
-func (a *ITunesAdapter) Name() domain.ProviderName { return domain.ProviderITunes }
+func (a *ITunesAdapter) Name() domain.Provider { return domain.ProviderITunes }
 
 func (a *ITunesAdapter) SupportedKinds() map[domain.ResultKind]bool {
 	return providers.AllSearchKinds()

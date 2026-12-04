@@ -111,7 +111,7 @@ func TestEnrichmentService_CallerSuppliedMBID_RealChainForwardsBridgedExternalID
 	chain := artworkfallback.NewChainedArtworkLookupWithIdentities([]ports.IdentityArtworkLookup{discogsLookup})
 	enrichment := domain.EmptyEnrichment()
 	enrichment.MBID = "mbid-artist-1"
-	enrichment.ExternalIDs = map[domain.ProviderKey]string{"discogs": "38"}
+	enrichment.ExternalIDs = map[domain.Provider]string{"discogs": "38"}
 	svc := newService(t, &callerMBIDEnricher{enrichment: enrichment}, chain, newMemEnrichmentCache(), service.NoDetailsMBIDIndex{})
 
 	got, err := svc.Execute(t.Context(), domain.ResultKindArtist, "Some Other Artist Name", "", "mbid-artist-1")

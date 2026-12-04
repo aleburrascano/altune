@@ -286,7 +286,7 @@ func TestCoverArtArchiveResolver_FailureNamesItsSource(t *testing.T) {
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.ProviderKey
+		got  domain.Provider
 		want string
 	}{
 		{(&coverartarchive.CoverArtArchiveResolver{}).ArtworkSource(), "coverartarchive"},

@@ -9,7 +9,7 @@ import (
 
 type Entity struct {
 	Result   domain.SearchResult
-	BestRank map[domain.ProviderName]int
+	BestRank map[domain.Provider]int
 }
 
 const maxMergeResultsPerProvider = 100
@@ -71,8 +71,8 @@ func Merge(perProvider [][]domain.SearchResult) []Entity {
 	return entities
 }
 
-func newEntity(c domain.SearchResult, providers map[domain.ProviderName]bool, rank int) Entity {
-	ranks := make(map[domain.ProviderName]int, len(providers))
+func newEntity(c domain.SearchResult, providers map[domain.Provider]bool, rank int) Entity {
+	ranks := make(map[domain.Provider]int, len(providers))
 	for p := range providers {
 		ranks[p] = rank
 	}
@@ -142,7 +142,7 @@ func artistSourceKey(r domain.SearchResult) string {
 	return domain.SourceKey(r.Sources[0].Provider, r.Sources[0].ExternalID)
 }
 
-func recordBestRank(e *Entity, providers map[domain.ProviderName]bool, rank int) {
+func recordBestRank(e *Entity, providers map[domain.Provider]bool, rank int) {
 	for p := range providers {
 		if prev, exists := e.BestRank[p]; !exists || rank < prev {
 			e.BestRank[p] = rank
@@ -361,15 +361,15 @@ func completenessOf(r domain.SearchResult) int {
 	return n
 }
 
-func providersOf(r domain.SearchResult) map[domain.ProviderName]bool {
-	m := make(map[domain.ProviderName]bool, len(r.Sources))
+func providersOf(r domain.SearchResult) map[domain.Provider]bool {
+	m := make(map[domain.Provider]bool, len(r.Sources))
 	for _, s := range r.Sources {
 		m[s.Provider] = true
 	}
 	return m
 }
 
-func mergedArtwork(canonical, other domain.SearchResult, tier domain.EntityResolutionTier) (url string, source domain.ProviderKey) {
+func mergedArtwork(canonical, other domain.SearchResult, tier domain.EntityResolutionTier) (url string, source domain.Provider) {
 	if tier == domain.EntityResolutionNone {
 		switch {
 		case canonical.HasArtworkIdentity() && !other.HasArtworkIdentity():

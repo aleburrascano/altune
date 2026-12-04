@@ -128,7 +128,7 @@ func enrichmentToDTO(e domain.MusicBrainzEnrichment) EnrichmentResponseDTO {
 	}
 	ids := e.ExternalIDs
 	if ids == nil {
-		ids = map[domain.ProviderKey]string{}
+		ids = map[domain.Provider]string{}
 	}
 	return EnrichmentResponseDTO{
 		MBID:           e.MBID,
@@ -186,7 +186,7 @@ func serveNamedEnrichment[E, D any](
 func (h *DiscoveryHandler) handleDeezerEnrichment(w http.ResponseWriter, r *http.Request) {
 	serveNamedEnrichment(w, r, h.enrichers.Deezer.Execute, deezerEnrichmentToDTO,
 		func(d *DeezerEnrichmentResponseDTO, v bool) { d.Degraded = v },
-		"deezer")
+		domain.ProviderDeezer.String())
 }
 
 func deezerEnrichmentToDTO(e domain.DeezerEnrichment) DeezerEnrichmentResponseDTO {

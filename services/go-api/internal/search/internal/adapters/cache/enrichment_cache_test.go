@@ -76,7 +76,7 @@ func TestRedisEnrichmentCache_PositiveRoundTrip(t *testing.T) {
 		Rating:      4.3,
 		RatingVotes: 120,
 		PrimaryType: "Album",
-		ExternalIDs: map[domain.ProviderKey]string{"deezer": "111", "discogs": "222"},
+		ExternalIDs: map[domain.Provider]string{"deezer": "111", "discogs": "222"},
 		ArtworkURL:  "https://caa/img.jpg",
 	}
 	if err := c.Set(ctx, domain.ResultKindAlbum, string(mbid), in); err != nil {

@@ -29,15 +29,15 @@ func NewRedisIdentityStore(inner ports.IdentityStore, client *goredis.Client, si
 }
 
 type identityEntry struct {
-	MBID string                        `json:"mbid"`
-	Xref map[domain.ProviderKey]string `json:"xref"`
+	MBID string                     `json:"mbid"`
+	Xref map[domain.Provider]string `json:"xref"`
 }
 
 func (s *RedisIdentityStore) LookupByProviderID(
 	ctx context.Context,
 	kind domain.ResultKind,
-	provider domain.ProviderKey, externalID string,
-) (string, map[domain.ProviderKey]string, bool) {
+	provider domain.Provider, externalID string,
+) (string, map[domain.Provider]string, bool) {
 	if provider == "" || externalID == "" {
 		return "", nil, false
 	}
@@ -74,6 +74,6 @@ func (s *RedisIdentityStore) backfill(ctx context.Context, key string, entry ide
 	}
 }
 
-func identityKey(kind domain.ResultKind, provider domain.ProviderKey, externalID string) string {
+func identityKey(kind domain.ResultKind, provider domain.Provider, externalID string) string {
 	return hashKey("discovery:identity:v1:"+kind.String()+":", provider.String()+"|"+externalID)
 }

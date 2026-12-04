@@ -56,7 +56,7 @@ func TestHandleAlbumTracks_LimitClamping(t *testing.T) {
 		{"absent limit serves the whole album", "", 3},
 		{"non-positive limit falls back to default", "?limit=-5", 3},
 	}, "/discovery/albums/deezer/1/tracks", func(t *testing.T) chi.Router {
-		albumProviders := map[domain.ProviderName]ports.AlbumContentProvider{
+		albumProviders := map[domain.Provider]ports.AlbumContentProvider{
 			domain.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
 		}
 		return buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, albumProviders, nil)
@@ -69,7 +69,7 @@ func TestHandleArtistTopTracks_LimitClamping(t *testing.T) {
 		{"explicit limit truncates", "?limit=3", 3},
 		{"limit at cap 50 keeps all 7", "?limit=50", 7},
 	}, "/discovery/artists/deezer/1/top-tracks", func(t *testing.T) chi.Router {
-		artistProviders := map[domain.ProviderName]ports.ArtistContentProvider{
+		artistProviders := map[domain.Provider]ports.ArtistContentProvider{
 			domain.ProviderDeezer: &memory.ArtistContentProvider{TopTracks: seedTracks(7)},
 		}
 		return buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, nil, artistProviders)
@@ -101,7 +101,7 @@ func TestContentEndpoints_AnOverRangeLimitIsA400NamingTheRange(t *testing.T) {
 }
 
 func TestContentEndpoints_ExternalIDTooLongReturns400(t *testing.T) {
-	albumProviders := map[domain.ProviderName]ports.AlbumContentProvider{
+	albumProviders := map[domain.Provider]ports.AlbumContentProvider{
 		domain.ProviderDeezer: &memory.AlbumContentProvider{},
 	}
 	router := buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, albumProviders, nil)
@@ -155,10 +155,10 @@ func TestHandleRelatedTracks_LimitClamping(t *testing.T) {
 }
 
 type stubIdentityStore struct {
-	xref map[domain.ProviderKey]string
+	xref map[domain.Provider]string
 }
 
-func (s stubIdentityStore) LookupByProviderID(context.Context, domain.ResultKind, domain.ProviderKey, string) (string, map[domain.ProviderKey]string, bool) {
+func (s stubIdentityStore) LookupByProviderID(context.Context, domain.ResultKind, domain.Provider, string) (string, map[domain.Provider]string, bool) {
 	return "mbid-artist", s.xref, true
 }
 
@@ -171,7 +171,7 @@ func (s stubIdentityStore) LookupByProviderIDs(_ context.Context, refs []ports.I
 }
 
 type partialContentProvider struct {
-	provider domain.ProviderName
+	provider domain.Provider
 	down     bool
 }
 
@@ -188,26 +188,26 @@ func (p partialContentProvider) result(kind domain.ResultKind, id string) ([]dom
 	)}, nil
 }
 
-func (p partialContentProvider) GetArtistTopTracks(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (p partialContentProvider) GetArtistTopTracks(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 	return p.result(domain.ResultKindTrack, id)
 }
 
-func (p partialContentProvider) GetArtistAlbums(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (p partialContentProvider) GetArtistAlbums(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 	return p.result(domain.ResultKindAlbum, id)
 }
 
-func identityContentRouter(t testing.TB, down map[domain.ProviderName]bool) chi.Router {
-	all := []domain.ProviderName{
+func identityContentRouter(t testing.TB, down map[domain.Provider]bool) chi.Router {
+	all := []domain.Provider{
 		domain.ProviderDeezer, domain.ProviderMusicBrainz, domain.ProviderSoundCloud,
 		domain.ProviderITunes, domain.ProviderTheAudioDB,
 		domain.ProviderDiscogs, domain.ProviderYouTube,
 		domain.ProviderAppleMusic, domain.ProviderSpotify,
 	}
-	providers := make(map[domain.ProviderName]ports.ArtistContentProvider, len(all))
-	xref := make(map[domain.ProviderKey]string, len(all))
+	providers := make(map[domain.Provider]ports.ArtistContentProvider, len(all))
+	xref := make(map[domain.Provider]string, len(all))
 	for _, pn := range all {
 		providers[pn] = partialContentProvider{provider: pn, down: down[pn]}
-		xref[pn.Key()] = "id-" + pn.String()
+		xref[pn] = "id-" + pn.String()
 	}
 	svc := searchtest.NewArtistContent(t, providers, searchtest.ArtistIdentities(stubIdentityStore{xref: xref}))
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), clock.Now)
@@ -217,8 +217,8 @@ func identityContentRouter(t testing.TB, down map[domain.ProviderName]bool) chi.
 	return router
 }
 
-func allButDeezerDown() map[domain.ProviderName]bool {
-	return map[domain.ProviderName]bool{
+func allButDeezerDown() map[domain.Provider]bool {
+	return map[domain.Provider]bool{
 		domain.ProviderMusicBrainz: true, domain.ProviderSoundCloud: true,
 		domain.ProviderITunes: true, domain.ProviderTheAudioDB: true,
 		domain.ProviderDiscogs: true, domain.ProviderYouTube: true,
@@ -242,7 +242,7 @@ func decodeContentWire(t *testing.T, raw json.RawMessage) (status string, items 
 func TestArtistContentEndpoints_IdentityFanOutReportsPartial(t *testing.T) {
 	cases := []struct {
 		name        string
-		down        map[domain.ProviderName]bool
+		down        map[domain.Provider]bool
 		wantPartial bool
 	}{
 		{name: "10 of 11 providers failed", down: allButDeezerDown(), wantPartial: true},
@@ -285,16 +285,16 @@ func artistContentBodies(t *testing.T, router chi.Router) map[string]json.RawMes
 
 type panickingArtistContentProvider struct{}
 
-func (panickingArtistContentProvider) GetArtistTopTracks(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (panickingArtistContentProvider) GetArtistTopTracks(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	panic("top tracks exploded")
 }
 
-func (panickingArtistContentProvider) GetArtistAlbums(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+func (panickingArtistContentProvider) GetArtistAlbums(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 	panic("albums exploded")
 }
 
 func TestHandleArtistContent_PanickingProviderReturns500(t *testing.T) {
-	artistProviders := map[domain.ProviderName]ports.ArtistContentProvider{
+	artistProviders := map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer: panickingArtistContentProvider{},
 	}
 	router := buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, nil, artistProviders)
@@ -305,7 +305,7 @@ func TestHandleArtistContent_PanickingProviderReturns500(t *testing.T) {
 
 func TestHandleArtistContent_EachPanickingPartIsLoggedUnderItsOwnEvent(t *testing.T) {
 	ring := captureLogs(t)
-	artistProviders := map[domain.ProviderName]ports.ArtistContentProvider{
+	artistProviders := map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer: panickingArtistContentProvider{},
 	}
 	router := buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, nil, artistProviders)
@@ -322,8 +322,8 @@ func TestHandleArtistContent_EachPanickingPartIsLoggedUnderItsOwnEvent(t *testin
 func TestArtistContentEndpoints_AskTheProvidersTheSearchCardKnows(t *testing.T) {
 	var mu sync.Mutex
 	asked := map[string]bool{}
-	recording := func(pn domain.ProviderName) *memory.ArtistContentProvider {
-		record := func(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+	recording := func(pn domain.Provider) *memory.ArtistContentProvider {
+		record := func(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 			mu.Lock()
 			asked[pn.String()+":"+id] = true
 			mu.Unlock()
@@ -331,7 +331,7 @@ func TestArtistContentEndpoints_AskTheProvidersTheSearchCardKnows(t *testing.T) 
 		}
 		return &memory.ArtistContentProvider{GetAlbumsFn: record, GetTopTracksFn: record}
 	}
-	svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer:  recording(domain.ProviderDeezer),
 		domain.ProviderSpotify: recording(domain.ProviderSpotify),
 	})
@@ -351,7 +351,7 @@ func TestArtistContentEndpoints_AskTheProvidersTheSearchCardKnows(t *testing.T) 
 }
 
 func TestArtistContentEndpoints_IgnoreTheArtistName(t *testing.T) {
-	svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer: &memory.ArtistContentProvider{Albums: seedTracks(1), TopTracks: seedTracks(1)},
 	})
 	router := chi.NewRouter()
@@ -368,11 +368,11 @@ func TestArtistContentEndpoints_IgnoreTheArtistName(t *testing.T) {
 func TestAlbumTracks_ServesLongAlbumsWholeAndPassesTheCardIDs(t *testing.T) {
 	var gotSpotifyID string
 	deezer := &memory.AlbumContentProvider{Results: seedTracks(120)}
-	spotify := &memory.AlbumContentProvider{GetAlbumTracksFn: func(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+	spotify := &memory.AlbumContentProvider{GetAlbumTracksFn: func(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 		gotSpotifyID = id
 		return nil, nil
 	}}
-	svc := searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{
+	svc := searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{
 		domain.ProviderDeezer:  deezer,
 		domain.ProviderSpotify: spotify,
 	})
@@ -412,7 +412,7 @@ func TestHandleArtistAlbums_LimitDefaultsAndCap(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+			svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 				domain.ProviderDeezer: &memory.ArtistContentProvider{Albums: numberedAlbums(120)},
 			})
 			router := chi.NewRouter()

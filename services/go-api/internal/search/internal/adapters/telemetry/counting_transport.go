@@ -10,19 +10,19 @@ import (
 )
 
 const (
-	providerDeezer      = "deezer"
-	providerSpotify     = "spotify"
-	providerSoundCloud  = "soundcloud"
-	providerAppleMusic  = "applemusic"
-	providerITunes      = "itunes"
+	providerDeezer      = string(domain.ProviderDeezer)
+	providerSpotify     = string(domain.ProviderSpotify)
+	providerSoundCloud  = string(domain.ProviderSoundCloud)
+	providerAppleMusic  = string(domain.ProviderAppleMusic)
+	providerITunes      = string(domain.ProviderITunes)
 	providerAmazonMusic = "amazonmusic"
-	providerYouTube     = "youtube"
-	providerMusicBrainz = "musicbrainz"
+	providerYouTube     = string(domain.ProviderYouTube)
+	providerMusicBrainz = string(domain.ProviderMusicBrainz)
 	providerLastFM      = "lastfm"
-	providerDiscogs     = "discogs"
-	providerGenius      = "genius"
-	providerTheAudioDB  = "theaudiodb"
-	providerFanart      = "fanart"
+	providerDiscogs     = string(domain.ProviderDiscogs)
+	providerGenius      = string(domain.ProviderGenius)
+	providerTheAudioDB  = string(domain.ProviderTheAudioDB)
+	providerFanart      = string(domain.ProviderFanart)
 	providerSheets      = "sheets"
 	providerOther       = "other"
 )

@@ -157,7 +157,7 @@ func nonEmpty(s string) *string {
 
 func (h *DiscoveryHandler) handleArtistUnreleased(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
-		func(ctx context.Context, pn domain.ProviderName, provider, externalID string) {
+		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			name, ok := textParam(w, r, "name")
 			if !ok {
 				return

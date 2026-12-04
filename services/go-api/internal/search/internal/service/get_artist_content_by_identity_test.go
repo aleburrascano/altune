@@ -15,18 +15,18 @@ import (
 func TestFanOutByIdentity_SlowProviderIsCutOffAtTheTenSecondDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fast := &memory.ArtistContentProvider{
-			GetAlbumsFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
+			GetAlbumsFn: func(_ context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
 				return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", memory.WithReleaseDate("2026-04-01"))}, nil
 			},
 		}
 		slow := &memory.ArtistContentProvider{
-			GetAlbumsFn: func(ctx context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
+			GetAlbumsFn: func(ctx context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
 				<-ctx.Done()
 				return nil, ctx.Err()
 			},
 		}
-		store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.ProviderKey]string{"deezer": "d1", "itunes": "i1"}}
-		svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+		store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1", "itunes": "i1"}}
+		svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 			domain.ProviderDeezer: fast,
 			domain.ProviderITunes: slow,
 		}, searchtest.ArtistIdentities(store))

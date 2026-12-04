@@ -36,7 +36,7 @@ const soundCloudSearchTimeout = 5 * time.Second
 
 func (a *SoundCloudAdapter) SearchTimeout() time.Duration { return soundCloudSearchTimeout }
 
-func (a *SoundCloudAdapter) Name() domain.ProviderName { return domain.ProviderSoundCloud }
+func (a *SoundCloudAdapter) Name() domain.Provider { return domain.ProviderSoundCloud }
 
 func (a *SoundCloudAdapter) SupportedKinds() map[domain.ResultKind]bool {
 	return map[domain.ResultKind]bool{

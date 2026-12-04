@@ -56,7 +56,7 @@ func TestUnreleasedStore_DueReturnsTheRecordedKnownIDs(t *testing.T) {
 		t.Fatalf("park existing artists: %v", err)
 	}
 	key := newUnreleasedArtist(t.Context(), t, pool, store)
-	want := map[domain.ProviderName]string{domain.ProviderDeezer: "d1", domain.ProviderMusicBrainz: "mb1"}
+	want := map[domain.Provider]string{domain.ProviderDeezer: "d1", domain.ProviderMusicBrainz: "mb1"}
 	if err := store.Record(ctx, key, "Known IDs", want); err != nil {
 		t.Fatalf("Record: %v", err)
 	}

@@ -10,11 +10,11 @@ var errCircuitOpen = errors.New("provider circuit open")
 
 type BreakerCall struct {
 	cb       *CircuitBreaker
-	provider domain.ProviderName
+	provider domain.Provider
 	adm      Admission
 }
 
-func AdmitProviderCall(ctx context.Context, cb *CircuitBreaker, provider domain.ProviderName) (BreakerCall, bool) {
+func AdmitProviderCall(ctx context.Context, cb *CircuitBreaker, provider domain.Provider) (BreakerCall, bool) {
 	adm, ok := cb.AllowRequest(ctx, provider)
 	if !ok {
 		return BreakerCall{}, false
@@ -47,7 +47,7 @@ func (c BreakerCall) failPanicked(ctx context.Context, settled *bool) {
 func GuardedFetch[T any](
 	callerCtx context.Context,
 	cb *CircuitBreaker,
-	provider domain.ProviderName,
+	provider domain.Provider,
 	call func() (T, error),
 ) (T, error) {
 	c, ok := AdmitProviderCall(callerCtx, cb, provider)
@@ -125,7 +125,7 @@ func isProviderHealthFailure(err error) bool {
 	return errors.As(err, &transport)
 }
 
-func circuitOpenContentResponse(providerName domain.ProviderName) *ContentFetchResponse {
+func circuitOpenContentResponse(providerName domain.Provider) *ContentFetchResponse {
 	return &ContentFetchResponse{
 		ProviderName: providerName,
 		Status:       domain.ProviderStatusCircuitOpen,

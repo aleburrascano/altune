@@ -45,7 +45,7 @@ type DetailEnrichers struct {
 
 type UnreleasedReader interface {
 	Search(ctx context.Context, query string) ([]ports.UnreleasedHit, error)
-	Lookup(ctx context.Context, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) (service.Lookup, error)
+	Lookup(ctx context.Context, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) (service.Lookup, error)
 	Warm(ctx context.Context, artists []service.ArtistToRefresh)
 }
 
@@ -55,7 +55,7 @@ func (NoUnreleased) Search(context.Context, string) ([]ports.UnreleasedHit, erro
 	return []ports.UnreleasedHit{}, nil
 }
 
-func (NoUnreleased) Lookup(context.Context, domain.ProviderName, string, string, map[domain.ProviderName]string) (service.Lookup, error) {
+func (NoUnreleased) Lookup(context.Context, domain.Provider, string, string, map[domain.Provider]string) (service.Lookup, error) {
 	return service.Lookup{}, nil
 }
 

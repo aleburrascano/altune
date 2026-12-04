@@ -31,12 +31,12 @@ func (r *CoverArtArchiveResolver) Resolve(ctx context.Context, kind domain.Resul
 
 	req, err := outbound.NewHeadRequest(ctx, u, outbound.WithHeader("Accept", "image/*"))
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderKeyCoverArtArchive, err)
+		return providers.ArtworkFailure(domain.ProviderCoverArtArchive, err)
 	}
 
 	resp, err := outbound.Send(r.client, req)
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderKeyCoverArtArchive, err)
+		return providers.ArtworkFailure(domain.ProviderCoverArtArchive, err)
 	}
 	_ = resp.Body.Close()
 
@@ -51,11 +51,11 @@ func (r *CoverArtArchiveResolver) Resolve(ctx context.Context, kind domain.Resul
 		return u, nil
 	}
 
-	return providers.ArtworkFailure(domain.ProviderKeyCoverArtArchive, outbound.StatusError{Status: resp.StatusCode})
+	return providers.ArtworkFailure(domain.ProviderCoverArtArchive, outbound.StatusError{Status: resp.StatusCode})
 }
 
-func (*CoverArtArchiveResolver) ArtworkSource() domain.ProviderKey {
-	return domain.ProviderKeyCoverArtArchive
+func (*CoverArtArchiveResolver) ArtworkSource() domain.Provider {
+	return domain.ProviderCoverArtArchive
 }
 
 type CoverArtArchiveIdentityResolver struct {

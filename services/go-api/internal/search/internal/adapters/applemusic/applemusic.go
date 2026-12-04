@@ -44,7 +44,7 @@ func NewAppleMusicAdapter(client *http.Client, now clock.Func) *AppleMusicAdapte
 	}
 }
 
-func (a *AppleMusicAdapter) Name() domain.ProviderName { return domain.ProviderAppleMusic }
+func (a *AppleMusicAdapter) Name() domain.Provider { return domain.ProviderAppleMusic }
 
 func (a *AppleMusicAdapter) SupportedKinds() map[domain.ResultKind]bool {
 	return providers.AllSearchKinds()
@@ -100,7 +100,7 @@ func (a *AppleMusicAdapter) doSearch(ctx context.Context, token, query, types st
 	return results, status, nil
 }
 
-func (a *AppleMusicAdapter) GetAlbumTracks(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *AppleMusicAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	songs, err := providers.WithAuthRetry(ctx, a.resolver.CachedResolver,
 		func(ctx context.Context, token string) ([]appleMusicSong, int, error) {
 			return a.fetchAlbumTracks(ctx, token, externalID)
@@ -282,4 +282,4 @@ func mapAppleMusicArtist(ar appleMusicArtist) domain.SearchResult {
 		extras)
 }
 
-func (*AppleMusicAdapter) ArtworkSource() domain.ProviderKey { return domain.ProviderKeyAppleMusic }
+func (*AppleMusicAdapter) ArtworkSource() domain.Provider { return domain.ProviderAppleMusic }

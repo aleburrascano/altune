@@ -67,7 +67,7 @@ type ArtistCatalogTitles struct {
 
 var _ ports.ArtistCatalogTitles = (*ArtistCatalogTitles)(nil)
 
-func (c *ArtistCatalogTitles) CatalogTitles(context.Context, domain.ProviderName, string, map[domain.ProviderName]string) ([]string, error) {
+func (c *ArtistCatalogTitles) CatalogTitles(context.Context, domain.Provider, string, map[domain.Provider]string) ([]string, error) {
 	return c.Titles, c.Err
 }
 
@@ -114,7 +114,7 @@ type UnreleasedStore struct {
 
 var _ ports.UnreleasedStore = (*UnreleasedStore)(nil)
 
-func (u *UnreleasedStore) Record(_ context.Context, key ports.UnreleasedArtistKey, _ string, _ map[domain.ProviderName]string) error {
+func (u *UnreleasedStore) Record(_ context.Context, key ports.UnreleasedArtistKey, _ string, _ map[domain.Provider]string) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.calls = append(u.calls, "record")

@@ -26,14 +26,14 @@ var (
 	_ ports.IdentityArtworkLookup = (*SpotifyArtworkLookup)(nil)
 )
 
-func (*SpotifyArtworkLookup) ArtworkSource() domain.ProviderKey { return domain.ProviderKeySpotify }
+func (*SpotifyArtworkLookup) ArtworkSource() domain.Provider { return domain.ProviderSpotify }
 
 func (*SpotifyArtworkLookup) Resolve(context.Context, domain.ResultKind, string, string, string) (string, error) {
 	return "", nil
 }
 
 func (a *SpotifyArtworkLookup) ResolveByIdentity(ctx context.Context, kind domain.ResultKind, id ports.ArtworkIdentity) (string, error) {
-	spotifyID := id.ExternalID(domain.ProviderKeySpotify)
+	spotifyID := id.ExternalID(domain.ProviderSpotify)
 	seg := spotifyURLSegment(kind)
 	if spotifyID == "" || seg == "" {
 		return "", nil
@@ -44,7 +44,7 @@ func (a *SpotifyArtworkLookup) ResolveByIdentity(ctx context.Context, kind domai
 		ThumbnailURL string `json:"thumbnail_url"`
 	}
 	if err := outbound.GetJSON(ctx, a.client, u, &body, outbound.WithHeader("User-Agent", spotifyOEmbedUserAgent)); err != nil {
-		return providers.ArtworkFailure(domain.ProviderKeySpotify, err)
+		return providers.ArtworkFailure(domain.ProviderSpotify, err)
 	}
 	return upgradeSpotifyImageSize(body.ThumbnailURL), nil
 }

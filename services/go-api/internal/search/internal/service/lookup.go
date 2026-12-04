@@ -25,7 +25,7 @@ type job struct {
 	err   error
 }
 
-func (s *UnreleasedService) Lookup(ctx context.Context, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) (Lookup, error) {
+func (s *UnreleasedService) Lookup(ctx context.Context, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) (Lookup, error) {
 	artistName = strings.TrimSpace(artistName)
 	if artistName == "" {
 		return Lookup{Songs: []domain.UnreleasedSong{}}, nil
@@ -36,10 +36,10 @@ func (s *UnreleasedService) Lookup(ctx context.Context, provider domain.Provider
 const warmTimeout = 5 * time.Second
 
 type ArtistToRefresh struct {
-	Provider   domain.ProviderName
+	Provider   domain.Provider
 	ExternalID string
 	Name       string
-	Known      map[domain.ProviderName]string
+	Known      map[domain.Provider]string
 }
 
 func (s *UnreleasedService) Warm(ctx context.Context, artists []ArtistToRefresh) {

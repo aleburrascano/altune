@@ -11,10 +11,10 @@ import (
 )
 
 const (
-	resultCachePrefix = "discovery:results:v4:"
+	resultCachePrefix = "discovery:results:v5:"
 	resultCacheTTL    = 45 * time.Second
 
-	heldSlatePrefix = "discovery:heldslate:v4:"
+	heldSlatePrefix = "discovery:heldslate:v5:"
 	heldSlateTTL    = 30 * time.Minute
 )
 
@@ -61,7 +61,7 @@ func (c *RedisResultCache) Set(ctx context.Context, key string, results []domain
 	}
 }
 
-const providerResultPrefix = "discovery:provider:v3:"
+const providerResultPrefix = "discovery:provider:v4:"
 
 type RedisProviderResultCache struct {
 	redisJSON
@@ -76,14 +76,14 @@ func NewRedisProviderResultCache(client *goredis.Client, signal *Signal, ttl tim
 	return &RedisProviderResultCache{redisJSON: base, ttl: ttl}, nil
 }
 
-func (c *RedisProviderResultCache) Get(ctx context.Context, provider domain.ProviderName, key string) ([]domain.SearchResult, bool) {
+func (c *RedisProviderResultCache) Get(ctx context.Context, provider domain.Provider, key string) ([]domain.SearchResult, bool) {
 	if c.disabled() {
 		return nil, false
 	}
 	return getJSON[[]domain.SearchResult](ctx, c.redisJSON, c.redisKey(provider, key))
 }
 
-func (c *RedisProviderResultCache) Set(ctx context.Context, provider domain.ProviderName, key string, results []domain.SearchResult) {
+func (c *RedisProviderResultCache) Set(ctx context.Context, provider domain.Provider, key string, results []domain.SearchResult) {
 	if c.disabled() {
 		return
 	}
@@ -93,6 +93,6 @@ func (c *RedisProviderResultCache) Set(ctx context.Context, provider domain.Prov
 	_ = c.setJSON(ctx, c.redisKey(provider, key), results, c.ttl)
 }
 
-func (c *RedisProviderResultCache) redisKey(provider domain.ProviderName, key string) string {
+func (c *RedisProviderResultCache) redisKey(provider domain.Provider, key string) string {
 	return hashKey(providerResultPrefix, provider.String()+"|"+key)
 }

@@ -19,7 +19,7 @@ const (
 	catalogAlbumTracksConcurrency = 8
 )
 
-func (s *GetArtistContentService) CatalogTitles(ctx context.Context, provider domain.ProviderName, externalID string, known map[domain.ProviderName]string) ([]string, error) {
+func (s *GetArtistContentService) CatalogTitles(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) ([]string, error) {
 	tracks, err := s.GetTopTracks(ctx, provider, externalID, known, catalogTitlesTrackLimit)
 	if err != nil {
 		return nil, err

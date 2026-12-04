@@ -86,10 +86,8 @@ func TestFeaturedArtistCredits_ReturnsDiscoverysError(t *testing.T) {
 
 func liveDiscoveryProviderNames() []string {
 	var names []string
-	for p := searchtest.ProviderUnknown + 1; p <= searchtest.ProviderSpotify; p++ {
-		if _, err := searchtest.ParseProviderName(p.String()); err == nil {
-			names = append(names, p.String())
-		}
+	for _, p := range searchtest.SearchProviders() {
+		names = append(names, p.String())
 	}
 	return names
 }

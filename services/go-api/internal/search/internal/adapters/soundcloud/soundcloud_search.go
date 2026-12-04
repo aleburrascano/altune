@@ -242,7 +242,7 @@ func (a *SoundCloudAPIAdapter) searchArtworkTracks(ctx context.Context, query st
 	return out, nil
 }
 
-func (a *SoundCloudAPIAdapter) GetRelatedTracks(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) GetRelatedTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	return scFetchList(ctx, a, func(clientID string) string {
 		return fmt.Sprintf(
 			"%s/tracks/%s/related?client_id=%s&limit=%d",

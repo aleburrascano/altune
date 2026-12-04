@@ -22,7 +22,7 @@ func (a *DeezerAdapter) Resolve(ctx context.Context, kind domain.ResultKind, tit
 	u := fmt.Sprintf(deezerAPIBaseURL+"/search/%s?q=%s&limit=1", endpoint, url.QueryEscape(query))
 	var body deezerSearchResponse
 	if err := a.getJSON(ctx, u, &body); err != nil {
-		return providers.ArtworkFailure(domain.ProviderKeyDeezer, err)
+		return providers.ArtworkFailure(domain.ProviderDeezer, err)
 	}
 	for _, item := range body.Data {
 		var img string
@@ -51,4 +51,4 @@ func isDeezerPlaceholder(u string) bool {
 	return strings.Contains(u, "/images/artist//") || strings.Contains(u, "d41d8cd98f00b204e9800998ecf8427e")
 }
 
-func (*DeezerAdapter) ArtworkSource() domain.ProviderKey { return domain.ProviderKeyDeezer }
+func (*DeezerAdapter) ArtworkSource() domain.Provider { return domain.ProviderDeezer }

@@ -49,11 +49,11 @@ type UnreleasedService struct {
 
 type NoUnreleasedCache struct{}
 
-func (NoUnreleasedCache) Get(context.Context, domain.ProviderName, string, string) ([]domain.UnreleasedSong, bool) {
+func (NoUnreleasedCache) Get(context.Context, domain.Provider, string, string) ([]domain.UnreleasedSong, bool) {
 	return nil, false
 }
 
-func (NoUnreleasedCache) Set(context.Context, domain.ProviderName, string, string, []domain.UnreleasedSong, time.Duration) error {
+func (NoUnreleasedCache) Set(context.Context, domain.Provider, string, string, []domain.UnreleasedSong, time.Duration) error {
 	return nil
 }
 
@@ -83,13 +83,13 @@ type Wiring struct {
 
 func NewUnreleasedService(genius ports.GeniusSongCatalog, catalog ports.ArtistCatalogTitles, cfg UnreleasedConfig, w Wiring) (*UnreleasedService, error) {
 	for name, missing := range map[string]bool{
-		"genius":   genius == nil,
-		"catalog":  catalog == nil,
-		"trackers": w.Trackers == nil,
-		"storage":  w.Storage == nil,
-		"backend":  w.Backend == nil,
-		"jobs":     w.Jobs == nil,
-		"now":      w.Now == nil,
+		domain.ProviderGenius.String(): genius == nil,
+		"catalog":                      catalog == nil,
+		"trackers":                     w.Trackers == nil,
+		"storage":                      w.Storage == nil,
+		"backend":                      w.Backend == nil,
+		"jobs":                         w.Jobs == nil,
+		"now":                          w.Now == nil,
 	} {
 		if missing {
 			return nil, fmt.Errorf("%w: %s is nil", domain.ErrUnreleasedCollaboratorRequired, name)
@@ -113,7 +113,7 @@ func NewUnreleasedService(genius ports.GeniusSongCatalog, catalog ports.ArtistCa
 	}, nil
 }
 
-func (s *UnreleasedService) Rebuild(ctx context.Context, key ports.UnreleasedArtistKey, artistName string, known map[domain.ProviderName]string) ([]domain.UnreleasedSong, error) {
+func (s *UnreleasedService) Rebuild(ctx context.Context, key ports.UnreleasedArtistKey, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, error) {
 	startedAt := s.now()
 	songs, complete, err := s.build(ctx, key.Provider, key.ExternalID, strings.TrimSpace(artistName), known)
 	if err != nil {
@@ -123,7 +123,7 @@ func (s *UnreleasedService) Rebuild(ctx context.Context, key ports.UnreleasedArt
 	return songs, nil
 }
 
-func (s *UnreleasedService) List(ctx context.Context, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) ([]domain.UnreleasedSong, error) {
+func (s *UnreleasedService) List(ctx context.Context, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, error) {
 	artistName = strings.TrimSpace(artistName)
 	if artistName == "" {
 		return []domain.UnreleasedSong{}, nil
@@ -138,7 +138,7 @@ func (s *UnreleasedService) cacheTTL(songs []domain.UnreleasedSong) time.Duratio
 	return s.cfg.TTL
 }
 
-func (s *UnreleasedService) build(ctx context.Context, provider domain.ProviderName, externalID, artistName string, known map[domain.ProviderName]string) ([]domain.UnreleasedSong, bool, error) {
+func (s *UnreleasedService) build(ctx context.Context, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, bool, error) {
 	titles, err := s.catalog.CatalogTitles(ctx, provider, externalID, known)
 	catalogComplete := !errors.Is(err, domain.ErrPartialCatalog)
 	if err != nil && catalogComplete {

@@ -101,43 +101,6 @@ func StampResolutionTier(tier EntityResolutionTier) ResolutionTierStamp {
 	return ResolutionTierStamp{Tier: tier, Stamped: true}
 }
 
-type ProviderName int
-
-const (
-	ProviderUnknown ProviderName = iota
-	ProviderDeezer
-	ProviderMusicBrainz
-	ProviderSoundCloud
-	_
-	ProviderITunes
-	ProviderTheAudioDB
-	ProviderDiscogs
-	ProviderYouTube
-	_
-	ProviderAppleMusic
-	ProviderSpotify
-)
-
-const CanonicalContentProvider = ProviderDeezer
-
-func IsCanonicalContentProvider(p ProviderName) bool {
-	return p == CanonicalContentProvider
-}
-
-func (p ProviderName) String() string {
-	if p <= ProviderUnknown || int(p) >= len(providerKeys) || providerKeys[p] == "" {
-		return string(providerKeys[ProviderUnknown])
-	}
-	return string(providerKeys[p])
-}
-
-func ParseProviderName(s string) (ProviderName, error) {
-	if p, ok := providerNamesByKey[ProviderKey(s)]; ok {
-		return p, nil
-	}
-	return 0, fmt.Errorf("unknown provider: %s", s)
-}
-
 type ProviderStatus int
 
 const (

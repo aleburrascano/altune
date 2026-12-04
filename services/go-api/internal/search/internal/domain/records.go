@@ -15,7 +15,7 @@ type SearchHistoryEntry struct {
 }
 
 type ProviderSearchResponse struct {
-	Provider    ProviderName
+	Provider    Provider
 	Results     []SearchResult
 	Status      ProviderStatus
 	LatencyMs   int64

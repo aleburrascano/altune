@@ -365,7 +365,7 @@ func TestTheAudioDBAdapter_Resolve_CancelledMidRequestIsUnavailable(t *testing.T
 
 func TestArtworkSourceTags(t *testing.T) {
 	tests := []struct {
-		got  domain.ProviderKey
+		got  domain.Provider
 		want string
 	}{
 		{(&theaudiodb.Adapter{}).ArtworkSource(), "theaudiodb"},

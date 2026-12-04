@@ -11,12 +11,12 @@ import (
 )
 
 type AlbumFallback interface {
-	tracks(ctx context.Context, deezer ports.AlbumContentProvider, requested domain.ProviderName, albumTitle, albumArtist string, limit int) *ContentFetchResponse
+	tracks(ctx context.Context, deezer ports.AlbumContentProvider, requested domain.Provider, albumTitle, albumArtist string, limit int) *ContentFetchResponse
 }
 
 type NoAlbumFallback struct{}
 
-func (NoAlbumFallback) tracks(context.Context, ports.AlbumContentProvider, domain.ProviderName, string, string, int) *ContentFetchResponse {
+func (NoAlbumFallback) tracks(context.Context, ports.AlbumContentProvider, domain.Provider, string, string, int) *ContentFetchResponse {
 	return nil
 }
 
@@ -42,7 +42,7 @@ func albumSearchQuery(albumTitle, albumArtist string) string {
 	return albumArtist + " " + albumTitle
 }
 
-func (f *SearchAlbumFallback) tracks(ctx context.Context, deezer ports.AlbumContentProvider, requested domain.ProviderName, albumTitle, albumArtist string, limit int) *ContentFetchResponse {
+func (f *SearchAlbumFallback) tracks(ctx context.Context, deezer ports.AlbumContentProvider, requested domain.Provider, albumTitle, albumArtist string, limit int) *ContentFetchResponse {
 	query := albumSearchQuery(albumTitle, albumArtist)
 	candidates, err := GuardedFetch(ctx, f.breaker, f.searcher.Name(), func() ([]domain.SearchResult, error) {
 		return f.searcher.Search(ctx, query, map[domain.ResultKind]bool{domain.ResultKindAlbum: true})

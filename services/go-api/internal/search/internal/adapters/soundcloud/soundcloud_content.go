@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-func (a *SoundCloudAPIAdapter) GetArtistTopTracks(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) GetArtistTopTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	userID, err := a.resolveUserID(ctx, externalID)
 	if err != nil || userID == "" {
 		return nil, err
@@ -26,7 +26,7 @@ func (a *SoundCloudAPIAdapter) GetArtistTopTracks(ctx context.Context, _ domain.
 	}, mapSoundCloudAPITrack)
 }
 
-func (a *SoundCloudAPIAdapter) GetAlbumTracks(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	tracks, err := a.fetchPlaylistTracks(ctx, externalID)
 	if err == nil && len(tracks) > 0 {
 		return tracks, nil
@@ -83,7 +83,7 @@ func (a *SoundCloudAPIAdapter) fetchSingleAsTracklist(ctx context.Context, track
 	return out, err
 }
 
-func (a *SoundCloudAPIAdapter) GetArtistAlbums(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *SoundCloudAPIAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	userID, err := a.resolveUserID(ctx, externalID)
 	if err != nil || userID == "" {
 		return nil, err

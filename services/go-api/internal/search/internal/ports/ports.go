@@ -15,20 +15,20 @@ func IsUnverifiedArtworkMiss(url string, err error) bool {
 
 type ArtworkLookup interface {
 	Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle string, mbid string) (string, error)
-	ArtworkSource() domain.ProviderKey
+	ArtworkSource() domain.Provider
 }
 
 type TaggingArtworkLookup interface {
-	ResolveTagged(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (url string, source domain.ProviderKey, err error)
-	ResolveWithIdentityTagged(ctx context.Context, kind domain.ResultKind, title, subtitle string, id ArtworkIdentity) (url string, source domain.ProviderKey, err error)
+	ResolveTagged(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (url string, source domain.Provider, err error)
+	ResolveWithIdentityTagged(ctx context.Context, kind domain.ResultKind, title, subtitle string, id ArtworkIdentity) (url string, source domain.Provider, err error)
 }
 
 type ArtworkIdentity struct {
 	MBID        string
-	ExternalIDs map[domain.ProviderKey]string
+	ExternalIDs map[domain.Provider]string
 }
 
-func (id ArtworkIdentity) ExternalID(key domain.ProviderKey) string {
+func (id ArtworkIdentity) ExternalID(key domain.Provider) string {
 	return id.ExternalIDs[key]
 }
 
@@ -38,7 +38,7 @@ func (id ArtworkIdentity) HasLinks() bool {
 
 type IdentityArtworkLookup interface {
 	ResolveByIdentity(ctx context.Context, kind domain.ResultKind, id ArtworkIdentity) (string, error)
-	ArtworkSource() domain.ProviderKey
+	ArtworkSource() domain.Provider
 }
 
 type ArtworkConfidence int
@@ -50,8 +50,8 @@ const (
 )
 
 type ArtworkCache interface {
-	Get(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (url string, source domain.ProviderKey, found bool, err error)
-	Set(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid, url string, source domain.ProviderKey, confidence ArtworkConfidence) error
+	Get(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (url string, source domain.Provider, found bool, err error)
+	Set(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid, url string, source domain.Provider, confidence ArtworkConfidence) error
 }
 
 type ArtistIdentityResolver interface {
@@ -263,19 +263,19 @@ type MBIDIndex interface {
 }
 
 type IdentityStore interface {
-	LookupByProviderID(ctx context.Context, kind domain.ResultKind, provider domain.ProviderKey, externalID string) (mbid string, xref map[domain.ProviderKey]string, ok bool)
+	LookupByProviderID(ctx context.Context, kind domain.ResultKind, provider domain.Provider, externalID string) (mbid string, xref map[domain.Provider]string, ok bool)
 	BatchIdentityLookup
 }
 
 type IdentityRef struct {
 	Kind       domain.ResultKind
-	Provider   domain.ProviderKey
+	Provider   domain.Provider
 	ExternalID string
 }
 
 type IdentityHit struct {
 	MBID string
-	Xref map[domain.ProviderKey]string
+	Xref map[domain.Provider]string
 }
 
 type BatchIdentityLookup interface {
@@ -305,18 +305,18 @@ type OwnedTrackLister interface {
 }
 
 type SearchProvider interface {
-	Name() domain.ProviderName
+	Name() domain.Provider
 	Search(ctx context.Context, query string, kinds map[domain.ResultKind]bool) ([]domain.SearchResult, error)
 	SupportedKinds() map[domain.ResultKind]bool
 }
 
 type AlbumContentProvider interface {
-	GetAlbumTracks(ctx context.Context, provider domain.ProviderName, externalID string) ([]domain.SearchResult, error)
+	GetAlbumTracks(ctx context.Context, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
 }
 
 type ArtistContentProvider interface {
-	GetArtistTopTracks(ctx context.Context, provider domain.ProviderName, externalID string) ([]domain.SearchResult, error)
-	GetArtistAlbums(ctx context.Context, provider domain.ProviderName, externalID string) ([]domain.SearchResult, error)
+	GetArtistTopTracks(ctx context.Context, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
+	GetArtistAlbums(ctx context.Context, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
 }
 
 type MusicBrainzDiscographyAnchor interface {
@@ -324,7 +324,7 @@ type MusicBrainzDiscographyAnchor interface {
 }
 
 type RelatedTracksProvider interface {
-	GetRelatedTracks(ctx context.Context, provider domain.ProviderName, externalID string) ([]domain.SearchResult, error)
+	GetRelatedTracks(ctx context.Context, provider domain.Provider, externalID string) ([]domain.SearchResult, error)
 }
 
 type ResultCache interface {
@@ -333,8 +333,8 @@ type ResultCache interface {
 }
 
 type ProviderResultCache interface {
-	Get(ctx context.Context, provider domain.ProviderName, key string) ([]domain.SearchResult, bool)
-	Set(ctx context.Context, provider domain.ProviderName, key string, results []domain.SearchResult)
+	Get(ctx context.Context, provider domain.Provider, key string) ([]domain.SearchResult, bool)
+	Set(ctx context.Context, provider domain.Provider, key string, results []domain.SearchResult)
 }
 
 type HeldResultsCache interface {
@@ -349,23 +349,23 @@ type GeniusSongCatalog interface {
 }
 
 type ArtistCatalogTitles interface {
-	CatalogTitles(ctx context.Context, provider domain.ProviderName, externalID string, known map[domain.ProviderName]string) ([]string, error)
+	CatalogTitles(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) ([]string, error)
 }
 
 type UnreleasedCache interface {
-	Get(ctx context.Context, provider domain.ProviderName, externalID, nameKey string) ([]domain.UnreleasedSong, bool)
-	Set(ctx context.Context, provider domain.ProviderName, externalID, nameKey string, songs []domain.UnreleasedSong, ttl time.Duration) error
+	Get(ctx context.Context, provider domain.Provider, externalID, nameKey string) ([]domain.UnreleasedSong, bool)
+	Set(ctx context.Context, provider domain.Provider, externalID, nameKey string, songs []domain.UnreleasedSong, ttl time.Duration) error
 }
 
 type UnreleasedArtistKey struct {
-	Provider   domain.ProviderName
+	Provider   domain.Provider
 	ExternalID string
 }
 
 type UnreleasedDueArtist struct {
 	Key      UnreleasedArtistKey
 	Name     string
-	KnownIDs map[domain.ProviderName]string
+	KnownIDs map[domain.Provider]string
 }
 
 type UnreleasedHit struct {
@@ -375,7 +375,7 @@ type UnreleasedHit struct {
 }
 
 type UnreleasedStore interface {
-	Record(ctx context.Context, key UnreleasedArtistKey, name string, knownIDs map[domain.ProviderName]string) error
+	Record(ctx context.Context, key UnreleasedArtistKey, name string, knownIDs map[domain.Provider]string) error
 	Read(ctx context.Context, key UnreleasedArtistKey) (songs []domain.UnreleasedSong, complete, built bool, buildVersion int, err error)
 	Write(ctx context.Context, key UnreleasedArtistKey, songs []domain.UnreleasedSong, complete bool, startedAt time.Time, buildVersion int) error
 	Due(ctx context.Context, now time.Time, limit int) ([]UnreleasedDueArtist, error)
@@ -408,6 +408,6 @@ type SpellingHintsStore interface {
 }
 
 type ChartProvider interface {
-	Name() domain.ProviderName
+	Name() domain.Provider
 	FetchCharts(ctx context.Context, limit int) ([]domain.SpellingHintsEntry, error)
 }

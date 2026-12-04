@@ -399,19 +399,19 @@ func newHandler(services handler.DiscoveryServices, unreleasedLookup handler.Unr
 type rowName string
 
 const (
-	rowDeezer          rowName = "deezer"
-	rowAppleMusic      rowName = "applemusic"
-	rowMusicBrainz     rowName = "musicbrainz"
-	rowSoundCloud      rowName = "soundcloud"
-	rowYouTube         rowName = "youtube"
-	rowSpotify         rowName = "spotify"
-	rowITunes          rowName = "itunes"
-	rowCoverArtArchive rowName = "coverartarchive"
-	rowDiscogs         rowName = "discogs"
-	rowFanartTV        rowName = "fanarttv"
-	rowGenius          rowName = "genius"
-	rowTheAudioDB      rowName = "theaudiodb"
-	rowTrackers        rowName = "trackers"
+	rowDeezer          = rowName(domain.ProviderDeezer)
+	rowAppleMusic      = rowName(domain.ProviderAppleMusic)
+	rowMusicBrainz     = rowName(domain.ProviderMusicBrainz)
+	rowSoundCloud      = rowName(domain.ProviderSoundCloud)
+	rowYouTube         = rowName(domain.ProviderYouTube)
+	rowSpotify         = rowName(domain.ProviderSpotify)
+	rowITunes          = rowName(domain.ProviderITunes)
+	rowCoverArtArchive = rowName(domain.ProviderCoverArtArchive)
+	rowDiscogs         = rowName(domain.ProviderDiscogs)
+	rowFanartTV        = rowName("fanarttv")
+	rowGenius          = rowName(domain.ProviderGenius)
+	rowTheAudioDB      = rowName(domain.ProviderTheAudioDB)
+	rowTrackers        = rowName("trackers")
 )
 
 type job string
@@ -448,7 +448,7 @@ type similarCatalog interface {
 
 type provider struct {
 	name            rowName
-	id              domain.ProviderName
+	id              domain.Provider
 	offReason       string
 	search          ports.SearchProvider
 	searchTimeout   time.Duration
@@ -571,8 +571,8 @@ func (t *providerTable) searchProviders() []ports.SearchProvider {
 	return searchers
 }
 
-func (t *providerTable) searchTimeouts() map[domain.ProviderName]time.Duration {
-	timeouts := map[domain.ProviderName]time.Duration{}
+func (t *providerTable) searchTimeouts() map[domain.Provider]time.Duration {
+	timeouts := map[domain.Provider]time.Duration{}
 	for _, p := range t.providers {
 		if p.search != nil && p.searchTimeout > 0 {
 			timeouts[p.search.Name()] = p.searchTimeout
@@ -581,8 +581,8 @@ func (t *providerTable) searchTimeouts() map[domain.ProviderName]time.Duration {
 	return timeouts
 }
 
-func (t *providerTable) artistProviders() map[domain.ProviderName]ports.ArtistContentProvider {
-	artists := map[domain.ProviderName]ports.ArtistContentProvider{}
+func (t *providerTable) artistProviders() map[domain.Provider]ports.ArtistContentProvider {
+	artists := map[domain.Provider]ports.ArtistContentProvider{}
 	for _, p := range t.providers {
 		if p.artist != nil {
 			artists[p.id] = p.artist
@@ -591,8 +591,8 @@ func (t *providerTable) artistProviders() map[domain.ProviderName]ports.ArtistCo
 	return artists
 }
 
-func (t *providerTable) albumProviders() map[domain.ProviderName]ports.AlbumContentProvider {
-	albums := map[domain.ProviderName]ports.AlbumContentProvider{}
+func (t *providerTable) albumProviders() map[domain.Provider]ports.AlbumContentProvider {
+	albums := map[domain.Provider]ports.AlbumContentProvider{}
 	for _, p := range t.providers {
 		if p.album != nil {
 			albums[p.id] = p.album

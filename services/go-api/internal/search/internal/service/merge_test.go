@@ -510,7 +510,7 @@ func mergedExplicit(t *testing.T, groups [][]domain.SearchResult) *bool {
 	return entities[0].Result.Explicit
 }
 
-func entityWithSource(t *testing.T, entities []service.Entity, provider domain.ProviderName, id string) service.Entity {
+func entityWithSource(t *testing.T, entities []service.Entity, provider domain.Provider, id string) service.Entity {
 	t.Helper()
 	for _, e := range entities {
 		for _, s := range e.Result.Sources {
@@ -682,7 +682,7 @@ func TestMerge_AnotherProviderJoinsTheMostPopularSameNameArtistWhicheverComesFir
 	}
 }
 
-func explicitProbeTrack(provider domain.ProviderName, id string, explicit *bool) domain.SearchResult {
+func explicitProbeTrack(provider domain.Provider, id string, explicit *bool) domain.SearchResult {
 	return memory.NewResult(domain.ResultKindTrack, "Been Waiting!",
 		memory.WithSubtitle("Autumn!"),
 		memory.WithSource(provider, id, "https://x/Been Waiting!"),

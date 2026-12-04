@@ -20,7 +20,7 @@ const (
 	probeLeaseFor          = 30 * time.Second
 )
 
-func tripProvider(ctx context.Context, cb *service.CircuitBreaker, provider domain.ProviderName) {
+func tripProvider(ctx context.Context, cb *service.CircuitBreaker, provider domain.Provider) {
 	for range guardBreakerTripsAfter {
 		cb.RecordFailure(ctx, provider, service.Admission{})
 	}

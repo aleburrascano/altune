@@ -23,10 +23,10 @@ type slowTimeoutProvider struct {
 }
 
 func (p *slowTimeoutProvider) timeouts() service.SearchSettings {
-	return service.SearchSettings{ProviderTimeouts: map[domain.ProviderName]time.Duration{p.Provider: p.timeout}}
+	return service.SearchSettings{ProviderTimeouts: map[domain.Provider]time.Duration{p.Provider: p.timeout}}
 }
 
-var lateProviderTimeouts = map[domain.ProviderName]time.Duration{domain.ProviderSpotify: 5 * time.Second}
+var lateProviderTimeouts = map[domain.Provider]time.Duration{domain.ProviderSpotify: 5 * time.Second}
 
 func TestFanOut_PerProviderTimeoutOverride(t *testing.T) {
 	bg := memory.NewTracker(t)
@@ -105,7 +105,7 @@ func TestFanOut_OpenBreakerSkipsProviderEntirely(t *testing.T) {
 
 func TestFanOut_ManyProvidersDeterministicSlotOrder(t *testing.T) {
 	bg := memory.NewTracker(t)
-	names := []domain.ProviderName{
+	names := []domain.Provider{
 		domain.ProviderDeezer, domain.ProviderITunes, domain.ProviderMusicBrainz,
 		domain.ProviderSoundCloud, domain.ProviderTheAudioDB, domain.ProviderSpotify,
 		domain.ProviderAppleMusic, domain.ProviderYouTube,
@@ -137,7 +137,7 @@ func TestFanOut_ManyProvidersDeterministicSlotOrder(t *testing.T) {
 	}
 }
 
-func breakerFailures(cb *service.CircuitBreaker, provider domain.ProviderName) int {
+func breakerFailures(cb *service.CircuitBreaker, provider domain.Provider) int {
 	return cb.Snapshot(provider).Failures
 }
 
@@ -146,7 +146,7 @@ func inspect(t *testing.T, svc *service.SearchService, ctx context.Context) ([]d
 	return svc.InspectSearchWithStatuses(ctx, memory.NewQuery(t, "humble"))
 }
 
-func openBreaker(t *testing.T, cb *service.CircuitBreaker, provider domain.ProviderName) {
+func openBreaker(t *testing.T, cb *service.CircuitBreaker, provider domain.Provider) {
 	t.Helper()
 	for range breakerTripsAfter {
 		if cb.GetStatus(provider) == domain.ProviderStatusCircuitOpen {
@@ -230,7 +230,7 @@ func (p *ignoresCtxProvider) Search(ctx context.Context, _ string, _ map[domain.
 func TestFanOut_BudgetCutOffUnclassifiedErrorStillCounts(t *testing.T) {
 	bg := memory.NewTracker(t)
 	cb := service.NewCircuitBreaker(clock.Now)
-	svc := searchtest.NewSearchServiceSettings(t, bg, []ports.SearchProvider{&ignoresCtxProvider{memory.FakeProvider{Provider: domain.ProviderITunes}}}, cb, service.SearchSettings{ProviderTimeouts: map[domain.ProviderName]time.Duration{domain.ProviderITunes: 5 * time.Millisecond}})
+	svc := searchtest.NewSearchServiceSettings(t, bg, []ports.SearchProvider{&ignoresCtxProvider{memory.FakeProvider{Provider: domain.ProviderITunes}}}, cb, service.SearchSettings{ProviderTimeouts: map[domain.Provider]time.Duration{domain.ProviderITunes: 5 * time.Millisecond}})
 
 	inspect(t, svc, t.Context())
 
@@ -276,7 +276,7 @@ func TestFanOut_PartialKindsKeepResultsButAreNeverCached(t *testing.T) {
 }
 
 type lateProvider struct {
-	name      domain.ProviderName
+	name      domain.Provider
 	results   []domain.SearchResult
 	release   chan struct{}
 	started   chan struct{}
@@ -284,7 +284,7 @@ type lateProvider struct {
 	calls     atomic.Int32
 }
 
-func newLateProvider(name domain.ProviderName, results ...domain.SearchResult) *lateProvider {
+func newLateProvider(name domain.Provider, results ...domain.SearchResult) *lateProvider {
 	return &lateProvider{
 		name:      name,
 		results:   results,
@@ -294,7 +294,7 @@ func newLateProvider(name domain.ProviderName, results ...domain.SearchResult) *
 	}
 }
 
-func (p *lateProvider) Name() domain.ProviderName { return p.name }
+func (p *lateProvider) Name() domain.Provider { return p.name }
 
 func (p *lateProvider) SupportedKinds() map[domain.ResultKind]bool { return domain.AllKinds() }
 
@@ -310,7 +310,7 @@ func (p *lateProvider) Search(ctx context.Context, _ string, _ map[domain.Result
 	}
 }
 
-func statusOf(out *service.SearchOutput, provider domain.ProviderName) domain.ProviderSearchResponse {
+func statusOf(out *service.SearchOutput, provider domain.Provider) domain.ProviderSearchResponse {
 	for _, st := range out.ProviderStatuses {
 		if st.Provider == provider {
 			return st
@@ -414,7 +414,7 @@ func TestDeadline_CallerGoneBeforeTheAnswerStopsTheProviders(t *testing.T) {
 	bg.Wait()
 }
 
-func tripToHalfOpenWindow(t *testing.T, cb *service.CircuitBreaker, provider domain.ProviderName) {
+func tripToHalfOpenWindow(t *testing.T, cb *service.CircuitBreaker, provider domain.Provider) {
 	t.Helper()
 	openBreaker(t, cb, provider)
 	cb.AdvanceClock(breakerOpenFor + time.Second)

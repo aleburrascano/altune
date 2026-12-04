@@ -215,6 +215,9 @@ func (s *shapeScan) checkModule(module string) error {
 	if err := s.checkGlobals(dir); err != nil {
 		return err
 	}
+	if err := s.checkProviderHome(dir); err != nil {
+		return err
+	}
 	return s.checkSources(dir)
 }
 

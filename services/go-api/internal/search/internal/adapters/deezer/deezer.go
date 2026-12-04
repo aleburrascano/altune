@@ -22,7 +22,7 @@ func NewDeezerAdapter(client *http.Client) *DeezerAdapter {
 	return &DeezerAdapter{client: client}
 }
 
-func (a *DeezerAdapter) Name() domain.ProviderName { return domain.ProviderDeezer }
+func (a *DeezerAdapter) Name() domain.Provider { return domain.ProviderDeezer }
 
 func (a *DeezerAdapter) SupportedKinds() map[domain.ResultKind]bool {
 	return providers.AllSearchKinds()

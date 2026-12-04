@@ -33,18 +33,18 @@ func textParam(w http.ResponseWriter, r *http.Request, param string) (string, bo
 
 const maxKnownIDs = 16
 
-func knownIDsParam(r *http.Request) map[domain.ProviderName]string {
+func knownIDsParam(r *http.Request) map[domain.Provider]string {
 	raw := strings.TrimSpace(r.URL.Query().Get("ids"))
 	if raw == "" {
 		return nil
 	}
-	known := make(map[domain.ProviderName]string)
+	known := make(map[domain.Provider]string)
 	for i, entry := range strings.Split(raw, ",") {
 		if i == maxKnownIDs {
 			break
 		}
 		provider, id, found := strings.Cut(strings.TrimSpace(entry), ":")
-		pn, err := domain.ParseProviderName(provider)
+		pn, err := domain.ParseSearchProvider(provider)
 		if found && err == nil && isValidExternalID(id) {
 			known[pn] = id
 		}

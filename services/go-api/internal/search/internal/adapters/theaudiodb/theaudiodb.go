@@ -25,7 +25,7 @@ func (a *Adapter) endpoint(path string) string {
 	return "https://theaudiodb.com/api/v1/json/" + url.PathEscape(a.apiKey) + "/" + path
 }
 
-func (a *Adapter) Name() domain.ProviderName { return domain.ProviderTheAudioDB }
+func (a *Adapter) Name() domain.Provider { return domain.ProviderTheAudioDB }
 
 func (a *Adapter) SupportedKinds() map[domain.ResultKind]bool {
 	return map[domain.ResultKind]bool{
@@ -130,4 +130,4 @@ func (a *Adapter) artistThumbByMBID(ctx context.Context, mbid string) string {
 	return ""
 }
 
-func (*Adapter) ArtworkSource() domain.ProviderKey { return domain.ProviderKeyTheAudioDB }
+func (*Adapter) ArtworkSource() domain.Provider { return domain.ProviderTheAudioDB }

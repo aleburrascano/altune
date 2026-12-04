@@ -57,7 +57,7 @@ func sourcesOf(links []ProviderLink) []music.ProviderRef {
 	return out
 }
 
-func xrefOf(xref map[ProviderKey]string) map[string]string {
+func xrefOf(xref map[Provider]string) map[string]string {
 	if len(xref) == 0 {
 		return nil
 	}

@@ -22,7 +22,7 @@ type fakeAlbumSearcher struct {
 	results []domain.SearchResult
 }
 
-func (f *fakeAlbumSearcher) Name() domain.ProviderName { return domain.ProviderDeezer }
+func (f *fakeAlbumSearcher) Name() domain.Provider { return domain.ProviderDeezer }
 func (f *fakeAlbumSearcher) SupportedKinds() map[domain.ResultKind]bool {
 	return map[domain.ResultKind]bool{domain.ResultKindAlbum: true}
 }
@@ -34,7 +34,7 @@ func (f *fakeAlbumSearcher) Search(_ context.Context, _ string, _ map[domain.Res
 func TestGetAlbumTracks_fallbackSkipsWrongArtist(t *testing.T) {
 	var fetchedID string
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 			fetchedID = id
 			return []domain.SearchResult{memory.NewResult(
 				domain.ResultKindTrack,
@@ -47,7 +47,7 @@ func TestGetAlbumTracks_fallbackSkipsWrongArtist(t *testing.T) {
 		memory.AlbumSearchResult("Chase Fetti", "999"),
 		memory.AlbumSearchResult("Che", "111"),
 	}}
-	svc := searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, searchtest.AlbumFallbackSearcher(searcher))
+	svc := searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, searchtest.AlbumFallbackSearcher(searcher))
 
 	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
 	if err != nil {
@@ -63,13 +63,13 @@ func TestGetAlbumTracks_fallbackSkipsWrongArtist(t *testing.T) {
 
 func TestGetAlbumTracks_fallbackNoArtistMatchReturnsEmpty(t *testing.T) {
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(_ context.Context, _ domain.ProviderName, _ string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(_ context.Context, _ domain.Provider, _ string) ([]domain.SearchResult, error) {
 			t.Fatal("must not fetch a wrong-artist album")
 			return nil, nil
 		},
 	}
 	searcher := &fakeAlbumSearcher{results: []domain.SearchResult{memory.AlbumSearchResult("Chase Fetti", "999")}}
-	svc := searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, searchtest.AlbumFallbackSearcher(searcher))
+	svc := searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, searchtest.AlbumFallbackSearcher(searcher))
 
 	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{Provider: domain.ProviderSoundCloud, ExternalID: "sc-1", Title: "Empty Clip", Artist: "Che"})
 	if err != nil {
@@ -82,8 +82,8 @@ func TestGetAlbumTracks_fallbackNoArtistMatchReturnsEmpty(t *testing.T) {
 
 func TestGetAlbumTracksService_ExecuteRequest(t *testing.T) {
 	sampleTracks := sampleTrackResults("", "Track 1", "Track 2", "Track 3")
-	cases := contentCases(t, sampleTracks, "album-123", "album-err", func(fetch fetchContent) map[domain.ProviderName]ports.AlbumContentProvider {
-		return map[domain.ProviderName]ports.AlbumContentProvider{
+	cases := contentCases(t, sampleTracks, "album-123", "album-err", func(fetch fetchContent) map[domain.Provider]ports.AlbumContentProvider {
+		return map[domain.Provider]ports.AlbumContentProvider{
 			domain.ProviderDeezer: &memory.AlbumContentProvider{GetAlbumTracksFn: fetch},
 		}
 	})
@@ -101,9 +101,9 @@ func albumTracksFallbackRequest() service.AlbumTracksRequest {
 }
 
 func albumTracksWithFailingPrimary(t testing.TB, primaryErr error, deezer ports.AlbumContentProvider, searcher ports.SearchProvider) *service.GetAlbumTracksService {
-	return searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{
+	return searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{
 		domain.ProviderSoundCloud: &memory.AlbumContentProvider{
-			GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+			GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 				return nil, primaryErr
 			},
 		},
@@ -114,7 +114,7 @@ func albumTracksWithFailingPrimary(t testing.TB, primaryErr error, deezer ports.
 func unfetchableAlbumProvider(t *testing.T) *memory.AlbumContentProvider {
 	t.Helper()
 	return &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			t.Error("no album may be fetched once the fallback search found nothing")
 			return nil, nil
 		},
@@ -166,7 +166,7 @@ func TestGetAlbumTracks_fallbacklessAnswerCarriesPrimaryStatus(t *testing.T) {
 
 func TestGetAlbumTracks_everyEmptyFallbackCarriesPrimaryStatus(t *testing.T) {
 	emptyTracklist := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			return nil, nil
 		},
 	}
@@ -198,7 +198,7 @@ func TestGetAlbumTracks_everyEmptyFallbackCarriesPrimaryStatus(t *testing.T) {
 func TestGetAlbumTracks_servedFallbackNamesTheProviderItStoodInFor(t *testing.T) {
 	logs := memory.CaptureProductionLogs(t)
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			return []domain.SearchResult{memory.NewResult(
 				domain.ResultKindTrack,
 				"Like Lil Mexico",
@@ -228,7 +228,7 @@ func TestGetAlbumTracks_servedFallbackNamesTheProviderItStoodInFor(t *testing.T)
 
 func TestGetAlbumTracks_primaryAnswerIsNotMarkedAsAFallback(t *testing.T) {
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			return []domain.SearchResult{memory.NewResult(
 				domain.ResultKindTrack,
 				"T",
@@ -242,8 +242,8 @@ func TestGetAlbumTracks_primaryAnswerIsNotMarkedAsAFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resp.FallbackFrom != domain.ProviderUnknown {
-		t.Errorf("fallback_from = %v, want unknown (deezer answered for itself)", resp.FallbackFrom)
+	if resp.FallbackFrom != "" {
+		t.Errorf("fallback_from = %q, want none (deezer answered for itself)", resp.FallbackFrom)
 	}
 }
 
@@ -269,7 +269,7 @@ func featuredOf(track domain.SearchResult) []domain.FeaturedArtist {
 
 func deezerAlbum(t testing.TB, tracks []domain.SearchResult, opts ...searchtest.AlbumTracksPart) *service.GetAlbumTracksService {
 	deezer := &memory.AlbumContentProvider{Results: tracks}
-	return searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, opts...)
+	return searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, opts...)
 }
 
 func albumTrackItems(t *testing.T, svc *service.GetAlbumTracksService) []domain.SearchResult {
@@ -325,7 +325,7 @@ func TestGetAlbumTracks_DeezerTracksTakeTheirFeaturedArtists(t *testing.T) {
 }
 
 type albumTracksArgs struct {
-	providers map[domain.ProviderName]ports.AlbumContentProvider
+	providers map[domain.Provider]ports.AlbumContentProvider
 	featured  service.FeaturedEnrichment
 	fallback  service.AlbumFallback
 	breaker   *service.CircuitBreaker
@@ -333,7 +333,7 @@ type albumTracksArgs struct {
 
 func completeAlbumTracksArgs() albumTracksArgs {
 	return albumTracksArgs{
-		providers: map[domain.ProviderName]ports.AlbumContentProvider{},
+		providers: map[domain.Provider]ports.AlbumContentProvider{},
 		featured:  service.NoFeaturedEnrichment{},
 		fallback:  service.NoAlbumFallback{},
 		breaker:   service.NewCircuitBreaker(clock.Now),
@@ -395,7 +395,7 @@ func TestNoFeaturedEnrichment_ServesTheTracksAsTheyAreAndLeavesTheBreakerUntouch
 	before := breaker.Snapshot(domain.ProviderDeezer)
 	deezer := &memory.AlbumContentProvider{Results: []domain.SearchResult{memory.TrackResult(domain.ProviderDeezer, "1", "Singapore", ""), memory.TrackResult(domain.ProviderDeezer, "2", "Lose It", "")}}
 	svc, err := service.NewGetAlbumTracksService(
-		map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer},
+		map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: deezer},
 		service.NoFeaturedEnrichment{}, service.NoAlbumFallback{}, breaker)
 	if err != nil {
 		t.Fatalf("NewGetAlbumTracksService: %v", err)
@@ -418,15 +418,15 @@ func TestNoFeaturedEnrichment_ServesTheTracksAsTheyAreAndLeavesTheBreakerUntouch
 
 func TestNoAlbumFallback_ReturnsTheDegradedPrimaryAnswer(t *testing.T) {
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			t.Error("the Deezer album may not be fetched when no fallback is configured")
 			return nil, nil
 		},
 	}
 	svc, err := service.NewGetAlbumTracksService(
-		map[domain.ProviderName]ports.AlbumContentProvider{
+		map[domain.Provider]ports.AlbumContentProvider{
 			domain.ProviderSoundCloud: &memory.AlbumContentProvider{
-				GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+				GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 					return nil, memory.ErrUpstreamDown
 				},
 			},
@@ -449,7 +449,7 @@ func TestNoAlbumFallback_ReturnsTheDegradedPrimaryAnswer(t *testing.T) {
 
 type erroringAlbumSearcher struct{}
 
-func (erroringAlbumSearcher) Name() domain.ProviderName { return domain.ProviderDeezer }
+func (erroringAlbumSearcher) Name() domain.Provider { return domain.ProviderDeezer }
 func (erroringAlbumSearcher) SupportedKinds() map[domain.ResultKind]bool {
 	return map[domain.ResultKind]bool{domain.ResultKindAlbum: true}
 }
@@ -459,13 +459,13 @@ func (erroringAlbumSearcher) Search(context.Context, string, map[domain.ResultKi
 }
 
 func albumTracksSvc(t testing.TB, deezer ports.AlbumContentProvider, searcher ports.SearchProvider) *service.GetAlbumTracksService {
-	return searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, searchtest.AlbumFallbackSearcher(searcher))
+	return searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: deezer}, searchtest.AlbumFallbackSearcher(searcher))
 }
 
 func TestGetAlbumTracks_fallbackArtistGuardFoldsDiacritics(t *testing.T) {
 	var fetchedID string
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 			fetchedID = id
 			return []domain.SearchResult{memory.NewResult(
 				domain.ResultKindTrack,
@@ -488,7 +488,7 @@ func TestGetAlbumTracks_fallbackArtistGuardFoldsDiacritics(t *testing.T) {
 
 func TestGetAlbumTracks_fallbackArtistGuardRejectsFeatTaggedSubtitle(t *testing.T) {
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			t.Error("guard unexpectedly accepted the feat-tagged subtitle (known false negative fixed?)")
 			return nil, nil
 		},
@@ -508,7 +508,7 @@ func TestGetAlbumTracks_fallbackArtistGuardRejectsFeatTaggedSubtitle(t *testing.
 func TestGetAlbumTracks_fallbackNoArtistTakesFirstCandidate(t *testing.T) {
 	var fetchedID string
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 			fetchedID = id
 			return []domain.SearchResult{memory.NewResult(
 				domain.ResultKindTrack,
@@ -534,7 +534,7 @@ func TestGetAlbumTracks_fallbackNoArtistTakesFirstCandidate(t *testing.T) {
 
 func TestGetAlbumTracks_fallbackSearcherErrorKeepsTheRequestedProvidersFailure(t *testing.T) {
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			t.Error("no album may be fetched when the fallback search errored")
 			return nil, nil
 		},
@@ -557,7 +557,7 @@ func TestGetAlbumTracks_fallbackSearcherErrorKeepsTheRequestedProvidersFailure(t
 func TestGetAlbumTracks_fallbackSkipsCandidateWithNoTracks(t *testing.T) {
 	fetched := []string{}
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 			fetched = append(fetched, id)
 			if id == "111" {
 				return nil, nil
@@ -589,7 +589,7 @@ func TestGetAlbumTracks_fallbackSkipsCandidateWithNoTracks(t *testing.T) {
 
 func TestGetAlbumTracks_primaryEmptyWithNoTitleKeepsEmptyOK(t *testing.T) {
 	deezer := &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			return nil, nil
 		},
 	}
@@ -623,7 +623,7 @@ func TestGetAlbumTracks_PanickingFeaturedLookupIsContained(t *testing.T) {
 
 func singleTrackDeezer() *memory.AlbumContentProvider {
 	return &memory.AlbumContentProvider{
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			return []domain.SearchResult{memory.NewResult(
 				domain.ResultKindTrack,
 				"Like Lil Mexico",
@@ -689,7 +689,7 @@ func spotifyTrackFeat(title string, featured ...string) domain.SearchResult {
 
 func herLossService(t testing.TB, spotify *memory.AlbumContentProvider, lookups *atomic.Int32) *service.GetAlbumTracksService {
 	deezer := &memory.AlbumContentProvider{Results: []domain.SearchResult{memory.TrackResult(domain.ProviderDeezer, "1", "Rich Flex", ""), memory.TrackResult(domain.ProviderDeezer, "2", "Solo", "")}}
-	return searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer, domain.ProviderSpotify: spotify}, searchtest.AlbumFeatured(countingTrackFeatured{
+	return searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: deezer, domain.ProviderSpotify: spotify}, searchtest.AlbumFeatured(countingTrackFeatured{
 		fakeTrackFeatured: fakeTrackFeatured{byID: map[string][]domain.FeaturedArtist{"1": {{Name: "21 Savage", DeezerID: 7, Role: "featured"}}}},
 		calls:             lookups,
 	}))
@@ -702,7 +702,7 @@ func TestGetAlbumTracks_featuredComeFromSpotifyWhenTheCardKnowsIt(t *testing.T) 
 
 	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{
 		Provider: domain.ProviderDeezer, ExternalID: "d-her-loss",
-		Known: map[domain.ProviderName]string{domain.ProviderSpotify: "sp-her-loss"},
+		Known: map[domain.Provider]string{domain.ProviderSpotify: "sp-her-loss"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -725,7 +725,7 @@ func TestGetAlbumTracks_featuredFallBackToDeezerWhenSpotifyFails(t *testing.T) {
 
 	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{
 		Provider: domain.ProviderDeezer, ExternalID: "d-her-loss",
-		Known: map[domain.ProviderName]string{domain.ProviderSpotify: "sp-her-loss"},
+		Known: map[domain.Provider]string{domain.ProviderSpotify: "sp-her-loss"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -745,14 +745,14 @@ func TestGetAlbumTracks_deezerLooksUpOnlyTheTracksSpotifyCouldNotMatch(t *testin
 		memory.TrackResult(domain.ProviderDeezer, "1", "Rich Flex", ""), memory.TrackResult(domain.ProviderDeezer, "2", "Solo", ""), memory.TrackResult(domain.ProviderDeezer, "3", "Spin Bout U (Bonus)", ""),
 	}}
 	spotify := &memory.AlbumContentProvider{Results: []domain.SearchResult{spotifyTrackFeat("Rich Flex", "21 Savage"), spotifyTrackFeat("Solo")}}
-	svc := searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer, domain.ProviderSpotify: spotify}, searchtest.AlbumFeatured(countingTrackFeatured{
+	svc := searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: deezer, domain.ProviderSpotify: spotify}, searchtest.AlbumFeatured(countingTrackFeatured{
 		fakeTrackFeatured: fakeTrackFeatured{byID: map[string][]domain.FeaturedArtist{"3": {{Name: "21 Savage", DeezerID: 7, Role: "featured"}}}},
 		calls:             &lookups,
 	}))
 
 	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{
 		Provider: domain.ProviderDeezer, ExternalID: "d-her-loss",
-		Known: map[domain.ProviderName]string{domain.ProviderSpotify: "sp-her-loss"},
+		Known: map[domain.Provider]string{domain.ProviderSpotify: "sp-her-loss"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -772,11 +772,11 @@ func TestGetAlbumTracks_spotifyMatchesTracksAcrossVersionSuffixStyles(t *testing
 		memory.TrackResult(domain.ProviderDeezer, "1", "About A Girl (Live)", ""), memory.TrackResult(domain.ProviderDeezer, "2", "Mama (2007 Remaster)", ""),
 	}}
 	spotify := &memory.AlbumContentProvider{Results: []domain.SearchResult{spotifyTrackFeat("About A Girl - Live"), spotifyTrackFeat("Mama - 2007 Remaster")}}
-	svc := searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: deezer, domain.ProviderSpotify: spotify}, searchtest.AlbumFeatured(countingTrackFeatured{calls: &lookups}))
+	svc := searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: deezer, domain.ProviderSpotify: spotify}, searchtest.AlbumFeatured(countingTrackFeatured{calls: &lookups}))
 
 	if _, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{
 		Provider: domain.ProviderDeezer, ExternalID: "d1",
-		Known: map[domain.ProviderName]string{domain.ProviderSpotify: "sp1"},
+		Known: map[domain.Provider]string{domain.ProviderSpotify: "sp1"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -793,13 +793,13 @@ func TestGetAlbumTracks_exactTitleWinsOverTheSuffixlessMatch(t *testing.T) {
 	spotify := &memory.AlbumContentProvider{Results: []domain.SearchResult{
 		spotifyTrackFeat("Lithium"), spotifyTrackFeat("Lithium - Live", "Pat Smear"),
 	}}
-	svc := searchtest.NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{
+	svc := searchtest.NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{
 		domain.ProviderDeezer: deezer, domain.ProviderSpotify: spotify,
 	})
 
 	resp, err := svc.ExecuteRequest(t.Context(), service.AlbumTracksRequest{
 		Provider: domain.ProviderDeezer, ExternalID: "d1",
-		Known: map[domain.ProviderName]string{domain.ProviderSpotify: "sp1"},
+		Known: map[domain.Provider]string{domain.ProviderSpotify: "sp1"},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -23,7 +23,7 @@ func TestPostgresIdentityStore_RoundTrip(t *testing.T) {
 
 	store := persistence.NewPostgresIdentityStore(pool)
 	mbid := "0a68f3b5-79c2-4f81-a7bc-ebc977602e86"
-	xref := map[domain.ProviderKey]string{"deezer": "234701081", "discogs": "987654"}
+	xref := map[domain.Provider]string{"deezer": "234701081", "discogs": "987654"}
 
 	_, _ = pool.Exec(ctx, `DELETE FROM entity_identity WHERE external_id IN ('234701081','987654')`)
 
@@ -83,9 +83,9 @@ func TestPostgresIdentityStore_LookupByProviderIDsIsOneQuery(t *testing.T) {
 	refs := make([]ports.IdentityRef, 50)
 	for i := range refs {
 		id := batchTestIDPrefix + strconv.Itoa(i)
-		refs[i] = ports.IdentityRef{Kind: domain.ResultKindTrack, Provider: domain.ProviderKeyDeezer, ExternalID: id}
+		refs[i] = ports.IdentityRef{Kind: domain.ResultKindTrack, Provider: domain.ProviderDeezer, ExternalID: id}
 		if i%2 == 0 {
-			seedIdentity(t, pool, domain.ResultKindTrack, "mbid-"+id, map[domain.ProviderKey]string{"deezer": id, "discogs": "d" + id})
+			seedIdentity(t, pool, domain.ResultKindTrack, "mbid-"+id, map[domain.Provider]string{"deezer": id, "discogs": "d" + id})
 		}
 	}
 
@@ -138,9 +138,9 @@ func TestPostgresIdentityStore_LookupByProviderIDsKeysOnKind(t *testing.T) {
 	cleanup()
 	t.Cleanup(cleanup)
 
-	seedIdentity(t, pool, domain.ResultKindArtist, "artist-mbid", map[domain.ProviderKey]string{"deezer": id})
-	artist := ports.IdentityRef{Kind: domain.ResultKindArtist, Provider: domain.ProviderKeyDeezer, ExternalID: id}
-	album := ports.IdentityRef{Kind: domain.ResultKindAlbum, Provider: domain.ProviderKeyDeezer, ExternalID: id}
+	seedIdentity(t, pool, domain.ResultKindArtist, "artist-mbid", map[domain.Provider]string{"deezer": id})
+	artist := ports.IdentityRef{Kind: domain.ResultKindArtist, Provider: domain.ProviderDeezer, ExternalID: id}
+	album := ports.IdentityRef{Kind: domain.ResultKindAlbum, Provider: domain.ProviderDeezer, ExternalID: id}
 
 	hits := store.LookupByProviderIDs(ctx, []ports.IdentityRef{artist, album, {Kind: domain.ResultKindArtist}})
 
@@ -202,7 +202,7 @@ func TestPostgresIdentityStore_LookupByProviderIDs_CorruptXrefWarnsAndKeepsHit(t
 	}
 }
 
-func seedIdentity(t *testing.T, pool *pgxpool.Pool, kind domain.ResultKind, mbid string, xref map[domain.ProviderKey]string) {
+func seedIdentity(t *testing.T, pool *pgxpool.Pool, kind domain.ResultKind, mbid string, xref map[domain.Provider]string) {
 	t.Helper()
 	blob, err := json.Marshal(xref)
 	if err != nil {

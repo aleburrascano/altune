@@ -19,7 +19,7 @@ import (
 func newUnreleasedArtist(ctx context.Context, t *testing.T, pool *pgxpool.Pool, store *persistence.PostgresUnreleasedStore) ports.UnreleasedArtistKey {
 	t.Helper()
 	key := ports.UnreleasedArtistKey{Provider: domain.ProviderDeezer, ExternalID: "it-" + ids.Real().String()}
-	if err := store.Record(ctx, key, "Artist "+key.ExternalID, map[domain.ProviderName]string{domain.ProviderMusicBrainz: "mb"}); err != nil {
+	if err := store.Record(ctx, key, "Artist "+key.ExternalID, map[domain.Provider]string{domain.ProviderMusicBrainz: "mb"}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	t.Cleanup(func() {

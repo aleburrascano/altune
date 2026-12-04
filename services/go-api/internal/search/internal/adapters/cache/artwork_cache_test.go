@@ -17,7 +17,7 @@ func TestRedisArtworkCache_StoresTheEntryUnderTheV3KeyAsCompactJSON(t *testing.T
 	c := built(cache.NewRedisArtworkCache(client, testSignal()))
 
 	if err := c.Set(t.Context(), domain.ResultKindTrack, "Humble", "Kendrick Lamar", "mbid-1",
-		"https://x/a.jpg", domain.ProviderKeyDiscogs, ports.ArtworkConfidenceIdentity); err != nil {
+		"https://x/a.jpg", domain.ProviderDiscogs, ports.ArtworkConfidenceIdentity); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 

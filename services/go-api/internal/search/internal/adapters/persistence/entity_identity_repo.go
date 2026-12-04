@@ -30,8 +30,8 @@ func NewPostgresIdentityStore(pool *pgxpool.Pool) *PostgresIdentityStore {
 func (s *PostgresIdentityStore) LookupByProviderID(
 	ctx context.Context,
 	kind domain.ResultKind,
-	provider domain.ProviderKey, externalID string,
-) (string, map[domain.ProviderKey]string, bool) {
+	provider domain.Provider, externalID string,
+) (string, map[domain.Provider]string, bool) {
 	if provider == "" || externalID == "" {
 		return "", nil, false
 	}
@@ -127,14 +127,14 @@ type storedIdentity struct {
 	Xref       []byte
 }
 
-func decodeXref(ctx context.Context, mbid string, blob []byte) map[domain.ProviderKey]string {
-	xref := map[domain.ProviderKey]string{}
+func decodeXref(ctx context.Context, mbid string, blob []byte) map[domain.Provider]string {
+	xref := map[domain.Provider]string{}
 	if len(blob) == 0 {
 		return xref
 	}
 	if err := json.Unmarshal(blob, &xref); err != nil {
 		slog.WarnContext(ctx, "identity.xref_corrupt", "mbid", mbid, logging.KeyError, err)
-		return map[domain.ProviderKey]string{}
+		return map[domain.Provider]string{}
 	}
 	return xref
 }

@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func cohesionRelease(title string, providers ...domain.ProviderName) domain.MergedRelease {
-	ps := make(map[domain.ProviderName]bool, len(providers))
+func cohesionRelease(title string, providers ...domain.Provider) domain.MergedRelease {
+	ps := make(map[domain.Provider]bool, len(providers))
 	for _, p := range providers {
 		ps[p] = true
 	}

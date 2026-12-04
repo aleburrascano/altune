@@ -1154,7 +1154,7 @@ func TestHandleSearch_QueryNorm_MatchesServiceCanonicalValue(t *testing.T) {
 
 func validationRouter(t *testing.T) chi.Router {
 	t.Helper()
-	albumProviders := map[domain.ProviderName]ports.AlbumContentProvider{
+	albumProviders := map[domain.Provider]ports.AlbumContentProvider{
 		domain.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
 	}
 	return buildDiscoveryRouter(t,
@@ -1468,7 +1468,7 @@ type driftingSearchProvider struct {
 	calls  int
 }
 
-func (p *driftingSearchProvider) Name() domain.ProviderName { return domain.ProviderDeezer }
+func (p *driftingSearchProvider) Name() domain.Provider { return domain.ProviderDeezer }
 
 func (p *driftingSearchProvider) Search(_ context.Context, _ string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
 	slate := p.slates[min(p.calls, len(p.slates)-1)]
@@ -1750,7 +1750,7 @@ func TestHandleRecordEvent_ClientEventSkippedWhenStoreFails(t *testing.T) {
 type recordedArtist struct {
 	key   ports.UnreleasedArtistKey
 	name  string
-	known map[domain.ProviderName]string
+	known map[domain.Provider]string
 }
 
 type recordingUnreleasedStore struct {
@@ -1759,7 +1759,7 @@ type recordingUnreleasedStore struct {
 	artists []recordedArtist
 }
 
-func (s *recordingUnreleasedStore) Record(ctx context.Context, key ports.UnreleasedArtistKey, name string, known map[domain.ProviderName]string) error {
+func (s *recordingUnreleasedStore) Record(ctx context.Context, key ports.UnreleasedArtistKey, name string, known map[domain.Provider]string) error {
 	s.mu.Lock()
 	s.artists = append(s.artists, recordedArtist{key: key, name: name, known: known})
 	s.mu.Unlock()
@@ -1820,7 +1820,7 @@ func TestSearchWarmsUnreleased_FailingStoreLeavesTheResponseUnchanged(t *testing
 }
 
 type stubContentProvider struct {
-	provider domain.ProviderName
+	provider domain.Provider
 	down     bool
 }
 
@@ -1837,18 +1837,18 @@ func (p stubContentProvider) answer(kind domain.ResultKind, id string) ([]domain
 	)}, nil
 }
 
-func (p stubContentProvider) GetAlbumTracks(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (p stubContentProvider) GetAlbumTracks(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 	return p.answer(domain.ResultKindTrack, id)
 }
 
-func (p stubContentProvider) GetArtistTopTracks(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (p stubContentProvider) GetArtistTopTracks(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 	return p.answer(domain.ResultKindTrack, id)
 }
 
-func (p stubContentProvider) GetArtistAlbums(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (p stubContentProvider) GetArtistAlbums(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 	return p.answer(domain.ResultKindAlbum, id)
 }
 
-func (p stubContentProvider) GetRelatedTracks(_ context.Context, _ domain.ProviderName, id string) ([]domain.SearchResult, error) {
+func (p stubContentProvider) GetRelatedTracks(_ context.Context, _ domain.Provider, id string) ([]domain.SearchResult, error) {
 	return p.answer(domain.ResultKindTrack, id)
 }

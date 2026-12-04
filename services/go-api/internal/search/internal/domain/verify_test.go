@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func verifyGroup(provider domain.ProviderName, titles ...string) domain.ReleaseGroup {
+func verifyGroup(provider domain.Provider, titles ...string) domain.ReleaseGroup {
 	rs := make([]domain.SearchResult, len(titles))
 	for i, t := range titles {
 		rs[i] = memory.NewResult(
@@ -199,7 +199,7 @@ func TestFilterGroupsByMBAnchor_highRatioGroupKeepsItsExtras(t *testing.T) {
 	}
 }
 
-func trackGroup(provider domain.ProviderName, album string, titles ...string) domain.ReleaseGroup {
+func trackGroup(provider domain.Provider, album string, titles ...string) domain.ReleaseGroup {
 	g := verifyGroup(provider, titles...)
 	for i := range g.Releases {
 		g.Releases[i].Kind = domain.ResultKindTrack

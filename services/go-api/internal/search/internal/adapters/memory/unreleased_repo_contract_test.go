@@ -21,7 +21,7 @@ func (r *recordedArtists) NewUnrecordedArtist(*testing.T) ports.UnreleasedArtist
 
 func (r *recordedArtists) NewRecordedArtist(t *testing.T) ports.UnreleasedArtistKey {
 	key := r.NewUnrecordedArtist(t)
-	if err := r.Record(t.Context(), key, "Artist "+key.ExternalID, map[domain.ProviderName]string{domain.ProviderMusicBrainz: "mb"}); err != nil {
+	if err := r.Record(t.Context(), key, "Artist "+key.ExternalID, map[domain.Provider]string{domain.ProviderMusicBrainz: "mb"}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	return key

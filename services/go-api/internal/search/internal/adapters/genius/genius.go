@@ -118,4 +118,4 @@ func findArtistImageInHits(hits []geniusHit, artistName string) string {
 	return ""
 }
 
-func (*GeniusArtworkLookup) ArtworkSource() domain.ProviderKey { return domain.ProviderKeyGenius }
+func (*GeniusArtworkLookup) ArtworkSource() domain.Provider { return domain.ProviderGenius }

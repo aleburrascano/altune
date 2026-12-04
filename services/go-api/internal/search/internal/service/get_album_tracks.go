@@ -12,14 +12,14 @@ import (
 )
 
 type GetAlbumTracksService struct {
-	providers map[domain.ProviderName]ports.AlbumContentProvider
+	providers map[domain.Provider]ports.AlbumContentProvider
 	featured  FeaturedEnrichment
 	fallback  AlbumFallback
 	breaker   *CircuitBreaker
 }
 
 func NewGetAlbumTracksService(
-	providers map[domain.ProviderName]ports.AlbumContentProvider,
+	providers map[domain.Provider]ports.AlbumContentProvider,
 	featured FeaturedEnrichment,
 	fallback AlbumFallback,
 	breaker *CircuitBreaker,
@@ -36,13 +36,13 @@ func NewGetAlbumTracksService(
 }
 
 type AlbumTracksRequest struct {
-	Provider              domain.ProviderName
+	Provider              domain.Provider
 	ExternalID            string
 	Title                 string
 	Artist                string
 	MusicBrainzExternalID string
 	Limit                 int
-	Known                 map[domain.ProviderName]string
+	Known                 map[domain.Provider]string
 }
 
 func (s *GetAlbumTracksService) ExecuteRequest(ctx context.Context, req AlbumTracksRequest) (*ContentFetchResponse, error) {
@@ -55,7 +55,7 @@ func (s *GetAlbumTracksService) ExecuteRequest(ctx context.Context, req AlbumTra
 	return resp, nil
 }
 
-func (s *GetAlbumTracksService) featuredFromSpotify(ctx context.Context, known map[domain.ProviderName]string, resp *ContentFetchResponse) (answered map[int]bool) {
+func (s *GetAlbumTracksService) featuredFromSpotify(ctx context.Context, known map[domain.Provider]string, resp *ContentFetchResponse) (answered map[int]bool) {
 	if resp.ProviderName == domain.ProviderSpotify {
 		return allTracks(resp.Items)
 	}
@@ -146,7 +146,7 @@ func (s *GetAlbumTracksService) mergeMusicBrainzFeaturing(ctx context.Context, m
 	_ = copyFeaturedByTitle(mbTracks, items)
 }
 
-func (s *GetAlbumTracksService) fetchAlbumTracks(ctx context.Context, providerName domain.ProviderName, externalID, albumTitle, albumArtist string, limit int) (*ContentFetchResponse, error) {
+func (s *GetAlbumTracksService) fetchAlbumTracks(ctx context.Context, providerName domain.Provider, externalID, albumTitle, albumArtist string, limit int) (*ContentFetchResponse, error) {
 	results, partial, degraded := s.fetchFromProvider(ctx, providerName, externalID)
 	if recovered := s.recoverAlbumTracks(ctx, providerName, albumTitle, albumArtist, limit, results, degraded); recovered != nil {
 		return recovered, nil
@@ -157,7 +157,7 @@ func (s *GetAlbumTracksService) fetchAlbumTracks(ctx context.Context, providerNa
 	return resp, nil
 }
 
-func (s *GetAlbumTracksService) recoverAlbumTracks(ctx context.Context, providerName domain.ProviderName, albumTitle, albumArtist string, limit int, results []domain.SearchResult, degraded *ContentFetchResponse) *ContentFetchResponse {
+func (s *GetAlbumTracksService) recoverAlbumTracks(ctx context.Context, providerName domain.Provider, albumTitle, albumArtist string, limit int, results []domain.SearchResult, degraded *ContentFetchResponse) *ContentFetchResponse {
 	if degraded == nil && len(results) > 0 {
 		return nil
 	}
@@ -167,18 +167,18 @@ func (s *GetAlbumTracksService) recoverAlbumTracks(ctx context.Context, provider
 	return degraded
 }
 
-func (s *GetAlbumTracksService) fetchFromProvider(ctx context.Context, providerName domain.ProviderName, externalID string) ([]domain.SearchResult, bool, *ContentFetchResponse) {
+func (s *GetAlbumTracksService) fetchFromProvider(ctx context.Context, providerName domain.Provider, externalID string) ([]domain.SearchResult, bool, *ContentFetchResponse) {
 	provider, ok := s.providers[providerName]
 	if !ok {
 		return nil, false, UnservedContentResponse(providerName)
 	}
 	return FetchProviderContent(ctx, s.breaker, providerName, externalID, "album_tracks.provider_failed",
-		func(ctx context.Context, pn domain.ProviderName, id string) ([]domain.SearchResult, error) {
+		func(ctx context.Context, pn domain.Provider, id string) ([]domain.SearchResult, error) {
 			return provider.GetAlbumTracks(ctx, pn, id)
 		})
 }
 
-func (s *GetAlbumTracksService) fallbackAlbumTracks(ctx context.Context, requested domain.ProviderName, albumTitle, albumArtist string, limit int) *ContentFetchResponse {
+func (s *GetAlbumTracksService) fallbackAlbumTracks(ctx context.Context, requested domain.Provider, albumTitle, albumArtist string, limit int) *ContentFetchResponse {
 	if albumTitle == "" {
 		return nil
 	}

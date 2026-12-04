@@ -13,7 +13,7 @@ import (
 )
 
 func TestGetArtistContentService_CatalogTitles_CoversTopTracksAndAlbums(t *testing.T) {
-	svc := searchtest.NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{
+	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer: &memory.ArtistContentProvider{
 			TopTracks: []domain.SearchResult{memory.NewResult(
 				domain.ResultKindTrack,
@@ -46,7 +46,7 @@ type tracklistProvider struct {
 	failing    map[string]bool
 }
 
-func (p *tracklistProvider) GetAlbumTracks(_ context.Context, _ domain.ProviderName, albumID string) ([]domain.SearchResult, error) {
+func (p *tracklistProvider) GetAlbumTracks(_ context.Context, _ domain.Provider, albumID string) ([]domain.SearchResult, error) {
 	if p.failing[albumID] {
 		return nil, errors.New("deezer down")
 	}
@@ -56,8 +56,8 @@ func (p *tracklistProvider) GetAlbumTracks(_ context.Context, _ domain.ProviderN
 func tracklistService(t testing.TB, failing map[string]bool) *service.GetArtistContentService {
 	provider := newTracklistProvider(failing)
 	return searchtest.NewArtistContent(t,
-		map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: provider},
-		searchtest.ArtistTracklists(map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: provider}))
+		map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: provider},
+		searchtest.ArtistTracklists(map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: provider}))
 }
 
 func newTracklistProvider(failing map[string]bool) *tracklistProvider {
@@ -111,7 +111,7 @@ type panickingTracklistProvider struct {
 	panicsOn string
 }
 
-func (p *panickingTracklistProvider) GetAlbumTracks(ctx context.Context, provider domain.ProviderName, albumID string) ([]domain.SearchResult, error) {
+func (p *panickingTracklistProvider) GetAlbumTracks(ctx context.Context, provider domain.Provider, albumID string) ([]domain.SearchResult, error) {
 	if albumID == p.panicsOn {
 		panic("tracklist parser exploded")
 	}
@@ -121,8 +121,8 @@ func (p *panickingTracklistProvider) GetAlbumTracks(ctx context.Context, provide
 func TestGetArtistContentService_CatalogTitles_PanickingTracklistIsPartialNotACrash(t *testing.T) {
 	provider := &panickingTracklistProvider{tracklistProvider: newTracklistProvider(nil), panicsOn: "a1"}
 	svc := searchtest.NewArtistContent(t,
-		map[domain.ProviderName]ports.ArtistContentProvider{domain.ProviderDeezer: provider},
-		searchtest.ArtistTracklists(map[domain.ProviderName]ports.AlbumContentProvider{domain.ProviderDeezer: provider}))
+		map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: provider},
+		searchtest.ArtistTracklists(map[domain.Provider]ports.AlbumContentProvider{domain.ProviderDeezer: provider}))
 
 	titles, err := svc.CatalogTitles(t.Context(), domain.ProviderDeezer, "artist-1", nil)
 

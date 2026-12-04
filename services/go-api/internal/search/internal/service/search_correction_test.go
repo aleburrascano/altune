@@ -71,12 +71,12 @@ func TestService_Execute_CorrectedResultsNeverCached(t *testing.T) {
 }
 
 type erroringThenFakeProvider struct {
-	name    domain.ProviderName
+	name    domain.Provider
 	failFor string
 	results map[string][]domain.SearchResult
 }
 
-func (p *erroringThenFakeProvider) Name() domain.ProviderName { return p.name }
+func (p *erroringThenFakeProvider) Name() domain.Provider { return p.name }
 
 func (p *erroringThenFakeProvider) Search(_ context.Context, query string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
 	if query == p.failFor {
@@ -93,7 +93,7 @@ func (p *erroringThenFakeProvider) SupportedKinds() map[domain.ResultKind]bool {
 	}
 }
 
-func statusFor(t *testing.T, out *service.SearchOutput, provider domain.ProviderName) domain.ProviderSearchResponse {
+func statusFor(t *testing.T, out *service.SearchOutput, provider domain.Provider) domain.ProviderSearchResponse {
 	t.Helper()
 	for _, st := range out.ProviderStatuses {
 		if st.Provider == provider {

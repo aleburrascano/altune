@@ -141,7 +141,7 @@ func (h *DiscoveryHandler) warmUnreleased(ctx context.Context, results []domain.
 		if res.Kind != domain.ResultKindArtist || len(res.Sources) == 0 {
 			continue
 		}
-		known := make(map[domain.ProviderName]string, len(res.Sources))
+		known := make(map[domain.Provider]string, len(res.Sources))
 		for _, src := range res.Sources {
 			known[src.Provider] = string(src.ExternalID)
 		}

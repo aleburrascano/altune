@@ -7,13 +7,13 @@ import (
 )
 
 type CountingProvider struct {
-	Provider domain.ProviderName
+	Provider domain.Provider
 	Results  []domain.SearchResult
 	Err      error
 	Calls    int
 }
 
-func (p *CountingProvider) Name() domain.ProviderName { return p.Provider }
+func (p *CountingProvider) Name() domain.Provider { return p.Provider }
 
 func (p *CountingProvider) Search(_ context.Context, _ string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
 	p.Calls++

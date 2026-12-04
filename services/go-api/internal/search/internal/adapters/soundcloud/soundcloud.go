@@ -54,7 +54,7 @@ func NewSoundCloudAPIAdapter(client *http.Client, fallback searchFallback, now c
 	}, nil
 }
 
-func (a *SoundCloudAPIAdapter) Name() domain.ProviderName { return domain.ProviderSoundCloud }
+func (a *SoundCloudAPIAdapter) Name() domain.Provider { return domain.ProviderSoundCloud }
 
 func (a *SoundCloudAPIAdapter) SupportedKinds() map[domain.ResultKind]bool {
 	return providers.AllSearchKinds()
@@ -82,4 +82,4 @@ func (a *SoundCloudAPIAdapter) getJSON(ctx context.Context, u string, dst any) (
 	return status, nil
 }
 
-func (*SoundCloudAPIAdapter) ArtworkSource() domain.ProviderKey { return domain.ProviderKeySoundCloud }
+func (*SoundCloudAPIAdapter) ArtworkSource() domain.Provider { return domain.ProviderSoundCloud }

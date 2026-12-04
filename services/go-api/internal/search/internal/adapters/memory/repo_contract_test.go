@@ -53,7 +53,7 @@ func TestEventRepo_KeepsTheRepoContract(t *testing.T) {
 
 type identityUnderContract struct{ *memory.IdentityRepo }
 
-func (i identityUnderContract) SeedIdentity(_ *testing.T, kind domain.ResultKind, mbid string, xref map[domain.ProviderKey]string) {
+func (i identityUnderContract) SeedIdentity(_ *testing.T, kind domain.ResultKind, mbid string, xref map[domain.Provider]string) {
 	i.Seed(kind, mbid, xref)
 }
 

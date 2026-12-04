@@ -162,8 +162,9 @@ func (b geniusSongDetailBody) detail() domain.GeniusSongDetail {
 		detail.AlbumCoverURL = song.Album.CoverArtURL
 	}
 	for _, m := range song.Media {
-		detail.HasMedia = detail.HasMedia || m.Provider == "youtube" || m.Provider == "soundcloud"
-		detail.OnStreamingSite = detail.OnStreamingSite || m.Provider == "spotify"
+		host := domain.AudioProvider(m.Provider)
+		detail.HasMedia = detail.HasMedia || host == domain.AudioProviderYouTube || host == domain.AudioProviderSoundCloud
+		detail.OnStreamingSite = detail.OnStreamingSite || domain.Provider(m.Provider) == domain.ProviderSpotify
 		if link, ok := normalizeAudioLink(m.Provider, m.URL); ok && !slices.Contains(detail.AudioLinks, link) {
 			detail.AudioLinks = append(detail.AudioLinks, link)
 		}

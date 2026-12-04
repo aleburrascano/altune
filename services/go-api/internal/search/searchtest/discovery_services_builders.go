@@ -32,10 +32,10 @@ func withFakeBackedServices(t memory.TB, given handler.DiscoveryServices) handle
 		s.ClearHistory = memory.NewClearHistory(t, &memory.FakeHistoryEraser{})
 	}
 	if s.Album == nil {
-		s.Album = NewAlbumTracks(t, map[domain.ProviderName]ports.AlbumContentProvider{})
+		s.Album = NewAlbumTracks(t, map[domain.Provider]ports.AlbumContentProvider{})
 	}
 	if s.Artist == nil {
-		s.Artist = NewArtistContent(t, map[domain.ProviderName]ports.ArtistContentProvider{})
+		s.Artist = NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{})
 	}
 	if s.Related == nil {
 		s.Related = memory.NewRelatedTracks(t, map[string]ports.RelatedTracksProvider{})

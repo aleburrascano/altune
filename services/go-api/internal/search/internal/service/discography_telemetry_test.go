@@ -42,11 +42,11 @@ func (s *artistRecordingEventStore) next(t *testing.T) domain.InteractionEvent {
 	}
 }
 
-func albumsFrom(albums map[domain.ProviderName][]domain.SearchResult) map[domain.ProviderName]ports.ArtistContentProvider {
-	providers := make(map[domain.ProviderName]ports.ArtistContentProvider, len(albums))
+func albumsFrom(albums map[domain.Provider][]domain.SearchResult) map[domain.Provider]ports.ArtistContentProvider {
+	providers := make(map[domain.Provider]ports.ArtistContentProvider, len(albums))
 	for name, served := range albums {
 		providers[name] = artistContentFuncs{
-			albums: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+			albums: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 				return served, nil
 			},
 		}
@@ -54,10 +54,10 @@ func albumsFrom(albums map[domain.ProviderName][]domain.SearchResult) map[domain
 	return providers
 }
 
-func observeDiscography(t *testing.T, albums map[domain.ProviderName][]domain.SearchResult) domain.InteractionEvent {
+func observeDiscography(t *testing.T, albums map[domain.Provider][]domain.SearchResult) domain.InteractionEvent {
 	t.Helper()
 	bg := memory.NewTracker(t)
-	known := map[domain.ProviderName]string{}
+	known := map[domain.Provider]string{}
 	for name := range albums {
 		known[name] = name.String() + "-che"
 	}
@@ -74,14 +74,14 @@ func TestNoDiscographyObserver_LeavesTheAlbumsAnswerUnchanged(t *testing.T) {
 }
 
 func noDiscographyObserverLeavesTheAlbumsAnswerUnchanged(t *testing.T) {
-	albums := map[domain.ProviderName][]domain.SearchResult{
+	albums := map[domain.Provider][]domain.SearchResult{
 		domain.ProviderSpotify: {
 			memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded"),
 			memory.AlbumFrom(domain.ProviderSpotify, "sp-b", "Sundown"),
 		},
 		domain.ProviderMusicBrainz: {memory.AlbumFrom(domain.ProviderMusicBrainz, "mb-a", "Fully Loaded")},
 	}
-	known := map[domain.ProviderName]string{domain.ProviderSpotify: "sp-che", domain.ProviderMusicBrainz: "mb-che"}
+	known := map[domain.Provider]string{domain.ProviderSpotify: "sp-che", domain.ProviderMusicBrainz: "mb-che"}
 	fetch := func(svc *service.GetArtistContentService) []string {
 		resp, err := svc.GetAlbums(t.Context(), domain.ProviderSpotify, "abc123", known, 50)
 		if err != nil {
@@ -97,7 +97,7 @@ func noDiscographyObserverLeavesTheAlbumsAnswerUnchanged(t *testing.T) {
 
 	observed := fetch(searchtest.NewArtistContent(t, albumsFrom(albums), searchtest.ArtistEvents(store, memory.NewTracker(t))))
 	store.next(t)
-	silent, err := service.NewGetArtistContentService(albumsFrom(albums), map[domain.ProviderName]ports.AlbumContentProvider{}, service.SeedPathIdentity{}, service.NoAnchoring{}, service.NoDiscographyObserver{}, service.NewCircuitBreaker(clock.Now))
+	silent, err := service.NewGetArtistContentService(albumsFrom(albums), map[domain.Provider]ports.AlbumContentProvider{}, service.SeedPathIdentity{}, service.NoAnchoring{}, service.NoDiscographyObserver{}, service.NewCircuitBreaker(clock.Now))
 	if err != nil {
 		t.Fatalf("NewGetArtistContentService: %v", err)
 	}
@@ -114,7 +114,7 @@ func noDiscographyObserverLeavesTheAlbumsAnswerUnchanged(t *testing.T) {
 }
 
 func TestDiscographyEmit_PayloadShapeAndNoUserID(t *testing.T) {
-	ev := observeDiscography(t, map[domain.ProviderName][]domain.SearchResult{
+	ev := observeDiscography(t, map[domain.Provider][]domain.SearchResult{
 		domain.ProviderSpotify: {
 			memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded"),
 			memory.AlbumFrom(domain.ProviderSpotify, "sp-b", "Sundown"),
@@ -163,7 +163,7 @@ func TestDiscographyEmit_PayloadShapeAndNoUserID(t *testing.T) {
 }
 
 func TestDiscographyEmit_ReleasesFromTheIdentityFanOutAreNeverSuspects(t *testing.T) {
-	ev := observeDiscography(t, map[domain.ProviderName][]domain.SearchResult{
+	ev := observeDiscography(t, map[domain.Provider][]domain.SearchResult{
 		domain.ProviderSpotify: {
 			memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded"),
 			memory.AlbumFrom(domain.ProviderSpotify, "sp-c", "Sundown"),
@@ -187,11 +187,11 @@ func discographyEmitLogs(t *testing.T, appendErr error) string {
 	logs := memory.CaptureLogs(t)
 	bg := memory.NewTracker(t)
 	store := &memory.FakeEventStore{Err: appendErr}
-	albums := map[domain.ProviderName][]domain.SearchResult{
+	albums := map[domain.Provider][]domain.SearchResult{
 		domain.ProviderSpotify: {memory.AlbumFrom(domain.ProviderSpotify, "sp-a", "Fully Loaded")},
 	}
 	svc := searchtest.NewArtistContent(t, albumsFrom(albums), searchtest.ArtistEvents(store, bg))
-	if _, err := svc.GetAlbums(t.Context(), domain.ProviderSpotify, "abc123", map[domain.ProviderName]string{domain.ProviderSpotify: "sp-che"}, 50); err != nil {
+	if _, err := svc.GetAlbums(t.Context(), domain.ProviderSpotify, "abc123", map[domain.Provider]string{domain.ProviderSpotify: "sp-che"}, 50); err != nil {
 		t.Fatalf("GetAlbums: %v", err)
 	}
 	bg.Wait()
@@ -219,7 +219,7 @@ func (s panickingEventStore) Append(context.Context, domain.InteractionEvent) er
 func TestDiscographyEmit_BestEffortContainsPanic(t *testing.T) {
 	bg := memory.NewTracker(t)
 	store := panickingEventStore{asked: make(chan struct{})}
-	svc := identityFanOut(t, func(domain.ProviderName) bool { return false }, searchtest.ArtistEvents(store, bg))
+	svc := identityFanOut(t, func(domain.Provider) bool { return false }, searchtest.ArtistEvents(store, bg))
 
 	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "id-deezer", nil, 50)
 	if err != nil {
@@ -236,7 +236,7 @@ func TestDiscographyEmit_BestEffortContainsPanic(t *testing.T) {
 }
 
 func TestDiscographyEmit_NoEventStoreStillServesAlbums(t *testing.T) {
-	svc := identityFanOut(t, func(domain.ProviderName) bool { return false })
+	svc := identityFanOut(t, func(domain.Provider) bool { return false })
 	if _, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "id-deezer", nil, 50); err != nil {
 		t.Fatalf("GetAlbums error = %v, want nil", err)
 	}

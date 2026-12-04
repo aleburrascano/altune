@@ -31,7 +31,7 @@ func TestAlbumContentProvider_ReturnsCannedResults(t *testing.T) {
 func TestAlbumContentProvider_FuncOverrideWinsOverCannedResults(t *testing.T) {
 	p := &memory.AlbumContentProvider{
 		Results: []domain.SearchResult{memory.NewResult(0, "canned")},
-		GetAlbumTracksFn: func(context.Context, domain.ProviderName, string) ([]domain.SearchResult, error) {
+		GetAlbumTracksFn: func(context.Context, domain.Provider, string) ([]domain.SearchResult, error) {
 			return []domain.SearchResult{memory.NewResult(0, "override")}, nil
 		},
 	}

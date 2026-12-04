@@ -172,8 +172,8 @@ func sortedGenres(genres []mbGenre) []string {
 	return out
 }
 
-func externalIDsFromRelations(relations []mbRelation) map[domain.ProviderKey]string {
-	ids := map[domain.ProviderKey]string{}
+func externalIDsFromRelations(relations []mbRelation) map[domain.Provider]string {
+	ids := map[domain.Provider]string{}
 	for _, rel := range relations {
 		key, ok := relationKey(rel)
 		if !ok {
@@ -189,23 +189,23 @@ func externalIDsFromRelations(relations []mbRelation) map[domain.ProviderKey]str
 	return ids
 }
 
-func relationKey(rel mbRelation) (domain.ProviderKey, bool) {
+func relationKey(rel mbRelation) (domain.Provider, bool) {
 	res := rel.URL.Resource
 	switch rel.Type {
-	case "discogs":
-		return domain.ProviderKeyDiscogs, true
-	case "wikidata":
-		return domain.ProviderKeyWikidata, true
-	case "soundcloud":
-		return domain.ProviderKeySoundCloud, true
+	case domain.ProviderDiscogs.String():
+		return domain.ProviderDiscogs, true
+	case domain.ProviderWikidata.String():
+		return domain.ProviderWikidata, true
+	case domain.ProviderSoundCloud.String():
+		return domain.ProviderSoundCloud, true
 	case "free streaming", "streaming", "purchase for download":
 		switch {
 		case strings.Contains(res, "open.spotify.com"):
-			return domain.ProviderKeySpotify, true
+			return domain.ProviderSpotify, true
 		case strings.Contains(res, "deezer.com"):
-			return domain.ProviderKeyDeezer, true
+			return domain.ProviderDeezer, true
 		case strings.Contains(res, "music.apple.com"):
-			return domain.ProviderKeyITunes, true
+			return domain.ProviderITunes, true
 		}
 	}
 	return "", false

@@ -26,7 +26,7 @@ const spotifyContentLimit = 50
 
 const spotifyMaxContentPages = 10
 
-func (a *SpotifyAdapter) GetArtistAlbums(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *SpotifyAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	fetched := 0
 	return providers.FetchPaged(spotifyMaxContentPages,
 		func(page int) ([]domain.SearchResult, bool, error) {
@@ -67,7 +67,7 @@ func (a *SpotifyAdapter) GetArtistAlbums(ctx context.Context, _ domain.ProviderN
 		})
 }
 
-func (a *SpotifyAdapter) GetArtistTopTracks(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *SpotifyAdapter) GetArtistTopTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	vars := map[string]any{"uri": "spotify:artist:" + externalID, "locale": ""}
 	var body spotifyOverviewResponse
 	if err := a.pathfinderContent(ctx, "queryArtistOverview", spotifyArtistOverviewHash, vars, &body); err != nil {
@@ -83,7 +83,7 @@ func (a *SpotifyAdapter) GetArtistTopTracks(ctx context.Context, _ domain.Provid
 	return out, nil
 }
 
-func (a *SpotifyAdapter) GetAlbumTracks(ctx context.Context, _ domain.ProviderName, externalID string) ([]domain.SearchResult, error) {
+func (a *SpotifyAdapter) GetAlbumTracks(ctx context.Context, _ domain.Provider, externalID string) ([]domain.SearchResult, error) {
 	fetched := 0
 	return providers.FetchPaged(spotifyMaxContentPages,
 		func(page int) ([]domain.SearchResult, bool, error) {

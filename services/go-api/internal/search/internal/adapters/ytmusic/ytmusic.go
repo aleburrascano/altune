@@ -94,7 +94,7 @@ func MustNewYouTubeMusicAdapter(transport http.RoundTripper, sleep clock.Sleeper
 	return adapter
 }
 
-func (a *YouTubeMusicAdapter) Name() domain.ProviderName { return domain.ProviderYouTube }
+func (a *YouTubeMusicAdapter) Name() domain.Provider { return domain.ProviderYouTube }
 
 func (a *YouTubeMusicAdapter) SearchTimeout() time.Duration { return ytmusicSearchTimeout }
 
@@ -135,7 +135,7 @@ func (a *YouTubeMusicAdapter) Search(ctx context.Context, query string, kinds ma
 	return results, nil
 }
 
-func (a *YouTubeMusicAdapter) GetArtistAlbums(ctx context.Context, _ domain.ProviderName, artistName string) ([]domain.SearchResult, error) {
+func (a *YouTubeMusicAdapter) GetArtistAlbums(ctx context.Context, _ domain.Provider, artistName string) ([]domain.SearchResult, error) {
 	result, err := ytmSearchRetry(ctx, a.client, a.pause, artistName, ytmAlbumFilter)
 	if errors.Is(err, errYTMUnexpectedShape) {
 		return nil, nil
@@ -314,6 +314,6 @@ func mapYTMusicArtist(a *ytmArtistItem) domain.SearchResult {
 		domain.Extras{})
 }
 
-func (*YouTubeMusicArtworkLookup) ArtworkSource() domain.ProviderKey {
-	return domain.ProviderKeyYTMusic
+func (*YouTubeMusicArtworkLookup) ArtworkSource() domain.Provider {
+	return domain.ProviderYTMusic
 }

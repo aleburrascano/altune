@@ -22,11 +22,11 @@ func (NoResultCache) Set(context.Context, string, []domain.SearchResult) {}
 
 type NoProviderResultCache struct{}
 
-func (NoProviderResultCache) Get(context.Context, domain.ProviderName, string) ([]domain.SearchResult, bool) {
+func (NoProviderResultCache) Get(context.Context, domain.Provider, string) ([]domain.SearchResult, bool) {
 	return nil, false
 }
 
-func (NoProviderResultCache) Set(context.Context, domain.ProviderName, string, []domain.SearchResult) {
+func (NoProviderResultCache) Set(context.Context, domain.Provider, string, []domain.SearchResult) {
 }
 
 type NoEventStore struct{}

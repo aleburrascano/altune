@@ -31,7 +31,7 @@ func NewChainedArtworkResolverWithin(timeout time.Duration, resolvers ...ports.A
 	return &ChainedArtworkLookup{resolvers: resolvers, timeout: timeout}
 }
 
-func (c *ChainedArtworkLookup) ResolveTagged(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, domain.ProviderKey, error) {
+func (c *ChainedArtworkLookup) ResolveTagged(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, domain.Provider, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	var failures error
@@ -59,7 +59,7 @@ func missVerdict(failures error) error {
 	return fmt.Errorf("%w: %w", domain.ErrArtworkDegraded, failures)
 }
 
-func (c *ChainedArtworkLookup) ResolveWithIdentityTagged(ctx context.Context, kind domain.ResultKind, title, subtitle string, id ports.ArtworkIdentity) (string, domain.ProviderKey, error) {
+func (c *ChainedArtworkLookup) ResolveWithIdentityTagged(ctx context.Context, kind domain.ResultKind, title, subtitle string, id ports.ArtworkIdentity) (string, domain.Provider, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	var failures error

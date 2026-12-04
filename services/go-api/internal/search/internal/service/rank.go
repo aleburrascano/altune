@@ -141,7 +141,7 @@ func prominenceOf(r domain.SearchResult) float64 {
 	return math.Log1p(float64(raw))
 }
 
-func rrfScore(bestRank map[domain.ProviderName]int) float64 {
+func rrfScore(bestRank map[domain.Provider]int) float64 {
 	s := 0.0
 	for _, rank := range bestRank {
 		s += 1.0 / float64(rrfK+rank)

@@ -38,7 +38,7 @@ func (a *DiscogsAdapter) Resolve(ctx context.Context, kind domain.ResultKind, ti
 
 	artists, err := a.searchArtists(ctx, title)
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderKeyDiscogs, err)
+		return providers.ArtworkFailure(domain.ProviderDiscogs, err)
 	}
 	if len(artists) == 0 {
 		return "", nil
@@ -52,7 +52,7 @@ func (a *DiscogsAdapter) Resolve(ctx context.Context, kind domain.ResultKind, ti
 
 	detail, err := a.fetchArtistDetail(ctx, best.ID)
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderKeyDiscogs, err)
+		return providers.ArtworkFailure(domain.ProviderDiscogs, err)
 	}
 	if len(detail.Images) == 0 {
 		return "", nil
@@ -73,13 +73,13 @@ func (a *DiscogsAdapter) ResolveByIdentity(ctx context.Context, kind domain.Resu
 	if kind != domain.ResultKindArtist {
 		return "", nil
 	}
-	discogsID, _ := strconv.Atoi(id.ExternalID(domain.ProviderKeyDiscogs))
+	discogsID, _ := strconv.Atoi(id.ExternalID(domain.ProviderDiscogs))
 	if discogsID == 0 {
 		return "", nil
 	}
 	detail, err := a.fetchArtistDetail(ctx, discogsID)
 	if err != nil {
-		return providers.ArtworkFailure(domain.ProviderKeyDiscogs, err)
+		return providers.ArtworkFailure(domain.ProviderDiscogs, err)
 	}
 	if len(detail.Images) == 0 {
 		return "", nil
@@ -272,7 +272,7 @@ func (a *DiscogsAdapter) doGet(ctx context.Context, rawURL string) ([]byte, erro
 	return body, nil
 }
 
-func (*DiscogsAdapter) ArtworkSource() domain.ProviderKey { return domain.ProviderKeyDiscogs }
+func (*DiscogsAdapter) ArtworkSource() domain.Provider { return domain.ProviderDiscogs }
 
 func urlPathOnly(rawURL string) string {
 	u, err := url.Parse(rawURL)

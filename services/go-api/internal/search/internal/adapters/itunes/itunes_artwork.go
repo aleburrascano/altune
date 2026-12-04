@@ -27,7 +27,7 @@ func (a *ITunesAdapter) Resolve(ctx context.Context, kind domain.ResultKind, tit
 	u := fmt.Sprintf(itunesAPIBaseURL+"/search?term=%s&entity=%s&country=US&limit=1", url.QueryEscape(query), entity)
 	var body itunesResponse
 	if err := a.getJSON(ctx, u, &body); err != nil {
-		return providers.ArtworkFailure(domain.ProviderKeyITunes, err)
+		return providers.ArtworkFailure(domain.ProviderITunes, err)
 	}
 	for _, item := range body.Results {
 		art := upscaleArtwork(item.ArtworkURL100, iTunesHeroArtworkSize)
@@ -38,4 +38,4 @@ func (a *ITunesAdapter) Resolve(ctx context.Context, kind domain.ResultKind, tit
 	return "", nil
 }
 
-func (*ITunesAdapter) ArtworkSource() domain.ProviderKey { return domain.ProviderKeyITunes }
+func (*ITunesAdapter) ArtworkSource() domain.Provider { return domain.ProviderITunes }

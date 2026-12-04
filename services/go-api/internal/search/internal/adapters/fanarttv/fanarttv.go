@@ -45,7 +45,7 @@ func (r *FanartTvArtworkLookup) Resolve(ctx context.Context, kind domain.ResultK
 	u := fmt.Sprintf("https://webservice.fanart.tv/v3/%s?api_key=%s", path, r.apiKey)
 	var payload fanartDoc
 	if err := outbound.GetJSON(ctx, r.client, u, &payload); err != nil {
-		return providers.ArtworkFailure(domain.ProviderKeyFanart, err)
+		return providers.ArtworkFailure(domain.ProviderFanart, err)
 	}
 
 	if kind == domain.ResultKindArtist {
@@ -82,4 +82,4 @@ func fanartImageScore(img fanartImage) int64 {
 	return score
 }
 
-func (*FanartTvArtworkLookup) ArtworkSource() domain.ProviderKey { return domain.ProviderKeyFanart }
+func (*FanartTvArtworkLookup) ArtworkSource() domain.Provider { return domain.ProviderFanart }

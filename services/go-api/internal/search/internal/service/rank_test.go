@@ -9,7 +9,7 @@ import (
 )
 
 func ent(r domain.SearchResult) service.Entity {
-	br := make(map[domain.ProviderName]int)
+	br := make(map[domain.Provider]int)
 	for _, s := range r.Sources {
 		br[s.Provider] = 0
 	}
@@ -90,7 +90,7 @@ func TestRank_MultiSourceTiebreakWithinEqualRelevanceAndPopularity(t *testing.T)
 	})
 	multiEntity := service.Entity{
 		Result:   multi,
-		BestRank: map[domain.ProviderName]int{domain.ProviderDeezer: 0, domain.ProviderITunes: 0},
+		BestRank: map[domain.Provider]int{domain.ProviderDeezer: 0, domain.ProviderITunes: 0},
 	}
 
 	got := service.Rank([]service.Entity{ent(single), multiEntity}, "crazy")
@@ -580,8 +580,8 @@ func TestRank_CorroboratedResultOutranksABetterSingleProviderRank(t *testing.T) 
 	single := memory.DeezerTrack("Echo", "Artist A", 10)
 	corroborated := memory.Track("Echo", "Artist B", domain.ProviderDeezer, memory.WithPopularity(10), memory.WithAlsoOn(domain.ProviderSpotify))
 	entities := []service.Entity{
-		{Result: single, BestRank: map[domain.ProviderName]int{domain.ProviderDeezer: 0}},
-		{Result: corroborated, BestRank: map[domain.ProviderName]int{domain.ProviderDeezer: 200, domain.ProviderSpotify: 200}},
+		{Result: single, BestRank: map[domain.Provider]int{domain.ProviderDeezer: 0}},
+		{Result: corroborated, BestRank: map[domain.Provider]int{domain.ProviderDeezer: 200, domain.ProviderSpotify: 200}},
 	}
 
 	got := service.Rank(entities, "echo")
