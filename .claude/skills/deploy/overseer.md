@@ -76,4 +76,4 @@ After the next hourly refresh or an overseer restart, the Cost panel shows a liv
 
 ## Proof
 
-Sign in at `/overseer/` and see live buckets. Only a real browser login proves owner auth. Without a session, `https://altune.duckdns.org/overseer/api/buckets` answers 401.
+Sign in at `/overseer/` and see live buckets. Only a real browser login proves owner auth. Without a session, `https://altune.app/overseer/api/buckets` answers 401.

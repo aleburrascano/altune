@@ -12,8 +12,8 @@ if [ $# -lt 1 ] || [ $# -gt 2 ]; then
 fi
 TIER=$1
 case "$TIER" in
-    staging) DEFAULT_URL=https://staging.altune.app CORS_ORIGIN=https://altune-staging.duckdns.org ;;
-    prod) DEFAULT_URL=https://altune.app CORS_ORIGIN=https://altune.duckdns.org ;;
+    staging) DEFAULT_URL=https://staging.altune.app CORS_ORIGIN=https://api-staging.altune.app ;;
+    prod) DEFAULT_URL=https://altune.app CORS_ORIGIN=https://api.altune.app ;;
     *) echo "$USAGE" >&2; exit 2 ;;
 esac
 BASE_URL=${2:-${GOTRUE_CHECK_URL:-$DEFAULT_URL}}

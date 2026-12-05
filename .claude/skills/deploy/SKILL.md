@@ -5,13 +5,15 @@ description: Operate altune's backend and web deploys on the shared VM - unstick
 
 # Deploy
 
-Prod and staging share one VM. The deploy workflows run on the self-hosted `host` runner and ssh in as `ubuntu@altune.duckdns.org` with a key file on the runner, so they need no SSH or `DEPLOY_*` Actions secrets; by hand, reach it with the same login. The checkout is `~/altune`; every command below runs from `~/altune/services/go-api` unless it says otherwise. Env files live only on the VM: `.env.production` and `.env.staging`, templated by `../.env.example` (the settings a person must set, generated from `config.go`) and `deploy/.env.staging.example`; `PUBLIC_HEALTH_URL` is read by the deploy scripts and is listed only in the latter, so add it to `.env.production` by hand.
+Prod and staging share one VM. The deploy workflows run on the self-hosted `host` runner and ssh in as `ubuntu@altune.app` with a key file on the runner, so they need no SSH or `DEPLOY_*` Actions secrets; by hand, reach it with the same login. The checkout is `~/altune`; every command below runs from `~/altune/services/go-api` unless it says otherwise. Env files live only on the VM: `.env.production` and `.env.staging`, templated by `../.env.example` (the settings a person must set, generated from `config.go`) and `deploy/.env.staging.example`; `PUBLIC_HEALTH_URL` is read by the deploy scripts and is listed only in the latter, so add it to `.env.production` by hand.
 
 | Tier | URL | Containers |
 |---|---|---|
-| prod | `https://altune.duckdns.org` | `altune-go-api-{blue,green}`, `altune-overseer`, `altune-redis`, `altune-caddy` |
-| staging | `https://altune-staging.duckdns.org` | `altune-staging-go-api-{blue,green}`, `altune-staging-overseer`, `altune-staging-redis`; its database is in `altune-pg` (below) |
+| prod | `https://altune.app` | `altune-go-api-{blue,green}`, `altune-overseer`, `altune-redis`, `altune-caddy` |
+| staging | `https://staging.altune.app` | `altune-staging-go-api-{blue,green}`, `altune-staging-overseer`, `altune-staging-redis`; its database is in `altune-pg` (below) |
 | in-house Postgres | none (no host port) | `altune-pg`, project `pg`, own network `altune-pg` at 172.30.0.2 |
+
+`altune-caddy` writes one line per request to `/var/log/caddy/access.log` (volume `caddy-logs`, rolls at 10 MiB): time, status, `host`, `ua_family` and a coarse `route` (updates, auth, api, web) only, no path, query, address or header. Caddy gzips rolled files, so count over all of them: `docker exec altune-caddy sh -c 'cat /var/log/caddy/access.log; zcat /var/log/caddy/access-*.log.gz'  | jq -r .host | sort | uniq -c`. Ten 10 MiB files must cover the 14 day gate at the real volume; check the oldest line's `ts` before trusting a zero. It is the evidence for cutting a duckdns name.
 
 Prod acts (a prod `release.sh`, `rollback.sh`) run without a human yes (operator decision, 2026-09-27): release to prod only after the same sha is green on staging, and roll back on a failed prod smoke.
 
@@ -29,7 +31,7 @@ Where `main` stands, and what the VM runs:
 ```bash
 git fetch gitea main && git log -1 --format='%h %s' gitea/main
 forge run list --branch main -L 5          # precheck and deploy runs
-ssh ubuntu@altune.duckdns.org 'cd ~/altune && git log -1 --format=%h'
+ssh ubuntu@altune.app 'cd ~/altune && git log -1 --format=%h'
 ```
 
 Done when: you can name the sha on `main` and the sha each tier runs.
@@ -42,8 +44,8 @@ Done when: you can name the sha on `main` and the sha each tier runs.
 
   ```bash
   bash deploy/release.sh staging <sha>
-  bash deploy/smoke.sh https://altune-staging.duckdns.org altune-staging-overseer <sha>
-  bash deploy/release.sh prod <sha> https://altune.duckdns.org
+  bash deploy/smoke.sh https://staging.altune.app altune-staging-overseer <sha>
+  bash deploy/release.sh prod <sha> https://altune.app
   ```
 
 Done when: `curl -s https://<tier-host>/health` reports the sha you meant to ship.

@@ -61,6 +61,19 @@ expect_rc 1
 grep -qF ' down: readiness probe → HTTP 502' "$WORK/out.log" ||
     fail "log line does not say down with the status: $(cat "$WORK/out.log")"
 
+CASE="an alias name that fails marks the box down and is named in the log"
+printf 'UPTIME_HEALTH_URL=https://api.example/health\nUPTIME_HEALTH_ALIAS_URLS=https://old.example/health\n' >"$WORK/uptime.env"
+STUB_HEALTH_CODE=200 run_check
+expect_rc 0
+grep -qF 'alias https://old.example/health: readiness probe → HTTP 200' "$WORK/out.log" ||
+    fail "the alias probe did not run: $(cat "$WORK/out.log")"
+printf 'UPTIME_HEALTH_URL=https://api.example/health\nUPTIME_HEALTH_ALIAS_URLS=https://old.example/nothing\n' >"$WORK/uptime.env"
+run_check
+expect_rc 1
+grep -qF 'alias https://old.example/nothing: readiness probe → HTTP 404' "$WORK/out.log" ||
+    fail "the failing alias is not named: $(cat "$WORK/out.log")"
+printf 'UPTIME_HEALTH_URL=https://api.example/health\n' >"$WORK/uptime.env"
+
 CASE="the journey is skipped while UPTIME_PROBE_EMAIL is unset"
 STUB_SEARCH_CODE=503 run_check
 expect_rc 0

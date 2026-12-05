@@ -13,7 +13,7 @@ defaults:
 
 env:
   REPO: /home/ubuntu/projects/altune
-  VM: ubuntu@altune.duckdns.org
+  VM: ubuntu@altune.app
   VM_KEY: /home/ubuntu/.ssh/altune-prod.key
   STAGING_HOSTS: altune-staging.duckdns.org staging.altune.app api-staging.altune.app
   PROD_HOSTS: altune.duckdns.org altune.app api.altune.app www.altune.app

@@ -98,6 +98,7 @@ services:
       - ../../../../altune-web:/srv/web:ro
       - caddy-data:/data
       - caddy-config:/config
+      - caddy-logs:/var/log/caddy
 
 networks:
   pg:
@@ -107,4 +108,5 @@ networks:
 volumes:
   caddy-data:
   caddy-config:
+  caddy-logs:
   overseer-data:

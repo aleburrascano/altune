@@ -555,6 +555,23 @@ oversize_status=$(edge_curl -sk --max-time 10 -o /dev/null -w '%{http_code}' \
     --data-binary "@$WORK/oversize-body" https://sidestore.altune.app/api/refresh)
 [ "$oversize_status" = 413 ] || fail "a 70000-byte POST answered $oversize_status, expected 413"
 
+CASE="access log: prod and staging record host, user agent family and status, never path, query, ip or headers"
+access_log() { docker exec "$RUN_ID-edge" cat /var/log/caddy/access.log; }
+edge_curl -sk --max-time 10 -o /dev/null -A "Altune/2.2.6 CFNetwork/1 Darwin" \
+    -H "Authorization: Bearer leak-canary" "https://$PROD/v1/library?q=leak-canary"
+edge_curl -sk --max-time 10 -o /dev/null -A "Mozilla/5.0 Chrome/120 Safari/537" "https://$STAGING/leak-canary-path"
+log=$(access_log 2>&1) || fail "no access log on the caddy-logs path: $log"
+grep -q '"host":"'"$PROD"'"' <<<"$log" ||
+    fail "no log line for the prod host"
+grep -q '"host":"'"$STAGING"'"' <<<"$log" || fail "no log line for the staging host"
+grep -q '"ua_family":"altune"' <<<"$log" || fail "the Altune app user agent was not reduced to its family"
+grep -q '"ua_family":"chrome"' <<<"$log" || fail "a Chrome user agent was not reduced to its family"
+grep -q '"route":"api"' <<<"$log" || fail "a /v1 request was not given the api route class"
+grep -q '"status":' <<<"$log" || fail "log lines carry no status"
+if grep -qiE 'leak-canary|Darwin|remote_ip|client_ip|/v1/library|Authorization' <<<"$log"; then
+    fail "the access log holds a path, query, header value or address"
+fi
+
 skip "mh11: the sign-in redirect allow-list after the change is a superset of before" \
     "web sign-in redirects"
 

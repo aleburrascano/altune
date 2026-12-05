@@ -13,10 +13,10 @@ defaults:
 
 env:
   REPO: /home/ubuntu/projects/altune
-  VM: ubuntu@altune.duckdns.org
+  VM: ubuntu@altune.app
   VM_KEY: /home/ubuntu/.ssh/altune-prod.key
   OTA_KEY_FILE: /home/ubuntu/.config/altune/ota/private-key.pem
-  OTA_BASE_URL: https://altune.duckdns.org
+  OTA_BASE_URL: https://altune.app
 
 jobs:
   publish:

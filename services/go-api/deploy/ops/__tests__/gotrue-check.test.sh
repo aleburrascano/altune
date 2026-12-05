@@ -158,17 +158,17 @@ test_session_settings_are_read_where_readable() {
 
 test_cors_must_allow_the_apikey_header() {
     run_check staging "$(url)"
-    check_out "a GoTrue that allows apikey is reported ok" "ok: a preflight from https://altune-staging.duckdns.org may send the apikey header"
+    check_out "a GoTrue that allows apikey is reported ok" "ok: a preflight from https://api-staging.altune.app may send the apikey header"
     run_check staging "http://127.0.0.1:$PORT_NO_APIKEY"
     check "a GoTrue whose CORS list lacks apikey fails" 1 "$?"
-    check_out "the failure names the apikey header" "FAILED: a preflight from https://altune-staging.duckdns.org may send the apikey header (got '0', want '1')"
+    check_out "the failure names the apikey header" "FAILED: a preflight from https://api-staging.altune.app may send the apikey header (got '0', want '1')"
 }
 
 test_prod_is_checked_like_staging_with_its_own_names() {
     run_check prod "$(url)"
     check "a correctly set prod GoTrue passes" 0 "$?"
     check_out "the run names prod" "gotrue check passed on prod"
-    check_out "the CORS origin is prod's own web host" "ok: a preflight from https://altune.duckdns.org may send the apikey header"
+    check_out "the CORS origin is prod's own web host" "ok: a preflight from https://api.altune.app may send the apikey header"
     printf 'exited\n' >"$WORK/state"
     run_check prod "$(url)"
     check_out "the container looked up is prod's" "skipped: altune-prod-gotrue is not running on this host"

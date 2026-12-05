@@ -1,3 +1,47 @@
+(host_log) {
+	map {http.request.header.User-Agent} {ua_family} {
+		~(?i)altune altune
+		~(?i)altstore altstore
+		~(?i)sidestore sidestore
+		~(?i)expo expo
+		~(?i)cfnetwork cfnetwork
+		~(?i)okhttp okhttp
+		~(?i)curl curl
+		~(?i)go-http-client go-http-client
+		~(?i)firefox firefox
+		~(?i)edg/ edge
+		~(?i)chrome chrome
+		~(?i)safari safari
+		default other
+	}
+	map {path} {route} {
+		~^/updates/ updates
+		~^/auth/ auth
+		~^/overseer api
+		~^/(v1|health|observe)(/|$) api
+		default web
+	}
+	log_append route {route}
+	log_append host {host}
+	log_append ua_family {ua_family}
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10MiB
+			roll_keep 10
+			roll_keep_for 720h
+		}
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+				user_id delete
+				bytes_read delete
+			}
+		}
+	}
+}
+
 www.altune.app {
 	redir https://altune.app{uri} permanent
 }
@@ -16,9 +60,7 @@ sidestore.altune.app {
 }
 
 altune.duckdns.org, altune.app, api.altune.app {
-	log
-	@notOta not path /updates/*
-	log_skip @notOta
+	import host_log
 
 	redir /overseer /overseer/
 	handle_path /overseer/* {
@@ -97,6 +139,8 @@ altune.duckdns.org, altune.app, api.altune.app {
 }
 
 altune-staging.duckdns.org, staging.altune.app, api-staging.altune.app {
+	import host_log
+
 	redir /overseer /overseer/
 	handle_path /overseer/* {
 		reverse_proxy altune-staging-overseer:8090

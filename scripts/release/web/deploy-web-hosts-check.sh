@@ -13,7 +13,7 @@ err() { echo "::error::$1"; errors=$((errors + 1)); }
 
 site_hosts() {
   awk '
-    /^[^[:space:]#{}][^{]*\{[[:space:]]*$/ && $0 !~ /^http:\/\// {
+    /^[^[:space:]#{}(][^{]*\{[[:space:]]*$/ && $0 !~ /^http:\/\// {
       line = $0
       sub(/[[:space:]]*\{[[:space:]]*$/, "", line)
       gsub(/,/, " ", line)
