@@ -6,7 +6,7 @@ Self-hosted music manager: discover music across providers, build a library you 
 
 - **Mobile:** Expo (React Native + TypeScript) — [`client/`](client/)
 - **API:** Go, hexagonal modular monolith — [`services/go-api/`](services/go-api/)
-- **Data:** our own Postgres 17 (`altune-pg`, on the VM) + Redis; sign-in is a self-hosted GoTrue (`/auth/v1`)
+- **Data:** our own Postgres 17 (`altune-pg`, on the VM) + Redis; sign-in is go-api's own `auth` module (`/auth/v1`)
 - **Prod:** single OCI VM, Caddy in front, blue-green deploys from `main`
 
 ## Getting started

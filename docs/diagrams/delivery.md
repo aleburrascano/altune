@@ -30,7 +30,7 @@ flowchart TD
 
     dispatch(["deploy.yml · workflow_dispatch only<br/>run by hand on a main commit"])
 
-    subgraph staging [Staging · same VM, own compose project + own database and GoTrue]
+    subgraph staging [Staging · same VM, own compose project + own database]
         st_release["release.sh staging sha<br/>git reset --hard sha · staging.sh"]
         st_up["migrate · compose up --build<br/>/health within 180s"]
         drill["rollback drill<br/>previous build boots on the new schema"]

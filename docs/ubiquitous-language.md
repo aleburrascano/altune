@@ -39,7 +39,7 @@ Each folder under `client/src/features/` carries the name of the backend module 
 | `library` | `services/go-api/internal/library` | the saved library and its playlists |
 | `playback` | `services/go-api/internal/playback` | how the current track plays, the player screens, and the play queue |
 | `offline` | device-only | which tracks are pinned for offline play on the device |
-| `account` | auth (GoTrue, #4103) | signing in, signing up, resetting a password, the account email and sign-out |
+| `account` | auth (own module, #4103) | signing in, signing up, resetting a password, the account email and sign-out |
 | `settings` | device-only | app preferences only |
 
 ---

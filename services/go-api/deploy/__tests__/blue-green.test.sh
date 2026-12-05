@@ -7,6 +7,15 @@ parent=$(mktemp -d)
 trap 'rm -rf "$parent"' EXIT
 FAILURES=0
 
+jwks_body() {
+    case "${JWKS_MODE:-es256}" in
+        rs256) echo '{"keys":[{"kty":"RSA","alg":"RS256","kid":"k"}]}' ;;
+        empty) echo '{"keys":[]}' ;;
+        private) echo '{"keys":[{"kty":"EC","alg":"ES256","kid":"k","d":"secret"}]}' ;;
+        *) echo '{"keys":[{"kty":"EC","alg":"ES256","kid":"k","crv":"P-256"}]}' ;;
+    esac
+}
+
 setup_case() {
     local seed=$1 health_ok=$2 public_ok=$3 legacy=$4 seed_at=${5:-deploy/caddy}
     local prod_env=${PROD_ENV-PUBLIC_HEALTH_URL=https://prod.example.test/health}
@@ -14,12 +23,15 @@ setup_case() {
     mkdir -p "$WORK/bin" "$WORK/api/deploy/caddy" "$WORK/api/caddy"
     cp "$HERE/prod_host.sh" "$HERE/blue-green.sh" "$WORK/api/deploy/"
     cp "$HERE/compose.prod.yml" "$HERE/Caddyfile" "$WORK/api/deploy/"
+    if [ "${NO_AUTH_ROUTE:-no}" = yes ]; then
+        grep -vF 'import /etc/caddy/upstream.conf' "$HERE/Caddyfile" >"$WORK/api/deploy/Caddyfile"
+    fi
     if [ "${CADDY_DRIFT:-no}" = yes ]; then
         echo stale >"$WORK/container.hash"
     else
-        sha256sum "$HERE/Caddyfile" | cut -d' ' -f1 >"$WORK/container.hash"
+        sha256sum "$WORK/api/deploy/Caddyfile" | cut -d' ' -f1 >"$WORK/container.hash"
     fi
-    sha256sum "$HERE/Caddyfile" | cut -d' ' -f1 >"$WORK/host.hash"
+    sha256sum "$WORK/api/deploy/Caddyfile" | cut -d' ' -f1 >"$WORK/host.hash"
 
     if [ -n "$prod_env" ]; then
         printf '%s\n' "$prod_env" >"$WORK/api/.env.production"
@@ -38,6 +50,7 @@ case "\$*" in
   "logs altune-go-api-"*) [ "${LOGS_FAIL:-no}" = yes ] && exit 1; echo '{"msg":"candidate_evaluated","track_id":"t1"}'; exit 0 ;;
   *"exec -T caddy sha256sum"*) echo "\$(cat "$WORK/container.hash")  /etc/caddy/Caddyfile"; exit 0 ;;
   *"--force-recreate caddy"*) [ "${CADDY_STUCK:-no}" = yes ] || cp "$WORK/host.hash" "$WORK/container.hash"; exit 0 ;;
+  *"wget"*"jwks.json"*) echo '$(jwks_body)'; exit $([ "${JWKS_MODE:-es256}" = down ] && echo 1 || echo 0) ;;
   *"wget"*"/health"*) exit $([ "$health_ok" = yes ] && echo 0 || echo 1) ;;
 esac
 exit 0
@@ -56,7 +69,7 @@ EOF
         bash deploy/blue-green.sh >"$WORK/out.log" 2>&1)
     RC=$?
     UPSTREAM=$(cat "$WORK/api/deploy/caddy/upstream.conf" 2>/dev/null)
-    unset PROD_ENV CADDY_DRIFT CADDY_STUCK IDLE_CONTAINER LOGS_FAIL ARCHIVE_HOME
+    unset PROD_ENV CADDY_DRIFT CADDY_STUCK IDLE_CONTAINER LOGS_FAIL ARCHIVE_HOME JWKS_MODE NO_AUTH_ROUTE
 }
 
 fail() {
@@ -120,6 +133,30 @@ expect_rc 1
 expect_upstream "reverse_proxy altune-go-api-blue:8000"
 expect_action "stop go-api-green"
 expect_no_action "stop go-api-blue"
+
+CASE="the release guard reads the candidate's JWKS before the flip"
+setup_case blue yes yes no
+expect_rc 0
+expect_action "http://altune-go-api-green:8000/auth/v1/.well-known/jwks.json"
+jwks_line=$(grep -nF "jwks.json" "$WORK/actions.log" | head -1 | cut -d: -f1)
+reload_line=$(grep -nF "caddy reload" "$WORK/actions.log" | head -1 | cut -d: -f1)
+{ [ -n "$jwks_line" ] && [ "$jwks_line" -lt "$reload_line" ]; } || fail "the JWKS was not read before the flip"
+
+for mode in rs256 empty private down; do
+    CASE="the release guard stops a release whose JWKS is '$mode', before the flip"
+    JWKS_MODE=$mode setup_case blue yes yes no
+    expect_rc 1
+    expect_upstream "reverse_proxy altune-go-api-blue:8000"
+    expect_no_action "caddy reload"
+    expect_action "stop go-api-green"
+    expect_no_action "stop go-api-blue"
+    grep -qF "FAILED" "$WORK/out.log" || fail "expected a FAILED line naming the JWKS"
+done
+
+CASE="the release guard is skipped when the Caddyfile does not route /auth/v1 to go-api"
+NO_AUTH_ROUTE=yes JWKS_MODE=rs256 setup_case blue yes yes no
+expect_rc 0
+expect_no_action "jwks.json"
 
 CASE="first run holds the legacy container until the candidate is healthy"
 setup_case "" yes yes yes

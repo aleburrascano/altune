@@ -45,6 +45,14 @@ if ! wait_healthy "$TARGET"; then
     exit 1
 fi
 
+if ! verify_auth_jwks upstream.conf "http://altune-go-api-$TARGET:8000/auth/v1/.well-known/jwks.json" compose exec -T caddy; then
+    log "FAILED: $TARGET does not serve sign-in keys"
+    compose logs --tail 80 "go-api-$TARGET" || true
+    compose stop "go-api-$TARGET" || true
+    log "$ACTIVE is still serving; production was never touched"
+    exit 1
+fi
+
 log "flipping traffic to $TARGET"
 flip_to "$TARGET"
 

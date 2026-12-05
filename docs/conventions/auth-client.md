@@ -1,6 +1,6 @@
 # The auth client
 
-The app and the overseer dashboard talk to the auth API over HTTP, under `<AUTH_URL>/auth/v1`. Neither knows what server answers: no client file, folder, identifier, test name or comment names it, and no `@supabase/*` package is a dependency of `client` or `apps/dashboard`. `no-restricted-imports` in both `eslint.config.js` files bans the scope outright.
+The app and the overseer dashboard talk to the auth API over HTTP, under `<AUTH_URL>/auth/v1`. Neither knows what server answers: no client file, folder, identifier, test name or comment names it, and no hosted-auth SDK package is a dependency of `client` or `apps/dashboard`. `no-restricted-imports` in both `eslint.config.js` files bans that scope outright.
 
 ## Where it lives
 
@@ -38,4 +38,4 @@ Sessions written before these keys existed sit under the old names. On start eac
 
 ## The server
 
-The server image and its deploy files are the only place the server is named: `services/go-api/deploy/compose.gotrue.yml`, `services/go-api/deploy/gotrue/`, `services/go-api/deploy/ops/gotrue-up.sh` and the deploy skill. The image stays until the project has an auth server of its own.
+The server is go-api's own `auth` module (`services/go-api/internal/auth`), reached through the same `/auth/v1` URL on the page's origin. Its settings are in `services/go-api/deploy/auth/` and the deploy skill. No outside server is named anywhere.

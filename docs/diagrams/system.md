@@ -42,7 +42,7 @@ flowchart TD
 
 ## Containers
 
-What runs where: the phone, the OCI VM (with its own Postgres and GoTrue) and the audio bucket, and how they talk.
+What runs where: the phone, the OCI VM (with its own Postgres; go-api serves sign-in itself) and the audio bucket, and how they talk.
 
 ```mermaid
 flowchart TD
@@ -59,7 +59,6 @@ flowchart TD
         redis[("<b>Redis</b><br/>cache only · 256 MB LRU<br/>results · identity · artwork · rate limits")]
         sqlite[("SQLite<br/>Overseer history")]
         pg[("<b>Postgres</b> · altune-pg<br/>tracks · playlists · queue state<br/>events · identity · leader lock")]
-        auth["<b>GoTrue</b><br/>sign-in · JWKS · /auth/v1"]
     end
 
     bucket[("<b>OCI Object Storage</b><br/>audio files")]
@@ -70,17 +69,16 @@ flowchart TD
     listener --> mobile
     mobile -->|HTTPS /v1/* + JWT · SSE /v1/events| caddy
     mobile -->|presigned GET, Range| bucket
-    caddy -->|/auth/v1 · sign in, refresh| auth
+    caddy -->|/auth/v1 · sign in, refresh, JWKS| api
     operator -->|/overseer| caddy
     caddy --> api
     caddy -->|/overseer| overseer
     overseer -->|/observe/* JSON + SSE via :8081| caddy
     overseer --> sqlite
-    overseer -->|JWKS · token refresh| auth
+    overseer -->|JWKS · token refresh, via /auth/v1| caddy
     api -->|SQL, pgx| pg
     api --> redis
     api -->|store · stat · presign, S3 API| bucket
-    api -->|verify JWT via JWKS| auth
     api -->|HTTPS/JSON| providers
     api --> tools -->|download| sources
     api --> extras
@@ -90,7 +88,7 @@ flowchart TD
     classDef store fill:#438dd5,color:#fff,stroke:#2e6295
     classDef person fill:#08427b,color:#fff,stroke:#052e56
     classDef external fill:#999,color:#fff,stroke:#6b6b6b
-    class mobile,caddy,api,overseer,tools,auth container
+    class mobile,caddy,api,overseer,tools container
     class redis,sqlite,pg,bucket store
     class listener,operator person
     class providers,sources,extras external
@@ -117,7 +115,7 @@ flowchart TD
     pg[("Postgres")]
     redis[("Redis")]
     bucket[("Object Storage")]
-    jwks["GoTrue · JWKS"]
+    jwks["auth module · JWKS"]
     providers["Metadata providers"]
     tools[["yt-dlp · ffmpeg · fpcalc<br/>+ AcoustID"]]
 

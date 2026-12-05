@@ -114,9 +114,9 @@ SQL
 
 write_env() {
     local prod_db=${1:-prod} staging_db=${2:-staging}
-    printf 'DATABASE_URL=postgresql://app:pw@127.0.0.1:5432/%s\nAUTH_URL=https://prod.gotrue.test\n' \
+    printf 'DATABASE_URL=postgresql://app:pw@127.0.0.1:5432/%s\nAUTH_URL=https://prod.auth.test\n' \
         "$prod_db" >"$WORK/api/.env.production"
-    printf 'DATABASE_URL=postgresql://app:pw@127.0.0.1:5432/%s\nAUTH_URL=https://staging.gotrue.test\n' \
+    printf 'DATABASE_URL=postgresql://app:pw@127.0.0.1:5432/%s\nAUTH_URL=https://staging.auth.test\n' \
         "$staging_db" >"$WORK/api/.env.staging"
     printf 'MIGRATE_DATABASE_URL=postgresql://postgres:pw@127.0.0.1:5432/%s\n' \
         "$prod_db" >"$WORK/api/.env.migrate.production"
