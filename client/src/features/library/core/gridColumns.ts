@@ -4,30 +4,41 @@ import {
 } from '@shared/ui';
 
 const WIDE_CONTENT_5COL_MIN_WIDTH = 900;
+const COVER_COLUMNS_WIDE = 4;
+const COVER_COLUMNS_TABLET = 3;
+const COVER_COLUMNS_PHONE = 2;
+const COVER_COLUMNS_WIDE_CONTENT = 5;
+const AVATAR_COLUMNS_WIDE = 6;
+const AVATAR_COLUMNS_TABLET = 5;
+const AVATAR_COLUMNS_PHONE = 3;
+const PADDED_SIDES = 2;
 
-export function coverColumns(width: number): number {
-  if (width >= WIDE_MIN_WIDTH) return 4;
-  if (width >= TABLET_MIN_WIDTH) return 3;
-  return 2;
-}
-
-export function wideCoverColumns(width: number): number {
-  if (width >= WIDE_CONTENT_5COL_MIN_WIDTH) return 5;
-  return coverColumns(width);
-}
-
-export function avatarColumns(width: number): number {
-  if (width >= WIDE_MIN_WIDTH) return 6;
-  if (width >= TABLET_MIN_WIDTH) return 5;
-  return 3;
-}
-
-export function cellSize(input: {
+interface CellSizeInput {
   width: number;
   columns: number;
   horizontalPadding: number;
   gap: number;
-}): number {
-  const available = input.width - input.horizontalPadding * 2 - input.gap * (input.columns - 1);
+}
+
+export function coverColumns(width: number): number {
+  if (width >= WIDE_MIN_WIDTH) return COVER_COLUMNS_WIDE;
+  if (width >= TABLET_MIN_WIDTH) return COVER_COLUMNS_TABLET;
+  return COVER_COLUMNS_PHONE;
+}
+
+export function wideCoverColumns(width: number): number {
+  if (width >= WIDE_CONTENT_5COL_MIN_WIDTH) return COVER_COLUMNS_WIDE_CONTENT;
+  return coverColumns(width);
+}
+
+export function avatarColumns(width: number): number {
+  if (width >= WIDE_MIN_WIDTH) return AVATAR_COLUMNS_WIDE;
+  if (width >= TABLET_MIN_WIDTH) return AVATAR_COLUMNS_TABLET;
+  return AVATAR_COLUMNS_PHONE;
+}
+
+export function cellSize(input: CellSizeInput): number {
+  const available =
+    input.width - input.horizontalPadding * PADDED_SIDES - input.gap * (input.columns - 1);
   return Math.floor(available / input.columns);
 }
