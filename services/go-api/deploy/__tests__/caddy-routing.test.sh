@@ -75,7 +75,6 @@ start_containers() {
         --network-alias altune-go-api-blue --network-alias altune-staging-go-api-blue \
         --network-alias altune-overseer --network-alias altune-staging-overseer \
         --network-alias sidestore-anisette --network-alias sidestore-web \
-        --network-alias altune-staging-gotrue \
         -v "$WORK/stub.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-gotrue-prod" --network "$RUN_ID" \
         --network-alias altune-prod-gotrue \
@@ -455,17 +454,19 @@ for HOST in $STAGING_NAMES; do
         fail "$HOST: the web CSP differs from $STAGING's"
 done
 
-CASE="gotrue: /auth/v1 on each staging name reaches GoTrue with the prefix stripped"
+CASE="auth: /auth/v1 on each staging name reaches staging go-api's own auth module with the prefix kept"
 publish_export
 for HOST in $STAGING $STAGING_NAMES; do
-    expect_body "$HOST" /auth/v1/health "gotrue GET /health"
-    expect_body "$HOST" /auth/v1/.well-known/jwks.json "gotrue GET /.well-known/jwks.json"
-    expect_body "$HOST" /auth/v1/token "gotrue POST /token" POST
-    expect_body "$HOST" "/auth/v1/authorize?provider=google" "gotrue GET /authorize?provider=google"
-    expect_body "$HOST" "/auth/v1/verify?token=abc&type=recovery" "gotrue GET /verify?token=abc&type=recovery"
+    expect_body "$HOST" /auth/v1/user "go-api GET /auth/v1/user"
+    expect_body "$HOST" /auth/v1/logout "go-api POST /auth/v1/logout" POST
+    expect_body "$HOST" /auth/v1/.well-known/jwks.json "go-api GET /auth/v1/.well-known/jwks.json"
+    expect_body "$HOST" /auth/v1/token "go-api POST /auth/v1/token" POST
+    expect_body "$HOST" "/auth/v1/authorize?provider=google" "go-api GET /auth/v1/authorize?provider=google"
+    expect_body "$HOST" "/auth/v1/verify?token=abc&type=recovery" "go-api GET /auth/v1/verify?token=abc&type=recovery"
+    expect_body "$HOST" "/auth/v1/callback?code=abc&state=xyz" "go-api GET /auth/v1/callback?code=abc&state=xyz"
 done
 
-CASE="gotrue: the staging web bundle may call GoTrue from every staging name, and prod's CSP never opens it"
+CASE="auth: the staging web bundle may call the staging auth API from every staging name, and prod's CSP never opens it"
 publish_export
 publish_export_prod
 for HOST in $STAGING $STAGING_NAMES; do
@@ -480,7 +481,7 @@ done
 fetch "$PROD" / >/dev/null
 grep -qF "staging.altune.app" < <(header_of Content-Security-Policy) && fail "prod CSP opens the staging auth host"
 
-CASE="gotrue: the admin API answers 404 on every staging name, whatever the spelling"
+CASE="auth: the admin API answers 404 on every staging name, whatever the spelling"
 publish_export
 for HOST in $STAGING $STAGING_NAMES; do
     for ADMIN_PATH in /auth/v1/admin /auth/v1/admin/ /auth/v1/admin/users /auth/v1/ADMIN/users /auth/v1/%61dmin/users /auth/v1//admin/users; do
@@ -488,7 +489,7 @@ for HOST in $STAGING $STAGING_NAMES; do
     done
 done
 
-CASE="gotrue: the web app's own /auth pages are not routed to GoTrue"
+CASE="auth: the staging web app's own /auth pages are not routed to the auth API"
 publish_export
 expect_body "$STAGING" /auth/callback "go-api GET /auth/callback"
 
