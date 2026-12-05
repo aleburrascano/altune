@@ -41,7 +41,11 @@ function renderNarrowTabBar(props: BottomTabBarProps) {
   );
 }
 
-function TabsContent({ isWide }: { isWide: boolean }) {
+interface TabsContentProps {
+  readonly isWide: boolean;
+}
+
+function TabsContent({ isWide }: TabsContentProps) {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}

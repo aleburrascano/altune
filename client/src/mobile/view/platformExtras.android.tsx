@@ -1,7 +1,9 @@
 import { NavigationBar } from 'expo-navigation-bar';
 import type { ReactElement } from 'react';
 
-export function SystemNavigationBar({ scheme }: { scheme: 'light' | 'dark' }): ReactElement | null {
+import type { SystemNavigationBarProps, TabsTitleProps } from './platformExtrasProps';
+
+export function SystemNavigationBar({ scheme }: SystemNavigationBarProps): ReactElement | null {
   return <NavigationBar style={scheme === 'dark' ? 'light' : 'dark'} />;
 }
 
@@ -9,6 +11,6 @@ export function PlaybackShortcuts(): null {
   return null;
 }
 
-export function TabsTitle(_props: { pathname: string }): ReactElement | null {
+export function TabsTitle(_props: TabsTitleProps): ReactElement | null {
   return null;
 }

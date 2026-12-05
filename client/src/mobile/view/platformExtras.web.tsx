@@ -5,10 +5,11 @@ import { usePlaylistActions } from '@features/library';
 import { usePlayback } from '@features/playback';
 import { useKeyboardShortcuts, pageTitleFor } from '@shared/ui';
 import { tabsTitleFor } from '@/mobile/view/tabsTitle';
+import type { SystemNavigationBarProps, TabsTitleProps } from './platformExtrasProps';
 
 const PLAYLIST_PATH_PREFIX = '/library/playlist/';
 
-export function SystemNavigationBar(_props: { scheme: 'light' | 'dark' }): ReactElement | null {
+export function SystemNavigationBar(_props: SystemNavigationBarProps): ReactElement | null {
   return null;
 }
 
@@ -18,7 +19,7 @@ export function PlaybackShortcuts(): null {
   return null;
 }
 
-function PlaylistTabsTitle({ pathname }: { pathname: string }) {
+function PlaylistTabsTitle({ pathname }: TabsTitleProps) {
   const { playlists } = usePlaylistActions();
   return (
     <Head>
@@ -27,7 +28,7 @@ function PlaylistTabsTitle({ pathname }: { pathname: string }) {
   );
 }
 
-export function TabsTitle({ pathname }: { pathname: string }): ReactElement | null {
+export function TabsTitle({ pathname }: TabsTitleProps): ReactElement | null {
   if (pathname.startsWith(PLAYLIST_PATH_PREFIX)) return <PlaylistTabsTitle pathname={pathname} />;
   return (
     <Head>
