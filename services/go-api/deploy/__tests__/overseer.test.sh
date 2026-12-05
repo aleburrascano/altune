@@ -60,7 +60,7 @@ expect_out() {
     grep -qF "$1" "$WORK/out.log" || fail "expected output to mention '$1'"
 }
 
-FULL_ENV=$'OVERSEER_OWNER_USER_ID=955fca87-3a19-415f-b9b8-c9b934b39524\nOVERSEER_AUTH_URL=https://x.gotrue.test'
+FULL_ENV=$'OVERSEER_OWNER_USER_ID=955fca87-3a19-415f-b9b8-c9b934b39524\nOVERSEER_AUTH_URL=https://x.auth.test'
 
 CASE="a complete env builds and recreates overseer"
 setup_case "$FULL_ENV"

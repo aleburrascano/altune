@@ -164,6 +164,12 @@ if ! wait_staging_healthy; then
     exit 1
 fi
 
+if ! verify_auth_jwks staging-upstream.conf "http://127.0.0.1:8000/auth/v1/.well-known/jwks.json" docker exec "$DEPLOYED_BUILD_CONTAINER"; then
+    log "FAILED: the staging build does not serve sign-in keys"
+    compose logs --tail 80 go-api-blue || true
+    exit 1
+fi
+
 run_rollback_drill
 remember_deployed_build_as_previous
 

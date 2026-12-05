@@ -1,6 +1,6 @@
 # Staging
 
-Staging is its own Compose project (`staging`, `deploy/compose.staging.yml`) on the prod VM, with no host ports and CPU and memory caps so it can't starve prod. It reaches the world through a second site block on the prod Caddy, with its own upstream file (`deploy/caddy/staging-upstream.conf`), so prod's flips never touch it. Its sign-in is its own GoTrue (own users and refresh-token chain, see "Sign-in: self-hosted GoTrue" below), and its database is the in-house Postgres `altune-pg` (see SKILL.md, "In-house Postgres"). `staging-sync.sh` and every other tool reach it through `.env.migrate.staging` and `.env.staging` and need nothing else.
+Staging is its own Compose project (`staging`, `deploy/compose.staging.yml`) on the prod VM, with no host ports and CPU and memory caps so it can't starve prod. It reaches the world through a second site block on the prod Caddy, with its own upstream file (`deploy/caddy/staging-upstream.conf`), so prod's flips never touch it. Its sign-in is go-api's own auth module (own users and refresh-token chain, see "Sign-in: go-api's own auth module" below), and its database is the in-house Postgres `altune-pg` (see SKILL.md, "In-house Postgres"). `staging-sync.sh` and every other tool reach it through `.env.migrate.staging` and `.env.staging` and need nothing else.
 
 ## A fresh staging auth schema
 
@@ -43,44 +43,38 @@ Before copying, the sync compares the two schemas:
 - `FAILED: prod has migration <v> that staging lacks`, or `FAILED: staging has migration <v> with no file`: the migration is named in the line.
 - `FAILED: <table>.<column> differs: prod <type>, staging <type>`: a column differs between tiers. Fix the schema, not the sync.
 
-## Sign-in: self-hosted GoTrue
+## Sign-in: go-api's own auth module
 
-After the cut-over (#4103), staging signs in through GoTrue (the image's version and digest are pinned in `deploy/compose.gotrue.yml`) at `https://staging.altune.app/auth/v1`, writing the `auth` schema of `altune_staging` on `altune-pg`. It is its own Compose project (`auth`, container `altune-staging-gotrue`, 128 MB, 0.25 CPU), so `release.sh` and `staging.sh` never restart it. Caddy routes `/auth/v1/*` on the staging site block to it, answers 404 for `/auth/v1/admin` and below, and strips the prefix. Its settings are the env file `~/altune-gotrue/staging.env` (mode 600), made from `deploy/gotrue/staging.env.example`, which says what each variable does. Sessions end only after 90 days with no use. Sign-up is locked; mail goes through Resend SMTP.
+Staging signs in through go-api's own `auth` module (`internal/auth`) at `https://staging.altune.app/auth/v1`, writing the `auth` schema of `altune_staging` on `altune-pg` over its own pool and role (`altune_staging_auth`). It runs inside the staging go-api container, so `staging.sh` restarts it with every release. Caddy routes `/auth/v1/*` on the staging site block to go-api, keeps the prefix, and answers 404 for `/auth/v1/admin` and below. Its settings are the `AUTH_*` lines of `.env.staging` (`deploy/auth/staging.env.example` is the template and lists every one). Sessions end only after 90 days with no use. Sign-up is locked; mail goes through Resend SMTP.
 
-go-api reads `AUTH_URL`, `AUTH_JWKS_URL` and `AUTH_JWT_AUD`, and overseer reads `OVERSEER_AUTH_URL` and `OVERSEER_AUTH_JWKS_URL`, from `.env.staging` (`deploy/.env.staging.example`); the URLs are `https://staging.altune.app` (the issuer is that plus `/auth/v1`). Both services refuse to start while an old `SUPABASE_*` or `OVERSEER_SUPABASE_*` key is still set in their environment, and the message names the new key.
+go-api reads `AUTH_URL`, `AUTH_JWKS_URL` and `AUTH_JWT_AUD`, and overseer reads `OVERSEER_AUTH_URL` and `OVERSEER_AUTH_JWKS_URL`, from `.env.staging` (`deploy/.env.staging.example`); the URLs are `https://staging.altune.app` (the issuer is that plus `/auth/v1`). Both services refuse to start while a retired hosted-sign-in key is still set in their environment, and the message names the new key.
 
-Start or restart, after any change to the env file:
-
-```bash
-bash deploy/ops/gotrue-up.sh staging
-```
-
-It refuses to start while the env file holds a `__SET_ON_VM__` value (the Google secret, the Resend key). It recreates the container every time, so a rerun (including after a restore) is a few seconds without sign-in. Check:
+To change a setting, edit `.env.staging` on the VM, run `check-config` (SKILL.md, "In-house Postgres"), then release go-api. Check the live routes:
 
 ```bash
-bash deploy/ops/gotrue-check.sh staging
+bash deploy/ops/auth-check.sh staging
 ```
 
-Rotate the signing key. Tokens signed with the old key stay valid for up to an hour, and go-api re-reads the JWKS on a signature it does not know.
+`AUTH_JWT_KEYS` is a JSON array of JWKs. The first private ES256 key signs; every entry's public key is served on the JWKS. Rotate the signing key: tokens signed with the old key stay valid for up to an hour, and go-api re-reads the JWKS on a signature it does not know.
 
-1. `bash deploy/ops/gotrue-up.sh keygen` prints a new private ES256 JWK array and changes nothing.
-2. Edit `GOTRUE_JWT_KEYS` to a two-entry array: the new private JWK, then the old key with its `"d"` removed and `"key_ops":["verify"]`. GoTrue's decoder takes exactly one entry whose `key_ops` holds `sign` (a second one fails validation with "multiple signing keys") and serves every entry's public key.
-3. `bash deploy/ops/gotrue-up.sh staging`, then `gotrue-check.sh staging`.
-4. After an hour, drop the old public entry from `GOTRUE_JWT_KEYS` and run `gotrue-up.sh staging` again.
+1. Make a new private ES256 JWK with a `kid`.
+2. Set `AUTH_JWT_KEYS` to a two-entry array: the new private JWK first, then the old key with its `"d"` removed.
+3. Release go-api, then run `auth-check.sh staging`.
+4. After an hour, drop the old public entry and release again.
 
-A lost env file logs everyone out and loses no data: delete nothing in the database, remove the file and run `gotrue-up.sh staging`, which makes a new key and resets the role's password to the new one.
+A lost env file logs everyone out and loses no data: the users and sessions are in the database.
 
-There is no hosted auth to fall back to: the hosted projects were deleted on 2026-12-04. To undo a bad GoTrue setting, restore `~/altune-gotrue/staging.env` and run `gotrue-up.sh staging`; to undo a bad release, use `release.sh` and `web-release.sh` with the previous sha.
+There is no hosted auth to fall back to: the hosted projects were deleted on 2026-12-04. To undo a bad release, use `release.sh` and `web-release.sh` with the previous sha.
 
-After a restore of `altune_staging` from a dump (`--no-owner` hands every object to the restorer), run `gotrue-up.sh staging` again so `altune_staging_auth` owns `auth`.
+After a restore of `altune_staging` from a dump (`--no-owner` hands every object to the restorer), re-apply `deploy/auth/auth-role.sql` so `altune_staging_auth` owns `auth` again (see SKILL.md, "Sign-in").
 
 ## Sign-up lock
 
-Staging has `GOTRUE_DISABLE_SIGNUP=true`, so nobody can register on their own, and Caddy answers 404 on `/auth/v1/admin`, so there is no public way to add a user. No tester tool exists yet (#4103, owner decision 2026-12-04): all testers already exist in the copied `auth` schema. Before the first new tester is needed, add a `gotrue-admin.sh create-user` tool; the new user's email must match their prod account so the sync matches it.
+Staging has `AUTH_SIGNUP_ENABLED=false`, so nobody can register on their own, and Caddy answers 404 on `/auth/v1/admin`, so there is no public way to add a user. No tester tool exists yet (#4103, owner decision 2026-12-04): all testers already exist in the copied `auth` schema. Before the first new tester is needed, add a tool that creates a user; the new user's email must match their prod account so the sync matches it.
 
 ## Auth settings as code
 
-A tier's auth settings are its GoTrue env file (`deploy/gotrue/staging.env.example` and `prod.env.example` are the templates, and say what each variable does). To change one, edit the env file on the VM, run `gotrue-up.sh <tier>`, then `gotrue-check.sh <tier>`, which exits 1 naming each wrong setting. Secrets (provider secrets, SMTP key) live only in the env file, never in the repo. Nothing checks the live settings nightly; `staging-sync.yml` only syncs data.
+A tier's auth settings are the `AUTH_*` lines of its env file (`deploy/auth/staging.env.example` and `prod.env.example` are the templates). Secrets (provider secrets, SMTP key, signing keys) live only in the env file, never in the repo. Every release runs the release guard, which refuses to flip when `/auth/v1/.well-known/jwks.json` does not serve ES256 keys. Nothing else checks the live settings nightly; `staging-sync.yml` only syncs data.
 
 ## Rollback
 

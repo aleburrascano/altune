@@ -344,12 +344,13 @@ case "$SCRIPT_SRC" in
 esac
 grep -q "frame-ancestors 'none'" <<<"$CSP" || fail "prod CSP lacks frame-ancestors 'none'"
 
-CASE="prod CSP names no supabase host and connect-src opens the prod origin, not staging's"
+CASE="prod CSP names no outside auth host and connect-src opens the prod origin, not staging's"
 publish_export_prod
 fetch "$PROD" / >/dev/null
 CSP=$(header_of Content-Security-Policy)
-grep -qi supabase <<<"$CSP" && fail "prod CSP '$CSP' names a supabase host"
 CONNECT_SRC=$(printf '%s' "$CSP" | tr ';' '\n' | sed -n 's/^ *connect-src//p')
+OUTSIDE=$(tr ' ' '\n' <<<"$CONNECT_SRC" | grep -v '^$' | grep -vxF -e "'self'" -e "https://altune.app" || true)
+[ -z "$OUTSIDE" ] || fail "prod connect-src '$CONNECT_SRC' names a host beyond 'self' and the prod origin: $OUTSIDE"
 grep -qxF "https://altune.app" < <(tr ' ' '\n' <<<"$CONNECT_SRC") ||
     fail "prod connect-src '$CONNECT_SRC' lacks the prod origin"
 grep -qF "staging.altune.app" <<<"$CONNECT_SRC" &&
@@ -462,7 +463,8 @@ for HOST in $STAGING $STAGING_NAMES; do
         fail "$HOST: connect-src '$CONNECT_SRC' lacks https://staging.altune.app, so sign-in is blocked on this name"
     grep -qxF "https://altune.app" < <(tr ' ' '\n' <<<"$CONNECT_SRC") &&
         fail "$HOST: staging connect-src '$CONNECT_SRC' leaks the prod origin"
-    grep -qi supabase < <(header_of Content-Security-Policy) && fail "$HOST: staging CSP names a supabase host"
+    OUTSIDE=$(tr ' ' '\n' <<<"$CONNECT_SRC" | grep -v '^$' | grep -vxF -e "'self'" -e "https://staging.altune.app" || true)
+    [ -z "$OUTSIDE" ] || fail "$HOST: staging connect-src '$CONNECT_SRC' names a host beyond 'self' and the staging origin: $OUTSIDE"
 done
 fetch "$PROD" / >/dev/null
 grep -qF "staging.altune.app" < <(header_of Content-Security-Policy) && fail "prod CSP opens the staging auth host"

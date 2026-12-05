@@ -8,6 +8,15 @@ parent=$(mktemp -d)
 trap 'rm -rf "$parent"' EXIT
 FAILURES=0
 
+jwks_body() {
+    case "${JWKS_MODE:-es256}" in
+        rs256) echo '{"keys":[{"kty":"RSA","alg":"RS256","kid":"k"}]}' ;;
+        empty) echo '{"keys":[]}' ;;
+        private) echo '{"keys":[{"kty":"EC","alg":"ES256","kid":"k","d":"secret"}]}' ;;
+        *) echo '{"keys":[{"kty":"EC","alg":"ES256","kid":"k","crv":"P-256"}]}' ;;
+    esac
+}
+
 setup_case() {
     local env_body=$1 has_file=${2:-yes}
     local stub_tracks=${STUB_TRACKS:-t} stub_healthy=${STUB_HEALTHY:-yes}
@@ -18,6 +27,11 @@ setup_case() {
     WORK=$(mktemp -d -p "$parent")
     mkdir -p "$WORK/bin" "$WORK/api/deploy" "$WORK/api/migrations"
     cp "$HERE/prod_host.sh" "$HERE/staging.sh" "$HERE/compose.staging.yml" "$WORK/api/deploy/"
+    if [ "${NO_AUTH_ROUTE:-no}" = yes ]; then
+        grep -vF 'import /etc/caddy/staging-upstream.conf' "$HERE/Caddyfile" >"$WORK/api/deploy/Caddyfile"
+    else
+        cp "$HERE/Caddyfile" "$WORK/api/deploy/"
+    fi
     : >"$WORK/api/migrations/001_baseline.sql"
     : >"$WORK/api/migrations/002_indexes.sql"
     : >"$WORK/api/migrations/016_constraint.sql"
@@ -71,6 +85,7 @@ EOF
 #!/usr/bin/env bash
 echo "docker \$*" >> "$WORK/actions.log"
 [ "\$1" = tag ] && [ "$stub_tag_fails" = yes ] && exit 1
+case "\$*" in *jwks.json*) echo '$(jwks_body)'; exit $([ "${JWKS_MODE:-es256}" = down ] && echo 1 || echo 0) ;; esac
 [ "\$1 \$2" = "exec altune-staging-go-api-green" ] && [ -n "$stub_signal" ] && kill -"$stub_signal" "\$PPID"
 case "\$1 \$2" in
     "image inspect") grep -qxF "\$3" "$WORK/images"; exit ;;
@@ -104,7 +119,7 @@ EOF
     unset STUB_TRACKS STUB_HEALTHY
     unset STUB_IMAGES STUB_GREEN_HEALTHY STUB_GREEN_STOPS
     unset STUB_RUNNING_BLUE_HEALTHY
-    unset STUB_TAG_FAILS STUB_SIGNAL_DURING_DRILL STUB_MIGRATE_ENV STUB_PG_NETWORK
+    unset STUB_TAG_FAILS STUB_SIGNAL_DURING_DRILL STUB_MIGRATE_ENV STUB_PG_NETWORK JWKS_MODE NO_AUTH_ROUTE
 }
 
 fail() {
@@ -142,7 +157,7 @@ expect_action_before() {
     fi
 }
 
-FULL_ENV=$'DATABASE_URL=postgres://u:p@h:5432/db\nOVERSEER_AUTH_URL=https://x.gotrue.test\nOVERSEER_OWNER_USER_ID=955fca87-3a19-415f-b9b8-c9b934b39524'
+FULL_ENV=$'DATABASE_URL=postgres://u:p@h:5432/db\nOVERSEER_AUTH_URL=https://x.auth.test\nOVERSEER_OWNER_USER_ID=955fca87-3a19-415f-b9b8-c9b934b39524'
 NO_URL_ENV=$FULL_ENV
 FULL_ENV="$FULL_ENV"$'\nPUBLIC_HEALTH_URL=https://staging.example.test/health'
 
@@ -153,13 +168,13 @@ expect_out ".env.staging not found"
 expect_no_action "compose -f deploy/compose.staging.yml up"
 
 CASE="a missing required var fails loudly before any build"
-setup_case $'DATABASE_URL=postgres://u:p@h:5432/db\nOVERSEER_AUTH_URL=https://x.gotrue.test'
+setup_case $'DATABASE_URL=postgres://u:p@h:5432/db\nOVERSEER_AUTH_URL=https://x.auth.test'
 expect_rc 1
 expect_out "OVERSEER_OWNER_USER_ID"
 expect_no_action "up"
 
 CASE="an empty-valued required var counts as missing"
-setup_case $'DATABASE_URL=\nOVERSEER_AUTH_URL=https://x.gotrue.test\nOVERSEER_OWNER_USER_ID=z'
+setup_case $'DATABASE_URL=\nOVERSEER_AUTH_URL=https://x.auth.test\nOVERSEER_OWNER_USER_ID=z'
 expect_rc 1
 expect_out "DATABASE_URL"
 
@@ -407,6 +422,26 @@ EOF
         bash deploy/staging.sh >"$WORK/out.log" 2>&1)
     RC=$?
 }
+
+CASE="the release guard reads the staging build's JWKS before the rollback drill"
+STUB_IMAGES="blue green" setup_case "$FULL_ENV"
+expect_rc 0
+expect_action "exec altune-staging-go-api-blue wget -q -O - http://127.0.0.1:8000/auth/v1/.well-known/jwks.json"
+expect_action_before "jwks.json" "$BOOT_GREEN"
+
+for mode in rs256 empty private down; do
+    CASE="the release guard fails the staging deploy whose JWKS is '$mode', before the drill"
+    JWKS_MODE=$mode STUB_IMAGES="blue green" setup_case "$FULL_ENV"
+    expect_rc 1
+    expect_out "the staging build does not serve sign-in keys"
+    expect_no_action "$BOOT_GREEN"
+    grep -qF "deployed staging" "$WORK/out.log" && fail "reported a deploy despite the failed guard"
+done
+
+CASE="the release guard is skipped when the Caddyfile does not route /auth/v1 to go-api"
+NO_AUTH_ROUTE=yes JWKS_MODE=rs256 setup_case "$FULL_ENV"
+expect_rc 0
+expect_no_action "jwks.json"
 
 for tracks in f t; do
     CASE="a failed schema_migrations read aborts the staging deploy before any apply or build (to_regclass=$tracks)"

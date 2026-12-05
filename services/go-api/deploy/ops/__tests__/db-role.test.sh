@@ -83,7 +83,7 @@ start_postgres() {
     exit 1
 }
 
-build_supabase_like_schema() {
+build_hosted_auth_like_schema() {
     docker exec -i "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres <<SQL || exit 1
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
@@ -331,7 +331,7 @@ test_usage_errors() {
 }
 
 start_postgres
-build_supabase_like_schema
+build_hosted_auth_like_schema
 test_create
 test_grants_then_switch_then_check
 test_app_rights

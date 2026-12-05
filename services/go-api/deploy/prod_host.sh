@@ -121,6 +121,29 @@ verify_public() {
     curl -fsS -o /dev/null --max-time 10 --retry 5 --retry-delay 3 "$PUBLIC_HEALTH_URL"
 }
 
+auth_route_goes_to_go_api() {
+    grep -A2 -E '^[[:space:]]*handle[[:space:]]+/auth/v1/\*' "$CADDYFILE" | grep -qF "import /etc/caddy/$1"
+}
+
+verify_auth_jwks() {
+    local upstream=$1 url=$2 body
+    shift 2
+    if ! auth_route_goes_to_go_api "$upstream"; then
+        log "auth guard skipped: $CADDYFILE does not route /auth/v1 to go-api through $upstream"
+        return 0
+    fi
+    command -v jq >/dev/null || { log "FAILED: jq not found on PATH; cannot check the auth keys"; return 1; }
+    if ! body=$("$@" wget -q -O - "$url"); then
+        log "FAILED: GET $url did not answer 200"
+        return 1
+    fi
+    if ! jq -e '(.keys | length) >= 1 and all(.keys[]; .alg == "ES256" and (has("d") | not))' <<<"$body" >/dev/null 2>&1; then
+        log "FAILED: $url does not serve ES256 public keys only (at least one)"
+        return 1
+    fi
+    log "auth guard ok: $url serves ES256 keys"
+}
+
 flip_to() {
     write_upstream "$1"
     reload_caddy
