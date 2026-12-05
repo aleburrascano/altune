@@ -1,24 +1,30 @@
 import { clamp } from '@shared/math';
 
+const UPPER_BOUND = 10;
+const INSIDE_VALUE = 3;
+const BELOW_VALUE = -2;
+const ABOVE_VALUE = 42;
+const EMPTY_LIST_VALUE = 5;
+
 describe('clamp — holding a value inside its bounds', () => {
   it('returns the value when it is already inside the bounds', () => {
-    expect(clamp(3, 0, 10)).toBe(3);
+    expect(clamp(INSIDE_VALUE, 0, UPPER_BOUND)).toBe(INSIDE_VALUE);
   });
 
   it('returns the lower bound when the value is below it', () => {
-    expect(clamp(-2, 0, 10)).toBe(0);
+    expect(clamp(BELOW_VALUE, 0, UPPER_BOUND)).toBe(0);
   });
 
   it('returns the upper bound when the value is above it', () => {
-    expect(clamp(42, 0, 10)).toBe(10);
+    expect(clamp(ABOVE_VALUE, 0, UPPER_BOUND)).toBe(UPPER_BOUND);
   });
 
   it('keeps both bounds themselves', () => {
-    expect(clamp(0, 0, 10)).toBe(0);
-    expect(clamp(10, 0, 10)).toBe(10);
+    expect(clamp(0, 0, UPPER_BOUND)).toBe(0);
+    expect(clamp(UPPER_BOUND, 0, UPPER_BOUND)).toBe(UPPER_BOUND);
   });
 
   it('returns the lower bound when the upper one is below it (an empty list index)', () => {
-    expect(clamp(5, 0, -1)).toBe(0);
+    expect(clamp(EMPTY_LIST_VALUE, 0, -1)).toBe(0);
   });
 });
