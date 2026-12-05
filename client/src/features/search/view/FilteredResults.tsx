@@ -9,15 +9,13 @@ import { ResultsList, type ResultsCommonProps } from '@features/search/view/Resu
 import { kindLabel, resultKey } from '@features/search/core/resultDisplay';
 import type { DiscoveryKind, DiscoveryResult } from '@shared/catalog';
 
-export function FilteredResults({
-  kind,
-  results,
-  common,
-}: {
+interface FilteredResultsProps {
   kind: DiscoveryKind;
   results: readonly DiscoveryResult[];
   common: ResultsCommonProps;
-}): ReactElement {
+}
+
+export function FilteredResults({ kind, results, common }: FilteredResultsProps): ReactElement {
   const items = results.filter((r) => r.kind === kind);
 
   if (items.length === 0) {
@@ -43,7 +41,7 @@ export function FilteredResults({
       keyExtractor={resultKey}
       common={common}
       renderItem={({ item, index }) => (
-        <DiscoverRow result={item} position={index} onPress={common.onResultTap} />
+        <DiscoverRow picked={item} position={index} onPress={common.onResultTap} />
       )}
     />
   );

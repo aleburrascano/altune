@@ -41,8 +41,26 @@ interface SeeAllProps {
   size: number;
 }
 
+interface PressState {
+  pressed: boolean;
+}
+
+interface ThemeProps {
+  theme: ReturnType<typeof useTheme>;
+}
+
+interface RailListItem {
+  item: DiscoveryResult;
+  index: number;
+}
+
+interface GridGeometry {
+  columns: number;
+  cardWidth: number;
+}
+
 function seeAllStyle(theme: ReturnType<typeof useTheme>, size: number) {
-  return ({ pressed }: { pressed: boolean }) => [
+  return ({ pressed }: PressState) => [
     styles.seeAll,
     { width: size, height: size },
     { backgroundColor: theme.color.surface2 },
@@ -61,7 +79,7 @@ function seeAllPressableProps(props: SeeAllProps, theme: ReturnType<typeof useTh
   };
 }
 
-function SeeAllContent({ theme }: { theme: ReturnType<typeof useTheme> }): ReactElement {
+function SeeAllContent({ theme }: ThemeProps): ReactElement {
   return (
     <>
       <ChevronRight size={20} color={theme.color.accent} />
@@ -117,7 +135,9 @@ interface RailCardProps {
 }
 
 function RailCard(props: RailCardProps): ReactElement {
-  const onPress = () => props.onAlbumPress(props.item);
+  function onPress(): void {
+    props.onAlbumPress(props.item);
+  }
   return (
     <AlbumCard
       album={props.item}
@@ -143,7 +163,7 @@ function railStaticProps() {
 
 function railDynamicProps(props: AlbumRailProps) {
   return {
-    renderItem: ({ item, index }: { item: DiscoveryResult; index: number }) => (
+    renderItem: ({ item, index }: RailListItem) => (
       <RailCard
         item={item}
         index={index}
@@ -190,7 +210,7 @@ function gridStaticProps(columns: number) {
 
 function gridDynamicProps(props: AlbumRailProps, cardWidth: number) {
   return {
-    renderItem: ({ item, index }: { item: DiscoveryResult; index: number }) => (
+    renderItem: ({ item, index }: RailListItem) => (
       <GridCard
         item={item}
         index={index}
@@ -208,7 +228,7 @@ function onGridLayout(setWidth: (width: number) => void) {
   return (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
 }
 
-function gridGeometry(width: number): { columns: number; cardWidth: number } {
+function gridGeometry(width: number): GridGeometry {
   const columns = gridColumnsFor(width);
   const cardWidth = width > 0 ? gridCellWidthFor(width, columns) : DISCOGRAPHY_CARD_SIZE;
   return { columns, cardWidth };
@@ -237,7 +257,19 @@ export function AlbumRail(props: AlbumRailProps): ReactElement {
   return <AlbumRailList {...props} />;
 }
 
-function YearCaption({ year }: { year: string | null }): ReactElement | null {
+interface YearCaptionProps {
+  year: string | null;
+}
+
+interface TrackCountCaptionProps {
+  trackCount: number | null;
+}
+
+interface CardTitleProps {
+  title: string;
+}
+
+function YearCaption({ year }: YearCaptionProps): ReactElement | null {
   if (year === null) return null;
   return (
     <Text variant="caption" tone="tertiary">
@@ -246,7 +278,7 @@ function YearCaption({ year }: { year: string | null }): ReactElement | null {
   );
 }
 
-function TrackCountCaption({ trackCount }: { trackCount: number | null }): ReactElement | null {
+function TrackCountCaption({ trackCount }: TrackCountCaptionProps): ReactElement | null {
   if (trackCount === null) return null;
   return (
     <Text variant="caption" tone="tertiary">
@@ -283,7 +315,7 @@ function albumCardLabel(
   year: string | null,
   trackCount: number | null,
 ): string {
-  const yearPart = year ? `, ${year}` : '';
+  const yearPart = year !== null && year !== '' ? `, ${year}` : '';
   const trackPart = trackCount !== null ? `, ${trackCount} tracks` : '';
   return `${props.typeLabel}: ${props.album.title}${yearPart}${trackPart}`;
 }
@@ -331,7 +363,7 @@ function albumCardPressableProps({ props, year, trackCount }: AlbumCardPressable
   };
 }
 
-function CardTitle({ title }: { title: string }): ReactElement {
+function CardTitle({ title }: CardTitleProps): ReactElement {
   return (
     <Text variant="label" numberOfLines={2} style={styles.cardTitle}>
       {title}

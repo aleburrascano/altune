@@ -92,7 +92,11 @@ function moreSaveAllProps(props: AlbumMoreTracksProps) {
   };
 }
 
-function SaveAllFailure({ batch }: { batch: LastBatch | null | undefined }): ReactElement | null {
+interface SaveAllFailureProps {
+  batch: LastBatch | null | undefined;
+}
+
+function SaveAllFailure({ batch }: SaveAllFailureProps): ReactElement | null {
   if (!batch || batch.failed === 0) return null;
   return (
     <Text variant="body" tone="danger" testID="detail-save-all-more-failed">

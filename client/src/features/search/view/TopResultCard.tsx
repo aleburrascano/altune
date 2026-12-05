@@ -72,13 +72,12 @@ function TopResultText({ item, label }: TopResultTextProps): ReactElement {
   );
 }
 
-export function TopResultCard({
-  result: item,
-  onPress,
-}: {
-  result: DiscoveryResult;
+interface TopResultCardProps {
+  picked: DiscoveryResult;
   onPress: ResultTapHandler;
-}): ReactElement {
+}
+
+export function TopResultCard({ picked: item, onPress }: TopResultCardProps): ReactElement {
   const isArtist = item.kind === 'artist';
   const label = kindLabel(item.kind);
   const theme = useTheme();

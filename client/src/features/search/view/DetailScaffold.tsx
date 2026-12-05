@@ -20,6 +20,7 @@ import { DETAIL_GUTTER } from '@features/search/view/detailStyles';
 const BANNER_HEIGHT = 318;
 const BAR_HEIGHT = 52;
 const SCROLL_TAIL = 140;
+const CHROME_FADE_DISTANCE = 40;
 
 export interface DetailChrome {
   title: string;
@@ -43,7 +44,7 @@ interface ChromeOpacityInput {
 
 function chromeInterpolation(barTop: number) {
   return {
-    inputRange: [barTop - 40, barTop],
+    inputRange: [barTop - CHROME_FADE_DISTANCE, barTop],
     outputRange: [0, 1],
     extrapolate: 'clamp' as const,
   };
@@ -69,7 +70,11 @@ function useScaffoldChrome(): ScaffoldChrome {
   return { bannerHeight, insetTop: insets.top, chromeOpacity, scrollY };
 }
 
-function ScaffoldRoot({ children }: { children: ReactNode }): ReactElement {
+interface ScaffoldRootProps {
+  children: ReactNode;
+}
+
+function ScaffoldRoot({ children }: ScaffoldRootProps): ReactElement {
   const canvas = useTheme().color.canvas;
   return (
     <View testID="detail-header" style={[styles.root, { backgroundColor: canvas }]}>
@@ -184,14 +189,28 @@ const styles = StyleSheet.create({
   },
 });
 
-const GRADIENT_LOCATIONS = [0, 0.24, 0.54, 0.86, 1] as const;
+const GRADIENT_UPPER_STOP = 0.24;
+const GRADIENT_MIDDLE_STOP = 0.54;
+const GRADIENT_LOWER_STOP = 0.86;
+const GRADIENT_LOCATIONS = [
+  0,
+  GRADIENT_UPPER_STOP,
+  GRADIENT_MIDDLE_STOP,
+  GRADIENT_LOWER_STOP,
+  1,
+] as const;
+
+const SCRIM_ALPHA_TOP = 0.55;
+const SCRIM_ALPHA_UPPER = 0.1;
+const SCRIM_ALPHA_LOWER = 0.34;
+const SCRIM_ALPHA_BOTTOM = 0.9;
 
 function bannerGradientColors(canvas: string): readonly [string, string, ...string[]] {
   return [
-    withAlpha(canvas, 0.55),
-    withAlpha(canvas, 0.1),
-    withAlpha(canvas, 0.34),
-    withAlpha(canvas, 0.9),
+    withAlpha(canvas, SCRIM_ALPHA_TOP),
+    withAlpha(canvas, SCRIM_ALPHA_UPPER),
+    withAlpha(canvas, SCRIM_ALPHA_LOWER),
+    withAlpha(canvas, SCRIM_ALPHA_BOTTOM),
     canvas,
   ];
 }
@@ -205,7 +224,11 @@ function gradientProps(canvas: string) {
   };
 }
 
-function BannerGradient({ canvas }: { canvas: string }): ReactElement {
+interface BannerGradientProps {
+  canvas: string;
+}
+
+function BannerGradient({ canvas }: BannerGradientProps): ReactElement {
   return <LinearGradient {...gradientProps(canvas)} />;
 }
 

@@ -57,7 +57,11 @@ function exploreAsyncProps(artist: ArtistDetailState) {
   };
 }
 
-function ExploreBody({ artist }: { artist: ArtistDetailState }): ReactElement {
+interface ExploreArtistProps {
+  artist: ArtistDetailState;
+}
+
+function ExploreBody({ artist }: ExploreArtistProps): ReactElement {
   return (
     <AsyncListSection {...exploreAsyncProps(artist)}>
       <DiscographySections albums={artist.apiAlbums} onAlbumPress={artist.onAlbumPress} />
@@ -65,7 +69,7 @@ function ExploreBody({ artist }: { artist: ArtistDetailState }): ReactElement {
   );
 }
 
-export function ArtistExploreDiscography({ artist }: { artist: ArtistDetailState }): ReactElement {
+export function ArtistExploreDiscography({ artist }: ExploreArtistProps): ReactElement {
   return (
     <View style={styles.exploreSection}>
       <CollapsibleSectionHeader {...exploreHeaderProps(artist)} />

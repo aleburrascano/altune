@@ -31,7 +31,7 @@ function rowPositionAndDuration(track: DiscoveryResult, index: number): RowPlace
 }
 
 function rowLabel(position: number, title: string, duration: string | null): string {
-  return `Track ${position}: ${title}${duration ? `, ${duration}` : ''}`;
+  return `Track ${position}: ${title}${duration !== null && duration !== '' ? `, ${duration}` : ''}`;
 }
 
 interface RowSubtitleProps {
@@ -51,7 +51,7 @@ interface RowDurationProps {
 }
 
 function RowDuration({ duration }: RowDurationProps): ReactElement | null {
-  return duration ? (
+  return duration !== null && duration !== '' ? (
     <Text variant="label" tone="tertiary" style={styles.duration}>
       {duration}
     </Text>

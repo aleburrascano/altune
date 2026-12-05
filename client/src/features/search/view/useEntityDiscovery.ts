@@ -149,15 +149,13 @@ function useDiscoveredAlbumTracks(input: AlbumTracksInput): DiscoveredTracks {
   return discoveredTracksOf({ data: page, isLoading, isError, error, refetch });
 }
 
-export function useAlbumDiscovery({
-  albumTitle,
-  artist,
-  enabled,
-}: {
+interface AlbumDiscoveryParams {
   albumTitle: string;
   artist: string | null;
   enabled: boolean;
-}) {
+}
+
+export function useAlbumDiscovery({ albumTitle, artist, enabled }: AlbumDiscoveryParams) {
   const port = useDetailPort();
 
   const { searchResult, isSearching, searchFailure, refetchSearch } = useAlbumSearch({
@@ -188,27 +186,34 @@ export function useAlbumDiscovery({
   };
 }
 
+const NO_SOURCES: DiscoveryResult['sources'] = [];
+
 function artistSearchFields(searchResult: DiscoveryResult | null) {
   return {
     imageUrl: realPhotoUrl(searchResult?.image_url),
-    sources: searchResult?.sources ?? [],
+    sources: searchResult?.sources ?? NO_SOURCES,
   };
 }
 
-export function useArtistDiscovery({
-  artistName,
-  enabled,
-}: {
+interface ArtistDiscoveryParams {
   artistName: string;
   enabled: boolean;
-}) {
+}
+
+export function useArtistDiscovery({ artistName, enabled }: ArtistDiscoveryParams) {
   const port = useDetailPort();
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const {
+    data: matches,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     ...resolveEntityQuery('artist', artistName, 1, port),
     enabled,
   });
-  const searchResult = data?.[0] ?? null;
+  const searchResult = matches?.[0] ?? null;
 
   useLoggedSearchFailure(error, { kind: 'artist', title: artistName, artist: null });
 

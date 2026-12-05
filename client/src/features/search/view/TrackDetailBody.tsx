@@ -24,7 +24,12 @@ import { TrackInfoSection } from '@features/search/view/TrackInfoSection';
 import { TrackSavePill } from '@features/search/view/SaveControls';
 import { TrackStatusBanners } from '@features/search/view/TrackStatusBanners';
 
-function wrongAlbumMenu(actions: TrackDetailActions): { label: string; onPress: () => void }[] {
+interface WrongAlbumMenuItem {
+  label: string;
+  onPress: () => void;
+}
+
+function wrongAlbumMenu(actions: TrackDetailActions): WrongAlbumMenuItem[] {
   if (actions.albumName === null) return [];
   const label = actions.wrongAlbumReported ? 'Thanks — noted' : 'Wrong album?';
   return [{ label, onPress: actions.onReportWrongAlbum }];
@@ -83,7 +88,7 @@ function TrackPrimary(props: TrackActionsProps): ReactElement {
 
 interface TrackDetailBodyProps {
   chrome: DetailChrome;
-  result: DiscoveryResult;
+  picked: DiscoveryResult;
   lateralNav: LateralNavHandle;
   detailRoute: DetailRoute;
   deezerFeatured?: readonly FeaturedArtist[];
@@ -100,7 +105,7 @@ interface ContentProps {
 function TrackInfoBlock({ props, actions }: ContentProps): ReactElement {
   return (
     <>
-      <TrackInfoSection track={props.result} actions={actions} lateralNav={props.lateralNav} />
+      <TrackInfoSection track={props.picked} actions={actions} lateralNav={props.lateralNav} />
       <TrackStatusBanners saveFailure={actions.save.failure} lateralNav={props.lateralNav} />
     </>
   );
@@ -110,7 +115,7 @@ function TrackPlaylistSheet({ props, actions }: ContentProps): ReactElement {
   return (
     <PlaylistSheetSlot
       visible={actions.playlistSheetVisible}
-      label={playlistLabel(props.result)}
+      label={playlistLabel(props.picked)}
       resolveTrackIds={actions.resolveTrackIds}
       onClose={() => actions.setPlaylistSheetVisible(false)}
     />
@@ -121,7 +126,7 @@ function TrackContent({ props, actions }: ContentProps): ReactElement {
   return (
     <View testID="detail-track-info">
       <TrackInfoBlock props={props} actions={actions} />
-      <RelatedTracksSection result={props.result} detailRoute={props.detailRoute} />
+      <RelatedTracksSection picked={props.picked} detailRoute={props.detailRoute} />
       <TrackPlaylistSheet props={props} actions={actions} />
     </View>
   );
@@ -138,7 +143,7 @@ function scaffoldSlots(actions: TrackDetailActions, title: string): ScaffoldSlot
 export function TrackDetailBody(props: TrackDetailBodyProps): ReactElement {
   const actions = useTrackDetailActions(props);
   return (
-    <DetailScaffold {...props.chrome} {...scaffoldSlots(actions, props.result.title)}>
+    <DetailScaffold {...props.chrome} {...scaffoldSlots(actions, props.picked.title)}>
       <TrackContent props={props} actions={actions} />
     </DetailScaffold>
   );

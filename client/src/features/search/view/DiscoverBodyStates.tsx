@@ -56,7 +56,12 @@ interface FullErrorProps {
   onRetry: () => void;
 }
 
-function ErrorCopy({ title, body }: { title: string; body: string }): ReactElement {
+interface ErrorCopyProps {
+  title: string;
+  body: string;
+}
+
+function ErrorCopy({ title, body }: ErrorCopyProps): ReactElement {
   return (
     <>
       <Text variant="title">{title}</Text>

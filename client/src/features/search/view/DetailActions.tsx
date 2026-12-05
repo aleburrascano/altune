@@ -21,19 +21,28 @@ export interface PrimaryAction {
   accessibilityLabel: string;
 }
 
-export function DetailActions({
-  primary,
-  secondary,
-}: {
+interface DetailActionsProps {
   primary: PrimaryAction;
   secondary?: ReactNode;
-}): ReactElement {
+}
+
+export function DetailActions({ primary, secondary }: DetailActionsProps): ReactElement {
   return (
     <View style={styles.row}>
       <PrimaryPill {...primary} />
       {secondary}
     </View>
   );
+}
+
+interface PillState {
+  disabled: boolean;
+  pressed: boolean;
+}
+
+function pillBackground(color: ReturnType<typeof useTheme>['color'], state: PillState): string {
+  if (state.disabled) return color.surface2;
+  return state.pressed ? color.accentPressed : color.accent;
 }
 
 function PrimaryPill({
@@ -61,11 +70,7 @@ function PrimaryPill({
       style={({ pressed }) => [
         styles.pill,
         {
-          backgroundColor: disabled
-            ? theme.color.surface2
-            : pressed
-              ? theme.color.accentPressed
-              : theme.color.accent,
+          backgroundColor: pillBackground(theme.color, { disabled, pressed }),
         },
       ]}
     >
@@ -81,17 +86,19 @@ function PrimaryPill({
   );
 }
 
+interface SecondaryActionProps {
+  icon: Glyph;
+  onPress: () => void;
+  accessibilityLabel: string;
+  testID?: string;
+}
+
 export function SecondaryAction({
   icon: Icon,
   onPress,
   accessibilityLabel,
   testID,
-}: {
-  icon: Glyph;
-  onPress: () => void;
-  accessibilityLabel: string;
-  testID?: string;
-}): ReactElement {
+}: SecondaryActionProps): ReactElement {
   const theme = useTheme();
   return (
     <Tappable

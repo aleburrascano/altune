@@ -11,7 +11,7 @@ function wrongAlbumPayload(track: DiscoveryResult) {
     title: track.title,
     subtitle: track.subtitle ?? null,
     album: trackExtras(track.extras).album,
-    ...(track.result_signature != null ? { result_signature: track.result_signature } : {}),
+    ...(track.result_signature != null && { result_signature: track.result_signature }),
   };
 }
 

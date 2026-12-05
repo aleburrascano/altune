@@ -62,19 +62,21 @@ export interface TrackDetailActions {
   onFeaturedPress: (featuredArtist: FeaturedArtist) => void;
 }
 
-export function useTrackDetailActions({
-  result: track,
-  lateralNav,
-  detailRoute,
-  deezerFeatured,
-  mbYear,
-}: {
-  result: DiscoveryResult;
+interface TrackDetailActionsParams {
+  picked: DiscoveryResult;
   lateralNav: LateralNavHandle;
   detailRoute: DetailRoute;
   deezerFeatured?: readonly FeaturedArtist[] | undefined;
   mbYear?: number | undefined;
-}): TrackDetailActions {
+}
+
+export function useTrackDetailActions({
+  picked: track,
+  lateralNav,
+  detailRoute,
+  deezerFeatured,
+  mbYear,
+}: TrackDetailActionsParams): TrackDetailActions {
   const onFeaturedPress = useOpenFeaturing(detailRoute);
   const save = useSaveTrack();
   const searchId = useDetailHandoff()?.searchId;
@@ -94,7 +96,7 @@ export function useTrackDetailActions({
 
   const year = releasedYear(mbYear, te.year);
 
-  const onTogglePlay = (): void => {
+  function onTogglePlay(): void {
     if (playing) {
       playback.pause();
       return;
@@ -104,7 +106,7 @@ export function useTrackDetailActions({
     }
     const durationSeconds = te.durationSeconds;
     void playback.play(playRequest({ source, track, durationSeconds, searchId }));
-  };
+  }
 
   async function resolveTrackIds(): Promise<TrackId[]> {
     if (owned !== null && !isOptimisticTrackId(owned.trackId)) {
@@ -114,13 +116,14 @@ export function useTrackDetailActions({
     return [saved.id];
   }
 
-  const onAlbumPress = (): void => {
+  function onAlbumPress(): void {
     if (track.subtitle !== null && albumName !== null) {
       void lateralNav.navigateTo(`${albumName} ${track.subtitle}`, 'album');
     }
-  };
+  }
 
-  const playLabel = playing ? 'Pause' : isPreview ? 'Play preview' : 'Play';
+  const idleLabel = isPreview ? 'Play preview' : 'Play';
+  const playLabel = playing ? 'Pause' : idleLabel;
 
   return {
     albumName,

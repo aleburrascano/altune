@@ -29,6 +29,8 @@ interface ContentReport {
   ctx: ContentFetchContext;
 }
 
+const NO_ITEMS: readonly DiscoveryResult[] = [];
+
 type ContentSide = 'top_tracks' | 'albums';
 
 function warnIfDegraded({ port, content, ctx }: ContentReport, side: ContentSide): void {
@@ -133,7 +135,13 @@ export function useArtistContent({
   const port = useDetailPort();
   const retry = useContentFetchRetry();
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const {
+    data: content,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: detailKeys.artistContent(
       source?.provider ?? '',
       source?.external_id ?? '',
@@ -148,12 +156,12 @@ export function useArtistContent({
     retry,
   });
 
-  const tracksFailure = contentFailure(isError, error, data?.top_tracks);
-  const albumsFailure = contentFailure(isError, error, data?.albums);
+  const tracksFailure = contentFailure(isError, error, content?.top_tracks);
+  const albumsFailure = contentFailure(isError, error, content?.albums);
 
   return {
-    topTracks: data?.top_tracks.status === 'ok' ? data.top_tracks.items : [],
-    albums: data?.albums.status === 'ok' ? data.albums.items : [],
+    topTracks: content?.top_tracks.status === 'ok' ? content.top_tracks.items : NO_ITEMS,
+    albums: content?.albums.status === 'ok' ? content.albums.items : NO_ITEMS,
     isLoading,
     isErrorAlbums: albumsFailure !== null,
     tracksFailure,

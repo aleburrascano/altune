@@ -14,15 +14,19 @@ import {
 import { sharedStyles } from '@features/search/view/detailStyles';
 import type { ContentFailure } from '@features/search/core/contentStatus';
 
-export function Section({
-  label,
-  action,
-  children,
-}: {
+interface SectionAction {
   label: string;
-  action?: { label: string; onPress: () => void; testID?: string };
+  onPress: () => void;
+  testID?: string;
+}
+
+interface SectionProps {
+  label: string;
+  action?: SectionAction;
   children: ReactNode;
-}): ReactElement {
+}
+
+export function Section({ label, action, children }: SectionProps): ReactElement {
   return (
     <View style={styles.section}>
       <View style={styles.head}>

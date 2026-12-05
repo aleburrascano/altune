@@ -134,7 +134,23 @@ export function ArtistTopTracks({ artist }: TopTracksProps): ReactElement {
   );
 }
 
-function TrackRank({ index }: { index: number }): ReactElement {
+interface TrackRankProps {
+  index: number;
+}
+
+interface TrackTitleLabelProps {
+  title: string;
+}
+
+interface TrackResultProps {
+  track: DiscoveryResult;
+}
+
+interface PressedState {
+  pressed: boolean;
+}
+
+function TrackRank({ index }: TrackRankProps): ReactElement {
   return (
     <Text variant="label" tone="tertiary" style={styles.rank}>
       {index + 1}
@@ -142,7 +158,7 @@ function TrackRank({ index }: { index: number }): ReactElement {
   );
 }
 
-function TrackTitleLabel({ title }: { title: string }): ReactElement {
+function TrackTitleLabel({ title }: TrackTitleLabelProps): ReactElement {
   return (
     <View style={sharedStyles.trackInfo}>
       <Text variant="body" numberOfLines={1}>
@@ -152,7 +168,7 @@ function TrackTitleLabel({ title }: { title: string }): ReactElement {
   );
 }
 
-function TrackIdentity({ track }: { track: DiscoveryResult }): ReactElement {
+function TrackIdentity({ track }: TrackResultProps): ReactElement {
   return (
     <>
       <Artwork
@@ -166,7 +182,7 @@ function TrackIdentity({ track }: { track: DiscoveryResult }): ReactElement {
   );
 }
 
-function TrackDurationLabel({ track }: { track: DiscoveryResult }): ReactElement | null {
+function TrackDurationLabel({ track }: TrackResultProps): ReactElement | null {
   const seconds = trackExtras(track.extras).durationSeconds;
   if (seconds == null) return null;
   return (
@@ -186,7 +202,7 @@ function trackRowPressableProps(props: ArtistTopTrackRowProps) {
   };
 }
 
-function pressedTrackRowStyle({ pressed }: { pressed: boolean }) {
+function pressedTrackRowStyle({ pressed }: PressedState) {
   return [sharedStyles.trackRow, pressed ? sharedStyles.pressed : null];
 }
 

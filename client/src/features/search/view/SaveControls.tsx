@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet, type PressableStateCallbackType } from 'react-native';
 import { Ban, Check, Plus, RotateCw } from 'lucide-react-native';
 
 import {
@@ -54,7 +54,7 @@ interface SavePillShellProps {
 }
 
 function pillStyle(theme: Theme, shell: SavePillShellProps) {
-  return ({ pressed }: { pressed: boolean }) => [
+  return ({ pressed }: PressableStateCallbackType) => [
     savePillShellStyles.savePill,
     { borderColor: theme.color.border, backgroundColor: theme.color.surface1 },
     pressed && shell.interactive ? sharedStyles.pressed : null,
@@ -130,6 +130,15 @@ function trackSaveStateStyles(theme: Theme, effective: SaveControlState) {
   ];
 }
 
+interface TrackSaveControlProps {
+  owned: OwnedTrack | null;
+  onPress: () => void;
+  title: string;
+  identityKey?: string | undefined;
+  savingInBatch?: boolean;
+  testID?: string;
+}
+
 export function TrackSaveControl({
   owned,
   onPress,
@@ -137,14 +146,7 @@ export function TrackSaveControl({
   identityKey,
   savingInBatch = false,
   testID,
-}: {
-  owned: OwnedTrack | null;
-  onPress: () => void;
-  title: string;
-  identityKey?: string | undefined;
-  savingInBatch?: boolean;
-  testID?: string;
-}): ReactElement {
+}: TrackSaveControlProps): ReactElement {
   const theme = useTheme();
   const ownState = useOwnSaveState({ owned, identityKey });
   const { effective, interactive } = savingInBatch
@@ -156,7 +158,7 @@ export function TrackSaveControl({
       action="detail.track_save"
       testID={testID}
       onPress={(e) => {
-        e.stopPropagation?.();
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
         onPress();
       }}
       disabled={!interactive}
