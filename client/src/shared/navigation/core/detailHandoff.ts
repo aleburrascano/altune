@@ -2,7 +2,7 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { randomBase36, systemRandom } from '@shared/id';
 
 export interface DetailHandoff {
-  readonly result: DiscoveryResult;
+  readonly tapped: DiscoveryResult;
   readonly searchId: string | null;
 }
 
@@ -20,10 +20,8 @@ interface DetailHandoffsDeps {
   onSignOut: (cleanup: () => void) => unknown;
 }
 
-const TAPPED_FIELD = 'result';
-
 function handoffOf(tapped: DiscoveryResult, searchId: string | null): DetailHandoff {
-  return { [TAPPED_FIELD]: tapped, searchId };
+  return { tapped, searchId };
 }
 
 const MAX_HANDOFFS = 100;

@@ -444,7 +444,7 @@ describe('ArtistDetailBody: top track and album taps pin the exact router push',
     expect(push).toHaveBeenCalledTimes(1);
     const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
-    expect(readDetailHandoff(href.params.handoff)?.result.title).toBe('Song 0');
+    expect(readDetailHandoff(href.params.handoff)?.tapped.title).toBe('Song 0');
   });
 
   it('pushes the exact album tapped', async () => {
@@ -456,7 +456,7 @@ describe('ArtistDetailBody: top track and album taps pin the exact router push',
     expect(push).toHaveBeenCalledTimes(1);
     const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
-    expect(readDetailHandoff(href.params.handoff)?.result.title).toBe('Album 0');
+    expect(readDetailHandoff(href.params.handoff)?.tapped.title).toBe('Album 0');
   });
 });
 

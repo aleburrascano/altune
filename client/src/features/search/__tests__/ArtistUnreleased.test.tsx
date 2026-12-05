@@ -302,7 +302,7 @@ describe('ArtistUnreleased', () => {
     const href = pushedHref(navigator.push);
     expect(href.pathname).toBe('/discover/unreleased');
     expect(href.params.where).toBe('unreleased');
-    expect(readDetailHandoff(href.params.handoff)?.result).toBe(ARTIST);
+    expect(readDetailHandoff(href.params.handoff)?.tapped).toBe(ARTIST);
   });
 
   it('shows no See all button for exactly 20 tracks', async () => {

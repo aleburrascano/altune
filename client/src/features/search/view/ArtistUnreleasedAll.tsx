@@ -281,7 +281,7 @@ export function UnreleasedAllScreen({ handoff, navigator, where }: ScreenProps):
   return (
     <DetailNavigatorProvider navigator={navigator}>
       <DetailHandoffProvider value={handoff}>
-        <UnreleasedAllBody artist={handoff.result} where={where} />
+        <UnreleasedAllBody artist={handoff.tapped} where={where} />
       </DetailHandoffProvider>
     </DetailNavigatorProvider>
   );

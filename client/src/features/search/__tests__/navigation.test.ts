@@ -65,7 +65,7 @@ describe('openDetail', () => {
     expect(push).toHaveBeenCalledTimes(1);
     const href = pushedHref(push);
     expect(href.pathname).toBe('/discover/detail');
-    expect(readDetailHandoff(href.params.handoff)?.result).toEqual(result);
+    expect(readDetailHandoff(href.params.handoff)?.tapped).toEqual(result);
   });
 });
 
@@ -83,7 +83,7 @@ describe('useOpenDetail', () => {
     expect(push).toHaveBeenCalledTimes(1);
     const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
-    expect(readDetailHandoff(href.params.handoff)?.result).toEqual(result);
+    expect(readDetailHandoff(href.params.handoff)?.tapped).toEqual(result);
   });
 });
 

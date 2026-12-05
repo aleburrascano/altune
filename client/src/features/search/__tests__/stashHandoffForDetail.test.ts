@@ -19,7 +19,7 @@ describe('stashHandoffForDetail is the discover to detail navigation seam', () =
     const href = stashHandoffForDetail(testDetailHandoffs, result, 'search-42');
 
     const handoff = readDetailHandoff(href.params.handoff);
-    expect(handoff?.result).toBe(result);
+    expect(handoff?.tapped).toBe(result);
     expect(handoff?.searchId).toBe('search-42');
   });
 

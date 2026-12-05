@@ -279,7 +279,7 @@ describe('the detail route under the library tab', () => {
     expect(push).toHaveBeenCalledTimes(1);
     const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
-    expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({ title: 'Aerodynamic' });
+    expect(readDetailHandoff(href.params.handoff)?.tapped).toMatchObject({ title: 'Aerodynamic' });
   });
 
   it('sends the explore search to the library detail path, not the discover one', async () => {
@@ -291,7 +291,7 @@ describe('the detail route under the library tab', () => {
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     const href = pushedHref(push);
     expect(href.pathname).toBe('/library/detail');
-    expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({
+    expect(readDetailHandoff(href.params.handoff)?.tapped).toMatchObject({
       kind: 'artist',
       title: 'Guest Star',
     });
@@ -348,7 +348,7 @@ describe('the featuring screen opened from the discover tab', () => {
     fireEvent.press(await screen.findByTestId(`library-row-${oddTrack.id}`));
 
     const href = pushedHref(push);
-    expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({
+    expect(readDetailHandoff(href.params.handoff)?.tapped).toMatchObject({
       title: 'Around the World / Harder, Better? #1 & "more"',
     });
   });
@@ -380,7 +380,7 @@ describe('the featuring screen opened from the discover tab', () => {
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     const href = pushedHref(push);
     expect(href.pathname).toBe('/discover/detail');
-    expect(readDetailHandoff(href.params.handoff)?.result).toMatchObject({
+    expect(readDetailHandoff(href.params.handoff)?.tapped).toMatchObject({
       kind: 'artist',
       title: 'AC/DC & Friends? #1',
     });

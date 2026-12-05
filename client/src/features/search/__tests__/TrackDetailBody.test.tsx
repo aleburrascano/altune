@@ -36,7 +36,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 jest.setTimeout(20000);
 
 function resultCarriedBy(handoffId: string | string[] | undefined): string | null {
-  return readDetailHandoff(handoffId)?.result.title ?? null;
+  return readDetailHandoff(handoffId)?.tapped.title ?? null;
 }
 
 const TITLE = 'Midnight City';
@@ -401,7 +401,7 @@ describe('TrackDetailBody pins its router calls', () => {
     expect(push).toHaveBeenCalledTimes(1);
     const href = pushedHref(push);
     expect(href.pathname).toBe('/discover/detail');
-    expect(readDetailHandoff(href.params.handoff)?.result.title).toBe('Related One');
+    expect(readDetailHandoff(href.params.handoff)?.tapped.title).toBe('Related One');
     expect(resultCarriedBy(href.params.handoff)).toBe('Related One');
   });
 });

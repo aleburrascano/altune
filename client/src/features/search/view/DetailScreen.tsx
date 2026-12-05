@@ -37,7 +37,7 @@ export function DetailScreen({ handoff, tabRoot, navigator }: DetailScreenProps)
 function DetailContent({ handoff, tabRoot }: ContentProps): ReactElement {
   const navigator = useDetailNavigator();
   const detailRoute = detailRouteFor(tabRoot);
-  const rawResult = handoff.result;
+  const rawResult = handoff.tapped;
   const { resolved: entity, isResolving } = useResolveMissingSources(rawResult);
   const lateralNav = useLateralNav(detailRoute);
 
