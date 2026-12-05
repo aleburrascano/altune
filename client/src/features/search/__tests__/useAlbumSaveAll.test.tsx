@@ -112,7 +112,7 @@ describe('useAlbumSaveAll', () => {
       await flush();
     });
 
-    expect(dbl.mutateAsync).toHaveBeenCalledTimes(SENT_TWICE);
+    expect(dbl.mutateAsync).toHaveBeenCalledTimes(candidates.length);
     expect(result.current.savingAll).toBe(true);
     expect(result.current.isSavingInBatch(track(0))).toBe(true);
 
