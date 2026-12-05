@@ -140,17 +140,23 @@ func newLinter(root string) (*linter, error) {
 }
 
 func discoverGroups(root string) (map[string]bool, error) {
-	top, err := os.ReadDir(filepath.Join(root, "internal"))
+	top, err := os.ReadDir(root)
 	if err != nil {
 		return nil, fmt.Errorf("read dir: %w", err)
 	}
 	groups := map[string]bool{}
 	for _, e := range top {
-		if e.IsDir() && isGroup(filepath.Join(root, "internal", e.Name())) {
+		if e.IsDir() && isModuleDir(e.Name()) && isGroup(filepath.Join(root, e.Name())) {
 			groups[e.Name()] = true
 		}
 	}
 	return groups, nil
+}
+
+var programDirs = map[string]bool{"cmd": true, "deploy": true, "scripts": true, "migrations": true}
+
+func isModuleDir(name string) bool {
+	return !programDirs[name] && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_")
 }
 
 func isGroup(dir string) bool {
@@ -266,11 +272,11 @@ func (l *linter) scanFile(file string) error {
 	}
 	dir := filepath.ToSlash(rel)
 	ownModule, sub := "", ""
-	rest, isInternal := strings.CutPrefix(dir, "internal/")
+	top, _, _ := strings.Cut(dir, "/")
 	switch {
-	case isInternal:
-		ownModule, sub = l.splitModule(rest)
-	case !strings.HasPrefix(dir, "cmd/") && dir != "cmd":
+	case isModuleDir(top):
+		ownModule, sub = l.splitModule(dir)
+	case top != "cmd":
 		return nil
 	}
 	inRepo := ownModule != "" && sub == repoDir && strings.HasSuffix(file, "_repo.go")

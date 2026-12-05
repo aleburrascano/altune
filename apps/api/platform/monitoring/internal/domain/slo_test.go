@@ -10,7 +10,7 @@ import (
 )
 
 func TestBurnTargetsMatchTheRegisterFile(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", "..", ".claude", "slos.tsv"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", ".claude", "slos.tsv"))
 	if err != nil {
 		t.Fatalf("reading the SLO register: %v", err)
 	}

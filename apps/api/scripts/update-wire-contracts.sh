@@ -5,7 +5,7 @@ root=$(git rev-parse --show-toplevel) || { echo "update-wire-contracts: not insi
 cd "$root/apps/api"
 export GOFLAGS=-mod=readonly
 
-mapfile -t pkgs < <(grep -rl --include='*_test.go' '"altune/api/shared/jsoncontract"' internal | xargs -n1 dirname | sort -u | grep -v '^shared/jsoncontract$' | sed 's#^#./#')
+mapfile -t pkgs < <(grep -rl --include='*_test.go' '"altune/api/shared/jsoncontract"' . | xargs -n1 dirname | sort -u | grep -v '^\./shared/jsoncontract$')
 if [ "${#pkgs[@]}" -eq 0 ]; then
   echo "update-wire-contracts: no package imports jsoncontract, so there is nothing to update" >&2
   exit 1

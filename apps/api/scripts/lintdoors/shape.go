@@ -46,7 +46,8 @@ var sharedKind = regexp.MustCompile(`^(Infrastructure|Shared kernel|Contracts)( 
 var (
 	bridgeName       = regexp.MustCompile("`([a-z]+from[a-z]+)`")
 	bridgePath       = regexp.MustCompile(`\bapp/internal/adapters/([a-z][a-z0-9]*)`)
-	internalPath     = regexp.MustCompile(`(?:apps/api/)?\binternal/([a-z][a-z0-9_]*)`)
+	internalPath     = regexp.MustCompile(`\binternal/([a-z][a-z0-9_]*)`)
+	topFolderPath    = regexp.MustCompile(`\bapps/api/([a-z][a-z0-9_]*)/`)
 	moduleBeforeWord = regexp.MustCompile("`([a-z][a-z0-9]*)` (?:modules?|features?)\\b")
 	moduleAfterWord  = regexp.MustCompile("\\b(?:modules?|features?) `([a-z][a-z0-9]*)`")
 )
@@ -178,7 +179,7 @@ func isFile(path string) bool {
 }
 
 func (s *shapeScan) checkModule(module string) error {
-	dir := filepath.Join(s.root, "internal", filepath.FromSlash(module))
+	dir := filepath.Join(s.root, filepath.FromSlash(module))
 	name := lastSegment(module)
 	if err := s.checkRootShape(dir, name); err != nil {
 		return err
@@ -422,7 +423,7 @@ func (s *shapeScan) checkReadme(dir, name string) {
 }
 
 func (s *shapeScan) checkSharedKind(module string) {
-	path := filepath.Join(s.root, "internal", filepath.FromSlash(module), "README.md")
+	path := filepath.Join(s.root, filepath.FromSlash(module), "README.md")
 	body, err := os.ReadFile(path)
 	if err != nil {
 		s.add(path, 0, sectionShared, "shared package %s has no README.md", module)
@@ -508,6 +509,7 @@ func (s *shapeScan) checkReadmeNames(path, body string) {
 		missing := slices.Concat(
 			s.missingGroupPaths(groupPath, line),
 			s.missingInternalPaths(dir, line),
+			s.missingTopFolders(line),
 			s.missingBridges(line),
 			missingModuleWords(leaves, line),
 		)
@@ -523,8 +525,18 @@ func (s *shapeScan) missingGroupPaths(groupPath *regexp.Regexp, line string) []s
 	}
 	var missing []string
 	for _, m := range groupPath.FindAllStringSubmatch(line, -1) {
-		if !isDir(filepath.Join(s.root, "internal", m[1], m[2])) {
+		if !isDir(filepath.Join(s.root, m[1], m[2])) {
 			missing = append(missing, m[1]+"/"+m[2])
+		}
+	}
+	return missing
+}
+
+func (s *shapeScan) missingTopFolders(line string) []string {
+	var missing []string
+	for _, m := range topFolderPath.FindAllStringSubmatch(line, -1) {
+		if !isDir(filepath.Join(s.root, m[1])) {
+			missing = append(missing, m[1])
 		}
 	}
 	return missing
@@ -534,7 +546,7 @@ func (s *shapeScan) missingInternalPaths(dir, line string) []string {
 	var missing []string
 	for _, m := range internalPath.FindAllStringSubmatch(line, -1) {
 		name := m[1]
-		if s.groups[name] || layerDirs[name] || name == "internal" || isDir(filepath.Join(s.root, "internal", name)) || isDir(filepath.Join(dir, "internal", name)) {
+		if layerDirs[name] || name == "internal" || isDir(filepath.Join(dir, "internal", name)) {
 			continue
 		}
 		missing = append(missing, "internal/"+name)
@@ -546,7 +558,7 @@ func (s *shapeScan) missingBridges(line string) []string {
 	var missing []string
 	for _, re := range []*regexp.Regexp{bridgePath, bridgeName} {
 		for _, m := range re.FindAllStringSubmatch(line, -1) {
-			if !isDir(filepath.Join(s.root, "internal", appModule, "internal", "adapters", m[1])) {
+			if !isDir(filepath.Join(s.root, appModule, "internal", "adapters", m[1])) {
 				missing = append(missing, "app/internal/adapters/"+m[1])
 			}
 		}
@@ -887,15 +899,14 @@ func isWithSetter(fn *ast.FuncDecl) bool {
 }
 
 func (s *shapeScan) checkPackageNames() error {
-	internal := filepath.Join(s.root, "internal")
-	err := filepath.WalkDir(internal, func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(s.root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if !d.IsDir() {
 			return nil
 		}
-		if d.Name() == "testdata" {
+		if d.Name() == "testdata" || filepath.Dir(p) == filepath.Clean(s.root) && !isModuleDir(d.Name()) {
 			return filepath.SkipDir
 		}
 		pkg := packageName(p)

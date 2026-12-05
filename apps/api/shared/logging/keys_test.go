@@ -24,7 +24,7 @@ func TestKeyConstants_NameTheWireKeys(t *testing.T) {
 		logging.KeyPanic:         "panic",
 		logging.KeyJob:           "job",
 	}
-	rules, err := os.ReadFile("../../../_rules/logkeys.rules")
+	rules, err := os.ReadFile("../../_rules/logkeys.rules")
 	if err != nil {
 		t.Fatalf("read the raw-key lint rule: %v", err)
 	}

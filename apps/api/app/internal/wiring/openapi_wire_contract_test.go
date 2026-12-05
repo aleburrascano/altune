@@ -14,7 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const openAPISpecPath = "../../../../openapi.json"
+const openAPISpecPath = "../../../openapi.json"
 
 func acquisitionRouter(t *testing.T) *chi.Mux {
 	t.Helper()

@@ -169,8 +169,8 @@ func hasEditionWordPattern(source []byte) bool {
 }
 
 func TestNoSongFactIsDefinedOutsideThePackage(t *testing.T) {
-	moduleRoot := filepath.Join("..", "..", "..")
-	ownDir := filepath.Join(moduleRoot, "internal", "shared", "songfacts")
+	moduleRoot := filepath.Join("..", "..")
+	ownDir := filepath.Join(moduleRoot, "shared", "songfacts")
 	var copies []string
 	err := filepath.WalkDir(moduleRoot, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {

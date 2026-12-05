@@ -44,7 +44,7 @@ func TestWire_TrackAddedToLibraryEventCarriesTheTrackResponseShape(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "openapi.json"))
+	spec, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "openapi.json"))
 	if err != nil {
 		t.Fatalf("read the committed spec: %v", err)
 	}

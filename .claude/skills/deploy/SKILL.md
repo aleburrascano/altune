@@ -43,10 +43,14 @@ Done when: you can name the sha on `main` and the sha each tier runs.
 - **A rerun or a re-check**, by hand on the VM:
 
   ```bash
-  bash deploy/release.sh staging <sha>
+  git -C ~/altune fetch --prune origin
+  git -C ~/altune show <sha>:apps/api/deploy/release.sh >~/.altune-release
+  bash ~/.altune-release staging <sha>
   bash deploy/smoke.sh https://staging.altune.app altune-staging-overseer <sha>
-  bash deploy/release.sh prod <sha> https://altune.app
+  bash ~/.altune-release prod <sha> https://altune.app
   ```
+
+  Run `release.sh` from the copy, as the workflow does: it resets the checkout to the sha, so the folder it started in can move or vanish under it. A sha from before #4058 keeps its api folder at the old path, so its copy returns the checkout there and finds its env files and `deploy/caddy/upstream.conf` in that old folder; carry the untracked files (`.env.*`, `.env.migrate.*`, `deploy/caddy/upstream.conf`) with `cp -a` before you release across the move in either direction. A prod release refuses to run when a colour is up and `deploy/caddy/upstream.conf` is missing, since blue-green would guess the live colour.
 
 Done when: `curl -s https://<tier-host>/health` reports the sha you meant to ship.
 

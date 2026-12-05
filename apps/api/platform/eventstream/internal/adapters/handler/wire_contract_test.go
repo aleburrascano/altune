@@ -99,7 +99,7 @@ func openWireStream(t *testing.T, srvURL, lastEventID string) *bufio.Reader {
 
 func committedSpec(t *testing.T) []byte {
 	t.Helper()
-	spec, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", "openapi.json"))
+	spec, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "openapi.json"))
 	if err != nil {
 		t.Fatalf("read the committed spec: %v", err)
 	}

@@ -32,7 +32,7 @@ type specOperation struct {
 
 func readSpecPaths(t *testing.T) map[string]map[string]specOperation {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "openapi.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "openapi.json"))
 	if err != nil {
 		t.Fatalf("read the spec: %v", err)
 	}

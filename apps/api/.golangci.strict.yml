@@ -101,6 +101,11 @@ linters:
         layer:
           list-mode: lax
           files:
+            - "**/internal/core/**"
+            - "**/internal/service/**"
+            - "**/internal/domain/**"
+            - "**/internal/ports/**"
+            - "**/internal/shell/**"
             - "**/internal/**/core/**"
             - "**/internal/**/service/**"
             - "**/internal/**/domain/**"
@@ -127,8 +132,9 @@ linters:
         core-logging:
           list-mode: lax
           files:
+            - "**/internal/core/**"
             - "**/internal/**/core/**"
-            - "**/internal/*/internal/domain/**"
+            - "**/internal/domain/**"
             - "!$test"
           deny:
             - pkg: log/slog
@@ -136,9 +142,9 @@ linters:
         driver:
           list-mode: lax
           files:
-            - "**/internal/**"
-            - "**/cmd/**"
+            - "$all"
             - "!$test"
+            - "!**/scripts/**"
             - "!**/adapters/**"
             - "!**/shared/database/**"
             - "!**/shared/dbtest/**"
@@ -171,12 +177,12 @@ linters:
         module-config:
           list-mode: lax
           files:
-            - "**/download/**"
-            - "**/library/**"
-            - "**/overseer/**"
-            - "**/playback/**"
-            - "**/search/**"
-            - "**/platform/**"
+            - "**/apps/api/download/**"
+            - "**/apps/api/library/**"
+            - "**/apps/api/overseer/**"
+            - "**/apps/api/playback/**"
+            - "**/apps/api/search/**"
+            - "**/apps/api/platform/**"
             - "!$test"
           deny:
             - pkg: altune/api/shared/config

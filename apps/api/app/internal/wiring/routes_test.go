@@ -189,7 +189,7 @@ func TestCapabilityNotes_NameMountedRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk production router: %v", err)
 	}
-	notes, err := filepath.Glob("../../../../../../docs/features/*/notes.md")
+	notes, err := filepath.Glob("../../../../../docs/features/*/notes.md")
 	if err != nil {
 		t.Fatalf("glob capability notes: %v", err)
 	}

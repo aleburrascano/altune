@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const envExamplePath = "../../../.env.example"
+const envExamplePath = "../../.env.example"
 
 func requiredEnvExample() []byte {
 	var b strings.Builder

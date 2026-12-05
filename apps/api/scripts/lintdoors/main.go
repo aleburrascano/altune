@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintdoors [--summary] [--exports] [--shape] [<go-api dir>]\n  --shape checks the shape of every feature and platform module against the template (README.md of go-api, rules 1, 2, 5, 7, 10, 13, 18, 20, 21, 23 and 24; it also fails a README of more than 15 lines (more than 60 for the go-api README), a README that names a module folder that does not exist, and a shared package whose README line 1 does not open with its kind) and prints each violation with the README section to read; every module (internal/<module>, or internal/<group>/<module> for a grouping directory) has one door, its root package, and may have a second, <module>test; test support is any package whose name ends in test, and only _test.go files or other test-support packages import it; lists each import of a test-support package from production code, and exits 1 when there are any; --exports also lists each root identifier that no file outside the module uses (a name used only by its own module's root-package tests is unexported, a name its own subpackages or test door use must stay and those tests go through the real door; used means pkg.Name through a plain or aliased import, a dot import is not followed); a flattened module is a feature module (internal/<module>) or a platform module (platform/<module>), never one under shared, whose root holds exactly one non-test .go file, named after the module (library.go for library, outbound.go for platform/outbound): for it only a use by production code of another module counts, so a name used only by _test.go files, by test-support packages or by the module's own test door is listed too and moves to <module>test or is unexported; a module on the older layout, with more root files, keeps the broader rule above; --summary prints, per module, its door size and how much of it is used outside; the import rules are always checked and are read from the folders, with no config: a module is a folder under internal/ (or under a grouping folder such as platform) with a door file; a module imports only itself and shared (platform/outbound is open to every module); app and the code outside internal/ may import any module; a shared package imports no module; and nothing outside a module imports its inner packages, only its door and its <module>test package"
+const usage = "usage: go run ./scripts/lintdoors [--summary] [--exports] [--shape] [<go-api dir>]\n  --shape checks the shape of every feature and platform module against the template (README.md of go-api, rules 1, 2, 5, 7, 10, 13, 18, 20, 21, 23 and 24; it also fails a README of more than 15 lines (more than 60 for the go-api README), a README that names a module folder that does not exist, and a shared package whose README line 1 does not open with its kind) and prints each violation with the README section to read; every module (<module>, or <group>/<module> for a grouping directory, at the root of the api folder) has one door, its root package, and may have a second, <module>test; test support is any package whose name ends in test, and only _test.go files or other test-support packages import it; lists each import of a test-support package from production code, and exits 1 when there are any; --exports also lists each root identifier that no file outside the module uses (a name used only by its own module's root-package tests is unexported, a name its own subpackages or test door use must stay and those tests go through the real door; used means pkg.Name through a plain or aliased import, a dot import is not followed); a flattened module is a feature module (internal/<module>) or a platform module (platform/<module>), never one under shared, whose root holds exactly one non-test .go file, named after the module (library.go for library, outbound.go for platform/outbound): for it only a use by production code of another module counts, so a name used only by _test.go files, by test-support packages or by the module's own test door is listed too and moves to <module>test or is unexported; a module on the older layout, with more root files, keeps the broader rule above; --summary prints, per module, its door size and how much of it is used outside; the import rules are always checked and are read from the folders, with no config: a module is a folder of the api root (or under a grouping folder such as platform; cmd, deploy, migrations, scripts and folders starting with _ or . are not modules) with a door file; a module imports only itself and shared (platform/outbound is open to every module); app and the code outside a module (cmd, scripts) may import any module; a shared package imports no module; and nothing outside a module imports its inner packages, only its door and its <module>test package"
 
 const sharedGroup = "shared"
 
@@ -160,6 +160,12 @@ func (s *scan) importRule(own, module, sub string) (kind int, bad bool) {
 	return 0, false
 }
 
+var programDirs = map[string]bool{"cmd": true, "deploy": true, "scripts": true, "migrations": true}
+
+func isModuleDir(name string) bool {
+	return !programDirs[name] && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_")
+}
+
 func isGroup(dir string) bool {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -196,20 +202,20 @@ func isTestSupport(dir string) bool {
 func discoverModules(root string) (modules, groups map[string]bool, err error) {
 	modules = map[string]bool{}
 	groups = map[string]bool{}
-	top, err := os.ReadDir(filepath.Join(root, "internal"))
+	top, err := os.ReadDir(root)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read dir: %w", err)
 	}
 	for _, e := range top {
-		if !e.IsDir() {
+		if !e.IsDir() || !isModuleDir(e.Name()) {
 			continue
 		}
-		if !isGroup(filepath.Join(root, "internal", e.Name())) {
+		if !isGroup(filepath.Join(root, e.Name())) {
 			modules[e.Name()] = true
 			continue
 		}
 		groups[e.Name()] = true
-		members, err := os.ReadDir(filepath.Join(root, "internal", e.Name()))
+		members, err := os.ReadDir(filepath.Join(root, e.Name()))
 		if err != nil {
 			return nil, nil, fmt.Errorf("read dir: %w", err)
 		}
@@ -251,7 +257,7 @@ func scanTree(root string) (*scan, error) {
 	}
 	s := &scan{modulePath: modulePath, root: root, groups: groups, modules: modules, pkgNames: map[string]string{}, used: map[string]map[string]int{}}
 	for m := range modules {
-		s.pkgNames[m] = packageName(filepath.Join(root, "internal", filepath.FromSlash(m)))
+		s.pkgNames[m] = packageName(filepath.Join(root, filepath.FromSlash(m)))
 		s.used[m] = map[string]int{}
 	}
 	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -295,11 +301,11 @@ func (s *scan) scanFile(file string) error {
 	}
 	importer := filepath.ToSlash(rel)
 	ownModule := ""
-	if rest, ok := strings.CutPrefix(importer, "internal/"); ok {
-		ownModule, _ = splitModule(s.groups, rest)
+	if top, _, _ := strings.Cut(importer, "/"); isModuleDir(top) && importer != "." {
+		ownModule, _ = splitModule(s.groups, importer)
 	}
 	isTest := strings.HasSuffix(file, "_test.go")
-	prefix := s.modulePath + "/internal/"
+	prefix := s.modulePath + "/"
 	for _, imp := range f.Imports {
 		target, err := strconv.Unquote(imp.Path.Value)
 		if err != nil {
@@ -331,7 +337,7 @@ func (s *scan) judgeImport(f *ast.File, imp *ast.ImportSpec, v violation, ownMod
 		s.violations = append(s.violations, v)
 	case sub == "" && v.module != ownModule:
 		s.recordUse(f, imp, v.module, outsideFlag(v.file, v.importer))
-	case sub == "" && v.importer != "internal/"+v.module:
+	case sub == "" && v.importer != v.module:
 		s.recordUse(f, imp, v.module, usedInside)
 	}
 }
@@ -369,7 +375,7 @@ type door struct {
 }
 
 func (s *scan) doorOf(module string) (door, error) {
-	names, err := rootExports(filepath.Join(s.root, "internal", filepath.FromSlash(module)))
+	names, err := rootExports(filepath.Join(s.root, filepath.FromSlash(module)))
 	if err != nil {
 		return door{}, err
 	}
@@ -438,7 +444,7 @@ func (s *scan) addUnusedExports() error {
 }
 
 func (s *scan) addUnusedExportsOf(m string) error {
-	dir := filepath.Join(s.root, "internal", filepath.FromSlash(m))
+	dir := filepath.Join(s.root, filepath.FromSlash(m))
 	names, err := rootExports(dir)
 	if err != nil {
 		return err

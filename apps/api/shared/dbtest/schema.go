@@ -138,7 +138,7 @@ func migrationsDir() (string, error) {
 	if !ok {
 		return "", fmt.Errorf("locate the migrations next to the dbtest package")
 	}
-	return filepath.Join(filepath.Dir(file), "..", "..", "..", "migrations"), nil
+	return filepath.Join(filepath.Dir(file), "..", "..", "migrations"), nil
 }
 
 func dropStaleSchemas(ctx context.Context, conn *pgx.Conn) error {

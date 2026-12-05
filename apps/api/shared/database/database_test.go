@@ -197,7 +197,7 @@ const (
 
 func stagingPoolMaxConns(t *testing.T, service string) int {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "deploy", "compose.staging.yml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", "compose.staging.yml"))
 	if err != nil {
 		t.Fatalf("read staging compose: %v", err)
 	}

@@ -288,7 +288,7 @@ func TestSearchResultToDTO_AnUnknownExplicitLeavesTheWireKeyAbsent(t *testing.T)
 
 func documentedPayloadKinds(t *testing.T) map[string]string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "openapi.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "openapi.json"))
 	if err != nil {
 		t.Fatalf("read the spec: %v", err)
 	}

@@ -27,7 +27,7 @@ cd client && npm start
 .
 ├── client/              # Expo app; vertical slices under src/features/
 ├── apps/dashboard/      # overseer web UI (Vite and React), built into the overseer binary
-├── apps/api/     # Go API; hexagonal, deploy/ holds everything Docker; overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
+├── apps/api/            # Go API, features at apps/api/<feature>; hexagonal, deploy/ holds everything Docker; overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
 ├── docs/                # durable docs: conventions, features, providers, diagrams, glossary (see docs/README.md)
 ├── scripts/             # repo tooling by job: check (the runner and its checks), release/{ios,ota,web}, runner (CI machine setup), ops
 ├── .gitea/workflows/    # all CI and deploys, on the self-hosted Gitea

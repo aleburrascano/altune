@@ -107,7 +107,7 @@ func migrationStatements(migration string) []string {
 func migratedDatabasePool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	pool := emptyDatabasePool(t)
-	files, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "migrations", "*.sql"))
+	files, err := filepath.Glob(filepath.Join("..", "..", "..", "migrations", "*.sql"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("find the migrations: %v (found %d)", err, len(files))
 	}

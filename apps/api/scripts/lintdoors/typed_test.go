@@ -140,7 +140,7 @@ func TestShapeAcceptsTypedValuesInATypedModule(t *testing.T) {
 
 func TestShapeRefusesAnUntypedValueInAnyModule(t *testing.T) {
 	dir := shapeTree(t)
-	writeFile(t, dir, "internal/lib/internal/domain/t.go", "package domain\n\ntype T struct {\n\tTrackID string\n\tExtra   any\n}\n")
+	writeFile(t, dir, "lib/internal/domain/t.go", "package domain\n\ntype T struct {\n\tTrackID string\n\tExtra   any\n}\n")
 
 	code, out := shape(t, dir)
 

@@ -328,7 +328,7 @@ func TestEmbeddedSuiteMatchesCommittedBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadEmbedded: %v", err)
 	}
-	base, err := qualitycheck.LoadBaseline("../../../../../cmd/acquisitioneval/baselines.json")
+	base, err := qualitycheck.LoadBaseline("../../../../cmd/acquisitioneval/baselines.json")
 	if err != nil {
 		t.Fatalf("LoadBaseline: %v", err)
 	}

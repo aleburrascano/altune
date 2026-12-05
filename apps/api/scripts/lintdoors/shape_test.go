@@ -17,21 +17,21 @@ func shapeTree(t *testing.T) string {
 	writeFile(t, dir, "app/internal/wiring/wiring.go", "package wiring\n")
 	writeFile(t, dir, "shared/clock/clock.go", "package clock\n")
 	writeFile(t, dir, "shared/clock/README.md", "Infrastructure: `clock` owns how code reads the time.\n")
-	writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nfunc New() {}\n")
-	writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\n## Must not\n")
-	writeFile(t, dir, "internal/lib/CLAUDE.md", "@README.md\n")
-	writeFile(t, dir, "internal/lib/libtest/libtest.go", "package libtest\n")
-	writeFile(t, dir, "internal/lib/internal/domain/errors.go", "package domain\n")
-	writeFile(t, dir, "internal/lib/internal/service/use.go", "package service\n")
-	writeFile(t, dir, "internal/lib/internal/ports/ports.go", "package ports\n")
-	writeFile(t, dir, "internal/lib/internal/contracttest/c.go", "package contracttest\n")
-	writeFile(t, dir, "internal/lib/internal/wiring/wiring.go", "package wiring\n")
-	writeFile(t, dir, "internal/lib/internal/adapters/handler/routes.go", "package handler\n\nimport _ \"github.com/go-chi/chi/v5\"\n")
-	writeFile(t, dir, "internal/lib/internal/adapters/handler/dto.go", "package handler\n\ntype trackID string\n\ntype trackDTO struct {\n\tID trackID `json:\"id\"`\n}\n")
-	writeFile(t, dir, "internal/lib/internal/adapters/handler/errors.go", "package handler\n\nimport _ \"example/api/shared/apierror\"\n")
-	writeFile(t, dir, "internal/lib/internal/adapters/persistence/track_repo.go", "package persistence\n")
-	writeFile(t, dir, "internal/lib/internal/adapters/memory/track_repo.go", "package memory\n")
-	writeFile(t, dir, "internal/lib/internal/adapters/cache/entry.go", "package cache\n\ntype entry struct {\n\tKey string `json:\"key\"`\n}\n")
+	writeFile(t, dir, "lib/lib.go", "package lib\n\nfunc New() {}\n")
+	writeFile(t, dir, "lib/README.md", "`lib` owns the one thing it does for its callers.\n\n## Must not\n")
+	writeFile(t, dir, "lib/CLAUDE.md", "@README.md\n")
+	writeFile(t, dir, "lib/libtest/libtest.go", "package libtest\n")
+	writeFile(t, dir, "lib/internal/domain/errors.go", "package domain\n")
+	writeFile(t, dir, "lib/internal/service/use.go", "package service\n")
+	writeFile(t, dir, "lib/internal/ports/ports.go", "package ports\n")
+	writeFile(t, dir, "lib/internal/contracttest/c.go", "package contracttest\n")
+	writeFile(t, dir, "lib/internal/wiring/wiring.go", "package wiring\n")
+	writeFile(t, dir, "lib/internal/adapters/handler/routes.go", "package handler\n\nimport _ \"github.com/go-chi/chi/v5\"\n")
+	writeFile(t, dir, "lib/internal/adapters/handler/dto.go", "package handler\n\ntype trackID string\n\ntype trackDTO struct {\n\tID trackID `json:\"id\"`\n}\n")
+	writeFile(t, dir, "lib/internal/adapters/handler/errors.go", "package handler\n\nimport _ \"example/api/shared/apierror\"\n")
+	writeFile(t, dir, "lib/internal/adapters/persistence/track_repo.go", "package persistence\n")
+	writeFile(t, dir, "lib/internal/adapters/memory/track_repo.go", "package memory\n")
+	writeFile(t, dir, "lib/internal/adapters/cache/entry.go", "package cache\n\ntype entry struct {\n\tKey string `json:\"key\"`\n}\n")
 	writeFile(t, dir, "platform/small/small.go", "package small\n\nfunc New() {}\n")
 	writeFile(t, dir, "platform/small/README.md", "`small` owns one narrow job for the whole server.\n")
 	writeFile(t, dir, "platform/small/internal/service/run.go", "package service\n")
@@ -51,14 +51,14 @@ const providerHomeSource = "package domain\n\ntype Provider string\n\nconst (\n\
 
 func writeProviderHome(t *testing.T, dir string) {
 	t.Helper()
-	writeFile(t, dir, "internal/lib/internal/domain/provider.go", providerHomeSource)
+	writeFile(t, dir, "lib/internal/domain/provider.go", providerHomeSource)
 }
 
 func TestShapeAcceptsProviderTextOnlyInItsHome(t *testing.T) {
 	dir := shapeTree(t)
 	writeProviderHome(t, dir)
-	writeFile(t, dir, "internal/lib/internal/domain/other.go", "package domain\n\nconst neutral = \"unknown\"\n\nvar label = ProviderDeezer\n")
-	writeFile(t, dir, "internal/lib/internal/domain/other_test.go", "package domain_test\n\nconst pinned = \"deezer\"\n")
+	writeFile(t, dir, "lib/internal/domain/other.go", "package domain\n\nconst neutral = \"unknown\"\n\nvar label = ProviderDeezer\n")
+	writeFile(t, dir, "lib/internal/domain/other_test.go", "package domain_test\n\nconst pinned = \"deezer\"\n")
 
 	code, out := shape(t, dir)
 
@@ -82,11 +82,11 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 		want    string
 	}{
 		"rule 1: a folder at the module root": {
-			sectionRoot, func(t *testing.T, dir string) { writeFile(t, dir, "internal/lib/service/s.go", "package service\n") },
+			sectionRoot, func(t *testing.T, dir string) { writeFile(t, dir, "lib/service/s.go", "package service\n") },
 			"folder service at the module root",
 		},
 		"rule 1: a stray file at the module root": {
-			sectionRoot, func(t *testing.T, dir string) { writeFile(t, dir, "internal/lib/notes.txt", "x") },
+			sectionRoot, func(t *testing.T, dir string) { writeFile(t, dir, "lib/notes.txt", "x") },
 			"file notes.txt at the module root",
 		},
 		"rule 1: no internal folder": {
@@ -131,195 +131,195 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			"package folder nested below jobs",
 		},
 		"rule 2: a second door file": {
-			sectionDoor, func(t *testing.T, dir string) { writeFile(t, dir, "internal/lib/lib_door.go", "package lib\n") },
+			sectionDoor, func(t *testing.T, dir string) { writeFile(t, dir, "lib/lib_door.go", "package lib\n") },
 			"second door file lib_door.go",
 		},
 		"rule 2: no door file": {
-			sectionDoor, func(t *testing.T, dir string) { removeAll(t, dir, "internal/lib/lib.go") },
+			sectionDoor, func(t *testing.T, dir string) { removeAll(t, dir, "lib/lib.go") },
 			"has no door file lib.go",
 		},
 		"rule 2: the door has no New": {
 			sectionDoor, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nfunc Build() {}\n")
+				writeFile(t, dir, "lib/lib.go", "package lib\n\nfunc Build() {}\n")
 			},
 			"declares no func New",
 		},
 		"rule 2: a method named New is not the constructor": {
 			sectionDoor, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/lib.go", "package lib\n\ntype T struct{}\n\nfunc (T) New() {}\n")
+				writeFile(t, dir, "lib/lib.go", "package lib\n\ntype T struct{}\n\nfunc (T) New() {}\n")
 			},
 			"declares no func New",
 		},
 		"rule 2: New with loose arguments": {
 			sectionDoor, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nfunc New(key int64, name string) {}\n")
+				writeFile(t, dir, "lib/lib.go", "package lib\n\nfunc New(key int64, name string) {}\n")
 			},
 			"must take one Deps value",
 		},
 		"rule 2: New with a context that is not first": {
 			sectionDoor, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nimport \"context\"\n\ntype Deps struct{}\n\nfunc New(d Deps, ctx context.Context) {}\n")
+				writeFile(t, dir, "lib/lib.go", "package lib\n\nimport \"context\"\n\ntype Deps struct{}\n\nfunc New(d Deps, ctx context.Context) {}\n")
 			},
 			"must take one Deps value",
 		},
 		"rule 5: the service imports an adapter": {
 			sectionCore, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/wired.go", "package service\n\nimport _ \"example/api/internal/lib/internal/adapters/memory\"\n")
+				writeFile(t, dir, "lib/internal/service/wired.go", "package service\n\nimport _ \"example/api/lib/internal/adapters/memory\"\n")
 			},
 			"service imports an adapter",
 		},
 		"rule 5: the domain imports an adapter": {
 			sectionCore, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/domain/wired.go", "package domain\n\nimport _ \"example/api/internal/lib/internal/adapters/cache\"\n")
+				writeFile(t, dir, "lib/internal/domain/wired.go", "package domain\n\nimport _ \"example/api/lib/internal/adapters/cache\"\n")
 			},
 			"domain imports an adapter",
 		},
 		"rule 7: a package folder beside the layers": {
-			sectionLayers, func(t *testing.T, dir string) { writeFile(t, dir, "internal/lib/internal/core/c.go", "package core\n") },
+			sectionLayers, func(t *testing.T, dir string) { writeFile(t, dir, "lib/internal/core/c.go", "package core\n") },
 			"package folder core under internal/",
 		},
 		"rule 7: a package nested below domain": {
 			sectionLayers, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/domain/track/track.go", "package track\n")
+				writeFile(t, dir, "lib/internal/domain/track/track.go", "package track\n")
 			},
 			"nested below domain",
 		},
 		"rule 7: a package nested below service": {
 			sectionLayers, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/sub/s.go", "package sub\n")
+				writeFile(t, dir, "lib/internal/service/sub/s.go", "package sub\n")
 			},
 			"nested below service",
 		},
 		"rule 7: a package nested below an adapter": {
 			sectionLayers, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/adapters/cache/inner/i.go", "package inner\n")
+				writeFile(t, dir, "lib/internal/adapters/cache/inner/i.go", "package inner\n")
 			},
 			"nested below cache",
 		},
 		"rule 7: a file directly in internal": {
 			sectionLayers, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/ports.go", "package internal\n")
+				writeFile(t, dir, "lib/internal/ports.go", "package internal\n")
 			},
 			"file ports.go directly in internal/",
 		},
 		"rule 10: no domain errors.go": {
-			sectionFileMap, func(t *testing.T, dir string) { removeAll(t, dir, "internal/lib/internal/domain/errors.go") },
+			sectionFileMap, func(t *testing.T, dir string) { removeAll(t, dir, "lib/internal/domain/errors.go") },
 			"domain/ has no errors.go",
 		},
 		"rule 10: no ports.go": {
-			sectionFileMap, func(t *testing.T, dir string) { removeAll(t, dir, "internal/lib/internal/ports/ports.go") },
+			sectionFileMap, func(t *testing.T, dir string) { removeAll(t, dir, "lib/internal/ports/ports.go") },
 			"ports/ has no ports.go",
 		},
 		"rule 10: the handler has no routes.go": {
 			sectionFileMap, func(t *testing.T, dir string) {
-				removeAll(t, dir, "internal/lib/internal/adapters/handler/routes.go")
-				writeFile(t, dir, "internal/lib/internal/adapters/handler/mount.go", "package handler\n\nimport _ \"github.com/go-chi/chi/v5\"\n")
+				removeAll(t, dir, "lib/internal/adapters/handler/routes.go")
+				writeFile(t, dir, "lib/internal/adapters/handler/mount.go", "package handler\n\nimport _ \"github.com/go-chi/chi/v5\"\n")
 			},
 			"has no routes.go",
 		},
 		"rule 10: the handler has no dto.go": {
 			sectionFileMap, func(t *testing.T, dir string) {
-				removeAll(t, dir, "internal/lib/internal/adapters/handler/dto.go")
-				writeFile(t, dir, "internal/lib/internal/adapters/handler/shapes.go", "package handler\n\ntype x struct {\n\tID string `json:\"id\"`\n}\n")
+				removeAll(t, dir, "lib/internal/adapters/handler/dto.go")
+				writeFile(t, dir, "lib/internal/adapters/handler/shapes.go", "package handler\n\ntype x struct {\n\tID string `json:\"id\"`\n}\n")
 			},
 			"has no dto.go",
 		},
 		"rule 10: the handler has no errors.go": {
-			sectionFileMap, func(t *testing.T, dir string) { removeAll(t, dir, "internal/lib/internal/adapters/handler/errors.go") },
+			sectionFileMap, func(t *testing.T, dir string) { removeAll(t, dir, "lib/internal/adapters/handler/errors.go") },
 			"has no errors.go",
 		},
 		"rule 10: a repository without its memory fake": {
 			sectionFileMap, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/adapters/persistence/album_repo.go", "package persistence\n")
+				writeFile(t, dir, "lib/internal/adapters/persistence/album_repo.go", "package persistence\n")
 			},
 			"has no adapters/memory/album_repo.go",
 		},
 		"rule 10: a json tag in the domain": {
 			sectionFileMap, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/domain/track.go", "package domain\n\ntype Track struct {\n\tID string `json:\"id\"`\n}\n")
+				writeFile(t, dir, "lib/internal/domain/track.go", "package domain\n\ntype Track struct {\n\tID string `json:\"id\"`\n}\n")
 			},
 			"json tag outside a wire or stored shape",
 		},
 		"rule 10: a json tag in the door": {
 			sectionFileMap, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nfunc New() {}\n\ntype Out struct {\n\tID string `json:\"id\"`\n}\n")
+				writeFile(t, dir, "lib/lib.go", "package lib\n\nfunc New() {}\n\ntype Out struct {\n\tID string `json:\"id\"`\n}\n")
 			},
 			"json tag outside a wire or stored shape",
 		},
 		"rule 10: a json tag in a handler file that is not dto.go": {
 			sectionFileMap, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/adapters/handler/other.go", "package handler\n\ntype x struct {\n\tID string `json:\"id\"`\n}\n")
+				writeFile(t, dir, "lib/internal/adapters/handler/other.go", "package handler\n\ntype x struct {\n\tID string `json:\"id\"`\n}\n")
 			},
 			"json tag outside a wire or stored shape",
 		},
 		"rule 10: a provider text spelled in an adapter": {
 			sectionFileMap, func(t *testing.T, dir string) {
 				writeProviderHome(t, dir)
-				writeFile(t, dir, "internal/lib/internal/adapters/memory/label.go", "package memory\n\nconst label = \"deezer\"\n")
+				writeFile(t, dir, "lib/internal/adapters/memory/label.go", "package memory\n\nconst label = \"deezer\"\n")
 			},
 			`the provider text "deezer" is spelled here by hand`,
 		},
 		"rule 10: a second provider type with its own text": {
 			sectionFileMap, func(t *testing.T, dir string) {
 				writeProviderHome(t, dir)
-				writeFile(t, dir, "internal/lib/internal/domain/source.go", "package domain\n\ntype Source string\n\nconst SourceSpotify Source = \"spotify\"\n")
+				writeFile(t, dir, "lib/internal/domain/source.go", "package domain\n\ntype Source string\n\nconst SourceSpotify Source = \"spotify\"\n")
 			},
 			`the provider text "spotify" is spelled here by hand`,
 		},
 		"rule 10: apierror imported by the service": {
 			sectionFileMap, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/err.go", "package service\n\nimport _ \"example/api/shared/apierror\"\n")
+				writeFile(t, dir, "lib/internal/service/err.go", "package service\n\nimport _ \"example/api/shared/apierror\"\n")
 			},
 			"imports apierror outside adapters/handler",
 		},
 		"rule 13: a setter on a pointer receiver": {
 			sectionSetters, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/limits.go", "package service\n\ntype S struct{ n int }\n\nfunc (s *S) WithRateLimits(n int) *S { s.n = n; return s }\n")
+				writeFile(t, dir, "lib/internal/service/limits.go", "package service\n\ntype S struct{ n int }\n\nfunc (s *S) WithRateLimits(n int) *S { s.n = n; return s }\n")
 			},
 			"exported method WithRateLimits",
 		},
 		"rule 18: a package-level var that is reassigned": {
 			sectionGlobals, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/state.go", "package service\n\nvar current = 1\n\nfunc Bump() { current++ }\n")
+				writeFile(t, dir, "lib/internal/service/state.go", "package service\n\nvar current = 1\n\nfunc Bump() { current++ }\n")
 			},
 			"package-level var current is assigned or written to in code",
 		},
 		"rule 18: a package-level map written to": {
 			sectionGlobals, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/cache.go", "package service\n\nvar seen = map[string]bool{}\n\nfunc Mark(k string) { seen[k] = true }\n")
+				writeFile(t, dir, "lib/internal/service/cache.go", "package service\n\nvar seen = map[string]bool{}\n\nfunc Mark(k string) { seen[k] = true }\n")
 			},
 			"package-level var seen is assigned or written to in code",
 		},
 		"rule 18: a package-level sync.Once": {
 			sectionGlobals, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/once.go", "package service\n\nimport \"sync\"\n\nvar once sync.Once\n")
+				writeFile(t, dir, "lib/internal/service/once.go", "package service\n\nimport \"sync\"\n\nvar once sync.Once\n")
 			},
 			"package-level once holds runtime state",
 		},
 		"rule 18: a package-level var changed from another file": {
 			sectionGlobals, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/a.go", "package service\n\nvar level = 1\n")
-				writeFile(t, dir, "internal/lib/internal/service/b.go", "package service\n\nfunc Raise() { level = 2 }\n")
+				writeFile(t, dir, "lib/internal/service/a.go", "package service\n\nvar level = 1\n")
+				writeFile(t, dir, "lib/internal/service/b.go", "package service\n\nfunc Raise() { level = 2 }\n")
 			},
 			"package-level var level is assigned or written to in code",
 		},
 		"rule 18: a package-level var written from another package of the module": {
 			sectionGlobals, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/limits.go", "package service\n\nvar Limit = 1\n\nvar Cache = map[string]int{}\n")
-				writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nimport \"example/api/internal/lib/internal/service\"\n\nfunc New() { service.Limit = 5; service.Cache[\"k\"] = 1 }\n")
+				writeFile(t, dir, "lib/internal/service/limits.go", "package service\n\nvar Limit = 1\n\nvar Cache = map[string]int{}\n")
+				writeFile(t, dir, "lib/lib.go", "package lib\n\nimport \"example/api/lib/internal/service\"\n\nfunc New() { service.Limit = 5; service.Cache[\"k\"] = 1 }\n")
 			},
 			"package-level var Limit is assigned or written to in code",
 		},
 		"rule 18: a package-level var written through an aliased import": {
 			sectionGlobals, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/limits.go", "package service\n\nvar Limit = 1\n")
-				writeFile(t, dir, "internal/lib/lib.go", "package lib\n\nimport svc \"example/api/internal/lib/internal/service\"\n\nfunc New() { svc.Limit++ }\n")
+				writeFile(t, dir, "lib/internal/service/limits.go", "package service\n\nvar Limit = 1\n")
+				writeFile(t, dir, "lib/lib.go", "package lib\n\nimport svc \"example/api/lib/internal/service\"\n\nfunc New() { svc.Limit++ }\n")
 			},
 			"package-level var Limit is assigned or written to in code",
 		},
 		"rule 18: a package-level var changed inside a package-level func literal": {
 			sectionGlobals, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/service/hits.go", "package service\n\nvar hits int\n\nvar Bump = func() { hits++ }\n")
+				writeFile(t, dir, "lib/internal/service/hits.go", "package service\n\nvar hits int\n\nvar Bump = func() { hits++ }\n")
 			},
 			"package-level var hits is assigned or written to in code",
 		},
@@ -341,7 +341,7 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 		},
 		"rule 20: a helpers package in a module": {
 			sectionNames, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/internal/adapters/helpers/h.go", "package helpers\n")
+				writeFile(t, dir, "lib/internal/adapters/helpers/h.go", "package helpers\n")
 			},
 			`"helpers" says nothing`,
 		},
@@ -366,28 +366,28 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 			"is not one plain lowercase word",
 		},
 		"rule 21: no README": {
-			sectionReadme, func(t *testing.T, dir string) { removeAll(t, dir, "internal/lib/README.md") },
+			sectionReadme, func(t *testing.T, dir string) { removeAll(t, dir, "lib/README.md") },
 			"has no README.md",
 		},
 		"rule 21: line 1 is a heading": {
 			sectionReadme, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/README.md", "# lib\n\nIt owns the one thing it does.\n")
+				writeFile(t, dir, "lib/README.md", "# lib\n\nIt owns the one thing it does.\n")
 			},
 			"line 1 is not a sentence",
 		},
 		"rule 21: line 1 has no full stop": {
 			sectionReadme, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers\n")
+				writeFile(t, dir, "lib/README.md", "`lib` owns the one thing it does for its callers\n")
 			},
 			"line 1 is not a sentence",
 		},
 		"rule 21: line 1 is too short to say a job": {
-			sectionReadme, func(t *testing.T, dir string) { writeFile(t, dir, "internal/lib/README.md", "Library.\n") },
+			sectionReadme, func(t *testing.T, dir string) { writeFile(t, dir, "lib/README.md", "Library.\n") },
 			"line 1 is not a sentence",
 		},
 		"rule 21: a module README over 15 lines": {
 			sectionReadme, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n"+strings.Repeat("a rule\n", 15))
+				writeFile(t, dir, "lib/README.md", "`lib` owns the one thing it does for its callers.\n"+strings.Repeat("a rule\n", 15))
 			},
 			"README has 16 lines, over the limit of 15",
 		},
@@ -403,25 +403,25 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 		},
 		"rule 21: a path to a platform module that is gone": {
 			sectionReadme, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\n- Import `platform/gone`.\n")
+				writeFile(t, dir, "lib/README.md", "`lib` owns the one thing it does for its callers.\n\n- Import `platform/gone`.\n")
 			},
 			`names "platform/gone" as a module folder`,
 		},
 		"rule 21: a path to a top-level folder that is gone": {
 			sectionReadme, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\nSee apps/api/catalog/README.md.\n")
+				writeFile(t, dir, "lib/README.md", "`lib` owns the one thing it does for its callers.\n\nSee apps/api/catalog/README.md.\n")
 			},
-			`names "internal/catalog" as a module folder`,
+			`names "catalog" as a module folder`,
 		},
 		"rule 21: a module named next to the word module": {
 			sectionReadme, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\nServes the `acquisition` module.\n")
+				writeFile(t, dir, "lib/README.md", "`lib` owns the one thing it does for its callers.\n\nServes the `acquisition` module.\n")
 			},
 			`names "acquisition" as a module folder`,
 		},
 		"rule 21: a bridge that is gone": {
 			sectionReadme, func(t *testing.T, dir string) {
-				writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers.\n\nIt is served by `libfromgone`.\n")
+				writeFile(t, dir, "lib/README.md", "`lib` owns the one thing it does for its callers.\n\nIt is served by `libfromgone`.\n")
 			},
 			`names "app/internal/adapters/libfromgone" as a module folder`,
 		},
@@ -455,44 +455,44 @@ func TestShapeRefusesWhatTheTemplateForbids(t *testing.T) {
 
 func TestShapeAcceptsWhatTheTemplateAllows(t *testing.T) {
 	cases := map[string]func(t *testing.T, dir string){
-		"a door test at the root": func(t *testing.T, dir string) { writeFile(t, dir, "internal/lib/lib_test.go", "package lib_test\n") },
+		"a door test at the root": func(t *testing.T, dir string) { writeFile(t, dir, "lib/lib_test.go", "package lib_test\n") },
 		"a folder of built assets inside an adapter": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/adapters/cache/dist/assets/app.js", "x")
+			writeFile(t, dir, "lib/internal/adapters/cache/dist/assets/app.js", "x")
 		},
 		"a testdata folder inside an adapter": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/adapters/cache/testdata/a/b.json", "{}")
+			writeFile(t, dir, "lib/internal/adapters/cache/testdata/a/b.json", "{}")
 		},
 		"a stored shape with tags in a cache adapter": func(t *testing.T, dir string) {},
 		"a repository pair": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/adapters/persistence/album_repo.go", "package persistence\n")
-			writeFile(t, dir, "internal/lib/internal/adapters/memory/album_repo.go", "package memory\n")
+			writeFile(t, dir, "lib/internal/adapters/persistence/album_repo.go", "package persistence\n")
+			writeFile(t, dir, "lib/internal/adapters/memory/album_repo.go", "package memory\n")
 		},
 		"a handler without routes or wire shapes": func(t *testing.T, dir string) {
-			removeAll(t, dir, "internal/lib/internal/adapters/handler/routes.go")
-			removeAll(t, dir, "internal/lib/internal/adapters/handler/dto.go")
-			writeFile(t, dir, "internal/lib/internal/adapters/handler/mw.go", "package handler\n")
+			removeAll(t, dir, "lib/internal/adapters/handler/routes.go")
+			removeAll(t, dir, "lib/internal/adapters/handler/dto.go")
+			writeFile(t, dir, "lib/internal/adapters/handler/mw.go", "package handler\n")
 		},
 		"a stdlib With method on a pointer receiver": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/service/h.go", "package service\n\ntype H struct{}\n\nfunc (h *H) WithAttrs(a []int) *H { return h }\n\nfunc (h *H) WithGroup(n string) *H { return h }\n")
+			writeFile(t, dir, "lib/internal/service/h.go", "package service\n\ntype H struct{}\n\nfunc (h *H) WithAttrs(a []int) *H { return h }\n\nfunc (h *H) WithGroup(n string) *H { return h }\n")
 		},
 		"a With method that returns a changed copy": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/domain/r.go", "package domain\n\ntype R struct{ n int }\n\nfunc (r R) WithExtra(n int) R { r.n = n; return r }\n")
+			writeFile(t, dir, "lib/internal/domain/r.go", "package domain\n\ntype R struct{ n int }\n\nfunc (r R) WithExtra(n int) R { r.n = n; return r }\n")
 		},
 		"a package-level table that is only read": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/domain/table.go", "package domain\n\nvar kinds = map[string]int{\"a\": 1}\n\nfunc Kind(k string) int { return kinds[k] }\n")
+			writeFile(t, dir, "lib/internal/domain/table.go", "package domain\n\nvar kinds = map[string]int{\"a\": 1}\n\nfunc Kind(k string) int { return kinds[k] }\n")
 		},
 		"a local that shadows a package-level name": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/domain/shadow.go", "package domain\n\nvar level = 1\n\nfunc Count() int { level := 0; level++; return level }\n")
+			writeFile(t, dir, "lib/internal/domain/shadow.go", "package domain\n\nvar level = 1\n\nfunc Count() int { level := 0; level++; return level }\n")
 		},
 		"a package-level var changed only in a test": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/domain/seam.go", "package domain\n\nvar hook = func() {}\n")
-			writeFile(t, dir, "internal/lib/internal/domain/seam_test.go", "package domain\n\nfunc init() { hook = nil }\n")
+			writeFile(t, dir, "lib/internal/domain/seam.go", "package domain\n\nvar hook = func() {}\n")
+			writeFile(t, dir, "lib/internal/domain/seam_test.go", "package domain\n\nfunc init() { hook = nil }\n")
 		},
 		"a sync.Once held by a struct that New builds": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/service/closer.go", "package service\n\nimport \"sync\"\n\ntype closer struct{ once sync.Once }\n")
+			writeFile(t, dir, "lib/internal/service/closer.go", "package service\n\nimport \"sync\"\n\ntype closer struct{ once sync.Once }\n")
 		},
 		"a folder with a banned name that holds no code": func(t *testing.T, dir string) {
-			writeFile(t, dir, "internal/lib/internal/adapters/cache/testdata/util/data.json", "{}")
+			writeFile(t, dir, "lib/internal/adapters/cache/testdata/util/data.json", "{}")
 		},
 	}
 	for name, change := range cases {
@@ -518,7 +518,7 @@ func TestShapeLetsAppHoldItsLayersAndBridges(t *testing.T) {
 	writeFile(t, dir, "app/internal/wiring/export_test.go", "package wiring\n")
 	writeFile(t, dir, "app/internal/wiring/testdata/contract/x.json", "{}")
 	writeFile(t, dir, "app/internal/adapters/libfromlib/b.go", "package libfromlib\n")
-	writeFile(t, dir, "internal/lib/README.md", "`lib` owns the one thing it does for its callers and is served by `libfromlib`.\n\n## Must not\n")
+	writeFile(t, dir, "lib/README.md", "`lib` owns the one thing it does for its callers and is served by `libfromlib`.\n\n## Must not\n")
 
 	code, out := shape(t, dir)
 

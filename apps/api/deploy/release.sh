@@ -12,6 +12,15 @@ die() {
     exit 1
 }
 
+require_live_colour_file() {
+    local running
+    [ ! -f deploy/caddy/upstream.conf ] || return 0
+    running=$(docker ps --format '{{.Names}}')
+    if grep -qE '^altune-go-api-(blue|green)$' <<<"$running"; then
+        die "prod runs a colour but $PWD/deploy/caddy/upstream.conf is missing, so blue-green would guess which one is live; restore that untracked file from the folder the checkout used before, then release again"
+    fi
+}
+
 main() {
     local tier=${1:-} sha=${2:-} url=${3:-}
     case "$tier" in
@@ -26,7 +35,9 @@ main() {
     git -C "$ALTUNE_DIR" fetch --prune origin
     git -C "$ALTUNE_DIR" checkout main
     git -C "$ALTUNE_DIR" reset --hard "$sha"
-    cd "$ALTUNE_DIR/apps/api"
+    cd "$ALTUNE_DIR/apps/api" || die "the checkout at $sha has no apps/api to release from"
+
+    [ "$tier" != prod ] || require_live_colour_file
 
     if [ "$tier" = staging ]; then
         bash deploy/staging.sh

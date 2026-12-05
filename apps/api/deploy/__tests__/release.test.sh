@@ -19,10 +19,17 @@ printf '%s %s container=%s\n' "$step" "\$*" "\${SMOKE_GOAPI_CONTAINER:-}" >> "$W
 EOF
     done
     printf 'active_color() { printf green; }\n' >"$WORK/altune/apps/api/deploy/prod_host.sh"
+    mkdir -p "$WORK/altune/apps/api/deploy/caddy"
+    printf 'reverse_proxy altune-go-api-green:8000\n' >"$WORK/altune/apps/api/deploy/caddy/upstream.conf"
     for tool in git docker; do
         cat >"$WORK/bin/$tool" <<EOF
 #!/usr/bin/env bash
 printf '%s %s\n' "$tool" "\$*" >> "$WORK/steps.log"
+if [ "$tool" = docker ] && [ "\${1:-}" = ps ]; then printf '%s\n' "\${STUB_PS:-}"; fi
+if [ "$tool" = git ] && [ -d "$WORK/next" ] && [[ "\$*" == *"reset --hard"* ]]; then
+    rm -rf "$WORK/altune/services"
+    cp -r "$WORK/next/." "$WORK/altune/"
+fi
 EOF
     done
     chmod +x "$WORK/bin"/*
@@ -129,6 +136,44 @@ printf 'reverse_proxy altune-go-api-green:8000\n' >"$WORK/altune/apps/api/caddy/
 release prod "$SHA" https://prod.example.test
 expect_rc 0
 expect_step "smoke https://prod.example.test altune-overseer $SHA container=altune-go-api-green"
+
+CASE="prod refuses to guess the live colour when a colour runs but its upstream file is missing"
+setup_case
+rm "$WORK/altune/apps/api/deploy/caddy/upstream.conf"
+STUB_PS=altune-go-api-blue release prod "$SHA" https://prod.example.test
+expect_rc 1
+expect_steps "git git git docker "
+grep -q 'upstream.conf is missing' "$WORK/out.log" || fail "the refusal should name the missing file: $(tail -1 "$WORK/out.log")"
+
+CASE="prod with no colour running and no upstream file still releases, for the first deploy"
+setup_case
+rm "$WORK/altune/apps/api/deploy/caddy/upstream.conf"
+release prod "$SHA" https://prod.example.test
+expect_rc 0
+
+old_name=go-api
+old_dir=services/$old_name
+
+CASE="a release started from the old checkout folder runs from a copy and finishes in apps/api after the folder moves"
+setup_case
+mkdir -p "$WORK/next" "$WORK/altune/$old_dir/deploy"
+cp -r "$WORK/altune/apps" "$WORK/next/apps"
+rm -rf "$WORK/altune/apps"
+printf 'old layout\n' >"$WORK/altune/$old_dir/deploy/marker"
+cp "$HERE/release.sh" "$WORK/copy-of-release.sh"
+(cd "$WORK/altune/$old_dir" && PATH="$WORK/bin:$PATH" ALTUNE_DIR="$WORK/altune" LOCK_FILE="$WORK/lock" LOCK_TIMEOUT=2 \
+    bash "$WORK/copy-of-release.sh" prod "$SHA" https://prod.example.test >"$WORK/out.log" 2>&1)
+RC=$?
+expect_rc 0
+expect_steps "git git git prod-migrate blue-green overseer smoke docker "
+[ ! -e "$WORK/altune/services" ] || fail "the old folder should be gone after the reset"
+
+CASE="a sha that has no apps/api fails loudly instead of releasing from a stale folder"
+setup_case
+rm -rf "$WORK/altune/apps"
+release staging "$SHA"
+expect_rc 1
+grep -q 'has no apps/api' "$WORK/out.log" || fail "the message should say there is no apps/api: $(tail -1 "$WORK/out.log")"
 
 if [ "$FAILURES" -gt 0 ]; then
     printf '\n%s check(s) failed\n' "$FAILURES"

@@ -119,7 +119,7 @@ func contractGet(t *testing.T, srv http.Handler, path string) []byte {
 	return rec.Body.Bytes()
 }
 
-const fixtureDir = "../../../../../../apps/dashboard/src/test/fixtures"
+const fixtureDir = "../../../../../apps/dashboard/src/test/fixtures"
 
 func writeFixture(t *testing.T, path string, pretty []byte) {
 	t.Helper()

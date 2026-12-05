@@ -6,4 +6,4 @@ export needs="go"
 . "$(dirname "$0")/../lib.sh"
 cd apps/api
 go_pin
-go run ./scripts/lintdurations internal
+go run ./scripts/lintdurations .

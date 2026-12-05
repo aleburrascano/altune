@@ -240,7 +240,7 @@ func fileDeclaresVar(f *ast.File, name string) bool {
 }
 
 func TestBuildCommit_TheDockerfileStampsAVariableThatExists(t *testing.T) {
-	dockerfile, err := os.ReadFile(filepath.Join("..", "..", "deploy", "Dockerfile"))
+	dockerfile, err := os.ReadFile(filepath.Join("..", "deploy", "Dockerfile"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestBuildCommit_TheDockerfileStampsAVariableThatExists(t *testing.T) {
 	if m == nil {
 		t.Fatal("the Dockerfile stamps no build commit with -X")
 	}
-	dir := filepath.Join("..", "..", strings.TrimPrefix(string(m[1]), "altune/api/"))
+	dir := filepath.Join("..", strings.TrimPrefix(string(m[1]), "altune/api/"))
 	if !declaresVar(t, dir, string(m[2])) {
 		t.Errorf("the Dockerfile stamps %s.%s, but %s declares no such var, so a release would report the commit as unknown", m[1], m[2], dir)
 	}
