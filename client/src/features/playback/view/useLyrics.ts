@@ -3,7 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { usePlaybackPort } from '@features/playback/view/PlayerProvider';
 import { discoveryKeys, STALE } from '@shared/query';
 
-export function useLyrics(track: { title: string; artist: string } | null) {
+interface LyricsTrack {
+  title: string;
+  artist: string;
+}
+
+export function useLyrics(track: LyricsTrack | null) {
   const port = usePlaybackPort();
   const title = track?.title ?? '';
   const artist = track?.artist ?? '';

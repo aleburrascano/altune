@@ -11,12 +11,17 @@ interface ScrubberProps {
   onSeek: (positionMs: number) => void;
 }
 
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_DIGITS = 2;
+const PERCENT = 100;
+const DRAGGING_THUMB_SCALE = 1.3;
+
 function formatMs(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '0:00';
   const totalSeconds = Math.floor(msToSeconds(ms));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
+  return `${minutes}:${seconds.toString().padStart(SECONDS_DIGITS, '0')}`;
 }
 
 export function Scrubber({ positionMs, durationMs, onSeek }: ScrubberProps) {
@@ -43,8 +48,8 @@ export function Scrubber({ positionMs, durationMs, onSeek }: ScrubberProps) {
           accessibilityLabel={`Playback position: ${formatMs(labelMs)} of ${formatMs(durationMs)}`}
           accessibilityValue={{
             min: 0,
-            max: 100,
-            now: Math.round(durationMs > 0 ? (labelMs / durationMs) * 100 : 0),
+            max: PERCENT,
+            now: Math.round(durationMs > 0 ? (labelMs / durationMs) * PERCENT : 0),
           }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={onAccessibilityAction}
@@ -59,7 +64,7 @@ export function Scrubber({ positionMs, durationMs, onSeek }: ScrubberProps) {
               {
                 left: thumbLeft,
                 backgroundColor: theme.color.accent,
-                transform: [{ scale: isDragging ? 1.3 : 1 }],
+                transform: [{ scale: isDragging ? DRAGGING_THUMB_SCALE : 1 }],
               },
             ]}
           />

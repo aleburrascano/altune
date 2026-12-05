@@ -22,7 +22,11 @@ function withTrack(next: PlaybackTrack | null) {
   return (prev: DisplayedTrack): DisplayedTrack => ({ ...prev, track: next });
 }
 
-export function TrackPlayerPlaybackProvider({ children }: { children: ReactNode }) {
+interface TrackPlayerPlaybackProviderProps {
+  children: ReactNode;
+}
+
+export function TrackPlayerPlaybackProvider({ children }: TrackPlayerPlaybackProviderProps) {
   const playback = useNativePlayback();
   const queue = usePlayerQueue().store;
   const { onSignOut } = useSessionLifecycle();

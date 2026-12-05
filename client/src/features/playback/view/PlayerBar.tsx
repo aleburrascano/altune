@@ -46,18 +46,23 @@ function statusLine(
   return isPreview ? `${artistText} · Preview` : artistText;
 }
 
-function barStatus(transport: Transport) {
-  const isPreview = isPreviewTrack(transport.track!);
-  const artistText = withFeaturing(transport.track!.artist, transport.track!.featuredArtists);
+function barStatus(transport: Transport, track: PlaybackTrack) {
+  const isPreview = isPreviewTrack(track);
+  const artistText = withFeaturing(track.artist, track.featuredArtists);
   return statusLine(
     { isError: transport.isError, isEnded: transport.isEnded, isPreview },
     transport.errorMessage,
     artistText,
-    endedLabel(transport.track),
+    endedLabel(track),
   );
 }
 
-function RetryOrSkip({ hasNext, onSkip }: { hasNext: boolean; onSkip: () => void }) {
+interface RetryOrSkipProps {
+  hasNext: boolean;
+  onSkip: () => void;
+}
+
+function RetryOrSkip({ hasNext, onSkip }: RetryOrSkipProps) {
   if (!hasNext) return null;
   return (
     <IconButton
@@ -103,7 +108,11 @@ function EmptyBar({ barStyle }: EmptyBarProps) {
   );
 }
 
-function BarLine({ line }: { line: string }) {
+interface BarLineProps {
+  line: string;
+}
+
+function BarLine({ line }: BarLineProps) {
   return (
     <Text variant="caption" tone="secondary" numberOfLines={1}>
       {line}
@@ -111,7 +120,12 @@ function BarLine({ line }: { line: string }) {
   );
 }
 
-function BarInfo({ title, line }: { title: string; line: string }) {
+interface BarInfoProps {
+  title: string;
+  line: string;
+}
+
+function BarInfo({ title, line }: BarInfoProps) {
   return (
     <View style={styles.info}>
       <Text variant="label" numberOfLines={1}>
@@ -132,7 +146,12 @@ function openPlayerLabel(track: PlaybackTrack) {
   return `Open player: ${track.title} by ${track.artist}`;
 }
 
-function BarHeaderArt({ track, line }: { track: PlaybackTrack; line: string }) {
+interface BarHeaderArtProps {
+  track: PlaybackTrack;
+  line: string;
+}
+
+function BarHeaderArt({ track, line }: BarHeaderArtProps) {
   return (
     <>
       <Artwork uri={track.artworkUrl} size={44} radius={radius.sm} />
@@ -166,12 +185,24 @@ interface PlayPauseProps {
   trackId?: TrackId | undefined;
 }
 
+const PLAY_PAUSE_FACES = {
+  pause: { icon: Pause, label: 'Pause' },
+  replay: { icon: RotateCcw, label: 'Play again' },
+  play: { icon: Play, label: 'Play' },
+};
+
+function playPauseFace(p: PlayPauseProps) {
+  if (p.isPlaying) return PLAY_PAUSE_FACES.pause;
+  return p.isEnded ? PLAY_PAUSE_FACES.replay : PLAY_PAUSE_FACES.play;
+}
+
 function playPausePress(p: PlayPauseProps) {
+  const face = playPauseFace(p);
   return {
-    icon: p.isPlaying ? Pause : p.isEnded ? RotateCcw : Play,
+    icon: face.icon,
     trackId: p.trackId,
     onPress: p.onPlayPause,
-    accessibilityLabel: p.isPlaying ? 'Pause' : p.isEnded ? 'Play again' : 'Play',
+    accessibilityLabel: face.label,
   };
 }
 
@@ -207,13 +238,19 @@ function transportColors(theme: Theme) {
   };
 }
 
-function BarTransport({ transport, theme }: { transport: Transport; theme: Theme }) {
+interface BarTransportProps {
+  transport: Transport;
+  theme: Theme;
+  track: PlaybackTrack;
+}
+
+function BarTransport({ transport, theme, track }: BarTransportProps) {
   const center = (
     <PlayPauseControl
       isPlaying={transport.isPlaying}
       isEnded={transport.isEnded}
       onPlayPause={transport.onPlayPause}
-      trackId={libraryTrackId(transport.track!)}
+      trackId={libraryTrackId(track)}
     />
   );
   return (
@@ -228,7 +265,7 @@ function BarTransport({ transport, theme }: { transport: Transport; theme: Theme
   );
 }
 
-function BarMiddle({ transport, theme }: { transport: Transport; theme: Theme }) {
+function BarMiddle({ transport, theme, track }: BarTransportProps) {
   if (transport.isError) {
     return (
       <ErrorControl
@@ -241,7 +278,7 @@ function BarMiddle({ transport, theme }: { transport: Transport; theme: Theme })
   }
   return (
     <View style={styles.transport}>
-      <BarTransport transport={transport} theme={theme} />
+      <BarTransport transport={transport} theme={theme} track={track} />
     </View>
   );
 }
@@ -325,16 +362,21 @@ function usePlayerBarState() {
   return { transport, optionsOpen, setOptionsOpen, theme, navigation, barStyle };
 }
 
-function BarShell({ state }: { state: ReturnType<typeof usePlayerBarState> }) {
+interface BarShellProps {
+  state: ReturnType<typeof usePlayerBarState>;
+  track: PlaybackTrack;
+}
+
+function BarShell({ state, track }: BarShellProps) {
   const { transport, theme, navigation, optionsOpen, setOptionsOpen, barStyle } = state;
   return (
     <View testID="player-bar" style={barStyle}>
       <BarHeader
-        track={transport.track!}
-        line={barStatus(transport)}
+        track={track}
+        line={barStatus(transport, track)}
         onOpenPlayer={navigation.openPlayer}
       />
-      <BarMiddle transport={transport} theme={theme} />
+      <BarMiddle transport={transport} theme={theme} track={track} />
       <BarFooter
         transport={transport}
         navigation={navigation}
@@ -347,8 +389,9 @@ function BarShell({ state }: { state: ReturnType<typeof usePlayerBarState> }) {
 
 export function PlayerBar() {
   const state = usePlayerBarState();
-  if (!state.transport.track) return <EmptyBar barStyle={state.barStyle} />;
-  return <BarShell state={state} />;
+  const { track } = state.transport;
+  if (!track) return <EmptyBar barStyle={state.barStyle} />;
+  return <BarShell state={state} track={track} />;
 }
 
 const PLAYER_BAR_MIN_HEIGHT = 64;

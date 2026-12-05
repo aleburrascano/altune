@@ -38,7 +38,9 @@ function createAudioElement(): HTMLAudioElement {
 }
 
 function audioEventListeners(player: WebAudioPlayer): Record<string, () => void> {
-  const sync = () => syncPhase(player);
+  function sync(): void {
+    syncPhase(player);
+  }
   return {
     ...Object.fromEntries(PHASE_EVENTS.map((type) => [type, sync])),
     playing: () => markRecovered(player),

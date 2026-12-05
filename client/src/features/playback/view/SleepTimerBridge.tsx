@@ -9,11 +9,13 @@ import { monotonicNow as defaultMonotonicNow } from '@shared/timing';
 
 const MAX_SLEEP_CHECK_MS = 60_000;
 
+interface SleepTimerBridgeProps {
+  monotonicNow?: () => number;
+}
+
 export function SleepTimerBridge({
   monotonicNow = defaultMonotonicNow,
-}: {
-  monotonicNow?: () => number;
-} = {}): ReactElement | null {
+}: SleepTimerBridgeProps = {}): ReactElement | null {
   const sleep = usePlayerStores().sleep;
   const monoDeadline = useStore(sleep, (s) => s.monoDeadline);
   const cancel = useStore(sleep, (s) => s.cancel);
@@ -29,15 +31,15 @@ export function SleepTimerBridge({
     if (monoDeadline === null) return;
 
     let timeout: ReturnType<typeof setTimeout> | undefined;
-    const check = (): void => {
-      const remaining = monoDeadline - monotonicNow();
+    function check(deadline: number): void {
+      const remaining = deadline - monotonicNow();
       if (remaining <= 0) {
         fireFromTimer();
         return;
       }
-      timeout = setTimeout(check, Math.min(remaining, MAX_SLEEP_CHECK_MS));
-    };
-    check();
+      timeout = setTimeout(() => check(deadline), Math.min(remaining, MAX_SLEEP_CHECK_MS));
+    }
+    check(monoDeadline);
     return () => clearTimeout(timeout);
   }, [monoDeadline, monotonicNow]);
 

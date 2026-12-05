@@ -6,12 +6,19 @@ import { clamp } from '@shared/math';
 import { wallNow } from '@shared/timing';
 
 const A11Y_SEEK_STEP_MS = 15000;
+const LABEL_UPDATE_MIN_INTERVAL_MS = 80;
+const SEEK_HOLD_RELEASE_MS = 600;
 
 function progressRatio(positionMs: number, durationMs: number): number {
   return clamp(positionMs / durationMs, 0, 1);
 }
 
-function ratioFromPageX(pageX: number, layout: { pageX: number; width: number }): number {
+interface TrackLayout {
+  pageX: number;
+  width: number;
+}
+
+function ratioFromPageX(pageX: number, layout: TrackLayout): number {
   const x = pageX - layout.pageX;
   return clamp(x / (layout.width || 1), 0, 1);
 }
@@ -127,7 +134,7 @@ function onMove(c: ScrubCtx, pageX: number) {
   const ratio = ratioOf(c, pageX);
   c.progress.setValue(ratio);
   const now = wallNow();
-  if (now - c.lastLabelUpdate.current <= 80) return;
+  if (now - c.lastLabelUpdate.current <= LABEL_UPDATE_MIN_INTERVAL_MS) return;
   c.lastLabelUpdate.current = now;
   c.setLabelMs(ratio * c.durationRef.current);
 }
@@ -137,7 +144,7 @@ function holdSeek(c: ScrubCtx) {
   c.seekHoldTimer.current = setTimeout(() => {
     c.isHoldingSeek.current = false;
     syncToPosition(c);
-  }, 600);
+  }, SEEK_HOLD_RELEASE_MS);
 }
 
 function onRelease(c: ScrubCtx, pageX: number) {

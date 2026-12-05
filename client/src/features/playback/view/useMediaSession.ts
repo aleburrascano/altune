@@ -11,8 +11,22 @@ import { msToSeconds, progressSecondsToMs } from '@features/playback/core/time';
 const SEEK_STEP_SECONDS = 10;
 const POSITION_STATE_THROTTLE_MS = 1000;
 
+interface LatestPlayback {
+  current: PlaybackContextValue;
+}
+
+interface LastSyncRef {
+  current: number;
+}
+
+function artworkOf(track: PlaybackTrack): MediaImage[] {
+  const { artworkUrl } = track;
+  if (artworkUrl === null || artworkUrl === '') return Array.of<MediaImage>();
+  return [{ src: artworkUrl, sizes: '512x512', type: '' }];
+}
+
 function trackMetadata(track: PlaybackTrack): MediaMetadata {
-  const artwork = track.artworkUrl ? [{ src: track.artworkUrl, sizes: '512x512', type: '' }] : [];
+  const artwork = artworkOf(track);
   return new MediaMetadata({ title: track.title, artist: track.artist, artwork });
 }
 
@@ -41,7 +55,7 @@ interface PositionSnapshot {
 
 function syncPositionState(session: MediaSession, snapshot: PositionSnapshot): void {
   const { positionMs, durationMs, rate } = snapshot;
-  if (!session.setPositionState || !Number.isFinite(durationMs) || durationMs <= 0) return;
+  if (!('setPositionState' in session) || !Number.isFinite(durationMs) || durationMs <= 0) return;
   const position = msToSeconds(Math.min(positionMs, durationMs));
   try {
     session.setPositionState({ duration: msToSeconds(durationMs), position, playbackRate: rate });
@@ -69,7 +83,7 @@ function seekBy(playback: PlaybackContextValue, deltaMs: number): void {
 
 type ActionEntry = [MediaSessionAction, MediaSessionActionHandler];
 
-function transportEntries(latest: { current: PlaybackContextValue }): ActionEntry[] {
+function transportEntries(latest: LatestPlayback): ActionEntry[] {
   return [
     ['play', () => latest.current.resume()],
     ['pause', () => latest.current.pause()],
@@ -78,7 +92,7 @@ function transportEntries(latest: { current: PlaybackContextValue }): ActionEntr
   ];
 }
 
-function seekEntries(latest: { current: PlaybackContextValue }): ActionEntry[] {
+function seekEntries(latest: LatestPlayback): ActionEntry[] {
   return [
     ['seekto', (details) => seekTo(latest.current, details)],
     ['seekbackward', (details) => seekBy(latest.current, -seekOffsetMs(details))],
@@ -86,7 +100,7 @@ function seekEntries(latest: { current: PlaybackContextValue }): ActionEntry[] {
   ];
 }
 
-function actionEntries(latest: { current: PlaybackContextValue }): ActionEntry[] {
+function actionEntries(latest: LatestPlayback): ActionEntry[] {
   return [...transportEntries(latest), ...seekEntries(latest)];
 }
 
@@ -118,7 +132,7 @@ function defaultSession(): MediaSession | undefined {
     : undefined;
 }
 
-function useLatestPlayback(playback: PlaybackContextValue): { current: PlaybackContextValue } {
+function useLatestPlayback(playback: PlaybackContextValue): LatestPlayback {
   const latest = useRef(playback);
   useEffect(() => {
     latest.current = playback;
@@ -128,10 +142,6 @@ function useLatestPlayback(playback: PlaybackContextValue): { current: PlaybackC
 
 function isStopped(playback: PlaybackContextValue): boolean {
   return playback.status === 'idle' && playback.track === null;
-}
-
-interface LatestPlayback {
-  current: PlaybackContextValue;
 }
 
 function dropActionHandlers(session: MediaSession | undefined, latest: LatestPlayback): undefined {
@@ -150,7 +160,7 @@ function takeActionHandlers(
 function useMediaSessionActions(
   session: MediaSession | undefined,
   playback: PlaybackContextValue,
-  latest: { current: PlaybackContextValue },
+  latest: LatestPlayback,
 ): void {
   const stopped = isStopped(playback);
   useEffect(
@@ -169,7 +179,7 @@ function useMediaSessionMetadata(
   }, [session, track, status]);
 }
 
-function isDueForSync(lastSyncRef: { current: number }, now: number): boolean {
+function isDueForSync(lastSyncRef: LastSyncRef, now: number): boolean {
   if (now - lastSyncRef.current < POSITION_STATE_THROTTLE_MS) return false;
   lastSyncRef.current = now;
   return true;

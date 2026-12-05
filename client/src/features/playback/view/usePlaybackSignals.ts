@@ -30,26 +30,24 @@ function isFirstCrossing(ps: PlayProgress, positionMs: number, durationMs: numbe
   return hasCrossedListenThreshold(positionMs, durationMs);
 }
 
-export function usePlaybackSignals(args: {
+interface PlaybackSignalsArgs {
   track: PlaybackTrack | null;
   positionMs: number;
   durationMs: number;
-}): void {
+}
+
+export function usePlaybackSignals(args: PlaybackSignalsArgs): void {
   const recordEvent = useRecordEvent();
   const queue = usePlayerQueue().store;
   const queueSource = useQueueStore((s) => s.source);
 
-  const emit = (
-    type: 'play' | 'skip' | 'completed',
-    track: PlaybackTrack,
-    dwellMs?: number,
-  ): void => {
+  function emit(type: 'play' | 'skip' | 'completed', track: PlaybackTrack, dwellMs?: number): void {
     recordEvent.mutate({
       type,
       search_id: track.searchId,
       payload: buildTrackPayload(track, queueSource, dwellMs),
     });
-  };
+  }
 
   const { track, positionMs, durationMs } = args;
   const playRef = useRef<PlayProgress>({ key: null, emitted: false, stalePositionMs: 0 });

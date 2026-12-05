@@ -5,12 +5,19 @@ import { wallNow } from '@shared/timing';
 import type { ActionSheetOption } from '@shared/ui';
 import { usePlayerStores } from '@features/playback/view/PlayerProvider';
 
+const MS_PER_MINUTE = 60_000;
+const CLOCK_TICK_MS = 1000;
+
 function minutesRemaining(endsAt: number | null, now: number): number {
   if (endsAt === null) return 0;
-  return Math.max(0, Math.ceil((endsAt - now) / 60_000));
+  return Math.max(0, Math.ceil((endsAt - now) / MS_PER_MINUTE));
 }
 
-const SLEEP_OPTIONS_MIN = [15, 30, 45, 60];
+const QUARTER_HOUR_MIN = 15;
+const HALF_HOUR_MIN = 30;
+const THREE_QUARTER_HOUR_MIN = 45;
+const HOUR_MIN = 60;
+const SLEEP_OPTIONS_MIN = [QUARTER_HOUR_MIN, HALF_HOUR_MIN, THREE_QUARTER_HOUR_MIN, HOUR_MIN];
 
 export interface SleepOptions {
   valueLabel: string;
@@ -26,7 +33,7 @@ function useNow(endsAt: number | null): number {
       setNow(wallNow());
     }
     const raf = requestAnimationFrame(tick);
-    const id = setInterval(tick, 1000);
+    const id = setInterval(tick, CLOCK_TICK_MS);
     return () => {
       cancelAnimationFrame(raf);
       clearInterval(id);
@@ -59,7 +66,7 @@ export function useSleepOptions(): SleepOptions {
             onPress: cancelSleep,
           },
         ]
-      : []),
+      : Array.of<ActionSheetOption>()),
   ];
 
   if (endsAt === null) return { valueLabel: 'Off', subtitle: undefined, options };

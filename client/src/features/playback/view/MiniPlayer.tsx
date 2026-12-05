@@ -2,7 +2,7 @@ import { useQueuePlayback, useQueueStore } from '@features/playback/view/usePlay
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react-native';
-import { withFeaturing } from '@shared/catalog';
+import { withFeaturing, type PlaybackTrack } from '@shared/catalog';
 import { usePlayback } from '@features/playback/view/usePlayback';
 import {
   useWideWebLayout,
@@ -22,6 +22,66 @@ import {
   statusFlagsOf,
 } from '@features/playback/core/playerStatus';
 import { usePlayerNavigation } from '@features/playback/view/PlayerProvider';
+
+interface MiniControl {
+  action: string;
+  icon: typeof Play;
+  label: string;
+  onPress: () => void;
+}
+
+interface MiniControlInputs {
+  mustSkipToRecover: boolean;
+  isError: boolean;
+  isPlaying: boolean;
+  skipToNext: () => void;
+  retry: () => void;
+  pause: () => void;
+  resume: () => void;
+}
+
+function miniControlFor(inputs: MiniControlInputs): MiniControl {
+  if (inputs.mustSkipToRecover) {
+    return {
+      action: 'playback.mini.skip',
+      icon: SkipForward,
+      label: 'Skip track',
+      onPress: inputs.skipToNext,
+    };
+  }
+  if (inputs.isError) {
+    return {
+      action: 'playback.mini.retry',
+      icon: RotateCcw,
+      label: 'Retry',
+      onPress: inputs.retry,
+    };
+  }
+  if (inputs.isPlaying) {
+    return {
+      action: 'playback.mini.play_pause',
+      icon: Pause,
+      label: 'Pause',
+      onPress: inputs.pause,
+    };
+  }
+  return { action: 'playback.mini.play_pause', icon: Play, label: 'Play', onPress: inputs.resume };
+}
+
+interface MiniSubtitleInputs {
+  track: PlaybackTrack;
+  isError: boolean;
+  isEnded: boolean;
+  isPreview: boolean;
+  errorMessage: string | null;
+  artistText: string;
+}
+
+function miniSubtitleFor(inputs: MiniSubtitleInputs): string {
+  if (inputs.isError) return inputs.errorMessage ?? 'Playback error';
+  if (inputs.isEnded) return endedLabel(inputs.track);
+  return inputs.isPreview ? `${inputs.artistText} · Preview` : inputs.artistText;
+}
 
 export function MiniPlayer() {
   const { status, track, positionMs, durationMs, pause, resume, retry, errorMessage, errorKind } =
@@ -59,13 +119,15 @@ export function MiniPlayer() {
 
   const mustSkipToRecover = isError && !canRetryPlaybackError(errorKind);
 
-  const control = mustSkipToRecover
-    ? { action: 'playback.mini.skip', icon: SkipForward, label: 'Skip track', onPress: skipToNext }
-    : isError
-      ? { action: 'playback.mini.retry', icon: RotateCcw, label: 'Retry', onPress: retry }
-      : isPlaying
-        ? { action: 'playback.mini.play_pause', icon: Pause, label: 'Pause', onPress: pause }
-        : { action: 'playback.mini.play_pause', icon: Play, label: 'Play', onPress: resume };
+  const control = miniControlFor({
+    mustSkipToRecover,
+    isError,
+    isPlaying,
+    skipToNext,
+    retry,
+    pause,
+    resume,
+  });
 
   return (
     <Tappable
@@ -98,13 +160,7 @@ export function MiniPlayer() {
             {track.title}
           </Text>
           <Text variant="caption" tone="secondary" numberOfLines={1}>
-            {isError
-              ? (errorMessage ?? 'Playback error')
-              : isEnded
-                ? endedLabel(track)
-                : isPreview
-                  ? `${artistText} · Preview`
-                  : artistText}
+            {miniSubtitleFor({ track, isError, isEnded, isPreview, errorMessage, artistText })}
           </Text>
         </View>
         <IconButton

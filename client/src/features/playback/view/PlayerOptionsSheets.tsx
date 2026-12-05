@@ -7,26 +7,25 @@ import { useSpeedOptions } from '@features/playback/view/usePlaybackRate';
 
 type OpenSheet = 'root' | 'speed' | 'sleep' | null;
 
-export function PlayerOptionsSheets({
-  open,
-  onClose,
-}: {
+interface PlayerOptionsSheetsProps {
   open: boolean;
   onClose: () => void;
-}): ReactElement {
+}
+
+export function PlayerOptionsSheets({ open, onClose }: PlayerOptionsSheetsProps): ReactElement {
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const speed = useSpeedOptions();
   const sleep = useSleepOptions();
 
   const visible: OpenSheet = sheet ?? (open ? 'root' : null);
 
-  const close = (): void => {
+  function close(): void {
     setSheet(null);
     onClose();
-  };
+  }
 
   const nextSheet = useRef<OpenSheet>(null);
-  const closeRoot = (): void => {
+  function closeRoot(): void {
     const next = nextSheet.current;
     nextSheet.current = null;
     if (next !== null) {
@@ -34,7 +33,7 @@ export function PlayerOptionsSheets({
       return;
     }
     close();
-  };
+  }
 
   const rootOptions: ActionSheetOption[] = [
     {
