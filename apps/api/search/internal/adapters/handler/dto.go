@@ -3,6 +3,7 @@ package handler
 import (
 	"altune/api/search/internal/domain"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/music"
 	"encoding/json"
 	"fmt"
 
@@ -88,6 +89,7 @@ type SearchResultDTO struct {
 	Confidence      string         `json:"confidence"`
 	ResultSignature string         `json:"result_signature"`
 	FavoriteKey     string         `json:"favorite_key"`
+	IdentityKey     string         `json:"identity_key,omitempty"`
 	Sources         []SourceRefDTO `json:"sources"`
 	Extras          ExtrasDTO      `json:"extras"`
 
@@ -290,6 +292,7 @@ func searchResultToDTO(sr domain.SearchResult) SearchResultDTO {
 	}
 	extras := sr.Extras.WithWire(sr)
 	return SearchResultDTO{
+		IdentityKey:     identityKeyOf(sr),
 		Kind:            sr.Kind.String(),
 		Title:           sr.Title,
 		Subtitle:        sr.Subtitle,
@@ -304,6 +307,13 @@ func searchResultToDTO(sr domain.SearchResult) SearchResultDTO {
 		isrc:            sr.ISRC,
 		position:        sr.TrackPosition,
 	}
+}
+
+func identityKeyOf(sr domain.SearchResult) string {
+	if sr.Kind != domain.ResultKindTrack {
+		return ""
+	}
+	return music.TrackIdentityKey(sr.Title, sr.Subtitle)
 }
 
 func searchResultsToDTOs(results []domain.SearchResult) []SearchResultDTO {

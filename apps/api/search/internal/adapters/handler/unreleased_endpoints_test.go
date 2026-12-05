@@ -8,6 +8,7 @@ import (
 	"altune/api/search/internal/service"
 	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
+	"altune/api/shared/music"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -211,7 +212,7 @@ func ownedUnreleasedRouter(t *testing.T, reader goldenOwnershipReader) chi.Route
 
 func TestHandleArtistUnreleased_StampsTheSongsTheUserOwns(t *testing.T) {
 	reader := goldenOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipKey("Dream", "Ken Carson"): {TrackID: "track-9", AcquisitionStatus: "ready"},
+		music.TrackIdentityKey("Dream", "Ken Carson"): {TrackID: "track-9", AcquisitionStatus: "ready"},
 	}}
 
 	rec := discServe(t, ownedUnreleasedRouter(t, reader), http.MethodGet, "/discovery/artists/deezer/1/unreleased?name=Ken+Carson", nil)
@@ -350,8 +351,8 @@ func TestHandleArtistUnreleased_OwnedVersionIsStampedByItsFullTitleNotTheBaseTit
 	}
 	svc := searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{})))
 	owned := goldenOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipKey("Sports Car [V3]", "Carti"): {TrackID: "saved-v3", AcquisitionStatus: "ready"},
-		domain.OwnershipKey("Other", "Carti"):           {TrackID: "streaming-other", AcquisitionStatus: "ready"},
+		music.TrackIdentityKey("Sports Car [V3]", "Carti"): {TrackID: "saved-v3", AcquisitionStatus: "ready"},
+		music.TrackIdentityKey("Other", "Carti"):           {TrackID: "streaming-other", AcquisitionStatus: "ready"},
 	}}
 	h := wireGoldenOwnership(t, memory.NewTracker(t), handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now), owned, service.AbsentTrackNumberFiller{})
 	router := chi.NewRouter()

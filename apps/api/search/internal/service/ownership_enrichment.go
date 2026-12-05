@@ -99,7 +99,7 @@ func ownedMatch(item OwnableItem, owned map[string]ports.OwnedTrack) (ports.Owne
 	if match, ok := owned[domain.OwnershipISRCKey(itemISRC)]; itemISRC != "" && ok {
 		return match, true
 	}
-	match, ok := owned[domain.OwnershipKey(item.Title, item.Artist)]
+	match, ok := owned[music.TrackIdentityKey(item.Title, item.Artist)]
 	if !ok || (itemISRC != "" && match.ISRC != "" && match.ISRC != itemISRC) {
 		return ports.OwnedTrack{}, false
 	}
@@ -185,6 +185,6 @@ func matchesByISRC(track ports.OwnedTrack, itemISRC string) bool {
 }
 
 func isSameNamedAlbum(storedAlbum, pageAlbum string) bool {
-	storedKey := domain.OwnershipKey(storedAlbum, "")
-	return storedKey != domain.OwnershipKey("", "") && storedKey == domain.OwnershipKey(pageAlbum, "")
+	storedKey := music.TrackIdentityKey(storedAlbum, "")
+	return storedKey != music.TrackIdentityKey("", "") && storedKey == music.TrackIdentityKey(pageAlbum, "")
 }

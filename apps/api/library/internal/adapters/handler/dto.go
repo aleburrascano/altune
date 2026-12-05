@@ -4,6 +4,7 @@ import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/service"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/music"
 	"time"
 
 	"github.com/google/uuid"
@@ -220,6 +221,7 @@ type TrackDTO struct {
 	ID              uuid.UUID           `json:"id"`
 	Title           string              `json:"title"`
 	Artist          string              `json:"artist"`
+	IdentityKey     string              `json:"identity_key"`
 	Album           *string             `json:"album"`
 	DurationSeconds *float64            `json:"duration_seconds"`
 	AddedAt         time.Time           `json:"added_at"`
@@ -257,6 +259,7 @@ func TrackToDTO(t *domain.Track) TrackDTO {
 		ID:              t.ID().UUID(),
 		Title:           t.Title(),
 		Artist:          t.Artist(),
+		IdentityKey:     music.TrackIdentityKey(t.Title(), t.Artist()),
 		Album:           album,
 		DurationSeconds: t.Duration().OptionalSeconds(),
 		AddedAt:         t.AddedAt(),

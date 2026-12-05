@@ -14219,6 +14219,9 @@
           "favorite_key": {
             "type": "string"
           },
+          "identity_key": {
+            "type": "string"
+          },
           "image_url": {
             "type": "string"
           },
@@ -14677,6 +14680,7 @@
           "id",
           "title",
           "artist",
+          "identity_key",
           "album",
           "duration_seconds",
           "added_at",
@@ -14744,6 +14748,9 @@
           },
           "id": {
             "$ref": "#/components/schemas/UUID"
+          },
+          "identity_key": {
+            "type": "string"
           },
           "isrc": {
             "type": [

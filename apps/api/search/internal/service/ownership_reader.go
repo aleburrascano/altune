@@ -27,7 +27,7 @@ func (r ownershipReader) OwnedByTitleArtist(ctx context.Context, userId ids.User
 	for _, track := range tracks {
 		track.ISRC = music.CanonicalISRC(track.ISRC)
 		claim(ctx, owned, domain.OwnershipISRCKey(track.ISRC), track)
-		claim(ctx, owned, domain.OwnershipKey(track.Title, track.Artist), track)
+		claim(ctx, owned, music.TrackIdentityKey(track.Title, track.Artist), track)
 	}
 	return owned, nil
 }

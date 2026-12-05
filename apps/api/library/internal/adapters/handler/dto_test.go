@@ -99,6 +99,18 @@ func TestTrackToDTO_EmptyAlbumIsNull(t *testing.T) {
 	}
 }
 
+func TestTrackToDTO_CarriesTheIdentityKeyTheSearchResultsShare(t *testing.T) {
+	repo := memory.NewTrackRepo()
+	userId := librarytest.UserId()
+	librarytest.SeedTrack(t, repo, userId, "Don't Stop (Remastered 2011)", "Fleetwood Mac", "Rumours")
+
+	body := listTracksBody(t, repo, userId)
+
+	if want := `"identity_key":"dont stop|fleetwood mac"`; !strings.Contains(body, want) {
+		t.Errorf("GET /tracks = %s, want it to contain %s", body, want)
+	}
+}
+
 func TestTrackToDTO_IDMarshalsAsCanonicalUUID(t *testing.T) {
 	repo := memory.NewTrackRepo()
 	userId := librarytest.UserId()

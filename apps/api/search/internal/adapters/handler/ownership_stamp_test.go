@@ -10,6 +10,7 @@ import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"altune/api/shared/timingtest"
 	"context"
 	"net/http"
@@ -54,8 +55,8 @@ func (f *recordingTrackNumberFiller) FillTrackNumber(_ context.Context, _ ids.Us
 
 func goldenOwned() goldenOwnershipReader {
 	return goldenOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipKey("Owned Song", "Artist"):  {TrackID: "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001", AcquisitionStatus: "ready", ISRC: "USRC17607839", Album: "Deluxe"},
-		domain.OwnershipKey("Placed Song", "Artist"): {TrackID: "track-2", AcquisitionStatus: "pending"},
+		music.TrackIdentityKey("Owned Song", "Artist"):  {TrackID: "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001", AcquisitionStatus: "ready", ISRC: "USRC17607839", Album: "Deluxe"},
+		music.TrackIdentityKey("Placed Song", "Artist"): {TrackID: "track-2", AcquisitionStatus: "pending"},
 	}}
 }
 

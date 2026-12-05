@@ -185,6 +185,21 @@ func TestSearchResultToDTO_EveryDomainExtrasFieldReachesTheWire(t *testing.T) {
 	}
 }
 
+func TestSearchResultToDTO_TrackCarriesTheIdentityKeyAndOtherKindsDoNot(t *testing.T) {
+	track := servedItem(t, memory.NewResult(domain.ResultKindTrack, "Don't Stop (Remastered 2011)", memory.WithSubtitle("Fleetwood Mac")))
+	if want := "dont stop|fleetwood mac"; track.IdentityKey != want {
+		t.Errorf("track identity_key = %q, want %q", track.IdentityKey, want)
+	}
+	respelled := servedItem(t, memory.NewResult(domain.ResultKindTrack, "Dont Stop", memory.WithSubtitle("FLEETWOOD MAC")))
+	if respelled.IdentityKey != track.IdentityKey {
+		t.Errorf("respelled track identity_key = %q, want it equal to %q", respelled.IdentityKey, track.IdentityKey)
+	}
+	album := servedItem(t, memory.NewResult(domain.ResultKindAlbum, "Rumours", memory.WithSubtitle("Fleetwood Mac")))
+	if album.IdentityKey != "" {
+		t.Errorf("album identity_key = %q, want it absent", album.IdentityKey)
+	}
+}
+
 func TestSearchResultToDTO_FillsExtrasDurationFromTheResult(t *testing.T) {
 	tests := []struct {
 		name   string

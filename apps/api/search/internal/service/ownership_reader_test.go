@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"context"
 	"errors"
 	"strings"
@@ -34,7 +35,7 @@ func TestOwnedByTitleArtist_MatchesNormalizedTitleAndArtist(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	match, ok := owned[domain.OwnershipKey("bohemian rhapsody (remastered)", "QUEEN")]
+	match, ok := owned[music.TrackIdentityKey("bohemian rhapsody (remastered)", "QUEEN")]
 	if !ok {
 		t.Fatalf("expected a match for a differently-cased, bracket-suffixed title; got keys %v", owned)
 	}
@@ -51,7 +52,7 @@ func TestOwnedByTitleArtist_FirstRefWinsOnDuplicateKey(t *testing.T) {
 
 	owned, _ := reader.OwnedByTitleArtist(t.Context(), testUser())
 
-	if got := owned[domain.OwnershipKey("Alive", "Pearl Jam")].TrackID; got != "first" {
+	if got := owned[music.TrackIdentityKey("Alive", "Pearl Jam")].TrackID; got != "first" {
 		t.Errorf("TrackID = %q, want %q", got, "first")
 	}
 }
@@ -65,10 +66,10 @@ func TestOwnedByTitleArtist_LiveLibraryTrackIsNotKeyedAsTheStudioSong(t *testing
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if _, ok := owned[domain.OwnershipKey("Song", "X")]; ok {
+	if _, ok := owned[music.TrackIdentityKey("Song", "X")]; ok {
 		t.Errorf("studio Song keyed as owned by a live-only library: %v", owned)
 	}
-	if owned[domain.OwnershipKey("Song (Live)", "X")].TrackID != "live" {
+	if owned[music.TrackIdentityKey("Song (Live)", "X")].TrackID != "live" {
 		t.Errorf("live track not keyed by its own title: %v", owned)
 	}
 }
@@ -124,7 +125,7 @@ func TestOwnedByTitleArtist_OneTrackKeepsEveryField(t *testing.T) {
 	if len(owned) != 1 {
 		t.Fatalf("len(owned) = %d, want 1", len(owned))
 	}
-	got := owned[domain.OwnershipKey("Black", "Pearl Jam")]
+	got := owned[music.TrackIdentityKey("Black", "Pearl Jam")]
 	if got.TrackID != "t-1" || got.Title != "Black" || got.Artist != "Pearl Jam" ||
 		got.AcquisitionStatus != "ready" || got.TrackNumber != &num {
 		t.Errorf("got %+v, want every field of the track unchanged", got)
@@ -144,7 +145,7 @@ func TestOwnedByTitleArtist_SameTitleArtistDifferentCaseKeepsFirst(t *testing.T)
 	if len(owned) != 1 {
 		t.Fatalf("len(owned) = %d, want 1", len(owned))
 	}
-	if got := owned[domain.OwnershipKey("alive", "pearl jam")].TrackID; got != "first" {
+	if got := owned[music.TrackIdentityKey("alive", "pearl jam")].TrackID; got != "first" {
 		t.Errorf("TrackID = %q, want %q", got, "first")
 	}
 }
@@ -176,10 +177,10 @@ func TestOwnedByTitleArtist_SecondCallReturnsSecondMap(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if first[domain.OwnershipKey("One", "X")].TrackID != "a" || len(first) != 1 {
+	if first[music.TrackIdentityKey("One", "X")].TrackID != "a" || len(first) != 1 {
 		t.Errorf("first = %v, want only a", first)
 	}
-	if len(second) != 1 || second[domain.OwnershipKey("Two", "Y")].TrackID != "b" {
+	if len(second) != 1 || second[music.TrackIdentityKey("Two", "Y")].TrackID != "b" {
 		t.Errorf("second = %v, want only b", second)
 	}
 }
