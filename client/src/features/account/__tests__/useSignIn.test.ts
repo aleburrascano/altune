@@ -16,7 +16,9 @@ function signInAs(email: string) {
   return runAsyncAuthHook(useSignIn, (hook) => hook.signIn(email, 'pw'), authPort);
 }
 
-const signIn = () => signInAs('a@b.co');
+function signIn() {
+  return signInAs('a@b.co');
+}
 
 const WRONG_PASSWORD = {
   data: { user: null, session: null },
@@ -212,8 +214,9 @@ describe('a server rate limit', () => {
   });
 });
 
-const reportedReasons = (): string[] =>
-  authPort.reportSignInFailure.mock.calls.map(([reason]) => reason);
+function reportedReasons(): string[] {
+  return authPort.reportSignInFailure.mock.calls.map(([reason]) => reason);
+}
 
 describe('useSignIn: reporting the failure to the anonymous ingest', () => {
   it('reports a resolved error once, and reports nothing on success', async () => {
@@ -229,7 +232,9 @@ describe('useSignIn: reporting the failure to the anonymous ingest', () => {
 });
 
 describe('useSignIn: only a wrong password feeds the lockout', () => {
-  const replyFor = (error: object) => ({ data: null, error });
+  function replyFor(error: object) {
+    return { data: null, error };
+  }
   const UNCOUNTED = [
     [
       'network',

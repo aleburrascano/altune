@@ -11,7 +11,9 @@ const AUTH_ACTION_TIMEOUT_MS = 20_000;
 
 const { signUp: authSignUp } = createAuthApiMock('signUp');
 
-const signUp = () => runAsyncAuthHook(useSignUp, (hook) => hook.signUp('a@b.co', 'pw'));
+function signUp() {
+  return runAsyncAuthHook(useSignUp, (hook) => hook.signUp('a@b.co', 'pw'));
+}
 
 describe('useSignUp: mapping the resolved outcome of signUp', () => {
   it('maps a swallowed AuthRetryableFetchError to network', async () => {

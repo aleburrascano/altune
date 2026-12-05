@@ -21,7 +21,11 @@ function expectNothingSpent(): void {
   expect(getSession).not.toHaveBeenCalled();
 }
 
-function setWebUrl(url: string): { replaceState: jest.Mock } {
+interface WebHistory {
+  replaceState: jest.Mock;
+}
+
+function setWebUrl(url: string): WebHistory {
   const parsed = new URL(url);
   const replaceState = jest.fn();
   Object.assign(globalThis, {

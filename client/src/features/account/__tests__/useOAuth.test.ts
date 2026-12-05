@@ -17,6 +17,8 @@ import {
 } from '@features/account/__tests__/authTestUtils';
 import { flushPromises } from '@testing/flushPromises';
 const AUTH_ACTION_TIMEOUT_MS = 20_000;
+const SECOND_CALL = 2;
+const MICROTASK_TICKS = 10;
 
 const { signInWithOAuth, exchangeCodeForSession } = createAuthApiMock(
   'signInWithOAuth',
@@ -60,7 +62,11 @@ function grantAuthorizationUrl(): void {
   });
 }
 
-async function signIn(): Promise<{ kind: string }> {
+interface FlowState {
+  kind: string;
+}
+
+async function signIn(): Promise<FlowState> {
   const { result } = renderHook(() => useOAuth(), { wrapper: authPortWrapper(authPort, browser) });
   await act(async () => {
     await result.current.signInWith('google');
@@ -129,7 +135,7 @@ describe('useOAuth: deriving the terminal state from the real exchange outcome (
 
 async function flushPendingWork(): Promise<void> {
   await act(async () => {
-    for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+    for (let tick = 0; tick < MICROTASK_TICKS; tick += 1) await Promise.resolve();
   });
 }
 
@@ -142,10 +148,12 @@ interface BrowserSession {
   url: string;
 }
 
-function deferredBrowserSession(): {
+interface DeferredBrowserSession {
   promise: Promise<BrowserSession>;
   resolve: (session: BrowserSession) => void;
-} {
+}
+
+function deferredBrowserSession(): DeferredBrowserSession {
   let resolve!: (session: BrowserSession) => void;
   const promise = new Promise<BrowserSession>((settle) => {
     resolve = settle;
@@ -350,7 +358,7 @@ describe('useOAuth: rejecting a duplicate press at the hook (#1643)', () => {
       await result.current.signInWith('google');
     });
 
-    expect(signInWithOAuth).toHaveBeenCalledTimes(2);
+    expect(signInWithOAuth).toHaveBeenCalledTimes(SECOND_CALL);
   });
 });
 
@@ -406,8 +414,9 @@ describe('useOAuth: the authorization request on native, precisely (#2837)', () 
   });
 });
 
-const reportedReasons = (): string[] =>
-  authPort.reportSignInFailure.mock.calls.map(([reason]) => reason);
+function reportedReasons(): string[] {
+  return authPort.reportSignInFailure.mock.calls.map(([reason]) => reason);
+}
 
 describe('useOAuth: reporting a failed sign-in to the anonymous ingest', () => {
   beforeEach(() => {

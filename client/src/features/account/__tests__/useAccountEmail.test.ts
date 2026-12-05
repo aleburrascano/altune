@@ -3,10 +3,12 @@ import { rawSession } from '@testing/typedDoubles';
 import { accountEmail } from '@features/account/core/accountEmail';
 
 describe('accountEmail', () => {
-  const signedIn = (email: string | undefined) => ({
-    status: 'signed-in' as const,
-    session: rawSession({ user: { email } }),
-  });
+  function signedIn(email: string | undefined) {
+    return {
+      status: 'signed-in' as const,
+      session: rawSession({ user: { email } }),
+    };
+  }
 
   it('is the signed-in user email', () => {
     expect(accountEmail(signedIn('me@example.com'))).toBe('me@example.com');

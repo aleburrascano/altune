@@ -5,8 +5,11 @@ import { createAuthApiMock, runAsyncAuthHook } from '@features/account/__tests__
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 const { updateUser, signOut } = createAuthApiMock('updateUser', 'signOut');
 
-const updatePassword = () =>
-  runAsyncAuthHook(useUpdatePassword, (hook) => hook.updatePassword('new-password'));
+const SECOND_CALL = 2;
+
+function updatePassword() {
+  return runAsyncAuthHook(useUpdatePassword, (hook) => hook.updatePassword('new-password'));
+}
 
 describe('useUpdatePassword: mapping the resolved { error } of updateUser', () => {
   it('maps a swallowed AuthRetryableFetchError to network, not unknown', async () => {
@@ -108,12 +111,12 @@ describe('useUpdatePassword: the other-session revoke after a committed change',
 
   const REVOKE_TIMEOUT_MS = 5_000;
 
-  const updateWithStalledRevoke = async () => {
+  async function updateWithStalledRevoke() {
     const pending = updatePassword();
     await jest.advanceTimersByTimeAsync(REVOKE_TIMEOUT_MS);
     await jest.advanceTimersByTimeAsync(REVOKE_TIMEOUT_MS);
     return pending;
-  };
+  }
 
   it('reports othersRevoked false when the revoke never settles', async () => {
     jest.useFakeTimers();
@@ -249,7 +252,7 @@ describe('useUpdatePassword: reporting whether the other sessions were revoked',
     signOut.mockResolvedValue(REVOKE_FAILED);
 
     expect(await updatePassword()).toEqual({ kind: 'ok', othersRevoked: false });
-    expect(signOut).toHaveBeenCalledTimes(2);
+    expect(signOut).toHaveBeenCalledTimes(SECOND_CALL);
   });
 
   it('reports othersRevoked false when the revoke rejects twice', async () => {
@@ -262,7 +265,7 @@ describe('useUpdatePassword: reporting whether the other sessions were revoked',
     signOut.mockResolvedValueOnce(REVOKE_FAILED).mockResolvedValueOnce({ error: null });
 
     expect(await updatePassword()).toEqual({ kind: 'ok', othersRevoked: true });
-    expect(signOut).toHaveBeenCalledTimes(2);
+    expect(signOut).toHaveBeenCalledTimes(SECOND_CALL);
   });
 });
 

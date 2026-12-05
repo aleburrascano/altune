@@ -82,10 +82,13 @@ async function verifyRecoveryOrConfirm(
   if (!type) {
     return refused('otp_type_not_allowed_for_path');
   }
-  const { data, error } = await auth.verifyOtp({ type, token_hash: params.token_hash });
+  const { data: verification, error } = await auth.verifyOtp({
+    type,
+    token_hash: params.token_hash,
+  });
   return error
     ? rejectedByAuthApi(error)
-    : { kind: 'success', userId: userIdOrNull(data.user?.id) };
+    : { kind: 'success', userId: userIdOrNull(verification.user?.id) };
 }
 
 function openResetPasswordScreenFor(
@@ -155,8 +158,10 @@ function countSignIn(outcome: AuthIntentResult, health: Services['health']): Aut
   return outcome;
 }
 
+type SpendableIntent = Exclude<AuthLinkIntent, { kind: 'ignored' }>;
+
 async function spendCredential(
-  intent: Exclude<AuthLinkIntent, { kind: 'ignored' }>,
+  intent: SpendableIntent,
   router: AuthRouter,
   auth: AuthClient,
   services: Services,

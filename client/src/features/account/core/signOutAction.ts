@@ -23,10 +23,10 @@ export interface SignOutAction {
   confirm: SignOutConfirm;
 }
 
-function signOutOutcome(state: SignOutResult): Pick<SignOutRow, 'detail' | 'status'> {
+function signOutOutcome(state: SignOutResult): Pick<SignOutRow, 'detail' | 'status'> | undefined {
   return state.status === 'error'
     ? { detail: describeError(state.error).body, status: { label: 'Failed', tone: 'danger' } }
-    : {};
+    : undefined;
 }
 
 export function buildSignOutAction(
