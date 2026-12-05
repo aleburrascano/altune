@@ -12,6 +12,8 @@ type AuthClientParts = Parameters<typeof createAuthClient>[1];
 const __secureStore = secureStoreDouble;
 
 const FIXTURE = { url: 'https://fixture.altune.test' };
+const MS_PER_SECOND = 1000;
+const SESSION_LIFETIME_SECONDS = 3600;
 
 function installWorkingLocalStorage(backing: Map<string, string> = new Map()): Map<string, string> {
   Object.defineProperty(window, 'localStorage', {
@@ -302,7 +304,7 @@ describe('the wired real client — a session written by sign-in is readable aft
     const persistedSession = {
       access_token: 'access-token',
       refresh_token: 'refresh-token',
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      expires_at: Math.floor(Date.now() / MS_PER_SECOND) + SESSION_LIFETIME_SECONDS,
       expires_in: 3600,
       token_type: 'bearer',
       user: { id: 'user-1' },

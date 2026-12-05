@@ -2,6 +2,8 @@ import { fetchWithinAuthDeadline } from '@shared/auth/adapters/http/authFetch';
 import { fakeOf, presentOrFail } from '@testing/typedDoubles';
 
 const AUTH_FETCH_TIMEOUT_MS = 10_000;
+const STATUS_OK = 200;
+const STATUS_CREATED = 201;
 
 const { fakeFetch, __http } = require('@testing/doubles/fetch.js');
 
@@ -62,7 +64,7 @@ describe('fetchWithinAuthDeadline(), the fetch the auth API client is built with
 
     const response = await boundedFakeFetch(AUTH_TOKEN_URL, { method: 'POST' });
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(STATUS_OK);
     expect(jest.getTimerCount()).toBe(0);
   });
 
@@ -77,14 +79,15 @@ describe('fetchWithinAuthDeadline(), the fetch the auth API client is built with
 
 describe('fetchWithinAuthDeadline() body read', () => {
   function stalledBodyResponse(signal: AbortSignal): Response {
-    const stall = (): Promise<never> =>
-      new Promise((_resolve, reject) => {
+    function stall(): Promise<never> {
+      return new Promise((_resolve, reject) => {
         signal.addEventListener('abort', () => {
           const error = new Error('The operation was aborted');
           error.name = 'AbortError';
           reject(error);
         });
       });
+    }
     const response: Partial<Response> = {
       status: 200,
       body: fakeOf<ReadableStream>({}),
@@ -119,7 +122,7 @@ describe('fetchWithinAuthDeadline() body read', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(STATUS_CREATED);
     expect(response.headers.get('x-trace')).toBe('abc');
     expect(body).toBe('{"access_token":"tok"}');
     expect(jest.getTimerCount()).toBe(0);

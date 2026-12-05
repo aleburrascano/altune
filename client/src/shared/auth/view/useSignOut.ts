@@ -26,7 +26,17 @@ function asSignOutFailure(error: unknown): unknown {
   return new ApiError(status, `sign-out was refused with ${status}`);
 }
 
-function signOutFailureFields(cause: unknown): { status: number } | { failure: string } {
+interface StatusFailureFields {
+  status: number;
+}
+
+interface KindFailureFields {
+  failure: string;
+}
+
+type FailureFields = StatusFailureFields | KindFailureFields;
+
+function signOutFailureFields(cause: unknown): FailureFields {
   if (cause instanceof ApiError) return { status: cause.status };
   if (cause instanceof NetworkError) return { failure: cause.failure };
   return { failure: 'unknown' };
@@ -65,7 +75,7 @@ export function useSignOut() {
     setState({ status: 'loading' });
     try {
       const { error } = await withinAuthDeadline(source.signOut(), 'sign-out');
-      if (error) {
+      if (Boolean(error)) {
         await failSignOut(error);
         return;
       }

@@ -47,8 +47,12 @@ function makeSession(userId: string): Session {
   };
 }
 
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
 function makeWrapper(queryClient: QueryClient, appAuth: AppAuth) {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
+  return function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices auth={appAuth}>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
