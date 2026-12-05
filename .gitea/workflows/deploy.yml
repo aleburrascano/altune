@@ -8,10 +8,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VM: ubuntu@altune.duckdns.org
+  VM: ubuntu@altune.app
   VM_KEY: /home/ubuntu/.ssh/altune-prod.key
-  STAGING_URL: https://altune-staging.duckdns.org
-  PROD_URL: https://altune.duckdns.org
+  STAGING_URL: https://staging.altune.app
+  PROD_URL: https://altune.app
 
 jobs:
   deploy:

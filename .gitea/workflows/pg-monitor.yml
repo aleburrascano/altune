@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VM: ubuntu@altune.duckdns.org
+  VM: ubuntu@altune.app
   VM_KEY: /home/ubuntu/.ssh/altune-prod.key
 
 jobs:

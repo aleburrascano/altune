@@ -203,7 +203,7 @@ site_imports() {
     awk -v site="$1" '
         ($1 == site || $1 == site ",") && $NF == "{" { inside = 1; next }
         inside && /^}/ { inside = 0 }
-        inside && $1 == "import" { print $2 }
+        inside && $1 == "import" && $2 ~ /\.conf$/ { print $2 }
     ' "$HERE/Caddyfile" | sort -u
 }
 
