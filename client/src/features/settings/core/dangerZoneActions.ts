@@ -114,7 +114,7 @@ function clearSearchHistoryAction(clearHistory: ClearHistoryState): DangerZoneAc
   };
 }
 
-interface DangerZoneActionsOptions {
+export interface DangerZoneActionsOptions {
   downloads: RemoveDownloads;
   clearHistory: ClearHistoryState;
 }
