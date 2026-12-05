@@ -578,9 +578,10 @@ describe('the stored session and its renewal', () => {
     await flushPromises();
     seed(items, 'u18-newer');
     release();
-    await renewal;
+    const { data } = await renewal;
 
     expect(presentOrFail(items.get(SESSION_KEY))).toContain('access-u18-newer');
+    expect(data.session?.user.id).toBe('u18-newer');
   });
 
   it('renews on its own shortly before the access token expires', async () => {

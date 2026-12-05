@@ -54,7 +54,10 @@ async function readStored(storage: AuthStorage, key: string): Promise<AuthApiSes
     const parsed: unknown = JSON.parse(text);
     return readSession(parsed);
   } catch (error) {
-    warn('[auth] the stored session is not readable', error);
+    warn(
+      '[auth] the stored session is not readable',
+      error instanceof Error ? error.name : 'unknown',
+    );
     return null;
   }
 }
@@ -108,16 +111,17 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
       query: { grant_type: 'refresh_token' },
       body: { refresh_token: refreshToken },
     });
-    const stillHeld = (await readStored(storage, key))?.refresh_token === refreshToken;
+    const held = await readStored(storage, key);
+    const stillHeld = held?.refresh_token === refreshToken;
     if (!outcome.ok) {
-      if (!stillHeld) return { data: { session: null }, error: outcome.error };
+      if (!stillHeld) return { data: { session: held }, error: outcome.error };
       if (isDefinitiveRefusal(outcome.error)) await drop();
       else retryLater();
       return { data: { session: null }, error: outcome.error };
     }
     const session = readSession(outcome.json);
     if (session === null) return { data: { session: null }, error: unreadableReply() };
-    if (!stillHeld) return { data: { session: null }, error: null };
+    if (!stillHeld) return { data: { session: held }, error: null };
     await keep(session, 'TOKEN_REFRESHED');
     return { data: { session }, error: null };
   }

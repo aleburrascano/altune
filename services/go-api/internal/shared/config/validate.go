@@ -17,7 +17,7 @@ import (
 )
 
 var startupChecks = []func(*Config) error{
-	validateAuth,
+	validateTokenVerification,
 	validateTuning,
 	validateSilentDefaults,
 	validateCORSOrigins,
@@ -447,7 +447,7 @@ func parseAbsoluteURL(field, value string) (*url.URL, error) {
 	return u, nil
 }
 
-func validateAuth(c *Config) error {
+func validateTokenVerification(c *Config) error {
 	if c.AuthJWKSURL == "" {
 		return fmt.Errorf("AUTH_JWKS_URL must be set (HS256 mode is not supported)")
 	}

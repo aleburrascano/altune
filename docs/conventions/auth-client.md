@@ -25,7 +25,7 @@ A failed request becomes an `AuthApiError` carrying `name`, `status` and `code`,
 
 ## Refresh
 
-Refresh tokens rotate, so one refresh runs at a time (`authApiSession.ts` shares the in-flight call). A refresh the server refuses for good (a 4xx other than 429) removes the session and announces `SIGNED_OUT`. A 5xx, a 408, a 429 or a network failure keeps the session and tries again 30 seconds later, so a person is not signed out by a bad minute. The renewal timer fires 90 seconds before expiry and reads the stored session first, so a session that sign-out removed is never renewed. A reply is applied only while the stored session still holds the refresh token that was sent, so a sign-out or a newer sign-in that finished during the request is never overwritten.
+Refresh tokens rotate, so one refresh runs at a time (`authApiSession.ts` shares the in-flight call). A refresh the server refuses for good (a 4xx other than 408 and 429) removes the session and announces `SIGNED_OUT`. A 5xx, a 408, a 429 or a network failure keeps the session and tries again 30 seconds later, so a person is not signed out by a bad minute. The renewal timer fires 90 seconds before expiry and reads the stored session first, so a session that sign-out removed is never renewed. A reply is applied only while the stored session still holds the refresh token that was sent, so a sign-out or a newer sign-in that finished during the request is never overwritten.
 
 ## Session storage keys
 
