@@ -18,6 +18,7 @@
     "src/features/account/view/AuthCallbackScreen.tsx",
     "src/shared/auth/adapters/storage/authStorage.ts",
     "src/shared/auth/adapters/http/providerRedirect.ts",
+    "src/shared/auth/adapters/http/cookieOrigin.ts",
     "src/shared/files/adapters/storage/deviceFileStore.ts",
     "src/mobile/view/platformExtras.tsx",
     "src/shared/device/core/isPrerender.ts",

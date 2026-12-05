@@ -6,6 +6,12 @@ import { wallNow } from '@shared/timing';
 
 const MS_PER_SECOND = 1000;
 const HTTP_NO_CONTENT = 204;
+const SESSION_MODE_HEADER = 'X-Session-Mode';
+const SESSION_MODE_COOKIE = 'cookie';
+
+export type SessionTransport = 'body' | 'cookie';
+
+export type RefreshTokenHandling = 'require' | 'drop' | 'keep-if-present';
 
 export interface AuthApiRequest {
   method: 'GET' | 'POST' | 'PUT';
@@ -94,16 +100,22 @@ async function outcomeOf(response: Response): Promise<AuthApiOutcome> {
   return { ok: true, json: body };
 }
 
-function headersFor(request: AuthApiRequest): Record<string, string> {
+function headersFor(request: AuthApiRequest, transport: SessionTransport): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json;charset=UTF-8' };
   if (request.accessToken !== undefined) headers['Authorization'] = `Bearer ${request.accessToken}`;
+  if (transport === 'cookie') headers[SESSION_MODE_HEADER] = SESSION_MODE_COOKIE;
   return headers;
 }
 
-export function createAuthApiSend(baseUrl: string, send: AuthFetch): AuthApiSend {
+export function createAuthApiSend(
+  baseUrl: string,
+  send: AuthFetch,
+  transport: SessionTransport = 'body',
+): AuthApiSend {
   return async (request) => {
     const url = `${baseUrl}/auth/v1${request.path}${queryString(request.query)}`;
-    const init: RequestInit = { method: request.method, headers: headersFor(request) };
+    const init: RequestInit = { method: request.method, headers: headersFor(request, transport) };
+    if (transport === 'cookie') init.credentials = 'same-origin';
     if (request.body !== undefined) init.body = JSON.stringify(request.body);
     try {
       return await outcomeOf(await send(url, init));
@@ -121,12 +133,16 @@ export function readUser(value: unknown): AuthApiUser | null {
   return { id, email: textField(value, 'email'), identities };
 }
 
-export function readSession(value: unknown): AuthApiSession | null {
+export function readSession(
+  value: unknown,
+  handling: RefreshTokenHandling = 'require',
+): AuthApiSession | null {
   if (!isRecord(value)) return null;
   const accessToken = textField(value, 'access_token');
-  const refreshToken = textField(value, 'refresh_token');
+  const refreshToken = handling === 'drop' ? undefined : textField(value, 'refresh_token');
   const user = readUser(value['user']);
-  if (accessToken === undefined || refreshToken === undefined || user === null) return null;
+  if (accessToken === undefined || user === null) return null;
+  if (handling === 'require' && refreshToken === undefined) return null;
   const expiresIn = numberField(value, 'expires_in') ?? 0;
   const expiresAt =
     numberField(value, 'expires_at') ?? Math.floor(wallNow() / MS_PER_SECOND) + expiresIn;

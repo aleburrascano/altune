@@ -6,7 +6,7 @@ export interface AuthApiUser {
 
 export interface AuthApiSession {
   readonly access_token: string;
-  readonly refresh_token: string;
+  readonly refresh_token?: string | undefined;
   readonly expires_in: number;
   readonly expires_at?: number | undefined;
   readonly token_type: string;

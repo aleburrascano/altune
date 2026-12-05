@@ -167,7 +167,7 @@ func (h *Handler) passwordGrant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toTokenBody(grant))
+	h.writeGrant(w, r, grant)
 }
 
 func (h *Handler) refreshGrant(w http.ResponseWriter, r *http.Request) {
@@ -176,12 +176,17 @@ func (h *Handler) refreshGrant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	grant, err := h.svc.Refresh(r.Context(), in.RefreshToken, clientOf(r))
+	token, err := refreshTokenOf(r, in.RefreshToken)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toTokenBody(grant))
+	grant, err := h.svc.Refresh(r.Context(), token, clientOf(r))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	h.writeGrant(w, r, grant)
 }
 
 func (h *Handler) codeGrant(w http.ResponseWriter, r *http.Request) {
@@ -195,7 +200,7 @@ func (h *Handler) codeGrant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toTokenBody(grant))
+	h.writeGrant(w, r, grant)
 }
 
 func (h *Handler) signUpHandler(w http.ResponseWriter, r *http.Request) {
@@ -220,7 +225,7 @@ func (h *Handler) signUpHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if result.Grant != nil {
-		writeJSON(w, http.StatusOK, toTokenBody(*result.Grant))
+		h.writeGrant(w, r, *result.Grant)
 		return
 	}
 	writeJSON(w, http.StatusOK, toUserBody(result.User))
@@ -279,6 +284,10 @@ func (h *Handler) putUser(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	scope, err := service.ParseScope(r.URL.Query().Get("scope"))
 	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if err := clearRefreshCookieFor(w, r, scope); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -352,7 +361,7 @@ func (h *Handler) verifyPost(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toTokenBody(grant))
+	h.writeGrant(w, r, grant)
 }
 
 func (h *Handler) jwks(w http.ResponseWriter, r *http.Request) {
