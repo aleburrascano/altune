@@ -3,7 +3,10 @@ import { browserStorage } from '@shared/files/adapters/storage/browserStorage';
 
 const KEY_PREFIX = 'altune:file:';
 const ROOT = 'localstorage://document';
-const CONSERVATIVE_AVAILABLE_BYTES = 5 * 1024 * 1024;
+const BYTES_PER_KIB = 1024;
+const BYTES_PER_MIB = BYTES_PER_KIB * BYTES_PER_KIB;
+const CONSERVATIVE_AVAILABLE_MIB = 5;
+const CONSERVATIVE_AVAILABLE_BYTES = CONSERVATIVE_AVAILABLE_MIB * BYTES_PER_MIB;
 
 interface KeyValueStore {
   readonly length: number;

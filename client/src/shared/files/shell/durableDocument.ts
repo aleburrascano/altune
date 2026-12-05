@@ -13,9 +13,9 @@ export function writeDocumentAtomically(
   name: string,
   contents: string,
 ): void {
-  const temp = dir.openFile(tempName(name));
-  temp.write(contents);
-  temp.moveTo(dir.openFile(name));
+  const staged = dir.openFile(tempName(name));
+  staged.write(contents);
+  staged.moveTo(dir.openFile(name));
 }
 
 export function deleteDocument(dir: StoredDirectory, name: string): void {
@@ -66,8 +66,8 @@ function firstReadable(
 ): ReadDocumentResult {
   for (const [i, file] of files.entries()) {
     const next = i + 1 < files.length ? `trying ${tempName(name)}` : 'treating it as empty';
-    const result = parseFile(tag, file, next);
-    if (result.status === 'read') return result;
+    const parsed = parseFile(tag, file, next);
+    if (parsed.status === 'read') return parsed;
   }
   return UNREADABLE;
 }

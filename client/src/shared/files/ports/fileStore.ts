@@ -16,13 +16,18 @@ export interface StoredDirectory {
   openFile(name: string): StoredFile;
 }
 
+export interface DownloadProgress {
+  bytesWritten: number;
+  totalBytes: number;
+}
+
 export interface FileStore {
   openDirectory(name: string): StoredDirectory;
   download(
     url: string,
     dest: StoredFile,
     signal: AbortSignal,
-    onProgress?: (progress: { bytesWritten: number; totalBytes: number }) => void,
+    onProgress?: (progress: DownloadProgress) => void,
   ): Promise<string>;
   availableBytes(): number;
 }

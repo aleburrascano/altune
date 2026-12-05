@@ -15,6 +15,7 @@ import {
 const DIR_URI = 'memory://document/docs';
 const FILE_URI = `${DIR_URI}/doc.json`;
 const TEMP_URI = `${DIR_URI}/doc.json.tmp`;
+const SECOND_LEGACY_ENTRY = 2;
 
 let store: MemoryFileStore;
 let dir: StoredDirectory;
@@ -147,9 +148,9 @@ describe('readDocument', () => {
   });
 
   it('warns naming the file and the error for a file that cannot be read', () => {
-    const failing = (): StoredDirectory => {
+    function failing(): StoredDirectory {
       throw new TypeError('EIO');
-    };
+    }
 
     expect(readDocument('[test]', 'doc.json', failing)).toEqual({ status: 'unreadable' });
     expect(warn).toHaveBeenCalledWith(
@@ -158,9 +159,9 @@ describe('readDocument', () => {
   });
 
   it('names a non-Error throw by its type', () => {
-    const failing = (): StoredDirectory => {
+    function failing(): StoredDirectory {
       throw 'EIO';
-    };
+    }
 
     readDocument('[test]', 'doc.json', failing);
 
@@ -250,9 +251,9 @@ describe('readVersionedEntries', () => {
   });
 
   it('returns the entries of a legacy document after migrating it', () => {
-    store.files.set(FILE_URI, '[1,2]');
+    store.files.set(FILE_URI, JSON.stringify([1, SECOND_LEGACY_ENTRY]));
 
-    expect(readEntries()).toEqual({ status: 'read', entries: [1, 2] });
+    expect(readEntries()).toEqual({ status: 'read', entries: [1, SECOND_LEGACY_ENTRY] });
     expect(warn).not.toHaveBeenCalled();
   });
 
