@@ -204,7 +204,7 @@ site_imports() {
         ($1 == site || $1 == site ",") && $NF == "{" { inside = 1; next }
         inside && /^}/ { inside = 0 }
         inside && $1 == "import" { print $2 }
-    ' "$HERE/Caddyfile"
+    ' "$HERE/Caddyfile" | sort -u
 }
 
 mounted_host_path() {
