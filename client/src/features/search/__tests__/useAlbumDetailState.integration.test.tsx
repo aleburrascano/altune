@@ -76,10 +76,14 @@ interface SaveWrite {
   body: string;
 }
 
+interface RecordedBody {
+  body: string;
+}
+
 function saveWrites(): SaveWrite[] {
   return __http.requests
     .filter((r: { method: string; path: string }) => r.method === 'POST' && r.path === '/v1/tracks')
-    .map((r: { body: string }) => ({
+    .map((r: RecordedBody) => ({
       title: String(parseJson<{ title: unknown }>(r.body).title),
       body: r.body,
     }));

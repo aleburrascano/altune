@@ -59,11 +59,11 @@ const REMEMBERED_FAILURE_TITLE = "Couldn't save this track";
 
 function saveFailure(error: Error | null, input: SaveInput | undefined): SaveFailure | null {
   if (error === null) return null;
-  return {
+  const failure: SaveFailure = {
     copy: describeError(error, SAVE_ACTION),
     isRetryable: isRetryable(error),
-    ...(input === undefined ? {} : { trackId: optimisticTrackId(input) }),
   };
+  return input === undefined ? failure : { ...failure, trackId: optimisticTrackId(input) };
 }
 
 type Handoff = ReturnType<typeof useDetailHandoff>;

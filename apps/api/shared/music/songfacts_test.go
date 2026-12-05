@@ -105,34 +105,17 @@ func TestSplitCredit(t *testing.T) {
 	}
 }
 
-func TestIsEditionLabel(t *testing.T) {
+func TestTrackIdentityKey_StripsEditionLabelsAndReleaseMarkersOnly(t *testing.T) {
+	bare := music.TrackIdentityKey("Song", "Artist")
 	tests := []struct {
-		input string
-		want  bool
+		decoration string
+		stripped   bool
 	}{
 		{"Deluxe", true},
 		{"Deluxe Edition", true},
 		{"Bonus Track", true},
 		{"Original Version", true},
 		{"Mono", true},
-		{"Version", false},
-		{"Live at Wembley", false},
-		{"Estate Sale", false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			if got := music.IsEditionLabel(tt.input); got != tt.want {
-				t.Fatalf("IsEditionLabel(%q) = %v, want %v", tt.input, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestIsReleaseMarker(t *testing.T) {
-	tests := []struct {
-		input string
-		want  bool
-	}{
 		{"Remastered", true},
 		{"Remastered 2011", true},
 		{"2011 Remaster", true},
@@ -140,15 +123,20 @@ func TestIsReleaseMarker(t *testing.T) {
 		{"Radio Edit", true},
 		{"Explicit", true},
 		{"Clean", true},
+		{"Version", false},
+		{"Live at Wembley", false},
+		{"Estate Sale", false},
 		{"Clean Bandit Remix", false},
 		{"Radio Edit Remix", false},
 		{"Piano Version", false},
 		{"Live", false},
 	}
 	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			if got := music.IsReleaseMarker(tt.input); got != tt.want {
-				t.Fatalf("IsReleaseMarker(%q) = %v, want %v", tt.input, got, tt.want)
+		t.Run(tt.decoration, func(t *testing.T) {
+			for _, title := range []string{"Song (" + tt.decoration + ")", "Song - " + tt.decoration} {
+				if got := music.TrackIdentityKey(title, "Artist") == bare; got != tt.stripped {
+					t.Fatalf("TrackIdentityKey(%q) equals the bare key = %v, want %v", title, got, tt.stripped)
+				}
 			}
 		})
 	}

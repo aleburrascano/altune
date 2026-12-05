@@ -205,6 +205,6 @@ describe('httpDetailPort', () => {
       method: 'POST',
       path: TRACKS_PATH,
     });
-    expect(sent.headers['Idempotency-Key']).not.toMatch(/keyed/i);
+    expect(String(sent.headers['Idempotency-Key'])).not.toContain('keyed');
   });
 });

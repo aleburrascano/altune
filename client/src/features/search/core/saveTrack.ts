@@ -68,7 +68,7 @@ function tagFields(te: TrackExtras) {
   };
 }
 
-export function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackRequest {
+function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackRequest {
   const te = trackExtras(picked.extras);
   return {
     ...displayFields(picked, te),

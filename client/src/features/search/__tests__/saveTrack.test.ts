@@ -3,7 +3,6 @@ import { asTrackId } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import {
   optimisticTrack,
-  toCreateTrackRequest,
   toSaveInput,
   isOptimisticTrackId,
   optimisticTrackId,
@@ -18,6 +17,10 @@ import {
 } from '@features/search/core/saveTrack';
 import { ownedTrack, type OwnedTrack } from '@features/search/core/ownedTrack';
 const MAX_PINNED_SOURCES = 16;
+
+function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackRequest {
+  return toSaveInput(picked).body;
+}
 
 describe('save cache', () => {
   interface ResultOverrides {

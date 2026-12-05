@@ -146,7 +146,7 @@ describe('useAlbumSaveAll', () => {
 describe('useAlbumSaveAll batch outcome', () => {
   it('reports saved and failed counts, and a retry sends only the failed tracks', async () => {
     const failing = new Set(['Track 1', 'Track 2']);
-    const mutateAsync = jest.fn((req: { body: { title: string } }) =>
+    const mutateAsync = jest.fn((req: SaveRequest) =>
       failing.has(req.body.title) ? Promise.reject(new Error('boom')) : Promise.resolve(),
     );
     const save = fakeSave(mutateAsync);
@@ -207,8 +207,11 @@ describe('useAlbumSaveAll across sign-out', () => {
 interface SaveAllProps {
   candidates: readonly DiscoveryResult[];
 }
+interface SaveBody {
+  title: string;
+}
 interface SaveRequest {
-  body: { title: string };
+  body: SaveBody;
 }
 interface SaveAllHandle {
   current: { onSaveAll: () => void };

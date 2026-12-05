@@ -35,5 +35,5 @@ func keepUnlessDecoration(segment string) string {
 
 func isDecoration(segment string) bool {
 	words := NormalizeForIdentity(strings.Trim(segment, " ()[]{}-–—"))
-	return IsEditionLabel(words) || IsReleaseMarker(words)
+	return isEditionLabel(words) || isReleaseMarker(words)
 }

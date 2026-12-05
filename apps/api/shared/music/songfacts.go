@@ -52,10 +52,10 @@ var editionLabelRe = regexp.MustCompile(fmt.Sprintf(`(?i)^\s*(?:%s)(?:\s+(?:%s))
 
 var releaseMarkerRe = regexp.MustCompile(`(?i)^\s*(?:(?:\d{4}\s+)?(?:digitally\s+)?remaster(?:ed)?(?:\s+\d{4})?|radio\s+edit|explicit|clean)\s*$`)
 
-func IsReleaseMarker(text string) bool {
+func isReleaseMarker(text string) bool {
 	return releaseMarkerRe.MatchString(text)
 }
 
-func IsEditionLabel(text string) bool {
+func isEditionLabel(text string) bool {
 	return editionLabelRe.MatchString(text)
 }
