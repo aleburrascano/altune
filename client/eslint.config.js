@@ -559,11 +559,11 @@ const noDroppedCatchError = {
   rules: { 'local/no-dropped-catch-error': 'error' },
 };
 
-const FETCH_CALLS_PENDING_GOTRUE_REPLACEMENT = ['src/shared/auth/adapters/supabase/authClient.ts'];
+const AUTH_API_FETCH_HOME = ['src/shared/auth/adapters/http/authClient.ts'];
 
 const EFFECT_HOMES = {
   clock: ['src/shared/timing/core/wallClock.ts'],
-  http: ['src/shared/apiClient/adapters/http.ts', ...FETCH_CALLS_PENDING_GOTRUE_REPLACEMENT],
+  http: ['src/shared/apiClient/adapters/http.ts', ...AUTH_API_FETCH_HOME],
   console: ['src/shared/log/shell/log.ts'],
   secureStore: ['src/shared/auth/adapters/storage/authStorage.ts'],
   webStorage: ['src/shared/files/adapters/storage/browserStorage.ts'],
@@ -623,8 +623,14 @@ const uiFrameworkOnlyInView = {
   message: `Only view/ imports the UI framework. ${READ_THE_RULES}`,
 };
 
+const noSupabasePackage = {
+  group: ['@supabase/*'],
+  message: `Auth is our own fetch client in src/shared/auth/adapters/http; no @supabase/* package. ${READ_THE_RULES}`,
+};
+
 const plainPartPatterns = [
   uiFrameworkOnlyInView,
+  noSupabasePackage,
   {
     regex: importsNoneOf([...PROJECT_IMPORTS, ...UI_PACKAGES, ...PURE_PACKAGES]),
     message: `core/, shell/ and ports/ import no package but ${PURE_PACKAGES.join(' and ')}: I/O belongs in adapters/. ${READ_THE_RULES}`,
@@ -669,6 +675,7 @@ const viewImportsOnlyTheUiFramework = {
       'error',
       {
         patterns: [
+          noSupabasePackage,
           {
             regex: importsNoneOf([
               ...PROJECT_IMPORTS,
@@ -684,11 +691,19 @@ const viewImportsOnlyTheUiFramework = {
   },
 };
 
+const noSupabasePackageAnywhere = {
+  name: 'noSupabasePackageAnywhere',
+  files: ['**/*.{ts,tsx,js,mjs,cjs}'],
+  rules: { 'no-restricted-imports': ['error', { patterns: [noSupabasePackage] }] },
+};
+
 const adaptersDrawNothing = {
   name: 'adaptersDrawNothing',
   files: partFiles('adapters'),
   ignores: TEST_FILES,
-  rules: { 'no-restricted-imports': ['error', { patterns: [uiFrameworkOnlyInView] }] },
+  rules: {
+    'no-restricted-imports': ['error', { patterns: [uiFrameworkOnlyInView, noSupabasePackage] }],
+  },
 };
 
 const JSX_ONLY_IN_VIEW = `Only view/ draws JSX. ${READ_THE_RULES}`;
@@ -876,6 +891,7 @@ module.exports = [
   noDroppedCatchError,
   oneHomePerEffect,
   consoleNeverInTests,
+  noSupabasePackageAnywhere,
   plainPartsImportOnlyPurePackages,
   coreNeverImportsView,
   viewImportsOnlyTheUiFramework,

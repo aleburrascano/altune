@@ -248,8 +248,8 @@ require_env_file "$PROD_ENV"
 require_env_file "$STAGING_ENV"
 PROD_URL=$(migrate_database_url "${PROD_MIGRATE_ENV_FILE:-.env.migrate.production}") || exit 1
 STAGING_URL=$(migrate_database_url "${STAGING_MIGRATE_ENV_FILE:-.env.migrate.staging}") || exit 1
-PROD_PROJECT=$(env_value "$PROD_ENV" SUPABASE_PROJECT_URL)
-STAGING_PROJECT=$(env_value "$STAGING_ENV" SUPABASE_PROJECT_URL)
+PROD_PROJECT=$(env_value "$PROD_ENV" AUTH_URL)
+STAGING_PROJECT=$(env_value "$STAGING_ENV" AUTH_URL)
 if [ "$PROD_URL" = "$STAGING_URL" ] || { [ -n "$PROD_PROJECT" ] && [ "$PROD_PROJECT" = "$STAGING_PROJECT" ]; }; then
     log "FAILED: $STAGING_ENV points at the prod database; refusing to overwrite it"
     exit 1

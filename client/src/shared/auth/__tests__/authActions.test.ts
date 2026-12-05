@@ -77,7 +77,7 @@ describe('authActions', () => {
     expect(mock).toHaveBeenCalledWith(args);
   });
 
-  it('authIntentClient returns the supabase auth client', () => {
+  it('authIntentClient returns the auth API client', () => {
     expect(appAuth.authIntentClient()).toBe(appAuth.auth);
   });
 });

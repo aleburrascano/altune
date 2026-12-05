@@ -1,23 +1,25 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createAuthApi, type AuthApi } from "./authApi";
+import { moveLegacySession, sessionStorageKey } from "./legacySessionKey";
 import type { ClientConfig } from "./config";
 
-export function createSupabase(cfg: ClientConfig): SupabaseClient {
-  return createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      storageKey: "overseer-supabase-auth",
-    },
+export function createAuthClient(cfg: ClientConfig): AuthApi {
+  moveLegacySession(window.localStorage);
+  return createAuthApi({
+    url: cfg.authUrl,
+    storageKey: sessionStorageKey,
+    storage: window.localStorage,
+    fetch: (input, init) => fetch(input, init),
+    nowMs: () => Date.now(),
   });
 }
 
-export async function accessToken(supabase: SupabaseClient): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
+export async function accessToken(auth: AuthApi): Promise<string | null> {
+  const { data } = await auth.getSession();
   return data.session?.access_token ?? null;
 }
 
-export async function refreshedToken(supabase: SupabaseClient): Promise<string | null> {
-  const { data, error } = await supabase.auth.refreshSession();
+export async function refreshedToken(auth: AuthApi): Promise<string | null> {
+  const { data, error } = await auth.refreshSession();
   if (error) return null;
   return data.session?.access_token ?? null;
 }

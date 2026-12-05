@@ -363,7 +363,7 @@ func TestRun_AFailedAssemblyStopsStartup(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	cfg := jwksConfig(t)
 	cfg.DatabaseURL = dbtest.DatabaseURL(t)
-	cfg.SupabaseJWTJWKSURL = "http://keys.example.com/jwks.json"
+	cfg.AuthJWKSURL = "http://keys.example.com/jwks.json"
 
 	err := runUntilItReturns(t, cfg)
 

@@ -3,12 +3,12 @@ import { renderRouter } from 'expo-router/testing-library';
 import { CheckEmailNotice } from '@features/account/view/CheckEmailNotice';
 import { SignUpScreen } from '@features/account/view/SignUpScreen';
 import { PASSWORD_REQUIREMENTS_HINT } from '@features/account/core/validation';
-import { authPortWrapper, createSupabaseAuthMock } from '@features/account/__tests__/authTestUtils';
+import { authPortWrapper, createAuthApiMock } from '@features/account/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { stateOf } from '@testing/nodeProps';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 
-const { signUp } = createSupabaseAuthMock('signUp');
+const { signUp } = createAuthApiMock('signUp');
 
 warmUpFirstRender(async () => {
   renderRouter({ index: SignUpScreen }, { wrapper: authPortWrapper() });

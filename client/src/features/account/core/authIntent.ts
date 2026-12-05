@@ -1,7 +1,7 @@
-import type { SupabaseErrorDetail } from '@features/account/core/errors';
+import type { AuthApiErrorDetail } from '@features/account/core/errors';
 
 export type AuthFailureCause =
-  | 'gotrue_rejected'
+  | 'auth_api_rejected'
   | 'no_spendable_credential'
   | 'session_already_active'
   | 'otp_type_not_allowed_for_path'
@@ -10,7 +10,7 @@ export type AuthFailureCause =
 export interface AuthIntentFailure {
   kind: 'failure';
   cause: AuthFailureCause;
-  error?: SupabaseErrorDetail;
+  error?: AuthApiErrorDetail;
 }
 
 export type AuthIntentResult =

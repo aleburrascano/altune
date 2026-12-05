@@ -55,8 +55,7 @@ const (
 )
 
 const (
-	envSupabaseURL          = "OVERSEER_SUPABASE_URL"
-	envSupabaseAnon         = "OVERSEER_SUPABASE_ANON_KEY"
+	envAuthURL              = "OVERSEER_AUTH_URL"
 	envReadOnlyRefreshToken = "OVERSEER_GOAPI_READONLY_REFRESH_TOKEN"
 	envReadOnlyRefreshFile  = "OVERSEER_GOAPI_READONLY_REFRESH_TOKEN_FILE"
 	envReadOnlyToken        = "OVERSEER_GOAPI_READONLY_TOKEN"
@@ -101,7 +100,6 @@ type RefreshingTokenSource struct {
 	endpoint       string
 	signInEndpoint string
 	signIn         *passwordCredentials
-	anonKey        string
 	http           *http.Client
 	now            clock.Func
 
@@ -216,19 +214,15 @@ func writeTokenFile(f *os.File, token string) error {
 	return nil
 }
 
-func NewRefreshingTokenSource(ctx context.Context, supabaseURL, anonKey, refreshToken string, now clock.Func, store RefreshTokenStore, settings RefreshSettings) (*RefreshingTokenSource, error) {
-	base, err := parseBaseURL(supabaseURL)
+func NewRefreshingTokenSource(ctx context.Context, authURL, refreshToken string, now clock.Func, store RefreshTokenStore, settings RefreshSettings) (*RefreshingTokenSource, error) {
+	base, err := parseBaseURL(authURL)
 	if err != nil {
 		return nil, err
-	}
-	if strings.TrimSpace(anonKey) == "" {
-		return nil, errors.New("goapi: empty Supabase anon key")
 	}
 
 	s := &RefreshingTokenSource{
 		endpoint:       grantEndpoint(base, "refresh_token"),
 		signInEndpoint: grantEndpoint(base, "password"),
-		anonKey:        anonKey,
 		refreshTok:     strings.TrimSpace(refreshToken),
 		http:           newHTTPClient(refreshHTTPTimeout),
 		now:            now,
@@ -242,7 +236,7 @@ func NewRefreshingTokenSource(ctx context.Context, supabaseURL, anonKey, refresh
 		s.signIn = &passwordCredentials{email: strings.TrimSpace(settings.GrantEmail), password: settings.GrantPassword}
 	}
 	if s.refreshTok == "" && s.signIn == nil {
-		return nil, errors.New("goapi: empty Supabase refresh token")
+		return nil, errors.New("goapi: empty refresh token")
 	}
 	if err := s.seedFromStore(ctx); err != nil {
 		return nil, err
@@ -561,7 +555,6 @@ func (s *RefreshingTokenSource) buildRequest(ctx context.Context, endpoint strin
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("apikey", s.anonKey)
 	return req, nil
 }
 
@@ -698,17 +691,16 @@ func noHealth() (domain.CredentialHealth, bool) { return domain.CredentialHealth
 
 func SelectTokenSource(ctx context.Context, getenv func(string) string, clk Clock) Credentials {
 	warnLegacyOperatorCredentials(ctx, getenv)
-	supaURL := strings.TrimSpace(getenv(envSupabaseURL))
-	anonKey := strings.TrimSpace(getenv(envSupabaseAnon))
+	authURL := strings.TrimSpace(getenv(envAuthURL))
 	refreshTok := strings.TrimSpace(getenv(envReadOnlyRefreshToken))
 	settings := RefreshSettings{GrantEmail: getenv(envReadOnlyEmail), GrantPassword: getenv(envReadOnlyPassword)}
 	hasSignIn := passwordGrantComplete(settings.GrantEmail, settings.GrantPassword)
 
-	if supaURL == "" || anonKey == "" || (refreshTok == "" && !hasSignIn) {
+	if authURL == "" || (refreshTok == "" && !hasSignIn) {
 		return staticOrNullCredentials(ctx, getenv)
 	}
 	store := FileRefreshTokenStore{Path: RefreshTokenPath(getenv)}
-	src, err := NewRefreshingTokenSource(ctx, supaURL, anonKey, refreshTok, clk.Now, store, settings)
+	src, err := NewRefreshingTokenSource(ctx, authURL, refreshTok, clk.Now, store, settings)
 	if err != nil {
 		slog.WarnContext(ctx, logRefreshSource, "mode", "refreshing", logging.KeyStatus, "invalid config, degrading to source-down", logging.KeyError, err)
 		return Credentials{Source: nullTokenSource{}, Health: noHealth}

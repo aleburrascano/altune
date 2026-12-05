@@ -21,7 +21,6 @@ client-typecheck 29
 go-names 22
 api-breaking-changes 19
 go-mod-tidy 18
-supabase-tests 15
 script-layout 14
 script-tests-ops-release 13
 go-ruleguard-selftest 12

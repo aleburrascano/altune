@@ -22,7 +22,7 @@ describe('useAsyncAuthAction: the deadline bounding a stalled SDK call', () => {
     jest.useRealTimers();
   });
 
-  it('reaches a terminal network error when the Supabase call never resolves', async () => {
+  it('reaches a terminal network error when the auth API call never resolves', async () => {
     const neverSettles = (): Promise<{ kind: 'ok' }> => new Promise<{ kind: 'ok' }>(() => {});
     const { result } = renderHook(() => useAsyncAuthAction<Result, []>(neverSettles));
 

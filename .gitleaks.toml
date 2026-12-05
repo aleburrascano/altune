@@ -4,14 +4,6 @@ title = "altune secret scan"
 useDefault = true
 
 [[allowlists]]
-description = "Supabase anon key: a public client key that the shipped app and its build config carry by design; other secret kinds in these files are still caught"
-targetRules = ["generic-api-key", "jwt"]
-paths = [
-  '''(^|/)eas\.json$''',
-  '''^\.(gitea|github)/workflows/(deploy-web|release-ota|release-ios)\.yml$''',
-]
-
-[[allowlists]]
 description = "YouTube web-player API key: public, hardcoded in the web player's JS bundle that every browser downloads"
 targetRules = ["gcp-api-key"]
 paths = [

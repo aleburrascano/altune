@@ -30,7 +30,7 @@ flowchart TD
 
     dispatch(["deploy.yml · workflow_dispatch only<br/>run by hand on a main commit"])
 
-    subgraph staging [Staging · same VM, own compose project + Supabase]
+    subgraph staging [Staging · same VM, own compose project + own database and GoTrue]
         st_release["release.sh staging sha<br/>git reset --hard sha · staging.sh"]
         st_up["migrate · compose up --build<br/>/health within 180s"]
         drill["rollback drill<br/>previous build boots on the new schema"]
@@ -41,7 +41,7 @@ flowchart TD
     dispatch --> st_release
 
     subgraph live_env [Production · release.sh prod sha]
-        migrate["prod-migrate.sh<br/>psql to Supabase, forward only, before the swap"]
+        migrate["prod-migrate.sh<br/>psql to altune-pg, forward only, before the swap"]
         build["blue-green.sh<br/>build + start idle color"]
         healthy{"idle color healthy<br/>within 180s?"}
         flip["write Caddy upstream · caddy reload"]

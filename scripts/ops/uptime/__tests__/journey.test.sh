@@ -46,8 +46,7 @@ run_probe() {
     : >"$WORK/argv.log"
     env PATH="$WORK/bin:$PATH" STUB_DIR="$WORK" STUB_CURL_EXIT="${STUB_CURL_EXIT:-0}" \
         UPTIME_HEALTH_URL="${UPTIME_HEALTH_URL-https://api.example/health}" \
-        UPTIME_SUPABASE_URL="${UPTIME_SUPABASE_URL-https://proj.supabase.example}" \
-        UPTIME_SUPABASE_ANON_KEY="${UPTIME_SUPABASE_ANON_KEY-anon-key}" \
+        UPTIME_AUTH_URL="${UPTIME_AUTH_URL-https://auth.example}" \
         UPTIME_PROBE_EMAIL="${UPTIME_PROBE_EMAIL-uptime-probe@altune.invalid}" \
         UPTIME_PROBE_PASSWORD="${UPTIME_PROBE_PASSWORD-$PASSWORD}" \
         STUB_SIGNIN_CODE="${STUB_SIGNIN_CODE:-200}" \
@@ -56,7 +55,7 @@ run_probe() {
         STUB_SEARCH_BODY="${STUB_SEARCH_BODY-$RESULTS_BODY}" \
         bash "$HERE/journey.sh" >"$WORK/out.log" 2>&1
     RC=$?
-    unset STUB_CURL_EXIT UPTIME_HEALTH_URL UPTIME_SUPABASE_URL UPTIME_SUPABASE_ANON_KEY \
+    unset STUB_CURL_EXIT UPTIME_HEALTH_URL UPTIME_AUTH_URL \
         UPTIME_PROBE_EMAIL UPTIME_PROBE_PASSWORD \
         STUB_SIGNIN_CODE STUB_SIGNIN_BODY STUB_SEARCH_CODE STUB_SEARCH_BODY
 }
@@ -84,7 +83,7 @@ CASE="a 200 search with results passes, signed in as the probe account"
 run_probe
 expect_rc 0
 expect_out "search 200 with 1 results"
-expect_request "ARGV https://proj.supabase.example/auth/v1/token?grant_type=password"
+expect_request "ARGV https://auth.example/auth/v1/token?grant_type=password"
 expect_request '"password": "s3cret-\"probe\"-pw"'
 expect_request "ARGV https://api.example/v1/discovery/search?q=Bohemian%20Rhapsody&save_history=false"
 expect_request "Authorization: Bearer $TOKEN"
@@ -97,7 +96,7 @@ expect_out "::error::find-music journey probe: sign-in failed (HTTP 400)"
 grep -qF "/v1/discovery/search" "$WORK/requests.log" && fail "searched after a failed sign-in"
 expect_no_secrets_printed
 
-CASE="an unreachable Supabase fails at the sign-in stage"
+CASE="an unreachable auth server fails at the sign-in stage"
 STUB_SIGNIN_CODE=000 run_probe
 expect_rc 1
 expect_out "sign-in failed (HTTP 000)"
@@ -139,7 +138,7 @@ STUB_SEARCH_BODY='<html>bad gateway</html>' run_probe
 expect_rc 1
 expect_out "search answered 200 with an unreadable body"
 
-for secret in UPTIME_HEALTH_URL UPTIME_SUPABASE_URL UPTIME_SUPABASE_ANON_KEY \
+for secret in UPTIME_HEALTH_URL UPTIME_AUTH_URL \
     UPTIME_PROBE_EMAIL UPTIME_PROBE_PASSWORD; do
     CASE="an unset ${secret} fails naming it, before any request"
     declare "$secret="
@@ -156,14 +155,13 @@ expect_rc 1
 expect_out "::error::UPTIME_HEALTH_URL"
 
 
-for secret in UPTIME_HEALTH_URL UPTIME_SUPABASE_URL UPTIME_SUPABASE_ANON_KEY \
+for secret in UPTIME_HEALTH_URL UPTIME_AUTH_URL \
     UPTIME_PROBE_EMAIL UPTIME_PROBE_PASSWORD; do
     CASE="a secret absent from the environment (${secret}) fails naming it, before any request"
     : >"$WORK/requests.log"
     other_secrets=()
     for s in UPTIME_HEALTH_URL=https://api.example/health \
-        UPTIME_SUPABASE_URL=https://proj.supabase.example \
-        UPTIME_SUPABASE_ANON_KEY=anon-key \
+        UPTIME_AUTH_URL=https://auth.example \
         UPTIME_PROBE_EMAIL=uptime-probe@altune.invalid \
         UPTIME_PROBE_PASSWORD=pw; do
         [ "${s%%=*}" = "$secret" ] || other_secrets+=("$s")
@@ -179,11 +177,11 @@ for secret in UPTIME_HEALTH_URL UPTIME_SUPABASE_URL UPTIME_SUPABASE_ANON_KEY \
     [ -s "$WORK/requests.log" ] && fail "made a request with ${secret} absent"
 done
 
-CASE="the sign-in sends the anon key as the apikey header"
-UPTIME_SUPABASE_ANON_KEY='anon-key-for-probe' run_probe
+CASE="the sign-in sends no apikey header"
+run_probe
 expect_rc 0
-grep -qF 'apikey: anon-key-for-probe' "$WORK/requests.log" "$WORK/argv.log" ||
-    fail "the sign-in did not carry 'apikey: anon-key-for-probe'"
+! grep -qiF 'apikey' "$WORK/requests.log" "$WORK/argv.log" ||
+    fail "the sign-in carried an apikey header"
 
 CASE="the sign-in body names the probe account's email"
 run_probe

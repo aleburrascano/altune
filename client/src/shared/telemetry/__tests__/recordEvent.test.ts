@@ -172,7 +172,7 @@ describe('recordEvent(): adversarial server responses', () => {
 
 describe('recordEvent(): failure injection — the one I/O call site, apiFetch', () => {
   it('rejects with ApiError(401) and never reaches the wire when there is no active session', async () => {
-    await SecureStore.deleteItemAsync('sb-fixture-auth-token');
+    await SecureStore.deleteItemAsync('altune-auth-session-fixture');
 
     await expect(recordEvent({ type: 'play' })).rejects.toBeInstanceOf(ApiError);
     expect(__http.requests.length).toBe(0);

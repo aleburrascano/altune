@@ -3,12 +3,12 @@ import { parseAuthLink } from '@features/account/core/parseAuthLink';
 import { useResetPassword } from '@features/account/view/useResetPassword';
 import { useSignUp } from '@features/account/view/useSignUp';
 import {
-  createSupabaseAuthMock,
+  createAuthApiMock,
   runAsyncAuthHook,
   testLinkHost,
 } from '@features/account/__tests__/authTestUtils';
 
-const { signUp, resetPasswordForEmail } = createSupabaseAuthMock('signUp', 'resetPasswordForEmail');
+const { signUp, resetPasswordForEmail } = createAuthApiMock('signUp', 'resetPasswordForEmail');
 
 function pageOrigin(): string {
   return window.location.origin;

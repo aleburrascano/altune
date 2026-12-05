@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 

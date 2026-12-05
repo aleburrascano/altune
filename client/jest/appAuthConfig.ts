@@ -9,7 +9,6 @@ function fixtureEnv(name: string, value: unknown): string {
 
 export function appAuthConfig(): AuthClientConfig {
   return {
-    url: fixtureEnv('EXPO_PUBLIC_SUPABASE_URL', process.env.EXPO_PUBLIC_SUPABASE_URL),
-    anonKey: fixtureEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
+    url: fixtureEnv('EXPO_PUBLIC_AUTH_URL', process.env.EXPO_PUBLIC_AUTH_URL),
   };
 }

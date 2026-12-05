@@ -11,9 +11,8 @@ import { StagingBanner } from '@/mobile/view/StagingBanner';
 import { publicEnv } from '@/mobile/wiring/publicEnv';
 
 const STAGING_URL = 'https://staging.altune.app';
-const LEGACY_STAGING_URL = 'https://ijyjoyxhwmbmriwzazbx.supabase.co';
-const PROD_URL = 'https://ellvexundmgvbbfqbzau.supabase.co';
-const STORED_SESSION_KEY = 'sb-fixture-auth-token';
+const PROD_URL = 'https://altune.app';
+const STORED_SESSION_KEY = 'altune-auth-session-fixture';
 const EXPIRED_SESSION = {
   access_token: 'old',
   refresh_token: 'old-refresh',
@@ -28,7 +27,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 function ignoreWarning(): void {}
 
-function renderBannerBuiltFor(supabaseUrl: string | undefined) {
+function renderBannerBuiltFor(authUrl: string | undefined) {
   const preference = createThemePreference({
     files: createMemoryFileStore(),
     log: { warn: ignoreWarning },
@@ -36,7 +35,7 @@ function renderBannerBuiltFor(supabaseUrl: string | undefined) {
   return render(
     <ThemePreferenceProvider store={preference}>
       <ThemeProvider>
-        <StagingBanner supabaseUrl={supabaseUrl} />
+        <StagingBanner authUrl={authUrl} />
       </ThemeProvider>
     </ThemePreferenceProvider>,
   );
@@ -45,12 +44,6 @@ function renderBannerBuiltFor(supabaseUrl: string | undefined) {
 describe('StagingBanner', () => {
   it('tells the person this is staging and wiped nightly on the staging build', () => {
     const { getByText } = renderBannerBuiltFor(STAGING_URL);
-
-    expect(getByText(BANNER_TEXT)).toBeTruthy();
-  });
-
-  it('still marks a build that signs in through the old Supabase staging project', () => {
-    const { getByText } = renderBannerBuiltFor(LEGACY_STAGING_URL);
 
     expect(getByText(BANNER_TEXT)).toBeTruthy();
   });
@@ -69,13 +62,13 @@ describe('StagingBanner', () => {
     expect(lookalike.queryByText(BANNER_TEXT)).toBeNull();
   });
 
-  it('renders nothing on a Supabase URL that is not a URL', () => {
+  it('renders nothing on an auth URL that is not a URL', () => {
     const { queryByText } = renderBannerBuiltFor('not a url');
 
     expect(queryByText(BANNER_TEXT)).toBeNull();
   });
 
-  it('renders nothing on a build that sets no Supabase URL at all', () => {
+  it('renders nothing on a build that sets no auth URL at all', () => {
     const { queryByText } = renderBannerBuiltFor(undefined);
 
     expect(queryByText(BANNER_TEXT)).toBeNull();
@@ -83,15 +76,15 @@ describe('StagingBanner', () => {
 });
 
 describe('the root layout on the staging build', () => {
-  const originalUrl = publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL);
+  const originalUrl = publicEnv(process.env.EXPO_PUBLIC_AUTH_URL);
 
   afterEach(() => {
-    if (originalUrl === undefined) delete process.env.EXPO_PUBLIC_SUPABASE_URL;
-    else process.env.EXPO_PUBLIC_SUPABASE_URL = originalUrl;
+    if (originalUrl === undefined) delete process.env.EXPO_PUBLIC_AUTH_URL;
+    else process.env.EXPO_PUBLIC_AUTH_URL = originalUrl;
   });
 
   it('shows the banner above the auth gate even while the gate shows a screen of its own', async () => {
-    process.env.EXPO_PUBLIC_SUPABASE_URL = STAGING_URL;
+    process.env.EXPO_PUBLIC_AUTH_URL = STAGING_URL;
     secureStoreDouble.seed(STORED_SESSION_KEY, JSON.stringify(EXPIRED_SESSION));
     __http.hang('POST /auth/v1/token');
     renderRouter({ _layout: RootLayout, index: () => <Text>home</Text> }, { initialUrl: '/' });

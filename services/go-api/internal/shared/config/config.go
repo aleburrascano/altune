@@ -1,6 +1,7 @@
 package config
 
 import (
+	"altune/go-api/internal/shared/retiredenv"
 	"fmt"
 	"log/slog"
 	"os"
@@ -37,9 +38,9 @@ type Config struct {
 
 	DBPoolMaxConns int `env:"DB_POOL_MAX_CONNS" envDefault:"20"`
 
-	SupabaseProjectURL string `env:"SUPABASE_PROJECT_URL"`
-	SupabaseJWTAud     string `env:"SUPABASE_JWT_AUD" envDefault:"authenticated"`
-	SupabaseJWTJWKSURL string `env:"SUPABASE_JWT_JWKS_URL"`
+	AuthURL     string `env:"AUTH_URL"`
+	AuthJWTAud  string `env:"AUTH_JWT_AUD" envDefault:"authenticated"`
+	AuthJWKSURL string `env:"AUTH_JWKS_URL"`
 
 	RedisURL string `env:"REDIS_URL"`
 
@@ -163,6 +164,9 @@ const defaultYtDLPRemoteComponents = "ejs:github"
 func Load() (*Config, error) {
 	_ = godotenv.Load(".env.development")
 
+	if err := retiredenv.Check(os.LookupEnv); err != nil {
+		return nil, fmt.Errorf("parse config: %w", err)
+	}
 	cfg := &Config{}
 	if err := env.Parse(cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
@@ -182,7 +186,7 @@ func (c *Config) normalize() {
 		c.Env = "development"
 		c.envDefaulted = true
 	}
-	c.SupabaseJWTAud = strings.TrimSpace(c.SupabaseJWTAud)
+	c.AuthJWTAud = strings.TrimSpace(c.AuthJWTAud)
 	c.AlertWebhookURL = strings.TrimSpace(c.AlertWebhookURL)
 	c.ResendAPIKey = strings.TrimSpace(c.ResendAPIKey)
 	c.AlertEmailTo = strings.TrimSpace(c.AlertEmailTo)

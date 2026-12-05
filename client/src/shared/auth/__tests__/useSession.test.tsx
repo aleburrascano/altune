@@ -1,7 +1,7 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, act } from '@testing-library/react-native';
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@testing/typedDoubles';
 import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 import { rawSession, rawUser } from '@testing/typedDoubles';
 
@@ -263,7 +263,6 @@ describe('Reducer: every AuthChangeEvent crossed with same-user vs different-use
     'TOKEN_REFRESHED',
     'USER_UPDATED',
     'PASSWORD_RECOVERY',
-    'MFA_CHALLENGE_VERIFIED',
   ];
 
   it.each(ALL_EVENTS)(
@@ -590,7 +589,7 @@ describe('Adversarial: thin and malformed session payloads at the keychain/serve
     assertLocalDataWiped(queryClient);
   });
 
-  it('an expired session is passed through unchanged — this hook does not second-guess Supabase on expiry', () => {
+  it('an expired session is passed through unchanged — this hook does not second-guess the auth API on expiry', () => {
     const auth = installAuth();
     const queryClient = new QueryClient();
     const { result } = renderSession(queryClient);
@@ -703,7 +702,7 @@ describe('token refresh', () => {
   });
 
   describe('a same-user token refresh lifts the session-expired notice', () => {
-    it('clears the flag when supabase refreshes the token for the user already signed in', () => {
+    it('clears the flag when the auth API refreshes the token for the user already signed in', () => {
       const signedIn = renderSignedIn('user-a');
       unmount = signedIn.unmount;
       markSessionExpired();

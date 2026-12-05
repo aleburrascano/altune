@@ -39,7 +39,7 @@ func TestWire_EnvExample(t *testing.T) {
 func TestWire_EnvExampleListsOnlyTagsWithoutADefault(t *testing.T) {
 	got := string(requiredEnvExample())
 
-	for _, want := range []string{"DATABASE_URL=\n", "SUPABASE_PROJECT_URL=\n"} {
+	for _, want := range []string{"DATABASE_URL=\n", "AUTH_URL=\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("example lacks %q:\n%s", want, got)
 		}
@@ -86,61 +86,61 @@ func TestLoad_MissingJWKSURL(t *testing.T) {
 	}
 }
 
-func TestLoad_SupabaseJWKSURLMalformed(t *testing.T) {
+func TestLoad_AuthJWKSURLMalformed(t *testing.T) {
 	tests := []struct {
 		name    string
 		jwksURL string
 	}{
-		{name: "no scheme", jwksURL: "example.supabase.co/jwks"},
+		{name: "no scheme", jwksURL: "example.auth.test/jwks"},
 		{name: "no host", jwksURL: "https://"},
 		{name: "bare path", jwksURL: "/auth/v1/.well-known/jwks.json"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setEnv(t, validConfigEnv(map[string]string{
-				"SUPABASE_JWT_JWKS_URL": tt.jwksURL,
+				"AUTH_JWKS_URL": tt.jwksURL,
 			}))
 
 			_, err := config.Load()
 			if err == nil {
-				t.Fatal("expected error for malformed SUPABASE_JWT_JWKS_URL")
+				t.Fatal("expected error for malformed AUTH_JWKS_URL")
 			}
-			if !searchString(err.Error(), "SUPABASE_JWT_JWKS_URL") {
-				t.Errorf("expected error to name SUPABASE_JWT_JWKS_URL, got: %v", err)
+			if !searchString(err.Error(), "AUTH_JWKS_URL") {
+				t.Errorf("expected error to name AUTH_JWKS_URL, got: %v", err)
 			}
 		})
 	}
 }
 
-func TestLoad_SupabaseProjectURLMissingOrMalformed(t *testing.T) {
+func TestLoad_AuthProjectURLMissingOrMalformed(t *testing.T) {
 	tests := []struct {
 		name       string
 		projectURL string
 	}{
 		{name: "missing", projectURL: ""},
-		{name: "no scheme", projectURL: "example.supabase.co"},
+		{name: "no scheme", projectURL: "example.auth.test"},
 		{name: "no host", projectURL: "https://"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setEnv(t, validConfigEnv(map[string]string{
-				"SUPABASE_PROJECT_URL": tt.projectURL,
+				"AUTH_URL": tt.projectURL,
 			}))
 
 			_, err := config.Load()
 			if err == nil {
-				t.Fatal("expected error for missing/malformed SUPABASE_PROJECT_URL")
+				t.Fatal("expected error for missing/malformed AUTH_URL")
 			}
-			if !searchString(err.Error(), "SUPABASE_PROJECT_URL") {
-				t.Errorf("expected error to name SUPABASE_PROJECT_URL, got: %v", err)
+			if !searchString(err.Error(), "AUTH_URL") {
+				t.Errorf("expected error to name AUTH_URL, got: %v", err)
 			}
 		})
 	}
 }
 
-func TestLoad_SupabaseJWTAudEmptyUsesDefault(t *testing.T) {
+func TestLoad_AuthJWTAudEmptyUsesDefault(t *testing.T) {
 	env := validConfigEnv(nil)
-	env["SUPABASE_JWT_AUD"] = ""
+	env["AUTH_JWT_AUD"] = ""
 
 	setEnv(t, env)
 
@@ -148,12 +148,12 @@ func TestLoad_SupabaseJWTAudEmptyUsesDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.SupabaseJWTAud != "authenticated" {
-		t.Errorf("expected empty SUPABASE_JWT_AUD to fall back to %q, got %q", "authenticated", cfg.SupabaseJWTAud)
+	if cfg.AuthJWTAud != "authenticated" {
+		t.Errorf("expected empty AUTH_JWT_AUD to fall back to %q, got %q", "authenticated", cfg.AuthJWTAud)
 	}
 }
 
-func TestLoad_SupabaseJWTAudBlank(t *testing.T) {
+func TestLoad_AuthJWTAudBlank(t *testing.T) {
 	tests := []struct {
 		name string
 		aud  string
@@ -164,31 +164,31 @@ func TestLoad_SupabaseJWTAudBlank(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setEnv(t, validConfigEnv(map[string]string{
-				"SUPABASE_JWT_AUD": tt.aud,
+				"AUTH_JWT_AUD": tt.aud,
 			}))
 
 			_, err := config.Load()
 			if err == nil {
-				t.Fatal("expected error for blank SUPABASE_JWT_AUD")
+				t.Fatal("expected error for blank AUTH_JWT_AUD")
 			}
-			if !searchString(err.Error(), "SUPABASE_JWT_AUD") {
-				t.Errorf("expected error to name SUPABASE_JWT_AUD, got: %v", err)
+			if !searchString(err.Error(), "AUTH_JWT_AUD") {
+				t.Errorf("expected error to name AUTH_JWT_AUD, got: %v", err)
 			}
 		})
 	}
 }
 
-func TestLoad_SupabaseJWTAudTrimmed(t *testing.T) {
+func TestLoad_AuthJWTAudTrimmed(t *testing.T) {
 	setEnv(t, validConfigEnv(map[string]string{
-		"SUPABASE_JWT_AUD": "  authenticated\t\n",
+		"AUTH_JWT_AUD": "  authenticated\t\n",
 	}))
 
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.SupabaseJWTAud != "authenticated" {
-		t.Errorf("expected SUPABASE_JWT_AUD trimmed to %q, got %q", "authenticated", cfg.SupabaseJWTAud)
+	if cfg.AuthJWTAud != "authenticated" {
+		t.Errorf("expected AUTH_JWT_AUD trimmed to %q, got %q", "authenticated", cfg.AuthJWTAud)
 	}
 }
 
@@ -626,8 +626,8 @@ func setEnv(t *testing.T, vars map[string]string) {
 
 	envKeys := []string{
 		"ENV", "LOG_LEVEL", "HOST", "PORT", "CORS_ORIGINS",
-		"DATABASE_URL", "SUPABASE_PROJECT_URL", "SUPABASE_JWT_AUD",
-		"SUPABASE_JWT_JWKS_URL", "REDIS_URL",
+		"DATABASE_URL", "AUTH_URL", "AUTH_JWT_AUD",
+		"AUTH_JWKS_URL", "REDIS_URL",
 		"MUSICBRAINZ_USER_AGENT", "LASTFM_API_KEY", "FANARTTV_API_KEY",
 		"GENIUS_ACCESS_TOKEN", "OCI_S3_ENDPOINT", "OCI_S3_ACCESS_KEY",
 		"OCI_S3_SECRET_KEY", "OCI_S3_BUCKET", "OCI_S3_REGION",
@@ -650,8 +650,8 @@ func setEnv(t *testing.T, vars map[string]string) {
 
 func validConfigEnv(overrides map[string]string) map[string]string {
 	env := map[string]string{
-		"SUPABASE_PROJECT_URL":  "https://example.supabase.co",
-		"SUPABASE_JWT_JWKS_URL": "https://example.supabase.co/auth/v1/.well-known/jwks.json",
+		"AUTH_URL":      "https://example.auth.test",
+		"AUTH_JWKS_URL": "https://example.auth.test/auth/v1/.well-known/jwks.json",
 	}
 	for k, v := range overrides {
 		if v == "" {
@@ -665,8 +665,8 @@ func validConfigEnv(overrides map[string]string) map[string]string {
 
 func feedbackBaseEnv() map[string]string {
 	return map[string]string{
-		"SUPABASE_PROJECT_URL":  "https://example.supabase.co",
-		"SUPABASE_JWT_JWKS_URL": "https://example.supabase.co/auth/v1/.well-known/jwks.json",
+		"AUTH_URL":      "https://example.auth.test",
+		"AUTH_JWKS_URL": "https://example.auth.test/auth/v1/.well-known/jwks.json",
 	}
 }
 
@@ -956,18 +956,18 @@ func TestLoad_SSEMaxConns(t *testing.T) {
 	}
 }
 
-func TestLoad_SupabaseURLsRejectPlaintext(t *testing.T) {
-	fields := []string{"SUPABASE_JWT_JWKS_URL", "SUPABASE_PROJECT_URL"}
+func TestLoad_AuthURLsRejectPlaintext(t *testing.T) {
+	fields := []string{"AUTH_JWKS_URL", "AUTH_URL"}
 	urls := []struct {
 		name string
 		url  string
 	}{
-		{name: "http remote host", url: "http://example.supabase.co/auth/v1/.well-known/jwks.json"},
-		{name: "http upper-case scheme", url: "HTTP://example.supabase.co/auth/v1/.well-known/jwks.json"},
-		{name: "http userinfo spoofing loopback", url: "http://127.0.0.1@example.supabase.co/jwks"},
+		{name: "http remote host", url: "http://example.auth.test/auth/v1/.well-known/jwks.json"},
+		{name: "http upper-case scheme", url: "HTTP://example.auth.test/auth/v1/.well-known/jwks.json"},
+		{name: "http userinfo spoofing loopback", url: "http://127.0.0.1@example.auth.test/jwks"},
 		{name: "http loopback-looking subdomain", url: "http://localhost.example.com/jwks"},
-		{name: "ftp", url: "ftp://example.supabase.co/jwks"},
-		{name: "ws", url: "ws://example.supabase.co/jwks"},
+		{name: "ftp", url: "ftp://example.auth.test/jwks"},
+		{name: "ws", url: "ws://example.auth.test/jwks"},
 	}
 	for _, field := range fields {
 		for _, tt := range urls {
@@ -986,7 +986,7 @@ func TestLoad_SupabaseURLsRejectPlaintext(t *testing.T) {
 	}
 }
 
-func TestLoad_SupabaseURLsAllowLoopbackHTTP(t *testing.T) {
+func TestLoad_AuthURLsAllowLoopbackHTTP(t *testing.T) {
 	for _, base := range []string{
 		"http://127.0.0.1:54321",
 		"http://localhost:54321",
@@ -995,8 +995,8 @@ func TestLoad_SupabaseURLsAllowLoopbackHTTP(t *testing.T) {
 	} {
 		t.Run(base, func(t *testing.T) {
 			setEnv(t, validConfigEnv(map[string]string{
-				"SUPABASE_PROJECT_URL":  base,
-				"SUPABASE_JWT_JWKS_URL": base + "/auth/v1/.well-known/jwks.json",
+				"AUTH_URL":      base,
+				"AUTH_JWKS_URL": base + "/auth/v1/.well-known/jwks.json",
 			}))
 
 			if _, err := config.Load(); err != nil {
@@ -1415,7 +1415,7 @@ func TestLoad_PostgresHealthIsOffUnlessAskedFor(t *testing.T) {
 		t.Fatalf("Load = %v", err)
 	}
 	if cfg.PostgresHealthEnabled {
-		t.Error("PostgresHealthEnabled defaults to true, want false so a Supabase-hosted tier never reads pg_ls_waldir")
+		t.Error("PostgresHealthEnabled defaults to true, want false so a managed-database tier never reads pg_ls_waldir")
 	}
 
 	setEnv(t, validConfigEnv(map[string]string{"POSTGRES_HEALTH_ENABLED": "true"}))
@@ -2288,5 +2288,41 @@ func TestLoad_UnreleasedSourceDefaultsToStore(t *testing.T) {
 	}
 	if cfg.UnreleasedSource != "store" {
 		t.Errorf("UnreleasedSource = %q, want store", cfg.UnreleasedSource)
+	}
+}
+
+func TestLoad_RefusesEachRetiredKeyAndNamesItsReplacement(t *testing.T) {
+	tests := []struct{ old, want string }{
+		{"SUPABASE_PROJECT_URL", "AUTH_URL"},
+		{"SUPABASE_JWT_JWKS_URL", "AUTH_JWKS_URL"},
+		{"SUPABASE_JWT_AUD", "AUTH_JWT_AUD"},
+		{"OVERSEER_SUPABASE_URL", "OVERSEER_AUTH_URL"},
+		{"OVERSEER_SUPABASE_JWKS_URL", "OVERSEER_AUTH_JWKS_URL"},
+		{"OVERSEER_SUPABASE_ANON_KEY", "remove it"},
+		{"OVERSEER_SUPABASE_JWT_SECRET", "remove it"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.old, func(t *testing.T) {
+			setEnv(t, validConfigEnv(nil))
+			t.Setenv(tt.old, "")
+
+			_, err := config.Load()
+			if err == nil {
+				t.Fatalf("Load with %s set = nil, want an error", tt.old)
+			}
+			for _, want := range []string{tt.old, tt.want} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not name %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+func TestLoad_WithNoRetiredKeysSucceeds(t *testing.T) {
+	setEnv(t, validConfigEnv(nil))
+
+	if _, err := config.Load(); err != nil {
+		t.Fatalf("Load = %v, want nil", err)
 	}
 }

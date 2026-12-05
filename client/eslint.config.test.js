@@ -227,6 +227,26 @@ describe('mobile eslint keeps view out of core', () => {
   });
 });
 
+describe('mobile eslint bans every @supabase package in every part', () => {
+  for (const file of [
+    'src/features/account/core/errors.ts',
+    'src/features/account/shell/completeAuthIntent.ts',
+    'src/features/account/ports/ports.ts',
+    'src/features/account/view/useSignUp.ts',
+    'src/shared/auth/adapters/http/authApi.ts',
+    'src/shared/auth/__tests__/authApi.test.ts',
+    'src/mobile/wiring/rootAuth.ts',
+  ]) {
+    it(`reports @supabase/supabase-js imported from ${file}`, async () => {
+      const messages = await restrictedImportMessages(
+        file,
+        "import { createClient } from '@supabase/supabase-js';\nexport const y = createClient;\n",
+      );
+      assert.ok(messages.some((message) => /no @supabase\/\* package/.test(message)));
+    });
+  }
+});
+
 describe('mobile eslint without type info (commit stage)', () => {
   const path = 'src/shared/failure/core/errors.ts';
   const [floating, untypedTs] = diffScopedRuleIds([

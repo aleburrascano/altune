@@ -6,7 +6,7 @@ Self-hosted music manager: discover music across providers, build a library you 
 
 - **Mobile:** Expo (React Native + TypeScript) — [`client/`](client/)
 - **API:** Go, hexagonal modular monolith — [`services/go-api/`](services/go-api/)
-- **Data:** Supabase Postgres (session-mode pooler) + Redis
+- **Data:** our own Postgres 17 (`altune-pg`, on the VM) + Redis; sign-in is a self-hosted GoTrue (`/auth/v1`)
 - **Prod:** single OCI VM, Caddy in front, blue-green deploys from `main`
 
 ## Getting started
@@ -28,7 +28,6 @@ cd client && npm start
 ├── client/              # Expo app; vertical slices under src/features/
 ├── apps/dashboard/      # overseer web UI (Vite and React), built into the overseer binary
 ├── services/go-api/     # Go API; hexagonal, deploy/ holds everything Docker; internal/overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
-├── services/supabase/   # Supabase auth config per tier and the script that checks it for drift
 ├── docs/                # durable docs: conventions, features, providers, diagrams, glossary (see docs/README.md)
 ├── scripts/             # repo tooling by job: check (the runner and its checks), release/{ios,ota,web}, runner (CI machine setup), ops
 ├── .gitea/workflows/    # all CI and deploys, on the self-hosted Gitea

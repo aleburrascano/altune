@@ -23,8 +23,7 @@ func toHealthDTO(status domain.CollectStatus) healthDTO {
 }
 
 type clientConfigDTO struct {
-	SupabaseURL     string `json:"supabaseUrl"`
-	SupabaseAnonKey string `json:"supabaseAnonKey"`
+	AuthURL string `json:"authUrl"`
 }
 
 func toClientConfigDTO(c ClientConfig) clientConfigDTO {

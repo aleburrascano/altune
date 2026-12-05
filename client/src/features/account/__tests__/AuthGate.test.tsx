@@ -9,7 +9,7 @@ import { asUserId } from '@shared/catalog';
 import { AuthGate } from '@features/account/view/AuthGate';
 import {
   authPortWrapper,
-  createSupabaseAuthMock,
+  createAuthApiMock,
   recovery,
 } from '@features/account/__tests__/authTestUtils';
 import { freezeDate } from '@testing/freezeDate';
@@ -17,9 +17,9 @@ import { freezeDate } from '@testing/freezeDate';
 let sessionStatus: 'loading' | 'signed-in' | 'signed-out' = 'signed-in';
 let signedInUserId = 'user-a';
 
-const { getSession, onAuthStateChange } = createSupabaseAuthMock('getSession', 'onAuthStateChange');
+const { getSession, onAuthStateChange } = createAuthApiMock('getSession', 'onAuthStateChange');
 
-function stubSupabaseAuth(): void {
+function stubAuthApi(): void {
   const session = sessionStatus === 'signed-in' ? { user: { id: signedInUserId } } : null;
   getSession.mockReturnValue(
     sessionStatus === 'loading'
@@ -74,7 +74,7 @@ function wrapper({ children }: WrapperProps) {
 }
 
 async function renderGate(url: string): Promise<ReturnType<typeof renderRouter>> {
-  stubSupabaseAuth();
+  stubAuthApi();
   const router = renderRouter(ROUTES, { initialUrl: url, wrapper });
   await act(async () => {});
   return router;

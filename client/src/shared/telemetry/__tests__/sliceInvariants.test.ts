@@ -151,15 +151,17 @@ describe('no console.log in this slice', () => {
   });
 });
 
+const AUTH_HTTP_ADAPTER_PATH = /auth\/adapters\/http/;
+
 describe('security: no auth material reaches this slice or the disk it writes to', () => {
-  it('no file in shared/telemetry imports expo-secure-store, a Supabase client, or reads an access token', () => {
+  it('no file in shared/telemetry imports expo-secure-store, the auth HTTP adapter, or reads an access token', () => {
     const offenders: string[] = [];
     for (const file of listSourceFiles(TELEMETRY_DIR)) {
       const source = fs.readFileSync(file, 'utf8');
       const importsSecureStore = /expo-secure-store/.test(source);
-      const importsSupabase = /supabase/i.test(source);
+      const importsAuthHttpAdapter = AUTH_HTTP_ADAPTER_PATH.test(source);
       const readsAccessToken = /access_token|accessToken/.test(source);
-      if (importsSecureStore || importsSupabase || readsAccessToken)
+      if (importsSecureStore || importsAuthHttpAdapter || readsAccessToken)
         offenders.push(path.basename(file));
     }
     expect(offenders).toEqual([]);

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type * as React from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@testing/typedDoubles';
 import { rawSession } from '@testing/typedDoubles';
 import type * as ReactQuery from '@tanstack/react-query';
 import type * as RenderTesting from '@testing-library/react-native/pure';

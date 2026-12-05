@@ -1,6 +1,7 @@
 package env
 
 import (
+	"altune/go-api/internal/shared/retiredenv"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -16,13 +17,9 @@ type Config struct {
 
 	OwnerUserID string
 
-	SupabaseURL string
+	AuthURL string
 
-	SupabaseAnonKey string
-
-	SupabaseJWTSecret string
-
-	SupabaseJWKSURL string
+	AuthJWKSURL string
 
 	BasePath string
 
@@ -50,18 +47,22 @@ type environment func(string) string
 
 func Load(getenv func(string) string) (*Config, error) {
 	env := environment(getenv)
+	if err := retiredenv.Check(func(key string) (string, bool) {
+		v := getenv(key)
+		return v, v != ""
+	}); err != nil {
+		return nil, fmt.Errorf("overseer env: %w", err)
+	}
 	c := &Config{
-		Env:               env.or("OVERSEER_ENV", "development"),
-		LogLevel:          env.or("OVERSEER_LOG_LEVEL", "INFO"),
-		Host:              env.or("OVERSEER_HOST", "0.0.0.0"),
-		OwnerUserID:       strings.TrimSpace(env("OVERSEER_OWNER_USER_ID")),
-		SupabaseURL:       strings.TrimSpace(env("OVERSEER_SUPABASE_URL")),
-		SupabaseAnonKey:   strings.TrimSpace(env("OVERSEER_SUPABASE_ANON_KEY")),
-		SupabaseJWTSecret: strings.TrimSpace(env("OVERSEER_SUPABASE_JWT_SECRET")),
-		SupabaseJWKSURL:   strings.TrimSpace(env("OVERSEER_SUPABASE_JWKS_URL")),
-		BasePath:          normalizeBasePath(env("OVERSEER_BASE_PATH")),
-		HistoryPath:       env.or("OVERSEER_HISTORY_PATH", "/var/lib/overseer/history.db"),
-		OCIEnabled:        enabled(env("OVERSEER_OCI_ENABLED")),
+		Env:         env.or("OVERSEER_ENV", "development"),
+		LogLevel:    env.or("OVERSEER_LOG_LEVEL", "INFO"),
+		Host:        env.or("OVERSEER_HOST", "0.0.0.0"),
+		OwnerUserID: strings.TrimSpace(env("OVERSEER_OWNER_USER_ID")),
+		AuthURL:     strings.TrimSpace(env("OVERSEER_AUTH_URL")),
+		AuthJWKSURL: strings.TrimSpace(env("OVERSEER_AUTH_JWKS_URL")),
+		BasePath:    normalizeBasePath(env("OVERSEER_BASE_PATH")),
+		HistoryPath: env.or("OVERSEER_HISTORY_PATH", "/var/lib/overseer/history.db"),
+		OCIEnabled:  enabled(env("OVERSEER_OCI_ENABLED")),
 	}
 	if err := c.applyPort(env); err != nil {
 		return nil, err
@@ -118,18 +119,15 @@ func (c *Config) validate() error {
 	if c.OwnerUserID == "" {
 		return fmt.Errorf("OVERSEER_OWNER_USER_ID must be set (the single allowlisted owner; owner-only rejects every request without it)")
 	}
-	if c.SupabaseURL == "" {
-		return fmt.Errorf("OVERSEER_SUPABASE_URL must be set (used to verify Supabase JWTs and for SPA login)")
-	}
-	if c.SupabaseAnonKey == "" {
-		return fmt.Errorf("OVERSEER_SUPABASE_ANON_KEY must be set (the public key the SPA login needs)")
+	if c.AuthURL == "" {
+		return fmt.Errorf("OVERSEER_AUTH_URL must be set (used to verify auth JWTs and for SPA login)")
 	}
 	return nil
 }
 
 func (c *Config) JWKSURL() string {
-	if c.SupabaseJWKSURL != "" {
-		return c.SupabaseJWKSURL
+	if c.AuthJWKSURL != "" {
+		return c.AuthJWKSURL
 	}
 	return c.authBaseURL() + "/.well-known/jwks.json"
 }
@@ -139,7 +137,7 @@ func (c *Config) IssuerURL() string {
 }
 
 func (c *Config) authBaseURL() string {
-	return strings.TrimRight(c.SupabaseURL, "/") + "/auth/v1"
+	return strings.TrimRight(c.AuthURL, "/") + "/auth/v1"
 }
 
 func (c *Config) IsDevelopment() bool {
@@ -153,9 +151,7 @@ func (c *Config) LogValue() slog.Value {
 		slog.Int("port", c.Port),
 		slog.String("base_path", c.BasePath),
 		slog.String("owner_user_id", c.OwnerUserID),
-		slog.String("supabase_url", c.SupabaseURL),
-		slog.Bool("has_anon_key", c.SupabaseAnonKey != ""),
-		slog.Bool("has_jwt_secret", c.SupabaseJWTSecret != ""),
+		slog.String("auth_url", c.AuthURL),
 		slog.Duration("tick_interval", c.TickInterval),
 		slog.Duration("bucket_timeout", c.BucketTimeout),
 		slog.Duration("cost_spend_interval", c.CostSpendInterval),

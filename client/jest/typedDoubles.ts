@@ -1,5 +1,11 @@
-import type { Session } from '@supabase/supabase-js';
+import type { AuthClient } from '@shared/auth';
 import { parseTrackKey, type TrackId, type TrackKey } from '@shared/catalog';
+
+type AuthApi = AuthClient['auth'];
+
+export type Session = NonNullable<Awaited<ReturnType<AuthApi['getSession']>>['data']['session']>;
+
+export type AuthChangeEvent = Parameters<Parameters<AuthApi['onAuthStateChange']>[0]>[0];
 
 function assertIs<T>(_value: unknown): asserts _value is T {}
 

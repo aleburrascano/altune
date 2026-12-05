@@ -3,7 +3,7 @@ import { rawUser } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, act } from '@testing-library/react-native';
 import fc from 'fast-check';
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@testing/typedDoubles';
 
 import { testOffline } from '@testing/fakes/offline/testOffline';
 

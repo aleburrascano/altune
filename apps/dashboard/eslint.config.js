@@ -32,6 +32,22 @@ export default tseslint.config(
     },
   },
   {
+    files: ["**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@supabase/*"],
+              message: "Auth is our own fetch client in src/authApi.ts; no @supabase/* package.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["src/components/**/*.{ts,tsx}", "src/ui/**/*.{ts,tsx}", "src/charts/**/*.{ts,tsx}", "src/panels/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": ["error", unsafeHtml, inlineStyle],

@@ -6,15 +6,15 @@ The image is `services/go-api/deploy/Dockerfile.overseer`, built from the repo r
 
 ## The read-only principal
 
-Overseer reads go-api's `/observe/*` as one Supabase user. go-api answers 403 to every other subject, and to everyone while `OVERSEER_PRINCIPAL_ID` is unset. Once per Supabase project:
+Overseer reads go-api's `/observe/*` as one GoTrue user. go-api answers 403 to every other subject, and to everyone while `OVERSEER_PRINCIPAL_ID` is unset. Once per tier's GoTrue (sign-up is locked, so create the user in the tier's `auth` schema by hand):
 
 1. Create a dedicated user. It must not be the owner.
 2. Put its UUID in go-api's `OVERSEER_PRINCIPAL_ID`.
 3. Put its email and password in `OVERSEER_GOAPI_READONLY_EMAIL` and `OVERSEER_GOAPI_READONLY_PASSWORD`.
 
-`OVERSEER_SUPABASE_URL` must be the host Supabase stamps into its tokens' `iss`; any other value rejects every login with 401.
+`OVERSEER_AUTH_URL` is the tier's base URL (`https://altune.app`, `https://staging.altune.app`); overseer expects the token `iss` to be that URL plus `/auth/v1`, and any other value rejects every login with 401. `OVERSEER_AUTH_JWKS_URL` points at the keys. There is no anon key: GoTrue ignores the `apikey` header.
 
-Rotate the password: change it in Supabase, update `OVERSEER_GOAPI_READONLY_PASSWORD`, run `bash deploy/overseer.sh`.
+Rotate the password: change it in GoTrue, update `OVERSEER_GOAPI_READONLY_PASSWORD`, run `bash deploy/overseer.sh`.
 
 ## Token log lines
 

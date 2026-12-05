@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AuthApi } from "../authApi";
 
-export function Login({ supabase }: { supabase: SupabaseClient }) {
+export function Login({ auth }: { auth: AuthApi }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -11,7 +11,7 @@ export function Login({ supabase }: { supabase: SupabaseClient }) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) setError(error.message);
   }

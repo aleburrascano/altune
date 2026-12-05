@@ -1,4 +1,4 @@
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@testing/typedDoubles';
 import { act } from '@testing-library/react-native';
 
 import { createAppAuth, type AppAuth } from '@shared/auth';

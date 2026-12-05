@@ -20,10 +20,7 @@ afterEach(() => {
 
 describe('RootLayout — the app builds its own auth client at startup', () => {
   it('builds the root auth with the app auth parts, whose requests give up at the fetch deadline', async () => {
-    const { auth } = createRootAuth({
-      url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
-      anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
-    });
+    const { auth } = createRootAuth({ url: publicEnv(process.env.EXPO_PUBLIC_AUTH_URL) });
     await auth.getSession();
     jest.useFakeTimers();
     __http.hang('POST /auth/v1/token');
@@ -67,13 +64,13 @@ function afterStartupWith<T>(env: Record<string, string>, read: () => T): T {
 }
 
 describe('RootLayout — the app reads its auth configuration from the environment at startup', () => {
-  it('starts with the configured Supabase URL and anon key', () => {
+  it('starts with the configured auth URL', () => {
     expect(() => afterStartupWith({}, () => undefined)).not.toThrow();
   });
 
-  it('fails fast naming the variable when the Supabase URL is empty', () => {
-    expect(() => afterStartupWith({ EXPO_PUBLIC_SUPABASE_URL: '' }, () => undefined)).toThrow(
-      'EXPO_PUBLIC_SUPABASE_URL',
+  it('fails fast naming the variable when the auth URL is empty', () => {
+    expect(() => afterStartupWith({ EXPO_PUBLIC_AUTH_URL: '' }, () => undefined)).toThrow(
+      'EXPO_PUBLIC_AUTH_URL',
     );
   });
 });

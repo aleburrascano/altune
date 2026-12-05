@@ -1,10 +1,10 @@
 import { useSignIn } from '@features/account/view/useSignIn';
 import {
   createAuthPortMock,
-  createSupabaseAuthMock,
+  createAuthApiMock,
   runAsyncAuthHook,
 } from '@features/account/__tests__/authTestUtils';
-const { signInWithPassword } = createSupabaseAuthMock('signInWithPassword');
+const { signInWithPassword } = createAuthApiMock('signInWithPassword');
 
 const authPort = createAuthPortMock();
 
@@ -95,7 +95,7 @@ describe('useSignIn: mapping the resolved { error } of signInWithPassword', () =
     expect(await signIn()).toEqual({ kind: 'error', reason: 'too_many_attempts' });
   });
 
-  it('reports ok when Supabase returns a session', async () => {
+  it('reports ok when the auth API returns a session', async () => {
     signInWithPassword.mockResolvedValue({ data: { user: {}, session: {} }, error: null });
 
     expect(await signIn()).toEqual({ kind: 'ok' });
@@ -103,7 +103,7 @@ describe('useSignIn: mapping the resolved { error } of signInWithPassword', () =
 });
 
 describe('useSignIn: refusing a run of failures against one account (#1640)', () => {
-  it('stops sending attempts to Supabase once the account is locked out', async () => {
+  it('stops sending attempts to the auth API once the account is locked out', async () => {
     signInWithPassword.mockResolvedValue(WRONG_PASSWORD);
     for (let i = 0; i < LOCKOUT_AFTER_FAILURES; i += 1) await signIn();
 
@@ -132,7 +132,7 @@ describe('useSignIn: refusing a run of failures against one account (#1640)', ()
   });
 });
 
-describe('useSignIn: a GoTrue code this app has not been taught', () => {
+describe('useSignIn: an auth API code this app has not been taught', () => {
   it('maps an unrecognised 400 code to unknown, not invalid_credentials', async () => {
     signInWithPassword.mockResolvedValue({
       data: { user: null, session: null },

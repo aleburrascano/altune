@@ -23,63 +23,23 @@ function listSourceFiles(dir: string): string[] {
   return files;
 }
 
-const IMPORT_STATEMENT = /import\s+(type\s+)?[^;\n]*?from\s+['"]([^'"]+)['"]/g;
-
-function valueImportsOf(source: string, moduleSpecifier: string): boolean {
-  for (const match of source.matchAll(IMPORT_STATEMENT)) {
-    const [, isTypeOnly, spec] = match;
-    if (!isTypeOnly && spec === moduleSpecifier) return true;
-  }
-  return false;
-}
-
-function createClientCallCount(source: string): number {
-  return (source.match(/\bcreateClient\(/g) ?? []).length;
-}
-
 describe('sanity: this suite is actually scanning the real slice', () => {
   it('finds source files under client/src/shared/auth, so a broken walk cannot pass by finding nothing', () => {
     expect(listSourceFiles(AUTH_DIR).length).toBeGreaterThan(0);
   });
 });
 
-describe('architecture: @supabase/supabase-js is value-imported from exactly one file', () => {
-  it('every file under src that value-imports @supabase/supabase-js is auth/adapters/supabase/authClient.ts, where the app builds the client', () => {
-    const offenders = listSourceFiles(SRC_ROOT)
-      .filter((file) => valueImportsOf(fs.readFileSync(file, 'utf8'), '@supabase/supabase-js'))
-      .map((file) => path.relative(SRC_ROOT, file));
+describe('architecture: the auth server is addressed from one file', () => {
+  it('only auth/adapters/http/authApiWire.ts and authApi.ts name the /auth/v1 path', () => {
+    const namers = listSourceFiles(SRC_ROOT)
+      .filter((file) => fs.readFileSync(file, 'utf8').includes('/auth/v1'))
+      .map((file) => path.relative(SRC_ROOT, file))
+      .sort();
 
-    expect(offenders).toEqual([
-      path.join('shared', 'auth', 'adapters', 'supabase', 'authClient.ts'),
+    expect(namers).toEqual([
+      path.join('shared', 'auth', 'adapters', 'http', 'authApi.ts'),
+      path.join('shared', 'auth', 'adapters', 'http', 'authApiWire.ts'),
     ]);
-  });
-
-  it('a type-only import of @supabase/supabase-js does not count as a value import, a bare import does', () => {
-    expect(
-      valueImportsOf(
-        "import type { Session } from '@supabase/supabase-js';",
-        '@supabase/supabase-js',
-      ),
-    ).toBe(false);
-    expect(
-      valueImportsOf(
-        "import { createClient } from '@supabase/supabase-js';",
-        '@supabase/supabase-js',
-      ),
-    ).toBe(true);
-  });
-});
-
-describe('architecture: exactly one createClient( call exists in the app', () => {
-  it('summed across every file that imports createClient from @supabase/supabase-js, there is exactly one call site, in auth/adapters/supabase/authClient.ts', () => {
-    const sites = listSourceFiles(SRC_ROOT)
-      .map((file) => ({ file, source: fs.readFileSync(file, 'utf8') }))
-      .filter(({ source }) => valueImportsOf(source, '@supabase/supabase-js'))
-      .flatMap(({ file, source }) =>
-        Array<string>(createClientCallCount(source)).fill(path.relative(SRC_ROOT, file)),
-      );
-
-    expect(sites).toEqual([path.join('shared', 'auth', 'adapters', 'supabase', 'authClient.ts')]);
   });
 });
 

@@ -8,20 +8,15 @@ function keychainStorage() {
 }
 
 function appLikeAuthClient() {
-  const { createClient } = require('@supabase/supabase-js');
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const storage = keychainStorage();
-  const client = createClient(url, process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY, {
-    auth: {
-      storage,
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-      flowType: 'pkce',
+  const { createAuthClient } = require('@shared/auth');
+  return createAuthClient(
+    { url: process.env.EXPO_PUBLIC_AUTH_URL },
+    {
+      storage: keychainStorage(),
+      fetch: (input, init) => fetch(input, init),
+      navigate: () => undefined,
     },
-  });
-  const storageKey = `sb-${new URL(url).hostname.replace(/\..*$/, '')}-auth-token`;
-  return { auth: client.auth, clearPersistedSession: () => storage.removeItem(storageKey) };
+  );
 }
 
 module.exports = { appLikeAuthClient };

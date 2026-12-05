@@ -3,7 +3,7 @@ import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
 
 const SESSION_SECONDS = 3600;
 const MS_PER_SECOND = 1000;
-const STORAGE_KEY = 'sb-fixture-auth-token';
+const STORAGE_KEY = 'altune-auth-session-fixture';
 
 function testUserSession(): string {
   return JSON.stringify({

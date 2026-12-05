@@ -22,8 +22,7 @@ type Registry interface {
 }
 
 type ClientConfig struct {
-	SupabaseURL     string
-	SupabaseAnonKey string
+	AuthURL string
 }
 
 type Deps struct {

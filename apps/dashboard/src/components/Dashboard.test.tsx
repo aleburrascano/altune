@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AuthApi } from "../authApi";
 import { Dashboard } from "./Dashboard";
 import { fetchBuckets, openStream, ForbiddenError, type StreamHandlers } from "../api";
 import { STALL_AFTER_MS } from "../hooks/useConnection";
@@ -37,7 +37,7 @@ const buckets = [
 function renderDashboard(onSignOut = vi.fn(), initial = "/") {
   render(
     <MemoryRouter initialEntries={[initial]}>
-      <Dashboard supabase={{} as SupabaseClient} onSignOut={onSignOut} ownerEmail="owner@example.com" />
+      <Dashboard auth={{} as AuthApi} onSignOut={onSignOut} ownerEmail="owner@example.com" />
     </MemoryRouter>,
   );
   return { onSignOut };
@@ -274,7 +274,7 @@ describe("live connection", () => {
   async function renderDashboard() {
     render(
       <MemoryRouter>
-        <Dashboard supabase={{} as SupabaseClient} onSignOut={vi.fn()} ownerEmail="owner@example.com" />
+        <Dashboard auth={{} as AuthApi} onSignOut={vi.fn()} ownerEmail="owner@example.com" />
       </MemoryRouter>,
     );
     await act(() => vi.advanceTimersByTimeAsync(0));

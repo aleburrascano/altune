@@ -5,13 +5,13 @@ import {
   authPortWrapper,
   createAuthBrowserMock,
   createAuthPortMock,
-  createSupabaseAuthMock,
+  createAuthApiMock,
 } from '@features/account/__tests__/authTestUtils';
 
 const AUTH_ACTION_TIMEOUT_MS = 20_000;
 
 const authPort = createAuthPortMock();
-const { signInWithOAuth } = createSupabaseAuthMock('signInWithOAuth');
+const { signInWithOAuth } = createAuthApiMock('signInWithOAuth');
 
 beforeEach(() => {
   authPort.reportSignInFailure.mockClear();

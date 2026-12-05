@@ -1,7 +1,7 @@
 import type {
+  AuthApiErrorLike,
   SignInFailureReason,
   SignUpFailureReason,
-  SupabaseAuthErrorLike,
   TransientAuthReason,
   UpdatePasswordFailureReason,
 } from '@features/account/core/errors';
@@ -9,10 +9,10 @@ import type { AuthIntentResult } from '@features/account/core/authIntent';
 import type { AuthLinkIntent } from '@features/account/core/parseAuthLink';
 
 export interface AuthReasons {
-  transientReason(error: SupabaseAuthErrorLike): TransientAuthReason;
-  signInReason(error: SupabaseAuthErrorLike): SignInFailureReason;
-  signUpReason(error: SupabaseAuthErrorLike): SignUpFailureReason;
-  updatePasswordReason(error: SupabaseAuthErrorLike): UpdatePasswordFailureReason;
+  transientReason(error: AuthApiErrorLike): TransientAuthReason;
+  signInReason(error: AuthApiErrorLike): SignInFailureReason;
+  signUpReason(error: AuthApiErrorLike): SignUpFailureReason;
+  updatePasswordReason(error: AuthApiErrorLike): UpdatePasswordFailureReason;
 }
 
 export interface AuthPort extends AuthReasons {

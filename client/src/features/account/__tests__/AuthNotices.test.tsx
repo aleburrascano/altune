@@ -10,22 +10,22 @@ import {
   InvalidRecoveryLinkNotice,
   SessionExpiredNotice,
 } from '@features/account/view/AuthNotices';
-import { authPortWrapper, createSupabaseAuthMock } from '@features/account/__tests__/authTestUtils';
+import { authPortWrapper, createAuthApiMock } from '@features/account/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
-const { getSession, onAuthStateChange, signOut } = createSupabaseAuthMock(
+const { getSession, onAuthStateChange, signOut } = createAuthApiMock(
   'getSession',
   'onAuthStateChange',
   'signOut',
 );
-const supabaseSignOut = signOut;
+const authSignOut = signOut;
 
 const ERROR_COPY = "Couldn't reach the server. You've been signed out on this device.";
 
 beforeEach(() => {
   getSession.mockReturnValue(new Promise<never>(() => {}));
   onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: jest.fn() } } });
-  supabaseSignOut.mockResolvedValue({ error: null });
+  authSignOut.mockResolvedValue({ error: null });
 });
 
 interface SignOutReply {
@@ -34,7 +34,7 @@ interface SignOutReply {
 
 function holdSignOut(): () => void {
   let release: ((reply: SignOutReply) => void) | null = null;
-  supabaseSignOut.mockReturnValue(new Promise<SignOutReply>((resolve) => (release = resolve)));
+  authSignOut.mockReturnValue(new Promise<SignOutReply>((resolve) => (release = resolve)));
   return () => release?.({ error: null });
 }
 
@@ -119,7 +119,7 @@ describe('the auth notice screens share one full-screen centered layout', () => 
 describe('SessionExpiredNotice', () => {
   it('shows the error copy under the button when sign-out failed', async () => {
     recordLogs();
-    supabaseSignOut.mockResolvedValue({ error: { name: 'AuthApiError', status: 500 } });
+    authSignOut.mockResolvedValue({ error: { name: 'AuthApiError', status: 500 } });
     renderSessionExpired();
 
     fireEvent.press(screen.getByTestId('session-expired-signin'));
@@ -141,7 +141,7 @@ describe('SessionExpiredNotice', () => {
     expect(await screen.findByText('Signing out…')).toBeTruthy();
     fireEvent.press(screen.getByTestId('session-expired-signin'));
 
-    expect(supabaseSignOut).toHaveBeenCalledTimes(1);
+    expect(authSignOut).toHaveBeenCalledTimes(1);
     finishSignOut();
     expect(await screen.findByText('Sign in again')).toBeTruthy();
   });
@@ -152,7 +152,7 @@ describe('SessionExpiredNotice', () => {
     fireEvent.press(screen.getByTestId('session-expired-signin'));
 
     await waitFor(() => expect(queryClient.getQueryData(['library'])).toBeUndefined());
-    expect(supabaseSignOut).toHaveBeenCalledTimes(1);
+    expect(authSignOut).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(ERROR_COPY)).toBeNull();
   });
 });

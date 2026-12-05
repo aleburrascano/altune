@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { Text } from 'react-native';
 
 import { SetNewPasswordScreen } from '@features/account/view/SetNewPasswordScreen';
-import { authPortWrapper, createSupabaseAuthMock } from '@features/account/__tests__/authTestUtils';
+import { authPortWrapper, createAuthApiMock } from '@features/account/__tests__/authTestUtils';
 import { flushPromises } from '@testing/flushPromises';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
@@ -15,7 +15,7 @@ const ROUTES = {
   library: () => <Text>library-screen</Text>,
 };
 
-const { updateUser, signOut } = createSupabaseAuthMock('updateUser', 'signOut');
+const { updateUser, signOut } = createAuthApiMock('updateUser', 'signOut');
 
 function ScreenBesideRoutes(): ReactElement {
   return (

@@ -141,7 +141,7 @@ describe('the trace a link that died in the background leaves (#1647)', () => {
       '[auth] deep link exchange failed',
       {
         intent: 'recovery',
-        cause: 'gotrue_rejected',
+        cause: 'auth_api_rejected',
         error: {
           name: 'AuthApiError',
           code: 'otp_expired',

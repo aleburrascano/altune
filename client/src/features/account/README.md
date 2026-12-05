@@ -2,7 +2,7 @@
 
 ## Must not
 
-- Classify a Supabase error outside `adapters/supabase`: its error codes and statuses would spread into the views, and a new provider code would then change many files instead of one.
+- Classify an auth API error outside `adapters/http`: its error codes and statuses would spread into the views, and a new provider code would then change many files instead of one.
 - Spend one email or OAuth credential twice: a link works once, so a second exchange shows a false failure for a person who is already signed in. `createAuthIntents` and the consumed-credential store own this.
 - Keep the attempt lockout, the recovery unlock or the sign-in health as module-level state: sign-out must clear them, so the next account never inherits the previous one's lockout or unlock window.
 - Say the credentials are wrong for any other failure than `invalid_credentials`: a network or rate-limit failure worded as a wrong password sends the person to reset a password that is fine.

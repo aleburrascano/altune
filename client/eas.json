@@ -17,8 +17,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://altune.duckdns.org",
-        "EXPO_PUBLIC_SUPABASE_URL": "https://altune.app",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "gotrue-ignores-the-apikey"
+        "EXPO_PUBLIC_AUTH_URL": "https://altune.app"
       }
     },
     "production": {
@@ -27,8 +26,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://altune.duckdns.org",
-        "EXPO_PUBLIC_SUPABASE_URL": "https://altune.app",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "gotrue-ignores-the-apikey"
+        "EXPO_PUBLIC_AUTH_URL": "https://altune.app"
       }
     }
   },

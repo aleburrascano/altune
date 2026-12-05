@@ -35,8 +35,7 @@ jobs:
         id: staging_build
         env:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
-          EXPO_PUBLIC_SUPABASE_URL: https://staging.altune.app
-          EXPO_PUBLIC_SUPABASE_ANON_KEY: gotrue-ignores-the-apikey
+          EXPO_PUBLIC_AUTH_URL: https://staging.altune.app
         run: bash "$WT/scripts/release/web/web-build.sh"
 
       - name: release staging
@@ -53,8 +52,7 @@ jobs:
         id: prod_build
         env:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
-          EXPO_PUBLIC_SUPABASE_URL: https://altune.app
-          EXPO_PUBLIC_SUPABASE_ANON_KEY: gotrue-ignores-the-apikey
+          EXPO_PUBLIC_AUTH_URL: https://altune.app
         run: bash "$WT/scripts/release/web/web-build.sh"
 
       - name: record the live prod release

@@ -2,7 +2,7 @@ package contracttest_test
 
 import (
 	"altune/go-api/internal/overseer/internal/adapters/handler"
-	"altune/go-api/internal/overseer/internal/adapters/supabase"
+	"altune/go-api/internal/overseer/internal/adapters/tokenverify"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
@@ -30,11 +30,11 @@ var contractTime = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 
 type contractVerifier struct{}
 
-func (contractVerifier) Verify(_ context.Context, token string) (supabase.Claims, error) {
+func (contractVerifier) Verify(_ context.Context, token string) (tokenverify.Claims, error) {
 	if token != contractToken {
-		return supabase.Claims{}, errors.New("invalid token")
+		return tokenverify.Claims{}, errors.New("invalid token")
 	}
-	return supabase.Claims{Subject: contractOwnerID}, nil
+	return tokenverify.Claims{Subject: contractOwnerID}, nil
 }
 
 type contractBucket struct{ domain.Inert }

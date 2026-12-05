@@ -212,9 +212,9 @@ func newJWKSFixture(t *testing.T) jwksFixture {
 		MusicDir:                       t.TempDir(),
 		AcquisitionDownloadConcurrency: 1,
 		AcquisitionUpgradeConcurrency:  1,
-		SupabaseJWTJWKSURL:             srv.URL,
-		SupabaseProjectURL:             "https://p.supabase.co",
-		SupabaseJWTAud:                 "authenticated",
+		AuthJWKSURL:                    srv.URL,
+		AuthURL:                        "https://p.auth.test",
+		AuthJWTAud:                     "authenticated",
 		OverseerPrincipalID:            operator.String(),
 		BackgroundMaxInFlight:          64,
 
@@ -240,7 +240,7 @@ func signedTokenWithKeyID(t *testing.T, key *rsa.PrivateKey, keyID string, userI
 	t.Helper()
 	tok := jwt.New()
 	_ = tok.Set("sub", userID.String())
-	_ = tok.Set("iss", "https://p.supabase.co/auth/v1")
+	_ = tok.Set("iss", "https://p.auth.test/auth/v1")
 	_ = tok.Set("aud", "authenticated")
 	_ = tok.Set("iat", clock.Now().Add(-time.Minute))
 	_ = tok.Set("exp", clock.Now().Add(30*time.Minute))
@@ -303,7 +303,7 @@ func liveAuthMetrics(t *testing.T, h http.Handler, token string) authtest.Metric
 
 func TestAuth_APlaintextJWKSURLFailsAssembly(t *testing.T) {
 	cfg := jwksConfig(t)
-	cfg.SupabaseJWTJWKSURL = "http://jwks.example.com/keys"
+	cfg.AuthJWKSURL = "http://jwks.example.com/keys"
 
 	_, err := wiring.Assemble(t.Context(), cfg, wiring.Handles{Pool: unreachablePool(t), Transport: refuseEgress{}, Tracker: testTracker(t)})
 

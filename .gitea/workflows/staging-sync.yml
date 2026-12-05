@@ -27,11 +27,6 @@ jobs:
         run: |
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
             "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/staging-sync.sh"
-      - name: supabase auth drift
-        if: always()
-        run: |
-          cd "${WT:?checkout did not run}"
-          bash services/supabase/supabase-auth.sh diff prod && bash services/supabase/supabase-auth.sh diff staging
       - name: clean up
         if: always()
         run: |

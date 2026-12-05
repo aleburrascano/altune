@@ -1,7 +1,6 @@
 
 export interface ClientConfig {
-  supabaseUrl: string;
-  supabaseAnonKey: string;
+  authUrl: string;
 }
 
 export const base = import.meta.env.BASE_URL;
