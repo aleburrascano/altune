@@ -147,7 +147,7 @@ describe('discover query failures emit a search_failed telemetry event tagged wi
     historyFailure = new ApiError(BAD_GATEWAY, 'bad gateway');
     await queryClient.refetchQueries({ queryKey: discoveryKeys.history });
 
-    await waitFor(() => expect(failureEvents()).toHaveLength(2));
+    await waitFor(() => expect(failureEvents()).toHaveLength(TWO_CALLS));
     expect(failureEvents()[1]?.payload).toEqual({
       source: 'history',
       status: BAD_GATEWAY,
@@ -166,12 +166,16 @@ describe('useClearSearchHistory empties the cache at once and rolls it back on f
     });
     queryClient.setQueryData(discoveryKeys.history, { items: [{ query: 'old' }] });
     const historyInvalidations = countHistoryInvalidations(queryClient);
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={queryClient}>
-        <TestDiscovery>{children}</TestDiscovery>
-      </QueryClientProvider>
-    );
-    const { result } = renderHook(() => useDiscoverClearSearchHistory(), { wrapper });
+    function defaultPortWrapper({ children }: WrapperProps) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <TestDiscovery>{children}</TestDiscovery>
+        </QueryClientProvider>
+      );
+    }
+    const { result } = renderHook(() => useDiscoverClearSearchHistory(), {
+      wrapper: defaultPortWrapper,
+    });
     return { queryClient, historyInvalidations, result, clear: result.current.clear };
   }
 

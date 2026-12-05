@@ -8,6 +8,24 @@ import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@testing/setWindowWidth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
+const ALBUM_CARD_TEST_ID = /^detail-album-\d+$/;
+const DISCOGRAPHY_CHIP_TEST_ID = /^detail-discography-(album|single|ep)$/;
+const RELEASE_CAP = 10;
+const OVER_CAP_RELEASES = 12;
+const SINGLES_TOTAL = 13;
+const ALBUMS_TOTAL = 15;
+const FEW_RELEASES = 2;
+const THREE_RELEASES = 3;
+const GRID_RELEASES = 8;
+const PRESSABLE_RELEASES = 6;
+const RAIL_CARD_WIDTH = 128;
+const NARROW_GRID_WIDTH = 640;
+const WIDE_GRID_WIDTH = 1200;
+const TINY_GRID_WIDTH = 120;
+const MEASURED_GRID_WIDTH = 800;
+const MIN_COLUMNS = 4;
+const TOO_MANY_COLUMNS = 7;
+
 beforeEach(() => {
   recordLogs();
 });
@@ -63,9 +81,9 @@ describe('DiscographySections(): "See all" on a discography longer than the rail
 
     fireEvent.press(screen.getByTestId('detail-see-all-album'));
 
-    const cards = screen.queryAllByTestId(/^detail-album-\d+$/);
+    const cards = screen.queryAllByTestId(ALBUM_CARD_TEST_ID);
     expect(cards.length).toBeGreaterThan(0);
-    expect(cards.length).toBeLessThanOrEqual(10);
+    expect(cards.length).toBeLessThanOrEqual(RELEASE_CAP);
   });
 });
 
@@ -107,7 +125,7 @@ describe('DiscographySections(): which record-type chips show', () => {
       />,
     );
 
-    expect(screen.queryAllByTestId(/^detail-discography-(album|single|ep)$/)).toHaveLength(0);
+    expect(screen.queryAllByTestId(DISCOGRAPHY_CHIP_TEST_ID)).toHaveLength(0);
     expect(screen.getByTestId('detail-single-0').props.accessibilityLabel).toBe(
       'Singles: S1, 1 tracks',
     );
@@ -126,7 +144,7 @@ describe('DiscographySections(): which record-type chips show', () => {
       />,
     );
 
-    const chips = screen.getAllByTestId(/^detail-discography-(album|single|ep)$/);
+    const chips = screen.getAllByTestId(DISCOGRAPHY_CHIP_TEST_ID);
     expect(chips.map((chip) => propOf(chip, 'testID'))).toEqual([
       'detail-discography-album',
       'detail-discography-single',
@@ -220,18 +238,26 @@ describe('DiscographySections(): pressing a release', () => {
 describe('DiscographySections(): the 10-release cap and "See all"', () => {
   it('offers "See all" at 11 releases of a type but not at exactly 10', () => {
     const { rerender } = render(
-      <DiscographySections albums={releases(10, 'album', 'A')} onAlbumPress={jest.fn()} />,
+      <DiscographySections albums={releases(RELEASE_CAP, 'album', 'A')} onAlbumPress={jest.fn()} />,
     );
     expect(screen.queryByTestId('detail-see-all-album')).toBeNull();
 
-    rerender(<DiscographySections albums={releases(11, 'album', 'A')} onAlbumPress={jest.fn()} />);
+    rerender(
+      <DiscographySections
+        albums={releases(RELEASE_CAP + 1, 'album', 'A')}
+        onAlbumPress={jest.fn()}
+      />,
+    );
     expect(screen.getByTestId('detail-see-all-album')).toBeTruthy();
   });
 
   it('collapses back to the cap after switching to another chip and returning', () => {
     render(
       <DiscographySections
-        albums={[...releases(12, 'album', 'A'), ...releases(12, 'single', 'S')]}
+        albums={[
+          ...releases(OVER_CAP_RELEASES, 'album', 'A'),
+          ...releases(OVER_CAP_RELEASES, 'single', 'S'),
+        ]}
         onAlbumPress={jest.fn()}
       />,
     );
@@ -249,7 +275,7 @@ describe('DiscographySections(): the 10-release cap and "See all"', () => {
   it('collapses back to the cap when the already-selected chip is pressed again', () => {
     render(
       <DiscographySections
-        albums={[...releases(12, 'album', 'A'), release('S', 'single')]}
+        albums={[...releases(OVER_CAP_RELEASES, 'album', 'A'), release('S', 'single')]}
         onAlbumPress={jest.fn()}
       />,
     );
@@ -263,7 +289,12 @@ describe('DiscographySections(): the 10-release cap and "See all"', () => {
 
 describe('DiscographySections(): "See all" announces the true total, not the capped window', () => {
   it('says the full count of releases behind the cap, not the 10 shown', () => {
-    render(<DiscographySections albums={releases(15, 'album', 'A')} onAlbumPress={jest.fn()} />);
+    render(
+      <DiscographySections
+        albums={releases(ALBUMS_TOTAL, 'album', 'A')}
+        onAlbumPress={jest.fn()}
+      />,
+    );
 
     const label = propOf(screen.getByTestId('detail-see-all-album'), 'accessibilityLabel');
     expect(label).toBe('See all 15 albums');
@@ -291,11 +322,16 @@ describe('DiscographySections(): on native at 1440px nothing changes', () => {
   it('keeps the Android rail with 128px cards at a 1440px window', () => {
     setPlatformOS('android');
     setWindowWidth(WINDOW_WIDTH.desktop);
-    render(<DiscographySections albums={releases(2, 'album', 'A')} onAlbumPress={jest.fn()} />);
+    render(
+      <DiscographySections
+        albums={releases(FEW_RELEASES, 'album', 'A')}
+        onAlbumPress={jest.fn()}
+      />,
+    );
 
     expect(screen.getByTestId('detail-discography-rail')).toBeTruthy();
     expect(screen.queryByTestId('detail-discography-grid')).toBeNull();
-    expect(renderedWidth('detail-album-0')).toBe(128);
+    expect(renderedWidth('detail-album-0')).toBe(RAIL_CARD_WIDTH);
   });
 });
 
@@ -311,32 +347,42 @@ describe('DiscographySections(): the grid on the web at 1440px', () => {
   });
 
   it('shows every card at a positive width before the grid has been measured', () => {
-    render(<DiscographySections albums={releases(3, 'album', 'A')} onAlbumPress={jest.fn()} />);
+    render(
+      <DiscographySections
+        albums={releases(THREE_RELEASES, 'album', 'A')}
+        onAlbumPress={jest.fn()}
+      />,
+    );
 
-    expect(screen.getAllByTestId(/^detail-album-\d+$/)).toHaveLength(3);
+    expect(screen.getAllByTestId(ALBUM_CARD_TEST_ID)).toHaveLength(THREE_RELEASES);
     expect(renderedWidth('detail-album-0')).toEqual(expect.any(Number));
     expect(renderedWidth('detail-album-0')).toBeGreaterThan(0);
   });
 
   it('sizes cards so 4 to 6 fit the measured width, and resizes them when it changes', () => {
-    render(<DiscographySections albums={releases(8, 'album', 'A')} onAlbumPress={jest.fn()} />);
+    render(
+      <DiscographySections
+        albums={releases(GRID_RELEASES, 'album', 'A')}
+        onAlbumPress={jest.fn()}
+      />,
+    );
 
-    measureDiscographyGrid(640);
+    measureDiscographyGrid(NARROW_GRID_WIDTH);
     const at640 = renderedWidth('detail-album-0');
-    expect(at640 * 4).toBeLessThanOrEqual(640);
-    expect(at640 * 7).toBeGreaterThan(640);
+    expect(at640 * MIN_COLUMNS).toBeLessThanOrEqual(NARROW_GRID_WIDTH);
+    expect(at640 * TOO_MANY_COLUMNS).toBeGreaterThan(NARROW_GRID_WIDTH);
 
-    measureDiscographyGrid(1200);
+    measureDiscographyGrid(WIDE_GRID_WIDTH);
     const at1200 = renderedWidth('detail-album-0');
-    expect(at1200 * 4).toBeLessThanOrEqual(1200);
-    expect(at1200 * 7).toBeGreaterThan(1200);
+    expect(at1200 * MIN_COLUMNS).toBeLessThanOrEqual(WIDE_GRID_WIDTH);
+    expect(at1200 * TOO_MANY_COLUMNS).toBeGreaterThan(WIDE_GRID_WIDTH);
     expect(at1200).toBeGreaterThan(at640);
   });
 
   it('keeps the card width when only the window changes and the measured width does not', () => {
-    const albums = releases(8, 'album', 'A');
+    const albums = releases(GRID_RELEASES, 'album', 'A');
     const { rerender } = render(<DiscographySections albums={albums} onAlbumPress={jest.fn()} />);
-    measureDiscographyGrid(800);
+    measureDiscographyGrid(MEASURED_GRID_WIDTH);
     const before = renderedWidth('detail-album-0');
 
     setWindowWidth(WINDOW_WIDTH.fullHd);
@@ -346,20 +392,30 @@ describe('DiscographySections(): the grid on the web at 1440px', () => {
   });
 
   it('never gives a card a negative width when the grid measures zero or very narrow', () => {
-    render(<DiscographySections albums={releases(8, 'album', 'A')} onAlbumPress={jest.fn()} />);
+    render(
+      <DiscographySections
+        albums={releases(GRID_RELEASES, 'album', 'A')}
+        onAlbumPress={jest.fn()}
+      />,
+    );
 
     measureDiscographyGrid(0);
     expect(renderedWidth('detail-album-0')).toBeGreaterThanOrEqual(0);
 
-    measureDiscographyGrid(120);
+    measureDiscographyGrid(TINY_GRID_WIDTH);
     const narrow = renderedWidth('detail-album-0');
     expect(narrow).toBeGreaterThanOrEqual(0);
-    expect(narrow * 4).toBeLessThanOrEqual(120);
+    expect(narrow * MIN_COLUMNS).toBeLessThanOrEqual(TINY_GRID_WIDTH);
   });
 
   it('caps the grid at 10 with "See all 15 albums", then shows all 15 when pressed', () => {
-    render(<DiscographySections albums={releases(15, 'album', 'A')} onAlbumPress={jest.fn()} />);
-    measureDiscographyGrid(800);
+    render(
+      <DiscographySections
+        albums={releases(ALBUMS_TOTAL, 'album', 'A')}
+        onAlbumPress={jest.fn()}
+      />,
+    );
+    measureDiscographyGrid(MEASURED_GRID_WIDTH);
 
     expect(screen.getByTestId('detail-see-all-album').props.accessibilityLabel).toBe(
       'See all 15 albums',
@@ -374,8 +430,10 @@ describe('DiscographySections(): the grid on the web at 1440px', () => {
   });
 
   it('offers no "See all" in the grid at exactly 10 releases', () => {
-    render(<DiscographySections albums={releases(10, 'album', 'A')} onAlbumPress={jest.fn()} />);
-    measureDiscographyGrid(800);
+    render(
+      <DiscographySections albums={releases(RELEASE_CAP, 'album', 'A')} onAlbumPress={jest.fn()} />,
+    );
+    measureDiscographyGrid(MEASURED_GRID_WIDTH);
 
     expect(screen.queryByTestId('detail-see-all-album')).toBeNull();
     expect(screen.getByTestId('detail-album-9')).toBeTruthy();
@@ -384,11 +442,14 @@ describe('DiscographySections(): the grid on the web at 1440px', () => {
   it('announces the singles total on "See all" after switching chips in the grid', () => {
     render(
       <DiscographySections
-        albums={[...releases(12, 'album', 'A'), ...releases(13, 'single', 'S')]}
+        albums={[
+          ...releases(OVER_CAP_RELEASES, 'album', 'A'),
+          ...releases(SINGLES_TOTAL, 'single', 'S'),
+        ]}
         onAlbumPress={jest.fn()}
       />,
     );
-    measureDiscographyGrid(800);
+    measureDiscographyGrid(MEASURED_GRID_WIDTH);
 
     fireEvent.press(screen.getByTestId('detail-discography-single'));
 
@@ -401,7 +462,7 @@ describe('DiscographySections(): the grid on the web at 1440px', () => {
     const albums = [release('A1', 'album'), release('A2', 'album'), release('E1', 'ep')];
     const onAlbumPress = jest.fn();
     render(<DiscographySections albums={albums} onAlbumPress={onAlbumPress} />);
-    measureDiscographyGrid(800);
+    measureDiscographyGrid(MEASURED_GRID_WIDTH);
 
     fireEvent.press(screen.getByTestId('detail-discography-ep'));
 
@@ -416,10 +477,10 @@ describe('DiscographySections(): the grid on the web at 1440px', () => {
   });
 
   it('opens the pressed grid card, once', () => {
-    const albums = releases(6, 'album', 'A');
+    const albums = releases(PRESSABLE_RELEASES, 'album', 'A');
     const onAlbumPress = jest.fn();
     render(<DiscographySections albums={albums} onAlbumPress={onAlbumPress} />);
-    measureDiscographyGrid(800);
+    measureDiscographyGrid(MEASURED_GRID_WIDTH);
 
     fireEvent.press(screen.getByTestId('detail-album-5'));
 
@@ -429,7 +490,7 @@ describe('DiscographySections(): the grid on the web at 1440px', () => {
 
   it('exposes each grid card to assistive tech as a named button', () => {
     render(<DiscographySections albums={[release('A1', 'album')]} onAlbumPress={jest.fn()} />);
-    measureDiscographyGrid(800);
+    measureDiscographyGrid(MEASURED_GRID_WIDTH);
 
     expect(screen.getByRole('button', { name: 'Albums: A1, 1 tracks' })).toBe(
       screen.getByTestId('detail-album-0'),

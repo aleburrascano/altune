@@ -33,6 +33,13 @@ const { __http } = require('@testing/doubles/fetch.js');
 let navigator: RecordingNavigator;
 
 const SEARCH = 'GET /v1/discovery/search';
+const SEARCH_CALLS_AFTER_RETRY = 2;
+const FIRST_ALBUM_YEAR = 1998;
+const MIN_TAP_TARGET = 48;
+const FEW_TRACKS = 2;
+const SOME_TRACKS = 3;
+const IN_LIBRARY_LABEL = /^in library$/i;
+const RELEASES_LABEL = /^releases$/i;
 
 function libraryArtist(): DiscoveryResult {
   return discoveryResultFactory.build({
@@ -57,7 +64,7 @@ function renderBody(ports?: RecordingFeaturePorts) {
   return render(
     <ArtistDetailBody
       chrome={{ title: 'Boards of Canada', artworkUrl: null, onBack: jest.fn() }}
-      result={libraryArtist()}
+      picked={libraryArtist()}
       detailRoute="/library/detail"
     />,
     { wrapper: bodyWrapper(ports) },
@@ -108,7 +115,7 @@ describe('ArtistDetailBody: explore-discography Retry after a failed search step
 
     fireEvent.press(retry);
 
-    await waitFor(() => expect(__http.countFor(SEARCH)).toBe(2));
+    await waitFor(() => expect(__http.countFor(SEARCH)).toBe(SEARCH_CALLS_AFTER_RETRY));
   });
 });
 
@@ -152,7 +159,7 @@ function renderLibraryArtistBody() {
   return render(
     <ArtistDetailBody
       chrome={{ title: 'Boards of Canada', artworkUrl: null, onBack: jest.fn() }}
-      result={libraryArtist()}
+      picked={libraryArtist()}
       detailRoute="/library/detail"
     />,
     { wrapper: bodyWrapper() },
@@ -246,7 +253,7 @@ function libraryAlbumGroup(index: number) {
     album: `Album ${index}`,
     artist: 'Boards of Canada',
     artwork_url: null,
-    year: 1998 + index,
+    year: FIRST_ALBUM_YEAR + index,
     track_count: 10,
     most_recent_added_at: '2024-01-01T00:00:00Z',
   };
@@ -269,7 +276,7 @@ describe('ArtistDetailBody probe: section order when a section is empty or missi
   });
 
   it('shows every top track before explore discography', async () => {
-    replyLibraryTracks(2);
+    replyLibraryTracks(FEW_TRACKS);
     const { toJSON } = renderLibraryArtistBody();
 
     await screen.findByTestId('detail-top-track-0');
@@ -289,7 +296,7 @@ describe('ArtistDetailBody probe: the top-tracks cap of 5', () => {
   });
 
   it('shows all 4 tracks of an artist below the cap with no Show all', async () => {
-    replyLibraryTracks(4);
+    replyLibraryTracks(TRACK_CAP - 1);
     renderLibraryArtistBody();
 
     await screen.findByTestId('detail-top-track-3');
@@ -298,7 +305,7 @@ describe('ArtistDetailBody probe: the top-tracks cap of 5', () => {
   });
 
   it('shows exactly 5 tracks of an artist at the cap with no Show all', async () => {
-    replyLibraryTracks(5);
+    replyLibraryTracks(TRACK_CAP);
     renderLibraryArtistBody();
 
     await screen.findByTestId('detail-top-track-4');
@@ -307,7 +314,7 @@ describe('ArtistDetailBody probe: the top-tracks cap of 5', () => {
   });
 
   it('hides the 6th track of an artist one above the cap until Show all is pressed', async () => {
-    replyLibraryTracks(6);
+    replyLibraryTracks(TRACK_CAP + 1);
     renderLibraryArtistBody();
 
     await screen.findByTestId('detail-top-track-4');
@@ -351,7 +358,7 @@ describe('ArtistDetailBody probe: explore discography collapses back', () => {
 
     const toggle = await screen.findByTestId('detail-explore-discography');
     expect(toggle.props.accessibilityRole).toBe('button');
-    expect(flatStyle(toggle).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flatStyle(toggle).minHeight).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
   });
 });
 
@@ -362,13 +369,13 @@ describe('ArtistDetailBody probe: the facts row with each fact alone', () => {
 
   it('shows only In library for an artist with library tracks and nothing else', async () => {
     __http.replyAll({ status: 200, json: { items: [], total: 0 } });
-    replyLibraryTracks(3);
+    replyLibraryTracks(SOME_TRACKS);
     renderLibraryArtistBody();
 
     const facts = await screen.findByTestId('detail-artist-facts');
-    expect(within(facts).getByText(/^in library$/i)).toBeTruthy();
+    expect(within(facts).getByText(IN_LIBRARY_LABEL)).toBeTruthy();
     expect(within(facts).getByText('3')).toBeTruthy();
-    expect(within(facts).queryByText(/^releases$/i)).toBeNull();
+    expect(within(facts).queryByText(RELEASES_LABEL)).toBeNull();
   });
 
   it('shows only Releases for an artist with library albums but no tracks', async () => {
@@ -381,9 +388,9 @@ describe('ArtistDetailBody probe: the facts row with each fact alone', () => {
     renderLibraryArtistBody();
 
     const facts = await screen.findByTestId('detail-artist-facts');
-    expect(within(facts).getByText(/^releases$/i)).toBeTruthy();
+    expect(within(facts).getByText(RELEASES_LABEL)).toBeTruthy();
     expect(within(facts).getByText('2')).toBeTruthy();
-    expect(within(facts).queryByText(/^in library$/i)).toBeNull();
+    expect(within(facts).queryByText(IN_LIBRARY_LABEL)).toBeNull();
   });
 });
 
@@ -391,7 +398,7 @@ describe('ArtistDetailBody probe: the wide web layout still composes the artist 
   beforeEach(() => {
     __http.reset();
     __http.replyAll({ status: 200, json: { items: [], total: 0 } });
-    replyLibraryTracks(2);
+    replyLibraryTracks(FEW_TRACKS);
   });
 
   afterEach(() => {
@@ -408,7 +415,7 @@ describe('ArtistDetailBody probe: the wide web layout still composes the artist 
           artworkUrl: 'https://cdn.altune.test/boc.jpg',
           onBack: jest.fn(),
         }}
-        result={libraryArtist()}
+        picked={libraryArtist()}
         detailRoute="/library/detail"
       />,
       { wrapper: bodyWrapper() },
@@ -515,7 +522,7 @@ describe('ArtistDetailBody: the artist content request', () => {
     render(
       <ArtistDetailBody
         chrome={{ title: 'Daft Punk', artworkUrl: null, onBack: jest.fn() }}
-        result={{
+        picked={{
           ...libraryArtist(),
           title: 'Daft Punk',
           sources: [{ provider: 'deezer', external_id: 'art-1', url: '' }],

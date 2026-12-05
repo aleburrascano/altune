@@ -22,17 +22,25 @@ describe('isSearchableQuery', () => {
 
 const SERVER_WORD_CAP = 32;
 
-const wordsOf = (count: number): string => Array.from({ length: count }, () => 'w').join(' ');
+const SERVER_OFFSET_CAP = 200;
+const SLICE_WIDTH = 3;
+const WIDE_SLICE = 10;
+const NARROW_SLICE = 5;
 
-const numberedWords = (count: number): string[] =>
-  Array.from({ length: count }, (_, index) => `w${index}`);
+function wordsOf(count: number): string {
+  return Array.from({ length: count }, () => 'w').join(' ');
+}
 
-const joinWithMixedWhitespace = (words: string[]): string => {
+function numberedWords(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => `w${index}`);
+}
+
+function joinWithMixedWhitespace(words: string[]): string {
   const separators = [' \t\n ', ' ', '　 ', '  '];
   return words.reduce(
     (text, word, index) => `${text}${separators[index % separators.length]}${word}`,
   );
-};
+}
 
 describe('clampQueryWords', () => {
   it('leaves a query under the word cap unchanged', () => {
@@ -57,30 +65,30 @@ describe('clampQueryWords', () => {
 
 describe('MAX_SEARCH_OFFSET', () => {
   it('matches the server MaxSearchOffset', () => {
-    expect(MAX_SEARCH_OFFSET).toBe(200);
+    expect(MAX_SEARCH_OFFSET).toBe(SERVER_OFFSET_CAP);
   });
 });
 
 describe('sliceCodePoints', () => {
   it('cuts BMP-only text at max characters', () => {
-    expect(sliceCodePoints('abcdef', 3)).toBe('abc');
+    expect(sliceCodePoints('abcdef', SLICE_WIDTH)).toBe('abc');
   });
 
   it('keeps an astral character whole when it ends exactly at the boundary', () => {
-    expect(sliceCodePoints('ab😀cd', 3)).toBe('ab😀');
+    expect(sliceCodePoints('ab😀cd', SLICE_WIDTH)).toBe('ab😀');
   });
 
   it('drops an astral character that would straddle the boundary', () => {
-    expect(sliceCodePoints('ab😀😀', 3)).toBe('ab😀');
+    expect(sliceCodePoints('ab😀😀', SLICE_WIDTH)).toBe('ab😀');
     expect(sliceCodePoints('😀😀', 1)).toBe('😀');
   });
 
   it('returns text shorter than max unchanged', () => {
-    expect(sliceCodePoints('a😀', 10)).toBe('a😀');
+    expect(sliceCodePoints('a😀', WIDE_SLICE)).toBe('a😀');
   });
 
   it('returns an empty string for empty text', () => {
-    expect(sliceCodePoints('', 5)).toBe('');
+    expect(sliceCodePoints('', NARROW_SLICE)).toBe('');
   });
 });
 

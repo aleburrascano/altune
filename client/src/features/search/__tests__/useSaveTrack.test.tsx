@@ -48,6 +48,11 @@ const mockRetryAcquisition = jest.fn<Promise<void>, [unknown]>();
 const { __http } = require('@testing/doubles/fetch.js');
 
 const EVENTS = EVENT_ROUTES;
+const NOT_FOUND = 404;
+const BAD_REQUEST = 400;
+const UNPROCESSABLE = 422;
+const SERVICE_UNAVAILABLE = 503;
+const TWO_CALLS = 2;
 
 function postedEventTypes(): string[] {
   const requests: { method: string; path: string; body: string }[] = __http.requests;
@@ -259,7 +264,7 @@ describe('useSaveTrack', () => {
   describe('a save in flight at sign-out', () => {
     it('leaves the status store and outbox untouched when it resolves afterwards', async () => {
       const queryClient = createTestQueryClient({ mutations: true });
-      let resolveSave: (track: TrackResponse) => void = () => undefined;
+      let resolveSave: ((track: TrackResponse) => void) | undefined;
       mockCreateTrack.mockReset();
       mockCreateTrack.mockReturnValue(
         new Promise<TrackResponse>((resolve) => {
@@ -280,7 +285,7 @@ describe('useSaveTrack', () => {
       });
       const statusesAfterSignOut = testAcquisition.trackStatus.getState().statuses;
       await act(async () => {
-        resolveSave(
+        resolveSave?.(
           trackResponseFactory.build({
             id: asTrackId('server-1'),
             title: 'Idioteque',
@@ -365,7 +370,7 @@ describe('useSaveTrack', () => {
         settles['Album']!.reject(new Error('boom'));
       });
 
-      expect(pendingBefore).toHaveLength(2);
+      expect(pendingBefore).toHaveLength(TWO_CALLS);
       expect(failedIds()).toHaveLength(1);
       const statuses = testAcquisition.trackStatus.getState().statuses;
       const survivors = Object.values(statuses).filter((status) =>
@@ -418,8 +423,8 @@ describe('useSaveTrack', () => {
     });
 
     it.each([
-      [503, true],
-      [404, false],
+      [SERVICE_UNAVAILABLE, true],
+      [NOT_FOUND, false],
     ])('reports a %i rejection as retryable=%s', async (status, retryable) => {
       const memory = createMemoryDetailPort();
       const port: DetailPort = {
@@ -578,7 +583,7 @@ describe('useTrackSave', () => {
     });
 
     it('is failed for a retryable create error, saving from add', async () => {
-      mockCreateTrack.mockRejectedValue(new ApiError(503, '503 unavailable'));
+      mockCreateTrack.mockRejectedValue(new ApiError(SERVICE_UNAVAILABLE, '503 unavailable'));
       const { result } = renderHook(() => useTrackSave(track(), null), { wrapper });
 
       act(() => {
@@ -597,7 +602,7 @@ describe('useTrackSave', () => {
     });
 
     it('is rejected, with no retry offered, for a permanent create refusal', async () => {
-      mockCreateTrack.mockRejectedValue(new ApiError(400, '400 duplicate_track'));
+      mockCreateTrack.mockRejectedValue(new ApiError(BAD_REQUEST, '400 duplicate_track'));
       const { result } = renderHook(() => useTrackSave(track(), null), { wrapper });
 
       act(() => {
@@ -621,7 +626,7 @@ describe('useTrackSave', () => {
     });
 
     it('does not re-dispatch a create for a permanently rejected track', async () => {
-      mockCreateTrack.mockRejectedValue(new ApiError(400, '400 duplicate_track'));
+      mockCreateTrack.mockRejectedValue(new ApiError(BAD_REQUEST, '400 duplicate_track'));
       const { result } = renderHook(() => useTrackSave(track(), null), { wrapper });
 
       act(() => {
@@ -689,7 +694,7 @@ describe('useTrackSave', () => {
     });
 
     it('dispatches a second create on retry after a retryable failure, and clears the failure', async () => {
-      mockCreateTrack.mockRejectedValueOnce(new ApiError(503, '503 unavailable'));
+      mockCreateTrack.mockRejectedValueOnce(new ApiError(SERVICE_UNAVAILABLE, '503 unavailable'));
       mockCreateTrack.mockResolvedValueOnce(savedTrack());
       const { result } = renderHook(() => useTrackSave(track(), null), { wrapper });
 
@@ -701,7 +706,7 @@ describe('useTrackSave', () => {
         result.current.onSave();
       });
 
-      await waitFor(() => expect(mockCreateTrack).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(mockCreateTrack).toHaveBeenCalledTimes(TWO_CALLS));
       await waitFor(() => expect(result.current.failure).toBeNull());
       expect(result.current.state).not.toBe('failed');
     });
@@ -747,7 +752,7 @@ describe('useTrackSave', () => {
     });
 
     it('re-arms after a double-tapped create fails', async () => {
-      mockCreateTrack.mockRejectedValue(new ApiError(503, '503 unavailable'));
+      mockCreateTrack.mockRejectedValue(new ApiError(SERVICE_UNAVAILABLE, '503 unavailable'));
       const { result } = renderHook(() => useTrackSave(track(), null), { wrapper });
 
       act(() => {
@@ -763,15 +768,15 @@ describe('useTrackSave', () => {
         result.current.onSave();
       });
 
-      await waitFor(() => expect(mockCreateTrack).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(mockCreateTrack).toHaveBeenCalledTimes(TWO_CALLS));
       await act(async () => {
         await Promise.resolve();
       });
-      expect(mockCreateTrack).toHaveBeenCalledTimes(2);
+      expect(mockCreateTrack).toHaveBeenCalledTimes(TWO_CALLS);
     });
 
     it('retries again after a double-tapped retry fails', async () => {
-      mockRetryAcquisition.mockRejectedValue(new ApiError(503, '503 unavailable'));
+      mockRetryAcquisition.mockRejectedValue(new ApiError(SERVICE_UNAVAILABLE, '503 unavailable'));
       const trackId = asTrackId('server-1');
       const owned = ownedTrack(trackId, 'failed', 'network error');
       const { result } = renderHook(() => useTrackSave(track(), owned), { wrapper });
@@ -790,7 +795,7 @@ describe('useTrackSave', () => {
         result.current.onSave();
       });
 
-      await waitFor(() => expect(mockRetryAcquisition).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(mockRetryAcquisition).toHaveBeenCalledTimes(TWO_CALLS));
     });
 
     it('dispatches a create again after building the create request throws', async () => {
@@ -847,7 +852,7 @@ describe('useTrackSave', () => {
     });
 
     it('keeps the retryable flag in the store when a retry is rejected', async () => {
-      mockRetryAcquisition.mockRejectedValue(new ApiError(422, '422 unprocessable'));
+      mockRetryAcquisition.mockRejectedValue(new ApiError(UNPROCESSABLE, '422 unprocessable'));
       const trackId = asTrackId('server-1');
       const owned = ownedTrack(trackId, 'failed', 'network error');
       const { result } = renderHook(() => useTrackSave(track(), owned), { wrapper });

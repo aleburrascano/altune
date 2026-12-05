@@ -4,6 +4,9 @@ import { styleOf } from '@testing/nodeProps';
 
 import { CollapsibleSectionHeader } from '@features/search/view/CollapsibleSectionHeader';
 
+const TWO_PRESSES = 2;
+const MIN_TAP_TARGET = 48;
+
 describe('CollapsibleSectionHeader with a toggle', () => {
   it('shows its label and calls onToggle once per press', () => {
     const onToggle = jest.fn();
@@ -21,7 +24,7 @@ describe('CollapsibleSectionHeader with a toggle', () => {
     fireEvent.press(screen.getByTestId('probe-header'));
     fireEvent.press(screen.getByTestId('probe-header'));
 
-    expect(onToggle).toHaveBeenCalledTimes(2);
+    expect(onToggle).toHaveBeenCalledTimes(TWO_PRESSES);
   });
 
   it('carries the caller accessibility label on a button', () => {
@@ -53,7 +56,7 @@ describe('CollapsibleSectionHeader with a toggle', () => {
     );
 
     const style = styleOf(screen.getByTestId('probe-header'));
-    expect(style.minHeight).toBeGreaterThanOrEqual(48);
+    expect(style.minHeight).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
   });
 });
 

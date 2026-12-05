@@ -61,6 +61,8 @@ function libraryAlbumWithMore(overrides: Partial<AlbumDetailState> = {}): AlbumD
   });
 }
 
+const TRACKS_HEADER_TEXT = /^tracks$/i;
+
 describe('AlbumTrackList: the Tracks header', () => {
   it.each<[string, Partial<AlbumDetailState>]>([
     ['loading', { isLoading: true, tracks: [] }],
@@ -69,7 +71,7 @@ describe('AlbumTrackList: the Tracks header', () => {
   ])('titles the list "Tracks" exactly once while %s', (_state, overrides) => {
     render(<AlbumTrackList album={albumState(overrides)} />, { wrapper: TestDetailProvider });
 
-    expect(screen.getAllByText(/^tracks$/i)).toHaveLength(1);
+    expect(screen.getAllByText(TRACKS_HEADER_TEXT)).toHaveLength(1);
   });
 
   it('re-asks for the tracklist when Retry is tapped after a transient failure', () => {

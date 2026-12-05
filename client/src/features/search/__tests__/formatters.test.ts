@@ -18,27 +18,33 @@ function album(extras: Record<string, unknown>): DiscoveryResult {
   });
 }
 
+const NEGATIVE_SECONDS = -5;
+const HALF_MINUTE_SECONDS = 30;
+const TWO_MINUTES_FIVE_SECONDS = 125;
+const HOUR_AND_MINUTE_SECONDS = 3_660;
+const EXACT_HOUR_SECONDS = 3_600;
+
 describe('formatRuntime', () => {
   it('returns null at and below zero seconds', () => {
     expect(formatRuntime(0)).toBeNull();
-    expect(formatRuntime(-5)).toBeNull();
+    expect(formatRuntime(NEGATIVE_SECONDS)).toBeNull();
   });
 
   it('labels a sub-minute nonzero runtime distinctly from no data', () => {
-    expect(formatRuntime(30)).toBe('< 1 min');
-    expect(formatRuntime(30)).not.toBe(formatRuntime(0));
+    expect(formatRuntime(HALF_MINUTE_SECONDS)).toBe('< 1 min');
+    expect(formatRuntime(HALF_MINUTE_SECONDS)).not.toBe(formatRuntime(0));
   });
 
   it('reports whole minutes for a sub-hour runtime', () => {
-    expect(formatRuntime(125)).toBe('2 min');
+    expect(formatRuntime(TWO_MINUTES_FIVE_SECONDS)).toBe('2 min');
   });
 
   it('reports hours and minutes past the hour boundary', () => {
-    expect(formatRuntime(3_660)).toBe('1 hr 1 min');
+    expect(formatRuntime(HOUR_AND_MINUTE_SECONDS)).toBe('1 hr 1 min');
   });
 
   it('drops the minute remainder to zero at an exact hour', () => {
-    expect(formatRuntime(3_600)).toBe('1 hr 0 min');
+    expect(formatRuntime(EXACT_HOUR_SECONDS)).toBe('1 hr 0 min');
   });
 });
 

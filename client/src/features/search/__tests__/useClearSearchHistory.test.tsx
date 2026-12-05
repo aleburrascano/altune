@@ -27,6 +27,11 @@ function useClear(retryOptions: Parameters<typeof clearSearchHistoryMutation>[2]
   );
 }
 const RETRY_BACKOFF_BASE_MS = 1_000;
+const HALF = 2;
+const THREE_QUARTERS_NUMERATOR = 3;
+const QUARTERS = 4;
+const MS_PER_SECOND = 1_000;
+const SESSION_TTL_SECONDS = 3600;
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
@@ -193,8 +198,8 @@ describe('settings mutations retry transient failures', () => {
 
 describe('the jittered retry backoff', () => {
   const jitterSamples = [
-    { sample: 0, dueMs: RETRY_BACKOFF_BASE_MS / 2 },
-    { sample: 0.5, dueMs: (RETRY_BACKOFF_BASE_MS * 3) / 4 },
+    { sample: 0, dueMs: RETRY_BACKOFF_BASE_MS / HALF },
+    { sample: 0.5, dueMs: (RETRY_BACKOFF_BASE_MS * THREE_QUARTERS_NUMERATOR) / QUARTERS },
   ];
 
   async function elapse(ms: number) {
@@ -246,8 +251,8 @@ describe('settings mutations racing a sign-out', () => {
     return {
       access_token: token,
       refresh_token: `${token}-refresh`,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / MS_PER_SECOND) + SESSION_TTL_SECONDS,
+      expires_in: SESSION_TTL_SECONDS,
       token_type: 'bearer',
       user,
     };

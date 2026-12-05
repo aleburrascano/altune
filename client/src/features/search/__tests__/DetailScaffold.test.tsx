@@ -13,6 +13,8 @@ import { WINDOW_WIDTH, setWindowWidth } from '@testing/setWindowWidth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const ALBUM_COUNT = 3;
+const LONG_TITLE_REPEATS = 12;
+const TITLE_MATCHES_WITH_HIDDEN = 2;
 
 beforeEach(() => {
   recordLogs();
@@ -119,7 +121,7 @@ describe('DetailScaffold', () => {
     });
 
     it('keeps a very long title whole in the banner', () => {
-      const longTitle = `${'Harder Better Faster Stronger '.repeat(12)}(Extended Remix)`;
+      const longTitle = `${'Harder Better Faster Stronger '.repeat(LONG_TITLE_REPEATS)}(Extended Remix)`;
       renderScaffold({ title: longTitle });
       expect(screen.getByTestId('detail-banner-title')).toHaveTextContent(longTitle);
     });
@@ -129,7 +131,7 @@ describe('DetailScaffold', () => {
       expect(screen.getAllByText('Random Access Memories')).toHaveLength(1);
       expect(
         screen.getAllByText('Random Access Memories', { includeHiddenElements: true }),
-      ).toHaveLength(2);
+      ).toHaveLength(TITLE_MATCHES_WITH_HIDDEN);
     });
 
     it('renders actions then children when there are no facts', () => {

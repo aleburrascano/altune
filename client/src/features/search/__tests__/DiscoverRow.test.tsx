@@ -69,7 +69,7 @@ describe('discover Pressables share one press feedback', () => {
   });
 
   it('tints a held-down result row on top of the shared dim', () => {
-    render(<DiscoverRow result={resultFixture()} position={0} onPress={() => {}} />);
+    render(<DiscoverRow picked={resultFixture()} position={0} onPress={() => {}} />);
 
     holdDown(screen.getByTestId('discover-row-track-0'));
 
@@ -80,7 +80,7 @@ describe('discover Pressables share one press feedback', () => {
   });
 
   it('leaves a result row untinted and at full opacity when it is not held down', () => {
-    render(<DiscoverRow result={resultFixture()} position={0} onPress={() => {}} />);
+    render(<DiscoverRow picked={resultFixture()} position={0} onPress={() => {}} />);
 
     const style = styleOf('discover-row-track-0');
 

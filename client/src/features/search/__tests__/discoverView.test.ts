@@ -140,8 +140,8 @@ describe('correctionForResponse carries a corrected search as one value or none'
   ): DiscoverySearchResponse {
     return {
       ...responseFixture([]),
-      ...(corrected === undefined ? {} : { corrected_query: corrected }),
-      ...(original === undefined ? {} : { original_query: original }),
+      ...(corrected !== undefined && { corrected_query: corrected }),
+      ...(original !== undefined && { original_query: original }),
     };
   }
 

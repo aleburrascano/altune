@@ -6,7 +6,7 @@ import { resultFixture } from '@features/search/__tests__/fixtures';
 import { darkTheme } from '@shared/ui';
 
 function renderCard() {
-  render(<TopResultCard result={resultFixture({ title: 'Top Hit' })} onPress={jest.fn()} />);
+  render(<TopResultCard picked={resultFixture({ title: 'Top Hit' })} onPress={jest.fn()} />);
 }
 
 function ringColor(): unknown {

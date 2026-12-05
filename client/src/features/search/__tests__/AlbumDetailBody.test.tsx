@@ -29,6 +29,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 const UNOWNED_TRACK_COUNT = 3;
 const LIBRARY_TRACKS = 'GET /v1/tracks';
 const LIBRARY_PAGE_SIZE = 200;
+const REFETCHED_COUNT = 2;
 
 type Sources = DiscoveryResult['sources'];
 
@@ -137,7 +138,7 @@ warmUpFirstRender(async () => {
   render(
     <AlbumDetailBody
       chrome={{ title: 'Rumours', artworkUrl: null, onBack: jest.fn() }}
-      result={libraryAlbum()}
+      picked={libraryAlbum()}
       detailRoute="/library/detail"
     />,
     { wrapper: playbackWithNavigator(createTestQueryClient({ mutations: true })) },
@@ -160,7 +161,7 @@ describe('a library album\'s "More from this album" section', () => {
     return render(
       <AlbumDetailBody
         chrome={{ title: 'Rumours', artworkUrl: null, onBack: jest.fn() }}
-        result={libraryAlbum()}
+        picked={libraryAlbum()}
         detailRoute="/library/detail"
       />,
       { wrapper: playbackWithNavigator(client, idlePlayback, ports) },
@@ -190,7 +191,7 @@ describe('a library album\'s "More from this album" section', () => {
       const retry = await screen.findByTestId('detail-more-from-album-retry');
       fireEvent.press(retry);
 
-      await waitFor(() => expect(__http.countFor(ALBUM_TRACKS)).toBe(2));
+      await waitFor(() => expect(__http.countFor(ALBUM_TRACKS)).toBe(REFETCHED_COUNT));
     });
   });
 
@@ -267,7 +268,7 @@ describe('a library album\'s "More from this album" section', () => {
 
       fireEvent.press(await screen.findByTestId('detail-more-from-album-retry'));
 
-      await waitFor(() => expect(__http.countFor(SEARCH)).toBe(2));
+      await waitFor(() => expect(__http.countFor(SEARCH)).toBe(REFETCHED_COUNT));
     });
   });
 
@@ -290,7 +291,7 @@ describe('the tracklist error', () => {
     return render(
       <AlbumDetailBody
         chrome={{ title: 'Rumours', artworkUrl: null, onBack: jest.fn() }}
-        result={sourcedAlbum()}
+        picked={sourcedAlbum()}
         detailRoute="/library/detail"
       />,
       { wrapper: playbackWithNavigator(createTestQueryClient({ mutations: true })) },
@@ -361,7 +362,7 @@ describe('AlbumDetailBody: the Save N pill', () => {
     return render(
       <AlbumDetailBody
         chrome={{ title: 'Rumours', artworkUrl: null, onBack: jest.fn() }}
-        result={sourcedAlbum()}
+        picked={sourcedAlbum()}
         detailRoute="/library/detail"
       />,
       { wrapper: playbackWithNavigator(client, idlePlayback, ports) },
@@ -482,7 +483,7 @@ describe('AlbumDetailBody: the facts row', () => {
     render(
       <AlbumDetailBody
         chrome={{ title: 'Rumours', artworkUrl: null, onBack: jest.fn() }}
-        result={sourcedAlbum()}
+        picked={sourcedAlbum()}
         detailRoute="/library/detail"
         mbYear={1977}
       />,

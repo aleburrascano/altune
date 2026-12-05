@@ -51,6 +51,9 @@ function renderMore(
   return props;
 }
 
+const MORE_BUTTON_NAME = /more/i;
+const SAVE_FAILED_TEXT = /couldn't be saved/;
+
 describe('AlbumMoreTracks: the interactive header', () => {
   it('toggles through its header and keeps the tracks hidden while collapsed', () => {
     const props = renderMore();
@@ -99,7 +102,7 @@ describe('AlbumMoreTracks: the static failure header', () => {
   it('offers no toggle button in its header while failed', () => {
     renderMore({ tracks: [], failure: 'transient' });
 
-    expect(screen.queryByRole('button', { name: /more/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: MORE_BUTTON_NAME })).toBeNull();
     expect(screen.queryByTestId('detail-more-from-album')).toBeNull();
   });
 
@@ -121,6 +124,6 @@ describe('AlbumMoreTracks: the save-all outcome', () => {
   it('shows no message when the batch fully succeeded', () => {
     renderMore({ expanded: true, lastBatch: { saved: 3, failed: 0 } });
 
-    expect(screen.queryByText(/couldn't be saved/)).toBeNull();
+    expect(screen.queryByText(SAVE_FAILED_TEXT)).toBeNull();
   });
 });

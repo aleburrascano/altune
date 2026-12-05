@@ -8,7 +8,13 @@ import { useDebouncedSearch } from '@features/search/view/useDebouncedSearch';
 import { MAX_QUERY_LENGTH } from '@features/search/core/searchPaging';
 
 const searchState = memorySearchState();
-const OPTIONS = { debounceMs: 300 };
+const DEBOUNCE_MS = 300;
+const TWO_THIRDS_MS = 200;
+const ONE_THIRD_MS = 100;
+const ONE_SECOND_MS = 1000;
+const OVERLONG_QUERY_LENGTH = 5000;
+const OVER_CAP_WORD_COUNT = 40;
+const OPTIONS = { debounceMs: DEBOUNCE_MS };
 
 interface WrapperProps {
   children: ReactNode;
@@ -46,7 +52,7 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
     expect(result.current.committedQuery).toBe('');
 
     act(() => {
-      jest.advanceTimersByTime(299);
+      jest.advanceTimersByTime(DEBOUNCE_MS - 1);
     });
     expect(result.current.committedQuery).toBe('');
 
@@ -63,7 +69,7 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
       result.current.onChangeText('radiohead');
     });
     act(() => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
 
     expect(result.current.isExplicitSubmit).toBe(false);
@@ -76,7 +82,7 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
       result.current.onChangeText('ab');
     });
     act(() => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
 
     expect(result.current.committedQuery).toBe('ab');
@@ -89,7 +95,7 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
       result.current.onChangeText('  radiohead  ');
     });
     act(() => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
 
     expect(result.current.committedQuery).toBe('radiohead');
@@ -102,18 +108,18 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
       result.current.onChangeText('aa');
     });
     act(() => {
-      jest.advanceTimersByTime(200);
+      jest.advanceTimersByTime(TWO_THIRDS_MS);
     });
     act(() => {
       result.current.onChangeText('bb');
     });
     act(() => {
-      jest.advanceTimersByTime(100);
+      jest.advanceTimersByTime(ONE_THIRD_MS);
     });
     expect(result.current.committedQuery).toBe('');
 
     act(() => {
-      jest.advanceTimersByTime(200);
+      jest.advanceTimersByTime(TWO_THIRDS_MS);
     });
     expect(result.current.committedQuery).toBe('bb');
   });
@@ -125,7 +131,7 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
       result.current.onChangeText('a');
     });
     act(() => {
-      jest.advanceTimersByTime(1000);
+      jest.advanceTimersByTime(ONE_SECOND_MS);
     });
 
     expect(result.current.inputValue).toBe('a');
@@ -139,13 +145,13 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
       result.current.onChangeText('rad');
     });
     act(() => {
-      jest.advanceTimersByTime(200);
+      jest.advanceTimersByTime(TWO_THIRDS_MS);
     });
     act(() => {
       result.current.onChangeText('radiohead');
     });
     act(() => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
 
     expect(result.current.committedQuery).toBe('radiohead');
@@ -158,7 +164,7 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
       result.current.onChangeText('radiohead');
     });
     act(() => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
     act(() => {
       result.current.onChangeText('');
@@ -175,7 +181,7 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
       result.current.onChangeText('ra');
     });
     act(() => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
     expect(result.current.committedQuery).toBe('ra');
 
@@ -212,7 +218,7 @@ describe('useDebouncedSearch commits typed queries only after the debounce windo
       result.current.onChangeText('r');
     });
     act(() => {
-      jest.advanceTimersByTime(1000);
+      jest.advanceTimersByTime(ONE_SECOND_MS);
     });
 
     expect(result.current.committedQuery).toBe('');
@@ -328,13 +334,13 @@ describe('useDebouncedSearch treats explicit actions as history-saving submits',
       result.current.onChangeText('rad');
     });
     act(() => {
-      jest.advanceTimersByTime(100);
+      jest.advanceTimersByTime(ONE_THIRD_MS);
     });
     act(() => {
       result.current.setQuery('radiohead');
     });
     act(() => {
-      jest.advanceTimersByTime(1000);
+      jest.advanceTimersByTime(ONE_SECOND_MS);
     });
 
     expect(result.current.committedQuery).toBe('radiohead');
@@ -395,8 +401,8 @@ describe('useDebouncedSearch applies one trim and length rule to every commit pa
     const { result } = renderHook(() => useDebouncedSearch(OPTIONS), { wrapper });
 
     act(() => {
-      result.current.onChangeText('a'.repeat(5000));
-      jest.advanceTimersByTime(300);
+      result.current.onChangeText('a'.repeat(OVERLONG_QUERY_LENGTH));
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
 
     expect(result.current.committedQuery).toHaveLength(MAX_QUERY_LENGTH);
@@ -407,7 +413,7 @@ describe('useDebouncedSearch applies one trim and length rule to every commit pa
     const { result } = renderHook(() => useDebouncedSearch(OPTIONS), { wrapper });
 
     act(() => {
-      result.current.setQuery('a'.repeat(5000));
+      result.current.setQuery('a'.repeat(OVERLONG_QUERY_LENGTH));
     });
 
     expect(result.current.committedQuery).toHaveLength(MAX_QUERY_LENGTH);
@@ -420,7 +426,7 @@ describe('useDebouncedSearch applies one trim and length rule to every commit pa
 
     act(() => {
       result.current.onChangeText(text);
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
     expect(result.current.inputValue).toBe(expected);
     expect(result.current.committedQuery).toBe(expected);
@@ -435,8 +441,9 @@ describe('useDebouncedSearch applies one trim and length rule to every commit pa
 
 const SERVER_WORD_CAP = 32;
 
-const numberedWords = (count: number): string[] =>
-  Array.from({ length: count }, (_, index) => `w${index}`);
+function numberedWords(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => `w${index}`);
+}
 
 describe('useDebouncedSearch never commits more words than the server accepts', () => {
   it('onChangeText and onSubmit commit only the first SERVER_WORD_CAP words of a longer input', () => {
@@ -444,8 +451,8 @@ describe('useDebouncedSearch never commits more words than the server accepts', 
     const allowed = numberedWords(SERVER_WORD_CAP).join(' ');
 
     act(() => {
-      result.current.onChangeText(numberedWords(40).join(' '));
-      jest.advanceTimersByTime(300);
+      result.current.onChangeText(numberedWords(OVER_CAP_WORD_COUNT).join(' '));
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
     expect(result.current.committedQuery).toBe(allowed);
 
@@ -459,7 +466,7 @@ describe('useDebouncedSearch never commits more words than the server accepts', 
     const { result } = renderHook(() => useDebouncedSearch(OPTIONS), { wrapper });
 
     act(() => {
-      result.current.setQuery(numberedWords(40).join(' '));
+      result.current.setQuery(numberedWords(OVER_CAP_WORD_COUNT).join(' '));
     });
 
     expect(result.current.committedQuery).toBe(numberedWords(SERVER_WORD_CAP).join(' '));
@@ -482,7 +489,7 @@ describe('useDebouncedSearch preserves the search it owns', () => {
     const first = renderHook(() => useDebouncedSearch(OPTIONS), { wrapper });
     act(() => first.result.current.onChangeText('radiohead'));
     act(() => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(DEBOUNCE_MS);
     });
     first.unmount();
 

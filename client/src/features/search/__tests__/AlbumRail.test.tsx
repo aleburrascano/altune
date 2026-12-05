@@ -48,6 +48,9 @@ function renderRail(items: DiscoveryResult[] = [album('A1'), album('A2')]) {
   );
 }
 
+const ALBUM_CARD_TEST_ID = /^detail-album-\d+$/;
+const COMPACT_CARD_WIDTH = 128;
+
 describe('AlbumRail: compact (native, or web at a narrow width)', () => {
   it('renders the horizontal rail off the web platform even at a wide window width', () => {
     setWindowWidth(WINDOW_WIDTH.desktop);
@@ -196,7 +199,7 @@ describe('AlbumRail: grid edges on the web at a wide width', () => {
       />,
     );
 
-    expect(screen.queryAllByTestId(/^detail-album-\d+$/)).toHaveLength(0);
+    expect(screen.queryAllByTestId(ALBUM_CARD_TEST_ID)).toHaveLength(0);
     expect(screen.queryByTestId('detail-see-all-album')).toBeNull();
   });
 
@@ -247,6 +250,6 @@ describe('AlbumRail: grid edges on the web at a wide width', () => {
     const seeAllWidth = seeAllStyle.width;
 
     expect(seeAllWidth).toBe(cardWidth);
-    expect(seeAllWidth).not.toBe(128);
+    expect(seeAllWidth).not.toBe(COMPACT_CARD_WIDTH);
   });
 });

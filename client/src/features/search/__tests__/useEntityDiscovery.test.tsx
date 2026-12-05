@@ -20,6 +20,9 @@ beforeEach(() => {
 });
 
 const CLOCK_START = 1_700_000_000_000;
+const JUST_BEFORE_WINDOW_MS = 1_799_999;
+const JUST_AFTER_WINDOW_MS = 1_800_001;
+const REFETCHED_REQUESTS = 2;
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -138,8 +141,16 @@ describe('useAlbumDiscovery', () => {
     });
 
     it.each([
-      ['serves the cached tracklist without a request 1 ms before 30 minutes', 1_799_999, 1],
-      ['asks the server again for the tracklist 1 ms after 30 minutes', 1_800_001, 2],
+      [
+        'serves the cached tracklist without a request 1 ms before 30 minutes',
+        JUST_BEFORE_WINDOW_MS,
+        1,
+      ],
+      [
+        'asks the server again for the tracklist 1 ms after 30 minutes',
+        JUST_AFTER_WINDOW_MS,
+        REFETCHED_REQUESTS,
+      ],
     ])('%s', async (_behaviour, elapsedMs, expectedRequests) => {
       const clock = freezeDate(CLOCK_START);
       __http.reply('GET /v1/discovery/search', {
@@ -167,8 +178,9 @@ describe('useAlbumDiscovery', () => {
         json: { items: [], provider_name: 'spotify', status: 'ok' },
       });
       const wrapper = createWrapper(createTestQueryClient());
-      const useHook = () =>
-        useAlbumDiscovery({ albumTitle: 'Tusk', artist: 'Fleetwood Mac', enabled: true });
+      function useHook() {
+        return useAlbumDiscovery({ albumTitle: 'Tusk', artist: 'Fleetwood Mac', enabled: true });
+      }
 
       const first = renderHook(useHook, { wrapper });
       await waitFor(() => expect(__http.countFor(DISCOVERED_TRACKS_PATH)).toBe(1));

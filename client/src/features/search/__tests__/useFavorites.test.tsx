@@ -49,8 +49,12 @@ function newClient(): ObservedQueryClient {
   return new ObservedQueryClient();
 }
 
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
 function wrapperFor(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
+  return function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices dialogs={dialogs}>
         <QueryClientProvider client={queryClient}>
@@ -71,7 +75,9 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-async function flush(times = 8): Promise<void> {
+const DEFAULT_FLUSH_TURNS = 8;
+
+async function flush(times = DEFAULT_FLUSH_TURNS): Promise<void> {
   for (let i = 0; i < times; i += 1) await Promise.resolve();
 }
 
