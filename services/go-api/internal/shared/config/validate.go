@@ -28,6 +28,7 @@ var startupChecks = []func(*Config) error{
 	validateDiscoverySearch,
 	validateUnreleasedSource,
 	validateRedis,
+	validateAuth,
 }
 
 func validate(c *Config) error {

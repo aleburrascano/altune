@@ -41,6 +41,7 @@ func BuildCommit() string { return buildCommit }
 type Module struct {
 	cfg           *config.Config
 	pool          *pgxpool.Pool
+	authPool      *pgxpool.Pool
 	probes        monitoring.Probes
 	redisClient   *goredis.Client
 	download      *download.Module
@@ -104,6 +105,7 @@ func (a *Module) Run(ctx context.Context) error {
 	defer endShutdown()
 	outcomes := assembly.Shutdown(shutdownCtx)
 	shutdown.CloseDatastores(ctx, outcomes, shutdown.Datastores{Pool: pool, Redis: redisClient})
+	assembly.app.closeAuthPool()
 	slog.InfoContext(ctx, "shutdown complete")
 	if serveErr != nil {
 		return fmt.Errorf("serve: %w", serveErr)
@@ -211,7 +213,7 @@ func (a *Module) compose(ctx context.Context, transport http.RoundTripper) (http
 		return nil, fmt.Errorf("background election: %w", err)
 	}
 	a.jobs.Lead(ctx, election)
-	return r, nil
+	return a.withAuth(ctx, r, transport)
 }
 
 func (a *Module) openEventBus(ctx context.Context) error {

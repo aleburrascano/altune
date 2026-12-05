@@ -33,6 +33,8 @@ type Config struct {
 
 	DatabaseURL string `env:"DATABASE_URL"`
 
+	Auth authConfig `envPrefix:"AUTH_"`
+
 	DBPoolMaxConns int `env:"DB_POOL_MAX_CONNS" envDefault:"20"`
 
 	SupabaseProjectURL string `env:"SUPABASE_PROJECT_URL"`

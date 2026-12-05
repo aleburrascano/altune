@@ -1,12 +1,14 @@
 package wiring
 
 import (
+	"altune/go-api/internal/auth"
 	"altune/go-api/internal/download"
 	"altune/go-api/internal/library"
 	"altune/go-api/internal/platform/monitoring"
 	"altune/go-api/internal/search"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/config"
+	"altune/go-api/internal/shared/httpserver"
 	"altune/go-api/internal/shared/telemetry"
 	"context"
 	"log/slog"
@@ -34,6 +36,46 @@ func searchBaseDeps(ctx context.Context, cfg *config.Config, transport http.Roun
 		Search:          searchSettings(cfg),
 		RateLimits:      search.DefaultDiscoveryRateLimits,
 		Unreleased:      search.UnreleasedSettings{ServeFromCache: cfg.UnreleasedSource == "cache", Tuning: searchUnreleasedConfig(cfg)},
+	}
+}
+
+func authRateLimit(r config.Rate) httpserver.RateLimit {
+	return httpserver.RateLimit{Every: r.Window / time.Duration(max(1, r.Count)), Burst: r.Count}
+}
+
+func AuthSettings(cfg *config.Config) auth.Settings {
+	a := cfg.Auth
+	return auth.Settings{
+		Service: auth.ServiceConfig{
+			Issuer:            a.JWTIssuer,
+			Audience:          auth.Audience(a.JWTAud),
+			AccessTTL:         a.JWTExp,
+			DefaultRole:       auth.Role(a.DefaultRole),
+			SiteURL:           a.SiteURL,
+			ExternalURL:       a.ExternalURL,
+			RedirectAllowList: a.RedirectAllowList,
+			SignupEnabled:     a.SignupEnabled,
+			Autoconfirm:       a.MailerAutoconfirm,
+			OTPTTL:            a.OTPExp,
+			EmailMinInterval:  a.EmailMinInterval,
+			FlowLifetime:      a.FlowLifetime,
+			RefreshReuse:      a.RefreshReuseInterval,
+			SessionInactivity: a.SessionInactivityTimeout,
+			SessionTimebox:    a.SessionTimebox,
+			PasswordMinLength: a.PasswordMinLength,
+			PasswordRequired:  a.PasswordRequiredChars,
+		},
+		JWTKeys:   a.JWTKeys,
+		JWTSecret: a.JWTSecret,
+		Google:    auth.GoogleSettings{ClientID: a.GoogleClientID, ClientSecret: a.GoogleSecret, RedirectURI: a.GoogleRedirectURI},
+		Mail: auth.MailSettings{
+			Host: a.SMTPHost, Port: a.SMTPPort, User: a.SMTPUser, Pass: a.SMTPPass,
+			From: a.SMTPAdminEmail, SenderName: a.SMTPSenderName, Timeout: a.ExternalTimeout,
+		},
+		Limits: auth.Limits{
+			SignIn: authRateLimit(a.RateSignIn), SignUp: authRateLimit(a.RateSignUp), Reset: authRateLimit(a.RateReset),
+		},
+		ExternalTimeout: a.ExternalTimeout,
 	}
 }
 
