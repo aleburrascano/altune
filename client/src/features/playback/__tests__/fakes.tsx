@@ -143,10 +143,14 @@ function notFound(what: string): ApiError {
   return new ApiError(NOT_FOUND_STATUS, `${what} not found`);
 }
 
+function emptyRecord<T>(): Record<string, T> {
+  return Object.fromEntries(new Map<string, T>());
+}
+
 export function createMemoryPlaybackPort(seed: MemoryPlaybackSeed = {}): PlaybackPort {
-  const audioUrls = seed.audioUrls ?? {};
-  const tracks = [...(seed.tracks ?? [])];
-  const lyrics = seed.lyrics ?? {};
+  const audioUrls = seed.audioUrls ?? emptyRecord<{ url: string; version: string }>();
+  const tracks = [...(seed.tracks ?? Array.of<TrackResponse>())];
+  const lyrics = seed.lyrics ?? emptyRecord<Lyrics>();
   let queueState = seed.queueState;
 
   return {
@@ -162,7 +166,7 @@ export function createMemoryPlaybackPort(seed: MemoryPlaybackSeed = {}): Playbac
       await Promise.resolve();
       return trackIds.flatMap((trackId): ResolvedAudio[] => {
         const found = audioUrls[trackId];
-        return found === undefined ? [] : [{ trackId, ...found }];
+        return found === undefined ? Array.of<ResolvedAudio>() : [{ trackId, ...found }];
       });
     },
     getQueueState: async () => {

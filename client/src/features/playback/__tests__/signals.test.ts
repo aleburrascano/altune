@@ -6,6 +6,8 @@ import {
   libraryTrack as buildLibraryTrack,
   previewTrack as buildPreviewTrack,
 } from '@features/playback/__tests__/fixtures';
+const FRACTIONAL_DWELL_MS = 1234.6;
+const ROUNDED_DWELL_MS = 1235;
 const LISTEN_THRESHOLD_MS = 30_000;
 const SHORT_TRACK_MS = 40_000;
 const HALF_SHORT_TRACK_MS = 20_000;
@@ -44,11 +46,11 @@ describe('listenThresholdMs — the dwell that counts as a listen', () => {
 
 describe('hasCrossedListenThreshold — has the listen dwell been reached', () => {
   it('is false just below the threshold', () => {
-    expect(hasCrossedListenThreshold(19_999, 40_000)).toBe(false);
+    expect(hasCrossedListenThreshold(HALF_SHORT_TRACK_MS - 1, SHORT_TRACK_MS)).toBe(false);
   });
 
   it('is true exactly at the threshold', () => {
-    expect(hasCrossedListenThreshold(20_000, 40_000)).toBe(true);
+    expect(hasCrossedListenThreshold(HALF_SHORT_TRACK_MS, SHORT_TRACK_MS)).toBe(true);
   });
 });
 
@@ -98,9 +100,9 @@ describe('buildTrackPayload — the telemetry payload for a track event', () => 
   });
 
   it('rounds a supplied dwell to whole milliseconds', () => {
-    const payload = buildTrackPayload(libraryTrack, null, 1234.6);
+    const payload = buildTrackPayload(libraryTrack, null, FRACTIONAL_DWELL_MS);
 
-    expect(payload.dwell_ms).toBe(1235);
+    expect(payload.dwell_ms).toBe(ROUNDED_DWELL_MS);
   });
 
   it('includes a zero dwell rather than dropping it', () => {

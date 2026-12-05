@@ -37,6 +37,24 @@ function track(id: string): PlaybackTrack {
 
 const NO_SWAP_DRAW = 0.999;
 const PLAYED_TWO = 2;
+const THIRD_INDEX = 2;
+const FOURTH_INDEX = 3;
+const FIFTH_INDEX = 4;
+const SIXTH_INDEX = 5;
+const OUT_OF_RANGE_INDEX = 9;
+const FAR_OUT_OF_RANGE_INDEX = 10;
+const FRACTIONAL_INDEX = 0.5;
+const FOUR_TRACKS = 4;
+const FIVE_TRACKS = 5;
+const BULK_TRACK_COUNT = 250;
+const THIRD_FROM_END = -3;
+const MISSING_TRACK_INDEX = 7;
+const RESUME_POSITION_MS = 45000;
+const NEGATIVE_RESUME_POSITION_MS = -500;
+const EARLIER_RESUME_POSITION_MS = 12000;
+const EMPTY_QUEUE_RESUME_POSITION_MS = 9000;
+const SHORT_RESUME_POSITION_MS = 5000;
+const SHORTER_RESUME_POSITION_MS = 3000;
 
 function orderTitles(): string[] {
   return orderedQueueTracks(useQueueStore.getState()).map((t) => t.title);
@@ -45,7 +63,7 @@ function orderTitles(): string[] {
 function loadFive() {
   useQueueStore
     .getState()
-    .loadQueue([track('a'), track('b'), track('c'), track('d'), track('e')], 2, null);
+    .loadQueue([track('a'), track('b'), track('c'), track('d'), track('e')], THIRD_INDEX, null);
 }
 
 beforeEach(() => {
@@ -65,27 +83,27 @@ describe('reorderQueue', () => {
     useQueueStore.getState().reorderQueue(0, 1);
 
     const state = useQueueStore.getState();
-    expect(state.playOrder).toEqual([1, 0, 2, 3, 4]);
-    expect(state.currentIndex).toBe(2);
+    expect(state.playOrder).toEqual([1, 0, THIRD_INDEX, FOURTH_INDEX, FIFTH_INDEX]);
+    expect(state.currentIndex).toBe(THIRD_INDEX);
   });
 
   it('follows the playing Track to toIndex when fromIndex is the currently playing slot', () => {
     loadFive();
 
-    useQueueStore.getState().reorderQueue(2, 4);
+    useQueueStore.getState().reorderQueue(THIRD_INDEX, FIFTH_INDEX);
 
     const state = useQueueStore.getState();
-    expect(state.playOrder).toEqual([0, 1, 3, 4, 2]);
-    expect(state.currentIndex).toBe(4);
+    expect(state.playOrder).toEqual([0, 1, FOURTH_INDEX, FIFTH_INDEX, THIRD_INDEX]);
+    expect(state.currentIndex).toBe(FIFTH_INDEX);
   });
 
   it('shifts currentIndex left when an earlier item moves to or past it', () => {
     loadFive();
 
-    useQueueStore.getState().reorderQueue(0, 3);
+    useQueueStore.getState().reorderQueue(0, FOURTH_INDEX);
 
     const state = useQueueStore.getState();
-    expect(state.playOrder).toEqual([1, 2, 3, 0, 4]);
+    expect(state.playOrder).toEqual([1, THIRD_INDEX, FOURTH_INDEX, 0, FIFTH_INDEX]);
     expect(state.currentIndex).toBe(1);
   });
 
@@ -93,10 +111,10 @@ describe('reorderQueue', () => {
     loadFive();
     const playing = useQueueStore.getState().currentTrack();
 
-    useQueueStore.getState().reorderQueue(0, 2);
+    useQueueStore.getState().reorderQueue(0, THIRD_INDEX);
 
     const state = useQueueStore.getState();
-    expect(state.playOrder).toEqual([1, 2, 0, 3, 4]);
+    expect(state.playOrder).toEqual([1, THIRD_INDEX, 0, FOURTH_INDEX, FIFTH_INDEX]);
     expect(state.currentIndex).toBe(1);
     expect(state.currentTrack()).toBe(playing);
   });
@@ -104,22 +122,22 @@ describe('reorderQueue', () => {
   it('shifts currentIndex right when a later item moves to or before it', () => {
     loadFive();
 
-    useQueueStore.getState().reorderQueue(4, 1);
+    useQueueStore.getState().reorderQueue(FIFTH_INDEX, 1);
 
     const state = useQueueStore.getState();
-    expect(state.playOrder).toEqual([0, 4, 1, 2, 3]);
-    expect(state.currentIndex).toBe(3);
+    expect(state.playOrder).toEqual([0, FIFTH_INDEX, 1, THIRD_INDEX, FOURTH_INDEX]);
+    expect(state.currentIndex).toBe(FOURTH_INDEX);
   });
 
   it('shifts currentIndex right when a later item lands exactly on the playing slot', () => {
     loadFive();
     const playing = useQueueStore.getState().currentTrack();
 
-    useQueueStore.getState().reorderQueue(4, 2);
+    useQueueStore.getState().reorderQueue(FIFTH_INDEX, THIRD_INDEX);
 
     const state = useQueueStore.getState();
-    expect(state.playOrder).toEqual([0, 1, 4, 2, 3]);
-    expect(state.currentIndex).toBe(3);
+    expect(state.playOrder).toEqual([0, 1, FIFTH_INDEX, THIRD_INDEX, FOURTH_INDEX]);
+    expect(state.currentIndex).toBe(FOURTH_INDEX);
     expect(state.currentTrack()).toBe(playing);
   });
 
@@ -127,17 +145,17 @@ describe('reorderQueue', () => {
     loadFive();
     const before = useQueueStore.getState();
 
-    useQueueStore.getState().reorderQueue(2, 2);
+    useQueueStore.getState().reorderQueue(THIRD_INDEX, THIRD_INDEX);
 
     expect(useQueueStore.getState().playOrder).toBe(before.playOrder);
     expect(useQueueStore.getState().currentIndex).toBe(before.currentIndex);
   });
 
   it.each<[string, number, number]>([
-    ['negative fromIndex', -1, 2],
-    ['fromIndex past the end', 5, 2],
-    ['negative toIndex', 2, -1],
-    ['toIndex past the end', 2, 5],
+    ['negative fromIndex', -1, THIRD_INDEX],
+    ['fromIndex past the end', SIXTH_INDEX, THIRD_INDEX],
+    ['negative toIndex', THIRD_INDEX, -1],
+    ['toIndex past the end', THIRD_INDEX, SIXTH_INDEX],
   ])('rejects an out-of-range move (%s)', (_label, from, to) => {
     loadFive();
     const before = useQueueStore.getState();
@@ -149,10 +167,10 @@ describe('reorderQueue', () => {
   });
 
   it.each<[string, number, number]>([
-    ['NaN fromIndex', Number.NaN, 2],
-    ['NaN toIndex', 2, Number.NaN],
-    ['fractional fromIndex', 0.5, 2],
-    ['fractional toIndex', 2, 0.5],
+    ['NaN fromIndex', Number.NaN, THIRD_INDEX],
+    ['NaN toIndex', THIRD_INDEX, Number.NaN],
+    ['fractional fromIndex', FRACTIONAL_INDEX, THIRD_INDEX],
+    ['fractional toIndex', THIRD_INDEX, FRACTIONAL_INDEX],
   ])('rejects a non-integer move (%s), leaving the store state unchanged', (_label, from, to) => {
     loadFive();
     const before = useQueueStore.getState();
@@ -172,31 +190,31 @@ describe('removeFromQueue', () => {
 
     const state = useQueueStore.getState();
     expect(state.tracks.map((t) => t.title)).toEqual(['Track b', 'Track c', 'Track d', 'Track e']);
-    expect(state.playOrder).toEqual([0, 1, 2, 3]);
+    expect(state.playOrder).toEqual([0, 1, THIRD_INDEX, FOURTH_INDEX]);
     expect(state.currentIndex).toBe(1);
   });
 
   it('removing the currently playing Track advances current to what is now next', () => {
     loadFive();
 
-    useQueueStore.getState().removeFromQueue(2);
+    useQueueStore.getState().removeFromQueue(THIRD_INDEX);
 
     const state = useQueueStore.getState();
     expect(state.tracks.map((t) => t.title)).toEqual(['Track a', 'Track b', 'Track d', 'Track e']);
-    expect(state.playOrder).toEqual([0, 1, 2, 3]);
-    expect(state.currentIndex).toBe(2);
+    expect(state.playOrder).toEqual([0, 1, THIRD_INDEX, FOURTH_INDEX]);
+    expect(state.currentIndex).toBe(THIRD_INDEX);
     expect(state.currentTrack()?.title).toBe('Track d');
   });
 
   it('removing a Track after the current position leaves currentIndex untouched', () => {
     loadFive();
 
-    useQueueStore.getState().removeFromQueue(4);
+    useQueueStore.getState().removeFromQueue(FIFTH_INDEX);
 
     const state = useQueueStore.getState();
     expect(state.tracks.map((t) => t.title)).toEqual(['Track a', 'Track b', 'Track c', 'Track d']);
-    expect(state.playOrder).toEqual([0, 1, 2, 3]);
-    expect(state.currentIndex).toBe(2);
+    expect(state.playOrder).toEqual([0, 1, THIRD_INDEX, FOURTH_INDEX]);
+    expect(state.currentIndex).toBe(THIRD_INDEX);
   });
 
   it('removing the last remaining Track resets the queue to empty', () => {
@@ -213,7 +231,7 @@ describe('removeFromQueue', () => {
 
   it.each<[string, number]>([
     ['negative index', -1],
-    ['index past the end', 5],
+    ['index past the end', SIXTH_INDEX],
   ])('rejects an out-of-range removal (%s)', (_label, index) => {
     loadFive();
     const before = useQueueStore.getState();
@@ -230,7 +248,7 @@ describe('removeFromQueue', () => {
     drawAlways(0);
     useQueueStore.getState().toggleShuffle();
 
-    useQueueStore.getState().removeFromQueue(4);
+    useQueueStore.getState().removeFromQueue(FIFTH_INDEX);
 
     expect(useQueueStore.getState().shuffled).toBe(true);
   });
@@ -254,8 +272,8 @@ describe('clearUpcoming', () => {
 
     const state = useQueueStore.getState();
     expect(state.tracks.map((t) => t.title)).toEqual(['Track a', 'Track b', 'Track c']);
-    expect(state.playOrder).toEqual([0, 1, 2]);
-    expect(state.currentIndex).toBe(2);
+    expect(state.playOrder).toEqual([0, 1, THIRD_INDEX]);
+    expect(state.currentIndex).toBe(THIRD_INDEX);
     expect(state.currentTrack()?.title).toBe('Track c');
   });
 
@@ -270,12 +288,12 @@ describe('clearUpcoming', () => {
 
     const state = useQueueStore.getState();
     expect(state.tracks.map((t) => t.title)).toEqual(['Track b', 'Track a', 'Track c']);
-    expect(state.playOrder).toEqual([0, 1, 2]);
+    expect(state.playOrder).toEqual([0, 1, THIRD_INDEX]);
   });
 
   it('is a true no-op when the cursor is already on the last Track', () => {
     loadFive();
-    useQueueStore.getState().skipToIndex(4);
+    useQueueStore.getState().skipToIndex(FIFTH_INDEX);
     const before = useQueueStore.getState();
 
     useQueueStore.getState().clearUpcoming();
@@ -407,18 +425,18 @@ describe('enqueue', () => {
 
     const state = useQueueStore.getState();
     expect(state.tracks.map((t) => t.title)).toEqual(['Track a', 'Track b', 'Track c', 'Track d']);
-    expect(state.playOrder).toEqual([...orderBefore, 3]);
+    expect(state.playOrder).toEqual([...orderBefore, FOURTH_INDEX]);
   });
 
   it('leaves currentIndex untouched when the cursor is on the last Track', () => {
     loadFive();
-    useQueueStore.getState().skipToIndex(4);
+    useQueueStore.getState().skipToIndex(FIFTH_INDEX);
 
     useQueueStore.getState().enqueue(track('f'));
 
     const state = useQueueStore.getState();
-    expect(state.playOrder).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(state.currentIndex).toBe(4);
+    expect(state.playOrder).toEqual([0, 1, THIRD_INDEX, FOURTH_INDEX, FIFTH_INDEX, SIXTH_INDEX]);
+    expect(state.currentIndex).toBe(FIFTH_INDEX);
   });
 });
 
@@ -441,19 +459,19 @@ describe('playNext', () => {
     const state = useQueueStore.getState();
     expect(state.tracks.map((t) => t.title)).toEqual(['Track a', 'Track b', 'Track c', 'Track d']);
     expect(state.playOrder[0]).toBe(0);
-    expect(state.playOrder[1]).toBe(3);
-    expect(state.playOrder).toHaveLength(4);
+    expect(state.playOrder[1]).toBe(FOURTH_INDEX);
+    expect(state.playOrder).toHaveLength(FOUR_TRACKS);
   });
 
   it('appends at the end when the cursor is already on the last Track', () => {
     loadFive();
-    useQueueStore.getState().skipToIndex(4);
+    useQueueStore.getState().skipToIndex(FIFTH_INDEX);
 
     useQueueStore.getState().playNext(track('f'));
 
     const state = useQueueStore.getState();
-    expect(state.playOrder).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(state.currentIndex).toBe(4);
+    expect(state.playOrder).toEqual([0, 1, THIRD_INDEX, FOURTH_INDEX, FIFTH_INDEX, SIXTH_INDEX]);
+    expect(state.currentIndex).toBe(FIFTH_INDEX);
   });
 });
 
@@ -499,7 +517,7 @@ describe('orderedQueueTracks', () => {
   it('flattens a non-identity playOrder into the matching Track sequence', () => {
     const tracks = [track('a'), track('b'), track('c')];
 
-    const result = orderedQueueTracks({ tracks, playOrder: [2, 0, 1] });
+    const result = orderedQueueTracks({ tracks, playOrder: [THIRD_INDEX, 0, 1] });
 
     expect(result.map((t) => t.title)).toEqual(['Track c', 'Track a', 'Track b']);
   });
@@ -507,7 +525,7 @@ describe('orderedQueueTracks', () => {
   it('drops a playOrder entry that has no matching Track', () => {
     const tracks = [track('a'), track('b'), track('c')];
 
-    const result = orderedQueueTracks({ tracks, playOrder: [0, 7, 2] });
+    const result = orderedQueueTracks({ tracks, playOrder: [0, MISSING_TRACK_INDEX, THIRD_INDEX] });
 
     expect(result.map((t) => t.title)).toEqual(['Track a', 'Track c']);
   });
@@ -518,7 +536,7 @@ describe('functional: playing Track survives queue edits', () => {
     loadFive();
     const playing = useQueueStore.getState().currentTrack();
 
-    useQueueStore.getState().reorderQueue(0, 4);
+    useQueueStore.getState().reorderQueue(0, FIFTH_INDEX);
 
     expect(useQueueStore.getState().currentTrack()).toBe(playing);
   });
@@ -527,7 +545,7 @@ describe('functional: playing Track survives queue edits', () => {
     loadFive();
     const playing = useQueueStore.getState().currentTrack();
 
-    useQueueStore.getState().reorderQueue(2, 4);
+    useQueueStore.getState().reorderQueue(THIRD_INDEX, FIFTH_INDEX);
 
     expect(useQueueStore.getState().currentTrack()).toBe(playing);
   });
@@ -581,7 +599,7 @@ describe('mutators return the post-mutation slice the native player needs', () =
   });
 
   it('loadQueue returns an empty view with currentIndex -1 for an empty list', () => {
-    expect(useQueueStore.getState().loadQueue([], 3, null)).toEqual({
+    expect(useQueueStore.getState().loadQueue([], FOURTH_INDEX, null)).toEqual({
       ordered: [],
       currentIndex: -1,
     });
@@ -599,16 +617,16 @@ describe('mutators return the post-mutation slice the native player needs', () =
   it('reorderQueue returns the upcoming Tracks after the move', () => {
     loadFive();
 
-    const upcoming = useQueueStore.getState().reorderQueue(4, 3);
+    const upcoming = useQueueStore.getState().reorderQueue(FIFTH_INDEX, FOURTH_INDEX);
 
     expect(upcoming).toEqual([track('e'), track('d')]);
     expect(upcoming).toEqual(upcomingNow());
   });
 
   it.each([
-    ['same index', 2, 2],
-    ['from out of range', 9, 1],
-    ['to out of range', 1, 9],
+    ['same index', THIRD_INDEX, THIRD_INDEX],
+    ['from out of range', OUT_OF_RANGE_INDEX, 1],
+    ['to out of range', 1, OUT_OF_RANGE_INDEX],
   ])(
     'reorderQueue returns the unchanged upcoming Tracks on a rejected move (%s)',
     (_, from, to) => {
@@ -662,7 +680,7 @@ describe('lifecycle', () => {
       useQueueStore.getState().loadQueue(tracks, 1, PLAYLIST_SOURCE);
 
       const state = useQueueStore.getState();
-      expect(state.playOrder).toEqual([0, 1, 2]);
+      expect(state.playOrder).toEqual([0, 1, THIRD_INDEX]);
       expect(state.tracks).toEqual(tracks);
       expect(state.currentIndex).toBe(1);
       expect(state.shuffled).toBe(false);
@@ -671,7 +689,7 @@ describe('lifecycle', () => {
     });
 
     it('resets a previously set resumePositionMs back to 0', () => {
-      useQueueStore.getState().setResumePosition(45000);
+      useQueueStore.getState().setResumePosition(RESUME_POSITION_MS);
 
       useQueueStore.getState().loadQueue([track('a')], 0, null);
 
@@ -680,7 +698,7 @@ describe('lifecycle', () => {
 
     describe('with an empty tracks array', () => {
       it('lands on an empty playOrder and an empty tracks list regardless of startIndex', () => {
-        useQueueStore.getState().loadQueue([], 3, PLAYLIST_SOURCE);
+        useQueueStore.getState().loadQueue([], FOURTH_INDEX, PLAYLIST_SOURCE);
 
         const state = useQueueStore.getState();
         expect(state.tracks).toEqual([]);
@@ -704,7 +722,7 @@ describe('lifecycle', () => {
       useQueueStore.getState().loadShuffled(tracks, null);
 
       const state = useQueueStore.getState();
-      expect(state.playOrder).toHaveLength(250);
+      expect(state.playOrder).toHaveLength(BULK_TRACK_COUNT);
       expect([...state.playOrder].sort((a, b) => a - b)).toEqual(
         Array.from({ length: 250 }, (_, i) => i),
       );
@@ -719,7 +737,7 @@ describe('lifecycle', () => {
 
       useQueueStore.getState().loadShuffled(tracks, PLAYLIST_SOURCE);
 
-      expect(useQueueStore.getState().playOrder).not.toEqual([0, 1, 2, 3]);
+      expect(useQueueStore.getState().playOrder).not.toEqual([0, 1, THIRD_INDEX, FOURTH_INDEX]);
       expect(useQueueStore.getState().source).toEqual(PLAYLIST_SOURCE);
     });
 
@@ -755,14 +773,14 @@ describe('lifecycle', () => {
 
       useQueueStore.getState().restoreQueue({
         tracks,
-        playOrder: [2, 0, 1],
+        playOrder: [THIRD_INDEX, 0, 1],
         currentIndex: 1,
         source: PLAYLIST_SOURCE,
         shuffled: true,
       });
 
       const state = useQueueStore.getState();
-      expect(state.playOrder).toEqual([2, 0, 1]);
+      expect(state.playOrder).toEqual([THIRD_INDEX, 0, 1]);
       expect(state.shuffled).toBe(true);
       expect(state.currentIndex).toBe(1);
       expect(state.source).toEqual(PLAYLIST_SOURCE);
@@ -774,13 +792,13 @@ describe('lifecycle', () => {
 
       useQueueStore.getState().restoreQueue({
         tracks,
-        playOrder: [0, 1, 2],
+        playOrder: [0, 1, THIRD_INDEX],
         currentIndex: 99,
         source: null,
         shuffled: false,
       });
 
-      expect(useQueueStore.getState().currentIndex).toBe(2);
+      expect(useQueueStore.getState().currentIndex).toBe(THIRD_INDEX);
     });
 
     it('clamps a negative currentIndex to 0', () => {
@@ -788,7 +806,7 @@ describe('lifecycle', () => {
 
       useQueueStore.getState().restoreQueue({
         tracks,
-        playOrder: [0, 1, 2],
+        playOrder: [0, 1, THIRD_INDEX],
         currentIndex: -4,
         source: null,
         shuffled: false,
@@ -814,14 +832,14 @@ describe('lifecycle', () => {
 
       useQueueStore.getState().restoreQueue({
         tracks,
-        playOrder: [0, 3, 1, 2],
+        playOrder: [0, FOURTH_INDEX, 1, THIRD_INDEX],
         currentIndex: 1,
         source: null,
         shuffled: false,
       });
 
       const state = useQueueStore.getState();
-      expect(state.playOrder).toEqual([0, 3, 1, 2]);
+      expect(state.playOrder).toEqual([0, FOURTH_INDEX, 1, THIRD_INDEX]);
       expect(state.currentIndex).toBe(1);
       expect(state.currentTrack()).toBeNull();
     });
@@ -857,7 +875,7 @@ describe('lifecycle', () => {
       ['skipToIndex', () => useQueueStore.getState().skipToIndex(1)],
       ['enqueue', () => useQueueStore.getState().enqueue(track('extra'))],
       ['toggleShuffle', () => useQueueStore.getState().toggleShuffle()],
-      ['reorderQueue', () => useQueueStore.getState().reorderQueue(0, 2)],
+      ['reorderQueue', () => useQueueStore.getState().reorderQueue(0, THIRD_INDEX)],
     ])('%s does not bump generation', (_name, action) => {
       useQueueStore.getState().loadQueue([track('a'), track('b'), track('c')], 1, null);
       const { generation } = useQueueStore.getState();
@@ -911,7 +929,7 @@ describe('lifecycle', () => {
         () =>
           useQueueStore.getState().restoreQueue({
             tracks: [track('a'), track('b'), track('c')],
-            playOrder: [2, 0, 1],
+            playOrder: [THIRD_INDEX, 0, 1],
             currentIndex: 1,
             source: null,
             shuffled: true,
@@ -922,22 +940,22 @@ describe('lifecycle', () => {
     it.each(seeds)('clamps a negative position to 0 over %s', (_label, seed) => {
       seed();
 
-      useQueueStore.getState().setResumePosition(-500);
+      useQueueStore.getState().setResumePosition(NEGATIVE_RESUME_POSITION_MS);
 
       expect(useQueueStore.getState().resumePositionMs).toBe(0);
     });
 
     it('accepts a non-negative position as-is', () => {
-      useQueueStore.getState().setResumePosition(45000);
+      useQueueStore.getState().setResumePosition(RESUME_POSITION_MS);
 
-      expect(useQueueStore.getState().resumePositionMs).toBe(45000);
+      expect(useQueueStore.getState().resumePositionMs).toBe(RESUME_POSITION_MS);
     });
 
     it('applying the same position twice is idempotent', () => {
-      useQueueStore.getState().setResumePosition(12000);
+      useQueueStore.getState().setResumePosition(EARLIER_RESUME_POSITION_MS);
       const once = useQueueStore.getState().resumePositionMs;
 
-      useQueueStore.getState().setResumePosition(12000);
+      useQueueStore.getState().setResumePosition(EARLIER_RESUME_POSITION_MS);
 
       expect(useQueueStore.getState().resumePositionMs).toBe(once);
     });
@@ -956,12 +974,12 @@ describe('lifecycle', () => {
         () =>
           useQueueStore.getState().restoreQueue({
             tracks: [track('a'), track('b'), track('c')],
-            playOrder: [2, 0, 1],
+            playOrder: [THIRD_INDEX, 0, 1],
             currentIndex: 1,
             source: null,
             shuffled: true,
           }),
-        [2, 0, 1],
+        [THIRD_INDEX, 0, 1],
       ],
     ];
 
@@ -981,7 +999,7 @@ describe('lifecycle', () => {
     it('setting the same value twice is idempotent', () => {
       useQueueStore.getState().restoreQueue({
         tracks: [track('a'), track('b'), track('c')],
-        playOrder: [2, 0, 1],
+        playOrder: [THIRD_INDEX, 0, 1],
         currentIndex: 1,
         source: null,
         shuffled: false,
@@ -1001,12 +1019,15 @@ describe('lifecycle', () => {
 
   describe('clearQueue', () => {
     it.each<[string, () => void]>([
-      ['an empty queue', () => useQueueStore.getState().setResumePosition(9000)],
+      [
+        'an empty queue',
+        () => useQueueStore.getState().setResumePosition(EMPTY_QUEUE_RESUME_POSITION_MS),
+      ],
       [
         'a single-track queue',
         () => {
           useQueueStore.getState().loadQueue([track('a')], 0, PLAYLIST_SOURCE);
-          useQueueStore.getState().setResumePosition(5000);
+          useQueueStore.getState().setResumePosition(SHORT_RESUME_POSITION_MS);
         },
       ],
       [
@@ -1014,12 +1035,12 @@ describe('lifecycle', () => {
         () => {
           useQueueStore.getState().restoreQueue({
             tracks: [track('a'), track('b'), track('c')],
-            playOrder: [2, 0, 1],
+            playOrder: [THIRD_INDEX, 0, 1],
             currentIndex: 1,
             source: PLAYLIST_SOURCE,
             shuffled: true,
           });
-          useQueueStore.getState().setResumePosition(3000);
+          useQueueStore.getState().setResumePosition(SHORTER_RESUME_POSITION_MS);
         },
       ],
     ])('always lands on the initial empty state, over %s', (_label, seed) => {
@@ -1085,19 +1106,19 @@ describe('navigation', () => {
       const a = track('a');
       const b = track('b');
       const c = track('c');
-      seed([a, b, c], [2, 0, 1], 1);
+      seed([a, b, c], [THIRD_INDEX, 0, 1], 1);
 
       expect(useQueueStore.getState().currentTrack()).toBe(a);
     });
 
     it('returns null when the play order slot points past the tracks it was built from', () => {
-      seed([track('a'), track('b')], [0, 5, 1], 1);
+      seed([track('a'), track('b')], [0, SIXTH_INDEX, 1], 1);
 
       expect(useQueueStore.getState().currentTrack()).toBeNull();
     });
 
     it('returns null when the cursor sits past the end of the play order', () => {
-      seed([track('a'), track('b')], [0, 1], 4);
+      seed([track('a'), track('b')], [0, 1], FIFTH_INDEX);
 
       expect(useQueueStore.getState().currentTrack()).toBeNull();
     });
@@ -1107,17 +1128,17 @@ describe('navigation', () => {
     it.each<[RepeatMode, number, boolean, boolean]>([
       ['off', 0, true, false],
       ['off', 1, true, true],
-      ['off', 2, false, true],
+      ['off', THIRD_INDEX, false, true],
       ['all', 0, true, true],
       ['all', 1, true, true],
-      ['all', 2, true, true],
+      ['all', THIRD_INDEX, true, true],
       ['one', 0, true, false],
       ['one', 1, true, true],
-      ['one', 2, false, true],
+      ['one', THIRD_INDEX, false, true],
     ])(
       'repeatMode=%s at index %i -> hasNext=%s hasPrevious=%s',
       (repeatMode, index, next, previous) => {
-        seed([track('a'), track('b'), track('c')], [0, 1, 2], index, repeatMode);
+        seed([track('a'), track('b'), track('c')], [0, 1, THIRD_INDEX], index, repeatMode);
 
         expect(useQueueStore.getState().hasNext()).toBe(next);
         expect(useQueueStore.getState().hasPrevious()).toBe(previous);
@@ -1138,21 +1159,21 @@ describe('navigation', () => {
   describe('skipToNext', () => {
     it.each<[RepeatMode, string, number, string | null, number]>([
       ['off', 'first', 0, 'b', 1],
-      ['off', 'middle', 1, 'c', 2],
-      ['off', 'last', 2, null, 2],
+      ['off', 'middle', 1, 'c', THIRD_INDEX],
+      ['off', 'last', THIRD_INDEX, null, THIRD_INDEX],
       ['all', 'first', 0, 'b', 1],
-      ['all', 'middle', 1, 'c', 2],
-      ['all', 'last', 2, 'a', 0],
+      ['all', 'middle', 1, 'c', THIRD_INDEX],
+      ['all', 'last', THIRD_INDEX, 'a', 0],
       ['one', 'first', 0, 'b', 1],
-      ['one', 'middle', 1, 'c', 2],
-      ['one', 'last', 2, null, 2],
+      ['one', 'middle', 1, 'c', THIRD_INDEX],
+      ['one', 'last', THIRD_INDEX, null, THIRD_INDEX],
     ])(
       'repeatMode=%s, %s position (starting index %s): returns %s and lands on index %i',
       (repeatMode, _label, startIndex, expectedId, expectedIndex) => {
         const a = track('a');
         const b = track('b');
         const c = track('c');
-        seed([a, b, c], [0, 1, 2], startIndex, repeatMode);
+        seed([a, b, c], [0, 1, THIRD_INDEX], startIndex, repeatMode);
 
         const result = useQueueStore.getState().skipToNext();
 
@@ -1175,13 +1196,13 @@ describe('navigation', () => {
 
   describe('skipToPrevious', () => {
     it.each<[RepeatMode, string, number, string, number]>([
-      ['off', 'last', 2, 'b', 1],
+      ['off', 'last', THIRD_INDEX, 'b', 1],
       ['off', 'middle (currentIndex=1, the prev >= 0 vs prev > 0 boundary)', 1, 'a', 0],
       ['off', 'first', 0, 'a', 0],
-      ['all', 'last', 2, 'b', 1],
+      ['all', 'last', THIRD_INDEX, 'b', 1],
       ['all', 'middle (currentIndex=1, the prev >= 0 vs prev > 0 boundary)', 1, 'a', 0],
-      ['all', 'first', 0, 'c', 2],
-      ['one', 'last', 2, 'b', 1],
+      ['all', 'first', 0, 'c', THIRD_INDEX],
+      ['one', 'last', THIRD_INDEX, 'b', 1],
       ['one', 'middle (currentIndex=1, the prev >= 0 vs prev > 0 boundary)', 1, 'a', 0],
       ['one', 'first', 0, 'a', 0],
     ])(
@@ -1190,7 +1211,7 @@ describe('navigation', () => {
         const a = track('a');
         const b = track('b');
         const c = track('c');
-        seed([a, b, c], [0, 1, 2], startIndex, repeatMode);
+        seed([a, b, c], [0, 1, THIRD_INDEX], startIndex, repeatMode);
 
         const result = useQueueStore.getState().skipToPrevious();
 
@@ -1212,12 +1233,12 @@ describe('navigation', () => {
       const a = track('a');
       const b = track('b');
       const c = track('c');
-      seed([a, b, c], [0, 1, 2], 0);
+      seed([a, b, c], [0, 1, THIRD_INDEX], 0);
 
-      const result = useQueueStore.getState().skipToIndex(2);
+      const result = useQueueStore.getState().skipToIndex(THIRD_INDEX);
 
       expect(result).toBe(c);
-      expect(useQueueStore.getState().currentIndex).toBe(2);
+      expect(useQueueStore.getState().currentIndex).toBe(THIRD_INDEX);
     });
 
     it('rejects a negative index, leaving currentIndex unchanged', () => {
@@ -1232,7 +1253,7 @@ describe('navigation', () => {
     it('rejects an index past the end, leaving currentIndex unchanged', () => {
       seed([track('a'), track('b')], [0, 1], 1);
 
-      const result = useQueueStore.getState().skipToIndex(2);
+      const result = useQueueStore.getState().skipToIndex(THIRD_INDEX);
 
       expect(result).toBeNull();
       expect(useQueueStore.getState().currentIndex).toBe(1);
@@ -1246,7 +1267,7 @@ describe('navigation', () => {
 
     it.each([
       ['NaN', Number.NaN],
-      ['a fractional index', 0.5],
+      ['a fractional index', FRACTIONAL_INDEX],
     ])('rejects %s, leaving the store state unchanged', (_label, index) => {
       seed([track('a'), track('b')], [0, 1], 1);
       const before = useQueueStore.getState();
@@ -1260,33 +1281,35 @@ describe('navigation', () => {
   });
 
   describe('syncCurrentIndex', () => {
-    function seedReconciliationQueue(currentIndex: number): {
+    interface ReconciliationTracks {
       a: PlaybackTrack;
       b: PlaybackTrack;
       c: PlaybackTrack;
       d: PlaybackTrack;
-    } {
+    }
+
+    function seedReconciliationQueue(currentIndex: number): ReconciliationTracks {
       const a = track('a');
       const b = track('b');
       const c = track('c');
       const d = track('d');
-      seed([a, b, c, d], [2, 0, 3, 1], currentIndex);
+      seed([a, b, c, d], [THIRD_INDEX, 0, FOURTH_INDEX, 1], currentIndex);
       return { a, b, c, d };
     }
 
     it('accepts the reported index when no key is given', () => {
       const { d } = seedReconciliationQueue(0);
 
-      useQueueStore.getState().syncCurrentIndex(2);
+      useQueueStore.getState().syncCurrentIndex(THIRD_INDEX);
 
-      expect(useQueueStore.getState().currentIndex).toBe(2);
+      expect(useQueueStore.getState().currentIndex).toBe(THIRD_INDEX);
       expect(useQueueStore.getState().currentTrack()).toBe(d);
     });
 
     it('lets the key rescue an index the native player reported out of range', () => {
       const { c } = seedReconciliationQueue(1);
 
-      useQueueStore.getState().syncCurrentIndex(10, trackKey(c));
+      useQueueStore.getState().syncCurrentIndex(FAR_OUT_OF_RANGE_INDEX, trackKey(c));
 
       expect(useQueueStore.getState().currentIndex).toBe(0);
       expect(useQueueStore.getState().currentTrack()).toBe(c);
@@ -1295,16 +1318,16 @@ describe('navigation', () => {
     it('resolves the key across a play order still referencing a deleted Track', () => {
       const a = track('a');
       const b = track('b');
-      seed([a, b], [0, 5, 1], 0);
+      seed([a, b], [0, SIXTH_INDEX, 1], 0);
 
       useQueueStore.getState().syncCurrentIndex(1, trackKey(b));
 
-      expect(useQueueStore.getState().currentIndex).toBe(2);
+      expect(useQueueStore.getState().currentIndex).toBe(THIRD_INDEX);
       expect(useQueueStore.getState().currentTrack()).toBe(b);
     });
 
     it('accepts a reported index of exactly 0 when no key is given', () => {
-      const { c } = seedReconciliationQueue(2);
+      const { c } = seedReconciliationQueue(THIRD_INDEX);
 
       useQueueStore.getState().syncCurrentIndex(0);
 
@@ -1326,7 +1349,7 @@ describe('navigation', () => {
       seedReconciliationQueue(1);
       const before = useQueueStore.getState();
 
-      useQueueStore.getState().syncCurrentIndex(10);
+      useQueueStore.getState().syncCurrentIndex(FAR_OUT_OF_RANGE_INDEX);
 
       expect(useQueueStore.getState()).toBe(before);
       expect(useQueueStore.getState().currentIndex).toBe(1);
@@ -1343,7 +1366,7 @@ describe('navigation', () => {
     });
 
     it('the key wins when the reported index points at a different Track', () => {
-      const { c } = seedReconciliationQueue(3);
+      const { c } = seedReconciliationQueue(FOURTH_INDEX);
 
       useQueueStore.getState().syncCurrentIndex(1, trackKey(c));
 
@@ -1354,20 +1377,20 @@ describe('navigation', () => {
     it('resolves the key through the play order, not the raw tracks array index', () => {
       const { b } = seedReconciliationQueue(0);
 
-      useQueueStore.getState().syncCurrentIndex(3, trackKey(b));
+      useQueueStore.getState().syncCurrentIndex(FOURTH_INDEX, trackKey(b));
 
-      expect(useQueueStore.getState().currentIndex).toBe(3);
+      expect(useQueueStore.getState().currentIndex).toBe(FOURTH_INDEX);
       expect(useQueueStore.getState().currentTrack()).toBe(b);
     });
 
     it('an unknown key moves nothing', () => {
-      seedReconciliationQueue(2);
+      seedReconciliationQueue(THIRD_INDEX);
       const before = useQueueStore.getState();
 
       useQueueStore.getState().syncCurrentIndex(0, 'library:does-not-exist');
 
       expect(useQueueStore.getState()).toBe(before);
-      expect(useQueueStore.getState().currentIndex).toBe(2);
+      expect(useQueueStore.getState().currentIndex).toBe(THIRD_INDEX);
     });
 
     describe('a Track duplicated in the queue', () => {
@@ -1376,11 +1399,11 @@ describe('navigation', () => {
         const y = track('y');
         const z = track('z');
         const x2 = track('dup');
-        seed([x, y, z, x2], [0, 1, 2, 3], 0);
+        seed([x, y, z, x2], [0, 1, THIRD_INDEX, FOURTH_INDEX], 0);
 
-        useQueueStore.getState().syncCurrentIndex(2, trackKey(x));
+        useQueueStore.getState().syncCurrentIndex(THIRD_INDEX, trackKey(x));
 
-        expect(useQueueStore.getState().currentIndex).toBe(3);
+        expect(useQueueStore.getState().currentIndex).toBe(FOURTH_INDEX);
         expect(trackKey(useQueueStore.getState().currentTrack()!)).toBe(trackKey(x));
       });
 
@@ -1389,7 +1412,7 @@ describe('navigation', () => {
         const y = track('y');
         const x2 = track('dup');
         const z = track('z');
-        seed([x, y, x2, z], [0, 1, 2, 3], 3);
+        seed([x, y, x2, z], [0, 1, THIRD_INDEX, FOURTH_INDEX], FOURTH_INDEX);
 
         useQueueStore.getState().syncCurrentIndex(1, trackKey(x));
 
@@ -1400,17 +1423,17 @@ describe('navigation', () => {
     describe('replay', () => {
       it('a repeated plain-index report does not move the cursor again', () => {
         seedReconciliationQueue(0);
-        useQueueStore.getState().syncCurrentIndex(2);
+        useQueueStore.getState().syncCurrentIndex(THIRD_INDEX);
         const once = useQueueStore.getState();
 
-        useQueueStore.getState().syncCurrentIndex(2);
+        useQueueStore.getState().syncCurrentIndex(THIRD_INDEX);
 
         expect(useQueueStore.getState()).toBe(once);
-        expect(useQueueStore.getState().currentIndex).toBe(2);
+        expect(useQueueStore.getState().currentIndex).toBe(THIRD_INDEX);
       });
 
       it('a repeated key-resolved report does not move the cursor again', () => {
-        const { c } = seedReconciliationQueue(3);
+        const { c } = seedReconciliationQueue(FOURTH_INDEX);
         useQueueStore.getState().syncCurrentIndex(1, trackKey(c));
         const once = useQueueStore.getState();
 
@@ -1421,14 +1444,14 @@ describe('navigation', () => {
       });
 
       it('a repeated rejected (unknown key) report stays a no-op', () => {
-        seedReconciliationQueue(2);
+        seedReconciliationQueue(THIRD_INDEX);
         useQueueStore.getState().syncCurrentIndex(0, 'library:does-not-exist');
         const once = useQueueStore.getState();
 
         useQueueStore.getState().syncCurrentIndex(0, 'library:does-not-exist');
 
         expect(useQueueStore.getState()).toBe(once);
-        expect(useQueueStore.getState().currentIndex).toBe(2);
+        expect(useQueueStore.getState().currentIndex).toBe(THIRD_INDEX);
       });
     });
   });
@@ -1501,7 +1524,7 @@ describe('user-queued tracks', () => {
         fc.property(drawsArb, (draws) => {
           withDraws(draws, () => {
             loadList(['a', 'b', 'c', 'd', 'e', 'f'], 0);
-            useQueueStore.getState().skipToIndex(2);
+            useQueueStore.getState().skipToIndex(THIRD_INDEX);
             useQueueStore.getState().playNext(track('queued'));
 
             useQueueStore.getState().toggleShuffle();
@@ -1524,8 +1547,8 @@ describe('user-queued tracks', () => {
 
             useQueueStore.getState().toggleShuffle();
 
-            expect(upcomingTitles().slice(0, 2)).toEqual(['y', 'x']);
-            expect([...upcomingTitles().slice(2)].sort()).toEqual(['b', 'c', 'd', 'e']);
+            expect(upcomingTitles().slice(0, THIRD_INDEX)).toEqual(['y', 'x']);
+            expect([...upcomingTitles().slice(THIRD_INDEX)].sort()).toEqual(['b', 'c', 'd', 'e']);
           });
         }),
       );
@@ -1549,12 +1572,12 @@ describe('user-queued tracks', () => {
           withDraws(draws, () => {
             loadList(['a', 'b', 'c', 'd', 'e'], 0);
             useQueueStore.getState().playNext(track('queued'));
-            useQueueStore.getState().removeFromQueue(3);
+            useQueueStore.getState().removeFromQueue(FOURTH_INDEX);
 
             useQueueStore.getState().toggleShuffle();
 
             expect(upcomingTitles()[0]).toBe('queued');
-            expect(titles()).toHaveLength(5);
+            expect(titles()).toHaveLength(FIVE_TRACKS);
           });
         }),
       );
@@ -1610,7 +1633,7 @@ describe('user-queued tracks', () => {
 
       useQueueStore.getState().toggleShuffle();
 
-      expect(upcomingTitles().slice(-3)).toEqual(['bulk1', 'bulk2', 'bulk3']);
+      expect(upcomingTitles().slice(THIRD_FROM_END)).toEqual(['bulk1', 'bulk2', 'bulk3']);
     });
 
     it('a bulk add returns the upcoming Tracks the queue holds once it has landed', () => {

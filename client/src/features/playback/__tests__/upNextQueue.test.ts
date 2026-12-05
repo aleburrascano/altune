@@ -8,6 +8,22 @@ import {
   type QueueMenuContext,
 } from '@features/playback/core/upNextQueue';
 import { libraryTrack } from '@features/playback/__tests__/fixtures';
+
+const THIRD_INDEX = 2;
+const MISSING_TRACK_INDEX = 9;
+const CURRENT_INDEX = 2;
+const QUEUE_LENGTH = 8;
+const SHORT_QUEUE_LENGTH = 4;
+const MIDDLE_ITEM = 5;
+const FIRST_UP_NEXT_ITEM = 3;
+const LAST_ITEM = 7;
+const ONE_ABOVE_MIDDLE_ITEM = 4;
+const ONE_BELOW_MIDDLE_ITEM = 6;
+const MOVE_TO_TOP_CALL = 1;
+const MOVE_UP_CALL = 2;
+const MOVE_DOWN_CALL = 3;
+const REMOVE_OPTION_INDEX = 3;
+
 describe('queueSourceLabel', () => {
   it.each<[string, QueueSource | null, string]>([
     ['null', null, 'Queue'],
@@ -35,19 +51,19 @@ describe('buildUpNextItems', () => {
   });
 
   it('returns nothing when the current track is last', () => {
-    expect(buildUpNextItems(tracks, [0, 1, 2], 2)).toEqual([]);
+    expect(buildUpNextItems(tracks, [0, 1, THIRD_INDEX], THIRD_INDEX)).toEqual([]);
   });
 
   it('follows the shuffled play order after the current index', () => {
-    const items = buildUpNextItems(tracks, [2, 0, 1], 0);
+    const items = buildUpNextItems(tracks, [THIRD_INDEX, 0, 1], 0);
     expect(items.map((i) => [i.title, i.trackIndex, i.queueIndex])).toEqual([
       ['A', 0, 1],
-      ['B', 1, 2],
+      ['B', 1, THIRD_INDEX],
     ]);
   });
 
   it('carries duration and skips play-order entries with no track', () => {
-    const items = buildUpNextItems(tracks, [1, 0, 9], 0);
+    const items = buildUpNextItems(tracks, [1, 0, MISSING_TRACK_INDEX], 0);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ title: 'A', durationSeconds: 60, queueIndex: 1 });
   });
@@ -55,16 +71,17 @@ describe('buildUpNextItems', () => {
 
 function makeCtx(over: Partial<QueueMenuContext> = {}): QueueMenuContext {
   return {
-    currentIndex: 2,
-    queueLength: 8,
+    currentIndex: CURRENT_INDEX,
+    queueLength: QUEUE_LENGTH,
     moveQueueItem: jest.fn(),
     removeFromQueue: jest.fn(),
     ...over,
   };
 }
 
-const labels = (queueIndex: number, ctx: QueueMenuContext): string[] =>
-  queueMenuOptions(queueIndex, ctx).map((o) => o.label);
+function labels(queueIndex: number, ctx: QueueMenuContext): string[] {
+  return queueMenuOptions(queueIndex, ctx).map((o) => o.label);
+}
 
 function press(queueIndex: number, ctx: QueueMenuContext, label: string): void {
   const opt = queueMenuOptions(queueIndex, ctx).find((o) => o.label === label);
@@ -75,37 +92,51 @@ function press(queueIndex: number, ctx: QueueMenuContext, label: string): void {
 describe('queueMenuOptions', () => {
   it('offers every move for a middle item, remove last and danger-toned', () => {
     const ctx = makeCtx();
-    const opts = queueMenuOptions(5, ctx);
+    const opts = queueMenuOptions(MIDDLE_ITEM, ctx);
     expect(opts.map((o) => o.label)).toEqual([
       'Move to Top',
       'Move Up',
       'Move Down',
       'Remove from Queue',
     ]);
-    expect(opts[3]?.tone).toBe('danger');
+    expect(opts[REMOVE_OPTION_INDEX]?.tone).toBe('danger');
   });
 
   it('hides Move to Top and Move Up for the first up-next item', () => {
-    expect(labels(3, makeCtx())).toEqual(['Move Down', 'Remove from Queue']);
+    expect(labels(FIRST_UP_NEXT_ITEM, makeCtx())).toEqual(['Move Down', 'Remove from Queue']);
   });
 
   it('hides Move Down for the last item in the queue', () => {
-    expect(labels(7, makeCtx())).toEqual(['Move to Top', 'Move Up', 'Remove from Queue']);
+    expect(labels(LAST_ITEM, makeCtx())).toEqual(['Move to Top', 'Move Up', 'Remove from Queue']);
   });
 
   it('offers only Remove when the item is both first and last', () => {
-    expect(labels(3, makeCtx({ queueLength: 4 }))).toEqual(['Remove from Queue']);
+    expect(labels(FIRST_UP_NEXT_ITEM, makeCtx({ queueLength: SHORT_QUEUE_LENGTH }))).toEqual([
+      'Remove from Queue',
+    ]);
   });
 
   it('wires each option to the right queue command', () => {
     const ctx = makeCtx();
-    press(5, ctx, 'Move to Top');
-    press(5, ctx, 'Move Up');
-    press(5, ctx, 'Move Down');
-    press(5, ctx, 'Remove from Queue');
-    expect(ctx.moveQueueItem).toHaveBeenNthCalledWith(1, 5, 3);
-    expect(ctx.moveQueueItem).toHaveBeenNthCalledWith(2, 5, 4);
-    expect(ctx.moveQueueItem).toHaveBeenNthCalledWith(3, 5, 6);
-    expect(ctx.removeFromQueue).toHaveBeenCalledWith(5);
+    press(MIDDLE_ITEM, ctx, 'Move to Top');
+    press(MIDDLE_ITEM, ctx, 'Move Up');
+    press(MIDDLE_ITEM, ctx, 'Move Down');
+    press(MIDDLE_ITEM, ctx, 'Remove from Queue');
+    expect(ctx.moveQueueItem).toHaveBeenNthCalledWith(
+      MOVE_TO_TOP_CALL,
+      MIDDLE_ITEM,
+      FIRST_UP_NEXT_ITEM,
+    );
+    expect(ctx.moveQueueItem).toHaveBeenNthCalledWith(
+      MOVE_UP_CALL,
+      MIDDLE_ITEM,
+      ONE_ABOVE_MIDDLE_ITEM,
+    );
+    expect(ctx.moveQueueItem).toHaveBeenNthCalledWith(
+      MOVE_DOWN_CALL,
+      MIDDLE_ITEM,
+      ONE_BELOW_MIDDLE_ITEM,
+    );
+    expect(ctx.removeFromQueue).toHaveBeenCalledWith(MIDDLE_ITEM);
   });
 });

@@ -5,20 +5,30 @@ import {
   secondsToMs,
 } from '@features/playback/core/time';
 
+const ROUNDS_UP_SECONDS = 1.2346;
+const ROUNDED_UP_MS = 1235;
+const ROUNDS_DOWN_SECONDS = 1.2344;
+const ROUNDED_DOWN_MS = 1234;
+const PRECISE_SECONDS = 1.2345;
+const PRECISE_MS = 1234.5;
+const PRECISE_MS_DIGITS = 6;
+const WHOLE_SECONDS = 3;
+const WHOLE_SECONDS_MS = 3000;
+
 describe('progressSecondsToMs — native TrackPlayer seconds to milliseconds', () => {
   it('keeps sub-millisecond precision', () => {
-    expect(progressSecondsToMs(1.2345)).toBeCloseTo(1234.5, 6);
+    expect(progressSecondsToMs(PRECISE_SECONDS)).toBeCloseTo(PRECISE_MS, PRECISE_MS_DIGITS);
   });
 
   it('converts whole seconds exactly', () => {
-    expect(progressSecondsToMs(3)).toBe(3000);
+    expect(progressSecondsToMs(WHOLE_SECONDS)).toBe(WHOLE_SECONDS_MS);
   });
 });
 
 describe('progressSecondsToRoundedMs — native TrackPlayer seconds to whole milliseconds', () => {
   it('rounds to the nearest millisecond', () => {
-    expect(progressSecondsToRoundedMs(1.2346)).toBe(1235);
-    expect(progressSecondsToRoundedMs(1.2344)).toBe(1234);
+    expect(progressSecondsToRoundedMs(ROUNDS_UP_SECONDS)).toBe(ROUNDED_UP_MS);
+    expect(progressSecondsToRoundedMs(ROUNDS_DOWN_SECONDS)).toBe(ROUNDED_DOWN_MS);
   });
 
   it('returns zero for zero', () => {
@@ -26,10 +36,6 @@ describe('progressSecondsToRoundedMs — native TrackPlayer seconds to whole mil
   });
 });
 
-const ROUNDS_UP_SECONDS = 1.2346;
-const ROUNDED_UP_MS = 1235;
-const ROUNDS_DOWN_SECONDS = 1.2344;
-const ROUNDED_DOWN_MS = 1234;
 const WHOLE_MS = 1234;
 const WHOLE_MS_IN_SECONDS = 1.234;
 

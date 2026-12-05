@@ -3,9 +3,12 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { formatSeconds, type QueueItem } from '@features/playback/core/upNextQueue';
 import { QueueRow } from '@features/playback/view/QueueRow';
 
+const QUEUE_INDEX = 6;
+const FRACTIONAL_SECONDS = 61.9;
+
 const item: QueueItem = {
   trackIndex: 4,
-  queueIndex: 6,
+  queueIndex: QUEUE_INDEX,
   title: 'Song',
   artist: 'Band',
   artworkUrl: null,
@@ -23,7 +26,7 @@ describe('QueueRow', () => {
   it('skips to its queue index when pressed', () => {
     const props = renderRow();
     fireEvent.press(screen.getByLabelText('Song by Band'));
-    expect(props.onSkip).toHaveBeenCalledWith(6);
+    expect(props.onSkip).toHaveBeenCalledWith(QUEUE_INDEX);
     expect(props.onOpenMenu).not.toHaveBeenCalled();
   });
 
@@ -46,6 +49,6 @@ describe('formatSeconds', () => {
   });
 
   it('pads seconds and floors fractions', () => {
-    expect(formatSeconds(61.9)).toBe('1:01');
+    expect(formatSeconds(FRACTIONAL_SECONDS)).toBe('1:01');
   });
 });

@@ -18,6 +18,7 @@ const ALLOWED_QUEUE_STORE_BUILDERS = [
 ];
 
 const ACQUISITION_READY_LITERAL = /['"]ready['"]/;
+const TYPESCRIPT_SOURCE_FILE = /\.(ts|tsx)$/;
 const QUEUE_STORE_BUILD = /\bcreateQueueStore\(/;
 const MODULE_LEVEL_QUEUE_STORE =
   /^(?:export\s+)?(?:const|let|var)\s+\w+\s*(?::[^=]+)?=\s*createQueueStore\(/m;
@@ -27,7 +28,7 @@ function listSourceFiles(dir: string): string[] {
     if (entry.name === '__tests__' || entry.name === 'node_modules') return [];
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) return listSourceFiles(fullPath);
-    if (!/\.(ts|tsx)$/.test(entry.name)) return [];
+    if (!TYPESCRIPT_SOURCE_FILE.test(entry.name)) return [];
     return [fullPath];
   });
 }

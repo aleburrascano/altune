@@ -7,27 +7,38 @@ function line(milliseconds: number): SyncedLine {
   return { timecode: '00:00', line: `line@${String(milliseconds)}`, milliseconds, duration: 500 };
 }
 
+const SECOND_MS = 1000;
+const SECOND_LINE_MS = SECOND_MS;
+const THIRD_LINE_MS = 2000;
+const JUST_BEFORE_THIRD_LINE_MS = 1999;
+const PAST_LAST_LINE_MS = 5000;
+const HALF_SECOND_MS = 500;
+const ONE_AND_HALF_SECONDS_MS = 1500;
+const TWO_AND_HALF_SECONDS_MS = 2500;
+const SECOND_INDEX = 1;
+const THIRD_INDEX = 2;
+
 describe('activeLineIndex — which synced line is current at a position', () => {
-  const lines = [line(0), line(1000), line(2000)];
+  const lines = [line(0), line(SECOND_LINE_MS), line(THIRD_LINE_MS)];
 
   it('is -1 before the first line begins', () => {
     expect(activeLineIndex(lines, -1)).toBe(-1);
   });
 
   it('activates a line exactly at its timestamp', () => {
-    expect(activeLineIndex(lines, 1000)).toBe(1);
+    expect(activeLineIndex(lines, SECOND_LINE_MS)).toBe(SECOND_INDEX);
   });
 
   it('holds the previous line until the next one begins', () => {
-    expect(activeLineIndex(lines, 1999)).toBe(1);
+    expect(activeLineIndex(lines, JUST_BEFORE_THIRD_LINE_MS)).toBe(SECOND_INDEX);
   });
 
   it('activates the last line once its timestamp has passed', () => {
-    expect(activeLineIndex(lines, 5000)).toBe(2);
+    expect(activeLineIndex(lines, PAST_LAST_LINE_MS)).toBe(THIRD_INDEX);
   });
 
   it('is -1 for an empty lyric', () => {
-    expect(activeLineIndex([], 5000)).toBe(-1);
+    expect(activeLineIndex([], PAST_LAST_LINE_MS)).toBe(-1);
   });
 
   it('is -1 when the playback position is NaN, not the last line', () => {
@@ -36,14 +47,18 @@ describe('activeLineIndex — which synced line is current at a position', () =>
 
   it('skips a line whose milliseconds is null instead of treating it as 0', () => {
     const bad = partialOf<SyncedLine>({ ...line(0), milliseconds: null });
-    expect(activeLineIndex([bad, line(1000)], 500)).toBe(-1);
-    expect(activeLineIndex([bad, line(1000)], 1500)).toBe(1);
+    expect(activeLineIndex([bad, line(SECOND_LINE_MS)], HALF_SECOND_MS)).toBe(-1);
+    expect(activeLineIndex([bad, line(SECOND_LINE_MS)], ONE_AND_HALF_SECONDS_MS)).toBe(
+      SECOND_INDEX,
+    );
   });
 
   it('skips a line whose milliseconds is a non-numeric string', () => {
     const bad = partialOf<SyncedLine>({ ...line(0), milliseconds: 'abc' });
-    expect(activeLineIndex([line(0), bad, line(2000)], 1000)).toBe(0);
-    expect(activeLineIndex([line(0), bad, line(2000)], 2500)).toBe(2);
+    expect(activeLineIndex([line(0), bad, line(THIRD_LINE_MS)], SECOND_MS)).toBe(0);
+    expect(activeLineIndex([line(0), bad, line(THIRD_LINE_MS)], TWO_AND_HALF_SECONDS_MS)).toBe(
+      THIRD_INDEX,
+    );
   });
 });
 

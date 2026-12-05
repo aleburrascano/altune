@@ -156,6 +156,10 @@ describe('movedOrder', () => {
     expect(movedOrder([0], 0, 0)).toEqual([0]);
   });
 
+  it('returns the order unchanged when the source index is past the end', () => {
+    expect(movedOrder([0, 1, TWO], THREE, 0)).toEqual([0, 1, TWO]);
+  });
+
   it('does not mutate its input', () => {
     const order = [0, 1, TWO];
     movedOrder(order, 0, TWO);

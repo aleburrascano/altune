@@ -17,13 +17,22 @@ function buildTrack(): PlaybackTrack {
   };
 }
 
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+const SEEK_TARGET_MS = 1_000;
+const PLAYBACK_RATE = 1.5;
+
 function renderControls(): PlaybackContextValue {
   const Context = playerContext();
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <Context>
-      <ExpoGoPlaybackProvider>{children}</ExpoGoPlaybackProvider>
-    </Context>
-  );
+  function wrapper({ children }: WrapperProps) {
+    return (
+      <Context>
+        <ExpoGoPlaybackProvider>{children}</ExpoGoPlaybackProvider>
+      </Context>
+    );
+  }
   return renderHook(() => usePlayback(), { wrapper }).result.current;
 }
 
@@ -39,8 +48,8 @@ const CONTROLS_EXPO_GO_CANNOT_HONOUR: readonly ControlCase[] = [
   ['removeQueueIndex', (c) => c.removeQueueIndex(1)],
   ['pause', (c) => c.pause()],
   ['resume', (c) => c.resume()],
-  ['seekTo', (c) => c.seekTo(1_000)],
-  ['setRate', (c) => c.setRate(1.5)],
+  ['seekTo', (c) => c.seekTo(SEEK_TARGET_MS)],
+  ['setRate', (c) => c.setRate(PLAYBACK_RATE)],
   ['stop', (c) => c.stop()],
   ['retry', (c) => c.retry()],
 ];

@@ -5,6 +5,10 @@ import {
   classifyPlaybackFailure,
 } from '@features/playback/core/errors';
 
+const FORBIDDEN_STATUS = 403;
+const NOT_FOUND_STATUS = 404;
+const TOO_MANY_REQUESTS_STATUS = 429;
+
 describe('classifyNativePlaybackError — native PlaybackError codes map to a typed kind', () => {
   it.each([
     ['android-io-network-connection-failed', 'Source error', 'network'],
@@ -32,9 +36,11 @@ describe('classifyNativePlaybackError — native PlaybackError codes map to a ty
 describe('classifyPlaybackFailure — a rejected load maps to a typed kind', () => {
   it('classifies transport and HTTP API failures', () => {
     expect(classifyPlaybackFailure(new NetworkError('timeout', 'timed out'))).toBe('network');
-    expect(classifyPlaybackFailure(new ApiError(403, 'forbidden'))).toBe('auth');
-    expect(classifyPlaybackFailure(new ApiError(404, 'gone'))).toBe('not_found');
-    expect(classifyPlaybackFailure(new ApiError(429, 'slow down'))).toBe('network');
+    expect(classifyPlaybackFailure(new ApiError(FORBIDDEN_STATUS, 'forbidden'))).toBe('auth');
+    expect(classifyPlaybackFailure(new ApiError(NOT_FOUND_STATUS, 'gone'))).toBe('not_found');
+    expect(classifyPlaybackFailure(new ApiError(TOO_MANY_REQUESTS_STATUS, 'slow down'))).toBe(
+      'network',
+    );
   });
 
   it('classifies a native rejection by its code', () => {

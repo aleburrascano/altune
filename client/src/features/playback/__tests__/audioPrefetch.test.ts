@@ -50,6 +50,20 @@ const __fs = fileSystemDouble;
 
 const PREFETCH_STALL_TIMEOUT_MS = 15_000;
 const DOWNLOAD_ATTEMPTS_AFTER_A_TIMEOUT = 2;
+const FILE_URI_SCHEME_PATTERN = /^file:\/\//;
+const LONG_FLUSH_TURNS = 50;
+const SHORT_FLUSH_TURNS = 20;
+const PROGRESS_REPORTS = 5;
+const BYTES_PER_KIB = 1024;
+const TOTAL_KIB = 10;
+const SKIP_TARGET_INDEX = 3;
+const FAR_SKIP_INDEX = 6;
+const TOO_LONG_TRACK_ID_LENGTH = 129;
+
+interface Deferred {
+  promise: Promise<void>;
+  resolve: () => void;
+}
 
 let session: NativeSession;
 
@@ -111,7 +125,7 @@ describe('bounded downloads', () => {
   }
 
   async function flushMicrotasks(): Promise<void> {
-    for (let i = 0; i < 50; i++) await Promise.resolve();
+    for (let i = 0; i < LONG_FLUSH_TURNS; i++) await Promise.resolve();
   }
 
   function stallForever(started: string[], signals: AbortSignal[] = []) {
@@ -195,9 +209,9 @@ describe('bounded downloads', () => {
 
       const settled = trackSettled(prefetchNext(0));
       await flushMicrotasks();
-      for (let i = 1; i <= 5; i++) {
+      for (let i = 1; i <= PROGRESS_REPORTS; i++) {
         jest.advanceTimersByTime(PREFETCH_STALL_TIMEOUT_MS - 1);
-        progress?.({ bytesWritten: i * 1024, totalBytes: 10 * 1024 });
+        progress?.({ bytesWritten: i * BYTES_PER_KIB, totalBytes: TOTAL_KIB * BYTES_PER_KIB });
       }
       expect(signal?.aborted).toBe(false);
 
@@ -295,7 +309,7 @@ describe('eviction', () => {
       .sort();
   }
 
-  function deferred(): { promise: Promise<void>; resolve: () => void } {
+  function deferred(): Deferred {
     let resolve!: () => void;
     const promise = new Promise<void>((r) => {
       resolve = r;
@@ -327,7 +341,7 @@ describe('eviction', () => {
         fetchAudioUrls: async (trackIds) => {
           if (!advanced) {
             advanced = true;
-            useQueueStore.getState().skipToIndex(3);
+            useQueueStore.getState().skipToIndex(SKIP_TARGET_INDEX);
           }
           return fake.fetchAudioUrls(trackIds);
         },
@@ -438,8 +452,8 @@ describe('eviction', () => {
       await prefetchNext(0);
       const swappedSlotUrl = nativeUrlOf(queue[1]!);
 
-      useQueueStore.getState().skipToIndex(6);
-      await prefetchNext(6);
+      useQueueStore.getState().skipToIndex(FAR_SKIP_INDEX);
+      await prefetchNext(FAR_SKIP_INDEX);
 
       expect(swappedSlotUrl).toBe(`${CACHE_DIR_URI}/t1.v1.mp3`);
       expect(cachedNames()).not.toContain('t1.v1.mp3');
@@ -573,7 +587,7 @@ describe('failure trace', () => {
       __fs.scriptNextDownload(() => new Promise<DownloadedFile>(() => {}));
 
       const first = prefetchNext(0);
-      for (let i = 0; i < 20; i++) await Promise.resolve();
+      for (let i = 0; i < SHORT_FLUSH_TURNS; i++) await Promise.resolve();
       useQueueStore.getState().skipToIndex(1);
       await prefetchNext(1);
       await first;
@@ -667,7 +681,7 @@ describe('cache path containment', () => {
   }
 
   function normalizedPath(uri: string): string {
-    return posix.normalize(uri.replace(/^file:\/\//, ''));
+    return posix.normalize(uri.replace(FILE_URI_SCHEME_PATTERN, ''));
   }
 
   async function prefetchSecondTrack(trackId: string, version = 'v1'): Promise<string[]> {
@@ -719,15 +733,21 @@ describe('cache path containment', () => {
       expect(parseTrackId('trk_42').ok).toBe(true);
     });
 
-    it.each(['', '../x', 'a/b', 'a?b', 'a#b', 'a%2Fb', 'a.b', 'x'.repeat(129)])(
-      'rejects %p with a typed failure',
-      (value) => {
-        expect(parseTrackId(value)).toEqual({
-          ok: false,
-          error: { kind: 'invalid-track-id', value },
-        });
-      },
-    );
+    it.each([
+      '',
+      '../x',
+      'a/b',
+      'a?b',
+      'a#b',
+      'a%2Fb',
+      'a.b',
+      'x'.repeat(TOO_LONG_TRACK_ID_LENGTH),
+    ])('rejects %p with a typed failure', (value) => {
+      expect(parseTrackId(value)).toEqual({
+        ok: false,
+        error: { kind: 'invalid-track-id', value },
+      });
+    });
   });
 });
 
@@ -771,7 +791,7 @@ describe('a download left unfinished by a killed app', () => {
   }
 
   async function flushMicrotasks(): Promise<void> {
-    for (let i = 0; i < 20; i++) await Promise.resolve();
+    for (let i = 0; i < SHORT_FLUSH_TURNS; i++) await Promise.resolve();
   }
 
   beforeEach(() => {

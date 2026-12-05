@@ -4,6 +4,9 @@ import { asTrackId, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/playback/core/queueState';
 
 const INITIAL_STATE = testQueue.getState();
+const TWO_TRACKS = 2;
+const THREE_TRACKS = 3;
+const FOUR_TRACKS = 4;
 
 function track(id: string): PlaybackTrack {
   return {
@@ -43,7 +46,11 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   fc.record({ type: fc.constant('skipToIndex' as const), index: indexArb }),
 );
 
-function runAction(action: Action, nextIdRef: { id: number }) {
+interface IdCounter {
+  id: number;
+}
+
+function runAction(action: Action, nextIdRef: IdCounter) {
   const s = testQueue.getState();
   switch (action.type) {
     case 'enqueue':
@@ -106,7 +113,7 @@ describe('law: playOrder is always an index permutation over tracks', () => {
   });
 
   it.each<[string, number, Action[]]>([
-    ['reorder alone on a two-track queue', 2, [{ type: 'reorder', from: 0, to: 1 }]],
+    ['reorder alone on a two-track queue', TWO_TRACKS, [{ type: 'reorder', from: 0, to: 1 }]],
     [
       'enqueue then reorder the newly appended entry to the front',
       1,
@@ -114,7 +121,7 @@ describe('law: playOrder is always an index permutation over tracks', () => {
     ],
     [
       'remove the current Track then reorder what remains',
-      3,
+      THREE_TRACKS,
       [
         { type: 'remove', index: 0 },
         { type: 'reorder', from: 0, to: 1 },
@@ -122,12 +129,12 @@ describe('law: playOrder is always an index permutation over tracks', () => {
     ],
     [
       'play-next a Track, advance onto it, then clear what is upcoming behind it',
-      3,
+      THREE_TRACKS,
       [{ type: 'playNext' }, { type: 'skipNext' }, { type: 'clearUpcoming' }],
     ],
     [
       'shuffle, then remove the playing Track, then playNext',
-      4,
+      FOUR_TRACKS,
       [{ type: 'toggleShuffle' }, { type: 'remove', index: 0 }, { type: 'playNext' }],
     ],
   ])('worked example: %s', (_label, initialCount, actions) => {

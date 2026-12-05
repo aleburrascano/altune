@@ -5,6 +5,13 @@ import { usePlayback, PlaybackContext } from '@features/playback/view/usePlaybac
 import type { PlaybackContextValue } from '@features/playback/ports/ports';
 import { makeIdlePlayback } from '@testing/factories';
 
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+const POSITION_MS = 1_000;
+const DURATION_MS = 200_000;
+
 function buildContextValue(): PlaybackContextValue {
   return makeIdlePlayback({
     status: 'playing',
@@ -14,17 +21,17 @@ function buildContextValue(): PlaybackContextValue {
       artist: 'Test Artist',
       artworkUrl: null,
     },
-    positionMs: 1_000,
-    durationMs: 200_000,
+    positionMs: POSITION_MS,
+    durationMs: DURATION_MS,
   });
 }
 
 describe('usePlayback', () => {
   it('returns the exact value supplied by the nearest PlaybackContext provider', () => {
     const value = buildContextValue();
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <PlaybackContext.Provider value={value}>{children}</PlaybackContext.Provider>
-    );
+    function wrapper({ children }: WrapperProps) {
+      return <PlaybackContext.Provider value={value}>{children}</PlaybackContext.Provider>;
+    }
 
     const { result } = renderHook(() => usePlayback(), { wrapper });
 

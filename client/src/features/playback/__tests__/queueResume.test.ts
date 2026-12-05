@@ -27,6 +27,13 @@ import {
 import { applyQueuePlan, queueGeneration } from '@features/playback/adapters/native/queuePlan';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 
+const THIRD_INDEX = 2;
+const FOURTH_INDEX = 3;
+const OUT_OF_RANGE_INDEX = 9;
+const FAR_OUT_OF_RANGE_INDEX = 7;
+const FAR_NEGATIVE_INDEX = -3;
+const SAVED_RESUME_POSITION_MS = 4200;
+
 function rebuildOnFirstWorkingRungReportingCurrent(
   queue: QueueStoreAccess,
   ...args: DropFirst<Parameters<typeof planFirstWorkingRungReportingCurrent>>
@@ -54,7 +61,7 @@ describe('currentTrackId — resolving the saved cursor to an id', () => {
   });
 
   it('falls back to the first id when the saved index is out of range', () => {
-    expect(currentTrackId(['a', 'b', 'c'], 9)).toBe('a');
+    expect(currentTrackId(['a', 'b', 'c'], OUT_OF_RANGE_INDEX)).toBe('a');
   });
 
   it('falls back to the first id when the saved index is negative', () => {
@@ -72,11 +79,11 @@ describe('currentOccurrence — which copy of a duplicated id the saved cursor p
   });
 
   it('counts the earlier copies of the same id', () => {
-    expect(currentOccurrence(['a', 'b', 'a', 'a'], 3)).toBe(2);
+    expect(currentOccurrence(['a', 'b', 'a', 'a'], FOURTH_INDEX)).toBe(THIRD_INDEX);
   });
 
   it('is 0 when the saved index is out of range (the cursor falls back to the first id)', () => {
-    expect(currentOccurrence(['a', 'b', 'a'], 7)).toBe(0);
+    expect(currentOccurrence(['a', 'b', 'a'], FAR_OUT_OF_RANGE_INDEX)).toBe(0);
     expect(currentOccurrence([], 0)).toBe(0);
   });
 });
@@ -87,35 +94,39 @@ describe('resolveResumeStartIndex — where playback resumes against the current
   });
 
   it('follows the saved track by identity, not by its old position', () => {
-    expect(resolveResumeStartIndex(['a', 'b', 'c'], 2, ['x', 'c', 'y'])).toBe(1);
+    expect(resolveResumeStartIndex(['a', 'b', 'c'], THIRD_INDEX, ['x', 'c', 'y'])).toBe(1);
   });
 
   it('returns index 0 when the saved track is now the first valid id', () => {
-    expect(resolveResumeStartIndex(['a', 'b', 'c'], 2, ['c', 'x', 'y'])).toBe(0);
+    expect(resolveResumeStartIndex(['a', 'b', 'c'], THIRD_INDEX, ['c', 'x', 'y'])).toBe(0);
   });
 
   it('clamps to the saved index when no id was ever saved, not to the first valid track', () => {
-    expect(resolveResumeStartIndex([], 2, ['x', 'y', 'z', 'w'])).toBe(2);
+    expect(resolveResumeStartIndex([], THIRD_INDEX, ['x', 'y', 'z', 'w'])).toBe(THIRD_INDEX);
   });
 
   it('clamps to the last valid index when the saved track is gone and the index overshoots', () => {
-    expect(resolveResumeStartIndex(['a', 'b', 'c'], 2, ['x', 'y'])).toBe(1);
+    expect(resolveResumeStartIndex(['a', 'b', 'c'], THIRD_INDEX, ['x', 'y'])).toBe(1);
   });
 
   it('clamps a negative saved index to 0 when the saved track is gone', () => {
-    expect(resolveResumeStartIndex(['a'], -3, ['x', 'y'])).toBe(0);
+    expect(resolveResumeStartIndex(['a'], FAR_NEGATIVE_INDEX, ['x', 'y'])).toBe(0);
   });
 
   it('lands on the second copy of a duplicated track when the second copy was playing', () => {
-    expect(resolveResumeStartIndex(['a', 'b', 'a', 'c'], 2, ['a', 'b', 'a', 'c'])).toBe(2);
+    expect(resolveResumeStartIndex(['a', 'b', 'a', 'c'], THIRD_INDEX, ['a', 'b', 'a', 'c'])).toBe(
+      THIRD_INDEX,
+    );
   });
 
   it('keeps the playing copy when an unavailable track before it was dropped', () => {
-    expect(resolveResumeStartIndex(['a', 'b', 'a', 'c'], 2, ['a', 'a', 'c'])).toBe(1);
+    expect(resolveResumeStartIndex(['a', 'b', 'a', 'c'], THIRD_INDEX, ['a', 'a', 'c'])).toBe(1);
   });
 
   it('falls back to the last copy when fewer copies remain than the saved occurrence', () => {
-    expect(resolveResumeStartIndex(['a', 'a', 'a'], 2, ['x', 'a', 'y', 'a'])).toBe(3);
+    expect(resolveResumeStartIndex(['a', 'a', 'a'], THIRD_INDEX, ['x', 'a', 'y', 'a'])).toBe(
+      FOURTH_INDEX,
+    );
   });
 });
 
@@ -128,7 +139,7 @@ describe('reconstructPlayOrder — rebuilding the play order over the currently 
       0,
     );
 
-    expect(playOrder).toEqual([2, 0, 1]);
+    expect(playOrder).toEqual([THIRD_INDEX, 0, 1]);
     expect(currentIndex).toBe(1);
   });
 
@@ -159,8 +170,8 @@ describe('reconstructPlayOrder — rebuilding the play order over the currently 
       1,
     );
 
-    expect(playOrder).toEqual([0, 1, 2, 3]);
-    expect(currentIndex).toBe(2);
+    expect(playOrder).toEqual([0, 1, THIRD_INDEX, FOURTH_INDEX]);
+    expect(currentIndex).toBe(THIRD_INDEX);
   });
 
   it('stays on the first copy of a duplicated track when the first copy was playing', () => {
@@ -177,13 +188,18 @@ describe('reconstructPlayOrder — rebuilding the play order over the currently 
       1,
     );
 
-    expect([...playOrder].sort()).toEqual([0, 1, 2]);
-    expect(playOrder).toEqual([0, 2, 1]);
+    expect([...playOrder].sort()).toEqual([0, 1, THIRD_INDEX]);
+    expect(playOrder).toEqual([0, THIRD_INDEX, 1]);
     expect(currentIndex).toBe(1);
   });
 
   it('falls back to the last copy when the play order holds fewer copies than the occurrence', () => {
-    const { playOrder, currentIndex } = reconstructPlayOrder(['a', 'b'], ['b', 'a'], 'a', 3);
+    const { playOrder, currentIndex } = reconstructPlayOrder(
+      ['a', 'b'],
+      ['b', 'a'],
+      'a',
+      FOURTH_INDEX,
+    );
 
     expect(playOrder).toEqual([1, 0]);
     expect(currentIndex).toBe(1);
@@ -226,7 +242,7 @@ describe('isSavedCurrentResumable — the resolveResumeStartIndex found flag', (
   });
 
   it('is true for a kept duplicate occurrence', () => {
-    expect(isSavedCurrentResumable(['a', 'b', 'a'], 2, ['a', 'a'])).toBe(true);
+    expect(isSavedCurrentResumable(['a', 'b', 'a'], THIRD_INDEX, ['a', 'a'])).toBe(true);
   });
 });
 
@@ -346,7 +362,7 @@ describe('showSavedTrackWhileRehydrating', () => {
     const s = testQueue.getState();
     expect(generation).toBe(s.generation);
     expect(orderedIds()).toEqual(['a']);
-    expect(s.resumePositionMs).toBe(4200);
+    expect(s.resumePositionMs).toBe(SAVED_RESUME_POSITION_MS);
     expect(s.source).toEqual({ kind: 'search', query: 'q' });
   });
 });
@@ -398,7 +414,9 @@ describe('natural-order rung', () => {
 });
 
 describe('play-order rung', () => {
-  const neverReady = () => false;
+  function neverReady() {
+    return false;
+  }
 
   it('exhausts when no saved track is ready', () => {
     const m = mapOf(track('a', 'pending'));

@@ -10,7 +10,7 @@ import {
 import { mockOf, parseJson } from '@testing/typedDoubles';
 import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/playback/core/queueTypes';
-import { ApiError } from '@shared/failure';
+import { ApiError, HTTP_UNAUTHORIZED } from '@shared/failure';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import type { PlaybackPort } from '@features/playback/ports/ports';
 import {
@@ -53,6 +53,34 @@ import { flushPromises } from '@testing/flushPromises';
 const { pinnedStore } = testOffline;
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
+const FORBIDDEN_STATUS = 403;
+const STREAM_AUDIO_URL_PATTERN = /\/v1\/tracks\/t1\/audio$/;
+const THIRD_ROW = 2;
+const FOURTH_ROW = 3;
+const THREE_TRACKS = 3;
+const FIVE_TRACKS = 5;
+const START_POSITION_MS = 5000;
+const LOAD_AND_APPEND_ADDS = 2;
+const LONG_QUEUE_LENGTH = 60;
+const ADVANCED_INDEX = 20;
+const EARLY_INDEX = 5;
+const RESTORED_ACTIVE_INDEX = 300;
+const PAST_END_INDEX = 7;
+const FLUSH_TURNS = 10;
+const LEADING_AND_TRAILING_REBUILDS = 2;
+const SIX_MORE_DEADLINES_AND_ONE = 7;
+const CONCURRENT_HUNG_OPS = 3;
+const MANY_DEADLINES = 8;
+const FEW_DEADLINES = 3;
+
+interface NativeTrackRef {
+  id: string;
+}
+
+interface ActiveTrackChange {
+  index: number;
+  track: NativeTrackRef;
+}
 
 const FIRST_TRACK_BUILD_LOADS_IMAGE_AND_ARTWORK_TIMEOUT_MS = 30_000;
 
@@ -213,9 +241,9 @@ describe('loadNativeQueue rollback of a failed add', () => {
       const addError = new Error('bridge dropped after 3 of 5 tracks');
       __player.failNext('add', addError);
 
-      await expect(loadNativeQueue(previewTrackList(5), 2, { autoplay: false })).rejects.toBe(
-        addError,
-      );
+      await expect(
+        loadNativeQueue(previewTrackList(FIVE_TRACKS), THIRD_ROW, { autoplay: false }),
+      ).rejects.toBe(addError);
 
       expect(__player.calls('add')).toHaveLength(1);
       expect(lastCallOrder(TrackPlayer.reset)).toBeGreaterThan(lastCallOrder(TrackPlayer.add));
@@ -230,9 +258,9 @@ describe('loadNativeQueue rollback of a failed add', () => {
         throw addError;
       });
 
-      await expect(loadNativeQueue(previewTrackList(3), 0, { autoplay: false })).rejects.toBe(
-        addError,
-      );
+      await expect(
+        loadNativeQueue(previewTrackList(THREE_TRACKS), 0, { autoplay: false }),
+      ).rejects.toBe(addError);
       expect(lastCallOrder(TrackPlayer.reset)).toBeGreaterThan(lastCallOrder(TrackPlayer.add));
     });
 
@@ -243,14 +271,14 @@ describe('loadNativeQueue rollback of a failed add', () => {
         throw addError;
       });
 
-      await expect(loadNativeQueue(previewTrackList(3), 0, { autoplay: false })).rejects.toBe(
-        addError,
-      );
+      await expect(
+        loadNativeQueue(previewTrackList(THREE_TRACKS), 0, { autoplay: false }),
+      ).rejects.toBe(addError);
       expect(lastCallOrder(TrackPlayer.reset)).toBeLessThan(lastCallOrder(TrackPlayer.add));
     });
 
     it('does not reset again when the add succeeds', async () => {
-      await loadNativeQueue(previewTrackList(3), 1, { autoplay: false });
+      await loadNativeQueue(previewTrackList(THREE_TRACKS), 1, { autoplay: false });
 
       expect(__player.calls('reset')).toHaveLength(1);
       expect(lastCallOrder(TrackPlayer.skip)).toBeGreaterThan(lastCallOrder(TrackPlayer.add));
@@ -269,7 +297,9 @@ describe('native ops superseded by a newer load', () => {
     it('queue load: no skip, seek or play after a newer load claimed the token during add', async () => {
       supersedeDuring(TrackPlayer.add);
 
-      await loadNativeQueue(previewTrackList(3), 2, { startPositionMs: 5000 });
+      await loadNativeQueue(previewTrackList(THREE_TRACKS), THIRD_ROW, {
+        startPositionMs: START_POSITION_MS,
+      });
 
       expect(__player.calls('skip')).toHaveLength(0);
       expect(__player.calls('seekTo')).toHaveLength(0);
@@ -279,7 +309,9 @@ describe('native ops superseded by a newer load', () => {
     it('queue load: no seek or play after a newer load claimed the token during skip', async () => {
       supersedeDuring(TrackPlayer.skip);
 
-      await loadNativeQueue(previewTrackList(3), 2, { startPositionMs: 5000 });
+      await loadNativeQueue(previewTrackList(THREE_TRACKS), THIRD_ROW, {
+        startPositionMs: START_POSITION_MS,
+      });
 
       expect(__player.calls('seekTo')).toHaveLength(0);
       expect(__player.calls('play')).toHaveLength(0);
@@ -288,7 +320,9 @@ describe('native ops superseded by a newer load', () => {
     it('queue load: no play after a newer load claimed the token during seekTo', async () => {
       supersedeDuring(TrackPlayer.seekTo);
 
-      await loadNativeQueue(previewTrackList(3), 0, { startPositionMs: 5000 });
+      await loadNativeQueue(previewTrackList(THREE_TRACKS), 0, {
+        startPositionMs: START_POSITION_MS,
+      });
 
       expect(__player.calls('play')).toHaveLength(0);
     });
@@ -296,7 +330,7 @@ describe('native ops superseded by a newer load', () => {
     it('single-track load: no seek or play after a newer load claimed the token during add', async () => {
       supersedeDuring(TrackPlayer.add);
 
-      await loadNativeTrack(previewTrackList(1)[0]!, { startPositionMs: 5000 });
+      await loadNativeTrack(previewTrackList(1)[0]!, { startPositionMs: START_POSITION_MS });
 
       expect(__player.calls('seekTo')).toHaveLength(0);
       expect(__player.calls('play')).toHaveLength(0);
@@ -307,7 +341,7 @@ describe('native ops superseded by a newer load', () => {
       getActive.mockImplementationOnce(async () => undefined);
       supersedeDuring(getActive);
 
-      await reorderUpcomingNative(previewTrackList(3));
+      await reorderUpcomingNative(previewTrackList(THREE_TRACKS));
 
       expect(__player.calls('removeUpcomingTracks')).toHaveLength(0);
       expect(__player.calls('add')).toHaveLength(0);
@@ -316,7 +350,7 @@ describe('native ops superseded by a newer load', () => {
     it('tail rebuild: no add after a newer load claimed the token during removeUpcomingTracks', async () => {
       supersedeDuring(TrackPlayer.removeUpcomingTracks);
 
-      await reorderUpcomingNative(previewTrackList(3));
+      await reorderUpcomingNative(previewTrackList(THREE_TRACKS));
 
       expect(__player.calls('add')).toHaveLength(0);
     });
@@ -348,7 +382,7 @@ describe('presign failure and pinned audio', () => {
   });
 
   describe('presign failure and pinned audio (#828)', () => {
-    it.each([401, 403])(
+    it.each([HTTP_UNAUTHORIZED, FORBIDDEN_STATUS])(
       'does not serve the pinned file when presign is denied with %i',
       async (status) => {
         __http.reply('POST /v1/audio-urls', { status, json: { code: 'forbidden' } });
@@ -357,7 +391,7 @@ describe('presign failure and pinned audio', () => {
 
         expect(addedUrls()).toHaveLength(1);
         expect(addedUrls()).not.toContain(PINNED_URI);
-        expect(addedUrls()[0]).toMatch(/\/v1\/tracks\/t1\/audio$/);
+        expect(addedUrls()[0]).toMatch(STREAM_AUDIO_URL_PATTERN);
       },
     );
 
@@ -367,7 +401,7 @@ describe('presign failure and pinned audio', () => {
       await loadNativeQueue([TRACK], 0, { autoplay: false });
       await appendNativeTrack(useQueueStore, TRACK);
 
-      expect(addedUrls()).toHaveLength(2);
+      expect(addedUrls()).toHaveLength(LOAD_AND_APPEND_ADDS);
       expect(addedUrls()).not.toContain(PINNED_URI);
     });
 
@@ -454,7 +488,9 @@ describe('native queue ops superseded by a sign-out or queue switch', () => {
   });
 
   describe('native queue ops in flight at a queue switch (#1731)', () => {
-    const loadQueueB = () => loadNativeQueue([B_TRACK], 0, { autoplay: false });
+    function loadQueueB(): Promise<void> {
+      return loadNativeQueue([B_TRACK], 0, { autoplay: false });
+    }
 
     it('an append started against the old queue does not add its track to the new one', async () => {
       const append = appendNativeTrack(useQueueStore, A_TRACK);
@@ -497,7 +533,9 @@ describe('the presign window', () => {
     for (const req of requests) {
       if (req.path !== '/v1/audio-urls' || typeof req.body !== 'string') continue;
       const parsed = parseJson<{ track_ids?: string[] }>(req.body);
-      for (const id of parsed.track_ids ?? []) ids.add(id);
+      const trackIds = parsed.track_ids;
+      if (trackIds === undefined) continue;
+      for (const id of trackIds) ids.add(id);
     }
     return ids;
   }
@@ -520,7 +558,7 @@ describe('the presign window', () => {
 
   describe('refreshUpcomingPresign — presign window slides beyond the first 25 as the queue advances', () => {
     it('presigns only the first 25 tracks at queue start', async () => {
-      const library = libraryTrackList(60);
+      const library = libraryTrackList(LONG_QUEUE_LENGTH);
       useQueueStore.getState().loadQueue(library, 0, null);
 
       await loadNativeQueue(orderedQueueTracks(useQueueStore.getState()), 0, { autoplay: false });
@@ -532,25 +570,25 @@ describe('the presign window', () => {
     });
 
     it('presigns a track beyond the first 25 once the queue advances near the window edge', async () => {
-      const library = libraryTrackList(60);
+      const library = libraryTrackList(LONG_QUEUE_LENGTH);
       useQueueStore.getState().loadQueue(library, 0, null);
       await loadNativeQueue(orderedQueueTracks(useQueueStore.getState()), 0, { autoplay: false });
       expect(presignedTrackIds().has('t30')).toBe(false);
 
-      useQueueStore.getState().skipToIndex(20);
-      await refreshUpcomingPresign(20);
+      useQueueStore.getState().skipToIndex(ADVANCED_INDEX);
+      await refreshUpcomingPresign(ADVANCED_INDEX);
 
       expect(presignedTrackIds().has('t30')).toBe(true);
     });
 
     it('does not re-presign while the active track is still deep inside the presigned window', async () => {
-      const library = libraryTrackList(60);
+      const library = libraryTrackList(LONG_QUEUE_LENGTH);
       useQueueStore.getState().loadQueue(library, 0, null);
       await loadNativeQueue(orderedQueueTracks(useQueueStore.getState()), 0, { autoplay: false });
       const requestsAfterLoad = __http.countFor('POST /v1/audio-urls');
 
-      useQueueStore.getState().skipToIndex(5);
-      await refreshUpcomingPresign(5);
+      useQueueStore.getState().skipToIndex(EARLY_INDEX);
+      await refreshUpcomingPresign(EARLY_INDEX);
 
       expect(__http.countFor('POST /v1/audio-urls')).toBe(requestsAfterLoad);
     });
@@ -575,24 +613,24 @@ describe('the presign window', () => {
     });
 
     it('keeps every position before the active track, so a native index is still a queue index', async () => {
-      await loadedQueue(RESTORED_QUEUE_LENGTH, 300);
+      await loadedQueue(RESTORED_QUEUE_LENGTH, RESTORED_ACTIVE_INDEX);
 
       const [added] = addedTrackKeys();
       expect(added?.[300]).toBe('library:t300');
-      expect(added).toHaveLength(301 + NATIVE_QUEUE_WINDOW);
+      expect(added).toHaveLength(RESTORED_ACTIVE_INDEX + 1 + NATIVE_QUEUE_WINDOW);
     });
 
     it('slides the window forward on a presign refresh instead of re-pushing the remaining queue', async () => {
       await loadedQueue(RESTORED_QUEUE_LENGTH, 0);
       const addsAtLoad = addedTrackKeys().length;
 
-      useQueueStore.getState().skipToIndex(20);
-      await refreshUpcomingPresign(20);
+      useQueueStore.getState().skipToIndex(ADVANCED_INDEX);
+      await refreshUpcomingPresign(ADVANCED_INDEX);
 
       const slid = addedTrackKeys()[addsAtLoad];
       expect(slid).toHaveLength(NATIVE_QUEUE_WINDOW);
       expect(slid?.[0]).toBe('library:t21');
-      expect(slid?.at(-1)).toBe(`library:t${20 + NATIVE_QUEUE_WINDOW}`);
+      expect(slid?.at(-1)).toBe(`library:t${ADVANCED_INDEX + NATIVE_QUEUE_WINDOW}`);
     });
 
     it('leaves an append beyond the window edge to the next slide, so it cannot play early', async () => {
@@ -606,7 +644,7 @@ describe('the presign window', () => {
     });
 
     it('appends to the native queue while the whole queue still fits inside the window', async () => {
-      await loadedQueue(3, 0);
+      await loadedQueue(THREE_TRACKS, 0);
 
       useQueueStore.getState().enqueue(appendedTrack());
       await appendNativeTrack(useQueueStore, appendedTrack());
@@ -627,34 +665,38 @@ describe('the presign window', () => {
 
   describe('a presign slide whose native reorder rejects', () => {
     it('leaves the window unmarked, so the next active-track change slides it again', async () => {
-      await loadedQueue(60, 0);
-      useQueueStore.getState().skipToIndex(20);
+      await loadedQueue(LONG_QUEUE_LENGTH, 0);
+      useQueueStore.getState().skipToIndex(ADVANCED_INDEX);
       failNextReorder();
-      await expect(refreshUpcomingPresign(20)).rejects.toThrow(NATIVE_QUEUE_TIMEOUT_MESSAGE);
+      await expect(refreshUpcomingPresign(ADVANCED_INDEX)).rejects.toThrow(
+        NATIVE_QUEUE_TIMEOUT_MESSAGE,
+      );
 
       const presignsAfterFailure = __http.countFor('POST /v1/audio-urls');
-      await refreshUpcomingPresign(20);
+      await refreshUpcomingPresign(ADVANCED_INDEX);
 
       expect(__http.countFor('POST /v1/audio-urls')).toBe(presignsAfterFailure + 1);
       expect(addedTrackKeys().at(-1)?.[0]).toBe('library:t21');
     });
 
     it('marks the window only once a slide has installed the URLs', async () => {
-      await loadedQueue(60, 0);
-      useQueueStore.getState().skipToIndex(20);
+      await loadedQueue(LONG_QUEUE_LENGTH, 0);
+      useQueueStore.getState().skipToIndex(ADVANCED_INDEX);
       failNextReorder();
-      await expect(refreshUpcomingPresign(20)).rejects.toThrow(NATIVE_QUEUE_TIMEOUT_MESSAGE);
-      await refreshUpcomingPresign(20);
+      await expect(refreshUpcomingPresign(ADVANCED_INDEX)).rejects.toThrow(
+        NATIVE_QUEUE_TIMEOUT_MESSAGE,
+      );
+      await refreshUpcomingPresign(ADVANCED_INDEX);
 
       const presignsAfterRetry = __http.countFor('POST /v1/audio-urls');
-      await refreshUpcomingPresign(20);
+      await refreshUpcomingPresign(ADVANCED_INDEX);
 
       expect(__http.countFor('POST /v1/audio-urls')).toBe(presignsAfterRetry);
     });
   });
 
   describe('the playback service reacting to a failed presign slide', () => {
-    function onActiveTrackChanged(): (data: { index: number; track: { id: string } }) => void {
+    function onActiveTrackChanged(): (data: ActiveTrackChange) => void {
       const registration = __player
         .calls('addEventListener')
         .find(([event]) => event === Event.PlaybackActiveTrackChanged);
@@ -672,7 +714,7 @@ describe('the presign window', () => {
     });
 
     it('reports the failure against the playing track instead of dropping it', async () => {
-      await loadedQueue(60, 0);
+      await loadedQueue(LONG_QUEUE_LENGTH, 0);
       await playbackService();
       failNextReorder();
 
@@ -715,7 +757,10 @@ describe('presign failure trace', () => {
     it('redacts a signed URL a presign rejection carries, keeping its classification', async () => {
       installMemoryPort(
         {},
-        { fetchAudioUrls: () => Promise.reject(new ApiError(403, `GET ${SIGNED_URL} denied`)) },
+        {
+          fetchAudioUrls: () =>
+            Promise.reject(new ApiError(FORBIDDEN_STATUS, `GET ${SIGNED_URL} denied`)),
+        },
       );
       const tracks = [libraryTrackWithId('t0'), libraryTrackWithId('t1')];
       useQueueStore.getState().loadQueue(tracks, 0, null);
@@ -780,7 +825,7 @@ describe('insertNativeTrackNext', () => {
       useQueueStore.getState().loadQueue([A, B, C], 0, null);
       let native: { id: string }[] = [A, B, C].map((t) => ({ id: trackKey(t) }));
       player.getQueue!.mockImplementation(async () => native);
-      player.add!.mockImplementation(async (added: { id: string }, at: number) => {
+      player.add!.mockImplementation(async (added: NativeTrackRef, at: number) => {
         native = [...native.slice(0, at), added, ...native.slice(at)];
       });
 
@@ -830,7 +875,7 @@ describe('reorderUpcomingNative against native auto-advance and reorder bursts',
   const deferredUrls = holdFirstUrlFetch;
 
   async function flush(): Promise<void> {
-    for (let i = 0; i < 10; i++) await Promise.resolve();
+    for (let i = 0; i < FLUSH_TURNS; i++) await Promise.resolve();
   }
 
   const A = libraryTrackWithId('a');
@@ -853,7 +898,7 @@ describe('reorderUpcomingNative against native auto-advance and reorder bursts',
   describe('reorderUpcomingNative racing a native auto-advance (#816)', () => {
     it('does not duplicate the track native advanced to while URLs were resolving', async () => {
       useQueueStore.getState().loadQueue([A, B, C, D], 0, null);
-      useQueueStore.getState().reorderQueue(2, 1);
+      useQueueStore.getState().reorderQueue(THIRD_ROW, 1);
       modelNativePlayer([A, B, C, D], 0);
       const release = deferredUrls();
 
@@ -921,9 +966,9 @@ describe('reorderUpcomingNative against native auto-advance and reorder bursts',
 
     it('rebuilds the native tail once for three moves fired in one tick', async () => {
       await Promise.all([
-        reorderUpcomingNative(moveInStore(1, 3)),
-        reorderUpcomingNative(moveInStore(1, 2)),
-        reorderUpcomingNative(moveInStore(3, 1)),
+        reorderUpcomingNative(moveInStore(1, FOURTH_ROW)),
+        reorderUpcomingNative(moveInStore(1, THIRD_ROW)),
+        reorderUpcomingNative(moveInStore(FOURTH_ROW, 1)),
       ]);
 
       expect(tailRebuilds).toBe(1);
@@ -934,17 +979,17 @@ describe('reorderUpcomingNative against native auto-advance and reorder bursts',
     it('collapses moves made while a rebuild is in flight onto one trailing rebuild', async () => {
       const release = deferredUrls();
 
-      const firstMove = reorderUpcomingNative(moveInStore(1, 3));
+      const firstMove = reorderUpcomingNative(moveInStore(1, FOURTH_ROW));
       await flush();
       const duringRebuild = [
-        reorderUpcomingNative(moveInStore(3, 1)),
-        reorderUpcomingNative(moveInStore(2, 3)),
-        reorderUpcomingNative(moveInStore(1, 2)),
+        reorderUpcomingNative(moveInStore(FOURTH_ROW, 1)),
+        reorderUpcomingNative(moveInStore(THIRD_ROW, FOURTH_ROW)),
+        reorderUpcomingNative(moveInStore(1, THIRD_ROW)),
       ];
       release();
       await Promise.all([firstMove, ...duringRebuild]);
 
-      expect(tailRebuilds).toBe(2);
+      expect(tailRebuilds).toBe(LEADING_AND_TRAILING_REBUILDS);
       expect(nativeQueue.map((item) => item.id)).toEqual([A, D, B, C].map(trackKey));
       expect(nativeQueue.map((item) => item.id)).toEqual(storedOrder());
     });
@@ -952,9 +997,9 @@ describe('reorderUpcomingNative against native auto-advance and reorder bursts',
     it('resolves a superseded caller only once native holds the newer order', async () => {
       const release = deferredUrls();
 
-      const supersededMove = reorderUpcomingNative(moveInStore(1, 3));
+      const supersededMove = reorderUpcomingNative(moveInStore(1, FOURTH_ROW));
       await flush();
-      void reorderUpcomingNative(moveInStore(1, 2));
+      void reorderUpcomingNative(moveInStore(1, THIRD_ROW));
       release();
       await supersededMove;
 
@@ -999,7 +1044,7 @@ describe('reorderUpcomingNative against the live store queue', () => {
   const deferredUrls = holdFirstUrlFetch;
 
   async function flush(): Promise<void> {
-    for (let i = 0; i < 10; i++) await Promise.resolve();
+    for (let i = 0; i < FLUSH_TURNS; i++) await Promise.resolve();
   }
 
   const A = libraryTrackWithId('a');
@@ -1064,8 +1109,8 @@ describe('reorderUpcomingNative against the live store queue', () => {
 
       const slide = reorderUpcomingNative([B, C, D]);
       await flush();
-      useQueueStore.getState().removeFromQueue(2);
-      await TrackPlayer.remove(2);
+      useQueueStore.getState().removeFromQueue(THIRD_ROW);
+      await TrackPlayer.remove(THIRD_ROW);
       release();
       await slide;
 
@@ -1110,32 +1155,32 @@ describe('reorderUpcomingNative against the live store queue', () => {
     });
 
     it('re-presigns on the next refresh after a rebuild that went stale', async () => {
-      const tracks = libraryTrackList(60);
-      useQueueStore.getState().loadQueue(tracks, 20, null);
-      modelNativePlayer(tracks.slice(0, 21), 20);
+      const tracks = libraryTrackList(LONG_QUEUE_LENGTH);
+      useQueueStore.getState().loadQueue(tracks, ADVANCED_INDEX, null);
+      modelNativePlayer(tracks.slice(0, ADVANCED_INDEX + 1), ADVANCED_INDEX);
       const release = deferredUrls();
 
-      const stale = refreshUpcomingPresign(20);
+      const stale = refreshUpcomingPresign(ADVANCED_INDEX);
       await flush();
       claimLoad();
       release();
       await stale;
       installMemoryPort({ audioUrls: cdnAudioUrls(tracks.map((_, i) => `t${i}`)) });
-      await refreshUpcomingPresign(20);
+      await refreshUpcomingPresign(ADVANCED_INDEX);
 
       expect(nativeQueue[21]).toMatchObject({ url: 'https://cdn.example/t21.mp3' });
     });
 
     it('skips the next refresh once a rebuild applied', async () => {
-      const tracks = libraryTrackList(60);
-      useQueueStore.getState().loadQueue(tracks, 20, null);
-      modelNativePlayer(tracks.slice(0, 21), 20);
+      const tracks = libraryTrackList(LONG_QUEUE_LENGTH);
+      useQueueStore.getState().loadQueue(tracks, ADVANCED_INDEX, null);
+      modelNativePlayer(tracks.slice(0, ADVANCED_INDEX + 1), ADVANCED_INDEX);
 
       installMemoryPort({ audioUrls: cdnAudioUrls(tracks.map((_, i) => `t${i}`)) });
-      await refreshUpcomingPresign(20);
+      await refreshUpcomingPresign(ADVANCED_INDEX);
       const rebuiltTail = [...nativeQueue];
       player.removeUpcomingTracks!.mockClear();
-      await refreshUpcomingPresign(20);
+      await refreshUpcomingPresign(ADVANCED_INDEX);
 
       expect(player.removeUpcomingTracks).not.toHaveBeenCalled();
       expect(nativeQueue).toEqual(rebuiltTail);
@@ -1163,7 +1208,7 @@ describe('loadNativeQueue presign window', () => {
     const tracks = ['a', 'b', 'c'].map(libraryTrackWithId);
     installMemoryPort({ audioUrls: cdnAudioUrls(['a', 'b', 'c']) });
 
-    await loadNativeQueue(tracks, 7, { autoplay: false });
+    await loadNativeQueue(tracks, PAST_END_INDEX, { autoplay: false });
 
     const added = lastAddCall();
     expect(added.at(-1)?.url).toBe('https://cdn.example/c.mp3');
@@ -1186,7 +1231,8 @@ describe('loadNativeQueue presign window', () => {
     await loadNativeQueue(tracks, 1, { autoplay: false });
 
     const added = lastAddCall();
-    expect(Object.keys(added[0]?.headers ?? {}).length).toBeGreaterThan(0);
+    const headers = added[0]?.headers;
+    expect(headers === undefined ? undefined : Object.keys(headers).length).toBeGreaterThan(0);
   });
 });
 
@@ -1203,7 +1249,7 @@ describe('a tail rebuild that outlived the lock deadline', () => {
 
   function modelNativePlayer(items: readonly PlaybackTrack[], active: number): void {
     nativeQueue = items.map((t) => ({ id: trackKey(t) }));
-    player.add!.mockImplementation(async (added: { id: string } | { id: string }[]) => {
+    player.add!.mockImplementation(async (added: NativeTrackRef | NativeTrackRef[]) => {
       nativeQueue = [...nativeQueue, ...(Array.isArray(added) ? added : [added])];
     });
     player.getQueue!.mockImplementation(async () => nativeQueue);
@@ -1309,7 +1355,7 @@ describe('a tail rebuild that outlived the lock deadline', () => {
       hangRemove();
 
       withNativeQueue(() => new Promise<void>(() => undefined)).catch(() => undefined);
-      for (let i = 0; i < 7; i += 1) {
+      for (let i = 0; i < SIX_MORE_DEADLINES_AND_ONE; i += 1) {
         await jest.advanceTimersByTimeAsync(NATIVE_QUEUE_OP_TIMEOUT_MS);
       }
 
@@ -1321,10 +1367,10 @@ describe('a tail rebuild that outlived the lock deadline', () => {
       modelNativePlayer([A, B, C], 0);
       hangRemove();
 
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < CONCURRENT_HUNG_OPS; i += 1) {
         withNativeQueue(() => new Promise<void>(() => undefined)).catch(() => undefined);
       }
-      for (let i = 0; i < 8; i += 1) {
+      for (let i = 0; i < MANY_DEADLINES; i += 1) {
         await jest.advanceTimersByTimeAsync(NATIVE_QUEUE_OP_TIMEOUT_MS);
       }
 
@@ -1336,14 +1382,14 @@ describe('a tail rebuild that outlived the lock deadline', () => {
       modelNativePlayer([A, B, C], 0);
       hangRemove();
       withNativeQueue(() => new Promise<void>(() => undefined)).catch(() => undefined);
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < FEW_DEADLINES; i += 1) {
         await jest.advanceTimersByTimeAsync(NATIVE_QUEUE_OP_TIMEOUT_MS);
       }
       const callsWhileHung = __player.calls('removeUpcomingTracks').length;
 
       modelNativePlayer([A, B, C], 0);
       withNativeQueue(() => new Promise<void>(() => undefined)).catch(() => undefined);
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < FEW_DEADLINES; i += 1) {
         await jest.advanceTimersByTimeAsync(NATIVE_QUEUE_OP_TIMEOUT_MS);
       }
 

@@ -228,7 +228,7 @@ describe('playback health metric', () => {
     }
 
     const payloads = await sentPayloads(TWO_REQUESTS);
-    expect(payloads).toHaveLength(2);
+    expect(payloads).toHaveLength(TWO_REQUESTS);
     expect(payloads[0]).toMatchObject({ presign_ok: 20, presign_failed: 5 });
   });
 
@@ -258,7 +258,11 @@ describe('playback health metric', () => {
 });
 
 describe('playback health metric — user-visible failures', () => {
-  type PlaybackErrorHandler = (data: { code: string; message: string }) => void;
+  interface PlaybackErrorData {
+    code: string;
+    message: string;
+  }
+  type PlaybackErrorHandler = (data: PlaybackErrorData) => void;
 
   function isPlaybackErrorHandler(value: unknown): value is PlaybackErrorHandler {
     return typeof value === 'function';

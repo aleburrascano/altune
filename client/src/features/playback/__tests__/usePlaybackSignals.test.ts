@@ -19,6 +19,11 @@ const { __http } = require('@testing/doubles/fetch.js');
 const EVENTS_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
 
+interface SignalsProps {
+  track: PlaybackTrack;
+  positionMs: number;
+}
+
 interface WrapperProps {
   children: React.ReactNode;
 }
@@ -102,8 +107,7 @@ describe('usePlaybackSignals — one telemetry event per track that stops playin
   it('does not emit play for a new track from the previous track position', async () => {
     testQueue.setState({ tracks: [first, second], playOrder: [0, 1], source: null });
     const { rerender } = renderHook(
-      (props: { track: PlaybackTrack; positionMs: number }) =>
-        usePlaybackSignals({ ...props, durationMs: 200000 }),
+      (props: SignalsProps) => usePlaybackSignals({ ...props, durationMs: 200000 }),
       { initialProps: { track: first, positionMs: 45000 }, wrapper },
     );
 
@@ -115,8 +119,7 @@ describe('usePlaybackSignals — one telemetry event per track that stops playin
   it('emits play once when the new track own position crosses the threshold', async () => {
     testQueue.setState({ tracks: [first, second], playOrder: [0, 1], source: null });
     const { rerender } = renderHook(
-      (props: { track: PlaybackTrack; positionMs: number }) =>
-        usePlaybackSignals({ ...props, durationMs: 200000 }),
+      (props: SignalsProps) => usePlaybackSignals({ ...props, durationMs: 200000 }),
       { initialProps: { track: first, positionMs: 45000 }, wrapper },
     );
 

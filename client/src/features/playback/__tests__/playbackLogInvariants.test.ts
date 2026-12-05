@@ -26,10 +26,16 @@ const { __http } = require('@testing/doubles/fetch.js');
 const HEALTH_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
 
-const leaky = () =>
-  new Error(
+const RAW_ERROR_ARGUMENT_PATTERN = /error:\s*(err|e|error)\b|,\s*(err|e|error)\s*,?\s*$/;
+const OFFENDER_EXCERPT_LENGTH = 80;
+const REDACTION_CAP = 500;
+const FILLER_REPEATS_BEFORE_JWT = 236;
+
+function leaky(): Error {
+  return new Error(
     'GET https://cdn.example/a.mp3?X-Amz-Signature=deadbeef failed, Authorization: Bearer abc.def.ghi',
   );
+}
 let logs: RecordedLogs;
 let session: NativeSession;
 
@@ -76,7 +82,9 @@ beforeEach(async () => {
 });
 
 describe('playback logs redact rejections', () => {
-  const track = () => libraryTrack({ source: { kind: 'library', trackId: asTrackId('t1') } });
+  function track() {
+    return libraryTrack({ source: { kind: 'library', trackId: asTrackId('t1') } });
+  }
 
   it('swap-path presign failure', async () => {
     useFailingPresign(leaky());
@@ -141,8 +149,8 @@ describe('source guard', () => {
     for (const file of files) {
       const src = readFileSync(file, 'utf8');
       for (const m of src.matchAll(WARNING_CALL_PATTERN)) {
-        if (/error:\s*(err|e|error)\b|,\s*(err|e|error)\s*,?\s*$/.test(m[1]!))
-          offenders.push(`${file}: ${m[0].slice(0, 80)}`);
+        if (RAW_ERROR_ARGUMENT_PATTERN.test(m[1]!))
+          offenders.push(`${file}: ${m[0].slice(0, OFFENDER_EXCERPT_LENGTH)}`);
       }
     }
     expect(offenders).toEqual([]);
@@ -169,10 +177,10 @@ describe('unmapped native playback error log', () => {
 describe('redactPlaybackErrorMessage truncation boundary', () => {
   it('leaves no JWT fragment when the 500-char cut falls before its second dot', () => {
     const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJl';
-    const message = `${'x '.repeat(236)}${jwt}`;
-    expect(message.indexOf('.', message.indexOf('.') + 1)).toBeGreaterThan(500);
+    const message = `${'x '.repeat(FILLER_REPEATS_BEFORE_JWT)}${jwt}`;
+    expect(message.indexOf('.', message.indexOf('.') + 1)).toBeGreaterThan(REDACTION_CAP);
     const result = redactPlaybackErrorMessage(message);
     expect(result).not.toContain('eyJ');
-    expect(result.length).toBeLessThanOrEqual(500);
+    expect(result.length).toBeLessThanOrEqual(REDACTION_CAP);
   });
 });

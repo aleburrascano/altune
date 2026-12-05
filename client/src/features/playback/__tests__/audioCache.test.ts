@@ -12,6 +12,14 @@ import { previewTrack, libraryTrackWithId } from '@features/playback/__tests__/f
 const __fs = fileSystemDouble;
 
 const CACHE_DIR_URI = 'file:///cache/audio-prefetch';
+const CURRENT_INDEX = 2;
+const TEN_BYTE_SIZE = 10;
+const FIVE_BYTE_SIZE = 5;
+const TEN_BYTES = 'x'.repeat(TEN_BYTE_SIZE);
+const FIVE_BYTES = 'x'.repeat(FIVE_BYTE_SIZE);
+const THIRTY_BYTE_CAP = 30;
+const FIVE_BYTE_CAP = FIVE_BYTE_SIZE;
+const TWENTY_FIVE_BYTE_CAP = 25;
 
 function cachedUri(name: string): string {
   return `${CACHE_DIR_URI}/${name}`;
@@ -133,7 +141,7 @@ describe('evict — KEEP_WINDOW retention', () => {
     const ordered = all.map(libraryTrackWithId);
     for (const t of all) __fs.seedFile(cachedUri(`${t}.v1.mp3`), t);
 
-    evict(ordered, 2);
+    evict(ordered, CURRENT_INDEX);
 
     expect(cachedNames()).toEqual(['t1', 't2', 't3', 't4', 't5', 't6'].map((t) => `${t}.v1.mp3`));
   });
@@ -158,9 +166,9 @@ describe('evict — KEEP_WINDOW retention', () => {
 
   it('over the byte cap, drops the previous track after the files ahead of the current one', () => {
     const ids = ['t0', 't1', 't2', 't3', 't4'];
-    for (const t of ids) __fs.seedFile(cachedUri(`${t}.v1.mp3`), 'x'.repeat(10));
+    for (const t of ids) __fs.seedFile(cachedUri(`${t}.v1.mp3`), TEN_BYTES);
 
-    evict(ids.map(libraryTrackWithId), 1, 30);
+    evict(ids.map(libraryTrackWithId), 1, THIRTY_BYTE_CAP);
 
     expect(cachedNames()).toEqual(['t0.v1.mp3', 't1.v1.mp3', 't2.v1.mp3']);
   });
@@ -176,29 +184,29 @@ describe('evict — KEEP_WINDOW retention', () => {
 
   it('over the byte cap, drops window files farthest from the current track first', () => {
     const ids = ['t0', 't1', 't2', 't3', 't4'];
-    for (const t of ids) __fs.seedFile(cachedUri(`${t}.v1.mp3`), 'x'.repeat(10));
+    for (const t of ids) __fs.seedFile(cachedUri(`${t}.v1.mp3`), TEN_BYTES);
 
-    evict(ids.map(libraryTrackWithId), 0, 30);
+    evict(ids.map(libraryTrackWithId), 0, THIRTY_BYTE_CAP);
 
     expect(cachedNames()).toEqual(['t0.v1.mp3', 't1.v1.mp3', 't2.v1.mp3']);
   });
 
   it('never drops the current or next track to meet the byte cap', () => {
     const ids = ['t0', 't1', 't2'];
-    for (const t of ids) __fs.seedFile(cachedUri(`${t}.v1.mp3`), 'x'.repeat(10));
+    for (const t of ids) __fs.seedFile(cachedUri(`${t}.v1.mp3`), TEN_BYTES);
 
-    evict(ids.map(libraryTrackWithId), 0, 5);
+    evict(ids.map(libraryTrackWithId), 0, FIVE_BYTE_CAP);
 
     expect(cachedNames()).toEqual(['t0.v1.mp3', 't1.v1.mp3']);
   });
 
   it('counts every cached version of a track against the byte cap', () => {
-    __fs.seedFile(cachedUri('t0.v1.mp3'), 'x'.repeat(10));
-    __fs.seedFile(cachedUri('t1.v1.mp3'), 'x'.repeat(10));
-    __fs.seedFile(cachedUri('t2.v1.mp3'), 'x'.repeat(5));
-    __fs.seedFile(cachedUri('t2.v2.mp3'), 'x'.repeat(5));
+    __fs.seedFile(cachedUri('t0.v1.mp3'), TEN_BYTES);
+    __fs.seedFile(cachedUri('t1.v1.mp3'), TEN_BYTES);
+    __fs.seedFile(cachedUri('t2.v1.mp3'), FIVE_BYTES);
+    __fs.seedFile(cachedUri('t2.v2.mp3'), FIVE_BYTES);
 
-    evict(['t0', 't1', 't2'].map(libraryTrackWithId), 0, 25);
+    evict(['t0', 't1', 't2'].map(libraryTrackWithId), 0, TWENTY_FIVE_BYTE_CAP);
 
     expect(cachedNames()).toEqual(['t0.v1.mp3', 't1.v1.mp3']);
   });

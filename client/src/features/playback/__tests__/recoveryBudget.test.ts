@@ -13,7 +13,11 @@ const RECOVERY_COOLDOWN_BASE_MS = 30_000;
 const KEY = trackKeyOf('library:trk-1');
 const OTHER_KEY = trackKeyOf('library:trk-2');
 const START = Date.parse('2026-09-19T10:00:00Z');
-const MEMORY_WINDOW_MS = 10 * 60_000;
+const MEMORY_WINDOW_MINUTES = 10;
+const MS_PER_MINUTE = 60_000;
+const MEMORY_WINDOW_MS = MEMORY_WINDOW_MINUTES * MS_PER_MINUTE;
+const EXTRA_CLAIMS_PAST_CAP = 3;
+const SECOND_COOLDOWN_MULTIPLIER = 2;
 
 let budget: RecoveryBudget;
 
@@ -35,7 +39,7 @@ function spendBudget(key: TrackKey, now: number): void {
 
 describe('claimRecoveryAttempt', () => {
   it('grants the per-track attempts back to back, then refuses', () => {
-    const grants = Array.from({ length: RECOVERY_ATTEMPTS_PER_TRACK + 3 }, () =>
+    const grants = Array.from({ length: RECOVERY_ATTEMPTS_PER_TRACK + EXTRA_CLAIMS_PAST_CAP }, () =>
       claimRecoveryAttempt(KEY, START),
     );
 
@@ -55,7 +59,9 @@ describe('claimRecoveryAttempt', () => {
     claimRecoveryAttempt(KEY, third);
 
     expect(claimRecoveryAttempt(KEY, third + RECOVERY_COOLDOWN_BASE_MS)).toBe(false);
-    expect(claimRecoveryAttempt(KEY, third + 2 * RECOVERY_COOLDOWN_BASE_MS)).toBe(true);
+    expect(
+      claimRecoveryAttempt(KEY, third + SECOND_COOLDOWN_MULTIPLIER * RECOVERY_COOLDOWN_BASE_MS),
+    ).toBe(true);
   });
 
   it('holds a separate budget per track', () => {
