@@ -40,16 +40,20 @@ function AccountIcon() {
   return <View testID={ACCOUNT_ICON} />;
 }
 
-function makeProps(
-  over: {
-    downloadCount?: number;
-    downloadBytes?: number;
-    accountRow?: Partial<AccountDangerAction['row']>;
-    clearHistory?: Partial<ClearHistoryState>;
-  } = {},
-) {
-  const downloadCount = over.downloadCount ?? 3;
-  const downloadBytes = over.downloadBytes ?? 12 * 1024 ** 2;
+const DEFAULT_DOWNLOAD_COUNT = 3;
+const DEFAULT_DOWNLOAD_BYTES = 12_582_912;
+const UNAUTHORIZED_STATUS = 401;
+
+interface PropsOverrides {
+  downloadCount?: number;
+  downloadBytes?: number;
+  accountRow?: Partial<AccountDangerAction['row']>;
+  clearHistory?: Partial<ClearHistoryState>;
+}
+
+function makeProps(over: PropsOverrides = {}) {
+  const downloadCount = over.downloadCount ?? DEFAULT_DOWNLOAD_COUNT;
+  const downloadBytes = over.downloadBytes ?? DEFAULT_DOWNLOAD_BYTES;
   return {
     downloads: {
       stats: {
@@ -85,7 +89,9 @@ function makeProps(
   };
 }
 
-const isVisible = (testID: string): boolean => screen.queryByTestId(testID) !== null;
+function isVisible(testID: string): boolean {
+  return screen.queryByTestId(testID) !== null;
+}
 
 const CONFIRMS = [
   'settings-confirm-remove-downloads',
@@ -211,7 +217,9 @@ describe('DangerZoneCard', () => {
 });
 
 describe('DangerZoneCard probe: rows across download usage, outcomes and mutation states', () => {
-  const rowOf = (testID: string) => within(screen.getByTestId(testID));
+  function rowOf(testID: string) {
+    return within(screen.getByTestId(testID));
+  }
 
   it('marks the downloads row Failed with retry copy after a partial removal', () => {
     const props = makeProps();
@@ -324,7 +332,7 @@ describe('DangerZoneCard probe: rows across download usage, outcomes and mutatio
   it.each([
     [
       'a refused session',
-      new ApiError(401, 'unauthorized'),
+      new ApiError(UNAUTHORIZED_STATUS, 'unauthorized'),
       'Your session has expired. Sign in again, then retry.',
     ],
     ['an unrecognised error', new Error('boom'), 'Something went wrong. Please try again.'],

@@ -82,9 +82,9 @@ function removeDownloadsAction(downloads: RemoveDownloads): DangerZoneAction {
 
 function clearHistoryOutcome(
   clearHistory: ClearHistoryState,
-): Pick<DangerZoneAction['row'], 'detail' | 'status'> {
+): Pick<DangerZoneAction['row'], 'detail' | 'status'> | undefined {
   if (clearHistory.isError) return failedOutcome(describeError(clearHistory.error).body);
-  return clearHistory.isSuccess ? { status: { label: 'Cleared', tone: 'success' } } : {};
+  return clearHistory.isSuccess ? { status: { label: 'Cleared', tone: 'success' } } : undefined;
 }
 
 function clearHistoryRow(clearHistory: ClearHistoryState): DangerZoneAction['row'] {
@@ -114,9 +114,11 @@ function clearSearchHistoryAction(clearHistory: ClearHistoryState): DangerZoneAc
   };
 }
 
-export function buildDangerZoneActions(opts: {
+interface DangerZoneActionsOptions {
   downloads: RemoveDownloads;
   clearHistory: ClearHistoryState;
-}): DangerZoneAction[] {
+}
+
+export function buildDangerZoneActions(opts: DangerZoneActionsOptions): DangerZoneAction[] {
   return [removeDownloadsAction(opts.downloads), clearSearchHistoryAction(opts.clearHistory)];
 }

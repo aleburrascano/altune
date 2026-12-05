@@ -92,7 +92,9 @@ export function DangerZoneCard({ accountAction, ...own }: DangerZoneCardProps): 
     { ...accountAction, key: `account:${accountAction.key}` },
   ];
   const visibleRows = actions.filter(({ row }) => row.hidden !== true);
-  const close = (): void => setConfirming(null);
+  function close(): void {
+    setConfirming(null);
+  }
 
   return (
     <>
