@@ -25,12 +25,12 @@ altune.duckdns.org, altune.app, api.altune.app {
 		reverse_proxy altune-overseer:8090
 	}
 
-	@gotrueAdmin path /auth/v1/admin /auth/v1/admin/*
-	handle @gotrueAdmin {
+	@authAdmin path /auth/v1/admin /auth/v1/admin/*
+	handle @authAdmin {
 		respond 404
 	}
-	handle_path /auth/v1/* {
-		reverse_proxy altune-prod-gotrue:9999
+	handle /auth/v1/* {
+		import /etc/caddy/upstream.conf
 	}
 
 	@playlistDetail {
@@ -102,8 +102,8 @@ altune-staging.duckdns.org, staging.altune.app, api-staging.altune.app {
 		reverse_proxy altune-staging-overseer:8090
 	}
 
-	@gotrueAdmin path /auth/v1/admin /auth/v1/admin/*
-	handle @gotrueAdmin {
+	@authAdmin path /auth/v1/admin /auth/v1/admin/*
+	handle @authAdmin {
 		respond 404
 	}
 	handle /auth/v1/* {

@@ -20,7 +20,7 @@ caddy_image() {
 }
 
 cleanup() {
-    docker rm -fv "$RUN_ID-edge" "$RUN_ID-stub" "$RUN_ID-gotrue-prod" "$RUN_ID-client" >/dev/null 2>&1
+    docker rm -fv "$RUN_ID-edge" "$RUN_ID-stub" "$RUN_ID-client" >/dev/null 2>&1
     docker network rm "$RUN_ID" >/dev/null 2>&1
     rm -rf "$WORK"
 }
@@ -42,17 +42,6 @@ write_stub_config() {
 }
 :8080 {
 	respond "sidestore {method} {uri}" 200
-}
-:9999 {
-	respond "gotrue {method} {uri}" 200
-}
-EOF
-    cat >"$WORK/gotrue-prod.Caddyfile" <<'EOF'
-{
-	admin off
-}
-:9999 {
-	respond "gotrue-prod {method} {uri}" 200
 }
 EOF
     cat >"$WORK/edge.Caddyfile" <<'EOF'
@@ -76,9 +65,6 @@ start_containers() {
         --network-alias altune-overseer --network-alias altune-staging-overseer \
         --network-alias sidestore-anisette --network-alias sidestore-web \
         -v "$WORK/stub.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
-    docker run -d --rm --label altune-ci=1 --name "$RUN_ID-gotrue-prod" --network "$RUN_ID" \
-        --network-alias altune-prod-gotrue \
-        -v "$WORK/gotrue-prod.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-edge" --network "$RUN_ID" \
         -v "$WORK/edge.Caddyfile:/etc/caddy/Caddyfile:ro" \
         -v "$HERE/Caddyfile:/etc/caddy/Caddyfile.sites:ro" \
@@ -493,18 +479,19 @@ CASE="auth: the staging web app's own /auth pages are not routed to the auth API
 publish_export
 expect_body "$STAGING" /auth/callback "go-api GET /auth/callback"
 
-CASE="gotrue: /auth/v1 on each prod name reaches the prod GoTrue, not staging's, with the prefix stripped"
+CASE="auth: /auth/v1 on each prod name reaches prod go-api's own auth module with the prefix kept"
 publish_export_prod
 for HOST in $PROD $PROD_NAMES; do
-    expect_body "$HOST" /auth/v1/health "gotrue-prod GET /health"
-    expect_body "$HOST" /auth/v1/.well-known/jwks.json "gotrue-prod GET /.well-known/jwks.json"
-    expect_body "$HOST" /auth/v1/token "gotrue-prod POST /token" POST
-    expect_body "$HOST" "/auth/v1/authorize?provider=google" "gotrue-prod GET /authorize?provider=google"
-    expect_body "$HOST" "/auth/v1/verify?token=abc&type=recovery" "gotrue-prod GET /verify?token=abc&type=recovery"
-    expect_body "$HOST" "/auth/v1/callback?code=abc&state=xyz" "gotrue-prod GET /callback?code=abc&state=xyz"
+    expect_body "$HOST" /auth/v1/user "go-api GET /auth/v1/user"
+    expect_body "$HOST" /auth/v1/logout "go-api POST /auth/v1/logout" POST
+    expect_body "$HOST" /auth/v1/.well-known/jwks.json "go-api GET /auth/v1/.well-known/jwks.json"
+    expect_body "$HOST" /auth/v1/token "go-api POST /auth/v1/token" POST
+    expect_body "$HOST" "/auth/v1/authorize?provider=google" "go-api GET /auth/v1/authorize?provider=google"
+    expect_body "$HOST" "/auth/v1/verify?token=abc&type=recovery" "go-api GET /auth/v1/verify?token=abc&type=recovery"
+    expect_body "$HOST" "/auth/v1/callback?code=abc&state=xyz" "go-api GET /auth/v1/callback?code=abc&state=xyz"
 done
 
-CASE="gotrue: the admin API answers 404 on every prod name, whatever the spelling"
+CASE="auth: the admin API answers 404 on every prod name, whatever the spelling"
 publish_export_prod
 for HOST in $PROD $PROD_NAMES; do
     for ADMIN_PATH in /auth/v1/admin /auth/v1/admin/ /auth/v1/admin/users /auth/v1/ADMIN/users /auth/v1/%61dmin/users /auth/v1//admin/users; do
@@ -512,13 +499,13 @@ for HOST in $PROD $PROD_NAMES; do
     done
 done
 
-CASE="gotrue: the prod auth route is served with or without the web export, and never reaches go-api"
+CASE="auth: the prod auth route reaches go-api with or without the web export"
 web_dir_missing_prod
-expect_body "$PROD" /auth/v1/health "gotrue-prod GET /health"
+expect_body "$PROD" /auth/v1/user "go-api GET /auth/v1/user"
 publish_export_prod
-expect_body "$PROD" /auth/v1/health "gotrue-prod GET /health"
+expect_body "$PROD" /auth/v1/user "go-api GET /auth/v1/user"
 
-CASE="gotrue: the prod web CSP lets the bundle call altune.app from every prod name and keeps self"
+CASE="auth: the prod web CSP lets the bundle call altune.app from every prod name and keeps self"
 publish_export_prod
 for HOST in $PROD $PROD_NAMES; do
     fetch "$HOST" / >/dev/null
@@ -528,11 +515,11 @@ for HOST in $PROD $PROD_NAMES; do
         fail "$HOST: connect-src '$CONNECT_SRC' lacks https://altune.app, so sign-in is blocked on this name (self covers only altune.app itself)"
 done
 
-CASE="gotrue: the web app's own /auth pages on prod are not routed to GoTrue"
+CASE="auth: the prod web app's own /auth pages are not routed to the auth API"
 publish_export_prod
 expect_body "$PROD" /auth/callback "go-api GET /auth/callback"
 
-CASE="gotrue: www redirects /auth/v1 paths to the apex, keeping path and query, and routes nothing itself"
+CASE="auth: www redirects /auth/v1 paths to the apex, keeping path and query, and routes nothing itself"
 [ "$(fetch_status "$WWW" "/auth/v1/health?x=1")" = 301 ] || fail "$WWW/auth/v1/health answered $(fetch_status "$WWW" "/auth/v1/health?x=1"), expected 301"
 fetch "$WWW" "/auth/v1/health?x=1" >/dev/null
 [ "$(header_of Location)" = "https://altune.app/auth/v1/health?x=1" ] || fail "$WWW/auth/v1/health redirected to '$(header_of Location)'"
