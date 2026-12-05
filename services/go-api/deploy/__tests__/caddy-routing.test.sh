@@ -75,7 +75,6 @@ start_containers() {
         --network-alias altune-go-api-blue --network-alias altune-staging-go-api-blue \
         --network-alias altune-overseer --network-alias altune-staging-overseer \
         --network-alias sidestore-anisette --network-alias sidestore-web \
-        --network-alias altune-staging-gotrue \
         -v "$WORK/stub.Caddyfile:/etc/caddy/Caddyfile:ro" "$image" >/dev/null || exit 1
     docker run -d --rm --label altune-ci=1 --name "$RUN_ID-gotrue-prod" --network "$RUN_ID" \
         --network-alias altune-prod-gotrue \
@@ -455,14 +454,15 @@ for HOST in $STAGING_NAMES; do
         fail "$HOST: the web CSP differs from $STAGING's"
 done
 
-CASE="gotrue: /auth/v1 on each staging name reaches GoTrue with the prefix stripped"
+CASE="auth: /auth/v1 on each staging name reaches staging go-api's own auth module with the prefix kept"
 publish_export
 for HOST in $STAGING $STAGING_NAMES; do
-    expect_body "$HOST" /auth/v1/health "gotrue GET /health"
-    expect_body "$HOST" /auth/v1/.well-known/jwks.json "gotrue GET /.well-known/jwks.json"
-    expect_body "$HOST" /auth/v1/token "gotrue POST /token" POST
-    expect_body "$HOST" "/auth/v1/authorize?provider=google" "gotrue GET /authorize?provider=google"
-    expect_body "$HOST" "/auth/v1/verify?token=abc&type=recovery" "gotrue GET /verify?token=abc&type=recovery"
+    expect_body "$HOST" /auth/v1/health "go-api GET /auth/v1/health"
+    expect_body "$HOST" /auth/v1/.well-known/jwks.json "go-api GET /auth/v1/.well-known/jwks.json"
+    expect_body "$HOST" /auth/v1/token "go-api POST /auth/v1/token" POST
+    expect_body "$HOST" "/auth/v1/authorize?provider=google" "go-api GET /auth/v1/authorize?provider=google"
+    expect_body "$HOST" "/auth/v1/verify?token=abc&type=recovery" "go-api GET /auth/v1/verify?token=abc&type=recovery"
+    expect_body "$HOST" "/auth/v1/callback?code=abc&state=xyz" "go-api GET /auth/v1/callback?code=abc&state=xyz"
 done
 
 CASE="gotrue: the staging web bundle may call GoTrue from every staging name, and prod's CSP never opens it"
