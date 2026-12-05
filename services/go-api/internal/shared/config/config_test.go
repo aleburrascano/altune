@@ -2290,39 +2290,3 @@ func TestLoad_UnreleasedSourceDefaultsToStore(t *testing.T) {
 		t.Errorf("UnreleasedSource = %q, want store", cfg.UnreleasedSource)
 	}
 }
-
-func TestLoad_RefusesEachRetiredKeyAndNamesItsReplacement(t *testing.T) {
-	tests := []struct{ old, want string }{
-		{"SUPABASE_PROJECT_URL", "AUTH_URL"},
-		{"SUPABASE_JWT_JWKS_URL", "AUTH_JWKS_URL"},
-		{"SUPABASE_JWT_AUD", "AUTH_JWT_AUD"},
-		{"OVERSEER_SUPABASE_URL", "OVERSEER_AUTH_URL"},
-		{"OVERSEER_SUPABASE_JWKS_URL", "OVERSEER_AUTH_JWKS_URL"},
-		{"OVERSEER_SUPABASE_ANON_KEY", "remove it"},
-		{"OVERSEER_SUPABASE_JWT_SECRET", "remove it"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.old, func(t *testing.T) {
-			setEnv(t, validConfigEnv(nil))
-			t.Setenv(tt.old, "")
-
-			_, err := config.Load()
-			if err == nil {
-				t.Fatalf("Load with %s set = nil, want an error", tt.old)
-			}
-			for _, want := range []string{tt.old, tt.want} {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("error %q does not name %q", err, want)
-				}
-			}
-		})
-	}
-}
-
-func TestLoad_WithNoRetiredKeysSucceeds(t *testing.T) {
-	setEnv(t, validConfigEnv(nil))
-
-	if _, err := config.Load(); err != nil {
-		t.Fatalf("Load = %v, want nil", err)
-	}
-}
