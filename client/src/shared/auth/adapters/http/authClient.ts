@@ -1,5 +1,6 @@
 import { createAuthApi } from '@shared/auth/adapters/http/authApi';
 import type { AuthClient } from '@shared/auth/adapters/http/authActions';
+import { cookieOrigin } from '@shared/auth/adapters/http/cookieOrigin';
 import { fetchWithinAuthDeadline } from '@shared/auth/adapters/http/authFetch';
 import type { AuthFetch } from '@shared/auth/adapters/http/authFetch';
 import { migratingLegacySessionKeys } from '@shared/auth/adapters/http/legacySessionKeys';
@@ -15,6 +16,7 @@ interface AuthClientParts {
   storage: AuthStorage;
   fetch: AuthFetch;
   navigate?: (url: string) => void;
+  cookieOrigin?: string | undefined;
 }
 
 function requiredEnv(value: string | undefined, name: string): string {
@@ -29,6 +31,7 @@ export function appAuthParts(): AuthClientParts {
     storage: createAuthStorage(),
     fetch: (input, init) => fetch(input, init),
     navigate: navigateToProvider,
+    cookieOrigin: cookieOrigin(),
   };
 }
 
@@ -43,7 +46,9 @@ export function createAuthClient(config: AuthClientConfig, parts: AuthClientPart
   const storageKey = sessionStorageKey(url);
   const storage = migratingLegacySessionKeys(parts.storage, url, storageKey);
   const auth = createAuthApi(
-    { url, storageKey },
+    parts.cookieOrigin === undefined
+      ? { url, storageKey }
+      : { url: parts.cookieOrigin, storageKey, transport: 'cookie' },
     {
       storage,
       fetch: fetchWithinAuthDeadline(parts.fetch),

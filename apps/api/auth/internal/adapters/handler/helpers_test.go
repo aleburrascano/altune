@@ -128,7 +128,7 @@ func newHarness(t *testing.T, o options) *harness {
 			Issuer: issuerURL, Audience: "authenticated", AccessTTL: time.Hour, DefaultRole: "authenticated",
 			SiteURL: siteURL, ExternalURL: siteURL, RedirectAllowList: []string{"altune://**", siteURL + "/auth/**"},
 			SignupEnabled: o.signup, Autoconfirm: o.autoconfirm, OTPTTL: time.Hour, EmailMinInterval: time.Minute,
-			FlowLifetime: 5 * time.Minute, RefreshReuse: 10 * time.Second, PasswordMinLength: 8,
+			FlowLifetime: 5 * time.Minute, RefreshReuse: 10 * time.Second, SessionInactivity: 2160 * time.Hour, PasswordMinLength: 8,
 			PasswordRequired: []string{"abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789"},
 		},
 		JWTKeys:         h.keys,

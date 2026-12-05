@@ -11,6 +11,8 @@ import {
   unreadableReply,
   type AuthApiOutcome,
   type AuthApiSend,
+  type RefreshTokenHandling,
+  type SessionTransport,
 } from '@shared/auth/adapters/http/authApiWire';
 import { kindOfStatus } from '@shared/failure';
 import { warn } from '@shared/log';
@@ -25,7 +27,7 @@ export interface SessionKeeper {
   current(): Promise<CurrentSession>;
   keep(session: AuthApiSession, event: AuthChangeEvent): Promise<void>;
   drop(): Promise<void>;
-  refresh(refreshToken: string): Promise<CurrentSession>;
+  refresh(held: AuthApiSession): Promise<CurrentSession>;
 }
 
 interface KeeperParts {
@@ -33,6 +35,25 @@ interface KeeperParts {
   key: string;
   send: AuthApiSend;
   events: AuthEvents;
+  transport?: SessionTransport;
+}
+
+function withoutRefreshToken(session: AuthApiSession): AuthApiSession {
+  return {
+    access_token: session.access_token,
+    expires_in: session.expires_in,
+    expires_at: session.expires_at,
+    token_type: session.token_type,
+    user: session.user,
+  };
+}
+
+function isSameSession(held: AuthApiSession | null, sent: AuthApiSession): boolean {
+  return (
+    held !== null &&
+    held.access_token === sent.access_token &&
+    held.refresh_token === sent.refresh_token
+  );
 }
 
 function nowSeconds(): number {
@@ -48,12 +69,16 @@ function isDefinitiveRefusal(error: AuthApiError): boolean {
   return !KEPT_ON_REFRESH_FAILURE.has(kindOfStatus(error.status));
 }
 
-async function readStored(storage: AuthStorage, key: string): Promise<AuthApiSession | null> {
+async function readStored(
+  storage: AuthStorage,
+  key: string,
+  handling: RefreshTokenHandling,
+): Promise<AuthApiSession | null> {
   const text = await storage.getItem(key);
   if (text === null) return null;
   try {
     const parsed: unknown = JSON.parse(text);
-    return readSession(parsed);
+    return readSession(parsed, handling);
   } catch (error) {
     warn(
       '[auth] the stored session is not readable',
@@ -65,6 +90,8 @@ async function readStored(storage: AuthStorage, key: string): Promise<AuthApiSes
 
 export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
   const { storage, key, send, events } = parts;
+  const viaCookie = parts.transport === 'cookie';
+  const storedHandling: RefreshTokenHandling = viaCookie ? 'keep-if-present' : 'require';
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inflight: Promise<CurrentSession> | null = null;
 
@@ -94,7 +121,8 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
   }
 
   async function keep(session: AuthApiSession, event: AuthChangeEvent): Promise<void> {
-    await storage.setItem(key, JSON.stringify(session));
+    const kept = viaCookie ? withoutRefreshToken(session) : session;
+    await storage.setItem(key, JSON.stringify(kept));
     arm(session);
     events.emit(event, session);
   }
@@ -105,46 +133,53 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
     events.emit('SIGNED_OUT', null);
   }
 
-  async function exchange(refreshToken: string): Promise<CurrentSession> {
+  async function exchange(sent: AuthApiSession): Promise<CurrentSession> {
     const outcome = await send({
       method: 'POST',
       path: '/token',
       query: { grant_type: 'refresh_token' },
-      body: { refresh_token: refreshToken },
+      body: sent.refresh_token === undefined ? {} : { refresh_token: sent.refresh_token },
     });
-    return applyReply(refreshToken, outcome);
+    return applyReply(sent, outcome);
   }
 
   async function applyReply(
-    refreshToken: string,
+    sent: AuthApiSession,
     outcome: AuthApiOutcome,
   ): Promise<CurrentSession> {
-    const held = await readStored(storage, key);
-    const stillHeld = held?.refresh_token === refreshToken;
+    const held = await readStored(storage, key, storedHandling);
+    const stillHeld = isSameSession(held, sent);
     if (!outcome.ok) {
       if (!stillHeld) return { data: { session: held }, error: outcome.error };
       if (isDefinitiveRefusal(outcome.error)) await drop();
       else retryLater();
       return { data: { session: null }, error: outcome.error };
     }
-    const session = readSession(outcome.json);
+    const session = readSession(outcome.json, viaCookie ? 'drop' : 'require');
     if (session === null) return { data: { session: null }, error: unreadableReply() };
     if (!stillHeld) return { data: { session: held }, error: null };
     await keep(session, 'TOKEN_REFRESHED');
     return { data: { session }, error: null };
   }
 
-  function refresh(refreshToken: string): Promise<CurrentSession> {
-    inflight ??= exchange(refreshToken).finally(() => {
+  function refresh(held: AuthApiSession): Promise<CurrentSession> {
+    inflight ??= exchange(held).finally(() => {
       inflight = null;
     });
     return inflight;
   }
 
+  async function moveStoredToken(stored: AuthApiSession): Promise<CurrentSession> {
+    const moved = await refresh(stored);
+    if (moved.error === null || isDefinitiveRefusal(moved.error)) return moved;
+    return { data: { session: stored }, error: null };
+  }
+
   async function current(): Promise<CurrentSession> {
-    const stored = await readStored(storage, key);
+    const stored = await readStored(storage, key, storedHandling);
     if (stored === null) return { data: { session: null }, error: null };
-    if (!isFresh(stored)) return refresh(stored.refresh_token);
+    if (!isFresh(stored)) return refresh(stored);
+    if (viaCookie && stored.refresh_token !== undefined) return moveStoredToken(stored);
     if (timer === undefined) arm(stored);
     return { data: { session: stored }, error: null };
   }

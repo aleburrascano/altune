@@ -17,7 +17,12 @@ import {
   sessionMissing,
   unreadableReply,
 } from '@shared/auth/adapters/http/authApiWire';
-import type { AuthApiOutcome, AuthApiSend } from '@shared/auth/adapters/http/authApiWire';
+import type {
+  AuthApiOutcome,
+  AuthApiSend,
+  RefreshTokenHandling,
+  SessionTransport,
+} from '@shared/auth/adapters/http/authApiWire';
 import type { AuthFetch } from '@shared/auth/adapters/http/authFetch';
 import type { AuthStorage } from '@shared/auth/adapters/storage/authStorage';
 import { kindOfStatus } from '@shared/failure';
@@ -33,6 +38,7 @@ const BAD_REQUEST = 400;
 export interface AuthApiConfig {
   url: string;
   storageKey: string;
+  transport?: SessionTransport;
 }
 
 export interface AuthApiParts {
@@ -60,13 +66,16 @@ function redirectQuery(redirectTo: string | undefined): Record<string, string> |
 
 export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthApi {
   const { storage, navigate } = parts;
-  const send: AuthApiSend = createAuthApiSend(config.url, parts.fetch);
+  const transport = config.transport ?? 'body';
+  const replyHandling: RefreshTokenHandling = transport === 'cookie' ? 'drop' : 'require';
+  const send: AuthApiSend = createAuthApiSend(config.url, parts.fetch, transport);
   const events = createAuthEvents();
   const keeper: SessionKeeper = createSessionKeeper({
     storage,
     key: config.storageKey,
     send,
     events,
+    transport,
   });
   const verifierKey = `${config.storageKey}${VERIFIER_SUFFIX}`;
 
@@ -78,7 +87,7 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthA
 
   async function settle(outcome: AuthApiOutcome, event: AuthChangeEvent): Promise<SessionReply> {
     if (!outcome.ok) return failed(outcome.error);
-    const session = readSession(outcome.json);
+    const session = readSession(outcome.json, replyHandling);
     if (session === null) return failed(unreadableReply());
     await keeper.keep(session, event);
     return { data: { session, user: session.user }, error: null };
@@ -104,7 +113,7 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthA
         body: { email, password, data: {}, ...challenge },
       });
       if (!outcome.ok) return { data: { session: null, user: null }, error: outcome.error };
-      const session = readSession(outcome.json);
+      const session = readSession(outcome.json, replyHandling);
       if (session !== null) {
         await keeper.keep(session, 'SIGNED_IN');
         return { data: { session, user: session.user }, error: null };

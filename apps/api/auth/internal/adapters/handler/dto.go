@@ -95,7 +95,7 @@ type tokenBody struct {
 	TokenType            string        `json:"token_type"`
 	ExpiresIn            int           `json:"expires_in"`
 	ExpiresAt            int64         `json:"expires_at"`
-	RefreshToken         string        `json:"refresh_token"`
+	RefreshToken         string        `json:"refresh_token,omitempty"`
 	User                 userBody      `json:"user"`
 	WeakPassword         *weakPassword `json:"weak_password,omitempty"`
 	ProviderToken        string        `json:"provider_token,omitempty"`

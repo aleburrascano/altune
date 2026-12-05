@@ -1,22 +1,55 @@
 # Web session storage
 
-The web app keeps the whole auth session, refresh token included, in `localStorage` (`client/src/shared/auth/adapters/storage/authStorage.web.ts`). Native keeps it in the platform secure store (`client/src/shared/auth/adapters/storage/authStorage.ts`, `SecureStore`: the Keychain on iOS, the Keystore on Android). A script that runs on the page can read the web session, so this is an accepted risk, not a safe default. The alternative is a cookie set by a backend-for-frontend (BFF), which keeps the refresh token out of script reach but brings CSRF into scope and needs a server-side session; it is not planned.
+The web app does not hold its refresh token. The auth server (`apps/api/auth`) keeps it in an `HttpOnly` cookie that page script cannot read. Native keeps its session, refresh token included, in the platform secure store (`client/src/shared/auth/adapters/storage/authStorage.ts`, `SecureStore`: the Keychain on iOS, the Keystore on Android), and the operator dashboard keeps its own body-based session; neither changes.
+
+## How it works
+
+| Part | Behaviour |
+|---|---|
+| Opt-in | The web client sends `X-Session-Mode: cookie` on every auth request. A request without it gets today's body flow, so installed apps (v2.2.6) and the dashboard are unaffected. |
+| Server, on a grant | Password, PKCE exchange, refresh, signup with auto-confirm and email-link verify answer with `Set-Cookie: __Secure-refresh=<token>; Path=/auth/v1; Max-Age=<session inactivity timeout>; HttpOnly; Secure; SameSite=Strict`, host-only (no `Domain`), and leave `refresh_token` out of the JSON. |
+| Server, on refresh | A `refresh_token` in the body wins. With none, the cookie is read, but only when the request also carries `X-Session-Mode`; a cookie with no header is refused with a 400 and rotates nothing. |
+| Server, on logout | A request with the header and scope `global` or `local` clears the cookie, whether or not the access token still verifies. Scope `others` leaves it. |
+| Client | Sends `credentials: 'same-origin'` to the page's own origin (`cookieOrigin.web.ts`), stores the session JSON without a refresh token (access token, expiry, user), and refreshes with an empty body. |
+| Dev builds | `__DEV__` web builds keep the body flow, because a dev server on `localhost` is not on the auth server's site and a cookie could not travel. |
+
+The cookie value is a refresh token and nothing else; it is rotated by every refresh like the body token was, with the same reuse window.
+
+## CSRF
+
+A cookie that the browser attaches by itself needs a CSRF defence. Two layers, both on the refresh request:
+
+1. `SameSite=Strict`: the browser sends the cookie only from the same site.
+2. A custom request header (`X-Session-Mode`) is required for any cookie-authenticated refresh. A cross-site page cannot add a custom header without a CORS preflight, and the server's CORS answer is `Access-Control-Allow-Origin: *`, which a browser refuses for a request that carries credentials, so the cross-site request is never sent.
+
+Source: OWASP Cross-Site Request Forgery Prevention Cheat Sheet, "Employing Custom Request Headers for AJAX/API" and "SameSite (Cookie Attribute)" (<https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html>). It calls SameSite defence in depth, not a replacement, and warns that a permissive CORS policy for a hostile origin weakens the header. So the CORS answer of `apps/api/auth/internal/adapters/handler/routes.go` must never start echoing an origin together with `Access-Control-Allow-Credentials`. Logout and the other endpoints authenticate with the bearer access token, which a browser does not attach by itself, so they need no CSRF check.
+
+## Moving a session from before the cookie
+
+A web user signed in before this change has a refresh token in `localStorage`. On the first `getSession` the client sends that token once in the body (with the header), the server answers with the cookie, and the client rewrites the stored session without the token. If that request fails for a moment (5xx, 408, 429, network), the person stays signed in and the token stays for the next try; if the server refuses it for good, the person is signed out, as before. `readSession(..., 'keep-if-present')` in `authApiWire.ts` and `moveStoredToken` in `authApiSession.ts` are the only code that handles the old shape. Remove them once no signed-in web session older than this change can exist (90 days after the release).
+
+## What the client keeps
+
+The access token, its expiry and the user, in `localStorage` under `altune-auth-session-<first label of the auth host>`. Memory only would make every page load and every tab spend a refresh, and an anonymous visitor could not tell "signed out" from "cookie missing" without a request. The access token lives one hour, so script that reads it can act for at most that long and cannot renew it. The cost: signed-in state lasts only while this key exists, so a person whose storage was cleared must sign in again even though the cookie lives on, and the cookie then goes unused until the next sign-in replaces it.
 
 ## What limits the risk
 
 | Control | Where | What keeps it true |
 |---|---|---|
-| Strict CSP: `script-src 'self'` plus one inline-script hash, `object-src 'none'`, `frame-ancestors 'none'`, `connect-src` limited to the page's own origin (`'self'`) and the tier's auth origin | `apps/api/deploy/Caddyfile` (the `Content-Security-Policy` lines of the prod and staging sites) | `scripts/release/web/deploy-web-csp-check.sh` (run by `scripts/release/web/web-build.sh`) fails a web build whose inline script has no hash in the CSP; nothing yet rejects an `unsafe-inline` added by hand, so review holds that line |
-| Access token lives one hour | `AUTH_JWT_EXP=1h` in `apps/api/deploy/auth/{prod,staging}.env.example`, the templates of each tier's `AUTH_*` settings | review; nothing checks the live value |
-| Refresh tokens rotate on every use, with a 10 s reuse window, so a stolen token that is used after the real one is detected | `AUTH_REFRESH_REUSE_INTERVAL=10s` in the same templates | review; nothing checks the live value |
-| A session ends after 90 days with no use | `AUTH_SESSION_INACTIVITY_TIMEOUT=2160h` in the same templates | review; nothing checks the live value |
+| Refresh token is unreadable to script | `HttpOnly` cookie, set by `apps/api/auth/internal/adapters/handler/cookie.go` | `cookie_contract_test.go`, `authCookieSession.test.ts` |
+| Strict CSP: `script-src 'self'` plus one inline-script hash, `object-src 'none'`, `frame-ancestors 'none'`, `connect-src` limited to the page's own origin and the tier's auth origin | `apps/api/deploy/Caddyfile` | `scripts/release/web/deploy-web-csp-check.sh` fails a web build whose inline script has no hash; nothing rejects an `unsafe-inline` added by hand, so review holds that line |
+| Access token lives one hour | `AUTH_JWT_EXP=1h` in `apps/api/deploy/auth/{prod,staging}.env.example` | review; nothing checks the live value |
+| Refresh tokens rotate on every use, with a 10 s reuse window | `AUTH_REFRESH_REUSE_INTERVAL=10s` in the same templates | review; nothing checks the live value |
+| A session ends after 90 days with no use; the cookie `Max-Age` is this same value | `AUTH_SESSION_INACTIVITY_TIMEOUT=2160h` in the same templates | review; nothing checks the live value. If the setting is 0 the cookie has no `Max-Age` and ends with the browser session |
 
 ## What does not limit it
 
-`AUTH_SESSION_TIMEBOX` is unset in both templates, so a refresh token has no total age cap. A stolen session therefore lasts until the user signs out, the token is rotated by use, or 90 days pass with no use. Setting a time-box is a production auth change, so it is a decision for the owner, not something this page assumes.
+`AUTH_SESSION_TIMEBOX` is unset in both templates, so a refresh token has no total age cap. A session that is used at least every 90 days never ends by age. The cookie hides the token from script, but a stolen device or a stolen cookie still lasts until sign-out. Setting a time-box is a production auth change and is the owner's decision. A value of `2160h` (90 days) would bound the session to the same length as the inactivity limit, at the price of a sign-in every 90 days for even a daily user; a longer figure such as `4320h` (180 days) is the softer choice.
 
 ## Rules for code
 
-- The session is written only through `authStorage.web.ts`; no other web code reads or writes the session keys.
-- No `unsafe-inline` or `unsafe-eval` in `script-src`, and no third-party script origin, because the CSP is the main control.
-- A change to storage (a cookie, an in-memory store) updates this page in the same PR.
+- The refresh token reaches web code in no response body and no storage key. `readSession` in cookie mode drops it, and `keep` never writes it.
+- Every web auth request carries `X-Session-Mode: cookie` and `credentials: 'same-origin'`, and goes to the page's own origin, so the host-only cookie belongs to the host the person is on (`altune.app`, `staging.altune.app` and the old aliases each hold their own).
+- The session is written only through `authStorage.web.ts` and the session keeper; no other web code reads or writes the session keys.
+- No `unsafe-inline` or `unsafe-eval` in `script-src`, and no third-party script origin, because the CSP is still the control against script that rides the cookie.
+- A change to storage updates this page in the same PR.
