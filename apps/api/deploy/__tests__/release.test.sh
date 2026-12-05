@@ -74,14 +74,14 @@ CASE="prod migrates, flips, deploys the overseer, then smokes the live colour at
 setup_case
 release prod "$SHA" https://prod.example.test
 expect_rc 0
-expect_steps "git git git prod-migrate blue-green overseer smoke docker "
+expect_steps "git git git docker prod-migrate blue-green overseer smoke docker "
 expect_step "smoke https://prod.example.test altune-overseer $SHA container=altune-go-api-green"
 
 CASE="a failed migration stops prod before the flip"
 STUB_FAIL=prod-migrate setup_case
 release prod "$SHA" https://prod.example.test
 expect_rc 1
-expect_steps "git git git prod-migrate "
+expect_steps "git git git docker prod-migrate "
 
 CASE="a failed prod smoke fails the release"
 STUB_FAIL=smoke setup_case
@@ -133,9 +133,22 @@ setup_case
 cp "$HERE/prod_host.sh" "$WORK/altune/apps/api/deploy/prod_host.sh"
 mkdir -p "$WORK/altune/apps/api/caddy"
 printf 'reverse_proxy altune-go-api-green:8000\n' >"$WORK/altune/apps/api/caddy/upstream.conf"
-release prod "$SHA" https://prod.example.test
+rm "$WORK/altune/apps/api/deploy/caddy/upstream.conf"
+STUB_PS=altune-go-api-green release prod "$SHA" https://prod.example.test
 expect_rc 0
 expect_step "smoke https://prod.example.test altune-overseer $SHA container=altune-go-api-green"
+
+CASE="prod refuses a stale upstream file that names a colour that is not running"
+setup_case
+STUB_PS=altune-go-api-blue release prod "$SHA" https://prod.example.test
+expect_rc 1
+expect_steps "git git git docker "
+grep -q 'file is stale' "$WORK/out.log" || fail "the refusal should say the file is stale: $(tail -1 "$WORK/out.log")"
+
+CASE="prod accepts an upstream file whose colour is running"
+setup_case
+STUB_PS=altune-go-api-green release prod "$SHA" https://prod.example.test
+expect_rc 0
 
 CASE="prod refuses to guess the live colour when a colour runs but its upstream file is missing"
 setup_case
@@ -165,8 +178,29 @@ cp "$HERE/release.sh" "$WORK/copy-of-release.sh"
     bash "$WORK/copy-of-release.sh" prod "$SHA" https://prod.example.test >"$WORK/out.log" 2>&1)
 RC=$?
 expect_rc 0
-expect_steps "git git git prod-migrate blue-green overseer smoke docker "
+expect_steps "git git git docker prod-migrate blue-green overseer smoke docker "
 [ ! -e "$WORK/altune/services" ] || fail "the old folder should be gone after the reset"
+
+CASE="untracked VM state left in the old folder moves into apps/api during the release"
+setup_case
+mkdir -p "$WORK/altune/$old_dir/deploy/caddy"
+printf 'secret\n' >"$WORK/altune/$old_dir/.env.production"
+printf 'reverse_proxy altune-go-api-blue:8000\n' >"$WORK/altune/$old_dir/deploy/caddy/upstream.conf"
+rm "$WORK/altune/apps/api/deploy/caddy/upstream.conf"
+STUB_PS=altune-go-api-blue release prod "$SHA" https://prod.example.test
+expect_rc 0
+[ "$(cat "$WORK/altune/apps/api/.env.production")" = secret ] || fail ".env.production should arrive in apps/api"
+grep -q blue "$WORK/altune/apps/api/deploy/caddy/upstream.conf" || fail "the live colour file should arrive in apps/api"
+[ ! -e "$WORK/altune/$old_dir/.env.production" ] || fail "the old copy should be moved, not left behind"
+
+CASE="a state file that differs between the old and new folder stops the release"
+setup_case
+mkdir -p "$WORK/altune/$old_dir"
+printf 'one\n' >"$WORK/altune/$old_dir/.env.staging"
+printf 'two\n' >"$WORK/altune/apps/api/.env.staging"
+release staging "$SHA"
+expect_rc 1
+grep -q 'differ' "$WORK/out.log" || fail "the message should say the copies differ: $(tail -1 "$WORK/out.log")"
 
 CASE="a sha that has no apps/api fails loudly instead of releasing from a stale folder"
 setup_case

@@ -12,13 +12,38 @@ die() {
     exit 1
 }
 
-require_live_colour_file() {
-    local running
-    [ ! -f deploy/caddy/upstream.conf ] || return 0
-    running=$(docker ps --format '{{.Names}}')
-    if grep -qE '^altune-go-api-(blue|green)$' <<<"$running"; then
-        die "prod runs a colour but $PWD/deploy/caddy/upstream.conf is missing, so blue-green would guess which one is live; restore that untracked file from the folder the checkout used before, then release again"
+adopt_vm_state() {
+    local old_name=go-api
+    local old="$ALTUNE_DIR/services/$old_name" new="$ALTUNE_DIR/apps/api" f
+    [ -d "$old" ] || return 0
+    for f in .env.production .env.staging .env.migrate.production .env.migrate.staging deploy/caddy/upstream.conf; do
+        [ -f "$old/$f" ] || continue
+        if [ ! -e "$new/$f" ]; then
+            mkdir -p "$(dirname "$new/$f")"
+            mv "$old/$f" "$new/$f"
+            printf '[release] moved %s into apps/api\n' "$f" >&2
+        elif cmp -s "$old/$f" "$new/$f"; then
+            rm "$old/$f"
+        else
+            die "$f exists in both $old and $new and they differ; keep the right one in $new, delete the other, then release again"
+        fi
+    done
+    if [ -f "$old/caddy/upstream.conf" ] && [ ! -e "$new/deploy/caddy/upstream.conf" ] && [ ! -e "$new/caddy/upstream.conf" ]; then
+        mkdir -p "$new/caddy"
+        mv "$old/caddy/upstream.conf" "$new/caddy/upstream.conf"
     fi
+}
+
+require_live_colour_file() {
+    local running file="" colour
+    running=$(docker ps --format '{{.Names}}')
+    grep -qE '^altune-go-api-(blue|green)$' <<<"$running" || return 0
+    [ ! -f deploy/caddy/upstream.conf ] || file=deploy/caddy/upstream.conf
+    [ -n "$file" ] || [ ! -f caddy/upstream.conf ] || file=caddy/upstream.conf
+    [ -n "$file" ] || die "prod runs a colour but $PWD/deploy/caddy/upstream.conf is missing, so blue-green would guess which one is live; restore that untracked file from the folder the checkout used before, then release again"
+    colour=$(sed -n 's/.*altune-go-api-\(blue\|green\):8000.*/\1/p' "$file" | head -1)
+    [ -n "$colour" ] || return 0
+    grep -qx "altune-go-api-$colour" <<<"$running" || die "$PWD/$file names $colour but that colour is not running, so the file is stale; put the live colour's upstream line in it, then release again"
 }
 
 main() {
@@ -36,6 +61,7 @@ main() {
     git -C "$ALTUNE_DIR" checkout main
     git -C "$ALTUNE_DIR" reset --hard "$sha"
     cd "$ALTUNE_DIR/apps/api" || die "the checkout at $sha has no apps/api to release from"
+    adopt_vm_state
 
     [ "$tier" != prod ] || require_live_colour_file
 
