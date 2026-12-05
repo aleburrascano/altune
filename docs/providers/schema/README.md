@@ -40,7 +40,7 @@ entities:
 
 ## The check
 
-`go test ./cmd/providerschema` (from `services/go-api`, part of CI) fails when a field:
+`go test ./cmd/providerschema` (from `apps/api`, part of CI) fails when a field:
 
 - is not read and has no `unused` reason,
 - is decoded but never sent and has no `absent` reason,
@@ -58,7 +58,7 @@ Then write a reason for every field it reports.
 ## Refreshing from the providers
 
 ```sh
-cd services/go-api
+cd apps/api
 go run ./cmd/providerschema -provider deezer -env .env.development
 ```
 

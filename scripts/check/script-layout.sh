@@ -5,7 +5,7 @@ usage="usage: script-layout.sh   run inside a checkout: fails on a script folder
 root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "script-layout: not inside a git checkout, so no script was checked" >&2; exit 2; }
 cd "$root"
 
-script_paths='^(scripts/|client/scripts/|(services/go-api|apps/api)/(scripts|deploy)/)'
+script_paths='^(scripts/|client/scripts/|(apps/api|apps/api)/(scripts|deploy)/)'
 not_scripts='(^|/)(__tests__|node_modules|testdata)/|\.test\.[a-z]+$'
 test_extensions="sh mjs js"
 test_required_folders="scripts/check scripts/ops/uptime client/scripts"

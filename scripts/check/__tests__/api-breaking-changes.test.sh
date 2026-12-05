@@ -5,7 +5,7 @@ fail=0
 
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
 repo=$scratch/repo
-dir=services/go-api
+dir=apps/api
 
 spec_with() {
   printf '{"openapi":"3.1.0","info":{"title":"t","version":"v1"},"paths":{"/v1/x":{"get":{"responses":{"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object","required":["k"],"properties":{"k":{"type":"string","enum":[%s]}}}}}}}}%s}}}\n' "$1" "$2"

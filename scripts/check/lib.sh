@@ -13,7 +13,7 @@ heavy() {
 
 go_pin() {
   local go_version
-  go_version=$(awk '/^go /{print $2; exit}' "$CHECK_ROOT/services/go-api/go.mod")
+  go_version=$(awk '/^go /{print $2; exit}' "$CHECK_ROOT/apps/api/go.mod")
   export GOTOOLCHAIN="go$go_version"
 }
 

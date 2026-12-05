@@ -4,7 +4,7 @@ script=$PWD/vuln-scan.sh
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/scripts/check" "$work/services/go-api" "$work/bin"
+mkdir -p "$work/scripts/check" "$work/apps/api" "$work/bin"
 cp "$script" "$work/scripts/check/"
 git -C "$work" init -q
 cat >"$work/bin/go" <<'SH'
@@ -49,17 +49,17 @@ not_logged() {
 ARGS=()
 t 0 "clean scans pass" ""
 not_logged "--config" "no ignore list is passed to osv-scanner"
-logged "/services/go-api govulncheck ./..." "go-api is scanned from its own module"
+logged "/apps/api govulncheck ./..." "go-api is scanned from its own module"
 logged "--lockfile pnpm-lock.yaml" "the pnpm lockfile is scanned"
-logged "--lockfile services/go-api/go.mod" "the go-api module file is scanned"
+logged "--lockfile apps/api/go.mod" "the go-api module file is scanned"
 logged "--lockfile apps/dashboard/package-lock.json" "the dashboard lockfile is scanned"
 
 t 0 "tools build with their own toolchain when the job pins one" "" GOTOOLCHAIN=go1.26.11
 logged "go install golang.org/x/vuln/cmd/govulncheck@v1.8.0 toolchain=auto" "govulncheck builds under GOTOOLCHAIN=auto"
 logged "go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1 toolchain=auto" "osv-scanner builds under GOTOOLCHAIN=auto"
 
-t 1 "a reachable vulnerability fails the run" "found a reachable vulnerability in services/go-api" STUB_GOVULN_RC=3
-t 2 "a govulncheck that cannot run exits 2" "govulncheck could not run in services/go-api (exit 2)" STUB_GOVULN_RC=2
+t 1 "a reachable vulnerability fails the run" "found a reachable vulnerability in apps/api" STUB_GOVULN_RC=3
+t 2 "a govulncheck that cannot run exits 2" "govulncheck could not run in apps/api (exit 2)" STUB_GOVULN_RC=2
 t 1 "a vulnerable lockfile fails the run" "osv-scanner found a known vulnerability" STUB_OSV_RC=1
 t 2 "osv-scanner failing on the network exits 2 after three attempts" "osv-scanner could not run (exit 127)" STUB_OSV_RC=127
 [ "$(grep -c ' osv-scanner scan ' "$work/go.log")" = 3 ] || { echo "FAIL osv-scanner was not tried three times: $(cat "$work/go.log")"; fail=1; }

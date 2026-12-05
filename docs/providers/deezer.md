@@ -203,17 +203,17 @@ Built and on `main` (search + artwork + charts + content), thin projection only 
 **unconditionally wired** (no `cfg.HasDeezer()` gate, unlike MB/Discogs; the public API needs
 no key):
 
-- `services/go-api/internal/search/internal/adapters/providers/deezer/deezer.go` — `DeezerAdapter`: `Search` /
+- `apps/api/search/internal/adapters/providers/deezer/deezer.go` — `DeezerAdapter`: `Search` /
   `SearchStructured` / `searchKind` (track/album/artist), `Resolve` (`ArtworkResolver`, 1000px `_xl`,
   placeholder-skipping), `GetAlbumTracks` / `GetArtistTopTracks` / `GetArtistAlbums`
   (`Album/ArtistContentProvider`), `FetchCharts` (`ChartProvider`). Maps
   `isrc`/`rank`/`nb_fan`/`duration`/`preview` into `extras`.
-- Wired in `internal/app/app.go` three times: `buildDiscoveryProviders` (search, line ~405),
+- Wired in `app/app.go` three times: `buildDiscoveryProviders` (search, line ~405),
   `artistProviders`/content (line ~192), and the chart set (line ~453). No config gate.
 - Covered by httptest fixtures in `deezer_test.go`.
 
 Detail-open enrichment (caps 7–8), mirroring the Discogs enricher. Paths are under
-`services/go-api/internal/search/` unless noted:
+`apps/api/search/` unless noted:
 
 - `domain/enrichment.go`: the `DeezerEnrichment` value object (+ `Empty`/`IsZero`).
 - `ports/enrichment.go`: `DeezerEnricher` (`ResolveID` + `Lookup`) + `DeezerEnrichmentCache`.
@@ -226,7 +226,7 @@ Detail-open enrichment (caps 7–8), mirroring the Discogs enricher. Paths are u
   track/album only; best-effort).
 - `adapters/handler/enrichment_endpoints.go`: `GET /discovery/enrichment/deezer?kind=&title=&subtitle=`
   + DTO, set through `WithDetailEnrichers`.
-- `internal/app/build_consensus_providers.go`: `buildDetailEnrichers` wires it unconditionally (the
+- `app/build_consensus_providers.go`: `buildDetailEnrichers` wires it unconditionally (the
   public API needs no key).
 - Mobile: `client/src/shared/apiClient/adapters/enrichment.ts` (`getDeezerEnrichment` + `DeezerEnrichmentResponse`)
   and `useDeezerEnrichment` in `client/src/features/search/core/useDetailEnrichments.ts`
@@ -245,7 +245,7 @@ Lyrics (cap 6), distinct from the public-API enrichment (the `pipe` GraphQL path
 - `internal/core/enrich/lyrics.go`: `LyricsService` (cache → resolve → lookup; track-only; best-effort).
 - `adapters/handler/enrichment_endpoints.go`: `GET /discovery/lyrics?title=&subtitle=` +
   `LyricsResponseDTO`.
-- `internal/app/build_consensus_providers.go`: `buildDetailEnrichers` wires it unconditionally.
+- `app/build_consensus_providers.go`: `buildDetailEnrichers` wires it unconditionally.
 - Mobile: `client/src/shared/apiClient/adapters/lyrics.ts` (`getLyrics` + `LyricsResponse`),
   `client/src/features/playback/hooks/useLyrics.ts`, and
   `client/src/features/playback/ui/LyricsSheet.tsx`, the player's lyrics sheet.

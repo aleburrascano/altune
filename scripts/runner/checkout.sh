@@ -12,5 +12,5 @@ node22=$(printf '%s\n' "$HOME"/.nvm/versions/node/v22.*/bin | sort -V | tail -1)
 [ -d "$node22" ] || node22=
 [ -n "$node22" ] && echo "$node22" >>"$GITHUB_PATH"
 echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
-echo "GOTOOLCHAIN=go$(awk '/^go /{print $2; exit}' "$wt/services/go-api/go.mod")" >>"$GITHUB_ENV"
+echo "GOTOOLCHAIN=go$(awk '/^go /{print $2; exit}' "$wt/apps/api/go.mod")" >>"$GITHUB_ENV"
 echo "worktree $wt at $(git -C "$wt" rev-parse HEAD)"

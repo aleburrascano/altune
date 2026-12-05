@@ -188,19 +188,19 @@ becomes worth the membership + key-management cost. **Out of scope for the keyle
 Built and on `main`, **unconditionally wired** (no config gate — the public API needs no key,
 like Deezer):
 
-- `services/go-api/internal/search/internal/adapters/providers/itunes/itunes.go` — `ITunesAdapter`: `Search`
+- `apps/api/search/internal/adapters/providers/itunes/itunes.go` — `ITunesAdapter`: `Search`
   (track/album/artist via `/search`), `Resolve` (`ArtworkResolver`, **now 1500px hero** via
   `iTunesHeroArtworkSize`; search-list thumbnails at `iTunesListArtworkSize` = 600), `LookupAlbum`
   (album-contamination consensus → verdict + `artistId`), `upscaleArtwork` (the
   `100x100`→`NxN` URL rewrite). Maps `previewUrl`/`duration`/`genre` into
   `extras`.
-- Wired in `internal/app/build_consensus_providers.go`: `buildArtworkChain` appends iTunes **after**
+- Wired in `app/build_consensus_providers.go`: `buildArtworkChain` appends iTunes **after**
   the CAA and key-gated sources (CAA → Spotify → Discogs → Fanart → Genius → TheAudioDB → Deezer →
   **iTunes** → YouTube Music → SoundCloud). Also a consensus provider there, and an album content
-  provider in `internal/app/discovery_wiring.go`. No config gate.
+  provider in `app/discovery_wiring.go`. No config gate.
 - Covered by httptest fixtures in `itunes_test.go` (search track/artist, `LookupAlbum` table,
   HTTP-error path, and the new `Resolve` high-res assertion). Discovery suite green (build + vet
-  clean, full `internal/search/...` tests pass).
+  clean, full `search/...` tests pass).
 
 ## 8. Next steps
 

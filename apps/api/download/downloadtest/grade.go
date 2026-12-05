@@ -1,0 +1,15 @@
+package downloadtest
+
+import "altune/api/download/internal/domain"
+
+type Grade = domain.Grade
+
+const (
+	Ungraded      = domain.Ungraded
+	BestAvailable = domain.BestAvailable
+)
+
+var (
+	WorstFirst        = domain.WorstFirst
+	GradeAfterInPlace = domain.GradeAfterInPlace
+)

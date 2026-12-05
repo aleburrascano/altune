@@ -1,0 +1,109 @@
+package service
+
+import (
+	"altune/api/search/internal/domain"
+	"altune/api/shared/logging"
+	"altune/api/shared/redact"
+	"context"
+	"errors"
+	"log/slog"
+)
+
+type ContentFetchResponse struct {
+	ProviderName domain.Provider
+	Status       domain.ProviderStatus
+	Items        []domain.SearchResult
+	Partial      bool
+	Unserved     bool
+	FallbackFrom domain.Provider
+}
+
+func failedContentResponse(providerName domain.Provider, status domain.ProviderStatus) *ContentFetchResponse {
+	return &ContentFetchResponse{
+		ProviderName: providerName,
+		Status:       status,
+		Items:        []domain.SearchResult{},
+	}
+}
+
+func UnservedContentResponse(providerName domain.Provider) *ContentFetchResponse {
+	resp := failedContentResponse(providerName, domain.ProviderStatusError)
+	resp.Unserved = true
+	return resp
+}
+
+func contentFailureStatus(err error) domain.ProviderStatus {
+	var refusal upstreamRefusal
+	if errors.As(err, &refusal) && refusal.RateLimited() {
+		return domain.ProviderStatusRateLimited
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return domain.ProviderStatusTimeout
+	}
+	var transport transportError
+	if errors.As(err, &transport) && transport.Timeout() {
+		return domain.ProviderStatusTimeout
+	}
+	return domain.ProviderStatusError
+}
+
+func FetchProviderResults(
+	ctx context.Context,
+	cb *CircuitBreaker,
+	providerName domain.Provider,
+	externalID, logKey string,
+	fetch func(context.Context, domain.Provider, string) ([]domain.SearchResult, error),
+) ([]domain.SearchResult, *ContentFetchResponse) {
+	results, _, degraded := FetchProviderContent(ctx, cb, providerName, externalID, logKey, fetch)
+	return results, degraded
+}
+
+func FetchProviderContent(
+	ctx context.Context,
+	cb *CircuitBreaker,
+	providerName domain.Provider,
+	externalID, logKey string,
+	fetch func(context.Context, domain.Provider, string) ([]domain.SearchResult, error),
+) (results []domain.SearchResult, partial bool, degraded *ContentFetchResponse) {
+	results, err := GuardedFetch(ctx, cb, providerName, func() ([]domain.SearchResult, error) {
+		return fetch(ctx, providerName, externalID)
+	})
+	if errors.Is(err, errCircuitOpen) {
+		return nil, false, circuitOpenContentResponse(providerName)
+	}
+	if IsPartialResult(err) {
+		return results, true, nil
+	}
+	if err != nil {
+		return nil, false, failedFetchResponse(ctx, logKey, providerName, externalID, err)
+	}
+	return results, false, nil
+}
+
+func failedFetchResponse(ctx context.Context, logKey string, providerName domain.Provider, externalID string, err error) *ContentFetchResponse {
+	status := contentFailureStatus(err)
+	slog.WarnContext(ctx, logKey,
+		"provider", providerName.String(), "external_id", externalID,
+		logging.KeyStatus, status.String(), logging.KeyError, redact.Secrets(err.Error()))
+	return failedContentResponse(providerName, status)
+}
+
+func OkContentResponse(providerName domain.Provider, results []domain.SearchResult, limit int) *ContentFetchResponse {
+	if results == nil {
+		results = []domain.SearchResult{}
+	}
+	if limit > 0 && len(results) > limit {
+		results = results[:limit]
+	}
+	return &ContentFetchResponse{
+		ProviderName: providerName,
+		Status:       domain.ProviderStatusOK,
+		Items:        results,
+	}
+}
+
+func FallbackContentResponse(substitute, requested domain.Provider, results []domain.SearchResult, limit int) *ContentFetchResponse {
+	resp := OkContentResponse(substitute, results, limit)
+	resp.FallbackFrom = requested
+	return resp
+}

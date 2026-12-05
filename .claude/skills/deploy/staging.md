@@ -33,7 +33,7 @@ Staging downloads land at `staging/<staging user uuid>/...` and are temporary. A
 
 ### Table rules
 
-Every public table has a line in `services/go-api/deploy/staging-sync.tables`: `user`, `child <parent> <fk-col>`, `global`, `reset`, or `skip <reason>`. A new table needs a line, or the sync fails with `FAILED: public.<table> has no rule in staging-sync.tables`, and so does CI. A line for a table that exists on neither tier also fails.
+Every public table has a line in `apps/api/deploy/staging-sync.tables`: `user`, `child <parent> <fk-col>`, `global`, `reset`, or `skip <reason>`. A new table needs a line, or the sync fails with `FAILED: public.<table> has no rule in staging-sync.tables`, and so does CI. A line for a table that exists on neither tier also fails.
 
 ### Schema gate
 
@@ -45,7 +45,7 @@ Before copying, the sync compares the two schemas:
 
 ## Sign-in: go-api's own auth module
 
-Staging signs in through go-api's own `auth` module (`internal/auth`) at `https://staging.altune.app/auth/v1`, writing the `auth` schema of `altune_staging` on `altune-pg` over its own pool and role (`altune_staging_auth`). It runs inside the staging go-api container, so `staging.sh` restarts it with every release. Caddy routes `/auth/v1/*` on the staging site block to go-api, keeps the prefix, and answers 404 for `/auth/v1/admin` and below. Its settings are the `AUTH_*` lines of `.env.staging` (`deploy/auth/staging.env.example` is the template and lists every one). Sessions end only after 90 days with no use. Sign-up is locked; mail goes through Resend SMTP.
+Staging signs in through go-api's own `auth` module (`auth`) at `https://staging.altune.app/auth/v1`, writing the `auth` schema of `altune_staging` on `altune-pg` over its own pool and role (`altune_staging_auth`). It runs inside the staging go-api container, so `staging.sh` restarts it with every release. Caddy routes `/auth/v1/*` on the staging site block to go-api, keeps the prefix, and answers 404 for `/auth/v1/admin` and below. Its settings are the `AUTH_*` lines of `.env.staging` (`deploy/auth/staging.env.example` is the template and lists every one). Sessions end only after 90 days with no use. Sign-up is locked; mail goes through Resend SMTP.
 
 go-api reads `AUTH_URL`, `AUTH_JWKS_URL` and `AUTH_JWT_AUD`, and overseer reads `OVERSEER_AUTH_URL` and `OVERSEER_AUTH_JWKS_URL`, from `.env.staging` (`deploy/.env.staging.example`); the URLs are `https://staging.altune.app` (the issuer is that plus `/auth/v1`). Both services refuse to start while a retired hosted-sign-in key is still set in their environment, and the message names the new key.
 

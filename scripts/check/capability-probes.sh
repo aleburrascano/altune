@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-src=services/go-api
+src=apps/api
 
 status=0
 matches=$(git grep -nE '\.\((interface ?\{|[a-z][a-z0-9]*\.[A-Z][A-Za-z0-9]*\))' -- "$src/*.go" ":(exclude)*_test.go") || status=$?

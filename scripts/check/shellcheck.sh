@@ -5,7 +5,7 @@ set -euo pipefail
 usage="usage: shellcheck.sh   run shellcheck on every tracked shell script (a *.sh file, or a file with no extension whose first line is a sh or bash shebang); any finding, at any severity, fails"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 
-deploy_source_root=services/go-api
+deploy_source_root=apps/api
 shell_shebang='^#!.*[ /](ba|da|k)?sh([[:space:]]|$)'
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." >/dev/null 2>&1 && git rev-parse --show-toplevel 2>/dev/null) \

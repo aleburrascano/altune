@@ -2,7 +2,7 @@
 set -uo pipefail
 
 oasdiff_version=v1.41.0
-spec=services/go-api/openapi.json
+spec=apps/api/openapi.json
 trailer=API-Break
 err_level=3
 

@@ -34,7 +34,7 @@ run "$root/README.md"; check 2 "a file in another checkout is refused"
 run "$clone/README.md"; check 0 "a file nothing checks passes"
 [ -z "$OUT" ] || { echo "FAIL a file nothing checks prints nothing"; fail=1; }
 
-go_dir=$clone/services/go-api/internal/zzcheckfileprobe
+go_dir=$clone/apps/api/zzcheckfileprobe
 go_file=$go_dir/probe.go
 mkdir -p "$go_dir"
 printf 'package zzcheckfileprobe\n\nfunc Before() {\n\n\tprintln("before")\n}\n' >"$go_file"
@@ -89,8 +89,8 @@ printf 'export const   messy = 2;\n' >>"$clean_file"
 run "$clean_file"; check 1 "unformatting a formatted file fails"
 expect_out "not Prettier-formatted" "the prettier failure says so"
 
-batch_a=$clone/services/go-api/internal/zzbatcha/a.go
-batch_b=$clone/services/go-api/internal/zzbatchb/b.go
+batch_a=$clone/apps/api/zzbatcha/a.go
+batch_b=$clone/apps/api/zzbatchb/b.go
 mkdir -p "${batch_a%/*}" "${batch_b%/*}"
 printf 'package zzbatcha\n\nfunc A() int { return 1 }\n' >"$batch_a"
 printf 'package zzbatchb\n\nfunc B() int { return 1 }\n' >"$batch_b"
@@ -107,7 +107,7 @@ expect_out "zzbatchb/b.go" "the failure names the file with the finding"
 expect_header() {
   grep -qE "^check-file: ([^ ]+, )*$1(, [^ ]+)* fails " <<<"$OUT" || { echo "FAIL $2: no 'check-file: <files> fails' line names $1"; printf '    %s\n' "$OUT"; fail=1; }
 }
-expect_header 'services/go-api/internal/zzbatchb/b\.go' "the failure header names the file with the finding"
+expect_header 'apps/api/zzbatchb/b\.go' "the failure header names the file with the finding"
 ! grep -q 'bad array subscript' <<<"$OUT" || { echo "FAIL the failure output has a shell error"; printf '    %s\n' "$OUT"; fail=1; }
 expect_out "gofumpt" "the batch failure names the linter"
 ! grep -qE '^check-file: .*zzbatcha/a\.go.* fails' <<<"$OUT" || { echo "FAIL the failure names the clean file too"; printf '    %s\n' "$OUT"; fail=1; }

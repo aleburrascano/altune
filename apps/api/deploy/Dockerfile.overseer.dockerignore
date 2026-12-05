@@ -1,0 +1,10 @@
+**
+!apps/dashboard
+!apps/api/go.mod
+!apps/api/go.sum
+!apps/api/cmd
+!apps/api
+**/.env*
+**/node_modules
+apps/dashboard/dist
+apps/api/overseer/internal/adapters/webui/dist

@@ -57,7 +57,7 @@ done
 cd "$root" || exit 3
 export GOFLAGS=-mod=readonly
 
-go_api=services/go-api
+go_api=apps/api
 work=$(mktemp -d) || exit 3
 trap 'rm -rf "$work"' EXIT
 

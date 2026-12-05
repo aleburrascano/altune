@@ -1,0 +1,17 @@
+package providers
+
+import (
+	"altune/api/platform/outbound"
+	"altune/api/search/internal/domain"
+	"errors"
+	"fmt"
+	"net/http"
+)
+
+func ArtworkFailure(source domain.Provider, err error) (string, error) {
+	var statusErr outbound.StatusError
+	if errors.As(err, &statusErr) && (statusErr.UpstreamStatus() == http.StatusNotFound || statusErr.UpstreamStatus() == http.StatusBadRequest) {
+		return "", nil
+	}
+	return "", fmt.Errorf("%w: %s: %w", domain.ErrArtworkUnavailable, source, err)
+}

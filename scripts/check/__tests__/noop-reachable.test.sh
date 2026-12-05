@@ -6,7 +6,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
 repo=$work/repo
 git init -qb main "$repo"
-mkdir -p "$repo/internal/ports" "$repo/internal/app"
+mkdir -p "$repo/internal/ports" "$repo/app"
 cat >"$repo/internal/ports/noop.go" <<'EOF'
 package ports
 
@@ -30,7 +30,7 @@ package ports_test
 
 func TestOnly() { _ = NoopTestOnly() }
 EOF
-cat >"$repo/internal/app/wire.go" <<'EOF'
+cat >"$repo/app/wire.go" <<'EOF'
 package app
 
 func wire() { _ = ports.NoopUsed() }

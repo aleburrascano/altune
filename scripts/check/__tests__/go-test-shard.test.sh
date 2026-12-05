@@ -8,19 +8,19 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 repo=$work/repo
-mkdir -p "$repo/scripts/check" "$repo/services/go-api" "$work/bin"
+mkdir -p "$repo/scripts/check" "$repo/apps/api" "$work/bin"
 cp "$real" "$repo/scripts/check/go-test-shard.sh"
 script=$repo/scripts/check/go-test-shard.sh
 
 mod=example.com/api
-persistence=$mod/internal/search/internal/adapters/persistence
+persistence=$mod/search/internal/adapters/persistence
 {
   echo "$mod"
   echo "$mod/big"
   echo "$persistence"
   for k in 1 2 3 4 5 6 7 8; do echo "$mod/small$k"; done
 } >"$work/packages.txt"
-printf './big 100\n./internal/search/internal/adapters/persistence 8\n' >"$repo/scripts/check/go-test-timings"
+printf './big 100\n./search/internal/adapters/persistence 8\n' >"$repo/scripts/check/go-test-timings"
 
 cat >"$work/bin/go" <<'SH'
 #!/usr/bin/env bash

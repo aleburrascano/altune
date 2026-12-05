@@ -16,7 +16,7 @@ const inlineStyle = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist", "../../services/go-api/internal/overseer/internal/adapters/webui/dist"] },
+  { ignores: ["dist", "../../apps/api/overseer/internal/adapters/webui/dist"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   reactHooks.configs["recommended-latest"],

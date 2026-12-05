@@ -4,5 +4,5 @@ export tiers="commit"
 export needs="go"
 . "$(dirname "$0")/../lib.sh"
 bin=$(bash scripts/check/go-tool.sh nocomments)
-cd services/go-api
+cd apps/api
 "$bin" diff "$CHECK_BASE"

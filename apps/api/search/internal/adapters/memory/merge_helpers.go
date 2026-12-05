@@ -1,0 +1,18 @@
+package memory
+
+import "altune/api/search/internal/domain"
+
+func Res(kind domain.ResultKind, title, subtitle string, provider domain.Provider, opts ...ResultOption) domain.SearchResult {
+	return With(domain.SearchResult{
+		Kind:     kind,
+		Title:    title,
+		Subtitle: subtitle,
+		Sources: []domain.ProviderLink{
+			{Provider: provider, ExternalID: domain.ProviderExternalID(title + ":" + provider.String()), URL: "https://x/" + title},
+		},
+	}, opts...)
+}
+
+func Track(title, artist string, provider domain.Provider, opts ...ResultOption) domain.SearchResult {
+	return Res(domain.ResultKindTrack, title, artist, provider, opts...)
+}

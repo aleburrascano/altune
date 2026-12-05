@@ -27,8 +27,8 @@ case $1 in
 esac
 STUBDOCKER
     chmod +x "$WORK/bin/docker"
-    mkdir -p "$WORK/checkout/services/go-api"
-    printf 'OTHER_VAR=1\n' >"$WORK/checkout/services/go-api/.env.production"
+    mkdir -p "$WORK/checkout/apps/api"
+    printf 'OTHER_VAR=1\n' >"$WORK/checkout/apps/api/.env.production"
 }
 
 run_script() {
@@ -54,7 +54,7 @@ STUBPSQL
     printf '#!/bin/sh\nexit 0\n' >"$WORK/bin/sleep"
     printf $'#!/bin/sh\nprintf "#!/bin/sh\\\\ncat\\\\n" > "$3"\nchmod +x "$3"\n' >"$WORK/bin/go"
     chmod +x "$WORK/bin/psql" "$WORK/bin/curl" "$WORK/bin/sleep" "$WORK/bin/go"
-    printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/services/go-api/.env.production"
+    printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/apps/api/.env.production"
 }
 
 fail() {
@@ -196,7 +196,7 @@ expect_not_out "no track matches"
 
 CASE="track with no matching row exits 1 with 'no track matches' on stderr and nothing on stdout"
 new_stub_bin
-printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/services/go-api/.env.production"
+printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/apps/api/.env.production"
 run_script track foo
 expect_rc 1
 expect_err "no track matches 'foo'"
@@ -265,7 +265,7 @@ expect_no_out
 
 CASE="export-tracks prints the psql rows through the read-only session and passes the window"
 new_stub_bin
-printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/services/go-api/.env.production"
+printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/apps/api/.env.production"
 cat >"$WORK/bin/psql" <<'STUBPSQL'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >"$WORK/psql.args"
@@ -282,7 +282,7 @@ grep -qiE '\b(insert|update|delete|drop)\b' "$WORK/psql.sql" && fail "export que
 
 CASE="sql pipes its statement inside a read-only transaction with a local timeout and no session read-only SET"
 new_stub_bin
-printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/services/go-api/.env.production"
+printf 'DATABASE_URL=postgres://stub\n' >"$WORK/checkout/apps/api/.env.production"
 cat >"$WORK/bin/psql" <<'STUBPSQL'
 #!/usr/bin/env bash
 cat >"$WORK/psql.sql"
@@ -300,7 +300,7 @@ grep -qF "default_transaction_read_only" "$WORK/psql.sql" && fail "session read-
 if [ -n "${DATABASE_URL:-}" ]; then
     real_pg_sql() {
         new_stub_bin
-        printf 'DATABASE_URL=%s\n' "$DATABASE_URL" >"$WORK/checkout/services/go-api/.env.production"
+        printf 'DATABASE_URL=%s\n' "$DATABASE_URL" >"$WORK/checkout/apps/api/.env.production"
         PGOPTIONS='-c default_transaction_read_only=off' run_script sql "$1"
     }
     probe_rows() {
