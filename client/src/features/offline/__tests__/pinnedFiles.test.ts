@@ -123,7 +123,7 @@ describe('pinnedFilesByTrackId', () => {
 
     const byTrackId = pinnedFilesByTrackId();
 
-    expect([...(byTrackId?.keys() ?? [])].sort()).toEqual(['t1']);
+    expect(byTrackId === null ? undefined : [...byTrackId.keys()].sort()).toEqual(['t1']);
     expect(byTrackId?.get('t1')?.uri).toBe(pinnedUri('t1.mp3'));
     expect(byTrackId?.has('t10')).toBe(false);
   });
@@ -237,12 +237,14 @@ describe('deleteAllPinned', () => {
   });
 });
 
+const SEEDED_BYTES = '12345'.length + '123'.length;
+
 describe('pinnedBytes', () => {
   it('sums the sizes of every pinned file', () => {
     __fs.seedFile(pinnedUri('t1.mp3'), '12345');
     __fs.seedFile(pinnedUri('t2.flac'), '123');
 
-    expect(pinnedBytes()).toBe(8);
+    expect(pinnedBytes()).toBe(SEEDED_BYTES);
   });
 
   it('returns 0 when nothing is pinned', () => {
@@ -453,21 +455,23 @@ function withFailingRename(target: MemoryFileStore): void {
   const openDirectory = target.openDirectory;
   target.openDirectory = (name): StoredDirectory => {
     const dir = openDirectory(name);
-    const failingRename = (file: StoredFile): StoredFile => ({
-      uri: file.uri,
-      get exists() {
-        return file.exists;
-      },
-      get size() {
-        return file.size;
-      },
-      textSync: () => file.textSync(),
-      write: (contents) => file.write(contents),
-      delete: () => file.delete(),
-      moveTo: () => {
-        throw new Error('EXDEV: rename failed');
-      },
-    });
+    function failingRename(file: StoredFile): StoredFile {
+      return {
+        uri: file.uri,
+        get exists() {
+          return file.exists;
+        },
+        get size() {
+          return file.size;
+        },
+        textSync: () => file.textSync(),
+        write: (contents) => file.write(contents),
+        delete: () => file.delete(),
+        moveTo: () => {
+          throw new Error('EXDEV: rename failed');
+        },
+      };
+    }
     return {
       uri: dir.uri,
       get exists() {

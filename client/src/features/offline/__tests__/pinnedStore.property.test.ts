@@ -20,8 +20,10 @@ beforeEach(async () => {
 
 const INITIAL_STATE = pinnedStore.getState();
 
+const FLUSH_ROUNDS = 20;
+
 async function flushAsync(): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
+  for (let i = 0; i < FLUSH_ROUNDS; i += 1) {
     await Promise.resolve();
   }
 }

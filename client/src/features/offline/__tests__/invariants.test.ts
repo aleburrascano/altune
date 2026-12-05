@@ -14,13 +14,14 @@ const CACHE_ROOT = 'file:///cache';
 
 const EXPO_FILE_SYSTEM_IMPORT = /from\s+['"]expo-file-system['"]/;
 const CACHE_WORD = /\bcache\b/i;
+const TYPESCRIPT_FILE = /\.(ts|tsx)$/;
 
 function listSourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (entry.name === '__tests__' || entry.name === 'node_modules') return [];
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) return listSourceFiles(fullPath);
-    if (!/\.(ts|tsx)$/.test(entry.name)) return [];
+    if (!TYPESCRIPT_FILE.test(entry.name)) return [];
     return [fullPath];
   });
 }
