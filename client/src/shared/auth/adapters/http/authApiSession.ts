@@ -174,7 +174,7 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
       method: 'POST',
       path: '/token',
       query: { grant_type: 'refresh_token' },
-      body: sent?.refresh_token === undefined ? {} : { refresh_token: sent.refresh_token },
+      body: { refresh_token: sent?.refresh_token },
     });
     return applyReply(sent, outcome);
   }

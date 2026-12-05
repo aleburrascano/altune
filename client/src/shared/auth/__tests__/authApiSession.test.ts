@@ -11,6 +11,7 @@ const SESSION_KEY = 'altune-auth-session-fixture';
 const HOUR_S = 3600;
 const MS_PER_SECOND = 1000;
 const REFUSED = 400;
+const SIGN_IN_THEN_RESTORE = 2;
 
 interface Call {
   url: string;
@@ -20,7 +21,7 @@ interface Call {
 function replyBody(userId: string, withRefreshToken: boolean) {
   return {
     access_token: `access-${userId}`,
-    ...(withRefreshToken ? { refresh_token: `refresh-${userId}` } : {}),
+    refresh_token: withRefreshToken ? `refresh-${userId}` : undefined,
     expires_in: HOUR_S,
     expires_at: Math.floor(wallNow() / MS_PER_SECOND) + HOUR_S,
     token_type: 'bearer',
@@ -145,7 +146,7 @@ describe('a web session that keeps its refresh token in a cookie', () => {
     const { data } = await auth.getSession();
 
     expect(data.session).toBeNull();
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(SIGN_IN_THEN_RESTORE);
   });
 
   it('moves a refresh token stored before the cookie flow: sends it once, then deletes it from storage', async () => {

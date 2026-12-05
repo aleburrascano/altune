@@ -66,7 +66,7 @@ function redirectQuery(redirectTo: string | undefined): Record<string, string> |
 
 export interface AuthApiHandle {
   auth: AuthApi;
-  forgetSession(): Promise<void>;
+  forgetSession: () => Promise<void>;
 }
 
 export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthApiHandle {
