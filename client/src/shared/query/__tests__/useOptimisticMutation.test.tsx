@@ -27,6 +27,16 @@ beforeEach(async () => {
 interface Counter {
   count: number;
 }
+interface LabelledCounter extends Counter {
+  label: string;
+}
+interface WrapperProps {
+  children: React.ReactNode;
+}
+const SMALL_BUMP = 2;
+const LARGE_BUMP = 4;
+const PAYLOAD_SCALE = 10;
+const MICROTASK_TURNS = 10;
 const KEY = ['counter'] as const;
 const OTHER_KEY = ['other'] as const;
 
@@ -40,7 +50,7 @@ function newClient(): ObservedQueryClient {
 }
 
 function wrapperFor(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
+  return function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices dialogs={dialogs}>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -49,9 +59,15 @@ function wrapperFor(queryClient: QueryClient) {
   };
 }
 
-const bump = (previous: Counter, by: number): Counter => ({ count: previous.count + by });
-const unbump = (current: Counter, by: number): Counter => bump(current, -by);
-const failing = () => Promise.reject(new Error('boom'));
+function bump(previous: Counter, by: number): Counter {
+  return { count: previous.count + by };
+}
+function unbump(current: Counter, by: number): Counter {
+  return bump(current, -by);
+}
+function failing() {
+  return Promise.reject(new Error('boom'));
+}
 
 describe('useOptimisticMutation(): guarded (default)', () => {
   it('cancels the key, writes optimistically, and keeps the write on success', async () => {
@@ -75,7 +91,7 @@ describe('useOptimisticMutation(): guarded (default)', () => {
     );
 
     await act(async () => {
-      await result.current.mutateAsync(2);
+      await result.current.mutateAsync(SMALL_BUMP);
     });
 
     expect(queryClient.cancelled).toEqual([{ queryKey: KEY }]);
@@ -100,7 +116,7 @@ describe('useOptimisticMutation(): guarded (default)', () => {
     );
 
     await act(async () => {
-      await expect(result.current.mutateAsync(2)).rejects.toThrow('boom');
+      await expect(result.current.mutateAsync(SMALL_BUMP)).rejects.toThrow('boom');
     });
 
     expect(applyOptimistic).not.toHaveBeenCalled();
@@ -127,7 +143,7 @@ describe('useOptimisticMutation(): guarded (default)', () => {
     );
 
     await act(async () => {
-      await expect(result.current.mutateAsync(4)).rejects.toThrow('boom');
+      await expect(result.current.mutateAsync(LARGE_BUMP)).rejects.toThrow('boom');
     });
 
     expect(queryClient.getQueryData(KEY)).toEqual({ count: 1 });
@@ -136,8 +152,8 @@ describe('useOptimisticMutation(): guarded (default)', () => {
 
   it('rolls back by reverting its own delta on the current cache, keeping a write that landed mid-flight', async () => {
     const queryClient = newClient();
-    queryClient.setQueryData<Counter & { label: string }>(KEY, { count: 1, label: 'old' });
-    const revertOptimistic = jest.fn((current: Counter & { label: string }, by: number) => ({
+    queryClient.setQueryData<LabelledCounter>(KEY, { count: 1, label: 'old' });
+    const revertOptimistic = jest.fn((current: LabelledCounter, by: number) => ({
       ...current,
       count: current.count - by,
     }));
@@ -148,13 +164,13 @@ describe('useOptimisticMutation(): guarded (default)', () => {
           action: 'test.optimistic',
           queryKey: KEY,
           mutationFn: () => {
-            queryClient.setQueryData<Counter & { label: string }>(KEY, (prev) => ({
+            queryClient.setQueryData<LabelledCounter>(KEY, (prev) => ({
               ...prev!,
               label: 'from sse',
             }));
             return failing();
           },
-          applyOptimistic: (previous: Counter & { label: string }, by: number) => ({
+          applyOptimistic: (previous: LabelledCounter, by: number) => ({
             ...previous,
             count: previous.count + by,
           }),
@@ -164,10 +180,10 @@ describe('useOptimisticMutation(): guarded (default)', () => {
     );
 
     await act(async () => {
-      await expect(result.current.mutateAsync(4)).rejects.toThrow('boom');
+      await expect(result.current.mutateAsync(LARGE_BUMP)).rejects.toThrow('boom');
     });
 
-    expect(revertOptimistic).toHaveBeenCalledWith({ count: 5, label: 'from sse' }, 4, {
+    expect(revertOptimistic).toHaveBeenCalledWith({ count: 5, label: 'from sse' }, LARGE_BUMP, {
       count: 1,
       label: 'old',
     });
@@ -195,7 +211,7 @@ describe('useOptimisticMutation(): guarded (default)', () => {
     );
 
     await act(async () => {
-      await expect(result.current.mutateAsync(2)).rejects.toThrow('boom');
+      await expect(result.current.mutateAsync(SMALL_BUMP)).rejects.toThrow('boom');
     });
 
     expect(revertOptimistic).not.toHaveBeenCalled();
@@ -216,7 +232,7 @@ describe('useOptimisticMutation(): guarded (default)', () => {
         useOptimisticMutation({
           action: 'test.optimistic',
           queryKey: KEY,
-          mutationFn: async (by: number) => by * 10,
+          mutationFn: async (by: number) => by * PAYLOAD_SCALE,
           applyOptimistic: bump,
           revertOptimistic: unbump,
           onSuccess,
@@ -228,16 +244,16 @@ describe('useOptimisticMutation(): guarded (default)', () => {
     let settled = false;
     await act(async () => {
       void result.current.mutateAsync(1).then(() => (settled = true));
-      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      for (let i = 0; i < MICROTASK_TURNS; i += 1) await Promise.resolve();
     });
 
-    expect(onSuccess).toHaveBeenCalledWith(10, 1, expect.anything(), expect.anything());
+    expect(onSuccess).toHaveBeenCalledWith(PAYLOAD_SCALE, 1, expect.anything(), expect.anything());
     expect(queryClient.invalidated).toEqual([{ queryKey: OTHER_KEY }]);
     expect(settled).toBe(false);
 
     await act(async () => {
       releaseInvalidation();
-      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      for (let i = 0; i < MICROTASK_TURNS; i += 1) await Promise.resolve();
     });
     expect(settled).toBe(true);
   });
@@ -292,7 +308,7 @@ describe('useOptimisticMutation(): session fencing', () => {
     );
 
     await act(async () => {
-      await expect(result.current.mutateAsync(4)).rejects.toThrow('boom');
+      await expect(result.current.mutateAsync(LARGE_BUMP)).rejects.toThrow('boom');
     });
 
     expect(revertOptimistic).not.toHaveBeenCalled();
@@ -319,7 +335,7 @@ describe('useOptimisticMutation(): session fencing', () => {
     );
 
     await act(async () => {
-      await result.current.mutateAsync(2);
+      await result.current.mutateAsync(SMALL_BUMP);
     });
 
     expect(queryClient.invalidated).toEqual([]);
@@ -365,7 +381,7 @@ describe('session fencing of the request and its callbacks', () => {
       );
 
       await act(async () => {
-        await expect(result.current.mutateAsync(2)).rejects.toThrow('boom');
+        await expect(result.current.mutateAsync(SMALL_BUMP)).rejects.toThrow('boom');
       });
 
       expect(dialogs.alerts).toEqual([]);
@@ -392,7 +408,7 @@ describe('session fencing of the request and its callbacks', () => {
       );
 
       await act(async () => {
-        await result.current.mutateAsync(2);
+        await result.current.mutateAsync(SMALL_BUMP);
       });
 
       expect(onSuccess).not.toHaveBeenCalled();
@@ -415,7 +431,7 @@ describe('session fencing of the request and its callbacks', () => {
       );
 
       await act(async () => {
-        await expect(result.current.mutateAsync(2)).rejects.toThrow();
+        await expect(result.current.mutateAsync(SMALL_BUMP)).rejects.toThrow();
       });
 
       expect(mutationFn).not.toHaveBeenCalled();
@@ -443,7 +459,7 @@ describe('useOptimisticMutation(): failure_shown surface', () => {
     );
 
     await act(async () => {
-      await expect(result.current.mutateAsync(4)).rejects.toThrow('boom');
+      await expect(result.current.mutateAsync(LARGE_BUMP)).rejects.toThrow('boom');
     });
 
     await act(async () => {
