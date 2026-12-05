@@ -2,25 +2,23 @@ import { StyleSheet, View } from 'react-native';
 
 import { Text, spacing, useTheme } from '@shared/ui';
 const STAGING_AUTH_HOST = 'staging.altune.app';
-const LEGACY_STAGING_SUPABASE_PROJECT_REF = 'ijyjoyxhwmbmriwzazbx';
 
 const STAGING_BANNER_COPY =
   'Staging. Everything here is wiped every night. Use altune.duckdns.org.';
 
 const URL_HOST = /^https?:\/\/([^/:?#]+)/i;
 
-function isStagingBuild(supabaseUrl: string | undefined): boolean {
-  const url = supabaseUrl ?? '';
-  const host = URL_HOST.exec(url)?.[1]?.toLowerCase();
-  return host === STAGING_AUTH_HOST || url.includes(LEGACY_STAGING_SUPABASE_PROJECT_REF);
+function isStagingBuild(authUrl: string | undefined): boolean {
+  const host = URL_HOST.exec(authUrl ?? '')?.[1]?.toLowerCase();
+  return host === STAGING_AUTH_HOST;
 }
 
 export interface StagingBannerProps {
-  supabaseUrl: string | undefined;
+  authUrl: string | undefined;
 }
 
-export function StagingBanner({ supabaseUrl }: StagingBannerProps) {
-  return isStagingBuild(supabaseUrl) ? <StagingNotice /> : null;
+export function StagingBanner({ authUrl }: StagingBannerProps) {
+  return isStagingBuild(authUrl) ? <StagingNotice /> : null;
 }
 
 function StagingNotice() {

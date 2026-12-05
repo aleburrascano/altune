@@ -12,13 +12,13 @@ import {
   createAuthBrowserMock,
   createAuthPortMock,
   type AuthBrowserMock,
-  createSupabaseAuthMock,
+  createGoTrueAuthMock,
   testLinkHost,
 } from '@features/account/__tests__/authTestUtils';
 import { flushPromises } from '@testing/flushPromises';
 const AUTH_ACTION_TIMEOUT_MS = 20_000;
 
-const { signInWithOAuth, exchangeCodeForSession } = createSupabaseAuthMock(
+const { signInWithOAuth, exchangeCodeForSession } = createGoTrueAuthMock(
   'signInWithOAuth',
   'exchangeCodeForSession',
 );
@@ -74,7 +74,7 @@ describe('useOAuth: deriving the terminal state from the real exchange outcome (
     browser.openAuthSession.mockReset().mockResolvedValue({ type: 'success', url: REDIRECT_URL });
   });
 
-  it('reports ok when Supabase accepts the code exchange', async () => {
+  it('reports ok when GoTrue accepts the code exchange', async () => {
     expect(await signIn()).toEqual({ kind: 'ok' });
     expect(authPort.reportSignInFailure).not.toHaveBeenCalled();
     expect(exchangeCodeForSession).toHaveBeenCalledWith(REDIRECT_CODE);
@@ -389,7 +389,7 @@ describe('useOAuth: a server rate limit is not a network error', () => {
 });
 
 describe('useOAuth: the authorization request on native, precisely (#2837)', () => {
-  it('asks Supabase for the altune-scheme redirect with skipBrowserRedirect, then hands that same url to the in-app browser', async () => {
+  it('asks GoTrue for the altune-scheme redirect with skipBrowserRedirect, then hands that same url to the in-app browser', async () => {
     grantAuthorizationUrl();
     browser.openAuthSession.mockReset().mockResolvedValue({ type: 'success', url: REDIRECT_URL });
 

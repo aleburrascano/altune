@@ -1,6 +1,6 @@
-export { createAppAuth } from '@shared/auth/adapters/supabase/authActions';
-export type { AppAuth, AuthClient } from '@shared/auth/adapters/supabase/authActions';
-export { appAuthParts, createAuthClient } from '@shared/auth/adapters/supabase/authClient';
+export { createAppAuth } from '@shared/auth/adapters/gotrue/authActions';
+export type { AppAuth, AuthClient } from '@shared/auth/adapters/gotrue/authActions';
+export { appAuthParts, createAuthClient } from '@shared/auth/adapters/gotrue/authClient';
 export { withAuthDeadline, withinAuthDeadline } from '@shared/auth/core/authDeadline';
 export { primeSignedInUser } from '@shared/auth/shell/primeSignedInUser';
 export type { AuthSource } from '@shared/auth/ports/authSource';

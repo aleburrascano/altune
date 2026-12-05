@@ -17,16 +17,13 @@ func setEnv(t *testing.T, kv map[string]string) {
 
 const (
 	ownerUserID = "00000000-0000-0000-0000-000000000001"
-	supaURL     = "https://proj.supabase.co"
-	anonKey     = "public-anon-key"
-	jwtSecret   = "super-secret-hs256-signing-key-value"
+	authURL     = "https://proj.gotrue.test"
 )
 
 func validEnv() map[string]string {
 	return map[string]string{
-		"OVERSEER_OWNER_USER_ID":     ownerUserID,
-		"OVERSEER_SUPABASE_URL":      supaURL,
-		"OVERSEER_SUPABASE_ANON_KEY": anonKey,
+		"OVERSEER_OWNER_USER_ID": ownerUserID,
+		"OVERSEER_AUTH_URL":      authURL,
 	}
 }
 
@@ -39,21 +36,36 @@ func TestLoadRejectsMissingOwnerUserID(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsMissingSupabaseURL(t *testing.T) {
+func TestLoadRejectsMissingAuthURL(t *testing.T) {
 	vars := validEnv()
-	vars["OVERSEER_SUPABASE_URL"] = ""
+	vars["OVERSEER_AUTH_URL"] = ""
 	setEnv(t, vars)
 	if _, err := env.Load(dbtest.Getenv); err == nil {
-		t.Fatal("expected error with no supabase url, got nil")
+		t.Fatal("expected error with no auth url, got nil")
 	}
 }
 
-func TestLoadRejectsMissingAnonKey(t *testing.T) {
-	vars := validEnv()
-	vars["OVERSEER_SUPABASE_ANON_KEY"] = ""
-	setEnv(t, vars)
-	if _, err := env.Load(dbtest.Getenv); err == nil {
-		t.Fatal("expected error with no anon key, got nil")
+func TestLoadRefusesRetiredKeys(t *testing.T) {
+	for old, want := range map[string]string{
+		"OVERSEER_SUPABASE_URL":        "OVERSEER_AUTH_URL",
+		"OVERSEER_SUPABASE_JWKS_URL":   "OVERSEER_AUTH_JWKS_URL",
+		"OVERSEER_SUPABASE_ANON_KEY":   "remove it",
+		"OVERSEER_SUPABASE_JWT_SECRET": "remove it",
+	} {
+		t.Run(old, func(t *testing.T) {
+			vars := validEnv()
+			vars[old] = "x"
+			setEnv(t, vars)
+			_, err := env.Load(dbtest.Getenv)
+			if err == nil {
+				t.Fatalf("Load with %s set = nil, want an error", old)
+			}
+			for _, name := range []string{old, want} {
+				if !strings.Contains(err.Error(), name) {
+					t.Errorf("error %q does not name %q", err, name)
+				}
+			}
+		})
 	}
 }
 
@@ -83,12 +95,12 @@ func TestJWKSURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if got, want := cfg.JWKSURL(), supaURL+"/auth/v1/.well-known/jwks.json"; got != want {
+	if got, want := cfg.JWKSURL(), authURL+"/auth/v1/.well-known/jwks.json"; got != want {
 		t.Errorf("JWKSURL = %q, want %q", got, want)
 	}
 
 	vars := validEnv()
-	vars["OVERSEER_SUPABASE_JWKS_URL"] = "https://override.example/jwks"
+	vars["OVERSEER_AUTH_JWKS_URL"] = "https://override.example/jwks"
 	setEnv(t, vars)
 	cfg, err = env.Load(dbtest.Getenv)
 	if err != nil {
@@ -101,14 +113,14 @@ func TestJWKSURL(t *testing.T) {
 
 func TestIssuerURL(t *testing.T) {
 	vars := validEnv()
-	vars["OVERSEER_SUPABASE_URL"] = supaURL + "/"
-	vars["OVERSEER_SUPABASE_JWKS_URL"] = "https://override.example/jwks"
+	vars["OVERSEER_AUTH_URL"] = authURL + "/"
+	vars["OVERSEER_AUTH_JWKS_URL"] = "https://override.example/jwks"
 	setEnv(t, vars)
 	cfg, err := env.Load(dbtest.Getenv)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if got, want := cfg.IssuerURL(), supaURL+"/auth/v1"; got != want {
+	if got, want := cfg.IssuerURL(), authURL+"/auth/v1"; got != want {
 		t.Errorf("IssuerURL = %q, want %q", got, want)
 	}
 }
@@ -216,19 +228,6 @@ func TestLoadNormalizesBasePath(t *testing.T) {
 				t.Errorf("BasePath for %q = %q, want %q", tc.raw, cfg.BasePath, tc.want)
 			}
 		})
-	}
-}
-
-func TestLogValueRedactsJWTSecret(t *testing.T) {
-	vars := validEnv()
-	vars["OVERSEER_SUPABASE_JWT_SECRET"] = jwtSecret
-	setEnv(t, vars)
-	cfg, err := env.Load(dbtest.Getenv)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if got := cfg.LogValue().String(); strings.Contains(got, jwtSecret) {
-		t.Errorf("LogValue leaked the JWT secret: %s", got)
 	}
 }
 

@@ -359,14 +359,16 @@ case "$SCRIPT_SRC" in
 esac
 grep -q "frame-ancestors 'none'" <<<"$CSP" || fail "prod CSP lacks frame-ancestors 'none'"
 
-CASE="prod connect-src opens the prod Supabase project, not staging's"
+CASE="prod CSP names no supabase host and connect-src opens the prod origin, not staging's"
 publish_export_prod
 fetch "$PROD" / >/dev/null
-CONNECT_SRC=$(header_of Content-Security-Policy | tr ';' '\n' | sed -n 's/^ *connect-src//p')
-grep -qxF "https://ellvexundmgvbbfqbzau.supabase.co" < <(tr ' ' '\n' <<<"$CONNECT_SRC") ||
-    fail "prod connect-src '$CONNECT_SRC' lacks the prod Supabase host"
-grep -qxF "https://ijyjoyxhwmbmriwzazbx.supabase.co" < <(tr ' ' '\n' <<<"$CONNECT_SRC") &&
-    fail "prod connect-src '$CONNECT_SRC' leaks the staging Supabase host"
+CSP=$(header_of Content-Security-Policy)
+grep -qi supabase <<<"$CSP" && fail "prod CSP '$CSP' names a supabase host"
+CONNECT_SRC=$(printf '%s' "$CSP" | tr ';' '\n' | sed -n 's/^ *connect-src//p')
+grep -qxF "https://altune.app" < <(tr ' ' '\n' <<<"$CONNECT_SRC") ||
+    fail "prod connect-src '$CONNECT_SRC' lacks the prod origin"
+grep -qF "staging.altune.app" <<<"$CONNECT_SRC" &&
+    fail "prod connect-src '$CONNECT_SRC' leaks the staging origin"
 
 CASE="mh05: a hard reload on a dynamic deep link renders that screen on prod"
 publish_export_prod
@@ -471,6 +473,9 @@ for HOST in $STAGING $STAGING_NAMES; do
     CONNECT_SRC=$(header_of Content-Security-Policy | tr ';' '\n' | sed -n 's/^ *connect-src//p')
     grep -qxF "https://staging.altune.app" < <(tr ' ' '\n' <<<"$CONNECT_SRC") ||
         fail "$HOST: connect-src '$CONNECT_SRC' lacks https://staging.altune.app, so sign-in is blocked on this name"
+    grep -qxF "https://altune.app" < <(tr ' ' '\n' <<<"$CONNECT_SRC") &&
+        fail "$HOST: staging connect-src '$CONNECT_SRC' leaks the prod origin"
+    grep -qi supabase < <(header_of Content-Security-Policy) && fail "$HOST: staging CSP names a supabase host"
 done
 fetch "$PROD" / >/dev/null
 grep -qF "staging.altune.app" < <(header_of Content-Security-Policy) && fail "prod CSP opens the staging auth host"
@@ -562,7 +567,7 @@ oversize_status=$(edge_curl -sk --max-time 10 -o /dev/null -w '%{http_code}' \
     --data-binary "@$WORK/oversize-body" https://sidestore.altune.app/api/refresh)
 [ "$oversize_status" = 413 ] || fail "a 70000-byte POST answered $oversize_status, expected 413"
 
-skip "mh11: the Supabase redirect allow-list after the change is a superset of before" \
+skip "mh11: the sign-in redirect allow-list after the change is a superset of before" \
     "web sign-in redirects"
 
 if [ "$FAILURES" -gt 0 ]; then

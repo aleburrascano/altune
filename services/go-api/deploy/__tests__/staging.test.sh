@@ -142,7 +142,7 @@ expect_action_before() {
     fi
 }
 
-FULL_ENV=$'DATABASE_URL=postgres://u:p@h:5432/db\nOVERSEER_SUPABASE_URL=https://x.supabase.co\nOVERSEER_SUPABASE_ANON_KEY=sb_publishable_abc\nOVERSEER_OWNER_USER_ID=955fca87-3a19-415f-b9b8-c9b934b39524'
+FULL_ENV=$'DATABASE_URL=postgres://u:p@h:5432/db\nOVERSEER_AUTH_URL=https://x.gotrue.test\nOVERSEER_OWNER_USER_ID=955fca87-3a19-415f-b9b8-c9b934b39524'
 NO_URL_ENV=$FULL_ENV
 FULL_ENV="$FULL_ENV"$'\nPUBLIC_HEALTH_URL=https://staging.example.test/health'
 
@@ -153,13 +153,13 @@ expect_out ".env.staging not found"
 expect_no_action "compose -f deploy/compose.staging.yml up"
 
 CASE="a missing required var fails loudly before any build"
-setup_case $'DATABASE_URL=postgres://u:p@h:5432/db\nOVERSEER_SUPABASE_URL=https://x.supabase.co\nOVERSEER_SUPABASE_ANON_KEY=y'
+setup_case $'DATABASE_URL=postgres://u:p@h:5432/db\nOVERSEER_AUTH_URL=https://x.gotrue.test'
 expect_rc 1
 expect_out "OVERSEER_OWNER_USER_ID"
 expect_no_action "up"
 
 CASE="an empty-valued required var counts as missing"
-setup_case $'DATABASE_URL=\nOVERSEER_SUPABASE_URL=https://x.supabase.co\nOVERSEER_SUPABASE_ANON_KEY=y\nOVERSEER_OWNER_USER_ID=z'
+setup_case $'DATABASE_URL=\nOVERSEER_AUTH_URL=https://x.gotrue.test\nOVERSEER_OWNER_USER_ID=z'
 expect_rc 1
 expect_out "DATABASE_URL"
 

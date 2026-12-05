@@ -1,7 +1,7 @@
-package supabase_test
+package gotrue_test
 
 import (
-	"altune/go-api/internal/platform/auth/internal/adapters/supabase"
+	"altune/go-api/internal/platform/auth/internal/adapters/gotrue"
 	"altune/go-api/internal/platform/auth/internal/ports"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/random"
@@ -21,17 +21,17 @@ import (
 
 const maxJWKSBody = 1 << 20
 
-func TestNewSupabaseJWTVerifier_RejectsPlaintextJWKSURL(t *testing.T) {
+func TestNewJWTVerifier_RejectsPlaintextJWKSURL(t *testing.T) {
 	for _, raw := range []string{
-		"http://test-project.supabase.co/auth/v1/.well-known/jwks.json",
-		"http://127.0.0.1@test-project.supabase.co/jwks",
-		"ftp://test-project.supabase.co/jwks",
-		"test-project.supabase.co/jwks",
+		"http://test-project.gotrue.test/auth/v1/.well-known/jwks.json",
+		"http://127.0.0.1@test-project.gotrue.test/jwks",
+		"ftp://test-project.gotrue.test/jwks",
+		"test-project.gotrue.test/jwks",
 	} {
 		t.Run(raw, func(t *testing.T) {
-			v, err := supabase.NewSupabaseJWTVerifier(t.Context(), raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule())
+			v, err := gotrue.NewJWTVerifier(t.Context(), raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
 			if err == nil || v != nil {
-				t.Fatalf("NewSupabaseJWTVerifier(%q) = %v, %v; want nil verifier and error", raw, v, err)
+				t.Fatalf("NewJWTVerifier(%q) = %v, %v; want nil verifier and error", raw, v, err)
 			}
 			if !strings.Contains(err.Error(), "https") {
 				t.Errorf("error should name the https requirement, got: %v", err)
@@ -40,9 +40,9 @@ func TestNewSupabaseJWTVerifier_RejectsPlaintextJWKSURL(t *testing.T) {
 	}
 }
 
-func TestNewSupabaseJWTVerifier_AllowsHTTPSAndLoopbackHTTP(t *testing.T) {
+func TestNewJWTVerifier_AllowsHTTPSAndLoopbackHTTP(t *testing.T) {
 	for _, raw := range []string{
-		"https://test-project.supabase.co/auth/v1/.well-known/jwks.json",
+		"https://test-project.gotrue.test/auth/v1/.well-known/jwks.json",
 		"http://127.0.0.1:54321/auth/v1/.well-known/jwks.json",
 		"http://localhost:54321/jwks",
 		"http://[::1]:54321/jwks",
@@ -50,8 +50,8 @@ func TestNewSupabaseJWTVerifier_AllowsHTTPSAndLoopbackHTTP(t *testing.T) {
 		t.Run(raw, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
-			if v, err := supabase.NewSupabaseJWTVerifier(ctx, raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule()); err != nil || v == nil {
-				t.Fatalf("NewSupabaseJWTVerifier(%q) = %v, %v; want a verifier", raw, v, err)
+			if v, err := gotrue.NewJWTVerifier(ctx, raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule()); err != nil || v == nil {
+				t.Fatalf("NewJWTVerifier(%q) = %v, %v; want a verifier", raw, v, err)
 			}
 		})
 	}
@@ -161,7 +161,7 @@ func TestCappedJWKSBody_ReadsUpToTheCapAndFailsPastIt(t *testing.T) {
 				t.Fatalf("a %d-byte key set: %v", tc.size, err)
 			}
 			if !tc.ok {
-				assertErrorIs(t, err, supabase.ErrJWKSBodyTooLarge)
+				assertErrorIs(t, err, gotrue.ErrJWKSBodyTooLarge)
 			}
 		})
 	}
@@ -181,10 +181,10 @@ func TestCappedJWKSBodyTransport_CapsDecompressedBytes(t *testing.T) {
 
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
 
-	assertErrorIs(t, err, supabase.ErrJWKSBodyTooLarge)
+	assertErrorIs(t, err, gotrue.ErrJWKSBodyTooLarge)
 }
 
-func TestSupabaseJWTVerifier_OversizedJWKSBodyKeepsCachedKeys(t *testing.T) {
+func TestJWTVerifier_OversizedJWKSBodyKeepsCachedKeys(t *testing.T) {
 	f, _ := newRotatingFixture(t)
 	keyB := generateRSAKey(t)
 	oversized := append(marshalKeySet(t, &keyB.PublicKey, "key-b"), bytes.Repeat([]byte{' '}, maxJWKSBody)...)

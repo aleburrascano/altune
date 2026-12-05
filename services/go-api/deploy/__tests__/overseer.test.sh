@@ -60,7 +60,7 @@ expect_out() {
     grep -qF "$1" "$WORK/out.log" || fail "expected output to mention '$1'"
 }
 
-FULL_ENV=$'OVERSEER_OWNER_USER_ID=955fca87-3a19-415f-b9b8-c9b934b39524\nOVERSEER_SUPABASE_URL=https://x.supabase.co\nOVERSEER_SUPABASE_ANON_KEY=sb_publishable_abc'
+FULL_ENV=$'OVERSEER_OWNER_USER_ID=955fca87-3a19-415f-b9b8-c9b934b39524\nOVERSEER_AUTH_URL=https://x.gotrue.test'
 
 CASE="a complete env builds and recreates overseer"
 setup_case "$FULL_ENV"
@@ -104,22 +104,22 @@ expect_rc 1
 expect_out "not healthy"
 
 CASE="a missing required var fails before touching the container"
-setup_case $'OVERSEER_OWNER_USER_ID=x\nOVERSEER_SUPABASE_URL=https://x.supabase.co'
+setup_case $'OVERSEER_OWNER_USER_ID=x'
 expect_rc 1
-expect_out "OVERSEER_SUPABASE_ANON_KEY"
+expect_out "OVERSEER_AUTH_URL"
 expect_no_action "build overseer"
 expect_no_action "up -d overseer"
 
 CASE="an empty-valued var counts as missing"
-setup_case $'OVERSEER_OWNER_USER_ID=x\nOVERSEER_SUPABASE_URL=\nOVERSEER_SUPABASE_ANON_KEY=y'
+setup_case $'OVERSEER_OWNER_USER_ID=x\nOVERSEER_AUTH_URL='
 expect_rc 1
-expect_out "OVERSEER_SUPABASE_URL"
+expect_out "OVERSEER_AUTH_URL"
 expect_no_action "build overseer"
 
 CASE="a whitespace-only value counts as missing"
-setup_case "$(printf 'OVERSEER_OWNER_USER_ID=x\nOVERSEER_SUPABASE_URL=   \nOVERSEER_SUPABASE_ANON_KEY=y')"
+setup_case "$(printf 'OVERSEER_OWNER_USER_ID=x\nOVERSEER_AUTH_URL=   ')"
 expect_rc 1
-expect_out "OVERSEER_SUPABASE_URL"
+expect_out "OVERSEER_AUTH_URL"
 
 CASE="a missing env file fails loudly"
 setup_case "" no

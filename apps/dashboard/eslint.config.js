@@ -32,6 +32,23 @@ export default tseslint.config(
     },
   },
   {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["src/gotrue/sdk.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@supabase/*"],
+              message: "Import the auth SDK through src/gotrue/sdk.ts, the only file that may name it.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["src/components/**/*.{ts,tsx}", "src/ui/**/*.{ts,tsx}", "src/charts/**/*.{ts,tsx}", "src/panels/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": ["error", unsafeHtml, inlineStyle],

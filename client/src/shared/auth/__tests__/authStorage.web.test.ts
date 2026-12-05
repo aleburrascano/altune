@@ -11,7 +11,7 @@ type AuthClientParts = Parameters<typeof createAuthClient>[1];
 
 const __secureStore = secureStoreDouble;
 
-const FIXTURE = { url: 'https://fixture.supabase.co', anonKey: 'fixture-anon-key' };
+const FIXTURE = { url: 'https://fixture.altune.test' };
 
 function installWorkingLocalStorage(backing: Map<string, string> = new Map()): Map<string, string> {
   Object.defineProperty(window, 'localStorage', {
@@ -278,7 +278,7 @@ describe('clearPersistedSession() — the sign-out guarantee independent of the 
     expect(sameBrowserProfile.has('sb-fixture-auth-token')).toBe(false);
   });
 
-  it('mh04: keeps a signed-in user signed in across a reload, and leaves no Supabase session in localStorage after sign-out', async () => {
+  it('mh04: keeps a signed-in user signed in across a reload, and leaves no GoTrue session in localStorage after sign-out', async () => {
     const sameBrowserProfile = new Map<string, string>();
     await webStorageUnder('with-local-storage', sameBrowserProfile).storage.setItem(
       'sb-fixture-auth-token',
@@ -296,7 +296,7 @@ describe('clearPersistedSession() — the sign-out guarantee independent of the 
 });
 
 describe('the wired real client — a session written by sign-in is readable after a simulated reload (Done when #1)', () => {
-  it('a session seeded in localStorage before construction is returned by the real supabase-js client, and useSession reports signed in', async () => {
+  it('a session seeded in localStorage before construction is returned by the real GoTrue client, and useSession reports signed in', async () => {
     const persistedSession = {
       access_token: 'access-token',
       refresh_token: 'refresh-token',

@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@testing/typedDoubles';
 import { installFetch, instanceOrFail, rawUser } from '@testing/typedDoubles';
 import { seedTestUserSession } from '@testing/signInTestUser';
 import { testLifecycle } from '@testing/testServices';

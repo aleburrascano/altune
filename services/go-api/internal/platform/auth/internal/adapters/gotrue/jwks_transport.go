@@ -1,4 +1,4 @@
-package supabase
+package gotrue
 
 import (
 	"altune/go-api/internal/platform/outbound"

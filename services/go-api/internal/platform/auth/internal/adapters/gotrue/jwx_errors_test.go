@@ -1,4 +1,4 @@
-package supabase_test
+package gotrue_test
 
 import (
 	"altune/go-api/internal/platform/auth/internal/domain"

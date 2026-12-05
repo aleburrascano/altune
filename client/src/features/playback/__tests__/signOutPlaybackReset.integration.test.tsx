@@ -1,6 +1,6 @@
 import { testQueue } from '@testing/fakes/playback/testQueue';
 import React from 'react';
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { Event } from 'react-native-track-player';

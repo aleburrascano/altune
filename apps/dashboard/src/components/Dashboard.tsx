@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { GoTrueClient } from "../gotrue/sdk";
 import type { Snapshot } from "../types";
 import {
   fetchBuckets,
@@ -44,11 +44,11 @@ function ConnectionPill() {
 }
 
 export function Dashboard({
-  supabase,
+  auth,
   onSignOut,
   ownerEmail,
 }: {
-  supabase: SupabaseClient;
+  auth: GoTrueClient;
   onSignOut: () => void;
   ownerEmail: string;
 }) {
@@ -58,10 +58,10 @@ export function Dashboard({
 
   const tokens = useMemo<TokenProvider>(
     () => ({
-      get: () => accessToken(supabase),
-      refresh: () => refreshedToken(supabase),
+      get: () => accessToken(auth),
+      refresh: () => refreshedToken(auth),
     }),
-    [supabase],
+    [auth],
   );
 
   useEffect(() => {

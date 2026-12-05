@@ -2,7 +2,6 @@ import { appAuthParts, createAppAuth, createAuthClient, type AppAuth } from '@sh
 
 interface RootAuthEnv {
   url: string | undefined;
-  anonKey: string | undefined;
 }
 
 export function createRootAuth(env: RootAuthEnv): AppAuth {

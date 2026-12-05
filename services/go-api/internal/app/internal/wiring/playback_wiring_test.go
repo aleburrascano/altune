@@ -47,8 +47,8 @@ func TestQueueRateLimit_TheConfiguredBurstThrottlesQueueState(t *testing.T) {
 }
 
 func TestQueueRateLimit_TheConfigDefaultsMatchPlaybacksOwnLimit(t *testing.T) {
-	t.Setenv("SUPABASE_PROJECT_URL", "https://example.supabase.co")
-	t.Setenv("SUPABASE_JWT_JWKS_URL", "https://example.supabase.co/auth/v1/.well-known/jwks.json")
+	t.Setenv("AUTH_URL", "https://example.gotrue.test")
+	t.Setenv("AUTH_JWKS_URL", "https://example.gotrue.test/auth/v1/.well-known/jwks.json")
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatalf("config.Load: %v", err)

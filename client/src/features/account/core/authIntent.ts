@@ -1,4 +1,4 @@
-import type { SupabaseErrorDetail } from '@features/account/core/errors';
+import type { GoTrueErrorDetail } from '@features/account/core/errors';
 
 export type AuthFailureCause =
   | 'gotrue_rejected'
@@ -10,7 +10,7 @@ export type AuthFailureCause =
 export interface AuthIntentFailure {
   kind: 'failure';
   cause: AuthFailureCause;
-  error?: SupabaseErrorDetail;
+  error?: GoTrueErrorDetail;
 }
 
 export type AuthIntentResult =

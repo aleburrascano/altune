@@ -191,8 +191,8 @@ func TestReadPoolStats_NilPoolReadsAsZero(t *testing.T) {
 }
 
 const (
-	supabaseSessionPoolSize = 15
-	sessionsKeptFree        = 3
+	sessionPoolSize  = 15
+	sessionsKeptFree = 3
 )
 
 func stagingPoolMaxConns(t *testing.T, service string) int {
@@ -230,8 +230,8 @@ func TestStagingCompose_TwoInstancesLeaveSessionSlotsFree(t *testing.T) {
 		held += stagingPoolMaxConns(t, service)
 	}
 
-	if free := supabaseSessionPoolSize - held; free < sessionsKeptFree {
+	if free := sessionPoolSize - held; free < sessionsKeptFree {
 		t.Fatalf("blue and green together may hold %d of %d session slots, leaving %d; want at least %d free for migration psql and an operator",
-			held, supabaseSessionPoolSize, free, sessionsKeptFree)
+			held, sessionPoolSize, free, sessionsKeptFree)
 	}
 }

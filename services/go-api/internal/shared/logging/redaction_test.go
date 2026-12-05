@@ -17,7 +17,7 @@ func TestRingHandler_RedactsConfigSecretFields(t *testing.T) {
 
 	const secret = "s3cr3t-value-should-never-surface"
 	secretKeys := []string{
-		"supabase_anon_key",
+		"anon_key",
 		"redis_url",
 		"lastfm_api_key",
 		"fanarttv_api_key",

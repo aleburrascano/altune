@@ -10,14 +10,14 @@ fail() {
     exit 1
 }
 
-for name in UPTIME_HEALTH_URL UPTIME_SUPABASE_URL UPTIME_SUPABASE_ANON_KEY \
+for name in UPTIME_HEALTH_URL UPTIME_AUTH_URL \
     UPTIME_PROBE_EMAIL UPTIME_PROBE_PASSWORD; do
     [ -n "${!name:-}" ] || fail "secret ${name} is not set in the uptime environment"
 done
 
 api_base=${UPTIME_HEALTH_URL%/}
 api_base=${api_base%/health}
-supabase_url=${UPTIME_SUPABASE_URL%/}
+auth_url=${UPTIME_AUTH_URL%/}
 
 body=$(mktemp)
 trap 'rm -f "$body"' EXIT
@@ -25,8 +25,8 @@ trap 'rm -f "$body"' EXIT
 credentials=$(jq -n --arg email "$UPTIME_PROBE_EMAIL" --arg password "$UPTIME_PROBE_PASSWORD" \
     '{email: $email, password: $password}')
 code=$(curl -s -o "$body" -w '%{http_code}' --max-time 20 -X POST \
-    -H "apikey: ${UPTIME_SUPABASE_ANON_KEY}" -H 'Content-Type: application/json' \
-    --data-binary @- "${supabase_url}/auth/v1/token?grant_type=password" \
+    -H 'Content-Type: application/json' \
+    --data-binary @- "${auth_url}/auth/v1/token?grant_type=password" \
     <<<"$credentials") || code=000
 [ "$code" = "200" ] || fail "sign-in failed (HTTP ${code})"
 token=$(jq -er '.access_token | select(length > 0)' "$body" 2>/dev/null) ||

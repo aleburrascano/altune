@@ -25,10 +25,14 @@ jobs:
       size: ${{ steps.pack.outputs.size }}
     env:
       EXPO_PUBLIC_API_URL: ${{ vars.PROD_API_URL }}
-      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.PROD_SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.PROD_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_AUTH_URL: ${{ vars.PROD_AUTH_URL }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Require the auth URL
+        env:
+          AUTH_URL: ${{ vars.PROD_AUTH_URL }}
+        run: test -n "$AUTH_URL" || { echo "::error::repo variable PROD_AUTH_URL is not set; the app cannot start without its auth URL"; exit 1; }
 
       - name: Resolve version
         id: meta

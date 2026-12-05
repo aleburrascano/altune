@@ -1,4 +1,4 @@
-package supabase
+package gotrue
 
 import (
 	"altune/go-api/internal/platform/auth/internal/domain"
@@ -22,7 +22,7 @@ import (
 
 const acceptableSkew = 5 * time.Second
 
-const supabaseAuthPathSuffix = "/auth/v1"
+const authPathSuffix = "/auth/v1"
 
 const maxAccessTokenLifetime = time.Hour
 
@@ -35,7 +35,7 @@ type jwksSchedule struct {
 	refreshWindow   time.Duration
 }
 
-type SupabaseJWTVerifier struct {
+type JWTVerifier struct {
 	cache    *jwk.Cache
 	jwksURL  string
 	issuer   string
@@ -85,7 +85,7 @@ var (
 	ErrJWKSJitterRequired = errors.New("providers: the JWT verifier requires a jitter source")
 )
 
-func NewSupabaseJWTVerifier(
+func NewJWTVerifier(
 	ctx context.Context,
 	jwksURL, projectURL, audience string,
 	now clock.Func,
@@ -93,20 +93,20 @@ func NewSupabaseJWTVerifier(
 	metrics ports.AuthMetrics,
 	revoker ports.TokenRevoker,
 	schedule JWKSSchedule,
-) (*SupabaseJWTVerifier, error) {
+) (*JWTVerifier, error) {
 	if now == nil {
 		return nil, ErrJWKSClockRequired
 	}
 	if jitter == nil {
-		return nil, fmt.Errorf("NewSupabaseJWTVerifier: %w", ErrJWKSJitterRequired)
+		return nil, fmt.Errorf("NewJWTVerifier: %w", ErrJWKSJitterRequired)
 	}
 	if metrics == nil || revoker == nil {
-		panic("providers: NewSupabaseJWTVerifier requires metrics and a token revoker")
+		panic("providers: NewJWTVerifier requires metrics and a token revoker")
 	}
 	if err := requireSecureJWKSURL(jwksURL); err != nil {
 		return nil, err
 	}
-	v := newSupabaseJWTVerifier(jwksURL, projectURL, audience, now, jitter, metrics, revoker, schedule.orDefaults())
+	v := newJWTVerifier(jwksURL, projectURL, audience, now, jitter, metrics, revoker, schedule.orDefaults())
 	if err := v.registerJWKS(ctx); err != nil {
 		return nil, err
 	}
@@ -114,17 +114,17 @@ func NewSupabaseJWTVerifier(
 	return v, nil
 }
 
-func newSupabaseJWTVerifier(
+func newJWTVerifier(
 	jwksURL, projectURL, audience string,
 	now clock.Func,
 	jitter random.Unit,
 	metrics ports.AuthMetrics,
 	revoker ports.TokenRevoker,
 	schedule JWKSSchedule,
-) *SupabaseJWTVerifier {
-	v := &SupabaseJWTVerifier{
+) *JWTVerifier {
+	v := &JWTVerifier{
 		jwksURL:  jwksURL,
-		issuer:   strings.TrimRight(projectURL, "/") + supabaseAuthPathSuffix,
+		issuer:   strings.TrimRight(projectURL, "/") + authPathSuffix,
 		audience: audience,
 		metrics:  metrics,
 		revoker:  revoker,
@@ -139,7 +139,7 @@ func newSupabaseJWTVerifier(
 	return v
 }
 
-func (v *SupabaseJWTVerifier) registerJWKS(ctx context.Context) error {
+func (v *JWTVerifier) registerJWKS(ctx context.Context) error {
 	cache := jwk.NewCache(ctx,
 		jwk.WithRefreshWindow(v.schedule.refreshWindow),
 		jwk.WithErrSink(jwksErrSink(func(err error) { v.onBackgroundRefreshError(ctx, err) })),
@@ -160,7 +160,7 @@ func (v *SupabaseJWTVerifier) registerJWKS(ctx context.Context) error {
 	return nil
 }
 
-func (v *SupabaseJWTVerifier) primeJWKS(ctx context.Context) {
+func (v *JWTVerifier) primeJWKS(ctx context.Context) {
 	refreshCtx, cancel := context.WithTimeout(ctx, v.schedule.fetchTimeout)
 	defer cancel()
 	if _, err := v.cache.Refresh(refreshCtx, v.jwksURL); err != nil {
@@ -177,7 +177,7 @@ func (f jwksErrSink) Error(err error) { f(err) }
 
 var ErrJWKSEmptyKeySet = errors.New("JWKS response contains no keys")
 
-func (v *SupabaseJWTVerifier) onKeySetFetched(_ string, set jwk.Set) (jwk.Set, error) {
+func (v *JWTVerifier) onKeySetFetched(_ string, set jwk.Set) (jwk.Set, error) {
 	if set.Len() == 0 {
 		return nil, ErrJWKSEmptyKeySet
 	}
@@ -185,7 +185,7 @@ func (v *SupabaseJWTVerifier) onKeySetFetched(_ string, set jwk.Set) (jwk.Set, e
 	return set, nil
 }
 
-func (v *SupabaseJWTVerifier) onBackgroundRefreshError(ctx context.Context, err error) {
+func (v *JWTVerifier) onBackgroundRefreshError(ctx context.Context, err error) {
 	v.metrics.JWKSFetchFailed()
 	failures, age := v.refresher.recordBackgroundFailure(err)
 	slog.WarnContext(ctx, "JWKS background refresh failed, serving last-known-good key set until it is older than stale_after, then rejecting tokens",
@@ -196,7 +196,7 @@ func (v *SupabaseJWTVerifier) onBackgroundRefreshError(ctx context.Context, err 
 	)
 }
 
-func (v *SupabaseJWTVerifier) Verify(ctx context.Context, tokenStr string) (domain.VerifiedToken, error) {
+func (v *JWTVerifier) Verify(ctx context.Context, tokenStr string) (domain.VerifiedToken, error) {
 	keySet, err := v.fetchFreshKeySet(ctx)
 	if err != nil {
 		return domain.VerifiedToken{}, err
@@ -213,7 +213,7 @@ func (v *SupabaseJWTVerifier) Verify(ctx context.Context, tokenStr string) (doma
 	return v.verifyClaims(ctx, token)
 }
 
-func (v *SupabaseJWTVerifier) verifyClaims(ctx context.Context, token jwt.Token) (domain.VerifiedToken, error) {
+func (v *JWTVerifier) verifyClaims(ctx context.Context, token jwt.Token) (domain.VerifiedToken, error) {
 	if err := checkLifetime(token); err != nil {
 		return domain.VerifiedToken{}, err
 	}
@@ -228,7 +228,7 @@ func (v *SupabaseJWTVerifier) verifyClaims(ctx context.Context, token jwt.Token)
 	return verified, nil
 }
 
-func (v *SupabaseJWTVerifier) checkRevoked(ctx context.Context, userID ids.UserId, issuedAt time.Time) error {
+func (v *JWTVerifier) checkRevoked(ctx context.Context, userID ids.UserId, issuedAt time.Time) error {
 	revoked, err := v.revoker.Revoked(ctx, userID, issuedAt)
 	if err != nil {
 		return fmt.Errorf("check token revocation: %w", err)
@@ -250,7 +250,7 @@ func verifiedToken(token jwt.Token) (domain.VerifiedToken, error) {
 	return domain.VerifiedToken{UserID: userID, ExpiresAt: token.Expiration()}, nil
 }
 
-func (v *SupabaseJWTVerifier) parse(tokenStr string, keySet jwk.Set) (jwt.Token, error) {
+func (v *JWTVerifier) parse(tokenStr string, keySet jwk.Set) (jwt.Token, error) {
 	token, err := jwt.Parse(
 		[]byte(tokenStr),
 		jwt.WithKeySet(keySet),
@@ -270,7 +270,7 @@ func isSignatureRejection(err error) bool {
 	return errors.As(err, &tokenErr) && tokenErr.Reason == domain.ReasonSignatureInvalid
 }
 
-func (v *SupabaseJWTVerifier) retryAfterKeyRefresh(ctx context.Context, tokenStr string, rejection error) (jwt.Token, error) {
+func (v *JWTVerifier) retryAfterKeyRefresh(ctx context.Context, tokenStr string, rejection error) (jwt.Token, error) {
 	refreshErr := v.refresher.RefreshIfStale(ctx)
 	switch {
 	case errors.Is(refreshErr, errJWKSRefreshRecent):
@@ -302,7 +302,7 @@ func checkLifetime(token jwt.Token) error {
 	return nil
 }
 
-func (v *SupabaseJWTVerifier) fetchKeySet(ctx context.Context) (jwk.Set, error) {
+func (v *JWTVerifier) fetchKeySet(ctx context.Context) (jwk.Set, error) {
 	var refreshErr error
 	if !v.primed.Load() {
 		refreshErr = v.refresher.Refresh(ctx)
@@ -318,7 +318,7 @@ func (v *SupabaseJWTVerifier) fetchKeySet(ctx context.Context) (jwk.Set, error) 
 	return keySet, nil
 }
 
-func (v *SupabaseJWTVerifier) fetchFreshKeySet(ctx context.Context) (jwk.Set, error) {
+func (v *JWTVerifier) fetchFreshKeySet(ctx context.Context) (jwk.Set, error) {
 	keySet, err := v.fetchKeySet(ctx)
 	if err != nil {
 		return nil, err
@@ -340,7 +340,7 @@ func (v *SupabaseJWTVerifier) fetchFreshKeySet(ctx context.Context) (jwk.Set, er
 	return keySet, nil
 }
 
-func (v *SupabaseJWTVerifier) forceRefresh(ctx context.Context) error {
+func (v *JWTVerifier) forceRefresh(ctx context.Context) error {
 	if _, err := v.cache.Refresh(ctx, v.jwksURL); err != nil {
 		v.metrics.JWKSFetchFailed()
 		return fmt.Errorf("refresh the JWKS: %w", err)
@@ -349,7 +349,7 @@ func (v *SupabaseJWTVerifier) forceRefresh(ctx context.Context) error {
 	return nil
 }
 
-func (v *SupabaseJWTVerifier) CheckHealth(ctx context.Context) error {
+func (v *JWTVerifier) CheckHealth(ctx context.Context) error {
 	if _, err := v.fetchKeySet(ctx); err != nil {
 		return err
 	}

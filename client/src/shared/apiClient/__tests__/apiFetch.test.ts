@@ -71,7 +71,7 @@ describe('authorization()', () => {
     expect(__http.requests.length).toBe(0);
   });
 
-  it('throws ApiError(401) using the Supabase error message when the refresh token is stale/malformed', async () => {
+  it('throws ApiError(401) using the GoTrue error message when the refresh token is stale/malformed', async () => {
     getSession.mockResolvedValue({
       data: { session: null },
       error: { name: 'AuthApiError', message: 'refresh_token_not_found' },

@@ -27,16 +27,16 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func newAuthVerifier(ctx context.Context, cfg *config.Config, metrics *telemetry.Registry) (*auth.SupabaseJWTVerifier, error) {
+func newAuthVerifier(ctx context.Context, cfg *config.Config, metrics *telemetry.Registry) (*auth.JWTVerifier, error) {
 	r0, err := auth.New(ctx, auth.Deps{
-		JWKSURL:    cfg.SupabaseJWTJWKSURL,
-		ProjectURL: cfg.SupabaseProjectURL,
-		Audience:   cfg.SupabaseJWTAud,
-		Now:        clock.Now,
-		Jitter:     random.Real,
-		Metrics:    auth.NewAuthMetrics(metrics),
-		Revoker:    auth.NoopTokenRevoker(),
-		Schedule:   auth.DefaultJWKSSchedule(),
+		JWKSURL:  cfg.AuthJWKSURL,
+		AuthURL:  cfg.AuthURL,
+		Audience: cfg.AuthJWTAud,
+		Now:      clock.Now,
+		Jitter:   random.Real,
+		Metrics:  auth.NewAuthMetrics(metrics),
+		Revoker:  auth.NoopTokenRevoker(),
+		Schedule: auth.DefaultJWKSSchedule(),
 	})
 	if err != nil {
 		return r0, fmt.Errorf("call failed: %w", err)
@@ -49,12 +49,12 @@ func authMiddleware(verifier auth.TokenVerifier, metrics *telemetry.Registry) fu
 }
 
 func (a *Module) connectAuth(ctx context.Context) (auth.TokenVerifier, error) {
-	supaVerifier, err := newAuthVerifier(ctx, a.cfg, a.metrics)
+	verifier, err := newAuthVerifier(ctx, a.cfg, a.metrics)
 	if err != nil {
 		return nil, fmt.Errorf("auth: %w", err)
 	}
-	a.probes.Auth = supaVerifier.CheckHealth
-	return supaVerifier, nil
+	a.probes.Auth = verifier.CheckHealth
+	return verifier, nil
 }
 
 func (a *Module) dependencyHealth(ctx context.Context) monitoring.DependencyHealth {

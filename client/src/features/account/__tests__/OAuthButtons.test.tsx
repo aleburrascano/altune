@@ -7,11 +7,11 @@ import {
   authPortWrapper,
   createAuthBrowserMock,
   createAuthPortMock,
-  createSupabaseAuthMock,
+  createGoTrueAuthMock,
 } from '@features/account/__tests__/authTestUtils';
 
 const NETWORK_ERROR_COPY = "Can't reach the server. Check your connection and try again.";
-const { signInWithOAuth } = createSupabaseAuthMock('signInWithOAuth');
+const { signInWithOAuth } = createGoTrueAuthMock('signInWithOAuth');
 const authPort = createAuthPortMock();
 let browser: ReturnType<typeof createAuthBrowserMock>;
 

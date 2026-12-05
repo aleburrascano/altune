@@ -7,7 +7,7 @@ import { Text } from 'react-native';
 import { AuthCallbackScreen } from '@features/account/view/AuthCallbackScreen';
 import {
   authPortWrapper,
-  createSupabaseAuthMock,
+  createGoTrueAuthMock,
   resetConsumedCredential,
 } from '@features/account/__tests__/authTestUtils';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -16,7 +16,7 @@ const AUTH_ACTION_TIMEOUT_MS = 20_000;
 const TURN_MS = 50;
 const MAX_TURNS = 40;
 
-const { exchangeCodeForSession, verifyOtp, getSession } = createSupabaseAuthMock(
+const { exchangeCodeForSession, verifyOtp, getSession } = createGoTrueAuthMock(
   'exchangeCodeForSession',
   'verifyOtp',
   'getSession',
@@ -296,7 +296,7 @@ describe('AuthCallbackScreen: what a caller can hand the page beyond the happy p
     expect(addressBar.writes[0]).not.toContain('hash-secret-5');
   });
 
-  it('shows the Supabase error redirect as a failure with the way back to sign-in, spending nothing', async () => {
+  it('shows the GoTrue error redirect as a failure with the way back to sign-in, spending nothing', async () => {
     const router = openPage(
       '/auth/confirm?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
     );
@@ -308,7 +308,7 @@ describe('AuthCallbackScreen: what a caller can hand the page beyond the happy p
     expect(lastPath(router)).toBe('/auth/confirm');
   });
 
-  it('shows the Supabase OAuth error redirect as a failure with the way back to sign-in', async () => {
+  it('shows the GoTrue OAuth error redirect as a failure with the way back to sign-in', async () => {
     const router = openPage(
       '/auth/callback?error=access_denied&error_description=User+denied+access#error=access_denied&error_description=User+denied+access',
     );

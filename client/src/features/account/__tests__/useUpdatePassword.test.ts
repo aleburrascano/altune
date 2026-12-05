@@ -1,12 +1,9 @@
 import { act } from '@testing-library/react-native';
 
 import { useUpdatePassword } from '@features/account/view/useUpdatePassword';
-import {
-  createSupabaseAuthMock,
-  runAsyncAuthHook,
-} from '@features/account/__tests__/authTestUtils';
+import { createGoTrueAuthMock, runAsyncAuthHook } from '@features/account/__tests__/authTestUtils';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
-const { updateUser, signOut } = createSupabaseAuthMock('updateUser', 'signOut');
+const { updateUser, signOut } = createGoTrueAuthMock('updateUser', 'signOut');
 
 const updatePassword = () =>
   runAsyncAuthHook(useUpdatePassword, (hook) => hook.updatePassword('new-password'));

@@ -12,7 +12,6 @@ flowchart TD
     altune["<b>Altune</b><br/>self-hosted music manager:<br/>discover across providers, build a library you own, stream it"]
 
     subgraph ext [External systems]
-        supa["Supabase<br/>Auth + hosted Postgres"]
         meta["Metadata providers<br/>Deezer · MusicBrainz · Spotify · Apple Music<br/>SoundCloud · YT Music · artwork sources"]
         sources["Audio sources<br/>YouTube / YT Music / SoundCloud via yt-dlp"]
         acoustid["AcoustID<br/>fingerprint → recording"]
@@ -24,7 +23,6 @@ flowchart TD
 
     listener -->|search · save · play| altune
     operator -->|dashboards · overseer| altune
-    altune -->|sign-in, JWT verify, data| supa
     altune -->|search · enrich · artwork| meta
     altune -->|download audio| sources
     altune -->|verify identity| acoustid
@@ -39,12 +37,12 @@ flowchart TD
     classDef external fill:#999,color:#fff,stroke:#6b6b6b
     class altune sys
     class listener,operator person
-    class supa,meta,sources,acoustid,github,gitea,altstore,ociusage external
+    class meta,sources,acoustid,github,gitea,altstore,ociusage external
 ```
 
 ## Containers
 
-What runs where: the phone, the OCI VM, Supabase and the audio bucket, and how they talk.
+What runs where: the phone, the OCI VM (with its own Postgres and GoTrue) and the audio bucket, and how they talk.
 
 ```mermaid
 flowchart TD
@@ -60,11 +58,11 @@ flowchart TD
         overseer["<b>Overseer</b><br/>Go + React SPA<br/>owner control room"]
         redis[("<b>Redis</b><br/>cache only · 256 MB LRU<br/>results · identity · artwork · rate limits")]
         sqlite[("SQLite<br/>Overseer history")]
+        pg[("<b>Postgres</b> · altune-pg<br/>tracks · playlists · queue state<br/>events · identity · leader lock")]
+        auth["<b>GoTrue</b><br/>sign-in · JWKS · /auth/v1"]
     end
 
-    pg[("<b>Postgres</b> · Supabase<br/>tracks · playlists · queue state<br/>events · identity · leader lock")]
     bucket[("<b>OCI Object Storage</b><br/>audio files")]
-    auth["Supabase Auth"]
     providers["Metadata providers + AcoustID"]
     sources["Audio sources"]
     extras["OCI Usage API"]
@@ -72,7 +70,7 @@ flowchart TD
     listener --> mobile
     mobile -->|HTTPS /v1/* + JWT · SSE /v1/events| caddy
     mobile -->|presigned GET, Range| bucket
-    mobile -->|sign in · refresh| auth
+    caddy -->|/auth/v1 · sign in, refresh| auth
     operator -->|/overseer| caddy
     caddy --> api
     caddy -->|/overseer| overseer
@@ -92,10 +90,10 @@ flowchart TD
     classDef store fill:#438dd5,color:#fff,stroke:#2e6295
     classDef person fill:#08427b,color:#fff,stroke:#052e56
     classDef external fill:#999,color:#fff,stroke:#6b6b6b
-    class mobile,caddy,api,overseer,tools container
+    class mobile,caddy,api,overseer,tools,auth container
     class redis,sqlite,pg,bucket store
     class listener,operator person
-    class auth,providers,sources,extras external
+    class providers,sources,extras external
 ```
 
 ## Components
@@ -119,7 +117,7 @@ flowchart TD
     pg[("Postgres")]
     redis[("Redis")]
     bucket[("Object Storage")]
-    jwks["Supabase Auth · JWKS"]
+    jwks["GoTrue · JWKS"]
     providers["Metadata providers"]
     tools[["yt-dlp · ffmpeg · fpcalc<br/>+ AcoustID"]]
 

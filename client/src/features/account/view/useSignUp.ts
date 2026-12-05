@@ -1,7 +1,7 @@
 import { warn } from '@shared/log';
 import { type AppAuth } from '@shared/auth';
 
-import { supabaseErrorDetail, type SignUpFailureReason } from '@features/account/core/errors';
+import { goTrueErrorDetail, type SignUpFailureReason } from '@features/account/core/errors';
 import { authRedirectUrl } from '@features/account/core/authRedirect';
 import { useAuthLinkHost } from '@features/account/view/useAuthLinkHost';
 import { useAuthPort, useSignInAuth } from '@features/account/view/SignInProvider';
@@ -45,7 +45,7 @@ export function useSignUp() {
         options: { emailRedirectTo: authRedirectUrl('confirm', host) },
       });
       if (error) {
-        warn('[auth] sign-up failed', supabaseErrorDetail(error));
+        warn('[auth] sign-up failed', goTrueErrorDetail(error));
         return { kind: 'error', reason: authPort.signUpReason(error) };
       }
       return signUpOutcome(response);

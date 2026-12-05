@@ -8,7 +8,7 @@ import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { testAppAuth, TestServices } from '@testing/testServices';
 const { __http } = require('@testing/doubles/fetch.js');
 
-const supabase = { auth: testAppAuth.auth };
+const goTrue = { auth: testAppAuth.auth };
 
 function makeWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
@@ -44,7 +44,7 @@ describe('sign-out with the real auth client when the remote /logout cannot be r
     await storeSession();
     __http.fail(LOGOUT, new TypeError('Network request failed'));
     const events: string[] = [];
-    const { data } = supabase.auth.onAuthStateChange((event) => {
+    const { data } = goTrue.auth.onAuthStateChange((event) => {
       events.push(event);
     });
     const { result } = renderHook(() => useSignOut(), {
@@ -57,7 +57,7 @@ describe('sign-out with the real auth client when the remote /logout cannot be r
     data.subscription.unsubscribe();
 
     expect(events).toContain('SIGNED_OUT');
-    expect((await supabase.auth.getSession()).data.session).toBeNull();
+    expect((await goTrue.auth.getSession()).data.session).toBeNull();
     expect(__http.countFor(LOGOUT)).toBe(1);
     expect(result.current.state.status).toBe('error');
   });

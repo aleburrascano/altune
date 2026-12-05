@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import type { SupabaseClient, Session } from "@supabase/supabase-js";
+import type { GoTrueClient, Session } from "./gotrue/sdk";
 import { loadConfig } from "./config";
-import { createSupabase } from "./auth";
+import { createGoTrueClient } from "./auth";
 import { Login } from "./components/Login";
 import { Dashboard } from "./components/Dashboard";
 
 type Boot =
   | { phase: "loading" }
   | { phase: "error"; message: string }
-  | { phase: "ready"; supabase: SupabaseClient };
+  | { phase: "ready"; auth: GoTrueClient };
 
 export function App() {
   const [boot, setBoot] = useState<Boot>({ phase: "loading" });
@@ -19,12 +19,12 @@ export function App() {
     (async () => {
       try {
         const cfg = await loadConfig();
-        const supabase = createSupabase(cfg);
-        const { data } = await supabase.auth.getSession();
+        const auth = createGoTrueClient(cfg);
+        const { data } = await auth.auth.getSession();
         if (!active) return;
         setSession(data.session);
-        supabase.auth.onAuthStateChange((_event, s) => setSession(s));
-        setBoot({ phase: "ready", supabase });
+        auth.auth.onAuthStateChange((_event, s) => setSession(s));
+        setBoot({ phase: "ready", auth });
       } catch (err) {
         if (active) setBoot({ phase: "error", message: String(err) });
       }
@@ -48,15 +48,15 @@ export function App() {
     );
   }
 
-  const { supabase } = boot;
+  const { auth } = boot;
   if (!session) {
-    return <Login supabase={supabase} />;
+    return <Login auth={auth} />;
   }
   return (
     <Dashboard
-      supabase={supabase}
+      auth={auth}
       ownerEmail={session.user.email ?? "owner"}
-      onSignOut={() => void supabase.auth.signOut()}
+      onSignOut={() => void auth.auth.signOut()}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { supabaseAuthReasons } from '@features/account/adapters/supabase/authErrors';
+import { goTrueAuthReasons } from '@features/account/adapters/gotrue/authErrors';
 import type { AuthPort } from '@features/account/ports/ports';
 
 type FailureReason = Parameters<AuthPort['reportSignInFailure']>[0];
@@ -8,7 +8,7 @@ export type MemoryAuthPort = AuthPort & { readonly reportedFailures: readonly Fa
 export function createMemoryAuthPort(): MemoryAuthPort {
   const reportedFailures: FailureReason[] = [];
   return {
-    ...supabaseAuthReasons,
+    ...goTrueAuthReasons,
     reportedFailures,
     reportSignInFailure: (reason) => {
       reportedFailures.push(reason);

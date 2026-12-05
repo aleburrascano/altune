@@ -3,19 +3,19 @@ import { act, renderHook } from '@testing-library/react-native';
 import { useSignUp } from '@features/account/view/useSignUp';
 import {
   authPortWrapper,
-  createSupabaseAuthMock,
+  createGoTrueAuthMock,
   runAsyncAuthHook,
 } from '@features/account/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 const AUTH_ACTION_TIMEOUT_MS = 20_000;
 
-const { signUp: supabaseSignUp } = createSupabaseAuthMock('signUp');
+const { signUp: goTrueSignUp } = createGoTrueAuthMock('signUp');
 
 const signUp = () => runAsyncAuthHook(useSignUp, (hook) => hook.signUp('a@b.co', 'pw'));
 
 describe('useSignUp: mapping the resolved outcome of signUp', () => {
   it('maps a swallowed AuthRetryableFetchError to network', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: null, session: null },
       error: { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' },
     });
@@ -24,7 +24,7 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('maps an AuthWeakPasswordError to weak_password', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: null, session: null },
       error: {
         name: 'AuthWeakPasswordError',
@@ -38,7 +38,7 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('maps an explicit user_already_exists error to already_registered', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: null, session: null },
       error: {
         name: 'AuthApiError',
@@ -52,7 +52,7 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('maps a signup_disabled error to signup_disabled', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: null, session: null },
       error: {
         name: 'AuthApiError',
@@ -66,7 +66,7 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('maps the empty-identities anti-enumeration signal to already_registered, not awaiting-confirmation', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: { id: 'obfuscated', identities: [] }, session: null },
       error: null,
     });
@@ -75,7 +75,7 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('falls back to unknown when identities is null instead of an array', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: { id: 'obfuscated', identities: null }, session: null },
       error: null,
     });
@@ -84,7 +84,7 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('falls back to unknown when the user carries no identities at all', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: { id: 'obfuscated' }, session: null },
       error: null,
     });
@@ -93,13 +93,13 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('falls back to unknown when success carries neither a user nor a session', async () => {
-    supabaseSignUp.mockResolvedValue({ data: { user: null, session: null }, error: null });
+    goTrueSignUp.mockResolvedValue({ data: { user: null, session: null }, error: null });
 
     expect(await signUp()).toEqual({ kind: 'error', reason: 'unknown' });
   });
 
   it('reports awaiting-confirmation for a fresh signup with identities but no session', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: { id: 'new', identities: [{ id: 'i1' }] }, session: null },
       error: null,
     });
@@ -108,7 +108,7 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('reports ok when a session is returned immediately', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: { id: 'new', identities: [{ id: 'i1' }] }, session: {} },
       error: null,
     });
@@ -117,7 +117,7 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('reports ok for a session even when identities is an unexpected shape', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: { id: 'new', identities: null }, session: {} },
       error: null,
     });
@@ -126,7 +126,7 @@ describe('useSignUp: mapping the resolved outcome of signUp', () => {
   });
 
   it('falls back to unknown for an unrecognised error code', async () => {
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: { user: null, session: null },
       error: {
         name: 'AuthApiError',
@@ -150,7 +150,7 @@ describe('useSignUp: a retry after a timed-out first call', () => {
   });
 
   it('does not reach signUp a second time while the first call is unsettled', async () => {
-    supabaseSignUp.mockReturnValue(new Promise(() => {}));
+    goTrueSignUp.mockReturnValue(new Promise(() => {}));
     const { result } = renderHook(useSignUp, { wrapper: authPortWrapper() });
 
     await act(async () => {
@@ -164,7 +164,7 @@ describe('useSignUp: a retry after a timed-out first call', () => {
       await result.current.signUp('a@b.co', 'pw');
     });
 
-    expect(supabaseSignUp).toHaveBeenCalledTimes(1);
+    expect(goTrueSignUp).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -197,7 +197,7 @@ describe('a server rate limit', () => {
   describe.each([
     [
       'sign-up',
-      supabaseSignUp,
+      goTrueSignUp,
       () => runAsyncAuthHook(useSignUp, (hook) => hook.signUp('a@b.co', 'pw')),
     ],
   ] as const)('%s: a server rate limit is not a network error', (_name, mock, run) => {
@@ -229,11 +229,11 @@ describe('a server rate limit', () => {
 
 describe('useSignUp: the confirmation redirect on native (#2837)', () => {
   it('emails the confirmation link to the altune scheme', async () => {
-    supabaseSignUp.mockResolvedValue({ data: { user: null, session: {} }, error: null });
+    goTrueSignUp.mockResolvedValue({ data: { user: null, session: {} }, error: null });
 
     await signUp();
 
-    expect(supabaseSignUp).toHaveBeenCalledWith(
+    expect(goTrueSignUp).toHaveBeenCalledWith(
       expect.objectContaining({ options: { emailRedirectTo: 'altune://auth/confirm' } }),
     );
   });
@@ -242,7 +242,7 @@ describe('useSignUp: the confirmation redirect on native (#2837)', () => {
 describe('useSignUp: failure logging', () => {
   it('warns when the response carries no identities list', async () => {
     const logs = recordLogs();
-    supabaseSignUp.mockResolvedValue({ data: { user: { identities: undefined } }, error: null });
+    goTrueSignUp.mockResolvedValue({ data: { user: { identities: undefined } }, error: null });
 
     await signUp();
 
@@ -251,7 +251,7 @@ describe('useSignUp: failure logging', () => {
 
   it('warns with the projected detail and never the email or password', async () => {
     const logs = recordLogs();
-    supabaseSignUp.mockResolvedValue({
+    goTrueSignUp.mockResolvedValue({
       data: null,
       error: { name: 'AuthApiError', status: 400, code: 'x', message: 'Bad', extra: 'drop' },
     });

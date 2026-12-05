@@ -151,15 +151,17 @@ describe('no console.log in this slice', () => {
   });
 });
 
+const GOTRUE_ADAPTER_PATH = /adapters\/gotrue/;
+
 describe('security: no auth material reaches this slice or the disk it writes to', () => {
-  it('no file in shared/telemetry imports expo-secure-store, a Supabase client, or reads an access token', () => {
+  it('no file in shared/telemetry imports expo-secure-store, the GoTrue adapter, or reads an access token', () => {
     const offenders: string[] = [];
     for (const file of listSourceFiles(TELEMETRY_DIR)) {
       const source = fs.readFileSync(file, 'utf8');
       const importsSecureStore = /expo-secure-store/.test(source);
-      const importsSupabase = /supabase/i.test(source);
+      const importsGoTrueAdapter = GOTRUE_ADAPTER_PATH.test(source);
       const readsAccessToken = /access_token|accessToken/.test(source);
-      if (importsSecureStore || importsSupabase || readsAccessToken)
+      if (importsSecureStore || importsGoTrueAdapter || readsAccessToken)
         offenders.push(path.basename(file));
     }
     expect(offenders).toEqual([]);

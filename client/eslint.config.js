@@ -559,7 +559,7 @@ const noDroppedCatchError = {
   rules: { 'local/no-dropped-catch-error': 'error' },
 };
 
-const FETCH_CALLS_PENDING_GOTRUE_REPLACEMENT = ['src/shared/auth/adapters/supabase/authClient.ts'];
+const FETCH_CALLS_PENDING_GOTRUE_REPLACEMENT = ['src/shared/auth/adapters/gotrue/authClient.ts'];
 
 const EFFECT_HOMES = {
   clock: ['src/shared/timing/core/wallClock.ts'],
@@ -684,11 +684,30 @@ const viewImportsOnlyTheUiFramework = {
   },
 };
 
+const GOTRUE_SDK_FILE = 'src/shared/auth/adapters/gotrue/sdk.ts';
+
+const authSdkOnlyThroughItsOneFile = {
+  group: ['@supabase/*'],
+  message: `Only ${GOTRUE_SDK_FILE} imports @supabase/*: import createClient, the types and GOTRUE_PLACEHOLDER_APIKEY from @shared/auth/adapters/gotrue/sdk. ${READ_THE_RULES}`,
+};
+
+const authSdkImportedInOneFile = {
+  name: 'authSdkImportedInOneFile',
+  files: ['**/*.{ts,tsx,js,mjs,cjs}'],
+  ignores: [GOTRUE_SDK_FILE],
+  rules: { 'no-restricted-imports': ['error', { patterns: [authSdkOnlyThroughItsOneFile] }] },
+};
+
 const adaptersDrawNothing = {
   name: 'adaptersDrawNothing',
   files: partFiles('adapters'),
-  ignores: TEST_FILES,
-  rules: { 'no-restricted-imports': ['error', { patterns: [uiFrameworkOnlyInView] }] },
+  ignores: [...TEST_FILES, GOTRUE_SDK_FILE],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      { patterns: [uiFrameworkOnlyInView, authSdkOnlyThroughItsOneFile] },
+    ],
+  },
 };
 
 const JSX_ONLY_IN_VIEW = `Only view/ draws JSX. ${READ_THE_RULES}`;
@@ -876,6 +895,7 @@ module.exports = [
   noDroppedCatchError,
   oneHomePerEffect,
   consoleNeverInTests,
+  authSdkImportedInOneFile,
   plainPartsImportOnlyPurePackages,
   coreNeverImportsView,
   viewImportsOnlyTheUiFramework,

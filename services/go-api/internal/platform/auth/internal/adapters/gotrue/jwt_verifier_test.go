@@ -1,8 +1,8 @@
-package supabase_test
+package gotrue_test
 
 import (
+	"altune/go-api/internal/platform/auth/internal/adapters/gotrue"
 	"altune/go-api/internal/platform/auth/internal/adapters/handler"
-	"altune/go-api/internal/platform/auth/internal/adapters/supabase"
 	"altune/go-api/internal/platform/auth/internal/domain"
 	"altune/go-api/internal/platform/auth/internal/ports"
 	wallclock "altune/go-api/internal/shared/clock"
@@ -30,7 +30,7 @@ import (
 )
 
 const (
-	testProjectURL = "https://test-project.supabase.co"
+	testProjectURL = "https://test-project.gotrue.test"
 	testIssuer     = testProjectURL + "/auth/v1"
 	testAudience   = "authenticated"
 	staleAfter     = time.Hour
@@ -106,15 +106,15 @@ func (f *testJWTFixture) validToken(t *testing.T) string {
 	return f.signToken(t, validClaims(f.issuer, f.audience))
 }
 
-func (f *testJWTFixture) newVerifier(t *testing.T) *supabase.SupabaseJWTVerifier {
+func (f *testJWTFixture) newVerifier(t *testing.T) *gotrue.JWTVerifier {
 	t.Helper()
 	return newVerifier(t, f.jwksServer.URL, wallclock.Now)
 }
 
-func newVerifier(t *testing.T, jwksURL string, now func() time.Time, opts ...verifierOption) *supabase.SupabaseJWTVerifier {
+func newVerifier(t *testing.T, jwksURL string, now func() time.Time, opts ...verifierOption) *gotrue.JWTVerifier {
 	t.Helper()
 	settings := newVerifierSettings(opts)
-	verifier, err := supabase.NewSupabaseJWTVerifier(t.Context(), jwksURL, testProjectURL, testAudience, now, random.Real, settings.metrics, settings.revoker, settings.schedule)
+	verifier, err := gotrue.NewJWTVerifier(t.Context(), jwksURL, testProjectURL, testAudience, now, random.Real, settings.metrics, settings.revoker, settings.schedule)
 	if err != nil {
 		t.Fatalf("create verifier: %v", err)
 	}
@@ -274,7 +274,7 @@ func (*countingAuthMetrics) RequestThrottled()    {}
 func (*countingAuthMetrics) VerifierUnavailable() {}
 func (m *countingAuthMetrics) JWKSFetchFailed()   { m.jwksFailures.Add(1) }
 
-func TestSupabaseJWTVerifier_ValidToken(t *testing.T) {
+func TestJWTVerifier_ValidToken(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	claims := validClaims(f.issuer, f.audience)
@@ -288,11 +288,11 @@ func TestSupabaseJWTVerifier_ValidToken(t *testing.T) {
 	}
 }
 
-func TestSupabaseJWTVerifier_IssuerGoldenValue(t *testing.T) {
+func TestJWTVerifier_IssuerGoldenValue(t *testing.T) {
 	f := newTestJWTFixture(t)
-	token := f.signToken(t, validClaims("https://test-project.supabase.co/auth/v1", f.audience))
+	token := f.signToken(t, validClaims("https://test-project.gotrue.test/auth/v1", f.audience))
 	for _, projectURL := range []string{f.projectURL, f.projectURL + "/", f.projectURL + "//"} {
-		verifier, err := supabase.NewSupabaseJWTVerifier(t.Context(), f.jwksServer.URL, projectURL, f.audience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule())
+		verifier, err := gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, projectURL, f.audience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
 		if err != nil {
 			t.Fatalf("create verifier for %q: %v", projectURL, err)
 		}
@@ -302,7 +302,7 @@ func TestSupabaseJWTVerifier_IssuerGoldenValue(t *testing.T) {
 	}
 }
 
-func TestSupabaseJWTVerifier_ExpiredToken(t *testing.T) {
+func TestJWTVerifier_ExpiredToken(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	token := f.signToken(t, map[string]interface{}{
@@ -318,7 +318,7 @@ func TestSupabaseJWTVerifier_ExpiredToken(t *testing.T) {
 	assertInvalidTokenReason(t, err, "expired")
 }
 
-func TestSupabaseJWTVerifier_JWKSUnavailable(t *testing.T) {
+func TestJWTVerifier_JWKSUnavailable(t *testing.T) {
 	verifier := newVerifier(t, "http://127.0.0.1:1/jwks", wallclock.Now)
 
 	_, err := verifier.Verify(t.Context(), "any-token")
@@ -326,7 +326,7 @@ func TestSupabaseJWTVerifier_JWKSUnavailable(t *testing.T) {
 	assertVerifierUnavailable(t, err)
 }
 
-func TestSupabaseJWTVerifier_MissingExp(t *testing.T) {
+func TestJWTVerifier_MissingExp(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	token := f.signToken(t, map[string]interface{}{
@@ -341,26 +341,26 @@ func TestSupabaseJWTVerifier_MissingExp(t *testing.T) {
 	assertInvalidTokenReason(t, err, "claim_missing_exp")
 }
 
-func TestSupabaseJWTVerifier_SlowJWKSEndpointDoesNotHang(t *testing.T) {
+func TestJWTVerifier_SlowJWKSEndpointDoesNotHang(t *testing.T) {
 	blockForever := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-blockForever }))
 	t.Cleanup(server.Close)
 	t.Cleanup(func() { close(blockForever) })
 	const bound = 5 * time.Second
 
-	startupDone := make(chan *supabase.SupabaseJWTVerifier, 1)
+	startupDone := make(chan *gotrue.JWTVerifier, 1)
 	go func() {
-		v, err := supabase.NewSupabaseJWTVerifier(t.Context(), server.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.JWKSSchedule{FetchTimeout: 200 * time.Millisecond})
+		v, err := gotrue.NewJWTVerifier(t.Context(), server.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.JWKSSchedule{FetchTimeout: 200 * time.Millisecond})
 		if err != nil {
-			t.Errorf("NewSupabaseJWTVerifier returned error: %v", err)
+			t.Errorf("NewJWTVerifier returned error: %v", err)
 		}
 		startupDone <- v
 	}()
-	var verifier *supabase.SupabaseJWTVerifier
+	var verifier *gotrue.JWTVerifier
 	select {
 	case verifier = <-startupDone:
 	case <-timingtest.After(bound):
-		t.Fatalf("NewSupabaseJWTVerifier hung on a slow JWKS endpoint (no return within %s)", bound)
+		t.Fatalf("NewJWTVerifier hung on a slow JWKS endpoint (no return within %s)", bound)
 	}
 
 	verifyDone := make(chan error, 1)
@@ -376,7 +376,7 @@ func TestSupabaseJWTVerifier_SlowJWKSEndpointDoesNotHang(t *testing.T) {
 	}
 }
 
-func TestSupabaseJWTVerifier_TransientStartupFailureRecoversOnNextRequest(t *testing.T) {
+func TestJWTVerifier_TransientStartupFailureRecoversOnNextRequest(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	jwks.down.Store(true)
 	verifier := f.newVerifier(t)
@@ -392,7 +392,7 @@ func TestSupabaseJWTVerifier_TransientStartupFailureRecoversOnNextRequest(t *tes
 	}
 }
 
-func TestSupabaseJWTVerifier_CheckHealth(t *testing.T) {
+func TestJWTVerifier_CheckHealth(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	jwks.down.Store(true)
 	clock := &testClock{}
@@ -403,7 +403,7 @@ func TestSupabaseJWTVerifier_CheckHealth(t *testing.T) {
 	}
 
 	jwks.down.Store(false)
-	assertErrorIs(t, verifier.CheckHealth(t.Context()), supabase.ErrJWKSRefreshBackoff)
+	assertErrorIs(t, verifier.CheckHealth(t.Context()), gotrue.ErrJWKSRefreshBackoff)
 
 	clock.advance(backoffCap)
 	if err := verifier.CheckHealth(t.Context()); err != nil {
@@ -411,7 +411,7 @@ func TestSupabaseJWTVerifier_CheckHealth(t *testing.T) {
 	}
 }
 
-func TestSupabaseJWTVerifier_CheckHealthDegradesAfterSustainedBackgroundRefreshFailure(t *testing.T) {
+func TestJWTVerifier_CheckHealthDegradesAfterSustainedBackgroundRefreshFailure(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	clock := &testClock{}
 	metrics := &countingAuthMetrics{}
@@ -432,7 +432,7 @@ func TestSupabaseJWTVerifier_CheckHealthDegradesAfterSustainedBackgroundRefreshF
 
 	clock.advance(time.Nanosecond)
 	err := verifier.CheckHealth(t.Context())
-	assertErrorIs(t, err, supabase.ErrJWKSStale)
+	assertErrorIs(t, err, gotrue.ErrJWKSStale)
 	assertErrorSays(t, err, "consecutive background refresh failures")
 
 	jwks.down.Store(false)
@@ -441,7 +441,7 @@ func TestSupabaseJWTVerifier_CheckHealthDegradesAfterSustainedBackgroundRefreshF
 	})
 }
 
-func TestSupabaseJWTVerifier_EmptyKeySetDoesNotResetStaleness(t *testing.T) {
+func TestJWTVerifier_EmptyKeySetDoesNotResetStaleness(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	clock := &testClock{}
 	verifier := newVerifier(t, f.jwksServer.URL, clock.now)
@@ -449,8 +449,8 @@ func TestSupabaseJWTVerifier_EmptyKeySetDoesNotResetStaleness(t *testing.T) {
 	jwks.publishNoKeys()
 	clock.advance(staleAfter + time.Minute)
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
-	assertErrorIs(t, err, supabase.ErrJWKSStale)
-	assertErrorIs(t, verifier.CheckHealth(t.Context()), supabase.ErrJWKSStale)
+	assertErrorIs(t, err, gotrue.ErrJWKSStale)
+	assertErrorIs(t, verifier.CheckHealth(t.Context()), gotrue.ErrJWKSStale)
 
 	jwks.rotate(t, &f.privateKey.PublicKey, f.keyID)
 	clock.advance(backoffCap)
@@ -462,7 +462,7 @@ func TestSupabaseJWTVerifier_EmptyKeySetDoesNotResetStaleness(t *testing.T) {
 	}
 }
 
-func TestSupabaseJWTVerifier_UnprimedConcurrentVerifyCoalescesFetches(t *testing.T) {
+func TestJWTVerifier_UnprimedConcurrentVerifyCoalescesFetches(t *testing.T) {
 	release := make(chan struct{})
 	server, hits := newCountingJWKSServer(t, release)
 	verifier := newVerifier(t, server.URL, wallclock.Now)
@@ -496,7 +496,7 @@ func TestSupabaseJWTVerifier_UnprimedConcurrentVerifyCoalescesFetches(t *testing
 	}
 }
 
-func TestSupabaseJWTVerifier_UnprimedFailureBacksOffInsteadOfRetryingEveryRequest(t *testing.T) {
+func TestJWTVerifier_UnprimedFailureBacksOffInsteadOfRetryingEveryRequest(t *testing.T) {
 	server, hits := newCountingJWKSServer(t, nil)
 	verifier := newVerifier(t, server.URL, wallclock.Now)
 	hits.Store(0)
@@ -511,7 +511,7 @@ func TestSupabaseJWTVerifier_UnprimedFailureBacksOffInsteadOfRetryingEveryReques
 	}
 }
 
-func TestSupabaseJWTVerifier_CanceledCallerIsReleasedFromSharedFetch(t *testing.T) {
+func TestJWTVerifier_CanceledCallerIsReleasedFromSharedFetch(t *testing.T) {
 	release := make(chan struct{})
 	server, hits := newCountingJWKSServer(t, release)
 	t.Cleanup(func() { close(release) })
@@ -532,7 +532,7 @@ func TestSupabaseJWTVerifier_CanceledCallerIsReleasedFromSharedFetch(t *testing.
 	}
 }
 
-func TestSupabaseJWTVerifier_KeyRotationRefreshesOnceAndAcceptsNewKey(t *testing.T) {
+func TestJWTVerifier_KeyRotationRefreshesOnceAndAcceptsNewKey(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	verifier := f.newVerifier(t)
 	if _, err := verifier.Verify(t.Context(), f.validToken(t)); err != nil {
@@ -551,7 +551,7 @@ func TestSupabaseJWTVerifier_KeyRotationRefreshesOnceAndAcceptsNewKey(t *testing
 	}
 }
 
-func TestSupabaseJWTVerifier_UnknownKidFloodCannotForceUnboundedFetches(t *testing.T) {
+func TestJWTVerifier_UnknownKidFloodCannotForceUnboundedFetches(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	clock := &testClock{}
 	verifier := newVerifier(t, f.jwksServer.URL, clock.now)
@@ -595,7 +595,7 @@ func TestSupabaseJWTVerifier_UnknownKidFloodCannotForceUnboundedFetches(t *testi
 	}
 }
 
-func TestSupabaseJWTVerifier_FailedUnknownKidRefreshKeepsCachedKeys(t *testing.T) {
+func TestJWTVerifier_FailedUnknownKidRefreshKeepsCachedKeys(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	verifier := f.newVerifier(t)
 	known := f.validToken(t)
@@ -614,7 +614,7 @@ func TestSupabaseJWTVerifier_FailedUnknownKidRefreshKeepsCachedKeys(t *testing.T
 	}
 }
 
-func TestSupabaseJWTVerifier_UnknownKidDuringRefreshBackoffIsUnavailable(t *testing.T) {
+func TestJWTVerifier_UnknownKidDuringRefreshBackoffIsUnavailable(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	verifier := f.newVerifier(t)
 
@@ -627,13 +627,13 @@ func TestSupabaseJWTVerifier_UnknownKidDuringRefreshBackoffIsUnavailable(t *test
 
 	_, err = verifier.Verify(t.Context(), token)
 	assertVerifierUnavailable(t, err)
-	assertErrorIs(t, err, supabase.ErrJWKSRefreshBackoff)
+	assertErrorIs(t, err, gotrue.ErrJWKSRefreshBackoff)
 	if got := jwks.hits.Load(); got != 0 {
 		t.Fatalf("JWKS fetches during backoff: got %d, want 0", got)
 	}
 }
 
-func TestSupabaseJWTVerifier_UnknownKidInsideRecentRefreshWindowIsRejected(t *testing.T) {
+func TestJWTVerifier_UnknownKidInsideRecentRefreshWindowIsRejected(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	verifier := f.newVerifier(t)
 	f.privateKey, f.keyID = generateRSAKey(t), "made-up"
@@ -647,7 +647,7 @@ func TestSupabaseJWTVerifier_UnknownKidInsideRecentRefreshWindowIsRejected(t *te
 	assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
 }
 
-func TestSupabaseJWTVerifier_RefreshPublishingNoKeysKeepsCachedKeys(t *testing.T) {
+func TestJWTVerifier_RefreshPublishingNoKeysKeepsCachedKeys(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	metrics := &countingAuthMetrics{}
 	verifier := newVerifier(t, f.jwksServer.URL, wallclock.Now, withJWKSMetrics(metrics))
@@ -666,13 +666,13 @@ func TestSupabaseJWTVerifier_RefreshPublishingNoKeysKeepsCachedKeys(t *testing.T
 	}
 }
 
-func TestSupabaseJWTVerifier_ColdStartWithNoKeysIsUnhealthyUntilKeysArrive(t *testing.T) {
+func TestJWTVerifier_ColdStartWithNoKeysIsUnhealthyUntilKeysArrive(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	jwks.publishNoKeys()
 	clock := &testClock{}
 	verifier := newVerifier(t, f.jwksServer.URL, clock.now)
 
-	assertErrorIs(t, verifier.CheckHealth(t.Context()), supabase.ErrJWKSEmptyKeySet)
+	assertErrorIs(t, verifier.CheckHealth(t.Context()), gotrue.ErrJWKSEmptyKeySet)
 
 	jwks.rotate(t, &f.privateKey.PublicKey, f.keyID)
 	clock.advance(backoffCap)
@@ -684,7 +684,7 @@ func TestSupabaseJWTVerifier_ColdStartWithNoKeysIsUnhealthyUntilKeysArrive(t *te
 	}
 }
 
-func TestSupabaseJWTVerifier_MissingSub(t *testing.T) {
+func TestJWTVerifier_MissingSub(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	claims := validClaims(f.issuer, f.audience)
@@ -702,7 +702,7 @@ func tokenWithLifetime(t *testing.T, f *testJWTFixture, iat time.Time, lifetime 
 	return f.signToken(t, claims)
 }
 
-func TestSupabaseJWTVerifier_LifetimeAtMaximumAccepted(t *testing.T) {
+func TestJWTVerifier_LifetimeAtMaximumAccepted(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 
@@ -713,7 +713,7 @@ func TestSupabaseJWTVerifier_LifetimeAtMaximumAccepted(t *testing.T) {
 	}
 }
 
-func TestSupabaseJWTVerifier_LifetimeOverMaximumRejected(t *testing.T) {
+func TestJWTVerifier_LifetimeOverMaximumRejected(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 
@@ -722,7 +722,7 @@ func TestSupabaseJWTVerifier_LifetimeOverMaximumRejected(t *testing.T) {
 	assertInvalidTokenReason(t, err, "claim_invalid_iat")
 }
 
-func TestSupabaseJWTVerifier_MissingIatRejected(t *testing.T) {
+func TestJWTVerifier_MissingIatRejected(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	claims := validClaims(f.issuer, f.audience)
@@ -733,7 +733,7 @@ func TestSupabaseJWTVerifier_MissingIatRejected(t *testing.T) {
 	assertInvalidTokenReason(t, err, "claim_invalid_iat")
 }
 
-func TestSupabaseJWTVerifier_FutureIatCannotShrinkLifetime(t *testing.T) {
+func TestJWTVerifier_FutureIatCannotShrinkLifetime(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 
@@ -744,7 +744,7 @@ func TestSupabaseJWTVerifier_FutureIatCannotShrinkLifetime(t *testing.T) {
 	}
 }
 
-func TestSupabaseJWTVerifier_VerifyReportsTokenExpiry(t *testing.T) {
+func TestJWTVerifier_VerifyReportsTokenExpiry(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	claims := validClaims(f.issuer, f.audience)
@@ -763,7 +763,7 @@ func TestSupabaseJWTVerifier_VerifyReportsTokenExpiry(t *testing.T) {
 	}
 }
 
-func TestSupabaseJWTVerifier_CountsStartupAndForcedJWKSFetchFailures(t *testing.T) {
+func TestJWTVerifier_CountsStartupAndForcedJWKSFetchFailures(t *testing.T) {
 	server, hits := newCountingJWKSServer(t, nil)
 	metrics := &countingAuthMetrics{}
 	clock := &testClock{}
@@ -782,7 +782,7 @@ func TestSupabaseJWTVerifier_CountsStartupAndForcedJWKSFetchFailures(t *testing.
 	}
 }
 
-func TestSupabaseJWTVerifier_CountsBackgroundJWKSRefreshFailures(t *testing.T) {
+func TestJWTVerifier_CountsBackgroundJWKSRefreshFailures(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	metrics := &countingAuthMetrics{}
 	newVerifier(t, f.jwksServer.URL, wallclock.Now, withJWKSMetrics(metrics), fastBackgroundRefresh)
@@ -795,7 +795,7 @@ func TestSupabaseJWTVerifier_CountsBackgroundJWKSRefreshFailures(t *testing.T) {
 	timingtest.Until(t, 10*time.Second, "failed background refreshes to be counted", func() bool { return metrics.jwksFailures.Load() >= 2 })
 }
 
-func TestSupabaseJWTVerifier_VerifyRefusesKeySetPastStalenessBound(t *testing.T) {
+func TestJWTVerifier_VerifyRefusesKeySetPastStalenessBound(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	clock := &testClock{}
 	metrics := &countingAuthMetrics{}
@@ -807,7 +807,7 @@ func TestSupabaseJWTVerifier_VerifyRefusesKeySetPastStalenessBound(t *testing.T)
 	clock.advance(staleAfter + time.Minute)
 
 	_, err := verifier.Verify(t.Context(), token)
-	assertErrorIs(t, err, supabase.ErrJWKSStale)
+	assertErrorIs(t, err, gotrue.ErrJWKSStale)
 	assertVerifierUnavailable(t, err)
 
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
@@ -820,7 +820,7 @@ func TestSupabaseJWTVerifier_VerifyRefusesKeySetPastStalenessBound(t *testing.T)
 	}
 }
 
-func TestSupabaseJWTVerifier_VerifyAcceptsAgainOnceKeySetRefreshes(t *testing.T) {
+func TestJWTVerifier_VerifyAcceptsAgainOnceKeySetRefreshes(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	clock := &testClock{}
 	verifier := newVerifier(t, f.jwksServer.URL, clock.now, fastBackgroundRefresh)
@@ -829,7 +829,7 @@ func TestSupabaseJWTVerifier_VerifyAcceptsAgainOnceKeySetRefreshes(t *testing.T)
 	jwks.down.Store(true)
 	clock.advance(staleAfter + time.Minute)
 	_, err := verifier.Verify(t.Context(), token)
-	assertErrorIs(t, err, supabase.ErrJWKSStale)
+	assertErrorIs(t, err, gotrue.ErrJWKSStale)
 
 	jwks.down.Store(false)
 	timingtest.Until(t, 10*time.Second, "Verify to accept after the endpoint recovers", func() bool {
@@ -855,18 +855,18 @@ func verifyWithRevoker(t *testing.T, opts ...verifierOption) error {
 	return errtest.Surface(err)
 }
 
-func TestSupabaseJWTVerifier_RevokedTokenRejected(t *testing.T) {
+func TestJWTVerifier_RevokedTokenRejected(t *testing.T) {
 	err := verifyWithRevoker(t, withTokenRevoker(stubRevoker{revoked: true}))
 	assertInvalidTokenReason(t, err, "revoked")
 }
 
-func TestSupabaseJWTVerifier_DefaultRevokerAcceptsToken(t *testing.T) {
+func TestJWTVerifier_DefaultRevokerAcceptsToken(t *testing.T) {
 	if err := verifyWithRevoker(t); err != nil {
 		t.Fatalf("Verify with default revoker: %v", err)
 	}
 }
 
-func TestSupabaseJWTVerifier_RevokerErrorIsUnavailableNotInvalid(t *testing.T) {
+func TestJWTVerifier_RevokerErrorIsUnavailableNotInvalid(t *testing.T) {
 	err := verifyWithRevoker(t, withTokenRevoker(stubRevoker{err: errors.New("store down")}))
 	assertVerifierUnavailable(t, err)
 }
@@ -881,7 +881,7 @@ func (r *recordingRevoker) Revoked(_ context.Context, user ids.UserId, issuedAt 
 	return false, nil
 }
 
-func TestSupabaseJWTVerifier_RevokerSeesTheTokensSubjectAndIssuedAt(t *testing.T) {
+func TestJWTVerifier_RevokerSeesTheTokensSubjectAndIssuedAt(t *testing.T) {
 	f := newTestJWTFixture(t)
 	revoker := &recordingRevoker{}
 	verifier := newVerifier(t, f.jwksServer.URL, wallclock.Now, withTokenRevoker(revoker))
@@ -898,7 +898,7 @@ func TestSupabaseJWTVerifier_RevokerSeesTheTokensSubjectAndIssuedAt(t *testing.T
 	}
 }
 
-func TestSupabaseJWTVerifier_InvalidSignature(t *testing.T) {
+func TestJWTVerifier_InvalidSignature(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	f.privateKey = generateRSAKey(t)
@@ -908,11 +908,11 @@ func TestSupabaseJWTVerifier_InvalidSignature(t *testing.T) {
 	assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
 }
 
-func TestSupabaseJWTVerifier_RejectsAForeignIssuerOrAudience(t *testing.T) {
+func TestJWTVerifier_RejectsAForeignIssuerOrAudience(t *testing.T) {
 	cases := []struct {
 		name, claim, value, reason string
 	}{
-		{"foreign issuer", "iss", "https://other-project.supabase.co/auth/v1", "claim_invalid_iss"},
+		{"foreign issuer", "iss", "https://other-project.gotrue.test/auth/v1", "claim_invalid_iss"},
 		{"foreign audience", "aud", "anon", "claim_invalid_aud"},
 	}
 	for _, tc := range cases {
@@ -929,7 +929,7 @@ func TestSupabaseJWTVerifier_RejectsAForeignIssuerOrAudience(t *testing.T) {
 	}
 }
 
-func TestSupabaseJWTVerifier_LifetimeBoundIsOneHourPlusSkew(t *testing.T) {
+func TestJWTVerifier_LifetimeBoundIsOneHourPlusSkew(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
 	iat := wallclock.Now().Add(-1 * time.Minute).Truncate(time.Second)
@@ -941,27 +941,27 @@ func TestSupabaseJWTVerifier_LifetimeBoundIsOneHourPlusSkew(t *testing.T) {
 	assertInvalidTokenReason(t, err, "claim_invalid_iat")
 }
 
-func TestNewSupabaseJWTVerifier_RefusesANilClock(t *testing.T) {
+func TestNewJWTVerifier_RefusesANilClock(t *testing.T) {
 	f := newTestJWTFixture(t)
 
-	verifier, err := supabase.NewSupabaseJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, nil, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule())
+	verifier, err := gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, nil, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
 
-	if !errors.Is(err, supabase.ErrJWKSClockRequired) || verifier != nil {
-		t.Fatalf("NewSupabaseJWTVerifier(nil clock) = (%v, %v), want ErrJWKSClockRequired and no verifier", verifier, err)
+	if !errors.Is(err, gotrue.ErrJWKSClockRequired) || verifier != nil {
+		t.Fatalf("NewJWTVerifier(nil clock) = (%v, %v), want ErrJWKSClockRequired and no verifier", verifier, err)
 	}
 }
 
-func TestNewSupabaseJWTVerifier_RefusesANilJitterSource(t *testing.T) {
+func TestNewJWTVerifier_RefusesANilJitterSource(t *testing.T) {
 	f := newTestJWTFixture(t)
 
-	verifier, err := supabase.NewSupabaseJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, nil, silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule())
+	verifier, err := gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, nil, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
 
-	if !errors.Is(err, supabase.ErrJWKSJitterRequired) || verifier != nil || !strings.Contains(err.Error(), "NewSupabaseJWTVerifier") {
-		t.Fatalf("NewSupabaseJWTVerifier(nil jitter) = (%v, %v), want an error naming the constructor wrapping ErrJWKSJitterRequired and no verifier", verifier, err)
+	if !errors.Is(err, gotrue.ErrJWKSJitterRequired) || verifier != nil || !strings.Contains(err.Error(), "NewJWTVerifier") {
+		t.Fatalf("NewJWTVerifier(nil jitter) = (%v, %v), want an error naming the constructor wrapping ErrJWKSJitterRequired and no verifier", verifier, err)
 	}
 }
 
-func TestSupabaseJWTVerifier_NonPositiveOrNilOptionsKeepTheDefaults(t *testing.T) {
+func TestJWTVerifier_NonPositiveOrNilOptionsKeepTheDefaults(t *testing.T) {
 	cases := map[string]verifierOption{
 		"zero fetch timeout":        withJWKSFetchTimeout(0),
 		"negative fetch timeout":    withJWKSFetchTimeout(-time.Second),
@@ -989,12 +989,12 @@ func TestSupabaseJWTVerifier_NonPositiveOrNilOptionsKeepTheDefaults(t *testing.T
 	}
 }
 
-func TestSupabaseJWTVerifier_NonPositiveRefreshIntervalKeepsTheFifteenMinuteDefault(t *testing.T) {
+func TestJWTVerifier_NonPositiveRefreshIntervalKeepsTheFifteenMinuteDefault(t *testing.T) {
 	f := newTestJWTFixture(t)
 	newVerifier(t, f.jwksServer.URL, wallclock.Now, withJWKSBackgroundRefresh(0, 15*time.Minute))
 	for _, interval := range []time.Duration{0, -time.Second} {
-		_, err := supabase.NewSupabaseJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real,
-			silentAuthMetrics{}, ports.NoopTokenRevoker(), supabase.JWKSSchedule{RefreshInterval: interval, RefreshWindow: 15*time.Minute + time.Second})
+		_, err := gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real,
+			silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.JWKSSchedule{RefreshInterval: interval, RefreshWindow: 15*time.Minute + time.Second})
 		if err == nil {
 			t.Fatalf("interval %s with a 15m1s window built, want the 15m default interval to refuse the longer window", interval)
 		}
@@ -1002,7 +1002,7 @@ func TestSupabaseJWTVerifier_NonPositiveRefreshIntervalKeepsTheFifteenMinuteDefa
 	}
 }
 
-func TestSupabaseJWTVerifier_StalledBackgroundRefreshFailsWithinTheFetchTimeout(t *testing.T) {
+func TestJWTVerifier_StalledBackgroundRefreshFailsWithinTheFetchTimeout(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	metrics := &countingAuthMetrics{}
 	newVerifier(t, f.jwksServer.URL, wallclock.Now, withJWKSMetrics(metrics), withJWKSFetchTimeout(200*time.Millisecond), fastBackgroundRefresh)
@@ -1030,7 +1030,7 @@ func warnRecords(t *testing.T, buf *logging.Capture) []map[string]any {
 	return out
 }
 
-func TestSupabaseJWTVerifier_InitialJWKSFetchFailureLogsOneWarn(t *testing.T) {
+func TestJWTVerifier_InitialJWKSFetchFailureLogsOneWarn(t *testing.T) {
 	buf := logging.CaptureJSON(t, slog.LevelDebug)
 	f, jwks := newRotatingFixture(t)
 	jwks.down.Store(true)
@@ -1056,14 +1056,14 @@ func TestSupabaseJWTVerifier_InitialJWKSFetchFailureLogsOneWarn(t *testing.T) {
 	}
 }
 
-func TestNewSupabaseJWTVerifier_RefusesMissingMetricsOrRevoker(t *testing.T) {
+func TestNewJWTVerifier_RefusesMissingMetricsOrRevoker(t *testing.T) {
 	f := newTestJWTFixture(t)
 	for name, build := range map[string]func(){
 		"no metrics": func() {
-			_, _ = supabase.NewSupabaseJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real, nil, ports.NoopTokenRevoker(), supabase.DefaultJWKSSchedule())
+			_, _ = gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real, nil, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
 		},
 		"no revoker": func() {
-			_, _ = supabase.NewSupabaseJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, nil, supabase.DefaultJWKSSchedule())
+			_, _ = gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, nil, gotrue.DefaultJWKSSchedule())
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1075,7 +1075,7 @@ func TestNewSupabaseJWTVerifier_RefusesMissingMetricsOrRevoker(t *testing.T) {
 type verifierSettings struct {
 	metrics  ports.AuthMetrics
 	revoker  ports.TokenRevoker
-	schedule supabase.JWKSSchedule
+	schedule gotrue.JWKSSchedule
 }
 
 type verifierOption func(*verifierSettings)
@@ -1084,7 +1084,7 @@ func newVerifierSettings(opts []verifierOption) verifierSettings {
 	settings := verifierSettings{
 		metrics:  silentAuthMetrics{},
 		revoker:  ports.NoopTokenRevoker(),
-		schedule: supabase.DefaultJWKSSchedule(),
+		schedule: gotrue.DefaultJWKSSchedule(),
 	}
 	for _, opt := range opts {
 		opt(&settings)

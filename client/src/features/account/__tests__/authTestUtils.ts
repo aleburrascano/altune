@@ -22,12 +22,12 @@ import type {
   AuthReasons,
   AuthRouter,
 } from '@features/account/ports/ports';
-import { supabaseAuthReasons } from '@features/account/adapters/supabase/authErrors';
+import { goTrueAuthReasons } from '@features/account/adapters/gotrue/authErrors';
 import type { AuthLinkIntent } from '@features/account/core/parseAuthLink';
 import { partialOf } from '@testing/typedDoubles';
 import type { Dialogs } from '@shared/ui';
 
-type SupabaseAuthClient = typeof testAppAuth.auth;
+type GoTrueAuthClient = typeof testAppAuth.auth;
 type AuthClient = ReturnType<typeof testAppAuth.authIntentClient>;
 
 export const recovery = createRecoveryUnlockStore(onSignOut);
@@ -74,7 +74,7 @@ export function completeAuthIntent(intent: AuthLinkIntent, router: AuthRouter, a
   }
 }
 
-export function createSupabaseAuthMock<M extends keyof SupabaseAuthClient>(
+export function createGoTrueAuthMock<M extends keyof GoTrueAuthClient>(
   ...methods: M[]
 ): Record<M, jest.Mock> {
   const mocked = methods.map((method) => [method, jest.fn()] as const);
@@ -93,7 +93,7 @@ export type AuthPortMock = AuthReasons & {
 
 export function createAuthPortMock(): AuthPortMock {
   return {
-    ...supabaseAuthReasons,
+    ...goTrueAuthReasons,
     reportSignInFailure: jest.fn<void, Parameters<AuthPort['reportSignInFailure']>>(),
   };
 }

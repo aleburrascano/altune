@@ -23,7 +23,7 @@ function listSourceFiles(dir: string): string[] {
   return files;
 }
 
-const IMPORT_STATEMENT = /import\s+(type\s+)?[^;\n]*?from\s+['"]([^'"]+)['"]/g;
+const IMPORT_STATEMENT = /(?:import|export)\s+(type\s+)?[^;\n]*?from\s+['"]([^'"]+)['"]/g;
 
 function valueImportsOf(source: string, moduleSpecifier: string): boolean {
   for (const match of source.matchAll(IMPORT_STATEMENT)) {
@@ -44,14 +44,12 @@ describe('sanity: this suite is actually scanning the real slice', () => {
 });
 
 describe('architecture: @supabase/supabase-js is value-imported from exactly one file', () => {
-  it('every file under src that value-imports @supabase/supabase-js is auth/adapters/supabase/authClient.ts, where the app builds the client', () => {
+  it('every file under src that value-imports @supabase/supabase-js is auth/adapters/gotrue/sdk.ts, the one door to the library', () => {
     const offenders = listSourceFiles(SRC_ROOT)
       .filter((file) => valueImportsOf(fs.readFileSync(file, 'utf8'), '@supabase/supabase-js'))
       .map((file) => path.relative(SRC_ROOT, file));
 
-    expect(offenders).toEqual([
-      path.join('shared', 'auth', 'adapters', 'supabase', 'authClient.ts'),
-    ]);
+    expect(offenders).toEqual([path.join('shared', 'auth', 'adapters', 'gotrue', 'sdk.ts')]);
   });
 
   it('a type-only import of @supabase/supabase-js does not count as a value import, a bare import does', () => {
@@ -71,15 +69,15 @@ describe('architecture: @supabase/supabase-js is value-imported from exactly one
 });
 
 describe('architecture: exactly one createClient( call exists in the app', () => {
-  it('summed across every file that imports createClient from @supabase/supabase-js, there is exactly one call site, in auth/adapters/supabase/authClient.ts', () => {
+  it('summed across every file that imports createClient from the gotrue sdk, there is exactly one call site, in auth/adapters/gotrue/authClient.ts', () => {
     const sites = listSourceFiles(SRC_ROOT)
       .map((file) => ({ file, source: fs.readFileSync(file, 'utf8') }))
-      .filter(({ source }) => valueImportsOf(source, '@supabase/supabase-js'))
+      .filter(({ source }) => valueImportsOf(source, '@shared/auth/adapters/gotrue/sdk'))
       .flatMap(({ file, source }) =>
         Array<string>(createClientCallCount(source)).fill(path.relative(SRC_ROOT, file)),
       );
 
-    expect(sites).toEqual([path.join('shared', 'auth', 'adapters', 'supabase', 'authClient.ts')]);
+    expect(sites).toEqual([path.join('shared', 'auth', 'adapters', 'gotrue', 'authClient.ts')]);
   });
 });
 

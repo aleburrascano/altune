@@ -173,15 +173,12 @@ func TestOpenRoutes(t *testing.T) {
 	if cfg.Code != http.StatusOK {
 		t.Fatalf("/config.json = %d, want 200", cfg.Code)
 	}
-	var c struct {
-		SupabaseURL     string `json:"supabaseUrl"`
-		SupabaseAnonKey string `json:"supabaseAnonKey"`
-	}
+	var c map[string]string
 	if err := json.Unmarshal(cfg.Body.Bytes(), &c); err != nil {
 		t.Fatalf("config unmarshal: %v", err)
 	}
-	if c.SupabaseURL != "https://x.supabase.co" || c.SupabaseAnonKey != "anon-key" {
-		t.Errorf("config = %+v, want the public Supabase client values", c)
+	if len(c) != 1 || c["authUrl"] != "https://x.gotrue.test" {
+		t.Errorf("config = %+v, want only authUrl = https://x.gotrue.test", c)
 	}
 }
 
@@ -383,7 +380,6 @@ func TestDeniedRequestEmitsNoAccessAudit(t *testing.T) {
 
 const (
 	healthSeedRefresh = "seed-refresh-token-SECRET-health"
-	healthAnonKey     = "anon-key-SECRET-health"
 	healthPassword    = "readonly-PASSWORD-SECRET-health"
 )
 
@@ -408,7 +404,7 @@ func rejectingTokenSource(t *testing.T) *goapi.RefreshingTokenSource {
 		_, _ = io.WriteString(w, `{"error":"refresh_token_already_used"}`)
 	}))
 	t.Cleanup(endpoint.Close)
-	src, err := goapi.NewRefreshingTokenSource(t.Context(), endpoint.URL, healthAnonKey, healthSeedRefresh, clock.Now, goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh-token")}, goapi.RefreshSettings{HTTPClient: endpoint.Client(), GrantEmail: "readonly@altune.test", GrantPassword: healthPassword})
+	src, err := goapi.NewRefreshingTokenSource(t.Context(), endpoint.URL, healthSeedRefresh, clock.Now, goapi.FileRefreshTokenStore{Path: filepath.Join(t.TempDir(), "refresh-token")}, goapi.RefreshSettings{HTTPClient: endpoint.Client(), GrantEmail: "readonly@altune.test", GrantPassword: healthPassword})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -469,7 +465,7 @@ func TestOwnerHealthShowsAFailingCredentialWithoutItsSecrets(t *testing.T) {
 	if body.Credential.LastError == "" || !body.Credential.PasswordGrant {
 		t.Errorf("credential = %+v, want the failure class and the configured password grant", *body.Credential)
 	}
-	for _, secret := range []string{healthSeedRefresh, healthAnonKey, healthPassword, "readonly@altune.test", "refresh_token_already_used"} {
+	for _, secret := range []string{healthSeedRefresh, healthPassword, "readonly@altune.test", "refresh_token_already_used"} {
 		if strings.Contains(raw, secret) {
 			t.Errorf("owner health %s leaks %q", raw, secret)
 		}

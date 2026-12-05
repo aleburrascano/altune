@@ -7,8 +7,8 @@ import {
   useSignInAuth,
 } from '@features/account/view/SignInProvider';
 import {
-  type SupabaseAuthErrorLike,
-  supabaseErrorDetail,
+  type GoTrueAuthErrorLike,
+  goTrueErrorDetail,
   type TransientAuthReason,
 } from '@features/account/core/errors';
 import type { AuthPort } from '@features/account/ports/ports';
@@ -34,8 +34,8 @@ async function requestReset(auth: AppAuth, authPort: AuthPort, host: AuthLinkHos
   return { kind: 'sent' } as const;
 }
 
-function failure(authPort: AuthPort, error: SupabaseAuthErrorLike) {
-  warn('[auth] password reset request failed', supabaseErrorDetail(error));
+function failure(authPort: AuthPort, error: GoTrueAuthErrorLike) {
+  warn('[auth] password reset request failed', goTrueErrorDetail(error));
   return { kind: 'error', reason: authPort.transientReason(error) } as const;
 }
 

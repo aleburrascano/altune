@@ -95,14 +95,6 @@ check() {
     fi
 }
 
-count_files() {
-    find "$1" -maxdepth 1 -name "$2" | wc -l | tr -d ' '
-}
-
-count_entries() {
-    find "$1" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' '
-}
-
 check_out() {
     grep -qF -- "$2" "$WORK/out" || {
         printf 'FAIL: %s\n      expected output to mention [%s]; output:\n' "$1" "$2"

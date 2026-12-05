@@ -2,7 +2,7 @@ import { trackIdentityKey } from '@shared/catalog';
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { testAcquisition, testAcquisitionEffects } from '@testing/fakes/download/testAcquisition';
 import React, { useEffect } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { renderHook, render, act, waitFor, screen } from '@testing-library/react-native';
 
@@ -594,7 +594,7 @@ describe('search state across an identity change', () => {
         },
       ],
     ] as const)(
-      'useSignOut clears both even when supabase signOut %s and no auth event arrives',
+      'useSignOut clears both even when GoTrue signOut %s and no auth event arrives',
       async (_label, outcome) => {
         bootSignedIn(null, outcome);
         const { result } = renderHook(() => useSignOut(), {

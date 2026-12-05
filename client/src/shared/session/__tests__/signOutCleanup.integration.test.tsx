@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { rawSession } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@testing/typedDoubles';
 
 import { createAppAuth, useSession, type AppAuth } from '@shared/auth';
 import { warn } from '@shared/log';

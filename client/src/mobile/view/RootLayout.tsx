@@ -108,10 +108,7 @@ const appState = createAppStateHub(nativeAppStateSource);
 const detailHandoffs = createDetailHandoffs({ onSignOut });
 const trackCache = createTrackCache();
 const sessionExpiry = createSessionExpiry(sessionLifecycle);
-const appAuth = createRootAuth({
-  url: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL),
-  anonKey: publicEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
-});
+const appAuth = createRootAuth({ url: publicEnv(process.env.EXPO_PUBLIC_AUTH_URL) });
 const device = createEnvDevice(Platform.OS);
 const apiClient = createAppApiClient(
   {
@@ -300,7 +297,7 @@ function ThemedRoot() {
                   <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
                   <SystemNavigationBar scheme={scheme} />
                   <AuthDeepLinkBridge links={nativeLinkEvents} intents={authIntents} />
-                  <StagingBanner supabaseUrl={publicEnv(process.env.EXPO_PUBLIC_SUPABASE_URL)} />
+                  <StagingBanner authUrl={publicEnv(process.env.EXPO_PUBLIC_AUTH_URL)} />
                   <AuthGate>
                     <ServerEventsBridge api={apiClient} auth={appAuth.auth} />
                     <ScreenViewsBridge />

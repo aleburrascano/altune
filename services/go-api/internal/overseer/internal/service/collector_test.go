@@ -3,9 +3,9 @@ package service_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/env"
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
+	"altune/go-api/internal/overseer/internal/adapters/gotrue"
 	"altune/go-api/internal/overseer/internal/adapters/handler"
 	"altune/go-api/internal/overseer/internal/adapters/history"
-	"altune/go-api/internal/overseer/internal/adapters/supabase"
 	"altune/go-api/internal/overseer/internal/adapters/webui"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
@@ -18,7 +18,11 @@ import (
 	"altune/go-api/internal/shared/timingtest"
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -27,6 +31,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,17 +48,39 @@ const (
 	stopWait    = 10 * time.Second
 	settleWait  = 20 * time.Second
 	ownerUserID = "owner-sub"
-	jwtSecret   = "app-test-hs256-secret"
+	ownerKeyID  = "owner-kid"
 )
 
 var httpClient = &http.Client{Timeout: 2 * time.Second}
 
+var ownerSigner = sync.OnceValues(func() (*ecdsa.PrivateKey, string) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		panic(fmt.Sprintf("generate the owner signing key: %v", err))
+	}
+	pub, err := key.PublicKey.Bytes()
+	if err != nil {
+		panic(fmt.Sprintf("encode the owner public key: %v", err))
+	}
+	const coord = 32
+	doc := map[string]any{"keys": []map[string]any{{
+		"kty": "EC", "crv": "P-256", "alg": "ES256", "use": "sig", "kid": ownerKeyID,
+		"x": base64.RawURLEncoding.EncodeToString(pub[1 : 1+coord]),
+		"y": base64.RawURLEncoding.EncodeToString(pub[1+coord : 1+2*coord]),
+	}}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(doc)
+	}))
+	return key, srv.URL
+})
+
 func testConfig(historyPath string) *env.Config {
+	_, jwksURL := ownerSigner()
 	return &env.Config{
 		Host:                 "127.0.0.1",
 		OwnerUserID:          ownerUserID,
-		SupabaseURL:          "https://x.supabase.co",
-		SupabaseJWTSecret:    jwtSecret,
+		AuthURL:              "https://x.gotrue.test",
+		AuthJWKSURL:          jwksURL,
 		TickInterval:         time.Hour,
 		BucketTimeout:        time.Second,
 		HistoryPath:          historyPath,
@@ -186,7 +213,10 @@ func ownerToken(cfg *env.Config) (string, error) {
 		Audience:  jwt.ClaimStrings{"authenticated"},
 		ExpiresAt: jwt.NewNumericDate(clock.Now().Add(time.Hour)),
 	}
-	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(cfg.SupabaseJWTSecret))
+	key, _ := ownerSigner()
+	token := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
+	token.Header["kid"] = ownerKeyID
+	signed, err := token.SignedString(key)
 	return signed, errtest.Surface(err)
 }
 
@@ -620,8 +650,7 @@ func ownerHealthInAFreshProcess(t *testing.T, mode string, vars ...string) owner
 
 func TestOwnerHealthReportsARefreshingCredentialsOwnState(t *testing.T) {
 	h := ownerHealthInAFreshProcess(t, "refreshing",
-		"OVERSEER_SUPABASE_URL=https://x.supabase.co",
-		"OVERSEER_SUPABASE_ANON_KEY=anon-key",
+		"OVERSEER_AUTH_URL=https://x.gotrue.test",
 		"OVERSEER_GOAPI_READONLY_REFRESH_TOKEN=seed-refresh",
 		"OVERSEER_GOAPI_READONLY_EMAIL=readonly@altune.test",
 		"OVERSEER_GOAPI_READONLY_PASSWORD=password",
@@ -854,7 +883,7 @@ func newApp(ctx context.Context, cfg *env.Config, buckets []domain.Bucket) *serv
 	})
 	server.Handler = handler.New(handler.Deps{
 		Registry:         registry,
-		Verifier:         supabase.New(cfg.JWKSURL(), cfg.IssuerURL(), cfg.SupabaseJWTSecret, nil, clock.Now),
+		Verifier:         gotrue.New(cfg.JWKSURL(), cfg.IssuerURL(), nil, clock.Now),
 		OwnerUserID:      cfg.OwnerUserID,
 		Static:           static,
 		StreamInterval:   time.Second,

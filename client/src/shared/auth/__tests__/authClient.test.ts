@@ -13,7 +13,7 @@ const __secureStore = secureStoreDouble;
 const AUTH_FETCH_TIMEOUT_MS = 10_000;
 const MICROTASKS_BEFORE_THE_REQUEST = 10;
 
-const FIXTURE = { url: 'https://fixture.supabase.co', anonKey: 'fixture-anon-key' };
+const FIXTURE = { url: 'https://fixture.altune.test' };
 
 const TOKEN_SHAPED_SESSION = JSON.stringify({
   access_token: 'ey.jwt.access-token',
@@ -287,6 +287,21 @@ describe('clearPersistedSession() — the sign-out guarantee independent of the 
     expect(parts.removed).toEqual(['sb-fixture-auth-token']);
   });
 
+  it.each([
+    ['https://altune.app', 'sb-altune-auth-token'],
+    ['https://staging.altune.app', 'sb-staging-auth-token'],
+  ])(
+    'keeps the key that sessions already stored on %s sit under, so nobody is signed out',
+    async (url, persistedSessionKeyUsersAlreadyHold) => {
+      const parts = memoryParts();
+      const client = createAuthClient({ url }, parts);
+
+      await client.clearPersistedSession();
+
+      expect(parts.removed).toEqual([persistedSessionKeyUsersAlreadyHold]);
+    },
+  );
+
   it('removes the persisted auth session key from the keychain on native', async () => {
     const client = createAuthClient(FIXTURE, { ...memoryParts(), storage: createAuthStorage() });
     await client.auth.getSession();
@@ -299,26 +314,22 @@ describe('clearPersistedSession() — the sign-out guarantee independent of the 
 });
 
 describe('required configuration', () => {
-  const ORIGINAL_URL: unknown = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const ORIGINAL_URL: unknown = process.env.EXPO_PUBLIC_AUTH_URL;
 
   afterEach(() => {
-    if (typeof ORIGINAL_URL === 'string') process.env.EXPO_PUBLIC_SUPABASE_URL = ORIGINAL_URL;
-    else delete process.env.EXPO_PUBLIC_SUPABASE_URL;
+    if (typeof ORIGINAL_URL === 'string') process.env.EXPO_PUBLIC_AUTH_URL = ORIGINAL_URL;
+    else delete process.env.EXPO_PUBLIC_AUTH_URL;
   });
 
   describe('createAuthClient — required configuration fails fast at app startup', () => {
-    it.each([
-      ['EXPO_PUBLIC_SUPABASE_URL', { ...FIXTURE, url: undefined }],
-      ['EXPO_PUBLIC_SUPABASE_ANON_KEY', { ...FIXTURE, anonKey: undefined }],
-    ])('throws naming %s when it is unset', (name, config) => {
-      expect(() => createAuthClient(config, memoryParts())).toThrow(name);
+    it('throws naming EXPO_PUBLIC_AUTH_URL when it is unset', () => {
+      expect(() => createAuthClient({ url: undefined }, memoryParts())).toThrow(
+        'EXPO_PUBLIC_AUTH_URL',
+      );
     });
 
-    it.each([
-      ['EXPO_PUBLIC_SUPABASE_URL', { ...FIXTURE, url: '' }],
-      ['EXPO_PUBLIC_SUPABASE_ANON_KEY', { ...FIXTURE, anonKey: '' }],
-    ])('throws naming %s when it is the empty string', (name, config) => {
-      expect(() => createAuthClient(config, memoryParts())).toThrow(name);
+    it('throws naming EXPO_PUBLIC_AUTH_URL when it is the empty string', () => {
+      expect(() => createAuthClient({ url: '' }, memoryParts())).toThrow('EXPO_PUBLIC_AUTH_URL');
     });
   });
 
@@ -331,7 +342,7 @@ describe('required configuration', () => {
         .filter((line) => line.length > 0)
         .map((line) => line.split('=')[0]);
 
-      expect(keys).toEqual(['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_ANON_KEY']);
+      expect(keys).toEqual(['EXPO_PUBLIC_AUTH_URL']);
     });
   });
 });

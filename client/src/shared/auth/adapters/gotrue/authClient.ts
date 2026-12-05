@@ -1,14 +1,12 @@
-import { createClient } from '@supabase/supabase-js';
-
-import type { AuthClient } from '@shared/auth/adapters/supabase/authActions';
-import { fetchWithinAuthDeadline } from '@shared/auth/adapters/supabase/authFetch';
-import type { AuthFetch } from '@shared/auth/adapters/supabase/authFetch';
+import type { AuthClient } from '@shared/auth/adapters/gotrue/authActions';
+import { fetchWithinAuthDeadline } from '@shared/auth/adapters/gotrue/authFetch';
+import type { AuthFetch } from '@shared/auth/adapters/gotrue/authFetch';
+import { createClient, GOTRUE_PLACEHOLDER_APIKEY } from '@shared/auth/adapters/gotrue/sdk';
 import { createAuthStorage } from '@shared/auth/adapters/storage/authStorage';
 import type { AuthStorage } from '@shared/auth/adapters/storage/authStorage';
 
 interface AuthClientConfig {
   url: string | undefined;
-  anonKey: string | undefined;
 }
 
 interface AuthClientParts {
@@ -29,7 +27,7 @@ export function appAuthParts(): AuthClientParts {
 
 const FIRST_DOT_ONWARD = /\..*$/;
 
-function sessionStorageKey(url: string): string {
+function persistedSessionKeyUsersAlreadyHold(url: string): string {
   return `sb-${new URL(url).hostname.replace(FIRST_DOT_ONWARD, '')}-auth-token`;
 }
 
@@ -40,16 +38,15 @@ const SESSION_POLICY = {
   flowType: 'pkce',
 } as const;
 
-function supabaseAuth(url: string, anonKey: string, parts: AuthClientParts): AuthClient['auth'] {
+function goTrueAuth(url: string, parts: AuthClientParts): AuthClient['auth'] {
   const auth = { ...SESSION_POLICY, storage: parts.storage };
   const transport = { fetch: fetchWithinAuthDeadline(parts.fetch) };
-  return createClient(url, anonKey, { auth, global: transport }).auth;
+  return createClient(url, GOTRUE_PLACEHOLDER_APIKEY, { auth, global: transport }).auth;
 }
 
 export function createAuthClient(config: AuthClientConfig, parts: AuthClientParts): AuthClient {
-  const url = requiredEnv(config.url, 'EXPO_PUBLIC_SUPABASE_URL');
-  const anonKey = requiredEnv(config.anonKey, 'EXPO_PUBLIC_SUPABASE_ANON_KEY');
-  const storageKey = sessionStorageKey(url);
-  const auth = supabaseAuth(url, anonKey, parts);
+  const url = requiredEnv(config.url, 'EXPO_PUBLIC_AUTH_URL');
+  const storageKey = persistedSessionKeyUsersAlreadyHold(url);
+  const auth = goTrueAuth(url, parts);
   return { auth, clearPersistedSession: () => parts.storage.removeItem(storageKey) };
 }

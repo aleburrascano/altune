@@ -71,12 +71,12 @@ Done when: the query returns no rows and the release is re-run green.
 
 ## Database roles
 
-The database is hosted Supabase, so two logins reach it:
+The database is the in-house Postgres (`altune-pg`, below), so two logins reach each tier's database:
 
 | Login | Held in | Used by | Can |
 |---|---|---|---|
-| `postgres.<ref>` (the migrator, owns every table) | `MIGRATE_DATABASE_URL` in `.env.migrate.production` / `.env.migrate.staging` (mode 600, outside every compose `env_file`) | `prod-migrate.sh`, `staging.sh`, `restore-snapshot.sh`, `staging-sync.sh`, snapshots | DDL |
-| `altune_app.<ref>` (BYPASSRLS, owns nothing) | `DATABASE_URL` in `.env.production` / `.env.staging`; the same URL waits in `.env.migrate.<tier>` as `APP_DATABASE_URL` until switched | go-api and its cmd tools | SELECT, INSERT, UPDATE, DELETE; no DDL, no TRUNCATE, no `schema_migrations` |
+| `altune_<tier>_owner` (the migrator, owns every table) | `MIGRATE_DATABASE_URL` in `.env.migrate.production` / `.env.migrate.staging` (mode 600, outside every compose `env_file`) | `prod-migrate.sh`, `staging.sh`, `restore-snapshot.sh`, `staging-sync.sh`, snapshots | DDL |
+| `altune_<tier>_app` (owns nothing; `altune_app` on a cluster whose migrator file has no `APP_ROLE=`) | `DATABASE_URL` in `.env.production` / `.env.staging`; the same URL waits in `.env.migrate.<tier>` as `APP_DATABASE_URL` until switched | go-api and its cmd tools | SELECT, INSERT, UPDATE, DELETE; no DDL, no TRUNCATE, no `schema_migrations` |
 
 Migration `052_app_role_grants.sql` gives the app role its rights and default privileges for future tables, turns RLS on, and takes every right from `anon` and `authenticated`. A migration that creates a table needs nothing extra: default privileges cover the app role, and RLS has no policy for the web roles.
 
@@ -92,7 +92,7 @@ Order on a tier: `create` first (it also applies the grants file, which turns RL
 
 Rotate the app password with `ALTER ROLE` as the migrator, then update `APP_DATABASE_URL` and the app env together and release. Delete stale `.env.*.bak-*` copies once the new role has run a day.
 
-## In-house Postgres (staging only, #4088 phase 1)
+## In-house Postgres (staging and prod)
 
 One Postgres 17 container, `altune-pg`, in its own compose project (`deploy/compose.postgres.yml`, image built from `deploy/postgres/`: a pinned `postgres:17.6` plus a pinned WAL-G). A release never recreates it. It publishes no port: only containers on the docker network `altune-pg` and the VM itself (the bridge address 172.30.0.2) reach it, and `pg_hba.conf` lets only the tier roles in, each into its own database. The superuser has no TCP login; it works through `docker exec` only. Memory is capped at 512 MB, 0.5 CPU.
 
@@ -101,14 +101,12 @@ One database and owner/app role pair per tier: `altune_staging`, `altune_staging
 | Tool (`bash deploy/ops/<tool>` from `~/altune/services/go-api`) | Does |
 |---|---|
 | `pg-up.sh <staging\|prod>` | builds and starts the cluster, creates the tier's owner role and database (`altune_prod`, `altune_prod_owner` for prod), writes `.env.migrate.<staging\|production>.pg`; after a recreate of the container (new image or config) it takes a fresh base backup, because the restore drill fails until one exists (#4103); safe to rerun |
-| `pg-move.sh check prod` | read-only rehearsal of the prod move, before anything stops: runs go-api's own config validation (`api check-config`, in the image built from this checkout) on the would-be prod env (`.env.production` with the app role's URL and the auth URLs of `~/altune-gotrue/prod.env`), opens a TLS connection to `altune_prod` and checks a plaintext one is refused, opens and rolls back the real exported snapshot of the old database, says what the move would do and which go-api colours still run |
+| `docker run --rm --env-file <env file> <go-api image> check-config` | the check to run before any change to `.env.production` or `.env.staging`: go-api's own startup validation, including the retired `SUPABASE_*` keys. Prints `config ok: ENV=<tier>` or the first error. The file's `ENV` must name the tier being checked: `ENV=development` is refused, and the TLS rule on `DATABASE_URL` runs for production only. Build the image from the checkout with `docker build -f deploy/Dockerfile -t altune-go-api:preflight .` |
 | TLS on `altune-pg` | `pg-up.sh` creates a self-signed key and certificate (EC P-256, CN `altune-pg`, 10 years) once in the docker volume `altune-pg-tls` (key mode 600, owner postgres; outside the repo and the data directory) with an `ssl.conf` the image's `postgresql.conf` includes. The prod roles are `hostssl` in `pg_hba.conf`; staging roles take either. URLs written for the tiers say `sslmode=require` (encrypts; it does not authenticate the server, which is what go-api's rule asks for). Renewal: `pg-up.sh` regenerates the certificate when under 60 days remain and reloads the server; a lapse breaks no client, since `require` ignores expiry. Rerun `pg-up.sh prod` at least yearly |
-| `pg-move.sh move prod` | the prod move (#4206). Over a copy left by an earlier attempt it drops and recreates `altune_prod` (and drops the app role whose URL the rollback lost) after the new dump succeeds, only when neither env file points at the cluster, no go-api colour runs and GoTrue is stopped (`restarting` counts as running); otherwise it refuses. Refuses unless no prod go-api colour runs, holds `~/.altune-staging.lock` so no release starts, dumps `public` and `auth` from one read-only snapshot, restores into `altune_prod`, compares every table count and a digest of users, identities, sessions and refresh tokens, then runs `db-role.sh create/switch/check production`; prints the timing. It drops an empty `auth` schema a dark GoTrue run left, only with GoTrue stopped and no users, sessions or refresh tokens in it. Nothing is written to Supabase. `pg-move.sh rollback prod` restores the env files |
 | `gotrue-up.sh <staging\|prod>` | prod uses `deploy/gotrue/prod.env.example`, container `altune-prod-gotrue`, Compose project `auth-prod`, role `altune_prod_auth`, its own signing key, `https://altune.app/auth/v1`. Staging sign-in: creates `~/altune-gotrue/staging.env` from `deploy/gotrue/staging.env.example` with a new signing key (first run), applies `deploy/gotrue/auth-role.sql` (the `altune_staging_auth` role, `auth` ownership, SELECT for the owner role), recreates the `altune-staging-gotrue` container and waits for healthy; safe to rerun, and rerun it after any restore. Details in `staging.md`, "Sign-in: self-hosted GoTrue" |
 | `gotrue-check.sh <staging\|prod> [url]` | read-only, also asks that `/auth/v1/admin/users` answers 404: `/auth/v1/health`, `/settings` (sign-up off, Google on, autoconfirm off), the JWKS (ES256 keys only, no private part), a CORS preflight that must allow the `apikey` header, and, on the VM, the session limit read from the container; exit 1 names each wrong setting |
 | `auth-check.sh <staging\|prod> [url]` | read-only check of the sign-in routes go-api serves itself once `/auth/v1` is switched to it: JWKS (ES256 only, no private part), the client error shape, a bearer required on `/user`, a CORS preflight that allows `apikey`, `/auth/v1/admin/users` answering 404. Steps and rollback in `auth-cutover.md` |
 | `pg-probe.sh` | before the first `pg-up.sh`, or after any change of bucket, key or WAL-G version: puts, lists, gets and removes a 40 MiB object and round-trips one WAL segment under `probe/<stamp>/`, with `WALG_BIN=<wal-g binary>`. A failure means this tool does not work against the bucket; switch to pgBackRest (#4088) |
-| `pg-move.sh move staging` | one time: copies `public` and `auth` from the old Supabase staging database (read-only dump in a mode-600 temp file, deleted after), checks row counts, swaps the env files (old ones kept as `*.bak-pg-<stamp>`), then `db-role.sh create/switch/check`. `pg-move.sh rollback staging` puts the old env files back; release afterwards. A rerun after a late failure finds the tables already restored, checks them against the source and resumes from the env swap; if the counts differ it stops and names them. The source must not be a newer Postgres minor than the cluster image (a 17.12 source failed to restore into 17.6 with `unrecognized parameter "pg_attver"`); the move then stops loudly and leaves the env files alone |
 | `pg-backup.sh dump <staging\|prod>` / `pg-backup.sh base` (the nightly workflow runs both tiers; the base backup is cluster-wide) | nightly `pg_dump` with a row-count manifest (2 kept) / weekly WAL-G base backup (2 kept). WAL is archived continuously by the server itself |
 | `pg-restore-drill.sh <staging\|prod>` | restores the newest dump and the newest base backup plus WAL into throwaway containers (archiving off) and compares row counts; fails by name on a missing dump, base backup or WAL segment |
 | `pg-monitor.sh check staging` | disk free, `pg_wal` size, WAL archive backlog and failure, base backup age, dump age; exit 1 names each |
@@ -125,19 +123,17 @@ When `pg-monitor` goes red:
 - `disk`: free space is under 3 GB; find out why before the cluster stops.
 - `base backup` or `dump` too old: run the tool by hand and read its error.
 
-Things the move and the image handle that are easy to forget: `pg_dump` of two schemas carries no extensions, so `pg-move.sh` installs `pg_trgm`, `uuid-ossp` and `pgcrypto` in the schema each has on the old database before restoring; the dump's `CREATE SCHEMA public` fails once on a new database, which is expected and filtered out; the roles are cluster-wide, so each tier names its own app role with `APP_ROLE=` in its migrator env file (`pg-up.sh` writes it), and `db-role.sh` falls back to `altune_app` without that line; the stock postgres image has no CA bundle, so the Dockerfile copies one in (without it WAL-G retries every S3 call silently and hangs); the WAL-G build needs `WALG_S3_ENABLE_VERSIONING=disabled` because OCI answers its bucket-versioning probe with an error it retries on.
+Things the image and the roles handle that are easy to forget: the roles are cluster-wide, so each tier names its own app role with `APP_ROLE=` in its migrator env file (`pg-up.sh` writes it), and `db-role.sh` falls back to `altune_app` without that line; the stock postgres image has no CA bundle, so the Dockerfile copies one in (without it WAL-G retries every S3 call silently and hangs); the WAL-G build needs `WALG_S3_ENABLE_VERSIONING=disabled` because OCI answers its bucket-versioning probe with an error it retries on.
 
-Known limits of phase 1:
-- `auth` is a frozen copy of Supabase staging's `auth` schema, taken at the move. Staging still signs in through the Supabase staging project, so an account created there after the move is missing from `public.auth_user_ids`; the hourly deleted-identity erasure job then removes that account's playback queue, search history, favourites and client events, and `staging-sync.sh` cannot map it. Create no new staging accounts until phase 2 moves sign-in too, or reload by hand (re-run the move on a fresh database), which replaces everything staging wrote to the in-house database since the move with a copy of the Supabase staging project.
-- Stop staging writes while moving: the count check compares the copy with the live old database, so any write on Supabase staging during a move makes it stop with "row counts differ". If a move stops after a failed restore, it refuses to resume and prints the `ALTER DATABASE ... RENAME TO` step that keeps the half-restored copy aside; run `pg-up.sh staging` to get an empty database and move again. Dropping an aside copy needs a person's yes.
+Known limits:
 - `db-role.sh` rewrites the role name only in migration 052's grants. Migrations that grant to `altune_app` by name (054, 064) do nothing on a cluster where the app role has another name; default privileges cover new tables the owner creates.
 - `pg-up.sh staging` must have run before a staging release of this change, or `staging.sh` stops on the missing `altune-pg` network.
 
-Backup layout in the bucket `altune-pg-backups` (OCI Object Storage, ca-montreal-1, S3 compatibility API, path style): `wal-g/cluster/{wal_005,basebackups_005}` and `wal-g/cluster/dumps/<tier>/<stamp>.{dump,counts}`. The key never needs a prod path: prod's dumps sit under `dumps/prod/` and its WAL and base backups are the cluster's, once the prod move (#4206) has run.
+Backup layout in the bucket `altune-pg-backups` (OCI Object Storage, ca-montreal-1, S3 compatibility API, path style): `wal-g/cluster/{wal_005,basebackups_005}` and `wal-g/cluster/dumps/<tier>/<stamp>.{dump,counts}`. The key never needs a prod path: prod's dumps sit under `dumps/prod/` and its WAL and base backups are the cluster's.
 
 Restoring by hand: `pg-restore-drill.sh` shows the steps, and the one-liner for a dump is `docker exec -u postgres altune-pg bash -c 'wal-g st cat dumps/staging/<stamp>.dump | pg_restore --no-owner -d <db>'`.
 
-Roll staging back to Supabase: `bash deploy/ops/pg-move.sh rollback staging`, then `bash deploy/release.sh staging <sha>`. Leave `altune-pg` running: `compose.staging.yml` still joins its network, and `staging.sh` fails with "docker network altune-pg is missing" when it is gone.
+There is no hosted database to roll back to. Leave `altune-pg` running: `compose.staging.yml` joins its network, and `staging.sh` fails with "docker network altune-pg is missing" when it is gone. Recover data from the backups above.
 
 ## Switches
 
@@ -158,6 +154,5 @@ It moves an old `~/altune/cookies.txt` into the folder. The VM user (uid 1001) i
 
 ## VM tools
 
-- `supabase`: logged in, for staging Supabase project ops.
 - `scripts/ops/duckdns` (from the repo root, `~/altune`): A and TXT records for `*.duckdns.org`, which serve the whole VM, not go-api; `scripts/ops/duckdns help` lists commands. New subdomains are made on the duckdns.org site.
 - Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `services/go-api`, or `bash client/deploy/__tests__/<script>.test.sh` for the web and OTA releases.

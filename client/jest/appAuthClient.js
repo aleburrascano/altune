@@ -8,10 +8,10 @@ function keychainStorage() {
 }
 
 function appLikeAuthClient() {
-  const { createClient } = require('@supabase/supabase-js');
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const { createClient, GOTRUE_PLACEHOLDER_APIKEY } = require('@shared/auth/adapters/gotrue/sdk');
+  const url = process.env.EXPO_PUBLIC_AUTH_URL;
   const storage = keychainStorage();
-  const client = createClient(url, process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY, {
+  const client = createClient(url, GOTRUE_PLACEHOLDER_APIKEY, {
     auth: {
       storage,
       persistSession: true,

@@ -66,8 +66,7 @@ STUB_SEARCH_CODE=503 run_check
 expect_rc 0
 
 cat >>"$WORK/uptime.env" <<'ENV'
-UPTIME_SUPABASE_URL=https://proj.supabase.example
-UPTIME_SUPABASE_ANON_KEY=anon
+UPTIME_AUTH_URL=https://auth.example
 UPTIME_PROBE_EMAIL=uptime-probe@altune.invalid
 UPTIME_PROBE_PASSWORD=pw
 ENV

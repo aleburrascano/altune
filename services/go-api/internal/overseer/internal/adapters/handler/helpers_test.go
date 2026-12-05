@@ -1,8 +1,8 @@
 package handler_test
 
 import (
+	"altune/go-api/internal/overseer/internal/adapters/gotrue"
 	"altune/go-api/internal/overseer/internal/adapters/handler"
-	"altune/go-api/internal/overseer/internal/adapters/supabase"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
@@ -38,11 +38,11 @@ func newFakeVerifier() fakeVerifier {
 	}}
 }
 
-func (v fakeVerifier) Verify(_ context.Context, token string) (supabase.Claims, error) {
+func (v fakeVerifier) Verify(_ context.Context, token string) (gotrue.Claims, error) {
 	if sub, ok := v.subjects[token]; ok {
-		return supabase.Claims{Subject: sub}, nil
+		return gotrue.Claims{Subject: sub}, nil
 	}
-	return supabase.Claims{}, errors.New("invalid token")
+	return gotrue.Claims{}, errors.New("invalid token")
 }
 
 type stubBucket struct {
@@ -84,7 +84,7 @@ func newServer(reg handler.Registry, opts ...option) http.Handler {
 		Verifier:         newFakeVerifier(),
 		OwnerUserID:      ownerID,
 		Static:           testStaticFS(),
-		ClientConfig:     handler.ClientConfig{SupabaseURL: "https://x.supabase.co", SupabaseAnonKey: "anon-key"},
+		ClientConfig:     handler.ClientConfig{AuthURL: "https://x.gotrue.test"},
 		StreamInterval:   10 * time.Millisecond,
 		CollectStatus:    func() domain.CollectStatus { return domain.CollectStatus{Healthy: true} },
 		CredentialHealth: func() (domain.CredentialHealth, bool) { return domain.CredentialHealth{}, false },

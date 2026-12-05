@@ -1,12 +1,12 @@
 import { TEST_API_BASE, httpAuthPort } from '@testing/testApi';
 import { testDevice, testTelemetry } from '@testing/testServices';
-import { createSupabaseAuthMock } from '@features/account/__tests__/authTestUtils';
+import { createGoTrueAuthMock } from '@features/account/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 import { installFetch, parseJson, partialOf, presentOrFail } from '@testing/typedDoubles';
 
 const { reportSignInFailure } = httpAuthPort;
-const { getSession } = createSupabaseAuthMock('getSession');
+const { getSession } = createGoTrueAuthMock('getSession');
 
 const realFetch = global.fetch;
 const fetchMock = jest.fn<Promise<unknown>, [string, RequestInit | undefined]>();

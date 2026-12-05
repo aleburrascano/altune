@@ -1,7 +1,7 @@
-package supabase_test
+package gotrue_test
 
 import (
-	"altune/go-api/internal/overseer/internal/adapters/supabase"
+	"altune/go-api/internal/overseer/internal/adapters/gotrue"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/timingtest"
 	"crypto/ecdsa"
@@ -131,12 +131,12 @@ func genKey(t *testing.T) *ecdsa.PrivateKey {
 }
 
 const (
-	testIssuer   = "https://proj.supabase.co/auth/v1"
+	testIssuer   = "https://proj.gotrue.test/auth/v1"
 	testAudience = "authenticated"
 )
 
-func jwksVerifier(srv *httptest.Server) *supabase.Verifier {
-	return supabase.New(srv.URL, testIssuer, "", srv.Client(), clock.Now)
+func jwksVerifier(srv *httptest.Server) *gotrue.Verifier {
+	return gotrue.New(srv.URL, testIssuer, srv.Client(), clock.Now)
 }
 
 func validClaims(sub string) jwt.RegisteredClaims {
@@ -232,7 +232,7 @@ func TestRejectsAlgNone(t *testing.T) {
 	}
 }
 
-func TestRejectsHS256WhenNoSecret(t *testing.T) {
+func TestRejectsHS256(t *testing.T) {
 	key := genKey(t)
 	srv := jwksServer(t, "kid-1", key)
 	defer srv.Close()
@@ -244,25 +244,7 @@ func TestRejectsHS256WhenNoSecret(t *testing.T) {
 		t.Fatalf("sign hs256: %v", err)
 	}
 	if _, err := v.Verify(t.Context(), signed); err == nil {
-		t.Fatal("HS256 token verified with no secret configured, want error")
-	}
-}
-
-func TestVerifiesHS256WhenSecretConfigured(t *testing.T) {
-	secret := "legacy-hs256-secret"
-	v := supabase.New("http://unused.invalid/jwks", testIssuer, secret, (&http.Client{}), clock.Now)
-
-	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, validClaims("owner-sub"))
-	signed, err := tok.SignedString([]byte(secret))
-	if err != nil {
-		t.Fatalf("sign hs256: %v", err)
-	}
-	claims, err := v.Verify(t.Context(), signed)
-	if err != nil {
-		t.Fatalf("Verify: %v", err)
-	}
-	if claims.Subject != "owner-sub" {
-		t.Errorf("subject = %q, want owner-sub", claims.Subject)
+		t.Fatal("HS256 token verified, want error")
 	}
 }
 
@@ -273,7 +255,7 @@ func TestRejectsUnknownKid(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	token := es256Token(t, key, "kid-unknown", validClaims("owner-sub"))
-	if _, err := v.Verify(t.Context(), token); !errors.Is(err, supabase.ErrNoKey) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, gotrue.ErrNoKey) {
 		t.Fatalf("unknown-kid token: err = %v, want ErrNoKey", err)
 	}
 }
@@ -286,7 +268,7 @@ func TestRejectsMissingSubject(t *testing.T) {
 
 	claims := validClaims("")
 	token := es256Token(t, key, "kid-1", claims)
-	if _, err := v.Verify(t.Context(), token); !errors.Is(err, supabase.ErrNoSubject) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, gotrue.ErrNoSubject) {
 		t.Fatalf("no-subject token: err = %v, want ErrNoSubject", err)
 	}
 }
@@ -325,7 +307,7 @@ func TestRejectsForeignIssuer(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	claims := validClaims("owner-sub")
-	claims.Issuer = "https://other-project.supabase.co/auth/v1"
+	claims.Issuer = "https://other-project.gotrue.test/auth/v1"
 	token := es256Token(t, key, "kid-1", claims)
 	if _, err := v.Verify(t.Context(), token); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
 		t.Fatalf("Verify error = %v, want ErrTokenInvalidIssuer", err)
@@ -378,16 +360,16 @@ func TestRejectsEverythingWithNoExpectedIssuer(t *testing.T) {
 	key := genKey(t)
 	srv := jwksServer(t, "kid-1", key)
 	defer srv.Close()
-	v := supabase.New(srv.URL, "", "", srv.Client(), clock.Now)
+	v := gotrue.New(srv.URL, "", srv.Client(), clock.Now)
 
 	token := es256Token(t, key, "kid-1", validClaims("owner-sub"))
-	if _, err := v.Verify(t.Context(), token); !errors.Is(err, supabase.ErrNoIssuer) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, gotrue.ErrNoIssuer) {
 		t.Fatalf("Verify error = %v, want ErrNoIssuer", err)
 	}
 }
 
 func TestRejectsGarbage(t *testing.T) {
-	v := supabase.New("http://unused.invalid/jwks", testIssuer, "", (&http.Client{}), clock.Now)
+	v := gotrue.New("http://unused.invalid/jwks", testIssuer, (&http.Client{}), clock.Now)
 	for _, bad := range []string{"", "not-a-jwt", "a.b", "a.b.c.d"} {
 		if _, err := v.Verify(t.Context(), bad); err == nil {
 			t.Errorf("garbage %q verified, want error", bad)

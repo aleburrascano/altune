@@ -2,4 +2,4 @@
 
 ## Must not
 
-- Own a table: the identity store is Supabase's, and `auth` only verifies its tokens.
+- Own a table: the identity store is GoTrue's, and `auth` only verifies its tokens.

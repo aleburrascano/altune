@@ -2,8 +2,8 @@ import { type AppAuth, withAuthDeadline } from '@shared/auth';
 import { warn } from '@shared/log';
 import { unhandled } from '@shared/failure';
 import {
-  type SupabaseAuthErrorLike,
-  supabaseErrorDetail,
+  type GoTrueAuthErrorLike,
+  goTrueErrorDetail,
   thrownErrorDetail,
 } from '@features/account/core/errors';
 import {
@@ -39,8 +39,8 @@ function refused(cause: Exclude<AuthFailureCause, 'gotrue_rejected'>): AuthInten
   return { kind: 'failure', cause };
 }
 
-function rejectedByGoTrue(error: SupabaseAuthErrorLike): AuthIntentFailure {
-  return { kind: 'failure', cause: 'gotrue_rejected', error: supabaseErrorDetail(error) };
+function rejectedByGoTrue(error: GoTrueAuthErrorLike): AuthIntentFailure {
+  return { kind: 'failure', cause: 'gotrue_rejected', error: goTrueErrorDetail(error) };
 }
 
 function credentialKey(params: AuthLinkParams): string | null {

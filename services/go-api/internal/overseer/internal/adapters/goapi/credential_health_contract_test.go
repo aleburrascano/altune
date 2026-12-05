@@ -75,7 +75,7 @@ func TestCredentialHealthIsNotOKBeforeAnyRefresh(t *testing.T) {
 
 func TestCredentialHealthReportsPasswordGrantAndPersistFailure(t *testing.T) {
 	store := &unreadableStore{}
-	src, err := rtsSource(t, "https://x.supabase.co", "anon-key-SECRET", rtsSeedRefresh, sharedclock.Now, store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
+	src, err := rtsSource(t, "https://x.gotrue.test", rtsSeedRefresh, sharedclock.Now, store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestCredentialHealthCarriesNoSecret(t *testing.T) {
 
 	rendered := fmt.Sprintf("%+v", src.Health())
 
-	for _, secret := range []string{access, rtsSeedRefresh, rtsAccessMark, "anon-key-SECRET", pgPassword, pgEmail} {
+	for _, secret := range []string{access, rtsSeedRefresh, rtsAccessMark, pgPassword, pgEmail} {
 		if strings.Contains(rendered, secret) {
 			t.Errorf("credential health %s leaks %q", rendered, secret)
 		}
@@ -133,7 +133,7 @@ func failedSource(t *testing.T, stage string) *goapi.RefreshingTokenSource {
 
 func rtsSourceOn(t *testing.T, endpoint string, clock *rtsFakeClock, store goapi.RefreshTokenStore) *goapi.RefreshingTokenSource {
 	t.Helper()
-	src, err := rtsSource(t, endpoint, "anon-key-SECRET", rtsSeedRefresh, clock.now, store, goapi.RefreshSettings{})
+	src, err := rtsSource(t, endpoint, rtsSeedRefresh, clock.now, store, goapi.RefreshSettings{})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}

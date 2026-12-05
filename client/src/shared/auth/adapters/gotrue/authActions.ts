@@ -1,34 +1,31 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-
+import type { GoTrueAuth } from '@shared/auth/adapters/gotrue/sdk';
 import type { AuthSource } from '@shared/auth/ports/authSource';
-
-type SupabaseAuth = SupabaseClient['auth'];
 
 interface PasswordChange {
   password: string;
 }
 
 export interface AuthClient {
-  readonly auth: SupabaseAuth;
+  readonly auth: GoTrueAuth;
   clearPersistedSession(): Promise<void>;
 }
 
 export interface AppAuth {
-  readonly auth: SupabaseAuth;
+  readonly auth: GoTrueAuth;
   readonly source: AuthSource;
   signInWithPassword(
-    ...args: Parameters<SupabaseAuth['signInWithPassword']>
-  ): ReturnType<SupabaseAuth['signInWithPassword']>;
-  signUp(...args: Parameters<SupabaseAuth['signUp']>): ReturnType<SupabaseAuth['signUp']>;
+    ...args: Parameters<GoTrueAuth['signInWithPassword']>
+  ): ReturnType<GoTrueAuth['signInWithPassword']>;
+  signUp(...args: Parameters<GoTrueAuth['signUp']>): ReturnType<GoTrueAuth['signUp']>;
   requestPasswordReset(
-    ...args: Parameters<SupabaseAuth['resetPasswordForEmail']>
-  ): ReturnType<SupabaseAuth['resetPasswordForEmail']>;
-  updatePassword(attributes: PasswordChange): ReturnType<SupabaseAuth['updateUser']>;
-  signOutOtherSessions(): ReturnType<SupabaseAuth['signOut']>;
+    ...args: Parameters<GoTrueAuth['resetPasswordForEmail']>
+  ): ReturnType<GoTrueAuth['resetPasswordForEmail']>;
+  updatePassword(attributes: PasswordChange): ReturnType<GoTrueAuth['updateUser']>;
+  signOutOtherSessions(): ReturnType<GoTrueAuth['signOut']>;
   startOAuth(
-    ...args: Parameters<SupabaseAuth['signInWithOAuth']>
-  ): ReturnType<SupabaseAuth['signInWithOAuth']>;
-  authIntentClient(): Pick<SupabaseAuth, 'exchangeCodeForSession' | 'verifyOtp' | 'getSession'>;
+    ...args: Parameters<GoTrueAuth['signInWithOAuth']>
+  ): ReturnType<GoTrueAuth['signInWithOAuth']>;
+  authIntentClient(): Pick<GoTrueAuth, 'exchangeCodeForSession' | 'verifyOtp' | 'getSession'>;
 }
 
 export function createAppAuth(client: AuthClient): AppAuth {

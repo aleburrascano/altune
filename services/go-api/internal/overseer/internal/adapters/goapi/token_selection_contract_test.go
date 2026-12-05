@@ -10,8 +10,7 @@ import (
 )
 
 const (
-	envSupabaseURL                = "OVERSEER_SUPABASE_URL"
-	envSupabaseAnon               = "OVERSEER_SUPABASE_ANON_KEY"
+	envAuthURL                    = "OVERSEER_AUTH_URL"
 	envReadOnlyRefreshToken       = "OVERSEER_GOAPI_READONLY_REFRESH_TOKEN"
 	envReadOnlyRefreshFile        = "OVERSEER_GOAPI_READONLY_REFRESH_TOKEN_FILE"
 	envReadOnlyToken              = "OVERSEER_GOAPI_READONLY_TOKEN"
@@ -35,10 +34,8 @@ func TestSelectTokenSource(t *testing.T) {
 	persistPath := filepath.Join(t.TempDir(), "refresh_token")
 	refreshEnv := func(k string) string {
 		switch k {
-		case envSupabaseURL:
-			return "https://ref.supabase.co"
-		case envSupabaseAnon:
-			return "anon"
+		case envAuthURL:
+			return "https://ref.gotrue.test"
 		case envReadOnlyRefreshToken:
 			return "refresh"
 		case envReadOnlyRefreshFile:
@@ -67,10 +64,8 @@ func TestSelectTokenSource(t *testing.T) {
 
 	badURLEnv := func(k string) string {
 		switch k {
-		case envSupabaseURL:
+		case envAuthURL:
 			return "://bad url"
-		case envSupabaseAnon:
-			return "anon"
 		case envReadOnlyRefreshToken:
 			return "refresh"
 		default:
@@ -85,10 +80,8 @@ func TestSelectTokenSource(t *testing.T) {
 func TestSelectTokenSource_NoOperatorFallback(t *testing.T) {
 	operatorEnv := func(k string) string {
 		switch k {
-		case envSupabaseURL:
-			return "https://ref.supabase.co"
-		case envSupabaseAnon:
-			return "anon"
+		case envAuthURL:
+			return "https://ref.gotrue.test"
 		case envLegacyOperatorRefreshToken:
 			return "operator-refresh"
 		case envLegacyOperatorToken:
@@ -130,10 +123,8 @@ func TestSelectTokenSourceRefreshesWithCredentialsAndNoSeed(t *testing.T) {
 	persistPath := rtsTokenFile(t).Path
 	credentialsEnv := func(k string) string {
 		switch k {
-		case envSupabaseURL:
-			return "https://ref.supabase.co"
-		case envSupabaseAnon:
-			return "anon"
+		case envAuthURL:
+			return "https://ref.gotrue.test"
 		case envReadOnlyEmail:
 			return pgEmail
 		case envReadOnlyPassword:

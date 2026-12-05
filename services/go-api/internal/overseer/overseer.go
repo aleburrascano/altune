@@ -3,9 +3,9 @@ package overseer
 import (
 	"altune/go-api/internal/overseer/internal/adapters/env"
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
+	"altune/go-api/internal/overseer/internal/adapters/gotrue"
 	"altune/go-api/internal/overseer/internal/adapters/handler"
 	"altune/go-api/internal/overseer/internal/adapters/history"
-	"altune/go-api/internal/overseer/internal/adapters/supabase"
 	"altune/go-api/internal/overseer/internal/adapters/webui"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
@@ -78,10 +78,10 @@ func New(ctx context.Context, deps Deps) *Overseer {
 		Addr: fmt.Sprintf("%s:%d", cfg.Host, cfg.Port),
 		Handler: handler.New(handler.Deps{
 			Registry:         registry,
-			Verifier:         supabase.New(cfg.JWKSURL(), cfg.IssuerURL(), cfg.SupabaseJWTSecret, nil, deps.Now),
+			Verifier:         gotrue.New(cfg.JWKSURL(), cfg.IssuerURL(), nil, deps.Now),
 			OwnerUserID:      cfg.OwnerUserID,
 			Static:           static,
-			ClientConfig:     handler.ClientConfig{SupabaseURL: cfg.SupabaseURL, SupabaseAnonKey: cfg.SupabaseAnonKey},
+			ClientConfig:     handler.ClientConfig{AuthURL: cfg.AuthURL},
 			StreamInterval:   streamInterval,
 			CollectStatus:    collector.Status,
 			CredentialHealth: credentials.Health,

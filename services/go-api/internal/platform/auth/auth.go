@@ -1,8 +1,8 @@
 package auth
 
 import (
+	"altune/go-api/internal/platform/auth/internal/adapters/gotrue"
 	"altune/go-api/internal/platform/auth/internal/adapters/handler"
-	"altune/go-api/internal/platform/auth/internal/adapters/supabase"
 	authtelemetry "altune/go-api/internal/platform/auth/internal/adapters/telemetry"
 	"altune/go-api/internal/platform/auth/internal/ports"
 	"altune/go-api/internal/shared/clock"
@@ -12,17 +12,17 @@ import (
 )
 
 type (
-	SupabaseJWTVerifier = supabase.SupabaseJWTVerifier
-	TokenVerifier       = ports.TokenVerifier
+	JWTVerifier   = gotrue.JWTVerifier
+	TokenVerifier = ports.TokenVerifier
 
 	authMetrics  = ports.AuthMetrics
-	jwksSchedule = supabase.JWKSSchedule
+	jwksSchedule = gotrue.JWKSSchedule
 	tokenRevoker = ports.TokenRevoker
 )
 
 var (
 	DefaultFailureLimits = handler.DefaultFailureLimits
-	DefaultJWKSSchedule  = supabase.DefaultJWKSSchedule
+	DefaultJWKSSchedule  = gotrue.DefaultJWKSSchedule
 	MustMiddleware       = handler.MustMiddleware
 	NewAuthMetrics       = authtelemetry.NewAuthMetrics
 	NoopTokenRevoker     = ports.NoopTokenRevoker
@@ -30,18 +30,18 @@ var (
 )
 
 type Deps struct {
-	JWKSURL    string
-	ProjectURL string
-	Audience   string
-	Now        clock.Func
-	Jitter     random.Unit
-	Metrics    authMetrics
-	Revoker    tokenRevoker
-	Schedule   jwksSchedule
+	JWKSURL  string
+	AuthURL  string
+	Audience string
+	Now      clock.Func
+	Jitter   random.Unit
+	Metrics  authMetrics
+	Revoker  tokenRevoker
+	Schedule jwksSchedule
 }
 
-func New(ctx context.Context, d Deps) (*SupabaseJWTVerifier, error) {
-	verifier, err := supabase.NewSupabaseJWTVerifier(ctx, d.JWKSURL, d.ProjectURL, d.Audience, d.Now, d.Jitter, d.Metrics, d.Revoker, d.Schedule)
+func New(ctx context.Context, d Deps) (*JWTVerifier, error) {
+	verifier, err := gotrue.NewJWTVerifier(ctx, d.JWKSURL, d.AuthURL, d.Audience, d.Now, d.Jitter, d.Metrics, d.Revoker, d.Schedule)
 	if err != nil {
 		return nil, fmt.Errorf("auth: %w", err)
 	}

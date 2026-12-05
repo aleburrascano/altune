@@ -1,4 +1,4 @@
-package supabase
+package gotrue
 
 import (
 	"altune/go-api/internal/shared/clock"
@@ -17,7 +17,7 @@ var (
 	ErrNoIssuer       = errors.New("authn: verifier has no expected issuer")
 )
 
-const supabaseAudience = "authenticated"
+const audience = "authenticated"
 
 type Claims struct {
 	Subject string
@@ -25,31 +25,20 @@ type Claims struct {
 
 type Verifier struct {
 	jwks       *jwksCache
-	hsSecret   []byte
 	issuer     string
-	validAlgs  []string
 	parserOpts []jwt.ParserOption
 }
 
-func New(jwksURL, issuer, hsSecret string, httpClient *http.Client, now clock.Func) *Verifier {
-	algs := []string{
-		jwt.SigningMethodES256.Alg(),
-		jwt.SigningMethodRS256.Alg(),
-	}
-	if hsSecret != "" {
-		algs = append(algs, jwt.SigningMethodHS256.Alg())
-	}
+func New(jwksURL, issuer string, httpClient *http.Client, now clock.Func) *Verifier {
 	v := &Verifier{
-		jwks:      newJWKSCache(jwksURL, httpClient, now),
-		hsSecret:  []byte(hsSecret),
-		issuer:    issuer,
-		validAlgs: algs,
+		jwks:   newJWKSCache(jwksURL, httpClient, now),
+		issuer: issuer,
 	}
 	v.parserOpts = []jwt.ParserOption{
-		jwt.WithValidMethods(algs),
+		jwt.WithValidMethods([]string{jwt.SigningMethodES256.Alg(), jwt.SigningMethodRS256.Alg()}),
 		jwt.WithExpirationRequired(),
 		jwt.WithIssuer(issuer),
-		jwt.WithAudience(supabaseAudience),
+		jwt.WithAudience(audience),
 	}
 	return v
 }
@@ -72,11 +61,6 @@ func (v *Verifier) Verify(ctx context.Context, tokenString string) (Claims, erro
 func (v *Verifier) keyfunc(ctx context.Context) jwt.Keyfunc {
 	return func(t *jwt.Token) (any, error) {
 		switch t.Method.(type) {
-		case *jwt.SigningMethodHMAC:
-			if len(v.hsSecret) == 0 {
-				return nil, ErrNoKey
-			}
-			return v.hsSecret, nil
 		case *jwt.SigningMethodRSA, *jwt.SigningMethodECDSA:
 			kid, _ := t.Header["kid"].(string)
 			return v.jwks.key(ctx, kid)

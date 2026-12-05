@@ -96,7 +96,7 @@ ensure_owner_role() {
     set_owner_password "$password"
     (umask 077 && printf 'MIGRATE_DATABASE_URL=postgresql://%s:%s@%s:5432/%s?sslmode=require\nAPP_ROLE=%s\n' \
         "$OWNER_ROLE" "$password" "$PG_HOST" "$DATABASE" "$APP_ROLE_NAME" >"$STAGED_ENV")
-    log "wrote $STAGED_ENV (mode 600); pg-move.sh puts it in place"
+    log "wrote $STAGED_ENV (mode 600)"
 }
 
 require_tls_on() {

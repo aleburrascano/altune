@@ -17,7 +17,7 @@ import (
 )
 
 var startupChecks = []func(*Config) error{
-	validateSupabase,
+	validateAuth,
 	validateTuning,
 	validateSilentDefaults,
 	validateCORSOrigins,
@@ -447,21 +447,21 @@ func parseAbsoluteURL(field, value string) (*url.URL, error) {
 	return u, nil
 }
 
-func validateSupabase(c *Config) error {
-	if c.SupabaseJWTJWKSURL == "" {
-		return fmt.Errorf("SUPABASE_JWT_JWKS_URL must be set (HS256 mode is not supported)")
+func validateAuth(c *Config) error {
+	if c.AuthJWKSURL == "" {
+		return fmt.Errorf("AUTH_JWKS_URL must be set (HS256 mode is not supported)")
 	}
-	if err := validateSecureURL("SUPABASE_JWT_JWKS_URL", c.SupabaseJWTJWKSURL); err != nil {
+	if err := validateSecureURL("AUTH_JWKS_URL", c.AuthJWKSURL); err != nil {
 		return err
 	}
-	if c.SupabaseProjectURL == "" {
-		return fmt.Errorf("SUPABASE_PROJECT_URL must be set (the JWT issuer is derived from it)")
+	if c.AuthURL == "" {
+		return fmt.Errorf("AUTH_URL must be set (the JWT issuer is derived from it)")
 	}
-	if err := validateSecureURL("SUPABASE_PROJECT_URL", c.SupabaseProjectURL); err != nil {
+	if err := validateSecureURL("AUTH_URL", c.AuthURL); err != nil {
 		return err
 	}
-	if c.SupabaseJWTAud == "" {
-		return fmt.Errorf("SUPABASE_JWT_AUD must not be blank (every token would be rejected as claim_invalid_aud)")
+	if c.AuthJWTAud == "" {
+		return fmt.Errorf("AUTH_JWT_AUD must not be blank (every token would be rejected as claim_invalid_aud)")
 	}
 	return nil
 }
