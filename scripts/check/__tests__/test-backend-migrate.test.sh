@@ -22,7 +22,7 @@ done
 out=$(cd "$work" && CDPATH="$work" PATH="$work/bin:$PATH" STUB_LOG="$work/psql.log" DATABASE_URL=postgres://x bash scripts/check/test-backend-migrate.sh 2>&1) || { echo "FAIL with CDPATH set: $out"; fail=1; }
 [ "$(wc -l <"$work/psql.log")" = 2 ] || { echo "FAIL with CDPATH set the migrations were not applied: $(cat "$work/psql.log")"; fail=1; }
 
-rm -rf "$work/services"
+rm -rf "$work/apps"
 out=$(cd "$work/elsewhere" && PATH="$work/bin:$PATH" STUB_LOG="$work/psql.log" DATABASE_URL=postgres://x bash "$work/scripts/check/test-backend-migrate.sh" 2>&1) && rc=0 || rc=$?
 { [ "$rc" = 2 ] && grep -qF "apps/api was not found" <<<"$out"; } || { echo "FAIL a missing module folder: exit $rc, output: $out"; fail=1; }
 

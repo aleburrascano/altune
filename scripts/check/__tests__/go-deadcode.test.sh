@@ -49,7 +49,7 @@ t 2 "a deadcode run that fails is not a clean tree" "nothing was checked" "$work
 rm "$work/apps/api/go.mod"
 t 2 "a missing module is an error, not a pass" "go.mod is missing, so nothing was checked" "$work/elsewhere"
 
-rm -rf "$work/services"
+rm -rf "$work/apps"
 t 2 "a missing module folder is exit 2, not the exit 1 of a finding" "apps/api was not found" "$work/elsewhere"
 
 [ "$fail" = 0 ] && echo "go-deadcode.test.sh: all cases pass"

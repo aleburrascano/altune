@@ -27,7 +27,7 @@ chmod +x "$work/bin/go"
 
 run() {
   rm -rf "$work/tools"
-  (cd "$work/services" && PATH="$work/bin:$PATH" VULN_SCAN_TOOLS="$work/tools" WORK="$(cd "$work" && pwd -P)" STUB_LOG="$work/go.log" "$@" bash "$work/scripts/check/vuln-scan.sh" "${ARGS[@]}" 2>&1)
+  (cd "$work/apps" && PATH="$work/bin:$PATH" VULN_SCAN_TOOLS="$work/tools" WORK="$(cd "$work" && pwd -P)" STUB_LOG="$work/go.log" "$@" bash "$work/scripts/check/vuln-scan.sh" "${ARGS[@]}" 2>&1)
 }
 t() {
   local want=$1 name=$2 contains=$3; shift 3

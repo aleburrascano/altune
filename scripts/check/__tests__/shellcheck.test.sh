@@ -57,7 +57,7 @@ add "$repo" docs/untracked.sh '#!/usr/bin/env bash'
 add "$repo" docs/runner '#!/usr/bin/env python3'
 ln -s a.sh "$repo/apps/api/deploy/link.sh"
 git -C "$repo" add -- . ':!docs/untracked.sh'
-want="-x -P SCRIPTDIR -P apps/api .husky/pre-commit client/deploy/b.test.sh scripts/check/shellcheck-install.sh scripts/check/shellcheck.sh scripts/check/tool scripts/duckdns apps/api/deploy/a.sh"
+want="-x -P SCRIPTDIR -P apps/api .husky/pre-commit apps/api/deploy/a.sh client/deploy/b.test.sh scripts/check/shellcheck-install.sh scripts/check/shellcheck.sh scripts/check/tool scripts/duckdns"
 
 for dir in "$repo" "$repo/apps/api" "$work"; do
   log=$work/stub.log
