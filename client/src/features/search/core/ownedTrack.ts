@@ -76,7 +76,12 @@ export function toPlaybackQueue(
   }));
 }
 
-export function playButtonState(split: OwnedSplit): { label: string; disabled: boolean } {
+interface PlayButtonState {
+  label: string;
+  disabled: boolean;
+}
+
+export function playButtonState(split: OwnedSplit): PlayButtonState {
   if (split.playable.length === 0) {
     return { label: 'Play', disabled: true };
   }

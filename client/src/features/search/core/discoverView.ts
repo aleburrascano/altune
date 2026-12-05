@@ -53,10 +53,10 @@ export function resultsIncompleteForState(state: DiscoverHookState): boolean {
 }
 
 export function correctionForResponse(
-  data: DiscoverySearchResponse | undefined,
+  response: DiscoverySearchResponse | undefined,
 ): SearchCorrection | null {
-  const corrected = data?.corrected_query;
-  const original = data?.original_query;
+  const corrected = response?.corrected_query;
+  const original = response?.original_query;
   if (corrected === undefined || corrected === '' || original === undefined || original === '') {
     return null;
   }
