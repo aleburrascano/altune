@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -188,5 +189,73 @@ func TestWebLogout_OthersScopeKeepsTheCookie(t *testing.T) {
 
 	if c := refreshCookieOf(t, r); c != nil {
 		t.Errorf("scope=others touched the cookie: %+v", c)
+	}
+}
+
+func (h *harness) cookieRefreshFrom(origin, cookieValue string) reply {
+	h.t.Helper()
+	headers := []string{webMode, webModeValue, cookieHeader, cookieName + "=" + cookieValue}
+	if origin != "" {
+		headers = append(headers, "Origin", origin)
+	}
+	return h.call(http.MethodPost, "/token?grant_type=refresh_token", map[string]string{}, headers...)
+}
+
+func TestCookieRefresh_RefusesAnotherOriginAndSpendsNothing(t *testing.T) {
+	h := newHarness(t, options{})
+	h.seedUser(testEmail, oldHash)
+	c := refreshCookieOf(t, h.webSignIn())
+
+	for _, origin := range []string{"https://evil.test", "null", "http://" + strings.TrimPrefix(h.srv.URL, "http://") + ".evil.test"} {
+		r := h.cookieRefreshFrom(origin, c.Value)
+		assertError(t, r, http.StatusBadRequest, "validation_failed")
+		if got := r.header.Values("Set-Cookie"); len(got) != 0 {
+			t.Errorf("origin %q: a refused refresh set a cookie: %v", origin, got)
+		}
+	}
+	if ok := h.cookieRefreshFrom("", c.Value); ok.status != http.StatusOK {
+		t.Errorf("the refused requests spent the token: %d %s", ok.status, ok.raw)
+	}
+}
+
+func TestCookieRefresh_AllowsTheRequestsOwnOrigin(t *testing.T) {
+	h := newHarness(t, options{})
+	h.seedUser(testEmail, oldHash)
+	c := refreshCookieOf(t, h.webSignIn())
+
+	r := h.cookieRefreshFrom(h.srv.URL, c.Value)
+
+	if r.status != http.StatusOK {
+		t.Fatalf("status = %d: %s", r.status, r.raw)
+	}
+}
+
+func TestWebLogout_RefusesAnotherOriginAndKeepsTheCookie(t *testing.T) {
+	h := newHarness(t, options{})
+	h.seedUser(testEmail, oldHash)
+	in := h.webSignIn()
+	bearer := "Bearer " + str(t, in.body, "access_token")
+
+	refused := h.call(http.MethodPost, "/logout?scope=global", nil, webMode, webModeValue, "Origin", "https://evil.test", "Authorization", bearer)
+	allowed := h.call(http.MethodPost, "/logout?scope=global", nil, webMode, webModeValue, "Origin", h.srv.URL, "Authorization", bearer)
+
+	assertError(t, refused, http.StatusBadRequest, "validation_failed")
+	if c := refreshCookieOf(t, refused); c != nil {
+		t.Errorf("a refused logout touched the cookie: %+v", c)
+	}
+	if allowed.status != http.StatusNoContent {
+		t.Errorf("own-origin logout = %d: %s", allowed.status, allowed.raw)
+	}
+}
+
+func TestNativeLogout_IgnoresTheOrigin(t *testing.T) {
+	h := newHarness(t, options{})
+	h.seedUser(testEmail, oldHash)
+	in := h.signIn()
+
+	r := h.call(http.MethodPost, "/logout?scope=global", nil, "Origin", "https://elsewhere.test", "Authorization", "Bearer "+str(t, in.body, "access_token"))
+
+	if r.status != http.StatusNoContent {
+		t.Errorf("native logout = %d: %s", r.status, r.raw)
 	}
 }

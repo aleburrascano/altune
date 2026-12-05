@@ -64,7 +64,12 @@ function redirectQuery(redirectTo: string | undefined): Record<string, string> |
   return redirectTo === undefined ? undefined : { redirect_to: redirectTo };
 }
 
-export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthApi {
+export interface AuthApiHandle {
+  auth: AuthApi;
+  forgetSession(): Promise<void>;
+}
+
+export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthApiHandle {
   const { storage, navigate } = parts;
   const transport = config.transport ?? 'body';
   const replyHandling: RefreshTokenHandling = transport === 'cookie' ? 'drop' : 'require';
@@ -229,5 +234,5 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthA
       };
     },
   };
-  return api;
+  return { auth: api, forgetSession: () => keeper.forget() };
 }

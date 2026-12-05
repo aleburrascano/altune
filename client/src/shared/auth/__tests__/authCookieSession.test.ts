@@ -1,4 +1,5 @@
 import { createAuthClient } from '@shared/auth';
+import { flushPromises } from '@testing/flushPromises';
 import { wallNow } from '@shared/timing';
 import { parseJson } from '@testing/typedDoubles';
 
@@ -55,17 +56,19 @@ function sentBody(call: Call | undefined): Record<string, unknown> {
 }
 
 describe('a web session that keeps its refresh token in a cookie', () => {
-  it('stores no refresh token after sign-in, even when the reply carries one', async () => {
+  it('keeps nothing in web storage after sign-in, even when the reply carries a refresh token', async () => {
     __http.reply('POST /auth/v1/token', { status: 200, json: replyBody('u1', true) });
-    const { auth, items } = webClient();
+    const { auth, items, calls } = webClient();
 
     const { data, error } = await auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
 
     expect(error).toBeNull();
     expect(data.session?.access_token).toBe('access-u1');
     expect(data.session?.refresh_token).toBeUndefined();
-    expect(storedText(items)).toContain('access-u1');
-    expect(storedText(items)).not.toContain('refresh');
+    expect(items.size).toBe(0);
+    const held = await auth.getSession();
+    expect(held.data.session?.access_token).toBe('access-u1');
+    expect(calls).toHaveLength(1);
   });
 
   it('accepts a reply with no refresh token, which is what the server sends the web', async () => {
@@ -89,18 +92,60 @@ describe('a web session that keeps its refresh token in a cookie', () => {
     expect(calls[0]?.init?.headers).toMatchObject({ 'X-Session-Mode': 'cookie' });
   });
 
-  it('refreshes an expired session with an empty body and the cookie, and stores no token', async () => {
-    const expired = { ...replyBody('u1', false), expires_at: 1 };
+  it('restores the session on page load with one refresh that has an empty body and the cookie', async () => {
     __http.reply('POST /auth/v1/token', { status: 200, json: replyBody('u2', false) });
-    const { auth, items, calls } = webClient({ [SESSION_KEY]: JSON.stringify(expired) });
+    const { auth, items, calls } = webClient();
 
-    const { data } = await auth.getSession();
+    const [first, second] = await Promise.all([auth.getSession(), auth.getSession()]);
+    await auth.getSession();
 
-    expect(data.session?.access_token).toBe('access-u2');
+    expect(first.data.session?.access_token).toBe('access-u2');
+    expect(second.data.session?.access_token).toBe('access-u2');
+    expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(`${PAGE_ORIGIN}/auth/v1/token?grant_type=refresh_token`);
     expect(calls[0]?.init?.credentials).toBe('same-origin');
     expect(sentBody(calls[0])).toEqual({});
-    expect(storedText(items)).not.toContain('refresh');
+    expect(items.size).toBe(0);
+  });
+
+  it('reports a visitor with no cookie as signed out, without an error', async () => {
+    __http.reply('POST /auth/v1/token', {
+      status: REFUSED,
+      json: { code: REFUSED, error_code: 'refresh_token_not_found', msg: 'gone' },
+    });
+    const { auth } = webClient();
+    const events: string[] = [];
+    auth.onAuthStateChange((event) => events.push(event));
+
+    const { data, error } = await auth.getSession();
+    await flushPromises();
+
+    expect(data.session).toBeNull();
+    expect(error).toBeNull();
+    expect(events).not.toContain('SIGNED_OUT');
+  });
+
+  it('reports a server that is down as an error and keeps trying, not as signed out', async () => {
+    __http.reply('POST /auth/v1/token', { status: 503, json: {} });
+    const { auth } = webClient();
+
+    const { data, error } = await auth.getSession();
+
+    expect(data.session).toBeNull();
+    expect(error).not.toBeNull();
+  });
+
+  it('forgets the in-memory session when the sign-out cleanup asks it to', async () => {
+    __http.replyOnce('POST /auth/v1/token', { status: 200, json: replyBody('u1', false) });
+    const { auth, clearPersistedSession, calls } = webClient();
+    await auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
+    __http.reply('POST /auth/v1/token', { status: 503, json: {} });
+
+    await clearPersistedSession();
+    const { data } = await auth.getSession();
+
+    expect(data.session).toBeNull();
+    expect(calls).toHaveLength(2);
   });
 
   it('moves a refresh token stored before the cookie flow: sends it once, then deletes it from storage', async () => {
@@ -114,7 +159,7 @@ describe('a web session that keeps its refresh token in a cookie', () => {
     expect(first.data.session?.user.id).toBe('u1');
     expect(calls).toHaveLength(1);
     expect(sentBody(calls[0])).toEqual({ refresh_token: 'refresh-u1' });
-    expect(storedText(items)).not.toContain('refresh');
+    expect(items.size).toBe(0);
 
     await auth.getSession();
     expect(calls).toHaveLength(1);
@@ -130,6 +175,7 @@ describe('a web session that keeps its refresh token in a cookie', () => {
     expect(error).toBeNull();
     expect(data.session?.user.id).toBe('u1');
     expect(storedText(items)).toContain('refresh-u1');
+    expect(items.has(SESSION_KEY)).toBe(true);
   });
 
   it('signs the person out when the server refuses the moved token for good', async () => {

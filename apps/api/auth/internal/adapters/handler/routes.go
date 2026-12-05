@@ -287,8 +287,9 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	if wantsCookie(r) && scope != service.ScopeOthers {
-		http.SetCookie(w, clearedRefreshCookie())
+	if err := clearRefreshCookieFor(w, r, scope); err != nil {
+		writeError(w, r, err)
+		return
 	}
 	caller, err := h.svc.Authenticate(r.Context(), bearer(r))
 	if err != nil {

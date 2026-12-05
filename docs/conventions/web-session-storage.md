@@ -8,29 +8,30 @@ The web app does not hold its refresh token. The auth server (`apps/api/auth`) k
 |---|---|
 | Opt-in | The web client sends `X-Session-Mode: cookie` on every auth request. A request without it gets today's body flow, so installed apps (v2.2.6) and the dashboard are unaffected. |
 | Server, on a grant | Password, PKCE exchange, refresh, signup with auto-confirm and email-link verify answer with `Set-Cookie: __Secure-refresh=<token>; Path=/auth/v1; Max-Age=<session inactivity timeout>; HttpOnly; Secure; SameSite=Strict`, host-only (no `Domain`), and leave `refresh_token` out of the JSON. |
-| Server, on refresh | A `refresh_token` in the body wins. With none, the cookie is read, but only when the request also carries `X-Session-Mode`; a cookie with no header is refused with a 400 and rotates nothing. |
-| Server, on logout | A request with the header and scope `global` or `local` clears the cookie, whether or not the access token still verifies. Scope `others` leaves it. |
-| Client | Sends `credentials: 'same-origin'` to the page's own origin (`cookieOrigin.web.ts`), stores the session JSON without a refresh token (access token, expiry, user), and refreshes with an empty body. |
+| Server, on refresh | A `refresh_token` in the body wins. With none, the cookie is read, but only when the request also carries `X-Session-Mode` and its `Origin`, if it has one, is the request's own host; either failure is a 400 that rotates nothing. |
+| Server, on logout | A request with the header must have no `Origin` or its own; then scope `global` or `local` clears the cookie, whether or not the access token still verifies. Scope `others` leaves it. A request from another origin is refused and leaves the cookie. |
+| Client | Sends `credentials: 'same-origin'` to the page's own origin (`cookieOrigin.web.ts`). It holds the access token, expiry and user in memory only, and restores them on each page load with one refresh that has an empty body. |
 | Dev builds | `__DEV__` web builds keep the body flow, because a dev server on `localhost` is not on the auth server's site and a cookie could not travel. |
 
 The cookie value is a refresh token and nothing else; it is rotated by every refresh like the body token was, with the same reuse window.
 
 ## CSRF
 
-A cookie that the browser attaches by itself needs a CSRF defence. Two layers, both on the refresh request:
+A cookie that the browser attaches by itself needs a CSRF defence. Three layers, on the refresh request and on logout:
 
 1. `SameSite=Strict`: the browser sends the cookie only from the same site.
 2. A custom request header (`X-Session-Mode`) is required for any cookie-authenticated refresh. A cross-site page cannot add a custom header without a CORS preflight, and the server's CORS answer is `Access-Control-Allow-Origin: *`, which a browser refuses for a request that carries credentials, so the cross-site request is never sent.
+3. An `Origin` check (`requireOwnOrigin` in `cookie.go`): when the request carries `Origin`, its host must equal the request's `Host`, else the request is refused. `Origin: null` is refused. A request with no `Origin` passes, because a browser sends it on every cross-origin `POST` and the check exists to catch those; native never sends the header and never reaches the check.
 
 Source: OWASP Cross-Site Request Forgery Prevention Cheat Sheet, "Employing Custom Request Headers for AJAX/API" and "SameSite (Cookie Attribute)" (<https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html>). It calls SameSite defence in depth, not a replacement, and warns that a permissive CORS policy for a hostile origin weakens the header. So the CORS answer of `apps/api/auth/internal/adapters/handler/routes.go` must never start echoing an origin together with `Access-Control-Allow-Credentials`. Logout and the other endpoints authenticate with the bearer access token, which a browser does not attach by itself, so they need no CSRF check.
 
 ## Moving a session from before the cookie
 
-A web user signed in before this change has a refresh token in `localStorage`. On the first `getSession` the client sends that token once in the body (with the header), the server answers with the cookie, and the client rewrites the stored session without the token. If that request fails for a moment (5xx, 408, 429, network), the person stays signed in and the token stays for the next try; if the server refuses it for good, the person is signed out, as before. `readSession(..., 'keep-if-present')` in `authApiWire.ts` and `moveStoredToken` in `authApiSession.ts` are the only code that handles the old shape. Remove them once no signed-in web session older than this change can exist (90 days after the release).
+A web user signed in before this change has a refresh token in `localStorage`. On the first `getSession` the client reads that stored session, sends its token once in the body (with the header), and the server answers with the cookie. The client then holds the new session in memory and deletes the localStorage key. If that request fails for a moment (5xx, 408, 429, network), the person stays signed in, the old session is held in memory and the key stays for the next try; if the server refuses the token for good, the key is deleted and the person is signed out, as before. `readSession(..., 'keep-if-present')` in `authApiWire.ts`, `restoreOnce` and `moveStoredToken` in `authApiSession.ts` are the only code that handles the old shape. Remove them once no signed-in web session older than this change can exist (90 days after the release).
 
 ## What the client keeps
 
-The access token, its expiry and the user, in `localStorage` under `altune-auth-session-<first label of the auth host>`. Memory only would make every page load and every tab spend a refresh, and an anonymous visitor could not tell "signed out" from "cookie missing" without a request. The access token lives one hour, so script that reads it can act for at most that long and cannot renew it. The cost: signed-in state lasts only while this key exists, so a person whose storage was cleared must sign in again even though the cookie lives on, and the cookie then goes unused until the next sign-in replaces it.
+Nothing is written to web storage. The access token, its expiry and the user live in memory (`memoryHolder` in `authApiSession.ts`). Every page load, and every tab, restores the session with one cookie refresh, and a visitor with no cookie costs one refused request that the client reads as signed out, not as an error. That cost is accepted: script injected into the page can then read at most a one-hour access token from memory of that tab, and cannot persist it or renew it. Each refresh rotates the cookie, so tabs opened together can race; the server's 10 s reuse window absorbs it.
 
 ## What limits the risk
 
@@ -48,8 +49,8 @@ The access token, its expiry and the user, in `localStorage` under `altune-auth-
 
 ## Rules for code
 
-- The refresh token reaches web code in no response body and no storage key. `readSession` in cookie mode drops it, and `keep` never writes it.
+- The refresh token reaches web code in no response body and no storage key, and the web session reaches no storage key at all. `readSession` in cookie mode drops the token, `keep` writes only to memory and deletes the old key.
 - Every web auth request carries `X-Session-Mode: cookie` and `credentials: 'same-origin'`, and goes to the page's own origin, so the host-only cookie belongs to the host the person is on (`altune.app`, `staging.altune.app` and the old aliases each hold their own).
-- The session is written only through `authStorage.web.ts` and the session keeper; no other web code reads or writes the session keys.
+- The session is held only by the session keeper (`authApiSession.ts`); no other web code reads or writes the session keys. `authStorage.web.ts` keeps serving the PKCE verifier and the one-time move of an old session.
 - No `unsafe-inline` or `unsafe-eval` in `script-src`, and no third-party script origin, because the CSP is still the control against script that rides the cookie.
 - A change to storage updates this page in the same PR.

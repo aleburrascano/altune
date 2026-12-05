@@ -27,7 +27,7 @@ A failed request becomes an `AuthApiError` carrying `name`, `status` and `code`,
 
 Refresh tokens rotate, so one refresh runs at a time (`authApiSession.ts` shares the in-flight call). A refresh the server refuses for good (a 4xx other than 408 and 429) removes the session and announces `SIGNED_OUT`. A 5xx, a 408, a 429 or a network failure keeps the session and tries again 30 seconds later, so a person is not signed out by a bad minute. The renewal timer fires 90 seconds before expiry and reads the stored session first, so a session that sign-out removed is never renewed. A reply is applied only while the stored session still holds the refresh token that was sent, so a sign-out or a newer sign-in that finished during the request is never overwritten.
 
-On web the refresh token is not in the session at all: it travels in an `HttpOnly` cookie, the client sends `X-Session-Mode: cookie` with `credentials: 'same-origin'`, refreshes with an empty body, and applies a reply only while the stored access token is still the one it sent. A stored session from before the cookie sends its token once and loses it (see `web-session-storage.md`). Native and the dashboard send neither the header nor credentials.
+On web the refresh token is not in the session at all: it travels in an `HttpOnly` cookie, the client sends `X-Session-Mode: cookie` with `credentials: 'same-origin'`, holds the session in memory only and restores it on page load with one refresh that has an empty body, and applies a reply only while the held access token is still the one it sent. A stored session from before the cookie sends its token once and is deleted (see `web-session-storage.md`). Native and the dashboard send neither the header nor credentials.
 
 ## Session storage keys
 

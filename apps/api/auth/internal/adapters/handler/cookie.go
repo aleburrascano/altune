@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 )
 
@@ -60,5 +62,33 @@ func refreshTokenOf(r *http.Request, fromBody string) (string, error) {
 	if !wantsCookie(r) {
 		return "", domain.Reject(domain.KindValidation, "A refresh that relies on a cookie needs the "+SessionModeHeader+" header")
 	}
+	if err := requireOwnOrigin(r); err != nil {
+		return "", err
+	}
 	return cookie.Value, nil
+}
+
+func clearRefreshCookieFor(w http.ResponseWriter, r *http.Request, scope service.LogoutScope) error {
+	if !wantsCookie(r) {
+		return nil
+	}
+	if err := requireOwnOrigin(r); err != nil {
+		return err
+	}
+	if scope != service.ScopeOthers {
+		http.SetCookie(w, clearedRefreshCookie())
+	}
+	return nil
+}
+
+func requireOwnOrigin(r *http.Request) error {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return nil
+	}
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Host == "" || !strings.EqualFold(parsed.Host, r.Host) {
+		return domain.Reject(domain.KindValidation, "The request comes from another origin")
+	}
+	return nil
 }
