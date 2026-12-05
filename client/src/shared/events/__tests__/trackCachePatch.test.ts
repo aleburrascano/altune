@@ -24,6 +24,17 @@ import {
   seedTracksPrefix,
 } from '@shared/events/__tests__/trackCacheFixtures';
 
+const FIRST_PAGE_TOTAL = 5;
+const SECOND_PAGE_TOTAL = 3;
+const UPSERTED_PAGE_TOTAL = 2;
+const REMAINING_PAGE_TOTAL = 7;
+const LOOKUP_TOTAL_AFTER_REMOVAL = 8;
+const FEATURING_TOTAL_AFTER_REMOVAL = 3;
+const PAGE_LIMIT = 3;
+const SECOND_PAGE_OFFSET = PAGE_LIMIT;
+const THIRD_PAGE_OFFSET = PAGE_LIMIT + PAGE_LIMIT;
+const KEY_PREFIX_LENGTH = 2;
+
 function other(): TrackResponse {
   return makeTrack({ id: asTrackId('other'), title: 'Other' });
 }
@@ -123,7 +134,7 @@ describe('upsertTrackInCaches', () => {
       libraryKeys.tracks('q', 'sort'),
     )!;
     expect(result.pages[0]!.items.map((t) => t.id)).toEqual(['new', 'a']);
-    expect(result.pages[0]!.total).toBe(6);
+    expect(result.pages[0]!.total).toBe(FIRST_PAGE_TOTAL + 1);
     expect(result.pages[1]).toEqual({ ...page2, offset: page2.offset + 1 });
   });
 
@@ -141,8 +152,8 @@ describe('upsertTrackInCaches', () => {
     )!;
     expect(result.pages[0]!.items.map((t) => t.id)).toEqual(['a']);
     expect(result.pages[1]!.items).toEqual([makeTrack({ id: asTrackId('b'), title: 'New Title' })]);
-    expect(result.pages[0]!.total).toBe(5);
-    expect(result.pages[1]!.total).toBe(3);
+    expect(result.pages[0]!.total).toBe(FIRST_PAGE_TOTAL);
+    expect(result.pages[1]!.total).toBe(SECOND_PAGE_TOTAL);
   });
 
   it('does not carry a cached failure_message onto an incoming track that omits it', () => {
@@ -192,7 +203,7 @@ describe('upsertTrackInCaches', () => {
       libraryKeys.tracks('q', 'sort'),
     )!;
     expect(result.pages[0]!.items.filter((t) => t.id === 'new')).toHaveLength(1);
-    expect(result.pages[0]!.total).toBe(2);
+    expect(result.pages[0]!.total).toBe(UPSERTED_PAGE_TOTAL);
   });
 
   it('is a silent no-op when the tracksPrefix cache has no pages to prepend into', () => {
@@ -246,7 +257,7 @@ describe('replaceTrackInCaches', () => {
       libraryKeys.tracks('q', 'sort'),
     )!;
     expect(result.pages[0]!.items).toEqual([real, other]);
-    expect(result.pages[0]!.total).toBe(2);
+    expect(result.pages[0]!.total).toBe(UPSERTED_PAGE_TOTAL);
   });
 
   it('drops the duplicate and decrements total when the real track is already cached in the same page', () => {
@@ -338,7 +349,7 @@ describe('removeTrackFromCaches', () => {
     )!;
     expect(result.pages[0]).toEqual(page1);
     expect(result.pages[1]!.items.map((t) => t.id)).toEqual(['b']);
-    expect(result.pages[1]!.total).toBe(7);
+    expect(result.pages[1]!.total).toBe(REMAINING_PAGE_TOTAL);
   });
 
   it('removes the track from the lookup and featuring flat lists and decrements their totals', () => {
@@ -358,9 +369,9 @@ describe('removeTrackFromCaches', () => {
     const lookup = client.getQueryData<ListTracksResponse>(libraryKeys.lookup('q'))!;
     const featuring = client.getQueryData<ListTracksResponse>(libraryKeys.featuring('identity'))!;
     expect(lookup.items.map((t) => t.id)).toEqual(['a']);
-    expect(lookup.total).toBe(8);
+    expect(lookup.total).toBe(LOOKUP_TOTAL_AFTER_REMOVAL);
     expect(featuring.items.map((t) => t.id)).toEqual(['b']);
-    expect(featuring.total).toBe(3);
+    expect(featuring.total).toBe(FEATURING_TOTAL_AFTER_REMOVAL);
   });
 
   it('removes the track from every cached playlist detail regardless of playlist', () => {
@@ -451,17 +462,21 @@ describe('removeTrackFromCaches', () => {
 });
 
 describe('paged offsets stay consistent with the rows the cache holds', () => {
-  const ids = (prefix: string, n: number) =>
-    Array.from({ length: n }, (_, i) => makeTrack({ id: asTrackId(`${prefix}${i}`) }));
-  const threePages = () => [
-    makePage(ids('a', 3), { offset: 0, limit: 3, total: 9, has_more: true }),
-    makePage(ids('b', 3), { offset: 3, limit: 3, total: 9, has_more: true }),
-    makePage(ids('c', 3), { offset: 6, limit: 3, total: 9, has_more: true }),
-  ];
-  const offsets = (client: QueryClient) =>
-    client
+  function ids(prefix: string, n: number): TrackResponse[] {
+    return Array.from({ length: n }, (_, i) => makeTrack({ id: asTrackId(`${prefix}${i}`) }));
+  }
+  function threePages(): ListTracksResponse[] {
+    return [
+      makePage(ids('a', PAGE_LIMIT), { offset: 0, limit: 3, total: 9, has_more: true }),
+      makePage(ids('b', PAGE_LIMIT), { offset: 3, limit: 3, total: 9, has_more: true }),
+      makePage(ids('c', PAGE_LIMIT), { offset: 6, limit: 3, total: 9, has_more: true }),
+    ];
+  }
+  function offsets(client: QueryClient): number[] {
+    return client
       .getQueryData<InfiniteData<ListTracksResponse>>(libraryKeys.tracks('q', 'sort'))!
       .pages.map((p) => p.offset);
+  }
 
   it('shifts every later page back when a track is removed from an earlier page', () => {
     const client = newClient();
@@ -469,7 +484,7 @@ describe('paged offsets stay consistent with the rows the cache holds', () => {
 
     removeTrackFromCaches(client, asTrackId('a1'));
 
-    expect(offsets(client)).toEqual([0, 2, 5]);
+    expect(offsets(client)).toEqual([0, SECOND_PAGE_OFFSET - 1, THIRD_PAGE_OFFSET - 1]);
   });
 
   it('shifts only the pages after the one the track was removed from', () => {
@@ -478,18 +493,21 @@ describe('paged offsets stay consistent with the rows the cache holds', () => {
 
     removeTrackFromCaches(client, asTrackId('b0'));
 
-    expect(offsets(client)).toEqual([0, 3, 5]);
+    expect(offsets(client)).toEqual([0, SECOND_PAGE_OFFSET, THIRD_PAGE_OFFSET - 1]);
   });
 
   it('shifts later pages back when a replacement drops a duplicate row', () => {
     const client = newClient();
     const pages = threePages();
-    pages[0] = { ...pages[0]!, items: [...ids('a', 2), makeTrack({ id: asTrackId('real') })] };
+    pages[0] = {
+      ...pages[0]!,
+      items: [...ids('a', PAGE_LIMIT - 1), makeTrack({ id: asTrackId('real') })],
+    };
     seedTracksPrefix(client, pages);
 
     replaceTrackInCaches(client, asTrackId('a0'), makeTrack({ id: asTrackId('real') }));
 
-    expect(offsets(client)).toEqual([0, 2, 5]);
+    expect(offsets(client)).toEqual([0, SECOND_PAGE_OFFSET - 1, THIRD_PAGE_OFFSET - 1]);
   });
 
   it('never drives an offset negative when the cached offsets are already inconsistent', () => {
@@ -508,7 +526,7 @@ describe('paged offsets stay consistent with the rows the cache holds', () => {
 
     patchTrackInCaches(client, asTrackId('a1'), { title: 'Renamed' });
 
-    expect(offsets(client)).toEqual([0, 3, 6]);
+    expect(offsets(client)).toEqual([0, SECOND_PAGE_OFFSET, THIRD_PAGE_OFFSET]);
   });
 
   it('round-trips offsets through a removal and its rollback', () => {
@@ -528,10 +546,10 @@ describe('paged offsets stay consistent with the rows the cache holds', () => {
     seedTracksPrefix(client, threePages());
 
     upsertTrackInCaches(client, makeTrack({ id: asTrackId('optimistic') }));
-    expect(offsets(client)).toEqual([0, 4, 7]);
+    expect(offsets(client)).toEqual([0, SECOND_PAGE_OFFSET + 1, THIRD_PAGE_OFFSET + 1]);
     removeTrackFromCaches(client, asTrackId('optimistic'));
 
-    expect(offsets(client)).toEqual([0, 3, 6]);
+    expect(offsets(client)).toEqual([0, SECOND_PAGE_OFFSET, THIRD_PAGE_OFFSET]);
   });
 });
 
@@ -554,7 +572,9 @@ describe('the loadAll array cache', () => {
 
   describe('the loadAll array cache', () => {
     it('lives outside the paged-tracks prefix', () => {
-      expect(libraryKeys.tracksAll('', 'recent').slice(0, 2)).not.toEqual(libraryKeys.tracksPrefix);
+      expect(libraryKeys.tracksAll('', 'recent').slice(0, KEY_PREFIX_LENGTH)).not.toEqual(
+        libraryKeys.tracksPrefix,
+      );
     });
 
     it('does not crash the paged-cache patchers', () => {

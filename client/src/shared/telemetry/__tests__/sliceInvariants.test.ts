@@ -19,6 +19,19 @@ const FEATURES_DIR = path.join(SRC_ROOT, 'features');
 const PREDICTABLE_RANDOM = 0.5;
 const APP_DIR = path.join(SRC_ROOT, 'app');
 
+const TS_SOURCE_FILE = /\.tsx?$/;
+const ENQUEUE_CRITICAL_CALL = /\benqueueCritical\(/g;
+const MUTATE_CALL = /\.mutate\(/g;
+const TYPE_LITERAL_PROPERTY = /type:\s*'([a-zA-Z_]+)'/g;
+const TYPE_UNION_ANNOTATION = /\btype:\s*((?:'[a-zA-Z_]+'\s*\|\s*)*'[a-zA-Z_]+')/g;
+const QUOTED_NAME = /'([a-zA-Z_]+)'/g;
+const TYPE_WORD = /\btype\b/;
+const SHORTHAND_TYPE_PROPERTY = /\{\s*type\s*[,}]/;
+const CONSOLE_LOG_CALL = /console\.log\(/;
+const SECURE_STORE_IMPORT = /expo-secure-store/;
+const ACCESS_TOKEN_READ = /access_token|accessToken/;
+const SENSITIVE_KEY = /token|auth|header/i;
+
 function listSourceFiles(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
   const files: string[] = [];
@@ -27,7 +40,7 @@ function listSourceFiles(dir: string): string[] {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...listSourceFiles(full));
-    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+    } else if (TS_SOURCE_FILE.test(entry.name) && !entry.name.endsWith('.d.ts')) {
       files.push(full);
     }
   }
@@ -60,10 +73,10 @@ function scanEnqueueCriticalCallSites(files: string[]): CallSite[] {
   for (const file of files) {
     const source = fs.readFileSync(file, 'utf8');
     if (!CALLS_ENQUEUE_CRITICAL.test(source)) continue;
-    for (const m of source.matchAll(/\benqueueCritical\(/g)) {
+    for (const m of source.matchAll(ENQUEUE_CRITICAL_CALL)) {
       const parenIndex = m.index + m[0].length - 1;
       const arg = extractParenArg(source, parenIndex);
-      const types = [...arg.matchAll(/type:\s*'([a-zA-Z_]+)'/g)].map((x) => x[1]!);
+      const types = [...arg.matchAll(TYPE_LITERAL_PROPERTY)].map((x) => x[1]!);
       if (types.length === 0) {
         throw new Error(
           `enqueueCritical call in ${file} has no literal type: field this scanner can read`,
@@ -77,10 +90,10 @@ function scanEnqueueCriticalCallSites(files: string[]): CallSite[] {
 
 function resolveShorthandTypeLiterals(source: string, beforeIndex: number): string[] {
   const before = source.slice(0, beforeIndex);
-  const unionMatches = [...before.matchAll(/\btype:\s*((?:'[a-zA-Z_]+'\s*\|\s*)*'[a-zA-Z_]+')/g)];
+  const unionMatches = [...before.matchAll(TYPE_UNION_ANNOTATION)];
   const last = unionMatches[unionMatches.length - 1];
   if (!last) return [];
-  return [...last[1]!.matchAll(/'([a-zA-Z_]+)'/g)].map((x) => x[1]!);
+  return [...last[1]!.matchAll(QUOTED_NAME)].map((x) => x[1]!);
 }
 
 function scanFireAndForgetCallSites(files: string[]): CallSite[] {
@@ -88,18 +101,18 @@ function scanFireAndForgetCallSites(files: string[]): CallSite[] {
   for (const file of files) {
     const source = fs.readFileSync(file, 'utf8');
     if (!IMPORTS_USE_RECORD_EVENT.test(source)) continue;
-    for (const m of source.matchAll(/\.mutate\(/g)) {
+    for (const m of source.matchAll(MUTATE_CALL)) {
       const parenIndex = m.index + m[0].length - 1;
       const arg = extractParenArg(source, parenIndex);
-      if (!/\btype\b/.test(arg)) continue;
+      if (!TYPE_WORD.test(arg)) continue;
 
-      const literalTypes = [...arg.matchAll(/type:\s*'([a-zA-Z_]+)'/g)].map((x) => x[1]!);
+      const literalTypes = [...arg.matchAll(TYPE_LITERAL_PROPERTY)].map((x) => x[1]!);
       if (literalTypes.length > 0) {
         sites.push({ file, types: literalTypes });
         continue;
       }
 
-      if (/\{\s*type\s*[,}]/.test(arg)) {
+      if (SHORTHAND_TYPE_PROPERTY.test(arg)) {
         const shorthandTypes = resolveShorthandTypeLiterals(source, m.index);
         if (shorthandTypes.length === 0) {
           throw new Error(
@@ -141,7 +154,7 @@ describe('no console.log in this slice', () => {
     const offenders: string[] = [];
     for (const file of listSourceFiles(TELEMETRY_DIR)) {
       const source = fs.readFileSync(file, 'utf8');
-      if (/console\.log\(/.test(source)) offenders.push(path.basename(file));
+      if (CONSOLE_LOG_CALL.test(source)) offenders.push(path.basename(file));
     }
     expect(offenders).toEqual([]);
   });
@@ -158,9 +171,9 @@ describe('security: no auth material reaches this slice or the disk it writes to
     const offenders: string[] = [];
     for (const file of listSourceFiles(TELEMETRY_DIR)) {
       const source = fs.readFileSync(file, 'utf8');
-      const importsSecureStore = /expo-secure-store/.test(source);
+      const importsSecureStore = SECURE_STORE_IMPORT.test(source);
       const importsAuthHttpAdapter = AUTH_HTTP_ADAPTER_PATH.test(source);
-      const readsAccessToken = /access_token|accessToken/.test(source);
+      const readsAccessToken = ACCESS_TOKEN_READ.test(source);
       if (importsSecureStore || importsAuthHttpAdapter || readsAccessToken)
         offenders.push(path.basename(file));
     }
@@ -187,7 +200,7 @@ describe('security: no auth material reaches this slice or the disk it writes to
       '2026-01-01T00:00:00.000Z',
     );
 
-    expect(Object.keys(entry).some((k) => /token|auth|header/i.test(k))).toBe(false);
+    expect(Object.keys(entry).some((k) => SENSITIVE_KEY.test(k))).toBe(false);
   });
 
   it('the outbox event id is a v4 uuid, unpredictable to an observer of Math.random (#1774)', async () => {

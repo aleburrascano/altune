@@ -17,7 +17,9 @@ function expoRouterNavigator(): Navigator {
     detail: () => null,
   });
   const navigator = presentOrFail(captured);
-  const inAct = (fn: () => void) => () => act(fn);
+  function inAct(fn: () => void): () => void {
+    return () => act(fn);
+  }
   return {
     push: (href) => inAct(() => navigator.push(href))(),
     replace: (href) => inAct(() => navigator.replace(href))(),

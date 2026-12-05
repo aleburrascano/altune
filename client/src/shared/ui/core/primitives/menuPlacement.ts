@@ -10,13 +10,15 @@ export interface MenuAnchor {
 
 export type MenuPlacement = { right: number; top: number } | { right: number; bottom: number };
 
-export function resolveMenuPlacement(params: {
+export interface MenuPlacementParams {
   anchor: MenuAnchor;
   itemCount: number;
   windowHeight: number;
   insetBottom: number;
   gap?: number;
-}): MenuPlacement {
+}
+
+export function resolveMenuPlacement(params: MenuPlacementParams): MenuPlacement {
   const { anchor, itemCount, windowHeight, insetBottom, gap = spacing.xs } = params;
   const estimatedHeight = itemCount * ESTIMATED_ITEM_HEIGHT;
   const spaceBelow = windowHeight - anchor.bottom - insetBottom;

@@ -10,6 +10,9 @@ import {
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const OUTBOX_SCHEMA_VERSION = 1;
+const ARBITRARY_NUMBER = 42;
+const SECOND_NUMBER = 2;
+const NESTED_ARRAY = [1, SECOND_NUMBER];
 
 const __fs = fileSystemDouble;
 
@@ -168,7 +171,7 @@ describe('loadPersistedOutbox — adversarial: the on-disk file is a trust bound
   });
 
   it('an array holding null, numbers, strings and nested arrays filters down to nothing, without throwing', () => {
-    seed([null, 42, 'a-string', [1, 2]]);
+    seed([null, ARBITRARY_NUMBER, 'a-string', NESTED_ARRAY]);
 
     expect(() => loadPersistedOutbox()).not.toThrow();
     expect(loadPersistedOutbox()).toEqual([]);
@@ -177,7 +180,7 @@ describe('loadPersistedOutbox — adversarial: the on-disk file is a trust bound
   it('drops only the corrupt elements, keeping every valid entry alongside them', () => {
     const good = entry({ event_id: 'keep-me' });
     const alsoGood = entry({ event_id: 'keep-me-too', type: 'wrong_album' });
-    seed([null, good, 42, alsoGood, [1, 2], 'a-string']);
+    seed([null, good, ARBITRARY_NUMBER, alsoGood, NESTED_ARRAY, 'a-string']);
 
     expect(loadPersistedOutbox()).toEqual([good, alsoGood]);
   });

@@ -14,7 +14,19 @@ import {
 import { unvalidatedTrackId } from '@testing/typedDoubles';
 
 const UUID = '0b7c9a4e-1f2d-4c3b-9a8e-7d6f5e4c3b2a';
-const HOSTILE = ['', '.', '..', '../x', 'a/b', 'a?b=1', 'a#frag', 'a%2Fb', 'a b', 'x'.repeat(129)];
+const MAX_ID_LENGTH = 128;
+const HOSTILE = [
+  '',
+  '.',
+  '..',
+  '../x',
+  'a/b',
+  'a?b=1',
+  'a#frag',
+  'a%2Fb',
+  'a b',
+  'x'.repeat(MAX_ID_LENGTH + 1),
+];
 const MAX_FAVORITE_KEY_LENGTH = 512;
 const LONGEST_FAVORITE_KEY = 'x'.repeat(MAX_FAVORITE_KEY_LENGTH);
 const RESERVED_OBJECT_KEYS = ['__proto__', 'constructor', 'prototype'];
@@ -26,7 +38,7 @@ describe.each([
   it('accepts a UUID and short opaque ids unchanged', () => {
     expect(brand(UUID)).toBe(UUID);
     expect(brand('t1')).toBe('t1');
-    expect(brand('x'.repeat(128))).toBe('x'.repeat(128));
+    expect(brand('x'.repeat(MAX_ID_LENGTH))).toBe('x'.repeat(MAX_ID_LENGTH));
   });
 
   it.each(HOSTILE)('refuses %p at construction', (value) => {

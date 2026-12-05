@@ -36,7 +36,7 @@ describe('a webFileStore over localStorage', () => {
 
     file.write('hello');
     expect(file.exists).toBe(true);
-    expect(file.size).toBe(5);
+    expect(file.size).toBe('hello'.length);
     expect(dir.openFile('a.json').textSync()).toBe('hello');
 
     file.write('replaced');

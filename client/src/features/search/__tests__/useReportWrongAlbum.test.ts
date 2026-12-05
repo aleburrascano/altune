@@ -29,7 +29,7 @@ function withHandoff(searchId: string | null) {
       null,
       createElement(
         DetailHandoffProvider,
-        { value: { result: resultFixture(), searchId } },
+        { value: { tapped: resultFixture(), searchId } },
         children,
       ),
     );

@@ -10,6 +10,7 @@ import {
   typography,
   touchTarget,
 } from '@shared/ui/core/theme/tokens';
+import type { Theme } from '@shared/ui/core/theme/theme';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 
 export interface TextFieldProps extends Omit<
@@ -23,6 +24,17 @@ export interface TextFieldProps extends Omit<
 }
 
 const rowHeight = typography.body.lineHeight;
+
+interface FieldState {
+  error: boolean;
+  focused: boolean;
+}
+
+function borderColorFor(theme: Theme, { error, focused }: FieldState): string {
+  if (error) return theme.color.danger;
+  if (focused) return theme.color.accent;
+  return theme.color.border;
+}
 
 export function TextField({
   secure = false,
@@ -62,11 +74,7 @@ export function TextField({
           {
             color: theme.color.textPrimary,
             backgroundColor: theme.color[surface],
-            borderColor: error
-              ? theme.color.danger
-              : focused
-                ? theme.color.accent
-                : theme.color.border,
+            borderColor: borderColorFor(theme, { error, focused }),
           },
           secure ? styles.inputSecure : null,
           rows != null
@@ -76,7 +84,7 @@ export function TextField({
       />
       {secure ? (
         <Pressable
-          testID={testID ? `${testID}-reveal` : undefined}
+          testID={testID !== undefined && testID !== '' ? `${testID}-reveal` : undefined}
           onPress={() => setRevealed((v) => !v)}
           accessibilityRole="button"
           accessibilityLabel={revealed ? 'Hide password' : 'Show password'}

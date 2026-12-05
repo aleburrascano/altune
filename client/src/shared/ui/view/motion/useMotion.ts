@@ -26,7 +26,9 @@ export function useReduceMotion(): boolean {
 
 const SPRING = { stiffness: 280, damping: 18, mass: 0.6, useNativeDriver: true };
 
-export function usePressScale(pressedScale = 0.97) {
+const DEFAULT_PRESSED_SCALE = 0.97;
+
+export function usePressScale(pressedScale = DEFAULT_PRESSED_SCALE) {
   const reduceMotion = useReduceMotion();
   const [scale] = useState(() => new Animated.Value(1));
 

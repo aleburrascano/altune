@@ -63,7 +63,7 @@ export const nativeFileStore: FileStore = {
     File.downloadFileAsync(url, new File(dest.uri), {
       idempotent: true,
       signal,
-      ...(onProgress === undefined ? {} : { onProgress }),
+      ...(onProgress !== undefined && { onProgress }),
     }).then((file) => file.uri),
   availableBytes: () => Paths.availableDiskSpace,
 };

@@ -32,7 +32,16 @@ const { pinnedBytes, pinnedStore } = testOffline;
 
 const __fs = fileSystemDouble;
 
-const audioUri = (trackId: string): string => `file:///document/offline-audio/${trackId}.mp3`;
+const TWO_KIB = 2048;
+const FIVE_MIB = 5_242_880;
+
+function audioUri(trackId: string): string {
+  return `file:///document/offline-audio/${trackId}.mp3`;
+}
+
+interface StatsProps {
+  stats: ReturnType<typeof downloadStats>;
+}
 
 function seedReady(...trackIds: string[]): void {
   const entries: Record<string, PinnedEntry> = {};
@@ -149,8 +158,9 @@ describe('useDownloadStats measures the pinned directory only when entries chang
 });
 
 describe('downloadStats — counts only ready entries', () => {
-  const entry = (trackId: string, status: PinnedEntry['status']): PinnedEntry =>
-    partialOf<PinnedEntry>({ trackId, status });
+  function entry(trackId: string, status: PinnedEntry['status']): PinnedEntry {
+    return partialOf<PinnedEntry>({ trackId, status });
+  }
 
   it('reports no downloads when nothing is ready, hiding the size detail', () => {
     const stats = downloadStats({ a: entry('a', 'queued'), b: entry('b', 'failed') }, 0);
@@ -167,14 +177,14 @@ describe('downloadStats — counts only ready entries', () => {
   });
 
   it('uses the singular noun for one ready track and shows the formatted size', () => {
-    const stats = downloadStats({ a: entry('a', 'ready'), b: entry('b', 'downloading') }, 2048);
+    const stats = downloadStats({ a: entry('a', 'ready'), b: entry('b', 'downloading') }, TWO_KIB);
     expect(stats.downloadCount).toBe(1);
     expect(stats.usageLabel).toBe('1 track');
     expect(stats.usageDetail).toBe('2.0 KB');
   });
 
   it('uses the plural noun for several ready tracks', () => {
-    const stats = downloadStats({ a: entry('a', 'ready'), b: entry('b', 'ready') }, 5 * 1024 ** 2);
+    const stats = downloadStats({ a: entry('a', 'ready'), b: entry('b', 'ready') }, FIVE_MIB);
     expect(stats.usageLabel).toBe('2 tracks');
     expect(stats.downloadSize).toBe('5.0 MB');
   });
@@ -254,11 +264,10 @@ describe('useRemoveDownloads probe: outcomes a caller sees', () => {
 
   it('hands back the newest stats it is given', () => {
     const before = downloadStats({}, 0);
-    const after = downloadStats({}, 5 * 1024 ** 2);
-    const { result, rerender } = renderHook(
-      ({ stats }: { stats: typeof before }) => useRemoveDownloads(stats),
-      { initialProps: { stats: before } },
-    );
+    const after = downloadStats({}, FIVE_MIB);
+    const { result, rerender } = renderHook(({ stats }: StatsProps) => useRemoveDownloads(stats), {
+      initialProps: { stats: before },
+    });
 
     rerender({ stats: after });
 

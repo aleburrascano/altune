@@ -11,13 +11,15 @@ export interface ArtworkProps {
   accessibilityLabel?: string;
 }
 
+const DEFAULT_ARTWORK_SIZE = 56;
+
 function artworkSource(uri: string | null) {
   return uri != null ? { uri } : ARTWORK_PLACEHOLDER;
 }
 
 export function Artwork({
   uri,
-  size = 56,
+  size = DEFAULT_ARTWORK_SIZE,
   radius = radiusTokens.md,
   accessibilityLabel,
 }: ArtworkProps) {
@@ -36,7 +38,7 @@ export function Artwork({
       }}
       contentFit="cover"
       transition={150}
-      {...(accessibilityLabel != null ? { accessibilityLabel } : {})}
+      {...(accessibilityLabel != null ? { accessibilityLabel } : undefined)}
     />
   );
 }

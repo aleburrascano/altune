@@ -9,6 +9,7 @@ import type { AcquisitionPort } from '@features/download/ports/ports';
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 const RETRY_PATH_PATTERN = /^\/v1\/tracks\/([^/]+)\/retry$/;
+const URL_ORIGIN_PATTERN = /^[a-z]+:\/\/[^/]+/;
 const NO_CONTENT_STATUS = 204;
 const NOT_FOUND_STATUS = 404;
 const LOOK_ALIKE_ID = unvalidatedTrackId('t1 ');
@@ -21,9 +22,7 @@ interface SeededPort {
 function serveAcquisitionOverHttp(trackIds: readonly string[]): SeededPort {
   const retried: string[] = [];
   installFetch((url: string, init?: RequestInit) => {
-    const path = String(url)
-      .replace(/^[a-z]+:\/\/[^/]+/, '')
-      .split('?')[0]!;
+    const path = String(url).replace(URL_ORIGIN_PATTERN, '').split('?')[0]!;
     const method = String(init?.method ?? 'GET').toUpperCase();
     const encodedId = RETRY_PATH_PATTERN.exec(path)?.[1];
     if (method === 'POST' && encodedId !== undefined) {

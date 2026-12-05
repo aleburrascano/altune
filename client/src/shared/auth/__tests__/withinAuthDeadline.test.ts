@@ -30,7 +30,8 @@ describe('withinAuthDeadline()', () => {
   });
 
   it('ignores a lookup that settles after the deadline', async () => {
-    let settle: (value: string) => void = () => {};
+    function ignoreSettle(): void {}
+    let settle: (value: string) => void = ignoreSettle;
     const work = new Promise<string>((resolve) => {
       settle = resolve;
     });

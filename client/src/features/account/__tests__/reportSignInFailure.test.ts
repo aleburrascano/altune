@@ -8,6 +8,8 @@ import { installFetch, parseJson, partialOf, presentOrFail } from '@testing/type
 const { reportSignInFailure } = httpAuthPort;
 const { getSession } = createAuthApiMock('getSession');
 
+const REQUEST_TIMEOUT_MS = 5_000;
+
 const realFetch = global.fetch;
 const fetchMock = jest.fn<Promise<unknown>, [string, RequestInit | undefined]>();
 
@@ -66,7 +68,7 @@ describe('reportSignInFailure: the anonymous pre-session report', () => {
     reportSignInFailure('network');
     const signal = presentOrFail(fetchMock.mock.calls[0]?.[1]?.signal);
     expect(signal.aborted).toBe(false);
-    jest.advanceTimersByTime(5_000);
+    jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
 
     expect(signal.aborted).toBe(true);
     jest.useRealTimers();

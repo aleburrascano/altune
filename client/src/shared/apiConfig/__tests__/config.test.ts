@@ -10,10 +10,16 @@ const BARREL_SPECIFIER = /^(@shared\/apiClient|(\.{1,2}\/)+(.*\/)?apiClient)$/;
 const CONFIG_IMPORT =
   /import\s*\{[^}]*\b(resolveApiBase|REQUEST_TIMEOUT_MS)\b[^}]*\}\s*from\s*'@shared\/apiConfig'/;
 const IMPORT_STATEMENT = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'([^']+)'/g;
+const IMPORT_ALIAS_SEPARATOR = /\s+as\s+/;
+const TEST_FILE_PATH = /__tests__|\.test\.tsx?$|[\\/]jest[\\/]/;
+const TYPESCRIPT_FILE_NAME = /\.tsx?$/;
+const EXPECTED_REQUEST_TIMEOUT_MS = 15_000;
 
 function importsConfigFromBarrel(source: string): boolean {
   for (const match of source.matchAll(IMPORT_STATEMENT)) {
-    const names = (match[1] ?? '').split(',').map((n) => n.trim().split(/\s+as\s+/)[0] ?? '');
+    const names = (match[1] ?? '')
+      .split(',')
+      .map((n) => n.trim().split(IMPORT_ALIAS_SEPARATOR)[0] ?? '');
     if (BARREL_SPECIFIER.test(match[2] ?? '') && names.some((n) => CONFIG_NAMES.includes(n))) {
       return true;
     }
@@ -22,7 +28,7 @@ function importsConfigFromBarrel(source: string): boolean {
 }
 
 function isTest(file: string): boolean {
-  return /__tests__|\.test\.tsx?$|[\\/]jest[\\/]/.test(file);
+  return TEST_FILE_PATH.test(file);
 }
 
 function sourceFiles(dir: string): string[] {
@@ -32,7 +38,8 @@ function sourceFiles(dir: string): string[] {
   return outsideApiConfig.flatMap((entry) => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return sourceFiles(full);
-    return /\.tsx?$/.test(entry.name) && !isTest(full) ? [full] : [];
+    if (TYPESCRIPT_FILE_NAME.test(entry.name) && !isTest(full)) return [full];
+    return [];
   });
 }
 
@@ -41,7 +48,7 @@ describe('apiClient config', () => {
     expect(config.resolveApiBase({ kind: 'configured', mode: 'dev', value: undefined })).toBe(
       'http://127.0.0.1:8000',
     );
-    expect(config.REQUEST_TIMEOUT_MS).toBe(15000);
+    expect(config.REQUEST_TIMEOUT_MS).toBe(EXPECTED_REQUEST_TIMEOUT_MS);
   });
 
   it('is imported from apiConfig by every caller, never from the apiClient barrel', () => {

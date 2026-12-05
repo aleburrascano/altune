@@ -21,6 +21,7 @@ function render(ui: ReactElement) {
 
 const SETTLE_TICKS = 10;
 const MESSAGE_CAP = 200;
+const OVERLONG_MESSAGE_LENGTH = 250;
 
 async function settle(): Promise<void> {
   for (let i = 0; i < SETTLE_TICKS; i += 1) await Promise.resolve();
@@ -86,7 +87,7 @@ describe('Banner failure_shown', () => {
   it('caps the message at 200 characters', async () => {
     render(
       <Banner tone="danger" surface="test.surface">
-        {'x'.repeat(250)}
+        {'x'.repeat(OVERLONG_MESSAGE_LENGTH)}
       </Banner>,
     );
     await waitFor(() => expect(sent()).toHaveLength(1));

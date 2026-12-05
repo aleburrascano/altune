@@ -3,6 +3,7 @@ import {
   DISCOVERY_KINDS,
   PROVIDER_STATUSES,
   asFavoriteKey,
+  type FavoriteKey,
   type DiscoveryKind,
   type DiscoveryProviderInfo,
   type DiscoveryResult,
@@ -77,13 +78,27 @@ export function parseDiscoveryResult(
     subtitle: nullableString(r.subtitle, `${at}.subtitle`),
     image_url: nullableString(r.image_url, `${at}.image_url`),
     extras: asRecord(r.extras, `${at}.extras`),
-    ...(r.result_signature != null
-      ? { result_signature: asString(r.result_signature, `${at}.result_signature`) }
-      : {}),
-    ...(r.favorite_key != null && r.favorite_key !== ''
-      ? { favorite_key: asFavoriteKey(asString(r.favorite_key, `${at}.favorite_key`)) }
-      : {}),
+    ...optionalResultSignature(r, at),
+    ...optionalFavoriteKey(r, at),
   };
+}
+
+interface ResultSignatureField {
+  result_signature?: string;
+}
+
+interface FavoriteKeyField {
+  favorite_key?: FavoriteKey;
+}
+
+function optionalResultSignature(r: Record<string, unknown>, at: string): ResultSignatureField {
+  if (r.result_signature == null) return {};
+  return { result_signature: asString(r.result_signature, `${at}.result_signature`) };
+}
+
+function optionalFavoriteKey(r: Record<string, unknown>, at: string): FavoriteKeyField {
+  if (r.favorite_key == null || r.favorite_key === '') return {};
+  return { favorite_key: asFavoriteKey(asString(r.favorite_key, `${at}.favorite_key`)) };
 }
 
 function parseSearchResult(
@@ -137,7 +152,12 @@ function parseRelated(value: unknown, at: string): RelatedGroup {
   };
 }
 
-function parseCache(value: unknown, at: string): { hit: boolean; fetched_at: string | null } {
+interface CacheInfo {
+  hit: boolean;
+  fetched_at: string | null;
+}
+
+function parseCache(value: unknown, at: string): CacheInfo {
   const r = asRecord(value, at);
   return asWireCache({
     hit: asBoolean(r.hit, `${at}.hit`),
@@ -145,8 +165,13 @@ function parseCache(value: unknown, at: string): { hit: boolean; fetched_at: str
   });
 }
 
-function topResult(parsed: DiscoveryResult | null): { top_result?: DiscoveryResult } {
-  return parsed === null ? {} : { top_result: parsed };
+interface TopResultField {
+  top_result?: DiscoveryResult;
+}
+
+function topResult(parsed: DiscoveryResult | null): TopResultField {
+  if (parsed === null) return {};
+  return { top_result: parsed };
 }
 
 const SEARCH_AT = 'DiscoverySearchResponse';
@@ -260,16 +285,23 @@ interface SearchHistoryParams {
   limit?: number;
 }
 
+interface SearchDiscoveryParams {
+  q: string;
+  kinds?: readonly DiscoveryKind[];
+  limit?: number;
+  offset?: number;
+  saveHistory?: boolean;
+  searchId?: string;
+}
+
+interface SuggestDiscoveryParams {
+  q: string;
+  limit?: number;
+}
+
 export function createDiscoveryApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
   async function searchDiscovery(
-    params: {
-      q: string;
-      kinds?: readonly DiscoveryKind[];
-      limit?: number;
-      offset?: number;
-      saveHistory?: boolean;
-      searchId?: string;
-    },
+    params: SearchDiscoveryParams,
     signal?: AbortSignal,
   ): Promise<DiscoverySearchResponse> {
     const qs = new URLSearchParams({ q: params.q });
@@ -293,10 +325,7 @@ export function createDiscoveryApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFe
   }
 
   async function suggestDiscovery(
-    params: {
-      q: string;
-      limit?: number;
-    },
+    params: SuggestDiscoveryParams,
     signal?: AbortSignal,
   ): Promise<DiscoverySuggestResponse> {
     const qs = new URLSearchParams({ q: params.q });

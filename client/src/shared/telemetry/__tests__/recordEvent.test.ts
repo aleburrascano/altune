@@ -11,6 +11,8 @@ import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 const { __http } = require('@testing/doubles/fetch.js');
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
 const { recordEvent, getSessionId } = testTelemetry;
 
 function sentBody(): DiscoveryEvent {
@@ -157,7 +159,7 @@ describe('recordEvent(): adversarial server responses', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    jest.advanceTimersByTime(15_000);
+    jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
 
     await expect(caught).resolves.toMatchObject({ name: 'NetworkError', failure: 'timeout' });
   });

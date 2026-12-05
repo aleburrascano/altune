@@ -1,4 +1,16 @@
-import { ApiError, ContractError, NetworkError, RETRY_TAIL, describeError } from '@shared/failure';
+import {
+  ApiError,
+  ContractError,
+  HTTP_CLIENT_ERROR_STATUS,
+  HTTP_SERVER_ERROR_STATUS,
+  HTTP_TOO_MANY_REQUESTS,
+  NetworkError,
+  RETRY_TAIL,
+  describeError,
+} from '@shared/failure';
+
+const RETRY_WORDING_PATTERN = /try again/i;
+
 describe('describeError — network vs 5xx vs generic', () => {
   it('maps a transport failure to the offline copy', () => {
     expect(describeError(new NetworkError('transport', 'the API is unreachable'))).toEqual({
@@ -8,27 +20,27 @@ describe('describeError — network vs 5xx vs generic', () => {
   });
 
   it('maps a 5xx ApiError to the server copy with the shared retry tail', () => {
-    expect(describeError(new ApiError(500, 'Internal error'))).toEqual({
+    expect(describeError(new ApiError(HTTP_SERVER_ERROR_STATUS, 'Internal error'))).toEqual({
       title: 'Something went wrong',
       body: `Something went wrong on our end. ${RETRY_TAIL}`,
     });
   });
 
   it('maps a 429 ApiError to a rate-limit copy that asks the user to wait', () => {
-    expect(describeError(new ApiError(429, 'Too many requests'))).toEqual({
+    expect(describeError(new ApiError(HTTP_TOO_MANY_REQUESTS, 'Too many requests'))).toEqual({
       title: 'Too many requests',
       body: 'You are doing that too often. Wait a moment, then try again.',
     });
   });
 
   it('maps a permanent 4xx ApiError to a copy with no retry tail', () => {
-    const copy = describeError(new ApiError(400, 'Bad request'));
+    const copy = describeError(new ApiError(HTTP_CLIENT_ERROR_STATUS, 'Bad request'));
 
     expect(copy).toEqual({
       title: 'Something went wrong',
       body: 'We could not complete that request.',
     });
-    expect(copy.body).not.toMatch(/try again/i);
+    expect(copy.body).not.toMatch(RETRY_WORDING_PATTERN);
   });
 
   it('maps an Error without a status to the generic copy', () => {
@@ -49,7 +61,9 @@ describe('describeError — network vs 5xx vs generic', () => {
 describe('describeError — a query string cannot masquerade as a transport failure', () => {
   it('maps a 5xx ApiError whose path contains "network" to the server copy', () => {
     expect(
-      describeError(new ApiError(500, 'API /v1/discovery/search?q=network returned 500')),
+      describeError(
+        new ApiError(HTTP_SERVER_ERROR_STATUS, 'API /v1/discovery/search?q=network returned 500'),
+      ),
     ).toEqual({
       title: 'Something went wrong',
       body: `Something went wrong on our end. ${RETRY_TAIL}`,

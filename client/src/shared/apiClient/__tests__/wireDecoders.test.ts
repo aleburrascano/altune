@@ -12,26 +12,30 @@ import {
   parseErrorBody,
 } from '@shared/apiClient';
 
+const SOME_NUMBER = 5;
+const ANOTHER_NUMBER = 7;
+const NUMBER_IN_PLACE_OF_OBJECT = 42;
+
 describe('primitive narrowers return the value or throw a ContractError', () => {
   it('asRecord accepts a plain object and rejects a number, null, and an array', () => {
     expect(asRecord({ a: 1 }, 'r')).toEqual({ a: 1 });
-    expect(() => asRecord(42, 'r')).toThrow(ContractError);
+    expect(() => asRecord(NUMBER_IN_PLACE_OF_OBJECT, 'r')).toThrow(ContractError);
     expect(() => asRecord(null, 'r')).toThrow(ContractError);
     expect(() => asRecord([], 'r')).toThrow(ContractError);
   });
 
   it('asArray accepts an array and rejects an object', () => {
-    expect(asArray([1, 2], 'a')).toEqual([1, 2]);
+    expect(asArray(['x', 'y'], 'a')).toEqual(['x', 'y']);
     expect(() => asArray({}, 'a')).toThrow(ContractError);
   });
 
   it('asString accepts a string and rejects a number', () => {
     expect(asString('x', 's')).toBe('x');
-    expect(() => asString(5, 's')).toThrow(ContractError);
+    expect(() => asString(SOME_NUMBER, 's')).toThrow(ContractError);
   });
 
   it('asNumber accepts a number and rejects a string', () => {
-    expect(asNumber(5, 'n')).toBe(5);
+    expect(asNumber(SOME_NUMBER, 'n')).toBe(SOME_NUMBER);
     expect(() => asNumber('x', 'n')).toThrow(ContractError);
   });
 
@@ -44,13 +48,13 @@ describe('primitive narrowers return the value or throw a ContractError', () => 
     expect(nullableString(null, 'ns')).toBeNull();
     expect(nullableString(undefined, 'ns')).toBeNull();
     expect(nullableString('x', 'ns')).toBe('x');
-    expect(() => nullableString(5, 'ns')).toThrow(ContractError);
+    expect(() => nullableString(SOME_NUMBER, 'ns')).toThrow(ContractError);
   });
 
   it('nullableNumber maps null and undefined to null, carries a number, and rejects a string', () => {
     expect(nullableNumber(null, 'nn')).toBeNull();
     expect(nullableNumber(undefined, 'nn')).toBeNull();
-    expect(nullableNumber(7, 'nn')).toBe(7);
+    expect(nullableNumber(ANOTHER_NUMBER, 'nn')).toBe(ANOTHER_NUMBER);
     expect(() => nullableNumber('x', 'nn')).toThrow(ContractError);
   });
 
@@ -67,7 +71,9 @@ describe('primitive narrowers return the value or throw a ContractError', () => 
     expect(() => member('nope', ['pending', 'ready', 'failed'] as const, 'm')).toThrow(
       ContractError,
     );
-    expect(() => member(5, ['pending', 'ready', 'failed'] as const, 'm')).toThrow(ContractError);
+    expect(() => member(SOME_NUMBER, ['pending', 'ready', 'failed'] as const, 'm')).toThrow(
+      ContractError,
+    );
   });
 
   it('classifies a ContractError as non-retryable (an off-contract body will not heal on retry)', () => {
@@ -90,7 +96,7 @@ describe('parseErrorBody — lenient extraction of the machine-readable error co
   it('returns an empty object for a non-object, null, or array body rather than throwing', () => {
     expect(parseErrorBody(null)).toEqual({});
     expect(parseErrorBody('boom')).toEqual({});
-    expect(parseErrorBody([1, 2])).toEqual({});
+    expect(parseErrorBody(['x', 'y'])).toEqual({});
   });
 
   it('drops a code the client does not know, keeping the detail, so a newer server never types a bogus code', () => {

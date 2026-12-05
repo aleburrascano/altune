@@ -36,9 +36,9 @@ async function releaseWhenSettled(
       started = work;
     });
   } finally {
-    const release = () => {
+    function release(): void {
       inFlight.current = false;
-    };
+    }
     started.then(release, release);
   }
 }

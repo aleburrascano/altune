@@ -102,10 +102,15 @@ describe('settings mutations retry transient failures', () => {
   });
 });
 
+const HALF_FACTOR = 0.5;
+const THREE_QUARTERS_FACTOR = 0.75;
+const MS_PER_SECOND = 1000;
+const SESSION_LIFETIME_SECONDS = 3600;
+
 describe('the jittered retry backoff', () => {
   const jitterSamples = [
-    { sample: 0, dueMs: RETRY_BACKOFF_BASE_MS / 2 },
-    { sample: 0.5, dueMs: (RETRY_BACKOFF_BASE_MS * 3) / 4 },
+    { sample: 0, dueMs: RETRY_BACKOFF_BASE_MS * HALF_FACTOR },
+    { sample: 0.5, dueMs: RETRY_BACKOFF_BASE_MS * THREE_QUARTERS_FACTOR },
   ];
 
   async function elapse(ms: number) {
@@ -157,8 +162,8 @@ describe('settings mutations racing a sign-out', () => {
     return {
       access_token: token,
       refresh_token: `${token}-refresh`,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / MS_PER_SECOND) + SESSION_LIFETIME_SECONDS,
+      expires_in: SESSION_LIFETIME_SECONDS,
       token_type: 'bearer',
       user,
     };

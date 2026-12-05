@@ -13,7 +13,9 @@ const BACKFILL_ROUTE = 'POST /v1/tracks/featured-backfill';
 let wrapper: ReturnType<typeof makeWrapper>;
 const retryOptions = retryOptionsWithJitter();
 
-const backfillRow = () => within(screen.getByTestId('settings-backfill-featured'));
+function backfillRow() {
+  return within(screen.getByTestId('settings-backfill-featured'));
+}
 
 beforeEach(async () => {
   wrapper = makeWrapper(

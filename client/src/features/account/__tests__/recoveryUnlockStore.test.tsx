@@ -32,6 +32,8 @@ afterEach(() => {
 });
 
 const RECOVERY_UNLOCK_WINDOW_MS = 300_000;
+const HALF_WINDOW_MS = 150_000;
+const TWO_WINDOWS_MS = 600_000;
 
 describe('recoveryUnlock marker', () => {
   it('is locked by default', () => {
@@ -180,7 +182,7 @@ describe('recoveryUnlock is bound to the identity the recovery was verified for'
 describe('recoveryUnlock is bounded by elapsed time no device clock can fake', () => {
   const MARKED_AT = 1_000_000;
   const MARKED_TICK = 5_000;
-  const A_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+  const A_MONTH_MS = 2_592_000_000;
 
   afterEach(() => {
     act(() => recovery.clear());
@@ -273,13 +275,13 @@ describe('recoveryUnlock demotes a mounted subscriber the moment the window elap
   it('demotes a subscriber that mounted onto a window already open', () => {
     act(() => recovery.mark(VERIFIED_USER));
     act(() => {
-      jest.advanceTimersByTime(RECOVERY_UNLOCK_WINDOW_MS / 2);
+      jest.advanceTimersByTime(HALF_WINDOW_MS);
     });
 
     const { result } = renderHook(() => useRecoveryUnlocked(recovery, VERIFIED_USER));
     expect(result.current).toBe(true);
     act(() => {
-      jest.advanceTimersByTime(RECOVERY_UNLOCK_WINDOW_MS / 2);
+      jest.advanceTimersByTime(HALF_WINDOW_MS);
     });
 
     expect(result.current).toBe(false);
@@ -312,7 +314,7 @@ describe('recoveryUnlock demotes a mounted subscriber the moment the window elap
     const before = renders;
 
     act(() => {
-      jest.advanceTimersByTime(2 * RECOVERY_UNLOCK_WINDOW_MS);
+      jest.advanceTimersByTime(TWO_WINDOWS_MS);
     });
 
     expect(renders).toBe(before);
@@ -352,7 +354,11 @@ describe('closing the window on sign-out', () => {
     };
   }
 
-  function Wrapper({ children }: { children: React.ReactNode }) {
+  interface WrapperProps {
+    children: React.ReactNode;
+  }
+
+  function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices>
         <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>

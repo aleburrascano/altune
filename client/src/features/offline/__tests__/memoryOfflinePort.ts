@@ -12,7 +12,11 @@ function seededEntries(urls: SeededAudioUrls, trackIds: readonly TrackId[]): Res
   return resolved;
 }
 
-export function createMemoryOfflinePort({ urls }: { urls: SeededAudioUrls }): OfflinePort {
+interface MemoryOfflinePortOptions {
+  urls: SeededAudioUrls;
+}
+
+export function createMemoryOfflinePort({ urls }: MemoryOfflinePortOptions): OfflinePort {
   return {
     fetchAudioUrls: (trackIds) => Promise.resolve(seededEntries(urls, trackIds)),
   };

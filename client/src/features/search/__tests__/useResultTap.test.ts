@@ -107,7 +107,7 @@ describe('useResultTap records result_clicked and hands off to the detail screen
     });
     expect(fake.navigator.push).toHaveBeenCalledTimes(1);
     expect(pushedHref(0).pathname).toBe('/discover/detail');
-    expect(pushedHandoff(0)?.result).toBe(tapped);
+    expect(pushedHandoff(0)?.tapped).toBe(tapped);
     expect(pushedHandoff(0)?.searchId).toBe('search-1');
   });
 
@@ -191,13 +191,13 @@ describe('useResultTap records result_clicked and hands off to the detail screen
 
     expect(fake.navigator.push).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(sentEvents()).toHaveLength(1));
-    expect(pushedHandoff(0)?.result).toBe(first);
+    expect(pushedHandoff(0)?.tapped).toBe(first);
 
     act(() => fake.focus());
     result.current(second!, 1);
 
     expect(fake.navigator.push).toHaveBeenCalledTimes(TWO_PUSHES);
-    expect(pushedHandoff(1)?.result).toBe(second);
+    expect(pushedHandoff(1)?.tapped).toBe(second);
     expect(pushedHandoff(1)?.searchId).toBe('search-1');
   });
 });

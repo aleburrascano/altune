@@ -7,6 +7,11 @@ const FETCH_WRAPPER_FILES = ['index.ts', path.join('adapters', 'http.ts')];
 const GENERATED_TYPES_FILE = path.join('core', 'wire.generated.ts');
 const BARE_FETCH_CALL_PATTERN = /\bfetch\(/;
 const JSON_CONTENT_TYPE_PATTERN = /application\/json/;
+const JSON_STRINGIFY_CALL_PATTERN = /JSON\.stringify\(/;
+const ATOB_CALL_PATTERN = /\batob\(/;
+const JWT_CALL_PATTERN = /\bjwt[A-Za-z]*\s*\(/i;
+const JWT_DECODE_PATTERN = /jwt[-_]?decode/i;
+const DOT_SPLIT_PATTERN = /\.split\(\s*['"]\.['"]\s*\)/;
 
 function isFetchWrapper(filePath: string): boolean {
   return FETCH_WRAPPER_FILES.includes(apiClientPath(filePath));
@@ -41,7 +46,7 @@ describe('apiSend is the single JSON mutation builder', () => {
 
   it('serializes every request body in the fetch wrapper, so no call site stringifies its own', () => {
     const offenders = endpointFiles()
-      .filter((filePath) => /JSON\.stringify\(/.test(fs.readFileSync(filePath, 'utf8')))
+      .filter((filePath) => JSON_STRINGIFY_CALL_PATTERN.test(fs.readFileSync(filePath, 'utf8')))
       .map(apiClientPath);
 
     expect(offenders).toEqual([]);
@@ -53,9 +58,9 @@ describe('security: this slice never decodes, splits, or otherwise manipulates t
     const offenders: string[] = [];
     for (const filePath of apiClientSourceFiles()) {
       const source = fs.readFileSync(filePath, 'utf8');
-      const hasAtob = /\batob\(/.test(source);
-      const hasJwtDecode = /\bjwt[A-Za-z]*\s*\(/i.test(source) || /jwt[-_]?decode/i.test(source);
-      const hasDotSplit = /\.split\(\s*['"]\.['"]\s*\)/.test(source);
+      const hasAtob = ATOB_CALL_PATTERN.test(source);
+      const hasJwtDecode = JWT_CALL_PATTERN.test(source) || JWT_DECODE_PATTERN.test(source);
+      const hasDotSplit = DOT_SPLIT_PATTERN.test(source);
       if (hasAtob || hasJwtDecode || hasDotSplit) offenders.push(apiClientPath(filePath));
     }
 

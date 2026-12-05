@@ -18,7 +18,13 @@ function makeStats(over: Partial<DownloadStats> = {}): DownloadStats {
   };
 }
 
-const row = () => within(screen.getByTestId('settings-downloads-usage'));
+const LEFTOVER_BYTES = 4_194_304;
+const READY_BYTES = 12_582_912;
+const SIZE_SUFFIX = /MB|KB|B$/;
+
+function row() {
+  return within(screen.getByTestId('settings-downloads-usage'));
+}
 
 type RenderedNode = ReturnType<typeof screen.toJSON> | string;
 
@@ -41,7 +47,7 @@ describe('OfflineDownloadsCard', () => {
   it('renders a neutral row with no detail when nothing is downloaded', () => {
     render(<OfflineDownloadsCard stats={makeStats()} />);
     expect(row().getByText('No downloads on this device')).toBeTruthy();
-    expect(row().queryByText(/MB|KB|B$/)).toBeNull();
+    expect(row().queryByText(SIZE_SUFFIX)).toBeNull();
     expect(renderedStrokes()).toEqual([darkTheme.color.textSecondary]);
   });
 
@@ -49,7 +55,7 @@ describe('OfflineDownloadsCard', () => {
     render(
       <OfflineDownloadsCard
         stats={makeStats({
-          downloadBytes: 4 * 1024 ** 2,
+          downloadBytes: LEFTOVER_BYTES,
           downloadSize: '4 MB',
           usage: 'leftover',
           usageLabel: 'Leftover download files',
@@ -67,7 +73,7 @@ describe('OfflineDownloadsCard', () => {
       <OfflineDownloadsCard
         stats={makeStats({
           downloadCount: 3,
-          downloadBytes: 12 * 1024 ** 2,
+          downloadBytes: READY_BYTES,
           downloadSize: '12 MB',
           usage: 'tracks',
           usageLabel: '3 tracks',

@@ -52,7 +52,12 @@ function trimmed(value: string, maxLength: number): string {
   return value.length > maxLength ? `${value.slice(0, maxLength)}…` : value;
 }
 
-function messageAndStackOf(error: unknown): { message: string; stack: string | undefined } {
+interface MessageAndStack {
+  message: string;
+  stack: string | undefined;
+}
+
+function messageAndStackOf(error: unknown): MessageAndStack {
   if (error instanceof Error) {
     return { message: error.message, stack: error.stack };
   }

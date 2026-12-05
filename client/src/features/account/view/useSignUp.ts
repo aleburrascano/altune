@@ -19,9 +19,9 @@ type SettledSignUp = Exclude<SignUpResult, { kind: 'idle' | 'pending' }>;
 
 type SignUpResponseData = Awaited<ReturnType<AppAuth['signUp']>>['data'];
 
-function signUpOutcome(data: SignUpResponseData): SettledSignUp {
-  if (data.session) return { kind: 'ok' };
-  const identities = data.user?.identities;
+function signUpOutcome(response: SignUpResponseData): SettledSignUp {
+  if (response.session) return { kind: 'ok' };
+  const identities = response.user?.identities;
   if (!Array.isArray(identities)) {
     warn('[auth] sign-up response carried no identities list', {
       identitiesType: typeof identities,

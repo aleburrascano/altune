@@ -21,7 +21,9 @@ const HTTP_UNAVAILABLE = 503;
 let wrapper: ReturnType<typeof makeWrapper>;
 const retryOptions = retryOptionsWithJitter();
 
-const FIVE_ATTEMPTS_OF_BACKOFF_MS = 31 * RETRY_BACKOFF_BASE_MS;
+const FIVE_ATTEMPTS_BACKOFF_UNITS = 31;
+const FIVE_ATTEMPTS_OF_BACKOFF_MS = FIVE_ATTEMPTS_BACKOFF_UNITS * RETRY_BACKOFF_BASE_MS;
+const UPDATED_LABEL = /Updated/;
 
 async function elapsePastTheRetries() {
   await act(async () => {
@@ -29,8 +31,12 @@ async function elapsePastTheRetries() {
   });
 }
 
-const backfillRow = () => within(screen.getByTestId('settings-backfill-featured'));
-const historyRow = () => within(screen.getByTestId('settings-clear-search-history'));
+function backfillRow() {
+  return within(screen.getByTestId('settings-backfill-featured'));
+}
+function historyRow() {
+  return within(screen.getByTestId('settings-clear-search-history'));
+}
 
 beforeEach(async () => {
   wrapper = makeWrapper(
@@ -87,7 +93,7 @@ describe('settings mutation failures', () => {
       ),
     ).toBeTruthy();
     expect(backfillRow().getByText('Retry')).toBeTruthy();
-    expect(backfillRow().queryByText(/Updated/)).toBeNull();
+    expect(backfillRow().queryByText(UPDATED_LABEL)).toBeNull();
   });
 
   it('clear history: a rejected clear shows a failure state, not Cleared or nothing', async () => {

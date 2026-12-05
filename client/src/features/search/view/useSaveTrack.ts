@@ -113,7 +113,7 @@ function placeOptimistic(
 }
 
 function libraryAddPayload(body: CreateTrackRequest, handoff: Handoff) {
-  const signature = handoff?.result.result_signature;
+  const signature = handoff?.tapped.result_signature;
   return {
     title: body.title,
     artist: body.artist,

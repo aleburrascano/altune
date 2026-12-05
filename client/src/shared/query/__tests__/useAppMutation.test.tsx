@@ -31,6 +31,9 @@ interface SentRequest {
   path: string;
   body: string;
 }
+interface WrapperProps {
+  children: React.ReactNode;
+}
 interface SentEvent {
   type: string;
   correlation_id?: string;
@@ -79,11 +82,13 @@ function newClient(): QueryClient {
 }
 
 function render<T>(queryClient: QueryClient, hook: () => T) {
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <TestServices>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    </TestServices>
-  );
+  function wrapper({ children }: WrapperProps) {
+    return (
+      <TestServices>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </TestServices>
+    );
+  }
   return renderHook(hook, { wrapper });
 }
 

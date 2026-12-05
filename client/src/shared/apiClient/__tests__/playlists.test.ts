@@ -14,6 +14,8 @@ import { playlistResponseFactory, trackResponseFactory } from '@testing/factorie
 import { ApiError, ContractError, NetworkError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
+const OVERLONG_ID_LENGTH = 129;
+
 const { __http } = require('@testing/doubles/fetch.js');
 const {
   addTracksToPlaylist,
@@ -415,7 +417,7 @@ describe('parsePlaylistId', () => {
     expect(parsePlaylistId('p1').ok).toBe(true);
   });
 
-  it.each(['', '../x', 'a/b', 'a?b', 'a#b', 'a%2Fb', 'a.b', 'a b', 'x'.repeat(129)])(
+  it.each(['', '../x', 'a/b', 'a?b', 'a#b', 'a%2Fb', 'a.b', 'a b', 'x'.repeat(OVERLONG_ID_LENGTH)])(
     'rejects %p with a typed failure',
     (value) => {
       expect(parsePlaylistId(value)).toEqual({

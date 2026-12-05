@@ -4,7 +4,11 @@ import type { OAuthOutcome, OAuthProvider, OAuthResult } from '@features/account
 
 type Run = (provider: OAuthProvider) => Promise<OAuthOutcome | null>;
 
-async function runOnce(busy: { current: boolean }, task: () => Promise<void>): Promise<void> {
+interface BusyFlag {
+  current: boolean;
+}
+
+async function runOnce(busy: BusyFlag, task: () => Promise<void>): Promise<void> {
   if (busy.current) return;
   busy.current = true;
   try {

@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isSessionFetchFailure } from '@shared/failure';
 import { useSessionLifecycle } from '@shared/session';
 
-import type { AuthSession } from '@shared/auth/ports/authSource';
+import type { AuthSession, AuthUser } from '@shared/auth/ports/authSource';
 import { useAuthServices } from '@shared/auth/view/AuthProvider';
 import { forgetPreviousUsersLocalData } from '@shared/auth/view/userLocalData';
 import { warn } from '@shared/log';
@@ -14,13 +14,20 @@ import { warn } from '@shared/log';
 export type SessionState =
   { status: 'loading' } | { status: 'signed-in'; session: AuthSession } | { status: 'signed-out' };
 
+function incomingUserId(incoming: AuthSession | null): string | undefined {
+  const user: AuthUser | undefined = incoming?.user;
+  return user?.id;
+}
+
 function renewsTheSignedInUser(
   event: string,
   incoming: AuthSession | null,
   signedInUserId: UserId | null,
 ): boolean {
   return (
-    event === 'TOKEN_REFRESHED' && signedInUserId !== null && incoming?.user?.id === signedInUserId
+    event === 'TOKEN_REFRESHED' &&
+    signedInUserId !== null &&
+    incomingUserId(incoming) === signedInUserId
   );
 }
 
@@ -50,8 +57,8 @@ export function useSession(): SessionState {
 
     void source
       .getSession()
-      .then(({ data }) => {
-        apply(data.session);
+      .then(({ data: sessionRead }) => {
+        apply(sessionRead.session);
       })
       .catch((error: unknown) => {
         warn('[auth] getSession failed at boot', error);

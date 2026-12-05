@@ -54,15 +54,17 @@ interface Started {
 
 let running: (() => void) | null = null;
 
+interface StartOptions {
+  readonly cache?: QueryClient;
+  readonly getToken?: () => Promise<string | null>;
+  readonly effects?: EventEffects;
+}
+
 function start({
   cache = new QueryClient(),
   getToken = async () => 'token-1',
   effects = noEventEffects,
-}: {
-  cache?: QueryClient;
-  getToken?: () => Promise<string | null>;
-  effects?: EventEffects;
-} = {}): Started {
+}: StartOptions = {}): Started {
   const clients: FakeClient[] = [];
   const warnings: [string, unknown][] = [];
   const foreground = fakeForeground();

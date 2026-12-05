@@ -9,6 +9,7 @@ function retryDelayMs(failureCount: number, random: number): number {
   return equalJitterMs(RETRY_BACKOFF_BASE_MS, RETRY_BACKOFF_CAP_MS, exponent, random);
 }
 
+const MAX_RETRY_ATTEMPTS = 5;
 const SERVER_ASKED_FLOOR_MS = 1_000;
 const SERVER_ASKED_SPREAD = 0.25;
 
@@ -24,7 +25,8 @@ export interface RetryClock {
 
 export function createTransientRetryOptions({ random }: RetryClock) {
   return {
-    retry: (failureCount: number, error: unknown) => isRetryable(error) && failureCount < 5,
+    retry: (failureCount: number, error: unknown) =>
+      isRetryable(error) && failureCount < MAX_RETRY_ATTEMPTS,
     retryDelay: (failureCount: number, error: unknown) =>
       serverAskedDelayMs(error, random()) ?? retryDelayMs(failureCount, random()),
   };

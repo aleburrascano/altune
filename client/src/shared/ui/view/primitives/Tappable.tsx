@@ -16,7 +16,7 @@ export type TappableProps = Omit<PressableProps, 'onPress'> & {
 export function Tappable({ action, trackId, onPress, disabled, ...rest }: TappableProps) {
   const { recordUserAction } = useUiTelemetry();
   function handlePress(event: GestureResponderEvent) {
-    if (disabled) {
+    if (disabled === true) {
       return;
     }
     recordUserAction(tapAction(action, trackId));

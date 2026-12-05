@@ -1,11 +1,14 @@
+const BYTES_PER_UNIT = 1024;
+const ONE_DECIMAL_BELOW = 10;
+
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < BYTES_PER_UNIT) return `${bytes} B`;
   const units = ['KB', 'MB', 'GB'];
-  let value = bytes / 1024;
+  let value = bytes / BYTES_PER_UNIT;
   let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
+  while (value >= BYTES_PER_UNIT && unit < units.length - 1) {
+    value /= BYTES_PER_UNIT;
     unit += 1;
   }
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+  return `${value < ONE_DECIMAL_BELOW ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }

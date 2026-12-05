@@ -13,6 +13,9 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 
 const mockSignOut = jest.fn<Promise<unknown>, unknown[]>();
 const SESSION_KEY = 'altune-auth-session-fixture';
+const REFUSED_STATUS = 400;
+const GLOBAL_THEN_LOCAL_SIGN_OUTS = 2;
+const AUTH_CALL_TIMEOUT_MS = 15_000;
 
 const signOutAuth = createAppAuth({
   ...authClientOver({ signOut: (...args: unknown[]) => mockSignOut(...args) }),
@@ -30,8 +33,12 @@ interface SecureStoreDouble {
 const { __secureStore: secureStore } = jest.requireMock<SecureStoreDouble>('expo-secure-store');
 const STORED_SESSION = '{"access_token":"stored"}';
 
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
 function createWrapper(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
+  return function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices auth={signOutAuth}>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -59,8 +66,11 @@ describe('useSignOut(): the error ? … : … branch on the settled signOut() re
     ['error: null', { status: 'ok' }, () => mockSignOut.mockResolvedValue({ error: null })],
     [
       'a non-null error object (offline / API blip)',
-      { status: 'error', error: new ApiError(400, 'sign-out was refused with 400') },
-      () => mockSignOut.mockResolvedValue({ error: { message: 'invalid_grant', status: 400 } }),
+      { status: 'error', error: new ApiError(REFUSED_STATUS, 'sign-out was refused with 400') },
+      () =>
+        mockSignOut.mockResolvedValue({
+          error: { message: 'invalid_grant', status: REFUSED_STATUS },
+        }),
     ],
     [
       'a thrown/rejected signOut() call',
@@ -167,7 +177,7 @@ describe('useSignOut(): sequential replay', () => {
       await result.current.signOut();
     });
     expect(result.current.state).toEqual({ status: 'ok' });
-    expect(mockSignOut).toHaveBeenCalledTimes(2);
+    expect(mockSignOut).toHaveBeenCalledTimes(GLOBAL_THEN_LOCAL_SIGN_OUTS);
   });
 });
 
@@ -220,7 +230,7 @@ describe('useSignOut(): re-entry is gated by the caller, so loading must be obse
 
 describe('useSignOut(): clearing the stored session is best-effort — a keychain failure never derails sign-out', () => {
   it('the API-refused branch still reports the sign-out failure and clears the cache when the stored session cannot be deleted', async () => {
-    mockSignOut.mockResolvedValue({ error: { message: 'invalid_grant', status: 400 } });
+    mockSignOut.mockResolvedValue({ error: { message: 'invalid_grant', status: REFUSED_STATUS } });
     secureStore.failNext('delete', new Error('storage wipe failed'));
     const queryClient = new QueryClient();
     queryClient.setQueryData(['library', 'tracks'], ['cached-track']);
@@ -233,7 +243,7 @@ describe('useSignOut(): clearing the stored session is best-effort — a keychai
 
     expect(result.current.state).toEqual({
       status: 'error',
-      error: new ApiError(400, 'sign-out was refused with 400'),
+      error: new ApiError(REFUSED_STATUS, 'sign-out was refused with 400'),
     });
     expect(queryClient.getQueryData(['library', 'tracks'])).toBeUndefined();
   });
@@ -284,7 +294,7 @@ describe('useSignOut(): a failed remote sign-out still ends the local session', 
         await result.current.signOut();
       });
 
-      expect(mockSignOut).toHaveBeenCalledTimes(2);
+      expect(mockSignOut).toHaveBeenCalledTimes(GLOBAL_THEN_LOCAL_SIGN_OUTS);
       expect(mockSignOut).toHaveBeenLastCalledWith({ scope: 'local' });
       expect(storedAtLocalSignOut).toBeUndefined();
     },
@@ -344,7 +354,7 @@ describe('auth deadline', () => {
       });
 
       await act(async () => {
-        jest.advanceTimersByTime(14_999);
+        jest.advanceTimersByTime(AUTH_CALL_TIMEOUT_MS - 1);
       });
       expect(result.current.state).toEqual({ status: 'loading' });
       expect(cleanup).not.toHaveBeenCalled();
@@ -353,7 +363,7 @@ describe('auth deadline', () => {
         jest.advanceTimersByTime(1);
       });
       await act(async () => {
-        jest.advanceTimersByTime(15_000);
+        jest.advanceTimersByTime(AUTH_CALL_TIMEOUT_MS);
         await signOutCall;
       });
 

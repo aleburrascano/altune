@@ -5,11 +5,15 @@ import {
   type ClearHistoryState,
 } from '@features/settings/core/dangerZoneActions';
 const LEFTOVER_BYTES = 2048;
+const NON_READY_LEFTOVER_BYTES = 4096;
+const FIVE_MIB = 5_242_880;
+const LARGE_LIBRARY_SIZE = 250;
 
 type PinnedEntry = Parameters<typeof downloadStats>[0][string];
 
-const entry = (trackId: string, status: PinnedEntry['status']): PinnedEntry =>
-  partialOf<PinnedEntry>({ trackId, status });
+function entry(trackId: string, status: PinnedEntry['status']): PinnedEntry {
+  return partialOf<PinnedEntry>({ trackId, status });
+}
 
 const clearHistory: ClearHistoryState = {
   mutate: jest.fn(),
@@ -81,7 +85,7 @@ describe("downloadStatsModel pins today's downloadStats and dangerZoneActions be
   });
 
   it('leftover: shows the leftover label and keeps the remove row with the leftover confirm body', () => {
-    const stats = downloadStats({}, 2048);
+    const stats = downloadStats({}, LEFTOVER_BYTES);
     expect(stats.usage).toBe('leftover');
     expect(stats.usageLabel).toBe('Leftover download files');
     expect(stats.usageDetail).toBe(stats.downloadSize);
@@ -94,7 +98,7 @@ describe("downloadStatsModel pins today's downloadStats and dangerZoneActions be
   });
 
   it('tracks: shows the track-count label and the tracks confirm body', () => {
-    const stats = downloadStats({ a: entry('a', 'ready'), b: entry('b', 'ready') }, 5 * 1024 ** 2);
+    const stats = downloadStats({ a: entry('a', 'ready'), b: entry('b', 'ready') }, FIVE_MIB);
     expect(stats.usage).toBe('tracks');
     expect(stats.usageLabel).toBe('2 tracks');
     expect(stats.usageDetail).toBe(stats.downloadSize);
@@ -108,10 +112,11 @@ describe("downloadStatsModel pins today's downloadStats and dangerZoneActions be
 });
 
 describe('download usage at the count and byte boundaries', () => {
-  const readyEntries = (n: number) =>
-    partialOf<Parameters<typeof downloadStats>[0]>(
+  function readyEntries(n: number) {
+    return partialOf<Parameters<typeof downloadStats>[0]>(
       Object.fromEntries(Array.from({ length: n }, (_, i) => [`t${i}`, entry(`t${i}`, 'ready')])),
     );
+  }
 
   it.each([
     { count: 0, bytes: 0, usage: 'none', label: 'No downloads on this device', hidden: true },
@@ -166,7 +171,7 @@ describe('download usage at the count and byte boundaries', () => {
   it('bytes left by entries that never became ready read as leftover, not tracks', () => {
     const stats = downloadStats(
       { a: entry('a', 'queued'), b: entry('b', 'downloading'), c: entry('c', 'failed') },
-      4096,
+      NON_READY_LEFTOVER_BYTES,
     );
 
     expect(stats.usage).toBe('leftover');
@@ -178,7 +183,7 @@ describe('download usage at the count and byte boundaries', () => {
   });
 
   it('a large library reads as tracks with the full count in label and confirm body', () => {
-    const stats = downloadStats(readyEntries(250), 5 * 1024 ** 2);
+    const stats = downloadStats(readyEntries(LARGE_LIBRARY_SIZE), FIVE_MIB);
 
     expect(stats.usage).toBe('tracks');
     expect(stats.usageLabel).toBe('250 tracks');

@@ -36,6 +36,10 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const ACCEPTED = 202;
 const NUMERIC_ID = 42;
+const OTHER_NUMERIC_ID = 123;
+const IMPORTED_ROW_STRIDE = 83;
+const HALVES = 2;
+const LAST_ROW = 3;
 
 type TrackPages = InfiniteData<ListTracksResponse>;
 
@@ -1140,7 +1144,7 @@ describe('tracks_removed_from_playlist', () => {
       queryClient,
       serverEvent('tracks_removed_from_playlist', {
         playlist_id: 'p1',
-        track_ids: ['t1', 42, null],
+        track_ids: ['t1', NUMERIC_ID, null],
       }),
       effects,
     );
@@ -1189,7 +1193,10 @@ describe('playlist_reordered', () => {
 
     applyServerEvent(
       queryClient,
-      serverEvent('playlist_reordered', { playlist_id: 'p1', track_ids: ['t2', 123, null, 't1'] }),
+      serverEvent('playlist_reordered', {
+        playlist_id: 'p1',
+        track_ids: ['t2', OTHER_NUMERIC_ID, null, 't1'],
+      }),
       effects,
     );
 
@@ -1431,7 +1438,10 @@ describe('acquisition event bursts at scale', () => {
     );
   }
 
-  const importedIds = Array.from({ length: IMPORTED_TRACKS }, (_, i) => `row${i * 83}`);
+  const importedIds = Array.from(
+    { length: IMPORTED_TRACKS },
+    (_, i) => `row${i * IMPORTED_ROW_STRIDE}`,
+  );
 
   function completedEvent(trackId: string, index: number): ServerEvent {
     return {
@@ -1475,7 +1485,7 @@ describe('acquisition event bursts at scale', () => {
 
       const [batchedVisits, perEventVisits] = [batchedReads.count, perEventReads.count];
       expect(perEventVisits).toBeGreaterThan(IMPORTED_TRACKS * LIBRARY_SIZE);
-      expect(batchedVisits * (IMPORTED_TRACKS / 2)).toBeLessThan(perEventVisits);
+      expect(batchedVisits * (IMPORTED_TRACKS / HALVES)).toBeLessThan(perEventVisits);
       expect(readLibraryRow(batched, 'row83')).toEqual(readLibraryRow(perEvent, 'row83'));
     });
 
@@ -1533,7 +1543,7 @@ describe('acquisition event bursts at scale', () => {
     }
 
     function seedSmallCaches(client: QueryClient): void {
-      const items = rowIds(1, 3).map((id) => trackFixture(id));
+      const items = rowIds(1, LAST_ROW).map((id) => trackFixture(id));
       client.setQueryData<TrackPages>(LIBRARY_KEY, {
         pages: [listTracksResponseFactory.build({ items, total: 3, limit: 20 })],
         pageParams: [0],
@@ -1541,7 +1551,7 @@ describe('acquisition event bursts at scale', () => {
       client.setQueryData<ListTracksResponse>(
         libraryKeys.lookup('q'),
         listTracksResponseFactory.build({
-          items: rowIds(1, 3).map((id) => trackFixture(id)),
+          items: rowIds(1, LAST_ROW).map((id) => trackFixture(id)),
           total: 3,
           limit: 20,
         }),

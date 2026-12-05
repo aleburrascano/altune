@@ -40,7 +40,11 @@ function libraryRowProps(backfill: Backfill) {
   };
 }
 
-function BackfillStatusLabel({ backfill }: { backfill: Backfill }): ReactElement {
+interface BackfillStatusLabelProps {
+  backfill: Backfill;
+}
+
+function BackfillStatusLabel({ backfill }: BackfillStatusLabelProps): ReactElement {
   return (
     <Text variant="label" tone={backfillActionTone(backfill)}>
       {backfillActionLabel(backfill)}

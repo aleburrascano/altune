@@ -30,6 +30,21 @@ beforeEach(async () => {
 });
 
 const MAX_MESSAGE_LENGTH = 300;
+const OVERSIZED_LENGTH = 400;
+const JUST_UNDER_LIMIT = 299;
+const HEAD_FILLER = 296;
+const TAIL_FILLER = 100;
+const EMOJI_ROOM_LENGTH = 290;
+const PAIR_STARTS_AT_LENGTH = 298;
+const TRAILING_FILLER = 50;
+const ASTRAL_CODE_POINT = 0x10000;
+const EXPECTED_REQUESTS = 2;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+interface UnhandledCollector {
+  reasons: unknown[];
+  stop: () => void;
+}
 
 describe('recordUserAction()', () => {
   it('POSTs a user_action event carrying the action, outcome and track id', async () => {
@@ -65,7 +80,11 @@ describe('recordUserAction()', () => {
   it('trims an error message longer than 300 characters', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
 
-    recordUserAction({ action: 'detail.save', outcome: 'failed', error: 'x'.repeat(400) });
+    recordUserAction({
+      action: 'detail.save',
+      outcome: 'failed',
+      error: 'x'.repeat(OVERSIZED_LENGTH),
+    });
     await settle();
 
     expect(String(sentBody().payload.error).length).toBe(MAX_MESSAGE_LENGTH);
@@ -74,9 +93,9 @@ describe('recordUserAction()', () => {
   it('never throws when the request rejects', async () => {
     __http.fail(EVENT_ROUTES, __http.transportError());
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => {
+    function onUnhandled(reason: unknown): void {
       unhandled.push(reason);
-    };
+    }
     process.on('unhandledRejection', onUnhandled);
 
     expect(() => recordUserAction({ action: 'library.retry', outcome: 'tapped' })).not.toThrow();
@@ -111,7 +130,7 @@ describe('recordFailureShown()', () => {
   it('trims a message longer than 300 characters', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
 
-    recordFailureShown({ surface: 'banner.track_status', message: 'y'.repeat(400) });
+    recordFailureShown({ surface: 'banner.track_status', message: 'y'.repeat(OVERSIZED_LENGTH) });
     await settle();
 
     expect(String(sentBody().payload.message).length).toBe(MAX_MESSAGE_LENGTH);
@@ -120,9 +139,9 @@ describe('recordFailureShown()', () => {
   it('never throws when the request rejects', async () => {
     __http.fail(EVENT_ROUTES, __http.transportError());
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => {
+    function onUnhandled(reason: unknown): void {
       unhandled.push(reason);
-    };
+    }
     process.on('unhandledRejection', onUnhandled);
 
     expect(() =>
@@ -139,7 +158,7 @@ describe('recordFailureShown()', () => {
 describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)', () => {
   it('sends a 300-character failure message unchanged', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
-    const exactly300 = 'm'.repeat(300);
+    const exactly300 = 'm'.repeat(MAX_MESSAGE_LENGTH);
 
     recordFailureShown({ surface: 'banner.track_status', message: exactly300 });
     await settle();
@@ -150,15 +169,18 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
   it('cuts a 301-character failure message to its first 300 characters', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
 
-    recordFailureShown({ surface: 'banner.track_status', message: `${'a'.repeat(300)}Z` });
+    recordFailureShown({
+      surface: 'banner.track_status',
+      message: `${'a'.repeat(MAX_MESSAGE_LENGTH)}Z`,
+    });
     await settle();
 
-    expect(sentBody().payload.message).toBe('a'.repeat(300));
+    expect(sentBody().payload.message).toBe('a'.repeat(MAX_MESSAGE_LENGTH));
   });
 
   it('sends a 299-character error unchanged', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
-    const just299 = 'e'.repeat(299);
+    const just299 = 'e'.repeat(JUST_UNDER_LIMIT);
 
     recordUserAction({ action: 'detail.save', outcome: 'failed', error: just299 });
     await settle();
@@ -172,11 +194,11 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
     recordUserAction({
       action: 'detail.save',
       outcome: 'failed',
-      error: `HEAD${'-'.repeat(296)}TAIL${'-'.repeat(100)}`,
+      error: `HEAD${'-'.repeat(HEAD_FILLER)}TAIL${'-'.repeat(TAIL_FILLER)}`,
     });
     await settle();
 
-    expect(sentBody().payload.error).toBe(`HEAD${'-'.repeat(296)}`);
+    expect(sentBody().payload.error).toBe(`HEAD${'-'.repeat(HEAD_FILLER)}`);
   });
 
   it('sends an empty failure message as an empty string', async () => {
@@ -190,7 +212,7 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
 
   it('keeps a 300-character accented message (single code units) whole', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
-    const accented = 'é'.repeat(300);
+    const accented = 'é'.repeat(MAX_MESSAGE_LENGTH);
 
     recordFailureShown({ surface: 'banner.track_status', message: accented });
     await settle();
@@ -200,7 +222,7 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
 
   it('keeps an emoji wholly inside the limit intact', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
-    const message = `${'a'.repeat(290)}😀`;
+    const message = `${'a'.repeat(EMOJI_ROOM_LENGTH)}😀`;
 
     recordFailureShown({ surface: 'banner.track_status', message });
     await settle();
@@ -210,9 +232,12 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
 
   it('keeps a complete surrogate pair sitting exactly at units 298-299 whole', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
-    const complete = `${'a'.repeat(298)}😀`;
+    const complete = `${'a'.repeat(PAIR_STARTS_AT_LENGTH)}😀`;
 
-    recordFailureShown({ surface: 'banner.track_status', message: `${complete}${'z'.repeat(50)}` });
+    recordFailureShown({
+      surface: 'banner.track_status',
+      message: `${complete}${'z'.repeat(TRAILING_FILLER)}`,
+    });
     await settle();
 
     expect(sentBody().payload.message).toBe(complete);
@@ -220,29 +245,28 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
 
   it('still drops a lone high surrogate when its unit value is exactly 0xD800', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
-    const message = `${'a'.repeat(299)}${String.fromCodePoint(0x10000)}${'z'.repeat(50)}`;
+    const message = `${'a'.repeat(JUST_UNDER_LIMIT)}${String.fromCodePoint(ASTRAL_CODE_POINT)}${'z'.repeat(TRAILING_FILLER)}`;
 
     recordFailureShown({ surface: 'banner.track_status', message });
     await settle();
 
     const sent = String(sentBody().payload.message);
-    expect(sent).toBe('a'.repeat(299));
-    expect(
-      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(sent),
-    ).toBe(false);
+    expect(sent).toBe('a'.repeat(JUST_UNDER_LIMIT));
+    expect(LONE_SURROGATE.test(sent)).toBe(false);
   });
 
   it('never cuts an emoji in half when a long message is trimmed', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
 
-    recordFailureShown({ surface: 'banner.track_status', message: 'a'.repeat(299) + '😀😀😀' });
+    recordFailureShown({
+      surface: 'banner.track_status',
+      message: 'a'.repeat(JUST_UNDER_LIMIT) + '😀😀😀',
+    });
     await settle();
 
     const sent = String(sentBody().payload.message);
-    expect(sent.startsWith('a'.repeat(299))).toBe(true);
-    expect(
-      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(sent),
-    ).toBe(false);
+    expect(sent.startsWith('a'.repeat(JUST_UNDER_LIMIT))).toBe(true);
+    expect(LONE_SURROGATE.test(sent)).toBe(false);
   });
 
   it('never cuts an emoji in half when a long error is trimmed', async () => {
@@ -251,15 +275,13 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
     recordUserAction({
       action: 'detail.save',
       outcome: 'failed',
-      error: 'a'.repeat(299) + '🎵🎵🎵',
+      error: 'a'.repeat(JUST_UNDER_LIMIT) + '🎵🎵🎵',
     });
     await settle();
 
     const sent = String(sentBody().payload.error);
-    expect(sent.startsWith('a'.repeat(299))).toBe(true);
-    expect(
-      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(sent),
-    ).toBe(false);
+    expect(sent.startsWith('a'.repeat(JUST_UNDER_LIMIT))).toBe(true);
+    expect(LONE_SURROGATE.test(sent)).toBe(false);
   });
 });
 
@@ -317,11 +339,11 @@ describe('user telemetry: envelope and privacy (small flat payloads, session_id 
 });
 
 describe('user telemetry: errors are swallowed (fire-and-forget, never throws)', () => {
-  function collectUnhandled(): { reasons: unknown[]; stop: () => void } {
+  function collectUnhandled(): UnhandledCollector {
     const reasons: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => {
+    function onUnhandled(reason: unknown): void {
       reasons.push(reason);
-    };
+    }
     process.on('unhandledRejection', onUnhandled);
     return { reasons, stop: () => process.off('unhandledRejection', onUnhandled) };
   }
@@ -368,6 +390,6 @@ describe('user telemetry: errors are swallowed (fire-and-forget, never throws)',
 
     unhandled.stop();
     expect(unhandled.reasons).toEqual([]);
-    expect(__http.requests.length).toBe(2);
+    expect(__http.requests.length).toBe(EXPECTED_REQUESTS);
   });
 });

@@ -17,19 +17,30 @@ const SESSION_ID_SHAPE = /^[0-9a-z]+-[0-9a-z]{1,8}$/;
 const START = 1_000_000;
 const LONGEST_GAP = 5_400_000;
 const BASE36 = 36;
+const ONE_SECOND = 1000;
+const TWO_SECONDS = 2000;
+const BOOT_TIME = 1000;
+const TWO_HOURS_MS = 7_200_000;
+const DOUBLE_WINDOW_MS = 3_600_000;
+const LONG_UPTIME_CLOCK = 18_000_000;
+const READS_INSIDE_WINDOW = 4;
 
 function fakeClock(initialNow: number) {
   let wall = initialNow;
   let tick = initialNow;
-  const now = () => wall;
-  const monotonic = () => tick;
-  const set = (value: number) => {
+  function now(): number {
+    return wall;
+  }
+  function monotonic(): number {
+    return tick;
+  }
+  function set(value: number): void {
     tick += value - wall;
     wall = value;
-  };
-  const jumpWall = (value: number) => {
+  }
+  function jumpWall(value: number): void {
     wall = value;
-  };
+  }
   return { now, monotonic, set, jumpWall };
 }
 
@@ -56,7 +67,7 @@ describe('getSessionId — the inactivity boundary at SESSION_INACTIVITY_MS', ()
     ['exactly at the threshold keeps the session (> not >=)', SESSION_INACTIVITY_MS, false],
     ['one ms over the threshold rotates the session', SESSION_INACTIVITY_MS + 1, true],
     ['a zero-length gap keeps the session', 0, false],
-    ['a clock that moved backwards keeps the session', -1000, false],
+    ['a clock that moved backwards keeps the session', -ONE_SECOND, false],
   ])('%s', (_label, gap, shouldRotate) => {
     const { session, clock } = loadFreshSession(START);
     const before = session.getSessionId();
@@ -113,7 +124,7 @@ describe('law: a rotated session id prefixes the base36 time of the rotation, an
 
 describe('getSessionId — the AppState listener is registered exactly once', () => {
   it('subscribes once no matter how many times getSessionId() runs', () => {
-    const { session, appState } = loadFreshSession(1000);
+    const { session, appState } = loadFreshSession(BOOT_TIME);
     const afterFirstRead = appState.listenerCount();
 
     session.getSessionId();
@@ -126,11 +137,11 @@ describe('getSessionId — the AppState listener is registered exactly once', ()
 
 describe('the foreground listener rotates only after the inactivity window', () => {
   it('keeps the session across a one-second background/foreground cycle', () => {
-    const { session, appState, clock } = loadFreshSession(1000);
+    const { session, appState, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
     appState.change('background');
-    clock.set(2000);
+    clock.set(BOOT_TIME + ONE_SECOND);
     appState.change('active');
 
     const after = session.getSessionId();
@@ -138,37 +149,37 @@ describe('the foreground listener rotates only after the inactivity window', () 
   });
 
   it('keeps the session when returning just inside the window', () => {
-    const { session, appState, clock } = loadFreshSession(1000);
+    const { session, appState, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
     appState.change('background');
-    clock.set(1000 + SESSION_INACTIVITY_MS);
+    clock.set(BOOT_TIME + SESSION_INACTIVITY_MS);
     appState.change('active');
 
     expect(session.getSessionId()).toBe(before);
   });
 
   it('rotates on return once the background period exceeded the window', () => {
-    const { session, appState, clock } = loadFreshSession(1000);
+    const { session, appState, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
     appState.change('background');
-    clock.set(1000 + SESSION_INACTIVITY_MS + 1);
+    clock.set(BOOT_TIME + SESSION_INACTIVITY_MS + 1);
     appState.change('active');
 
     expect(session.getSessionId()).not.toBe(before);
   });
 
   it('measures the background gap from the last activity, even with no read after returning', () => {
-    const { session, appState, clock } = loadFreshSession(1000);
+    const { session, appState, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
     appState.change('background');
-    clock.set(1000 + SESSION_INACTIVITY_MS + 1);
+    clock.set(BOOT_TIME + SESSION_INACTIVITY_MS + 1);
     appState.change('active');
     const rotated = session.getSessionId();
     appState.change('background');
-    clock.set(1000 + SESSION_INACTIVITY_MS + 2000);
+    clock.set(BOOT_TIME + SESSION_INACTIVITY_MS + TWO_SECONDS);
     appState.change('active');
 
     expect(rotated).not.toBe(before);
@@ -176,7 +187,7 @@ describe('the foreground listener rotates only after the inactivity window', () 
   });
 
   it('does not rotate on a transition to background or inactive', () => {
-    const { session, appState } = loadFreshSession(1000);
+    const { session, appState } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
     appState.change('background');
@@ -189,32 +200,32 @@ describe('the foreground listener rotates only after the inactivity window', () 
 
 describe('getSessionId rotates on inactivity alone, with no AppState transition', () => {
   it('returns a new id once the inactivity window has elapsed between two reads', () => {
-    const { session, clock } = loadFreshSession(1000);
+    const { session, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
-    clock.set(1000 + SESSION_INACTIVITY_MS + 1);
+    clock.set(BOOT_TIME + SESSION_INACTIVITY_MS + 1);
     const after = session.getSessionId();
 
     expect(after).not.toBe(before);
   });
 
   it('returns the same id when the reads fall inside the window, however many there are', () => {
-    const { session, clock } = loadFreshSession(1000);
+    const { session, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
-    for (let i = 1; i <= 4; i += 1) {
-      clock.set(1000 + (SESSION_INACTIVITY_MS - 1) * i);
+    for (let i = 1; i <= READS_INSIDE_WINDOW; i += 1) {
+      clock.set(BOOT_TIME + (SESSION_INACTIVITY_MS - 1) * i);
       expect(session.getSessionId()).toBe(before);
     }
   });
 
   it('treats each read as activity, so steady polling inside the window never rotates', () => {
-    const { session, clock } = loadFreshSession(1000);
+    const { session, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
-    clock.set(1000 + SESSION_INACTIVITY_MS);
+    clock.set(BOOT_TIME + SESSION_INACTIVITY_MS);
     session.getSessionId();
-    clock.set(1000 + SESSION_INACTIVITY_MS * 2);
+    clock.set(BOOT_TIME + DOUBLE_WINDOW_MS);
     const after = session.getSessionId();
 
     expect(after).toBe(before);
@@ -223,11 +234,11 @@ describe('getSessionId rotates on inactivity alone, with no AppState transition'
 
 describe('every id this module hands out is a well-formed session id, never a degenerate value', () => {
   it('the id a foreground rotation installs is a well-formed string, not an empty or absent one', () => {
-    const { session, appState, clock } = loadFreshSession(1000);
+    const { session, appState, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
     appState.change('background');
-    clock.set(1000 + SESSION_INACTIVITY_MS + 1);
+    clock.set(BOOT_TIME + SESSION_INACTIVITY_MS + 1);
     appState.change('active');
     const rotated = session.getSessionId();
 
@@ -237,10 +248,10 @@ describe('every id this module hands out is a well-formed session id, never a de
   });
 
   it('the id survives an inactivity rotation as a well-formed string', () => {
-    const { session, clock } = loadFreshSession(1000);
+    const { session, clock } = loadFreshSession(BOOT_TIME);
     session.getSessionId();
 
-    clock.set(1000 + SESSION_INACTIVITY_MS + 1);
+    clock.set(BOOT_TIME + SESSION_INACTIVITY_MS + 1);
     const rotated = session.getSessionId();
 
     expect(rotated).toMatch(SESSION_ID_SHAPE);
@@ -249,11 +260,11 @@ describe('every id this module hands out is a well-formed session id, never a de
 
 describe('ordering — a foreground rotation is visible to the very next getSessionId() call', () => {
   it('returns the id the listener just rotated to, not a value from before the rotation', () => {
-    const { session, appState, clock } = loadFreshSession(1000);
+    const { session, appState, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
     appState.change('background');
-    clock.set(1000 + SESSION_INACTIVITY_MS + 1);
+    clock.set(BOOT_TIME + SESSION_INACTIVITY_MS + 1);
     appState.change('active');
     const rotatedOnce = session.getSessionId();
     const rotatedAgain = session.getSessionId();
@@ -265,16 +276,16 @@ describe('ordering — a foreground rotation is visible to the very next getSess
 
 describe('a wall-clock jump neither triggers nor suppresses a rotation', () => {
   it('keeps the session when the wall clock leaps past the window while foregrounded', () => {
-    const { session, clock } = loadFreshSession(1000);
+    const { session, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
-    clock.jumpWall(1000 + 2 * 60 * 60 * 1000);
+    clock.jumpWall(BOOT_TIME + TWO_HOURS_MS);
 
     expect(session.getSessionId()).toBe(before);
   });
 
   it('still rotates on real idle time after the wall clock jumped backwards while foregrounded', () => {
-    const { session, clock } = loadFreshSession(10 * SESSION_INACTIVITY_MS);
+    const { session, clock } = loadFreshSession(LONG_UPTIME_CLOCK);
     const before = session.getSessionId();
 
     clock.jumpWall(0);
@@ -285,42 +296,42 @@ describe('a wall-clock jump neither triggers nor suppresses a rotation', () => {
   });
 
   it('does not let a foreground wall jump leak into the next background gap', () => {
-    const { session, appState, clock } = loadFreshSession(1000);
+    const { session, appState, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
-    clock.jumpWall(1000 + 2 * 60 * 60 * 1000);
+    clock.jumpWall(BOOT_TIME + TWO_HOURS_MS);
     session.getSessionId();
     appState.change('background');
-    clock.set(1000 + 2 * 60 * 60 * 1000 + 1000);
+    clock.set(BOOT_TIME + TWO_HOURS_MS + ONE_SECOND);
     appState.change('active');
 
     expect(session.getSessionId()).toBe(before);
   });
 
   it('keeps the session when the wall clock moved backwards across a background period', () => {
-    const { session, appState, clock } = loadFreshSession(10 * SESSION_INACTIVITY_MS);
+    const { session, appState, clock } = loadFreshSession(LONG_UPTIME_CLOCK);
     const before = session.getSessionId();
 
     appState.change('background');
-    clock.jumpWall(1000);
+    clock.jumpWall(BOOT_TIME);
     appState.change('active');
 
     expect(session.getSessionId()).toBe(before);
   });
 
   it('falls back to the wall clock for reads made while backgrounded', () => {
-    const { session, appState, clock } = loadFreshSession(1000);
+    const { session, appState, clock } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
 
     appState.change('background');
     session.getSessionId();
-    clock.jumpWall(1000 + SESSION_INACTIVITY_MS + 1);
+    clock.jumpWall(BOOT_TIME + SESSION_INACTIVITY_MS + 1);
 
     expect(session.getSessionId()).not.toBe(before);
   });
 
   it('rotates the id on sign-out cleanup but keeps it across reads without one', () => {
-    const { session } = loadFreshSession(1000);
+    const { session } = loadFreshSession(BOOT_TIME);
     const before = session.getSessionId();
     expect(session.getSessionId()).toBe(before);
 

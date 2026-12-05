@@ -8,15 +8,17 @@ type AuthErrorBannerState =
   | { kind: 'error'; reason: AuthErrorReason }
   | { kind: 'idle' | 'pending' | 'sent' | 'ok' | 'cancelled' };
 
+interface AuthErrorBannerProps {
+  state: AuthErrorBannerState;
+  generic: string;
+  testID?: string;
+}
+
 export function AuthErrorBanner({
   state,
   generic,
   testID = 'auth-error',
-}: {
-  state: AuthErrorBannerState;
-  generic: string;
-  testID?: string;
-}): ReactElement | null {
+}: AuthErrorBannerProps): ReactElement | null {
   if (state.kind !== 'error') return null;
   return (
     <Banner testID={testID} tone="danger" surface="auth.error">

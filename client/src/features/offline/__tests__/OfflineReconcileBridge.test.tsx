@@ -27,13 +27,13 @@ function audioUri(trackId: string): string {
   return `${AUDIO_DIR}/${trackId}.mp3`;
 }
 
-function resetStore(
-  overrides: Partial<{
-    entries: Record<string, PinnedEntry>;
-    queue: TrackId[];
-    isWorking: boolean;
-  }> = {},
-): void {
+interface StoreOverrides {
+  entries: Record<string, PinnedEntry>;
+  queue: TrackId[];
+  isWorking: boolean;
+}
+
+function resetStore(overrides: Partial<StoreOverrides> = {}): void {
   pinnedStore.setState({ entries: {}, queue: [], isWorking: false, ...overrides });
 }
 

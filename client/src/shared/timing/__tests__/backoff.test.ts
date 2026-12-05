@@ -1,11 +1,21 @@
 import { clampedExponent, equalJitterMs } from '@shared/timing';
 
+const BASE_MS = 1_000;
+const CAP_MS = 30_000;
+const SMALL_EXPONENT = 2;
+const HUGE_EXPONENT = 30;
+const NEGATIVE_ATTEMPT = -3;
+const MID_ATTEMPT = 4;
+const BEYOND_MAX_ATTEMPT = 99;
+const HALF_OF_FOUR_SECONDS_MS = 2_000;
+const FOUR_SECONDS_MS = 4_000;
+
 describe('clampedExponent', () => {
   it.each([
-    [-3, 0, 0],
-    [4, 0, 4],
+    [NEGATIVE_ATTEMPT, 0, 0],
+    [MID_ATTEMPT, 0, MID_ATTEMPT],
     [0, 1, 1],
-    [99, 1, 30],
+    [BEYOND_MAX_ATTEMPT, 1, HUGE_EXPONENT],
   ])('attempt %d with floor %d gives %d', (attempt, floor, expected) => {
     expect(clampedExponent(attempt, floor)).toBe(expected);
   });
@@ -13,11 +23,11 @@ describe('clampedExponent', () => {
 
 describe('equalJitterMs', () => {
   it('spans half the ceiling to the full ceiling', () => {
-    expect(equalJitterMs(1_000, 30_000, 2, 0)).toBe(2_000);
-    expect(equalJitterMs(1_000, 30_000, 2, 1)).toBe(4_000);
+    expect(equalJitterMs(BASE_MS, CAP_MS, SMALL_EXPONENT, 0)).toBe(HALF_OF_FOUR_SECONDS_MS);
+    expect(equalJitterMs(BASE_MS, CAP_MS, SMALL_EXPONENT, 1)).toBe(FOUR_SECONDS_MS);
   });
 
   it('never exceeds the cap', () => {
-    expect(equalJitterMs(1_000, 30_000, 30, 1)).toBe(30_000);
+    expect(equalJitterMs(BASE_MS, CAP_MS, HUGE_EXPONENT, 1)).toBe(CAP_MS);
   });
 });

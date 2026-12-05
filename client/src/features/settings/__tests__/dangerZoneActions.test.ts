@@ -40,26 +40,30 @@ function statsFor(count: number, bytes: number, size: string): RemoveDownloads['
   };
 }
 
-function makeOpts(
-  over: {
-    downloads?: {
-      count?: number;
-      bytes?: number;
-      size?: string;
-      lastUnpinAll?: RemoveDownloads['lastUnpinAll'];
-    };
-    clearHistory?: Partial<ClearHistoryState>;
-  } = {},
-): Opts {
+const DEFAULT_BYTES = 4_194_304;
+
+interface DownloadsOverrides {
+  count?: number;
+  bytes?: number;
+  size?: string;
+  lastUnpinAll?: RemoveDownloads['lastUnpinAll'];
+}
+
+interface OptsOverrides {
+  downloads?: DownloadsOverrides;
+  clearHistory?: Partial<ClearHistoryState>;
+}
+
+function makeOpts(over: OptsOverrides = {}): Opts {
   const lastUnpinAll = over.downloads?.lastUnpinAll;
   return {
     downloads: {
       stats: statsFor(
         over.downloads?.count ?? 1,
-        over.downloads?.bytes ?? 4 * 1024 ** 2,
+        over.downloads?.bytes ?? DEFAULT_BYTES,
         over.downloads?.size ?? '4 MB',
       ),
-      ...(lastUnpinAll === undefined ? {} : { lastUnpinAll }),
+      ...(lastUnpinAll === undefined ? undefined : { lastUnpinAll }),
       unpinAll: jest.fn(),
     },
     clearHistory: {
@@ -126,8 +130,9 @@ describe('buildDangerZoneActions', () => {
   });
 
   it('marks a failed clear-history row with danger copy instead of Cleared', () => {
-    const history = (clearHistory: Partial<ClearHistoryState>) =>
-      buildDangerZoneActions(makeOpts({ clearHistory }))[1]?.row;
+    function history(clearHistory: Partial<ClearHistoryState>) {
+      return buildDangerZoneActions(makeOpts({ clearHistory }))[1]?.row;
+    }
     const idle = history({ isPending: false, isSuccess: false, isError: false });
     expect(idle?.status).toBeUndefined();
     expect(idle?.detail).toBeUndefined();

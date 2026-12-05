@@ -3,6 +3,9 @@ import type { FeaturedArtist, TrackResponse } from '@shared/catalog';
 import { parseJson, partialOf } from '@testing/typedDoubles';
 import { trackResponseFactory } from '@testing/factories';
 
+const POSITIVE_DURATION = 245;
+const POSITIVE_TRACK_NUMBER = 5;
+
 function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
   const defaults = trackResponseFactory.build({
     id: asTrackId('track-1'),
@@ -87,8 +90,10 @@ describe('trackToDiscoveryResult — duration_seconds spread arm: != null, so 0 
 
   it('includes a positive duration_seconds', () => {
     expect(
-      trackToDiscoveryResult(makeTrack({ duration_seconds: 245 })).extras['duration_seconds'],
-    ).toBe(245);
+      trackToDiscoveryResult(makeTrack({ duration_seconds: POSITIVE_DURATION })).extras[
+        'duration_seconds'
+      ],
+    ).toBe(POSITIVE_DURATION);
   });
 });
 
@@ -104,7 +109,11 @@ describe('trackToDiscoveryResult — track_number spread arm: != null, so 0 surv
   });
 
   it('includes a positive track_number as track_position', () => {
-    expect(trackToDiscoveryResult(makeTrack({ track_number: 5 })).extras['track_position']).toBe(5);
+    expect(
+      trackToDiscoveryResult(makeTrack({ track_number: POSITIVE_TRACK_NUMBER })).extras[
+        'track_position'
+      ],
+    ).toBe(POSITIVE_TRACK_NUMBER);
   });
 });
 

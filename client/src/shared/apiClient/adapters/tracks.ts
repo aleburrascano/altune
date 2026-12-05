@@ -60,10 +60,21 @@ function decodeAcquisition(
   return {
     acquisition_status: status,
     failure_reason: n.nullableString(r.failure_reason, `${at}.failure_reason`),
-    ...(r.failure_message !== undefined
-      ? { failure_message: n.nullableString(r.failure_message, `${at}.failure_message`) }
-      : {}),
+    ...optionalFailureMessage(r, at, n),
   };
+}
+
+interface FailureMessageField {
+  failure_message?: string | null;
+}
+
+function optionalFailureMessage(
+  r: Record<string, unknown>,
+  at: string,
+  n: TrackNarrowers,
+): FailureMessageField {
+  if (r.failure_message === undefined) return {};
+  return { failure_message: n.nullableString(r.failure_message, `${at}.failure_message`) };
 }
 
 interface TrackNarrowers {
@@ -103,15 +114,18 @@ function buildTrackResponse(
     isrc: n.nullableString(r.isrc, `${at}.isrc`),
     audio_ref: n.nullableString(r.audio_ref, `${at}.audio_ref`),
     ...decodeAcquisition(r, at, status, n),
-    ...(r.featured_artists !== undefined
-      ? {
-          featured_artists: parseArray(
-            r.featured_artists,
-            `${at}.featured_artists`,
-            parseFeaturedArtist,
-          ),
-        }
-      : {}),
+    ...optionalFeaturedArtists(r, at),
+  };
+}
+
+interface FeaturedArtistsField {
+  featured_artists?: readonly FeaturedArtist[];
+}
+
+function optionalFeaturedArtists(r: Record<string, unknown>, at: string): FeaturedArtistsField {
+  if (r.featured_artists === undefined) return {};
+  return {
+    featured_artists: parseArray(r.featured_artists, `${at}.featured_artists`, parseFeaturedArtist),
   };
 }
 
@@ -183,14 +197,16 @@ interface AllTracksResult {
   truncated: boolean;
 }
 
+interface GetTracksParams {
+  limit: number;
+  offset: number;
+  q?: string;
+  sort?: LibrarySort;
+}
+
 export function createTracksApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
   async function getTracks(
-    params: {
-      limit: number;
-      offset: number;
-      q?: string;
-      sort?: LibrarySort;
-    },
+    params: GetTracksParams,
     signal?: AbortSignal,
   ): Promise<ListTracksResponse> {
     const qs = new URLSearchParams({

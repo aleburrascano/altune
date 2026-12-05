@@ -12,6 +12,11 @@ import {
   isSearchKeyFor,
 } from '@shared/query';
 
+const CAPPED_LIMIT = 100;
+const LONG_ARGUMENT_LENGTH = 2000;
+const LONG_A = 'a'.repeat(LONG_ARGUMENT_LENGTH);
+const LONG_B = 'b'.repeat(LONG_ARGUMENT_LENGTH);
+
 function makeClient(): QueryClient {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
@@ -101,14 +106,14 @@ describe('libraryKeys — literal shape', () => {
   });
 
   it('albums(query, sort, limit) appends the limit, so a capped read never reuses the uncapped entry', () => {
-    expect(libraryKeys.albums('beatles', 'recent', 100)).toEqual([
+    expect(libraryKeys.albums('beatles', 'recent', CAPPED_LIMIT)).toEqual([
       'library',
       'albums',
       'beatles',
       'recent',
-      100,
+      CAPPED_LIMIT,
     ]);
-    expect(libraryKeys.albums('beatles', 'recent', 100)).not.toEqual(
+    expect(libraryKeys.albums('beatles', 'recent', CAPPED_LIMIT)).not.toEqual(
       libraryKeys.albums('beatles', 'recent'),
     );
   });
@@ -189,7 +194,7 @@ describe('query-key factories — arguments a real screen can produce, for the f
     ['', ''],
     [' ', ' '],
     ['日本語', 'アーティスト'],
-    ['a'.repeat(2000), 'b'.repeat(2000)],
+    [LONG_A, LONG_B],
   ])('albums(%j, %j) keeps both arguments verbatim, in position', (query, sort) => {
     expect(libraryKeys.albums(query, sort)).toEqual(['library', 'albums', query, sort]);
   });
@@ -198,19 +203,19 @@ describe('query-key factories — arguments a real screen can produce, for the f
     ['', ''],
     [' ', ' '],
     ['日本語', 'アーティスト'],
-    ['a'.repeat(2000), 'b'.repeat(2000)],
+    [LONG_A, LONG_B],
   ])('artists(%j, %j) keeps both arguments verbatim, in position', (query, sort) => {
     expect(libraryKeys.artists(query, sort)).toEqual(['library', 'artists', query, sort]);
   });
 
-  it.each<[string]>([[''], [' '], ['日本語検索'], ['a'.repeat(2000)]])(
+  it.each<[string]>([[''], [' '], ['日本語検索'], [LONG_A]])(
     'search(%j) keeps the argument verbatim',
     (query) => {
       expect(discoveryKeys.search(query)).toEqual(['discovery', 'search', query]);
     },
   );
 
-  it.each<[string]>([[''], [' '], ['日本語検索'], ['a'.repeat(2000)]])(
+  it.each<[string]>([[''], [' '], ['日本語検索'], [LONG_A]])(
     'suggest(%j) keeps the argument verbatim',
     (query) => {
       expect(discoveryKeys.suggest(query)).toEqual(['discovery', 'suggest', query]);
@@ -221,7 +226,7 @@ describe('query-key factories — arguments a real screen can produce, for the f
     ['', ''],
     [' ', ' '],
     ['歌詞', 'アーティスト'],
-    ['a'.repeat(2000), 'b'.repeat(2000)],
+    [LONG_A, LONG_B],
   ])(
     'lyrics(%j, %j) keeps both arguments as two distinct segments, never joined',
     (title, artist) => {
@@ -285,13 +290,17 @@ describe('invalidation — the real QueryClient prefix matcher, and no others', 
   it('albumsPrefix reaches albums(...) but not artists(...) — a one-segment difference', async () => {
     const client = makeClient();
     client.setQueryData(libraryKeys.albums('q', 'recent'), { items: ['album'] });
-    client.setQueryData(libraryKeys.albums('q', 'recent', 100), { items: ['capped album'] });
+    client.setQueryData(libraryKeys.albums('q', 'recent', CAPPED_LIMIT), {
+      items: ['capped album'],
+    });
     client.setQueryData(libraryKeys.artists('q', 'recent'), { items: ['artist'] });
 
     await client.invalidateQueries({ queryKey: libraryKeys.albumsPrefix });
 
     expect(client.getQueryState(libraryKeys.albums('q', 'recent'))?.isInvalidated).toBe(true);
-    expect(client.getQueryState(libraryKeys.albums('q', 'recent', 100))?.isInvalidated).toBe(true);
+    expect(
+      client.getQueryState(libraryKeys.albums('q', 'recent', CAPPED_LIMIT))?.isInvalidated,
+    ).toBe(true);
     expect(client.getQueryState(libraryKeys.artists('q', 'recent'))?.isInvalidated).toBe(false);
   });
 

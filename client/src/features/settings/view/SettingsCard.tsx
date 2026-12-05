@@ -18,7 +18,12 @@ interface SettingsCardProps {
   children: ReactNode;
 }
 
-function SettingsCardLabel({ label, danger }: { label: string; danger: boolean }): ReactElement {
+interface SettingsCardLabelProps {
+  label: string;
+  danger: boolean;
+}
+
+function SettingsCardLabel({ label, danger }: SettingsCardLabelProps): ReactElement {
   return (
     <Text variant="overline" tone={danger ? 'danger' : 'tertiary'} style={cardStyles.label}>
       {label}

@@ -3,8 +3,10 @@ import { featuredArtistsFromExtras, withFeaturing } from '@shared/catalog';
 import type { FeaturedArtist } from '@shared/catalog';
 import { parseJson } from '@testing/typedDoubles';
 
+const NUMERIC_VALUE = 42;
+
 describe('featuredArtistsFromExtras — Array.isArray guard', () => {
-  it.each<unknown>(['not-an-array', 42, true, {}, null, undefined])(
+  it.each<unknown>(['not-an-array', NUMERIC_VALUE, true, {}, null, undefined])(
     'returns [] for a non-array raw value: %p',
     (raw) => {
       expect(featuredArtistsFromExtras(raw)).toEqual([]);
@@ -38,7 +40,7 @@ describe('featuredArtistsFromExtras — object arm: item !== null && typeof item
   });
 
   it('skips a primitive number entry (neither string nor object)', () => {
-    expect(featuredArtistsFromExtras([42, { name: 'Rihanna' }])).toEqual([
+    expect(featuredArtistsFromExtras([NUMERIC_VALUE, { name: 'Rihanna' }])).toEqual([
       { name: 'Rihanna', mbid: null, deezer_id: null },
     ]);
   });

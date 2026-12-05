@@ -11,6 +11,11 @@ import {
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const USER_1 = asUserId('user-1');
+const SYNC_FAILURE_LINE = /Error sync boom/;
+const ASYNC_FAILURE_LINE = /TypeError async boom/;
+const SESSION_ENDED_MESSAGE = /session .* has ended/;
+const FAILED_CLEANUP_WARNINGS = 2;
+const SUBSCRIBER_CALLS = 2;
 
 let lifecycle: SessionLifecycle;
 
@@ -99,9 +104,9 @@ describe('signOutCleanup registry', () => {
     await Promise.resolve();
 
     const lines = logs.warnings.map((call) => String(call[0]));
-    expect(lines).toHaveLength(2);
-    expect(lines.join('\n')).toMatch(/Error sync boom/);
-    expect(lines.join('\n')).toMatch(/TypeError async boom/);
+    expect(lines).toHaveLength(FAILED_CLEANUP_WARNINGS);
+    expect(lines.join('\n')).toMatch(SYNC_FAILURE_LINE);
+    expect(lines.join('\n')).toMatch(ASYNC_FAILURE_LINE);
     expect(healthy).toHaveBeenCalledTimes(1);
     offs.forEach((off) => off());
   });
@@ -127,7 +132,9 @@ describe('signOutCleanup registry', () => {
 });
 
 describe('guardedMutationOptions', () => {
-  const runContext = () => ({ client: new QueryClient(), meta: undefined });
+  function runContext() {
+    return { client: new QueryClient(), meta: undefined };
+  }
 
   it('settles a mutation of the current session, with the context its onMutate returned', async () => {
     const cache: string[] = [];
@@ -161,7 +168,7 @@ describe('guardedMutationOptions', () => {
 
     runSignOutCleanups();
 
-    await expect(options.mutationFn!(undefined, run)).rejects.toThrow(/session .* has ended/);
+    await expect(options.mutationFn!(undefined, run)).rejects.toThrow(SESSION_ENDED_MESSAGE);
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -181,7 +188,7 @@ describe('guardedMutationOptions', () => {
     const options = guardedMutationOptions(lifecycle, { mutationFn: send });
 
     await expect(options.mutationFn!(undefined, runContext())).rejects.toThrow(
-      /session .* has ended/,
+      SESSION_ENDED_MESSAGE,
     );
     expect(send).not.toHaveBeenCalled();
   });
@@ -213,7 +220,7 @@ describe('identity change', () => {
       stopFirst();
       stopSecond();
       notifyIdentityChange(null);
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(SUBSCRIBER_CALLS);
       expect(hasSignedInUser()).toBe(false);
     });
   });

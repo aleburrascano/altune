@@ -10,8 +10,16 @@ import { STALE } from '@shared/query';
 const { __http } = require('@testing/doubles/fetch.js');
 const { apiFetch } = testApiClient;
 
+const MS_PER_SECOND = 1000;
+const SESSION_LIFETIME_SECONDS = 3600;
+const FETCHES_AFTER_SIGN_OUT = 2;
+
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
 function makeWrapper(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
+  return function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -39,7 +47,7 @@ describe('sign-out invalidates the React Query cache, verified by an authenticat
       refresh_token: `user-${user}-refresh`,
       token_type: 'bearer',
       expires_in: 3600,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      expires_at: Math.floor(Date.now() / MS_PER_SECOND) + SESSION_LIFETIME_SECONDS,
       user: { id: USER_IDS[user], aud: 'authenticated' },
     };
     await SecureStore.setItemAsync('altune-auth-session-fixture', JSON.stringify(session));
@@ -75,7 +83,7 @@ describe('sign-out invalidates the React Query cache, verified by an authenticat
     const secondMount = renderHook(() => useAuthenticatedLibraryQuery(), { wrapper });
     await waitFor(() => expect(secondMount.result.current.isSuccess).toBe(true));
 
-    expect(__http.countFor('GET /v1/library/tracks')).toBe(2);
+    expect(__http.countFor('GET /v1/library/tracks')).toBe(FETCHES_AFTER_SIGN_OUT);
     secondMount.unmount();
   });
 
@@ -104,7 +112,7 @@ describe('sign-out invalidates the React Query cache, verified by an authenticat
     const secondMount = renderHook(() => useAuthenticatedLibraryQuery(), { wrapper });
     await waitFor(() => expect(secondMount.result.current.isSuccess).toBe(true));
 
-    expect(__http.countFor('GET /v1/library/tracks')).toBe(2);
+    expect(__http.countFor('GET /v1/library/tracks')).toBe(FETCHES_AFTER_SIGN_OUT);
     secondMount.unmount();
   });
 });

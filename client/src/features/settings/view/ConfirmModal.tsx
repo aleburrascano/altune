@@ -26,10 +26,10 @@ export function ConfirmModal({
 }: ConfirmModalProps): ReactElement {
   const theme = useTheme();
 
-  const confirm = (): void => {
+  function confirm(): void {
     onClose();
     onConfirm();
-  };
+  }
 
   return (
     <ModalFrame

@@ -7,8 +7,18 @@ import { transientRetryOptions } from '@testing/transientRetryOptions';
 const RETRY_BACKOFF_BASE_MS = 1_000;
 const RETRY_BACKOFF_CAP_MS = 30_000;
 
-const ATTEMPTS_IN_A_SESSION = [0, 1, 2, 3, 4];
+const ATTEMPTS_IN_A_SESSION_COUNT = 5;
+const ATTEMPTS_IN_A_SESSION = Array.from(
+  { length: ATTEMPTS_IN_A_SESSION_COUNT },
+  (_, attempt) => attempt,
+);
 const DOUBLING = 2;
+const HALF_DIVISOR = 2;
+const SECOND_FAILURE = 2;
+const ATTEMPT_PAST_THE_CAP = 20;
+const ATTEMPT_AT_THE_SHIFT_LIMIT = 31;
+const ABSURD_ATTEMPT = 1000;
+const JUST_BELOW_ONE = 0.999999;
 const ATTEMPTS_PAST_THE_CAP = 10;
 const SAMPLES_PER_ATTEMPT = 20;
 const A_MIDDLE_ATTEMPT = 3;
@@ -43,9 +53,11 @@ describe('jitter: clients that fail together do not retry together', () => {
 
 describe('law: retryDelayMs is exponential, jittered into [ceiling/2, ceiling], and capped', () => {
   it('starts at the base ceiling and doubles per failed attempt', () => {
-    expect(retryDelayMs(0, 0)).toBe(RETRY_BACKOFF_BASE_MS / 2);
+    expect(retryDelayMs(0, 0)).toBe(RETRY_BACKOFF_BASE_MS / HALF_DIVISOR);
     expect(retryDelayMs(0, 1)).toBe(RETRY_BACKOFF_BASE_MS);
-    expect(retryDelayMs(2, 1)).toBe(RETRY_BACKOFF_BASE_MS * 4);
+    expect(retryDelayMs(SECOND_FAILURE, 1)).toBe(
+      RETRY_BACKOFF_BASE_MS * DOUBLING ** SECOND_FAILURE,
+    );
   });
 
   it('treats a negative failure count as the first attempt', () => {
@@ -53,9 +65,9 @@ describe('law: retryDelayMs is exponential, jittered into [ceiling/2, ceiling], 
   });
 
   it('never exceeds the cap however many attempts have failed', () => {
-    for (const failureCount of [20, 31, 1000]) {
-      expect(retryDelayMs(failureCount, 0)).toBe(RETRY_BACKOFF_CAP_MS / 2);
-      expect(retryDelayMs(failureCount, 0.999999)).toBeLessThanOrEqual(RETRY_BACKOFF_CAP_MS);
+    for (const failureCount of [ATTEMPT_PAST_THE_CAP, ATTEMPT_AT_THE_SHIFT_LIMIT, ABSURD_ATTEMPT]) {
+      expect(retryDelayMs(failureCount, 0)).toBe(RETRY_BACKOFF_CAP_MS / HALF_DIVISOR);
+      expect(retryDelayMs(failureCount, JUST_BELOW_ONE)).toBeLessThanOrEqual(RETRY_BACKOFF_CAP_MS);
     }
   });
 
@@ -70,7 +82,7 @@ describe('law: retryDelayMs is exponential, jittered into [ceiling/2, ceiling], 
 
           const delay = retryDelayMs(failureCount, random);
 
-          expect(delay).toBeGreaterThanOrEqual(ceiling / 2);
+          expect(delay).toBeGreaterThanOrEqual(ceiling / HALF_DIVISOR);
           expect(delay).toBeLessThanOrEqual(ceiling);
           expect(delay).toBeLessThanOrEqual(RETRY_BACKOFF_CAP_MS);
           if (failureCount >= 0) {

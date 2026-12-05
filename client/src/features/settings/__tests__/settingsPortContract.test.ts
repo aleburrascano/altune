@@ -21,6 +21,16 @@ const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 const BACKFILL_PATH = '/v1/tracks/featured-backfill';
 const SERVER_ERROR_STATUS = 500;
 const BAD_REQUEST_STATUS = 400;
+const ELAPSED_PLUS_GUARD_MS = 2;
+
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+interface RecordedRequest {
+  path: string;
+  query: string;
+}
 
 const donePage: BackfillFeaturedResult = {
   scanned: 3,
@@ -93,7 +103,7 @@ describe('useBackfillFeatured on the memory fake', () => {
     const queryClient = new QueryClient();
     const port = createMemorySettingsPort({ pages: [firstPage, donePage] });
     const Query = makeWrapper(queryClient);
-    function wrapper({ children }: { children: React.ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return React.createElement(
         Query,
         null,
@@ -128,7 +138,7 @@ describe('httpSettingsPort on the wire', () => {
     const first = await httpSettingsPort.backfillFeaturedArtists();
     await httpSettingsPort.backfillFeaturedArtists(first.nextOffset);
 
-    expect(__http.requests.map((r: { query: string }) => r.query)).toEqual(['', 'offset=2']);
+    expect(__http.requests.map((r: RecordedRequest) => r.query)).toEqual(['', 'offset=2']);
   });
 
   it('gives up on the backfill the server holds open only at the long timeout, not at 15s', async () => {
@@ -143,7 +153,9 @@ describe('httpSettingsPort on the wire', () => {
       await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1);
       expect(__http.last().signal.aborted).toBe(false);
 
-      await jest.advanceTimersByTimeAsync(LONG_REQUEST_TIMEOUT_MS - REQUEST_TIMEOUT_MS - 2);
+      await jest.advanceTimersByTimeAsync(
+        LONG_REQUEST_TIMEOUT_MS - REQUEST_TIMEOUT_MS - ELAPSED_PLUS_GUARD_MS,
+      );
       expect(__http.last().signal.aborted).toBe(false);
 
       await jest.advanceTimersByTimeAsync(1);
@@ -199,8 +211,8 @@ describe('useBackfillFeatured on the HTTP port the composition root provides', (
     expect(instanceOrFail(hook.result.current.error, ApiError).status).toBe(BAD_REQUEST_STATUS);
     expect(hook.result.current.data).toBeUndefined();
     const backfillQueries = __http.requests
-      .filter((r: { path: string }) => r.path === BACKFILL_PATH)
-      .map((r: { query: string }) => r.query);
+      .filter((r: RecordedRequest) => r.path === BACKFILL_PATH)
+      .map((r: RecordedRequest) => r.query);
     expect(backfillQueries).toEqual(['', 'offset=2']);
     hook.unmount();
   });
@@ -208,7 +220,7 @@ describe('useBackfillFeatured on the HTTP port the composition root provides', (
 
 describe('useSettingsPort', () => {
   function providing(port: SettingsPort) {
-    return function Wrapper({ children }: { children: React.ReactNode }) {
+    return function Wrapper({ children }: WrapperProps) {
       return SettingsProvider({
         port,
         clearHistory: idleClearHistory,
@@ -233,7 +245,7 @@ describe('useSettingsPort', () => {
   it('returns the innermost port when providers nest', () => {
     const outer = createMemorySettingsPort();
     const inner = createMemorySettingsPort();
-    function Nested({ children }: { children: React.ReactNode }) {
+    function Nested({ children }: WrapperProps) {
       return SettingsProvider({
         port: outer,
         clearHistory: idleClearHistory,

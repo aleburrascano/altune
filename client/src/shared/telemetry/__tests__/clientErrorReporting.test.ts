@@ -22,6 +22,13 @@ const devMode = readGlobal('__DEV__');
 
 const START = 1_000_000;
 const HTTP_SERVER_ERROR = 500;
+const OVERLONG_MESSAGE_LENGTH = 1000;
+const MESSAGE_LENGTH_LIMIT = 600;
+const BURST_REPORTS = 5;
+const REPEATED_REPORTS = 4;
+const SUPPRESSED_REPEATS = 3;
+const HOT_ERRORS = 50;
+const ONE_HOUR_MS = 3_600_000;
 let now = START;
 let configuredVersion: string | undefined = '1.2.3';
 let telemetry: Telemetry;
@@ -114,11 +121,11 @@ describe('reportClientError', () => {
   });
 
   it('trims a message past the size cap', async () => {
-    reportClientError(new Error('x'.repeat(1000)), 'boundary');
+    reportClientError(new Error('x'.repeat(OVERLONG_MESSAGE_LENGTH)), 'boundary');
 
     await settle();
     const message = String(lastPayload()['message']);
-    expect(message.length).toBeLessThan(600);
+    expect(message.length).toBeLessThan(MESSAGE_LENGTH_LIMIT);
     expect(message.endsWith('…')).toBe(true);
   });
 
@@ -171,7 +178,7 @@ describe('reportClientError dedupe', () => {
 
   it('enqueues one client_error for the same error repeated inside the window', async () => {
     const error = new Error('render loop');
-    for (let i = 0; i < 5; i += 1) reportClientError(error, 'boundary');
+    for (let i = 0; i < BURST_REPORTS; i += 1) reportClientError(error, 'boundary');
 
     await settle();
     expect(delivered()).toHaveLength(1);
@@ -188,13 +195,13 @@ describe('reportClientError dedupe', () => {
 
   it('reports again after the window, carrying the count of suppressed repeats', async () => {
     const error = new Error('render loop');
-    for (let i = 0; i < 4; i += 1) reportClientError(error, 'boundary');
+    for (let i = 0; i < REPEATED_REPORTS; i += 1) reportClientError(error, 'boundary');
     now += WINDOW_MS;
     reportClientError(error, 'boundary');
 
     await settle();
     expect(delivered()).toHaveLength(TWO_REPORTS);
-    expect(lastPayload()['suppressed_repeats']).toBe(3);
+    expect(lastPayload()['suppressed_repeats']).toBe(SUPPRESSED_REPEATS);
   });
 
   it('omits the count when nothing was suppressed', async () => {
@@ -217,7 +224,7 @@ describe('reportClientError dedupe', () => {
   it('reports again when the clock is moved backwards', async () => {
     const error = new Error('render loop');
     reportClientError(error, 'boundary');
-    now -= 3_600_000;
+    now -= ONE_HOUR_MS;
     reportClientError(error, 'boundary');
 
     await settle();
@@ -227,7 +234,7 @@ describe('reportClientError dedupe', () => {
   it('delivers the count of a burst that stops inside the window when the window ends', async () => {
     jest.useFakeTimers(FAKE_TIMERS);
     const error = new Error('render loop');
-    for (let i = 0; i < 4; i += 1) reportClientError(error, 'boundary');
+    for (let i = 0; i < REPEATED_REPORTS; i += 1) reportClientError(error, 'boundary');
     await forgetDelivered();
 
     now += WINDOW_MS;
@@ -235,14 +242,14 @@ describe('reportClientError dedupe', () => {
 
     await settle();
     expect(delivered()).toHaveLength(1);
-    expect(lastPayload()['suppressed_repeats']).toBe(3);
+    expect(lastPayload()['suppressed_repeats']).toBe(SUPPRESSED_REPEATS);
     jest.useRealTimers();
   });
 
   it('does not report a burst count twice', async () => {
     jest.useFakeTimers(FAKE_TIMERS);
     const error = new Error('render loop');
-    for (let i = 0; i < 4; i += 1) reportClientError(error, 'boundary');
+    for (let i = 0; i < REPEATED_REPORTS; i += 1) reportClientError(error, 'boundary');
     now += WINDOW_MS;
     reportClientError(error, 'boundary');
     await forgetDelivered();
@@ -289,7 +296,7 @@ describe('reportClientError dedupe', () => {
   });
 
   it('when the table is full of repeating errors, evicts the oldest and flushes its count', async () => {
-    for (let i = 0; i < 50; i += 1) {
+    for (let i = 0; i < HOT_ERRORS; i += 1) {
       const error = new Error(`hot ${i}`);
       reportClientError(error, 'boundary');
       reportClientError(error, 'boundary');
@@ -310,8 +317,8 @@ describe('reportClientError dedupe', () => {
   });
 
   it('treats messages that differ only past the size cap as the same error', async () => {
-    reportClientError(new Error(`${'x'.repeat(600)}a`), 'boundary');
-    reportClientError(new Error(`${'x'.repeat(600)}b`), 'boundary');
+    reportClientError(new Error(`${'x'.repeat(MESSAGE_LENGTH_LIMIT)}a`), 'boundary');
+    reportClientError(new Error(`${'x'.repeat(MESSAGE_LENGTH_LIMIT)}b`), 'boundary');
 
     await settle();
     expect(delivered()).toHaveLength(1);

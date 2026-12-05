@@ -79,8 +79,23 @@ function transientAuthFetchError(): Error {
   return blip;
 }
 
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+interface SessionBox {
+  session: Session | null;
+}
+
+interface SessionRead {
+  data: SessionBox;
+}
+
+const MS_PER_SECOND = 1000;
+const SESSION_LIFETIME_SECONDS = 3600;
+
 function makeWrapper(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
+  return function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices auth={appAuth}>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -445,7 +460,7 @@ describe('Live item 3: the initial getSession() seed, its failure fallback, and 
 describe('Concurrency: getSession() racing unmount, and the seed racing the listener', () => {
   it('a getSession() resolution arriving after unmount is discarded, not applied to the orphaned closure', async () => {
     const auth = installAuth();
-    let resolveGetSession!: (value: { data: { session: Session | null } }) => void;
+    let resolveGetSession!: (value: SessionRead) => void;
     auth.getSession.mockReturnValue(
       new Promise((resolve) => {
         resolveGetSession = resolve;
@@ -465,7 +480,7 @@ describe('Concurrency: getSession() racing unmount, and the seed racing the list
 
   it('when the listener seeds synchronously before getSession() resolves, the late resolution for the same user is a no-op, and the next real identity change is still detected', async () => {
     const auth = installAuth();
-    let resolveGetSession!: (value: { data: { session: Session | null } }) => void;
+    let resolveGetSession!: (value: SessionRead) => void;
     auth.getSession.mockReturnValue(
       new Promise((resolve) => {
         resolveGetSession = resolve;
@@ -593,7 +608,9 @@ describe('Adversarial: thin and malformed session payloads at the keychain/serve
     const auth = installAuth();
     const queryClient = new QueryClient();
     const { result } = renderSession(queryClient);
-    const expired = makeSession('user-a', { expires_at: Math.floor(Date.now() / 1000) - 3600 });
+    const expired = makeSession('user-a', {
+      expires_at: Math.floor(Date.now() / MS_PER_SECOND) - SESSION_LIFETIME_SECONDS,
+    });
 
     act(() => auth.emit('SIGNED_IN', expired));
 

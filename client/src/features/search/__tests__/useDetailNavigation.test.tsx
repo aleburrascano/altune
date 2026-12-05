@@ -83,7 +83,7 @@ function renderLateralNav(port: DetailPort) {
 
 function pushedResults(): (DiscoveryResult | undefined)[] {
   return navigator.push.mock.calls.map(
-    (_call, index) => readDetailHandoff(pushedHref(navigator.push, index).params.handoff)?.result,
+    (_call, index) => readDetailHandoff(pushedHref(navigator.push, index).params.handoff)?.tapped,
   );
 }
 

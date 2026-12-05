@@ -47,7 +47,13 @@ function sidebarItemProps({ theme, route, label, active, onPress }: SidebarItemP
   };
 }
 
-function SidebarItemLabel({ Icon, label, color }: { Icon: TabIcon; label: string; color: string }) {
+interface SidebarItemLabelProps {
+  Icon: TabIcon;
+  label: string;
+  color: string;
+}
+
+function SidebarItemLabel({ Icon, label, color }: SidebarItemLabelProps) {
   return (
     <>
       <Icon size={20} color={color} />
@@ -83,7 +89,12 @@ interface SidebarRouteProps {
   playlists?: ReactNode;
 }
 
-function SidebarPlaylistsSlot({ show, children }: { show: boolean; children?: ReactNode }) {
+interface SidebarPlaylistsSlotProps {
+  show: boolean;
+  children?: ReactNode;
+}
+
+function SidebarPlaylistsSlot({ show, children }: SidebarPlaylistsSlotProps) {
   if (!show) return null;
   return (
     <View testID="sidebar-playlists" style={styles.playlists}>
@@ -113,7 +124,9 @@ interface RenderSidebarRouteArgs {
 }
 
 function renderSidebarRoute({ route, activeRoute, onNavigate, playlists }: RenderSidebarRouteArgs) {
-  const onPress = () => onNavigate(route);
+  function onPress() {
+    onNavigate(route);
+  }
   const info = TAB_ROUTE_INFO_BY_ROUTE[route];
   return (
     <SidebarRoute

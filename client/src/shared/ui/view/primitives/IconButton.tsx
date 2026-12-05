@@ -18,26 +18,28 @@ export interface IconButtonProps {
   testID?: string;
 }
 
+const DEFAULT_ICON_SIZE = 24;
+
 export function IconButton({
   action,
   trackId,
   icon: Icon,
   onPress,
   accessibilityLabel,
-  size = 24,
+  size = DEFAULT_ICON_SIZE,
   color,
   disabled = false,
   testID,
 }: IconButtonProps) {
   const theme = useTheme();
   const { recordUserAction } = useUiTelemetry();
-  const handlePress = () => {
+  function handlePress() {
     if (disabled) {
       return;
     }
     recordUserAction(tapAction(action, trackId));
     onPress();
-  };
+  }
   return (
     <Pressable
       testID={testID}

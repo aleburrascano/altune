@@ -17,6 +17,12 @@ const { audioStreamUrl, audioRequestHeaders, recoverAudio, fetchAudioUrls } = te
 
 let getSession: SessionLookup;
 const SERVER_ACCEPTED_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const AUDIO_URLS_TIMEOUT_MS = 2_500;
+const LOOKUP_DEADLINE_MS = 15_000;
+const OVERLONG_ID_LENGTH = 129;
+const NUMBER_IN_PLACE_OF_TEXT = 42;
+const NUMBER_IN_PLACE_OF_ID = 7;
+const EPOCH_MS_IN_PLACE_OF_VERSION = 1_770_000_000_000;
 const TRACKS_T1 = [asTrackId('t1')];
 const TRACKS_T1_T2 = [asTrackId('t1'), asTrackId('t2')];
 
@@ -303,7 +309,7 @@ describe('fetchAudioUrls', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      jest.advanceTimersByTime(2499);
+      jest.advanceTimersByTime(AUDIO_URLS_TIMEOUT_MS - 1);
       let settled = false;
       caught.then(() => (settled = true));
       await Promise.resolve();
@@ -322,7 +328,7 @@ describe('fetchAudioUrls', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      jest.advanceTimersByTime(2500);
+      jest.advanceTimersByTime(AUDIO_URLS_TIMEOUT_MS);
 
       const error = await caught;
       expect(instanceOrFail(error, Error).name).toBe('AbortError');
@@ -399,7 +405,7 @@ describe('response decoding', () => {
       );
     });
 
-    it.each([42, null, undefined, { href: 'https://cdn.example/t1.mp3' }])(
+    it.each([NUMBER_IN_PLACE_OF_TEXT, null, undefined, { href: 'https://cdn.example/t1.mp3' }])(
       'refuses a non-string url %p',
       async (url) => {
         replyWithEntry({ url });
@@ -408,7 +414,16 @@ describe('response decoding', () => {
       },
     );
 
-    it.each(['__proto__', 'constructor', 'prototype', '../t1', 'a/b', 'a.b', '', 'x'.repeat(129)])(
+    it.each([
+      '__proto__',
+      'constructor',
+      'prototype',
+      '../t1',
+      'a/b',
+      'a.b',
+      '',
+      'x'.repeat(OVERLONG_ID_LENGTH),
+    ])(
       'refuses a track_id %p that is unsafe to key a record or build a path with',
       async (trackId) => {
         replyWithEntry({ track_id: trackId });
@@ -419,17 +434,23 @@ describe('response decoding', () => {
       },
     );
 
-    it.each([7, null, undefined, ['t1']])('refuses a non-string track_id %p', async (trackId) => {
-      replyWithEntry({ track_id: trackId });
+    it.each([NUMBER_IN_PLACE_OF_ID, null, undefined, ['t1']])(
+      'refuses a non-string track_id %p',
+      async (trackId) => {
+        replyWithEntry({ track_id: trackId });
 
-      await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ContractError);
-    });
+        await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ContractError);
+      },
+    );
 
-    it.each([1770000000000, true, { v: 1 }])('refuses a non-string version %p', async (version) => {
-      replyWithEntry({ version });
+    it.each([EPOCH_MS_IN_PLACE_OF_VERSION, true, { v: 1 }])(
+      'refuses a non-string version %p',
+      async (version) => {
+        replyWithEntry({ version });
 
-      await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ContractError);
-    });
+        await expect(fetchAudioUrls(TRACKS_T1)).rejects.toBeInstanceOf(ContractError);
+      },
+    );
 
     it('reads a null version as the unknown version, like an omitted one', async () => {
       replyWithEntry({ version: null });
@@ -473,7 +494,7 @@ describe('token lookup deadline', () => {
     it('resolves without an Authorization header once the lookup deadline passes', async () => {
       const pending = audioRequestHeaders();
 
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(LOOKUP_DEADLINE_MS);
       const headers = await pending;
 
       expect(headers).not.toHaveProperty('Authorization');

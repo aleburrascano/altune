@@ -10,8 +10,15 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const authApi = { auth: testAppAuth.auth };
 
+const MS_PER_SECOND = 1000;
+const SESSION_LIFETIME_SECONDS = 3600;
+
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
 function makeWrapper(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
+  return function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -29,7 +36,7 @@ describe('sign-out with the real auth client when the remote /logout cannot be r
       refresh_token: 'user-a-refresh',
       token_type: 'bearer',
       expires_in: 3600,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      expires_at: Math.floor(Date.now() / MS_PER_SECOND) + SESSION_LIFETIME_SECONDS,
       user: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', aud: 'authenticated' },
     };
     await SecureStore.setItemAsync('altune-auth-session-fixture', JSON.stringify(session));

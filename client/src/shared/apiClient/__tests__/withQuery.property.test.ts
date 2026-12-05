@@ -19,7 +19,53 @@ function minimalSearchResponse(): DiscoverySearchResponse {
 }
 
 function questionMarkCount(url: string): number {
-  return (url.match(/\?/g) ?? []).length;
+  return url.split('?').length - 1;
+}
+
+interface AlbumQuery {
+  q?: string;
+  sort?: LibrarySort;
+}
+
+function albumQuery(q: string | undefined, sort: LibrarySort | undefined): AlbumQuery {
+  const query: AlbumQuery = {};
+  if (q !== undefined) query.q = q;
+  if (sort !== undefined) query.sort = sort;
+  return query;
+}
+
+interface SearchQuery {
+  q: string;
+  kinds?: readonly DiscoveryKind[];
+  limit?: number;
+  offset?: number;
+  saveHistory?: boolean;
+}
+
+function searchQuery(
+  q: string,
+  kinds: readonly DiscoveryKind[] | undefined,
+  limit: number | undefined,
+  offset: number | undefined,
+  saveHistory: boolean | undefined,
+): SearchQuery {
+  const query: SearchQuery = { q };
+  if (kinds !== undefined) query.kinds = kinds;
+  if (limit !== undefined) query.limit = limit;
+  if (offset !== undefined) query.offset = offset;
+  if (saveHistory !== undefined) query.saveHistory = saveHistory;
+  return query;
+}
+
+interface SuggestQuery {
+  q: string;
+  limit?: number;
+}
+
+function suggestQuery(q: string, limit: number | undefined): SuggestQuery {
+  const query: SuggestQuery = { q };
+  if (limit !== undefined) query.limit = limit;
+  return query;
 }
 
 const wildString = fc.oneof(
@@ -42,10 +88,7 @@ describe('law: libraryQueryString (via getLibraryAlbums) round-trips exactly thr
         fc.option(wildString, { nil: undefined }),
         fc.option(fc.constantFrom<LibrarySort>('recent', 'az', 'year'), { nil: undefined }),
         async (q, sort) => {
-          await getLibraryAlbums({
-            ...(q !== undefined ? { q } : {}),
-            ...(sort !== undefined ? { sort } : {}),
-          });
+          await getLibraryAlbums(albumQuery(q, sort));
 
           const url = __http.last().url;
           const query = __http.last().query;
@@ -89,13 +132,7 @@ describe("law: searchDiscovery's query string round-trips exactly through URLSea
         fc.option(fc.integer({ min: 0, max: 500 }), { nil: undefined }),
         fc.option(fc.boolean(), { nil: undefined }),
         async (q, kinds, limit, offset, saveHistory) => {
-          await searchDiscovery({
-            q,
-            ...(kinds !== undefined ? { kinds } : {}),
-            ...(limit !== undefined ? { limit } : {}),
-            ...(offset !== undefined ? { offset } : {}),
-            ...(saveHistory !== undefined ? { saveHistory } : {}),
-          });
+          await searchDiscovery(searchQuery(q, kinds, limit, offset, saveHistory));
 
           const url = __http.last().url;
           expect(questionMarkCount(url)).toBe(1);
@@ -130,10 +167,7 @@ describe("law: suggestDiscovery's query string round-trips exactly through URLSe
         wildString,
         fc.option(fc.integer({ min: 0, max: ENDPOINT_LIMITS.suggest.max }), { nil: undefined }),
         async (q, limit) => {
-          await suggestDiscovery({
-            q,
-            ...(limit !== undefined ? { limit } : {}),
-          });
+          await suggestDiscovery(suggestQuery(q, limit));
 
           const url = __http.last().url;
           expect(questionMarkCount(url)).toBe(1);

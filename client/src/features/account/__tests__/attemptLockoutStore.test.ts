@@ -35,6 +35,10 @@ const LOCKOUT_AFTER_FAILURES = 5;
 const LOCKOUT_BASE_MS = 15_000;
 const FAILURE_RUN_MEMORY_MS = 300_000;
 const MAX_TRACKED_ACCOUNTS = 64;
+const DOUBLED_COOLDOWN_MS = 30_000;
+const EXTRA_FAILURES = 20;
+const LAST_FAILURE_AT = 1_000_002;
+const AN_HOUR_MS = 3_600_000;
 
 function failTimes(email: string, times: number, at: number = START): void {
   for (let i = 0; i < times; i += 1) recordFailedAttempt('sign-in', email, at);
@@ -73,12 +77,12 @@ describe('attemptLockout: the cooldown a run of failures earns', () => {
     const afterCooldown = START + LOCKOUT_BASE_MS;
     recordFailedAttempt('sign-in', 'a@b.co', afterCooldown);
 
-    expect(isLockedOut('sign-in', 'a@b.co', afterCooldown + 2 * LOCKOUT_BASE_MS - 1)).toBe(true);
-    expect(isLockedOut('sign-in', 'a@b.co', afterCooldown + 2 * LOCKOUT_BASE_MS)).toBe(false);
+    expect(isLockedOut('sign-in', 'a@b.co', afterCooldown + DOUBLED_COOLDOWN_MS - 1)).toBe(true);
+    expect(isLockedOut('sign-in', 'a@b.co', afterCooldown + DOUBLED_COOLDOWN_MS)).toBe(false);
   });
 
   it('caps the doubling at the memory window, so a run can never lock an account for good', () => {
-    failTimes('a@b.co', LOCKOUT_AFTER_FAILURES + 20);
+    failTimes('a@b.co', LOCKOUT_AFTER_FAILURES + EXTRA_FAILURES);
 
     expect(isLockedOut('sign-in', 'a@b.co', START + FAILURE_RUN_MEMORY_MS - 1)).toBe(true);
     expect(isLockedOut('sign-in', 'a@b.co', START + FAILURE_RUN_MEMORY_MS)).toBe(false);
@@ -115,10 +119,10 @@ describe('attemptLockout: the cooldown a run of failures earns', () => {
   it('keeps the newest runs when more accounts fail than it will track', () => {
     failTimes('first@b.co', LOCKOUT_AFTER_FAILURES);
     for (let i = 0; i < MAX_TRACKED_ACCOUNTS; i += 1) failTimes(`filler${i}@b.co`, 1, START + 1);
-    failTimes('last@b.co', LOCKOUT_AFTER_FAILURES, START + 2);
+    failTimes('last@b.co', LOCKOUT_AFTER_FAILURES, LAST_FAILURE_AT);
 
-    expect(isLockedOut('sign-in', 'last@b.co', START + 2)).toBe(true);
-    expect(isLockedOut('sign-in', 'first@b.co', START + 2)).toBe(false);
+    expect(isLockedOut('sign-in', 'last@b.co', LAST_FAILURE_AT)).toBe(true);
+    expect(isLockedOut('sign-in', 'first@b.co', LAST_FAILURE_AT)).toBe(false);
   });
 });
 
@@ -185,8 +189,13 @@ describe('attemptLockout: sign-in and reset-request keep separate runs', () => {
 describe('attemptLockout: which outcomes count as a failure', () => {
   const credentialsFailure = { kind: 'error', reason: 'invalid_credentials' } as const;
   const transportFailure = { kind: 'error', reason: 'network' } as const;
-  const countsCredentials = (outcome: { kind: string; reason?: string }) =>
-    outcome.reason === 'invalid_credentials';
+  interface FailureOutcome {
+    kind: string;
+    reason?: string;
+  }
+  function countsCredentials(outcome: FailureOutcome): boolean {
+    return outcome.reason === 'invalid_credentials';
+  }
 
   it('locks after a run of outcomes the predicate counts', async () => {
     const attempt = jest.fn().mockResolvedValue(credentialsFailure);
@@ -227,7 +236,7 @@ describe('attemptLockout: a clock moved back', () => {
   it('does not keep a lockout live when now is earlier than the last failure', () => {
     failTimes('a@b.co', LOCKOUT_AFTER_FAILURES);
 
-    expect(isLockedOut('sign-in', 'a@b.co', START - 3_600_000)).toBe(false);
+    expect(isLockedOut('sign-in', 'a@b.co', START - AN_HOUR_MS)).toBe(false);
   });
 
   it('keeps the lockout live while the monotonic clock says the cooldown has not passed', () => {

@@ -37,15 +37,15 @@ async function requestAuthorizationUrl(
   { auth, authPort, host }: OAuthDeps,
   provider: OAuthProvider,
 ): Promise<AuthorizationRequest> {
-  const { data, error } = await withAuthDeadline(
+  const { data: authorization, error } = await withAuthDeadline(
     auth.startOAuth({
       provider,
       options: { redirectTo: authRedirectUrl('callback', host), skipBrowserRedirect: true },
     }),
   );
   if (error) return { kind: 'error', reason: authPort.transientReason(error) };
-  if (!isPresent(data.url)) return { kind: 'error', reason: 'unknown' };
-  return { kind: 'authorization_url', url: data.url };
+  if (!isPresent(authorization.url)) return { kind: 'error', reason: 'unknown' };
+  return { kind: 'authorization_url', url: authorization.url };
 }
 
 async function redirectFromBrowser(

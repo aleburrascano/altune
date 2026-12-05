@@ -9,6 +9,18 @@ import {
 } from '@features/account/__tests__/authTestUtils';
 
 const AUTH_ACTION_TIMEOUT_MS = 20_000;
+const SECOND_CALL = 2;
+
+interface ExchangeResult {
+  data: object;
+  error: object | null;
+}
+
+type SettleExchange = (result: ExchangeResult) => void;
+
+function ignoreExchange(_result: ExchangeResult): void {
+  return undefined;
+}
 
 describe('the outcome it reports', () => {
   const auth = {
@@ -91,7 +103,7 @@ describe('the outcome it reports', () => {
     });
 
     it('reports the winner’s failure to the delivery that lost the race, never deduped (#1641)', async () => {
-      let settleExchange = (_result: { data: object; error: object | null }): void => undefined;
+      let settleExchange: SettleExchange = ignoreExchange;
       auth.exchangeCodeForSession.mockReturnValue(
         new Promise((resolve) => {
           settleExchange = resolve;
@@ -559,9 +571,9 @@ describe('spending a one-time credential once', () => {
         auth,
       );
 
-      expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(2);
+      expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(SECOND_CALL);
       expect(auth.exchangeCodeForSession).toHaveBeenNthCalledWith(1, 'first-code');
-      expect(auth.exchangeCodeForSession).toHaveBeenNthCalledWith(2, 'second-code');
+      expect(auth.exchangeCodeForSession).toHaveBeenNthCalledWith(SECOND_CALL, 'second-code');
     });
 
     it('reports deduped to the listener that lost the race once the winner succeeded', async () => {
@@ -591,7 +603,7 @@ describe('spending a one-time credential once', () => {
         error: { name: 'AuthApiError', status: 503 },
       });
       expect(second).toEqual({ kind: 'success' });
-      expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(2);
+      expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(SECOND_CALL);
     });
 
     it('verifies the same recovery token again after the first verification failed (#1641)', async () => {
@@ -609,7 +621,7 @@ describe('spending a one-time credential once', () => {
         error: { name: 'AuthRetryableFetchError', status: 0 },
       });
       expect(second).toEqual({ kind: 'success' });
-      expect(auth.verifyOtp).toHaveBeenCalledTimes(2);
+      expect(auth.verifyOtp).toHaveBeenCalledTimes(SECOND_CALL);
     });
 
     it('treats a code as unseen again once the claim is reset between tests', async () => {
@@ -619,7 +631,7 @@ describe('spending a one-time credential once', () => {
       resetConsumedCredential();
       await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
-      expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(2);
+      expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(SECOND_CALL);
     });
   });
 });
@@ -701,7 +713,7 @@ describe('a verification that outlives the auth deadline', () => {
       const retry = await completeAuthIntent(parseAuthLink(url, testLinkHost), router, auth);
 
       expect(retry).toEqual({ kind: 'success' });
-      expect(auth.verifyOtp).toHaveBeenCalledTimes(2);
+      expect(auth.verifyOtp).toHaveBeenCalledTimes(SECOND_CALL);
     });
   });
 });

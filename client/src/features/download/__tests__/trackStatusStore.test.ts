@@ -45,6 +45,8 @@ function isTrackStatusReady(trackId: TrackId): boolean {
 }
 
 const READY_STATUS_LIMIT = 512;
+const DOUBLE = 2;
+const TRIPLE = 3;
 
 interface SentEvent {
   payload: Record<string, unknown>;
@@ -248,7 +250,7 @@ function completeSavedTracks(count: number, from = 0): void {
 
 describe('pruning settled entries', () => {
   it('caps both maps when a session completes far more tracks than the limit', () => {
-    completeSavedTracks(READY_STATUS_LIMIT * 3);
+    completeSavedTracks(READY_STATUS_LIMIT * TRIPLE);
 
     const { statuses, identities } = useTrackStatusStore.getState();
     expect(Object.keys(statuses)).toHaveLength(READY_STATUS_LIMIT);
@@ -272,7 +274,7 @@ describe('pruning settled entries', () => {
     patchTrackStatus(downloading, status());
     linkTrackIdentity('identity-downloading', downloading);
 
-    completeSavedTracks(READY_STATUS_LIMIT * 2);
+    completeSavedTracks(READY_STATUS_LIMIT * DOUBLE);
 
     const { statuses, identities } = useTrackStatusStore.getState();
     expect(statuses[downloading]).toEqual(status());

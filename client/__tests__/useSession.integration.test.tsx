@@ -577,7 +577,7 @@ describe('search state across an identity change', () => {
 
       expect(searchState.get()).toEqual({ query: 'taylor swift', inputValue: 'taylor swift' });
       expect(readDetailHandoff(tappedHandoffId)).toEqual({
-        result: TAPPED,
+        tapped: TAPPED,
         searchId: 'search-of-user-a',
       });
     });

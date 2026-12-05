@@ -8,6 +8,10 @@ if (!fs.existsSync(SRC_ROOT)) {
   );
 }
 const AUTH_DIR = path.join(SRC_ROOT, 'shared', 'auth');
+const TYPESCRIPT_FILE_NAME = /\.tsx?$/;
+const CONSOLE_LOG_CALL = /console\.log\(/;
+const ASYNC_STORAGE_REFERENCE = /AsyncStorage|async-storage/;
+const TOKEN_INSPECTION = /atob\(|jwt-decode|jwtDecode|\.split\(['"]\.['"]\)/;
 
 function listSourceFiles(dir: string): string[] {
   const files: string[] = [];
@@ -16,7 +20,7 @@ function listSourceFiles(dir: string): string[] {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...listSourceFiles(full));
-    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+    } else if (TYPESCRIPT_FILE_NAME.test(entry.name) && !entry.name.endsWith('.d.ts')) {
       files.push(full);
     }
   }
@@ -62,7 +66,7 @@ describe('architecture: shared/auth clears other slices through the sign-out reg
 describe('no console.log in shared/auth', () => {
   it('no file in the slice calls console.log', () => {
     const offenders = listSourceFiles(AUTH_DIR)
-      .filter((file) => /console\.log\(/.test(fs.readFileSync(file, 'utf8')))
+      .filter((file) => CONSOLE_LOG_CALL.test(fs.readFileSync(file, 'utf8')))
       .map((file) => path.basename(file));
 
     expect(offenders).toEqual([]);
@@ -72,7 +76,7 @@ describe('no console.log in shared/auth', () => {
 describe('security: no file in shared/auth reaches for AsyncStorage', () => {
   it('no file imports @react-native-async-storage/async-storage or references the AsyncStorage identifier', () => {
     const offenders = listSourceFiles(AUTH_DIR)
-      .filter((file) => /AsyncStorage|async-storage/.test(fs.readFileSync(file, 'utf8')))
+      .filter((file) => ASYNC_STORAGE_REFERENCE.test(fs.readFileSync(file, 'utf8')))
       .map((file) => path.basename(file));
 
     expect(offenders).toEqual([]);
@@ -82,9 +86,7 @@ describe('security: no file in shared/auth reaches for AsyncStorage', () => {
 describe('security: the slice never decodes or inspects the access token', () => {
   it('no file calls atob, a jwt-decode helper, or slices a token on its dot separators', () => {
     const offenders = listSourceFiles(AUTH_DIR)
-      .filter((file) =>
-        /atob\(|jwt-decode|jwtDecode|\.split\(['"]\.['"]\)/.test(fs.readFileSync(file, 'utf8')),
-      )
+      .filter((file) => TOKEN_INSPECTION.test(fs.readFileSync(file, 'utf8')))
       .map((file) => path.basename(file));
 
     expect(offenders).toEqual([]);

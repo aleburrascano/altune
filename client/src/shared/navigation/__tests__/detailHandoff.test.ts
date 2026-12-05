@@ -41,7 +41,7 @@ describe('detail-handoff — href carries a keyed handoff to the detail route', 
     const result = makeResult();
     const { params } = detailHref('/discover/detail', result, 'search-1');
     const handoff = readDetailHandoff(params.handoff);
-    expect(handoff?.result).toBe(result);
+    expect(handoff?.tapped).toBe(result);
     expect(handoff?.searchId).toBe('search-1');
   });
 
@@ -74,11 +74,11 @@ describe('detail-handoff — rapid and re-entrant navigation', () => {
 
     expect(hrefA.params.handoff).not.toBe(hrefB.params.handoff);
     expect(readDetailHandoff(hrefA.params.handoff)).toEqual({
-      result: resultA,
+      tapped: resultA,
       searchId: 'search-a',
     });
     expect(readDetailHandoff(hrefB.params.handoff)).toEqual({
-      result: resultB,
+      tapped: resultB,
       searchId: 'search-b',
     });
   });
@@ -105,7 +105,7 @@ describe('detail-handoff — rapid and re-entrant navigation', () => {
     const [second] = hrefs;
     const last = hrefs[hrefs.length - 1] ?? first;
     expect(readDetailHandoff(first.params.handoff)).toBeNull();
-    expect(readDetailHandoff(second?.params.handoff)?.result.title).toBe('t0');
-    expect(readDetailHandoff(last.params.handoff)?.result.title).toBe('t99');
+    expect(readDetailHandoff(second?.params.handoff)?.tapped.title).toBe('t0');
+    expect(readDetailHandoff(last.params.handoff)?.tapped.title).toBe('t99');
   });
 });

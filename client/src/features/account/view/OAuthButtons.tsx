@@ -7,6 +7,7 @@ import { useOAuth } from '@features/account/view/useOAuth';
 import { AuthErrorBanner } from '@features/account/view/AuthErrorBanner';
 
 const DEFAULT_LOGO_SIZE = 16;
+const PENDING_OPACITY = 0.5;
 
 const GOOGLE_SVG_PROPS = {
   viewBox: '0 0 48 48',
@@ -77,7 +78,7 @@ export function OAuthButtons(): ReactElement {
             {
               borderColor: theme.color.border,
               backgroundColor: pressed ? theme.color.surface2 : theme.color.surface1,
-              opacity: pending ? 0.5 : 1,
+              opacity: pending ? PENDING_OPACITY : 1,
             },
           ]}
         >

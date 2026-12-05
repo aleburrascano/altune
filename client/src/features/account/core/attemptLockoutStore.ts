@@ -5,6 +5,8 @@ const LOCKOUT_AFTER_FAILURES = 5;
 
 const LOCKOUT_BASE_MS = 15_000;
 
+const LOCKOUT_GROWTH_FACTOR = 2;
+
 const FAILURE_RUN_MEMORY_MS = 300_000;
 
 const MAX_TRACKED_ACCOUNTS = 64;
@@ -31,7 +33,8 @@ function accountKey(action: LockoutAction, email: string): string {
 
 function cooldownMs(failures: number): number {
   if (failures < LOCKOUT_AFTER_FAILURES) return 0;
-  const doubledPerExtraFailure = LOCKOUT_BASE_MS * 2 ** (failures - LOCKOUT_AFTER_FAILURES);
+  const doubledPerExtraFailure =
+    LOCKOUT_BASE_MS * LOCKOUT_GROWTH_FACTOR ** (failures - LOCKOUT_AFTER_FAILURES);
   return Math.min(doubledPerExtraFailure, FAILURE_RUN_MEMORY_MS);
 }
 

@@ -63,18 +63,18 @@ function awaitBatchSettled(
     const batch = new Set<string>(trackIds);
     const pending = new Set<string>();
     const failed = new Set<string>();
-    const classify = (entries: Record<string, PinnedEntry>, id: string): void => {
+    function classify(entries: Record<string, PinnedEntry>, id: string): void {
       const status = entries[id]?.status;
       if (status === 'queued' || status === 'downloading') pending.add(id);
       else pending.delete(id);
       if (status === 'failed') failed.add(id);
       else failed.delete(id);
-    };
-    const settleIfDone = (): boolean => {
+    }
+    function settleIfDone(): boolean {
       if (pending.size > 0) return false;
       resolve({ requested: trackIds.length, failed: failed.size });
       return true;
-    };
+    }
     const initial = store.getState().entries;
     for (const id of batch) classify(initial, id);
     if (settleIfDone()) return;

@@ -21,6 +21,7 @@ import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
 
 const OUTBOX_URI = 'file:///document/telemetry/critical-outbox.json';
+const QUEUED_BEFORE_RESTART = 2;
 const EVENTS_PATH = EVENT_ROUTES;
 
 function currentFs(): FileSystemDouble {
@@ -64,7 +65,11 @@ function readOutboxFile(): OutboxEntry[] | undefined {
   return raw === undefined ? undefined : parseJson<{ entries: OutboxEntry[] }>(raw).entries;
 }
 
-function deliveryRequests(): { body: unknown }[] {
+interface DeliveredRequest {
+  body: unknown;
+}
+
+function deliveryRequests(): DeliveredRequest[] {
   return recordedRequests<{ path: string; body: unknown }>().filter(
     (request) =>
       !isEventPath(request.path) ||
@@ -281,7 +286,7 @@ describe('idempotence / replay across restarts', () => {
     await flushPromises();
 
     const queuedBeforeRestart = readOutboxFile();
-    expect(queuedBeforeRestart).toHaveLength(2);
+    expect(queuedBeforeRestart).toHaveLength(QUEUED_BEFORE_RESTART);
     const firstId = queuedBeforeRestart![0]!.event_id;
     const secondId = queuedBeforeRestart![1]!.event_id;
 
@@ -292,7 +297,7 @@ describe('idempotence / replay across restarts', () => {
 
     await outbox2.flushOutbox();
 
-    expect(deliveryRequests().length).toBe(beforeDrain + 2);
+    expect(deliveryRequests().length).toBe(beforeDrain + QUEUED_BEFORE_RESTART);
     expect(requestBody(beforeDrain).event_id).toBe(firstId);
     expect(requestBody(beforeDrain + 1).event_id).toBe(secondId);
     const remaining = readOutboxFile();

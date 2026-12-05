@@ -12,7 +12,11 @@ import {
   SessionExpiredNotice,
 } from '@features/account/view/AuthNotices';
 
-export function AuthGate({ children }: { children: React.ReactNode }) {
+interface AuthGateProps {
+  children: React.ReactNode;
+}
+
+export function AuthGate({ children }: AuthGateProps) {
   const session = useSession();
   const recovery = useRecoveryUnlock();
   const sessionExpired = useSessionExpired();

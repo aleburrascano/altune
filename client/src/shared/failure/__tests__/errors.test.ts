@@ -9,9 +9,18 @@ import {
   isSessionFetchFailure,
   isNetworkError,
   kindOfStatus,
+  HTTP_CLIENT_ERROR_STATUS,
+  HTTP_SERVER_ERROR_STATUS,
+  HTTP_TOO_MANY_REQUESTS,
 } from '@shared/failure';
 
-const SERVER_FAULT = 500;
+const SERVER_FAULT = HTTP_SERVER_ERROR_STATUS;
+const JUST_BELOW_RATE_LIMIT = 428;
+const JUST_ABOVE_RATE_LIMIT = 430;
+const LAST_CLIENT_ERROR = 499;
+const NOT_IMPLEMENTED = 501;
+const SERVICE_UNAVAILABLE = 503;
+const ARBITRARY_NUMBER = 42;
 const BAD_GATEWAY = 502;
 const UNAUTHORIZED = 401;
 const SHORT_CHAIN = 3;
@@ -20,20 +29,20 @@ const CHAIN_BEYOND_CAP = 20;
 
 describe('isRetryable — consumed by the QueryClient predicate (retry: (n, error) => isRetryable(error) && n < 5)', () => {
   it('ApiError carries the "ApiError" discriminator alongside its status, the same way NetworkError carries "NetworkError"', () => {
-    const error = new ApiError(500, 'x');
+    const error = new ApiError(SERVER_FAULT, 'x');
     expect(error).toMatchObject({ name: 'ApiError', status: 500 });
   });
 
   describe('ApiError status ladder', () => {
     it.each<[number, boolean]>([
-      [400, false],
-      [428, false],
-      [429, true],
-      [430, false],
-      [499, false],
-      [500, true],
-      [501, true],
-      [503, true],
+      [HTTP_CLIENT_ERROR_STATUS, false],
+      [JUST_BELOW_RATE_LIMIT, false],
+      [HTTP_TOO_MANY_REQUESTS, true],
+      [JUST_ABOVE_RATE_LIMIT, false],
+      [LAST_CLIENT_ERROR, false],
+      [SERVER_FAULT, true],
+      [NOT_IMPLEMENTED, true],
+      [SERVICE_UNAVAILABLE, true],
     ])('status %i -> retryable: %s', (status, expected) => {
       expect(isRetryable(new ApiError(status, 'x'))).toBe(expected);
     });
@@ -52,7 +61,7 @@ describe('isRetryable — consumed by the QueryClient predicate (retry: (n, erro
     expect(isRetryable(new Error('boom'))).toBe(false);
   });
 
-  it.each([null, undefined, 'a string', 42, {}])('%p is not retryable', (value) => {
+  it.each([null, undefined, 'a string', ARBITRARY_NUMBER, {}])('%p is not retryable', (value) => {
     expect(isRetryable(value)).toBe(false);
   });
 
@@ -131,7 +140,7 @@ describe('isAbort', () => {
     [null, false],
     [undefined, false],
     ['AbortError', false],
-    [42, false],
+    [ARBITRARY_NUMBER, false],
     [{}, false],
     [{ name: 'Error' }, false],
     [{ name: 'abortError' }, false],
@@ -146,7 +155,7 @@ describe('isSessionFetchFailure', () => {
     [null, false],
     [undefined, false],
     ['AuthRetryableFetchError', false],
-    [42, false],
+    [ARBITRARY_NUMBER, false],
     [{}, false],
     [{ name: 'AuthApiError' }, false],
     [{ name: 'AuthRetryableFetchError' }, true],
@@ -207,10 +216,14 @@ describe('isNetworkError — message text alone never makes a network error', ()
 });
 
 describe('isNetworkError — adversarial catch-block payloads', () => {
-  it.each<unknown>(['network', null, undefined, 42, { message: 'timeout' }, ['network']])(
-    '%p is not a network error',
-    (value) => {
-      expect(isNetworkError(value)).toBe(false);
-    },
-  );
+  it.each<unknown>([
+    'network',
+    null,
+    undefined,
+    ARBITRARY_NUMBER,
+    { message: 'timeout' },
+    ['network'],
+  ])('%p is not a network error', (value) => {
+    expect(isNetworkError(value)).toBe(false);
+  });
 });

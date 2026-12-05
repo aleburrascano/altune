@@ -3,10 +3,13 @@ import { createAuthApiMock, runAsyncAuthHook } from '@features/account/__tests__
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 const { resetPasswordForEmail } = createAuthApiMock('resetPasswordForEmail');
 
-const requestResetFor = (email: string) =>
-  runAsyncAuthHook(useResetPassword, (hook) => hook.requestReset(email));
+function requestResetFor(email: string) {
+  return runAsyncAuthHook(useResetPassword, (hook) => hook.requestReset(email));
+}
 
-const requestReset = () => requestResetFor('a@b.co');
+function requestReset() {
+  return requestResetFor('a@b.co');
+}
 
 const REJECTED = {
   data: null,

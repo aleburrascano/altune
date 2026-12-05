@@ -4,11 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import { AppLink } from '@shared/navigation';
 import { Text, spacing } from '@shared/ui';
 
+interface BackToSignInLinkProps {
+  testID?: string;
+}
+
 export function BackToSignInLink({
   testID = 'back-to-sign-in',
-}: {
-  testID?: string;
-}): ReactElement {
+}: BackToSignInLinkProps): ReactElement {
   return (
     <View style={styles.linkWrap}>
       <AppLink href="/sign-in" testID={testID}>

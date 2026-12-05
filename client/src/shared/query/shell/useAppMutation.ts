@@ -212,17 +212,17 @@ export function useOptimisticMutation<TData, TVariables, TCache>(
     return options.invalidate?.(variables) ?? NO_KEYS;
   }
 
-  const writeOptimistic = (previous: TCache | undefined, variables: TVariables): void => {
+  function writeOptimistic(previous: TCache | undefined, variables: TVariables): void {
     if (previous !== undefined) {
       queryClient.setQueryData(queryKey, options.applyOptimistic(previous, variables));
     }
-  };
+  }
 
-  const optimisticWrite = (variables: TVariables, epoch: number): Snapshot<TCache> => {
+  function optimisticWrite(variables: TVariables, epoch: number): Snapshot<TCache> {
     const previous = queryClient.getQueryData<TCache>(queryKey);
     if (session.isSameSession(epoch)) writeOptimistic(previous, variables);
     return { previous, epoch };
-  };
+  }
 
   function rollback(variables: TVariables, { previous }: Snapshot<TCache>): void {
     if (previous === undefined) return;

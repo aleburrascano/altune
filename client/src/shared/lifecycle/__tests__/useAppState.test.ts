@@ -9,6 +9,10 @@ import {
 
 type Listener = (state: AppLifecycleState) => void;
 
+interface ListenerProps {
+  cb: Listener;
+}
+
 let app: AppStateDriver;
 
 beforeEach(() => {
@@ -31,7 +35,7 @@ describe('useAppStateChange', () => {
   it('runs only the latest callback, once per change, after a rerender', () => {
     const first = jest.fn();
     const second = jest.fn();
-    const { rerender } = renderHook(({ cb }: { cb: Listener }) => useAppStateChange(cb), {
+    const { rerender } = renderHook(({ cb }: ListenerProps) => useAppStateChange(cb), {
       initialProps: { cb: first },
       wrapper: TestServices,
     });

@@ -13,6 +13,12 @@ type Result =
 
 type Outcome = Exclude<Result, { kind: 'idle' } | { kind: 'pending' }>;
 
+interface OkOutcome {
+  kind: 'ok';
+}
+
+const SECOND_CALL = 2;
+
 describe('useAsyncAuthAction: the deadline bounding a stalled SDK call', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -23,7 +29,9 @@ describe('useAsyncAuthAction: the deadline bounding a stalled SDK call', () => {
   });
 
   it('reaches a terminal network error when the auth API call never resolves', async () => {
-    const neverSettles = (): Promise<{ kind: 'ok' }> => new Promise<{ kind: 'ok' }>(() => {});
+    function neverSettles(): Promise<OkOutcome> {
+      return new Promise<OkOutcome>(() => {});
+    }
     const { result } = renderHook(() => useAsyncAuthAction<Result, []>(neverSettles));
 
     let runCall!: Promise<void>;
@@ -46,7 +54,9 @@ describe('useAsyncAuthAction: the deadline bounding a stalled SDK call', () => {
   });
 
   it('lets a call that settles before the deadline reach its own terminal state', async () => {
-    const settlesOk = (): Promise<{ kind: 'ok' }> => Promise.resolve({ kind: 'ok' });
+    function settlesOk(): Promise<OkOutcome> {
+      return Promise.resolve({ kind: 'ok' });
+    }
     const { result } = renderHook(() => useAsyncAuthAction<Result, []>(settlesOk));
 
     await act(async () => {
@@ -62,10 +72,12 @@ describe('useAsyncAuthAction: the deadline bounding a stalled SDK call', () => {
   });
 });
 
-function deferredAttempt(): {
+interface DeferredAttempt {
   attempt: jest.Mock<Promise<Outcome>, []>;
   settleWith: (outcome: Outcome) => void;
-} {
+}
+
+function deferredAttempt(): DeferredAttempt {
   let settle!: (outcome: Outcome) => void;
   const call = new Promise<Outcome>((resolve) => {
     settle = resolve;
@@ -107,7 +119,7 @@ describe('useAsyncAuthAction: rejecting a duplicate submit at the hook (#1643)',
       await result.current.run();
     });
 
-    expect(attempt).toHaveBeenCalledTimes(2);
+    expect(attempt).toHaveBeenCalledTimes(SECOND_CALL);
   });
 
   it('lets the user retry after an attempt that threw', async () => {
@@ -161,7 +173,7 @@ describe('useAsyncAuthAction: the in-flight guard outlives the deadline', () => 
     await act(async () => {
       await result.current.run();
     });
-    expect(attempt).toHaveBeenCalledTimes(2);
+    expect(attempt).toHaveBeenCalledTimes(SECOND_CALL);
   });
 });
 

@@ -85,7 +85,9 @@ function onMountCompleteCallback(
   onFailure: Failure,
 ): () => void {
   let active = true;
-  const fail = (state: FailureState): void => (active ? onFailure(state) : undefined);
+  function fail(state: FailureState): void {
+    if (active) onFailure(state);
+  }
   completeCallback(intents, router, host)
     .then((outcome) => (outcome === 'refused' ? fail('refused') : undefined))
     .catch((err: unknown) => (reportThrown(err), fail(failureStateFor(err))));
@@ -128,7 +130,11 @@ const ERROR_COPY: Record<FailureState, string> = {
   unreachable: 'We could not reach the server. Check your connection and open the link again.',
 };
 
-function AuthCallbackErrorBody({ state }: { state: FailureState }): ReactElement {
+interface AuthCallbackErrorProps {
+  state: FailureState;
+}
+
+function AuthCallbackErrorBody({ state }: AuthCallbackErrorProps): ReactElement {
   return (
     <Text variant="body" tone="secondary" style={{ textAlign: 'center' }}>
       {ERROR_COPY[state]}
@@ -136,7 +142,7 @@ function AuthCallbackErrorBody({ state }: { state: FailureState }): ReactElement
   );
 }
 
-function AuthCallbackError({ state }: { state: FailureState }): ReactElement {
+function AuthCallbackError({ state }: AuthCallbackErrorProps): ReactElement {
   return (
     <AuthFullScreenNotice testID="auth-callback-error" padded>
       <AuthCallbackErrorHeading />

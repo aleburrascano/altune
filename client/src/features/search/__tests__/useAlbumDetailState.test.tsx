@@ -352,6 +352,6 @@ describe('useAlbumDetailState — onTrackPress', () => {
     expect(push).toHaveBeenCalledTimes(1);
     const href = pushedHref(push);
     expect(href.pathname).toBe('/discover/detail');
-    expect(readDetailHandoff(href.params.handoff)?.result.title).toBe(track.title);
+    expect(readDetailHandoff(href.params.handoff)?.tapped.title).toBe(track.title);
   });
 });

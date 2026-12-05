@@ -31,6 +31,33 @@ type UnpinBatchResult = Awaited<
 >;
 
 type TestOffline = ReturnType<typeof createTestOffline>['offline'];
+type ReadyEntry = Extract<PinnedEntry, { status: 'ready' }>;
+
+interface StoreOverrides {
+  entries: Record<string, PinnedEntry>;
+  queue: TrackId[];
+  isWorking: boolean;
+}
+
+const FLUSH_ROUNDS = 20;
+const LONG_FLUSH_ROUNDS = 40;
+const LONG_SETTLE_ROUNDS = 60;
+const TWO_CALLS = 2;
+const THREE_CALLS = 3;
+const MAX_ATTEMPTS = 3;
+const SECOND_VERSION = 2;
+const RETRY_BACKOFF_MS = 4_000;
+const LONG_ADVANCE_MS = 10_000;
+const DELETE_COST_MS = 1_000;
+const LARGE_UNPIN_COUNT = 400;
+const HALF = 0.5;
+const READY_STRIDE = 2;
+const MISSING_AUDIO_STRIDE = 3;
+const REMOVED_STRIDE = 6;
+const LISTING_DIVISOR = 16;
+const MAX_INDEX_WRITES = 3;
+const MAX_AUDIO_LISTS = 3;
+const MAX_AUDIO_LISTS_AFTER_UNPIN_ALL = 2;
 
 function freshOffline(store: FileStore = deviceFileStore): TestOffline {
   const { createTestOffline: createFresh } = require('@features/offline/__tests__/fakes');
@@ -169,18 +196,12 @@ async function callAt(calls: PendingCall[], index: number): Promise<PendingCall>
 }
 
 describe('store actions: pin, pinMany, unpin and unpinAll across every entry state', () => {
-  function resetStore(
-    overrides: Partial<{
-      entries: Record<string, PinnedEntry>;
-      queue: TrackId[];
-      isWorking: boolean;
-    }> = {},
-  ): void {
+  function resetStore(overrides: Partial<StoreOverrides> = {}): void {
     pinnedStore.setState({ entries: {}, queue: [], isWorking: false, ...overrides });
   }
 
   async function flushAsync(): Promise<void> {
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < FLUSH_ROUNDS; i += 1) {
       await Promise.resolve();
     }
   }
@@ -454,7 +475,7 @@ describe('pinMany reports a per-batch result', () => {
     };
   }
 
-  async function flush(rounds = 40): Promise<void> {
+  async function flush(rounds = LONG_FLUSH_ROUNDS): Promise<void> {
     for (let i = 0; i < rounds; i += 1) {
       await Promise.resolve();
     }
@@ -569,7 +590,7 @@ describe('the pinned index is written through to disk and loaded back on relaunc
   }
 
   async function flushAsync(): Promise<void> {
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < FLUSH_ROUNDS; i += 1) {
       await Promise.resolve();
     }
   }
@@ -762,7 +783,7 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
   const INDEX_URI = 'file:///document/offline/pinned.json';
   const AUDIO_DIR_URI = 'file:///document/offline-audio';
 
-  function readyEntry(trackId: string): Extract<PinnedEntry, { status: 'ready' }> {
+  function readyEntry(trackId: string): ReadyEntry {
     return {
       trackId: asTrackId(trackId),
       status: 'ready',
@@ -982,7 +1003,7 @@ describe('loading, validating and coalescing writes of the pinned index', () => 
         for (let i = 0; i < size; i += 1) {
           entries[`t${i}`] = {
             trackId: asTrackId(`t${i}`),
-            status: i % 2 === 0 ? 'ready' : 'failed',
+            status: i % READY_STRIDE === 0 ? 'ready' : 'failed',
             uri: `${AUDIO_DIR_URI}/t${i}.mp3`,
           };
         }
@@ -1143,17 +1164,11 @@ describe('reconcile squares the index with the files on disk', () => {
     return `${AUDIO_DIR}/${trackId}.mp3`;
   }
 
-  function resetStore(
-    overrides: Partial<{
-      entries: Record<string, PinnedEntry>;
-      queue: TrackId[];
-      isWorking: boolean;
-    }> = {},
-  ): void {
+  function resetStore(overrides: Partial<StoreOverrides> = {}): void {
     pinnedStore.setState({ entries: {}, queue: [], isWorking: false, ...overrides });
   }
 
-  async function flush(rounds = 20): Promise<void> {
+  async function flush(rounds = FLUSH_ROUNDS): Promise<void> {
     for (let i = 0; i < rounds; i += 1) {
       await Promise.resolve();
     }
@@ -1689,7 +1704,7 @@ describe('the download worker', () => {
     };
   }
 
-  async function flush(rounds = 20): Promise<void> {
+  async function flush(rounds = FLUSH_ROUNDS): Promise<void> {
     for (let i = 0; i < rounds; i += 1) {
       await Promise.resolve();
     }
@@ -1718,7 +1733,7 @@ describe('the download worker', () => {
         await flush();
       });
 
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(TWO_CALLS);
       expect(calls[1]?.ids).toEqual(['B']);
       expect(pinnedStore.getState().entries['A']?.status).toBe('ready');
 
@@ -1747,14 +1762,14 @@ describe('the download worker', () => {
         (await callAt(calls, 0)).resolve([resolved('A')]);
         await flush();
       });
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(TWO_CALLS);
       expect(calls[1]?.ids).toEqual(['B']);
 
       await act(async () => {
         (await callAt(calls, 1)).resolve([resolved('B')]);
         await flush();
       });
-      expect(calls).toHaveLength(3);
+      expect(calls).toHaveLength(THREE_CALLS);
       expect(calls[2]?.ids).toEqual(['C']);
 
       await act(async () => {
@@ -1826,7 +1841,7 @@ describe('the download worker', () => {
       pinnedStore.getState().pin(asTrackId('B'));
       expect(pinnedStore.getState().entries['B']?.status).toBe('downloading');
       await act(async () => flushMicrotasks());
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(TWO_CALLS);
     });
   });
 
@@ -1899,13 +1914,13 @@ describe('the download worker', () => {
         const calls = captureAudioUrlCalls();
         pinnedStore.getState().pin(asTrackId('A'));
 
-        for (let attempt = 0; attempt < 3; attempt += 1) {
+        for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
           __fs.failNext('download', new Error('stream disconnected'));
           await act(async () => {
             (await callAt(calls, attempt)).resolve([resolved('A')]);
             await flush();
           });
-          if (attempt < 2) {
+          if (attempt < MAX_ATTEMPTS - 1) {
             expect(pinnedStore.getState().entries['A']?.status).toBe('downloading');
             await act(async () => {
               await advanceUntilRequest(calls, calls.length + 1);
@@ -1914,7 +1929,7 @@ describe('the download worker', () => {
         }
 
         await act(async () => flushMicrotasks());
-        expect(calls).toHaveLength(3);
+        expect(calls).toHaveLength(THREE_CALLS);
         expect(pinnedStore.getState().entries['A']?.status).toBe('failed');
         expect(pinnedStore.getState().isWorking).toBe(false);
       } finally {
@@ -1934,7 +1949,7 @@ describe('the download worker', () => {
 
       pinnedStore.getState().pin(asTrackId('A'));
       await act(async () => flushMicrotasks());
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(TWO_CALLS);
 
       await act(async () => {
         (await callAt(calls, 1)).resolve([resolved('A')]);
@@ -2090,7 +2105,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
     };
   }
 
-  async function flush(rounds = 20): Promise<void> {
+  async function flush(rounds = FLUSH_ROUNDS): Promise<void> {
     for (let i = 0; i < rounds; i += 1) {
       await Promise.resolve();
     }
@@ -2143,7 +2158,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
       expect(__fs.readFile(pinnedUri('A.mp3'))).toBeUndefined();
       expect(pinnedStore.getState().entries['A']?.status).toBe('downloading');
       await act(async () => flushMicrotasks());
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(TWO_CALLS);
 
       await act(async () => {
         (await callAt(calls, 1)).resolve([resolved('A', SECOND_GENERATION)]);
@@ -2156,7 +2171,9 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
         uri: pinnedUri('A.mp3'),
         version: 'v2',
       });
-      expect(__fs.readFile(pinnedUri('A.mp3'))).toBe(`downloaded:${signedUrl('A', 2)}`);
+      expect(__fs.readFile(pinnedUri('A.mp3'))).toBe(
+        `downloaded:${signedUrl('A', SECOND_VERSION)}`,
+      );
     });
 
     it('replaying repinIfPinned twice in a row for the same track leaves exactly one entry and one queue slot once the worker settles', async () => {
@@ -2171,7 +2188,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
       repinIfPinned(asTrackId('A'));
       repinIfPinned(asTrackId('A'));
       await act(async () => flushMicrotasks());
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(TWO_CALLS);
       expect(pinnedStore.getState().queue).toEqual(['A']);
 
       const usedUrls = await drainWorker(calls, 1);
@@ -2205,7 +2222,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
         await flush();
       });
 
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(TWO_CALLS);
       expect(calls[1]?.ids).toEqual(['A']);
       expect(pinnedStore.getState().entries['A']?.status).toBe('downloading');
 
@@ -2220,7 +2237,9 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
         uri: pinnedUri('A.mp3'),
         version: 'v2',
       });
-      expect(__fs.readFile(pinnedUri('A.mp3'))).toBe(`downloaded:${signedUrl('A', 2)}`);
+      expect(__fs.readFile(pinnedUri('A.mp3'))).toBe(
+        `downloaded:${signedUrl('A', SECOND_VERSION)}`,
+      );
       expect(pinnedStore.getState().isWorking).toBe(false);
       expect(pinnedStore.getState().queue).toEqual([]);
     });
@@ -2235,7 +2254,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
       let sawStaleReady = false;
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A', 1)]);
-        for (let i = 0; i < 60; i += 1) {
+        for (let i = 0; i < LONG_SETTLE_ROUNDS; i += 1) {
           await Promise.resolve();
           const entry = pinnedStore.getState().entries['A'];
           if (entry?.status === 'ready' && entry.uri === pinnedUri('A.mp3')) sawStaleReady = true;
@@ -2256,7 +2275,7 @@ describe('repinIfPinned re-downloads a pinned track whose audio changed', () => 
       let sawUnexpectedWrite = false;
       await act(async () => {
         (await callAt(calls, 0)).resolve([resolved('A', 1)]);
-        for (let i = 0; i < 60; i += 1) {
+        for (let i = 0; i < LONG_SETTLE_ROUNDS; i += 1) {
           await Promise.resolve();
           const status = pinnedStore.getState().entries['A']?.status;
           if (status !== undefined && status !== afterRepin?.status && status !== 'downloading') {
@@ -2281,12 +2300,12 @@ describe('pinned audio is served only at the version the server currently serves
         trackId: asTrackId('A'),
         status: 'ready' as const,
         uri: PINNED_A,
-        ...(version === undefined ? {} : { version }),
+        ...(version === undefined ? undefined : { version }),
       },
     };
   }
 
-  async function flush(rounds = 20): Promise<void> {
+  async function flush(rounds = FLUSH_ROUNDS): Promise<void> {
     for (let i = 0; i < rounds; i += 1) {
       await Promise.resolve();
     }
@@ -2462,7 +2481,7 @@ describe('a download cut off by an app kill is not served as ready', () => {
     return [...store.files.keys()].filter((uri) => uri.startsWith(`${AUDIO_DIR}/`));
   }
 
-  async function flush(rounds = 40): Promise<void> {
+  async function flush(rounds = LONG_FLUSH_ROUNDS): Promise<void> {
     for (let i = 0; i < rounds; i += 1) {
       await Promise.resolve();
     }
@@ -2569,26 +2588,28 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
     };
   }
 
-  async function flush(rounds = 40): Promise<void> {
+  async function flush(rounds = LONG_FLUSH_ROUNDS): Promise<void> {
     for (let i = 0; i < rounds; i += 1) {
       await Promise.resolve();
     }
   }
 
   function withFileSize(store: MemoryFileStore, size: number): MemoryFileStore {
-    const sized = (file: StoredFile): StoredFile => ({
-      uri: file.uri,
-      get exists() {
-        return file.exists;
-      },
-      get size() {
-        return file.exists ? size : null;
-      },
-      textSync: () => file.textSync(),
-      write: (contents) => file.write(contents),
-      delete: () => file.delete(),
-      moveTo: (dest) => file.moveTo(dest),
-    });
+    function sized(file: StoredFile): StoredFile {
+      return {
+        uri: file.uri,
+        get exists() {
+          return file.exists;
+        },
+        get size() {
+          return file.exists ? size : null;
+        },
+        textSync: () => file.textSync(),
+        write: (contents) => file.write(contents),
+        delete: () => file.delete(),
+        moveTo: (dest) => file.moveTo(dest),
+      };
+    }
     const openDirectory = store.openDirectory;
     store.openDirectory = (name): StoredDirectory => {
       const dir = openDirectory(name);
@@ -2622,10 +2643,10 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
   });
 
   async function advanceThroughAttempts(): Promise<void> {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
       await jest.advanceTimersByTimeAsync(PIN_DOWNLOAD_TIMEOUT_MS);
       await flush();
-      await jest.advanceTimersByTimeAsync(4_000);
+      await jest.advanceTimersByTimeAsync(RETRY_BACKOFF_MS);
       await flush();
     }
   }
@@ -2681,7 +2702,7 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
       await act(async () => {
         const batch = pinnedStore.getState().pinMany([asTrackId('t1')]);
         await flush();
-        await jest.advanceTimersByTimeAsync(10_000);
+        await jest.advanceTimersByTimeAsync(LONG_ADVANCE_MS);
         await batch;
       });
 
@@ -2753,7 +2774,7 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
     });
 
     it('fails a queued track once the batch draining ahead of it has reached the byte cap', async () => {
-      withFileSize(store, MAX_PINNED_BYTES / 2);
+      withFileSize(store, MAX_PINNED_BYTES * HALF);
 
       await act(async () => {
         await expect(
@@ -2922,7 +2943,7 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
       offline.pinnedStore.setState({ entries: pinnedStore.getState().entries });
       const deleteFile = memory.files.delete.bind(memory.files);
       memory.files.delete = (uri) => {
-        elapsedMs += 1_000;
+        elapsedMs += DELETE_COST_MS;
         return deleteFile(uri);
       };
 
@@ -2933,9 +2954,9 @@ describe('unpinMany reports what a bulk removal left downloaded', () => {
         offline.dispose();
       }
 
-      expect(result.requested).toBe(400);
+      expect(result.requested).toBe(LARGE_UNPIN_COUNT);
       expect(result.failed).toBeGreaterThan(0);
-      expect(result.failed).toBeLessThan(400);
+      expect(result.failed).toBeLessThan(LARGE_UNPIN_COUNT);
       expect(Object.keys(offline.pinnedStore.getState().entries)).toHaveLength(result.failed);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('deadline'), {
@@ -2953,25 +2974,32 @@ describe('work stays bounded on a large pinned library', () => {
     indexWrites: number;
   }
 
-  function counting(store: MemoryFileStore): { store: MemoryFileStore; counts: Counts } {
+  interface CountingStore {
+    store: MemoryFileStore;
+    counts: Counts;
+  }
+
+  function counting(store: MemoryFileStore): CountingStore {
     const counts: Counts = { audioLists: 0, indexWrites: 0 };
     const openDirectory = store.openDirectory;
-    const countedFile = (file: StoredFile): StoredFile => ({
-      uri: file.uri,
-      get exists() {
-        return file.exists;
-      },
-      get size() {
-        return file.size;
-      },
-      textSync: () => file.textSync(),
-      write: (contents) => file.write(contents),
-      delete: () => file.delete(),
-      moveTo: (dest) => {
-        if (dest.uri.endsWith('/pinned.json')) counts.indexWrites += 1;
-        file.moveTo(dest);
-      },
-    });
+    function countedFile(file: StoredFile): StoredFile {
+      return {
+        uri: file.uri,
+        get exists() {
+          return file.exists;
+        },
+        get size() {
+          return file.size;
+        },
+        textSync: () => file.textSync(),
+        write: (contents) => file.write(contents),
+        delete: () => file.delete(),
+        moveTo: (dest) => {
+          if (dest.uri.endsWith('/pinned.json')) counts.indexWrites += 1;
+          file.moveTo(dest);
+        },
+      };
+    }
     store.openDirectory = (name): StoredDirectory => {
       const dir = openDirectory(name);
       return {
@@ -3033,10 +3061,10 @@ describe('work stays bounded on a large pinned library', () => {
       const entries: Record<string, PinnedEntry> = {};
       memory.directories.add('memory://document/offline-audio');
       trackIds.forEach((trackId, i) => {
-        if (i % 3 !== 0)
+        if (i % MISSING_AUDIO_STRIDE !== 0)
           memory.files.set(`memory://document/offline-audio/${trackId}.mp3`, 'audio');
         entries[trackId] =
-          i % 2 === 0
+          i % READY_STRIDE === 0
             ? { trackId, status: 'ready', uri: audioUri(trackId) }
             : { trackId, status: 'downloading' };
       });
@@ -3054,7 +3082,7 @@ describe('work stays bounded on a large pinned library', () => {
       });
       expect(next['r0']).toBeUndefined();
       expect(next['r3']).toEqual({ trackId: 'r3', status: 'queued' });
-      expect(Object.keys(next)).toHaveLength(LIBRARY_SIZE - LIBRARY_SIZE / 6);
+      expect(Object.keys(next)).toHaveLength(LIBRARY_SIZE - LIBRARY_SIZE / REMOVED_STRIDE);
     });
   });
 
@@ -3076,7 +3104,7 @@ describe('work stays bounded on a large pinned library', () => {
       captureWarnings();
 
       pinnedStore.getState().unpinAll();
-      expect(counts.audioLists).toBeLessThanOrEqual(2);
+      expect(counts.audioLists).toBeLessThanOrEqual(MAX_AUDIO_LISTS_AFTER_UNPIN_ALL);
       expect(pinnedStore.getState().entries).toEqual({
         u7: { trackId: 'u7', status: 'ready', uri: audioUri('u7') },
       });
@@ -3129,8 +3157,8 @@ describe('work stays bounded on a large pinned library', () => {
 
       expect(result).toEqual({ requested: LIBRARY_SIZE, failed: 0 });
       expect(pinnedStore.getState().entries).toEqual({});
-      expect(counts.audioLists).toBeLessThanOrEqual(LIBRARY_SIZE / 16);
-      expect(counts.indexWrites).toBeLessThanOrEqual(3);
+      expect(counts.audioLists).toBeLessThanOrEqual(LIBRARY_SIZE / LISTING_DIVISOR);
+      expect(counts.indexWrites).toBeLessThanOrEqual(MAX_INDEX_WRITES);
     });
   });
 
@@ -3145,7 +3173,7 @@ describe('work stays bounded on a large pinned library', () => {
       expect(result).toEqual({ requested: BATCH_SIZE, failed: 0 });
       await settle();
       expect(pinnedStore.getState().isWorking).toBe(false);
-      expect(counts.indexWrites).toBeLessThanOrEqual(3);
+      expect(counts.indexWrites).toBeLessThanOrEqual(MAX_INDEX_WRITES);
       const persisted = parseJson<{ entries: Record<string, PinnedEntry> }>(
         memory.files.get('memory://document/offline/pinned.json')!,
       ).entries;
@@ -3165,7 +3193,7 @@ describe('work stays bounded on a large pinned library', () => {
 
       expect(result).toEqual({ requested: BATCH_SIZE, failed: 0 });
       await settle();
-      expect(counts.audioLists).toBeLessThanOrEqual(3);
+      expect(counts.audioLists).toBeLessThanOrEqual(MAX_AUDIO_LISTS);
     });
   });
 });
@@ -3381,12 +3409,14 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
     return { trackId: id, status };
   }
 
-  function listenerStatusReads(): {
+  interface ListenerStatusReads {
     instrument: (entries: Record<string, PinnedEntry>) => Record<string, PinnedEntry>;
     startAfterSubscribers: () => void;
     reads: () => number;
     reset: () => void;
-  } {
+  }
+
+  function listenerStatusReads(): ListenerStatusReads {
     let reads = 0;
     let isListening = false;
     pinnedStore.subscribe(() => (isListening = true));

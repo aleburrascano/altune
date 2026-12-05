@@ -18,7 +18,7 @@ export async function runBounded<T>(
   const queue = [...items];
   const succeeded: T[] = [];
   const failed: T[] = [];
-  const drain = async (): Promise<void> => {
+  async function drain(): Promise<void> {
     if (!shouldContinue()) return;
     const item = queue.shift();
     if (item === undefined) return;
@@ -27,7 +27,7 @@ export async function runBounded<T>(
       () => void failed.push(item),
     );
     await drain();
-  };
+  }
   await Promise.all(Array.from({ length: laneCount(limit, queue.length) }, () => drain()));
   return { succeeded, failed };
 }

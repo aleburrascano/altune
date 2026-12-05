@@ -59,13 +59,13 @@ export function startAppAuthDeepLinks(
 ): () => void {
   let active = true;
 
-  const handle = (url: string | null): void => {
+  function handle(url: string | null): void {
     if (!isPresent(url) || !active) {
       return;
     }
     const intent = parseAuthLink(url, host);
     void reportFailedExchange(intent.kind, intents.complete(intent, router), showFailure);
-  };
+  }
 
   links
     .initialUrl()

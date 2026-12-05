@@ -22,7 +22,20 @@ function neverSettles<T>(): Promise<T> {
   return new Promise<T>(() => {});
 }
 
-async function signIn(): Promise<{ kind: string }> {
+interface FlowState {
+  kind: string;
+}
+
+interface RedirectRefusal {
+  message: string;
+}
+
+interface RefusedSignIn {
+  data: null;
+  error: RedirectRefusal;
+}
+
+async function signIn(): Promise<FlowState> {
   const { result } = renderHook(() => useOAuth(), { wrapper: authPortWrapper(authPort, browser) });
   await act(async () => {
     await result.current.signInWith('google');
@@ -72,7 +85,7 @@ describe('useOAuth: pending survives a successful redirect, since the tab is on 
   });
 
   it('still reports a refused redirect once the screen that started it has unmounted', async () => {
-    let resolveSignIn!: (value: { data: null; error: { message: string } }) => void;
+    let resolveSignIn!: (value: RefusedSignIn) => void;
     signInWithOAuth.mockReturnValue(
       new Promise((settle) => {
         resolveSignIn = settle;
@@ -136,8 +149,9 @@ describe('useOAuth: a rejected web redirect request settles into error, not pend
   });
 });
 
-const reportedReasons = (): string[] =>
-  authPort.reportSignInFailure.mock.calls.map(([reason]) => reason);
+function reportedReasons(): string[] {
+  return authPort.reportSignInFailure.mock.calls.map(([reason]) => reason);
+}
 
 describe('useOAuth (web): reporting a failed redirect to the anonymous ingest', () => {
   it('reports the error reason once, and nothing when the redirect starts', async () => {
