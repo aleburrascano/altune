@@ -5,6 +5,7 @@ import { libraryTrackId } from '@features/playback/core/playerStatus';
 import type { QueueToSave } from '@features/playback/core/savedQueue';
 
 const MAX_SAVED_QUEUE_IDS = 10_000;
+const HALVES_PER_WINDOW = 2;
 
 function libraryIds(tracks: readonly PlaybackTrack[]): TrackId[] {
   const ids: TrackId[] = [];
@@ -25,7 +26,7 @@ function savedCurrentIndex(s: SaveSource): number {
 }
 
 function windowStart(currentIndex: number, length: number): number {
-  const centered = currentIndex - Math.floor(MAX_SAVED_QUEUE_IDS / 2);
+  const centered = currentIndex - Math.floor(MAX_SAVED_QUEUE_IDS / HALVES_PER_WINDOW);
   return Math.max(Math.min(centered, length - MAX_SAVED_QUEUE_IDS), 0);
 }
 

@@ -3,8 +3,9 @@ import { orderedQueueTracks, type QueueStoreAccess } from '@features/playback/co
 
 export const MAX_PRESIGN = 25;
 const PRESIGN_REFRESH_MARGIN = 5;
+const NATIVE_WINDOW_PRESIGN_BATCHES = 4;
 
-export const NATIVE_QUEUE_WINDOW = MAX_PRESIGN * 4;
+export const NATIVE_QUEUE_WINDOW = MAX_PRESIGN * NATIVE_WINDOW_PRESIGN_BATCHES;
 
 export interface PresignWindow {
   markPresignedFrom(startIndex: number, available: number): void;

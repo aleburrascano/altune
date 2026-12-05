@@ -16,12 +16,14 @@ export function activeLineIndex(lines: readonly SyncedLine[], positionMs: number
 
 export type LyricsView = 'loading' | 'error' | 'unavailable' | 'synced' | 'plain';
 
-export function _lyricsView(input: {
+interface LyricsViewInput {
   isLoading: boolean;
   isError: boolean;
   plain: string;
   syncedCount: number;
-}): LyricsView {
+}
+
+export function _lyricsView(input: LyricsViewInput): LyricsView {
   if (input.isLoading) return 'loading';
   if (input.isError) return 'error';
   if (input.syncedCount > 0) return 'synced';

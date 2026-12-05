@@ -1,6 +1,20 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
+const RATE_THREE_QUARTERS = 0.75;
+const RATE_NORMAL = 1;
+const RATE_ONE_AND_QUARTER = 1.25;
+const RATE_ONE_AND_HALF = 1.5;
+const RATE_ONE_AND_THREE_QUARTERS = 1.75;
+const RATE_DOUBLE = 2;
+
+export const PLAYBACK_RATES = [
+  RATE_THREE_QUARTERS,
+  RATE_NORMAL,
+  RATE_ONE_AND_QUARTER,
+  RATE_ONE_AND_HALF,
+  RATE_ONE_AND_THREE_QUARTERS,
+  RATE_DOUBLE,
+] as const;
 
 interface PlaybackRateState {
   rate: number;
