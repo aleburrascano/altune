@@ -14,7 +14,24 @@ export interface CollapsibleSectionHeaderProps {
   accessibilityLabel?: string;
 }
 
-function HeaderLabel({ label }: { label: string }): ReactElement {
+interface HeaderLabelProps {
+  label: string;
+}
+
+interface HeaderChevronProps {
+  expanded: boolean;
+}
+
+interface HeaderContentProps {
+  label: string;
+  expanded: boolean;
+}
+
+interface PressedState {
+  pressed: boolean;
+}
+
+function HeaderLabel({ label }: HeaderLabelProps): ReactElement {
   return (
     <Text variant="label" tone="accent">
       {label}
@@ -22,7 +39,7 @@ function HeaderLabel({ label }: { label: string }): ReactElement {
   );
 }
 
-function HeaderChevron({ expanded }: { expanded: boolean }): ReactElement {
+function HeaderChevron({ expanded }: HeaderChevronProps): ReactElement {
   const theme = useTheme();
   return expanded ? (
     <ChevronDown size={18} color={theme.color.accent} />
@@ -31,7 +48,7 @@ function HeaderChevron({ expanded }: { expanded: boolean }): ReactElement {
   );
 }
 
-function HeaderContent({ label, expanded }: { label: string; expanded: boolean }): ReactElement {
+function HeaderContent({ label, expanded }: HeaderContentProps): ReactElement {
   return (
     <>
       <HeaderLabel label={label} />
@@ -40,7 +57,7 @@ function HeaderContent({ label, expanded }: { label: string; expanded: boolean }
   );
 }
 
-function StaticHeader({ label }: { label: string }): ReactElement {
+function StaticHeader({ label }: HeaderLabelProps): ReactElement {
   return (
     <View style={styles.header}>
       <HeaderLabel label={label} />
@@ -58,7 +75,7 @@ function headerPressableProps(props: CollapsibleSectionHeaderProps, onToggle: ()
   };
 }
 
-function pressedHeaderStyle({ pressed }: { pressed: boolean }) {
+function pressedHeaderStyle({ pressed }: PressedState) {
   return [styles.header, pressed ? sharedStyles.pressed : null];
 }
 

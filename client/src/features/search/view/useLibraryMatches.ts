@@ -67,7 +67,7 @@ export function useLibraryTracksForArtist(artistName: string): LibraryMatches {
 }
 
 function albumExtrasFor(group: LibraryAlbum) {
-  return { track_count: group.track_count, ...(group.year != null ? { year: group.year } : {}) };
+  return { track_count: group.track_count, ...(group.year != null && { year: group.year }) };
 }
 
 function albumIdentity(group: LibraryAlbum) {

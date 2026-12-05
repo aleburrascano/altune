@@ -68,6 +68,8 @@ function renderHistoryBody(): void {
   );
 }
 
+const SECTION_LABEL_FONT_SIZE = 14;
+
 describe('discover section headers share one small-caps idiom', () => {
   it('gives the recent-searches header the shared tracking and tertiary tone', () => {
     renderHistoryBody();
@@ -76,7 +78,7 @@ describe('discover section headers share one small-caps idiom', () => {
 
     expect(style.letterSpacing).toBe(1);
     expect(style.color).toBe(darkTheme.color.textTertiary);
-    expect(style.fontSize).toBe(14);
+    expect(style.fontSize).toBe(SECTION_LABEL_FONT_SIZE);
   });
 
   it('leaves the recent-searches header its own margins, which it has none of', () => {
@@ -89,7 +91,7 @@ describe('discover section headers share one small-caps idiom', () => {
   });
 
   it("keeps the top-result header's bottom margin on top of the shared tracking", () => {
-    render(<TopResultCard result={resultFixture()} onPress={jest.fn()} />);
+    render(<TopResultCard picked={resultFixture()} onPress={jest.fn()} />);
 
     const style = styleOfLabel('TOP RESULT');
 

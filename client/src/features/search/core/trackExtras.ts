@@ -111,8 +111,9 @@ const _FEAT_RE =
 export function extractFeaturedFromText(title: string, subtitle: string | null): string | null {
   for (const text of [title, subtitle ?? '']) {
     const match = _FEAT_RE.exec(text);
-    if (match?.[1]) {
-      return match[1].trim();
+    const featured = match?.[1];
+    if (featured !== undefined && featured !== '') {
+      return featured.trim();
     }
   }
   return null;
@@ -131,7 +132,9 @@ export function resolveFeatured(
   if (deezerFeatured && deezerFeatured.length > 0) {
     return deezerFeatured;
   }
-  const names = extractFeaturedFromText(title, subtitle)?.split(', ') ?? [];
+  const featuredText = extractFeaturedFromText(title, subtitle);
+  if (featuredText === null) return [];
+  const names = featuredText.split(', ');
   const out: FeaturedArtist[] = [];
   for (const raw of names) {
     const name = raw.trim();

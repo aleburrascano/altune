@@ -103,6 +103,7 @@ function slotsFor(props: DiscoverBodyProps): SlotBuilders {
 
 const NO_HITS: readonly UnreleasedSearchHit[] = [];
 const NO_RESULTS: readonly DiscoveryResult[] = [];
+const NO_SECTIONS: readonly ResultSection[] = [];
 
 function hitsOf(props: DiscoverBodyProps): readonly UnreleasedSearchHit[] {
   return props.results.unreleased ?? NO_HITS;
@@ -113,7 +114,7 @@ function BlendedResults(props: DiscoverBodyProps): ReactElement {
   return (
     <BlendedSection
       footerExtra={<UnreleasedSection hits={hitsOf(props)} />}
-      sections={searchData?.sections ?? []}
+      sections={searchData?.sections ?? NO_SECTIONS}
       topResult={searchData?.top_result}
       onSeeAll={setFilter}
       common={commonFor(props)}

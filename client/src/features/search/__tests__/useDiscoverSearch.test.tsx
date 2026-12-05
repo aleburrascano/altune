@@ -28,6 +28,11 @@ const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 const SEARCH = 'GET /v1/discovery/search';
 const EVENTS = EVENT_ROUTES;
 const TWO_REQUESTS = 2;
+const LOADED_PAGE_COUNT = 3;
+
+interface QueryProps {
+  q: string;
+}
 const THIRD_PAGE_OFFSET = SEARCH_PAGE_SIZE + SEARCH_PAGE_SIZE;
 
 interface SentRequest {
@@ -63,17 +68,23 @@ function serveEndlessPages(count: number): void {
 }
 
 function holdSearchesUntilReleased(): () => void {
-  let release: () => void = () => undefined;
+  let release: (() => void) | undefined;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
   installFetch((url: string, init?: RequestInit) => gate.then(() => fakeFetch(url, init)));
-  return release;
+  return function releaseSearches(): void {
+    release?.();
+  };
 }
 
 let queryClient: QueryClient;
 
-function wrapper({ children }: { children: React.ReactNode }) {
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+function wrapper({ children }: WrapperProps) {
   return (
     <TestServices>
       <QueryClientProvider client={queryClient}>
@@ -104,11 +115,15 @@ function endlessPage(offset: number): DiscoverySearchResponse {
 
 type SearchHook = ReturnType<typeof useDiscoverSearch>;
 
-function resultCount(result: { current: SearchHook }) {
+interface SearchHookRef {
+  current: SearchHook;
+}
+
+function resultCount(result: SearchHookRef) {
   return result.current.data?.results.length ?? 0;
 }
 
-async function fetchWhileOffered(result: { current: SearchHook }, rounds: number) {
+async function fetchWhileOffered(result: SearchHookRef, rounds: number) {
   for (let round = 0; round < rounds && result.current.hasNextPage; round += 1) {
     const before = resultCount(result);
     await act(async () => {
@@ -159,7 +174,7 @@ describe('useDiscoverSearch merges its pages once and retains a bounded number o
     await fetchWhileOffered(result, 1);
 
     expect(result.current.data?.results).not.toBe(firstPageOnly);
-    expect(result.current.data?.results).toHaveLength(SEARCH_PAGE_SIZE * 2);
+    expect(result.current.data?.results).toHaveLength(SEARCH_PAGE_SIZE * TWO_REQUESTS);
   });
 
   it('stops fetching at the server offset ceiling however long the server says results run', async () => {
@@ -211,12 +226,12 @@ describe('useDiscoverSearch refresh', () => {
 
   it('reports isRefreshing during a refetch of loaded data and refetches only page 1', async () => {
     const { result } = renderHook(() => useDiscoverSearch('radiohead'), { wrapper });
-    for (let loaded = 1; loaded <= 3; loaded += 1) {
+    for (let loaded = 1; loaded <= LOADED_PAGE_COUNT; loaded += 1) {
       await waitFor(() =>
         expect(result.current.data?.results.length).toBe(SEARCH_PAGE_SIZE * loaded),
       );
       await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-      if (loaded < 3) {
+      if (loaded < LOADED_PAGE_COUNT) {
         await act(async () => {
           await result.current.fetchNextPage();
         });
@@ -300,7 +315,7 @@ describe('held slate belongs to its query', () => {
   async function startSlowRefresh() {
     __http.reset();
     servePages(pageFor('old-row', 'old-search'));
-    const rendered = renderHook(({ q }: { q: string }) => useDiscoverSearch(q), {
+    const rendered = renderHook(({ q }: QueryProps) => useDiscoverSearch(q), {
       wrapper,
       initialProps: { q: 'old' },
     });

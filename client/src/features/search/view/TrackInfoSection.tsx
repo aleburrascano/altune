@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, type PressableStateCallbackType } from 'react-native';
 
 import { ChevronRight } from 'lucide-react-native';
 
@@ -119,7 +119,7 @@ interface TrackNavRowProps {
 }
 
 function pressableStyle(borderColor: string) {
-  return ({ pressed }: { pressed: boolean }) => [
+  return ({ pressed }: PressableStateCallbackType) => [
     styles.navRow,
     { borderBottomColor: borderColor },
     pressed ? sharedStyles.pressed : null,
@@ -148,7 +148,12 @@ function TrackNavRow({ nav, interaction }: TrackNavRowProps): ReactElement {
 const overlineTextProps = { variant: 'overline', tone: 'tertiary' } as const;
 const titleTextProps = { variant: 'body', numberOfLines: 1 } as const;
 
-function NavRowText({ overline, title }: { overline: string; title: string }): ReactElement {
+interface NavRowTextProps {
+  overline: string;
+  title: string;
+}
+
+function NavRowText({ overline, title }: NavRowTextProps): ReactElement {
   return (
     <View style={styles.navText}>
       <Text {...overlineTextProps}>{overline}</Text>

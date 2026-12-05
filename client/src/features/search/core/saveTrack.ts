@@ -73,7 +73,7 @@ function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackRequest {
   return {
     ...displayFields(picked, te),
     ...tagFields(te),
-    ...(te.featuredArtists.length > 0 ? { featured_artists: te.featuredArtists } : {}),
+    ...(te.featuredArtists.length > 0 && { featured_artists: te.featuredArtists }),
     source_url: picked.sources.find((s) => s.provider === 'soundcloud')?.url ?? null,
     ...pinnedRecording(picked, te),
   };
@@ -118,7 +118,7 @@ export function optimisticTrack(input: SaveInput, addedAt: string): TrackRespons
     album_artist: body.album_artist ?? null,
     isrc: body.isrc ?? null,
     audio_ref: null,
-    ...(body.featured_artists ? { featured_artists: body.featured_artists } : {}),
+    ...(body.featured_artists != null && { featured_artists: body.featured_artists }),
   };
 }
 

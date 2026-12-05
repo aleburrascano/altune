@@ -11,6 +11,8 @@ const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 const TRACKS_PATH = '/v1/tracks';
 const PAGE_LIMIT = 10;
+const STORED_TRACK_COUNT = 2;
+const URL_ORIGIN_PATTERN = /^[a-z]+:\/\/[^/]+/;
 
 interface RecordedRequest {
   path: string;
@@ -60,9 +62,7 @@ function wirePage(tracks: readonly TrackResponse[], query: URLSearchParams): Lis
 function serveDetailOverHttp(): DetailPort {
   const tracks: TrackResponse[] = [];
   installFetch((url: string, init?: RequestInit) => {
-    const [path = '', query = ''] = String(url)
-      .replace(/^[a-z]+:\/\/[^/]+/, '')
-      .split('?');
+    const [path = '', query = ''] = String(url).replace(URL_ORIGIN_PATTERN, '').split('?');
     const method = String(init?.method ?? 'GET').toUpperCase();
     if (method === 'GET' && path === TRACKS_PATH) {
       __http.replyOnce(`GET ${TRACKS_PATH}`, {
@@ -137,7 +137,7 @@ describe.each<[string, () => DetailPort]>([
 
     expect(afterFirst.items.map((stored) => stored.title)).toEqual(['first']);
     expect(afterSecond.items.map((stored) => stored.title)).toEqual(['first', 'second']);
-    expect(afterSecond.total).toBe(2);
+    expect(afterSecond.total).toBe(STORED_TRACK_COUNT);
   });
 
   it('serves an empty page when the offset is past the end', async () => {

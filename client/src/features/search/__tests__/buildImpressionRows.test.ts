@@ -1,5 +1,8 @@
 import { buildImpressionRows } from '@features/search/core/buildImpressionRows';
 import { resultFixture } from '@features/search/__tests__/fixtures';
+
+const LAST_POSITION = 2;
+
 describe('buildImpressionRows projects results into impression rows', () => {
   it('returns an empty array for an empty result set', () => {
     expect(buildImpressionRows([])).toEqual([]);
@@ -12,7 +15,7 @@ describe('buildImpressionRows projects results into impression rows', () => {
       resultFixture({ result_signature: 'c' }),
     ]);
 
-    expect(rows.map((r) => r.position)).toEqual([0, 1, 2]);
+    expect(rows.map((r) => r.position)).toEqual([0, 1, LAST_POSITION]);
   });
 
   it('echoes the wire result_signature when present', () => {

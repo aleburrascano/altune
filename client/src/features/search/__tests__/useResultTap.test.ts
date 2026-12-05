@@ -18,6 +18,7 @@ const EVENTS = EVENT_ROUTES;
 const TWO_EVENTS = 2;
 const TWO_PUSHES = 2;
 const TOP_RESULT_RANK = 2;
+const PASSED_POSITION = 4;
 
 interface RecordedRequest {
   path: string;
@@ -130,7 +131,9 @@ describe('useResultTap records result_clicked and hands off to the detail screen
         sources: [{ provider: 'deezer', external_id: 'trk-2', url: 'https://x' }],
       }),
     ];
-    const copy = (r: DiscoveryResult): DiscoveryResult => structuredClone(r);
+    function copy(r: DiscoveryResult): DiscoveryResult {
+      return structuredClone(r);
+    }
     const data = responseFixture({
       results,
       top_result: copy(results[0]!),
@@ -164,7 +167,7 @@ describe('useResultTap records result_clicked and hands off to the detail screen
     const orphan = resultFixture({ result_signature: undefined, sources: [] });
     const { result } = renderHook(() => useResultTap(undefined, fake.env), { wrapper });
 
-    result.current(orphan, 4);
+    result.current(orphan, PASSED_POSITION);
 
     await waitFor(() => expect(sentEvents()).toHaveLength(1));
     expect(sentEvents()[0]).toEqual({
@@ -174,7 +177,7 @@ describe('useResultTap records result_clicked and hands off to the detail screen
         kind: 'track',
         title: 'The Title',
         subtitle: null,
-        position: 4,
+        position: PASSED_POSITION,
         confidence: 'high',
         provider: null,
       },

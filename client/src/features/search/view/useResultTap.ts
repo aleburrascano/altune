@@ -22,12 +22,12 @@ function sameSource(a: DiscoveryResult, b: DiscoveryResult): boolean {
   );
 }
 
-function globalRank(results: readonly DiscoveryResult[], result: DiscoveryResult): number {
-  const byRef = results.indexOf(result);
+function globalRank(results: readonly DiscoveryResult[], tapped: DiscoveryResult): number {
+  const byRef = results.indexOf(tapped);
   if (byRef >= 0) return byRef;
-  const bySource = results.findIndex((r) => sameSource(r, result));
+  const bySource = results.findIndex((r) => sameSource(r, tapped));
   if (bySource >= 0) return bySource;
-  const signature = result.result_signature;
+  const signature = tapped.result_signature;
   return signature !== undefined && signature !== ''
     ? results.findIndex((r) => r.result_signature === signature)
     : -1;
@@ -40,7 +40,7 @@ function resultClickedIdentity(tapped: DiscoveryResult) {
     subtitle: tapped.subtitle ?? null,
     confidence: tapped.confidence,
     provider: tapped.sources[0]?.provider ?? null,
-    ...(tapped.result_signature != null ? { result_signature: tapped.result_signature } : {}),
+    ...(tapped.result_signature != null && { result_signature: tapped.result_signature }),
   };
 }
 

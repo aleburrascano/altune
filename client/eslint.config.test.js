@@ -56,7 +56,7 @@ describe('mobile eslint config bans comments in every file', () => {
   for (const file of [
     '__tests__/rootLayout.integration.test.tsx',
     'jest/setup-env.js',
-    'scripts/lint-changed-lines.mjs',
+    'scripts/castCensus.mjs',
     'src/features/library/__tests__/gridColumns.test.ts',
   ]) {
     it(`reports one error for a comment in ${file}`, async () => {
@@ -95,14 +95,14 @@ function inFreshConfig(work, input, extraEnv) {
     ['-e', script, __dirname],
     {
       input: JSON.stringify(input),
-      env: { ...process.env, ESLINT_DIFF_SCOPED: '1', ...extraEnv },
+      env: { ...process.env, ...extraEnv },
       encoding: 'utf8',
     },
   );
   return JSON.parse(out);
 }
 
-function diffScopedRuleIds(cases) {
+function mechanicalStyleRuleIds(cases) {
   return inFreshConfig(
     `async (eslint, cases) => {
       const ids = [];
@@ -229,7 +229,7 @@ describe('mobile eslint keeps view out of core', () => {
 
 describe('mobile eslint without type info (commit stage)', () => {
   const path = 'src/shared/failure/core/errors.ts';
-  const [floating, untypedTs] = diffScopedRuleIds([
+  const [floating, untypedTs] = mechanicalStyleRuleIds([
     { filePath: path, code: 'export const data = 1;\nPromise.resolve(data);\n' },
     {
       filePath: path,
@@ -276,12 +276,12 @@ describe('mobile eslint config fails every unsafe use of any under src', () => {
   });
 });
 
-describe('mobile diff-scoped style rules', () => {
+describe('mobile mechanical style rules', () => {
   const path = 'src/shared/failure/core/errors.ts';
 
   const body = Array.from({ length: 12 }, (_, i) => `  const v${i} = ${i};`).join('\n');
   const branches = Array.from({ length: 12 }, (_, i) => `  if (v0 > ${i}) return ${i};`).join('\n');
-  const [dataKey, dataBinding, longFunction] = diffScopedRuleIds([
+  const [dataKey, dataBinding, longFunction] = mechanicalStyleRuleIds([
     {
       filePath: path,
       code: 'const q = 1;\nexport const a = { data: q };\nexport const c = ({ data: d }: { data: number }) => d;\n',
@@ -704,7 +704,7 @@ describe('mobile eslint config has no warnings', () => {
     'src/shared/apiClient/index.ts',
     'src/shared/ui/view/primitives/Banner.tsx',
     'src/shared/apiClient/__tests__/tracks.test.ts',
-    'scripts/lint-changed-lines.mjs',
+    'scripts/castCensus.mjs',
   ]) {
     it(`sets no rule to warn for ${file}`, async () => {
       const { rules } = await new ESLint({ cwd: __dirname }).calculateConfigForFile(file);
@@ -981,7 +981,7 @@ describe('mobile eslint config bans empty blocks', () => {
     'src/shared/apiClient/__tests__/playback.test.ts',
     '__tests__/rootLayoutFeaturePorts.integration.test.tsx',
     'jest/setup-env.js',
-    'scripts/lint-changed-lines.mjs',
+    'scripts/castCensus.mjs',
   ]) {
     it(`reports an empty catch in ${file}`, async () => {
       const errors = await emptyErrors(

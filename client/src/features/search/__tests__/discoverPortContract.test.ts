@@ -27,6 +27,11 @@ const SUGGESTION_KIND = 'query';
 const EXECUTED_AT = '2026-01-01T00:00:00Z';
 const SEEDED_COUNT = 2;
 const HISTORY_LIMIT = 10;
+const BAD_REQUEST = 400;
+
+interface WrapperProps {
+  children: React.ReactNode;
+}
 
 interface PortSeed {
   results: DiscoveryResult[];
@@ -161,7 +166,7 @@ describe('useAutocompleteSuggestions on the memory fake', () => {
   it('returns the seeded suggestions with no apiClient mock', async () => {
     const queryClient = new QueryClient();
     const port = createMemoryDiscoverPort({ suggestions: ['radiohead'] });
-    function wrapper({ children }: { children: React.ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return React.createElement(
         QueryClientProvider,
         { client: queryClient },
@@ -185,7 +190,7 @@ afterEach(() => {
 function wrapperWith(port: DiscoverPort) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   probeClients.push(queryClient);
-  return function wrapper({ children }: { children: React.ReactNode }) {
+  return function wrapper({ children }: WrapperProps) {
     return React.createElement(
       QueryClientProvider,
       { client: queryClient },
@@ -201,7 +206,7 @@ describe('useDiscoverPort', () => {
 
   it('hands back the port the provider was given', () => {
     const port = createMemoryDiscoverPort();
-    function wrapper({ children }: { children: React.ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return React.createElement(TestDiscovery, { discover: port }, children);
     }
 
@@ -213,7 +218,7 @@ describe('useDiscoverPort', () => {
   it('hands back the innermost port when providers are nested', () => {
     const outer = createMemoryDiscoverPort();
     const inner = createMemoryDiscoverPort();
-    function wrapper({ children }: { children: React.ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return React.createElement(
         TestDiscovery,
         { discover: outer },
@@ -254,7 +259,7 @@ describe('the discover hooks run on the port the provider was given', () => {
   });
 
   it('useSearchHistory surfaces the exact error the port rejected with', async () => {
-    const failure = new ApiError(400, 'bad history request');
+    const failure = new ApiError(BAD_REQUEST, 'bad history request');
     const port: DiscoverPort = {
       ...createMemoryDiscoverPort(),
       listSearchHistory: () => Promise.reject(failure),
@@ -266,7 +271,7 @@ describe('the discover hooks run on the port the provider was given', () => {
   });
 
   it('useAutocompleteSuggestions surfaces the exact error the port rejected with', async () => {
-    const failure = new ApiError(400, 'bad suggest request');
+    const failure = new ApiError(BAD_REQUEST, 'bad suggest request');
     const port: DiscoverPort = {
       ...createMemoryDiscoverPort(),
       suggestDiscovery: () => Promise.reject(failure),
@@ -280,7 +285,7 @@ describe('the discover hooks run on the port the provider was given', () => {
   });
 
   it('useDiscoverSearch surfaces the exact error the port rejected with', async () => {
-    const failure = new ApiError(400, 'bad search request');
+    const failure = new ApiError(BAD_REQUEST, 'bad search request');
     const port: DiscoverPort = {
       ...createMemoryDiscoverPort(),
       searchDiscovery: () => Promise.reject(failure),

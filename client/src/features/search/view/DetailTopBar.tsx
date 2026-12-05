@@ -23,10 +23,17 @@ interface GlassButtonProps {
   iconSize: number;
 }
 
+interface GlassPressState {
+  pressed: boolean;
+}
+
+const GLASS_ALPHA = 0.42;
+const NO_MENU_ITEMS: readonly ContextMenuItem[] = [];
+
 function glassStyle(canvas: string) {
-  return ({ pressed }: { pressed: boolean }) => [
+  return ({ pressed }: GlassPressState) => [
     styles.glass,
-    { backgroundColor: withAlpha(canvas, 0.42) },
+    { backgroundColor: withAlpha(canvas, GLASS_ALPHA) },
     pressed ? sharedStyles.pressed : null,
   ];
 }
@@ -159,7 +166,7 @@ interface DetailMenuOverlayProps {
 function contextMenuProps({ props, menu }: DetailMenuOverlayProps) {
   return {
     visible: menu.menuOpen,
-    items: props.menuItems ?? [],
+    items: props.menuItems ?? NO_MENU_ITEMS,
     anchorTop: props.top + props.height,
     onClose: menu.onClose,
   };

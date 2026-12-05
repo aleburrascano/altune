@@ -25,8 +25,16 @@ import { ArtistUnreleased } from '@features/search/view/ArtistUnreleased';
 
 interface ArtistDetailBodyProps {
   chrome: DetailChrome;
-  result: DiscoveryResult;
+  picked: DiscoveryResult;
   detailRoute: DetailRoute;
+}
+
+interface ArtistStateProps {
+  artist: ArtistDetailState;
+}
+
+interface ArtistDetailContentProps extends ArtistDetailBodyProps {
+  artist: ArtistDetailState;
 }
 
 function artistFactsFor(artist: ArtistDetailState) {
@@ -87,7 +95,7 @@ function apiDiscographyProps(artist: ArtistDetailState) {
   };
 }
 
-function ApiDiscography({ artist }: { artist: ArtistDetailState }): ReactElement {
+function ApiDiscography({ artist }: ArtistStateProps): ReactElement {
   return (
     <Section label="Discography">
       <AsyncListSection {...apiDiscographyProps(artist)}>
@@ -97,7 +105,7 @@ function ApiDiscography({ artist }: { artist: ArtistDetailState }): ReactElement
   );
 }
 
-function LibraryAlbums({ artist }: { artist: ArtistDetailState }): ReactElement | null {
+function LibraryAlbums({ artist }: ArtistStateProps): ReactElement | null {
   if (artist.hasSources || artist.libraryAlbums.length === 0) return null;
   return (
     <Section label="Your albums">
@@ -106,7 +114,7 @@ function LibraryAlbums({ artist }: { artist: ArtistDetailState }): ReactElement 
   );
 }
 
-function ArtistDiscography({ artist }: { artist: ArtistDetailState }): ReactElement {
+function ArtistDiscography({ artist }: ArtistStateProps): ReactElement {
   return artist.hasSources ? (
     <ApiDiscography artist={artist} />
   ) : (
@@ -114,7 +122,7 @@ function ArtistDiscography({ artist }: { artist: ArtistDetailState }): ReactElem
   );
 }
 
-function IncompleteLibraryNotice({ artist }: { artist: ArtistDetailState }): ReactElement | null {
+function IncompleteLibraryNotice({ artist }: ArtistStateProps): ReactElement | null {
   if (artist.hasSources || artist.libraryTracksComplete) return null;
   return (
     <Text variant="body" tone="tertiary" testID="detail-library-tracks-incomplete">
@@ -123,21 +131,19 @@ function IncompleteLibraryNotice({ artist }: { artist: ArtistDetailState }): Rea
   );
 }
 
-function ArtistDetailContentBody(props: ArtistDetailBodyProps & { artist: ArtistDetailState }) {
+function ArtistDetailContentBody(props: ArtistDetailContentProps) {
   return (
     <>
       <ArtistTopTracks artist={props.artist} />
       <IncompleteLibraryNotice artist={props.artist} />
       <LibraryAlbums artist={props.artist} />
       <ArtistDiscography artist={props.artist} />
-      <ArtistUnreleased artist={props.result} detailRoute={props.detailRoute} />
+      <ArtistUnreleased artist={props.picked} detailRoute={props.detailRoute} />
     </>
   );
 }
 
-function ArtistDetailContent(
-  props: ArtistDetailBodyProps & { artist: ArtistDetailState },
-): ReactElement {
+function ArtistDetailContent(props: ArtistDetailContentProps): ReactElement {
   return (
     <View testID="detail-artist-content">
       <ArtistDetailContentBody {...props} />
@@ -146,7 +152,7 @@ function ArtistDetailContent(
 }
 
 export function ArtistDetailBody(props: ArtistDetailBodyProps): ReactElement {
-  const artist = useArtistDetailState(props.result, props.detailRoute);
+  const artist = useArtistDetailState(props.picked, props.detailRoute);
   return (
     <DetailScaffold {...props.chrome} {...scaffoldContentProps(artist)}>
       <ArtistDetailContent {...props} artist={artist} />

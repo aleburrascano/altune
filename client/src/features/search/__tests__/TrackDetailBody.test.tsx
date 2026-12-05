@@ -15,7 +15,7 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { optimisticTrackId, toSaveInput } from '@features/search/core/saveTrack';
 import { RelatedTracksSection } from '@features/search/view/RelatedTracksSection';
 import { TrackDetailBody } from '@features/search/view/TrackDetailBody';
-import type { LateralNavHandle } from '@features/search/view/useTrackDetailActions';
+import type { LateralNavHandle } from '@features/search/view/useDetailNavigation';
 import { readDetailHandoff } from '@testing/testServices';
 import {
   createRecordingPorts,
@@ -34,7 +34,11 @@ import { EVENT_ROUTES } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
-jest.setTimeout(20000);
+const TEST_TIMEOUT_MS = 20000;
+const SAVE_REQUESTS_AFTER_RETRY = 2;
+const TAP_RETRY_TEXT = /Tap Retry\./;
+
+jest.setTimeout(TEST_TIMEOUT_MS);
 
 function resultCarriedBy(handoffId: string | string[] | undefined): string | null {
   return readDetailHandoff(handoffId)?.tapped.title ?? null;
@@ -67,7 +71,7 @@ function renderDetail(): RecordingFeaturePorts {
   render(
     <TrackDetailBody
       chrome={{ title: TITLE, artworkUrl: null, onBack: () => {} }}
-      result={trackResult()}
+      picked={trackResult()}
       lateralNav={lateralNav}
       detailRoute="/discover/detail"
     />,
@@ -183,7 +187,7 @@ function renderOwnedFailedDetail(): void {
   render(
     <TrackDetailBody
       chrome={{ title: OWNED_TITLE, artworkUrl: null, onBack: () => {} }}
-      result={result}
+      picked={result}
       lateralNav={lateralNav}
       detailRoute="/discover/detail"
     />,
@@ -223,7 +227,7 @@ function renderDetailOf(result: DiscoveryResult, title: string = result.title): 
   render(
     <TrackDetailBody
       chrome={{ title, artworkUrl: null, onBack: () => {} }}
-      result={result}
+      picked={result}
       lateralNav={lateralNav}
       detailRoute="/discover/detail"
     />,
@@ -312,7 +316,7 @@ describe('TrackDetailBody retry after a failed save', () => {
     await pressSave();
 
     await waitFor(() => expect(screen.getByLabelText(`${TITLE} downloading`)).toBeTruthy());
-    expect(__http.countFor('POST /v1/tracks')).toBe(2);
+    expect(__http.countFor('POST /v1/tracks')).toBe(SAVE_REQUESTS_AFTER_RETRY);
     expect(screen.queryByTestId('detail-save-error')).toBeNull();
   });
 
@@ -324,10 +328,10 @@ describe('TrackDetailBody retry after a failed save', () => {
     await waitFor(() => expect(screen.getByLabelText(`Retry saving ${TITLE}`)).toBeTruthy());
     await pressSave();
 
-    await waitFor(() => expect(__http.countFor('POST /v1/tracks')).toBe(2));
+    await waitFor(() => expect(__http.countFor('POST /v1/tracks')).toBe(SAVE_REQUESTS_AFTER_RETRY));
     await waitFor(() => expect(screen.getByLabelText(`Retry saving ${TITLE}`)).toBeTruthy());
     expect(saveIsInteractive()).toBe(true);
-    expect(banner().getByText(/Tap Retry\./)).toBeTruthy();
+    expect(banner().getByText(TAP_RETRY_TEXT)).toBeTruthy();
   });
 });
 
@@ -339,7 +343,7 @@ describe('TrackDetailBody pins its router calls', () => {
     render(
       <TrackDetailBody
         chrome={{ title: TITLE, artworkUrl: null, onBack: () => {} }}
-        result={{
+        picked={{
           ...trackResult(),
           extras: { featured_artists: [{ name: 'Guest Artist', mbid: 'mb-guest' }] },
         }}
@@ -390,7 +394,7 @@ describe('TrackDetailBody pins its router calls', () => {
       sources: [{ provider: 'soundcloud', external_id: 'sc-1', url: 'https://sc/sc-1' }],
     };
 
-    render(<RelatedTracksSection result={result} detailRoute="/discover/detail" />, {
+    render(<RelatedTracksSection picked={result} detailRoute="/discover/detail" />, {
       wrapper: navigatorWrapper(
         navigator,
         createPlaybackWrapper(createTestQueryClient(), idlePlayback, createRecordingPorts()),

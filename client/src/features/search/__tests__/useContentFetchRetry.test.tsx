@@ -17,6 +17,8 @@ beforeEach(() => {
 });
 const { __http } = require('@testing/doubles/fetch.js');
 
+const MAX_RETRIES = 5;
+const RETRY_WINDOW_MS = 60_000;
 const quietDetailPort: DetailPort = { ...httpDetailPort, warn: () => undefined };
 
 function createWrapper(client: QueryClient) {
@@ -27,7 +29,9 @@ describe('useContentFetchRetry', () => {
   function appQueryClient() {
     return new QueryClient({
       defaultOptions: {
-        queries: { retry: (failureCount, error) => isRetryable(error) && failureCount < 5 },
+        queries: {
+          retry: (failureCount, error) => isRetryable(error) && failureCount < MAX_RETRIES,
+        },
       },
     });
   }
@@ -78,7 +82,7 @@ describe('useContentFetchRetry', () => {
     const queryClient = appQueryClient();
     const { result, unmount } = renderHook(use, { wrapper: createWrapper(queryClient) });
     await act(async () => {
-      await jest.advanceTimersByTimeAsync(60_000);
+      await jest.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
     });
     const state = result.current;
     unmount();

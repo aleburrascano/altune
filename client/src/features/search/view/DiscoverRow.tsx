@@ -27,7 +27,7 @@ import type { ResultTapHandler } from '@features/search/view/useResultTap';
 import { resultSecondaryLine } from '@features/search/core/resultDisplay';
 import { usePreviewPlayback, type PreviewPlayback } from '@features/search/view/usePreviewPlayback';
 interface DiscoverRowProps {
-  result: DiscoveryResult;
+  picked: DiscoveryResult;
   position: number;
   onPress: ResultTapHandler;
 }
@@ -170,7 +170,7 @@ function RowTappable({ children, ...tap }: RowTappableProps): ReactElement {
   );
 }
 
-export function DiscoverRow({ result: item, position, onPress }: DiscoverRowProps): ReactElement {
+export function DiscoverRow({ picked: item, position, onPress }: DiscoverRowProps): ReactElement {
   const secondary = resultSecondaryLine(item);
   return (
     <RowTappable item={item} position={position} onPress={onPress} secondary={secondary}>

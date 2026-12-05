@@ -23,15 +23,17 @@ const UNRELEASED_CHIP = {
   testID: 'discover-filter-unreleased',
 } as const;
 
+interface FilterChipsRowProps {
+  active: ResultsFilter;
+  onSelect: (filter: ResultsFilter) => void;
+  showUnreleased?: boolean;
+}
+
 export function FilterChips({
   active,
   onSelect,
   showUnreleased = false,
-}: {
-  active: ResultsFilter;
-  onSelect: (filter: ResultsFilter) => void;
-  showUnreleased?: boolean;
-}): ReactElement {
+}: FilterChipsRowProps): ReactElement {
   const chips = showUnreleased ? [...FILTER_CHIPS, UNRELEASED_CHIP] : FILTER_CHIPS;
   return (
     <View style={styles.chipRow}>

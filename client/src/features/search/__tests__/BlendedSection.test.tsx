@@ -9,6 +9,9 @@ import type { ResultsCommonProps } from '@features/search/view/ResultsList';
 import { idlePlayback } from '@testing/queryHarness';
 
 const SECTION_ITEM_CAP = 20;
+const OVERSIZE_FACTOR = 10;
+const OVERSIZED_SECTION_SIZE = SECTION_ITEM_CAP * OVERSIZE_FACTOR;
+const TRACK_ROW_TEST_ID = /^discover-row-track-/;
 
 function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
   return renderBare(ui, {
@@ -61,19 +64,19 @@ describe('a blended section renders a bounded number of rows whatever the server
   it('renders every item of a section that stays within the cap', () => {
     renderBlended(trackSection(SECTION_ITEM_CAP - 1));
 
-    expect(screen.queryAllByTestId(/^discover-row-track-/)).toHaveLength(SECTION_ITEM_CAP - 1);
+    expect(screen.queryAllByTestId(TRACK_ROW_TEST_ID)).toHaveLength(SECTION_ITEM_CAP - 1);
   });
 
   it('renders only the first SECTION_ITEM_CAP rows of an oversized section', () => {
-    renderBlended(trackSection(SECTION_ITEM_CAP * 10));
+    renderBlended(trackSection(OVERSIZED_SECTION_SIZE));
 
-    expect(screen.queryAllByTestId(/^discover-row-track-/)).toHaveLength(SECTION_ITEM_CAP);
+    expect(screen.queryAllByTestId(TRACK_ROW_TEST_ID)).toHaveLength(SECTION_ITEM_CAP);
     expect(screen.getByText(`Track ${SECTION_ITEM_CAP - 1}`)).toBeTruthy();
     expect(screen.queryByText(`Track ${SECTION_ITEM_CAP}`)).toBeNull();
   });
 
   it('offers see-all on a truncated section so the dropped items stay reachable', () => {
-    renderBlended(trackSection(SECTION_ITEM_CAP * 10));
+    renderBlended(trackSection(OVERSIZED_SECTION_SIZE));
 
     expect(screen.getByTestId('discover-see-all-track')).toBeTruthy();
   });
@@ -88,7 +91,7 @@ describe('a blended section renders a bounded number of rows whatever the server
     const onSeeAll = jest.fn();
     render(
       <BlendedSection
-        sections={[trackSection(SECTION_ITEM_CAP * 10)]}
+        sections={[trackSection(OVERSIZED_SECTION_SIZE)]}
         topResult={undefined}
         onSeeAll={onSeeAll}
         common={commonProps()}

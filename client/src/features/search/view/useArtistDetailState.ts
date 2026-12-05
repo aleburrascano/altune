@@ -102,16 +102,16 @@ export function useArtistDetailState(
       }
     : libraryTopTracks(libraryTracksAsDiscovery);
 
-  const onTrackPress = (track: DiscoveryResult): void => {
+  function onTrackPress(track: DiscoveryResult): void {
     openDetail({
       ...track,
       image_url: track.image_url ?? artist.image_url,
     });
-  };
+  }
 
-  const onAlbumPress = (album: DiscoveryResult): void => {
+  function onAlbumPress(album: DiscoveryResult): void {
     openDetail({ ...album, subtitle: album.subtitle ?? artist.title });
-  };
+  }
 
   const { owned, playButton, onPlayOwned, ownedFor, onQuickSave } = useOwnedPlayback(
     topTracks,

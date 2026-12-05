@@ -55,10 +55,13 @@ function presentGroups(grouped: Map<string, DiscoveryResult[]>): RecordTypeGroup
 
 function activeGroupOf(
   present: readonly RecordTypeGroup[],
+  firstGroup: RecordTypeGroup,
   selected: string | null,
 ): RecordTypeGroup {
-  return present.find((t) => t.type === selected) ?? present[0]!;
+  return present.find((t) => t.type === selected) ?? firstGroup;
 }
+
+const NO_ALBUMS: readonly DiscoveryResult[] = [];
 
 interface SectionWindow {
   items: readonly DiscoveryResult[];
@@ -71,7 +74,7 @@ function windowOf(
   active: RecordTypeGroup,
   view: SectionView,
 ): SectionWindow {
-  const items = grouped.get(active.type) ?? [];
+  const items = grouped.get(active.type) ?? NO_ALBUMS;
   const capped = view === 'full' ? items : items.slice(0, SECTION_CAP);
   const hasMore = view === 'capped' && items.length > SECTION_CAP;
   return { items, capped, hasMore };
@@ -82,10 +85,11 @@ type DerivedFilter = Omit<DiscographyFilter, 'select' | 'expand'>;
 function activeAndWindow(
   grouped: Map<string, DiscoveryResult[]>,
   present: readonly RecordTypeGroup[],
+  firstGroup: RecordTypeGroup,
   selected: string | null,
   view: SectionView,
 ) {
-  const active = activeGroupOf(present, selected);
+  const active = activeGroupOf(present, firstGroup, selected);
   return { active, ...windowOf(grouped, active, view) };
 }
 
@@ -96,8 +100,9 @@ function deriveFilter(
 ): DerivedFilter | null {
   const grouped = groupByRecordType(albums);
   const present = presentGroups(grouped);
-  if (present.length === 0) return null;
-  return { present, ...activeAndWindow(grouped, present, selected, view) };
+  const [firstGroup] = present;
+  if (firstGroup === undefined) return null;
+  return { present, ...activeAndWindow(grouped, present, firstGroup, selected, view) };
 }
 
 function selectHandler(

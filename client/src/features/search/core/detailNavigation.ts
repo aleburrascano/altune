@@ -18,9 +18,9 @@ export function openDetail(
   navigator: Navigator,
   handoffs: DetailHandoffs,
   detailRoute: DetailRoute,
-  result: DiscoveryResult,
+  picked: DiscoveryResult,
 ): void {
-  navigator.push(handoffs.href(detailRoute, result));
+  navigator.push(handoffs.href(detailRoute, picked));
 }
 
 export function featuringHref(detailRoute: DetailRoute, artist: FeaturedArtist): Href {
@@ -28,8 +28,8 @@ export function featuringHref(detailRoute: DetailRoute, artist: FeaturedArtist):
     pathname: featuringRouteFor(detailRoute),
     params: {
       name: artist.name,
-      ...(artist.mbid ? { mbid: artist.mbid } : {}),
-      ...(artist.deezer_id != null ? { deezer_id: String(artist.deezer_id) } : {}),
+      ...(artist.mbid !== null && artist.mbid !== '' && { mbid: artist.mbid }),
+      ...(artist.deezer_id != null && { deezer_id: String(artist.deezer_id) }),
     },
   };
 }

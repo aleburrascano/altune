@@ -17,6 +17,11 @@ import {
 } from '@features/search/core/saveTrack';
 import { ownedTrack, type OwnedTrack } from '@features/search/core/ownedTrack';
 const MAX_PINNED_SOURCES = 16;
+const NO_SOURCES: DiscoveryResult['sources'] = [];
+const NO_EXTRAS: Record<string, unknown> = {};
+const FLOORED_DURATION_SECONDS = 210;
+const RELEASE_YEAR = 1994;
+const TRACK_POSITION = 3;
 
 function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackRequest {
   return toSaveInput(picked).body;
@@ -40,8 +45,8 @@ describe('save cache', () => {
       image_url: overrides.image_url === undefined ? 'https://cdn/art.jpg' : overrides.image_url,
       confidence: 'high',
       identity_key: overrides.identityKey ?? 'song|artist',
-      sources: overrides.sources ?? [],
-      extras: overrides.extras ?? {},
+      sources: overrides.sources ?? NO_SOURCES,
+      extras: overrides.extras ?? NO_EXTRAS,
     });
     return overrides.identityKey === null ? { ...built, identity_key: undefined } : built;
   }
@@ -81,7 +86,7 @@ describe('save cache', () => {
     it('floors a fractional duration to whole seconds', () => {
       const req = toCreateTrackRequest(result({ extras: { duration_seconds: 210.9 } }));
 
-      expect(req.duration_seconds).toBe(210);
+      expect(req.duration_seconds).toBe(FLOORED_DURATION_SECONDS);
     });
 
     it('leaves an absent duration null rather than flooring null', () => {
@@ -235,9 +240,9 @@ describe('save cache', () => {
 
       const track = optimisticTrack(input, '2026-01-01T00:00:00Z');
 
-      expect(track.year).toBe(1994);
+      expect(track.year).toBe(RELEASE_YEAR);
       expect(track.genre).toBe('Rock');
-      expect(track.track_number).toBe(3);
+      expect(track.track_number).toBe(TRACK_POSITION);
       expect(track.album_artist).toBe('Album Artist');
       expect(track.isrc).toBe('US-ABC');
       expect(track.featured_artists).toEqual([{ name: 'Guest', mbid: null, deezer_id: null }]);

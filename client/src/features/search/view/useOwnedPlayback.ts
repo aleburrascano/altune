@@ -51,13 +51,13 @@ export function useOwnedPlayback(
 
   const owned = splitOwned(tracks);
 
-  const onPlayOwned = (): void => {
+  function onPlayOwned(): void {
     const playable = toPlaybackQueue(owned.playable, context.title, context.image);
     if (playable.length === 0) return;
     queue.playFromList(playable, 0, { kind: 'library' });
-  };
+  }
 
-  const onQuickSave = (track: DiscoveryResult): void => {
+  function onQuickSave(track: DiscoveryResult): void {
     const enriched = context.enrich(track);
     const resolved = resolveOwnedTrackAtActionTime(
       acquisition,
@@ -71,7 +71,7 @@ export function useOwnedPlayback(
       return;
     }
     save.mutate(toSaveInput(enriched));
-  };
+  }
 
   return {
     owned,

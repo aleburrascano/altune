@@ -347,44 +347,41 @@ const relaxationForNativeModulesExpoGoDoesNotBundle = {
   },
 };
 
-const mechanicalStyleEnforcedOnChangedCodeOnly =
-  process.env.ESLINT_DIFF_SCOPED === '1'
-    ? [
-        {
-          files: ['src/**/*.{ts,tsx}'],
-          ignores: TEST_FILES,
-          rules: {
-            'no-else-return': ['error', { allowElseIf: false }],
-            'id-match': ['error', '^(?!data$)', { properties: false, onlyDeclarations: true }],
-            'id-denylist': [
-              'error',
-              'handler',
-              'manager',
-              'helper',
-              'util',
-              'process',
-              'doWork',
-              'result',
-              'temp',
-              'arr',
-              'val',
-              'foo',
-            ],
-            '@typescript-eslint/unbound-method': 'error',
-            '@typescript-eslint/no-non-null-assertion': 'error',
-            '@typescript-eslint/no-unnecessary-condition': 'error',
-            '@typescript-eslint/strict-boolean-expressions': 'error',
-          },
-        },
-        ...house.configs.recommended,
-        ...house.configs.typed.map((block) => ({
-          ...block,
-          files: typedLinting[0].files,
-          ignores: typedLinting[0].ignores,
-          languageOptions: typedLinting[0].languageOptions,
-        })),
-      ].map(withoutTypeInfo)
-    : [];
+const mechanicalStyleEnforcedEverywhere = [
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: TEST_FILES,
+    rules: {
+      'no-else-return': ['error', { allowElseIf: false }],
+      'id-match': ['error', '^(?!data$)', { properties: false, onlyDeclarations: true }],
+      'id-denylist': [
+        'error',
+        'handler',
+        'manager',
+        'helper',
+        'util',
+        'process',
+        'doWork',
+        'result',
+        'temp',
+        'arr',
+        'val',
+        'foo',
+      ],
+      '@typescript-eslint/unbound-method': 'error',
+      '@typescript-eslint/no-non-null-assertion': 'error',
+      '@typescript-eslint/no-unnecessary-condition': 'error',
+      '@typescript-eslint/strict-boolean-expressions': 'error',
+    },
+  },
+  ...house.configs.recommended,
+  ...house.configs.typed.map((block) => ({
+    ...block,
+    files: typedLinting[0].files,
+    ignores: typedLinting[0].ignores,
+    languageOptions: typedLinting[0].languageOptions,
+  })),
+].map(withoutTypeInfo);
 
 const localPlugin = {
   rules: {
@@ -853,7 +850,7 @@ const styleRulesConfig = [
   reactCompilerRulesRestoredToErrors,
   relaxationsForJestModuleMockingAndInlineMockComponents,
   relaxationForNativeModulesExpoGoDoesNotBundle,
-  ...mechanicalStyleEnforcedOnChangedCodeOnly,
+  ...mechanicalStyleEnforcedEverywhere,
 ];
 
 const typedHelpersCheckedLikeSrc = withoutTypeInfo(noUnsafeRulesFor(['jest/**/*.{ts,tsx}']));

@@ -10,7 +10,15 @@ import { AlbumTrackRow } from '@features/search/view/AlbumTrackRow';
 import { TrackRowsSkeleton } from '@features/search/view/DetailSkeleton';
 import { Section, SectionError } from '@features/search/view/Section';
 
-function TracksSection({ children }: { children: ReactNode }): ReactElement {
+interface TracksSectionProps {
+  children: ReactNode;
+}
+
+interface AlbumStateProps {
+  album: AlbumDetailState;
+}
+
+function TracksSection({ children }: TracksSectionProps): ReactElement {
   return <Section label="Tracks">{children}</Section>;
 }
 
@@ -31,7 +39,7 @@ function tracksErrorProps(album: AlbumDetailState) {
   };
 }
 
-function TracksError({ album }: { album: AlbumDetailState }): ReactElement {
+function TracksError({ album }: AlbumStateProps): ReactElement {
   return (
     <TracksSection>
       <SectionError {...tracksErrorProps(album)} />
@@ -84,7 +92,7 @@ function albumTrackRows(album: AlbumDetailState): ReactElement[] {
   ));
 }
 
-function TrackRows({ album }: { album: AlbumDetailState }): ReactElement {
+function TrackRows({ album }: AlbumStateProps): ReactElement {
   return <TracksSection>{albumTrackRows(album)}</TracksSection>;
 }
 
@@ -120,12 +128,12 @@ function moreFromAlbumProps(album: AlbumDetailState) {
   };
 }
 
-function MoreFromAlbum({ album }: { album: AlbumDetailState }): ReactElement | null {
+function MoreFromAlbum({ album }: AlbumStateProps): ReactElement | null {
   if (album.hasSources) return null;
   return <AlbumMoreTracks {...moreFromAlbumProps(album)} />;
 }
 
-function TrackListContent({ album }: { album: AlbumDetailState }): ReactElement {
+function TrackListContent({ album }: AlbumStateProps): ReactElement {
   return (
     <View testID="detail-tracklist">
       <TrackRows album={album} />
@@ -151,7 +159,7 @@ function tracksAsyncView(album: AlbumDetailState) {
   });
 }
 
-export function AlbumTrackList({ album }: { album: AlbumDetailState }): ReactElement {
+export function AlbumTrackList({ album }: AlbumStateProps): ReactElement {
   return (
     <AsyncSection {...trackListAsyncProps(album)}>
       <TrackListContent album={album} />

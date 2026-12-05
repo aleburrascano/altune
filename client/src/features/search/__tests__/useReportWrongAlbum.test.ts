@@ -22,8 +22,12 @@ function postedEvents(): Record<string, unknown>[] {
     .map((request) => parseJson<Record<string, unknown>>(request.body));
 }
 
+interface WrapperProps {
+  children: ReactNode;
+}
+
 function withHandoff(searchId: string | null) {
-  return function Wrapper({ children }: { children: ReactNode }): ReactElement {
+  return function Wrapper({ children }: WrapperProps): ReactElement {
     return createElement(
       TestServices,
       null,

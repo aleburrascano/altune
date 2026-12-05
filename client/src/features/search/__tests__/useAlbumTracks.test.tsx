@@ -6,6 +6,9 @@ import { freezeDate } from '@testing/freezeDate';
 import { flushPromises } from '@testing/flushPromises';
 
 const CLOCK_START = 1_700_000_000_000;
+const JUST_BEFORE_WINDOW_MS = 1_799_999;
+const JUST_AFTER_WINDOW_MS = 1_800_001;
+const REFETCHED_REQUESTS = 2;
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -155,8 +158,12 @@ describe('useAlbumTracks reopened against the 30-minute content cache window', (
   const CACHED_ALBUM_PATH = 'GET /v1/discovery/albums/spotify/album-cache/tracks';
 
   it.each([
-    ['serves the cached tracklist without a request 1 ms before 30 minutes', 1_799_999, 1],
-    ['asks the server again 1 ms after 30 minutes', 1_800_001, 2],
+    [
+      'serves the cached tracklist without a request 1 ms before 30 minutes',
+      JUST_BEFORE_WINDOW_MS,
+      1,
+    ],
+    ['asks the server again 1 ms after 30 minutes', JUST_AFTER_WINDOW_MS, REFETCHED_REQUESTS],
   ])('%s', async (_behaviour, elapsedMs, expectedRequests) => {
     const clock = freezeDate(CLOCK_START);
     __http.reply(CACHED_ALBUM_PATH, {
@@ -164,7 +171,9 @@ describe('useAlbumTracks reopened against the 30-minute content cache window', (
       json: { items: [], provider_name: 'spotify', status: 'ok' },
     });
     const wrapper = createWrapper(createTestQueryClient());
-    const useHook = () => useAlbumTracks({ provider: 'spotify', externalId: 'album-cache' });
+    function useHook() {
+      return useAlbumTracks({ provider: 'spotify', externalId: 'album-cache' });
+    }
 
     const first = renderHook(useHook, { wrapper });
     await waitFor(() => expect(first.result.current.isLoading).toBe(false));

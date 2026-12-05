@@ -15,6 +15,9 @@ function album(title: string, recordType: string): DiscoveryResult {
   });
 }
 
+const CAP = 10;
+const ALBUM_COUNT = 15;
+
 describe('useDiscographyFilter(): chip selection', () => {
   it('defaults to the first present record type and switches active on select', () => {
     const albums = [album('A1', 'album'), album('S1', 'single')];
@@ -41,17 +44,19 @@ describe('useDiscographyFilter(): chip selection', () => {
 
 describe('useDiscographyFilter(): the cap and "see all" expansion', () => {
   it('caps items at 10 until expand() is called, then reveals the rest', () => {
-    const albums = Array.from({ length: 15 }, (_unused, i) => album(`Album ${i}`, 'album'));
+    const albums = Array.from({ length: ALBUM_COUNT }, (_unused, i) =>
+      album(`Album ${i}`, 'album'),
+    );
     const { result } = renderHook(() => useDiscographyFilter(albums));
 
-    expect(result.current?.capped).toHaveLength(10);
+    expect(result.current?.capped).toHaveLength(CAP);
     expect(result.current?.hasMore).toBe(true);
 
     act(() => {
       result.current?.expand();
     });
 
-    expect(result.current?.capped).toHaveLength(15);
+    expect(result.current?.capped).toHaveLength(ALBUM_COUNT);
     expect(result.current?.hasMore).toBe(false);
   });
 
@@ -95,7 +100,7 @@ describe('useDiscographyFilter(): expansion does not survive a round trip throug
     });
 
     expect(result.current?.active.type).toBe('album');
-    expect(result.current?.capped).toHaveLength(10);
+    expect(result.current?.capped).toHaveLength(CAP);
     expect(result.current?.hasMore).toBe(true);
   });
 });

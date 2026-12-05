@@ -47,7 +47,11 @@ function SeeAllChevron(): ReactElement {
   return <ChevronRight size={16} color={theme.color.accent} />;
 }
 
-function SeeAllLabel({ title }: { title: string }): ReactElement {
+interface SeeAllLabelProps {
+  title: string;
+}
+
+function SeeAllLabel({ title }: SeeAllLabelProps): ReactElement {
   return (
     <>
       <Text variant="label" tone="accent">
@@ -92,7 +96,7 @@ function SectionRows({ items, onPress }: SectionRowsProps): ReactElement {
   return (
     <>
       {items.map((item, i) => (
-        <DiscoverRow key={resultKey(item, i)} result={item} position={i} onPress={onPress} />
+        <DiscoverRow key={resultKey(item, i)} picked={item} position={i} onPress={onPress} />
       ))}
     </>
   );
@@ -154,7 +158,7 @@ interface BlendedSectionProps {
 
 function blendedHeaderExtra(topResult: DiscoveryResult | undefined, common: ResultsCommonProps) {
   return topResult !== undefined ? (
-    <TopResultCard result={topResult} onPress={common.onResultTap} />
+    <TopResultCard picked={topResult} onPress={common.onResultTap} />
   ) : null;
 }
 
@@ -173,8 +177,12 @@ function BlendedSectionItem({ section, ctx }: BlendedSectionItemProps): ReactEle
   return <SectionBlock section={section} asGrid={asGrid} actions={ctx.actions} />;
 }
 
+interface BlendedListItem {
+  item: ResultSection;
+}
+
 function blendedSectionRenderItem(ctx: BlendedRenderContext) {
-  function renderBlendedItem({ item: section }: { item: ResultSection }): ReactElement {
+  function renderBlendedItem({ item: section }: BlendedListItem): ReactElement {
     return <BlendedSectionItem section={section} ctx={ctx} />;
   }
   return renderBlendedItem;

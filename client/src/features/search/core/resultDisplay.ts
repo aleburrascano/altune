@@ -7,7 +7,11 @@ const KIND_LABELS: Record<DiscoveryKind, readonly [string, string]> = {
   track: ['Track', 'Tracks'],
 };
 
-export function kindLabel(kind: DiscoveryKind, opts?: { plural?: boolean }): string {
+interface KindLabelOptions {
+  plural?: boolean;
+}
+
+export function kindLabel(kind: DiscoveryKind, opts?: KindLabelOptions): string {
   return KIND_LABELS[kind][opts?.plural === true ? 1 : 0];
 }
 
@@ -43,7 +47,8 @@ export function resultSecondaryLine(item: DiscoveryResult): string {
   }
   const count = item.extras['variant_count'];
   if (typeof count === 'number' && count > 1) {
-    parts.push(`+${count - 1} version${count > 2 ? 's' : ''}`);
+    const extraVersions = count - 1;
+    parts.push(`+${extraVersions} version${extraVersions > 1 ? 's' : ''}`);
   }
   return parts.join(' · ');
 }

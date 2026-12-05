@@ -5,13 +5,12 @@ import { Text, spacing, useTheme } from '@shared/ui';
 
 import type { DetailFact } from '@features/search/core/buildDetailFacts';
 
-export function DetailFacts({
-  facts,
-  testID,
-}: {
+interface DetailFactsProps {
   facts: readonly (DetailFact | null)[];
   testID?: string;
-}): ReactElement | null {
+}
+
+export function DetailFacts({ facts, testID }: DetailFactsProps): ReactElement | null {
   const theme = useTheme();
   const present = facts.filter((fact): fact is DetailFact => fact !== null);
 

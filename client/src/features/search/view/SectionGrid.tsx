@@ -22,10 +22,16 @@ import { kindLabel, resultKey } from '@features/search/core/resultDisplay';
 import type { DiscoveryResult } from '@shared/catalog';
 import type { ResultTapHandler } from '@features/search/view/useResultTap';
 
+const WIDE_GRID_MIN_WIDTH = 1080;
+const MEDIUM_GRID_MIN_WIDTH = 920;
+const WIDE_GRID_COLUMNS = 6;
+const MEDIUM_GRID_COLUMNS = 5;
+const NARROW_GRID_COLUMNS = 4;
+
 function gridColumnsFor(contentWidth: number): number {
-  if (contentWidth >= 1080) return 6;
-  if (contentWidth >= 920) return 5;
-  return 4;
+  if (contentWidth >= WIDE_GRID_MIN_WIDTH) return WIDE_GRID_COLUMNS;
+  if (contentWidth >= MEDIUM_GRID_MIN_WIDTH) return MEDIUM_GRID_COLUMNS;
+  return NARROW_GRID_COLUMNS;
 }
 
 const DEFAULT_GRID_WIDTH = 760;
@@ -38,7 +44,11 @@ export function useGridColumns(): [number, (event: LayoutChangeEvent) => void] {
   ];
 }
 
-function GridCardArt({ item }: { item: DiscoveryResult }): ReactElement {
+interface GridCardArtProps {
+  item: DiscoveryResult;
+}
+
+function GridCardArt({ item }: GridCardArtProps): ReactElement {
   const artRadius = item.kind === 'artist' ? radius.full : radius.md;
   return (
     <Artwork uri={item.image_url} size={96} radius={artRadius} accessibilityLabel={item.title} />

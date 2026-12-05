@@ -31,7 +31,11 @@ function SearchingIndicator(): ReactElement {
 
 const dangerBannerProps = { tone: 'danger' as const, style: styles.banner };
 
-function SaveFailureBanner({ saveFailure }: { saveFailure: SaveFailure }): ReactElement {
+interface SaveFailureBannerProps {
+  saveFailure: SaveFailure;
+}
+
+function SaveFailureBanner({ saveFailure }: SaveFailureBannerProps): ReactElement {
   const { trackId, copy } = saveFailure;
   const message = copy.body;
   const { recordFailureShownOnce } = useDetailAcquisition();
@@ -45,7 +49,11 @@ function SaveFailureBanner({ saveFailure }: { saveFailure: SaveFailure }): React
   );
 }
 
-function LateralErrorBanner({ error }: { error: string }): ReactElement {
+interface LateralErrorBannerProps {
+  error: string;
+}
+
+function LateralErrorBanner({ error }: LateralErrorBannerProps): ReactElement {
   return (
     <Banner testID="detail-lateral-error" surface="detail.lateral_nav" {...dangerBannerProps}>
       {error}

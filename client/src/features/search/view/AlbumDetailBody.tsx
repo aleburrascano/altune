@@ -22,7 +22,7 @@ import { SaveAllPill } from '@features/search/view/SaveControls';
 
 interface AlbumDetailBodyProps {
   chrome: DetailChrome;
-  result: DiscoveryResult;
+  picked: DiscoveryResult;
   detailRoute: DetailRoute;
   mbYear?: number;
 }
@@ -52,7 +52,11 @@ function albumSecondary(album: AlbumDetailState) {
   );
 }
 
-function SaveAllFailure({ album }: { album: AlbumDetailState }): ReactElement | null {
+interface SaveAllFailureProps {
+  album: AlbumDetailState;
+}
+
+function SaveAllFailure({ album }: SaveAllFailureProps): ReactElement | null {
   const failed = album.lastBatch?.failed ?? 0;
   if (failed === 0) return null;
   return (
@@ -94,10 +98,10 @@ function scaffoldContentProps({ album, discoveryResult, mbYear }: ScaffoldArgs) 
 }
 
 export function AlbumDetailBody(props: AlbumDetailBodyProps): ReactElement {
-  const album = useAlbumDetailState(props.result, props.detailRoute);
+  const album = useAlbumDetailState(props.picked, props.detailRoute);
   const scaffoldProps = scaffoldContentProps({
     album,
-    discoveryResult: props.result,
+    discoveryResult: props.picked,
     mbYear: props.mbYear,
   });
   return (

@@ -31,12 +31,12 @@ interface PressState {
 type TappableProps = ComponentProps<typeof Tappable>;
 
 interface RelatedTracksSectionProps {
-  result: DiscoveryResult;
+  picked: DiscoveryResult;
   detailRoute: DetailRoute;
 }
 
 function RelatedCardSubtitle({ track }: TrackProps): ReactElement | null {
-  return track.subtitle ? (
+  return track.subtitle != null && track.subtitle !== '' ? (
     <Text variant="label" tone="secondary" numberOfLines={1}>
       {track.subtitle}
     </Text>
@@ -98,7 +98,7 @@ function RelatedCard(card: RelatedCardProps): ReactElement {
 }
 
 export function RelatedTracksSection({
-  result: parent,
+  picked: parent,
   detailRoute,
 }: RelatedTracksSectionProps): ReactElement | null {
   const openDetail = useOpenDetail(detailRoute);
@@ -108,9 +108,9 @@ export function RelatedTracksSection({
     return null;
   }
 
-  const onRelatedPress = (track: DiscoveryResult): void => {
+  function onRelatedPress(track: DiscoveryResult): void {
     openDetail({ ...track, image_url: track.image_url ?? parent.image_url });
-  };
+  }
 
   return (
     <View testID="detail-related" style={styles.section}>

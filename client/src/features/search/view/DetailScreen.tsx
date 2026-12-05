@@ -78,7 +78,7 @@ function DetailContent({ handoff, tabRoot }: ContentProps): ReactElement {
     return (
       <AlbumDetailBody
         chrome={chrome}
-        result={entity}
+        picked={entity}
         detailRoute={detailRoute}
         mbYear={enrichments.musicbrainz?.year ?? 0}
       />
@@ -86,13 +86,13 @@ function DetailContent({ handoff, tabRoot }: ContentProps): ReactElement {
   }
 
   if (entity.kind === 'artist') {
-    return <ArtistDetailBody chrome={chrome} result={entity} detailRoute={detailRoute} />;
+    return <ArtistDetailBody chrome={chrome} picked={entity} detailRoute={detailRoute} />;
   }
 
   return (
     <TrackDetailBody
       chrome={chrome}
-      result={entity}
+      picked={entity}
       lateralNav={lateralNav}
       detailRoute={detailRoute}
       deezerFeatured={featuredArtistsFromExtras(enrichments.deezer?.featured_artists)}

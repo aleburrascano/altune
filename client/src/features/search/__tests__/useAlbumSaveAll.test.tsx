@@ -7,6 +7,9 @@ import { runSignOutCleanups, TestServices } from '@testing/testServices';
 import { useAlbumSaveAll } from '@features/search/view/useAlbumSaveAll';
 import { SAVE_ALL_CONCURRENCY } from '@features/search/core/saveTrack';
 const SENT_TWICE = 2;
+const SETTLE_GUARD_LIMIT = 50;
+const ALBUM_TRACK_COUNT = 12;
+const THIRD_TRACK_INDEX = 2;
 
 const album: DiscoveryResult = discoveryResultFactory.build({
   kind: 'album',
@@ -70,7 +73,7 @@ async function flush(): Promise<void> {
 }
 
 async function settleAll(dbl: ReturnType<typeof saveDouble>): Promise<void> {
-  for (let guard = 0; guard < 50; guard += 1) {
+  for (let guard = 0; guard < SETTLE_GUARD_LIMIT; guard += 1) {
     await flush();
     if (dbl.pending.length === 0) return;
     dbl.pending.splice(0).forEach((resolve) => resolve());
@@ -80,7 +83,7 @@ async function settleAll(dbl: ReturnType<typeof saveDouble>): Promise<void> {
 describe('useAlbumSaveAll', () => {
   it('bounds concurrent saves to SAVE_ALL_CONCURRENCY', async () => {
     const dbl = saveDouble();
-    const candidates = Array.from({ length: 12 }, (_, i) => track(i));
+    const candidates = Array.from({ length: ALBUM_TRACK_COUNT }, (_, i) => track(i));
     const { result } = renderHook(
       () => useAlbumSaveAll({ album, candidates, libraryComplete: true, save: dbl.save }),
       { wrapper: TestServices },
@@ -91,7 +94,7 @@ describe('useAlbumSaveAll', () => {
       await settleAll(dbl);
     });
 
-    expect(dbl.mutateAsync).toHaveBeenCalledTimes(12);
+    expect(dbl.mutateAsync).toHaveBeenCalledTimes(ALBUM_TRACK_COUNT);
     expect(dbl.maxConcurrent).toBe(SAVE_ALL_CONCURRENCY);
   });
 
@@ -109,7 +112,7 @@ describe('useAlbumSaveAll', () => {
       await flush();
     });
 
-    expect(dbl.mutateAsync).toHaveBeenCalledTimes(2);
+    expect(dbl.mutateAsync).toHaveBeenCalledTimes(candidates.length);
     expect(result.current.savingAll).toBe(true);
     expect(result.current.isSavingInBatch(track(0))).toBe(true);
 
@@ -150,7 +153,7 @@ describe('useAlbumSaveAll batch outcome', () => {
       failing.has(req.body.title) ? Promise.reject(new Error('boom')) : Promise.resolve(),
     );
     const save = fakeSave(mutateAsync);
-    const candidates = [track(0), track(1), track(2)];
+    const candidates = [track(0), track(1), track(THIRD_TRACK_INDEX)];
     const { result } = renderHook(
       () => useAlbumSaveAll({ album, candidates, libraryComplete: true, save }),
       { wrapper: TestServices },

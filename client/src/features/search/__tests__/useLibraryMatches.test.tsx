@@ -17,6 +17,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const LOOKUP_LIMIT = 200;
 const LOOKUP_MAX_PAGES = 5;
+const HITS_ROW_ID = 900;
 
 describe('useLibraryTracks', () => {
   const TRACKS = 'GET /v1/tracks';
@@ -69,7 +70,7 @@ describe('useLibraryTracks', () => {
   describe('useLibraryTracksForAlbum pages the lookup', () => {
     it('finds album tracks that sit past the first page', async () => {
       __http.replyOnce(TRACKS, page(filler(LOOKUP_LIMIT), true));
-      __http.replyOnce(TRACKS, page([row(900, 'Hits')], false));
+      __http.replyOnce(TRACKS, page([row(HITS_ROW_ID, 'Hits')], false));
       const hook = renderHook(() => useLibraryTracksForAlbum('Hits', 'Artist'), { wrapper });
       await waitFor(() => expect(hook.result.current).toHaveLength(1));
       expect(hook.result.current.complete).toBe(true);

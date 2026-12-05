@@ -129,9 +129,9 @@ export function useAlbumDetailState(
         discoveryLoading: discovery.isLoading,
       });
 
-  const onTrackPress = (track: DiscoveryResult): void => {
+  function onTrackPress(track: DiscoveryResult): void {
     openDetail(enrichAlbumTrack(track, album));
-  };
+  }
 
   const { lastBatch, savingAll, isSavingInBatch, onSaveAll } = useAlbumSaveAll({
     album: album,

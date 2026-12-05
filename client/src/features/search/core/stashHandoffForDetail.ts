@@ -3,8 +3,8 @@ import type { DiscoveryResult } from '@shared/catalog';
 
 export function stashHandoffForDetail(
   handoffs: DetailHandoffs,
-  result: DiscoveryResult,
+  picked: DiscoveryResult,
   searchId?: string,
 ): DetailHref<'/discover/detail'> {
-  return handoffs.href('/discover/detail', result, searchId);
+  return handoffs.href('/discover/detail', picked, searchId);
 }

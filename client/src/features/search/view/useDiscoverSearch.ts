@@ -30,7 +30,7 @@ function searchPageRequest(trimmed: string, pageParam: SearchPageParam) {
     limit: SEARCH_PAGE_SIZE,
     offset: pageParam.offset,
     saveHistory: false,
-    ...(pageParam.searchId !== undefined ? { searchId: pageParam.searchId } : {}),
+    ...(pageParam.searchId !== undefined && { searchId: pageParam.searchId }),
   };
 }
 
@@ -41,12 +41,17 @@ function cancelStaleSearches(queryClient: ReturnType<typeof useQueryClient>, tri
   });
 }
 
+interface SearchQueryContext {
+  pageParam: SearchPageParam;
+  signal: AbortSignal;
+}
+
 function searchQueryFn(
   port: DiscoverPort,
   queryClient: ReturnType<typeof useQueryClient>,
   trimmed: string,
 ) {
-  return ({ pageParam, signal }: { pageParam: SearchPageParam; signal: AbortSignal }) => {
+  return ({ pageParam, signal }: SearchQueryContext) => {
     cancelStaleSearches(queryClient, trimmed);
     return port.searchDiscovery(searchPageRequest(trimmed, pageParam), signal);
   };

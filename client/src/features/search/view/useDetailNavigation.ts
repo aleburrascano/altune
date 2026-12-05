@@ -130,10 +130,11 @@ export function useLateralNav(detailRoute: DetailRoute): LateralNavHandle {
   const queryClient = useQueryClient();
   const port = useDetailPort();
   const [{ state, error }, run] = useSearchSession();
-  const navigateTo = (query: string, kind: DiscoveryKind) =>
-    run(
+  function navigateTo(query: string, kind: DiscoveryKind): Promise<void> {
+    return run(
       () => lookup(port, () => fetchResolved(queryClient, port, query, kind), { query, kind }),
       openDetail,
     );
+  }
   return { navigateTo, state, error };
 }

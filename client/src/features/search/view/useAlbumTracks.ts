@@ -12,6 +12,8 @@ import { fetchTallyingOutcome } from '@features/search/core/detailHealth';
 import { useDetailPort } from '@features/search/view/DetailProvider';
 import { useContentFetchRetry } from '@features/search/view/useContentFetchRetry';
 
+const NO_TRACKS: readonly DiscoveryResult[] = [];
+
 interface UseAlbumTracksParams {
   provider: string;
   externalId: string;
@@ -41,7 +43,13 @@ export function useAlbumTracks({
   const port = useDetailPort();
   const retry = useContentFetchRetry();
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const {
+    data: response,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: detailKeys.albumTracks(
       provider,
       externalId,
@@ -66,10 +74,10 @@ export function useAlbumTracks({
     retry,
   });
 
-  const failure = contentFailure(isError, error, data);
+  const failure = contentFailure(isError, error, response);
 
   return {
-    tracks: data?.items ?? [],
+    tracks: response?.items ?? NO_TRACKS,
     isLoading,
     isError: failure !== null,
     failure,

@@ -56,7 +56,7 @@ export function useFavorites(): FavoritesApi {
   const port = useFavoritesPort();
   const session = useSessionLifecycle();
   const showFailure = useShowFailure();
-  const { data } = useQuery({
+  const { data: favorites } = useQuery({
     queryKey: discoveryKeys.favorites,
     queryFn: ({ signal }) => port.listFavorites(signal),
     staleTime: STALE.untilEvent,
@@ -69,7 +69,7 @@ export function useFavorites(): FavoritesApi {
     }),
   });
 
-  const saved = new Set((data?.items ?? []).map((f) => entryKey(f.kind, f.key)));
+  const saved = new Set(favorites?.items.map((f) => entryKey(f.kind, f.key)));
 
   function isFavorite(target: FavoriteTarget): boolean {
     return saved.has(targetKey(target));

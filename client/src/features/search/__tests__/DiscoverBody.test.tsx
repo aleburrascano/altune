@@ -37,6 +37,21 @@ const BELOW_BREAKPOINT_WIDTH = 999;
 const SMALL_PHONE_WIDTH = 360;
 const FIVE_COLUMNS_WIDTH = 1280;
 const FOUR_COLUMNS_WIDTH = 1279;
+const FULL_WIDTH_PERCENT = 100;
+const SIX_COLUMNS = 6;
+const SIX_COLUMN_BASIS = `${FULL_WIDTH_PERCENT / SIX_COLUMNS}%`;
+const TOP_RESULT_INDEX = 9;
+const SMALL_SECTION_SIZE = 2;
+const MEDIUM_SECTION_SIZE = 3;
+const OVERSIZED_GRID_SECTION_SIZE = 45;
+const GRID_CARD_CAP = 20;
+const SECOND_CARD_INDEX = 2;
+const NARROW_TAP_COUNT = 4;
+const TRUNCATION_PREFIX_LENGTH = 39;
+const SOME_RESULTS_MISSING_TEXT = /Some results may be missing/;
+const GRID_ANY_TEST_ID = /^discover-grid-/;
+const TRACK_ROW_TEST_ID = /^discover-row-track-/;
+const ALBUM_GRID_CARD_TEST_ID = /^discover-grid-card-album-\d+$/;
 const DEVICE_WINDOW = Dimensions.get('window');
 
 function setWindowWidth(width: number): void {
@@ -58,8 +73,13 @@ afterAll(() => {
   });
 });
 
+function resultsForView(view: DiscoverView): ProbeResult[] {
+  if (view === 'results') return [resultFixture()];
+  return [];
+}
+
 function renderBody(view: DiscoverView, resultsIncomplete: boolean) {
-  const results = view === 'results' ? [resultFixture()] : [];
+  const results = resultsForView(view);
   render(
     <DiscoverBody
       results={{
@@ -98,7 +118,7 @@ describe('DiscoverBody flags a partial (degraded) search as possibly incomplete'
 
     expect(screen.getByTestId('discover-results')).toBeTruthy();
     expect(screen.getByTestId('discover-incomplete-results')).toBeTruthy();
-    expect(screen.getByText(/Some results may be missing/)).toBeTruthy();
+    expect(screen.getByText(SOME_RESULTS_MISSING_TEXT)).toBeTruthy();
   });
 
   it('renders no banner for the same results from a healthy search', () => {
@@ -400,7 +420,7 @@ describe('wide layout grids every eligible kind and drops empty sections', () =>
     });
     expect(
       flatStyle(screen.getByTestId('discover-grid-card-artist-0').props.style).some(
-        (entry) => entry?.flexBasis === `${100 / 6}%`,
+        (entry) => entry?.flexBasis === SIX_COLUMN_BASIS,
       ),
     ).toBe(true);
 
@@ -427,7 +447,9 @@ describe('wide layout grids every eligible kind and drops empty sections', () =>
   it('rings a grid card on hover, and unrings it on hover-out, focus, and blur', () => {
     setWindowWidth(WIDE_WIDTH);
     renderArtistGridBody();
-    const card = () => screen.getByTestId('discover-grid-card-artist-0');
+    function card() {
+      return screen.getByTestId('discover-grid-card-artist-0');
+    }
     expect(gridCardBorderColor('artist', 0)).toBe('transparent');
 
     fireEvent(card(), 'hoverIn');
@@ -529,8 +551,14 @@ describe('wide layout grid column exactness and card taps', () => {
 
 type ProbeResult = ReturnType<typeof resultFixture>;
 
+function probeLabel(kind: 'track' | 'album' | 'artist'): string {
+  if (kind === 'track') return 'Track';
+  if (kind === 'album') return 'Album';
+  return 'Artist';
+}
+
 function probeItem(kind: 'track' | 'album' | 'artist', index: number): ProbeResult {
-  const label = kind === 'track' ? 'Track' : kind === 'album' ? 'Album' : 'Artist';
+  const label = probeLabel(kind);
   return resultFixture({
     kind,
     title: `${label} ${index}`,
@@ -551,7 +579,11 @@ function probeSection(
 }
 
 function probeStandardSections(): ResultSection[] {
-  return [probeSection('track', 2), probeSection('album', 3), probeSection('artist', 2)];
+  return [
+    probeSection('track', SMALL_SECTION_SIZE),
+    probeSection('album', MEDIUM_SECTION_SIZE),
+    probeSection('artist', SMALL_SECTION_SIZE),
+  ];
 }
 
 function probeBody(
@@ -600,7 +632,7 @@ describe('the wide layout starts at the shared 1000px breakpoint and follows a r
 
   it('pairs the top result and grids albums and artists at exactly 1000px', () => {
     setWindowWidth(BREAKPOINT_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
 
     expect(screen.getByTestId('discover-top-pair')).toBeTruthy();
     expect(screen.getByTestId('discover-grid-album')).toBeTruthy();
@@ -610,17 +642,17 @@ describe('the wide layout starts at the shared 1000px breakpoint and follows a r
 
   it('uses between four and six grid columns at exactly 1000px', () => {
     setWindowWidth(BREAKPOINT_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
 
     const bases = flatStyle(screen.getByTestId('discover-grid-card-album-0').props.style)
       .map((entry) => entry?.flexBasis)
       .filter((basis) => basis !== undefined);
-    expect(['25%', '20%', `${100 / 6}%`]).toContain(bases[bases.length - 1]);
+    expect(['25%', '20%', SIX_COLUMN_BASIS]).toContain(bases[bases.length - 1]);
   });
 
   it('keeps album and artist rows and no pairing at 999px', () => {
     setWindowWidth(BELOW_BREAKPOINT_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
 
     expect(screen.queryByTestId('discover-top-pair')).toBeNull();
     expect(screen.queryByTestId('discover-grid-album')).toBeNull();
@@ -631,28 +663,30 @@ describe('the wide layout starts at the shared 1000px breakpoint and follows a r
 
   it('keeps album and artist rows and a stacked top result at 360px', () => {
     setWindowWidth(SMALL_PHONE_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
 
     expect(screen.queryByTestId('discover-top-pair')).toBeNull();
     expect(screen.getByTestId('discover-top-result')).toBeTruthy();
-    expect(screen.queryByTestId(/^discover-grid-/)).toBeNull();
+    expect(screen.queryByTestId(GRID_ANY_TEST_ID)).toBeNull();
     expect(screen.getByTestId('discover-row-album-2')).toBeTruthy();
     expect(screen.getByTestId('discover-row-artist-1')).toBeTruthy();
   });
 
   it('switches to grids when the window widens past the breakpoint and back to rows when it narrows', () => {
     setWindowWidth(BELOW_BREAKPOINT_WIDTH);
-    const { rerender } = render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    const { rerender } = render(
+      probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)),
+    );
     expect(screen.queryByTestId('discover-grid-album')).toBeNull();
 
     setWindowWidth(BREAKPOINT_WIDTH);
-    rerender(probeBody(probeStandardSections(), probeItem('track', 9)));
+    rerender(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
     expect(screen.getByTestId('discover-grid-album')).toBeTruthy();
     expect(screen.getByTestId('discover-top-pair')).toBeTruthy();
     expect(screen.queryByTestId('discover-row-album-0')).toBeNull();
 
     setWindowWidth(BELOW_BREAKPOINT_WIDTH);
-    rerender(probeBody(probeStandardSections(), probeItem('track', 9)));
+    rerender(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
     expect(screen.queryByTestId('discover-grid-album')).toBeNull();
     expect(screen.queryByTestId('discover-top-pair')).toBeNull();
     expect(screen.getByTestId('discover-row-album-0')).toBeTruthy();
@@ -668,7 +702,7 @@ describe('the wide top result survives a search with no tracks', () => {
 
   it('still shows the top result when the search has no sections at 1440px', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody([], probeItem('track', 9)));
+    render(probeBody([], probeItem('track', TOP_RESULT_INDEX)));
 
     expect(screen.getByTestId('discover-top-result')).toBeTruthy();
     expect(screen.getByText('Track 9')).toBeTruthy();
@@ -677,16 +711,26 @@ describe('the wide top result survives a search with no tracks', () => {
 
   it('shows the top result once and no track rows when the tracks section is empty at 1440px', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody([probeSection('track', 0), probeSection('album', 2)], probeItem('album', 9)));
+    render(
+      probeBody(
+        [probeSection('track', 0), probeSection('album', SMALL_SECTION_SIZE)],
+        probeItem('album', TOP_RESULT_INDEX),
+      ),
+    );
 
     expect(screen.getAllByTestId('discover-top-result')).toHaveLength(1);
     expect(screen.getByTestId('discover-grid-album')).toBeTruthy();
-    expect(screen.queryByTestId(/^discover-row-track-/)).toBeNull();
+    expect(screen.queryByTestId(TRACK_ROW_TEST_ID)).toBeNull();
   });
 
   it('shows the top result and every track of the paired section exactly once at 1440px', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody([probeSection('track', 3), probeSection('album', 1)], probeItem('track', 9)));
+    render(
+      probeBody(
+        [probeSection('track', MEDIUM_SECTION_SIZE), probeSection('album', 1)],
+        probeItem('track', TOP_RESULT_INDEX),
+      ),
+    );
 
     expect(screen.getByTestId('discover-top-pair')).toBeTruthy();
     expect(screen.getAllByText('Track 0')).toHaveLength(1);
@@ -704,18 +748,26 @@ describe('wide grids hold one card, cap many, and give way to filters', () => {
 
   it('grids a single album as one card', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody([probeSection('track', 1), probeSection('album', 1)], probeItem('track', 9)));
+    render(
+      probeBody(
+        [probeSection('track', 1), probeSection('album', 1)],
+        probeItem('track', TOP_RESULT_INDEX),
+      ),
+    );
 
-    expect(screen.getAllByTestId(/^discover-grid-card-album-\d+$/)).toHaveLength(1);
+    expect(screen.getAllByTestId(ALBUM_GRID_CARD_TEST_ID)).toHaveLength(1);
   });
 
   it('keeps the twenty-item section cap and see-all in a wide grid', () => {
     setWindowWidth(WIDE_WIDTH);
     render(
-      probeBody([probeSection('track', 1), probeSection('album', 45, true)], probeItem('track', 9)),
+      probeBody(
+        [probeSection('track', 1), probeSection('album', OVERSIZED_GRID_SECTION_SIZE, true)],
+        probeItem('track', TOP_RESULT_INDEX),
+      ),
     );
 
-    expect(screen.getAllByTestId(/^discover-grid-card-album-\d+$/)).toHaveLength(20);
+    expect(screen.getAllByTestId(ALBUM_GRID_CARD_TEST_ID)).toHaveLength(GRID_CARD_CAP);
     expect(screen.getByText('Album 19')).toBeTruthy();
     expect(screen.queryByText('Album 20')).toBeNull();
     expect(screen.getByTestId('discover-see-all-album')).toBeTruthy();
@@ -725,22 +777,33 @@ describe('wide grids hold one card, cap many, and give way to filters', () => {
     setWindowWidth(WIDE_WIDTH);
     render(
       probeBody(
-        [probeSection('track', 1), probeSection('artist', 0), probeSection('album', 3)],
-        probeItem('track', 9),
+        [
+          probeSection('track', 1),
+          probeSection('artist', 0),
+          probeSection('album', MEDIUM_SECTION_SIZE),
+        ],
+        probeItem('track', TOP_RESULT_INDEX),
       ),
     );
 
     expect(screen.queryByTestId('discover-grid-artist')).toBeNull();
     expect(screen.queryByText('ARTISTS')).toBeNull();
-    expect(screen.getAllByTestId(/^discover-grid-card-album-\d+$/)).toHaveLength(3);
+    expect(screen.getAllByTestId(ALBUM_GRID_CARD_TEST_ID)).toHaveLength(MEDIUM_SECTION_SIZE);
   });
 
   it('shows the filtered empty view, not a grid, when the album filter matches nothing at 1440px', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody([probeSection('track', 2)], probeItem('track', 9), jest.fn(), 'album'));
+    render(
+      probeBody(
+        [probeSection('track', SMALL_SECTION_SIZE)],
+        probeItem('track', TOP_RESULT_INDEX),
+        jest.fn(),
+        'album',
+      ),
+    );
 
     expect(screen.getByTestId('discover-filtered-empty')).toBeTruthy();
-    expect(screen.queryByTestId(/^discover-grid-/)).toBeNull();
+    expect(screen.queryByTestId(GRID_ANY_TEST_ID)).toBeNull();
   });
 });
 
@@ -752,7 +815,7 @@ describe('wide cards keep focus and hover visible and still open on press', () =
 
   it('keeps the focus ring on a grid card after the pointer leaves it', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
     const card = screen.getByTestId('discover-grid-card-album-1');
 
     fireEvent(card, 'focus');
@@ -766,7 +829,7 @@ describe('wide cards keep focus and hover visible and still open on press', () =
 
   it('keeps the hover ring on the top result after focus leaves it while still hovered', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
     const card = screen.getByTestId('discover-top-result');
 
     fireEvent(card, 'hoverIn');
@@ -777,22 +840,22 @@ describe('wide cards keep focus and hover visible and still open on press', () =
 
   it('rings only the grid card under the pointer', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
 
     fireEvent(screen.getByTestId('discover-grid-card-album-2'), 'hoverIn');
-    expect(gridCardBorderColor('album', 2)).not.toBe('transparent');
+    expect(gridCardBorderColor('album', SECOND_CARD_INDEX)).not.toBe('transparent');
     expect(gridCardBorderColor('album', 0)).toBe('transparent');
     expect(gridCardBorderColor('artist', 0)).toBe('transparent');
   });
 
   it('exposes grid cards and the top result as buttons, so Enter can activate them', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
 
-    const role = (testID: string) => {
+    function role(testID: string) {
       const node = screen.getByTestId(testID);
       return propOf(node, 'accessibilityRole') ?? propOf(node, 'role');
-    };
+    }
     expect(role('discover-grid-card-album-1')).toBe('button');
     expect(role('discover-grid-card-artist-0')).toBe('button');
     expect(role('discover-top-result')).toBe('button');
@@ -801,7 +864,7 @@ describe('wide cards keep focus and hover visible and still open on press', () =
   it('opens the top result when pressed in the wide pair', () => {
     setWindowWidth(WIDE_WIDTH);
     const onResultTap = jest.fn();
-    render(probeBody(probeStandardSections(), probeItem('track', 9), onResultTap));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX), onResultTap));
 
     fireEvent.press(screen.getByTestId('discover-top-result'));
     expect(onResultTap).toHaveBeenCalledTimes(1);
@@ -815,7 +878,7 @@ describe('wide cards keep focus and hover visible and still open on press', () =
     const narrowTap = jest.fn();
     setWindowWidth(COMPACT_WIDTH);
     const { unmount } = render(
-      probeBody(probeStandardSections(), probeItem('track', 9), narrowTap),
+      probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX), narrowTap),
     );
     fireEvent.press(screen.getByTestId('discover-row-album-2'));
     fireEvent.press(screen.getByTestId('discover-row-artist-1'));
@@ -825,13 +888,13 @@ describe('wide cards keep focus and hover visible and still open on press', () =
 
     const wideTap = jest.fn();
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9), wideTap));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX), wideTap));
     fireEvent.press(screen.getByTestId('discover-grid-card-album-2'));
     fireEvent.press(screen.getByTestId('discover-grid-card-artist-1'));
     fireEvent.press(screen.getByTestId('discover-top-result'));
     fireEvent.press(screen.getByTestId('discover-row-track-1'));
 
-    expect(narrowTap).toHaveBeenCalledTimes(4);
+    expect(narrowTap).toHaveBeenCalledTimes(NARROW_TAP_COUNT);
     expect(wideTap.mock.calls).toEqual(narrowTap.mock.calls);
   });
 });
@@ -844,7 +907,9 @@ describe('the wide top pair needs a top result to pair with', () => {
 
   it('renders the tracks and no pair when there is no top result at 1440px', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody([probeSection('track', 2), probeSection('album', 1)], undefined));
+    render(
+      probeBody([probeSection('track', SMALL_SECTION_SIZE), probeSection('album', 1)], undefined),
+    );
 
     expect(screen.queryByTestId('discover-top-pair')).toBeNull();
     expect(screen.queryByTestId('discover-top-result')).toBeNull();
@@ -861,7 +926,7 @@ describe('wide Discover is web only', () => {
 
   it('keeps rows and no pairing at 1440px on native', () => {
     setWindowWidth(WIDE_WIDTH);
-    render(probeBody(probeStandardSections(), probeItem('track', 9)));
+    render(probeBody(probeStandardSections(), probeItem('track', TOP_RESULT_INDEX)));
 
     expect(screen.queryByTestId('discover-top-pair')).toBeNull();
     expect(screen.queryByTestId('discover-grid-album')).toBeNull();
@@ -903,7 +968,7 @@ describe("wide layout grid columns follow the grid's own measured width, not the
 
     expect(
       flatStyle(screen.getByTestId('discover-grid-card-artist-0').props.style).some(
-        (entry) => entry?.flexBasis === `${100 / 6}%`,
+        (entry) => entry?.flexBasis === SIX_COLUMN_BASIS,
       ),
     ).toBe(true);
   });
@@ -942,7 +1007,7 @@ describe('wide layout grid cards name their kind for assistive tech', () => {
 
 describe('recent search label', () => {
   it('cuts a long query by code point before the ellipsis', () => {
-    const query = `${'a'.repeat(39)}😀😀`;
+    const query = `${'a'.repeat(TRUNCATION_PREFIX_LENGTH)}😀😀`;
     render(
       <DiscoverBody
         results={{
@@ -972,6 +1037,6 @@ describe('recent search label', () => {
         }}
       />,
     );
-    expect(screen.getByText(`${'a'.repeat(39)}😀…`)).toBeTruthy();
+    expect(screen.getByText(`${'a'.repeat(TRUNCATION_PREFIX_LENGTH)}😀…`)).toBeTruthy();
   });
 });

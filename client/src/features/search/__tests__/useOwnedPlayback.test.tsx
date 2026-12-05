@@ -13,6 +13,8 @@ import { createPortWrapper, createTestQueryClient, signInTestUser } from '@testi
 
 const mockRetryAcquisition = jest.fn<Promise<void>, [unknown]>();
 const mockCreateTrack = jest.fn<Promise<never>, []>();
+const SECOND_RETRY = 2;
+const THIRD_RETRY = 3;
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -176,7 +178,7 @@ describe('useOwnedPlayback — onQuickSave re-entrancy', () => {
       result.current.onQuickSave(trackResult(failedExtras));
     });
 
-    expect(mockRetryAcquisition).toHaveBeenCalledTimes(2);
+    expect(mockRetryAcquisition).toHaveBeenCalledTimes(SECOND_RETRY);
   });
 
   it('retries the first failed track again after a second failed track superseded it', async () => {
@@ -195,6 +197,6 @@ describe('useOwnedPlayback — onQuickSave re-entrancy', () => {
       result.current.onQuickSave(trackResult(failedExtras));
     });
 
-    expect(mockRetryAcquisition).toHaveBeenCalledTimes(3);
+    expect(mockRetryAcquisition).toHaveBeenCalledTimes(THIRD_RETRY);
   });
 });

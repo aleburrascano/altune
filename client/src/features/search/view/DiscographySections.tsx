@@ -6,13 +6,15 @@ import { useDiscographyFilter } from '@features/search/view/useDiscographyFilter
 import { AlbumRail } from '@features/search/view/AlbumRail';
 import { sharedStyles } from '@features/search/view/detailStyles';
 
+interface DiscographySectionsProps {
+  albums: readonly DiscoveryResult[];
+  onAlbumPress: (album: DiscoveryResult) => void;
+}
+
 export function DiscographySections({
   albums,
   onAlbumPress,
-}: {
-  albums: readonly DiscoveryResult[];
-  onAlbumPress: (album: DiscoveryResult) => void;
-}): ReactElement | null {
+}: DiscographySectionsProps): ReactElement | null {
   const filter = useDiscographyFilter(albums);
 
   if (filter === null) {
@@ -63,8 +65,12 @@ type ChipProps = Omit<FilterChipsProps, 'groups' | 'activeType'> & {
   on: boolean;
 };
 
+interface PressState {
+  pressed: boolean;
+}
+
 function chipStyle(theme: ReturnType<typeof useTheme>, chip: ChipProps) {
-  return ({ pressed }: { pressed: boolean }) => [
+  return ({ pressed }: PressState) => [
     styles.chip,
     {
       backgroundColor: chip.on ? theme.color.accent : theme.color.surface2,

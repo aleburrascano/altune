@@ -72,7 +72,11 @@ function PairedHeader<T>({ headerExtra, item, renderItem }: PairedHeaderProps<T>
   );
 }
 
-function CorrectionHeader({ common }: { common: ResultsCommonProps }): ReactElement | null {
+interface CommonHolderProps {
+  common: ResultsCommonProps;
+}
+
+function CorrectionHeader({ common }: CommonHolderProps): ReactElement | null {
   if (common.correction == null) return null;
   const { corrected, original } = common.correction;
   return (
@@ -195,13 +199,17 @@ export function ResultsList<T>(props: ResultsListProps<T>): ReactElement {
   return <ResultsFlatList {...resultsFlatListProps(props, listItems, header)} />;
 }
 
-function ResultsFooter({ common }: { common: ResultsCommonProps }): ReactElement | null {
+function ResultsFooter({ common }: CommonHolderProps): ReactElement | null {
   if (common.nextPageFailed === true) return <RetryFooter onRetry={common.onRetryNextPage} />;
   if (!common.isFetchingNextPage) return null;
   return <LoadingFooter />;
 }
 
-function RetryFooter({ onRetry }: { onRetry: (() => void) | undefined }): ReactElement {
+interface RetryFooterProps {
+  onRetry: (() => void) | undefined;
+}
+
+function RetryFooter({ onRetry }: RetryFooterProps): ReactElement {
   return (
     <Tappable
       action="discover.results.retry_next_page"

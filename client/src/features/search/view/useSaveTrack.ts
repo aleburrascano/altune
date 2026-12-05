@@ -115,7 +115,7 @@ function libraryAddPayload(body: CreateTrackRequest, handoff: Handoff) {
     artist: body.artist,
     album: body.album,
     year: body.year,
-    ...(signature != null ? { result_signature: signature } : {}),
+    ...(signature != null && { result_signature: signature }),
   };
 }
 
@@ -234,10 +234,12 @@ function rememberedFailure(owned: OwnedTrack | null): SaveFailure | null {
   };
 }
 
-function deriveState(
-  save: { failure: SaveFailure | null; isPending: boolean },
-  owned: OwnedTrack | null,
-): SaveState {
+interface SaveProgress {
+  failure: SaveFailure | null;
+  isPending: boolean;
+}
+
+function deriveState(save: SaveProgress, owned: OwnedTrack | null): SaveState {
   if (save.failure !== null) return failureState(save.failure);
   if (save.isPending) return 'saving';
   const remembered = rememberedFailure(owned);

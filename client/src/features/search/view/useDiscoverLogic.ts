@@ -96,9 +96,11 @@ interface HistoryParts {
 type HistoryStatus = Pick<HistorySlice, 'items' | 'failed' | 'clearFailed'>;
 type HistoryActions = Pick<HistorySlice, 'onTap' | 'onRetry' | 'onClear'>;
 
+const NO_HISTORY_ITEMS: readonly SearchHistoryItem[] = [];
+
 function historyStatus({ history, clearHistory }: HistoryParts): HistoryStatus {
   return {
-    items: history.data?.items ?? [],
+    items: history.data?.items ?? NO_HISTORY_ITEMS,
     failed: history.error !== null && history.data === undefined,
     clearFailed: clearHistory.error !== null,
   };
@@ -159,9 +161,9 @@ export function useDiscoverLogic(env: DiscoverEnv): DiscoverLogic {
     isShowingPrevious;
   useDegradedSearchTelemetry(resultsIncomplete ? searchData : undefined);
 
-  const onRetry = (): void => {
+  function onRetry(): void {
     refetch();
-  };
+  }
 
   return {
     inputValue: search.inputValue,

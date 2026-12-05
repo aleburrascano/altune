@@ -45,7 +45,11 @@ const THREE_TRACKS = 3;
 const FIVE_TRACKS = 5;
 const SIX_TRACKS = 6;
 const FOURTH_TRACK_INDEX = 3;
-const LAST_OF_FIVE_INDEX = 5;
+const OUT_OF_RANGE_START = 5;
+const THIRD_POSITION = 2;
+const TTL_PERIODS = 2;
+const MINUTES_PER_HOUR = 60;
+const SEEK_ONE_SECOND_MS = 1000;
 
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -258,7 +262,7 @@ function renderWebPlaybackWithClock(now: () => number) {
   return { audio, playback: () => rendered.result.current };
 }
 
-const PRESIGN_TTL_MS = SECONDS_PER_MINUTE * MINUTE_MS;
+const PRESIGN_TTL_MS = MINUTES_PER_HOUR * MINUTE_MS;
 
 afterEach(() => {
   testStores().volume.setState({ volume: toVolume(1) });
@@ -682,7 +686,7 @@ describe('WebPlaybackProvider', () => {
   it('ignores a start index outside the queue', async () => {
     const { playback } = renderWebPlayback();
 
-    await act(() => playback().startQueue([trackNamed('trk-1')], LAST_OF_FIVE_INDEX));
+    await act(() => playback().startQueue([trackNamed('trk-1')], OUT_OF_RANGE_START));
 
     expect(presign).not.toHaveBeenCalled();
     expect(playback().status).toBe('idle');
@@ -870,7 +874,7 @@ describe('WebPlaybackProvider', () => {
     const { audio, playback } = renderWebPlayback();
 
     act(() => void playback().play(trackNamed('trk-1')));
-    act(() => playback().seekTo(MS_PER_SECOND));
+    act(() => playback().seekTo(SEEK_ONE_SECOND_MS));
 
     expect(presign).toHaveBeenCalledTimes(1);
     expect(audio.src).toBe('');
@@ -1042,7 +1046,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('plays a playlist started from track 3 through 4 and 5 as each track ends', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(FIVE_TRACKS), TWO_TRACKS, null));
+    await act(async () => queue().playFromList(album(FIVE_TRACKS), THIRD_POSITION, null));
     act(() => audio.bufferEnough());
     const first = playback().track?.title;
 
@@ -1069,7 +1073,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     act(() => audio.bufferEnough());
     act(() => playback().pause());
 
-    clock += TWO_TRACKS * PRESIGN_TTL_MS;
+    clock += TTL_PERIODS * PRESIGN_TTL_MS;
     await act(async () => playback().resume());
     act(() => audio.bufferEnough());
     await playEnd(audio);
@@ -1188,7 +1192,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     await act(async () => queue().playFromList(album(THREE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
 
-    await act(async () => queue().moveQueueItem(TWO_TRACKS, 1));
+    await act(async () => queue().moveQueueItem(THIRD_POSITION, 1));
     await playEnd(audio);
 
     expect(playback().track?.title).toBe('trk-3');
@@ -1298,7 +1302,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     const { audio, playback, queue } = renderWebQueue();
     await act(async () => queue().playFromList(album(THREE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
-    useQueueStore.getState().reorderQueue(TWO_TRACKS, 1);
+    useQueueStore.getState().reorderQueue(THIRD_POSITION, 1);
     await playEnd(audio);
     expect(playback().track?.title).toBe('trk-3');
     expect(audio.src).toBe(presignedUrl('trk-3').url);
@@ -1319,7 +1323,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     await act(async () => queue().playFromList(album(THREE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
     await act(async () => undefined);
-    await act(async () => queue().moveQueueItem(TWO_TRACKS, 1));
+    await act(async () => queue().moveQueueItem(THIRD_POSITION, 1));
     expect(presignedIds()).toEqual(expect.arrayContaining(['trk-1', 'trk-2', 'trk-3']));
   });
 

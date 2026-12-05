@@ -86,7 +86,7 @@ async function fetchReportingOutcome<T>(reporter: EnrichmentReporter, load: () =
 }
 
 function enrichmentMbid(config: MbidAwareness, params: EnrichmentParams) {
-  return config.mbidAware && params.mbid ? params.mbid : null;
+  return config.mbidAware && params.mbid !== undefined && params.mbid !== '' ? params.mbid : null;
 }
 
 function enrichmentCacheKey(config: MbidAwareness, params: EnrichmentParams) {
@@ -171,11 +171,11 @@ export interface DetailEnrichments {
   errors: EnrichmentErrors;
 }
 
-export function useDetailEnrichments(result: DiscoveryResult): DetailEnrichments {
-  const { kind, title, subtitle } = result;
+export function useDetailEnrichments(picked: DiscoveryResult): DetailEnrichments {
+  const { kind, title, subtitle } = picked;
   const isTrack = kind === 'track';
   const isAlbum = kind === 'album';
-  const mbid = trackExtras(result.extras).mbid ?? undefined;
+  const mbid = trackExtras(picked.extras).mbid ?? undefined;
 
   const mb = useEnrichment({ kind, title, subtitle, mbid, enabled: isTrack || isAlbum });
   const dz = useDeezerEnrichment({ kind, title, subtitle, enabled: isTrack || isAlbum });

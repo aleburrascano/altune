@@ -6,6 +6,10 @@ import {
   resolveFeatured,
 } from '@features/search/core/trackExtras';
 
+const ALIAS_SECONDS = 180;
+const PLAIN_SECONDS = 200;
+const ALBUM_TRACKS = 12;
+
 describe('extras accessors', () => {
   describe('trackExtras', () => {
     it('parses a full wire map into the narrowed track shape', () => {
@@ -59,11 +63,13 @@ describe('extras accessors', () => {
     });
 
     it('reads duration from the duration_seconds alias when duration is absent', () => {
-      expect(trackExtras({ duration_seconds: 180 }).durationSeconds).toBe(180);
+      expect(trackExtras({ duration_seconds: ALIAS_SECONDS }).durationSeconds).toBe(ALIAS_SECONDS);
     });
 
     it('prefers the plain duration key over the alias', () => {
-      expect(trackExtras({ duration: 200, duration_seconds: 180 }).durationSeconds).toBe(200);
+      expect(
+        trackExtras({ duration: PLAIN_SECONDS, duration_seconds: ALIAS_SECONDS }).durationSeconds,
+      ).toBe(PLAIN_SECONDS);
     });
 
     it('reads the track id from the owned_track_id stamp when track_id is absent', () => {
@@ -152,9 +158,9 @@ describe('extras accessors', () => {
     });
 
     it('reads the track count and record type when numeric and string', () => {
-      const ae = albumExtras({ track_count: 12, record_type: 'album' });
+      const ae = albumExtras({ track_count: ALBUM_TRACKS, record_type: 'album' });
 
-      expect(ae.trackCount).toBe(12);
+      expect(ae.trackCount).toBe(ALBUM_TRACKS);
       expect(ae.recordType).toBe('album');
     });
 

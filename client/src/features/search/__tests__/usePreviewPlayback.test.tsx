@@ -35,10 +35,14 @@ function playingPreview(previewUrl: string): Partial<PlaybackContextValue> {
   };
 }
 
+interface WrapperProps {
+  children: ReactNode;
+}
+
 let feedback: jest.Mock;
 
 function setup(result: DiscoveryResult, playback: PlaybackContextValue) {
-  function Wrapper({ children }: { children: ReactNode }) {
+  function Wrapper({ children }: WrapperProps) {
     return <TestDiscovery playback={playback}>{children}</TestDiscovery>;
   }
   return renderHook(() => usePreviewPlayback(result, feedback), { wrapper: Wrapper });

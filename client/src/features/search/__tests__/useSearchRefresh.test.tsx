@@ -39,7 +39,11 @@ function servePages(...pages: DiscoverySearchResponse[]): void {
 }
 let queryClient: QueryClient;
 
-function wrapper({ children }: { children: React.ReactNode }) {
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+function wrapper({ children }: WrapperProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
@@ -98,8 +102,9 @@ describe('held-slate expiry', () => {
       expect(result.current.data?.results.map((r) => r.title)).toEqual(['C1', 'C2', 'C3']),
     );
 
-    const titles = result.current.data?.results.map((r) => r.title) ?? [];
-    expect(new Set(titles).size).toBe(titles.length);
+    const titles = result.current.data?.results.map((r) => r.title);
+    expect(titles).toBeDefined();
+    expect(new Set(titles).size).toBe(titles?.length);
     expect(titles).not.toEqual(expect.arrayContaining(['A1', 'B1']));
     expect(new URLSearchParams(searchRequests()[1]?.query).get('search_id')).toBe('search-1');
     expect(new URLSearchParams(searchRequests()[2]?.query).has('search_id')).toBe(false);
@@ -142,15 +147,19 @@ describe('useRefreshFromFirstPage', () => {
   it('leaves no held slate when the refetch rejects', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(queryKey, pagesOf('old-row'));
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={queryClient}>
-        <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
-          {children}
-        </TestDiscovery>
-      </QueryClientProvider>
-    );
+    function localWrapper({ children }: WrapperProps) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
+            {children}
+          </TestDiscovery>
+        </QueryClientProvider>
+      );
+    }
     const refetch = jest.fn().mockRejectedValue(new Error('offline'));
-    const { result } = renderHook(() => useRefreshFromFirstPage(queryKey, refetch), { wrapper });
+    const { result } = renderHook(() => useRefreshFromFirstPage(queryKey, refetch), {
+      wrapper: localWrapper,
+    });
 
     await act(async () => {
       await result.current.refresh().catch(() => undefined);

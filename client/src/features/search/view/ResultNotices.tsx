@@ -14,7 +14,11 @@ function NoticeText(): ReactElement {
   );
 }
 
-export function RefreshFailedNotice({ visible }: { visible: boolean | undefined }) {
+interface NoticeVisibilityProps {
+  visible: boolean | undefined;
+}
+
+export function RefreshFailedNotice({ visible }: NoticeVisibilityProps) {
   if (visible !== true) return null;
   return <NoticeText />;
 }
@@ -26,11 +30,7 @@ const styles = StyleSheet.create({
 const INCOMPLETE_RESULTS_MESSAGE =
   'Some results may be missing. A music source is unavailable right now.';
 
-export function IncompleteResultsBanner({
-  visible,
-}: {
-  visible: boolean | undefined;
-}): ReactElement | null {
+export function IncompleteResultsBanner({ visible }: NoticeVisibilityProps): ReactElement | null {
   const theme = useTheme();
   if (visible !== true) return null;
   return (

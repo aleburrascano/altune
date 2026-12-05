@@ -4,13 +4,19 @@ import { StyleSheet, View } from 'react-native';
 import { Skeleton, radius, spacing } from '@shared/ui';
 import { DISCOGRAPHY_SKELETON_CARD_SIZE } from '@features/search/view/detailStyles';
 
-export function TrackRowsSkeleton({
-  count = 6,
-  testID,
-}: {
+const DEFAULT_TRACK_ROWS = 6;
+const CAPTION_WIDTH_RATIO = 0.6;
+const ALBUM_SKELETON_COUNT = 3;
+
+interface TrackRowsSkeletonProps {
   count?: number;
   testID?: string;
-}): ReactElement {
+}
+
+export function TrackRowsSkeleton({
+  count = DEFAULT_TRACK_ROWS,
+  testID,
+}: TrackRowsSkeletonProps): ReactElement {
   return (
     <View
       testID={testID}
@@ -40,7 +46,11 @@ function AlbumCardSkeleton(): ReactElement {
         radius={radius.md}
       />
       <Skeleton width={DISCOGRAPHY_SKELETON_CARD_SIZE} height={12} style={styles.cardTitle} />
-      <Skeleton width={DISCOGRAPHY_SKELETON_CARD_SIZE * 0.6} height={10} style={styles.cardSub} />
+      <Skeleton
+        width={DISCOGRAPHY_SKELETON_CARD_SIZE * CAPTION_WIDTH_RATIO}
+        height={10}
+        style={styles.cardSub}
+      />
     </View>
   );
 }
@@ -53,7 +63,7 @@ const HIDDEN = {
 export function AlbumCardsSkeleton(): ReactElement {
   return (
     <View testID="detail-discography-skeleton" style={styles.cardRow} {...HIDDEN}>
-      {[0, 1, 2].map((i) => (
+      {Array.from({ length: ALBUM_SKELETON_COUNT }, (_, i) => (
         <AlbumCardSkeleton key={i} />
       ))}
     </View>

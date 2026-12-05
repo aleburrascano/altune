@@ -5,9 +5,11 @@ import type { DiscoveryProviderStatus } from '@shared/catalog';
 
 export const DETAIL_LIST_CAP = 100;
 
-export function hasDegradedStatus(
-  response: { status: DiscoveryProviderStatus } | null | undefined,
-): boolean {
+interface ProviderStatusCarrier {
+  readonly status: DiscoveryProviderStatus;
+}
+
+export function hasDegradedStatus(response: ProviderStatusCarrier | null | undefined): boolean {
   return response != null && response.status !== 'ok';
 }
 
@@ -29,7 +31,7 @@ export type ContentFailure = 'settled' | 'transient';
 export function contentFailure(
   queryFailed: boolean,
   error: unknown,
-  response: { status: DiscoveryProviderStatus } | null | undefined,
+  response: ProviderStatusCarrier | null | undefined,
 ): ContentFailure | null {
   const failed = queryFailed || hasDegradedStatus(response);
   if (!failed) return null;
@@ -38,8 +40,10 @@ export function contentFailure(
 
 type RetryValue = NonNullable<DefaultOptions['queries']>['retry'];
 
+const DEFAULT_RETRY_COUNT = 3;
+
 function shouldRetry(retry: RetryValue, failureCount: number, error: Error): boolean {
-  const value = retry ?? 3;
+  const value = retry ?? DEFAULT_RETRY_COUNT;
   if (typeof value === 'function') return value(failureCount, error);
   if (typeof value === 'number') return failureCount < value;
   return value;

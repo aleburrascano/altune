@@ -26,6 +26,10 @@ let fake: TestEnv;
 const CLEAR_HISTORY = 'DELETE /v1/discovery/search-history';
 const EVENTS = EVENT_ROUTES;
 const BAD_REQUEST = 400;
+const BAD_GATEWAY = 502;
+const OVERLONG_QUERY_LENGTH = 5000;
+const LONG_WAIT_MS = 5000;
+const LOADED_PAGES = 2;
 const SERVER_ERROR = 500;
 const TWO_SEARCHES = 2;
 const FOUR_SEARCHES = 4;
@@ -307,8 +311,8 @@ describe('useDiscoverLogic recovers from failures', () => {
     portHistory.mockResolvedValue({ items: [] });
     portSearch
       .mockResolvedValueOnce(page(0))
-      .mockRejectedValueOnce(new ApiError(502, 'bad gateway'))
-      .mockRejectedValueOnce(new ApiError(502, 'bad gateway'))
+      .mockRejectedValueOnce(new ApiError(BAD_GATEWAY, 'bad gateway'))
+      .mockRejectedValueOnce(new ApiError(BAD_GATEWAY, 'bad gateway'))
       .mockResolvedValueOnce(page(SEARCH_PAGE_SIZE));
     const { result } = renderHook(() => useDiscoverLogic(fake.env), { wrapper });
     await waitFor(() =>
@@ -407,7 +411,7 @@ describe('useDiscoverLogic history tap', () => {
     const { result } = renderHook(() => useDiscoverLogic(fake.env), { wrapper });
 
     act(() => {
-      result.current.onChangeText('a'.repeat(5000));
+      result.current.onChangeText('a'.repeat(OVERLONG_QUERY_LENGTH));
     });
     act(() => {
       result.current.onSubmit();
@@ -443,7 +447,9 @@ describe('useDiscoverLogic refresh failure', () => {
     );
     await act(async () => hook.result.current.pagination.onEndReached());
     await waitFor(() =>
-      expect(hook.result.current.results.searchData?.results).toHaveLength(SEARCH_PAGE_SIZE * 2),
+      expect(hook.result.current.results.searchData?.results).toHaveLength(
+        SEARCH_PAGE_SIZE * LOADED_PAGES,
+      ),
     );
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     return hook;
@@ -470,7 +476,9 @@ describe('useDiscoverLogic refresh failure', () => {
     await act(async () => result.current.results.onRefresh());
 
     await waitFor(() => expect(result.current.results.refreshFailed).toBe(true));
-    expect(result.current.results.searchData?.results).toHaveLength(SEARCH_PAGE_SIZE * 2);
+    expect(result.current.results.searchData?.results).toHaveLength(
+      SEARCH_PAGE_SIZE * LOADED_PAGES,
+    );
     expect(result.current.results.view).toBe('results');
   });
 
@@ -494,7 +502,7 @@ describe('useDiscoverLogic refresh failure', () => {
 
   it('does not cancel a refresh when the list end is reached during it', async () => {
     const { result } = await loadTwoPages();
-    let release: () => void = () => undefined;
+    let release: (() => void) | undefined;
     portSearch.mockReset().mockImplementation(
       ({ offset }: PageRequest) =>
         new Promise((resolve) => {
@@ -506,7 +514,7 @@ describe('useDiscoverLogic refresh failure', () => {
 
     act(() => result.current.pagination.onEndReached());
     act(() => result.current.results.onRefresh());
-    await act(async () => release());
+    await act(async () => release?.());
 
     await waitFor(() => expect(result.current.results.isRefreshing).toBe(false));
     expect(portSearch).toHaveBeenCalledTimes(1);
@@ -577,7 +585,7 @@ describe('a direct account switch with Discover still mounted', () => {
 
     switchAccount();
     act(() => {
-      jest.advanceTimersByTime(5000);
+      jest.advanceTimersByTime(LONG_WAIT_MS);
     });
 
     expect(portSearch).not.toHaveBeenCalled();

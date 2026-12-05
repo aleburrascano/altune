@@ -44,7 +44,17 @@ function serveSuggestions(texts: string[]): void {
 
 let queryClient: QueryClient;
 
-function wrapper({ children }: { children: React.ReactNode }) {
+const LONG_WAIT_MS = 60_000;
+
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+interface TextProps {
+  text: string;
+}
+
+function wrapper({ children }: WrapperProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <TestDiscovery discover={httpDiscoverPort} searchState={searchState}>
@@ -55,7 +65,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 }
 
 function renderSuggestions() {
-  return renderHook(({ text }: { text: string }) => useAutocompleteSuggestions(text), {
+  return renderHook(({ text }: TextProps) => useAutocompleteSuggestions(text), {
     wrapper,
     initialProps: { text: '' },
   });
@@ -231,7 +241,7 @@ describe('useAutocompleteSuggestions does not retry a failed suggest request', (
     typeBurst(rendered, 'rad');
     settle();
     await act(async () => {
-      await jest.advanceTimersByTimeAsync(60_000);
+      await jest.advanceTimersByTimeAsync(LONG_WAIT_MS);
     });
 
     expect(rendered.result.current.error).toBeInstanceOf(NetworkError);

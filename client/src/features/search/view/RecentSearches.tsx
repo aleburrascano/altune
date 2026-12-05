@@ -60,7 +60,11 @@ const CLEAR_A11Y = {
   hitSlop: 8,
 } as const;
 
-function ClearButton({ onPress }: { onPress: () => void }): ReactElement {
+interface ClearButtonProps {
+  onPress: () => void;
+}
+
+function ClearButton({ onPress }: ClearButtonProps): ReactElement {
   return (
     <Tappable action="discover.history.clear" onPress={onPress} style={clearStyle} {...CLEAR_A11Y}>
       <Text variant="caption" tone="accent">
@@ -70,7 +74,11 @@ function ClearButton({ onPress }: { onPress: () => void }): ReactElement {
   );
 }
 
-function HistoryHeader({ onClear }: { onClear: () => void }): ReactElement {
+interface HistoryHeaderProps {
+  onClear: () => void;
+}
+
+function HistoryHeader({ onClear }: HistoryHeaderProps): ReactElement {
   return (
     <View style={styles.header}>
       <SectionLabel>RECENT SEARCHES</SectionLabel>
@@ -108,7 +116,11 @@ function HistoryChips(props: ChipsProps): ReactElement {
   );
 }
 
-function HistoryFailed({ onRetry }: { onRetry?: (() => void) | undefined }): ReactElement {
+interface HistoryFailedProps {
+  onRetry?: (() => void) | undefined;
+}
+
+function HistoryFailed({ onRetry }: HistoryFailedProps): ReactElement {
   return (
     <View testID="discover-history-error" style={styles.emptyCenter}>
       <Text variant="body" tone="secondary" style={styles.emptyText}>

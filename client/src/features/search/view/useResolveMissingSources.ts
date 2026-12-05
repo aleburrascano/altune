@@ -29,17 +29,22 @@ function useLoggedResolveFailure(entity: DiscoveryResult, error: Error | null): 
   }, [port, error, kind, title, subtitle]);
 }
 
+const RESOLVE_CANDIDATE_LIMIT = 5;
+
 function useResolveSearch(entity: DiscoveryResult, enabled: boolean) {
   const port = useDetailPort();
-  const searchTerm = entity.subtitle ? `${entity.title} ${entity.subtitle}` : entity.title;
+  const searchTerm =
+    entity.subtitle !== null && entity.subtitle !== ''
+      ? `${entity.title} ${entity.subtitle}`
+      : entity.title;
   return useQuery({
-    ...resolveEntityQuery(entity.kind, searchTerm, 5, port),
+    ...resolveEntityQuery(entity.kind, searchTerm, RESOLVE_CANDIDATE_LIMIT, port),
     enabled,
   });
 }
 
 function sameArtist(entity: DiscoveryResult, other: DiscoveryResult): boolean {
-  if (!entity.subtitle) return true;
+  if (entity.subtitle === null || entity.subtitle === '') return true;
   return (
     other.subtitle != null &&
     normalizeForCompare(other.subtitle) === normalizeForCompare(entity.subtitle)
@@ -51,13 +56,16 @@ function findMatch(
   candidates: readonly DiscoveryResult[],
 ): DiscoveryResult | null {
   const titleNorm = normalizeForCompare(entity.title);
-  const matches = (r: DiscoveryResult) =>
-    r.kind === entity.kind && normalizeForCompare(r.title) === titleNorm && sameArtist(entity, r);
+  function matches(r: DiscoveryResult): boolean {
+    return (
+      r.kind === entity.kind && normalizeForCompare(r.title) === titleNorm && sameArtist(entity, r)
+    );
+  }
   return candidates.find(matches) ?? null;
 }
 
 function withSourcesFrom(entity: DiscoveryResult, match: DiscoveryResult | null): DiscoveryResult {
-  if (!match || match.sources.length === 0) return entity;
+  if (match === null || match.sources.length === 0) return entity;
   return {
     ...entity,
     image_url: realPhotoUrl(entity.image_url) ?? realPhotoUrl(match.image_url),
@@ -76,6 +84,7 @@ export function useResolveMissingSources(entity: DiscoveryResult): Resolution {
   const { data: found, isLoading, error } = useResolveSearch(entity, needsSources);
   useLoggedResolveFailure(entity, error);
   if (!needsSources) return { resolved: entity, isResolving: false };
-  if (!found?.length) return { resolved: entity, isResolving: isLoading };
+  if (found === undefined || found.length === 0)
+    return { resolved: entity, isResolving: isLoading };
   return { resolved: withSourcesFrom(entity, findMatch(entity, found)), isResolving: false };
 }

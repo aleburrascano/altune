@@ -50,6 +50,15 @@ beforeEach(() => {
 
 const { __http } = require('@testing/doubles/fetch.js');
 
+const PILL_UNOWNED_COUNT = 2;
+const HELD_OPACITY = 0.6;
+const RETRY_PRESS_COUNT = 2;
+
+interface SaveRowProps {
+  title: string;
+  artist: string;
+}
+
 describe('SaveAllPill', () => {
   function renderPill(unownedCount: number, saving: boolean): jest.Mock {
     const onSave = jest.fn();
@@ -59,7 +68,7 @@ describe('SaveAllPill', () => {
 
   describe('SaveAllPill', () => {
     it('starts a save-all run when tapped with unowned tracks', () => {
-      const onSave = renderPill(2, false);
+      const onSave = renderPill(PILL_UNOWNED_COUNT, false);
 
       fireEvent.press(screen.getByTestId('detail-save-all'));
 
@@ -67,7 +76,7 @@ describe('SaveAllPill', () => {
     });
 
     it('ignores taps while a save-all run is in flight', () => {
-      const onSave = renderPill(2, true);
+      const onSave = renderPill(PILL_UNOWNED_COUNT, true);
 
       fireEvent.press(screen.getByTestId('detail-save-all'));
       fireEvent.press(screen.getByTestId('detail-save-all'));
@@ -76,7 +85,7 @@ describe('SaveAllPill', () => {
     });
 
     it('announces disabled but never busy while saving', () => {
-      renderPill(2, true);
+      renderPill(PILL_UNOWNED_COUNT, true);
 
       const state = stateOf(screen.getByTestId('detail-save-all'));
       expect(state.disabled).toBe(true);
@@ -193,7 +202,7 @@ describe('TrackSaveControl', () => {
     return { ...request(), title, artist };
   }
 
-  function SaveRow({ title, artist }: { title: string; artist: string }): React.ReactElement {
+  function SaveRow({ title, artist }: SaveRowProps): React.ReactElement {
     const save = useSaveTrack();
     return (
       <TrackSaveControl
@@ -442,7 +451,7 @@ describe('TrackSaveControl', () => {
         { wrapper: TestDetailProvider },
       );
 
-      expect(opacityWhileHeld('dim-probe')).toBe(0.6);
+      expect(opacityWhileHeld('dim-probe')).toBe(HELD_OPACITY);
     });
 
     it('stays at full opacity while held down once the track is in the library', () => {
@@ -549,7 +558,7 @@ describe('TrackSaveControl', () => {
       });
       fireEvent.press(screen.getByTestId('retry-row'), pressEvent);
 
-      expect(onPress).toHaveBeenCalledTimes(2);
+      expect(onPress).toHaveBeenCalledTimes(RETRY_PRESS_COUNT);
     });
   });
 });

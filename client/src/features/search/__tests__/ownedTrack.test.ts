@@ -3,6 +3,8 @@ import { discoveryResultFactory } from '@testing/factories';
 
 import { playButtonState, splitOwned, toPlaybackQueue } from '@features/search/core/ownedTrack';
 
+const TRACK_SECONDS = 200;
+
 describe('owned playback', () => {
   interface ResultOverrides {
     title?: string;
@@ -12,6 +14,7 @@ describe('owned playback', () => {
   }
 
   function trackResult(overrides: ResultOverrides = {}): DiscoveryResult {
+    const { extras = {} } = overrides;
     return discoveryResultFactory.build({
       kind: 'track',
       title: overrides.title ?? 'Title',
@@ -19,7 +22,7 @@ describe('owned playback', () => {
       image_url: overrides.image_url === undefined ? 'https://cdn/img.jpg' : overrides.image_url,
       confidence: 'high',
       sources: [],
-      extras: overrides.extras ?? {},
+      extras,
     });
   }
 
@@ -155,7 +158,7 @@ describe('owned playback', () => {
     });
 
     it('passes the parsed duration through and leaves it undefined when absent', () => {
-      const withDuration = trackResult({ extras: { duration_seconds: 200 } });
+      const withDuration = trackResult({ extras: { duration_seconds: TRACK_SECONDS } });
       const withoutDuration = trackResult({ extras: {} });
 
       const [a, b] = toPlaybackQueue(
@@ -173,7 +176,7 @@ describe('owned playback', () => {
         null,
       );
 
-      expect(a?.durationSeconds).toBe(200);
+      expect(a?.durationSeconds).toBe(TRACK_SECONDS);
       expect(b?.durationSeconds).toBeUndefined();
     });
 

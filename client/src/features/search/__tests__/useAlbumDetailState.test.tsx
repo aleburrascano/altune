@@ -74,6 +74,8 @@ function libraryTrack(i: number): TrackResponse {
 }
 
 const LOOKUP_LIMIT = 200;
+const LAST_TRACK_INDEX = 2;
+const QUEUED_BEYOND_LIMIT = 2;
 const LOOKUP_MAX_PAGES = 5;
 const LARGE_ALBUM_SIZE = 20;
 const MAX_ROUNDS = 50;
@@ -187,7 +189,7 @@ describe('useAlbumDetailState — onSaveAll', () => {
   });
 
   it('recovers the control after a partial failure rather than wedging on Saving… forever', async () => {
-    const tracks = [unownedTrack(0), unownedTrack(1), unownedTrack(2)];
+    const tracks = [unownedTrack(0), unownedTrack(1), unownedTrack(LAST_TRACK_INDEX)];
     const dbl = savingPort(albumSeed(tracks));
     const { result } = await renderAlbum(dbl.port, albumResult, tracks.length);
 
@@ -222,7 +224,7 @@ describe('useAlbumDetailState — onSaveAll', () => {
   });
 
   it('retries only the tracks that failed when the control is tapped again', async () => {
-    const tracks = [unownedTrack(0), unownedTrack(1), unownedTrack(2)];
+    const tracks = [unownedTrack(0), unownedTrack(1), unownedTrack(LAST_TRACK_INDEX)];
     const dbl = savingPort(albumSeed(tracks));
     const { result } = await renderAlbum(dbl.port, albumResult, tracks.length);
 
@@ -244,7 +246,9 @@ describe('useAlbumDetailState — onSaveAll', () => {
   });
 
   it('holds a track queued behind the concurrency limit out of its own row control', async () => {
-    const tracks = Array.from({ length: SAVE_ALL_CONCURRENCY + 2 }, (_, i) => unownedTrack(i));
+    const tracks = Array.from({ length: SAVE_ALL_CONCURRENCY + QUEUED_BEYOND_LIMIT }, (_, i) =>
+      unownedTrack(i),
+    );
     const dbl = savingPort(albumSeed(tracks));
     const { result } = await renderAlbum(dbl.port, albumResult, tracks.length);
 

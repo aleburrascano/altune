@@ -32,10 +32,14 @@ export function useDegradedSearchTelemetry(searchData: DiscoverySearchResponse |
   }, [key, searchData]);
 }
 
-function degradedProviders(
-  providers: readonly DiscoveryProviderInfo[],
-): { provider: string; status: DiscoveryProviderStatus }[] {
-  const degraded: { provider: string; status: DiscoveryProviderStatus }[] = [];
+interface DegradedProvider {
+  [field: string]: string;
+  provider: string;
+  status: DiscoveryProviderStatus;
+}
+
+function degradedProviders(providers: readonly DiscoveryProviderInfo[]): DegradedProvider[] {
+  const degraded: DegradedProvider[] = [];
   for (const { provider, status } of providers) {
     if (status !== 'ok') degraded.push({ provider, status });
   }

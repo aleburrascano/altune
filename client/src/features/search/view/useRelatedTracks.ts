@@ -50,8 +50,10 @@ function useRelatedTracksQuery(scSource: DiscoverySource | null) {
 
 type RelatedTracksQuery = ReturnType<typeof useRelatedTracksQuery>;
 
+const NO_RELATED_TRACKS: readonly DiscoveryResult[] = [];
+
 function relatedTracksItems(query: RelatedTracksQuery): readonly DiscoveryResult[] {
-  return query.data?.status === 'ok' ? query.data.items : [];
+  return query.data?.status === 'ok' ? query.data.items : NO_RELATED_TRACKS;
 }
 
 function relatedTracksResult(query: RelatedTracksQuery): UseRelatedTracksReturn {

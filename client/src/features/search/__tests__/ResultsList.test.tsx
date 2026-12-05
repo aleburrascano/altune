@@ -28,20 +28,22 @@ afterAll(() => {
   });
 });
 
-const common = (over: Partial<ResultsCommonProps>): ResultsCommonProps => ({
-  onResultTap: jest.fn(),
-  impression: {
-    viewabilityConfig: { itemVisiblePercentThreshold: 50 },
-    onViewableItemsChanged: jest.fn(),
-  },
-  onRefresh: jest.fn(),
-  isRefreshing: false,
-  onEndReached: jest.fn(),
-  isFetchingNextPage: false,
-  correction: null,
-  onSearchOriginal: jest.fn(),
-  ...over,
-});
+function common(over: Partial<ResultsCommonProps>): ResultsCommonProps {
+  return {
+    onResultTap: jest.fn(),
+    impression: {
+      viewabilityConfig: { itemVisiblePercentThreshold: 50 },
+      onViewableItemsChanged: jest.fn(),
+    },
+    onRefresh: jest.fn(),
+    isRefreshing: false,
+    onEndReached: jest.fn(),
+    isFetchingNextPage: false,
+    correction: null,
+    onSearchOriginal: jest.fn(),
+    ...over,
+  };
+}
 
 describe('next page failure', () => {
   it('shows a retry footer that calls onRetryNextPage', () => {
@@ -74,6 +76,7 @@ describe('next page failure', () => {
 const WIDE_WIDTH = 1440;
 const FIRST_ITEM = 1;
 const SECOND_ITEM = 2;
+const THIRD_ITEM = 3;
 
 interface CounterProps {
   item: number;
@@ -115,7 +118,7 @@ describe('pairing the header with the first item on a wide screen', () => {
     setWindowWidth(WIDE_WIDTH);
     render(
       <ResultsList
-        data={[1, 2, 3]}
+        data={[FIRST_ITEM, SECOND_ITEM, THIRD_ITEM]}
         keyExtractor={(item) => String(item)}
         renderItem={({ item }) => <Text testID={`item-${item}`}>{item}</Text>}
         headerExtra={<Text testID="header-extra">H</Text>}
@@ -143,7 +146,7 @@ describe('pairing the header with the first item on a wide screen', () => {
     setWindowWidth(COMPACT_WIDTH);
     render(
       <ResultsList
-        data={[1, 2, 3]}
+        data={[FIRST_ITEM, SECOND_ITEM, THIRD_ITEM]}
         keyExtractor={(item) => String(item)}
         renderItem={({ item }) => <Text testID={`item-${item}`}>{item}</Text>}
         headerExtra={<Text testID="header-extra">H</Text>}

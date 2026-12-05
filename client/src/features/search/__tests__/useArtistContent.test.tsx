@@ -20,6 +20,13 @@ import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 
 const CLOCK_START = 1_700_000_000_000;
+const JUST_BEFORE_WINDOW_MS = 1_799_999;
+const JUST_AFTER_WINDOW_MS = 1_800_001;
+const REFETCHED_REQUESTS = 2;
+
+interface PortWrapperProps {
+  children: React.ReactNode;
+}
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -29,7 +36,7 @@ const servedList = { items: [], provider_name: 'spotify', status: 'ok' };
 
 function createPortWrapper(port: DetailPort) {
   const Base = createWrapper(createTestQueryClient());
-  return function PortWrapper({ children }: { children: React.ReactNode }) {
+  return function PortWrapper({ children }: PortWrapperProps) {
     return (
       <Base>
         <TestPlaybackPorts>
@@ -258,8 +265,12 @@ describe('useArtistContent reopened against the 30-minute content cache window',
   const okList = { items: [], provider_name: 'spotify', status: 'ok' };
 
   it.each([
-    ['serves the cached artist page without a request 1 ms before 30 minutes', 1_799_999, 1],
-    ['asks the server again 1 ms after 30 minutes', 1_800_001, 2],
+    [
+      'serves the cached artist page without a request 1 ms before 30 minutes',
+      JUST_BEFORE_WINDOW_MS,
+      1,
+    ],
+    ['asks the server again 1 ms after 30 minutes', JUST_AFTER_WINDOW_MS, REFETCHED_REQUESTS],
   ])('%s', async (_behaviour, elapsedMs, expectedRequests) => {
     const clock = freezeDate(CLOCK_START);
     __http.reply(CACHED_ARTIST_PATH, {
@@ -267,10 +278,11 @@ describe('useArtistContent reopened against the 30-minute content cache window',
       json: { top_tracks: okList, albums: okList },
     });
     const wrapper = createWrapper(createTestQueryClient());
-    const useHook = () =>
-      useArtistContent({
+    function useHook() {
+      return useArtistContent({
         sources: [{ provider: 'spotify', external_id: 'artist-cache', url: 'https://s.example/c' }],
       });
+    }
 
     const first = renderHook(useHook, { wrapper });
     await waitFor(() => expect(first.result.current.isLoading).toBe(false));
@@ -303,10 +315,12 @@ describe('useArtistContent through the detail port', () => {
       extras: {},
     });
   }
-  const served = (title: string): ArtistContentResponse => ({
-    top_tracks: { items: [track(title)], provider_name: 'memory', status: 'ok' },
-    albums: { items: [], provider_name: 'memory', status: 'ok' },
-  });
+  function served(title: string): ArtistContentResponse {
+    return {
+      top_tracks: { items: [track(title)], provider_name: 'memory', status: 'ok' },
+      albums: { items: [], provider_name: 'memory', status: 'ok' },
+    };
+  }
   const radiohead = [{ provider: 'spotify', external_id: 'radiohead', url: 'https://x' }];
   const bjork = [{ provider: 'spotify', external_id: 'bjork', url: 'https://x' }];
   const unknown = [{ provider: 'spotify', external_id: 'unknown', url: 'https://x' }];

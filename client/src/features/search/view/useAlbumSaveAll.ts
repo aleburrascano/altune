@@ -87,21 +87,23 @@ function _isClaimed(claims: ReadonlySet<string>, track: DiscoveryResult): boolea
 function useBatchLock() {
   const [savingAll, setSavingAll] = useState(false);
   const activeRef = useRef(false);
-  const set = (on: boolean): void => {
+  function set(on: boolean): void {
     activeRef.current = on;
     setSavingAll(on);
-  };
+  }
   return { savingAll, activeRef, set };
 }
 
 function useBatchState() {
   const lock = useBatchLock();
   const [claims, setClaims] = useState<ReadonlySet<string>>(NO_CLAIMS);
-  const setBatch = (pending: readonly DiscoveryResult[] | null): void => {
+  function setBatch(pending: readonly DiscoveryResult[] | null): void {
     lock.set(pending !== null);
     setClaims(pending === null ? NO_CLAIMS : _identitiesOf(pending));
-  };
-  const isSavingInBatch = (track: DiscoveryResult): boolean => _isClaimed(claims, track);
+  }
+  function isSavingInBatch(track: DiscoveryResult): boolean {
+    return _isClaimed(claims, track);
+  }
   return { savingAll: lock.savingAll, activeRef: lock.activeRef, isSavingInBatch, setBatch };
 }
 
@@ -128,10 +130,10 @@ function useOwnedIdentities(
 function useOutcomeRecorder(owned: RefObject<ReadonlySet<string>>) {
   const [saved] = useState(() => new Set<string>());
   const [lastBatch, setLastBatch] = useState<LastBatch | null>(null);
-  const record = (outcome: BatchOutcome<DiscoveryResult>): void => {
+  function record(outcome: BatchOutcome<DiscoveryResult>): void {
     _rememberUnowned(saved, outcome.succeeded, owned.current);
     setLastBatch({ saved: outcome.succeeded.length, failed: outcome.failed.length });
-  };
+  }
   return { saved, lastBatch, record, clear: () => setLastBatch(null) };
 }
 
@@ -153,8 +155,9 @@ function _runBatch(
   pending: readonly DiscoveryResult[],
   args: AlbumSaveAllArgs,
 ): Promise<BatchOutcome<DiscoveryResult>> {
-  const saveOne = (track: DiscoveryResult): Promise<unknown> =>
-    args.save.mutateAsync(toSaveInput(enrichAlbumTrack(track, args.album)));
+  function saveOne(track: DiscoveryResult): Promise<unknown> {
+    return args.save.mutateAsync(toSaveInput(enrichAlbumTrack(track, args.album)));
+  }
   const epoch = session.currentSessionEpoch();
   return runBounded(pending, SAVE_ALL_CONCURRENCY, saveOne, () => session.isSameSession(epoch));
 }
@@ -175,11 +178,11 @@ function _startBatch(
 export function useAlbumSaveAll(args: AlbumSaveAllArgs): AlbumSaveAll {
   const session = useSessionLifecycle();
   const state = useSaveAllState(args.candidates);
-  const onSaveAll = (): void => {
+  function onSaveAll(): void {
     if (state.activeRef.current || !args.libraryComplete) return;
     const pending = _notYetSaved(_unownedTracks(args.candidates), state.saved);
     if (pending.length > 0) _startBatch(session, pending, args, state);
-  };
+  }
   return {
     lastBatch: state.lastBatch,
     savingAll: state.savingAll,

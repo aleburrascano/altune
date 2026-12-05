@@ -5,20 +5,28 @@ import {
   failFastOnSettledContentFailure,
 } from '@features/search/core/contentStatus';
 
+const NOT_FOUND = 404;
+const BAD_GATEWAY = 502;
+const SERVICE_UNAVAILABLE = 503;
+const GATEWAY_TIMEOUT = 504;
+const RETRY_LIMIT = 2;
+const FAILURES_PAST_LIMIT = 3;
+const MANY_FAILURES = 99;
+
 describe('isSettledContentFailure', () => {
   it.each<[number, ApiErrorCode]>([
-    [404, 'discovery.content_unserved'],
-    [504, 'discovery.provider_timeout'],
-    [503, 'discovery.provider_rate_limited'],
-    [503, 'discovery.provider_circuit_open'],
-    [502, 'discovery.provider_error'],
+    [NOT_FOUND, 'discovery.content_unserved'],
+    [GATEWAY_TIMEOUT, 'discovery.provider_timeout'],
+    [SERVICE_UNAVAILABLE, 'discovery.provider_rate_limited'],
+    [SERVICE_UNAVAILABLE, 'discovery.provider_circuit_open'],
+    [BAD_GATEWAY, 'discovery.provider_error'],
   ])('is settled for %i %s', (status, code) => {
     expect(contentFailure(true, new ApiError(status, 'x', code), undefined)).toBe('settled');
   });
 
   it.each([
-    ['a 5xx with an unrelated code', new ApiError(503, 'x', 'internal')],
-    ['a 5xx without a code', new ApiError(503, 'x')],
+    ['a 5xx with an unrelated code', new ApiError(SERVICE_UNAVAILABLE, 'x', 'internal')],
+    ['a 5xx without a code', new ApiError(SERVICE_UNAVAILABLE, 'x')],
     ['a network failure', new NetworkError('timeout', 'x')],
     ['a non-error value', 'boom'],
   ])('is not settled for %s', (_label, error) => {
@@ -27,8 +35,8 @@ describe('isSettledContentFailure', () => {
 });
 
 describe('failFastOnSettledContentFailure', () => {
-  const settled = new ApiError(503, 'x', 'discovery.provider_circuit_open');
-  const other = new ApiError(503, 'x', 'internal');
+  const settled = new ApiError(SERVICE_UNAVAILABLE, 'x', 'discovery.provider_circuit_open');
+  const other = new ApiError(SERVICE_UNAVAILABLE, 'x', 'internal');
 
   it('never retries a settled content failure, whatever the fallback', () => {
     expect(failFastOnSettledContentFailure(true)(0, settled)).toBe(false);
@@ -36,20 +44,20 @@ describe('failFastOnSettledContentFailure', () => {
   });
 
   it('defers to a function fallback for other failures', () => {
-    const fallback = jest.fn((count: number) => count < 2);
+    const fallback = jest.fn((count: number) => count < RETRY_LIMIT);
 
     expect(failFastOnSettledContentFailure(fallback)(1, other)).toBe(true);
-    expect(failFastOnSettledContentFailure(fallback)(2, other)).toBe(false);
+    expect(failFastOnSettledContentFailure(fallback)(RETRY_LIMIT, other)).toBe(false);
     expect(fallback).toHaveBeenCalledWith(1, other);
   });
 
   it('reads boolean, number and unset fallbacks the way react-query does', () => {
     expect(failFastOnSettledContentFailure(false)(0, other)).toBe(false);
-    expect(failFastOnSettledContentFailure(true)(99, other)).toBe(true);
+    expect(failFastOnSettledContentFailure(true)(MANY_FAILURES, other)).toBe(true);
     expect(failFastOnSettledContentFailure(1)(0, other)).toBe(true);
     expect(failFastOnSettledContentFailure(1)(1, other)).toBe(false);
-    expect(failFastOnSettledContentFailure(undefined)(2, other)).toBe(true);
-    expect(failFastOnSettledContentFailure(undefined)(3, other)).toBe(false);
+    expect(failFastOnSettledContentFailure(undefined)(RETRY_LIMIT, other)).toBe(true);
+    expect(failFastOnSettledContentFailure(undefined)(FAILURES_PAST_LIMIT, other)).toBe(false);
   });
 });
 
@@ -78,15 +86,18 @@ describe('isContentError', () => {
 
 describe('contentFailure', () => {
   it.each([
-    ['unserved content', new ApiError(404, 'x', 'discovery.content_unserved')],
-    ['a settled provider failure', new ApiError(503, 'x', 'discovery.provider_circuit_open')],
+    ['unserved content', new ApiError(NOT_FOUND, 'x', 'discovery.content_unserved')],
+    [
+      'a settled provider failure',
+      new ApiError(SERVICE_UNAVAILABLE, 'x', 'discovery.provider_circuit_open'),
+    ],
   ])('is settled for %s', (_label, error) => {
     expect(contentFailure(true, error, undefined)).toBe('settled');
   });
 
   it.each([
     ['a dropped connection', new NetworkError('transport', 'x')],
-    ['a 5xx without a discovery code', new ApiError(503, 'x', 'internal')],
+    ['a 5xx without a discovery code', new ApiError(SERVICE_UNAVAILABLE, 'x', 'internal')],
   ])('is transient for %s', (_label, error) => {
     expect(contentFailure(true, error, undefined)).toBe('transient');
   });

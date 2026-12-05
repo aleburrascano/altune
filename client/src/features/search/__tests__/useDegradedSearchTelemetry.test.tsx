@@ -25,7 +25,11 @@ const EVENTS = EVENT_ROUTES;
 
 let queryClient: QueryClient;
 
-function wrapper({ children }: { children: React.ReactNode }) {
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+function wrapper({ children }: WrapperProps) {
   return (
     <TestServices>
       <QueryClientProvider client={queryClient}>

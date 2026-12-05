@@ -17,6 +17,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const EVENTS = EVENT_ROUTES;
 const TWO_EVENTS = 2;
+const HALFWAY_PERCENT = 50;
 
 interface RecordedRequest {
   path: string;
@@ -76,7 +77,7 @@ describe('useImpressionLogger emits a results_shown event once per search', () =
   it('reports an item viewable only once it crosses the halfway visibility threshold', async () => {
     const { result } = renderHook(() => useImpressionLogger(responseFixture()), { wrapper });
 
-    expect(result.current.viewabilityConfig.itemVisiblePercentThreshold).toBe(50);
+    expect(result.current.viewabilityConfig.itemVisiblePercentThreshold).toBe(HALFWAY_PERCENT);
   });
 
   it('records the shown results with the search identity and projected rows', async () => {

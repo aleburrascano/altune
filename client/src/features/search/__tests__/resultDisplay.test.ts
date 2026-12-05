@@ -2,6 +2,11 @@ import { kindLabel, resultKey, resultSecondaryLine } from '@features/search/core
 import { resultFixture } from '@features/search/__tests__/fixtures';
 import type { DiscoveryKind } from '@shared/catalog';
 
+const BANNED_NOUN = /song/i;
+const SECOND_INDEX = 2;
+const THIRD_INDEX = 3;
+const FIFTH_INDEX = 5;
+
 describe('kindLabel renders the user-facing kind label', () => {
   const cases: [DiscoveryKind, string, string][] = [
     ['artist', 'Artist', 'Artists'],
@@ -22,8 +27,8 @@ describe('kindLabel renders the user-facing kind label', () => {
   });
 
   it('never surfaces the banned noun for the track kind', () => {
-    expect(kindLabel('track')).not.toMatch(/song/i);
-    expect(kindLabel('track', { plural: true })).not.toMatch(/song/i);
+    expect(kindLabel('track')).not.toMatch(BANNED_NOUN);
+    expect(kindLabel('track', { plural: true })).not.toMatch(BANNED_NOUN);
   });
 });
 
@@ -34,7 +39,7 @@ describe('resultKey builds a stable key with source-aware fallbacks', () => {
         kind: 'album',
         sources: [{ provider: 'tidal', external_id: 'abc', url: 'u' }],
       }),
-      3,
+      THIRD_INDEX,
     );
 
     expect(key).toBe('album-tidal-abc');
@@ -47,14 +52,17 @@ describe('resultKey builds a stable key with source-aware fallbacks', () => {
         title: 'Karma Police',
         sources: [{ provider: 'spotify', external_id: '', url: 'u' }],
       }),
-      2,
+      SECOND_INDEX,
     );
 
     expect(key).toBe('track-spotify-Karma Police-2');
   });
 
   it('falls back to a placeholder provider and title-index when there is no source', () => {
-    const key = resultKey(resultFixture({ kind: 'artist', title: 'Thom Yorke', sources: [] }), 5);
+    const key = resultKey(
+      resultFixture({ kind: 'artist', title: 'Thom Yorke', sources: [] }),
+      FIFTH_INDEX,
+    );
 
     expect(key).toBe('artist-x-Thom Yorke-5');
   });

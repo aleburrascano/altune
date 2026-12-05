@@ -10,6 +10,7 @@ const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
 const FAVORITES_PATH = '/v1/discovery/favorites';
 const NO_CONTENT_STATUS = 204;
+const URL_ORIGIN_PATTERN = /^[a-z]+:\/\/[^/]+/;
 
 const artist: FavoriteRef = { kind: 'artist', title: 'Artist One', subtitle: 'Artist' };
 const lookAlike: FavoriteRef = { ...artist, kind: 'album' };
@@ -27,7 +28,7 @@ function serveFavoritesOverHttp(): FavoritesPort {
   let stored: Favorite[] = [];
   installFetch((url: string, init?: RequestInit) => {
     const method = String(init?.method ?? 'GET').toUpperCase();
-    const path = String(url).replace(/^[a-z]+:\/\/[^/]+/, '');
+    const path = String(url).replace(URL_ORIGIN_PATTERN, '');
     if (path === FAVORITES_PATH) {
       const body = init?.body === undefined ? undefined : parseJson<FavoriteRef>(String(init.body));
       if (method === 'GET') {
