@@ -1,5 +1,7 @@
 export {
+  OPTIMISTIC_TRACK_ID_PREFIX,
   asFavoriteKey,
+  asOptimisticTrackId,
   asPlaylistId,
   asTrackId,
   asUserId,
@@ -57,7 +59,6 @@ export type {
   UnreleasedTrack,
   UnreleasedVersion,
 } from '@shared/catalog/core/unreleased';
-export { trackIdentityKey } from '@shared/catalog/core/trackIdentity';
 export { featuredArtistsFromExtras, withFeaturing } from '@shared/catalog/core/featuredArtists';
 export { trackToDiscoveryResult } from '@shared/catalog/core/trackToDiscoveryResult';
 export {

@@ -30,6 +30,7 @@ export interface UnreleasedTrack extends UnreleasedPlayable {
   readonly off_streaming: boolean;
   readonly versions: readonly UnreleasedVersion[];
   readonly best_version_title: string | null;
+  readonly identity_key: string;
 }
 
 interface UnreleasedArtist {

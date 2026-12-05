@@ -79,12 +79,22 @@ export function parseDiscoveryResult(
     image_url: nullableString(r.image_url, `${at}.image_url`),
     extras: asRecord(r.extras, `${at}.extras`),
     ...optionalResultSignature(r, at),
+    ...identityKeyField(r, at),
     ...optionalFavoriteKey(r, at),
   };
 }
 
 interface ResultSignatureField {
   result_signature?: string;
+}
+
+interface IdentityKeyField {
+  identity_key?: string;
+}
+
+function identityKeyField(r: Record<string, unknown>, at: string): IdentityKeyField {
+  if (r.identity_key == null && r.kind !== 'track') return {};
+  return { identity_key: asString(r.identity_key, `${at}.identity_key`) };
 }
 
 interface FavoriteKeyField {

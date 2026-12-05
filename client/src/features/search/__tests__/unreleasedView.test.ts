@@ -5,6 +5,7 @@ import { unreleasedView } from '@features/search/core/unreleasedView';
 function track(key: string, over: Partial<UnreleasedTrack> = {}): UnreleasedTrack {
   return {
     key,
+    identity_key: `${key}|artist`,
     versions: [],
     best_version_title: null,
     quality_rank: 0,

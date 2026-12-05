@@ -4,7 +4,12 @@ import { parseJson } from '@testing/typedDoubles';
 import { ApiError } from '@shared/failure';
 import { asTrackId, isFailed, isPending } from '@shared/catalog';
 import type { CreateTrackRequest, TrackResponse, DiscoveryResult } from '@shared/catalog';
-import { discoveryResultFactory, trackResponseFactory } from '@testing/factories';
+import {
+  discoveryResultFactory,
+  fixtureIdentityKey,
+  trackResponseFactory,
+} from '@testing/factories';
+import type { SaveInput } from '@features/search/core/saveTrack';
 import { discoveryKeys, libraryKeys } from '@shared/query';
 import { runSignOutCleanups } from '@testing/testServices';
 import { useSaveTrack, useTrackSave } from '@features/search/view/useSaveTrack';
@@ -21,8 +26,8 @@ beforeEach(() => {
 });
 const mockCreateTrack = jest.fn<Promise<TrackResponse>, [CreateTrackRequest]>();
 
-function saveRequest(overrides: Partial<CreateTrackRequest> = {}): CreateTrackRequest {
-  return {
+function saveRequest(overrides: Partial<CreateTrackRequest> = {}): SaveInput {
+  const body: CreateTrackRequest = {
     title: 'Idioteque',
     artist: 'Radiohead',
     album: null,
@@ -35,6 +40,7 @@ function saveRequest(overrides: Partial<CreateTrackRequest> = {}): CreateTrackRe
     track_number: null,
     ...overrides,
   };
+  return { body, identityKey: fixtureIdentityKey(body.title, body.artist) };
 }
 
 const mockRetryAcquisition = jest.fn<Promise<void>, [unknown]>();
@@ -291,7 +297,7 @@ describe('useSaveTrack', () => {
     });
   });
 
-  describe('two same-title saves on different albums in flight together', () => {
+  describe('two different tracks saving in flight together', () => {
     interface Settle {
       resolve: (track: TrackResponse) => void;
       reject: (error: Error) => void;
@@ -301,27 +307,25 @@ describe('useSaveTrack', () => {
       const settles: Record<string, Settle> = {};
       mockCreateTrack.mockReset();
       mockCreateTrack.mockImplementation((body) => {
-        const album = String(body.album);
         return new Promise<TrackResponse>((resolve, reject) => {
-          settles[album] = { resolve, reject };
+          settles[body.title] = { resolve, reject };
         });
       });
       testAcquisition.trackStatus.getState().reset();
       const queryClient = createTestQueryClient({ mutations: true });
       const { result } = renderHook(() => useSaveTrack(), { wrapper: createWrapper(queryClient) });
       await act(async () => {
-        result.current.mutate(saveRequest({ title: 'Song', artist: 'Artist', album: 'Album' }));
-        result.current.mutate(saveRequest({ title: 'Song', artist: 'Artist', album: 'Hits' }));
+        result.current.mutate(saveRequest({ title: 'Album', artist: 'Artist' }));
+        result.current.mutate(saveRequest({ title: 'Hits', artist: 'Artist' }));
       });
       return settles;
     }
 
-    function savedOn(album: string): TrackResponse {
+    function savedOn(title: string): TrackResponse {
       return trackResponseFactory.build({
-        id: asTrackId(`server-${album}`),
-        title: 'Song',
+        id: asTrackId(`server-${title}`),
+        title,
         artist: 'Artist',
-        album,
         acquisition_status: 'pending',
       });
     }
@@ -401,7 +405,7 @@ describe('useSaveTrack', () => {
       expect(await trackCount(port)).toBe(1);
     });
 
-    it('reuses the idempotency key on a second save of the same result', async () => {
+    it('adds the track once when the same result is saved twice', async () => {
       const port = createMemoryDetailPort();
       const { result } = setup(port);
 

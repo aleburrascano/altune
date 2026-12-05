@@ -7,7 +7,6 @@ import {
   type TrackStatus,
   asTrackId,
   isReady,
-  trackIdentityKey,
   type TrackId,
   toFailed,
   toPending,
@@ -97,7 +96,7 @@ beforeEach(async () => {
 describe('sign-out', () => {
   it("drops the previous account's statuses and identity links", () => {
     patchTrackStatus(asTrackId('t-1'), status({ acquisitionStatus: 'ready' }));
-    linkTrackIdentity(trackIdentityKey('Track Title', 'The Artist'), asTrackId('t-1'));
+    linkTrackIdentity('track title|the artist', asTrackId('t-1'));
 
     runSignOutCleanups();
 
@@ -302,47 +301,6 @@ describe('pruning settled entries', () => {
     expect(useTrackStatusStore.getState().statuses[restored.trackId]).toEqual(
       status({ acquisitionStatus: 'ready' }),
     );
-  });
-});
-
-describe('trackIdentityKey', () => {
-  it.each<[string, string, string]>([
-    ['empty title', '', 'The Artist'],
-    ['empty artist', 'Song Title', ''],
-    ['both empty', '', ''],
-    ['whitespace-only title', '   ', 'The Artist'],
-    ['whitespace-only artist', 'Song Title', '   '],
-  ])('%s returns null', (_label, title, artist) => {
-    expect(trackIdentityKey(title, artist)).toBeNull();
-  });
-
-  it.each<[string, string, string, string]>([
-    ['normal title and artist', 'Song Title', 'The Artist', '10:song title:the artist'],
-    ['leading/trailing whitespace', '  Song Title  ', '  The Artist  ', '10:song title:the artist'],
-    ['differing case', 'SONG TITLE', 'the artist', '10:song title:the artist'],
-  ])('%s normalizes with a length-prefixed key', (_label, title, artist, expected) => {
-    expect(trackIdentityKey(title, artist)).toBe(expected);
-  });
-
-  it('does not collide when distinct (title, artist) pairs share a space-joined string', () => {
-    const a = trackIdentityKey('Encore', 'Jay Z Interlude');
-    const b = trackIdentityKey('Encore Jay Z', 'Interlude');
-
-    expect(a).not.toBeNull();
-    expect(b).not.toBeNull();
-    expect(a).not.toBe(b);
-  });
-
-  it('folds a title carrying İ and I the English way, whatever the device locale is', () => {
-    const title = 'İyi Işık';
-    const artist = 'Sanatçı';
-    const englishTitle = title.toLocaleLowerCase('en-US');
-    const englishArtist = artist.toLocaleLowerCase('en-US');
-
-    expect(trackIdentityKey(title, artist)).toBe(
-      `${englishTitle.length}:${englishTitle}:${englishArtist}`,
-    );
-    expect(englishTitle).not.toBe(title.toLocaleLowerCase('tr-TR'));
   });
 });
 

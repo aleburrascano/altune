@@ -37,6 +37,10 @@ export function unreleasedAsResult(
   track: UnreleasedTrack,
   artist: DiscoveryResult,
 ): DiscoveryResult {
-  const linked = { sources: track.audio_links.map(linkSource), extras: unreleasedExtras(track) };
+  const linked = {
+    identity_key: track.identity_key,
+    sources: track.audio_links.map(linkSource),
+    extras: unreleasedExtras(track),
+  };
   return { ...unreleasedShown(track, artist), ...linked };
 }

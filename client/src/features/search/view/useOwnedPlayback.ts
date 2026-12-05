@@ -15,7 +15,7 @@ import {
   ownedRetryTrackId,
   saveControlInteractive,
   saveControlState,
-  toCreateTrackRequest,
+  toSaveInput,
 } from '@features/search/core/saveTrack';
 import { resolveOwnedTrackAtActionTime } from '@features/search/view/useOwnedTrack';
 import { useRetryTrack } from '@features/search/view/useRetryTrack';
@@ -59,17 +59,18 @@ export function useOwnedPlayback(
 
   const onQuickSave = (track: DiscoveryResult): void => {
     const enriched = context.enrich(track);
-    const resolved = resolveOwnedTrackAtActionTime(acquisition, ownedFor(track), {
-      title: enriched.title,
-      artist: enriched.subtitle,
-    });
+    const resolved = resolveOwnedTrackAtActionTime(
+      acquisition,
+      ownedFor(track),
+      enriched.identity_key,
+    );
     if (!saveControlInteractive(saveControlState(resolved))) return;
     const retryId = ownedRetryTrackId(resolved);
     if (retryId !== null) {
       retry.mutate(retryId);
       return;
     }
-    save.mutate(toCreateTrackRequest(enriched));
+    save.mutate(toSaveInput(enriched));
   };
 
   return {

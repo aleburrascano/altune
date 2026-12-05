@@ -1,7 +1,13 @@
 import { parseTrackResponse, parseTrackResponseLenient } from '@shared/apiClient';
 import { testApis } from '@testing/testApi';
 import { cryptoDouble } from '@testing/fakes/cryptoDouble';
-import { instanceOrFail, parseJson, partialOf, unvalidatedTrackId } from '@testing/typedDoubles';
+import {
+  instanceOrFail,
+  parseJson,
+  partialOf,
+  unvalidatedTrackId,
+  without,
+} from '@testing/typedDoubles';
 import {
   type CreateTrackRequest,
   type FeaturedArtist,
@@ -148,6 +154,22 @@ describe('getTracks', () => {
     const params = new URLSearchParams(__http.last().query);
     expect(params.get('limit')).toBe('0');
     expect(params.get('offset')).toBe('0');
+  });
+
+  it('rejects a track missing its identity_key as a ContractError naming the field', async () => {
+    const keyless = without(trackResponseFactory.build(), 'identity_key');
+    __http.reply('GET /v1/tracks', {
+      status: 200,
+      json: listTracksResponseFactory.build({
+        items: [partialOf<TrackResponse>(keyless)],
+        total: 1,
+      }),
+    });
+
+    await expect(getTracks({ limit: 20, offset: 0 })).rejects.toMatchObject({
+      name: 'ContractError',
+      message: expect.stringContaining('identity_key'),
+    });
   });
 
   it('rejects a response missing its required items array as a ContractError, not a silent partial', async () => {

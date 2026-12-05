@@ -444,6 +444,7 @@ type UnreleasedItemDTO struct {
 	AudioLinks       []AudioLinkDTO         `json:"audio_links"`
 	Extras           ExtrasDTO              `json:"extras"`
 	BestVersionTitle string                 `json:"best_version_title"`
+	IdentityKey      string                 `json:"identity_key"`
 
 	extras domain.Extras
 }

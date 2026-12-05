@@ -1,6 +1,7 @@
-import { trackIdentityKey, asTrackId, asPlaylistId } from '@shared/catalog';
+import { asTrackId, asPlaylistId } from '@shared/catalog';
 import {
   discoveryResultFactory,
+  fixtureIdentityKey,
   playlistResponseFactory,
   trackResponseFactory,
 } from '@testing/factories';
@@ -11,7 +12,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 
-import { optimisticTrackId, toCreateTrackRequest } from '@features/search/core/saveTrack';
+import { optimisticTrackId, toSaveInput } from '@features/search/core/saveTrack';
 import { RelatedTracksSection } from '@features/search/view/RelatedTracksSection';
 import { TrackDetailBody } from '@features/search/view/TrackDetailBody';
 import type { LateralNavHandle } from '@features/search/view/useTrackDetailActions';
@@ -408,11 +409,11 @@ describe('TrackDetailBody pins its router calls', () => {
 
 describe('TrackDetailBody add to playlist during a pending save', () => {
   it('resolves to the server-issued id, never the optimistic placeholder', async () => {
-    const placeholderId = optimisticTrackId(toCreateTrackRequest(trackResult()));
+    const placeholderId = optimisticTrackId(toSaveInput(trackResult()));
     testAcquisition.trackStatus
       .getState()
       .patch(placeholderId, { acquisitionStatus: 'pending', failureMessage: null }, 'optimistic');
-    testAcquisition.trackStatus.getState().link(trackIdentityKey(TITLE, ARTIST), placeholderId);
+    testAcquisition.trackStatus.getState().link(fixtureIdentityKey(TITLE, ARTIST), placeholderId);
     __http.reply('POST /v1/tracks', { status: 201, json: savedTrackResponse('pending') });
     __http.reply('GET /v1/playlists', {
       status: 200,

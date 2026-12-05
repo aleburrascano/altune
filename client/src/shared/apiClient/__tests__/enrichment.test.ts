@@ -484,6 +484,7 @@ describe('content fetch responses are parsed, not cast', () => {
         kind: 'track',
         title: 'Dreams',
         subtitle: 'Fleetwood Mac',
+        identity_key: 'dreams|fleetwood mac',
         image_url: null,
         confidence: 'high',
         sources: [{ provider: 'deezer', external_id: 'd-1', url: 'https://deezer/1' }],
@@ -559,6 +560,7 @@ describe('getUnreleasedTracks', () => {
   const PATH = 'GET /v1/discovery/artists/spotify/art-1/unreleased';
   const row = {
     genius_id: 7,
+    identity_key: 'cancun|juice wrld',
     title: 'Cancun',
     cover_url: 'https://img.example/c.jpg',
     genius_url: 'https://genius.com/cancun',
@@ -873,6 +875,7 @@ describe('searchUnreleasedTracks', () => {
   const artist = { provider: 'spotify', external_id: 'art-1', name: 'Juice WRLD' };
   const hit = {
     genius_id: 7,
+    identity_key: 'cancun|juice wrld',
     title: 'Cancun',
     cover_url: 'https://img.example/c.jpg',
     genius_url: 'https://genius.com/cancun',

@@ -91,7 +91,7 @@ function savingPort(seed: MemoryDetailSeed) {
   const pending: Deferred[] = [];
   const port: DetailPort = {
     ...memory,
-    createTrack: (body, idempotencyKey) => {
+    createTrack: (body) => {
       bodies.push(body);
       active += 1;
       maxConcurrent = Math.max(maxConcurrent, active);
@@ -99,7 +99,7 @@ function savingPort(seed: MemoryDetailSeed) {
         pending.push({
           resolve: () => {
             active -= 1;
-            resolve(memory.createTrack(body, idempotencyKey));
+            resolve(memory.createTrack(body));
           },
           reject: (e) => {
             active -= 1;

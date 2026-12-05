@@ -103,6 +103,7 @@ function buildTrackResponse(
     id: asTrackId(asString(r.id, `${at}.id`)),
     title: asString(r.title, `${at}.title`),
     artist: asString(r.artist, `${at}.artist`),
+    identity_key: asString(r.identity_key, `${at}.identity_key`),
     album: n.nullableString(r.album, `${at}.album`),
     duration_seconds: n.nullableNumber(r.duration_seconds, `${at}.duration_seconds`),
     added_at: asString(r.added_at, `${at}.added_at`),

@@ -37,6 +37,7 @@ function toUnreleasedHit(wire: WireUnreleasedHit): UnreleasedSearchHit {
     quality_rank: wire.quality_rank,
     versions: wire.versions,
     best_version_title: wire.best_version_title,
+    identity_key: wire.identity_key,
     quality: wire.quality,
     audio_links: wire.audio_links,
     open_url: wire.open_url,

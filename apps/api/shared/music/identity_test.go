@@ -2,8 +2,46 @@ package music_test
 
 import (
 	"altune/api/shared/music"
+	"encoding/json"
+	"os"
 	"testing"
 )
+
+type oldClientCase struct {
+	TitleA        string `json:"title_a"`
+	ArtistA       string `json:"artist_a"`
+	TitleB        string `json:"title_b"`
+	ArtistB       string `json:"artist_b"`
+	OldClientSame bool   `json:"old_client_same"`
+	Intent        string `json:"intent"`
+}
+
+func TestTrackIdentityKey_AgreesWithTheOldClientRuleExceptWhereItIsMeantToJoinMore(t *testing.T) {
+	raw, err := os.ReadFile("testdata/identity_old_client_golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden struct {
+		Cases []oldClientCase `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	if len(golden.Cases) == 0 {
+		t.Fatal("golden file holds no cases")
+	}
+	for _, c := range golden.Cases {
+		serverSame := music.TrackIdentityKey(c.TitleA, c.ArtistA) == music.TrackIdentityKey(c.TitleB, c.ArtistB)
+		wantSame := c.OldClientSame || c.Intent == "joins"
+		if serverSame != wantSame {
+			t.Errorf("(%q, %q) vs (%q, %q): server joins = %v, want %v (old client joined = %v, intent %s)",
+				c.TitleA, c.ArtistA, c.TitleB, c.ArtistB, serverSame, wantSame, c.OldClientSame, c.Intent)
+		}
+		if c.OldClientSame && !serverSame {
+			t.Errorf("(%q, %q) vs (%q, %q): the old client joined them and the server splits them", c.TitleA, c.ArtistA, c.TitleB, c.ArtistB)
+		}
+	}
+}
 
 func TestTrackIdentityKey_FoldsTitleAndArtistSpellings(t *testing.T) {
 	if music.TrackIdentityKey("Alive", "Pearl Jam") != music.TrackIdentityKey("alive", "PEARL JAM") {

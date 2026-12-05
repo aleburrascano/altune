@@ -1,5 +1,5 @@
-import { trackIdentityKey, asTrackId, type DiscoveryResult } from '@shared/catalog';
-import { discoveryResultFactory } from '@testing/factories';
+import { asTrackId, type DiscoveryResult } from '@shared/catalog';
+import { discoveryResultFactory, fixtureIdentityKey } from '@testing/factories';
 import { testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
@@ -95,8 +95,9 @@ describe('useOwnedPlayback — onQuickSave', () => {
     const { result } = renderHook(() => useOwnedPlayback([], context, save), { wrapper });
 
     act(() => {
-      const identity = trackIdentityKey(track.title, track.subtitle ?? '')!;
-      testAcquisition.trackStatus.getState().link(identity, asTrackId('optimistic-abc'));
+      testAcquisition.trackStatus
+        .getState()
+        .link(fixtureIdentityKey(track.title, track.subtitle ?? ''), asTrackId('optimistic-abc'));
       testAcquisition.trackStatus.getState().patch(asTrackId('optimistic-abc'), {
         acquisitionStatus: 'failed',
         failureMessage: 'boom',

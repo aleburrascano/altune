@@ -1,5 +1,4 @@
 import { TestDetailProvider } from '@testing/fakes/search/TestDetailProvider';
-import { trackIdentityKey } from '@shared/catalog';
 import { testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { stateOf, styleOf } from '@testing/nodeProps';
 import React from 'react';
@@ -7,7 +6,11 @@ import { Text } from 'react-native';
 
 import { fireEvent, render, screen, waitFor, act, within } from '@testing-library/react-native';
 import { asTrackId, type CreateTrackRequest, type DiscoveryResult } from '@shared/catalog';
-import { discoveryResultFactory, trackResponseFactory } from '@testing/factories';
+import {
+  discoveryResultFactory,
+  fixtureIdentityKey,
+  trackResponseFactory,
+} from '@testing/factories';
 import type { OwnedTrack } from '@features/search/core/ownedTrack';
 import { SaveAllPill, TrackSaveControl, TrackSavePill } from '@features/search/view/SaveControls';
 import { createAppTelemetry } from '@shared/telemetry';
@@ -26,10 +29,11 @@ import {
   type OwnedPlaybackContext,
 } from '@features/search/view/useOwnedPlayback';
 import { useSaveTrack } from '@features/search/view/useSaveTrack';
-import { useResolvedOwnedTrack, type TrackIdentity } from '@features/search/view/useOwnedTrack';
+import { useResolvedOwnedTrack } from '@features/search/view/useOwnedTrack';
 import {
   saveControlLabel,
   saveControlState,
+  type SaveInput,
   type SaveState,
 } from '@features/search/core/saveTrack';
 import {
@@ -155,6 +159,10 @@ describe('TrackSaveControl', () => {
     retryEntryPoint: 'album_row',
   };
 
+  function saveInput(): SaveInput {
+    return { body: request(), identityKey: fixtureIdentityKey(TITLE, ARTIST) };
+  }
+
   function quickSaveTrack(): DiscoveryResult {
     return discoveryResultFactory.build({
       kind: 'track',
@@ -175,7 +183,7 @@ describe('TrackSaveControl', () => {
         testID="quick-save"
         owned={null}
         title={TITLE}
-        artist={ARTIST}
+        identityKey={fixtureIdentityKey(TITLE, ARTIST)}
         onPress={() => onQuickSave(quickSaveTrack())}
       />
     );
@@ -192,8 +200,13 @@ describe('TrackSaveControl', () => {
         testID="quick-save"
         owned={null}
         title={title}
-        artist={artist}
-        onPress={() => save.mutate(requestFor(title, artist))}
+        identityKey={fixtureIdentityKey(title, artist)}
+        onPress={() =>
+          save.mutate({
+            body: requestFor(title, artist),
+            identityKey: fixtureIdentityKey(title, artist),
+          })
+        }
       />
     );
   }
@@ -217,7 +230,7 @@ describe('TrackSaveControl', () => {
           testID="quick-save"
           owned={null}
           title={TITLE}
-          artist={ARTIST}
+          identityKey={fixtureIdentityKey(TITLE, ARTIST)}
           onPress={onPress}
         />,
         { wrapper: createPlaybackWrapper(createTestQueryClient()) },
@@ -302,9 +315,9 @@ describe('TrackSaveControl', () => {
           testID="quick-save"
           owned={null}
           title={TITLE}
-          artist={ARTIST}
+          identityKey={fixtureIdentityKey(TITLE, ARTIST)}
           savingInBatch
-          onPress={() => save.mutate(request())}
+          onPress={() => save.mutate(saveInput())}
         />
       );
     }
@@ -354,17 +367,15 @@ describe('TrackSaveControl', () => {
     const FOREIGN_ID = asTrackId('foreign-ivy');
 
     const stamped: OwnedTrack = { trackId: STAMPED_ID, acquisitionStatus: 'ready' };
-    const identity: TrackIdentity = { title: OWNED_TITLE, artist: OWNED_ARTIST };
+    const identityKey = fixtureIdentityKey(OWNED_TITLE, OWNED_ARTIST);
 
     function DetailRowProbe(): React.ReactElement {
-      const owned = useResolvedOwnedTrack(stamped, identity);
+      const owned = useResolvedOwnedTrack(stamped, identityKey);
       return <Text>{saveControlState(owned)}</Text>;
     }
 
     it("shows the row's own stamped status, not a foreign identity link, and matches the detail-row rule", () => {
-      testAcquisition.trackStatus
-        .getState()
-        .link(trackIdentityKey(OWNED_TITLE, OWNED_ARTIST), FOREIGN_ID);
+      testAcquisition.trackStatus.getState().link(identityKey, FOREIGN_ID);
       testAcquisition.trackStatus
         .getState()
         .patch(FOREIGN_ID, { acquisitionStatus: 'pending', failureMessage: null });
@@ -375,7 +386,7 @@ describe('TrackSaveControl', () => {
             testID="owned-save"
             owned={stamped}
             title={OWNED_TITLE}
-            artist={OWNED_ARTIST}
+            identityKey={identityKey}
             onPress={() => {}}
           />
           <DetailRowProbe />
@@ -425,7 +436,7 @@ describe('TrackSaveControl', () => {
           testID="dim-probe"
           owned={null}
           title={DIM_TITLE}
-          artist={DIM_ARTIST}
+          identityKey={fixtureIdentityKey(DIM_TITLE, DIM_ARTIST)}
           onPress={() => {}}
         />,
         { wrapper: TestDetailProvider },
@@ -440,7 +451,7 @@ describe('TrackSaveControl', () => {
           testID="dim-probe"
           owned={{ trackId: asTrackId('owned-nightcall'), acquisitionStatus: 'ready' }}
           title={DIM_TITLE}
-          artist={DIM_ARTIST}
+          identityKey={fixtureIdentityKey(DIM_TITLE, DIM_ARTIST)}
           onPress={() => {}}
         />,
         { wrapper: TestDetailProvider },
@@ -461,7 +472,7 @@ describe('TrackSaveControl', () => {
           testID="guard-row"
           owned={owned}
           title={ROW_TITLE}
-          artist={ROW_ARTIST}
+          identityKey={fixtureIdentityKey(ROW_TITLE, ROW_ARTIST)}
           onPress={onPress}
         />,
         { wrapper: TestDetailProvider },
@@ -523,7 +534,7 @@ describe('TrackSaveControl', () => {
           testID="retry-row"
           owned={{ trackId, ...failed }}
           title={TITLE}
-          artist={ARTIST}
+          identityKey={fixtureIdentityKey(TITLE, ARTIST)}
           onPress={onPress}
         />,
         { wrapper: TestDetailProvider },
@@ -666,14 +677,14 @@ describe('cross-account acquisition-status leak on a shared device', () => {
       .patch(savedId, { acquisitionStatus: 'ready', failureMessage: null });
     testAcquisition.trackStatus
       .getState()
-      .link(trackIdentityKey('Song Title', 'The Artist'), savedId);
+      .link(fixtureIdentityKey('Song Title', 'The Artist'), savedId);
 
     render(
       <TrackSaveControl
         owned={null}
         onPress={() => undefined}
         title="Song Title"
-        artist="The Artist"
+        identityKey={fixtureIdentityKey('Song Title', 'The Artist')}
       />,
       { wrapper: TestDetailProvider },
     );

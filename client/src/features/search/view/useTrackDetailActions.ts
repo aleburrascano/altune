@@ -10,7 +10,7 @@ import { useReportWrongAlbum } from '@features/search/view/useReportWrongAlbum';
 import { useSaveTrack, useTrackSave, type TrackSave } from '@features/search/view/useSaveTrack';
 import { type DetailRoute } from '@features/search/core/detailNavigation';
 import { isResultPlaying, resolvePlaySource } from '@features/search/core/playSource';
-import { isOptimisticTrackId, toCreateTrackRequest } from '@features/search/core/saveTrack';
+import { isOptimisticTrackId, toSaveInput } from '@features/search/core/saveTrack';
 
 export type { LateralNavHandle };
 
@@ -82,7 +82,7 @@ export function useTrackDetailActions({
   const wrongAlbum = useReportWrongAlbum(track);
   const playback = useDetailPlayback();
   const te = trackExtras(track.extras);
-  const owned = useOwnedTrack(te, { title: track.title, artist: track.subtitle });
+  const owned = useOwnedTrack(te, track.identity_key);
   const trackSave = useTrackSave(track, owned);
 
   const albumName = te.album;
@@ -110,7 +110,7 @@ export function useTrackDetailActions({
     if (owned !== null && !isOptimisticTrackId(owned.trackId)) {
       return [owned.trackId];
     }
-    const saved = await save.mutateAsync(toCreateTrackRequest(track));
+    const saved = await save.mutateAsync(toSaveInput(track));
     return [saved.id];
   }
 

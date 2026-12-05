@@ -15014,7 +15014,8 @@
           "off_streaming",
           "audio_links",
           "extras",
-          "best_version_title"
+          "best_version_title",
+          "identity_key"
         ],
         "properties": {
           "audio_links": {
@@ -15052,6 +15053,9 @@
               "null",
               "boolean"
             ]
+          },
+          "identity_key": {
+            "type": "string"
           },
           "off_streaming": {
             "type": "boolean"
@@ -15134,6 +15138,7 @@
           "audio_links",
           "extras",
           "best_version_title",
+          "identity_key",
           "artist"
         ],
         "properties": {
@@ -15175,6 +15180,9 @@
               "null",
               "boolean"
             ]
+          },
+          "identity_key": {
+            "type": "string"
           },
           "off_streaming": {
             "type": "boolean"

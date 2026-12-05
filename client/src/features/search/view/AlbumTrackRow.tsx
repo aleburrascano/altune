@@ -92,7 +92,7 @@ export function AlbumTrackRow({
         testID={`detail-track-save-${index}`}
         owned={owned}
         title={track.title}
-        artist={track.subtitle}
+        identityKey={track.identity_key}
         savingInBatch={savingInBatch}
         onPress={onQuickSave}
       />

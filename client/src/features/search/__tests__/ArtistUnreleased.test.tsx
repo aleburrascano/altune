@@ -49,6 +49,7 @@ const ARTIST: DiscoveryResult = discoveryResultFactory.build({
 
 const CANCUN = {
   genius_id: 123,
+  identity_key: 'cancun|juice wrld',
   title: 'Cancun',
   cover_url: null,
   genius_url: 'https://genius.com/Juice-wrld-cancun-lyrics',
@@ -445,6 +446,7 @@ describe('ArtistUnreleased', () => {
   it('renders a tracker-only song with its quality and saves it pinned to the pixeldrain file', async () => {
     const trackerOnly = {
       genius_id: null,
+      identity_key: 'dream|juice wrld',
       tracker_key: 'ken-carson:dream-v2',
       title: 'Dream [V2]',
       quality: 'High Quality',
@@ -522,6 +524,7 @@ describe('ArtistUnreleased', () => {
     const grouped = {
       ...DREAM,
       genius_id: 801,
+      identity_key: 'sports car|juice wrld',
       title: 'Sports Car',
       best_version_title: 'Sports Car [V10]',
       versions: [

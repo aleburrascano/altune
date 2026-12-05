@@ -16,7 +16,6 @@ import {
   toFailed,
   toReady,
   toTrackStatus,
-  trackIdentityKey,
 } from '@shared/catalog';
 import { useTrackCache, type TrackCache } from '@shared/events';
 import { useAppMutation } from '@shared/query';
@@ -26,12 +25,12 @@ import {
   type SaveFailure,
   optimisticTrack,
   optimisticTrackId,
-  saveIdempotencyKey,
   ownedRetryTrackId,
   saveControlInteractive,
   saveControlState,
+  type SaveInput,
   type SaveState,
-  toCreateTrackRequest,
+  toSaveInput,
 } from '@features/search/core/saveTrack';
 import { useDetailHandoff } from '@features/search/view/useDetailHandoff';
 import type { DetailPort } from '@features/search/ports/detailPorts';
@@ -43,10 +42,10 @@ import { useRetryTrack, type RetryTrack } from '@features/search/view/useRetryTr
 
 interface SaveContext {
   optimisticId: TrackId;
-  identity: string | null;
+  identity: string;
 }
 
-type SaveMutation = UseMutationResult<TrackResponse, Error, CreateTrackRequest, SaveContext>;
+type SaveMutation = UseMutationResult<TrackResponse, Error, SaveInput, SaveContext>;
 
 export interface SaveTrack {
   mutate: SaveMutation['mutate'];
@@ -58,14 +57,12 @@ export interface SaveTrack {
 const SAVE_ACTION = 'save this track';
 const REMEMBERED_FAILURE_TITLE = "Couldn't save this track";
 
-type SaveBody = CreateTrackRequest | undefined;
-
-function saveFailure(error: Error | null, body: SaveBody): SaveFailure | null {
+function saveFailure(error: Error | null, input: SaveInput | undefined): SaveFailure | null {
   if (error === null) return null;
   return {
     copy: describeError(error, SAVE_ACTION),
     isRetryable: isRetryable(error),
-    ...(body === undefined ? {} : { trackId: optimisticTrackId(body) }),
+    ...(input === undefined ? {} : { trackId: optimisticTrackId(input) }),
   };
 }
 
@@ -74,9 +71,9 @@ type Handoff = ReturnType<typeof useDetailHandoff>;
 function sendSave(
   port: DetailPort,
   acquisition: DetailAcquisition,
-  body: CreateTrackRequest,
+  input: SaveInput,
 ): Promise<TrackResponse> {
-  return port.createTrack(body, saveIdempotencyKey(body)).then((saved) => {
+  return port.createTrack(input.body).then((saved) => {
     acquisition.rememberDownloadMeta(saved.id, {
       title: saved.title,
       artist: saved.artist,
@@ -89,7 +86,7 @@ function sendSave(
 function markOptimistic(
   acquisition: DetailAcquisition,
   placeholder: TrackResponse,
-  identity: string | null,
+  identity: string,
 ): void {
   acquisition.patchStatus(
     placeholder.id,
@@ -103,13 +100,12 @@ function placeOptimistic(
   queryClient: QueryClient,
   trackCache: TrackCache,
   acquisition: DetailAcquisition,
-  body: CreateTrackRequest,
+  input: SaveInput,
 ): SaveContext {
-  const placeholder = optimisticTrack(body, nowIso());
+  const placeholder = optimisticTrack(input, nowIso());
   trackCache.upsertTrackInCaches(queryClient, placeholder);
-  const identity = trackIdentityKey(body.title, body.artist);
-  markOptimistic(acquisition, placeholder, identity);
-  return { optimisticId: placeholder.id, identity };
+  markOptimistic(acquisition, placeholder, input.identityKey);
+  return { optimisticId: placeholder.id, identity: input.identityKey };
 }
 
 function libraryAddPayload(body: CreateTrackRequest, handoff: Handoff) {
@@ -196,15 +192,15 @@ export function useSaveTrack(): SaveTrack {
   const telemetry = useTelemetry();
 
   const mutation = useAppMutation({
-    ...guardedMutationOptions<TrackResponse, CreateTrackRequest, SaveContext>(session, {
-      mutationFn: (body) => sendSave(port, acquisition, body),
-      onMutate: (body) => placeOptimistic(queryClient, trackCache, acquisition, body),
-      onSuccess: (saved, body, context) => {
+    ...guardedMutationOptions<TrackResponse, SaveInput, SaveContext>(session, {
+      mutationFn: (input) => sendSave(port, acquisition, input),
+      onMutate: (input) => placeOptimistic(queryClient, trackCache, acquisition, input),
+      onSuccess: (saved, input, context) => {
         adoptSaved(queryClient, trackCache, acquisition, saved, context);
-        recordLibraryAdd(telemetry, body, handoff);
+        recordLibraryAdd(telemetry, input.body, handoff);
       },
-      onError: (error, body, context) =>
-        settleFailed(port, acquisition, { queryClient, trackCache }, error, body, context),
+      onError: (error, input, context) =>
+        settleFailed(port, acquisition, { queryClient, trackCache }, error, input.body, context),
     }),
     action: 'detail.save_track',
     trackIdOf: optimisticTrackId,
@@ -278,7 +274,7 @@ function useLatch(): Guarded {
 function dispatchSave(deps: SaveDeps, release: Release): void {
   const retryId = ownedRetryTrackId(deps.owned);
   if (retryId !== null) deps.retry.mutate(retryId, release);
-  else deps.save.mutate(toCreateTrackRequest(deps.track), release);
+  else deps.save.mutate(toSaveInput(deps.track), release);
 }
 
 function buildOnSave(state: SaveState, deps: SaveDeps, guarded: Guarded): () => void {

@@ -1943,6 +1943,7 @@ export interface components {
       readonly confidence: string;
       readonly extras: components['schemas']['ExtrasDTO'];
       readonly favorite_key: string;
+      readonly identity_key?: string;
       readonly image_url?: string;
       readonly kind: string;
       readonly result_signature: string;
@@ -2058,6 +2059,7 @@ export interface components {
       readonly featured_artists?: readonly components['schemas']['FeaturedArtistDTO'][];
       readonly genre?: null | string;
       readonly id: components['schemas']['UUID'];
+      readonly identity_key: string;
       readonly isrc?: null | string;
       readonly title: string;
       readonly track_number?: null | number;
@@ -2112,6 +2114,7 @@ export interface components {
       readonly genius_id: null | number;
       readonly genius_url: null | string;
       readonly has_media: null | boolean;
+      readonly identity_key: string;
       readonly off_streaming: boolean;
       readonly open_host?: null | string;
       readonly open_url?: null | string;

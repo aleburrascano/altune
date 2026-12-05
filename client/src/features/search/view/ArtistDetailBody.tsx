@@ -126,7 +126,7 @@ function IncompleteLibraryNotice({ artist }: { artist: ArtistDetailState }): Rea
 function ArtistDetailContentBody(props: ArtistDetailBodyProps & { artist: ArtistDetailState }) {
   return (
     <>
-      <ArtistTopTracks artist={props.artist} artistResult={props.result} />
+      <ArtistTopTracks artist={props.artist} />
       <IncompleteLibraryNotice artist={props.artist} />
       <LibraryAlbums artist={props.artist} />
       <ArtistDiscography artist={props.artist} />

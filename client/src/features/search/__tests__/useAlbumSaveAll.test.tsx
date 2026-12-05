@@ -146,8 +146,8 @@ describe('useAlbumSaveAll', () => {
 describe('useAlbumSaveAll batch outcome', () => {
   it('reports saved and failed counts, and a retry sends only the failed tracks', async () => {
     const failing = new Set(['Track 1', 'Track 2']);
-    const mutateAsync = jest.fn((req: { title: string }) =>
-      failing.has(req.title) ? Promise.reject(new Error('boom')) : Promise.resolve(),
+    const mutateAsync = jest.fn((req: { body: { title: string } }) =>
+      failing.has(req.body.title) ? Promise.reject(new Error('boom')) : Promise.resolve(),
     );
     const save = fakeSave(mutateAsync);
     const candidates = [track(0), track(1), track(2)];
@@ -170,7 +170,7 @@ describe('useAlbumSaveAll batch outcome', () => {
       await flush();
     });
 
-    expect(mutateAsync.mock.calls.map(([req]) => req.title)).toEqual(['Track 1', 'Track 2']);
+    expect(mutateAsync.mock.calls.map(([req]) => req.body.title)).toEqual(['Track 1', 'Track 2']);
     expect(result.current.lastBatch).toEqual({ saved: 2, failed: 0 });
   });
 });
@@ -208,7 +208,7 @@ interface SaveAllProps {
   candidates: readonly DiscoveryResult[];
 }
 interface SaveRequest {
-  title: string;
+  body: { title: string };
 }
 interface SaveAllHandle {
   current: { onSaveAll: () => void };
@@ -217,7 +217,7 @@ interface SaveAllHandle {
 function recordingSave() {
   const titles: string[] = [];
   async function mutateAsync(request: SaveRequest): Promise<void> {
-    titles.push(request.title);
+    titles.push(request.body.title);
   }
   return { save: fakeSave(mutateAsync), titles };
 }

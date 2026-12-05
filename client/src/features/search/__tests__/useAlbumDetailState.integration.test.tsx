@@ -73,22 +73,22 @@ async function renderAlbum(tracks: readonly DiscoveryResult[]) {
 
 interface SaveWrite {
   title: string;
-  key: string;
+  body: string;
 }
 
 function saveWrites(): SaveWrite[] {
   return __http.requests
     .filter((r: { method: string; path: string }) => r.method === 'POST' && r.path === '/v1/tracks')
-    .map((r: { body: string; headers: Record<string, string> }) => ({
+    .map((r: { body: string }) => ({
       title: String(parseJson<{ title: unknown }>(r.body).title),
-      key: String(r.headers['Idempotency-Key']),
+      body: r.body,
     }));
 }
 
-function keysFor(title: string): string[] {
+function bodiesFor(title: string): string[] {
   return saveWrites()
     .filter((write) => write.title === title)
-    .map((write) => write.key);
+    .map((write) => write.body);
 }
 
 beforeEach(async () => {
@@ -107,7 +107,7 @@ afterEach(() => {
 });
 
 describe('a track written by its own row and by "Save all" at once', () => {
-  it('presents one idempotency key for both writes, so the server can collapse them', async () => {
+  it('sends the same body for both writes, so the server dedup collapses them', async () => {
     const tracks = [albumTrack('Nude'), albumTrack('Reckoner')];
     const { result } = await renderAlbum(tracks);
 
@@ -116,12 +116,12 @@ describe('a track written by its own row and by "Save all" at once', () => {
       result.current.onSaveAll();
     });
 
-    await waitFor(() => expect(keysFor('Nude')).toHaveLength(ALBUM_TRACK_COUNT));
-    const nudeKeys = keysFor('Nude');
-    expect(nudeKeys[1]).toBe(nudeKeys[0]);
+    await waitFor(() => expect(bodiesFor('Nude')).toHaveLength(ALBUM_TRACK_COUNT));
+    const nudeBodies = bodiesFor('Nude');
+    expect(nudeBodies[1]).toBe(nudeBodies[0]);
   });
 
-  it('leaves another track on its own key, so one save cannot swallow a different track', async () => {
+  it('saves another track as its own write, so one save cannot swallow a different track', async () => {
     const tracks = [albumTrack('Nude'), albumTrack('Reckoner')];
     const { result } = await renderAlbum(tracks);
 
@@ -130,6 +130,6 @@ describe('a track written by its own row and by "Save all" at once', () => {
     });
 
     await waitFor(() => expect(saveWrites()).toHaveLength(ALBUM_TRACK_COUNT));
-    expect(keysFor('Reckoner')[0]).not.toBe(keysFor('Nude')[0]);
+    expect(bodiesFor('Reckoner')[0]).not.toBe(bodiesFor('Nude')[0]);
   });
 });
