@@ -10,13 +10,13 @@ flowchart TD
     pr --> precheck["precheck.yml · pr-shape job"]
 
     subgraph gate [PR gate · precheck.yml]
-        shape["scripts/ci/pr-shape.sh"]
-        reviewed["scripts/ci/pr-reviewed-head.sh · the ## Review covers the head"]
+        shape["scripts/check/pr-shape.sh"]
+        reviewed["scripts/check/pr-reviewed-head.sh · the ## Review covers the head"]
     end
 
     subgraph ghgate [PR gate · GitHub pr-checks]
         ghtests["pr-checks · backend-tests<br/>migrations · INTEGRATION=1 go test -race · mutation on changed lines"]
-        ghprecheck["pr-checks · precheck<br/>scripts/ci/ci-precheck.sh · what push runs, plus the whole module linted on main"]
+        ghprecheck["pr-checks · precheck<br/>scripts/check/ci-precheck.sh · what push runs, plus the whole module linted on main"]
     end
 
     precheck --> shape

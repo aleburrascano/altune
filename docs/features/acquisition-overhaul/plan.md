@@ -11,7 +11,7 @@ Right now, a well-known song can fail to acquire. *Drinking in L.A.* failed beca
 - **(8) A real eval, built first so every later change is measured.**
   - The harness runs the real `resolveIdentity` against a fake recording resolver and ISRC authority, instead of injecting identity at `service/eval/harness.go:80-87`.
   - It runs several named sources in registry order, runs query variants against each source, and keeps a simulated clock so time-to-acquire and attempts are scored.
-  - A capture command, `acquisitioneval capture <track-id>`, plus `scripts/acq-debug.sh capture`, turns a real acquisition (DB row plus `candidate_evaluated` and rejection log lines) into a golden JSON that the operator reviews and commits.
+  - A capture command, `acquisitioneval capture <track-id>`, plus `scripts/ops/acq-debug.sh capture`, turns a real acquisition (DB row plus `candidate_evaluated` and rejection log lines) into a golden JSON that the operator reviews and commits.
   - New `goldens/realworld.json`, seeded with *Drinking in L.A.* (the remix-MBID case) and other captured failures.
   - `baselines.json` gains time and attempt metrics.
 - **(1) Identify, then compare (approach C), and doubt the reference (approach D).** This replaces the single-MBID fingerprint check.

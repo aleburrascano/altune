@@ -5,12 +5,12 @@ description: Debug audio acquisition (a track that won't download, stays pending
 
 # Acquisition debug
 
-Evidence first, code second. An acquisition complaint is almost always one of three things: a **source stopped working** from the prod IP (stale YouTube cookies, a yt-dlp that YouTube outgrew, SoundCloud handing back 30s previews), the **matcher rejected** every candidate, or the **job never settled**. The live data tells you which one in a minute, and reading the pipeline first skips that step. `scripts/acq-debug.sh` runs everything over SSH on the OCI VM named by `ALTUNE_HOST` (user@host or an ssh config alias). It is read-only: the DB session is forced read-only, and yt-dlp runs `--simulate` on a scratch copy of the cookie jar.
+Evidence first, code second. An acquisition complaint is almost always one of three things: a **source stopped working** from the prod IP (stale YouTube cookies, a yt-dlp that YouTube outgrew, SoundCloud handing back 30s previews), the **matcher rejected** every candidate, or the **job never settled**. The live data tells you which one in a minute, and reading the pipeline first skips that step. `scripts/ops/acq-debug.sh` runs everything over SSH on the OCI VM named by `ALTUNE_HOST` (user@host or an ssh config alias). It is read-only: the DB session is forced read-only, and yt-dlp runs `--simulate` on a scratch copy of the cookie jar.
 
 ## 1. Is every source alive right now?
 
 ```bash
-bash scripts/acq-debug.sh tools
+bash scripts/ops/acq-debug.sh tools
 ```
 
 Each canary shows `OK`, `PREVIEW ONLY` or `FAIL <yt-dlp error>`. A YouTube `FAIL` saying "Sign in to confirm you're not a bot" or "The page needs to be reloaded" means the cookie jar (`~/altune/cookies/cookies.txt` on the VM, which go-api renews after each successful yt-dlp run) has gone stale, or the pinned yt-dlp (`services/go-api/deploy/Dockerfile`) is too old. Both need the user: cookies come from their browser, and a bump ships through the deploy pipeline.
@@ -26,8 +26,8 @@ Done when: you know which sources can deliver today.
 ## 2. What actually happened?
 
 ```bash
-bash scripts/acq-debug.sh summary [days]      # status mix, failure codes, which source delivered, stuck pending
-bash scripts/acq-debug.sh track "<title|uuid>" # the row + that track's log lines
+bash scripts/ops/acq-debug.sh summary [days]      # status mix, failure codes, which source delivered, stuck pending
+bash scripts/ops/acq-debug.sh track "<title|uuid>" # the row + that track's log lines
 ```
 
 Read `failure_reason` literally. `all N candidates rejected (7 download, 3 identity, …)` counts each judged candidate once (by source key, across both tiers) and why it died: `download` points to the source (step 1), `identity`/`duration` point to the matcher (`internal/download/internal/service/title_match.go`), and a trailing `, M not tried` counts candidates never judged (attempt budget ran out or the source was dead), which are not rejections. The per-day "which source delivered" table shows when a source went dark: a source that vanishes from it is the outage start date.
@@ -37,7 +37,7 @@ Done when: you can name the failing stage for the user's track.
 ## 3. Reproduce the search from prod
 
 ```bash
-bash scripts/acq-debug.sh probe "<artist> <title>"
+bash scripts/ops/acq-debug.sh probe "<artist> <title>"
 ```
 
 This runs the app's own searches (`ytsearch5`, `scsearch5`) and then tries extracting each candidate the way the download step would, printing duration and uploader or the exact error. 30.0s from SoundCloud is a Go+ preview. If extraction works here but the track failed, the problem is in the matcher, not the source.
@@ -51,7 +51,7 @@ Done when: you have seen the candidate list the pipeline saw.
 A real failure worth keeping becomes a permanent eval case with:
 
 ```bash
-bash scripts/acq-debug.sh [--staging] capture "<title|uuid>"
+bash scripts/ops/acq-debug.sh [--staging] capture "<title|uuid>"
 ```
 
 It pulls the track row plus its `candidate_evaluated` and `acquisition.rejection_summary` log lines and turns them into one `eval.Case` JSON object (`class: "RW"`), printed to stdout. It never commits or edits goldens: review the output, then add it under `services/go-api/internal/download/internal/adapters/qualitycheck/` as a `golden_<suite>.json` file yourself.
@@ -59,7 +59,7 @@ It pulls the track row plus its `candidate_evaluated` and `acquisition.rejection
 To find tracks that were stored with an unrequested version (Instrumental, reaction, and other veto qualifiers):
 
 ```bash
-bash scripts/acq-debug.sh [--staging] audit-qualifiers [limit]
+bash scripts/ops/acq-debug.sh [--staging] audit-qualifiers [limit]
 ```
 
 It lists ready tracks, fetches each stored source's title from the public oEmbed endpoints (about 2 requests per second, default limit 500), and prints `track_id`, `title`, `artist`, `source_title`, `veto_words` for each flagged track, then `flagged N of M`. It only reads; re-acquiring what it finds is the operator's call, batch by batch.
@@ -67,7 +67,7 @@ It lists ready tracks, fetches each stored source's title from the public oEmbed
 To score whether each stored YouTube track's audio came from the right upload (music video, user upload, fan channel, clean edit, video or edit qualifiers, duration drift):
 
 ```bash
-bash scripts/acq-debug.sh [--staging] export-tracks [days] > tracks.jsonl
+bash scripts/ops/acq-debug.sh [--staging] export-tracks [days] > tracks.jsonl
 cd services/go-api && go run ./cmd/acquisitioneval live -tracks ../../tracks.jsonl -out judged.jsonl
 ```
 

@@ -26,10 +26,10 @@ jobs:
       - name: checkout
         run: |
           git -C "$REPO" fetch -q gitea main || { sleep 5; git -C "$REPO" fetch -q gitea main; } || { sleep 5; git -C "$REPO" fetch -q gitea main; }
-          git -C "$REPO" show "${{ github.sha }}:scripts/ci/checkout.sh" | bash -s "${{ github.sha }}"
+          git -C "$REPO" show "${{ github.sha }}:scripts/runner/checkout.sh" | bash -s "${{ github.sha }}"
 
       - name: install dependencies
-        run: bash "$WT/scripts/ci/node-deps.sh" client
+        run: bash "$WT/scripts/runner/node-deps.sh" client
 
       - name: build staging
         id: staging_build
@@ -37,17 +37,17 @@ jobs:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
           EXPO_PUBLIC_SUPABASE_URL: https://staging.altune.app
           EXPO_PUBLIC_SUPABASE_ANON_KEY: gotrue-ignores-the-apikey
-        run: bash "$WT/scripts/ci/web-build.sh"
+        run: bash "$WT/scripts/release/web/web-build.sh"
 
       - name: release staging
-        run: bash "$WT/scripts/ci/web-ship.sh" staging ${{ github.sha }}
+        run: bash "$WT/scripts/release/web/web-ship.sh" staging ${{ github.sha }}
 
       - name: smoke staging
         env:
           HOSTS: ${{ env.STAGING_HOSTS }}
           ENTRY: ${{ steps.staging_build.outputs.entry }}
           SHA: ${{ github.sha }}
-        run: bash "$WT/scripts/ci/deploy-web-smoke.sh"
+        run: bash "$WT/scripts/release/web/deploy-web-smoke.sh"
 
       - name: build prod
         id: prod_build
@@ -55,7 +55,7 @@ jobs:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
           EXPO_PUBLIC_SUPABASE_URL: https://altune.app
           EXPO_PUBLIC_SUPABASE_ANON_KEY: gotrue-ignores-the-apikey
-        run: bash "$WT/scripts/ci/web-build.sh"
+        run: bash "$WT/scripts/release/web/web-build.sh"
 
       - name: record the live prod release
         id: previous
@@ -65,7 +65,7 @@ jobs:
           echo "prod serves ${prev##*/}"
 
       - name: release prod
-        run: bash "$WT/scripts/ci/web-ship.sh" prod ${{ github.sha }}
+        run: bash "$WT/scripts/release/web/web-ship.sh" prod ${{ github.sha }}
 
       - name: smoke prod
         id: smoke_prod
@@ -73,7 +73,7 @@ jobs:
           HOSTS: ${{ env.PROD_HOSTS }}
           ENTRY: ${{ steps.prod_build.outputs.entry }}
           SHA: ${{ github.sha }}
-        run: bash "$WT/scripts/ci/deploy-web-smoke.sh"
+        run: bash "$WT/scripts/release/web/deploy-web-smoke.sh"
 
       - name: roll back prod
         if: failure() && steps.previous.outputs.sha != '' && steps.previous.outputs.sha != github.sha
@@ -90,11 +90,11 @@ jobs:
           entry=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" \
             "grep -oE '_expo/static/js/web/entry-[0-9a-f]+\\.js' ~/altune-web/prod/current/index.html | head -1")
           [ -n "$entry" ] || { echo "::error::rolled-back release $prev has no entry bundle in index.html"; exit 1; }
-          HOSTS=$PROD_HOSTS ENTRY=$entry SHA=$prev bash "$WT/scripts/ci/deploy-web-smoke.sh"
+          HOSTS=$PROD_HOSTS ENTRY=$entry SHA=$prev bash "$WT/scripts/release/web/deploy-web-smoke.sh"
           echo "::warning::prod smoke failed for ${{ github.sha }}; prod is rolled back to $prev and its smoke passed"
 
       - name: clean up
         if: always()
         run: |
           [ -n "${WT:-}" ] || exit 0
-          bash "$WT/scripts/ci/cleanup.sh"
+          bash "$WT/scripts/runner/cleanup.sh"

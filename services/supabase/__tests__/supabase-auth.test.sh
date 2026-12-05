@@ -152,8 +152,8 @@ expect_rc 1
 expect_line 'disable_signup: true → false'
 
 CASE="precheck runs this suite on changes to the script or the auth config"
-ci_scripts="$HERE/../../scripts/ci"
-grep -qF 'bash services/supabase/__tests__/supabase-auth.test.sh' "$HERE/../../scripts/precheck.sh" ||
+ci_scripts="$HERE/../../scripts/check"
+grep -qF 'bash services/supabase/__tests__/supabase-auth.test.sh' "$HERE/../../scripts/check/precheck.sh" ||
     fail "precheck.sh has no step running services/supabase/__tests__/supabase-auth.test.sh"
 for path in services/supabase/supabase-auth.sh services/supabase/auth/base.json; do
     flags=$(cd "$WORK" && git init -q ci && cd ci && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m base &&

@@ -24,5 +24,5 @@ jobs:
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           git -C /home/ubuntu/projects/altune fetch -q gitea main || { sleep 5; git -C /home/ubuntu/projects/altune fetch -q gitea main; } || { sleep 5; git -C /home/ubuntu/projects/altune fetch -q gitea main; }
-          git -C /home/ubuntu/projects/altune show "${{ github.sha }}:scripts/delivery-scoreboard.sh" \
+          git -C /home/ubuntu/projects/altune show "${{ github.sha }}:scripts/ops/delivery-scoreboard.sh" \
             | bash -s aleburrascano/altune "$DAYS"

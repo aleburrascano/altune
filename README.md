@@ -30,8 +30,7 @@ cd client && npm start
 ├── services/go-api/     # Go API; hexagonal, deploy/ holds everything Docker; internal/overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
 ├── services/supabase/   # Supabase auth config per tier and the script that checks it for drift
 ├── docs/                # durable docs: conventions, features, providers, diagrams, glossary (see docs/README.md)
-├── scripts/             # repo tooling: precheck, AltStore source update
-├── scripts/ci/          # every script the CI workflows run
+├── scripts/             # repo tooling by job: check (precheck and its checks), release/{ios,ota,web}, runner (CI machine setup), ops
 ├── .gitea/workflows/    # all CI and deploys, on the self-hosted Gitea
 └── .github/workflows/   # the iOS release only (needs a macOS runner); GitHub is otherwise a read mirror of main
 ```
@@ -40,7 +39,8 @@ cd client && npm start
 
 ## Conventions
 
-- PR titles: `type(scope): subject`, checked by `scripts/ci/pr-shape.sh`
+- PR titles: `type(scope): subject`, checked by `scripts/check/pr-shape.sh`
+- One edited file: `bash scripts/check/check-file.sh <path>` runs the fast checks on it; the editor's post-edit hook calls it
 - Go formatting: `bash services/go-api/scripts/guardrails.sh fmt` is the formatter of record — golangci-lint's bundled gofumpt, the exact formatter the CI gate enforces, across both Go modules. **Never run standalone `gofumpt -w`:** it splits stdlib from local imports while the gate wants a single alphabetical group (local `altune/...` first), so its output is rejected by CI.
 - Domain vocabulary is fixed by [`docs/ubiquitous-language.md`](docs/ubiquitous-language.md) — "Song" is banned; the noun is `Track`
 - Features are planned and tracked as Gitea issues — one ticket per unit of work, closed by its PR

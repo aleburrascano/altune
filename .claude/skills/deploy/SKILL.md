@@ -22,7 +22,7 @@ Read the sibling for its branch:
 
 ## 1. Read where the release stands
 
-The repo is on the self-hosted Gitea now (remote `gitea`, CLI `forge`, the gh-shaped wrapper). Gitea Actions reads `.gitea/workflows/` and ignores `.github/workflows/` once that folder exists, and it holds `precheck.yml`, `deploy.yml`, `deploy-web.yml` and `staging-sync.yml`, among others. `.github/workflows/` holds only the iOS release, which needs GitHub's macOS runner. GitHub is otherwise a read mirror of `main`, pushed by `github-mirror.yml`; Gitea holds the source and the issues. Every script a workflow runs lives in `scripts/ci/`. `deploy.yml` releases staging, smokes it, then releases prod. It runs only when started by hand (`workflow_dispatch`), so a merge to `main` never releases. The by-hand path in section 2, `deploy/release.sh <tier> <sha>` on the VM, stays for reruns and rollbacks.
+The repo is on the self-hosted Gitea now (remote `gitea`, CLI `forge`, the gh-shaped wrapper). Gitea Actions reads `.gitea/workflows/` and ignores `.github/workflows/` once that folder exists, and it holds `precheck.yml`, `deploy.yml`, `deploy-web.yml` and `staging-sync.yml`, among others. `.github/workflows/` holds only the iOS release, which needs GitHub's macOS runner. GitHub is otherwise a read mirror of `main`, pushed by `github-mirror.yml`; Gitea holds the source and the issues. Every script a workflow runs lives in a job folder under `scripts/` (`check`, `release`, `runner`, `ops`). `deploy.yml` releases staging, smokes it, then releases prod. It runs only when started by hand (`workflow_dispatch`), so a merge to `main` never releases. The by-hand path in section 2, `deploy/release.sh <tier> <sha>` on the VM, stays for reruns and rollbacks.
 
 Where `main` stands, and what the VM runs:
 
@@ -158,5 +158,5 @@ It moves an old `~/altune/cookies.txt` into the folder. The VM user (uid 1001) i
 ## VM tools
 
 - `supabase`: logged in, for staging Supabase project ops.
-- `scripts/duckdns` (from the repo root, `~/altune`): A and TXT records for `*.duckdns.org`, which serve the whole VM, not go-api; `scripts/duckdns help` lists commands. New subdomains are made on the duckdns.org site.
+- `scripts/ops/duckdns` (from the repo root, `~/altune`): A and TXT records for `*.duckdns.org`, which serve the whole VM, not go-api; `scripts/ops/duckdns help` lists commands. New subdomains are made on the duckdns.org site.
 - Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `services/go-api`, or `bash client/deploy/__tests__/<script>.test.sh` for the web and OTA releases.

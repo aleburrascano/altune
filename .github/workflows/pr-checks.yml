@@ -37,7 +37,7 @@ jobs:
         run: git fetch origin main:refs/remotes/origin/main
       - name: the PR has changes beyond main
         if: github.ref != 'refs/heads/main'
-        run: bash scripts/ci/pr-not-empty.sh origin/main
+        run: bash scripts/check/pr-not-empty.sh origin/main
       - name: paths
         id: filter
         env:
@@ -45,7 +45,7 @@ jobs:
         run: |
           base=origin/main
           if [ "$GITHUB_REF" = refs/heads/main ]; then base=$BEFORE; fi
-          bash scripts/ci/changes.sh "$base"
+          bash scripts/check/changes.sh "$base"
 
   backend-tests:
     needs: changes
@@ -81,7 +81,7 @@ jobs:
         run: command -v psql > /dev/null || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
       - name: apply migrations
         working-directory: services/go-api
-        run: bash ../../scripts/ci/test-backend-migrate.sh
+        run: bash ../../scripts/check/test-backend-migrate.sh
       - name: go test with integration tests, under the race detector
         working-directory: services/go-api
         env:
@@ -112,7 +112,7 @@ jobs:
       - name: jest
         env:
           NODE_OPTIONS: --max-old-space-size=3072
-        run: bash scripts/ci/client-jest.sh "$RUNNER_TEMP/jest"
+        run: bash scripts/check/client-jest.sh "$RUNNER_TEMP/jest"
       - name: keep the test names
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4.6.2
@@ -180,9 +180,9 @@ jobs:
             client/package-lock.json
             apps/dashboard/package-lock.json
       - name: go tools
-        run: bash scripts/ci/go-tools.sh
+        run: bash scripts/runner/go-tools.sh
       - name: shellcheck, pinned
-        run: bash scripts/ci/shellcheck-install.sh
+        run: bash scripts/check/shellcheck-install.sh
       - name: node dependencies
         run: |
           corepack enable
@@ -192,7 +192,7 @@ jobs:
       - name: precheck, as push runs it
         env:
           BEFORE: ${{ github.event.before }}
-        run: bash scripts/ci/ci-precheck.sh
+        run: bash scripts/check/ci-precheck.sh
 
   pr-checks:
     needs: [changes, backend-tests, mobile-tests, mobile-quality, workflow-lint, precheck]

@@ -30,7 +30,7 @@ When `/feature-spec` or domain modeling introduces a new term:
 
 ## Client to backend names
 
-Each folder under `client/src/features/` carries the name of the backend module that owns its data. `scripts/feature-names.sh` runs in precheck and fails when a feature folder is neither a module under `services/go-api/internal/` nor on its short device-only list. A new screen goes in the module that owns the data it shows, and never creates a new module.
+Each folder under `client/src/features/` carries the name of the backend module that owns its data. `scripts/check/feature-names.sh` runs in precheck and fails when a feature folder is neither a module under `services/go-api/internal/` nor on its short device-only list. A new screen goes in the module that owns the data it shows, and never creates a new module.
 
 | Client module | Backend module | What it owns |
 | --- | --- | --- |

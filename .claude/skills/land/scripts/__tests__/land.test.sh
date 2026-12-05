@@ -32,7 +32,7 @@ if [ "$1 $2" = "pr edit" ]; then [ -z "${FORGE_EDIT_FAILS:-}" ] || exit 1; print
 jq -n --arg b "${ISSUE_BODY:-}" '{body:$b,labels:[]}'
 STUB
 chmod +x "$WORK/forge"
-export FORGE="$WORK/forge" FORGE_LOG="$WORK/forge.log" LAND_PR_SHAPE="$HERE/../../../../scripts/ci/pr-shape.sh"
+export FORGE="$WORK/forge" FORGE_LOG="$WORK/forge.log" LAND_PR_SHAPE="$HERE/../../../../scripts/check/pr-shape.sh"
 
 git init -q --bare -b main "$WORK/remote.git"
 git clone -q "$WORK/remote.git" "$WORK/up" 2>/dev/null

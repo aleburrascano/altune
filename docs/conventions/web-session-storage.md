@@ -6,7 +6,7 @@ The web app keeps the whole Supabase session, refresh token included, in `localS
 
 | Control | Where | What keeps it true |
 |---|---|---|
-| Strict CSP: `script-src 'self'` plus one inline-script hash, `object-src 'none'`, `frame-ancestors 'none'`, `connect-src` limited to the page's own origin (`'self'`) and the Supabase project | `services/go-api/deploy/Caddyfile` (the `Content-Security-Policy` lines of the prod and staging sites) | `scripts/ci/deploy-web-csp-check.sh` (run by `scripts/ci/web-build.sh`) fails a web build whose inline script has no hash in the CSP; nothing yet rejects an `unsafe-inline` added by hand, so review holds that line |
+| Strict CSP: `script-src 'self'` plus one inline-script hash, `object-src 'none'`, `frame-ancestors 'none'`, `connect-src` limited to the page's own origin (`'self'`) and the Supabase project | `services/go-api/deploy/Caddyfile` (the `Content-Security-Policy` lines of the prod and staging sites) | `scripts/release/web/deploy-web-csp-check.sh` (run by `scripts/release/web/web-build.sh`) fails a web build whose inline script has no hash in the CSP; nothing yet rejects an `unsafe-inline` added by hand, so review holds that line |
 | Access token lives one hour (`jwt_exp` 3600) | `services/supabase/auth/base.json` | the `supabase-auth.sh diff` drift check in `staging-sync.yml` |
 | Refresh-token rotation on, 10 s reuse window, so a stolen token that is used after the real one is detected | `services/supabase/auth/base.json` (`refresh_token_rotation_enabled`, `security_refresh_token_reuse_interval`) | the same drift check |
 

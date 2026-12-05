@@ -39,4 +39,4 @@ jobs:
       - name: push main to github
         run: |
           set -euo pipefail
-          git --git-dir "$BRIDGE_GIT" show main:scripts/ci/github-mirror.sh | bash
+          git --git-dir "$BRIDGE_GIT" show main:scripts/ops/github-mirror.sh | bash

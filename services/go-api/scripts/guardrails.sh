@@ -2,7 +2,7 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-tools="${here}/../../../scripts/ci/go-tools.sh"
+tools="${here}/../../../scripts/runner/go-tools.sh"
 tool_version() { sed -n "s/^$1=//p" "${tools}" 2>/dev/null | head -n 1; }
 GOLANGCI_VERSION="$(tool_version golangci_version)"
 GOVULNCHECK_VERSION="$(tool_version govulncheck_version)"

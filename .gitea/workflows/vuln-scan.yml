@@ -20,13 +20,13 @@ jobs:
       - name: checkout
         run: |
           git -C "$REPO" fetch -q gitea || { sleep 5; git -C "$REPO" fetch -q gitea; } || { sleep 5; git -C "$REPO" fetch -q gitea; }
-          git -C "$REPO" show "${{ github.sha }}:scripts/ci/checkout.sh" | bash -s "${{ github.sha }}"
+          git -C "$REPO" show "${{ github.sha }}:scripts/runner/checkout.sh" | bash -s "${{ github.sha }}"
       - name: govulncheck and osv-scanner
         run: |
           cd "${WT:?checkout did not run}"
-          bash scripts/ci/vuln-scan.sh
+          bash scripts/check/vuln-scan.sh
       - name: clean up
         if: always()
         run: |
           [ -n "${WT:-}" ] || exit 0
-          bash "$WT/scripts/ci/cleanup.sh"
+          bash "$WT/scripts/runner/cleanup.sh"
