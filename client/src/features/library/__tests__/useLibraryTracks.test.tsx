@@ -25,6 +25,17 @@ import { libraryPinned } from '@testing/fakes/offline/testOffline';
 const SERVICE_UNAVAILABLE = 503;
 const MAX_PENDING_POLLS = 10;
 const TRACKS_PAGE_SIZE = 200;
+const FIRST_PAGE_TRACK_COUNT = 2;
+const TRACKS_AFTER_NEXT_PAGE = 3;
+const LOADED_PAGE_COUNT = 2;
+const TRACKS_PAST_LOADED_PAGES = 3;
+const ONE_MINUTE_MS = 60_000;
+const ONE_HOUR_MS = 3_600_000;
+const THREE_MINUTES_MS = 180_000;
+
+interface WrapperProps {
+  readonly children: ReactNode;
+}
 
 function track(i: number): TrackResponse {
   return seededTrack(`t${i}`);
@@ -50,7 +61,7 @@ function spiedPort(tracks: TrackResponse[]) {
 let client: QueryClient;
 let port: LibraryPort;
 
-function wrapper({ children }: { children: ReactNode }) {
+function wrapper({ children }: WrapperProps) {
   return (
     <QueryClientProvider client={client}>
       <TestPlaybackPorts>
@@ -86,13 +97,13 @@ describe('useLibraryTracks on a page that reports more tracks than it serves', (
 
   const FIRST_AND_EMPTY_PAGE = 2;
   const firstPage = page(0, [track(0), track(1)], true);
-  const emptyPageClaimingMore = page(2, [], true);
+  const emptyPageClaimingMore = page(FIRST_PAGE_TRACK_COUNT, [], true);
 
   let spied: ReturnType<typeof spiedPort>;
 
   async function loadFirstPage() {
     const hook = renderHook(() => useLibraryTracks('', 'recent', true), { wrapper });
-    await waitFor(() => expect(hook.result.current.tracks).toHaveLength(2));
+    await waitFor(() => expect(hook.result.current.tracks).toHaveLength(FIRST_PAGE_TRACK_COUNT));
     return hook;
   }
 
@@ -127,7 +138,7 @@ describe('useLibraryTracks on a page that reports more tracks than it serves', (
     const hook = await loadFirstPage();
 
     act(() => hook.result.current.onEndReached());
-    await waitFor(() => expect(hook.result.current.tracks).toHaveLength(3));
+    await waitFor(() => expect(hook.result.current.tracks).toHaveLength(TRACKS_AFTER_NEXT_PAGE));
 
     expect(ids(hook.result.current.tracks)).toEqual(['t0', 't1', 't2']);
     expect(spied.getTracks).toHaveBeenLastCalledWith(
@@ -205,7 +216,7 @@ describe('useLibraryTracks loadAll', () => {
   it('refetches the whole library on every loadAll', async () => {
     port = createMemoryLibraryPort({ tracks: [seededTrack('a'), seededTrack('b')] });
     const { result } = renderHook(() => useLibraryTracks('', 'recent', true), { wrapper });
-    await waitFor(() => expect(result.current.tracks).toHaveLength(2));
+    await waitFor(() => expect(result.current.tracks).toHaveLength(FIRST_PAGE_TRACK_COUNT));
 
     let first: readonly TrackResponse[] = [];
     let second: readonly TrackResponse[] = [];
@@ -238,14 +249,16 @@ describe('useLibraryTracks loadAll', () => {
 });
 
 describe('useLibraryTracks pagination after a delete', () => {
-  const LIBRARY_SIZE = TRACKS_PAGE_SIZE * 2 + 3;
+  const LIBRARY_SIZE = TRACKS_PAGE_SIZE * LOADED_PAGE_COUNT + TRACKS_PAST_LOADED_PAGES;
   let spied: ReturnType<typeof spiedPort>;
 
   async function loadTwoPages() {
     const hook = renderHook(() => useLibraryTracks('', 'recent', true), { wrapper });
     await waitFor(() => expect(hook.result.current.tracks).toHaveLength(TRACKS_PAGE_SIZE));
     act(() => hook.result.current.onEndReached());
-    await waitFor(() => expect(hook.result.current.tracks).toHaveLength(TRACKS_PAGE_SIZE * 2));
+    await waitFor(() =>
+      expect(hook.result.current.tracks).toHaveLength(TRACKS_PAGE_SIZE * LOADED_PAGE_COUNT),
+    );
     return hook;
   }
 
@@ -269,7 +282,7 @@ describe('useLibraryTracks pagination after a delete', () => {
     await loadRest(hook, LIBRARY_SIZE - 1);
 
     expect(spied.getTracks).toHaveBeenLastCalledWith(
-      expect.objectContaining({ offset: TRACKS_PAGE_SIZE * 2 - 1 }),
+      expect.objectContaining({ offset: TRACKS_PAGE_SIZE * LOADED_PAGE_COUNT - 1 }),
       expect.anything(),
     );
     expect(ids(hook.result.current.tracks)).toEqual(
@@ -334,22 +347,25 @@ describe('useLibraryTracks pending poll', () => {
     await loadAllPages();
     spied.getTracks.mockClear();
 
-    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    await act(() => jest.advanceTimersByTimeAsync(ONE_MINUTE_MS));
     expect(spied.getTracks).toHaveBeenCalledTimes(1);
 
-    await act(() => jest.advanceTimersByTimeAsync(60 * 60_000));
+    await act(() => jest.advanceTimersByTimeAsync(ONE_HOUR_MS));
     expect(spied.getTracks.mock.calls.length).toBeLessThanOrEqual(MAX_PENDING_POLLS);
   });
 
   it('shows a track that goes ready', async () => {
     const hook = await loadAllPages();
     status = 'ready';
-    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    await act(() => jest.advanceTimersByTimeAsync(ONE_MINUTE_MS));
     expect(hook.result.current.tracks[3]?.acquisition_status).toBe('ready');
   });
 
   function holdNextPoll() {
-    let land: () => void = () => undefined;
+    function notLanded(): void {
+      return undefined;
+    }
+    let land: () => void = notLanded;
     const serve = spied.getTracks.getMockImplementation()!;
     spied.getTracks.mockImplementationOnce(
       (params, signal) =>
@@ -363,7 +379,7 @@ describe('useLibraryTracks pending poll', () => {
   it('does not re-insert a track deleted while a poll response was in flight', async () => {
     const hook = await loadAllPages();
     const land = holdNextPoll();
-    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    await act(() => jest.advanceTimersByTimeAsync(ONE_MINUTE_MS));
     await act(async () => {
       removeTrackFromCaches(client, asTrackId('t1'));
     });
@@ -378,14 +394,14 @@ describe('useLibraryTracks pending poll', () => {
     await loadAllPages();
     spied.getTracks.mockClear();
     holdNextPoll();
-    await act(() => jest.advanceTimersByTimeAsync(3 * 60_000));
+    await act(() => jest.advanceTimersByTimeAsync(THREE_MINUTES_MS));
     expect(spied.getTracks).toHaveBeenCalledTimes(1);
   });
 
   it('writes nothing when the consumer unmounts with a poll in flight', async () => {
     const hook = await loadAllPages();
     const land = holdNextPoll();
-    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    await act(() => jest.advanceTimersByTimeAsync(ONE_MINUTE_MS));
     status = 'ready';
     hook.unmount();
     await act(async () => {

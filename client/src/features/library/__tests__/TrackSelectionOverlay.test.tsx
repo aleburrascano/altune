@@ -46,13 +46,12 @@ const addToQueue = jest.fn();
 
 let controller: TrackSelectionController;
 
-function Harness({
-  tracks,
-  expose,
-}: {
+interface HarnessProps {
   tracks: TrackResponse[];
   expose: (c: TrackSelectionController) => void;
-}): ReactElement {
+}
+
+function Harness({ tracks, expose }: HarnessProps): ReactElement {
   const current = useTrackSelection({
     queue: fakeOf<TrackSelectionOptions['queue']>({ addToQueue }),
     onViewDetails: jest.fn(),
@@ -72,20 +71,22 @@ function Harness({
 
 function renderWith(tracks: TrackResponse[]) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  const ui = (list: TrackResponse[]) => (
-    <TestServices>
-      <QueryClientProvider client={client}>
-        <HttpLibraryPorts>
-          <Harness
-            tracks={list}
-            expose={(c) => {
-              controller = c;
-            }}
-          />
-        </HttpLibraryPorts>
-      </QueryClientProvider>
-    </TestServices>
-  );
+  function ui(list: TrackResponse[]) {
+    return (
+      <TestServices>
+        <QueryClientProvider client={client}>
+          <HttpLibraryPorts>
+            <Harness
+              tracks={list}
+              expose={(c) => {
+                controller = c;
+              }}
+            />
+          </HttpLibraryPorts>
+        </QueryClientProvider>
+      </TestServices>
+    );
+  }
   const utils = render(ui(tracks));
   return { rerenderWith: (list: TrackResponse[]) => utils.rerender(ui(list)) };
 }

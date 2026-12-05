@@ -77,13 +77,22 @@ function recordingNavigator(): RecordingNavigator {
 
 const SECRET = 'guest star unreleased bootleg';
 const SERVICE_UNAVAILABLE = 503;
+const FORBIDDEN_STATUS = 403;
+const SERVER_ERROR_STATUS = 500;
+const UNAUTHORIZED_STATUS = 401;
+const INCOMPLETE_LINK_PATTERN = /link is incomplete/;
+const NO_FEATURING_YET_PATTERN = /featuring\s+yet/;
 
 let client: QueryClient;
 let logs: RecordedLogs;
 let dialogs: RecordingDialogs;
 let port: LibraryPort;
 
-function wrapper({ children }: { children: ReactNode }) {
+interface WrapperProps {
+  children: ReactNode;
+}
+
+function wrapper({ children }: WrapperProps) {
   return (
     <TestServices>
       <QueryClientProvider client={client}>
@@ -164,7 +173,7 @@ describe('a failed "Explore artist" search', () => {
   });
 
   it('asks the user to sign in again when the search is refused for auth', async () => {
-    mockSearchDiscovery.mockRejectedValue(new ApiError(403, 'forbidden'));
+    mockSearchDiscovery.mockRejectedValue(new ApiError(FORBIDDEN_STATUS, 'forbidden'));
     render(<FeaturingScreen {...featuringProps()} />, { wrapper });
 
     await tapExplore();
@@ -206,7 +215,9 @@ describe('a failed "Explore artist" search', () => {
 
 describe('a failed featuring load', () => {
   it('logs the query key, the status and the failure class behind the generic copy', async () => {
-    mockListTracksFeaturing.mockRejectedValue(new ApiError(500, SECRET, undefined, 'corr-9'));
+    mockListTracksFeaturing.mockRejectedValue(
+      new ApiError(SERVER_ERROR_STATUS, SECRET, undefined, 'corr-9'),
+    );
     render(<FeaturingScreen {...featuringProps()} />, { wrapper });
 
     await waitFor(() => expect(screen.getByText("Couldn't load tracks.")).toBeTruthy());
@@ -408,14 +419,14 @@ describe('featuring route params', () => {
   it('shows an incomplete-link state and no empty-name search when no param is usable', async () => {
     render(<FeaturingScreen {...featuringProps({ params: {} })} />, { wrapper });
 
-    expect(await screen.findByText(/link is incomplete/)).toBeTruthy();
+    expect(await screen.findByText(INCOMPLETE_LINK_PATTERN)).toBeTruthy();
     expect(screen.queryByTestId('featuring-explore')).toBeNull();
-    expect(screen.queryByText(/featuring\s+yet/)).toBeNull();
+    expect(screen.queryByText(NO_FEATURING_YET_PATTERN)).toBeNull();
     expect(mockListTracksFeaturing).not.toHaveBeenCalled();
   });
 
   it('tells the user to sign in again when the load is refused with 401', async () => {
-    mockListTracksFeaturing.mockRejectedValue(new ApiError(401, 'unauthorized'));
+    mockListTracksFeaturing.mockRejectedValue(new ApiError(UNAUTHORIZED_STATUS, 'unauthorized'));
     render(<FeaturingScreen {...featuringProps()} />, { wrapper });
 
     expect(

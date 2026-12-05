@@ -9,6 +9,16 @@ import { setPlatformOS } from '@testing/setPlatformOS';
 import { playlistResponseFactory } from '@testing/factories';
 import { WINDOW_WIDTH, setWindowWidth } from '@features/library/__tests__/setWindowWidth';
 
+const THREE_COLUMNS = 3;
+const FOUR_COLUMNS = 4;
+const FIVE_COLUMNS = 5;
+const NARROW_MEASURED_WIDTH = 400;
+const TABLET_MEASURED_WIDTH = 688;
+const WIDE_NATIVE_MEASURED_WIDTH = 968;
+const TINY_MEASURED_WIDTH = 10;
+const TABLET_PLAYLIST_COVER_SIZE = 221;
+const NO_PREFIX_PATTERN = /^No /;
+
 function idleRefresh(): ListRefresh {
   return { onRefresh: jest.fn(), refreshing: false };
 }
@@ -51,7 +61,7 @@ describe('library list shells — empty state', () => {
     );
 
     expect(screen.getByTestId('library-create-playlist')).toBeTruthy();
-    expect(screen.queryByText(/^No /)).toBeNull();
+    expect(screen.queryByText(NO_PREFIX_PATTERN)).toBeNull();
   });
 });
 
@@ -247,9 +257,12 @@ describe('library grids — wide web layout', () => {
   });
 });
 
-function probePaging(
-  overrides: Partial<{ isFetchingNextPage: boolean; nextPageFailed: boolean }> = {},
-) {
+interface PagingOverrides {
+  isFetchingNextPage: boolean;
+  nextPageFailed: boolean;
+}
+
+function probePaging(overrides: Partial<PagingOverrides> = {}) {
   return {
     onEndReached: jest.fn(),
     isFetchingNextPage: false,
@@ -275,7 +288,7 @@ describe('library grids — wide web, measured inside the app shell (#2842)', ()
   it('gives the artists grid at least 5 columns at 1440px', () => {
     probeArtists();
 
-    expect(gridColumnCount()).toBeGreaterThanOrEqual(5);
+    expect(gridColumnCount()).toBeGreaterThanOrEqual(FIVE_COLUMNS);
   });
 
   it.each([
@@ -289,7 +302,7 @@ describe('library grids — wide web, measured inside the app shell (#2842)', ()
 
       measureGrid(MEASURED_AT_1440);
 
-      expect(gridColumnCount()).toBeGreaterThanOrEqual(5);
+      expect(gridColumnCount()).toBeGreaterThanOrEqual(FIVE_COLUMNS);
     },
   );
 
@@ -308,7 +321,7 @@ describe('library grids — wide web, measured inside the app shell (#2842)', ()
     const wideColumns = gridColumnCount();
     const wideCover = playlistCoverSize();
 
-    measureGrid(400);
+    measureGrid(NARROW_MEASURED_WIDTH);
     const narrowColumns = gridColumnCount();
 
     measureGrid(MEASURED_AT_1440);
@@ -348,7 +361,7 @@ describe('library grids — wide web, measured inside the app shell (#2842)', ()
     setWindowWidth(WINDOW_WIDTH.justUnderWideWeb);
     probeAlbums();
 
-    expect(gridColumnCount()).toBe(3);
+    expect(gridColumnCount()).toBe(THREE_COLUMNS);
   });
 });
 
@@ -364,9 +377,9 @@ describe('library grids — native and narrow web keep their pre-#2842 columns o
     setWindowWidth(WINDOW_WIDTH.tablet);
     probeAlbums();
 
-    measureGrid(688);
+    measureGrid(TABLET_MEASURED_WIDTH);
 
-    expect(gridColumnCount()).toBe(3);
+    expect(gridColumnCount()).toBe(THREE_COLUMNS);
   });
 
   it('keeps 221pt playlist covers on a 720pt native tablet once measured', () => {
@@ -374,10 +387,10 @@ describe('library grids — native and narrow web keep their pre-#2842 columns o
     setWindowWidth(WINDOW_WIDTH.tablet);
     probePlaylists();
 
-    measureGrid(688);
+    measureGrid(TABLET_MEASURED_WIDTH);
 
-    expect(gridColumnCount()).toBe(3);
-    expect(playlistCoverSize()).toBe(221);
+    expect(gridColumnCount()).toBe(THREE_COLUMNS);
+    expect(playlistCoverSize()).toBe(TABLET_PLAYLIST_COVER_SIZE);
   });
 
   it('keeps 4 albums columns on a 1000pt native tablet whose grid measures 968', () => {
@@ -385,9 +398,9 @@ describe('library grids — native and narrow web keep their pre-#2842 columns o
     setWindowWidth(WINDOW_WIDTH.wideWeb);
     probeAlbums();
 
-    measureGrid(968);
+    measureGrid(WIDE_NATIVE_MEASURED_WIDTH);
 
-    expect(gridColumnCount()).toBe(4);
+    expect(gridColumnCount()).toBe(FOUR_COLUMNS);
   });
 
   it('keeps 5 artists columns on a 720pt native tablet once measured', () => {
@@ -395,9 +408,9 @@ describe('library grids — native and narrow web keep their pre-#2842 columns o
     setWindowWidth(WINDOW_WIDTH.tablet);
     probeArtists();
 
-    measureGrid(688);
+    measureGrid(TABLET_MEASURED_WIDTH);
 
-    expect(gridColumnCount()).toBe(5);
+    expect(gridColumnCount()).toBe(FIVE_COLUMNS);
   });
 
   it('keeps 3 albums columns on a 720px narrow web window whose grid measures 688', () => {
@@ -405,9 +418,9 @@ describe('library grids — native and narrow web keep their pre-#2842 columns o
     setWindowWidth(WINDOW_WIDTH.tablet);
     probeAlbums();
 
-    measureGrid(688);
+    measureGrid(TABLET_MEASURED_WIDTH);
 
-    expect(gridColumnCount()).toBe(3);
+    expect(gridColumnCount()).toBe(THREE_COLUMNS);
   });
 });
 
@@ -426,7 +439,7 @@ describe('library grids — playlist cover size at a tiny measured width', () =>
   it('never returns a negative playlist cover size once the grid measures a very narrow width', () => {
     probePlaylists();
 
-    measureGrid(10);
+    measureGrid(TINY_MEASURED_WIDTH);
 
     expect(playlistCoverSize()).toBeGreaterThanOrEqual(0);
   });

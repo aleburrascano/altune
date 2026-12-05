@@ -24,8 +24,21 @@ import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
+interface WrapperProps {
+  readonly children: ReactNode;
+}
+
+interface ScreenProps {
+  readonly view: ActiveView;
+}
+
+const FETCHES_UNTIL_LAST_PAGE = 2;
+const FULL_PAGES_BEFORE_LAST = 2;
+
 describe('useAlbumsView', () => {
-  const noop = () => undefined;
+  function noop(): undefined {
+    return undefined;
+  }
 
   function spiedPort(seed: MemoryLibrarySeed) {
     const memory = createMemoryLibraryPort(seed);
@@ -91,7 +104,7 @@ describe('useAlbumsView', () => {
 
     let client: QueryClient;
     let port: ReturnType<typeof spiedPort>;
-    function wrapper({ children }: { children: ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return (
         <QueryClientProvider client={client}>
           <TestPlaybackPorts>
@@ -137,7 +150,7 @@ describe('useAlbumsView', () => {
       scrollToEnd('library-albums-grid');
       scrollToEnd('library-albums-grid');
 
-      expect(port.getLibraryAlbums).toHaveBeenCalledTimes(2);
+      expect(port.getLibraryAlbums).toHaveBeenCalledTimes(FETCHES_UNTIL_LAST_PAGE);
     });
   });
 
@@ -145,22 +158,25 @@ describe('useAlbumsView', () => {
     const PAGE = GROUP_PAGE_SIZE;
     const RETRY = 'library-load-more-retry';
 
-    const album = (i: number) => ({
-      key: `al${i}`,
-      album: `Album ${i}`,
-      artist: 'Radiohead',
-      artwork_url: null,
-      year: null,
-      track_count: 1,
-      most_recent_added_at: '2026-01-01T00:00:00Z',
-    });
+    function album(i: number) {
+      return {
+        key: `al${i}`,
+        album: `Album ${i}`,
+        artist: 'Radiohead',
+        artwork_url: null,
+        year: null,
+        track_count: 1,
+        most_recent_added_at: '2026-01-01T00:00:00Z',
+      };
+    }
 
-    const rows = <T,>(count: number, make: (i: number) => T): T[] =>
-      Array.from({ length: count }, (_, i) => make(i));
+    function rows<T>(count: number, make: (i: number) => T): T[] {
+      return Array.from({ length: count }, (_, i) => make(i));
+    }
 
-    const libraryRows = rows(PAGE * 2 + 1, album);
+    const libraryRows = rows(PAGE * FULL_PAGES_BEFORE_LAST + 1, album);
 
-    function Screen({ view }: { view: ActiveView }): ReactElement {
+    function Screen({ view }: ScreenProps): ReactElement {
       return view.error ? <View testID="library-error" /> : <>{view.content}</>;
     }
 
@@ -171,7 +187,7 @@ describe('useAlbumsView', () => {
 
     let client: QueryClient;
     let port: ReturnType<typeof spiedPort>;
-    function wrapper({ children }: { children: ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return (
         <QueryClientProvider client={client}>
           <TestPlaybackPorts>
@@ -195,7 +211,9 @@ describe('useAlbumsView', () => {
 
     afterEach(() => client.clear());
 
-    const failure = () => Promise.reject(new Error('page 2 down'));
+    function failure() {
+      return Promise.reject(new Error('page 2 down'));
+    }
 
     it.each([
       [
@@ -239,7 +257,9 @@ describe('useAlbumsView', () => {
 });
 
 describe('useArtistsView', () => {
-  const noop = () => undefined;
+  function noop(): undefined {
+    return undefined;
+  }
 
   function spiedPort(seed: MemoryLibrarySeed) {
     const memory = createMemoryLibraryPort(seed);
@@ -303,7 +323,7 @@ describe('useArtistsView', () => {
 
     let client: QueryClient;
     let port: ReturnType<typeof spiedPort>;
-    function wrapper({ children }: { children: ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return (
         <QueryClientProvider client={client}>
           <TestPlaybackPorts>
@@ -345,20 +365,23 @@ describe('useArtistsView', () => {
     const PAGE = GROUP_PAGE_SIZE;
     const RETRY = 'library-load-more-retry';
 
-    const artist = (i: number) => ({
-      key: `ar${i}`,
-      artist: `Artist ${i}`,
-      artwork_url: null,
-      track_count: 1,
-      most_recent_added_at: '2026-01-01T00:00:00Z',
-    });
+    function artist(i: number) {
+      return {
+        key: `ar${i}`,
+        artist: `Artist ${i}`,
+        artwork_url: null,
+        track_count: 1,
+        most_recent_added_at: '2026-01-01T00:00:00Z',
+      };
+    }
 
-    const rows = <T,>(count: number, make: (i: number) => T): T[] =>
-      Array.from({ length: count }, (_, i) => make(i));
+    function rows<T>(count: number, make: (i: number) => T): T[] {
+      return Array.from({ length: count }, (_, i) => make(i));
+    }
 
-    const libraryRows = rows(PAGE * 2 + 1, artist);
+    const libraryRows = rows(PAGE * FULL_PAGES_BEFORE_LAST + 1, artist);
 
-    function Screen({ view }: { view: ActiveView }): ReactElement {
+    function Screen({ view }: ScreenProps): ReactElement {
       return view.error ? <View testID="library-error" /> : <>{view.content}</>;
     }
 
@@ -369,7 +392,7 @@ describe('useArtistsView', () => {
 
     let client: QueryClient;
     let port: ReturnType<typeof spiedPort>;
-    function wrapper({ children }: { children: ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return (
         <QueryClientProvider client={client}>
           <TestPlaybackPorts>
@@ -393,7 +416,9 @@ describe('useArtistsView', () => {
 
     afterEach(() => client.clear());
 
-    const failure = () => Promise.reject(new Error('page 2 down'));
+    function failure() {
+      return Promise.reject(new Error('page 2 down'));
+    }
 
     it.each([
       [

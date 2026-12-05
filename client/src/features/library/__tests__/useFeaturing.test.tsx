@@ -18,7 +18,11 @@ const memory = createMemoryLibraryPort();
 const mockListTracksFeaturing = jest.fn(memory.listTracksFeaturing);
 const port = { ...memory, listTracksFeaturing: mockListTracksFeaturing };
 
-function wrapper({ children }: { children: ReactNode }) {
+interface WrapperProps {
+  readonly children: ReactNode;
+}
+
+function wrapper({ children }: WrapperProps) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
@@ -40,10 +44,13 @@ beforeEach(() => {
   mockListTracksFeaturing.mockClear();
 });
 
+const SMALL_DEEZER_ID = 42;
+const LARGE_DEEZER_ID = 3135556;
+
 describe('parseDeezerIdParam', () => {
   it.each([
-    ['42', 42],
-    ['3135556', 3135556],
+    ['42', SMALL_DEEZER_ID],
+    ['3135556', LARGE_DEEZER_ID],
   ])('parses %p to %p', (raw, expected) => {
     expect(parseDeezerIdParam(raw)).toBe(expected);
   });

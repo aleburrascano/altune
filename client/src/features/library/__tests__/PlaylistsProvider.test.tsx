@@ -3,6 +3,10 @@ import type { ReactNode } from 'react';
 
 import { PlaylistsProvider, usePlaylistsPort } from '@features/library/view/PlaylistsProvider';
 import { createMemoryPlaylistsPort } from '@testing/fakes/library/inMemoryPlaylistsPort';
+interface WrapperProps {
+  children: ReactNode;
+}
+
 describe('usePlaylistsPort', () => {
   it('throws when no provider is mounted', () => {
     expect(() => renderHook(() => usePlaylistsPort())).toThrow('no playlists port provided');
@@ -10,7 +14,7 @@ describe('usePlaylistsPort', () => {
 
   it('hands back the port the provider was given', () => {
     const port = createMemoryPlaylistsPort();
-    function wrapper({ children }: { children: ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return <PlaylistsProvider port={port}>{children}</PlaylistsProvider>;
     }
 

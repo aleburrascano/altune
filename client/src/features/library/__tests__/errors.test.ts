@@ -40,7 +40,9 @@ describe('libraryFailureAlert — the payload carries the surface, the title as 
 const SECRET = 'bearer-eyJ-private-search-term';
 const SERVER_ERROR = 500;
 const trackId = asTrackId('t1');
-const deleteEndpoint = () => 'DELETE /v1/tracks/t1';
+function deleteEndpoint(): string {
+  return 'DELETE /v1/tracks/t1';
+}
 
 let warn: jest.Mock;
 
@@ -143,7 +145,7 @@ describe('logTrackMutationFailure carries triage fields and nothing the error dr
       'delete track',
       (id) => `DELETE /v1/tracks/${id}?q=${SECRET}`,
       trackId,
-      new ApiError(500, 'internal'),
+      new ApiError(SERVER_ERROR, 'internal'),
     );
 
     expect(loggedText()).not.toContain(SECRET);

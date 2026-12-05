@@ -49,7 +49,11 @@ const push = jest.mocked(navigator.push);
 let client: QueryClient;
 let port: LibraryPort;
 
-function wrapper({ children }: { children: ReactNode }) {
+interface WrapperProps {
+  children: ReactNode;
+}
+
+function wrapper({ children }: WrapperProps) {
   return (
     <TestServices>
       <QueryClientProvider client={client}>

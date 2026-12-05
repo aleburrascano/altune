@@ -20,9 +20,17 @@ const detail: PlaylistDetailResponse = playlistDetailResponseFactory.build({
 });
 
 let client: QueryClient;
-let port: LibraryPort & { getPlaylist: jest.Mock };
+interface PlaylistSpy {
+  getPlaylist: jest.Mock;
+}
 
-function wrapper({ children }: { children: ReactNode }) {
+interface WrapperProps {
+  readonly children: ReactNode;
+}
+
+let port: LibraryPort & PlaylistSpy;
+
+function wrapper({ children }: WrapperProps) {
   return (
     <QueryClientProvider client={client}>
       <TestPlaybackPorts>

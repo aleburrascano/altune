@@ -127,8 +127,10 @@ function ids(prefix: string, count: number): TrackId[] {
   return Array.from({ length: count }, (_, i) => asTrackId(`${prefix}${i}`));
 }
 
+const NANOSECONDS_PER_MS = 1e6;
+
 function nowMs(): number {
-  return Number(process.hrtime.bigint()) / 1e6;
+  return Number(process.hrtime.bigint()) / NANOSECONDS_PER_MS;
 }
 
 function msPerTap(held: number): number {

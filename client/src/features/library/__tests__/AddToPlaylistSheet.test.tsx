@@ -16,6 +16,17 @@ import { playlistResponseFactory } from '@testing/factories';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
+const MICROTASK_FLUSHES = 5;
+const REQUEST_TIMEOUT_MS = 15_000;
+const CONFIRMATION_DWELL_MS = 700;
+const MIDWAY_DWELL_MS = 350;
+const PARTIAL_DWELL_MS = 300;
+const PAST_DWELL_MS = 400;
+
+interface RecordedRequest {
+  path: string;
+}
+
 function playlist(overrides: Partial<PlaylistResponse> = {}): PlaylistResponse {
   const defaults = playlistResponseFactory.build({
     id: asPlaylistId('p1'),
@@ -83,7 +94,7 @@ describe('AddToPlaylistSheet(): withTrackIds rejecting closes the sheet and neve
     const row = await screen.findByTestId('add-to-playlist-p1');
     fireEvent.press(row);
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < MICROTASK_FLUSHES; i++) {
       await Promise.resolve();
     }
 
@@ -105,7 +116,7 @@ describe('AddToPlaylistSheet(): withTrackIds rejecting closes the sheet and neve
     });
 
     fireEvent.press(await screen.findByTestId('add-to-playlist-p1'));
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < MICROTASK_FLUSHES; i++) {
       await Promise.resolve();
     }
 
@@ -166,8 +177,11 @@ describe('AddToPlaylistSheet(): single-flight — one gesture, one resolve (:59-
     __http.reply('GET /v1/playlists', { status: 200, json: { items: [], total: 0 } });
     const { onClose } = renderSheet();
 
-    const closeButton = () =>
-      within(screen.getByTestId('add-to-playlist-sheet')).getByRole('button', { name: 'Close' });
+    function closeButton() {
+      return within(screen.getByTestId('add-to-playlist-sheet')).getByRole('button', {
+        name: 'Close',
+      });
+    }
     await waitFor(() => closeButton());
 
     fireEvent.press(closeButton());
@@ -295,7 +309,7 @@ describe('AddToPlaylistSheet(): busy = resolving || addMut.isPending || createMu
       expect(stateOf(screen.getByTestId('add-to-playlist-p1')).disabled).toBe(true);
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(15_000);
+        await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
       });
     } finally {
       jest.useRealTimers();
@@ -322,7 +336,7 @@ describe('AddToPlaylistSheet(): busy = resolving || addMut.isPending || createMu
       expect(stateOf(screen.getByTestId('create-playlist-confirm')).busy).toBe(true);
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(15_000);
+        await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
       });
     } finally {
       jest.useRealTimers();
@@ -424,7 +438,7 @@ describe('AddToPlaylistSheet(): ListEmptyComponent only once loading has settled
       expect(screen.queryByText('No playlists yet')).toBeNull();
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(15_000);
+        await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
       });
     } finally {
       jest.useRealTimers();
@@ -539,7 +553,7 @@ describe('AddToPlaylistSheet(): failure injection', () => {
 
     await waitFor(() => expect(screen.queryByTestId('add-to-playlist-busy')).toBeNull());
     expect(
-      __http.requests.filter((r: { path: string }) => r.path.includes('/tracks/batch')),
+      __http.requests.filter((r: RecordedRequest) => r.path.includes('/tracks/batch')),
     ).toHaveLength(0);
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -593,13 +607,13 @@ describe('AddToPlaylistSheet(): the 700ms confirmation dwell is a real hold, not
       expect(screen.getByText('Added ✓')).toBeTruthy();
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(350);
+        await jest.advanceTimersByTimeAsync(MIDWAY_DWELL_MS);
       });
       expect(screen.getByText('Added ✓')).toBeTruthy();
       expect(onClose).not.toHaveBeenCalled();
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(400);
+        await jest.advanceTimersByTimeAsync(PAST_DWELL_MS);
       });
       expect(screen.queryByText('Added ✓')).toBeNull();
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -639,7 +653,7 @@ describe('AddToPlaylistSheet(): unmounting clears a pending confirmation timer (
       unmount();
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(700);
+        await jest.advanceTimersByTimeAsync(CONFIRMATION_DWELL_MS);
       });
 
       expect(onClose).not.toHaveBeenCalled();
@@ -683,7 +697,7 @@ describe('AddToPlaylistSheet(): a second add before the first timer fires cancel
       expect(screen.getByText('Added ✓')).toBeTruthy();
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(300);
+        await jest.advanceTimersByTimeAsync(PARTIAL_DWELL_MS);
       });
       fireEvent.press(screen.getByTestId('add-to-playlist-p2'));
       await act(async () => {
@@ -692,7 +706,7 @@ describe('AddToPlaylistSheet(): a second add before the first timer fires cancel
       expect(screen.getByText('Added ✓')).toBeTruthy();
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(400);
+        await jest.advanceTimersByTimeAsync(PAST_DWELL_MS);
       });
 
       expect(screen.getByText('Added ✓')).toBeTruthy();
@@ -733,7 +747,7 @@ describe('AddToPlaylistSheet(): handleClose cancels a pending confirmation timer
       expect(onClose).toHaveBeenCalledTimes(1);
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(700);
+        await jest.advanceTimersByTimeAsync(CONFIRMATION_DWELL_MS);
       });
 
       expect(onClose).toHaveBeenCalledTimes(1);

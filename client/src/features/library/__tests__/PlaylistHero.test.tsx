@@ -10,10 +10,16 @@ const playlist = {
 };
 
 const TWELVE_TRACKS_PATTERN = /^12 tracks/;
+const ONE_MINUTE_S = 60;
+const HALF_MINUTE_S = 30;
+const ONE_HOUR_S = 3600;
+const TWO_HOURS_S = 7200;
 
 function renderedMeta(totalDurationSeconds?: number): string {
   const total =
-    totalDurationSeconds === undefined ? {} : { total_duration_seconds: totalDurationSeconds };
+    totalDurationSeconds === undefined
+      ? undefined
+      : { total_duration_seconds: totalDurationSeconds };
   render(
     <PlaylistHero
       playlist={{ ...playlist, ...total }}
@@ -34,10 +40,10 @@ function renderedMeta(totalDurationSeconds?: number): string {
 
 describe('playlist hero — a minutes remainder that rounds up to an hour carries', () => {
   it.each<[string, number, string]>([
-    ['1h 59m 59s', 7199, '12 tracks · 2h 0m'],
-    ['1h 59m 1s', 7141, '12 tracks · 2h 0m'],
-    ['59m 59s', 3599, '12 tracks · 1h 0m'],
-    ['59m 1s', 3541, '12 tracks · 1h 0m'],
+    ['1h 59m 59s', TWO_HOURS_S - 1, '12 tracks · 2h 0m'],
+    ['1h 59m 1s', TWO_HOURS_S - ONE_MINUTE_S + 1, '12 tracks · 2h 0m'],
+    ['59m 59s', ONE_HOUR_S - 1, '12 tracks · 1h 0m'],
+    ['59m 1s', ONE_HOUR_S - ONE_MINUTE_S + 1, '12 tracks · 1h 0m'],
   ])('carries the rounded-up minutes of %s into the hours', (_case, seconds, expected) => {
     expect(renderedMeta(seconds)).toBe(expected);
   });
@@ -45,11 +51,11 @@ describe('playlist hero — a minutes remainder that rounds up to an hour carrie
 
 describe('playlist hero — durations that need no carry keep their own minutes', () => {
   it.each<[number, string]>([
-    [7200, '12 tracks · 2h 0m'],
-    [3600, '12 tracks · 1h 0m'],
-    [3661, '12 tracks · 1h 2m'],
-    [3540, '12 tracks · 59m'],
-    [90, '12 tracks · 2m'],
+    [TWO_HOURS_S, '12 tracks · 2h 0m'],
+    [ONE_HOUR_S, '12 tracks · 1h 0m'],
+    [ONE_HOUR_S + ONE_MINUTE_S + 1, '12 tracks · 1h 2m'],
+    [ONE_HOUR_S - ONE_MINUTE_S, '12 tracks · 59m'],
+    [ONE_MINUTE_S + HALF_MINUTE_S, '12 tracks · 2m'],
     [1, '12 tracks · 1m'],
   ])('renders %i seconds as "%s"', (seconds, expected) => {
     expect(renderedMeta(seconds)).toBe(expected);

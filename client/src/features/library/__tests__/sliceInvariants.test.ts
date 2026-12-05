@@ -16,6 +16,12 @@ const SLICE_FILES = [
   'view/usePlaylistMutations.ts',
   'view/useSingleFlightAction.ts',
 ];
+const TS_SOURCE_FILE = /\.tsx?$/;
+const AS_KEYWORD_SEPARATOR = /\s+as\s+/;
+const EXPORT_FUNCTION_NAME = /export function (\w+)/g;
+const EXPORT_CONST_NAME = /export const (\w+)/g;
+const SINGULAR_TRACK_ID_WORD = /\btrackId\b/g;
+const INLINE_QUERY_KEY_ARRAY = /queryKey:\s*\[/;
 const FEATURES_PATH = /(^|\/)features(\/|$)/;
 const FEATURE_LIBRARY_DEEP_PATH = /(^|\/)features\/library\/[^'"]+$/;
 const FEATURES_ROOT = path.join(SRC_ROOT, 'features');
@@ -28,7 +34,7 @@ function listSourceFiles(dir: string): string[] {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...listSourceFiles(full));
-    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+    } else if (TS_SOURCE_FILE.test(entry.name) && !entry.name.endsWith('.d.ts')) {
       files.push(full);
     }
   }
@@ -39,7 +45,12 @@ function sliceSourceFiles(): string[] {
   return SLICE_FILES.map((file) => path.join(SLICE_DIR, file));
 }
 
-function readAll(files: string[]): { file: string; source: string }[] {
+interface SourceFile {
+  file: string;
+  source: string;
+}
+
+function readAll(files: string[]): SourceFile[] {
   return files.map((file) => ({ file, source: fs.readFileSync(file, 'utf8') }));
 }
 
@@ -66,10 +77,7 @@ function namedValueImportsFrom(source: string, moduleSpecifier: string): string[
   for (const match of source.matchAll(re)) {
     if (match[1]) continue;
     for (const raw of match[2]!.split(',')) {
-      const name = raw
-        .trim()
-        .split(/\s+as\s+/)[0]!
-        .trim();
+      const name = raw.trim().split(AS_KEYWORD_SEPARATOR)[0]!.trim();
       if (name) names.push(name);
     }
   }
@@ -82,8 +90,8 @@ function importsApiClientPlaylists(source: string): boolean {
 
 function exportedFunctionNames(source: string): string[] {
   const names: string[] = [];
-  for (const match of source.matchAll(/export function (\w+)/g)) names.push(match[1]!);
-  for (const match of source.matchAll(/export const (\w+)/g)) names.push(match[1]!);
+  for (const match of source.matchAll(EXPORT_FUNCTION_NAME)) names.push(match[1]!);
+  for (const match of source.matchAll(EXPORT_CONST_NAME)) names.push(match[1]!);
   return names;
 }
 
@@ -127,12 +135,12 @@ describe('rule 1 — every membership write is a batch, never a singular-track h
   });
 
   it('mutations.ts never types a membership write with a bare singular track id (trackId, not trackIds)', () => {
-    expect(mutationsSource.match(/\btrackId\b/g)).toBeNull();
+    expect(mutationsSource.match(SINGULAR_TRACK_ID_WORD)).toBeNull();
   });
 
   it('the singular-trackId check fires on a fixture that reintroduces one', () => {
     const withSingular = 'type AddTrackVariables = { playlistId: string; trackId: string };';
-    expect(withSingular.match(/\btrackId\b/g)).toEqual(['trackId']);
+    expect(withSingular.match(SINGULAR_TRACK_ID_WORD)).toEqual(['trackId']);
   });
 });
 
@@ -159,14 +167,14 @@ describe('rule 2 — cache keys come from playlistKeys, never a retyped literal'
 
   it('every react-query queryKey in the slice resolves through playlistKeys, never an inline array', () => {
     const offenders = sliceFiles
-      .filter(({ source }) => /queryKey:\s*\[/.test(source))
+      .filter(({ source }) => INLINE_QUERY_KEY_ARRAY.test(source))
       .map(({ file }) => path.basename(file));
     expect(offenders).toEqual([]);
   });
 
   it('the inline-queryKey detector fires on queryKey: [literal]', () => {
-    expect(/queryKey:\s*\[/.test("queryKey: ['playlists']")).toBe(true);
-    expect(/queryKey:\s*\[/.test('queryKey: playlistKeys.list')).toBe(false);
+    expect(INLINE_QUERY_KEY_ARRAY.test("queryKey: ['playlists']")).toBe(true);
+    expect(INLINE_QUERY_KEY_ARRAY.test('queryKey: playlistKeys.list')).toBe(false);
   });
 });
 

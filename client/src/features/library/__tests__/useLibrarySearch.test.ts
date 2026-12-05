@@ -2,6 +2,10 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { useLibrarySearch } from '@features/library/view/useLibrarySearch';
 
+const DEBOUNCE_MS = 300;
+const TWO_THIRDS_OF_DEBOUNCE_MS = 200;
+const ONE_THIRD_OF_DEBOUNCE_MS = 100;
+
 describe('useLibrarySearch — a 300ms debounce over a 2-character minimum', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -24,7 +28,7 @@ describe('useLibrarySearch — a 300ms debounce over a 2-character minimum', () 
     const { result } = renderHook(() => useLibrarySearch());
     act(() => result.current.onChangeText('daft'));
 
-    act(() => jest.advanceTimersByTime(299));
+    act(() => jest.advanceTimersByTime(DEBOUNCE_MS - 1));
     expect(result.current.query).toBe('');
 
     act(() => jest.advanceTimersByTime(1));
@@ -35,44 +39,44 @@ describe('useLibrarySearch — a 300ms debounce over a 2-character minimum', () 
   it('never commits a single character, the boundary just below the two-character minimum', () => {
     const { result } = renderHook(() => useLibrarySearch());
     act(() => result.current.onChangeText('d'));
-    act(() => jest.advanceTimersByTime(300));
+    act(() => jest.advanceTimersByTime(DEBOUNCE_MS));
     expect(result.current.query).toBe('');
   });
 
   it('commits at exactly two characters, the minimum', () => {
     const { result } = renderHook(() => useLibrarySearch());
     act(() => result.current.onChangeText('da'));
-    act(() => jest.advanceTimersByTime(300));
+    act(() => jest.advanceTimersByTime(DEBOUNCE_MS));
     expect(result.current.query).toBe('da');
   });
 
   it('commits the trimmed text, so surrounding whitespace neither counts toward the minimum nor reaches the server', () => {
     const { result } = renderHook(() => useLibrarySearch());
     act(() => result.current.onChangeText('  daft  '));
-    act(() => jest.advanceTimersByTime(300));
+    act(() => jest.advanceTimersByTime(DEBOUNCE_MS));
     expect(result.current.query).toBe('daft');
   });
 
   it('restarts the debounce on each keystroke, committing once for the final value rather than for each', () => {
     const { result } = renderHook(() => useLibrarySearch());
     act(() => result.current.onChangeText('da'));
-    act(() => jest.advanceTimersByTime(200));
+    act(() => jest.advanceTimersByTime(TWO_THIRDS_OF_DEBOUNCE_MS));
     act(() => result.current.onChangeText('daft'));
-    act(() => jest.advanceTimersByTime(200));
+    act(() => jest.advanceTimersByTime(TWO_THIRDS_OF_DEBOUNCE_MS));
     expect(result.current.query).toBe('');
-    act(() => jest.advanceTimersByTime(100));
+    act(() => jest.advanceTimersByTime(ONE_THIRD_OF_DEBOUNCE_MS));
     expect(result.current.query).toBe('daft');
   });
 
   it('clears a committed query the moment the input falls back below the minimum', () => {
     const { result } = renderHook(() => useLibrarySearch());
     act(() => result.current.onChangeText('daft'));
-    act(() => jest.advanceTimersByTime(300));
+    act(() => jest.advanceTimersByTime(DEBOUNCE_MS));
     expect(result.current.query).toBe('daft');
 
     act(() => result.current.onChangeText('d'));
     expect(result.current.query).toBe('');
-    act(() => jest.advanceTimersByTime(300));
+    act(() => jest.advanceTimersByTime(DEBOUNCE_MS));
     expect(result.current.query).toBe('');
   });
 
@@ -104,7 +108,7 @@ describe('useLibrarySearch — a 300ms debounce over a 2-character minimum', () 
     act(() => result.current.onSubmit());
     act(() => result.current.onChangeText('daftx'));
     act(() => result.current.onSubmit());
-    act(() => jest.advanceTimersByTime(300));
+    act(() => jest.advanceTimersByTime(DEBOUNCE_MS));
     expect(result.current.query).toBe('daftx');
   });
 
@@ -115,7 +119,7 @@ describe('useLibrarySearch — a 300ms debounce over a 2-character minimum', () 
     expect(result.current.inputValue).toBe('');
     expect(result.current.query).toBe('');
     expect(result.current.hasQuery).toBe(false);
-    act(() => jest.advanceTimersByTime(300));
+    act(() => jest.advanceTimersByTime(DEBOUNCE_MS));
     expect(result.current.query).toBe('');
   });
 

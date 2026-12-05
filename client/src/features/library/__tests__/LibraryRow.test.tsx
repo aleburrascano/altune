@@ -298,6 +298,9 @@ function renderWithPin(entry: PinnedEntry | undefined) {
   render(<LibraryRow track={track} onPress={jest.fn()} onMore={jest.fn()} />);
 }
 
+const DOWNLOAD_FAILED_SUFFIX_PATTERN = /, download failed$/;
+const DOWNLOAD_WORD_PATTERN = /download/;
+const NULLISH_TEXT_PATTERN = /null|undefined/;
 const PINNED_BADGE_LABELS = ['Downloaded', 'Downloading', 'Download failed'];
 
 function shownPinnedBadges(): string[] {
@@ -308,13 +311,13 @@ describe('LibraryRow — offline pin indicator', () => {
   it('marks a failed pin with its own indicator and label, distinct from never-pinned', () => {
     renderWithPin({ trackId: ID, status: 'failed' });
     expect(shownPinnedBadges()).toEqual(['Download failed']);
-    expect(rowLabel()).toMatch(/, download failed$/);
+    expect(rowLabel()).toMatch(DOWNLOAD_FAILED_SUFFIX_PATTERN);
   });
 
   it('shows no indicator for a track that was never pinned', () => {
     renderWithPin(undefined);
     expect(shownPinnedBadges()).toEqual([]);
-    expect(rowLabel()).not.toMatch(/download/);
+    expect(rowLabel()).not.toMatch(DOWNLOAD_WORD_PATTERN);
   });
 
   it('keeps the ready and pending indicators for their statuses', () => {
@@ -425,7 +428,7 @@ describe('LibraryRow — wide web row keeps the compact row behaviours (#2842)',
 
     expect(screen.getByText('Daft Punk')).toBeTruthy();
     expect(screen.queryByText('Discovery')).toBeNull();
-    expect(screen.queryByText(/null|undefined/)).toBeNull();
+    expect(screen.queryByText(NULLISH_TEXT_PATTERN)).toBeNull();
   });
 
   it('long-presses into selection when the caller supplies a handler', () => {

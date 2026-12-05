@@ -3,7 +3,7 @@ import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { ApiError, NetworkError } from '@shared/failure';
+import { ApiError, HTTP_SERVER_ERROR_STATUS, NetworkError } from '@shared/failure';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import { useLibraryAlbums, useLibraryArtists } from '@features/library/view/useLibraryGroups';
 import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
@@ -19,13 +19,17 @@ const playlistsPort = createMemoryPlaylistsPort();
 const SECRET = 'daft punk discovery bootleg';
 const SERVICE_UNAVAILABLE = 503;
 
+interface WrapperProps {
+  readonly children: ReactNode;
+}
+
 type FailingMethod = 'getTracks' | 'getLibraryAlbums' | 'getLibraryArtists';
 
 let client: QueryClient;
 let warn: jest.Mock;
 
 function wrapperFor(port: LibraryPort) {
-  return function Wrapper({ children }: { children: ReactNode }) {
+  return function Wrapper({ children }: WrapperProps) {
     return (
       <QueryClientProvider client={client}>
         <PlaylistsProvider port={playlistsPort}>
@@ -120,7 +124,9 @@ describe('a failed usePlaylistActions load', () => {
     const memory = createMemoryLibraryPort({ warn });
     const port = {
       ...memory,
-      getPlaylists: jest.fn(() => Promise.reject(new ApiError(500, SECRET, 'internal', 'corr-2'))),
+      getPlaylists: jest.fn(() =>
+        Promise.reject(new ApiError(HTTP_SERVER_ERROR_STATUS, SECRET, 'internal', 'corr-2')),
+      ),
     };
     const { result } = renderHook(
       () => {

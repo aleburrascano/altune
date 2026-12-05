@@ -73,7 +73,15 @@ beforeEach(() => {
   showFailure.mockReset();
 });
 
-const labels = (items: { label: string }[]) => items.map((i) => i.label);
+interface Labelled {
+  readonly label: string;
+}
+
+const VIEW_DETAILS_FROM_END = 2;
+
+function labels(items: Labelled[]): string[] {
+  return items.map((i) => i.label);
+}
 
 describe('buildTrackMenuItems — playback and offline items gate on the ready literal', () => {
   it('offers Play Next and Add to Queue only for a ready track', () => {
@@ -96,7 +104,7 @@ describe('buildTrackMenuItems — playback and offline items gate on the ready l
   it('always ends with View Details and the danger item', () => {
     const items = buildTrackMenuItems(makeTrack({ acquisition_status: 'pending' }), makeOpts());
     const danger = items[items.length - 1]!;
-    expect(items[items.length - 2]!.label).toBe('View Details');
+    expect(items[items.length - VIEW_DETAILS_FROM_END]!.label).toBe('View Details');
     expect(danger.label).toBe('Delete');
     expect(danger.tone).toBe('danger');
   });
@@ -262,7 +270,11 @@ describe('buildTrackMenuItems — re-acquire pending state', () => {
 
 describe('buildTrackMenuItems — the offline item reads live pinned status for a ready track', () => {
   function offlineLabel(entry: PinnedEntry | undefined): string {
-    setPinned(entry ? { 'track-1': entry } : {});
+    if (entry === undefined) {
+      setPinned({});
+    } else {
+      setPinned({ 'track-1': entry });
+    }
     const items = buildTrackMenuItems(
       makeTrack({ id: asTrackId('track-1'), acquisition_status: 'ready' }),
       makeOpts(),

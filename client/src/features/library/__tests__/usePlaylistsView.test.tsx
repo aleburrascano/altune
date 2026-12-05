@@ -23,13 +23,20 @@ const FULL_PAGES = 2;
 const PARTIAL_PAGE = 20;
 const PLAYLIST_COUNT = GROUP_PAGE_SIZE * FULL_PAGES + PARTIAL_PAGE;
 const FITS_IN_ONE_PAGE = 2;
+const CREATED_YEAR = 2026;
+const ONE_SECOND_MS = 1000;
+const FIRST_CREATED_MS = Date.UTC(CREATED_YEAR, 0, 1);
+
+interface WrapperProps {
+  readonly children: ReactNode;
+}
 
 const playlists: PlaylistDetailResponse[] = Array.from({ length: PLAYLIST_COUNT }, (_unused, i) =>
   playlistDetailResponseFactory.build({
     id: asPlaylistId(`pl-${i}`),
     name: `Playlist ${i}`,
-    created_at: new Date(Date.UTC(2026, 0, 1) - i * 1000).toISOString(),
-    updated_at: new Date(Date.UTC(2026, 0, 1) - i * 1000).toISOString(),
+    created_at: new Date(FIRST_CREATED_MS - i * ONE_SECOND_MS).toISOString(),
+    updated_at: new Date(FIRST_CREATED_MS - i * ONE_SECOND_MS).toISOString(),
   }),
 );
 
@@ -49,7 +56,9 @@ function recordingPort(seeded: PlaylistDetailResponse[]) {
 
 let port = recordingPort(playlists);
 
-const noop = () => undefined;
+function noop(): undefined {
+  return undefined;
+}
 
 function PlaylistsScreen(): ReactElement {
   const pl = usePlaylistActions();
@@ -71,7 +80,7 @@ function PlaylistsScreen(): ReactElement {
 }
 
 let client: QueryClient;
-function wrapper({ children }: { children: ReactNode }) {
+function wrapper({ children }: WrapperProps) {
   return (
     <QueryClientProvider client={client}>
       <PlaylistsProvider port={playlistsPort}>
@@ -150,7 +159,7 @@ describe('a library holding far more playlists than one page', () => {
 
     scrollToEnd();
 
-    await showsPlaylistCount(GROUP_PAGE_SIZE * 2);
+    await showsPlaylistCount(GROUP_PAGE_SIZE * FULL_PAGES);
   });
 
   it('asks for each page once, from where the last one ended', async () => {
@@ -158,7 +167,7 @@ describe('a library holding far more playlists than one page', () => {
     await showsPlaylistCount(GROUP_PAGE_SIZE);
 
     scrollToEnd();
-    await showsPlaylistCount(GROUP_PAGE_SIZE * 2);
+    await showsPlaylistCount(GROUP_PAGE_SIZE * FULL_PAGES);
 
     expect(port.getPlaylists.mock.calls.map(([page]) => page?.offset)).toEqual([
       0,

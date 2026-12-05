@@ -5,6 +5,8 @@ import { radius } from '@shared/ui';
 
 import { PlaylistCover } from '@features/library/view/PlaylistCover';
 
+const SPLIT_COVER_COUNT = 2;
+
 const ARTWORK = [
   'https://cdn.test/a.jpg',
   'https://cdn.test/b.jpg',
@@ -23,7 +25,7 @@ describe('playlist cover corners track the shared radius token, not a loose lite
   it.each([
     ['placeholder', []],
     ['single cover', ARTWORK.slice(0, 1)],
-    ['split cover', ARTWORK.slice(0, 2)],
+    ['split cover', ARTWORK.slice(0, SPLIT_COVER_COUNT)],
     ['four-up grid', ARTWORK],
   ])('rounds the %s to radius.sm', (_variant, artworkUrls) => {
     expect(renderedCornerRadius(artworkUrls)).toBe(radius.sm);

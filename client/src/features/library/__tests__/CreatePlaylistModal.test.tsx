@@ -8,6 +8,8 @@ interface RenderOptions {
   loading?: boolean;
 }
 
+const NAME_MAX_LENGTH = 100;
+
 function renderModal(options: RenderOptions = {}) {
   const onCreate = jest.fn();
   const onClose = jest.fn();
@@ -17,7 +19,7 @@ function renderModal(options: RenderOptions = {}) {
       visible={visible}
       onClose={onClose}
       onCreate={onCreate}
-      {...(loading === undefined ? {} : { loading })}
+      {...(loading === undefined ? undefined : { loading })}
     />,
   );
   return { onCreate, onClose };
@@ -129,7 +131,7 @@ describe('CreatePlaylistModal(): the playlist name field carries a 100-character
   it('sets maxLength to 100 on the name input, the only observable form of the cap under fireEvent', () => {
     renderModal();
 
-    expect(screen.getByTestId('create-playlist-input').props.maxLength).toBe(100);
+    expect(screen.getByTestId('create-playlist-input').props.maxLength).toBe(NAME_MAX_LENGTH);
   });
 });
 
