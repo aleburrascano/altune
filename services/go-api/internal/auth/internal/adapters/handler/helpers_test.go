@@ -40,6 +40,7 @@ type options struct {
 	google      bool
 	signInBurst int
 	resetBurst  int
+	verifyBurst int
 	signUpBurst int
 	pool        persistence.Database
 	start       time.Time
@@ -131,7 +132,7 @@ func newHarness(t *testing.T, o options) *harness {
 			PasswordRequired: []string{"abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789"},
 		},
 		JWTKeys:         h.keys,
-		Limits:          auth.Limits{SignIn: limit(o.signInBurst), SignUp: limit(o.signUpBurst), Reset: limit(o.resetBurst)},
+		Limits:          auth.Limits{SignIn: limit(o.signInBurst), SignUp: limit(o.signUpBurst), Reset: limit(o.resetBurst), Verify: limit(o.verifyBurst)},
 		ExternalTimeout: time.Second,
 	}
 	if o.google {

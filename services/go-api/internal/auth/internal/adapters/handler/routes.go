@@ -25,6 +25,7 @@ type Limits struct {
 	SignIn httpserver.RateLimit
 	SignUp httpserver.RateLimit
 	Reset  httpserver.RateLimit
+	Verify httpserver.RateLimit
 }
 
 type Handler struct {
@@ -32,6 +33,7 @@ type Handler struct {
 	signIn ports.Limiter
 	signUp ports.Limiter
 	reset  ports.Limiter
+	verify ports.Limiter
 }
 
 var errServiceRequired = errors.New("auth: the handler needs a service and a clock")
@@ -45,6 +47,7 @@ func New(svc *service.Service, limits Limits, now clock.Func) (*Handler, error) 
 		signIn: httpserver.MustNewUserRateLimiter(limits.SignIn, now),
 		signUp: httpserver.MustNewUserRateLimiter(limits.SignUp, now),
 		reset:  httpserver.MustNewUserRateLimiter(limits.Reset, now),
+		verify: httpserver.MustNewUserRateLimiter(limits.Verify, now),
 	}, nil
 }
 
@@ -313,6 +316,9 @@ func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) verifyLink(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	if !h.allow(w, h.verify, domain.KindRateLimited, ipKey(r)) {
+		return
+	}
 	result, err := h.svc.VerifyLink(r.Context(), service.VerifyInput{
 		Type: q.Get("type"), Token: q.Get("token"), RedirectTo: q.Get("redirect_to"),
 	}, clientOf(r))
@@ -327,6 +333,9 @@ func (h *Handler) verifyPost(w http.ResponseWriter, r *http.Request) {
 	in, err := decode[verifyRequest](w, r)
 	if err != nil {
 		writeError(w, r, err)
+		return
+	}
+	if !h.allow(w, h.verify, domain.KindRateLimited, ipKey(r), accountKey(in.Email)) {
 		return
 	}
 	grant, err := h.svc.VerifyToken(r.Context(), service.VerifyInput{

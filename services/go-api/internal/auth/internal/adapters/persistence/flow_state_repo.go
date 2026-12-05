@@ -34,11 +34,11 @@ func (r flowRepo) Create(ctx context.Context, f domain.FlowState) error {
 }
 
 func (r flowRepo) ByID(ctx context.Context, id domain.FlowID) (domain.FlowState, error) {
-	return scanFlow(r.tx.QueryRow(ctx, `SELECT `+flowColumns+` FROM auth.flow_state WHERE id = $1::uuid`, string(id)))
+	return scanFlow(r.tx.QueryRow(ctx, `SELECT `+flowColumns+` FROM auth.flow_state WHERE id = $1::uuid FOR UPDATE`, string(id)))
 }
 
 func (r flowRepo) ByAuthCode(ctx context.Context, code domain.AuthCode) (domain.FlowState, error) {
-	return scanFlow(r.tx.QueryRow(ctx, `SELECT `+flowColumns+` FROM auth.flow_state WHERE auth_code = $1`, string(code)))
+	return scanFlow(r.tx.QueryRow(ctx, `SELECT `+flowColumns+` FROM auth.flow_state WHERE auth_code = $1 FOR UPDATE`, string(code)))
 }
 
 func (r flowRepo) LatestForUser(ctx context.Context, user domain.UserID, kind domain.FlowKind) (domain.FlowState, error) {

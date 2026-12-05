@@ -62,7 +62,7 @@ func TestLoad_AuthReadsItsSettingsAndDefaults(t *testing.T) {
 	if a.JWTAud != "authenticated" || a.JWTExp != time.Hour || a.PasswordMinLength != 8 || a.SignupEnabled {
 		t.Errorf("defaults = %+v", a)
 	}
-	if a.RateSignIn.Count != 7 || a.RateSignIn.Window != 30*time.Second || a.RateSignUp.Count != 5 || a.RateReset.Window != time.Hour {
+	if a.RateSignIn.Count != 7 || a.RateSignIn.Window != 30*time.Second || a.RateSignUp.Count != 5 || a.RateReset.Window != time.Hour || a.RateVerify.Count != 10 {
 		t.Errorf("rates = %+v %+v %+v", a.RateSignIn, a.RateSignUp, a.RateReset)
 	}
 	if len(a.RedirectAllowList) != 2 {

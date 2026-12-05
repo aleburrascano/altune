@@ -75,6 +75,7 @@ type authConfig struct {
 	RateSignIn Rate `env:"RATE_SIGN_IN" envDefault:"10/1m"`
 	RateSignUp Rate `env:"RATE_SIGN_UP" envDefault:"5/1h"`
 	RateReset  Rate `env:"RATE_RESET" envDefault:"5/1h"`
+	RateVerify Rate `env:"RATE_VERIFY" envDefault:"10/1h"`
 }
 
 func validateAuth(c *Config) error {

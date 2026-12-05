@@ -4,9 +4,9 @@ import (
 	"altune/go-api/internal/auth/internal/domain"
 	"altune/go-api/internal/auth/internal/ports"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 )
 
 func (s *Service) Recover(ctx context.Context, rawEmail string, challenge Challenge, redirectTo string) error {
@@ -179,7 +179,13 @@ func (s *Service) decoy(email domain.Email, meta domain.Metadata) domain.User {
 	}
 }
 
-func quoted(v string) []byte { return []byte(`"` + strings.ReplaceAll(v, `"`, `\"`) + `"`) }
+func quoted(v string) []byte {
+	encoded, err := json.Marshal(v)
+	if err != nil {
+		return []byte(`""`)
+	}
+	return encoded
+}
 
 func (s *Service) confirm(ctx context.Context, tx ports.Tx, user domain.User) (domain.User, error) {
 	now := s.Now().UTC()

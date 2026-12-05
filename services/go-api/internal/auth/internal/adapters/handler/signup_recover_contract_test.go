@@ -160,6 +160,27 @@ func TestRecover_LimitsRequestsPerClient(t *testing.T) {
 	}
 }
 
+func TestVerify_CodeGuessesAreRateLimitedPerClientAndPerAccount(t *testing.T) {
+	h := newHarness(t, options{verifyBurst: 3})
+	h.seedUser(testEmail, oldHash)
+	guess := map[string]string{"type": "recovery", "email": testEmail, "token": "00000000"}
+	for range 3 {
+		if r := h.call(http.MethodPost, "/verify", guess); r.status == http.StatusTooManyRequests {
+			t.Fatalf("limited before the burst: %s", r.raw)
+		}
+	}
+
+	post := h.call(http.MethodPost, "/verify", guess)
+	link := h.call(http.MethodGet, "/verify?type=recovery&token=deadbeef", nil)
+
+	if post.status != http.StatusTooManyRequests || post.header.Get("Retry-After") == "" {
+		t.Errorf("POST /verify after the burst = %d %s", post.status, post.raw)
+	}
+	if link.status != http.StatusTooManyRequests {
+		t.Errorf("GET /verify after the burst = %d", link.status)
+	}
+}
+
 func TestVerify_RecoveryLinkSignsTheUserInThroughTheFragmentAndTheLinkIsSingleUse(t *testing.T) {
 	h := newHarness(t, options{})
 	h.seedUser(testEmail, oldHash)

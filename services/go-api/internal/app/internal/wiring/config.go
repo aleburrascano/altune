@@ -74,6 +74,7 @@ func AuthSettings(cfg *config.Config) auth.Settings {
 		},
 		Limits: auth.Limits{
 			SignIn: authRateLimit(a.RateSignIn), SignUp: authRateLimit(a.RateSignUp), Reset: authRateLimit(a.RateReset),
+			Verify: authRateLimit(a.RateVerify),
 		},
 		ExternalTimeout: a.ExternalTimeout,
 	}
