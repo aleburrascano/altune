@@ -1,5 +1,6 @@
 import { migratingLegacySessionKeys } from '@shared/auth/adapters/http/legacySessionKeys';
 import type { AuthStorage } from '@shared/auth/adapters/storage/authStorage';
+import { flushPromises } from '@testing/flushPromises';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const PROD_URL = 'https://altune.app';
@@ -108,6 +109,31 @@ describe('migratingLegacySessionKeys', () => {
     items.set('sb-altune-auth-token', 'written-by-an-older-tab');
 
     await expect(migrating.getItem('altune-auth-session-altune')).resolves.toBeNull();
+  });
+
+  it('still moves the session before the first read when only the verifier key fails', async () => {
+    const logs = recordLogs();
+    const { storage } = heldStorage({
+      'sb-altune-auth-token': 'stored-session',
+      'sb-altune-auth-token-code-verifier': JSON.stringify('abc123'),
+    });
+    const slowSession: AuthStorage = {
+      ...storage,
+      getItem: async (key) => {
+        if (key === 'sb-altune-auth-token-code-verifier') throw new Error('keychain locked');
+        await flushPromises();
+        return storage.getItem(key);
+      },
+    };
+
+    const migrating = migratingLegacySessionKeys(
+      slowSession,
+      PROD_URL,
+      'altune-auth-session-altune',
+    );
+
+    await expect(migrating.getItem('altune-auth-session-altune')).resolves.toBe('stored-session');
+    expect(logs.warnings).toHaveLength(1);
   });
 
   it('warns and carries on signed out when the old key cannot be read', async () => {

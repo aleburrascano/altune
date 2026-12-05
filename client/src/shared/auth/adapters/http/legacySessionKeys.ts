@@ -47,10 +47,11 @@ async function moveKey(storage: AuthStorage, { from, to, convert }: KeyMove): Pr
 }
 
 async function moveAll(storage: AuthStorage, moves: readonly KeyMove[]): Promise<void> {
-  try {
-    await Promise.all(moves.map((move) => moveKey(storage, move)));
-  } catch (error) {
-    warn('[auth] moving the stored session to its new key failed', error);
+  const results = await Promise.allSettled(moves.map((move) => moveKey(storage, move)));
+  for (const settled of results) {
+    if (settled.status === 'rejected') {
+      warn('[auth] moving the stored session to its new key failed', settled.reason);
+    }
   }
 }
 
