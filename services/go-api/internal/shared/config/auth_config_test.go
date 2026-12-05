@@ -63,7 +63,7 @@ func TestLoad_AuthReadsItsSettingsAndDefaults(t *testing.T) {
 		t.Errorf("defaults = %+v", a)
 	}
 	if a.RateSignIn.Count != 7 || a.RateSignIn.Window != 30*time.Second || a.RateSignUp.Count != 5 || a.RateReset.Window != time.Hour || a.RateVerify.Count != 10 {
-		t.Errorf("rates = %+v %+v %+v", a.RateSignIn, a.RateSignUp, a.RateReset)
+		t.Errorf("rates = %+v %+v %+v %+v", a.RateSignIn, a.RateSignUp, a.RateReset, a.RateVerify)
 	}
 	if len(a.RedirectAllowList) != 2 {
 		t.Errorf("allow list = %v", a.RedirectAllowList)

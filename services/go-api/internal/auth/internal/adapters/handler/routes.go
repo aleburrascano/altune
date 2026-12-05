@@ -129,6 +129,13 @@ func (h *Handler) allow(w http.ResponseWriter, limiter ports.Limiter, kind domai
 	return true
 }
 
+func verifyKeys(r *http.Request, email string) []string {
+	if strings.TrimSpace(email) == "" {
+		return []string{ipKey(r)}
+	}
+	return []string{ipKey(r), accountKey(email)}
+}
+
 func ipKey(r *http.Request) string { return "ip:" + requestuser.ClientKey(r) }
 
 func accountKey(email string) string { return "acct:" + strings.ToLower(strings.TrimSpace(email)) }
@@ -335,7 +342,7 @@ func (h *Handler) verifyPost(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	if !h.allow(w, h.verify, domain.KindRateLimited, ipKey(r), accountKey(in.Email)) {
+	if !h.allow(w, h.verify, domain.KindRateLimited, verifyKeys(r, in.Email)...) {
 		return
 	}
 	grant, err := h.svc.VerifyToken(r.Context(), service.VerifyInput{

@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -178,6 +179,34 @@ func TestVerify_CodeGuessesAreRateLimitedPerClientAndPerAccount(t *testing.T) {
 	}
 	if link.status != http.StatusTooManyRequests {
 		t.Errorf("GET /verify after the burst = %d", link.status)
+	}
+}
+
+func TestVerify_GuessesAtOneAccountAreLimitedWhateverTheClientAddress(t *testing.T) {
+	h := newHarness(t, options{verifyBurst: 3})
+	h.seedUser(testEmail, oldHash)
+	guess := map[string]string{"type": "recovery", "email": testEmail, "token": "00000000"}
+	var statuses []int
+	for i := range 6 {
+		r := h.call(http.MethodPost, "/verify", guess, "X-Forwarded-For", fmt.Sprintf("203.0.113.%d", i+1))
+		statuses = append(statuses, r.status)
+	}
+
+	for i, status := range statuses {
+		if limited := status == http.StatusTooManyRequests; limited != (i >= 3) {
+			t.Fatalf("statuses = %v: want the first 3 answered and the rest limited", statuses)
+		}
+	}
+}
+
+func TestVerify_LinkConfirmationsFromDifferentClientsDoNotShareALimit(t *testing.T) {
+	h := newHarness(t, options{verifyBurst: 2})
+	for i := range 6 {
+		r := h.call(http.MethodPost, "/verify", map[string]string{"type": "recovery", "token_hash": "not-a-real-hash"},
+			"X-Forwarded-For", fmt.Sprintf("203.0.113.%d", i+1))
+		if r.status == http.StatusTooManyRequests {
+			t.Fatalf("client %d was limited by other clients' requests: %s", i+1, r.raw)
+		}
 	}
 }
 

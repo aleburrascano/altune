@@ -38,7 +38,7 @@ Multi-factor verify, email change, phone, invites, magic links, admin routes, ar
 
 ## Settings
 
-`AUTH_RATE_SIGN_IN`, `AUTH_RATE_SIGN_UP`, `AUTH_RATE_RESET` and `AUTH_RATE_VERIFY` are `count/window` limits per client address and per account email. `AUTH_RATE_VERIFY` caps guesses at the emailed code. Hits are counted in memory per go-api process, so a blue-green overlap counts twice.
+`AUTH_RATE_SIGN_IN`, `AUTH_RATE_SIGN_UP`, `AUTH_RATE_RESET` and `AUTH_RATE_VERIFY` are `count/window` limits per client address and per account email. `AUTH_RATE_VERIFY` caps guesses at the emailed code, per client address and per account email (a link opened with only its token is limited per address alone). Users behind one shared address share the 10 per hour: raise it if that bites. Hits are counted in memory per go-api process, so a blue-green overlap counts twice.
 
 The sign-in limit is also a soft lockout: someone who spams failed attempts for a known email blocks that account's password sign-in until the window passes. Accepted, because the alternative is unlimited guessing.
 
