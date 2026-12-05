@@ -45,7 +45,7 @@ export function createUserTelemetry({ recordEvent, log }: UserTelemetryDeps) {
     const { error, ...rest } = payload;
     recordEvent({
       type: 'user_action',
-      payload: { ...rest, ...(error === undefined ? {} : { error: trimmed(error) }) },
+      payload: { ...rest, ...(error !== undefined && { error: trimmed(error) }) },
     }).catch(logFailure);
   }
 

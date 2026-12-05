@@ -14,7 +14,11 @@ const TRACKING_FAILED = '[discovery] event tracking failed';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
-function wrapper({ children }: { children: React.ReactNode }) {
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+function wrapper({ children }: WrapperProps) {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return (
     <TestServices>

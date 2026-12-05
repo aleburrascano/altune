@@ -77,6 +77,20 @@ const SECOND_ATTEMPT = 2;
 const FOURTH_ATTEMPT = 4;
 const SETTLE_TICKS = 500;
 const HTTP_TOO_MANY_REQUESTS = 429;
+const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
+const HTTP_PAYLOAD_TOO_LARGE = 413;
+const HTTP_UNPROCESSABLE = 422;
+const HTTP_REQUEST_TIMEOUT = 408;
+const CONCURRENT_ENQUEUES = 3;
+const THIRD_ATTEMPT = 3;
+const BACKOFF_FACTOR = 2;
+const LABEL_MAX = 3;
+const ROOMY_CAP = 5;
+const TIGHT_CAP = 3;
+const DIAGNOSTIC_ROOM = 3;
+const SMALL_DIAGNOSTIC_ROOM = 2;
+const ONE_MINUTE_MS = 60_000;
 
 function acceptAll(): Reply {
   return HTTP_ACCEPTED;
@@ -258,7 +272,7 @@ describe('Concurrency: an entry enqueued during an in-flight flush', () => {
       enqueueCritical(event({ search_id: 'c' })),
     ]);
 
-    expect(sentEntries()).toHaveLength(3);
+    expect(sentEntries()).toHaveLength(CONCURRENT_ENQUEUES);
     expect(maxInFlight).toBe(1);
   });
 
@@ -598,20 +612,8 @@ describe('Regression: a permanently rejected entry must not block the queue behi
 });
 
 describe('Regression: every non-transient 4xx is a permanent rejection', () => {
-  it.each([403, 404, 413, 422])('drops an entry the server rejects with %i', async (status) => {
-    serverReplies(HTTP_UNAVAILABLE);
-    await enqueueCritical(event({ search_id: 'a' }));
-
-    resetServer();
-    serverReplies(status);
-
-    await flushOutbox();
-
-    expect(lastPersisted()).toEqual([]);
-  });
-
-  it.each([401, 408, 429, 500, 503])(
-    'retries an entry whose send fails with %i',
+  it.each([HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_PAYLOAD_TOO_LARGE, HTTP_UNPROCESSABLE])(
+    'drops an entry the server rejects with %i',
     async (status) => {
       serverReplies(HTTP_UNAVAILABLE);
       await enqueueCritical(event({ search_id: 'a' }));
@@ -621,9 +623,27 @@ describe('Regression: every non-transient 4xx is a permanent rejection', () => {
 
       await flushOutbox();
 
-      expect(lastPersisted()?.map((e) => e.search_id)).toEqual(['a']);
+      expect(lastPersisted()).toEqual([]);
     },
   );
+
+  it.each([
+    HTTP_UNAUTHORIZED,
+    HTTP_REQUEST_TIMEOUT,
+    HTTP_TOO_MANY_REQUESTS,
+    HTTP_SERVER_ERROR,
+    HTTP_UNAVAILABLE,
+  ])('retries an entry whose send fails with %i', async (status) => {
+    serverReplies(HTTP_UNAVAILABLE);
+    await enqueueCritical(event({ search_id: 'a' }));
+
+    resetServer();
+    serverReplies(status);
+
+    await flushOutbox();
+
+    expect(lastPersisted()?.map((e) => e.search_id)).toEqual(['a']);
+  });
 });
 
 describe('Security: entries are owned by the user who queued them', () => {
@@ -767,7 +787,7 @@ describe('Regression: a persistently failing entry never starves the entries que
 
     await flushOutbox();
 
-    expect(droppedCriticalCount()).toBe(2);
+    expect(droppedCriticalCount()).toBe(OVERFLOW);
     expect(logged.warnings).toContainEqual([expect.stringContaining('2 dropped at cap')]);
   });
 });
@@ -809,8 +829,8 @@ describe('Backoff: the flush loop retries on its own capped, jittered schedule',
     expect(sentEntries()).toHaveLength(1);
 
     for (const [attempt, wait] of [
-      [2, FLUSH_BACKOFF_BASE_MS / 2],
-      [3, FLUSH_BACKOFF_BASE_MS],
+      [SECOND_ATTEMPT, FLUSH_BACKOFF_BASE_MS / BACKOFF_FACTOR],
+      [THIRD_ATTEMPT, FLUSH_BACKOFF_BASE_MS],
     ] as const) {
       await jest.advanceTimersByTimeAsync(wait - 1);
       expect(sentEntries()).toHaveLength(attempt - 1);
@@ -819,7 +839,7 @@ describe('Backoff: the flush loop retries on its own capped, jittered schedule',
     }
 
     serverReplies(HTTP_ACCEPTED);
-    await jest.advanceTimersByTimeAsync(FLUSH_BACKOFF_BASE_MS * 2);
+    await jest.advanceTimersByTimeAsync(FLUSH_BACKOFF_BASE_MS * BACKOFF_FACTOR);
     expect(sentEntries()).toHaveLength(FOURTH_ATTEMPT);
     expect(lastPersisted()).toEqual([]);
 
@@ -827,7 +847,7 @@ describe('Backoff: the flush loop retries on its own capped, jittered schedule',
     serverReplies(HTTP_UNAVAILABLE);
     await enqueueCritical(event({ search_id: 'after-recovery' }));
     expect(sentEntries()).toHaveLength(1);
-    await jest.advanceTimersByTimeAsync(FLUSH_BACKOFF_BASE_MS / 2);
+    await jest.advanceTimersByTimeAsync(FLUSH_BACKOFF_BASE_MS / BACKOFF_FACTOR);
     expect(sentEntries()).toHaveLength(SECOND_ATTEMPT);
   });
 
@@ -984,9 +1004,9 @@ describe('pure helpers', () => {
 
   describe('capLabels at the length<=max boundary', () => {
     it.each<[string, number, number]>([
-      ['one below max keeps every entry', 3, 2],
-      ['exactly at max keeps every entry', 3, 3],
-      ['one above max drops only the oldest entry', 3, 4],
+      ['one below max keeps every entry', LABEL_MAX, LABEL_MAX - 1],
+      ['exactly at max keeps every entry', LABEL_MAX, LABEL_MAX],
+      ['one above max drops only the oldest entry', LABEL_MAX, LABEL_MAX + 1],
     ])('%s', (_label, max, length) => {
       const xs = Array.from({ length }, (_, i) => entry(`id-${i}`));
       const result = capLabels(xs, max);
@@ -1090,13 +1110,19 @@ describe('pure helpers', () => {
 });
 
 describe('capOutbox keeps diagnostics from evicting label-critical entries', () => {
-  const queued = (eventId: string, type: OutboxEntry['type']): OutboxEntry => ({
-    type,
-    event_id: eventId,
-    client_occurred_at: '2026-01-01T00:00:00.000Z',
-  });
-  const label = (id: string) => queued(id, 'library_add');
-  const diagnostic = (id: string) => queued(id, 'client_error');
+  function queued(eventId: string, type: OutboxEntry['type']): OutboxEntry {
+    return {
+      type,
+      event_id: eventId,
+      client_occurred_at: '2026-01-01T00:00:00.000Z',
+    };
+  }
+  function label(id: string): OutboxEntry {
+    return queued(id, 'library_add');
+  }
+  function diagnostic(id: string): OutboxEntry {
+    return queued(id, 'client_error');
+  }
 
   it('drops the oldest diagnostics first, however many arrive, and never a label', () => {
     const xs = [
@@ -1105,19 +1131,29 @@ describe('capOutbox keeps diagnostics from evicting label-critical entries', () 
       label('l-1'),
     ];
 
-    expect(capOutbox(xs, 5, 3).map((e) => e.event_id)).toEqual(['l-0', 'd-7', 'd-8', 'd-9', 'l-1']);
+    expect(capOutbox(xs, ROOMY_CAP, DIAGNOSTIC_ROOM).map((e) => e.event_id)).toEqual([
+      'l-0',
+      'd-7',
+      'd-8',
+      'd-9',
+      'l-1',
+    ]);
   });
 
   it('gives diagnostics only the room labels leave under the overall cap', () => {
     const xs = [diagnostic('d-0'), label('l-0'), label('l-1'), label('l-2')];
 
-    expect(capOutbox(xs, 3, 3).map((e) => e.event_id)).toEqual(['l-0', 'l-1', 'l-2']);
+    expect(capOutbox(xs, TIGHT_CAP, DIAGNOSTIC_ROOM).map((e) => e.event_id)).toEqual([
+      'l-0',
+      'l-1',
+      'l-2',
+    ]);
   });
 
   it('keeps every entry, in order, when both caps have room', () => {
     const xs = [label('l-0'), diagnostic('d-0'), label('l-1')];
 
-    expect(capOutbox(xs, 5, 2)).toEqual(xs);
+    expect(capOutbox(xs, ROOMY_CAP, SMALL_DIAGNOSTIC_ROOM)).toEqual(xs);
   });
 });
 
@@ -1144,10 +1180,10 @@ describe('outbox_flush_failed telemetry', () => {
     serverReplies(HTTP_UNAVAILABLE);
     await enqueueCritical({ type: 'library_add', search_id: 'a' });
 
-    await jest.advanceTimersByTimeAsync(60_000);
+    await jest.advanceTimersByTimeAsync(ONE_MINUTE_MS);
 
     const passes = flushFailures().map((e) => e.payload?.['failed_passes']);
-    expect(passes.slice(0, 2)).toEqual([1, 2]);
+    expect(passes.slice(0, SECOND_ATTEMPT)).toEqual([1, SECOND_ATTEMPT]);
   });
 });
 
