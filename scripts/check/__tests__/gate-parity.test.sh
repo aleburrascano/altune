@@ -165,8 +165,20 @@ cat >>"$repo/.github/workflows/pr-checks.yml" <<'YML'
 YML
 t 1 "a CI script that is neither a judged suite nor setup is named" "gate-parity: pr-checks job lint-new runs scripts/.../new-gate.sh, which is neither a judged suite"
 
+cat >>"$repo/.github/workflows/pr-checks.yml" <<'YML'
+  chained:
+    steps:
+      - run: bash scripts/check/go-test-shard.sh 1/2 && bash scripts/check/second-gate.sh
+  inline-lint:
+    steps:
+      - run: actionlint .github/workflows/*.yml
+YML
+out=$(node "$gp" "$repo" 2>&1)
+grep -qF "pr-checks job chained runs scripts/.../second-gate.sh" <<<"$out" || { echo "FAIL a new script chained after a judged one is named: $out"; fail=1; }
+grep -qF "pr-checks job inline-lint runs workflow lint" <<<"$out" || { echo "FAIL an inline actionlint call is judged as workflow lint: $out"; fail=1; }
+
 out=$(node "$gp" --table "$repo" 2>&1) && rc=0 || rc=$?
-{ [ "$rc" = 0 ] && grep -qE '^  push +go-tests-related +backend-tests-shard$' <<<"$out" && grep -qE '^  backend-tests-shard +go tests +go-tests-related \[push\]$' <<<"$out"; } || { echo "FAIL --table lists each check with its CI job and each CI job with its local checks: exit $rc, $out"; fail=1; }
+{ [ "$rc" = 0 ] && grep -qE '^  push +go-tests-related +backend-tests-shard' <<<"$out" && grep -qE '^  backend-tests-shard +go tests +go-tests-related \[push\]$' <<<"$out"; } || { echo "FAIL --table lists each check with its CI job and each CI job with its local checks: exit $rc, $out"; fail=1; }
 
 [ $fail = 0 ] && echo "gate-parity.test.sh: all cases pass"
 exit $fail

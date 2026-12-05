@@ -72,7 +72,7 @@ export const JUDGES = [
   { name: "jest", ci: JEST, local: JEST },
   { name: "react-doctor", ci: /react-doctor/, local: /react-doctor/ },
   { name: "fallow", ci: FALLOW, local: FALLOW },
-  { name: "workflow lint", ci: /workflow-lint\.sh/, local: /workflow-lint\.sh/ },
+  { name: "workflow lint", ci: /workflow-lint\.sh|\bactionlint\b/, local: /workflow-lint\.sh/ },
   { name: "pr-not-empty", ci: /pr-not-empty\.sh/, local: /pr-not-empty\.sh/ },
   { name: "the ci tier", ci: /ci-precheck\.sh|check\/run\.sh ci/, tier: CI_TIER },
 ];
@@ -123,9 +123,8 @@ export function tierParity(root) {
       if (!jobs.has(job)) jobs.set(job, new Set());
       jobs.get(job).add(judge.name);
     }
-    if (matched.length > 0) continue;
     for (const [, script] of line.matchAll(SCRIPT_CALL)) {
-      if (!SETUP_SCRIPTS.includes(script)) {
+      if (!SETUP_SCRIPTS.includes(script) && !matched.some((j) => j.ci.test(script))) {
         problems.push(`pr-checks job ${job} runs scripts/.../${script}, which is neither a judged suite (JUDGES) nor a setup script (SETUP_SCRIPTS) in scripts/check/gate-parity.mjs`);
       }
     }

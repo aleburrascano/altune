@@ -36,7 +36,7 @@ git push -u gitea HEAD
 
 When the branch is already on gitea and step 1 rebased it, the plain push is refused: push with `git push --force-with-lease gitea HEAD`, which fails rather than overwrite a commit you have not fetched.
 
-The pre-push hook runs the push tier (`scripts/check/run.sh push`) on a merge with main. Before the PR exists a branch push starts no CI, so a failure here costs one fix: fix it, commit, push again.
+The pre-push hook runs the push tier (`scripts/check/run.sh push`) on a merge with main; a branch with no change beyond main fails its `pr-not-empty` check, as CI's would. Before the PR exists a branch push starts no CI, so a failure here costs one fix: fix it, commit, push again.
 
 Done when: `git ls-remote gitea "refs/heads/$(git branch --show-current)"` prints `git rev-parse HEAD`.
 
