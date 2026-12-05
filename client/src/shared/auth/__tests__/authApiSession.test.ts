@@ -159,6 +159,29 @@ describe('a web session that keeps its refresh token in a cookie', () => {
     expect(afterReload.calls).toHaveLength(0);
   });
 
+  it('signs out another open tab too, and never renews it from the cookie that survived', async () => {
+    __http.replyOnce('POST /auth/v1/token', { status: 200, json: replyBody('u1', false) });
+    __http.replyOnce('POST /auth/v1/token', { status: 200, json: replyBody('u2', false) });
+    __http.reply('POST /auth/v1/token', { status: 200, json: replyBody('u9', false) });
+    __http.reply('POST /auth/v1/logout', { status: 503, json: {} });
+    const items = new Map<string, string>();
+    const tabA = webClient({}, items);
+    await tabA.auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
+    const tabB = webClient({}, items);
+    expect((await tabB.auth.getSession()).data.session?.access_token).toBe('access-u2');
+
+    await tabA.auth.signOut();
+    await tabA.clearPersistedSession();
+    await tabA.auth.signOut({ scope: 'local' });
+    const { data } = await tabB.auth.getSession();
+
+    expect(data.session).toBeNull();
+    expect(tabB.calls).toHaveLength(1);
+    const reloaded = webClient({}, items);
+    expect((await reloaded.auth.getSession()).data.session).toBeNull();
+    expect(reloaded.calls).toHaveLength(0);
+  });
+
   it('restores again after the next sign-in clears the signed-out mark', async () => {
     __http.replyOnce('POST /auth/v1/token', { status: 200, json: replyBody('u1', false) });
     __http.replyOnce('POST /auth/v1/token', { status: 200, json: replyBody('u3', false) });

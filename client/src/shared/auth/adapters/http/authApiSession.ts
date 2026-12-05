@@ -22,6 +22,10 @@ const EXPIRY_MARGIN_S = 90;
 const MS_PER_SECOND = 1000;
 const MIN_RENEWAL_DELAY_MS = 30_000;
 const SIGNED_OUT_MARK = '1';
+const KEEPS_SIGNED_OUT_MARK: ReadonlySet<AuthChangeEvent> = new Set([
+  'TOKEN_REFRESHED',
+  'USER_UPDATED',
+]);
 const KEPT_ON_REFRESH_FAILURE: ReadonlySet<string> = new Set(['server', 'rate-limited', 'timeout']);
 
 export interface SessionKeeper {
@@ -164,7 +168,7 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
   async function keep(session: AuthApiSession, event: AuthChangeEvent): Promise<void> {
     await holder.write(viaCookie ? withoutRefreshToken(session) : session);
     await removeStoredCopy();
-    if (viaCookie) await storage.removeItem(signedOutKey);
+    if (viaCookie && !KEEPS_SIGNED_OUT_MARK.has(event)) await storage.removeItem(signedOutKey);
     arm(session);
     events.emit(event, session);
   }
@@ -251,12 +255,16 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
     return restoring;
   }
 
+  async function endMarkedSession(held: AuthApiSession | null): Promise<CurrentSession> {
+    if (held !== null) await drop();
+    return { data: { session: null }, error: null };
+  }
+
   async function current(): Promise<CurrentSession> {
     const held = await holder.read();
+    if (await isMarkedSignedOut()) return endMarkedSession(held);
     if (held === null) {
-      const settled = { data: { session: null }, error: null };
-      if (!viaCookie || (await isMarkedSignedOut())) return settled;
-      return restore();
+      return viaCookie ? restore() : { data: { session: null }, error: null };
     }
     if (!isFresh(held)) return refresh(held);
     if (viaCookie && held.refresh_token !== undefined) return moveStoredToken(held);
