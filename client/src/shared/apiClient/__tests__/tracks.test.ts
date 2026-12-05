@@ -30,6 +30,15 @@ const {
 const __crypto = cryptoDouble;
 
 const MAX_ALL_TRACKS = 10_000;
+const SERVER_PAGE_CAP = 2000;
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const BACKFILL_DEADLINE_MS = 90_000;
+const BACKFILL_BATCH_SIZE = 10_000;
+const TWO_TRACKS = 2;
+const THREE_TRACKS = 3;
+const TWO_REQUESTS = 2;
+const TOTAL_CLAIMED_BY_BROKEN_SERVER = 99;
+const HUGE_TOTAL = 1_000_000;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 beforeEach(() => {
@@ -198,7 +207,7 @@ describe('createTrack', () => {
     await createTrack(baseCreateBody());
 
     const key = __http.last().headers['Idempotency-Key'];
-    expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(key).toMatch(UUID_V4_PATTERN);
   });
 
   it('mints a fresh v4 key for every create', async () => {
@@ -399,7 +408,7 @@ describe('backfillFeaturedArtists', () => {
     ['non-numeric fields', { scanned: '40', updated: '3' }],
     ['fractional count', { scanned: 4.5, updated: 1 }],
     ['negative count', { scanned: 5, updated: -1 }],
-    ['non-object body', [1, 2]],
+    ['non-object body', ['a', 'b']],
   ])('rejects an off-contract body (%s) with a ContractError', async (_label, json) => {
     __http.reply('POST /v1/tracks/featured-backfill', { status: 200, json });
 
@@ -431,7 +440,7 @@ describe('backfillFeaturedArtists timeout', () => {
         () => 'resolved',
         (error: unknown) => error,
       );
-      await jest.advanceTimersByTimeAsync(89_999);
+      await jest.advanceTimersByTimeAsync(BACKFILL_DEADLINE_MS - 1);
       expect(__http.last().signal.aborted).toBe(false);
 
       await jest.advanceTimersByTimeAsync(1);
@@ -447,13 +456,17 @@ describe('backfillFeaturedArtists timeout', () => {
 });
 
 describe('getAllTracks', () => {
-  function page(items: { id: string }[], offset: number, total: number, hasMore: boolean) {
+  interface PageItem {
+    id: string;
+  }
+
+  function page(items: readonly PageItem[], offset: number, total: number, hasMore: boolean) {
     return {
       status: 200,
       json: listTracksResponseFactory.build({
         items: items.map((it) => trackResponse({ id: asTrackId(it.id) })),
         total,
-        limit: 2000,
+        limit: SERVER_PAGE_CAP,
         offset,
         has_more: hasMore,
       }),
@@ -461,7 +474,7 @@ describe('getAllTracks', () => {
   }
 
   it('returns the single page when the server says there is no more', async () => {
-    __http.reply('GET /v1/tracks', page([{ id: 'a' }, { id: 'b' }], 0, 2, false));
+    __http.reply('GET /v1/tracks', page([{ id: 'a' }, { id: 'b' }], 0, TWO_TRACKS, false));
 
     await expect(getAllTracks({})).resolves.toMatchObject({
       items: [{ id: 'a' }, { id: 'b' }],
@@ -471,13 +484,13 @@ describe('getAllTracks', () => {
   });
 
   it('follows has_more and offsets each request by what it has already collected', async () => {
-    __http.replyOnce('GET /v1/tracks', page([{ id: 'a' }, { id: 'b' }], 0, 3, true));
-    __http.replyOnce('GET /v1/tracks', page([{ id: 'c' }], 2, 3, false));
+    __http.replyOnce('GET /v1/tracks', page([{ id: 'a' }, { id: 'b' }], 0, THREE_TRACKS, true));
+    __http.replyOnce('GET /v1/tracks', page([{ id: 'c' }], TWO_TRACKS, THREE_TRACKS, false));
 
     const all = await getAllTracks({});
 
     expect(all.items.map((t) => t.id)).toEqual(['a', 'b', 'c']);
-    expect(__http.countFor('GET /v1/tracks')).toBe(2);
+    expect(__http.countFor('GET /v1/tracks')).toBe(TWO_REQUESTS);
     expect(new URLSearchParams(__http.requests[1]?.query).get('offset')).toBe('2');
   });
 
@@ -490,27 +503,27 @@ describe('getAllTracks', () => {
   });
 
   it('stops on an empty page even when the server still claims has_more, rather than looping forever', async () => {
-    __http.reply('GET /v1/tracks', page([], 0, 99, true));
+    __http.reply('GET /v1/tracks', page([], 0, TOTAL_CLAIMED_BY_BROKEN_SERVER, true));
 
     await expect(getAllTracks({})).resolves.toEqual({ items: [], truncated: false });
     expect(__http.countFor('GET /v1/tracks')).toBe(1);
   });
 
   it('stops at MAX_ALL_TRACKS and warns, rather than paging an endless has_more forever', async () => {
-    const fullPage = Array.from({ length: 2000 }, (_, i) => ({ id: `t${i}` }));
-    __http.reply('GET /v1/tracks', page(fullPage, 0, 1_000_000, true));
+    const fullPage = Array.from({ length: SERVER_PAGE_CAP }, (_, i) => ({ id: `t${i}` }));
+    __http.reply('GET /v1/tracks', page(fullPage, 0, HUGE_TOTAL, true));
     const logs = recordLogs();
 
     const all = await getAllTracks({});
 
     expect(all.items).toHaveLength(MAX_ALL_TRACKS);
-    expect(__http.countFor('GET /v1/tracks')).toBe(MAX_ALL_TRACKS / 2000);
+    expect(__http.countFor('GET /v1/tracks')).toBe(MAX_ALL_TRACKS / SERVER_PAGE_CAP);
     expect(logs.warnings).toContainEqual([expect.stringContaining('[library]'), expect.anything()]);
   });
 
   it('forwards q and sort to every page, so a filtered collection pages under the same filter', async () => {
-    __http.replyOnce('GET /v1/tracks', page([{ id: 'a' }], 0, 2, true));
-    __http.replyOnce('GET /v1/tracks', page([{ id: 'b' }], 1, 2, false));
+    __http.replyOnce('GET /v1/tracks', page([{ id: 'a' }], 0, TWO_TRACKS, true));
+    __http.replyOnce('GET /v1/tracks', page([{ id: 'b' }], 1, TWO_TRACKS, false));
 
     await getAllTracks({ q: 'radiohead', sort: 'az' });
 
@@ -660,7 +673,7 @@ describe('backfillFeaturedArtists paging', () => {
       json: { scanned: 10000, updated: 3, truncated: true, next_offset: 20000 },
     });
 
-    await expect(backfillFeaturedArtists(10000)).resolves.toEqual({
+    await expect(backfillFeaturedArtists(BACKFILL_BATCH_SIZE)).resolves.toEqual({
       scanned: 10000,
       updated: 3,
       truncated: true,

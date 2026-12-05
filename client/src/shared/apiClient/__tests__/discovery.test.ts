@@ -8,6 +8,12 @@ import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { discoveryResultFactory, discoverySearchResponseFactory } from '@testing/factories';
 import { without } from '@testing/typedDoubles';
 
+const LARGE_TOTAL = 500;
+const FULL_PAGE_SIZE = 20;
+const SMALL_TOTAL = 3;
+const PROVIDER_RESULT_COUNT = 3;
+const NUMBER_IN_PLACE_OF_ARRAY = 42;
+
 const { __http } = require('@testing/doubles/fetch.js');
 const {
   searchDiscovery,
@@ -50,7 +56,7 @@ function bareSearchResponse(overrides: Record<string, unknown> = {}): Record<str
 }
 
 function questionMarkCount(url: string): number {
-  return (url.match(/\?/g) ?? []).length;
+  return url.split('?').length - 1;
 }
 
 describe('Table: searchDiscovery query-string guards', () => {
@@ -277,8 +283,8 @@ describe('response normalization', () => {
 
     const result = await searchDiscovery({ q: 'q' });
 
-    expect(result.total).toBe(500);
-    expect(result.results).toHaveLength(20);
+    expect(result.total).toBe(LARGE_TOTAL);
+    expect(result.results).toHaveLength(FULL_PAGE_SIZE);
   });
 });
 
@@ -303,8 +309,8 @@ describe('Legacy/compat: an older server response missing newer fields', () => {
 
     const result = await searchDiscovery({ q: 'q' });
 
-    expect(result.total).toBe(3);
-    expect(result.results).toHaveLength(3);
+    expect(result.total).toBe(SMALL_TOTAL);
+    expect(result.results).toHaveLength(SMALL_TOTAL);
   });
 
   it('omits both total and results (only sections carried) -> coerces to total 0 and results [] rather than throwing', async () => {
@@ -425,7 +431,7 @@ describe('Adversarial: malformed/off-contract discovery payloads fail as a typed
   const wrongTypeResultsCases: [string, unknown][] = [
     ['an object', { not: 'an array' }],
     ['a string', 'nope'],
-    ['a number', 42],
+    ['a number', NUMBER_IN_PLACE_OF_ARRAY],
   ];
 
   for (const [label, value] of wrongTypeResultsCases) {
@@ -751,7 +757,7 @@ describe('wire parsing', () => {
 
     it('parses the provider list, cache, and per-result signature/favorite_key', () => {
       expect(parsed.providers[0]!.status).toBe('ok');
-      expect(parsed.providers[0]!.result_count).toBe(3);
+      expect(parsed.providers[0]!.result_count).toBe(PROVIDER_RESULT_COUNT);
       expect(parsed.cache).toEqual({ hit: true, fetched_at: '2024-01-01T00:00:00Z' });
       expect(parsed.results[0]!.result_signature).toBe('sig-1');
       expect(parsed.results[0]!.favorite_key).toBe('fav-1');

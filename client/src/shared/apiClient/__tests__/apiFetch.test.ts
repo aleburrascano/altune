@@ -21,6 +21,19 @@ import { instanceOrFail } from '@testing/typedDoubles';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
+const STATUS_ACCEPTED = 202;
+const STATUS_NO_CONTENT = 204;
+const STATUS_BAD_REQUEST = 400;
+const STATUS_FORBIDDEN = 403;
+const STATUS_NOT_FOUND = 404;
+const STATUS_CONFLICT = 409;
+const STATUS_TOO_MANY_REQUESTS = 429;
+const STATUS_SERVER_ERROR = 500;
+const STATUS_UNAVAILABLE = 503;
+const MICROTASK_TURNS = 5;
+const LOOKUP_DEADLINE_MS = 15_000;
+const JUST_BEFORE_LOOKUP_DEADLINE_MS = LOOKUP_DEADLINE_MS - 1;
+
 let duringRequest: (() => void) | undefined;
 
 const { apiFetch } = createApiClient({
@@ -201,13 +214,13 @@ describe('server-side 401 marks the session expired without signing out', () => 
 
 describe('non-2xx status ladder throws ApiError(status)', () => {
   const cases: [number, string][] = [
-    [400, 'PATCH /v1/feedback/reports'],
-    [403, 'GET /v1/library/tracks'],
-    [404, 'DELETE /v1/library/playlists/p1'],
-    [409, 'PATCH /v1/library/playlists/p1'],
-    [429, 'GET /v1/library/tracks'],
-    [500, 'GET /v1/library/tracks'],
-    [503, 'GET /v1/library/tracks'],
+    [STATUS_BAD_REQUEST, 'PATCH /v1/feedback/reports'],
+    [STATUS_FORBIDDEN, 'GET /v1/library/tracks'],
+    [STATUS_NOT_FOUND, 'DELETE /v1/library/playlists/p1'],
+    [STATUS_CONFLICT, 'PATCH /v1/library/playlists/p1'],
+    [STATUS_TOO_MANY_REQUESTS, 'GET /v1/library/tracks'],
+    [STATUS_SERVER_ERROR, 'GET /v1/library/tracks'],
+    [STATUS_UNAVAILABLE, 'GET /v1/library/tracks'],
   ];
 
   it.each(cases)('status %i throws ApiError with that status', async (status, spec) => {
@@ -302,14 +315,17 @@ describe('the machine-readable error code (ADR-0021) surfaces on ApiError', () =
 });
 
 describe('readBody status short-circuit (202/204 vs 200/201), and the unreachable 304 arm', () => {
-  it.each([202, 204])('returns undefined for status %i without parsing a body', async (status) => {
-    withSession();
-    __http.reply('DELETE /v1/library/playlists/p1/tracks/t1', { status, malformed: true });
+  it.each([STATUS_ACCEPTED, STATUS_NO_CONTENT])(
+    'returns undefined for status %i without parsing a body',
+    async (status) => {
+      withSession();
+      __http.reply('DELETE /v1/library/playlists/p1/tracks/t1', { status, malformed: true });
 
-    await expect(
-      apiFetch('/v1/library/playlists/p1/tracks/t1', { method: 'DELETE' }),
-    ).resolves.toBeUndefined();
-  });
+      await expect(
+        apiFetch('/v1/library/playlists/p1/tracks/t1', { method: 'DELETE' }),
+      ).resolves.toBeUndefined();
+    },
+  );
 
   it('throws ApiError(304) and never parses a body, since 304 is outside response.ok', async () => {
     withSession();
@@ -484,7 +500,7 @@ describe('token lookup deadline', () => {
   });
 
   async function flushMicrotasks(): Promise<void> {
-    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    for (let i = 0; i < MICROTASK_TURNS; i += 1) await Promise.resolve();
   }
 
   describe('apiFetch() when the token lookup never settles', () => {
@@ -495,7 +511,7 @@ describe('token lookup deadline', () => {
         return error;
       });
 
-      jest.advanceTimersByTime(14_999);
+      jest.advanceTimersByTime(JUST_BEFORE_LOOKUP_DEADLINE_MS);
       await flushMicrotasks();
       expect(settled).toBe(false);
 
@@ -511,7 +527,7 @@ describe('token lookup deadline', () => {
     it('logs the timeout as a redacted failure line', async () => {
       const caught = apiFetch('/v1/library/tracks?q=secret').catch(() => undefined);
 
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(LOOKUP_DEADLINE_MS);
       await caught;
 
       expect(logs.warnings).toContainEqual([
@@ -966,7 +982,7 @@ describe('transport failures', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      jest.advanceTimersByTime(14_999);
+      jest.advanceTimersByTime(JUST_BEFORE_LOOKUP_DEADLINE_MS);
       controller.abort();
       jest.advanceTimersByTime(1);
 
@@ -987,7 +1003,7 @@ describe('transport failures', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      jest.advanceTimersByTime(14_999);
+      jest.advanceTimersByTime(JUST_BEFORE_LOOKUP_DEADLINE_MS);
       let settled = false;
       caught.then(() => (settled = true));
       await Promise.resolve();
@@ -1046,7 +1062,7 @@ describe('transport failures', () => {
       await Promise.resolve();
       await Promise.resolve();
       await Promise.resolve();
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(LOOKUP_DEADLINE_MS);
       await caught;
 
       expect(jest.getTimerCount()).toBe(0);
@@ -1090,7 +1106,7 @@ describe('NetworkError messages never carry the query string', () => {
 
     const caught = apiFetch('/v1/discovery/search?q=secret').catch((error: unknown) => error);
     await Promise.resolve();
-    await jest.advanceTimersByTimeAsync(15_000);
+    await jest.advanceTimersByTimeAsync(LOOKUP_DEADLINE_MS);
     const error = await caught;
 
     expect(error).toMatchObject({ failure: 'timeout' });
@@ -1290,7 +1306,7 @@ describe('the NetworkError the apiClient throws', () => {
       await Promise.resolve();
       await Promise.resolve();
       await Promise.resolve();
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(LOOKUP_DEADLINE_MS);
       const error = await caught;
 
       expect(error).toMatchObject({ name: 'NetworkError', failure: 'timeout' });

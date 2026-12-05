@@ -179,10 +179,17 @@ function parseDeezerEnrichmentResponse(
       upc: asString(r.upc, `${at}.upc`),
       record_type: asString(r.record_type, `${at}.record_type`),
     }),
-    ...(r.featured_artists != null
-      ? { featured_artists: asArray(r.featured_artists, `${at}.featured_artists`) }
-      : {}),
+    ...optionalFeaturedArtists(r, at),
   };
+}
+
+interface FeaturedArtistsField {
+  featured_artists?: readonly unknown[];
+}
+
+function optionalFeaturedArtists(r: Record<string, unknown>, at: string): FeaturedArtistsField {
+  if (r.featured_artists == null) return {};
+  return { featured_artists: asArray(r.featured_artists, `${at}.featured_artists`) };
 }
 
 export interface ArtistContentResponse {

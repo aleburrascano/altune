@@ -37,15 +37,22 @@ function parseSyncedLine(value: unknown, at: string): SyncedLine {
   });
 }
 
+function parseSyncedLines(r: Record<string, unknown>, at: string): readonly SyncedLine[] {
+  if (r.synced_lines == null) return [];
+  return parseArray(r.synced_lines, `${at}.synced_lines`, parseSyncedLine);
+}
+
+function parseWriters(r: Record<string, unknown>, at: string): readonly string[] {
+  if (r.writers == null) return [];
+  return parseArray(r.writers, `${at}.writers`, asString);
+}
+
 function parseLyricsResponse(value: unknown, at = 'LyricsResponse'): LyricsResponse {
   const r = asRecord(value, at);
   return asWireLyrics({
     plain: asString(r.plain, `${at}.plain`),
-    synced_lines:
-      r.synced_lines == null
-        ? []
-        : parseArray(r.synced_lines, `${at}.synced_lines`, parseSyncedLine),
-    writers: r.writers == null ? [] : parseArray(r.writers, `${at}.writers`, asString),
+    synced_lines: parseSyncedLines(r, at),
+    writers: parseWriters(r, at),
     copyright: asString(r.copyright, `${at}.copyright`),
   });
 }

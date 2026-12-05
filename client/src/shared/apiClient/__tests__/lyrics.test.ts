@@ -153,7 +153,7 @@ describe('getLyrics adversarial inbound payloads', () => {
 
   it.each([
     ['the wire body is JSON null', { status: 200, json: null }],
-    ['the response is an array', { status: 200, json: [1, 2, 3] }],
+    ['the response is an array', { status: 200, json: ['a', 'b', 'c'] }],
     ['a 204 short-circuits the body entirely', { status: 204 }],
   ])('rejects with a ContractError when %s', async (_label, reply) => {
     __http.reply('GET /v1/discovery/lyrics', reply);

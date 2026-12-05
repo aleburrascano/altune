@@ -5,6 +5,9 @@ import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { discoveryResultFactory } from '@testing/factories';
 import { without } from '@testing/typedDoubles';
 
+const RELATED_LIMIT = 20;
+const NUMBER_IN_PLACE_OF_GENRE = 7;
+
 const { __http } = require('@testing/doubles/fetch.js');
 const {
   getAlbumTracks,
@@ -193,7 +196,7 @@ describe('getRelatedTracks (string-concatenation query builder, _contentUrl)', (
       json: emptyContent,
     });
 
-    await getRelatedTracks('soundcloud', 'sc-1', 20);
+    await getRelatedTracks('soundcloud', 'sc-1', RELATED_LIMIT);
 
     expect(__http.last().url.endsWith('/related?limit=20')).toBe(true);
     expect(__http.last().query).toBe('limit=20');
@@ -388,7 +391,7 @@ describe('enrichment responses violating the null-object contract', () => {
 
     __http.replyOnce('GET /v1/discovery/enrichment', {
       status: 200,
-      json: { ...emptyEnrichment, genres: ['rock', 7] },
+      json: { ...emptyEnrichment, genres: ['rock', NUMBER_IN_PLACE_OF_GENRE] },
     });
     const rejection = await getEnrichment({ kind: 'album', title: 'Rumours' }).catch(
       (error: unknown) => error,

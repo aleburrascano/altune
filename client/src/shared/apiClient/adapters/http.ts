@@ -14,6 +14,7 @@ import {
   isAbort,
   isSessionFetchFailure,
   ok,
+  type ApiErrorCode,
   type Result,
 } from '@shared/failure';
 import {
@@ -151,9 +152,27 @@ async function readBody(response: Response, path: string, id: CorrelationId): Pr
   }
 }
 
+interface CodeField {
+  code?: ApiErrorCode;
+}
+
+function codeField(error: ApiError): CodeField {
+  if (error.code === undefined) return {};
+  return { code: error.code };
+}
+
+interface CorrelationHeaderField {
+  [CORRELATION_HEADER]?: string;
+}
+
+function correlationHeader(correlationId: string | undefined): CorrelationHeaderField {
+  if (correlationId === undefined) return {};
+  return { [CORRELATION_HEADER]: correlationId };
+}
+
 function failureFields(error: unknown): Record<string, string | number> {
   if (error instanceof ApiError) {
-    return { status: error.status, ...(error.code === undefined ? {} : { code: error.code }) };
+    return { status: error.status, ...codeField(error) };
   }
   if (error instanceof NetworkError) return { failure: error.failure };
   if (error instanceof ContractError) return { error: error.name, at: error.at };
@@ -196,7 +215,7 @@ async function requestHeaders(
 ): Promise<Record<string, string>> {
   return {
     ...tunnelWarningHeader(),
-    ...(correlationId === undefined ? {} : { [CORRELATION_HEADER]: correlationId }),
+    ...correlationHeader(correlationId),
     'X-Altune-App-Version': device.telemetryVersion(),
     'X-Altune-Platform': device.platformName(),
     ...headerRecord(init?.headers),

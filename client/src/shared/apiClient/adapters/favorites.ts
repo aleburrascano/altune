@@ -44,6 +44,24 @@ export interface FavoriteRef {
 
 export type FavoriteTarget = FavoriteRef & { favorite_key: FavoriteKey };
 
+interface SubtitleField {
+  subtitle?: string;
+}
+
+interface ImageUrlField {
+  image_url?: string;
+}
+
+function optionalSubtitle(r: Record<string, unknown>, at: string): SubtitleField {
+  if (r.subtitle == null) return {};
+  return { subtitle: asString(r.subtitle, `${at}.subtitle`) };
+}
+
+function optionalImageUrl(r: Record<string, unknown>, at: string): ImageUrlField {
+  if (r.image_url == null) return {};
+  return { image_url: asString(r.image_url, `${at}.image_url`) };
+}
+
 function parseFavorite(
   value: unknown,
   at = 'Favorite',
@@ -62,8 +80,8 @@ function parseFavorite(
       title: asString(r.title, `${at}.title`),
     }),
     key: asFavoriteKey(key),
-    ...(r.subtitle != null ? { subtitle: asString(r.subtitle, `${at}.subtitle`) } : {}),
-    ...(r.image_url != null ? { image_url: asString(r.image_url, `${at}.image_url`) } : {}),
+    ...optionalSubtitle(r, at),
+    ...optionalImageUrl(r, at),
   };
 }
 
