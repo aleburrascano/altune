@@ -12,7 +12,11 @@ interface DownloadsSheetProps {
   onClose: () => void;
 }
 
-function DownloadRow({ item }: { item: DownloadEntry }): ReactElement {
+interface DownloadRowProps {
+  item: DownloadEntry;
+}
+
+function DownloadRow({ item }: DownloadRowProps): ReactElement {
   const phase = useDownloadPhase(item.trackId);
   return (
     <View style={styles.row}>

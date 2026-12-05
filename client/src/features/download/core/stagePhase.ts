@@ -29,7 +29,7 @@ export const ACQUISITION_PHASES: readonly AcquisitionPhase[] = [
 ];
 
 export function stageToPhase(stage: string | null | undefined): AcquisitionPhase {
-  if (!stage) return 'working';
+  if (stage === null || stage === undefined || stage === '') return 'working';
   return Object.entries(STAGE_TO_PHASE).find(([known]) => known === stage)?.[1] ?? 'working';
 }
 

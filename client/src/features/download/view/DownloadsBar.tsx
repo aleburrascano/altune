@@ -20,6 +20,9 @@ import {
   halved,
 } from '@shared/ui';
 
+const PULSE_START_OPACITY = 0.5;
+const ENTER_SLIDE_DISTANCE = 10;
+
 interface DownloadsBarProps {
   items: readonly DownloadEntry[];
   onPress: () => void;
@@ -30,7 +33,7 @@ export function DownloadsBar({ items, onPress }: DownloadsBarProps): ReactElemen
   const first = items[0];
 
   const [enter] = useState(() => new Animated.Value(0));
-  const [pulse] = useState(() => new Animated.Value(0.5));
+  const [pulse] = useState(() => new Animated.Value(PULSE_START_OPACITY));
   useEffect(() => {
     Animated.timing(enter, { toValue: 1, duration: 240, useNativeDriver: true }).start();
   }, [enter]);
@@ -48,7 +51,12 @@ export function DownloadsBar({ items, onPress }: DownloadsBarProps): ReactElemen
       style={{
         opacity: enter,
         transform: [
-          { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
+          {
+            translateY: enter.interpolate({
+              inputRange: [0, 1],
+              outputRange: [ENTER_SLIDE_DISTANCE, 0],
+            }),
+          },
         ],
       }}
     >

@@ -29,14 +29,14 @@ export type RetryRequestOutcome =
 export type StatusChangeSource = 'optimistic' | 'response' | 'sse' | 'poll';
 
 function entryPointPayload(entryPoint: RetryEntryPoint | undefined): EventPayload {
-  return entryPoint === undefined ? {} : { entry_point: entryPoint };
+  return { ...(entryPoint === undefined ? undefined : { entry_point: entryPoint }) };
 }
 
 function failedPayload(status?: number, correlationId?: string): EventPayload {
   return {
     outcome: 'failed',
-    ...(status === undefined ? {} : { status }),
-    ...(correlationId === undefined ? {} : { correlation_id: correlationId }),
+    ...(status === undefined ? undefined : { status }),
+    ...(correlationId === undefined ? undefined : { correlation_id: correlationId }),
   };
 }
 

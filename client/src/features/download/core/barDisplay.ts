@@ -13,6 +13,12 @@ export interface BarDisplay {
   heading: string;
 }
 
+function settledHeading(failed: number, total: number, failedSuffix: string): string {
+  if (failed === total) return failedSuffix;
+  if (failed > 0) return `Done, ${failedSuffix}`;
+  return 'Done';
+}
+
 export function deriveBarDisplay(items: readonly DownloadEntry[]): BarDisplay {
   const phase = aggregatePhase(items) ?? 'finding';
   const inFlight = items.filter(isInFlight);
@@ -20,8 +26,7 @@ export function deriveBarDisplay(items: readonly DownloadEntry[]): BarDisplay {
   const failedSuffix = failed > 0 ? `${failed} failed` : '';
 
   if (inFlight.length === 0 && items.length > 0) {
-    const allFailed = failed === items.length;
-    const heading = allFailed ? failedSuffix : failed > 0 ? `Done, ${failedSuffix}` : 'Done';
+    const heading = settledHeading(failed, items.length, failedSuffix);
     return { phase, activeIndex: ACQUISITION_PHASES.length, count: items.length, heading };
   }
 

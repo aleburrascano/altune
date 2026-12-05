@@ -18,6 +18,7 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const TRIM_LIMIT = 500;
 const TWO_MESSAGES = 2;
+const OVERSIZED_LENGTH = 10_000;
 
 interface SentEvent {
   type: string;
@@ -211,7 +212,7 @@ describe('recordFailureShownOnce', () => {
   });
 
   it('trims a long message so the event stays under the server payload cap', async () => {
-    recordFailureShownOnce(asTrackId('t-1'), 'x'.repeat(10_000));
+    recordFailureShownOnce(asTrackId('t-1'), 'x'.repeat(OVERSIZED_LENGTH));
 
     expect((await lastPayload()).message).toBe(`${'x'.repeat(TRIM_LIMIT)}…`);
   });

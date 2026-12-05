@@ -17,6 +17,8 @@ const useDownloadStore = acquisition.downloads;
 const FINISHING_DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;
 const FAILED_HOLD_MS = 4_000;
+const SHORT_WAIT_MS = 100;
+const HOLDS_ELAPSED = 3;
 
 function entry(trackId: string, phase: DownloadPhase): DownloadEntry {
   return { trackId: asTrackId(trackId), phase, title: null, artist: null, artworkUrl: null };
@@ -195,13 +197,13 @@ describe('complete', () => {
     useDownloadStore.getState().start(asTrackId('t1'));
     useDownloadStore.getState().complete(asTrackId('t1'));
 
-    jest.advanceTimersByTime(100);
+    jest.advanceTimersByTime(SHORT_WAIT_MS);
     useDownloadStore.getState().complete(asTrackId('t1'));
 
-    jest.advanceTimersByTime(FINISHING_DWELL_MS + DONE_HOLD_MS - 100 + 1);
+    jest.advanceTimersByTime(FINISHING_DWELL_MS + DONE_HOLD_MS - SHORT_WAIT_MS + 1);
     expect(useDownloadStore.getState().entries['t1']?.phase).toBe('done');
 
-    jest.advanceTimersByTime(100);
+    jest.advanceTimersByTime(SHORT_WAIT_MS);
     expect(useDownloadStore.getState().entries['t1']).toBeUndefined();
   });
 
@@ -209,7 +211,7 @@ describe('complete', () => {
     useDownloadStore.getState().start(asTrackId('t1'));
     useDownloadStore.getState().complete(asTrackId('t1'));
 
-    jest.advanceTimersByTime(100);
+    jest.advanceTimersByTime(SHORT_WAIT_MS);
     useDownloadStore.getState().start(asTrackId('t1'));
 
     jest.advanceTimersByTime(FINISHING_DWELL_MS + DONE_HOLD_MS);
@@ -240,10 +242,10 @@ describe('fail', () => {
     useDownloadStore.getState().start(asTrackId('t1'));
     useDownloadStore.getState().complete(asTrackId('t1'));
 
-    jest.advanceTimersByTime(100);
+    jest.advanceTimersByTime(SHORT_WAIT_MS);
     useDownloadStore.getState().fail(asTrackId('t1'));
 
-    jest.advanceTimersByTime(FINISHING_DWELL_MS - 100);
+    jest.advanceTimersByTime(FINISHING_DWELL_MS - SHORT_WAIT_MS);
     expect(useDownloadStore.getState().entries['t1']?.phase).toBe('failed');
 
     jest.advanceTimersByTime(DONE_HOLD_MS);
@@ -278,7 +280,7 @@ describe('fail within a batch', () => {
     useDownloadStore.getState().start(asTrackId('slow'));
     useDownloadStore.getState().fail(asTrackId('broken'));
 
-    jest.advanceTimersByTime(FAILED_HOLD_MS * 3);
+    jest.advanceTimersByTime(FAILED_HOLD_MS * HOLDS_ELAPSED);
     expect(useDownloadStore.getState().entries['broken']?.phase).toBe('failed');
 
     useDownloadStore.getState().complete(asTrackId('slow'));
@@ -294,7 +296,7 @@ describe('reset', () => {
     useDownloadStore.getState().start(asTrackId('t1'));
     useDownloadStore.getState().complete(asTrackId('t1'));
 
-    jest.advanceTimersByTime(100);
+    jest.advanceTimersByTime(SHORT_WAIT_MS);
     useDownloadStore.getState().reset();
     useDownloadStore.getState().start(asTrackId('t1'));
 

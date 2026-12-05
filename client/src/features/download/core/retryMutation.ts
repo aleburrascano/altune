@@ -70,7 +70,7 @@ export function retryAcquisitionMutation<TContext extends object>(
 ): AppMutationOptions<void, Error, TrackId, SessionFenced<TContext>> {
   return {
     ...guardedRetry(session, port, telemetry.retryRequest, options),
-    ...(options.mutationKey ? { mutationKey: options.mutationKey } : {}),
+    ...(options.mutationKey ? { mutationKey: options.mutationKey } : undefined),
     action: options.action,
     trackIdOf: (trackId: TrackId) => trackId,
   };

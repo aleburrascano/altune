@@ -174,14 +174,14 @@ export function createDownloadStore(onSignOut: OnSignOut) {
         ...forceSetPhase(s, trackId, 'failed'),
         remembered: withoutKey(s.remembered, trackId),
       }));
-      const removeOnceSettled = (): void => {
+      function removeOnceSettled(): void {
         timers.drop(trackId);
         if (Object.values(get().entries).some(isInFlight)) {
           timers.schedule(trackId, removeOnceSettled, FAILED_HOLD_MS);
         } else {
           get().remove(trackId);
         }
-      };
+      }
       timers.schedule(trackId, removeOnceSettled, FAILED_HOLD_MS);
     },
 
@@ -242,10 +242,10 @@ export function isInFlight(entry: DownloadEntry): boolean {
 
 export function aggregatePhase(items: readonly DownloadEntry[]): DownloadPhase | undefined {
   if (items.length === 0) return undefined;
-  const active = items.filter((e) => e.phase !== 'done');
-  if (active.length === 0) return 'done';
-  return active.reduce<DownloadPhase>(
+  const [first, ...rest] = items.filter((e) => e.phase !== 'done');
+  if (first === undefined) return 'done';
+  return rest.reduce<DownloadPhase>(
     (min, e) => (phaseRank(e.phase) < phaseRank(min) ? e.phase : min),
-    active[0]!.phase,
+    first.phase,
   );
 }

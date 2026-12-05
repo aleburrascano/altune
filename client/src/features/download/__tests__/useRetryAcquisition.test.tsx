@@ -15,6 +15,10 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const NOT_FOUND_STATUS = 404;
 
+interface WrapperProps {
+  children: ReactNode;
+}
+
 function renderRetry(trackIds: readonly string[]) {
   const memory = createMemoryAcquisitionPort({ trackIds });
   const onError = jest.fn<void, [AcquisitionFailure]>();
@@ -23,13 +27,15 @@ function renderRetry(trackIds: readonly string[]) {
   });
   const acquisition = freshAcquisition();
   const AcquisitionWrapper = acquisitionWrapper(acquisition);
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <TestServices>
-      <QueryClientProvider client={queryClient}>
-        <AcquisitionWrapper>{children}</AcquisitionWrapper>
-      </QueryClientProvider>
-    </TestServices>
-  );
+  function wrapper({ children }: WrapperProps) {
+    return (
+      <TestServices>
+        <QueryClientProvider client={queryClient}>
+          <AcquisitionWrapper>{children}</AcquisitionWrapper>
+        </QueryClientProvider>
+      </TestServices>
+    );
+  }
   const hook = renderHook(
     () =>
       useAppMutation(

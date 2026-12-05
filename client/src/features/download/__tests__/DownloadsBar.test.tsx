@@ -16,6 +16,9 @@ const useDownloadStore = acquisition.downloads;
 
 const FINISHING_DWELL_MS = 500;
 const FAILED_HOLD_MS = 4_000;
+const TWO_TRACKS = 2;
+const HOLDS_ELAPSED = 2;
+const STILL_RUNNING_INDEX = 2;
 
 function entry(overrides: Partial<DownloadEntry>): DownloadEntry {
   return {
@@ -59,7 +62,7 @@ describe('deriveBarDisplay', () => {
 
     const result = deriveBarDisplay(items);
 
-    expect(result.count).toBe(2);
+    expect(result.count).toBe(TWO_TRACKS);
     expect(result.heading).toBe('Downloading 2 tracks');
   });
 
@@ -72,7 +75,7 @@ describe('deriveBarDisplay', () => {
     const result = deriveBarDisplay(items);
 
     expect(result.phase).toBe('done');
-    expect(result.count).toBe(2);
+    expect(result.count).toBe(TWO_TRACKS);
     expect(result.heading).toBe('Done');
     expect(result.activeIndex).toBe(ACQUISITION_PHASES.length);
   });
@@ -86,7 +89,7 @@ describe('deriveBarDisplay', () => {
 
     const result = deriveBarDisplay(items);
 
-    expect(result.count).toBe(2);
+    expect(result.count).toBe(TWO_TRACKS);
     expect(result.phase).toBe('finding');
     expect(result.heading).toBe('Downloading 2 tracks');
   });
@@ -115,7 +118,7 @@ describe('deriveBarDisplay', () => {
     const result = deriveBarDisplay(items);
 
     expect(result.phase).toBe('downloading');
-    expect(result.count).toBe(2);
+    expect(result.count).toBe(TWO_TRACKS);
     expect(result.heading).toBe('Downloading 2 tracks, 1 failed');
   });
 
@@ -128,7 +131,7 @@ describe('deriveBarDisplay', () => {
     const result = deriveBarDisplay(items);
 
     expect(result.phase).toBe('failed');
-    expect(result.count).toBe(2);
+    expect(result.count).toBe(TWO_TRACKS);
     expect(result.heading).toBe('2 failed');
   });
 
@@ -215,10 +218,12 @@ describe('DownloadsBar over the live download store', () => {
       useDownloadStore.getState().fail(ids[2]!);
     });
     act(() => {
-      jest.advanceTimersByTime(FAILED_HOLD_MS * 2);
+      jest.advanceTimersByTime(FAILED_HOLD_MS * HOLDS_ELAPSED);
     });
     act(() => {
-      ids.filter((_, i) => i !== 2).forEach((id) => useDownloadStore.getState().complete(id));
+      ids
+        .filter((_, i) => i !== STILL_RUNNING_INDEX)
+        .forEach((id) => useDownloadStore.getState().complete(id));
       jest.advanceTimersByTime(FINISHING_DWELL_MS);
     });
 
