@@ -1,7 +1,6 @@
 package config
 
 import (
-	"altune/go-api/internal/shared/retiredenv"
 	"fmt"
 	"log/slog"
 	"os"
@@ -164,9 +163,6 @@ const defaultYtDLPRemoteComponents = "ejs:github"
 func Load() (*Config, error) {
 	_ = godotenv.Load(".env.development")
 
-	if err := retiredenv.Check(os.LookupEnv); err != nil {
-		return nil, fmt.Errorf("parse config: %w", err)
-	}
 	cfg := &Config{}
 	if err := env.Parse(cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)

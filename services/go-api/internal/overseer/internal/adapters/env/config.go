@@ -1,7 +1,6 @@
 package env
 
 import (
-	"altune/go-api/internal/shared/retiredenv"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -47,12 +46,6 @@ type environment func(string) string
 
 func Load(getenv func(string) string) (*Config, error) {
 	env := environment(getenv)
-	if err := retiredenv.Check(func(key string) (string, bool) {
-		v := getenv(key)
-		return v, v != ""
-	}); err != nil {
-		return nil, fmt.Errorf("overseer env: %w", err)
-	}
 	c := &Config{
 		Env:         env.or("OVERSEER_ENV", "development"),
 		LogLevel:    env.or("OVERSEER_LOG_LEVEL", "INFO"),

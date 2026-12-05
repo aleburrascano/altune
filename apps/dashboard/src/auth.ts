@@ -1,9 +1,9 @@
 import { createAuthApi, type AuthApi } from "./authApi";
-import { moveLegacySession, sessionStorageKey } from "./legacySessionKey";
 import type { ClientConfig } from "./config";
 
+const sessionStorageKey = "overseer-auth-session";
+
 export function createAuthClient(cfg: ClientConfig): AuthApi {
-  moveLegacySession(window.localStorage);
   return createAuthApi({
     url: cfg.authUrl,
     storageKey: sessionStorageKey,

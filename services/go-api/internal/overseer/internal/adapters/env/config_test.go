@@ -3,7 +3,6 @@ package env_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/env"
 	"altune/go-api/internal/shared/dbtest"
-	"strings"
 	"testing"
 	"time"
 )
@@ -42,30 +41,6 @@ func TestLoadRejectsMissingAuthURL(t *testing.T) {
 	setEnv(t, vars)
 	if _, err := env.Load(dbtest.Getenv); err == nil {
 		t.Fatal("expected error with no auth url, got nil")
-	}
-}
-
-func TestLoadRefusesRetiredKeys(t *testing.T) {
-	for old, want := range map[string]string{
-		"OVERSEER_SUPABASE_URL":        "OVERSEER_AUTH_URL",
-		"OVERSEER_SUPABASE_JWKS_URL":   "OVERSEER_AUTH_JWKS_URL",
-		"OVERSEER_SUPABASE_ANON_KEY":   "remove it",
-		"OVERSEER_SUPABASE_JWT_SECRET": "remove it",
-	} {
-		t.Run(old, func(t *testing.T) {
-			vars := validEnv()
-			vars[old] = "x"
-			setEnv(t, vars)
-			_, err := env.Load(dbtest.Getenv)
-			if err == nil {
-				t.Fatalf("Load with %s set = nil, want an error", old)
-			}
-			for _, name := range []string{old, want} {
-				if !strings.Contains(err.Error(), name) {
-					t.Errorf("error %q does not name %q", err, name)
-				}
-			}
-		})
 	}
 }
 
