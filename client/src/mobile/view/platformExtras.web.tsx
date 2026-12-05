@@ -5,7 +5,7 @@ import { usePlaylistActions } from '@features/library';
 import { usePlayback } from '@features/playback';
 import { useKeyboardShortcuts, pageTitleFor } from '@shared/ui';
 import { tabsTitleFor } from '@/mobile/view/tabsTitle';
-import type { SystemNavigationBarProps, TabsTitleProps } from './platformExtrasProps';
+import type { SystemNavigationBarProps, TabsTitleProps } from '@/mobile/view/platformExtrasProps';
 
 const PLAYLIST_PATH_PREFIX = '/library/playlist/';
 

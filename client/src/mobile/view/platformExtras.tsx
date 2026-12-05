@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 
-import type { SystemNavigationBarProps, TabsTitleProps } from './platformExtrasProps';
+import type { SystemNavigationBarProps, TabsTitleProps } from '@/mobile/view/platformExtrasProps';
 
 export function SystemNavigationBar(_props: SystemNavigationBarProps): ReactElement | null {
   return null;

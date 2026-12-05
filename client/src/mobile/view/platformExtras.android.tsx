@@ -1,7 +1,7 @@
 import { NavigationBar } from 'expo-navigation-bar';
 import type { ReactElement } from 'react';
 
-import type { SystemNavigationBarProps, TabsTitleProps } from './platformExtrasProps';
+import type { SystemNavigationBarProps, TabsTitleProps } from '@/mobile/view/platformExtrasProps';
 
 export function SystemNavigationBar({ scheme }: SystemNavigationBarProps): ReactElement | null {
   return <NavigationBar style={scheme === 'dark' ? 'light' : 'dark'} />;
