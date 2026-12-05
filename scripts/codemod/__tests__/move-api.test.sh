@@ -78,7 +78,7 @@ EOF
 }
 
 run() {
-    out=$(bash "$script" "$@" 2>&1)
+    out=$(bash "$script" 2>&1)
     RC=$?
 }
 
