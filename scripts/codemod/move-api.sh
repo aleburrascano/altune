@@ -53,7 +53,7 @@ if [ -d "$old_dir" ]; then
   done
   git mv "$new_dir/internal/CLAUDE.md" "$new_dir/CLAUDE.md"
   git rm -qf "$new_dir/internal/README.md"
-  [ ! -d "$new_dir/internal" ] || rmdir "$new_dir/internal" || die "$new_dir/internal still holds files after the move: $(ls -A "$new_dir/internal" | head -5 | tr '\n' ' ')"
+  [ ! -d "$new_dir/internal" ] || rmdir "$new_dir/internal" || die "$new_dir/internal still holds files after the move: $(find "$new_dir/internal" -mindepth 1 -maxdepth 1 | head -5 | tr '\n' ' ')"
   [ ! -d services ] || rmdir services || die "services/ still holds files after the move"
 fi
 
