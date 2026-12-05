@@ -9,6 +9,7 @@ import type {
 import {
   readSession,
   unreadableReply,
+  type AuthApiOutcome,
   type AuthApiSend,
 } from '@shared/auth/adapters/http/authApiWire';
 import { kindOfStatus } from '@shared/failure';
@@ -111,6 +112,13 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
       query: { grant_type: 'refresh_token' },
       body: { refresh_token: refreshToken },
     });
+    return applyReply(refreshToken, outcome);
+  }
+
+  async function applyReply(
+    refreshToken: string,
+    outcome: AuthApiOutcome,
+  ): Promise<CurrentSession> {
     const held = await readStored(storage, key);
     const stillHeld = held?.refresh_token === refreshToken;
     if (!outcome.ok) {
