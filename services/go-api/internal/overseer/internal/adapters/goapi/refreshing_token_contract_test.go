@@ -3,7 +3,6 @@ package goapi_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
 	"altune/go-api/internal/overseer/internal/domain"
-	sharedclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/logging"
 	"altune/go-api/internal/shared/timingtest"
@@ -24,6 +23,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	sharedclock "altune/go-api/internal/shared/clock"
 )
 
 const (
@@ -180,7 +181,7 @@ func TestRefreshingExchangesRefreshForAccess(t *testing.T) {
 	stub.mu.Lock()
 	defer stub.mu.Unlock()
 	if stub.gotAPIKey[0] != "" {
-		t.Fatalf("apikey header = %q, want none: GoTrue ignores it", stub.gotAPIKey[0])
+		t.Fatalf("apikey header = %q, want none: the auth API ignores it", stub.gotAPIKey[0])
 	}
 	if stub.gotBody[0].RefreshToken != rtsSeedRefresh {
 		t.Fatalf("refresh_token body = %q, want seed", stub.gotBody[0].RefreshToken)
@@ -1581,7 +1582,7 @@ func TestPasswordGrantAloneStartsTheChainWithoutASeed(t *testing.T) {
 }
 
 func TestNoSeedAndNoCredentialsStillFailsConstruction(t *testing.T) {
-	if _, err := rtsSource(t, "https://ref.gotrue.test", "", sharedclock.Now, nil, goapi.RefreshSettings{GrantEmail: pgEmail}); err == nil {
+	if _, err := rtsSource(t, "https://ref.auth.test", "", sharedclock.Now, nil, goapi.RefreshSettings{GrantEmail: pgEmail}); err == nil {
 		t.Fatal("a source with neither a refresh token nor a full credential pair must fail construction")
 	}
 }

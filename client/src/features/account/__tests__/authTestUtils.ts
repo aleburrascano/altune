@@ -22,12 +22,12 @@ import type {
   AuthReasons,
   AuthRouter,
 } from '@features/account/ports/ports';
-import { goTrueAuthReasons } from '@features/account/adapters/gotrue/authErrors';
+import { authApiReasons } from '@features/account/adapters/http/authErrors';
 import type { AuthLinkIntent } from '@features/account/core/parseAuthLink';
 import { partialOf } from '@testing/typedDoubles';
 import type { Dialogs } from '@shared/ui';
 
-type GoTrueAuthClient = typeof testAppAuth.auth;
+type AuthApiClient = typeof testAppAuth.auth;
 type AuthClient = ReturnType<typeof testAppAuth.authIntentClient>;
 
 export const recovery = createRecoveryUnlockStore(onSignOut);
@@ -74,7 +74,7 @@ export function completeAuthIntent(intent: AuthLinkIntent, router: AuthRouter, a
   }
 }
 
-export function createGoTrueAuthMock<M extends keyof GoTrueAuthClient>(
+export function createAuthApiMock<M extends keyof AuthApiClient>(
   ...methods: M[]
 ): Record<M, jest.Mock> {
   const mocked = methods.map((method) => [method, jest.fn()] as const);
@@ -93,7 +93,7 @@ export type AuthPortMock = AuthReasons & {
 
 export function createAuthPortMock(): AuthPortMock {
   return {
-    ...goTrueAuthReasons,
+    ...authApiReasons,
     reportSignInFailure: jest.fn<void, Parameters<AuthPort['reportSignInFailure']>>(),
   };
 }

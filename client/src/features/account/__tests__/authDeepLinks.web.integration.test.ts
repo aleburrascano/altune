@@ -4,7 +4,7 @@ import { nativeLinkEvents } from '@features/account/adapters/native/nativeLinkEv
 import { startAppAuthDeepLinks } from '@features/account/shell/authDeepLinks';
 import { createShowFailure, platformDialogs } from '@shared/ui';
 import {
-  createGoTrueAuthMock,
+  createAuthApiMock,
   intents,
   testLinkHost,
 } from '@features/account/__tests__/authTestUtils';
@@ -13,7 +13,7 @@ import { flushPromises } from '@testing/flushPromises';
 
 const WEB_CALLBACK_PATH = '/auth/callback?code=web-code';
 
-const { exchangeCodeForSession, verifyOtp } = createGoTrueAuthMock(
+const { exchangeCodeForSession, verifyOtp } = createAuthApiMock(
   'exchangeCodeForSession',
   'verifyOtp',
 );

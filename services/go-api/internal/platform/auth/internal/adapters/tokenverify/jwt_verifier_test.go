@@ -1,11 +1,10 @@
-package gotrue_test
+package tokenverify_test
 
 import (
-	"altune/go-api/internal/platform/auth/internal/adapters/gotrue"
 	"altune/go-api/internal/platform/auth/internal/adapters/handler"
+	"altune/go-api/internal/platform/auth/internal/adapters/tokenverify"
 	"altune/go-api/internal/platform/auth/internal/domain"
 	"altune/go-api/internal/platform/auth/internal/ports"
-	wallclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/errtest"
 	"altune/go-api/internal/shared/ids"
 	"altune/go-api/internal/shared/logging"
@@ -24,13 +23,15 @@ import (
 	"testing"
 	"time"
 
+	wallclock "altune/go-api/internal/shared/clock"
+
 	"github.com/lestrrat-go/jwx/v2/jwa"
 	"github.com/lestrrat-go/jwx/v2/jwk"
 	"github.com/lestrrat-go/jwx/v2/jwt"
 )
 
 const (
-	testProjectURL = "https://test-project.gotrue.test"
+	testProjectURL = "https://test-project.auth.test"
 	testIssuer     = testProjectURL + "/auth/v1"
 	testAudience   = "authenticated"
 	staleAfter     = time.Hour
@@ -106,15 +107,15 @@ func (f *testJWTFixture) validToken(t *testing.T) string {
 	return f.signToken(t, validClaims(f.issuer, f.audience))
 }
 
-func (f *testJWTFixture) newVerifier(t *testing.T) *gotrue.JWTVerifier {
+func (f *testJWTFixture) newVerifier(t *testing.T) *tokenverify.JWTVerifier {
 	t.Helper()
 	return newVerifier(t, f.jwksServer.URL, wallclock.Now)
 }
 
-func newVerifier(t *testing.T, jwksURL string, now func() time.Time, opts ...verifierOption) *gotrue.JWTVerifier {
+func newVerifier(t *testing.T, jwksURL string, now func() time.Time, opts ...verifierOption) *tokenverify.JWTVerifier {
 	t.Helper()
 	settings := newVerifierSettings(opts)
-	verifier, err := gotrue.NewJWTVerifier(t.Context(), jwksURL, testProjectURL, testAudience, now, random.Real, settings.metrics, settings.revoker, settings.schedule)
+	verifier, err := tokenverify.NewJWTVerifier(t.Context(), jwksURL, testProjectURL, testAudience, now, random.Real, settings.metrics, settings.revoker, settings.schedule)
 	if err != nil {
 		t.Fatalf("create verifier: %v", err)
 	}
@@ -290,9 +291,9 @@ func TestJWTVerifier_ValidToken(t *testing.T) {
 
 func TestJWTVerifier_IssuerGoldenValue(t *testing.T) {
 	f := newTestJWTFixture(t)
-	token := f.signToken(t, validClaims("https://test-project.gotrue.test/auth/v1", f.audience))
+	token := f.signToken(t, validClaims("https://test-project.auth.test/auth/v1", f.audience))
 	for _, projectURL := range []string{f.projectURL, f.projectURL + "/", f.projectURL + "//"} {
-		verifier, err := gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, projectURL, f.audience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
+		verifier, err := tokenverify.NewJWTVerifier(t.Context(), f.jwksServer.URL, projectURL, f.audience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), tokenverify.DefaultJWKSSchedule())
 		if err != nil {
 			t.Fatalf("create verifier for %q: %v", projectURL, err)
 		}
@@ -348,15 +349,15 @@ func TestJWTVerifier_SlowJWKSEndpointDoesNotHang(t *testing.T) {
 	t.Cleanup(func() { close(blockForever) })
 	const bound = 5 * time.Second
 
-	startupDone := make(chan *gotrue.JWTVerifier, 1)
+	startupDone := make(chan *tokenverify.JWTVerifier, 1)
 	go func() {
-		v, err := gotrue.NewJWTVerifier(t.Context(), server.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.JWKSSchedule{FetchTimeout: 200 * time.Millisecond})
+		v, err := tokenverify.NewJWTVerifier(t.Context(), server.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), tokenverify.JWKSSchedule{FetchTimeout: 200 * time.Millisecond})
 		if err != nil {
 			t.Errorf("NewJWTVerifier returned error: %v", err)
 		}
 		startupDone <- v
 	}()
-	var verifier *gotrue.JWTVerifier
+	var verifier *tokenverify.JWTVerifier
 	select {
 	case verifier = <-startupDone:
 	case <-timingtest.After(bound):
@@ -403,7 +404,7 @@ func TestJWTVerifier_CheckHealth(t *testing.T) {
 	}
 
 	jwks.down.Store(false)
-	assertErrorIs(t, verifier.CheckHealth(t.Context()), gotrue.ErrJWKSRefreshBackoff)
+	assertErrorIs(t, verifier.CheckHealth(t.Context()), tokenverify.ErrJWKSRefreshBackoff)
 
 	clock.advance(backoffCap)
 	if err := verifier.CheckHealth(t.Context()); err != nil {
@@ -432,7 +433,7 @@ func TestJWTVerifier_CheckHealthDegradesAfterSustainedBackgroundRefreshFailure(t
 
 	clock.advance(time.Nanosecond)
 	err := verifier.CheckHealth(t.Context())
-	assertErrorIs(t, err, gotrue.ErrJWKSStale)
+	assertErrorIs(t, err, tokenverify.ErrJWKSStale)
 	assertErrorSays(t, err, "consecutive background refresh failures")
 
 	jwks.down.Store(false)
@@ -449,8 +450,8 @@ func TestJWTVerifier_EmptyKeySetDoesNotResetStaleness(t *testing.T) {
 	jwks.publishNoKeys()
 	clock.advance(staleAfter + time.Minute)
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
-	assertErrorIs(t, err, gotrue.ErrJWKSStale)
-	assertErrorIs(t, verifier.CheckHealth(t.Context()), gotrue.ErrJWKSStale)
+	assertErrorIs(t, err, tokenverify.ErrJWKSStale)
+	assertErrorIs(t, verifier.CheckHealth(t.Context()), tokenverify.ErrJWKSStale)
 
 	jwks.rotate(t, &f.privateKey.PublicKey, f.keyID)
 	clock.advance(backoffCap)
@@ -627,7 +628,7 @@ func TestJWTVerifier_UnknownKidDuringRefreshBackoffIsUnavailable(t *testing.T) {
 
 	_, err = verifier.Verify(t.Context(), token)
 	assertVerifierUnavailable(t, err)
-	assertErrorIs(t, err, gotrue.ErrJWKSRefreshBackoff)
+	assertErrorIs(t, err, tokenverify.ErrJWKSRefreshBackoff)
 	if got := jwks.hits.Load(); got != 0 {
 		t.Fatalf("JWKS fetches during backoff: got %d, want 0", got)
 	}
@@ -672,7 +673,7 @@ func TestJWTVerifier_ColdStartWithNoKeysIsUnhealthyUntilKeysArrive(t *testing.T)
 	clock := &testClock{}
 	verifier := newVerifier(t, f.jwksServer.URL, clock.now)
 
-	assertErrorIs(t, verifier.CheckHealth(t.Context()), gotrue.ErrJWKSEmptyKeySet)
+	assertErrorIs(t, verifier.CheckHealth(t.Context()), tokenverify.ErrJWKSEmptyKeySet)
 
 	jwks.rotate(t, &f.privateKey.PublicKey, f.keyID)
 	clock.advance(backoffCap)
@@ -807,7 +808,7 @@ func TestJWTVerifier_VerifyRefusesKeySetPastStalenessBound(t *testing.T) {
 	clock.advance(staleAfter + time.Minute)
 
 	_, err := verifier.Verify(t.Context(), token)
-	assertErrorIs(t, err, gotrue.ErrJWKSStale)
+	assertErrorIs(t, err, tokenverify.ErrJWKSStale)
 	assertVerifierUnavailable(t, err)
 
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
@@ -829,7 +830,7 @@ func TestJWTVerifier_VerifyAcceptsAgainOnceKeySetRefreshes(t *testing.T) {
 	jwks.down.Store(true)
 	clock.advance(staleAfter + time.Minute)
 	_, err := verifier.Verify(t.Context(), token)
-	assertErrorIs(t, err, gotrue.ErrJWKSStale)
+	assertErrorIs(t, err, tokenverify.ErrJWKSStale)
 
 	jwks.down.Store(false)
 	timingtest.Until(t, 10*time.Second, "Verify to accept after the endpoint recovers", func() bool {
@@ -912,7 +913,7 @@ func TestJWTVerifier_RejectsAForeignIssuerOrAudience(t *testing.T) {
 	cases := []struct {
 		name, claim, value, reason string
 	}{
-		{"foreign issuer", "iss", "https://other-project.gotrue.test/auth/v1", "claim_invalid_iss"},
+		{"foreign issuer", "iss", "https://other-project.auth.test/auth/v1", "claim_invalid_iss"},
 		{"foreign audience", "aud", "anon", "claim_invalid_aud"},
 	}
 	for _, tc := range cases {
@@ -944,9 +945,9 @@ func TestJWTVerifier_LifetimeBoundIsOneHourPlusSkew(t *testing.T) {
 func TestNewJWTVerifier_RefusesANilClock(t *testing.T) {
 	f := newTestJWTFixture(t)
 
-	verifier, err := gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, nil, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
+	verifier, err := tokenverify.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, nil, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), tokenverify.DefaultJWKSSchedule())
 
-	if !errors.Is(err, gotrue.ErrJWKSClockRequired) || verifier != nil {
+	if !errors.Is(err, tokenverify.ErrJWKSClockRequired) || verifier != nil {
 		t.Fatalf("NewJWTVerifier(nil clock) = (%v, %v), want ErrJWKSClockRequired and no verifier", verifier, err)
 	}
 }
@@ -954,9 +955,9 @@ func TestNewJWTVerifier_RefusesANilClock(t *testing.T) {
 func TestNewJWTVerifier_RefusesANilJitterSource(t *testing.T) {
 	f := newTestJWTFixture(t)
 
-	verifier, err := gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, nil, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
+	verifier, err := tokenverify.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, nil, silentAuthMetrics{}, ports.NoopTokenRevoker(), tokenverify.DefaultJWKSSchedule())
 
-	if !errors.Is(err, gotrue.ErrJWKSJitterRequired) || verifier != nil || !strings.Contains(err.Error(), "NewJWTVerifier") {
+	if !errors.Is(err, tokenverify.ErrJWKSJitterRequired) || verifier != nil || !strings.Contains(err.Error(), "NewJWTVerifier") {
 		t.Fatalf("NewJWTVerifier(nil jitter) = (%v, %v), want an error naming the constructor wrapping ErrJWKSJitterRequired and no verifier", verifier, err)
 	}
 }
@@ -993,8 +994,8 @@ func TestJWTVerifier_NonPositiveRefreshIntervalKeepsTheFifteenMinuteDefault(t *t
 	f := newTestJWTFixture(t)
 	newVerifier(t, f.jwksServer.URL, wallclock.Now, withJWKSBackgroundRefresh(0, 15*time.Minute))
 	for _, interval := range []time.Duration{0, -time.Second} {
-		_, err := gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real,
-			silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.JWKSSchedule{RefreshInterval: interval, RefreshWindow: 15*time.Minute + time.Second})
+		_, err := tokenverify.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real,
+			silentAuthMetrics{}, ports.NoopTokenRevoker(), tokenverify.JWKSSchedule{RefreshInterval: interval, RefreshWindow: 15*time.Minute + time.Second})
 		if err == nil {
 			t.Fatalf("interval %s with a 15m1s window built, want the 15m default interval to refuse the longer window", interval)
 		}
@@ -1060,10 +1061,10 @@ func TestNewJWTVerifier_RefusesMissingMetricsOrRevoker(t *testing.T) {
 	f := newTestJWTFixture(t)
 	for name, build := range map[string]func(){
 		"no metrics": func() {
-			_, _ = gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real, nil, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
+			_, _ = tokenverify.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real, nil, ports.NoopTokenRevoker(), tokenverify.DefaultJWKSSchedule())
 		},
 		"no revoker": func() {
-			_, _ = gotrue.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, nil, gotrue.DefaultJWKSSchedule())
+			_, _ = tokenverify.NewJWTVerifier(t.Context(), f.jwksServer.URL, testProjectURL, testAudience, wallclock.Now, random.Real, silentAuthMetrics{}, nil, tokenverify.DefaultJWKSSchedule())
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1075,7 +1076,7 @@ func TestNewJWTVerifier_RefusesMissingMetricsOrRevoker(t *testing.T) {
 type verifierSettings struct {
 	metrics  ports.AuthMetrics
 	revoker  ports.TokenRevoker
-	schedule gotrue.JWKSSchedule
+	schedule tokenverify.JWKSSchedule
 }
 
 type verifierOption func(*verifierSettings)
@@ -1084,7 +1085,7 @@ func newVerifierSettings(opts []verifierOption) verifierSettings {
 	settings := verifierSettings{
 		metrics:  silentAuthMetrics{},
 		revoker:  ports.NoopTokenRevoker(),
-		schedule: gotrue.DefaultJWKSSchedule(),
+		schedule: tokenverify.DefaultJWKSSchedule(),
 	}
 	for _, opt := range opts {
 		opt(&settings)

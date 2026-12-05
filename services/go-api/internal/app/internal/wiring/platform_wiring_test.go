@@ -213,7 +213,7 @@ func newJWKSFixture(t *testing.T) jwksFixture {
 		AcquisitionDownloadConcurrency: 1,
 		AcquisitionUpgradeConcurrency:  1,
 		AuthJWKSURL:                    srv.URL,
-		AuthURL:                        "https://p.gotrue.test",
+		AuthURL:                        "https://p.auth.test",
 		AuthJWTAud:                     "authenticated",
 		OverseerPrincipalID:            operator.String(),
 		BackgroundMaxInFlight:          64,
@@ -240,7 +240,7 @@ func signedTokenWithKeyID(t *testing.T, key *rsa.PrivateKey, keyID string, userI
 	t.Helper()
 	tok := jwt.New()
 	_ = tok.Set("sub", userID.String())
-	_ = tok.Set("iss", "https://p.gotrue.test/auth/v1")
+	_ = tok.Set("iss", "https://p.auth.test/auth/v1")
 	_ = tok.Set("aud", "authenticated")
 	_ = tok.Set("iat", clock.Now().Add(-time.Minute))
 	_ = tok.Set("exp", clock.Now().Add(30*time.Minute))

@@ -22,9 +22,9 @@ beforeEach(async () => {
 });
 
 describe('setup-after-env', () => {
-  it('builds the test auth client over the app storage, so code that reads the session has one', () => {
-    const storageKey: unknown = Reflect.get(testAppAuth.auth, 'storageKey');
-    expect(storageKey).toBe('sb-fixture-auth-token');
+  it('builds the test auth client over the app storage, so code that reads the session has one', async () => {
+    const { data } = await testAppAuth.auth.getSession();
+    expect(data.session?.user.id).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   });
 
   it('raises the RNTL asyncUtilTimeout so waitFor tolerates a loaded machine', () => {

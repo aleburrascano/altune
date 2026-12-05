@@ -2,8 +2,8 @@ import { type AppAuth, withAuthDeadline } from '@shared/auth';
 import { warn } from '@shared/log';
 import { unhandled } from '@shared/failure';
 import {
-  type GoTrueAuthErrorLike,
-  goTrueErrorDetail,
+  type AuthApiErrorLike,
+  authApiErrorDetail,
   thrownErrorDetail,
 } from '@features/account/core/errors';
 import {
@@ -35,12 +35,12 @@ interface Services {
 
 type AuthIntentDeps = Services & { authClient: () => AuthClient };
 
-function refused(cause: Exclude<AuthFailureCause, 'gotrue_rejected'>): AuthIntentFailure {
+function refused(cause: Exclude<AuthFailureCause, 'auth_api_rejected'>): AuthIntentFailure {
   return { kind: 'failure', cause };
 }
 
-function rejectedByGoTrue(error: GoTrueAuthErrorLike): AuthIntentFailure {
-  return { kind: 'failure', cause: 'gotrue_rejected', error: goTrueErrorDetail(error) };
+function rejectedByAuthApi(error: AuthApiErrorLike): AuthIntentFailure {
+  return { kind: 'failure', cause: 'auth_api_rejected', error: authApiErrorDetail(error) };
 }
 
 function credentialKey(params: AuthLinkParams): string | null {
@@ -83,7 +83,9 @@ async function verifyRecoveryOrConfirm(
     return refused('otp_type_not_allowed_for_path');
   }
   const { data, error } = await auth.verifyOtp({ type, token_hash: params.token_hash });
-  return error ? rejectedByGoTrue(error) : { kind: 'success', userId: userIdOrNull(data.user?.id) };
+  return error
+    ? rejectedByAuthApi(error)
+    : { kind: 'success', userId: userIdOrNull(data.user?.id) };
 }
 
 function openResetPasswordScreenFor(
@@ -104,13 +106,13 @@ async function exchangeOAuth(params: AuthLinkParams, auth: AuthClient): Promise<
     return refused('no_spendable_credential');
   }
   const { error } = await auth.exchangeCodeForSession(params.code);
-  return error ? rejectedByGoTrue(error) : { kind: 'success' };
+  return error ? rejectedByAuthApi(error) : { kind: 'success' };
 }
 
 async function sessionRefusal(auth: AuthClient): Promise<AuthIntentFailure | null> {
   const { data: sessionResult, error } = await auth.getSession();
   if (error) {
-    return rejectedByGoTrue(error);
+    return rejectedByAuthApi(error);
   }
   return sessionResult.session ? refused('session_already_active') : null;
 }
@@ -119,7 +121,7 @@ async function refusalWhileSignedIn(auth: AuthClient): Promise<AuthIntentFailure
   try {
     return await sessionRefusal(auth);
   } catch (thrown) {
-    return { kind: 'failure', cause: 'gotrue_rejected', error: thrownErrorDetail(thrown) };
+    return { kind: 'failure', cause: 'auth_api_rejected', error: thrownErrorDetail(thrown) };
   }
 }
 

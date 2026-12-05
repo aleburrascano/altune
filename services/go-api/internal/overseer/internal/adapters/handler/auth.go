@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"altune/go-api/internal/overseer/internal/adapters/gotrue"
+	"altune/go-api/internal/overseer/internal/adapters/tokenverify"
 	"altune/go-api/internal/shared/logging"
 	"context"
 	"log/slog"
@@ -10,7 +10,7 @@ import (
 )
 
 type Verifier interface {
-	Verify(ctx context.Context, token string) (gotrue.Claims, error)
+	Verify(ctx context.Context, token string) (tokenverify.Claims, error)
 }
 
 func OwnerOnly(v Verifier, ownerUserID string) func(http.Handler) http.Handler {

@@ -1,0 +1,41 @@
+# The auth client
+
+The app and the overseer dashboard talk to the auth API over HTTP, under `<AUTH_URL>/auth/v1`. Neither knows what server answers: no client file, folder, identifier, test name or comment names it, and no `@supabase/*` package is a dependency of `client` or `apps/dashboard`. `no-restricted-imports` in both `eslint.config.js` files bans the scope outright.
+
+## Where it lives
+
+- `client/src/shared/auth/adapters/http/`: `authApi.ts` (the nine requests), `authApiWire.ts` (request helper, error mapping, reply parsing), `authApiSession.ts` (stored session, expiry, single-flight refresh and the renewal timer), `authApiEvents.ts` (`onAuthStateChange`), `authApiPkce.ts` (verifier and challenge), `authActions.ts` (the `AuthClient` and `AppAuth` ports callers use), `authClient.ts` (assembly and the per-host session key), `authFetch.ts` (the 10 s deadline), `providerRedirect.web.ts` (full-page redirect on web).
+- `apps/dashboard/src/authApi.ts`: the dashboard's own small client (password sign-in, session, refresh, sign-out), with no PKCE because the dashboard has no OAuth.
+
+## The nine requests
+
+| Our call | Request |
+| --- | --- |
+| password sign-in (client, dashboard) | `POST /token?grant_type=password` |
+| sign-up | `POST /signup` |
+| password reset email | `POST /recover` |
+| change password | `PUT /user` |
+| sign out, sign out other sessions | `POST /logout?scope=global`, `local` or `others` |
+| Google sign-in start | browser redirect to `GET /authorize?provider=google` with a PKCE challenge |
+| auth-link code exchange | `POST /token?grant_type=pkce` |
+| email link token | `POST /verify` |
+| silent refresh (client, dashboard) | `POST /token?grant_type=refresh_token` |
+
+A failed request becomes an `AuthApiError` carrying `name`, `status` and `code`, the shape `features/account/adapters/http/authErrors.ts` classifies. A network failure, a timeout and an unreadable reply are `AuthRetryableFetchError` (status 0) and `AuthUnknownError`.
+
+## Refresh
+
+Refresh tokens rotate, so one refresh runs at a time (`authApiSession.ts` shares the in-flight call). A refresh the server refuses for good (a 4xx other than 429) removes the session and announces `SIGNED_OUT`. A 5xx, a 429 or a network failure keeps the session, so a person is not signed out by a bad minute. The renewal timer fires 90 seconds before expiry and reads the stored session first, so a session that sign-out removed is never renewed.
+
+## Session storage keys
+
+| App | Key |
+| --- | --- |
+| client | `altune-auth-session-<first label of the auth host>` (and `-code-verifier` beside it while a PKCE flow is open) |
+| dashboard | `overseer-auth-session` |
+
+Sessions written before these keys existed sit under the old names. On start each app reads the old key once when the new one is missing, writes the value under the new key and deletes the old one, so nobody is signed out: `client/src/shared/auth/adapters/http/legacySessionKeys.ts` and `apps/dashboard/src/legacySessionKey.ts`, each with a test. They are the only files that carry the old names. Remove them once no signed-in client older than this change can exist (the refresh token's 90 day inactivity limit, after the last release that carried them).
+
+## The server
+
+The server image and its deploy files are the only place the server is named: `services/go-api/deploy/compose.gotrue.yml`, `services/go-api/deploy/gotrue/`, `services/go-api/deploy/ops/gotrue-up.sh` and the deploy skill. The image stays until the project has an auth server of its own.

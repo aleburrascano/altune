@@ -5,9 +5,9 @@ import { propOf, stateOf } from '@testing/nodeProps';
 import {
   authPortWrapper,
   createAuthPortMock,
-  createGoTrueAuthMock,
+  createAuthApiMock,
 } from '@features/account/__tests__/authTestUtils';
-const { signInWithPassword } = createGoTrueAuthMock('signInWithPassword');
+const { signInWithPassword } = createAuthApiMock('signInWithPassword');
 
 const authPort = createAuthPortMock();
 

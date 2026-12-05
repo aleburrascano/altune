@@ -1,4 +1,4 @@
-import type { GoTrueAuth } from '@shared/auth/adapters/gotrue/sdk';
+import type { AuthApi } from '@shared/auth/adapters/http/authApiTypes';
 import type { AuthSource } from '@shared/auth/ports/authSource';
 
 interface PasswordChange {
@@ -6,26 +6,26 @@ interface PasswordChange {
 }
 
 export interface AuthClient {
-  readonly auth: GoTrueAuth;
+  readonly auth: AuthApi;
   clearPersistedSession(): Promise<void>;
 }
 
 export interface AppAuth {
-  readonly auth: GoTrueAuth;
+  readonly auth: AuthApi;
   readonly source: AuthSource;
   signInWithPassword(
-    ...args: Parameters<GoTrueAuth['signInWithPassword']>
-  ): ReturnType<GoTrueAuth['signInWithPassword']>;
-  signUp(...args: Parameters<GoTrueAuth['signUp']>): ReturnType<GoTrueAuth['signUp']>;
+    ...args: Parameters<AuthApi['signInWithPassword']>
+  ): ReturnType<AuthApi['signInWithPassword']>;
+  signUp(...args: Parameters<AuthApi['signUp']>): ReturnType<AuthApi['signUp']>;
   requestPasswordReset(
-    ...args: Parameters<GoTrueAuth['resetPasswordForEmail']>
-  ): ReturnType<GoTrueAuth['resetPasswordForEmail']>;
-  updatePassword(attributes: PasswordChange): ReturnType<GoTrueAuth['updateUser']>;
-  signOutOtherSessions(): ReturnType<GoTrueAuth['signOut']>;
+    ...args: Parameters<AuthApi['resetPasswordForEmail']>
+  ): ReturnType<AuthApi['resetPasswordForEmail']>;
+  updatePassword(attributes: PasswordChange): ReturnType<AuthApi['updateUser']>;
+  signOutOtherSessions(): ReturnType<AuthApi['signOut']>;
   startOAuth(
-    ...args: Parameters<GoTrueAuth['signInWithOAuth']>
-  ): ReturnType<GoTrueAuth['signInWithOAuth']>;
-  authIntentClient(): Pick<GoTrueAuth, 'exchangeCodeForSession' | 'verifyOtp' | 'getSession'>;
+    ...args: Parameters<AuthApi['signInWithOAuth']>
+  ): ReturnType<AuthApi['signInWithOAuth']>;
+  authIntentClient(): Pick<AuthApi, 'exchangeCodeForSession' | 'verifyOtp' | 'getSession'>;
 }
 
 export function createAppAuth(client: AuthClient): AppAuth {

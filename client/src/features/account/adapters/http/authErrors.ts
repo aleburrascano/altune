@@ -1,7 +1,7 @@
 import { kindOfStatus } from '@shared/failure';
 
 import type {
-  GoTrueAuthErrorLike,
+  AuthApiErrorLike,
   SignInFailureReason,
   SignUpFailureReason,
   TransientAuthReason,
@@ -9,13 +9,13 @@ import type {
 } from '@features/account/core/errors';
 import type { AuthReasons } from '@features/account/ports/ports';
 
-type ErrorMatch = (error: GoTrueAuthErrorLike) => boolean;
+type ErrorMatch = (error: AuthApiErrorLike) => boolean;
 
 type Rung<R> = readonly [ErrorMatch, R];
 
 const OVER_RATE_LIMIT_CODE = /^over_.*_rate_limit$/;
 
-function isTransportAuthError(error: GoTrueAuthErrorLike): boolean {
+function isTransportAuthError(error: AuthApiErrorLike): boolean {
   return (
     error.name === 'AuthRetryableFetchError' ||
     error.status === 0 ||
@@ -23,35 +23,35 @@ function isTransportAuthError(error: GoTrueAuthErrorLike): boolean {
   );
 }
 
-function isRateLimitedAuthError(error: GoTrueAuthErrorLike): boolean {
+function isRateLimitedAuthError(error: AuthApiErrorLike): boolean {
   return (
     (typeof error.status === 'number' && kindOfStatus(error.status) === 'rate-limited') ||
     (typeof error.code === 'string' && OVER_RATE_LIMIT_CODE.test(error.code))
   );
 }
 
-function isInvalidCredentialsError(error: GoTrueAuthErrorLike): boolean {
+function isInvalidCredentialsError(error: AuthApiErrorLike): boolean {
   return error.code === 'invalid_credentials';
 }
 
-function isUnconfirmedEmailError(error: GoTrueAuthErrorLike): boolean {
+function isUnconfirmedEmailError(error: AuthApiErrorLike): boolean {
   return error.code === 'email_not_confirmed';
 }
 
-function isWeakPasswordError(error: GoTrueAuthErrorLike): boolean {
+function isWeakPasswordError(error: AuthApiErrorLike): boolean {
   return error.name === 'AuthWeakPasswordError' || error.code === 'weak_password';
 }
 
-function isAlreadyRegisteredError(error: GoTrueAuthErrorLike): boolean {
+function isAlreadyRegisteredError(error: AuthApiErrorLike): boolean {
   return error.code === 'user_already_exists' || error.code === 'email_exists';
 }
 
-function isSignupDisabledError(error: GoTrueAuthErrorLike): boolean {
+function isSignupDisabledError(error: AuthApiErrorLike): boolean {
   return error.code === 'signup_disabled';
 }
 
 function classify<R extends string = never>(
-  error: GoTrueAuthErrorLike,
+  error: AuthApiErrorLike,
   rungs: readonly Rung<R>[] = [],
 ): 'too_many_attempts' | 'network' | R | 'unknown' {
   if (isRateLimitedAuthError(error)) return 'too_many_attempts';
@@ -59,7 +59,7 @@ function classify<R extends string = never>(
   return rungs.find(([matches]) => matches(error))?.[1] ?? 'unknown';
 }
 
-export const goTrueAuthReasons: AuthReasons = {
+export const authApiReasons: AuthReasons = {
   transientReason: (error): TransientAuthReason => classify(error),
   signInReason: (error): SignInFailureReason =>
     classify(error, [

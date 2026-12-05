@@ -6,7 +6,7 @@ import {
   createAuthPortMock,
   flushSignInHealth,
   resetConsumedCredential,
-  createGoTrueAuthMock,
+  createAuthApiMock,
   runAsyncAuthHook,
   testLinkHost,
 } from '@features/account/__tests__/authTestUtils';
@@ -14,7 +14,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
-const { signInWithPassword } = createGoTrueAuthMock('signInWithPassword');
+const { signInWithPassword } = createAuthApiMock('signInWithPassword');
 const { __http } = require('@testing/doubles/fetch.js');
 
 const EVENTS = EVENT_ROUTES;

@@ -50,7 +50,7 @@ describe('the outcome it reports', () => {
 
       expect(result).toEqual({
         kind: 'failure',
-        cause: 'gotrue_rejected',
+        cause: 'auth_api_rejected',
         error: { name: 'AuthApiError', status: 401 },
       });
       expect(router.replace).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe('the outcome it reports', () => {
 
       expect(result).toEqual({
         kind: 'failure',
-        cause: 'gotrue_rejected',
+        cause: 'auth_api_rejected',
         error: { name: 'AuthApiError', status: 400 },
       });
     });
@@ -105,7 +105,7 @@ describe('the outcome it reports', () => {
 
       const rejection = {
         kind: 'failure',
-        cause: 'gotrue_rejected',
+        cause: 'auth_api_rejected',
         error: { name: 'AuthApiError', status: 400 },
       };
       expect(await winner).toEqual(rejection);
@@ -142,7 +142,7 @@ describe('the outcome it reports', () => {
     message: 'Email link is invalid or has expired',
   };
 
-  const GOTRUE_UNREACHABLE_ERROR = {
+  const AUTH_API_UNREACHABLE_ERROR = {
     name: 'AuthRetryableFetchError',
     status: 0,
     message: 'Network request failed',
@@ -154,13 +154,13 @@ describe('the outcome it reports', () => {
         'a recovery link the server judged expired',
         { data: {}, error: EXPIRED_LINK_ERROR },
         'altune://auth/recovery?token_hash=expired-hash&type=recovery',
-        { kind: 'failure', cause: 'gotrue_rejected', error: EXPIRED_LINK_ERROR },
+        { kind: 'failure', cause: 'auth_api_rejected', error: EXPIRED_LINK_ERROR },
       ],
       [
-        'a recovery link sent while GoTrue was unreachable',
-        { data: {}, error: GOTRUE_UNREACHABLE_ERROR },
+        'a recovery link sent while the auth API was unreachable',
+        { data: {}, error: AUTH_API_UNREACHABLE_ERROR },
         'altune://auth/recovery?token_hash=live-hash&type=recovery',
-        { kind: 'failure', cause: 'gotrue_rejected', error: GOTRUE_UNREACHABLE_ERROR },
+        { kind: 'failure', cause: 'auth_api_rejected', error: AUTH_API_UNREACHABLE_ERROR },
       ],
       [
         'a recovery link composed with a type this path may not spend',
@@ -196,7 +196,7 @@ describe('the outcome it reports', () => {
 
       expect(result).toEqual({
         kind: 'failure',
-        cause: 'gotrue_rejected',
+        cause: 'auth_api_rejected',
         error: { name: 'AuthApiError', status: 401 },
       });
       expect(JSON.stringify(result)).not.toContain('super-secret-hash');
@@ -452,7 +452,7 @@ describe('unlocking the reset-password screen', () => {
 
       expect(result).toEqual({
         kind: 'failure',
-        cause: 'gotrue_rejected',
+        cause: 'auth_api_rejected',
         error: { name: 'AuthApiError', status: 401 },
       });
       expect(recovery.isUnlocked(VERIFIED_USER)).toBe(false);
@@ -587,7 +587,7 @@ describe('spending a one-time credential once', () => {
 
       expect(first).toEqual({
         kind: 'failure',
-        cause: 'gotrue_rejected',
+        cause: 'auth_api_rejected',
         error: { name: 'AuthApiError', status: 503 },
       });
       expect(second).toEqual({ kind: 'success' });
@@ -605,7 +605,7 @@ describe('spending a one-time credential once', () => {
 
       expect(first).toEqual({
         kind: 'failure',
-        cause: 'gotrue_rejected',
+        cause: 'auth_api_rejected',
         error: { name: 'AuthRetryableFetchError', status: 0 },
       });
       expect(second).toEqual({ kind: 'success' });
@@ -867,7 +867,7 @@ describe('refusing to swap a signed-in session', () => {
 
     expect(result).toEqual({
       kind: 'failure',
-      cause: 'gotrue_rejected',
+      cause: 'auth_api_rejected',
       error: { name: 'Error', message: 'storage offline' },
     });
     expect(auth.verifyOtp).not.toHaveBeenCalled();

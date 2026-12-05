@@ -8,20 +8,15 @@ function keychainStorage() {
 }
 
 function appLikeAuthClient() {
-  const { createClient, GOTRUE_PLACEHOLDER_APIKEY } = require('@shared/auth/adapters/gotrue/sdk');
-  const url = process.env.EXPO_PUBLIC_AUTH_URL;
-  const storage = keychainStorage();
-  const client = createClient(url, GOTRUE_PLACEHOLDER_APIKEY, {
-    auth: {
-      storage,
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-      flowType: 'pkce',
+  const { createAuthClient } = require('@shared/auth');
+  return createAuthClient(
+    { url: process.env.EXPO_PUBLIC_AUTH_URL },
+    {
+      storage: keychainStorage(),
+      fetch: (input, init) => fetch(input, init),
+      navigate: () => undefined,
     },
-  });
-  const storageKey = `sb-${new URL(url).hostname.replace(/\..*$/, '')}-auth-token`;
-  return { auth: client.auth, clearPersistedSession: () => storage.removeItem(storageKey) };
+  );
 }
 
 module.exports = { appLikeAuthClient };

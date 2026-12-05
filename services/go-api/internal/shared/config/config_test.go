@@ -91,7 +91,7 @@ func TestLoad_AuthJWKSURLMalformed(t *testing.T) {
 		name    string
 		jwksURL string
 	}{
-		{name: "no scheme", jwksURL: "example.gotrue.test/jwks"},
+		{name: "no scheme", jwksURL: "example.auth.test/jwks"},
 		{name: "no host", jwksURL: "https://"},
 		{name: "bare path", jwksURL: "/auth/v1/.well-known/jwks.json"},
 	}
@@ -118,7 +118,7 @@ func TestLoad_AuthProjectURLMissingOrMalformed(t *testing.T) {
 		projectURL string
 	}{
 		{name: "missing", projectURL: ""},
-		{name: "no scheme", projectURL: "example.gotrue.test"},
+		{name: "no scheme", projectURL: "example.auth.test"},
 		{name: "no host", projectURL: "https://"},
 	}
 	for _, tt := range tests {
@@ -650,8 +650,8 @@ func setEnv(t *testing.T, vars map[string]string) {
 
 func validConfigEnv(overrides map[string]string) map[string]string {
 	env := map[string]string{
-		"AUTH_URL":      "https://example.gotrue.test",
-		"AUTH_JWKS_URL": "https://example.gotrue.test/auth/v1/.well-known/jwks.json",
+		"AUTH_URL":      "https://example.auth.test",
+		"AUTH_JWKS_URL": "https://example.auth.test/auth/v1/.well-known/jwks.json",
 	}
 	for k, v := range overrides {
 		if v == "" {
@@ -665,8 +665,8 @@ func validConfigEnv(overrides map[string]string) map[string]string {
 
 func feedbackBaseEnv() map[string]string {
 	return map[string]string{
-		"AUTH_URL":      "https://example.gotrue.test",
-		"AUTH_JWKS_URL": "https://example.gotrue.test/auth/v1/.well-known/jwks.json",
+		"AUTH_URL":      "https://example.auth.test",
+		"AUTH_JWKS_URL": "https://example.auth.test/auth/v1/.well-known/jwks.json",
 	}
 }
 
@@ -962,12 +962,12 @@ func TestLoad_AuthURLsRejectPlaintext(t *testing.T) {
 		name string
 		url  string
 	}{
-		{name: "http remote host", url: "http://example.gotrue.test/auth/v1/.well-known/jwks.json"},
-		{name: "http upper-case scheme", url: "HTTP://example.gotrue.test/auth/v1/.well-known/jwks.json"},
-		{name: "http userinfo spoofing loopback", url: "http://127.0.0.1@example.gotrue.test/jwks"},
+		{name: "http remote host", url: "http://example.auth.test/auth/v1/.well-known/jwks.json"},
+		{name: "http upper-case scheme", url: "HTTP://example.auth.test/auth/v1/.well-known/jwks.json"},
+		{name: "http userinfo spoofing loopback", url: "http://127.0.0.1@example.auth.test/jwks"},
 		{name: "http loopback-looking subdomain", url: "http://localhost.example.com/jwks"},
-		{name: "ftp", url: "ftp://example.gotrue.test/jwks"},
-		{name: "ws", url: "ws://example.gotrue.test/jwks"},
+		{name: "ftp", url: "ftp://example.auth.test/jwks"},
+		{name: "ws", url: "ws://example.auth.test/jwks"},
 	}
 	for _, field := range fields {
 		for _, tt := range urls {

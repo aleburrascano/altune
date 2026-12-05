@@ -3,13 +3,13 @@ import { renderRouter } from 'expo-router/testing-library';
 import { Platform, Text } from 'react-native';
 
 import { AuthCallbackScreen } from '@features/account/view/AuthCallbackScreen';
-import { createGoTrueAuthMock } from '@features/account/__tests__/authTestUtils';
+import { createAuthApiMock } from '@features/account/__tests__/authTestUtils';
 const ROUTES = {
   index: () => <Text>home-screen</Text>,
   'auth/callback': AuthCallbackScreen,
 };
 
-const { exchangeCodeForSession, verifyOtp, getSession } = createGoTrueAuthMock(
+const { exchangeCodeForSession, verifyOtp, getSession } = createAuthApiMock(
   'exchangeCodeForSession',
   'verifyOtp',
   'getSession',
@@ -66,7 +66,7 @@ describe('AuthCallbackScreen: native redirects home without a page URL (#2924)',
 });
 
 describe('AuthCallbackScreen: native never attempts the exchange (#2991)', () => {
-  it('does not spend the code with GoTrue on native, unlike on web', async () => {
+  it('does not spend the code with the auth API on native, unlike on web', async () => {
     setWebUrl('https://app.altune.example/auth/callback?code=abc123');
     Platform.OS = 'ios';
     exchangeCodeForSession.mockResolvedValue({ data: { session: {} }, error: null });

@@ -1,4 +1,4 @@
-package gotrue_test
+package tokenverify_test
 
 import (
 	"altune/go-api/internal/platform/auth/internal/domain"

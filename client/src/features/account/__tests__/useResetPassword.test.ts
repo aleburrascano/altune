@@ -1,7 +1,7 @@
 import { useResetPassword } from '@features/account/view/useResetPassword';
-import { createGoTrueAuthMock, runAsyncAuthHook } from '@features/account/__tests__/authTestUtils';
+import { createAuthApiMock, runAsyncAuthHook } from '@features/account/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
-const { resetPasswordForEmail } = createGoTrueAuthMock('resetPasswordForEmail');
+const { resetPasswordForEmail } = createAuthApiMock('resetPasswordForEmail');
 
 const requestResetFor = (email: string) =>
   runAsyncAuthHook(useResetPassword, (hook) => hook.requestReset(email));
@@ -68,7 +68,7 @@ describe('useResetPassword: mapping the resolved { error } of resetPasswordForEm
 });
 
 describe('useResetPassword: refusing a run of failures against one address (#1640)', () => {
-  it('stops sending requests to GoTrue once the address is locked out', async () => {
+  it('stops sending requests to the auth API once the address is locked out', async () => {
     resetPasswordForEmail.mockResolvedValue(REJECTED);
     for (let i = 0; i < LOCKOUT_AFTER_FAILURES; i += 1) await requestReset();
 

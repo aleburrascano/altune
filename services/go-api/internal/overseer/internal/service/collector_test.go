@@ -3,9 +3,9 @@ package service_test
 import (
 	"altune/go-api/internal/overseer/internal/adapters/env"
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
-	"altune/go-api/internal/overseer/internal/adapters/gotrue"
 	"altune/go-api/internal/overseer/internal/adapters/handler"
 	"altune/go-api/internal/overseer/internal/adapters/history"
+	"altune/go-api/internal/overseer/internal/adapters/tokenverify"
 	"altune/go-api/internal/overseer/internal/adapters/webui"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
@@ -79,7 +79,7 @@ func testConfig(historyPath string) *env.Config {
 	return &env.Config{
 		Host:                 "127.0.0.1",
 		OwnerUserID:          ownerUserID,
-		AuthURL:              "https://x.gotrue.test",
+		AuthURL:              "https://x.auth.test",
 		AuthJWKSURL:          jwksURL,
 		TickInterval:         time.Hour,
 		BucketTimeout:        time.Second,
@@ -650,7 +650,7 @@ func ownerHealthInAFreshProcess(t *testing.T, mode string, vars ...string) owner
 
 func TestOwnerHealthReportsARefreshingCredentialsOwnState(t *testing.T) {
 	h := ownerHealthInAFreshProcess(t, "refreshing",
-		"OVERSEER_AUTH_URL=https://x.gotrue.test",
+		"OVERSEER_AUTH_URL=https://x.auth.test",
 		"OVERSEER_GOAPI_READONLY_REFRESH_TOKEN=seed-refresh",
 		"OVERSEER_GOAPI_READONLY_EMAIL=readonly@altune.test",
 		"OVERSEER_GOAPI_READONLY_PASSWORD=password",
@@ -883,7 +883,7 @@ func newApp(ctx context.Context, cfg *env.Config, buckets []domain.Bucket) *serv
 	})
 	server.Handler = handler.New(handler.Deps{
 		Registry:         registry,
-		Verifier:         gotrue.New(cfg.JWKSURL(), cfg.IssuerURL(), nil, clock.Now),
+		Verifier:         tokenverify.New(cfg.JWKSURL(), cfg.IssuerURL(), nil, clock.Now),
 		OwnerUserID:      cfg.OwnerUserID,
 		Static:           static,
 		StreamInterval:   time.Second,

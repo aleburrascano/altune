@@ -4,13 +4,13 @@ import type { ReactNode } from 'react';
 
 import { SignInProvider, useAuthPort } from '@features/account/view/SignInProvider';
 import type { AuthBrowser, AuthPort } from '@features/account/ports/ports';
-import { goTrueAuthReasons } from '@features/account/adapters/gotrue/authErrors';
+import { authApiReasons } from '@features/account/adapters/http/authErrors';
 import { intents, recovery } from '@features/account/__tests__/authTestUtils';
 import { createSignInHealth } from '@features/account/core/signInHealth';
 import { createAttemptLockoutStore } from '@features/account/core/attemptLockoutStore';
 
 const port: AuthPort = {
-  ...goTrueAuthReasons,
+  ...authApiReasons,
   reportSignInFailure: () => undefined,
 };
 

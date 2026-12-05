@@ -1,28 +1,29 @@
 package auth
 
 import (
-	"altune/go-api/internal/platform/auth/internal/adapters/gotrue"
 	"altune/go-api/internal/platform/auth/internal/adapters/handler"
-	authtelemetry "altune/go-api/internal/platform/auth/internal/adapters/telemetry"
+	"altune/go-api/internal/platform/auth/internal/adapters/tokenverify"
 	"altune/go-api/internal/platform/auth/internal/ports"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/random"
 	"context"
 	"fmt"
+
+	authtelemetry "altune/go-api/internal/platform/auth/internal/adapters/telemetry"
 )
 
 type (
-	JWTVerifier   = gotrue.JWTVerifier
+	JWTVerifier   = tokenverify.JWTVerifier
 	TokenVerifier = ports.TokenVerifier
 
 	authMetrics  = ports.AuthMetrics
-	jwksSchedule = gotrue.JWKSSchedule
+	jwksSchedule = tokenverify.JWKSSchedule
 	tokenRevoker = ports.TokenRevoker
 )
 
 var (
 	DefaultFailureLimits = handler.DefaultFailureLimits
-	DefaultJWKSSchedule  = gotrue.DefaultJWKSSchedule
+	DefaultJWKSSchedule  = tokenverify.DefaultJWKSSchedule
 	MustMiddleware       = handler.MustMiddleware
 	NewAuthMetrics       = authtelemetry.NewAuthMetrics
 	NoopTokenRevoker     = ports.NoopTokenRevoker
@@ -41,7 +42,7 @@ type Deps struct {
 }
 
 func New(ctx context.Context, d Deps) (*JWTVerifier, error) {
-	verifier, err := gotrue.NewJWTVerifier(ctx, d.JWKSURL, d.AuthURL, d.Audience, d.Now, d.Jitter, d.Metrics, d.Revoker, d.Schedule)
+	verifier, err := tokenverify.NewJWTVerifier(ctx, d.JWKSURL, d.AuthURL, d.Audience, d.Now, d.Jitter, d.Metrics, d.Revoker, d.Schedule)
 	if err != nil {
 		return nil, fmt.Errorf("auth: %w", err)
 	}

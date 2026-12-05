@@ -1,8 +1,8 @@
 package handler_test
 
 import (
-	"altune/go-api/internal/overseer/internal/adapters/gotrue"
 	"altune/go-api/internal/overseer/internal/adapters/handler"
+	"altune/go-api/internal/overseer/internal/adapters/tokenverify"
 	"altune/go-api/internal/overseer/internal/domain"
 	"altune/go-api/internal/overseer/internal/service"
 	"altune/go-api/internal/shared/clock"
@@ -38,11 +38,11 @@ func newFakeVerifier() fakeVerifier {
 	}}
 }
 
-func (v fakeVerifier) Verify(_ context.Context, token string) (gotrue.Claims, error) {
+func (v fakeVerifier) Verify(_ context.Context, token string) (tokenverify.Claims, error) {
 	if sub, ok := v.subjects[token]; ok {
-		return gotrue.Claims{Subject: sub}, nil
+		return tokenverify.Claims{Subject: sub}, nil
 	}
-	return gotrue.Claims{}, errors.New("invalid token")
+	return tokenverify.Claims{}, errors.New("invalid token")
 }
 
 type stubBucket struct {
@@ -84,7 +84,7 @@ func newServer(reg handler.Registry, opts ...option) http.Handler {
 		Verifier:         newFakeVerifier(),
 		OwnerUserID:      ownerID,
 		Static:           testStaticFS(),
-		ClientConfig:     handler.ClientConfig{AuthURL: "https://x.gotrue.test"},
+		ClientConfig:     handler.ClientConfig{AuthURL: "https://x.auth.test"},
 		StreamInterval:   10 * time.Millisecond,
 		CollectStatus:    func() domain.CollectStatus { return domain.CollectStatus{Healthy: true} },
 		CredentialHealth: func() (domain.CredentialHealth, bool) { return domain.CredentialHealth{}, false },

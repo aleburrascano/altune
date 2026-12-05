@@ -1,13 +1,11 @@
 import type { AuthClient } from '@shared/auth';
 import { parseTrackKey, type TrackId, type TrackKey } from '@shared/catalog';
 
-type GoTrueAuthApi = AuthClient['auth'];
+type AuthApi = AuthClient['auth'];
 
-export type Session = NonNullable<
-  Awaited<ReturnType<GoTrueAuthApi['getSession']>>['data']['session']
->;
+export type Session = NonNullable<Awaited<ReturnType<AuthApi['getSession']>>['data']['session']>;
 
-export type AuthChangeEvent = Parameters<Parameters<GoTrueAuthApi['onAuthStateChange']>[0]>[0];
+export type AuthChangeEvent = Parameters<Parameters<AuthApi['onAuthStateChange']>[0]>[0];
 
 function assertIs<T>(_value: unknown): asserts _value is T {}
 

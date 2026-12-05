@@ -17,7 +17,7 @@ func setEnv(t *testing.T, kv map[string]string) {
 
 const (
 	ownerUserID = "00000000-0000-0000-0000-000000000001"
-	authURL     = "https://proj.gotrue.test"
+	authURL     = "https://proj.auth.test"
 )
 
 func validEnv() map[string]string {

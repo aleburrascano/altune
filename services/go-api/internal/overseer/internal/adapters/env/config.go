@@ -120,7 +120,7 @@ func (c *Config) validate() error {
 		return fmt.Errorf("OVERSEER_OWNER_USER_ID must be set (the single allowlisted owner; owner-only rejects every request without it)")
 	}
 	if c.AuthURL == "" {
-		return fmt.Errorf("OVERSEER_AUTH_URL must be set (used to verify GoTrue JWTs and for SPA login)")
+		return fmt.Errorf("OVERSEER_AUTH_URL must be set (used to verify auth JWTs and for SPA login)")
 	}
 	return nil
 }

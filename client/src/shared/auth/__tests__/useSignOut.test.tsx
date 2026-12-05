@@ -12,7 +12,7 @@ import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
 const mockSignOut = jest.fn<Promise<unknown>, unknown[]>();
-const SESSION_KEY = 'sb-fixture-auth-token';
+const SESSION_KEY = 'altune-auth-session-fixture';
 
 const signOutAuth = createAppAuth({
   ...authClientOver({ signOut: (...args: unknown[]) => mockSignOut(...args) }),

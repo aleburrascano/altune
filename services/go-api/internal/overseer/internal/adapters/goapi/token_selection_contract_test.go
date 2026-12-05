@@ -35,7 +35,7 @@ func TestSelectTokenSource(t *testing.T) {
 	refreshEnv := func(k string) string {
 		switch k {
 		case envAuthURL:
-			return "https://ref.gotrue.test"
+			return "https://ref.auth.test"
 		case envReadOnlyRefreshToken:
 			return "refresh"
 		case envReadOnlyRefreshFile:
@@ -81,7 +81,7 @@ func TestSelectTokenSource_NoOperatorFallback(t *testing.T) {
 	operatorEnv := func(k string) string {
 		switch k {
 		case envAuthURL:
-			return "https://ref.gotrue.test"
+			return "https://ref.auth.test"
 		case envLegacyOperatorRefreshToken:
 			return "operator-refresh"
 		case envLegacyOperatorToken:
@@ -124,7 +124,7 @@ func TestSelectTokenSourceRefreshesWithCredentialsAndNoSeed(t *testing.T) {
 	credentialsEnv := func(k string) string {
 		switch k {
 		case envAuthURL:
-			return "https://ref.gotrue.test"
+			return "https://ref.auth.test"
 		case envReadOnlyEmail:
 			return pgEmail
 		case envReadOnlyPassword:

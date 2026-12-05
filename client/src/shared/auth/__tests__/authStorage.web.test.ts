@@ -271,32 +271,34 @@ describe('clearPersistedSession() — the sign-out guarantee independent of the 
     const { storage } = webStorageUnder('with-local-storage', sameBrowserProfile);
     const client = clientOver(storage);
     await client.auth.getSession();
-    sameBrowserProfile.set('sb-fixture-auth-token', TOKEN_SHAPED_SESSION);
+    sameBrowserProfile.set('altune-auth-session-fixture', TOKEN_SHAPED_SESSION);
 
     await client.clearPersistedSession();
 
-    expect(sameBrowserProfile.has('sb-fixture-auth-token')).toBe(false);
+    expect(sameBrowserProfile.has('altune-auth-session-fixture')).toBe(false);
   });
 
-  it('mh04: keeps a signed-in user signed in across a reload, and leaves no GoTrue session in localStorage after sign-out', async () => {
+  it('mh04: keeps a signed-in user signed in across a reload, and leaves no auth session in localStorage after sign-out', async () => {
     const sameBrowserProfile = new Map<string, string>();
     await webStorageUnder('with-local-storage', sameBrowserProfile).storage.setItem(
-      'sb-fixture-auth-token',
+      'altune-auth-session-fixture',
       TOKEN_SHAPED_SESSION,
     );
-    expect(sameBrowserProfile.get('sb-fixture-auth-token')).toBe(TOKEN_SHAPED_SESSION);
+    expect(sameBrowserProfile.get('altune-auth-session-fixture')).toBe(TOKEN_SHAPED_SESSION);
 
     const reloaded = webStorageUnder('with-local-storage', sameBrowserProfile).storage;
-    await expect(reloaded.getItem('sb-fixture-auth-token')).resolves.toBe(TOKEN_SHAPED_SESSION);
+    await expect(reloaded.getItem('altune-auth-session-fixture')).resolves.toBe(
+      TOKEN_SHAPED_SESSION,
+    );
 
     await clientOver(reloaded).clearPersistedSession();
 
-    expect(sameBrowserProfile.has('sb-fixture-auth-token')).toBe(false);
+    expect(sameBrowserProfile.has('altune-auth-session-fixture')).toBe(false);
   });
 });
 
 describe('the wired real client — a session written by sign-in is readable after a simulated reload (Done when #1)', () => {
-  it('a session seeded in localStorage before construction is returned by the real GoTrue client, and useSession reports signed in', async () => {
+  it('a session seeded in localStorage before construction is returned by the real auth client, and useSession reports signed in', async () => {
     const persistedSession = {
       access_token: 'access-token',
       refresh_token: 'refresh-token',
@@ -306,7 +308,7 @@ describe('the wired real client — a session written by sign-in is readable aft
       user: { id: 'user-1' },
     };
     const sameBrowserProfile = new Map<string, string>([
-      ['sb-fixture-auth-token', JSON.stringify(persistedSession)],
+      ['altune-auth-session-fixture', JSON.stringify(persistedSession)],
     ]);
     const client = clientOver(webStorageUnder('with-local-storage', sameBrowserProfile).storage);
 

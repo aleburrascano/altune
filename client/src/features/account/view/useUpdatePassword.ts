@@ -1,8 +1,8 @@
 import { warn } from '@shared/log';
 import { withAuthDeadline, type AppAuth } from '@shared/auth';
 import {
-  type GoTrueErrorDetail,
-  goTrueErrorDetail,
+  type AuthApiErrorDetail,
+  authApiErrorDetail,
   type ThrownErrorDetail,
   thrownErrorDetail,
   type UpdatePasswordFailureReason,
@@ -19,13 +19,13 @@ type UpdatePasswordResult =
 
 const REVOKE_OTHERS_TIMEOUT_MS = 5_000;
 
-function reportRevokeFailure(detail: ThrownErrorDetail | GoTrueErrorDetail): void {
+function reportRevokeFailure(detail: ThrownErrorDetail | AuthApiErrorDetail): void {
   warn('[auth] revoking the other sessions after a password change failed', detail);
 }
 
-async function requestRevoke(auth: AppAuth): Promise<GoTrueErrorDetail | null> {
+async function requestRevoke(auth: AppAuth): Promise<AuthApiErrorDetail | null> {
   const { error } = await withAuthDeadline(auth.signOutOtherSessions(), REVOKE_OTHERS_TIMEOUT_MS);
-  return error ? goTrueErrorDetail(error) : null;
+  return error ? authApiErrorDetail(error) : null;
 }
 
 async function revokeOtherSessionsOnce(auth: AppAuth): Promise<boolean> {
@@ -51,7 +51,7 @@ export function useUpdatePassword() {
     if (!error) {
       return { kind: 'ok', othersRevoked: await revokeOtherSessions(auth) };
     }
-    warn('[auth] password update failed', goTrueErrorDetail(error));
+    warn('[auth] password update failed', authApiErrorDetail(error));
     return { kind: 'error', reason: authPort.updatePasswordReason(error) };
   });
 

@@ -2,7 +2,6 @@ package goapi_test
 
 import (
 	"altune/go-api/internal/overseer/internal/adapters/goapi"
-	sharedclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/timingtest"
 	"context"
 	"errors"
@@ -12,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	sharedclock "altune/go-api/internal/shared/clock"
 )
 
 func TestCredentialHealthReportsConsecutiveRefreshFailures(t *testing.T) {
@@ -75,7 +76,7 @@ func TestCredentialHealthIsNotOKBeforeAnyRefresh(t *testing.T) {
 
 func TestCredentialHealthReportsPasswordGrantAndPersistFailure(t *testing.T) {
 	store := &unreadableStore{}
-	src, err := rtsSource(t, "https://x.gotrue.test", rtsSeedRefresh, sharedclock.Now, store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
+	src, err := rtsSource(t, "https://x.auth.test", rtsSeedRefresh, sharedclock.Now, store, goapi.RefreshSettings{GrantEmail: pgEmail, GrantPassword: pgPassword})
 	if err != nil {
 		t.Fatalf("NewRefreshingTokenSource: %v", err)
 	}

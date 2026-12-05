@@ -1,7 +1,7 @@
-package gotrue_test
+package tokenverify_test
 
 import (
-	"altune/go-api/internal/overseer/internal/adapters/gotrue"
+	"altune/go-api/internal/overseer/internal/adapters/tokenverify"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/timingtest"
 	"crypto/ecdsa"
@@ -131,12 +131,12 @@ func genKey(t *testing.T) *ecdsa.PrivateKey {
 }
 
 const (
-	testIssuer   = "https://proj.gotrue.test/auth/v1"
+	testIssuer   = "https://proj.auth.test/auth/v1"
 	testAudience = "authenticated"
 )
 
-func jwksVerifier(srv *httptest.Server) *gotrue.Verifier {
-	return gotrue.New(srv.URL, testIssuer, srv.Client(), clock.Now)
+func jwksVerifier(srv *httptest.Server) *tokenverify.Verifier {
+	return tokenverify.New(srv.URL, testIssuer, srv.Client(), clock.Now)
 }
 
 func validClaims(sub string) jwt.RegisteredClaims {
@@ -255,7 +255,7 @@ func TestRejectsUnknownKid(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	token := es256Token(t, key, "kid-unknown", validClaims("owner-sub"))
-	if _, err := v.Verify(t.Context(), token); !errors.Is(err, gotrue.ErrNoKey) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, tokenverify.ErrNoKey) {
 		t.Fatalf("unknown-kid token: err = %v, want ErrNoKey", err)
 	}
 }
@@ -268,7 +268,7 @@ func TestRejectsMissingSubject(t *testing.T) {
 
 	claims := validClaims("")
 	token := es256Token(t, key, "kid-1", claims)
-	if _, err := v.Verify(t.Context(), token); !errors.Is(err, gotrue.ErrNoSubject) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, tokenverify.ErrNoSubject) {
 		t.Fatalf("no-subject token: err = %v, want ErrNoSubject", err)
 	}
 }
@@ -307,7 +307,7 @@ func TestRejectsForeignIssuer(t *testing.T) {
 	v := jwksVerifier(srv)
 
 	claims := validClaims("owner-sub")
-	claims.Issuer = "https://other-project.gotrue.test/auth/v1"
+	claims.Issuer = "https://other-project.auth.test/auth/v1"
 	token := es256Token(t, key, "kid-1", claims)
 	if _, err := v.Verify(t.Context(), token); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
 		t.Fatalf("Verify error = %v, want ErrTokenInvalidIssuer", err)
@@ -360,16 +360,16 @@ func TestRejectsEverythingWithNoExpectedIssuer(t *testing.T) {
 	key := genKey(t)
 	srv := jwksServer(t, "kid-1", key)
 	defer srv.Close()
-	v := gotrue.New(srv.URL, "", srv.Client(), clock.Now)
+	v := tokenverify.New(srv.URL, "", srv.Client(), clock.Now)
 
 	token := es256Token(t, key, "kid-1", validClaims("owner-sub"))
-	if _, err := v.Verify(t.Context(), token); !errors.Is(err, gotrue.ErrNoIssuer) {
+	if _, err := v.Verify(t.Context(), token); !errors.Is(err, tokenverify.ErrNoIssuer) {
 		t.Fatalf("Verify error = %v, want ErrNoIssuer", err)
 	}
 }
 
 func TestRejectsGarbage(t *testing.T) {
-	v := gotrue.New("http://unused.invalid/jwks", testIssuer, (&http.Client{}), clock.Now)
+	v := tokenverify.New("http://unused.invalid/jwks", testIssuer, (&http.Client{}), clock.Now)
 	for _, bad := range []string{"", "not-a-jwt", "a.b", "a.b.c.d"} {
 		if _, err := v.Verify(t.Context(), bad); err == nil {
 			t.Errorf("garbage %q verified, want error", bad)

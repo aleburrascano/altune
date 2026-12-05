@@ -12,7 +12,7 @@ import { publicEnv } from '@/mobile/wiring/publicEnv';
 
 const STAGING_URL = 'https://staging.altune.app';
 const PROD_URL = 'https://altune.app';
-const STORED_SESSION_KEY = 'sb-fixture-auth-token';
+const STORED_SESSION_KEY = 'altune-auth-session-fixture';
 const EXPIRED_SESSION = {
   access_token: 'old',
   refresh_token: 'old-refresh',

@@ -1,21 +1,22 @@
-package gotrue_test
+package tokenverify_test
 
 import (
-	"altune/go-api/internal/platform/auth/internal/adapters/gotrue"
+	"altune/go-api/internal/platform/auth/internal/adapters/tokenverify"
 	"altune/go-api/internal/platform/auth/internal/ports"
-	wallclock "altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/random"
 	"context"
 	"strings"
 	"testing"
 	"time"
+
+	wallclock "altune/go-api/internal/shared/clock"
 )
 
 func TestJWKSRefresher_ForcedFetchStaysBoundedOnceTheVerifierContextEnds(t *testing.T) {
 	server, _ := newCountingJWKSServer(t, nil)
 	clock := &testClock{}
 	ctx, cancel := context.WithCancel(t.Context())
-	verifier, err := gotrue.NewJWTVerifier(ctx, server.URL, testProjectURL, testAudience, clock.now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.JWKSSchedule{FetchTimeout: 200 * time.Millisecond})
+	verifier, err := tokenverify.NewJWTVerifier(ctx, server.URL, testProjectURL, testAudience, clock.now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), tokenverify.JWKSSchedule{FetchTimeout: 200 * time.Millisecond})
 	if err != nil {
 		t.Fatalf("create verifier: %v", err)
 	}
@@ -52,7 +53,7 @@ func TestJWKSRefresher_BackoffDoublesToCapWithinEqualJitter(t *testing.T) {
 		}
 		clock.advance(step/2 - time.Nanosecond)
 		_, err := verifier.Verify(t.Context(), "any-token")
-		assertErrorIs(t, err, gotrue.ErrJWKSRefreshBackoff)
+		assertErrorIs(t, err, tokenverify.ErrJWKSRefreshBackoff)
 		if cause := strings.TrimPrefix(fetchErr.Error(), "fetch JWKS: "); !strings.HasSuffix(err.Error(), cause) {
 			t.Fatalf("attempt %d: backoff %q does not carry the last failure %q", i+1, err, cause)
 		}

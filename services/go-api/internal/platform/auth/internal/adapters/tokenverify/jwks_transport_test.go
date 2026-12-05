@@ -1,7 +1,7 @@
-package gotrue_test
+package tokenverify_test
 
 import (
-	"altune/go-api/internal/platform/auth/internal/adapters/gotrue"
+	"altune/go-api/internal/platform/auth/internal/adapters/tokenverify"
 	"altune/go-api/internal/platform/auth/internal/ports"
 	"altune/go-api/internal/shared/clock"
 	"altune/go-api/internal/shared/random"
@@ -23,13 +23,13 @@ const maxJWKSBody = 1 << 20
 
 func TestNewJWTVerifier_RejectsPlaintextJWKSURL(t *testing.T) {
 	for _, raw := range []string{
-		"http://test-project.gotrue.test/auth/v1/.well-known/jwks.json",
-		"http://127.0.0.1@test-project.gotrue.test/jwks",
-		"ftp://test-project.gotrue.test/jwks",
-		"test-project.gotrue.test/jwks",
+		"http://test-project.auth.test/auth/v1/.well-known/jwks.json",
+		"http://127.0.0.1@test-project.auth.test/jwks",
+		"ftp://test-project.auth.test/jwks",
+		"test-project.auth.test/jwks",
 	} {
 		t.Run(raw, func(t *testing.T) {
-			v, err := gotrue.NewJWTVerifier(t.Context(), raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule())
+			v, err := tokenverify.NewJWTVerifier(t.Context(), raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), tokenverify.DefaultJWKSSchedule())
 			if err == nil || v != nil {
 				t.Fatalf("NewJWTVerifier(%q) = %v, %v; want nil verifier and error", raw, v, err)
 			}
@@ -42,7 +42,7 @@ func TestNewJWTVerifier_RejectsPlaintextJWKSURL(t *testing.T) {
 
 func TestNewJWTVerifier_AllowsHTTPSAndLoopbackHTTP(t *testing.T) {
 	for _, raw := range []string{
-		"https://test-project.gotrue.test/auth/v1/.well-known/jwks.json",
+		"https://test-project.auth.test/auth/v1/.well-known/jwks.json",
 		"http://127.0.0.1:54321/auth/v1/.well-known/jwks.json",
 		"http://localhost:54321/jwks",
 		"http://[::1]:54321/jwks",
@@ -50,7 +50,7 @@ func TestNewJWTVerifier_AllowsHTTPSAndLoopbackHTTP(t *testing.T) {
 		t.Run(raw, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
-			if v, err := gotrue.NewJWTVerifier(ctx, raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), gotrue.DefaultJWKSSchedule()); err != nil || v == nil {
+			if v, err := tokenverify.NewJWTVerifier(ctx, raw, testProjectURL, testAudience, clock.Now, random.Real, silentAuthMetrics{}, ports.NoopTokenRevoker(), tokenverify.DefaultJWKSSchedule()); err != nil || v == nil {
 				t.Fatalf("NewJWTVerifier(%q) = %v, %v; want a verifier", raw, v, err)
 			}
 		})
@@ -161,7 +161,7 @@ func TestCappedJWKSBody_ReadsUpToTheCapAndFailsPastIt(t *testing.T) {
 				t.Fatalf("a %d-byte key set: %v", tc.size, err)
 			}
 			if !tc.ok {
-				assertErrorIs(t, err, gotrue.ErrJWKSBodyTooLarge)
+				assertErrorIs(t, err, tokenverify.ErrJWKSBodyTooLarge)
 			}
 		})
 	}
@@ -181,7 +181,7 @@ func TestCappedJWKSBodyTransport_CapsDecompressedBytes(t *testing.T) {
 
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
 
-	assertErrorIs(t, err, gotrue.ErrJWKSBodyTooLarge)
+	assertErrorIs(t, err, tokenverify.ErrJWKSBodyTooLarge)
 }
 
 func TestJWTVerifier_OversizedJWKSBodyKeepsCachedKeys(t *testing.T) {

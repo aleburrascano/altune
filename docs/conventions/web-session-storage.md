@@ -1,6 +1,6 @@
 # Web session storage
 
-The web app keeps the whole GoTrue session, refresh token included, in `localStorage` (`client/src/shared/auth/adapters/storage/authStorage.web.ts`). Native keeps it in the platform secure store (`client/src/shared/auth/adapters/storage/authStorage.ts`, `SecureStore`: the Keychain on iOS, the Keystore on Android). A script that runs on the page can read the web session, so this is an accepted risk, not a safe default. The alternative is a cookie set by a backend-for-frontend (BFF), which keeps the refresh token out of script reach but brings CSRF into scope and needs a server-side session; it is not planned.
+The web app keeps the whole auth session, refresh token included, in `localStorage` (`client/src/shared/auth/adapters/storage/authStorage.web.ts`). Native keeps it in the platform secure store (`client/src/shared/auth/adapters/storage/authStorage.ts`, `SecureStore`: the Keychain on iOS, the Keystore on Android). A script that runs on the page can read the web session, so this is an accepted risk, not a safe default. The alternative is a cookie set by a backend-for-frontend (BFF), which keeps the refresh token out of script reach but brings CSRF into scope and needs a server-side session; it is not planned.
 
 ## What limits the risk
 

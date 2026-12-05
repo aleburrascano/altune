@@ -1,4 +1,4 @@
-package gotrue
+package tokenverify
 
 import (
 	"altune/go-api/internal/shared/background"

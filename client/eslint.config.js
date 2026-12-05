@@ -559,11 +559,11 @@ const noDroppedCatchError = {
   rules: { 'local/no-dropped-catch-error': 'error' },
 };
 
-const FETCH_CALLS_PENDING_GOTRUE_REPLACEMENT = ['src/shared/auth/adapters/gotrue/authClient.ts'];
+const AUTH_API_FETCH_HOME = ['src/shared/auth/adapters/http/authClient.ts'];
 
 const EFFECT_HOMES = {
   clock: ['src/shared/timing/core/wallClock.ts'],
-  http: ['src/shared/apiClient/adapters/http.ts', ...FETCH_CALLS_PENDING_GOTRUE_REPLACEMENT],
+  http: ['src/shared/apiClient/adapters/http.ts', ...AUTH_API_FETCH_HOME],
   console: ['src/shared/log/shell/log.ts'],
   secureStore: ['src/shared/auth/adapters/storage/authStorage.ts'],
   webStorage: ['src/shared/files/adapters/storage/browserStorage.ts'],
@@ -684,29 +684,23 @@ const viewImportsOnlyTheUiFramework = {
   },
 };
 
-const GOTRUE_SDK_FILE = 'src/shared/auth/adapters/gotrue/sdk.ts';
-
-const authSdkOnlyThroughItsOneFile = {
+const noSupabasePackage = {
   group: ['@supabase/*'],
-  message: `Only ${GOTRUE_SDK_FILE} imports @supabase/*: import createClient, the types and GOTRUE_PLACEHOLDER_APIKEY from @shared/auth/adapters/gotrue/sdk. ${READ_THE_RULES}`,
+  message: `Auth is our own fetch client in src/shared/auth/adapters/http; no @supabase/* package. ${READ_THE_RULES}`,
 };
 
-const authSdkImportedInOneFile = {
-  name: 'authSdkImportedInOneFile',
+const noSupabasePackageAnywhere = {
+  name: 'noSupabasePackageAnywhere',
   files: ['**/*.{ts,tsx,js,mjs,cjs}'],
-  ignores: [GOTRUE_SDK_FILE],
-  rules: { 'no-restricted-imports': ['error', { patterns: [authSdkOnlyThroughItsOneFile] }] },
+  rules: { 'no-restricted-imports': ['error', { patterns: [noSupabasePackage] }] },
 };
 
 const adaptersDrawNothing = {
   name: 'adaptersDrawNothing',
   files: partFiles('adapters'),
-  ignores: [...TEST_FILES, GOTRUE_SDK_FILE],
+  ignores: TEST_FILES,
   rules: {
-    'no-restricted-imports': [
-      'error',
-      { patterns: [uiFrameworkOnlyInView, authSdkOnlyThroughItsOneFile] },
-    ],
+    'no-restricted-imports': ['error', { patterns: [uiFrameworkOnlyInView, noSupabasePackage] }],
   },
 };
 
@@ -895,7 +889,7 @@ module.exports = [
   noDroppedCatchError,
   oneHomePerEffect,
   consoleNeverInTests,
-  authSdkImportedInOneFile,
+  noSupabasePackageAnywhere,
   plainPartsImportOnlyPurePackages,
   coreNeverImportsView,
   viewImportsOnlyTheUiFramework,

@@ -183,7 +183,7 @@ describe('session restore across process death', () => {
     });
 
     it('restores the previously written session after the app "restarts" — no re-authentication is asked of the user', async () => {
-      await secureStore.setItemAsync('sb-fixture-auth-token', JSON.stringify(seedSession()));
+      await secureStore.setItemAsync('altune-auth-session-fixture', JSON.stringify(seedSession()));
 
       const restarted = createAuthClient(appAuthConfig(), appAuthParts());
       useAuth(createAppAuth(restarted));
@@ -204,7 +204,6 @@ describe('session restore across process death', () => {
         session: { user: { id: FIXTURE_USER_ID } },
       });
       unmount();
-      await restarted.auth.stopAutoRefresh();
     });
 
     it('a device with no previously written session comes back signed-out, not stuck loading', async () => {
@@ -219,7 +218,6 @@ describe('session restore across process death', () => {
         expect(result.current.status).toBe('signed-out');
       });
       unmount();
-      await fresh.auth.stopAutoRefresh();
     });
   });
 });
@@ -594,7 +592,7 @@ describe('search state across an identity change', () => {
         },
       ],
     ] as const)(
-      'useSignOut clears both even when GoTrue signOut %s and no auth event arrives',
+      'useSignOut clears both even when the auth API signOut %s and no auth event arrives',
       async (_label, outcome) => {
         bootSignedIn(null, outcome);
         const { result } = renderHook(() => useSignOut(), {

@@ -1,5 +1,5 @@
 import type {
-  GoTrueAuthErrorLike,
+  AuthApiErrorLike,
   SignInFailureReason,
   SignUpFailureReason,
   TransientAuthReason,
@@ -9,10 +9,10 @@ import type { AuthIntentResult } from '@features/account/core/authIntent';
 import type { AuthLinkIntent } from '@features/account/core/parseAuthLink';
 
 export interface AuthReasons {
-  transientReason(error: GoTrueAuthErrorLike): TransientAuthReason;
-  signInReason(error: GoTrueAuthErrorLike): SignInFailureReason;
-  signUpReason(error: GoTrueAuthErrorLike): SignUpFailureReason;
-  updatePasswordReason(error: GoTrueAuthErrorLike): UpdatePasswordFailureReason;
+  transientReason(error: AuthApiErrorLike): TransientAuthReason;
+  signInReason(error: AuthApiErrorLike): SignInFailureReason;
+  signUpReason(error: AuthApiErrorLike): SignUpFailureReason;
+  updatePasswordReason(error: AuthApiErrorLike): UpdatePasswordFailureReason;
 }
 
 export interface AuthPort extends AuthReasons {

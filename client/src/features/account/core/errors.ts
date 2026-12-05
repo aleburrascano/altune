@@ -43,7 +43,7 @@ export function authErrorText(reason: AuthErrorReason, generic: string): string 
   return generic;
 }
 
-export interface GoTrueAuthErrorLike {
+export interface AuthApiErrorLike {
   name?: string | undefined;
   code?: string | undefined;
   status?: number | undefined;
@@ -55,7 +55,7 @@ export interface ThrownErrorDetail {
   message: string;
 }
 
-export type GoTrueErrorDetail = Pick<GoTrueAuthErrorLike, 'name' | 'code' | 'status' | 'message'>;
+export type AuthApiErrorDetail = Pick<AuthApiErrorLike, 'name' | 'code' | 'status' | 'message'>;
 
 export function thrownErrorDetail(err: unknown): ThrownErrorDetail {
   return err instanceof Error
@@ -63,7 +63,7 @@ export function thrownErrorDetail(err: unknown): ThrownErrorDetail {
     : { name: typeof err, message: 'a non-Error value was thrown' };
 }
 
-export function goTrueErrorDetail(error: GoTrueAuthErrorLike): GoTrueErrorDetail {
+export function authApiErrorDetail(error: AuthApiErrorLike): AuthApiErrorDetail {
   return {
     name: error.name,
     code: error.code,

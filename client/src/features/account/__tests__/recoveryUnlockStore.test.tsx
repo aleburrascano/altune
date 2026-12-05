@@ -8,9 +8,9 @@ import { TestServices } from '@testing/testServices';
 import { useSession, useSignOut } from '@shared/auth';
 import { asUserId, type UserId } from '@shared/catalog';
 import { useRecoveryUnlocked } from '@features/account/view/useRecoveryUnlocked';
-import { createGoTrueAuthMock, recovery } from '@features/account/__tests__/authTestUtils';
+import { createAuthApiMock, recovery } from '@features/account/__tests__/authTestUtils';
 
-const { getSession, onAuthStateChange, signOut } = createGoTrueAuthMock(
+const { getSession, onAuthStateChange, signOut } = createAuthApiMock(
   'getSession',
   'onAuthStateChange',
   'signOut',

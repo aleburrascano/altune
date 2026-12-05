@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { GoTrueClient } from "../gotrue/sdk";
+import type { AuthApi } from "../authApi";
 import type { Snapshot } from "../types";
 import {
   fetchBuckets,
@@ -48,7 +48,7 @@ export function Dashboard({
   onSignOut,
   ownerEmail,
 }: {
-  auth: GoTrueClient;
+  auth: AuthApi;
   onSignOut: () => void;
   ownerEmail: string;
 }) {

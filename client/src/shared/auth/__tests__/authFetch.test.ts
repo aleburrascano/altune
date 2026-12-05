@@ -1,4 +1,4 @@
-import { fetchWithinAuthDeadline } from '@shared/auth/adapters/gotrue/authFetch';
+import { fetchWithinAuthDeadline } from '@shared/auth/adapters/http/authFetch';
 import { fakeOf, presentOrFail } from '@testing/typedDoubles';
 
 const AUTH_FETCH_TIMEOUT_MS = 10_000;
@@ -17,7 +17,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('fetchWithinAuthDeadline(), the fetch the GoTrue client is built with', () => {
+describe('fetchWithinAuthDeadline(), the fetch the auth API client is built with', () => {
   it('aborts a request the auth server never answers once the fetch deadline passes', async () => {
     __http.hang('POST /auth/v1/token');
     const caught = boundedFakeFetch(AUTH_TOKEN_URL, { method: 'POST' }).catch(

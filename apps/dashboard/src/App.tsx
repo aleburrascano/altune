@@ -1,29 +1,29 @@
 import { useEffect, useState } from "react";
-import type { GoTrueClient, Session } from "./gotrue/sdk";
+import type { AuthApi, AuthSession } from "./authApi";
 import { loadConfig } from "./config";
-import { createGoTrueClient } from "./auth";
+import { createAuthClient } from "./auth";
 import { Login } from "./components/Login";
 import { Dashboard } from "./components/Dashboard";
 
 type Boot =
   | { phase: "loading" }
   | { phase: "error"; message: string }
-  | { phase: "ready"; auth: GoTrueClient };
+  | { phase: "ready"; auth: AuthApi };
 
 export function App() {
   const [boot, setBoot] = useState<Boot>({ phase: "loading" });
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<AuthSession | null>(null);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
         const cfg = await loadConfig();
-        const auth = createGoTrueClient(cfg);
-        const { data } = await auth.auth.getSession();
+        const auth = createAuthClient(cfg);
+        const { data } = await auth.getSession();
         if (!active) return;
         setSession(data.session);
-        auth.auth.onAuthStateChange((_event, s) => setSession(s));
+        auth.onAuthStateChange((_event, s) => setSession(s));
         setBoot({ phase: "ready", auth });
       } catch (err) {
         if (active) setBoot({ phase: "error", message: String(err) });
@@ -56,7 +56,7 @@ export function App() {
     <Dashboard
       auth={auth}
       ownerEmail={session.user.email ?? "owner"}
-      onSignOut={() => void auth.auth.signOut()}
+      onSignOut={() => void auth.signOut()}
     />
   );
 }

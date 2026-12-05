@@ -1,7 +1,7 @@
 import type { ApiClient } from '@shared/apiClient';
 import { warn } from '@shared/log';
 
-import { goTrueAuthReasons } from '@features/account/adapters/gotrue/authErrors';
+import { authApiReasons } from '@features/account/adapters/http/authErrors';
 import { toFailureReportWire } from '@features/account/adapters/http/mapping';
 import { thrownErrorDetail, type SignInFailureReason } from '@features/account/core/errors';
 import type { AuthPort } from '@features/account/ports/ports';
@@ -34,7 +34,7 @@ export function createHttpAuthPort({ client, appVersion }: AuthPortDeps): AuthPo
   }
 
   return {
-    ...goTrueAuthReasons,
+    ...authApiReasons,
     reportSignInFailure: (reason) => reportSignInFailure(reason),
   };
 }

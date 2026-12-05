@@ -177,8 +177,8 @@ func TestOpenRoutes(t *testing.T) {
 	if err := json.Unmarshal(cfg.Body.Bytes(), &c); err != nil {
 		t.Fatalf("config unmarshal: %v", err)
 	}
-	if len(c) != 1 || c["authUrl"] != "https://x.gotrue.test" {
-		t.Errorf("config = %+v, want only authUrl = https://x.gotrue.test", c)
+	if len(c) != 1 || c["authUrl"] != "https://x.auth.test" {
+		t.Errorf("config = %+v, want only authUrl = https://x.auth.test", c)
 	}
 }
 

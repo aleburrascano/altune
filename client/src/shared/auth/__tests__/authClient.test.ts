@@ -4,7 +4,9 @@ import * as SecureStore from 'expo-secure-store';
 
 import { createAuthClient } from '@shared/auth';
 import { createAuthStorage } from '@shared/auth/adapters/storage/authStorage';
+import { wallNow } from '@shared/timing';
 import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
+import { parseJson, presentOrFail } from '@testing/typedDoubles';
 
 type AuthClientParts = Parameters<typeof createAuthClient>[1];
 
@@ -14,6 +16,22 @@ const AUTH_FETCH_TIMEOUT_MS = 10_000;
 const MICROTASKS_BEFORE_THE_REQUEST = 10;
 
 const FIXTURE = { url: 'https://fixture.altune.test' };
+const FIXTURE_SESSION_KEY = 'altune-auth-session-fixture';
+const SECONDS_PER_HOUR = 3600;
+const MS_PER_SECOND = 1000;
+
+const { fakeFetch, __http } = require('@testing/doubles/fetch.js');
+
+function persistedSessionFor(userId: string) {
+  return {
+    access_token: 'access-token',
+    refresh_token: 'refresh-token',
+    expires_at: Math.floor(wallNow() / MS_PER_SECOND) + SECONDS_PER_HOUR,
+    expires_in: SECONDS_PER_HOUR,
+    token_type: 'bearer',
+    user: { id: userId },
+  };
+}
 
 const TOKEN_SHAPED_SESSION = JSON.stringify({
   access_token: 'ey.jwt.access-token',
@@ -189,32 +207,24 @@ describe('secureStoreAdapter — security: the keychain accessibility option', (
   });
 });
 
-describe("createAuthClient() — the client's configured session policy", () => {
-  it('survives an app restart, refreshes silently before the access token expires, and never lets the SDK hijack the URL on a deep link', () => {
-    const parts = memoryParts();
-
+describe("createAuthClient() — the client's session policy", () => {
+  it('persists a signed-in session under the project key, so an app restart finds it', async () => {
+    const parts = { ...memoryParts(), fetch: fakeFetch };
+    __http.reply('POST /auth/v1/token', {
+      status: 200,
+      json: { ...persistedSessionFor('user-1'), access_token: 'fresh-access-token' },
+    });
     const { auth } = createAuthClient(FIXTURE, parts);
 
-    expect(auth).toMatchObject({
-      storage: parts.storage,
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-      flowType: 'pkce',
-    });
+    await auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
+
+    const stored = presentOrFail(await parts.storage.getItem(FIXTURE_SESSION_KEY));
+    expect(parseJson<{ access_token: string }>(stored).access_token).toBe('fresh-access-token');
   });
 
   it('reads a session persisted before startup back from the storage it was given', async () => {
     const parts = memoryParts();
-    const persisted = {
-      access_token: 'access-token',
-      refresh_token: 'refresh-token',
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-      expires_in: 3600,
-      token_type: 'bearer',
-      user: { id: 'user-1' },
-    };
-    await parts.storage.setItem('sb-fixture-auth-token', JSON.stringify(persisted));
+    await parts.storage.setItem(FIXTURE_SESSION_KEY, JSON.stringify(persistedSessionFor('user-1')));
 
     const { auth } = createAuthClient(FIXTURE, parts);
 
@@ -266,9 +276,9 @@ describe('native storage — a look-alike window.localStorage is never consulted
     });
     const storage = createAuthStorage();
 
-    await storage.setItem('sb-fixture-auth-token', 'v');
-    await expect(storage.getItem('sb-fixture-auth-token')).resolves.toBe('v');
-    await storage.removeItem('sb-fixture-auth-token');
+    await storage.setItem(FIXTURE_SESSION_KEY, 'v');
+    await expect(storage.getItem(FIXTURE_SESSION_KEY)).resolves.toBe('v');
+    await storage.removeItem(FIXTURE_SESSION_KEY);
 
     expect(getItem).toHaveBeenCalledTimes(0);
     expect(setItem).toHaveBeenCalledTimes(0);
@@ -284,32 +294,29 @@ describe('clearPersistedSession() — the sign-out guarantee independent of the 
 
     await client.clearPersistedSession();
 
-    expect(parts.removed).toEqual(['sb-fixture-auth-token']);
+    expect(parts.removed).toEqual([FIXTURE_SESSION_KEY]);
   });
 
   it.each([
-    ['https://altune.app', 'sb-altune-auth-token'],
-    ['https://staging.altune.app', 'sb-staging-auth-token'],
-  ])(
-    'keeps the key that sessions already stored on %s sit under, so nobody is signed out',
-    async (url, persistedSessionKeyUsersAlreadyHold) => {
-      const parts = memoryParts();
-      const client = createAuthClient({ url }, parts);
+    ['https://altune.app', 'altune-auth-session-altune'],
+    ['https://staging.altune.app', 'altune-auth-session-staging'],
+  ])('keeps one session key per host: %s uses %s', async (url, sessionKey) => {
+    const parts = memoryParts();
+    const client = createAuthClient({ url }, parts);
 
-      await client.clearPersistedSession();
+    await client.clearPersistedSession();
 
-      expect(parts.removed).toEqual([persistedSessionKeyUsersAlreadyHold]);
-    },
-  );
+    expect(parts.removed).toEqual([sessionKey]);
+  });
 
   it('removes the persisted auth session key from the keychain on native', async () => {
     const client = createAuthClient(FIXTURE, { ...memoryParts(), storage: createAuthStorage() });
     await client.auth.getSession();
-    __secureStore.seed('sb-fixture-auth-token', TOKEN_SHAPED_SESSION);
+    __secureStore.seed(FIXTURE_SESSION_KEY, TOKEN_SHAPED_SESSION);
 
     await client.clearPersistedSession();
 
-    expect(__secureStore.keys()).not.toContain('sb-fixture-auth-token');
+    expect(__secureStore.keys()).not.toContain(FIXTURE_SESSION_KEY);
   });
 });
 

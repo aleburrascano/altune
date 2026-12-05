@@ -42,7 +42,7 @@ describe('sign-out invalidates the React Query cache, verified by an authenticat
       expires_at: Math.floor(Date.now() / 1000) + 3600,
       user: { id: USER_IDS[user], aud: 'authenticated' },
     };
-    await SecureStore.setItemAsync('sb-fixture-auth-token', JSON.stringify(session));
+    await SecureStore.setItemAsync('altune-auth-session-fixture', JSON.stringify(session));
   }
 
   beforeEach(() => {
