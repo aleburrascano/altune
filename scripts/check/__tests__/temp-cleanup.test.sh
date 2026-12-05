@@ -26,8 +26,8 @@ run_in_clean_tmp() {
     expect_no_leftovers "$name" "$tmp"
 }
 
-run_in_clean_tmp precheck-test env PRECHECK_TEST_MAX_REPOS=2 bash "$HERE/__tests__/precheck.test.sh"
-[ "$CODE" = 0 ] || fail "the first two precheck fixtures should pass: $(tail -3 "$SCRATCH/precheck-test.log" | tr '\n' ' ')"
+run_in_clean_tmp run-test bash "$HERE/__tests__/run.test.sh"
+[ "$CODE" = 0 ] || fail "the check runner fixtures should pass: $(tail -3 "$SCRATCH/run-test.log" | tr '\n' ' ')"
 
 run_in_clean_tmp acq-debug-test bash "$HERE/../ops/__tests__/acq-debug.test.sh"
 

@@ -9,11 +9,28 @@ const PR_CHECKS = ".github/workflows/pr-checks.yml";
 const GATE_SCRIPT = /bash scripts\/check\/([\w.-]+\.sh)/g;
 
 export const HEAVY = [
-  { name: "go test ./...", re: /\bgo test\b.*\.\/\.\.\./ },
-  { name: "jest", re: /\bjest\b/ },
-  { name: "fallow", re: /\bnpm run fallow\b|\bfallow\b/ },
+  { name: "go test ./...", re: /\bgo test\b.*\.\/\.\.\.|go-test-shard\.sh/ },
+  { name: "jest", re: /\bnpx jest\b|client-jest\.sh/ },
+  { name: "fallow", re: /\bnpm run (--silent )?fallow(?![:\w-])|\bfallow dead-code --fail-on-issues/ },
   { name: "react-doctor", re: /react-doctor/ },
+  { name: "mutation", re: /go-mutate\.sh|client-mutate\.sh|\bstryker\b/ },
 ];
+
+const RUNNER_CALL = /scripts\/check\/(ci-precheck|run)\.sh/;
+const CHECKS = "scripts/check/checks";
+
+function ciTierLines(root, place) {
+  const dir = join(root, CHECKS);
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sh")).sort()) {
+    const text = readFileSync(join(dir, file), "utf8");
+    const tiers = text.match(/^export tiers="([^"]*)"$/m)?.[1] ?? "";
+    if (!tiers.split(/\s+/).includes("ci")) continue;
+    for (const line of lines(text)) if (!line.startsWith("export ")) out.push({ place, line });
+  }
+  return out;
+}
 
 function triggersOnPullRequest(doc) {
   const on = doc?.on;
@@ -61,7 +78,10 @@ export function commands(root) {
   if (existsSync(prChecks)) {
     const doc = yaml.load(readFileSync(prChecks, "utf8"));
     for (const { job, run } of runBlocks(doc)) {
-      for (const line of lines(run)) out.push({ place: `pr-checks.yml#${job}`, line });
+      for (const line of lines(run)) {
+        out.push({ place: `pr-checks.yml#${job}`, line });
+        if (RUNNER_CALL.test(line)) out.push(...ciTierLines(root, `pr-checks.yml#${job}`));
+      }
     }
   }
   return out;

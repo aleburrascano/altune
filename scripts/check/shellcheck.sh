@@ -41,5 +41,23 @@ done < <(git ls-files -z)
 
 [ ${#scripts[@]} -gt 0 ] || { echo "shellcheck: found no tracked shell scripts in $root, so nothing was checked" >&2; exit 2; }
 
-"$bin" -x -P SCRIPTDIR -P "$deploy_source_root" "${scripts[@]}"
+parts=${SHELLCHECK_JOBS:-$(nproc 2>/dev/null || echo 1)}
+case $parts in '' | *[!0-9]* | 0) parts=1 ;; esac
+[ "$parts" -le "${#scripts[@]}" ] || parts=${#scripts[@]}
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+pids=()
+for ((part = 0; part < parts; part++)); do
+  chunk=()
+  for ((i = part; i < ${#scripts[@]}; i += parts)); do chunk+=("${scripts[$i]}"); done
+  { "$bin" -x -P SCRIPTDIR -P "$deploy_source_root" "${chunk[@]}" >"$out/$part" 2>&1; echo $? >"$out/$part.rc"; } &
+  pids+=($!)
+done
+wait "${pids[@]}" || true
+rc=0
+for ((part = 0; part < parts; part++)); do
+  cat "$out/$part"
+  [ "$(cat "$out/$part.rc")" = 0 ] || rc=1
+done
+[ $rc = 0 ] || exit 1
 echo "shellcheck: ${#scripts[@]} shell scripts, no findings"

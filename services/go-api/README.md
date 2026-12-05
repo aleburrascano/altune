@@ -1,6 +1,6 @@
 `go-api` is the backend of altune: feature modules and platform modules that all follow one shape.
 
-This page holds every rule that applies to all modules, each next to its check. The checks run in `scripts/check/precheck.sh` and CI at zero, with no baseline, and read the folders, so a new module needs no config. A module is a folder under `internal/` (or `internal/platform/`) with a door file `<name>.go`; `shared/<x>` are shared packages. Run `go run ./scripts/lintdoors [--shape|--exports] .` and `go run ./scripts/lintarch .` from here.
+This page holds every rule that applies to all modules, each next to its check. The checks run from `scripts/check/checks/` and CI at zero, with no baseline, and read the folders, so a new module needs no config. A module is a folder under `internal/` (or `internal/platform/`) with a door file `<name>.go`; `shared/<x>` are shared packages. Run `go run ./scripts/lintdoors [--shape|--exports] .` and `go run ./scripts/lintarch .` from here.
 
 ```
 internal/<module>/   <module>.go, README.md, CLAUDE.md (@README.md), optional <module>test/

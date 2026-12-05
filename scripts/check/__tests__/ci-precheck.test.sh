@@ -9,25 +9,16 @@ repo=$work/repo
 mkdir -p "$repo/scripts/check"
 git init -qb main "$repo"
 g() { git -C "$repo" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false "$@"; }
-cat >"$repo/scripts/check/precheck.sh" <<STUB
+cat >"$repo/scripts/check/run.sh" <<STUB
 #!/usr/bin/env bash
-printf 'args=%s mutate_elsewhere=%s whole=%s\n' "\$*" "\${CLIENT_MUTATE_RUNS_ELSEWHERE:-}" "\${PRECHECK_WHOLE_MODULE:-}" >"$work/call.log"
+printf 'args=%s mutate_elsewhere=%s\n' "\$*" "\${CLIENT_MUTATE_RUNS_ELSEWHERE:-}" >"$work/call.log"
 exit "\${STUB_RC:-0}"
 STUB
 printf 'one\n' >"$repo/a.txt"
 g add -A
 g commit -qm one
-first=$(g rev-parse HEAD)
-printf 'two\n' >"$repo/a.txt"
-g add -A
-g commit -qm two
-second=$(g rev-parse HEAD)
-printf 'three\n' >"$repo/a.txt"
-g add -A
-g commit -qm three
-g update-ref refs/remotes/origin/main "$first"
 
-run() { (cd "$repo" && env "$@" bash "$script" 2>&1); }
+run() { (cd "$repo" && env -u CHECK_SHARD "$@" bash "$script" 2>&1); }
 t() {
   local want=$1 name=$2 contains=$3; shift 3
   local out rc=0
@@ -39,21 +30,9 @@ t() {
   fi
 }
 
-t 0 "a pull request is checked against origin/main at full scope" "args=--full origin/main mutate_elsewhere=1 whole=" GITHUB_REF=refs/pull/1/merge
-t 0 "a push to main is checked against the commit before the push" "args=--full $first mutate_elsewhere=1 whole=1" GITHUB_REF=refs/heads/main BEFORE="$first"
-t 0 "a push to main with an all-zero before falls back to the parent commit" "args=--full $second" GITHUB_REF=refs/heads/main BEFORE=0000000000000000000000000000000000000000
-t 0 "a push to main with an unknown before falls back to the parent commit" "args=--full $second" GITHUB_REF=refs/heads/main BEFORE=1111111111111111111111111111111111111111
-t 1 "a red precheck is a red run" "args=--full origin/main" GITHUB_REF=refs/pull/1/merge STUB_RC=1
-
-rm -rf "$repo/.git"
-git init -qb main "$repo"
-g add -A
-g commit -qm only
-out=$(run GITHUB_REF=refs/heads/main BEFORE=0000000000000000000000000000000000000000) && rc=0 || rc=$?
-if [ "$rc" != 2 ] || ! grep -qF "nothing was checked" <<<"$out"; then
-  echo "FAIL a push to main with no parent must be an error, not a pass: exit $rc, output: $out"
-  fail=1
-fi
+t 0 "CI runs the ci tier with mutation left to its own job" "args=ci mutate_elsewhere=1" GITHUB_REF=refs/pull/1/merge
+t 1 "a red run is a red CI step" "args=ci" GITHUB_REF=refs/pull/1/merge STUB_RC=1
+t 0 "a shard is passed through to the runner" "args=ci --shard 2/4 mutate_elsewhere=1" GITHUB_REF=refs/pull/1/merge CHECK_SHARD=2/4
 
 out=$(cd "$repo" && bash "$script" extra 2>&1) && rc=0 || rc=$?
 if [ "$rc" != 2 ] || ! grep -qF "usage:" <<<"$out"; then

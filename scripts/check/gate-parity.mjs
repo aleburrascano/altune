@@ -7,10 +7,10 @@ import yaml from "js-yaml";
 const WORKFLOWS = ".gitea/workflows";
 const SCANNED = [WORKFLOWS, ".github/workflows"];
 const MANIFEST = "scripts/check/gate-parity.json";
-const PRECHECK = "scripts/check/precheck.sh";
+const CHECKS = "scripts/check/checks";
 const PR_CHECKS = ".github/workflows/pr-checks.yml";
 const GATE_WORKFLOW = `${WORKFLOWS}/precheck.yml`;
-const CHECK_NAME = /\b(?:test_|jest_)?check "([^"]+)"/g;
+const CHECK_NAME = /^export name="([^"]+)"$/m;
 const GATE_SCRIPT = /bash scripts\/check\/([\w.-]+\.sh)/g;
 
 function read(root, path) {
@@ -45,7 +45,12 @@ export function mainSteps(root) {
 
 export function gateNames(root) {
   const names = new Set();
-  for (const m of read(root, PRECHECK).matchAll(CHECK_NAME)) names.add(m[1]);
+  if (existsSync(join(root, CHECKS))) {
+    for (const file of readdirSync(join(root, CHECKS)).filter((f) => f.endsWith(".sh")).sort()) {
+      const named = read(root, `${CHECKS}/${file}`).match(CHECK_NAME);
+      if (named) names.add(named[1]);
+    }
+  }
   if (existsSync(join(root, GATE_WORKFLOW))) {
     for (const m of read(root, GATE_WORKFLOW).matchAll(GATE_SCRIPT)) names.add(m[1]);
   }

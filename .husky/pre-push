@@ -50,7 +50,7 @@ if [ -f scripts/check/merge-result.sh ] && git rev-parse --git-dir >/dev/null 2>
 fi
 [ "$dir" != . ] || echo "pre-push: checking this checkout (HEAD and the working tree) against the merge base, not the refs being pushed"
 rc=0
-[ -f "$dir/scripts/check/precheck.sh" ] && { (cd "$dir" && CLIENT_MUTATE_RUNS_ELSEWHERE=1 bash scripts/check/precheck.sh --fast ${base:+"$base"}) || rc=$?; }
+[ -f "$dir/scripts/check/run.sh" ] && { (cd "$dir" && CLIENT_MUTATE_RUNS_ELSEWHERE=1 bash scripts/check/run.sh push ${base:+"$base"}) || rc=$?; }
 case $rc in
   0) ;;
   3) echo "❌ pre-push: some checks could not run (see the SKIP line or the first line above). Fix what it names, then push again: install a missing tool (bash scripts/runner/go-tools.sh for golangci-lint and govulncheck, bash scripts/runner/worktree-deps.sh client or the folder named for node dependencies, or the tool the SKIP line names), or fetch a missing base (git fetch gitea main)."; exit 1 ;;

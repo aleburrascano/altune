@@ -16,7 +16,7 @@ g add -A
 g commit -qm change
 
 mkdir "$work/bin"
-cat >"$work/bin/go" <<'SH'
+cat >"$work/bin/gitleaks" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$STUB_LOG"
 while [ $# -gt 0 ]; do
@@ -25,10 +25,10 @@ while [ $# -gt 0 ]; do
 done
 exit "${STUB_RC:-0}"
 SH
-chmod +x "$work/bin/go"
+chmod +x "$work/bin/gitleaks"
 finding='[{"RuleID":"github-pat","File":"config.env","StartLine":3,"Commit":"0123456789abcdef0123","Secret":"REDACTED-BUT-DISTINCT-VALUE"}]'
 
-run() { (cd "$repo" && PATH="$work/bin:$PATH" STUB_LOG="$work/go.log" "$@" 2>&1); }
+run() { (cd "$repo" && GITLEAKS_BIN="$work/bin/gitleaks" STUB_LOG="$work/go.log" "$@" 2>&1); }
 t() {
   local want=$1 name=$2 contains=$3; shift 3
   local out rc=0
@@ -42,7 +42,7 @@ t() {
 
 : >"$work/go.log"
 t 0 "a clean range passes" "no secrets added in main..HEAD" bash "$script" main
-for want in "run github.com/zricethezav/gitleaks/v8@v8.30.1 git $repo" "--log-opts=main..HEAD" "--config $repo/.gitleaks.toml" "--redact=100"; do
+for want in "git $repo" "--log-opts=main..HEAD" "--config $repo/.gitleaks.toml" "--redact=100"; do
   grep -qF -- "$want" "$work/go.log" || { echo "FAIL the gitleaks call lacks '$want': $(cat "$work/go.log")"; fail=1; }
 done
 

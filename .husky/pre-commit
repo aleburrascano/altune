@@ -9,7 +9,7 @@ if [ -n "$SENSITIVE" ]; then
 fi
 
 rc=0
-[ "${FACTORY_SANDBOX:-}" != 1 ] && [ -f scripts/check/precheck.sh ] && { env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash scripts/check/precheck.sh --lint || rc=$?; }
+[ "${FACTORY_SANDBOX:-}" != 1 ] && [ -f scripts/check/run.sh ] && { env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash scripts/check/run.sh commit || rc=$?; }
 case $rc in
   0) ;;
   3) echo "⚠️  pre-commit: some linters could not run here (see SKIP lines), CI will run them." ;;

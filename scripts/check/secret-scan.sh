@@ -2,8 +2,9 @@
 set -euo pipefail
 usage="usage: secret-scan.sh BASE_REF | --pending   run in the repo; fails when a commit in BASE_REF..HEAD (or the uncommitted changes against HEAD) adds something gitleaks reads as a secret, and prints only the rule, file, line and commit, never the value"
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
-gitleaks=github.com/zricethezav/gitleaks/v8@v8.30.1
+here=$(cd "$(dirname "$0")" && pwd)
 root=$(git rev-parse --show-toplevel)
+gitleaks=${GITLEAKS_BIN:-$(bash "$here/go-tool.sh" gitleaks)} || { echo "secret-scan: could not get gitleaks, so nothing was checked" >&2; exit 2; }
 if [ "$1" = --pending ]; then
   scopes=("--pre-commit --staged" "--pre-commit")
   label="the uncommitted changes"
@@ -19,8 +20,8 @@ n=0
 for scope in "${scopes[@]}"; do
   n=$((n + 1))
   read -r -a scope_args <<<"$scope"
-  if ! go run "$gitleaks" git "$root" "${scope_args[@]}" --config "$root/.gitleaks.toml" --redact=100 --no-banner --log-level error --exit-code 0 --report-format json --report-path "$work/$n.json" >/dev/null; then
-    echo "secret-scan: go run $gitleaks failed, so nothing was checked" >&2
+  if ! "$gitleaks" git "$root" "${scope_args[@]}" --config "$root/.gitleaks.toml" --redact=100 --no-banner --log-level error --exit-code 0 --report-format json --report-path "$work/$n.json" >/dev/null; then
+    echo "secret-scan: $gitleaks failed, so nothing was checked" >&2
     exit 2
   fi
 done
