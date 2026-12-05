@@ -11,7 +11,7 @@ const SESSION_KEY = 'altune-auth-session-fixture';
 const HOUR_S = 3600;
 const MS_PER_SECOND = 1000;
 const REFUSED = 400;
-const SIGN_IN_THEN_RESTORE = 2;
+const SIGN_IN_THEN_LOGOUT = 2;
 
 interface Call {
   url: string;
@@ -29,8 +29,10 @@ function replyBody(userId: string, withRefreshToken: boolean) {
   };
 }
 
-function webClient(held: Record<string, string> = {}) {
-  const items = new Map<string, string>(Object.entries(held));
+function webClient(
+  held: Record<string, string> = {},
+  items: Map<string, string> = new Map<string, string>(Object.entries(held)),
+) {
   const calls: Call[] = [];
   const client = createAuthClient(FIXTURE, {
     storage: {
@@ -136,17 +138,54 @@ describe('a web session that keeps its refresh token in a cookie', () => {
     expect(error).not.toBeNull();
   });
 
-  it('forgets the in-memory session when the sign-out cleanup asks it to', async () => {
+  it('stays signed out after a sign-out whose request failed, though the cookie would still refresh', async () => {
     __http.replyOnce('POST /auth/v1/token', { status: 200, json: replyBody('u1', false) });
-    const { auth, clearPersistedSession, calls } = webClient();
+    __http.reply('POST /auth/v1/logout', { status: 503, json: {} });
+    __http.reply('POST /auth/v1/token', { status: 200, json: replyBody('u2', false) });
+    const items = new Map<string, string>();
+    const { auth, clearPersistedSession, calls } = webClient({}, items);
     await auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
-    __http.reply('POST /auth/v1/token', { status: 503, json: {} });
 
+    const refused = await auth.signOut();
     await clearPersistedSession();
+    await auth.signOut({ scope: 'local' });
     const { data } = await auth.getSession();
 
+    expect(refused.error).not.toBeNull();
     expect(data.session).toBeNull();
-    expect(calls).toHaveLength(SIGN_IN_THEN_RESTORE);
+    expect(calls).toHaveLength(SIGN_IN_THEN_LOGOUT);
+    const afterReload = webClient({}, items);
+    expect((await afterReload.auth.getSession()).data.session).toBeNull();
+    expect(afterReload.calls).toHaveLength(0);
+  });
+
+  it('restores again after the next sign-in clears the signed-out mark', async () => {
+    __http.replyOnce('POST /auth/v1/token', { status: 200, json: replyBody('u1', false) });
+    __http.replyOnce('POST /auth/v1/token', { status: 200, json: replyBody('u3', false) });
+    __http.reply('POST /auth/v1/token', { status: 200, json: replyBody('u4', false) });
+    const items = new Map<string, string>();
+    const first = webClient({}, items);
+    await first.auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
+    await first.clearPersistedSession();
+    await first.auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
+
+    const afterReload = webClient({}, items);
+    const { data } = await afterReload.auth.getSession();
+
+    expect(data.session?.access_token).toBe('access-u4');
+  });
+
+  it('does not ask the server again after it refused a visitor who has no cookie', async () => {
+    __http.reply('POST /auth/v1/token', {
+      status: REFUSED,
+      json: { code: REFUSED, error_code: 'refresh_token_not_found', msg: 'gone' },
+    });
+    const { auth, calls } = webClient();
+
+    await auth.getSession();
+    await auth.getSession();
+
+    expect(calls).toHaveLength(1);
   });
 
   it('moves a refresh token stored before the cookie flow: sends it once, then deletes it from storage', async () => {

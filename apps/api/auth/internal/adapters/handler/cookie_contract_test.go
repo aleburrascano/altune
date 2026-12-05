@@ -248,6 +248,63 @@ func TestWebLogout_RefusesAnotherOriginAndKeepsTheCookie(t *testing.T) {
 	}
 }
 
+type sessionIssuer struct {
+	name string
+	opts options
+	call func(h *harness, headers ...string) reply
+}
+
+func sessionIssuers() []sessionIssuer {
+	return []sessionIssuer{
+		{"pkce exchange", options{}, func(h *harness, headers ...string) reply {
+			code := h.pkceRecovery("altune://auth/reset")
+			return h.call(http.MethodPost, "/token?grant_type=pkce", map[string]string{"auth_code": code, "code_verifier": verifier}, headers...)
+		}},
+		{"signup with autoconfirm", options{signup: true, autoconfirm: true}, func(h *harness, headers ...string) reply {
+			return h.call(http.MethodPost, "/signup", map[string]string{"email": "new@altune.test", "password": "Passw0rd!x"}, headers...)
+		}},
+		{"email link verify", options{}, func(h *harness, headers ...string) reply {
+			h.seedUser(testEmail, oldHash)
+			h.call(http.MethodPost, "/recover", map[string]string{"email": testEmail})
+			hash := h.lastLink().Query().Get("token")
+			return h.call(http.MethodPost, "/verify", map[string]string{"type": "recovery", "token_hash": hash}, headers...)
+		}},
+	}
+}
+
+func TestEverySessionIssuer_SetsTheCookieForTheWeb(t *testing.T) {
+	for _, issuer := range sessionIssuers() {
+		t.Run(issuer.name, func(t *testing.T) {
+			r := issuer.call(newHarness(t, issuer.opts), webMode, webModeValue)
+
+			if r.status != http.StatusOK {
+				t.Fatalf("status = %d: %s", r.status, r.raw)
+			}
+			if _, present := r.body["refresh_token"]; present {
+				t.Errorf("body carries refresh_token: %s", r.raw)
+			}
+			if c := refreshCookieOf(t, r); c == nil || !refreshShape.MatchString(c.Value) || !c.HttpOnly || !c.Secure {
+				t.Errorf("cookie = %+v", c)
+			}
+		})
+	}
+}
+
+func TestEverySessionIssuer_KeepsTheBodyForNative(t *testing.T) {
+	for _, issuer := range sessionIssuers() {
+		t.Run(issuer.name, func(t *testing.T) {
+			r := issuer.call(newHarness(t, issuer.opts))
+
+			if r.status != http.StatusOK || !refreshShape.MatchString(str(t, r.body, "refresh_token")) {
+				t.Fatalf("native = %d: %s", r.status, r.raw)
+			}
+			if got := r.header.Values("Set-Cookie"); len(got) != 0 {
+				t.Errorf("native got Set-Cookie: %v", got)
+			}
+		})
+	}
+}
+
 func TestNativeLogout_IgnoresTheOrigin(t *testing.T) {
 	h := newHarness(t, options{})
 	h.seedUser(testEmail, oldHash)

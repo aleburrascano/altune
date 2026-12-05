@@ -21,6 +21,7 @@ import { wallNow } from '@shared/timing';
 const EXPIRY_MARGIN_S = 90;
 const MS_PER_SECOND = 1000;
 const MIN_RENEWAL_DELAY_MS = 30_000;
+const SIGNED_OUT_MARK = '1';
 const KEPT_ON_REFRESH_FAILURE: ReadonlySet<string> = new Set(['server', 'rate-limited', 'timeout']);
 
 export interface SessionKeeper {
@@ -118,6 +119,7 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
   const { storage, key, send, events } = parts;
   const viaCookie = parts.transport === 'cookie';
   const holder = viaCookie ? memoryHolder() : storageHolder(storage, key);
+  const signedOutKey = `${key}-signed-out`;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inflight: Promise<CurrentSession> | null = null;
   let restoring: Promise<CurrentSession> | null = null;
@@ -151,9 +153,18 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
     if (viaCookie) await storage.removeItem(key);
   }
 
+  async function markSignedOut(): Promise<void> {
+    if (viaCookie) await storage.setItem(signedOutKey, SIGNED_OUT_MARK);
+  }
+
+  async function isMarkedSignedOut(): Promise<boolean> {
+    return viaCookie && (await storage.getItem(signedOutKey)) !== null;
+  }
+
   async function keep(session: AuthApiSession, event: AuthChangeEvent): Promise<void> {
     await holder.write(viaCookie ? withoutRefreshToken(session) : session);
     await removeStoredCopy();
+    if (viaCookie) await storage.removeItem(signedOutKey);
     arm(session);
     events.emit(event, session);
   }
@@ -162,6 +173,7 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
     disarm();
     await holder.clear();
     await removeStoredCopy();
+    await markSignedOut();
   }
 
   async function drop(): Promise<void> {
@@ -187,7 +199,10 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
       retryLater();
       return { data: { session: null }, error };
     }
-    if (sent === null) return { data: { session: null }, error: null };
+    if (sent === null) {
+      await markSignedOut();
+      return { data: { session: null }, error: null };
+    }
     await drop();
     return { data: { session: null }, error };
   }
@@ -239,7 +254,9 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
   async function current(): Promise<CurrentSession> {
     const held = await holder.read();
     if (held === null) {
-      return viaCookie ? restore() : { data: { session: null }, error: null };
+      const settled = { data: { session: null }, error: null };
+      if (!viaCookie || (await isMarkedSignedOut())) return settled;
+      return restore();
     }
     if (!isFresh(held)) return refresh(held);
     if (viaCookie && held.refresh_token !== undefined) return moveStoredToken(held);

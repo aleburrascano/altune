@@ -40,8 +40,8 @@ func clearedRefreshCookie() *http.Cookie {
 
 func (h *Handler) writeGrant(w http.ResponseWriter, r *http.Request, grant service.TokenGrant) {
 	body := toTokenBody(grant)
-	w.Header().Add("Vary", SessionModeHeader)
 	if wantsCookie(r) {
+		w.Header().Add("Vary", SessionModeHeader)
 		http.SetCookie(w, h.refreshCookie(body.RefreshToken))
 		body.RefreshToken = ""
 	}
