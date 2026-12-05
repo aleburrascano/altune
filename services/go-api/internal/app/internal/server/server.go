@@ -27,6 +27,12 @@ type RouterSettings struct {
 }
 
 func BuildRouter(s RouterSettings) *chi.Mux {
+	r := BuildOpenRouter(s)
+	r.Use(corsHandler(s))
+	return r
+}
+
+func BuildOpenRouter(s RouterSettings) *chi.Mux {
 	r := chi.NewRouter()
 
 	r.Use(httpserver.CorrelationID)
@@ -37,7 +43,6 @@ func BuildRouter(s RouterSettings) *chi.Mux {
 	r.Use(httpserver.WriteDeadline(clock.Now, s.WriteTimeout))
 	r.Use(httpserver.Recoverer)
 	r.Use(httpserver.MaxBodySize(maxBodyBytes))
-	r.Use(corsHandler(s))
 	return r
 }
 
