@@ -1,24 +1,59 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-usage="usage: bash scripts/check/check-file.sh <path>
-Runs this repo's fast checks on one changed file, scoped to that file or its Go package.
-Exit 0: clean, or nothing to check for this kind of file (no output).
-Exit 1: the file fails a check (findings on stderr).
-Exit 2: usage error.
+usage="usage: bash scripts/check/check-file.sh <path>...
+       bash scripts/check/check-file.sh --files-from <list-file>   one path per line, for lists too long for argv
+Runs this repo's fast checks on changed files, each tool once over all the files it applies to (one golangci-lint per Go module, one lintnames, one lintcomments, one eslint and one prettier per JS project).
+Exit 0: clean, or nothing to check for these files (no output).
+Exit 1: a file fails a check (findings on stderr, naming the files).
+Exit 2: usage error, a missing file, or a file outside this checkout.
 Exit 3: a check could not run because a tool or dependency is missing (stderr says which)."
 
-if [ $# -ne 1 ] || [ -z "$1" ]; then echo "$usage" >&2; exit 2; fi
-[ -f "$1" ] || { echo "check-file: $1: no such file" >&2; exit 2; }
+paths=()
+if [ "${1:-}" = --files-from ]; then
+  { [ $# -eq 2 ] && [ -f "$2" ]; } || { echo "$usage" >&2; exit 2; }
+  mapfile -t paths <"$2"
+else
+  paths=("$@")
+fi
+[ ${#paths[@]} -ge 1 ] || { echo "$usage" >&2; exit 2; }
+
+missing_file=0
+for path in "${paths[@]}"; do
+  [ -n "$path" ] || { echo "$usage" >&2; exit 2; }
+  [ -f "$path" ] || { echo "check-file: $path: no such file" >&2; missing_file=1; }
+done
+[ $missing_file = 0 ] || exit 2
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P) || exit 3
-abs=$(realpath "$1") || exit 2
-case $abs in
-  "$root"/*) rel=${abs#"$root"/} ;;
-  *) echo "check-file: $1 is outside this checkout ($root)" >&2; exit 2 ;;
-esac
-[ "$(git -C "$(dirname "$abs")" rev-parse --show-toplevel 2>/dev/null)" = "$root" ] \
-  || { echo "check-file: $1 belongs to another checkout; run that checkout's scripts/check/check-file.sh" >&2; exit 2; }
+mapfile -t absolute < <(printf '%s\n' "${paths[@]}" | xargs -d '\n' realpath --) || exit 2
+[ ${#absolute[@]} -eq ${#paths[@]} ] || { echo "check-file: could not resolve every path" >&2; exit 2; }
+
+declare -A nested_checkout=() seen_rel=()
+rels=()
+for i in "${!absolute[@]}"; do
+  abs=${absolute[$i]}
+  case $abs in
+    "$root"/*) ;;
+    *) echo "check-file: ${paths[$i]} is outside this checkout ($root)" >&2; exit 2 ;;
+  esac
+  dir=${abs%/*}
+  if [ -z "${nested_checkout[$dir]:-}" ]; then
+    nested_checkout[$dir]=no
+    candidate=$dir
+    while [ "$candidate" != "$root" ]; do
+      [ ! -e "$candidate/.git" ] || { nested_checkout[$dir]=yes; break; }
+      candidate=${candidate%/*}
+    done
+  fi
+  [ "${nested_checkout[$dir]}" = no ] \
+    || { echo "check-file: ${paths[$i]} belongs to another checkout; run that checkout's scripts/check/check-file.sh" >&2; exit 2; }
+  rel=${abs#"$root"/}
+  [ -z "${seen_rel[$rel]:-}" ] || continue
+  seen_rel[$rel]=1
+  rels+=("$rel")
+done
+
 cd "$root" || exit 3
 export GOFLAGS=-mod=readonly
 
@@ -26,20 +61,31 @@ go_api=services/go-api
 work=$(mktemp -d) || exit 3
 trap 'rm -rf "$work"' EXIT
 
+declare -A nearest_memo=()
+nearest=
 nearest_dir_with() {
-  local dir
-  dir=$(dirname "$rel")
-  while [ "$dir" != . ]; do
-    for name in "$@"; do
-      [ -f "$dir/$name" ] && { echo "$dir"; return 0; }
+  local file=$1 dir key name d
+  shift
+  dir=${file%/*}
+  [ "$dir" != "$file" ] || dir=.
+  key="$dir|$*"
+  if [ -z "${nearest_memo[$key]:-}" ]; then
+    nearest_memo[$key]=-
+    d=$dir
+    while [ "$d" != . ]; do
+      for name in "$@"; do
+        [ -f "$d/$name" ] && { nearest_memo[$key]=$d; break 2; }
+      done
+      if [[ $d == */* ]]; then d=${d%/*}; else d=.; fi
     done
-    dir=$(dirname "$dir")
-  done
-  return 1
+  fi
+  nearest=${nearest_memo[$key]}
+  [ "$nearest" != - ]
 }
 
+ignored_go_dirs='(^|/)(testdata|vendor|[._][^/]*)/'
 go_tool_ignores() {
-  grep -qE '(^|/)(testdata|vendor|[._][^/]*)/' <<<"$1"
+  [[ $1 =~ $ignored_go_dirs ]]
 }
 
 missing() {
@@ -52,105 +98,182 @@ strip_root() {
   while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "${line//"$root/"/}"; done
 }
 
+prefix_module() {
+  local module=$1 line
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ $line =~ ^(\./)?[^:[:space:]]+\.go: ]]; then line="$module/${line#./}"; fi
+    printf '%s\n' "$line"
+  done
+}
+
+max_listed=20
+list_files() {
+  local shown=("${@:1:max_listed}") joined
+  joined=$(printf '%s, ' "${shown[@]}")
+  joined=${joined%, }
+  [ $# -le "$max_listed" ] || joined="$joined and $(($# - max_listed)) more"
+  printf '%s' "$joined"
+}
+
+culprits() {
+  local out=$1 prefix=$2 line key file
+  shift 2
+  local -A hit=()
+  local named=()
+  while IFS= read -r line || [ -n "$line" ]; do
+    key=${line%%:*}
+    key=${key#"${key%%[! ]*}"}
+    [ -z "$key" ] || hit[$key]=1
+  done <"$out"
+  for file in "$@"; do
+    [ -z "${hit[${file#"$prefix"}]:-}" ] || named+=("$file")
+  done
+  [ ${#named[@]} -gt 0 ] || named=("$@")
+  list_files "${named[@]}"
+}
+
 comment_hint="Comments are banned; say it in a name, a type or a test."
 
 strict_lint() {
-  local module=$1 pkg=$2 with_tests=$3
+  local module=$1 with_tests=$2 mode=$3 cache pkg
   shift 3
-  local cache
+  local flags=() targets=()
+  [ "$mode" != fast ] || flags=(--fast-only)
+  for pkg in "$@"; do targets+=("./$pkg/"); done
   cache=$(bash "$root/scripts/runner/golangci-cache.sh" "$root") || return 3
   (cd "$module" && GOLANGCI_LINT_CACHE="$cache" golangci-lint run \
-    --config .golangci.strict.yml --new-from-rev=HEAD --tests="$with_tests" "$@" \
-    --allow-parallel-runners --show-stats=false --path-prefix "$module" "./$pkg/")
+    --config .golangci.strict.yml --new-from-rev=HEAD --tests="$with_tests" "${flags[@]}" \
+    --allow-parallel-runners --show-stats=false --path-prefix "$module" "${targets[@]}")
 }
 
 go_lint() {
-  local module=$1 pkg=$2 with_tests=false out rc=0
-  case $rel in *_test.go) with_tests=true ;; esac
+  local module=$1 with_tests=$2 out rc=0
+  shift 2
   command -v golangci-lint >/dev/null || missing golangci-lint "Install it with: bash scripts/runner/go-tools.sh" || return
-  out=$(strict_lint "$module" "$pkg" "$with_tests" 2>&1) || rc=$?
+  out=$(strict_lint "$module" "$with_tests" full "$@" 2>&1) || rc=$?
   if grep -q '(typecheck)$' <<<"$out"; then
     rc=0
-    out=$(strict_lint "$module" "$pkg" "$with_tests" --fast-only 2>&1) || rc=$?
+    out=$(strict_lint "$module" "$with_tests" fast "$@" 2>&1) || rc=$?
   fi
   [ -z "$out" ] || printf '%s\n' "$out"
   [ "$rc" = 0 ] || return 1
 }
 
 go_vet() {
-  local module=$1 pkg=$2
-  (cd "$module" && go vet "./$pkg/") 2>&1 | strip_root
+  local module=$1 pkg targets=()
+  shift
+  for pkg in "$@"; do targets+=("./$pkg/"); done
+  (cd "$module" && go vet "${targets[@]}") 2>&1 | prefix_module "$module" | strip_root
   [ "${PIPESTATUS[0]}" = 0 ] || return 1
 }
 
 comment_check() {
-  go -C "$go_api" run "$@" 2>&1 | strip_root | grep -vE '^(comment violations: 0|exit status [0-9]+)$'
-  [ "${PIPESTATUS[0]}" = 0 ] || { echo "$comment_hint"; return 1; }
+  printf '%s\0' "$@" | xargs -0 go -C "$go_api" run ./scripts/lintcomments --all 2>&1 | strip_root | grep -vE '^(comment violations: 0|exit status [0-9]+)$'
+  [ "${PIPESTATUS[1]}" = 0 ] || { echo "$comment_hint"; return 1; }
 }
 
 name_check() {
-  local in_module=${rel#"$go_api"/} out rc=0
+  local out rc=0 patterns="$work/name-patterns"
   out=$(go -C "$go_api" run ./scripts/lintnames HEAD 2>&1) || rc=$?
   if [ "$rc" -gt 1 ]; then
     printf '%s\n' "$out" | strip_root
     return 1
   fi
-  out=$(grep -F "  $in_module:" <<<"$out" | grep -F "vague identifier" || true)
+  printf '  %s:\n' "${@#"$go_api"/}" >"$patterns"
+  out=$(grep -F -f "$patterns" <<<"$out" | grep -F "vague identifier" || true)
   [ -z "$out" ] || { printf '%s\n' "$out"; return 1; }
 }
 
 js_check() {
-  local check=$1 project=$2
+  local check=$1 project=$2 list=$3
   command -v node >/dev/null || missing node "Install the Node version in .nvmrc." || return
   [ -d "$project/node_modules" ] || { echo "$project/node_modules is missing. Run: bash scripts/runner/worktree-deps.sh $project"; return 3; }
-  node scripts/check/check-file.mjs "$check" "$project" "$rel" 2>&1
+  node scripts/check/check-file.mjs "$check" "$project" --files-from "$list" 2>&1
 }
 
 pids=()
 names=()
-begin_check() { names+=("$1"); }
-latest_check_output() { echo "$work/${#names[@]}.out"; }
+prefixes=()
+job_files=()
+run_job() {
+  local kind=$1
+  shift
+  case $kind in
+    go_lint) go_lint "$@" ;;
+    go_vet) go_vet "$@" ;;
+    comment_check) comment_check "$@" ;;
+    name_check) name_check "$@" ;;
+    js_check) js_check "$@" ;;
+  esac
+}
 
-needs_go() { command -v go >/dev/null || { missing go "Install the Go version in $go_api/go.mod." >"$work/go.out"; return 1; }; }
+launch() {
+  local name=$1 prefix=$2 files=$3
+  shift 3
+  names+=("$name")
+  prefixes+=("$prefix")
+  job_files+=("${files%$'\n'}")
+  run_job "$@" >"$work/${#names[@]}.out" &
+  pids+=($!)
+}
 
-case $rel in
-  *.go)
-    if ! go_tool_ignores "$rel" && module=$(nearest_dir_with go.mod) && needs_go; then
-      pkg=$(dirname "${rel#"$module"/}")
-      if [ -f "$module/.golangci.strict.yml" ]; then
-        begin_check "golangci-lint (every strict linter, lines changed since HEAD)"
-        go_lint "$module" "$pkg" >"$(latest_check_output)" &
-        pids+=($!)
+declare -A module_files=() project_files=()
+go_files=()
+for rel in "${rels[@]}"; do
+  case $rel in
+    *.go)
+      go_tool_ignores "$rel" && continue
+      nearest_dir_with "$rel" go.mod || continue
+      module_files[$nearest]+="$rel"$'\n'
+      go_files+=("$rel")
+      ;;
+    *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs)
+      nearest_dir_with "$rel" eslint.config.js eslint.config.mjs eslint.config.cjs eslint.config.ts || continue
+      project_files[$nearest]+="$rel"$'\n'
+      ;;
+  esac
+done
+
+if [ ${#go_files[@]} -gt 0 ]; then
+  if ! command -v go >/dev/null; then
+    missing go "Install the Go version in $go_api/go.mod." >"$work/go.out"
+  else
+    name_files=()
+    for module in "${!module_files[@]}"; do
+      mapfile -t module_rels <<<"${module_files[$module]%$'\n'}"
+      declare -A package_seen=()
+      packages=()
+      with_tests=false
+      for rel in "${module_rels[@]}"; do
+        package=${rel#"$module"/}
+        if [[ $package == */* ]]; then package=${package%/*}; else package=.; fi
+        [ -n "${package_seen[$package]:-}" ] || { package_seen[$package]=1; packages+=("$package"); }
         case $rel in
-          *_test.go) ;;
-          "$go_api"/*)
-            begin_check "no new vague names"
-            name_check >"$(latest_check_output)" &
-            pids+=($!)
-            ;;
+          *_test.go) with_tests=true ;;
+          "$go_api"/*) [ ! -f "$module/.golangci.strict.yml" ] || name_files+=("$rel") ;;
         esac
+      done
+      unset package_seen
+      if [ -f "$module/.golangci.strict.yml" ]; then
+        launch "golangci-lint (every strict linter, lines changed since HEAD)" "" "${module_files[$module]}" go_lint "$module" "$with_tests" "${packages[@]}"
       else
-        begin_check "go vet"
-        go_vet "$module" "$pkg" >"$(latest_check_output)" &
-        pids+=($!)
+        launch "go vet" "" "${module_files[$module]}" go_vet "$module" "${packages[@]}"
       fi
-      begin_check "no comments"
-      comment_check ./scripts/lintcomments --all "$abs" >"$(latest_check_output)" &
-      pids+=($!)
+    done
+    if [ ${#name_files[@]} -gt 0 ]; then
+      launch "no new vague names" "$go_api/" "$(printf '%s\n' "${name_files[@]}")" name_check "${name_files[@]}"
     fi
-    ;;
-  *)
-    if project=$(nearest_dir_with eslint.config.js eslint.config.mjs eslint.config.cjs eslint.config.ts) \
-      && grep -qE '\.(ts|tsx|js|jsx|mjs|cjs)$' <<<"$rel"; then
-      begin_check "eslint"
-      js_check eslint "$project" >"$(latest_check_output)" &
-      pids+=($!)
-      begin_check "prettier"
-      js_check prettier "$project" >"$(latest_check_output)" &
-      pids+=($!)
-    fi
-    ;;
-esac
+    absolute_go=("${go_files[@]/#/$root/}")
+    launch "no comments" "" "$(printf '%s\n' "${go_files[@]}")" comment_check "${absolute_go[@]}"
+  fi
+fi
+
+for project in "${!project_files[@]}"; do
+  list="$work/js-${#names[@]}.txt"
+  printf '%s' "${project_files[$project]}" >"$list"
+  launch "eslint" "" "${project_files[$project]}" js_check eslint "$project" "$list"
+  launch "prettier" "" "${project_files[$project]}" js_check prettier "$project" "$list"
+done
 
 failed=0
 missing_tool=0
@@ -158,13 +281,14 @@ for i in "${!pids[@]}"; do
   wait "${pids[$i]}"
   rc=$?
   out="$work/$((i + 1)).out"
+  mapfile -t checked <<<"${job_files[$i]}"
   case $rc in
     0) ;;
-    3) missing_tool=1; echo "check-file: could not run ${names[$i]} on $rel: $(cat "$out")" >&2 ;;
-    *) failed=1; { echo "check-file: $rel fails ${names[$i]}:"; cat "$out"; } >&2 ;;
+    3) missing_tool=1; echo "check-file: could not run ${names[$i]} on $(list_files "${checked[@]}"): $(cat "$out")" >&2 ;;
+    *) failed=1; { echo "check-file: $(culprits "$out" "${prefixes[$i]}" "${checked[@]}") fails ${names[$i]}:"; cat "$out"; } >&2 ;;
   esac
 done
-[ -s "$work/go.out" ] && { missing_tool=1; echo "check-file: could not check $rel: $(cat "$work/go.out")" >&2; }
+[ -s "$work/go.out" ] && { missing_tool=1; echo "check-file: could not check $(list_files "${go_files[@]}"): $(cat "$work/go.out")" >&2; }
 
 [ $failed = 1 ] && exit 1
 [ $missing_tool = 1 ] && exit 3

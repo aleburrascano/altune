@@ -89,6 +89,58 @@ printf 'export const   messy = 2;\n' >>"$clean_file"
 run "$clean_file"; check 1 "unformatting a formatted file fails"
 expect_out "not Prettier-formatted" "the prettier failure says so"
 
+batch_a=$clone/services/go-api/internal/zzbatcha/a.go
+batch_b=$clone/services/go-api/internal/zzbatchb/b.go
+mkdir -p "${batch_a%/*}" "${batch_b%/*}"
+printf 'package zzbatcha\n\nfunc A() int { return 1 }\n' >"$batch_a"
+printf 'package zzbatchb\n\nfunc B() int { return 1 }\n' >"$batch_b"
+commit "two go packages to check together"
+printf '\nfunc A2() int { return 2 }\n' >>"$batch_a"
+printf '\nfunc B2() int { return 2 }\n' >>"$batch_b"
+run "$batch_a" "$batch_b" "$format_file"; check 0 "several clean files of two packages and a TS file pass in one call"
+[ -z "$OUT" ] || { echo "FAIL several clean files print nothing"; printf '    %s\n' "$OUT"; fail=1; }
+printf '%s\n' "$batch_a" "$batch_b" >"$scratch/clean.list"
+run --files-from "$scratch/clean.list"; check 0 "a list file of clean files passes"
+printf '\nfunc After() {\n\n\tprintln("after")\n}\n' >>"$batch_b"
+run "$batch_a" "$batch_b"; check 1 "a finding in one of two Go files fails"
+expect_out "zzbatchb/b.go" "the failure names the file with the finding"
+expect_header() {
+  grep -qE "^check-file: ([^ ]+, )*$1(, [^ ]+)* fails " <<<"$OUT" || { echo "FAIL $2: no 'check-file: <files> fails' line names $1"; printf '    %s\n' "$OUT"; fail=1; }
+}
+expect_header 'services/go-api/internal/zzbatchb/b\.go' "the failure header names the file with the finding"
+! grep -q 'bad array subscript' <<<"$OUT" || { echo "FAIL the failure output has a shell error"; printf '    %s\n' "$OUT"; fail=1; }
+expect_out "gofumpt" "the batch failure names the linter"
+! grep -qE '^check-file: .*zzbatcha/a\.go.* fails' <<<"$OUT" || { echo "FAIL the failure names the clean file too"; printf '    %s\n' "$OUT"; fail=1; }
+run "$batch_b" "$batch_a"; check 1 "the order of the files does not matter"
+expect_out "zzbatchb/b.go" "the failure names the file with the finding in either order"
+run --files-from "$scratch/clean.list"; check 1 "a list file reports a finding"
+expect_out "zzbatchb/b.go" "the list file failure names the file"
+run "$batch_a" "$clone/no/such/file.go" "$batch_b"; check 2 "a missing file among several is a usage error"
+expect_out "no/such/file.go: no such file" "the missing file is named"
+printf 'const unusedBatch = 4;\n' >>"$lint_file"
+run "$batch_a" "$lint_file" "$format_file"; check 1 "a finding in one of a Go file and two TS files fails"
+expect_out "zzCheckfileLint.ts" "the TS failure names the file with the finding"
+! grep -qE '^check-file: .*zzCheckfileFormat\.ts.* fails' <<<"$OUT" || { echo "FAIL the failure names the TS file that passes"; printf '    %s\n' "$OUT"; fail=1; }
+printf 'package zzbatcha\n\nfunc doWork() int { return 2 }\n' >"${batch_a%/*}/vague.go"
+printf 'package zzbatcha\n\n// says what the next line does\nfunc Commented() int { return 3 }\n' >"${batch_a%/*}/commented.go"
+git -C "$clone" add "${batch_a%/*}/vague.go" "${batch_a%/*}/commented.go"
+run "$batch_a" "${batch_a%/*}/vague.go" "${batch_a%/*}/commented.go"; check 1 "a vague name and a comment among several files fail"
+expect_out "vague.go" "the vague-name failure names its file"
+expect_out "commented.go" "the comment failure names its file"
+expect_out "vague identifier" "the name failure says so"
+git -C "$clone" rm -qf "${batch_a%/*}/vague.go" "${batch_a%/*}/commented.go"
+git -C "$clone" add "$batch_a" "$batch_b"
+mkdir -p "$clone/scripts/check/checks"
+cp "$root/scripts/check/checks/staged-files.sh" "$clone/scripts/check/checks/"
+cp "$root/scripts/check/lib.sh" "$clone/scripts/check/"
+OUT=$(cd "$clone" && CHECK_ROOT=$clone bash scripts/check/checks/staged-files.sh 2>&1); CODE=$?
+check 1 "the staged files with one finding fail the commit check"
+expect_out "zzbatchb/b.go" "the commit check names the staged file with the finding"
+git -C "$clone" reset -q
+git -C "$clone" checkout -q -- "$batch_a" "$batch_b"
+OUT=$(cd "$clone" && CHECK_ROOT=$clone bash scripts/check/checks/staged-files.sh 2>&1); CODE=$?
+check 0 "nothing staged passes the commit check"
+
 rm "$clone/client/node_modules"
 run "$clean_file"; check 3 "missing node_modules is reported as a missing tool"
 expect_out "worktree-deps.sh" "the missing-tool message says how to install"
