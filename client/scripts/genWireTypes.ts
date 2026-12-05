@@ -4,7 +4,7 @@ import openapiTS, { astToString, type OpenAPI3 } from 'openapi-typescript';
 import { format, resolveConfig } from 'prettier';
 import ts from 'typescript';
 
-const SPEC_URL = new URL('../../services/go-api/openapi.json', import.meta.url);
+const SPEC_URL = new URL('../../apps/api/openapi.json', import.meta.url);
 const OUTPUT_URL = new URL('../src/shared/apiClient/core/wire.generated.ts', import.meta.url);
 const OUTPUT_PATH = fileURLToPath(OUTPUT_URL);
 const CODES_URL = new URL('../src/shared/failure/core/apiErrorCodes.generated.ts', import.meta.url);
@@ -347,7 +347,7 @@ async function main(args: readonly string[]): Promise<number> {
     const stale = outputs.filter((output) => readCurrent(output.url) !== output.text);
     for (const output of stale) {
       console.error(
-        `genWireTypes: ${output.path} is stale against services/go-api/openapi.json. Run ${REGENERATE} in client/ and commit the result.`,
+        `genWireTypes: ${output.path} is stale against apps/api/openapi.json. Run ${REGENERATE} in client/ and commit the result.`,
       );
     }
     return stale.length === 0 ? 0 : 1;

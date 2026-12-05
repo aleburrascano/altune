@@ -1,0 +1,283 @@
+package discogs
+
+import (
+	"altune/api/platform/outbound"
+	"altune/api/search/internal/adapters/providers"
+	"altune/api/search/internal/domain"
+	"altune/api/search/internal/ports"
+	"altune/api/shared/logging"
+	"altune/api/shared/music"
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+)
+
+type DiscogsAdapter struct {
+	client    *http.Client
+	token     string
+	userAgent string
+}
+
+func NewDiscogsAdapter(client *http.Client, token, userAgent string) *DiscogsAdapter {
+	return &DiscogsAdapter{
+		client:    client,
+		token:     token,
+		userAgent: userAgent,
+	}
+}
+
+func (a *DiscogsAdapter) Resolve(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (string, error) {
+	if kind != domain.ResultKindArtist {
+		return "", nil
+	}
+
+	artists, err := a.searchArtists(ctx, title)
+	if err != nil {
+		return providers.ArtworkFailure(domain.ProviderDiscogs, err)
+	}
+	if len(artists) == 0 {
+		return "", nil
+	}
+
+	best := artists[0]
+	if len(artists) > 1 {
+		slog.DebugContext(ctx, "discogs.multiple_artists",
+			"name", title, "count", len(artists))
+	}
+
+	detail, err := a.fetchArtistDetail(ctx, best.ID)
+	if err != nil {
+		return providers.ArtworkFailure(domain.ProviderDiscogs, err)
+	}
+	if len(detail.Images) == 0 {
+		return "", nil
+	}
+
+	for _, img := range detail.Images {
+		if img.Type == "primary" && img.URI != "" {
+			return img.URI, nil
+		}
+	}
+	if detail.Images[0].URI != "" {
+		return detail.Images[0].URI, nil
+	}
+	return "", nil
+}
+
+func (a *DiscogsAdapter) ResolveByIdentity(ctx context.Context, kind domain.ResultKind, id ports.ArtworkIdentity) (string, error) {
+	if kind != domain.ResultKindArtist {
+		return "", nil
+	}
+	discogsID, _ := strconv.Atoi(id.ExternalID(domain.ProviderDiscogs))
+	if discogsID == 0 {
+		return "", nil
+	}
+	detail, err := a.fetchArtistDetail(ctx, discogsID)
+	if err != nil {
+		return providers.ArtworkFailure(domain.ProviderDiscogs, err)
+	}
+	if len(detail.Images) == 0 {
+		return "", nil
+	}
+	for _, img := range detail.Images {
+		if img.Type == "primary" && img.URI != "" {
+			return img.URI, nil
+		}
+	}
+	if detail.Images[0].URI != "" {
+		return detail.Images[0].URI, nil
+	}
+	return "", nil
+}
+
+func (a *DiscogsAdapter) ResolveDiscogsArtist(ctx context.Context, name string, albumTitles []string) (*ports.DiscogsArtistInfo, error) {
+	artists, err := a.searchArtists(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if len(artists) == 0 {
+		return nil, domain.ErrDiscogsArtistNotFound
+	}
+	if len(artists) == 1 {
+		return a.artistInfo(ctx, artists[0], 0), nil
+	}
+
+	bestArtist, bestOverlap := a.bestAlbumOverlap(ctx, artists, albumTitles)
+
+	slog.InfoContext(ctx, "discogs.artist_resolved",
+		"name", name, "discogs_id", bestArtist.ID,
+		"overlap", bestOverlap, "candidates", len(artists))
+
+	return a.artistInfo(ctx, bestArtist, bestOverlap), nil
+}
+
+func (a *DiscogsAdapter) bestAlbumOverlap(ctx context.Context, artists []discogsSearchResult, albumTitles []string) (discogsSearchResult, int) {
+	albumSet := make(map[string]bool, len(albumTitles))
+	for _, t := range albumTitles {
+		albumSet[music.NormalizeForMatch(t)] = true
+	}
+
+	var bestArtist discogsSearchResult
+	bestOverlap := -1
+	for _, artist := range artists {
+		releases, err := a.fetchArtistReleases(ctx, artist.ID, artistProbeReleases)
+		if err != nil {
+			continue
+		}
+		overlap := 0
+		for _, rel := range releases {
+			if albumSet[music.NormalizeForMatch(rel.Title)] {
+				overlap++
+			}
+		}
+		if overlap > bestOverlap {
+			bestOverlap = overlap
+			bestArtist = artist
+		}
+	}
+
+	if bestOverlap < 0 {
+		bestArtist = artists[0]
+	}
+	return bestArtist, bestOverlap
+}
+
+func (a *DiscogsAdapter) artistInfo(ctx context.Context, artist discogsSearchResult, overlap int) *ports.DiscogsArtistInfo {
+	info := &ports.DiscogsArtistInfo{
+		ID: artist.ID, Name: artist.Title,
+		Genre: strings.Join(artist.Genre, ", "), Country: artist.Country, Overlap: overlap,
+	}
+	detail, err := a.fetchArtistDetail(ctx, artist.ID)
+	if err != nil {
+		slog.WarnContext(ctx, "discogs.detail_enrichment_skipped", logging.KeyError, err)
+		return info
+	}
+	info.ID = detail.ID
+	info.Name = detail.Name
+	return info
+}
+
+func (a *DiscogsAdapter) FetchArtistReleases(ctx context.Context, discogsID int) ([]ports.DiscogsRelease, error) {
+	releases, err := a.fetchArtistReleases(ctx, discogsID, 100)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ports.DiscogsRelease, len(releases))
+	for i, r := range releases {
+		out[i] = ports.DiscogsRelease{Title: r.Title, Year: r.Year, Type: r.Type}
+	}
+	return out, nil
+}
+
+type discogsSearchResponse struct {
+	Results []discogsSearchResult `json:"results"`
+}
+
+type discogsSearchResult struct {
+	ID      int      `json:"id"`
+	Title   string   `json:"title"`
+	Type    string   `json:"type"`
+	Genre   []string `json:"genre"`
+	Country string   `json:"country"`
+}
+
+type discogsImage struct {
+	Type string `json:"type"`
+	URI  string `json:"uri"`
+}
+
+type discogsArtistDetail struct {
+	ID      int            `json:"id"`
+	Name    string         `json:"name"`
+	Profile string         `json:"profile"`
+	Images  []discogsImage `json:"images"`
+}
+
+type discogsRelease struct {
+	ID    int    `json:"id"`
+	Title string `json:"title"`
+	Year  int    `json:"year"`
+	Type  string `json:"type"`
+}
+
+type discogsReleasesResponse struct {
+	Releases []discogsRelease `json:"releases"`
+}
+
+func (a *DiscogsAdapter) searchArtists(ctx context.Context, name string) ([]discogsSearchResult, error) {
+	u := fmt.Sprintf("https://api.discogs.com/database/search?type=artist&q=%s&per_page=5",
+		url.QueryEscape(name))
+
+	body, err := a.doGet(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+
+	var resp discogsSearchResponse
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("decode discogs artist search: %w", err)
+	}
+	return resp.Results, nil
+}
+
+func (a *DiscogsAdapter) fetchArtistDetail(ctx context.Context, artistID int) (*discogsArtistDetail, error) {
+	u := fmt.Sprintf("https://api.discogs.com/artists/%d", artistID)
+
+	body, err := a.doGet(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+
+	var detail discogsArtistDetail
+	if err := json.Unmarshal(body, &detail); err != nil {
+		return nil, fmt.Errorf("decode discogs artist %d: %w", artistID, err)
+	}
+	return &detail, nil
+}
+
+const artistProbeReleases = 50
+
+func (a *DiscogsAdapter) fetchArtistReleases(ctx context.Context, artistID, perPage int) ([]discogsRelease, error) {
+	u := fmt.Sprintf("https://api.discogs.com/artists/%d/releases?sort=year&sort_order=desc&per_page=%d",
+		artistID, perPage)
+
+	body, err := a.doGet(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+
+	var resp discogsReleasesResponse
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("decode the discogs releases of artist %d: %w", artistID, err)
+	}
+	return resp.Releases, nil
+}
+
+func (a *DiscogsAdapter) doGet(ctx context.Context, rawURL string) ([]byte, error) {
+	status, body, err := outbound.GetBytes(ctx, a.client, rawURL,
+		outbound.WithHeader("Authorization", "Discogs token="+a.token),
+		outbound.WithHeader("User-Agent", a.userAgent))
+	if status == http.StatusTooManyRequests {
+		slog.WarnContext(ctx, "discogs.rate_limited", logging.KeyPath, urlPathOnly(rawURL))
+		return nil, fmt.Errorf("discogs rate limited")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get bytes: %w", err)
+	}
+	return body, nil
+}
+
+func (*DiscogsAdapter) ArtworkSource() domain.Provider { return domain.ProviderDiscogs }
+
+func urlPathOnly(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return u.Path
+}

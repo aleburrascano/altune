@@ -22,9 +22,9 @@ esac
 here=$(cd "$(dirname "$0")" && pwd)
 timings=$here/go-test-timings
 [ -f "$timings" ] || { echo "go-test-shard: $timings is missing" >&2; exit 3; }
-cd "$here/../../services/go-api"
+cd "$here/../../apps/api"
 
-proof_package=./internal/search/internal/adapters/persistence
+proof_package=./search/internal/adapters/persistence
 proof_test=TestPostgresSearchHistoryRepo
 
 module=$(go list -m)

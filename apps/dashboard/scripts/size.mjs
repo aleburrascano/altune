@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 const BUDGET_BYTES = 250 * 1024;
 const BASE = "/overseer/";
 
-const distDir = resolve(process.argv[2] ?? "../../services/go-api/internal/overseer/internal/adapters/webui/dist");
+const distDir = resolve(process.argv[2] ?? "../../apps/api/overseer/internal/adapters/webui/dist");
 const budget = Number(process.env.SIZE_BUDGET_BYTES ?? BUDGET_BYTES);
 
 const html = readFileSync(join(distDir, "index.html"), "utf8");

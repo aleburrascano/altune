@@ -133,13 +133,13 @@ Anything here that feeds *order* needs a ranking review (the offline `discoverye
 
 ## 7. Current implementation state
 
-- `services/go-api/internal/search/internal/adapters/providers/discogs/discogs.go`: `DiscogsAdapter`:
+- `apps/api/search/internal/adapters/providers/discogs/discogs.go`: `DiscogsAdapter`:
   `Resolve` / `ResolveByIdentity` (`ArtworkResolver`, artist images), `ResolveDiscogsArtist`
   (identity consensus via album-overlap), `FetchArtistReleases` (thin discography),
   `searchArtists` / `fetchArtistDetail` / `fetchArtistReleases`. A local limiter allows ~1 req/sec
   (well under the 60/min ceiling); `doGet` sets the `Discogs token=` auth + `User-Agent` and handles
   `429`.
-- Wired in `internal/app/build_consensus_providers.go`: in `buildArtworkChain` (via
+- Wired in `app/build_consensus_providers.go`: in `buildArtworkChain` (via
   `keyedArtworkResolvers`) and as a consensus provider (`discogsConsensusFetcher`). Both are
   config-gated by `cfg.HasDiscogs()` (`DISCOGS_TOKEN`).
 

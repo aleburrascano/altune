@@ -1,0 +1,328 @@
+version: "2"
+
+run:
+  build-tags:
+    - tools
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - gocritic
+    - errorlint
+    - bodyclose
+    - unconvert
+    - nilerr
+    - misspell
+    - dupl
+    - revive
+    - sloglint
+    - forbidigo
+    - testpackage
+    - nilnil
+    - exhaustive
+    - noctx
+    - errchkjson
+    - errname
+    - gochecknoinits
+    - usestdlibvars
+    - musttag
+    - usetesting
+    - rowserrcheck
+    - nilnesserr
+    - durationcheck
+    - spancheck
+    - depguard
+    - importas
+    - contextcheck
+    - containedctx
+    - mnd
+    - wrapcheck
+    - gocognit
+    - nestif
+
+  settings:
+    gocognit:
+      min-complexity: 15
+    nestif:
+      min-complexity: 1
+    mnd:
+      checks: [argument, case, condition, operation, return]
+      ignored-numbers: ["0", "1", "2", "10", "100", "1000"]
+      ignored-functions:
+        - '^os\.(WriteFile|MkdirAll|Mkdir|OpenFile|Exit)$'
+      ignored-files:
+        - '(^|/)[a-z]*test/'
+    wrapcheck:
+      extra-ignore-sigs:
+        - providers.ArtworkFailure(
+        - database.WrapUnreadable(
+        - journey.StepFailed(
+        - journey.Run(
+        - providers.KindsOutcome(
+        - providers.SearchAcrossKinds(
+        - providers.WithAuthRetry[
+        - providers.FetchPaged[
+        - outbound.GetJSON
+        - outbound.PostJSON
+        - outbound.PostBytesCapped
+        - outbound.GetBytesCapped
+      ignore-package-globs:
+        - altune/api/*/internal/core/ports
+        - altune/api/*/internal/ports
+        - altune/api/shared/errtest
+      ignore-sig-regexps:
+        - '\(context\.Context\)\.Err\(\)'
+        - '\(io\.Reader\)\.Read\('
+        - '\(net\.Listener\)\.Accept\('
+        - '\(net/http\.RoundTripper\)\.RoundTrip\('
+    importas:
+      no-unaliased: false
+      no-extra-aliases: false
+      alias:
+        - pkg: net/http
+          alias: http
+    exhaustive:
+      default-signifies-exhaustive: false
+      ignore-enum-types: '^github\.com/tdewolff/parse/v2/(css|js)\.TokenType$'
+    rowserrcheck:
+      packages:
+        - github.com/jackc/pgx/v5
+    depguard:
+      rules:
+        layer:
+          list-mode: lax
+          files:
+            - "**/internal/core/**"
+            - "**/internal/service/**"
+            - "**/internal/domain/**"
+            - "**/internal/ports/**"
+            - "**/internal/shell/**"
+            - "**/internal/**/core/**"
+            - "**/internal/**/service/**"
+            - "**/internal/**/domain/**"
+            - "**/internal/**/ports/**"
+            - "**/internal/**/shell/**"
+            - "!$test"
+          deny:
+            - pkg: os
+              desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
+            - pkg: os/exec
+              desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
+            - pkg: io/fs
+              desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
+            - pkg: net
+              desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
+            - pkg: net/http
+              desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
+            - pkg: database/sql
+              desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
+            - pkg: github.com/jackc/pgx
+              desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
+            - pkg: github.com/redis
+              desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
+        core-logging:
+          list-mode: lax
+          files:
+            - "**/internal/core/**"
+            - "**/internal/**/core/**"
+            - "**/internal/domain/**"
+            - "!$test"
+          deny:
+            - pkg: log/slog
+              desc: core returns data and its caller in service or an adapter logs it, so move the log line out of core
+        driver:
+          list-mode: lax
+          files:
+            - "$all"
+            - "!$test"
+            - "!**/scripts/**"
+            - "!**/adapters/**"
+            - "!**/shared/database/**"
+            - "!**/shared/dbtest/**"
+            - "!**/cmd/**"
+            - "!**/app/internal/wiring/*.go"
+            - "!**/app/internal/shutdown/*.go"
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: the database driver is imported only in its home, an adapters package, shared/database, shared/dbtest or the composition root, so reach the database through one of them
+        bridges:
+          list-mode: lax
+          files:
+            - "**/app/internal/adapters/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: a bridge translates types between two modules and never opens the database, so reach it through the module that owns the table
+        composition:
+          list-mode: lax
+          files:
+            - "**/cmd/**"
+            - "**/app/internal/wiring/*.go"
+            - "**/app/internal/shutdown/*.go"
+            - "!$test"
+          allow:
+            - github.com/jackc/pgx/v5/pgxpool
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: the composition root, its home for the driver, names only the pool type pgxpool, so reach everything else through shared/database
+        module-config:
+          list-mode: lax
+          files:
+            - "**/apps/api/download/**"
+            - "**/apps/api/library/**"
+            - "**/apps/api/overseer/**"
+            - "**/apps/api/playback/**"
+            - "**/apps/api/search/**"
+            - "**/apps/api/platform/**"
+            - "!$test"
+          deny:
+            - pkg: altune/api/shared/config
+              desc: a module takes its own part of the settings through Deps and never imports shared/config, so add a Settings type to the module and fill it in app/internal/wiring/config.go
+        random:
+          list-mode: lax
+          files:
+            - "$all"
+            - "!$test"
+            - "!**/shared/random/**"
+          deny:
+            - pkg: math/rand
+              desc: math/rand is drawn only in its home, shared/random
+    dupl:
+      threshold: 150
+    sloglint:
+      context: scope
+      no-mixed-args: false
+    testpackage:
+      skip-regexp: (^|/)export_test\.go$
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^http\.Error$
+          msg: write the error through httpserver.HandleServiceError
+        - pattern: ^os\.(Getenv|LookupEnv|Environ|ExpandEnv|Setenv|Unsetenv)$
+          msg: read settings once in shared/config and pass them in
+        - pattern: ^exec\.(Command|CommandContext)$
+          msg: start a child process through childprocess.Run (shared/childprocess), which kills the whole process group on cancel and caps the output
+        - pattern: ^slog\.(Debug|Info|Warn|Error)$
+          msg: log with the request's context (slog.InfoContext(ctx, ...)) so the correlation id reaches the line
+        - pattern: ^slog\.SetDefault$
+          msg: install or swap the default logger through logging.Setup or logging.Swap (shared/logging), the one home for logger configuration
+        - pattern: ^recover$
+          msg: recover a panic through background.SafeRun, background.Try or background.RecoverContext; read shared/background/README.md, the one home for goroutines and panic guards
+        - pattern: ^sync\.WaitGroup$
+          msg: run a bounded fan-out through parallel.Limited, fire-and-forget work through background.Tracker, and wait with a deadline through background.WaitWithin; read shared/background/README.md, the one home for goroutines
+        - pattern: ^http\.(Get|Head|Post|PostForm|DefaultClient|DefaultTransport)$
+          msg: build a client with outbound.NewClient and take the shared transport from outbound.DefaultTransport (platform/outbound), the one home for outbound HTTP
+        - pattern: ^context\.WithoutCancel$
+          msg: outlive a request through background.Detach(ctx, budget) (shared/background), which keeps the request's values and sets its own deadline; read shared/background/README.md, the one home for goroutines and detached contexts
+        - pattern: ^context\.(Background|TODO)$
+          msg: take the caller's ctx; a context root belongs to a main package (cmd, scripts), and work that outlives the request goes through background.Detach (shared/background)
+        - pattern: ^time\.(Now|Since|Until|After|AfterFunc|NewTimer|NewTicker|Tick)$
+          msg: take the clock as a clock.Func parameter and read it through clock.Now at the composition root (shared/clock), the one home for time
+        - pattern: ^uuid\.New\w*$
+          msg: take an ids.Source parameter and mint through it (shared/ids), the one home for UUIDs, so tests can predict them with idstest.Sequence
+        - pattern: ^\w+(\.\w+)*\.Begin(Tx)?$
+          msg: run a transaction through database.InTx (shared/database), which rolls back on error and on panic, and in a test take one from dbtest.TxOn; read shared/database/README.md
+        - pattern: ^pgx\.(BeginTxFunc|BeginFunc)$
+          msg: run a transaction through database.InTx (shared/database), the one home for transactions; read shared/database/README.md
+        - pattern: ^expvar\.(NewInt|NewFloat|NewString|NewMap|Publish)$
+          msg: count through the telemetry.Registry that app creates and passes in (shared/telemetry), the one metrics home
+    revive:
+      rules:
+        - name: early-return
+        - name: indent-error-flow
+        - name: superfluous-else
+        - name: deep-exit
+        - name: flag-parameter
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - performance
+        - style
+      disabled-checks:
+        - hugeParam
+        - rangeValCopy
+        - unnamedResult
+      settings:
+        ruleguard:
+          rules: ${base-path}/_rules/*.rules
+          failOn: all
+  exclusions:
+    generated: lax
+    paths:
+      - node_modules/
+    rules:
+      - path: shared/httpserver/
+        linters:
+          - forbidigo
+        text: 'use of `http\.\w+`'
+      - path: shared/telemetry/stage\.go
+        linters:
+          - spancheck
+        text: span\.End
+      - path: (^platform/outbound/|/[^/]*test/)
+        linters:
+          - forbidigo
+        text: 'use of `http\.'
+      - path: shared/(background|parallel)/
+        linters:
+          - forbidigo
+        text: 'use of `(recover|sync\.WaitGroup|context\.WithoutCancel)` forbidden'
+      - path: ^shared/clock/
+        linters:
+          - forbidigo
+        text: 'use of `time\.'
+      - path: /[^/]*test/
+        linters:
+          - forbidigo
+        text: 'use of `time\.(After|AfterFunc|NewTimer|NewTicker|Tick)`'
+      - path: (^shared/ids/|/[^/]*test/)
+        linters:
+          - forbidigo
+        text: 'use of `uuid\.'
+      - path: ^(shared/(config|dbtest)/|cmd/|scripts/)
+        linters:
+          - forbidigo
+        text: shared/config
+      - path: ^(cmd|scripts)/|/[^/]*test/
+        linters:
+          - forbidigo
+        text: 'use of `context\.(Background|TODO)`'
+      - path: /[^/]*test/
+        linters:
+          - contextcheck
+      - path: ^(shared/childprocess/|scripts/)|/[^/]*test/
+        linters:
+          - forbidigo
+        text: 'use of `exec\.'
+      - path: ^shared/logging/|/[^/]*test/
+        linters:
+          - forbidigo
+        text: 'use of `slog\.SetDefault`'
+      - linters:
+          - sloglint
+        text: DiscardHandler
+      - path: ^shared/(database|dbtest)/
+        linters:
+          - forbidigo
+        text: 'use of `[^`]*\.?(Begin|BeginTx|BeginTxFunc|BeginFunc)`'
+      - path: ^overseer/internal/adapters/history/
+        linters:
+          - forbidigo
+        text: 'use of `[^`]*\.Begin(Tx)?`'
+      - path: (cmd/api/main\.go|/qualitycheck/|/librarytest/)
+        linters:
+          - dupl
+
+formatters:
+  enable:
+    - gofumpt

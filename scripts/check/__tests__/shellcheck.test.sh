@@ -12,7 +12,7 @@ failed() { echo "FAIL $1"; fail=1; }
 
 new_repo() {
   local dir=$1
-  mkdir -p "$dir/scripts/check" "$dir/services/go-api/deploy" "$dir/client/deploy" "$dir/.husky" "$dir/docs"
+  mkdir -p "$dir/scripts/check" "$dir/apps/api/deploy" "$dir/client/deploy" "$dir/.husky" "$dir/docs"
   cp "$script" "$dir/scripts/check/shellcheck.sh"
   cp "$install" "$dir/scripts/check/shellcheck-install.sh"
   cp "$pin" "$dir/scripts/check/shellcheck.pin"
@@ -46,7 +46,7 @@ chmod +x "$stub_cache/0.11.0/shellcheck"
 
 repo=$work/repo
 new_repo "$repo"
-add "$repo" services/go-api/deploy/a.sh '#!/usr/bin/env bash'
+add "$repo" apps/api/deploy/a.sh '#!/usr/bin/env bash'
 add "$repo" client/deploy/b.test.sh '#!/usr/bin/env bash'
 add "$repo" scripts/duckdns '#!/usr/bin/env bash'
 add "$repo" .husky/pre-commit '#!/usr/bin/env sh'
@@ -55,11 +55,11 @@ add "$repo" docs/notes.txt '#!/usr/bin/env bash'
 add "$repo" docs/Makefile '# not a script'
 add "$repo" docs/untracked.sh '#!/usr/bin/env bash'
 add "$repo" docs/runner '#!/usr/bin/env python3'
-ln -s a.sh "$repo/services/go-api/deploy/link.sh"
+ln -s a.sh "$repo/apps/api/deploy/link.sh"
 git -C "$repo" add -- . ':!docs/untracked.sh'
-want="-x -P SCRIPTDIR -P services/go-api .husky/pre-commit client/deploy/b.test.sh scripts/check/shellcheck-install.sh scripts/check/shellcheck.sh scripts/check/tool scripts/duckdns services/go-api/deploy/a.sh"
+want="-x -P SCRIPTDIR -P apps/api .husky/pre-commit apps/api/deploy/a.sh client/deploy/b.test.sh scripts/check/shellcheck-install.sh scripts/check/shellcheck.sh scripts/check/tool scripts/duckdns"
 
-for dir in "$repo" "$repo/services/go-api" "$work"; do
+for dir in "$repo" "$repo/apps/api" "$work"; do
   log=$work/stub.log
   : >"$log"
   out=$(cd "$dir" && SHELLCHECK_CACHE="$stub_cache" PATH="$stub_dir:$PATH" STUB_LOG="$log" bash "$repo/scripts/check/shellcheck.sh" 2>&1) || { failed "from ${dir#"$work"}: $out"; continue; }
@@ -129,7 +129,7 @@ if out=$(cd "$repo" && SHELLCHECK_CACHE="$real_cache" bash scripts/check/shellch
 
   real_repo=$work/real
   new_repo "$real_repo"
-  cat >"$real_repo/services/go-api/deploy/good.sh" <<'GOOD'
+  cat >"$real_repo/apps/api/deploy/good.sh" <<'GOOD'
 #!/usr/bin/env bash
 set -euo pipefail
 name=${1:-world}
@@ -139,7 +139,7 @@ GOOD
   out=$(cd "$real_repo" && SHELLCHECK_CACHE="$real_cache" bash scripts/check/shellcheck.sh 2>&1) || failed "a clean tree failed: $out"
   grep -qF "no findings" <<<"$out" || failed "a clean tree did not say so: $out"
 
-  cat >"$real_repo/services/go-api/deploy/bad.sh" <<'BAD'
+  cat >"$real_repo/apps/api/deploy/bad.sh" <<'BAD'
 #!/usr/bin/env bash
 name=$1
 echo $name
@@ -151,7 +151,7 @@ BAD
   out=$(cd "$real_repo" && SHELLCHECK_JOBS=3 SHELLCHECK_CACHE="$real_cache" bash scripts/check/shellcheck.sh 2>&1) && rc=0 || rc=$?
   { [ "$rc" != 0 ] && grep -qF "SC2086" <<<"$out" && grep -qF "bad.sh" <<<"$out"; } || failed "a bad script split across three processes must still fail with its finding: exit $rc, output: $out"
 
-  rm "$real_repo/services/go-api/deploy/bad.sh"
+  rm "$real_repo/apps/api/deploy/bad.sh"
   cat >"$real_repo/scripts/note-only" <<'BAD'
 #!/usr/bin/env bash
 echo $1
@@ -178,7 +178,7 @@ xdg_home=$work/xdg-cache
 xdg_bin=$xdg_home/altune/shellcheck/0.11.0/shellcheck
 xdg_repo=$work/xdg-first
 new_repo "$xdg_repo"
-add "$xdg_repo" services/go-api/deploy/x.sh '#!/usr/bin/env bash'
+add "$xdg_repo" apps/api/deploy/x.sh '#!/usr/bin/env bash'
 git -C "$xdg_repo" add -- .
 out=$(cd "$xdg_repo" && env -u SHELLCHECK_CACHE XDG_CACHE_HOME="$xdg_home" bash scripts/check/shellcheck.sh 2>&1) && rc=0 || rc=$?
 { [ "$rc" = 3 ] && grep -qF "is not installed at $xdg_bin" <<<"$out"; } || failed "the default cache is not under XDG_CACHE_HOME: exit $rc, output: $out"
@@ -187,7 +187,7 @@ mkdir -p "$(dirname "$xdg_bin")"
 cp "$stub_cache/0.11.0/shellcheck" "$xdg_bin"
 second_repo=$work/xdg-second
 new_repo "$second_repo"
-add "$second_repo" services/go-api/deploy/y.sh '#!/usr/bin/env bash'
+add "$second_repo" apps/api/deploy/y.sh '#!/usr/bin/env bash'
 git -C "$second_repo" add -- .
 out=$(cd "$second_repo" && env -u SHELLCHECK_CACHE XDG_CACHE_HOME="$xdg_home" STUB_LOG="$log" bash scripts/check/shellcheck.sh 2>&1) && rc=0 || rc=$?
 { [ "$rc" = 0 ] && grep -qF "no findings" <<<"$out"; } || failed "a second checkout did not find the binary in the shared cache: exit $rc, output: $out"

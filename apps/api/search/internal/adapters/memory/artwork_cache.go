@@ -1,0 +1,27 @@
+package memory
+
+import (
+	"altune/api/search/internal/domain"
+	"altune/api/search/internal/ports"
+	"context"
+	"sync"
+)
+
+type FakeArtworkCache struct {
+	Mu    sync.Mutex
+	Store map[string]string
+}
+
+func (c *FakeArtworkCache) Get(_ context.Context, _ domain.ResultKind, title, _, _ string) (string, domain.Provider, bool, error) {
+	c.Mu.Lock()
+	defer c.Mu.Unlock()
+	url, ok := c.Store[title]
+	return url, "", ok, nil
+}
+
+func (c *FakeArtworkCache) Set(_ context.Context, _ domain.ResultKind, title, _, _, url string, _ domain.Provider, _ ports.ArtworkConfidence) error {
+	c.Mu.Lock()
+	defer c.Mu.Unlock()
+	c.Store[title] = url
+	return nil
+}

@@ -1,0 +1,120 @@
+package service_test
+
+import (
+	"altune/api/search/internal/adapters/memory"
+	"altune/api/search/internal/domain"
+	"altune/api/search/internal/service"
+	"altune/api/shared/clock"
+	"altune/api/shared/ids"
+	"context"
+	"errors"
+	"testing"
+	"time"
+)
+
+func TestListSearchHistoryService_Execute(t *testing.T) {
+	userID := ids.NewUserId(ids.Real())
+
+	fixedEntries := []*domain.SearchHistoryEntry{
+		{
+			ID:         ids.NewEntityId(),
+			UserId:     userID,
+			Query:      "radiohead",
+			QueryNorm:  "radiohead",
+			ExecutedAt: clock.Now().UTC(),
+		},
+		{
+			ID:         ids.NewEntityId(),
+			UserId:     userID,
+			Query:      "queen",
+			QueryNorm:  "queen",
+			ExecutedAt: clock.Now().UTC().Add(-time.Hour),
+		},
+	}
+
+	tests := []struct {
+		name      string
+		repo      *memory.FakeHistoryReader
+		limit     int
+		wantCount int
+		wantErr   bool
+	}{
+		{
+			name: "happy path returns entries",
+			repo: &memory.FakeHistoryReader{
+				ListDistinctFn: func(_ context.Context, _ ids.UserId, limit int) ([]*domain.SearchHistoryEntry, error) {
+					if limit != 5 {
+						t.Errorf("expected limit 5, got %d", limit)
+					}
+					return fixedEntries, nil
+				},
+			},
+			limit:     5,
+			wantCount: 2,
+			wantErr:   false,
+		},
+		{
+			name: "zero limit defaults to 10",
+			repo: &memory.FakeHistoryReader{
+				ListDistinctFn: func(_ context.Context, _ ids.UserId, limit int) ([]*domain.SearchHistoryEntry, error) {
+					if limit != 10 {
+						t.Errorf("expected default limit 10, got %d", limit)
+					}
+					return nil, nil
+				},
+			},
+			limit:     0,
+			wantCount: 0,
+			wantErr:   false,
+		},
+		{
+			name: "negative limit defaults to 10",
+			repo: &memory.FakeHistoryReader{
+				ListDistinctFn: func(_ context.Context, _ ids.UserId, limit int) ([]*domain.SearchHistoryEntry, error) {
+					if limit != 10 {
+						t.Errorf("expected default limit 10 for negative input, got %d", limit)
+					}
+					return nil, nil
+				},
+			},
+			limit:     -1,
+			wantCount: 0,
+			wantErr:   false,
+		},
+		{
+			name: "repo error propagates",
+			repo: &memory.FakeHistoryReader{
+				ListDistinctFn: func(_ context.Context, _ ids.UserId, _ int) ([]*domain.SearchHistoryEntry, error) {
+					return nil, errors.New("db unavailable")
+				},
+			},
+			limit:   5,
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := memory.NewListHistory(t, tt.repo)
+
+			entries, err := svc.Execute(t.Context(), userID, tt.limit)
+
+			switch {
+			case tt.wantErr && err == nil:
+				t.Error("expected error, got nil")
+			case !tt.wantErr && err != nil:
+				t.Errorf("expected no error, got %v", err)
+			case !tt.wantErr && len(entries) != tt.wantCount:
+				t.Errorf("expected %d entries, got %d", tt.wantCount, len(entries))
+			}
+		})
+	}
+}
+
+func TestListSearchHistoryService_RefusesAMissingRepository(t *testing.T) {
+	svc, err := service.NewListSearchHistoryService(nil)
+
+	if svc != nil || !errors.Is(err, domain.ErrHistoryCollaboratorRequired) {
+		t.Fatalf("got (%v, %v), want a refusal wrapping history.ErrCollaboratorRequired", svc, err)
+	}
+}

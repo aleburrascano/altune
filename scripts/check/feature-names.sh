@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-BACKEND_MODULES_DIR=services/go-api/internal
+BACKEND_MODULES_DIR=apps/api
 CLIENT_FEATURES_DIR=client/src/features
 DEVICE_ONLY="offline settings account"
 

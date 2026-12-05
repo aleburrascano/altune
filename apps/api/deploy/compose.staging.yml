@@ -1,0 +1,118 @@
+name: staging
+
+x-go-api: &go-api
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+    args:
+      GIT_SHA: ${GIT_SHA:-unknown}
+  restart: unless-stopped
+  stop_grace_period: 90s
+  env_file:
+    - ../.env.staging
+  environment:
+    - DB_POOL_MAX_CONNS=6
+    - YTDLP_POT_URL=http://altune-staging-pot:4416
+    - YTDLP_COOKIE_FILE=/data/cookies/cookies.txt
+  volumes:
+    - type: bind
+      source: ../../../cookies
+      target: /data/cookies
+      bind:
+        create_host_path: false
+  tmpfs:
+    - /tmp:size=512m
+  mem_limit: 1g
+  cpus: 1.0
+  networks:
+    - staging
+    - edge
+    - pg
+  depends_on:
+    redis:
+      condition: service_healthy
+
+services:
+  go-api-blue:
+    <<: *go-api
+    image: altune-staging-go-api:blue
+    container_name: altune-staging-go-api-blue
+
+  go-api-green:
+    <<: *go-api
+    image: altune-staging-go-api:green
+    container_name: altune-staging-go-api-green
+
+  overseer:
+    build:
+      context: ../../..
+      dockerfile: apps/api/deploy/Dockerfile.overseer
+    image: altune-staging-overseer:latest
+    container_name: altune-staging-overseer
+    restart: unless-stopped
+    env_file:
+      - ../.env.staging
+    environment:
+      - OVERSEER_ENV=staging
+      - OVERSEER_VM_FACTS_FILE=/var/lib/vm-facts/vm-facts.json
+    volumes:
+      - overseer-data:/var/lib/overseer
+      - type: bind
+        source: ${HOME}/altune-vm-facts
+        target: /var/lib/vm-facts
+        read_only: true
+        bind:
+          create_host_path: false
+    expose:
+      - "8090"
+    mem_limit: 256m
+    cpus: 0.5
+    networks:
+      - staging
+      - edge
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  pot:
+    image: brainicism/bgutil-ytdlp-pot-provider:2.0.2
+    container_name: altune-staging-pot
+    restart: unless-stopped
+    init: true
+    mem_limit: 512m
+    cpus: 0.5
+    expose:
+      - "4416"
+    networks:
+      - staging
+
+  redis:
+    image: redis:7-alpine
+    container_name: altune-staging-redis
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru
+    mem_limit: 320m
+    cpus: 0.5
+    networks:
+      - staging
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  staging:
+    name: altune-staging
+  edge:
+    external: true
+    name: go-api_default
+  pg:
+    external: true
+    name: altune-pg
+
+volumes:
+  overseer-data:

@@ -1,0 +1,102 @@
+package service
+
+import (
+	"altune/api/search/internal/domain"
+	"altune/api/search/internal/ports"
+	"context"
+)
+
+type ResolvedArtistIdentity struct {
+	MBID        string
+	ProviderIDs map[domain.Provider]string
+}
+
+func resolveArtistIdentity(
+	ctx context.Context,
+	store ports.IdentityStore,
+	provider domain.Provider,
+	externalID string,
+) (ResolvedArtistIdentity, bool) {
+	identity := ResolvedArtistIdentity{
+		ProviderIDs: map[domain.Provider]string{provider: externalID},
+	}
+	if externalID == "" {
+		return identity, false
+	}
+
+	mbid, xref, ok := store.LookupByProviderID(ctx, domain.ResultKindArtist, provider, externalID)
+	if !ok {
+		return identity, false
+	}
+
+	identity.MBID = mbid
+	for name, id := range xref {
+		if id == "" {
+			continue
+		}
+		if name.Searchable() {
+			identity.ProviderIDs[name] = id
+		}
+	}
+	return identity, true
+}
+
+type ArtistIdentity interface {
+	Identify(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) (identity ResolvedArtistIdentity, servesIdentityPath bool)
+}
+
+type StoreIdentity struct {
+	store ports.IdentityStore
+}
+
+func NewStoreIdentity(store ports.IdentityStore) (*StoreIdentity, error) {
+	if err := requireCollaborators("the store identity", collaborator{"an identity store", store == nil}); err != nil {
+		return nil, err
+	}
+	return &StoreIdentity{store: store}, nil
+}
+
+func (i *StoreIdentity) Identify(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) (ResolvedArtistIdentity, bool) {
+	identity, _ := resolveArtistIdentity(ctx, i.store, provider, externalID)
+	mergeKnownIDs(identity, known)
+	return identity, true
+}
+
+type SeedPathIdentity struct{}
+
+func (SeedPathIdentity) Identify(_ context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) (ResolvedArtistIdentity, bool) {
+	identity := ResolvedArtistIdentity{ProviderIDs: map[domain.Provider]string{provider: externalID}}
+	mergeKnownIDs(identity, known)
+	return identity, len(known) > 0
+}
+
+func mergeKnownIDs(identity ResolvedArtistIdentity, known map[domain.Provider]string) {
+	for name, id := range known {
+		if identity.ProviderIDs[name] == "" && id != "" {
+			identity.ProviderIDs[name] = id
+		}
+	}
+}
+
+var catalogProviders = []domain.Provider{
+	domain.ProviderDeezer, domain.ProviderAppleMusic, domain.ProviderITunes, domain.ProviderSpotify,
+}
+
+func (id ResolvedArtistIdentity) knownToACatalog() bool {
+	for _, name := range catalogProviders {
+		if id.ProviderIDs[name] != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func providerContentID(identity ResolvedArtistIdentity, name domain.Provider) string {
+	if id := identity.ProviderIDs[name]; id != "" {
+		return id
+	}
+	if name == domain.ProviderAppleMusic {
+		return identity.ProviderIDs[domain.ProviderITunes]
+	}
+	return ""
+}

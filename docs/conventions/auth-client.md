@@ -38,4 +38,4 @@ Sessions written before these keys existed sit under the old names. On start the
 
 ## The server
 
-The server is go-api's own `auth` module (`services/go-api/internal/auth`), reached through the same `/auth/v1` URL on the page's origin. Its settings are in `services/go-api/deploy/auth/` and the deploy skill. No outside server is named anywhere.
+The server is go-api's own `auth` module (`apps/api/auth`), reached through the same `/auth/v1` URL on the page's origin. Its settings are in `apps/api/deploy/auth/` and the deploy skill. No outside server is named anywhere.

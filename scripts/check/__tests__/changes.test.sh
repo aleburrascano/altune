@@ -29,7 +29,7 @@ expect() {
   [ "$out" = "$want" ] || fail "$desc: want $(tr '\n' ' ' <<<"$want"), got $(tr '\n' ' ' <<<"$out")"
 }
 
-change services/go-api/main.go
+change apps/api/main.go
 expect "a go-api change flags only the backend" $'backend=true\nmobile=false\noverseer=false' "$base"
 
 change client/src/app.ts

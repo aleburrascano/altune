@@ -3,7 +3,7 @@ import * as path from 'path';
 
 type Json = Record<string, unknown>;
 
-const SPEC_PATH = path.join(__dirname, '..', '..', 'services', 'go-api', 'openapi.json');
+const SPEC_PATH = path.join(__dirname, '..', '..', 'apps', 'api', 'openapi.json');
 
 const spec: unknown = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
 

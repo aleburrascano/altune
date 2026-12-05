@@ -1,0 +1,17 @@
+package memory
+
+import (
+	"altune/api/search/internal/domain"
+	"context"
+	"sync/atomic"
+)
+
+type CountingAlbumTracksProvider struct {
+	TracksByAlbum map[string][]domain.SearchResult
+	Calls         atomic.Int64
+}
+
+func (p *CountingAlbumTracksProvider) GetAlbumTracks(_ context.Context, _ domain.Provider, albumID string) ([]domain.SearchResult, error) {
+	p.Calls.Add(1)
+	return p.TracksByAlbum[albumID], nil
+}

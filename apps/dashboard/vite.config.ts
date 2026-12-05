@@ -6,7 +6,7 @@ export default defineConfig({
   base: "/overseer/",
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: "../../services/go-api/internal/overseer/internal/adapters/webui/dist",
+    outDir: "../../apps/api/overseer/internal/adapters/webui/dist",
     emptyOutDir: false,
   },
   test: {

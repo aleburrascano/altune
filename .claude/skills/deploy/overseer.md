@@ -2,7 +2,7 @@
 
 `deploy/overseer.sh` ships overseer with go-api: it recreates the one container (a short `/overseer` blip), fixes a root-owned data volume, and fails the release on a missing `OVERSEER_*` var, an unhealthy container or a token failure in its logs. Caddy routes `/overseer/*` to it.
 
-The image is `services/go-api/deploy/Dockerfile.overseer`, built from the repo root: it builds `apps/dashboard`, embeds it in `cmd/overseer` of the go-api module and ships the one binary. A dashboard-only change redeploys through the same script.
+The image is `apps/api/deploy/Dockerfile.overseer`, built from the repo root: it builds `apps/dashboard`, embeds it in `cmd/overseer` of the go-api module and ships the one binary. A dashboard-only change redeploys through the same script.
 
 ## The read-only principal
 
@@ -49,7 +49,7 @@ Alerts are `overseer.vmstorage.alert` log lines (ERROR, once when a breach start
 Install the timer once on the VM, as a user with sudo, after the release that carries it is in `~/altune`:
 
 ```bash
-cd ~/altune/services/go-api/deploy/ops/systemd
+cd ~/altune/apps/api/deploy/ops/systemd
 sudo install -m 0644 altune-vm-facts.service altune-vm-facts.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now altune-vm-facts.timer

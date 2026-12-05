@@ -1,0 +1,41 @@
+package persistence_test
+
+import (
+	"altune/api/platform/monitoring/internal/adapters/persistence"
+	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/shared/dbtest"
+	"context"
+	"errors"
+	"testing"
+)
+
+func TestPostgresHealthStore_ReadsTheWALDirectoryAndTheArchiver(t *testing.T) {
+	store := persistence.NewPostgresHealthStore(dbtest.Pool(t))
+
+	got, err := store.PostgresHealth(t.Context())
+	if err != nil {
+		t.Fatalf("PostgresHealth: %v", err)
+	}
+
+	if got.WALBytes <= 0 {
+		t.Errorf("WALBytes = %d, want the size of the live WAL segments", got.WALBytes)
+	}
+	if got.ArchiveReady != 0 {
+		t.Errorf("ArchiveReady = %d, want 0 with archiving off", got.ArchiveReady)
+	}
+	if got.ArchiverFailing {
+		t.Error("ArchiverFailing = true, want false when nothing was ever archived or failed")
+	}
+}
+
+func TestPostgresHealthStore_ReportsAnUnreadableSourceAsUnavailable(t *testing.T) {
+	store := persistence.NewPostgresHealthStore(dbtest.Pool(t))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := store.PostgresHealth(ctx)
+
+	if !errors.Is(err, domain.ErrPostgresHealthUnavailable) {
+		t.Errorf("err = %v, want ErrPostgresHealthUnavailable", err)
+	}
+}

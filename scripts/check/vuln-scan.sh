@@ -22,7 +22,7 @@ tool() {
 }
 
 scan_modules() {
-  local module=services/go-api rc=0 bin
+  local module=apps/api rc=0 bin
   bin=$(tool govulncheck golang.org/x/vuln/cmd/govulncheck "$govulncheck_version") || {
     echo "vuln-scan: could not build govulncheck $govulncheck_version, so the Go modules were not checked" >&2
     broken=1
@@ -46,7 +46,7 @@ scan_lockfiles() {
   for attempt in 1 2 3; do
     rc=0
     "$bin" scan source \
-      --lockfile services/go-api/go.mod \
+      --lockfile apps/api/go.mod \
       --lockfile pnpm-lock.yaml \
       --lockfile client/package-lock.json \
       --lockfile apps/dashboard/package-lock.json || rc=$?

@@ -102,7 +102,7 @@ Code: `ytmusic.go` (`mapYTMusicTrack` / `mapYTMusicVideo` / `mapYTMusicAlbum` / 
 ### 2. Artist content (discography + top tracks) — ✅ BUILT
 `GetArtistAlbums` (`AlbumSearch`, artist-name filtered) and `GetArtistTopTracks` (`TrackSearch`,
 artist-name filtered, capped at 10) implement the content ports. Wired as `"ytmusic"` in the
-consensus providers (`internal/app/build_consensus_providers.go`). Off the ranking path; the
+consensus providers (`app/build_consensus_providers.go`). Off the ranking path; the
 album set feeds the MB-validated consensus union alongside Deezer/iTunes/SoundCloud.
 
 ### 3. Keyless artist artwork (internal API, hi-res resize) — ✅ BUILT (2026-06-22, the headline)
@@ -178,18 +178,18 @@ needs a `/feature-spec` if a typeahead surface is ever wanted.
 
 Search + content (the original projection) and the new keyless artist-artwork resolver:
 
-- `services/go-api/internal/search/internal/adapters/providers/ytmusic/ytmusic.go` — `YouTubeMusicAdapter`
+- `apps/api/search/internal/adapters/providers/ytmusic/ytmusic.go` — `YouTubeMusicAdapter`
   (`Search` over track/video/album/artist; `GetArtistAlbums` / `GetArtistTopTracks`; the
   `fetchYTMusic` retry + `nextWithContext` context-bridge; mappers) **and**
   `YouTubeMusicArtworkResolver` (`Resolve` artist-only; `pickArtistArtwork` / `largestYTThumbnail` /
   `resizeYTThumbnail` pure helpers; `ytArtworkHeroSize` = 1000).
-- Wired in `internal/app/build_consensus_providers.go`: `NewYouTubeMusicAdapter` as a consensus
+- Wired in `app/build_consensus_providers.go`: `NewYouTubeMusicAdapter` as a consensus
   provider, and `NewYouTubeMusicArtworkResolver` in `buildArtworkChain` after iTunes, before
-  SoundCloud. `internal/app/build_search_service.go` adds the search adapter to the provider list.
+  SoundCloud. `app/build_search_service.go` adds the search adapter to the provider list.
   All three are gated by `cfg.HasYouTubeMusic()` (`YTMUSIC_ENABLED`, default on). The internal API needs no key.
 - Tests: `ytmusic_test.go` covers the context-cancel guard, `mapYTMusicVideo`, and the new pure
   artwork helpers (`resizeYTThumbnail` table, `pickArtistArtwork` exact/fallback/empty cases, and the
-  artist-only no-op guard for non-artist kinds). Full `internal/search/...` suite green (600).
+  artist-only no-op guard for non-artist kinds). Full `search/...` suite green (600).
 
 ## 8. Next steps
 

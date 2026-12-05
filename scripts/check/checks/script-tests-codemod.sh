@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+export name="scripts/codemod self-tests (move-api.sh moves a scratch repo, twice, and refuses a dirty tree)"
+export tiers="ci"
+export inputs="scripts/codemod"
+export needs="go"
+. "$(dirname "$0")/../lib.sh"
+go_pin
+mapfile -t tests < <(git ls-files 'scripts/codemod/__tests__/*.test.sh')
+run_tests_parallel "${tests[@]}"

@@ -5,7 +5,7 @@ description: Operate altune's backend and web deploys on the shared VM - unstick
 
 # Deploy
 
-Prod and staging share one VM. The deploy workflows run on the self-hosted `host` runner and ssh in as `ubuntu@altune.app` with a key file on the runner, so they need no SSH or `DEPLOY_*` Actions secrets; by hand, reach it with the same login. The checkout is `~/altune`; every command below runs from `~/altune/services/go-api` unless it says otherwise. Env files live only on the VM: `.env.production` and `.env.staging`, templated by `../.env.example` (the settings a person must set, generated from `config.go`) and `deploy/.env.staging.example`; `PUBLIC_HEALTH_URL` is read by the deploy scripts and is listed only in the latter, so add it to `.env.production` by hand.
+Prod and staging share one VM. The deploy workflows run on the self-hosted `host` runner and ssh in as `ubuntu@altune.app` with a key file on the runner, so they need no SSH or `DEPLOY_*` Actions secrets; by hand, reach it with the same login. The checkout is `~/altune`; every command below runs from `~/altune/apps/api` unless it says otherwise. Env files live only on the VM: `.env.production` and `.env.staging`, templated by `../.env.example` (the settings a person must set, generated from `config.go`) and `deploy/.env.staging.example`; `PUBLIC_HEALTH_URL` is read by the deploy scripts and is listed only in the latter, so add it to `.env.production` by hand.
 
 | Tier | URL | Containers |
 |---|---|---|
@@ -43,10 +43,14 @@ Done when: you can name the sha on `main` and the sha each tier runs.
 - **A rerun or a re-check**, by hand on the VM:
 
   ```bash
-  bash deploy/release.sh staging <sha>
+  git -C ~/altune fetch --prune origin
+  git -C ~/altune show <sha>:apps/api/deploy/release.sh >~/.altune-release
+  bash ~/.altune-release staging <sha>
   bash deploy/smoke.sh https://staging.altune.app altune-staging-overseer <sha>
-  bash deploy/release.sh prod <sha> https://altune.app
+  bash ~/.altune-release prod <sha> https://altune.app
   ```
+
+  Run `release.sh` from the copy, as the workflow does: it resets the checkout to the sha, so the folder it started in can move or vanish under it. The first release of a sha from #4058 on, started from a copy made at the old path, moves the untracked VM state (`.env.*`, `.env.migrate.*`, `deploy/caddy/upstream.conf`) from the old `services/` folder into `apps/api` itself, inside the lock, and stops if both copies exist and differ. Release prod straight after staging: until prod recreates caddy, caddy still mounts files from the old folder, so a docker or caddy restart in that window takes the site down; and the hourly pg-monitor, staging-sync and pg-backup workflows call the new path, so they fail until the first release is done. After prod is green, delete the old `services/` folder's leftovers. A prod release refuses to run when a colour is up and `deploy/caddy/upstream.conf` is missing, or names a colour that is not running, since blue-green would guess or flip to the wrong one. Rolling back across the move with an older release script does not move the state back: `mv` the files to the old folder first.
 
 Done when: `curl -s https://<tier-host>/health` reports the sha you meant to ship.
 
@@ -100,7 +104,7 @@ One Postgres 17 container, `altune-pg`, in its own compose project (`deploy/comp
 
 One database and owner/app role pair per tier: `altune_staging`, `altune_staging_owner` (the migrator, in `.env.migrate.staging`), `altune_staging_app` (go-api, `db-role.sh` makes it from `APP_ROLE=` in the migrator file). Secrets live in `~/altune-pg/` (mode 700): `pg.env` (superuser) and `oci.env` (the bucket key of the IAM user `altune-pg-backups`, whose policy reaches only the bucket `altune-pg-backups`).
 
-| Tool (`bash deploy/ops/<tool>` from `~/altune/services/go-api`) | Does |
+| Tool (`bash deploy/ops/<tool>` from `~/altune/apps/api`) | Does |
 |---|---|
 | `pg-up.sh <staging\|prod>` | builds and starts the cluster, creates the tier's owner role and database (`altune_prod`, `altune_prod_owner` for prod), writes `.env.migrate.<staging\|production>.pg`; after a recreate of the container (new image or config) it takes a fresh base backup, because the restore drill fails until one exists (#4103); safe to rerun |
 | `docker run --rm --env-file <env file> <go-api image> check-config` | the check to run before any change to `.env.production` or `.env.staging`: go-api's own startup validation, including the retired hosted-sign-in keys (the message names the `AUTH_*` key that replaces each). Prints `config ok: ENV=<tier>` or the first error. The file's `ENV` must name the tier being checked: `ENV=development` is refused, and the TLS rule on `DATABASE_URL` runs for production only. Build the image from the checkout with `docker build -f deploy/Dockerfile -t altune-go-api:preflight .` |
@@ -137,7 +141,7 @@ There is no hosted database to roll back to. Leave `altune-pg` running: `compose
 
 ## Sign-in
 
-go-api's own `auth` module (`internal/auth`) serves `/auth/v1` on both tiers, on its own database pool with its own role (`altune_<tier>_auth`, owner of the `auth` schema; the app role and `auth` module never share a pool). Caddy sends `/auth/v1/*` to go-api with the prefix kept and answers 404 on `/auth/v1/admin`. Its settings are the `AUTH_*` lines of `.env.production` and `.env.staging` (`deploy/auth/<tier>.env.example` lists them); go-api refuses to start and names the setting when one is missing or malformed. The pool role and schema ownership come from `deploy/auth/auth-role.sql`. Nothing applies it any more; re-apply it by hand after a restore from a dump (`--no-owner` hands every object to the restorer), as the `altune-pg` superuser from `~/altune/services/go-api`:
+go-api's own auth module (`apps/api/auth`) serves `/auth/v1` on both tiers, on its own database pool with its own role (`altune_<tier>_auth`, owner of the `auth` schema; the app role and `auth` module never share a pool). Caddy sends `/auth/v1/*` to go-api with the prefix kept and answers 404 on `/auth/v1/admin`. Its settings are the `AUTH_*` lines of `.env.production` and `.env.staging` (`deploy/auth/<tier>.env.example` lists them); go-api refuses to start and names the setting when one is missing or malformed. The pool role and schema ownership come from `deploy/auth/auth-role.sql`. Nothing applies it any more; re-apply it by hand after a restore from a dump (`--no-owner` hands every object to the restorer), as the `altune-pg` superuser from `~/altune/apps/api`:
 
 ```bash
 { printf "SELECT set_config('altune.auth_role','altune_<tier>_auth',false), set_config('altune.owner_role','altune_<tier>_owner',false), set_config('altune.auth_password','<the role password from AUTH_DATABASE_URL>',false);\n"; cat deploy/auth/auth-role.sql; } | docker exec -i altune-pg psql -X -q -v ON_ERROR_STOP=1 -U postgres -d altune_<tier>
@@ -163,7 +167,7 @@ Set in the tier's env file, then release the running sha again so go-api picks i
 go-api and staging bind-mount the folder `~/altune/cookies`, not a file, so yt-dlp's renewed cookies can replace `cookies.txt` in place. The mount has `create_host_path: false`, so a missing folder fails `compose up` and the deploy script stops there under `set -e`. Run this once on the VM before the first deploy that mounts it, and again if the folder's modes drift:
 
 ```bash
-cd ~/altune/services/go-api && bash deploy/ops/cookie-jar-dir.sh
+cd ~/altune/apps/api && bash deploy/ops/cookie-jar-dir.sh
 ```
 
 It moves an old `~/altune/cookies.txt` into the folder. The VM user (uid 1001) is not in go-api's group (gid 1000), so it hands the folder over as root in a go-api image already on the VM (`--pull never --network none -u 0`, no sudo): the folder becomes yours with go-api's group at 2770, so setgid keeps every file go-api writes in that group, and the jar becomes 0660. It then checks as go-api's own user that it can read the jar and replace files in the folder. With no go-api image on the VM it fails rather than pull one. It never prints the jar. Every check runs before anything is touched. `bash deploy/ops/cookie-jar-dir.sh <export>` also drops in a new jar and `--rollback` undoes it; the acquisition-debug skill says how, and why that is the only way to do it.
@@ -171,4 +175,4 @@ It moves an old `~/altune/cookies.txt` into the folder. The VM user (uid 1001) i
 ## VM tools
 
 - `scripts/ops/duckdns` (from the repo root, `~/altune`): A and TXT records for `*.duckdns.org`, which serve the whole VM, not go-api; `scripts/ops/duckdns help` lists commands. New subdomains are made on the duckdns.org site.
-- Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `services/go-api`, or `bash client/deploy/__tests__/<script>.test.sh` for the web and OTA releases.
+- Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `apps/api`, or `bash client/deploy/__tests__/<script>.test.sh` for the web and OTA releases.

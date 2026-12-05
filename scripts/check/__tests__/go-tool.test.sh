@@ -7,11 +7,11 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 repo=$work/repo
-mkdir -p "$repo/services/go-api/scripts/nocomments" "$work/bin"
+mkdir -p "$repo/apps/api/scripts/nocomments" "$work/bin"
 git init -qb main "$repo"
-printf 'module example.com/api\n\ngo 1.25.0\n' >"$repo/services/go-api/go.mod"
-printf 'sum\n' >"$repo/services/go-api/go.sum"
-printf 'package main\n' >"$repo/services/go-api/scripts/nocomments/main.go"
+printf 'module example.com/api\n\ngo 1.25.0\n' >"$repo/apps/api/go.mod"
+printf 'sum\n' >"$repo/apps/api/go.sum"
+printf 'package main\n' >"$repo/apps/api/scripts/nocomments/main.go"
 
 cat >"$work/bin/go" <<'SH'
 #!/usr/bin/env bash
@@ -42,12 +42,12 @@ second=$(run nocomments)
 [ "$second" = "$first" ] || { echo "FAIL an unchanged source must give the same path: $first vs $second"; fail=1; }
 [ "$(builds)" = 1 ] || { echo "FAIL an unchanged source must not rebuild: $(cat "$work/go.log")"; fail=1; }
 
-printf 'package main\n\nfunc main() {}\n' >"$repo/services/go-api/scripts/nocomments/main.go"
+printf 'package main\n\nfunc main() {}\n' >"$repo/apps/api/scripts/nocomments/main.go"
 third=$(run nocomments)
 [ "$third" != "$first" ] || { echo "FAIL a changed source must give a new path"; fail=1; }
 [ "$(builds)" = 2 ] || { echo "FAIL a changed source must rebuild once: $(cat "$work/go.log")"; fail=1; }
 
-printf 'package main\n\nfunc other() {}\n' >"$repo/services/go-api/scripts/nocomments/extra_test.go"
+printf 'package main\n\nfunc other() {}\n' >"$repo/apps/api/scripts/nocomments/extra_test.go"
 fourth=$(run nocomments)
 [ "$fourth" = "$third" ] || { echo "FAIL a test file must not change the key: $third vs $fourth"; fail=1; }
 
@@ -56,7 +56,7 @@ leaks=$(run gitleaks) || { echo "FAIL gitleaks must build and print a path: $lea
 [ -x "$leaks" ] || { echo "FAIL the gitleaks path is not an executable: $leaks"; fail=1; }
 grep -qF "install github.com/zricethezav/gitleaks/v8@v8.30.1" "$work/go.log" || { echo "FAIL gitleaks must be installed at its pinned version: $(cat "$work/go.log")"; fail=1; }
 
-printf 'package main\n\nfunc broken() {}\n' >"$repo/services/go-api/scripts/nocomments/main.go"
+printf 'package main\n\nfunc broken() {}\n' >"$repo/apps/api/scripts/nocomments/main.go"
 out=$(STUB_BUILD_RC=1 run nocomments) && rc=0 || rc=$?
 { [ "$rc" = 2 ] && grep -qF "nothing was checked" <<<"$out"; } || { echo "FAIL a failed build is an error, not a pass (exit $rc): $out"; fail=1; }
 

@@ -33,7 +33,7 @@ Useful flags:
 - `graft ask "..." --no-refresh` — skip the pre-query graph refresh (faster, may be stale).
 - `graft grep "..." -i --fixed` — case-insensitive literal string, not a regex.
 
-This repo has two worlds: `client/` (Expo RN + TS) and `services/go-api/` (Go). Use `--in` to stay in one.
+This repo has two worlds: `client/` (Expo RN + TS) and `apps/api/` (Go). Use `--in` to stay in one.
 
 ## Keeping the graph fresh
 

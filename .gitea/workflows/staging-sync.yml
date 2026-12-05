@@ -26,7 +26,7 @@ jobs:
       - name: sync staging from prod
         run: |
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$VM" \
-            "flock -w 600 ~/.altune-staging.lock bash ~/altune/services/go-api/deploy/staging-sync.sh"
+            "flock -w 600 ~/.altune-staging.lock bash ~/altune/apps/api/deploy/staging-sync.sh"
       - name: clean up
         if: always()
         run: |

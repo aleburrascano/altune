@@ -5,7 +5,7 @@ fail=0
 
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
 repo=$scratch/repo
-mig=services/go-api/migrations
+mig=apps/api/migrations
 
 OUT=""; CODE=0
 run() { OUT=$(cd "$repo" && bash "$script" "$@" 2>&1); CODE=$?; }

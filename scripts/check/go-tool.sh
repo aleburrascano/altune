@@ -4,7 +4,7 @@ usage="usage: go-tool.sh nocomments|gitleaks   prints the path of a built copy o
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
 tool=$1
 root=${CHECK_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
-module=$root/services/go-api
+module=$root/apps/api
 gitleaks=github.com/zricethezav/gitleaks/v8@v8.30.1
 dir=${CHECK_BIN_DIR:-${CHECK_CACHE_DIR:-${HOME:-/nonexistent}/.cache/altune-check}/bin}
 mkdir -p "$dir" || { echo "go-tool: cannot create $dir" >&2; exit 2; }

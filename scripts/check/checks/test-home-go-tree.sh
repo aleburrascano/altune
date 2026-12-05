@@ -4,4 +4,4 @@ export tiers="ci"
 export inputs="."
 export needs="node"
 . "$(dirname "$0")/../lib.sh"
-bash scripts/check/test-home-tree.sh services/go-api
+bash scripts/check/test-home-tree.sh apps/api

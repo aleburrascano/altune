@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 usage="usage: noop-reachable.sh [DIR]
-  Fails when a Noop constructor (func Noop*) declared in a tracked non-test Go file under DIR (default: services/go-api/internal)
+  Fails when a Noop constructor (func Noop*) declared in a tracked non-test Go file under DIR (default: apps/api)
   is used by no other tracked non-test Go file. A door file (door_*.go, *_door.go) only re-exports a name, so it is not a use.
   A Noop that only tests use belongs in a test-support package or a _test.go file, and a Noop nobody uses is dead.
   Untracked files are not read, so git add a new file first.
@@ -18,7 +18,7 @@ esac
 }
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-dir=${1:-services/go-api/internal}
+dir=${1:-apps/api}
 [ -d "$dir" ] || {
   echo "noop-reachable: $dir is not a directory, so nothing was checked" >&2
   exit 2

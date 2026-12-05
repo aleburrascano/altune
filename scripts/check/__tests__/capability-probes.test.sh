@@ -5,7 +5,7 @@ fail=0
 
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
 repo=$scratch/repo
-pkg=services/go-api/internal/x
+pkg=apps/api/x
 
 OUT=""; CODE=0
 run() { OUT=$(cd "$repo" && git add -A && bash "$script" 2>&1); CODE=$?; }

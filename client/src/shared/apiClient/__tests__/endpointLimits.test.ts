@@ -88,7 +88,7 @@ function withoutUndefined(limits: Record<string, unknown>) {
 }
 
 describe('the limits the client may send match the server spec', () => {
-  it('has the same numbers as the query parameters of services/go-api/openapi.json', () => {
+  it('has the same numbers as the query parameters of apps/api/openapi.json', () => {
     const search = DISCOVERY + '/search';
     const fromSpec = {
       album_tracks: limitOf(DISCOVERY + '/albums/{provider}/{externalId}/tracks', 'limit'),

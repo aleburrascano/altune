@@ -1,0 +1,167 @@
+package service
+
+import (
+	"altune/api/download/internal/domain"
+	"altune/api/download/internal/ports"
+	"altune/api/shared/clock"
+	"altune/api/shared/ids"
+	"altune/api/shared/logging"
+	"altune/api/shared/random"
+	"altune/api/shared/redact"
+	"altune/api/shared/resilience"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const (
+	rollbackDeleteTries = 3
+)
+
+const (
+	rollbackDeleteBackoffBase  = 100 * time.Millisecond
+	rollbackDeleteBackoffLimit = time.Second
+)
+
+var rollbackDeleteBackoff = resilience.MustCappedBackoff(rollbackDeleteBackoffBase, rollbackDeleteBackoffLimit, resilience.BackoffSettings{})
+
+type StoreStep struct {
+	audioStore  ports.AudioWriter
+	prober      ports.AudioProber
+	trackRefs   ports.AudioRefLookup
+	ownTrackID  ids.TrackId
+	attemptID   func() string
+	orphans     ports.OrphanedAudioRecorder
+	userID      ids.UserId
+	keyPrefix   string
+	deleteTries int
+	workspace   ports.ScratchFolder
+	sleep       clock.Sleeper
+	unit        random.Unit
+}
+
+func NewStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder, prober ports.AudioProber, orphans ports.OrphanedAudioRecorder, refs ports.AudioRefLookup, sleep clock.Sleeper, unit random.Unit, settings StoreSettings) (*StoreStep, error) {
+	const owner = "NewStoreStep"
+	if err := errors.Join(
+		missingPort(owner, "audio store", audioStore),
+		missingPort(owner, "prober", prober),
+		missingPort(owner, "orphan recorder", orphans),
+		missingPort(owner, "audio ref lookup", refs),
+		missingPort(owner, "sleeper", sleep),
+		missingPort(owner, "jitter source", unit),
+		requireWorkspace(owner, workspace),
+	); err != nil {
+		return nil, err
+	}
+	return buildStoreStep(audioStore, workspace, prober, orphans, refs, sleep, unit, settings), nil
+}
+
+func buildStoreStep(audioStore ports.AudioWriter, workspace ports.ScratchFolder, prober ports.AudioProber, orphans ports.OrphanedAudioRecorder, refs ports.AudioRefLookup, sleep clock.Sleeper, unit random.Unit, settings StoreSettings) *StoreStep {
+	return &StoreStep{
+		audioStore:  audioStore,
+		workspace:   workspace,
+		prober:      prober,
+		orphans:     orphans,
+		trackRefs:   refs,
+		attemptID:   ids.RandomID,
+		deleteTries: rollbackDeleteTries,
+		sleep:       sleep,
+		unit:        unit,
+		userID:      settings.OwnerID,
+		ownTrackID:  settings.OwnTrackID,
+		keyPrefix:   settings.KeyPrefix,
+	}
+}
+
+func (s *StoreStep) Name() StepName { return stepNameStore }
+
+func (s *StoreStep) Execute(ctx context.Context, ac *AcquisitionContext, tagged afterTag) (AfterStore, error) {
+	if err := s.prober.ValidateDecodable(ctx, ac.TempPath); err != nil {
+		return AfterStore{}, withCancellation(ctx, fmt.Errorf("final audio failed decode validation: %w", err))
+	}
+
+	audioRef := s.refFor(ctx, ac)
+	ac.AudioRef = audioRef
+
+	file := s.storedFileAt(ac.TempPath)
+	if err := s.audioStore.Store(ctx, ac.TempPath, audioRef); err != nil {
+		return AfterStore{}, withCancellation(ctx, fmt.Errorf("store audio: %w", err))
+	}
+	ac.Job.Progress().Stored(file)
+
+	return AfterStore(tagged), nil
+}
+
+func (s *StoreStep) refFor(ctx context.Context, ac *AcquisitionContext) string {
+	audioRef := s.keyPrefix + BuildAudioRef(ac.Track, ac.TempPath)
+	if ac.Replace.PreservedRef != "" {
+		return domain.StagedReplace(audioRef, s.attemptID())
+	}
+	if s.sharedWithAnotherTrack(ctx, audioRef) {
+		return domain.TrackScoped(audioRef, s.ownTrackID)
+	}
+	return audioRef
+}
+
+func (s *StoreStep) storedFileAt(path string) domain.StoredFile {
+	file := domain.StoredFile{Codec: strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), ".")}
+	if size, err := s.workspace.Size(path); err == nil {
+		file.Bytes = size
+	}
+	return file
+}
+
+func (s *StoreStep) Rollback(ctx context.Context, ac *AcquisitionContext) error {
+	if ac.rollbackHandedOver {
+		recordOrphanedAudio(ctx, s.orphans, s.userID, s.ownTrackID, ac.AudioRef)
+		return nil
+	}
+	if s.stillServesATrack(ctx, ac) {
+		return nil
+	}
+	err := s.deleteWithRetry(ctx, ac.AudioRef)
+	if err != nil {
+		recordOrphanedAudio(ctx, s.orphans, s.userID, s.ownTrackID, ac.AudioRef)
+	}
+	return err
+}
+
+func (s *StoreStep) stillServesATrack(ctx context.Context, ac *AcquisitionContext) bool {
+	if !s.sharedWithAnotherTrack(ctx, ac.AudioRef) {
+		return false
+	}
+	slog.WarnContext(ctx, "acquisition.rollback_kept_shared_audio",
+		"audio_ref", ac.AudioRef, logging.KeyTrackID, ac.Track.ID)
+	return true
+}
+
+func (s *StoreStep) sharedWithAnotherTrack(ctx context.Context, audioRef string) bool {
+	inUse, err := s.trackRefs.AudioRefInUse(ctx, audioRef, s.ownTrackID)
+	if err != nil {
+		slog.ErrorContext(ctx, "acquisition.audio_usage_unknown",
+			"audio_ref", audioRef, logging.KeyError, redact.LogError(err))
+		return true
+	}
+	return inUse
+}
+
+func (s *StoreStep) deleteWithRetry(ctx context.Context, audioRef string) error {
+	var err error
+	for attempt := 1; attempt <= s.deleteTries; attempt++ {
+		if err = s.audioStore.Delete(ctx, audioRef); err == nil {
+			return nil
+		}
+		slog.WarnContext(ctx, "acquisition.rollback_delete_retrying",
+			"audio_ref", audioRef, "attempt", attempt, logging.KeyError, err)
+		if attempt == s.deleteTries || s.sleep(ctx, rollbackDeleteBackoff.DelayAt(attempt, s.unit())) != nil {
+			break
+		}
+	}
+	slog.ErrorContext(ctx, "orphaned audio file after rollback",
+		"audio_ref", audioRef, logging.KeyError, err)
+	return fmt.Errorf("rollback delete audio %q: %w", audioRef, err)
+}

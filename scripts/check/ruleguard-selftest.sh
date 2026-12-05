@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: ruleguard-selftest.sh   prove every ruleguard rule in services/go-api/_rules still fires: each rule function needs testdata/ruleguard/<rule>/probe/ (Go files the rule must flag) and testdata/ruleguard/<rule>/nearmiss/ (Go files it must not) in a testdata folder anywhere under services/go-api, and the strict config runs gocritic over them. Exit 0: every probe is flagged and every near miss is clean. Exit 1: a rule has no fixtures, a probe is not flagged (the rule never fires, for example its m.Import is missing) or a near miss is flagged. Exit 3: golangci-lint could not run (a rules file that does not load fails here too). A file is a probe per Match branch only if each branch has its own probe file; a Report text must be one literal string on one line, with no escaped quote or interpolation. A probe folder file holding only a package clause names the unit its test file is named after and is not a probe"
+usage="usage: ruleguard-selftest.sh   prove every ruleguard rule in apps/api/_rules still fires: each rule function needs testdata/ruleguard/<rule>/probe/ (Go files the rule must flag) and testdata/ruleguard/<rule>/nearmiss/ (Go files it must not) in a testdata folder anywhere under apps/api, and the strict config runs gocritic over them. Exit 0: every probe is flagged and every near miss is clean. Exit 1: a rule has no fixtures, a probe is not flagged (the rule never fires, for example its m.Import is missing) or a near miss is flagged. Exit 3: golangci-lint could not run (a rules file that does not load fails here too). A file is a probe per Match branch only if each branch has its own probe file; a Report text must be one literal string on one line, with no escaped quote or interpolation. A probe folder file holding only a package clause names the unit its test file is named after and is not a probe"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 
 root=$(git rev-parse --show-toplevel)
-module=$root/services/go-api
+module=$root/apps/api
 command -v golangci-lint >/dev/null || { echo "ruleguard-selftest: golangci-lint is not installed. Install it with: bash scripts/runner/go-tools.sh" >&2; exit 3; }
 cd "$module"
 

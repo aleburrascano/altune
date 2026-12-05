@@ -1,0 +1,59 @@
+package searchtest
+
+import (
+	"altune/api/search/internal/adapters/memory"
+	"altune/api/search/internal/adapters/telemetry"
+	"altune/api/search/internal/domain"
+	"altune/api/search/internal/ports"
+	"altune/api/search/internal/service"
+)
+
+type (
+	ArtistCatalogTitles     = memory.ArtistCatalogTitles
+	Collaborators           = service.Collaborators
+	DiscographyCase         = ports.DiscographyCase
+	DiscographyGroupBy      = ports.DiscographyGroupBy
+	DiscographySuspectRate  = ports.DiscographySuspectRate
+	FakeProvider            = memory.FakeProvider
+	InteractionEvent        = domain.InteractionEvent
+	NoMBFeatured            = service.NoMBFeatured
+	NoUnreleasedCache       = service.NoUnreleasedCache
+	NoUnreleasedGenius      = service.NoGenius
+	Provider                = domain.Provider
+	ProviderLink            = domain.ProviderLink
+	ProviderExternalID      = domain.ProviderExternalID
+	MusicBrainzID           = domain.MusicBrainzID
+	DeezerArtistID          = domain.DeezerArtistID
+	ProviderMetricsSnapshot = telemetry.Snapshot
+	SearchProvider          = ports.SearchProvider
+	SmokeQueryResult        = service.SmokeQueryResult
+	UnreleasedDueArtist     = ports.UnreleasedDueArtist
+	UnreleasedStore         = memory.UnreleasedStore
+)
+
+const (
+	ProviderDeezer     = domain.ProviderDeezer
+	ProviderSoundCloud = domain.ProviderSoundCloud
+	ProviderSpotify    = domain.ProviderSpotify
+	ProviderUnknown    = domain.ProviderUnknown
+	ProviderYouTube    = domain.ProviderYouTube
+)
+
+var (
+	AllKinds             = domain.AllKinds
+	NewCircuitBreaker    = service.NewCircuitBreaker
+	NewResult            = memory.NewResult
+	NewTracker           = memory.NewTracker
+	NewUnreleasedService = service.NewUnreleasedService
+	SearchProviders      = domain.SearchProviders
+	WithAlbum            = memory.WithAlbum
+	WithDuration         = memory.WithDuration
+	WithExplicit         = memory.WithExplicit
+	WithISRCCode         = memory.WithISRCCode
+	WithRecordingMBID    = memory.WithRecordingMBID
+	WithReleaseMBID      = memory.WithReleaseMBID
+	WithSources          = memory.WithSources
+	WithSubtitle         = memory.WithSubtitle
+	WithUPC              = memory.WithUPC
+	WithYear             = memory.WithYear
+)

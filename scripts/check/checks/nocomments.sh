@@ -5,5 +5,5 @@ export inputs="."
 export needs="go"
 . "$(dirname "$0")/../lib.sh"
 bin=$(bash scripts/check/go-tool.sh nocomments)
-cd services/go-api
+cd apps/api
 "$bin" check ../..

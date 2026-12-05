@@ -1,0 +1,485 @@
+package handler
+
+import (
+	"altune/api/search/internal/domain"
+	"altune/api/shared/httpserver"
+	"encoding/json"
+	"fmt"
+
+	"github.com/swaggest/jsonschema-go"
+)
+
+type searchQuery struct {
+	Q           string          `query:"q" required:"true" maxLength:"200" maxWords:"32"`
+	Limit       int             `query:"limit" default:"20" maximum:"50"`
+	Offset      int             `query:"offset" default:"0" maximum:"200"`
+	Kinds       string          `query:"kinds"`
+	SaveHistory string          `query:"save_history"`
+	SearchID    domain.SearchID `query:"search_id"`
+}
+
+type suggestQuery struct {
+	Q     string `query:"q" required:"true"`
+	Limit int    `query:"limit" default:"5" maximum:"10"`
+}
+
+type searchHistoryQuery struct {
+	Limit int `query:"limit" default:"10" maximum:"100"`
+}
+
+type relatedTracksQuery struct {
+	Limit int `query:"limit" default:"20" maximum:"50"`
+}
+
+type textQuery struct {
+	Q string `query:"q"`
+}
+
+type providerRefs string
+
+type albumTracksQuery struct {
+	Limit  int                  `query:"limit" default:"250" maximum:"250"`
+	Title  string               `query:"title"`
+	Artist string               `query:"artist"`
+	MBID   domain.MusicBrainzID `query:"mbid"`
+	IDs    providerRefs         `query:"ids"`
+}
+
+type artistContentQuery struct {
+	IDs         providerRefs `query:"ids"`
+	TracksLimit int          `query:"tracks_limit" default:"5" maximum:"50"`
+	AlbumsLimit int          `query:"albums_limit" default:"100" maximum:"200"`
+}
+
+type topTracksQuery struct {
+	Limit int          `query:"limit" default:"5" maximum:"50"`
+	IDs   providerRefs `query:"ids"`
+}
+
+type artistAlbumsQuery struct {
+	Limit int          `query:"limit" default:"50" maximum:"100"`
+	IDs   providerRefs `query:"ids"`
+}
+
+type artistUnreleasedQuery struct {
+	Name string       `query:"name"`
+	IDs  providerRefs `query:"ids"`
+}
+
+type enrichmentQuery struct {
+	Kind     string               `query:"kind" required:"true"`
+	Title    string               `query:"title"`
+	Subtitle string               `query:"subtitle"`
+	MBID     domain.MusicBrainzID `query:"mbid"`
+}
+
+type namedEnrichmentQuery struct {
+	Kind     string `query:"kind" required:"true"`
+	Title    string `query:"title" required:"true"`
+	Subtitle string `query:"subtitle"`
+}
+
+type SearchResultDTO struct {
+	Kind            string         `json:"kind"`
+	Title           string         `json:"title"`
+	Subtitle        string         `json:"subtitle,omitempty"`
+	ImageURL        string         `json:"image_url,omitempty"`
+	ArtworkSource   string         `json:"artwork_source,omitempty"`
+	Confidence      string         `json:"confidence"`
+	ResultSignature string         `json:"result_signature"`
+	FavoriteKey     string         `json:"favorite_key"`
+	Sources         []SourceRefDTO `json:"sources"`
+	Extras          ExtrasDTO      `json:"extras"`
+
+	extras   domain.Extras
+	isrc     string
+	position domain.TrackPosition
+}
+
+type SearchFeaturedArtistDTO struct {
+	DeezerID domain.DeezerArtistID `json:"deezer_id,omitempty"`
+	MBID     domain.MusicBrainzID  `json:"mbid,omitempty"`
+	Name     string                `json:"name"`
+	Role     string                `json:"role"`
+}
+
+type CollapsedArtistDTO struct {
+	Title    string         `json:"title"`
+	Subtitle string         `json:"subtitle"`
+	ImageURL string         `json:"image_url,omitempty"`
+	Sources  []ProviderLink `json:"sources"`
+	Extras   ExtrasDTO      `json:"extras"`
+}
+
+type ProviderLink struct {
+	Provider   string                    `json:"Provider"`
+	ExternalID domain.ProviderExternalID `json:"ExternalID"`
+	URL        string                    `json:"URL"`
+}
+
+type ExtrasDTO struct {
+	Album                  string                    `json:"album,omitempty"`
+	AppleDigitalMaster     bool                      `json:"apple_digital_master,omitempty"`
+	Area                   string                    `json:"area,omitempty"`
+	ArtistType             string                    `json:"artist_type,omitempty"`
+	ArtworkPath            domain.ArtworkPath        `json:"artwork_path,omitempty"`
+	Bio                    string                    `json:"bio,omitempty"`
+	CollapsedArtists       []CollapsedArtistDTO      `json:"collapsed_artists,omitempty"`
+	Composer               string                    `json:"composer,omitempty"`
+	Copyright              string                    `json:"copyright,omitempty"`
+	Disambiguation         string                    `json:"disambiguation,omitempty"`
+	DiscNumber             int                       `json:"disc_number,omitempty"`
+	Duration               int                       `json:"duration,omitempty"`
+	Explicit               *bool                     `json:"explicit,omitempty"`
+	FeaturedArtists        []SearchFeaturedArtistDTO `json:"featured_artists,omitempty"`
+	Genre                  string                    `json:"genre,omitempty"`
+	GenreID                domain.DeezerGenreID      `json:"genre_id,omitempty"`
+	HasLyrics              bool                      `json:"has_lyrics,omitempty"`
+	ISRC                   string                    `json:"isrc,omitempty"`
+	LikesCount             int64                     `json:"likes_count,omitempty"`
+	MBTags                 string                    `json:"mb_tags,omitempty"`
+	MBID                   domain.MusicBrainzID      `json:"mbid,omitempty"`
+	FanCount               int64                     `json:"nb_fan,omitempty"`
+	OwnedAcquisitionStatus string                    `json:"owned_acquisition_status,omitempty"`
+	OwnedTrackID           domain.OwnedTrackID       `json:"owned_track_id,omitempty"`
+	PlaybackCount          int64                     `json:"playback_count,omitempty"`
+	PreviewURL             string                    `json:"preview_url,omitempty"`
+	Rank                   int64                     `json:"rank,omitempty"`
+	RecordLabel            string                    `json:"record_label,omitempty"`
+	RecordType             domain.RecordType         `json:"record_type,omitempty"`
+	ReleaseDate            string                    `json:"release_date,omitempty"`
+	RepostsCount           int64                     `json:"reposts_count,omitempty"`
+	ResolutionTier         string                    `json:"resolution_tier,omitempty"`
+	SecondaryTypes         string                    `json:"secondary_types,omitempty"`
+	Source                 string                    `json:"source,omitempty"`
+	TopPick                bool                      `json:"top_pick,omitempty"`
+	TrackCount             int                       `json:"track_count,omitempty"`
+	TrackNumber            int                       `json:"track_number,omitempty"`
+	UPC                    string                    `json:"upc,omitempty"`
+	Year                   int                       `json:"year,omitempty"`
+}
+
+func extrasToDTO(e domain.Extras) ExtrasDTO {
+	return mirror[ExtrasDTO](e)
+}
+
+type SourceRefDTO struct {
+	Provider   string                    `json:"provider"`
+	ExternalID domain.ProviderExternalID `json:"external_id"`
+	URL        string                    `json:"url"`
+}
+
+type ProviderStatusDTO struct {
+	Provider    string `json:"provider"`
+	Status      string `json:"status"`
+	LatencyMs   int64  `json:"latency_ms"`
+	ResultCount int    `json:"result_count"`
+}
+
+type RelatedGroupDTO struct {
+	Relationship string            `json:"relationship"`
+	RelatedTo    string            `json:"related_to"`
+	Items        []SearchResultDTO `json:"items"`
+}
+
+type ResultSectionDTO struct {
+	Kind    string            `json:"kind"`
+	Items   []SearchResultDTO `json:"items"`
+	HasMore bool              `json:"has_more"`
+}
+
+type DiscoverySearchResponse struct {
+	Query          string              `json:"query"`
+	QueryNorm      string              `json:"query_norm"`
+	SearchID       domain.SearchID     `json:"search_id"`
+	Results        []SearchResultDTO   `json:"results"`
+	TopResult      *SearchResultDTO    `json:"top_result,omitempty"`
+	Sections       []ResultSectionDTO  `json:"sections"`
+	Providers      []ProviderStatusDTO `json:"providers"`
+	Partial        bool                `json:"partial"`
+	Exploration    bool                `json:"exploration,omitempty"`
+	Cache          CacheDTO            `json:"cache"`
+	CorrectedQuery string              `json:"corrected_query,omitempty"`
+	OriginalQuery  string              `json:"original_query,omitempty"`
+	Related        []RelatedGroupDTO   `json:"related,omitempty"`
+	Total          int                 `json:"total"`
+	Offset         int                 `json:"offset"`
+	HasMore        bool                `json:"has_more"`
+}
+
+type CacheDTO struct {
+	Hit       bool    `json:"hit"`
+	FetchedAt *string `json:"fetched_at"`
+}
+
+type SearchHistoryItemDTO struct {
+	Query      string `json:"query"`
+	QueryNorm  string `json:"query_norm"`
+	ExecutedAt string `json:"executed_at"`
+}
+
+type EventPayloadDTO domain.EventPayload
+
+type payloadKind struct {
+	Type string `json:"type"`
+}
+
+type payloadSchema struct {
+	Type                 string                 `json:"type"`
+	AdditionalProperties bool                   `json:"additionalProperties"`
+	Properties           map[string]payloadKind `json:"properties"`
+}
+
+func (EventPayloadDTO) JSONSchemaBytes() ([]byte, error) {
+	raw, err := json.Marshal(payloadSchema{
+		Type:                 "object",
+		AdditionalProperties: true,
+		Properties: map[string]payloadKind{
+			domain.PayloadKeySessionId:       {Type: "string"},
+			domain.PayloadKeyResultSignature: {Type: "string"},
+			domain.PayloadKeyDwellMs:         {Type: "number"},
+			domain.PayloadKeyTailNoiseTop5:   {Type: "number"},
+			domain.PayloadKeyZeroResult:      {Type: "boolean"},
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("encode the event payload schema: %w", err)
+	}
+	return raw, nil
+}
+
+type EventTypeName string
+
+func (EventTypeName) JSONSchema() (jsonschema.Schema, error) {
+	var s jsonschema.Schema
+	s.AddType(jsonschema.String)
+	for _, name := range domain.ClientSubmittableTypeNames() {
+		s.Enum = append(s.Enum, name)
+	}
+	return s, nil
+}
+
+type DiscoveryEventRequest struct {
+	Type             EventTypeName        `json:"type"`
+	SearchID         domain.SearchID      `json:"search_id"`
+	EventID          domain.EventID       `json:"event_id"`
+	CorrelationID    domain.CorrelationID `json:"correlation_id"`
+	ClientOccurredAt string               `json:"client_occurred_at"`
+	Payload          EventPayloadDTO      `json:"payload"`
+	IgnoredQueryNorm string               `json:"query_norm"`
+}
+
+type SuggestionDTO struct {
+	Text       string `json:"text"`
+	Kind       string `json:"kind"`
+	Popularity int64  `json:"popularity"`
+}
+
+type SuggestResponse struct {
+	Suggestions []SuggestionDTO `json:"suggestions"`
+}
+
+func searchResultToDTO(sr domain.SearchResult) SearchResultDTO {
+	sources := make([]SourceRefDTO, len(sr.Sources))
+	for i, s := range sr.Sources {
+		sources[i] = SourceRefDTO{
+			Provider:   s.Provider.String(),
+			ExternalID: s.ExternalID,
+			URL:        s.URL,
+		}
+	}
+	extras := sr.Extras.WithWire(sr)
+	return SearchResultDTO{
+		Kind:            sr.Kind.String(),
+		Title:           sr.Title,
+		Subtitle:        sr.Subtitle,
+		ImageURL:        sr.ImageURL,
+		ArtworkSource:   sr.ArtworkSource.String(),
+		Confidence:      sr.Confidence.String(),
+		ResultSignature: domain.SignatureOf(sr),
+		FavoriteKey:     domain.FavoriteKeyOf(sr),
+		Sources:         sources,
+		Extras:          extrasToDTO(extras),
+		extras:          extras,
+		isrc:            sr.ISRC,
+		position:        sr.TrackPosition,
+	}
+}
+
+func searchResultsToDTOs(results []domain.SearchResult) []SearchResultDTO {
+	dtos := make([]SearchResultDTO, len(results))
+	for i, sr := range results {
+		dtos[i] = searchResultToDTO(sr)
+	}
+	return dtos
+}
+
+func relatedGroupsToDTOs(groups []domain.RelatedGroup) []RelatedGroupDTO {
+	if len(groups) == 0 {
+		return nil
+	}
+	dtos := make([]RelatedGroupDTO, 0, len(groups))
+	for _, g := range groups {
+		dtos = append(dtos, RelatedGroupDTO{
+			Relationship: string(g.Relationship),
+			RelatedTo:    g.RelatedTo,
+			Items:        searchResultsToDTOs(g.Items),
+		})
+	}
+	return dtos
+}
+
+func providerStatusesToDTOs(statuses []domain.ProviderSearchResponse) []ProviderStatusDTO {
+	dtos := make([]ProviderStatusDTO, len(statuses))
+	for i, ps := range statuses {
+		dtos[i] = ProviderStatusDTO{
+			Provider:    ps.Provider.String(),
+			Status:      ps.Status.String(),
+			LatencyMs:   ps.LatencyMs,
+			ResultCount: ps.ResultCount,
+		}
+	}
+	return dtos
+}
+
+type ContentFetchResponseDTO struct {
+	Provider string            `json:"provider_name"`
+	Status   string            `json:"status"`
+	Items    []SearchResultDTO `json:"items"`
+	Partial  bool              `json:"partial"`
+	Code     string            `json:"code,omitempty"`
+}
+
+type ArtistContentResponseDTO struct {
+	TopTracks ContentFetchResponseDTO `json:"top_tracks"`
+	Albums    ContentFetchResponseDTO `json:"albums"`
+}
+
+type EnrichmentResponseDTO struct {
+	MBID           domain.MusicBrainzID       `json:"mbid"`
+	Genres         []string                   `json:"genres"`
+	Year           int                        `json:"year"`
+	Rating         float64                    `json:"rating"`
+	RatingVotes    int                        `json:"rating_votes"`
+	PrimaryType    string                     `json:"primary_type"`
+	SecondaryTypes []string                   `json:"secondary_types"`
+	ExternalIDs    map[domain.Provider]string `json:"external_ids"`
+	ArtworkURL     string                     `json:"artwork_url"`
+	HasContent     bool                       `json:"has_content"`
+	Degraded       bool                       `json:"degraded"`
+}
+
+type DeezerEnrichmentResponseDTO struct {
+	BPM             int                       `json:"bpm"`
+	Gain            float64                   `json:"gain"`
+	Explicit        bool                      `json:"explicit"`
+	Label           string                    `json:"label"`
+	Genres          []string                  `json:"genres"`
+	UPC             string                    `json:"upc"`
+	RecordType      string                    `json:"record_type"`
+	FeaturedArtists []SearchFeaturedArtistDTO `json:"featured_artists,omitempty"`
+	HasContent      bool                      `json:"has_content"`
+	Degraded        bool                      `json:"degraded"`
+}
+
+type LyricsResponseDTO struct {
+	Plain       string          `json:"plain"`
+	SyncedLines []SyncedLineDTO `json:"synced_lines"`
+	Writers     []string        `json:"writers"`
+	Copyright   string          `json:"copyright"`
+	Degraded    bool            `json:"degraded"`
+}
+
+type SyncedLineDTO struct {
+	Timecode     string `json:"timecode"`
+	Line         string `json:"line"`
+	Milliseconds int64  `json:"milliseconds"`
+	Duration     int64  `json:"duration"`
+}
+
+type authFailureRequest struct {
+	Reason     *string `json:"reason"`
+	AppVersion *string `json:"app_version"`
+}
+
+type UnreleasedArtistDTO struct {
+	Provider   string                    `json:"provider"`
+	ExternalID domain.ProviderExternalID `json:"external_id"`
+	Name       string                    `json:"name"`
+}
+
+type UnreleasedSearchResponseDTO struct {
+	Items []UnreleasedSearchItemDTO `json:"items"`
+}
+
+type UnreleasedSearchItemDTO struct {
+	UnreleasedItemDTO
+	Artist UnreleasedArtistDTO `json:"artist"`
+}
+
+type UnreleasedItemDTO struct {
+	GeniusID         *domain.GeniusID       `json:"genius_id"`
+	Title            string                 `json:"title"`
+	CoverURL         *string                `json:"cover_url"`
+	GeniusURL        *string                `json:"genius_url"`
+	ReleaseDate      *string                `json:"release_date"`
+	HasMedia         *bool                  `json:"has_media"`
+	Quality          *string                `json:"quality"`
+	QualityRank      int                    `json:"quality_rank"`
+	TrackerKey       *string                `json:"tracker_key"`
+	OffStreaming     bool                   `json:"off_streaming"`
+	OpenURL          *string                `json:"open_url,omitempty"`
+	OpenHost         *string                `json:"open_host,omitempty"`
+	Versions         []UnreleasedVersionDTO `json:"versions,omitempty"`
+	AudioLinks       []AudioLinkDTO         `json:"audio_links"`
+	Extras           ExtrasDTO              `json:"extras"`
+	BestVersionTitle string                 `json:"best_version_title"`
+
+	extras domain.Extras
+}
+
+type AudioLinkDTO struct {
+	Provider   string                    `json:"provider"`
+	ExternalID domain.ProviderExternalID `json:"external_id"`
+	URL        string                    `json:"url"`
+}
+
+type UnreleasedVersionDTO struct {
+	Title      string         `json:"title"`
+	Label      string         `json:"label,omitempty"`
+	Quality    string         `json:"quality,omitempty"`
+	AudioLinks []AudioLinkDTO `json:"audio_links,omitempty"`
+	OpenURL    string         `json:"open_url,omitempty"`
+	OpenHost   string         `json:"open_host,omitempty"`
+	Extras     ExtrasDTO      `json:"extras"`
+
+	extras domain.Extras
+}
+
+type UnreleasedResponseDTO struct {
+	Items   []UnreleasedItemDTO `json:"items"`
+	Pending bool                `json:"pending"`
+}
+
+type FavoriteDTO struct {
+	Kind     string `json:"kind"`
+	Key      string `json:"key"`
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle,omitempty"`
+	ImageURL string `json:"image_url,omitempty"`
+}
+
+type FavoriteRequest struct {
+	Kind     string `json:"kind"`
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle"`
+	ImageURL string `json:"image_url"`
+}
+
+type SearchHistoryResponse httpserver.List[SearchHistoryItemDTO]
+
+type FavoritesResponse httpserver.List[FavoriteDTO]
+
+type RecordSearchHistoryRequest struct {
+	Query string `json:"query"`
+}

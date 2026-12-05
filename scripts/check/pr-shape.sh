@@ -32,7 +32,7 @@ grep -qE '^(feat|fix|bug|refactor|perf|test|style|docs|chore|tooling|ci|security
   || fail "PR title '$title' is not type(scope): subject, e.g. fix(playback): resume the queue after a crash."
 [ "$(printf '%s' "$body" | tr -d '[:space:]' | wc -c)" -ge 20 ] \
   || warn "This PR has little or no description. A reviewer needs the why and the shape of the change, not just the diff."
-if grep -qE '^services/go-api/.*\.go$|^client/src/.*\.tsx?$' <<<"$files" \
+if grep -qE '^apps/api/.*\.go$|^client/src/.*\.tsx?$' <<<"$files" \
   && ! grep -qE '_test\.go$|\.(test|spec)\.tsx?$' <<<"$files"; then
   warn "Source changed but no test file did. A behavior change should carry a test that proves it."
 fi

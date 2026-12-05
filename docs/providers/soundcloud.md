@@ -152,14 +152,14 @@ Capabilities 1–4 are **built and committed** on branch `refactor/discovery-pip
 | 3. Artwork resolver | `4762c91` |
 | 4. Artist discography | `6751b84` |
 
-- `services/go-api/internal/search/internal/adapters/providers/` holds the direct api-v2 client,
+- `apps/api/search/internal/adapters/providers/` holds the direct api-v2 client,
   `SoundCloudAPIAdapter`: `soundcloud.go` (the adapter), `soundcloud_auth.go` (self-healing
   `client_id` resolver), `soundcloud_search.go` (paginated track search, album/artist search, and the
   500px `ArtworkResolver`), `soundcloud_content.go` (`ArtistContentProvider`) and `soundcloud_types.go`.
 - `soundcloud_ytdlp.go`: the original yt-dlp adapter, retained as **fallback** when `client_id`
   resolution is down.
-- Wired in `internal/app/build_search_service.go` (search provider), `internal/app/discovery_wiring.go`
-  (album content and related tracks), `internal/app/build_artist_content_service.go` (artist content) and `internal/app/build_consensus_providers.go`
+- Wired in `app/build_search_service.go` (search provider), `app/discovery_wiring.go`
+  (album content and related tracks), `app/build_artist_content_service.go` (artist content) and `app/build_consensus_providers.go`
   (`buildArtworkChain`, last).
 - Verified: live "Ken Carson Olympics" head-to-head (old: 0 SC results; new: leak surfaces) and
   full v2 eval **99.1% top-3** (≥ 99.0% baseline, 17 vs 18 failures, no new regressions).

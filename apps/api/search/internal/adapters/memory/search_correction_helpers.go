@@ -1,0 +1,47 @@
+package memory
+
+import (
+	"altune/api/search/internal/domain"
+	"altune/api/shared/logging"
+	"bytes"
+	"context"
+	"log/slog"
+	"strings"
+)
+
+type QueryFakeProvider struct {
+	Provider       domain.Provider
+	ResultsByQuery map[string][]domain.SearchResult
+}
+
+func (p *QueryFakeProvider) Name() domain.Provider { return p.Provider }
+
+func (p *QueryFakeProvider) Search(_ context.Context, query string, _ map[domain.ResultKind]bool) ([]domain.SearchResult, error) {
+	return p.ResultsByQuery[query], nil
+}
+
+func (p *QueryFakeProvider) SupportedKinds() map[domain.ResultKind]bool {
+	return map[domain.ResultKind]bool{
+		domain.ResultKindTrack:  true,
+		domain.ResultKindAlbum:  true,
+		domain.ResultKindArtist: true,
+	}
+}
+
+func CaptureLogs(t TB) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	t.Cleanup(logging.Swap(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))))
+	return &buf
+}
+
+func LoggedEvent(t TB, buf *bytes.Buffer, msg string) string {
+	t.Helper()
+	for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+		if strings.Contains(line, `"msg":"`+msg+`"`) {
+			return line
+		}
+	}
+	t.Fatalf("expected a %q event, got:\n%s", msg, buf.String())
+	return ""
+}

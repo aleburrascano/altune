@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")/../../../.." || exit 1
 script=scripts/release/web/deploy-web-hosts-check.sh
-caddyfile=services/go-api/deploy/Caddyfile
+caddyfile=apps/api/deploy/Caddyfile
 workflow=.gitea/workflows/deploy-web.yml
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

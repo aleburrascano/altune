@@ -51,7 +51,7 @@ run_remote() {
     cat <<'REMOTE'
 set -uo pipefail
 dir=$1; tier=$2; cmd=$3; shift 3
-cd "$dir/services/go-api" || { echo "acq-debug: no checkout at $dir on the VM" >&2; exit 3; }
+cd "$dir/apps/api" || { echo "acq-debug: no checkout at $dir on the VM" >&2; exit 3; }
 
 case $tier in
   prod)    prefix=altune-go-api;         envfile=.env.production ;;
@@ -330,7 +330,7 @@ if [ "${1:-}" = audit-qualifiers ]; then
   [ $status -eq 0 ] || exit $status
   bin=$(mktemp)
   trap 'rm -f "$bin"' EXIT
-  (cd "$root/services/go-api" && go build -o "$bin" ./cmd/acquisitioneval) || exit 1
+  (cd "$root/apps/api" && go build -o "$bin" ./cmd/acquisitioneval) || exit 1
   printf '%s\n' "$dump" | "$bin" audit-qualifiers
   exit $?
 fi
@@ -342,7 +342,7 @@ if [ "${1:-}" = capture ]; then
   [ $status -eq 0 ] || exit $status
   bin=$(mktemp)
   trap 'rm -f "$bin"' EXIT
-  (cd "$root/services/go-api" && go build -o "$bin" ./cmd/acquisitioneval) || exit 1
+  (cd "$root/apps/api" && go build -o "$bin" ./cmd/acquisitioneval) || exit 1
   printf '%s' "$dump" | "$bin" capture -tier "$tier"
   exit $?
 fi
