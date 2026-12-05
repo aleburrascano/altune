@@ -9,7 +9,9 @@ remote=${LAND_REMOTE:-gitea}
 shape=${LAND_PR_SHAPE:-$(git rev-parse --show-toplevel)/scripts/check/pr-shape.sh}
 [ -f "$shape" ] || { echo "land/pr-body: $shape not found; run from the repo's worktree" >&2; exit 2; }
 [ -s "$summary" ] || { echo "land/pr-body: $summary is missing or empty" >&2; exit 2; }
-bash "$(cd "$(dirname "$0")" && pwd)/check-report.sh" "$report"
+here=$(cd "$(dirname "$0")" && pwd)
+bash "$here/check-report.sh" "$report"
+[ "$before_push" = 1 ] || bash "$here/main-green.sh" "$summary"
 clean=$(tr -d '\r' <"$report")
 summary_text=$(tr -d '\r' <"$summary")
 if grep -q '^## Review[[:space:]]*$' <<<"$summary_text"; then

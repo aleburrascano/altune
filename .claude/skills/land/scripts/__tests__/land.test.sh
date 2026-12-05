@@ -28,6 +28,7 @@ body() { (cd "$WORK/dev" && bash "$HERE/pr-body.sh" "$WORK/summary.md" "$1" "$WO
 cat >"$WORK/forge" <<'STUB'
 #!/usr/bin/env bash
 if [ "$1 $2" = "pr edit" ]; then [ -z "${FORGE_EDIT_FAILS:-}" ] || exit 1; printf '%s\n' "$*" >>"$FORGE_LOG"; exit 0; fi
+if [ "$1 $2" = "issue list" ]; then [ -z "${FORGE_LIST_FAILS:-}" ] || exit 1; printf '%s\n' "${MAIN_RED_ISSUES:-[]}"; exit 0; fi
 [ "$1 $2" = "issue view" ] || exit 1
 jq -n --arg b "${ISSUE_BODY:-}" '{body:$b,labels:[]}'
 STUB
@@ -147,6 +148,35 @@ expect 2 "not found" "a missing pr-shape script should say so, not blame the PR"
 
 OUT=$(cd "$WORK/dev" && bash "$HERE/pr-body.sh" only-one 2>&1); CODE=$?
 expect 2 "usage" "a wrong argument count should exit 2"
+
+printf 'Summary of the change and why.\n\nCloses #1\n' >"$WORK/summary.md"
+export MAIN_RED_ISSUES='[{"number":77,"title":"main red: pr-checks failed on 0123456789ab"},{"number":5,"title":"something else"}]'
+rm -f "$WORK/body.md"
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 1 "no PR opens until it is fixed" "a PR that does not close the main-red issue should not open while main is red"
+grep -q "Closes #77" <<<"$OUT" || fail "the refusal should name the issue to close: $OUT"
+[ ! -e "$WORK/body.md" ] || fail "a refused PR should leave no body file"
+
+printf 'Summary of the change and why.\n\nCloses #1\nCloses #5\n' >"$WORK/summary.md"
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 1 "no PR opens until it is fixed" "closing an unrelated issue is not the fix"
+
+printf 'Summary of the change and why.\n\nCloses #1\nFixes #770\n' >"$WORK/summary.md"
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 1 "no PR opens until it is fixed" "a longer issue number that starts like the red one is not the fix"
+
+printf 'Summary of the change and why.\n\nCloses #77\n' >"$WORK/summary.md"
+OUT=$(body "$WORK/good.md"); CODE=$?
+expect 0 "this PR closes it, so it is the fix" "a PR that closes the main-red issue may open"
+
+printf 'Summary of the change and why.\n\nCloses #1\n' >"$WORK/summary.md"
+OUT=$(cd "$WORK/dev" && bash "$HERE/pr-body.sh" --before-push "$WORK/summary.md" "$WORK/good.md" "$WORK/body.md" "$TITLE" 2>&1); CODE=$?
+expect 0 "passes pr-shape" "updating a PR that is already open is not blocked by a red main"
+
+OUT=$(FORGE_LIST_FAILS=1 body "$WORK/good.md"); CODE=$?
+expect 3 "whether main is red is unknown" "an unreadable issue list should refuse, not guess"
+unset MAIN_RED_ISSUES
+rm -f "$WORK/body.md"
 
 update() { (cd "$WORK/dev" && bash "$HERE/update.sh" 7 "$WORK/summary.md" "$1" "$WORK/body.md" "$TITLE" 2>&1); }
 remote_feat() { git -C "$WORK/remote.git" rev-parse feat; }

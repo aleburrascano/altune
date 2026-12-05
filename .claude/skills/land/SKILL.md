@@ -36,7 +36,7 @@ git push -u gitea HEAD
 
 When the branch is already on gitea and step 1 rebased it, the plain push is refused: push with `git push --force-with-lease gitea HEAD`, which fails rather than overwrite a commit you have not fetched.
 
-The pre-push hook runs the push tier (`scripts/check/run.sh push`) on a merge with main. Before the PR exists a branch push starts no CI, so a failure here costs one fix: fix it, commit, push again.
+The pre-push hook runs the push tier (`scripts/check/run.sh push`) on a merge with main; a branch with no change beyond main fails its `pr-not-empty` check, as CI's would. Before the PR exists a branch push starts no CI, so a failure here costs one fix: fix it, commit, push again.
 
 Done when: `git ls-remote gitea "refs/heads/$(git branch --show-current)"` prints `git rev-parse HEAD`.
 
@@ -59,7 +59,7 @@ bash ${CLAUDE_SKILL_DIR}/scripts/pr-body.sh <summary file> <report file> <body f
 forge pr create --base main --title "<type(scope): what>" --body-file <body file>
 ```
 
-`pr-body.sh` fails unless the report covers the pushed `HEAD`, ends `VERDICT: approve` and holds no code fence (CI reads the report as plain lines). It then runs CI's `scripts/check/pr-shape.sh --draft` on the title, the body and the branch diff, so a missing `DONE-WHEN:` line, a missing `## Coverage` or a bad title fails here, writes no body file and costs no CI run. `forge pr create` turns on auto-merge with a merge commit, which keeps `API-Break:` trailers.
+`pr-body.sh` first runs `main-green.sh`: while an open issue titled `main red: ...` exists (the GitHub bridge opens it when `pr-checks` fails on main's head and closes it when main is green again), no PR opens unless its summary says `Closes #<that issue>`, so the next PR fixes main. It also fails unless the report covers the pushed `HEAD`, ends `VERDICT: approve` and holds no code fence (CI reads the report as plain lines). It then runs CI's `scripts/check/pr-shape.sh --draft` on the title, the body and the branch diff, so a missing `DONE-WHEN:` line, a missing `## Coverage` or a bad title fails here, writes no body file and costs no CI run. `forge pr create` turns on auto-merge with a merge commit, which keeps `API-Break:` trailers.
 
 Done when: `bash scripts/check/pr-reviewed-head.sh <n>` passes.
 

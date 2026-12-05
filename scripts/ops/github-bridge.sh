@@ -120,6 +120,51 @@ bridge_pr() {
   echo "pr $n: $state"
 }
 
+MAIN_RED_PREFIX="main red:"
+
+open_main_red_issues() {
+  local body
+  body=$(gitea "$GITEA_API/repos/$REPO/issues?state=open&type=issues&limit=50") || return 1
+  jq -r --arg p "$MAIN_RED_PREFIX" '.[] | select(.title | startswith($p)) | .number' <<<"$body"
+}
+
+raise_main_red() {
+  local sha=$1 url=$2 payload
+  payload=$(jq -nc --arg t "$MAIN_RED_PREFIX pr-checks failed on ${sha:0:12}" \
+    --arg b "The pr-checks run for main at $sha failed on GitHub${url:+: $url}.
+
+Fix main first: the land skill refuses to open another PR until this issue is closed, unless the PR closes it (write \`Closes #<this issue>\` in the PR summary). The bridge closes this issue itself when pr-checks passes on main's head." \
+    '{title: $t, body: $b}')
+  gitea -X POST -H 'Content-Type: application/json' -d "$payload" "$GITEA_API/repos/$REPO/issues" >/dev/null
+}
+
+clear_main_red() {
+  local n=$1 sha=$2
+  gitea -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg b "pr-checks passed on main at $sha, so main is green again." '{body: $b}')" \
+    "$GITEA_API/repos/$REPO/issues/$n/comments" >/dev/null &&
+    gitea -X PATCH -H 'Content-Type: application/json' -d '{"state":"closed"}' "$GITEA_API/repos/$REPO/issues/$n" >/dev/null
+}
+
+bridge_main() {
+  local sha run state url open n
+  sha=$(bridge_git rev-parse --verify -q refs/heads/main) || { echo "main: no main in the bridge repo" >&2; return 1; }
+  run=$(check_run "$sha") || { echo "main: check-runs failed" >&2; return 1; }
+  state=$(to_state "$run") || { echo "main: unreadable check run" >&2; return 1; }
+  open=$(open_main_red_issues) || { echo "main: listing issues failed" >&2; return 1; }
+  case $state in
+    failure)
+      [ -z "$open" ] || return 0
+      url=$(jq -r '.html_url // ""' <<<"$run")
+      raise_main_red "$sha" "$url" || { echo "main: opening the alert failed" >&2; return 1; }
+      echo "main: red at ${sha:0:12}, alert opened" ;;
+    success)
+      for n in $open; do
+        clear_main_red "$n" "$sha" || { echo "main: closing alert #$n failed" >&2; return 1; }
+        echo "main: green at ${sha:0:12}, alert #$n closed"
+      done ;;
+  esac
+}
+
 [ -e "$BRIDGE_GIT/HEAD" ] || git init -q --bare "$BRIDGE_GIT" || exit 1
 
 prs=$(open_prs) || { echo "listing gitea pull requests failed" >&2; exit 1; }
@@ -145,4 +190,7 @@ for n in "${!remote[@]}"; do
     echo "pr $n: branch delete failed" >&2
 done
 
-[ "$total" -eq 0 ] || [ "$failed" -lt "$total" ]
+main_failed=0
+bridge_main || main_failed=1
+
+{ [ "$total" -eq 0 ] || [ "$failed" -lt "$total" ]; } && [ "$main_failed" = 0 ]
