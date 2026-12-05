@@ -168,7 +168,9 @@ check "a pending main leaves the alert alone" "0" "$(wc -l < "$work/issues.log")
 echo '{"check_runs":[{"id":2,"name":"pr-checks","status":"completed","conclusion":"success"}]}' > "$work/checks.json"
 run
 grep -qF 'issues/41/comments' "$work/issues.log" || { echo "FAIL a green main does not comment on the alert"; fail=1; }
-grep -qF -- '-X PATCH' "$work/issues.log" && grep -qF '"state":"closed"' "$work/issues.log" || { echo "FAIL a green main does not close the alert: $(cat "$work/issues.log")"; fail=1; }
+if ! grep -qF -- '-X PATCH' "$work/issues.log" || ! grep -qF '"state":"closed"' "$work/issues.log"; then
+  echo "FAIL a green main does not close the alert: $(cat "$work/issues.log")"; fail=1
+fi
 
 echo '[]' > "$work/issues.json"
 run

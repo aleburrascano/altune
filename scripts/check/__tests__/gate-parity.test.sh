@@ -145,7 +145,12 @@ t 1 "a CI job that runs go tests no local tier runs is named" "gate-parity: pr-c
 t 1 "a CI job that runs react-doctor no local tier runs is named" "gate-parity: pr-checks job mobile-quality runs react-doctor, and no local tier"
 
 checks=$repo/scripts/check/checks
-printf '#!/usr/bin/env bash\nexport name="go tests of the change"\nexport tiers="push"\nbash scripts/check/go-test-shard.sh --related "$CHECK_BASE"\n' >"$checks/go-tests-related.sh"
+cat >"$checks/go-tests-related.sh" <<'SH'
+#!/usr/bin/env bash
+export name="go tests of the change"
+export tiers="push"
+bash scripts/check/go-test-shard.sh --related "$CHECK_BASE"
+SH
 printf '#!/usr/bin/env bash\nexport name="quality"\nexport tiers=""\nnpm run --silent react-doctor\n' >"$checks/quality.sh"
 t 1 "a check with no tier does not count as a local tier" "gate-parity: pr-checks job mobile-quality runs react-doctor, and no local tier"
 out=$(node "$gp" "$repo" 2>&1); grep -qF "backend-tests-shard runs go tests" <<<"$out" && { echo "FAIL a push check that runs go-test-shard.sh answers the go tests job: $out"; fail=1; }
