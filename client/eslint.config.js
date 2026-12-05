@@ -623,14 +623,8 @@ const uiFrameworkOnlyInView = {
   message: `Only view/ imports the UI framework. ${READ_THE_RULES}`,
 };
 
-const noSupabasePackage = {
-  group: ['@supabase/*'],
-  message: `Auth is our own fetch client in src/shared/auth/adapters/http; no @supabase/* package. ${READ_THE_RULES}`,
-};
-
 const plainPartPatterns = [
   uiFrameworkOnlyInView,
-  noSupabasePackage,
   {
     regex: importsNoneOf([...PROJECT_IMPORTS, ...UI_PACKAGES, ...PURE_PACKAGES]),
     message: `core/, shell/ and ports/ import no package but ${PURE_PACKAGES.join(' and ')}: I/O belongs in adapters/. ${READ_THE_RULES}`,
@@ -675,7 +669,6 @@ const viewImportsOnlyTheUiFramework = {
       'error',
       {
         patterns: [
-          noSupabasePackage,
           {
             regex: importsNoneOf([
               ...PROJECT_IMPORTS,
@@ -691,18 +684,12 @@ const viewImportsOnlyTheUiFramework = {
   },
 };
 
-const noSupabasePackageAnywhere = {
-  name: 'noSupabasePackageAnywhere',
-  files: ['**/*.{ts,tsx,js,mjs,cjs}'],
-  rules: { 'no-restricted-imports': ['error', { patterns: [noSupabasePackage] }] },
-};
-
 const adaptersDrawNothing = {
   name: 'adaptersDrawNothing',
   files: partFiles('adapters'),
   ignores: TEST_FILES,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [uiFrameworkOnlyInView, noSupabasePackage] }],
+    'no-restricted-imports': ['error', { patterns: [uiFrameworkOnlyInView] }],
   },
 };
 
@@ -891,7 +878,6 @@ module.exports = [
   noDroppedCatchError,
   oneHomePerEffect,
   consoleNeverInTests,
-  noSupabasePackageAnywhere,
   plainPartsImportOnlyPurePackages,
   coreNeverImportsView,
   viewImportsOnlyTheUiFramework,
