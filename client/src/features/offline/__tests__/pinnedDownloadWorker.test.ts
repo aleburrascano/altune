@@ -29,7 +29,7 @@ const DOWNLOAD_RETRY_BASE_MS = 2_000;
 const SETTLE_ROUNDS = 20;
 const SECOND_ATTEMPT = 2;
 const THIRD_ATTEMPT = 3;
-const HALF = 2;
+const HALF = 0.5;
 const LONG_ADVANCE_MS = 10_000;
 const PAST_LAST_ATTEMPT_MS = 30_000;
 const BACKOFF_ELAPSED_FACTOR = 4;
@@ -217,7 +217,7 @@ describe('a transient pinned-download failure is retried before the track is fai
     expect(fetchAudioUrlsMock).toHaveBeenCalledTimes(1);
 
     for (const [attempt, wait] of [
-      [SECOND_ATTEMPT, DOWNLOAD_RETRY_BASE_MS / HALF],
+      [SECOND_ATTEMPT, DOWNLOAD_RETRY_BASE_MS * HALF],
       [THIRD_ATTEMPT, DOWNLOAD_RETRY_BASE_MS],
     ] as const) {
       await jest.advanceTimersByTimeAsync(wait - 1);
@@ -231,7 +231,7 @@ describe('a transient pinned-download failure is retried before the track is fai
     expect(fetchAudioUrlsMock).toHaveBeenCalledTimes(THIRD_ATTEMPT);
     expect(track.entry?.status).toBe('failed');
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining(`retrying in ${DOWNLOAD_RETRY_BASE_MS / HALF}ms`),
+      expect.stringContaining(`retrying in ${DOWNLOAD_RETRY_BASE_MS * HALF}ms`),
       expect.anything(),
     );
   });

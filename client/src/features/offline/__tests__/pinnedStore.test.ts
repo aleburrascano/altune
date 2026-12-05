@@ -50,7 +50,7 @@ const RETRY_BACKOFF_MS = 4_000;
 const LONG_ADVANCE_MS = 10_000;
 const DELETE_COST_MS = 1_000;
 const LARGE_UNPIN_COUNT = 400;
-const HALF = 2;
+const HALF = 0.5;
 const READY_STRIDE = 2;
 const MISSING_AUDIO_STRIDE = 3;
 const REMOVED_STRIDE = 6;
@@ -2774,7 +2774,7 @@ describe('pinned download deadlines, failure logging and the storage cap', () =>
     });
 
     it('fails a queued track once the batch draining ahead of it has reached the byte cap', async () => {
-      withFileSize(store, MAX_PINNED_BYTES / HALF);
+      withFileSize(store, MAX_PINNED_BYTES * HALF);
 
       await act(async () => {
         await expect(
