@@ -69,7 +69,7 @@ describe('apiClient config', () => {
   });
 });
 
-const CONFIGURED = 'https://altune.duckdns.org';
+const CONFIGURED = 'https://api.altune.app';
 
 interface Build {
   configured: string | undefined;

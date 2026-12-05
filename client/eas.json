@@ -16,7 +16,7 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://altune.duckdns.org",
+        "EXPO_PUBLIC_API_URL": "https://api.altune.app",
         "EXPO_PUBLIC_AUTH_URL": "https://altune.app"
       }
     },
@@ -25,7 +25,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://altune.duckdns.org",
+        "EXPO_PUBLIC_API_URL": "https://api.altune.app",
         "EXPO_PUBLIC_AUTH_URL": "https://altune.app"
       }
     }

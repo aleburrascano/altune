@@ -141,7 +141,7 @@ test('an exported asset type with no known content type stops the publish', () =
 
 test('the app takes updates from our server only when signed by our key', () => {
   const { expo } = JSON.parse(readFileSync(join(clientDir, 'app.json'), 'utf8'));
-  assert.equal(expo.updates.url, 'https://altune.duckdns.org/updates/manifest');
+  assert.equal(expo.updates.url, 'https://altune.app/updates/manifest');
   assert.deepEqual(expo.updates.codeSigningMetadata, { keyid: 'main', alg: 'rsa-v1_5-sha256' });
   assert.ok(existsSync(join(clientDir, expo.updates.codeSigningCertificate)), 'the signing certificate is missing');
   assert.deepEqual(expo.runtimeVersion, { policy: 'fingerprint' });

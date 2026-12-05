@@ -35,7 +35,7 @@ jobs:
         id: build
         env:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
-          EXPO_PUBLIC_API_URL: https://altune.duckdns.org
+          EXPO_PUBLIC_API_URL: https://api.altune.app
           EXPO_PUBLIC_AUTH_URL: https://altune.app
         run: bash "$WT/scripts/release/ota/ota-build.sh"
 

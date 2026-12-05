@@ -21,7 +21,7 @@ const EXPIRED_SESSION = {
   expires_at: 1,
   user: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', aud: 'authenticated' },
 };
-const BANNER_TEXT = 'Staging. Everything here is wiped every night. Use altune.duckdns.org.';
+const BANNER_TEXT = 'Staging. Everything here is wiped every night. Use altune.app.';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
