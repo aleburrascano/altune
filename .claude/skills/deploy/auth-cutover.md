@@ -14,13 +14,19 @@ The module reads and writes the same `auth` schema, accepts the same bcrypt hash
 
 1. Set `AUTH_ENABLED=true`, release go-api. It refuses to start and names the setting when one is missing or malformed, and pings the auth database at startup.
 2. Switch the tier's route in the `Caddyfile` through a merged change, one tier per change. A `git apply` on the VM does not last, because `release.sh` resets the checkout to the released sha. The change replaces the tier's `handle_path /auth/v1/* { reverse_proxy <old container>:9999 }` with `handle /auth/v1/* { import <the tier's upstream.conf> }`. The prefix is kept, because go-api serves the paths under `/auth/v1`. The `/auth/v1/admin` 404 above it stays. `deploy/__tests__/caddy-routing.test.sh` pins where each tier's route goes.
-3. Release that sha to the tier. `release.sh` reloads the edge after validating it.
+3. Release that sha to the tier, then reload the edge. A prod release reloads it itself. A staging release does not (`deploy/staging.sh` never touches Caddy), so after `release.sh staging <sha>` run, from `~/altune/services/go-api`:
+
+   ```bash
+   bash -c '. deploy/prod_host.sh && reload_caddy'
+   ```
+
+   It validates the Caddyfile first. Both tiers share one Caddyfile and one edge, so any prod release or reload also applies every tier's route at that sha: a prod rollback to a sha from before the change moves the staging route back too.
 4. `bash deploy/ops/auth-check.sh <tier>`, then sign in on the web client, refresh, and send a password reset to a test account.
 5. Leave the old container running for a day: it is the rollback.
 
 ## Roll back
 
-Release the sha before the route change to the tier, or, faster, revert the tier's route block in the VM checkout by hand and reload the edge with `reload_caddy` from `deploy/prod_host.sh`; the next release then needs the revert merged. Sign-in returns to the old container at once. Both serve the same tables, so sessions made on either work on both, and set `AUTH_ENABLED=false` at the next release.
+Revert the tier's route block in the VM checkout by hand, then reload the edge with `bash -c '. deploy/prod_host.sh && reload_caddy'`. The next release resets the checkout, so merge the revert before it. Sign-in returns to the old container at once. Both serve the same tables, so sessions made on either work on both, and set `AUTH_ENABLED=false` at the next release.
 
 ## After a day on the new module
 

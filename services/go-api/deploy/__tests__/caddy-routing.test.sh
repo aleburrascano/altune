@@ -457,7 +457,8 @@ done
 CASE="auth: /auth/v1 on each staging name reaches staging go-api's own auth module with the prefix kept"
 publish_export
 for HOST in $STAGING $STAGING_NAMES; do
-    expect_body "$HOST" /auth/v1/health "go-api GET /auth/v1/health"
+    expect_body "$HOST" /auth/v1/user "go-api GET /auth/v1/user"
+    expect_body "$HOST" /auth/v1/logout "go-api POST /auth/v1/logout" POST
     expect_body "$HOST" /auth/v1/.well-known/jwks.json "go-api GET /auth/v1/.well-known/jwks.json"
     expect_body "$HOST" /auth/v1/token "go-api POST /auth/v1/token" POST
     expect_body "$HOST" "/auth/v1/authorize?provider=google" "go-api GET /auth/v1/authorize?provider=google"
@@ -465,7 +466,7 @@ for HOST in $STAGING $STAGING_NAMES; do
     expect_body "$HOST" "/auth/v1/callback?code=abc&state=xyz" "go-api GET /auth/v1/callback?code=abc&state=xyz"
 done
 
-CASE="gotrue: the staging web bundle may call GoTrue from every staging name, and prod's CSP never opens it"
+CASE="auth: the staging web bundle may call the staging auth API from every staging name, and prod's CSP never opens it"
 publish_export
 publish_export_prod
 for HOST in $STAGING $STAGING_NAMES; do
@@ -480,7 +481,7 @@ done
 fetch "$PROD" / >/dev/null
 grep -qF "staging.altune.app" < <(header_of Content-Security-Policy) && fail "prod CSP opens the staging auth host"
 
-CASE="gotrue: the admin API answers 404 on every staging name, whatever the spelling"
+CASE="auth: the admin API answers 404 on every staging name, whatever the spelling"
 publish_export
 for HOST in $STAGING $STAGING_NAMES; do
     for ADMIN_PATH in /auth/v1/admin /auth/v1/admin/ /auth/v1/admin/users /auth/v1/ADMIN/users /auth/v1/%61dmin/users /auth/v1//admin/users; do
@@ -488,7 +489,7 @@ for HOST in $STAGING $STAGING_NAMES; do
     done
 done
 
-CASE="gotrue: the web app's own /auth pages are not routed to GoTrue"
+CASE="auth: the staging web app's own /auth pages are not routed to the auth API"
 publish_export
 expect_body "$STAGING" /auth/callback "go-api GET /auth/callback"
 
