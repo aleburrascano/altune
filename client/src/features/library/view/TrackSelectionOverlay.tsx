@@ -3,6 +3,7 @@ import type { TrackResponse } from '@shared/catalog';
 import {
   countLabel,
   ContextMenu,
+  type ContextMenuItem,
   HorizontalRail,
   Tappable,
   type TappableProps,
@@ -18,6 +19,8 @@ import { useReconcileSelection } from '@features/library/view/useSelection';
 import type { TrackSelectionController } from '@features/library/view/useTrackSelection';
 import type { SelectionAction } from '@features/library/view/selectionActions';
 import { StyleSheet, View, type ListRenderItemInfo } from 'react-native';
+const NO_MENU_ITEMS: readonly ContextMenuItem[] = [];
+
 interface TrackSelectionOverlayProps {
   controller: TrackSelectionController;
   tracks: readonly TrackResponse[];
@@ -56,7 +59,7 @@ export function TrackSelectionOverlay({
       <ContextMenu
         visible={trackAction != null}
         anchor={trackAction?.anchor}
-        items={trackAction != null ? controller.trackMenuItems(trackAction.track) : []}
+        items={trackAction != null ? controller.trackMenuItems(trackAction.track) : NO_MENU_ITEMS}
         onClose={controller.closeTrackMenu}
       />
     </>
@@ -158,7 +161,7 @@ function SelectionHeader({ count, ...rest }: HeaderProps): ReactElement {
 }
 
 function actionColor(action: SelectionAction, theme: Theme): string {
-  if (action.disabled) return theme.color.textTertiary;
+  if (action.disabled === true) return theme.color.textTertiary;
   return action.tone === 'danger' ? theme.color.danger : theme.color.textPrimary;
 }
 
@@ -166,7 +169,7 @@ function actionStyle(action: SelectionAction, backgroundColor: string): Tappable
   return ({ pressed }) => [
     styles.action,
     { backgroundColor },
-    pressed && !action.disabled ? styles.pressed : null,
+    pressed && action.disabled !== true ? styles.pressed : null,
   ];
 }
 

@@ -13,7 +13,11 @@ export interface ActiveView {
   onRetry: () => void;
 }
 
-export function LibraryEmptyMessage({ label }: { label: string }): ReactElement {
+interface LibraryEmptyMessageProps {
+  label: string;
+}
+
+export function LibraryEmptyMessage({ label }: LibraryEmptyMessageProps): ReactElement {
   return (
     <View style={styles.empty}>
       <Text variant="body" tone="secondary">
@@ -35,7 +39,11 @@ interface ListLoadingMoreFooterProps {
 
 const RETRY_LABEL = "Couldn't load more. Tap to retry";
 
-function FooterText({ children }: { children: string }): ReactElement {
+interface FooterTextProps {
+  children: string;
+}
+
+function FooterText({ children }: FooterTextProps): ReactElement {
   return (
     <Text variant="caption" tone="tertiary">
       {children}
@@ -49,7 +57,11 @@ const RETRY_ACCESSIBILITY = {
   accessibilityLabel: RETRY_LABEL,
 } as const;
 
-function RetryFooter({ onRetry }: { onRetry: (() => void) | undefined }): ReactElement {
+interface RetryFooterProps {
+  onRetry: (() => void) | undefined;
+}
+
+function RetryFooter({ onRetry }: RetryFooterProps): ReactElement {
   return (
     <Tappable
       action="library.load_more.retry"

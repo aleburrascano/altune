@@ -6,10 +6,10 @@ import { useLibraryPort } from '@features/library/view/LibraryProvider';
 
 export function useLibraryIsEmpty(): boolean {
   const port = useLibraryPort();
-  const { data } = useQuery({
+  const { data: summary } = useQuery({
     queryKey: libraryKeys.summary,
     queryFn: ({ signal }) => port.getTracks({ limit: 1, offset: 0 }, signal),
     staleTime: STALE.untilEvent,
   });
-  return data?.total === 0;
+  return summary?.total === 0;
 }

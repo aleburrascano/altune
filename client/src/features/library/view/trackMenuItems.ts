@@ -57,7 +57,7 @@ function queueItems(track: TrackResponse, opts: TrackMenuItemOptions): ContextMe
 
 function reacquireItems(opts: TrackMenuItemOptions): ContextMenuItem[] {
   if (!opts.onReacquire) return [];
-  if (opts.reacquiring)
+  if (opts.reacquiring === true)
     return [{ label: 'Re-acquiring…', disabled: true, onPress: () => undefined }];
   return [{ label: 'Re-acquire audio', onPress: opts.onReacquire }];
 }

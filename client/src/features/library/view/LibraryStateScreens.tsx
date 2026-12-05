@@ -31,7 +31,11 @@ interface CenterProps {
   children: ReactElement;
 }
 
-function SubText({ body }: { body: string }): ReactElement {
+interface SubTextProps {
+  body: string;
+}
+
+function SubText({ body }: SubTextProps): ReactElement {
   return (
     <Text variant="label" tone="secondary" style={styles.centerSub}>
       {body}
@@ -60,7 +64,12 @@ function CenterMessage({ testID, ...rest }: CenterProps): ReactElement {
   );
 }
 
-export function LibraryErrorScreen(props: { error: unknown; onRetry: () => void }): ReactElement {
+interface LibraryErrorScreenProps {
+  error: unknown;
+  onRetry: () => void;
+}
+
+export function LibraryErrorScreen(props: LibraryErrorScreenProps): ReactElement {
   const { title, body } = describeError(props.error);
   return (
     <CenterMessage testID="library-error" title={title} body={body}>
@@ -71,7 +80,11 @@ export function LibraryErrorScreen(props: { error: unknown; onRetry: () => void 
 
 const EMPTY_BODY = 'Tracks you add will show up here.';
 
-export function LibraryEmptyScreen({ onDiscover }: { onDiscover: () => void }): ReactElement {
+interface LibraryEmptyScreenProps {
+  onDiscover: () => void;
+}
+
+export function LibraryEmptyScreen({ onDiscover }: LibraryEmptyScreenProps): ReactElement {
   return (
     <CenterMessage testID="library-empty" title="Your library is empty" body={EMPTY_BODY}>
       <Button action="library.empty.discover" label="Discover Music" onPress={onDiscover} />

@@ -27,7 +27,7 @@ export function PlaylistsGrid({
   const theme = useTheme();
   const { columns, cellSize: coverSize, onLayout } = useLibraryGridLayout('cover');
 
-  const data: Cell[] = [
+  const cells: Cell[] = [
     { kind: 'create' },
     ...playlists.map((playlist) => ({ kind: 'playlist' as const, playlist })),
   ];
@@ -88,7 +88,7 @@ export function PlaylistsGrid({
   return (
     <LibraryGrid
       testID="library-playlists-grid"
-      data={data}
+      data={cells}
       keyExtractor={(item) => (item.kind === 'create' ? 'create' : item.playlist.id)}
       columns={columns}
       onLayout={onLayout}

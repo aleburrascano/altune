@@ -24,7 +24,7 @@ export function useLibrarySearch(): UseLibrarySearchReturn {
   const [committedQuery, setCommittedQuery] = useState('');
   const debounce = useDebouncedCall(DEBOUNCE_MS);
 
-  const onChangeText = (text: string): void => {
+  function onChangeText(text: string): void {
     setInputValue(text);
     const committable = committableOf(text);
     if (committable === '') {
@@ -35,18 +35,18 @@ export function useLibrarySearch(): UseLibrarySearchReturn {
         setCommittedQuery(committable);
       });
     }
-  };
+  }
 
-  const onSubmit = (): void => {
+  function onSubmit(): void {
     debounce.cancel();
     setCommittedQuery(committableOf(inputValue));
-  };
+  }
 
-  const onClear = (): void => {
+  function onClear(): void {
     debounce.cancel();
     setInputValue('');
     setCommittedQuery('');
-  };
+  }
 
   return {
     inputValue,

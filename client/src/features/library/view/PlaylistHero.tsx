@@ -35,11 +35,14 @@ interface PlaylistHeroProps {
   onAddTracks: () => void;
 }
 
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
 function formatTotalDuration(totalSeconds: number | undefined): string {
   if (totalSeconds == null || totalSeconds === 0) return '';
-  const totalMinutes = Math.ceil(totalSeconds / 60);
-  const hours = Math.floor(totalMinutes / 60);
-  const mins = totalMinutes % 60;
+  const totalMinutes = Math.ceil(totalSeconds / SECONDS_PER_MINUTE);
+  const hours = Math.floor(totalMinutes / MINUTES_PER_HOUR);
+  const mins = totalMinutes % MINUTES_PER_HOUR;
   if (hours > 0) return `${hours}h ${mins}m`;
   return `${mins}m`;
 }

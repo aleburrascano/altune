@@ -215,17 +215,17 @@ function alertCreatedWithTracks(showFailure: ShowFailureAlert) {
 }
 
 function createWithTracksAlert(
-  result: CreateWithTracksResult,
+  outcome: CreateWithTracksResult,
   requested: number,
 ): AlertContent | null {
-  if (result.addFailed) {
-    return result.playlist === undefined
+  if (outcome.addFailed) {
+    return outcome.playlist === undefined
       ? { title: 'Error', message: `Could not create the playlist. ${RETRY_TAIL}` }
       : { title: 'Note', message: orphanedPlaylistMessage(requested) };
   }
-  const skipped = requested - result.added;
+  const skipped = requested - outcome.added;
   if (skipped <= 0) return null;
-  return { title: 'Note', message: alreadyThereMessage(skipped, result.playlist.name) };
+  return { title: 'Note', message: alreadyThereMessage(skipped, outcome.playlist.name) };
 }
 
 function reinsertTracks<T extends { id: TrackId }>(

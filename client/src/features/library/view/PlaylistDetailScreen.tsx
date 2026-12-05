@@ -39,7 +39,11 @@ function HeroSkeleton(): ReactElement {
   );
 }
 
-function PlaylistDetailLoading({ onBack }: { onBack: () => void }): ReactElement {
+interface PlaylistDetailLoadingProps {
+  onBack: () => void;
+}
+
+function PlaylistDetailLoading({ onBack }: PlaylistDetailLoadingProps): ReactElement {
   return (
     <Screen>
       <BackHeader onBack={onBack} />
@@ -77,8 +81,12 @@ function loadedProps(props: StatesProps, playlist: PlaylistDetailResponse): Cont
 
 function PlaylistDetailStates(props: StatesProps): ReactElement {
   const { playlist, error, isLoading } = props.state;
-  const goBack = (): void => goBackOrToLibrary(props.router);
-  const onLibrary = (): void => props.router.replace('/library');
+  function goBack(): void {
+    goBackOrToLibrary(props.router);
+  }
+  function onLibrary(): void {
+    props.router.replace('/library');
+  }
   if (isLoading) return <PlaylistDetailLoading onBack={goBack} />;
   if (error || !playlist) {
     return <PlaylistDetailFailedView state={props.state} onBack={goBack} onLibrary={onLibrary} />;

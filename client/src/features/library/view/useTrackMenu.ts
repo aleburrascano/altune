@@ -51,7 +51,7 @@ function trackMenuActions(track: TrackResponse, opts: TrackMenuOptions) {
     onViewDetails: () => opts.onViewDetails(track),
     ...(opts.onAddTrackToPlaylist
       ? { onAddToPlaylist: () => opts.onAddTrackToPlaylist?.(track) }
-      : {}),
+      : undefined),
     danger: opts.trackDanger(track),
     showFailure: opts.showFailure,
   };

@@ -10,6 +10,7 @@ import {
   SortControl,
 } from '@shared/ui';
 import { useDetailHandoffs, type Navigator } from '@shared/navigation';
+import type { TrackId, TrackResponse } from '@shared/catalog';
 import {
   useLibraryPlaylists,
   useLibraryPlayback,
@@ -39,6 +40,11 @@ const DEFAULT_SORTS: Record<LibraryChip, SortKey> = {
   albums: 'az',
   artists: 'az',
 };
+
+function trackIdsOf(track: TrackResponse | null): TrackId[] {
+  if (track == null) return [];
+  return [track.id];
+}
 
 interface LibraryScreenProps {
   navigator: Navigator;
@@ -73,7 +79,9 @@ export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
   });
 
   const sortKey = sortByChip[chip];
-  const setSort = (key: SortKey): void => setSortByChip((prev) => ({ ...prev, [chip]: key }));
+  function setSort(key: SortKey): void {
+    setSortByChip((prev) => ({ ...prev, [chip]: key }));
+  }
 
   useAnnounceChange(search.hasQuery ? `${active.count} ${countLabel(active.count, 'result')}` : '');
 
@@ -136,9 +144,7 @@ export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
               ? `${pl.addToPlaylistTrack.title} — ${pl.addToPlaylistTrack.artist}`
               : ''
           }
-          resolveTrackIds={() =>
-            Promise.resolve(pl.addToPlaylistTrack != null ? [pl.addToPlaylistTrack.id] : [])
-          }
+          resolveTrackIds={() => Promise.resolve(trackIdsOf(pl.addToPlaylistTrack))}
           onClose={() => pl.setAddToPlaylistTrack(null)}
         />
 

@@ -6,28 +6,31 @@ import { useTheme, Tappable, touchTarget } from '@shared/ui';
 import type { MenuAnchor } from '@shared/ui';
 import type { PinnedStatus } from '@features/library/core/offlineTypes';
 import { PINNED_GLYPH, PINNED_GLYPH_LABEL } from '@features/library/view/pinnedGlyphs';
+import { stopRowPress } from '@features/library/view/stopRowPress';
 import { pinnedStatusDisplay } from '@features/library/core/pinnedStatusDisplay';
+
+interface LibraryRowMoreButtonProps {
+  trackId: TrackId;
+  title: string;
+  onMore: (anchor: MenuAnchor) => void;
+}
 
 export function LibraryRowMoreButton({
   trackId,
   title,
   onMore,
-}: {
-  trackId: TrackId;
-  title: string;
-  onMore: (anchor: MenuAnchor) => void;
-}): ReactElement {
+}: LibraryRowMoreButtonProps): ReactElement {
   const theme = useTheme();
   const buttonRef = useRef<View>(null);
   const { width: windowWidth } = useWindowDimensions();
 
-  const openMenuAtButton = () => {
+  function openMenuAtButton(): void {
     const node = buttonRef.current;
     if (node == null) return;
     node.measureInWindow((x, y, width, height) => {
       onMore({ top: y, bottom: y + height, right: windowWidth - (x + width) });
     });
-  };
+  }
 
   return (
     <Tappable
@@ -36,7 +39,7 @@ export function LibraryRowMoreButton({
       ref={buttonRef}
       testID={`library-row-more-${trackId}`}
       onPress={(e) => {
-        e.stopPropagation?.();
+        stopRowPress(e);
         openMenuAtButton();
       }}
       hitSlop={8}
@@ -58,13 +61,15 @@ const styles = StyleSheet.create({
   },
 });
 
+interface LibraryRowPinnedIconProps {
+  trackId: TrackId;
+  status: PinnedStatus | undefined;
+}
+
 export function LibraryRowPinnedIcon({
   trackId,
   status,
-}: {
-  trackId: TrackId;
-  status: PinnedStatus | undefined;
-}): ReactElement | null {
+}: LibraryRowPinnedIconProps): ReactElement | null {
   const theme = useTheme();
   const { icon } = pinnedStatusDisplay(status);
   if (icon === null) return null;

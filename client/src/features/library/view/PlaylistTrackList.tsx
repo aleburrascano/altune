@@ -5,7 +5,14 @@ import {
 import { playingLibraryTrackId, type TrackId, type TrackResponse } from '@shared/catalog';
 import { useDetailHandoffs } from '@shared/navigation';
 import type { ComponentProps, ReactElement } from 'react';
-import { FlatList, StyleSheet, View, type FlatListProps, type ListRenderItem } from 'react-native';
+import {
+  FlatList,
+  StyleSheet,
+  View,
+  type FlatListProps,
+  type ListRenderItem,
+  type ListRenderItemInfo,
+} from 'react-native';
 import { Button, Text, spacing, useWideWebLayout } from '@shared/ui';
 import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';
 import { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
@@ -46,7 +53,11 @@ const TRACK_LIST = {
   contentContainerStyle: listContent.padded,
 };
 
-function EmptyTracks({ onAdd }: { onAdd: () => void }): ReactElement {
+interface EmptyTracksProps {
+  onAdd: () => void;
+}
+
+function EmptyTracks({ onAdd }: EmptyTracksProps): ReactElement {
   return (
     <View style={styles.emptyTracks}>
       <Text variant="label" tone="secondary">
@@ -94,7 +105,12 @@ function trackRowHandlers(ctx: RowContext, track: TrackResponse): RowHandlerProp
   };
 }
 
-function TrackItem(props: { ctx: RowContext; item: TrackResponse }): ReactElement {
+interface TrackItemProps {
+  ctx: RowContext;
+  item: TrackResponse;
+}
+
+function TrackItem(props: TrackItemProps): ReactElement {
   const { ctx, item } = props;
   const row: PlaylistTrackRowProps = {
     ...trackRowState(ctx, item),
@@ -104,9 +120,9 @@ function TrackItem(props: { ctx: RowContext; item: TrackResponse }): ReactElemen
 }
 
 function renderTrack(ctx: RowContext): ListRenderItem<TrackResponse> {
-  const renderItem: ListRenderItem<TrackResponse> = ({ item }) => (
-    <TrackItem ctx={ctx} item={item} />
-  );
+  function renderItem({ item }: ListRenderItemInfo<TrackResponse>): ReactElement {
+    return <TrackItem ctx={ctx} item={item} />;
+  }
   return renderItem;
 }
 

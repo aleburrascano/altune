@@ -53,7 +53,12 @@ function playTrackHandler(
   };
 }
 
-function WideTitle({ text, playing }: { text: string; playing: boolean }): ReactElement {
+interface WideTitleProps {
+  text: string;
+  playing: boolean;
+}
+
+function WideTitle({ text, playing }: WideTitleProps): ReactElement {
   return (
     <Text
       variant="bodyStrong"
@@ -66,7 +71,12 @@ function WideTitle({ text, playing }: { text: string; playing: boolean }): React
   );
 }
 
-function WideLabel({ text, style }: { text: string; style: StyleProp<TextStyle> }): ReactElement {
+interface WideLabelProps {
+  text: string;
+  style: StyleProp<TextStyle>;
+}
+
+function WideLabel({ text, style }: WideLabelProps): ReactElement {
   return (
     <Text variant="label" tone="secondary" numberOfLines={1} style={style}>
       {text}
@@ -74,7 +84,11 @@ function WideLabel({ text, style }: { text: string; style: StyleProp<TextStyle> 
   );
 }
 
-function WideDuration({ track }: { track: TrackResponse }): ReactElement {
+interface WideDurationProps {
+  track: TrackResponse;
+}
+
+function WideDuration({ track }: WideDurationProps): ReactElement {
   return (
     <Text variant="caption" tone="tertiary" style={wideStyles.duration}>
       {wideDuration(track)}
@@ -98,11 +112,13 @@ function WideRowIdentity({ track, isPlaying }: WideRowIdentityProps): ReactEleme
   );
 }
 
-function WideRowFailure(props: {
+interface WideRowFailureProps {
   track: TrackResponse;
   retrying: boolean;
   onRetry: (() => void) | undefined;
-}): ReactElement | null {
+}
+
+function WideRowFailure(props: WideRowFailureProps): ReactElement | null {
   if (!isFailedTrack(props.track)) return null;
   return (
     <LibraryRowFailure track={props.track} retrying={props.retrying} onRetry={props.onRetry} />
@@ -132,7 +148,7 @@ function wideRowPressableProps(props: WideRowProps, theme: Theme) {
   return {
     testID: `library-row-${props.track.id}`,
     onPress: playTrackHandler(props.track, props.onPlay, props.onPress),
-    ...(props.onLongPress != null ? { onLongPress: props.onLongPress } : {}),
+    ...(props.onLongPress != null ? { onLongPress: props.onLongPress } : undefined),
     accessibilityRole: 'button' as const,
     accessibilityLabel: props.a11yLabel,
     style: libraryRowWideStyle(theme, props.isPlaying),

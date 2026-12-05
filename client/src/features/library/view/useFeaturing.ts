@@ -38,7 +38,14 @@ export function useTracksFeaturing(input: FeaturedArtist) {
   const nonFiniteId = input.deezer_id != null && !Number.isFinite(input.deezer_id);
   const fa: FeaturedArtist = nonFiniteId ? { ...input, deezer_id: null } : input;
   const key = fa.mbid ?? (fa.deezer_id != null ? `dz:${fa.deezer_id}` : `name:${fa.name}`);
-  const { data, error, isLoading, isError, isRefetching, refetch } = useQuery({
+  const {
+    data: featuring,
+    error,
+    isLoading,
+    isError,
+    isRefetching,
+    refetch,
+  } = useQuery({
     queryKey: libraryKeys.featuring(key),
     queryFn: ({ signal }) => port.listTracksFeaturing(fa, signal),
     enabled: fa.name.length > 0 || fa.mbid != null || fa.deezer_id != null,
@@ -50,7 +57,7 @@ export function useTracksFeaturing(input: FeaturedArtist) {
     fa.mbid ?? (fa.deezer_id != null ? `dz:${fa.deezer_id}` : 'name'),
   );
 
-  return { data, error, isLoading, isError, isRefetching, refetch };
+  return { data: featuring, error, isLoading, isError, isRefetching, refetch };
 }
 
 type DetailPath = FeaturingDetailRoute;
@@ -132,11 +139,11 @@ export function useExploreArtist(navigator: Navigator): ExploreArtist {
   const port = useLibraryPort();
   const handoffs = useDetailHandoffs();
   const [exploring, setExploring] = useState(false);
-  const explore = async (artist: string, detailPath: DetailPath): Promise<void> => {
+  async function explore(artist: string, detailPath: DetailPath): Promise<void> {
     if (exploring) return;
     await whileBusy(setExploring, () =>
       openTopMatch({ port, artist, detailPath, navigator, handoffs }),
     );
-  };
+  }
   return { explore, exploring };
 }

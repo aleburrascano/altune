@@ -39,8 +39,12 @@ interface TracksView {
   shuffleWholeLibrary: () => Promise<void>;
 }
 
+interface InFlightFlag {
+  current: boolean;
+}
+
 async function runOnce(
-  inFlight: { current: boolean },
+  inFlight: InFlightFlag,
   setRunning: (running: boolean) => void,
   action: () => Promise<void>,
 ): Promise<void> {
@@ -52,10 +56,10 @@ async function runOnce(
 function useExclusive() {
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
-  const setRunning = (running: boolean) => {
+  function setRunning(running: boolean): void {
     inFlight.current = running;
     setBusy(running);
-  };
+  }
   return { busy, run: (action: () => Promise<void>) => runOnce(inFlight, setRunning, action) };
 }
 
@@ -76,8 +80,8 @@ export function useTracksView({
   const { busy: wholeLibraryBusy, run: exclusively } = useExclusive();
   const playingId = playingLibraryTrackId(playback);
 
-  const loadAllOrWarn = () =>
-    tracksState.loadAll((failure, loaded) =>
+  function loadAllOrWarn() {
+    return tracksState.loadAll((failure, loaded) =>
       showFailure(
         libraryFailureAlert(
           'library.load_all',
@@ -87,21 +91,24 @@ export function useTracksView({
         ),
       ),
     );
+  }
 
-  const playWholeLibraryFrom = (track: TrackResponse): Promise<void> =>
-    exclusively(async () => {
+  function playWholeLibraryFrom(track: TrackResponse): Promise<void> {
+    return exclusively(async () => {
       const whole = await loadAllOrWarn();
       const all = whole.some((t) => t.id === track.id) ? whole : tracksState.tracks;
       const { playable, startIndex } = buildPlayableQueue(all, track.id);
       queue.playFromList(playable, startIndex, { kind: 'library' });
     });
+  }
 
-  const shuffleWholeLibrary = (): Promise<void> =>
-    exclusively(async () => {
+  function shuffleWholeLibrary(): Promise<void> {
+    return exclusively(async () => {
       const all = await loadAllOrWarn();
       const { playable } = buildPlayableQueue(all, null);
       queue.shuffleFromList(playable, { kind: 'library' });
     });
+  }
 
   const refresh: ListRefresh = {
     refreshing: tracksState.isRefetching,

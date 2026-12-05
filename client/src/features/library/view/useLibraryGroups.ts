@@ -20,16 +20,20 @@ interface GroupPage<T> {
   items: readonly T[];
 }
 
+interface GroupPageParams {
+  q: string;
+  sort: LibrarySort;
+  limit: number;
+  offset: number;
+}
+
 interface PagedGroupQueryOptions<T> {
   queryKey: QueryKey;
   chip: LibraryChip;
   query: string;
   sort: LibrarySort;
   enabled: boolean;
-  fetchPage: (
-    params: { q: string; sort: LibrarySort; limit: number; offset: number },
-    signal: AbortSignal,
-  ) => Promise<GroupPage<T>>;
+  fetchPage: (params: GroupPageParams, signal: AbortSignal) => Promise<GroupPage<T>>;
 }
 
 type PagedQuery<T> = UseInfiniteQueryResult<InfiniteData<GroupPage<T>>>;
@@ -58,9 +62,14 @@ function queryStatus<T>(q: PagedQuery<T>) {
   };
 }
 
+function loadedItems<T>(q: PagedQuery<T>): T[] {
+  if (q.data === undefined) return [];
+  return q.data.pages.flatMap((page) => page.items);
+}
+
 function pageItems<T>(q: PagedQuery<T>) {
   return {
-    items: q.data?.pages.flatMap((page) => page.items) ?? [],
+    items: loadedItems(q),
     nextPageFailed: q.isFetchNextPageError,
     onRetryNextPage: () => {
       void q.fetchNextPage();

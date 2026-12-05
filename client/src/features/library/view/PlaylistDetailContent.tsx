@@ -1,6 +1,7 @@
 import { useState, type ReactElement, type ComponentProps } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOptimisticMutation } from '@shared/query';
+import type { TrackId } from '@shared/catalog';
 import { Screen } from '@shared/ui';
 import { usePlaylistRename } from '@features/library/view/usePlaylistRename';
 import type {
@@ -42,9 +43,9 @@ function useAddTracks(props: DetailProps): Pick<ModalProps, 'adding' | 'onAdd'> 
   const queryClient = useQueryClient();
   const addMut = useOptimisticMutation(useLibraryPlaylists().addTracksMutation(queryClient));
   const { playlistId, onCloseAdd } = props;
-  const onAdd: ModalProps['onAdd'] = (trackIds) => {
+  function onAdd(trackIds: readonly TrackId[]): void {
     addMut.mutate({ playlistId, trackIds }, { onSuccess: onCloseAdd });
-  };
+  }
   return { adding: addMut.isPending, onAdd };
 }
 
