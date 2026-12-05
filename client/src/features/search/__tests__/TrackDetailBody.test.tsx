@@ -15,7 +15,7 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { optimisticTrackId, toSaveInput } from '@features/search/core/saveTrack';
 import { RelatedTracksSection } from '@features/search/view/RelatedTracksSection';
 import { TrackDetailBody } from '@features/search/view/TrackDetailBody';
-import type { LateralNavHandle } from '@features/search/view/useTrackDetailActions';
+import type { LateralNavHandle } from '@features/search/view/useDetailNavigation';
 import { readDetailHandoff } from '@testing/testServices';
 import {
   createRecordingPorts,

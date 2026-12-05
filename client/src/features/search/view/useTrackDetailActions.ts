@@ -12,8 +12,6 @@ import { type DetailRoute } from '@features/search/core/detailNavigation';
 import { isResultPlaying, resolvePlaySource } from '@features/search/core/playSource';
 import { isOptimisticTrackId, toSaveInput } from '@features/search/core/saveTrack';
 
-export type { LateralNavHandle };
-
 function releasedYear(mbYear: number | undefined, extrasYear: number | null): string | null {
   if (mbYear != null && mbYear > 0) return String(mbYear);
   return extrasYear != null ? String(extrasYear) : null;
