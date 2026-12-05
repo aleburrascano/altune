@@ -120,5 +120,48 @@ YML
 
 t 1 "a github workflow that runs only on main needs an entry" "main-only.yml#ship#deploy has no gate counterpart or allow reason"
 
+rm "$repo/.github/workflows/main-only.yml"
+manifest '{"ci.yml#build#checkout":{"allow":"plumbing"},"ci.yml#build#unit tests":{"gate":"pr-checks/changes"}}'
+cat >"$repo/.github/workflows/pr-checks.yml" <<'YML'
+on:
+  push:
+    branches: ["pr/**", main]
+jobs:
+  changes:
+    steps:
+      - run: bash scripts/check/changes.sh "$base"
+  backend-tests-shard:
+    steps:
+      - name: go test, this shard's packages
+        run: |
+          set -e
+          bash scripts/check/go-test-shard.sh "$GO_TEST_SHARD"
+  mobile-quality:
+    steps:
+      - working-directory: client
+        run: npm run react-doctor
+YML
+t 1 "a CI job that runs go tests no local tier runs is named" "gate-parity: pr-checks job backend-tests-shard runs go tests, and no local tier (commit, push or ci) runs it"
+t 1 "a CI job that runs react-doctor no local tier runs is named" "gate-parity: pr-checks job mobile-quality runs react-doctor, and no local tier"
+
+checks=$repo/scripts/check/checks
+printf '#!/usr/bin/env bash\nexport name="go tests of the change"\nexport tiers="push"\nbash scripts/check/go-test-shard.sh --related "$CHECK_BASE"\n' >"$checks/go-tests-related.sh"
+printf '#!/usr/bin/env bash\nexport name="quality"\nexport tiers=""\nnpm run --silent react-doctor\n' >"$checks/quality.sh"
+t 1 "a check with no tier does not count as a local tier" "gate-parity: pr-checks job mobile-quality runs react-doctor, and no local tier"
+out=$(node "$gp" "$repo" 2>&1); grep -qF "backend-tests-shard runs go tests" <<<"$out" && { echo "FAIL a push check that runs go-test-shard.sh answers the go tests job: $out"; fail=1; }
+
+printf '#!/usr/bin/env bash\nexport name="quality"\nexport tiers="commit push ci"\nnpm run --silent react-doctor\n' >"$checks/quality.sh"
+t 0 "a check in any local tier that runs the same suite answers the job"
+
+cat >>"$repo/.github/workflows/pr-checks.yml" <<'YML'
+  lint-new:
+    steps:
+      - run: bash scripts/check/new-gate.sh
+YML
+t 1 "a CI script that is neither a judged suite nor setup is named" "gate-parity: pr-checks job lint-new runs scripts/.../new-gate.sh, which is neither a judged suite"
+
+out=$(node "$gp" --table "$repo" 2>&1) && rc=0 || rc=$?
+{ [ "$rc" = 0 ] && grep -qE '^  push +go-tests-related +backend-tests-shard$' <<<"$out" && grep -qE '^  backend-tests-shard +go tests +go-tests-related \[push\]$' <<<"$out"; } || { echo "FAIL --table lists each check with its CI job and each CI job with its local checks: exit $rc, $out"; fail=1; }
+
 [ $fail = 0 ] && echo "gate-parity.test.sh: all cases pass"
 exit $fail

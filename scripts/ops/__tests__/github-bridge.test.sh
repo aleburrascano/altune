@@ -12,6 +12,8 @@ case $url in
   *"/pulls?"*) echo '[]' ;;
   *"/statuses?"*) cat "$WORK/statuses.json" ;;
   *"/statuses/"*) printf '%s %s\n' "$url" "$*" >> "$WORK/posts.log" ;;
+  *"/issues?"*) cat "$WORK/issues.json" ;;
+  *"/issues"|*"/issues/"*) printf '%s %s\n' "$url" "$*" >> "$WORK/issues.log" ;;
 esac
 STUB
 cat > "$work/gh" <<'STUB'
@@ -32,7 +34,7 @@ STUB
 chmod +x "$work/curl" "$work/gh" "$work/git"
 
 run() {
-  : > "$work/posts.log"; : > "$work/git.log"
+  : > "$work/posts.log"; : > "$work/git.log"; : > "$work/issues.log"
   PATH="$work:$PATH" WORK="$work" HEAD_SHA=abc123 PARENT2=${PARENT2:-} MERGE_SCRIPT=${MERGE_SCRIPT:-'echo abc123'} BRIDGE_GIT="$work/bridge.git" \
     GITEA_API=http://gitea/api/v1 GITEA_TOKEN=t REPO=o/r MIRROR_KEY=/k GITHUB_REMOTE=git@github.com:o/r.git \
     bash "$script" >"$work/out" 2>&1; got=$?
@@ -47,6 +49,7 @@ posted() { grep -c "\"state\":\"$1\"" "$work/posts.log"; }
 
 echo '[{"number":7}]' > "$work/pulls.json"
 echo '[]' > "$work/statuses.json"
+echo '[]' > "$work/issues.json"
 : > "$work/remote.txt"
 echo '{"check_runs":[]}' > "$work/checks.json"
 run
@@ -135,6 +138,45 @@ printf 'abc123\trefs/heads/pr/7\n' > "$work/remote.txt"
 echo 'not json' > "$work/checks.json"
 run
 check "every pr failing exits 1" "1" "$got"
+
+echo '[]' > "$work/pulls.json"
+: > "$work/remote.txt"
+echo '[]' > "$work/statuses.json"
+echo '[]' > "$work/issues.json"
+created() { grep -c '/repos/o/r/issues .*"title":"main red: pr-checks failed on abc123"' "$work/issues.log"; }
+
+echo '{"check_runs":[{"id":2,"name":"pr-checks","status":"completed","conclusion":"failure","html_url":"http://gh/run/2"}]}' > "$work/checks.json"
+run
+check "a red main exits 0" "0" "$got"
+check "a red main opens one alert" "1" "$(created)"
+grep -qF 'http://gh/run/2' "$work/issues.log" || { echo "FAIL the alert does not link the failed run"; fail=1; }
+grep -qF 'Closes #' "$work/issues.log" || { echo "FAIL the alert does not say how a PR may proceed"; fail=1; }
+
+echo '[{"number":41,"title":"main red: pr-checks failed on 0123456789ab"},{"number":5,"title":"something else"}]' > "$work/issues.json"
+run
+check "a red main with an open alert opens no second one" "0" "$(wc -l < "$work/issues.log")"
+
+echo '[{"number":5,"title":"something else"}]' > "$work/issues.json"
+run
+check "an unrelated open issue is not the alert" "1" "$(created)"
+
+echo '[{"number":41,"title":"main red: pr-checks failed on 0123456789ab"}]' > "$work/issues.json"
+echo '{"check_runs":[{"id":2,"name":"pr-checks","status":"in_progress"}]}' > "$work/checks.json"
+run
+check "a pending main leaves the alert alone" "0" "$(wc -l < "$work/issues.log")"
+
+echo '{"check_runs":[{"id":2,"name":"pr-checks","status":"completed","conclusion":"success"}]}' > "$work/checks.json"
+run
+grep -qF 'issues/41/comments' "$work/issues.log" || { echo "FAIL a green main does not comment on the alert"; fail=1; }
+grep -qF -- '-X PATCH' "$work/issues.log" && grep -qF '"state":"closed"' "$work/issues.log" || { echo "FAIL a green main does not close the alert: $(cat "$work/issues.log")"; fail=1; }
+
+echo '[]' > "$work/issues.json"
+run
+check "a green main with no alert does nothing" "0" "$(wc -l < "$work/issues.log")"
+
+echo 'not json' > "$work/checks.json"
+run
+check "an unreadable main run exits 1" "1" "$got"
 
 [ "$fail" = 0 ] && echo "github-bridge tests ok"
 [ "$fail" = 0 ]

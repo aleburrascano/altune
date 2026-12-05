@@ -1,23 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: go-test-shard.sh [--list] I/N   runs the Go tests of the packages shard I of N owns (go test -race -shuffle=on -count=1; INTEGRATION and DATABASE_URL come from the caller), then, in the shard that owns the persistence package, proves the integration tests really ran; --list prints the shard's packages and runs nothing. Packages go to the least loaded shard, longest first, by the seconds in scripts/check/go-test-timings (2 when unlisted)"
+usage="usage: go-test-shard.sh [--list] I/N | go-test-shard.sh [--list] --related BASE_REF   runs the Go tests of the packages shard I of N owns (go test -race -shuffle=on -count=1; INTEGRATION and DATABASE_URL come from the caller), then, in the shard that owns the persistence package, proves the integration tests really ran; --list prints the packages and runs nothing. Packages go to the least loaded shard, longest first, by the seconds in scripts/check/go-test-timings (2 when unlisted). --related runs the same go test line on the packages with a file changed since the merge base with BASE_REF and every package that imports one of them, tests included (a changed go.mod or go.sum selects every package); CI runs every shard, the push tier runs --related"
 list=0
-if [ "${1:-}" = "--list" ]; then
-  list=1
-  shift
+related=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --list) list=1; shift ;;
+    --related)
+      [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
+      related=$2
+      shift 2
+      ;;
+    *) break ;;
+  esac
+done
+spec=
+i=
+n=
+if [ -n "$related" ]; then
+  [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
+else
+  [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
+  spec=$1
+  case $spec in
+    [1-9]*/[1-9]*) ;;
+    *) echo "go-test-shard: '$spec' is not I/N, for example 2/5" >&2; exit 2 ;;
+  esac
+  i=${spec%%/*}
+  n=${spec##*/}
+  case "$i$n" in
+    *[!0-9]*) echo "go-test-shard: '$spec' is not I/N, for example 2/5" >&2; exit 2 ;;
+  esac
+  [ "$i" -le "$n" ] || { echo "go-test-shard: shard $i is past the last of $n" >&2; exit 2; }
 fi
-[ $# = 1 ] || { echo "$usage" >&2; exit 2; }
-spec=$1
-case $spec in
-  [1-9]*/[1-9]*) ;;
-  *) echo "go-test-shard: '$spec' is not I/N, for example 2/5" >&2; exit 2 ;;
-esac
-i=${spec%%/*}
-n=${spec##*/}
-case "$i$n" in
-  *[!0-9]*) echo "go-test-shard: '$spec' is not I/N, for example 2/5" >&2; exit 2 ;;
-esac
-[ "$i" -le "$n" ] || { echo "go-test-shard: shard $i is past the last of $n" >&2; exit 2; }
 
 here=$(cd "$(dirname "$0")" && pwd)
 timings=$here/go-test-timings
@@ -31,7 +46,7 @@ module=$(go list -m)
 all=$(go list ./...)
 [ -n "$all" ] || { echo "go-test-shard: go list found no packages" >&2; exit 3; }
 
-packages=$(
+shard_packages() {
   awk -v mod="$module" -v tf="$timings" '
     BEGIN { while ((getline line < tf) > 0) { split(line, f, " "); w[f[1]] = f[2] } }
     {
@@ -48,7 +63,62 @@ packages=$(
         if (best == i) print $2
       }' |
     sort
-)
+}
+
+changed_package_of() {
+  local dir
+  dir=$(dirname "$1")
+  while :; do
+    if [ "$dir" = . ]; then
+      grep -qxF "$module" <<<"$all" && echo "$module"
+      return 0
+    fi
+    if grep -qxF "$module/$dir" <<<"$all"; then
+      echo "$module/$dir"
+      return 0
+    fi
+    dir=$(dirname "$dir")
+  done
+}
+
+related_packages() {
+  local files file seeds=()
+  files=$(git -c core.quotePath=false diff --name-only --relative --merge-base "$related" -- .) ||
+    { echo "go-test-shard: git diff against $related failed, so no package was selected" >&2; exit 3; }
+  while IFS= read -r file; do
+    case $file in
+      '') ;;
+      go.mod | go.sum) seeds+=("$all") ;;
+      *) seeds+=("$(changed_package_of "$file")") ;;
+    esac
+  done <<<"$files"
+  [ ${#seeds[@]} -gt 0 ] || return 0
+  go list -f '{{.ImportPath}} {{join .Imports " "}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./... |
+    awk -v seeds="$(printf '%s\n' "${seeds[@]}")" '
+      function reach(pkg,    k, count, users) {
+        if (pkg in seen) return
+        seen[pkg] = 1
+        count = split(importers[pkg], users, " ")
+        for (k = 1; k <= count; k++) reach(users[k])
+      }
+      { for (k = 2; k <= NF; k++) importers[$k] = importers[$k] " " $1 }
+      END {
+        count = split(seeds, start, "\n")
+        for (k = 1; k <= count; k++) if (start[k] != "") reach(start[k])
+        for (pkg in seen) print pkg
+      }' |
+    sort
+}
+
+if [ -n "$related" ]; then
+  packages=$(related_packages)
+  if [ -z "$packages" ]; then
+    [ "$list" = 1 ] || echo "go-test-shard: no Go package changed since $related, so no test ran"
+    exit 0
+  fi
+else
+  packages=$(shard_packages)
+fi
 
 if [ "$list" = 1 ]; then
   [ -z "$packages" ] || echo "$packages"
@@ -57,10 +127,14 @@ fi
 [ -n "$packages" ] || { echo "go-test-shard: shard $spec owns no package" >&2; exit 3; }
 
 mapfile -t pkgs <<<"$packages"
-echo "go-test-shard: shard $i of $n, ${#pkgs[@]} of $(wc -l <<<"$all") packages"
+if [ -n "$related" ]; then
+  echo "go-test-shard: ${#pkgs[@]} of $(wc -l <<<"$all") packages hold a change since $related or import one that does"
+else
+  echo "go-test-shard: shard $i of $n, ${#pkgs[@]} of $(wc -l <<<"$all") packages"
+fi
 go test -race -shuffle=on -count=1 "${pkgs[@]}"
 
-if grep -qxF "$module${proof_package#.}" <<<"$packages"; then
+if { [ -z "$related" ] || [ "${INTEGRATION:-}" = 1 ]; } && grep -qxF "$module${proof_package#.}" <<<"$packages"; then
   echo "go-test-shard: proving the integration tests really ran"
   go test -count=1 -v -run "$proof_test" "$proof_package" | grep -E "^--- PASS: $proof_test"
 fi
