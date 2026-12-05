@@ -33,6 +33,7 @@ export function useDegradedSearchTelemetry(searchData: DiscoverySearchResponse |
 }
 
 interface DegradedProvider {
+  [field: string]: string;
   provider: string;
   status: DiscoveryProviderStatus;
 }
