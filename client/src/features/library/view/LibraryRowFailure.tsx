@@ -3,18 +3,21 @@ import { StyleSheet, View, ActivityIndicator, type GestureResponderEvent } from 
 import { Text, spacing, useTheme, Tappable, type TappableProps } from '@shared/ui';
 import type { FailedAcquisition, TrackFields, TrackId } from '@shared/catalog';
 import { useLibraryAcquisition } from '@features/library/view/LibraryProvider';
+import { stopRowPress } from '@features/library/view/stopRowPress';
 
 type FailedTrack = TrackFields & FailedAcquisition;
+
+interface LibraryRowFailureProps {
+  track: FailedTrack;
+  retrying: boolean;
+  onRetry: (() => void) | undefined;
+}
 
 export function LibraryRowFailure({
   track,
   retrying,
   onRetry,
-}: {
-  track: FailedTrack;
-  retrying: boolean;
-  onRetry: (() => void) | undefined;
-}): ReactElement {
+}: LibraryRowFailureProps): ReactElement {
   const message = track.failure_message ?? 'Acquisition failed';
   const { recordFailureShownOnce } = useLibraryAcquisition();
   useEffect(() => {
@@ -77,7 +80,7 @@ function RetryingIndicator({ trackId }: Pick<RetryActionProps, 'trackId'>): Reac
 
 function retryPressHandler(onRetry: () => void): (e: GestureResponderEvent) => void {
   return (e) => {
-    e?.stopPropagation?.();
+    stopRowPress(e);
     onRetry();
   };
 }

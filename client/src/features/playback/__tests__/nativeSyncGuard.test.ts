@@ -6,6 +6,15 @@ import type { NativeSession } from '@features/playback/adapters/native/nativeSes
 import { createTestSession } from '@features/playback/__tests__/fakes';
 import { previewTrackList } from '@features/playback/__tests__/fixtures';
 
+const NON_ZERO_TARGET = 4;
+const ARBITRARY_REPORTED_INDEX = 3;
+const QUEUE_SIZE = 10;
+const BURST_SKIPS = 6;
+const FIRST_LOAD_TARGET = 5;
+const SECOND_LOAD_TARGET = 8;
+const BACK_SKIPS = 3;
+const RESTING_INDEX = SECOND_LOAD_TARGET - BACK_SKIPS;
+
 let session: NativeSession;
 
 beforeEach(() => {
@@ -27,28 +36,28 @@ function shouldApplyActiveIndex(index: number): boolean {
 describe('shouldApplyActiveIndex — with no native load in flight', () => {
   it('applies whatever index the native player reports', () => {
     expect(shouldApplyActiveIndex(0)).toBe(true);
-    expect(shouldApplyActiveIndex(3)).toBe(true);
+    expect(shouldApplyActiveIndex(ARBITRARY_REPORTED_INDEX)).toBe(true);
   });
 });
 
 describe('shouldApplyActiveIndex — while a load targeting a non-zero index is in flight', () => {
   it('ignores the priming index-0 event the native add fires first', () => {
-    beginNativeLoad(4);
+    beginNativeLoad(NON_ZERO_TARGET);
 
     expect(shouldApplyActiveIndex(0)).toBe(false);
   });
 
   it('keeps ignoring repeated priming index-0 events until the real one arrives', () => {
-    beginNativeLoad(4);
+    beginNativeLoad(NON_ZERO_TARGET);
 
     expect(shouldApplyActiveIndex(0)).toBe(false);
     expect(shouldApplyActiveIndex(0)).toBe(false);
   });
 
   it('applies the real target index and then clears the guard', () => {
-    beginNativeLoad(4);
+    beginNativeLoad(NON_ZERO_TARGET);
 
-    expect(shouldApplyActiveIndex(4)).toBe(true);
+    expect(shouldApplyActiveIndex(NON_ZERO_TARGET)).toBe(true);
     expect(shouldApplyActiveIndex(0)).toBe(true);
   });
 });
@@ -63,7 +72,7 @@ describe('shouldApplyActiveIndex — while a load targeting index 0 is in flight
 
 describe('endNativeLoad — cancelling an in-flight load', () => {
   it('releases the guard so a subsequent index-0 event applies', () => {
-    beginNativeLoad(4);
+    beginNativeLoad(NON_ZERO_TARGET);
     endNativeLoad();
 
     expect(shouldApplyActiveIndex(0)).toBe(true);
@@ -105,22 +114,22 @@ describe('the sync guard under rapid skips and overlapping loads', () => {
 
   describe('rapid skip burst — store cursor stays glued to the native active track', () => {
     it('tracks every native skip in a fast burst and ends in sync', async () => {
-      const tracks = previewTrackList(10);
+      const tracks = previewTrackList(QUEUE_SIZE);
       useQueueStore.getState().loadQueue(tracks, 0, null);
       await loadNativeQueue(session, tracks, 0, { autoplay: false });
 
       const native = nativePlayer(tracks);
-      for (let i = 0; i < 6; i++) native.skipNext();
+      for (let i = 0; i < BURST_SKIPS; i++) native.skipNext();
 
-      expect(native.index).toBe(6);
-      expect(useQueueStore.getState().currentIndex).toBe(6);
-      expect(useQueueStore.getState().currentTrack()).toBe(tracks[6]);
+      expect(native.index).toBe(BURST_SKIPS);
+      expect(useQueueStore.getState().currentIndex).toBe(BURST_SKIPS);
+      expect(useQueueStore.getState().currentTrack()).toBe(tracks[BURST_SKIPS]);
     });
   });
 
   describe('a load whose target event is lost to a skip burst — no wedge', () => {
     it('still applies a later skip-to-top index-0 event instead of suppressing it', async () => {
-      const tracks = previewTrackList(10);
+      const tracks = previewTrackList(QUEUE_SIZE);
       const startIndex = 5;
       useQueueStore.getState().loadQueue(tracks, startIndex, null);
 
@@ -135,10 +144,10 @@ describe('the sync guard under rapid skips and overlapping loads', () => {
 
   describe('overlapping loads — each keeps its own suppression', () => {
     it('suppresses priming index-0 until every in-flight load has released', () => {
-      useQueueStore.getState().loadQueue(previewTrackList(10), 0, null);
+      useQueueStore.getState().loadQueue(previewTrackList(QUEUE_SIZE), 0, null);
 
-      const first = beginNativeLoad(5);
-      const second = beginNativeLoad(8);
+      const first = beginNativeLoad(FIRST_LOAD_TARGET);
+      const second = beginNativeLoad(SECOND_LOAD_TARGET);
 
       expect(shouldApplyActiveIndex(0)).toBe(false);
 
@@ -150,20 +159,20 @@ describe('the sync guard under rapid skips and overlapping loads', () => {
     });
 
     it('reconciles the store to the native resting track after overlapping loads settle', () => {
-      const tracks = previewTrackList(10);
+      const tracks = previewTrackList(QUEUE_SIZE);
       useQueueStore.getState().loadQueue(tracks, 0, null);
 
-      const first = beginNativeLoad(5);
-      const second = beginNativeLoad(8);
+      const first = beginNativeLoad(FIRST_LOAD_TARGET);
+      const second = beginNativeLoad(SECOND_LOAD_TARGET);
       endNativeLoad(first);
       endNativeLoad(second);
 
       const native = nativePlayer(tracks);
-      native.seekTo(8);
-      for (let i = 0; i < 3; i++) native.skipPrevious();
+      native.seekTo(SECOND_LOAD_TARGET);
+      for (let i = 0; i < BACK_SKIPS; i++) native.skipPrevious();
 
-      expect(native.index).toBe(5);
-      expect(useQueueStore.getState().currentIndex).toBe(5);
+      expect(native.index).toBe(RESTING_INDEX);
+      expect(useQueueStore.getState().currentIndex).toBe(RESTING_INDEX);
     });
   });
 });

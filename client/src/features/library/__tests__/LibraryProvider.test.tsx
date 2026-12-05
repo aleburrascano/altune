@@ -8,6 +8,10 @@ import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryP
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
+interface WrapperProps {
+  children: ReactNode;
+}
+
 describe('useLibraryPort', () => {
   it('throws when no provider is mounted', () => {
     expect(() => renderHook(() => useLibraryPort())).toThrow('no library port provided');
@@ -15,7 +19,7 @@ describe('useLibraryPort', () => {
 
   it('hands back the port the provider was given', () => {
     const port = createMemoryLibraryPort();
-    function wrapper({ children }: { children: ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return (
         <TestPlaybackPorts>
           <LibraryProvider
@@ -38,7 +42,7 @@ describe('useLibraryPort', () => {
   it('hands back the innermost port when providers are nested', () => {
     const outer = createMemoryLibraryPort();
     const inner = createMemoryLibraryPort();
-    function wrapper({ children }: { children: ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return (
         <TestPlaybackPorts>
           <LibraryProvider

@@ -12,7 +12,11 @@ function warnControlSkipped(control: string): void {
   );
 }
 
-export function ExpoGoPlaybackProvider({ children }: { children: ReactNode }) {
+interface ExpoGoPlaybackProviderProps {
+  children: ReactNode;
+}
+
+export function ExpoGoPlaybackProvider({ children }: ExpoGoPlaybackProviderProps) {
   const queue = usePlayerQueue().store;
   const value: PlaybackContextValue = {
     status: 'idle',

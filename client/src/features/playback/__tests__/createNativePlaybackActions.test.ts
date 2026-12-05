@@ -37,6 +37,18 @@ import { flushPromises } from '@testing/flushPromises';
 const QUEUE_OUT_OF_SYNC_MESSAGE = 'The queue fell out of sync. Tap retry to reload it.';
 const QUEUE_UPDATE_FAILED_MESSAGE = "Couldn't update the queue. Tap retry to resync.";
 const QUEUE_OP_TIMEOUT_MS = 15_000;
+const SECOND_TRACK = 2;
+const PLAYED_TRACK = 3;
+const RETRIED_TRACK = 7;
+const REMEMBERED_TRACK = 9;
+const APPENDED_TRACK = 10;
+const FIRST_SEEK_MS = 1500;
+const FIRST_SEEK_SECONDS = 1.5;
+const LATER_SEEK_MS = 3000;
+const ONE_SECOND_SEEK_MS = 1000;
+const TWO_SECOND_SEEK_MS = 2000;
+const TWO_SECOND_SEEK_SECONDS = 2;
+const INDEX_PAST_NATIVE_WINDOW = 500;
 const HEADERS_MS = 400;
 const PRESIGN_MS = 900;
 const AUDIO_URLS_DEADLINE_MS = 2500;
@@ -96,11 +108,13 @@ describe('createNativePlaybackActions', () => {
   it('play shows the track, clears the queue, and loads it natively', async () => {
     const setTrack = jest.fn();
     const { controls } = createNativePlaybackActions(useQueueStore, setTrack);
-    useQueueStore.getState().loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0, null);
+    useQueueStore
+      .getState()
+      .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(SECOND_TRACK)], 0, null);
 
-    await controls.play(numberedPreviewTrack(3));
+    await controls.play(numberedPreviewTrack(PLAYED_TRACK));
 
-    expect(setTrack).toHaveBeenCalledWith(numberedPreviewTrack(3));
+    expect(setTrack).toHaveBeenCalledWith(numberedPreviewTrack(PLAYED_TRACK));
     expect(useQueueStore.getState().currentTrack()).toBeNull();
     expect(__player.calls('add')).toHaveLength(1);
     expect(__player.calls('play')).toHaveLength(1);
@@ -134,13 +148,13 @@ describe('createNativePlaybackActions', () => {
   it('seekTo resumes playback only when it was last synced as playing', async () => {
     const native = createNativePlaybackActions(useQueueStore, jest.fn());
 
-    native.controls.seekTo(1500);
+    native.controls.seekTo(FIRST_SEEK_MS);
     await flushPromises();
-    expect(__player.calls('seekTo')).toEqual([[1.5]]);
+    expect(__player.calls('seekTo')).toEqual([[FIRST_SEEK_SECONDS]]);
     expect(__player.calls('play')).toHaveLength(0);
 
     native.syncIsPlaying(true);
-    native.controls.seekTo(3000);
+    native.controls.seekTo(LATER_SEEK_MS);
     await flushPromises();
     expect(__player.calls('play')).toHaveLength(1);
   });
@@ -148,7 +162,7 @@ describe('createNativePlaybackActions', () => {
   it('seekTo honours the initial playing state before the first sync', async () => {
     const native = createNativePlaybackActions(useQueueStore, jest.fn(), true);
 
-    native.controls.seekTo(2000);
+    native.controls.seekTo(TWO_SECOND_SEEK_MS);
     await flushPromises();
 
     expect(__player.calls('play')).toHaveLength(1);
@@ -156,7 +170,7 @@ describe('createNativePlaybackActions', () => {
 
   it('retry replays the remembered track when no queue is active', async () => {
     const native = createNativePlaybackActions(useQueueStore, jest.fn());
-    native.rememberTrack(numberedPreviewTrack(7));
+    native.rememberTrack(numberedPreviewTrack(RETRIED_TRACK));
 
     native.controls.retry();
     await flushPromises();
@@ -192,7 +206,7 @@ describe('createNativePlaybackActions', () => {
       const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore
         .getState()
-        .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0, null);
+        .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(SECOND_TRACK)], 0, null);
       __player.failNext('skipToNext', new Error('bridge hiccup'));
 
       await controls.skipNext();
@@ -238,7 +252,7 @@ describe('createNativePlaybackActions', () => {
       useQueueStore.getState().loadQueue([numberedPreviewTrack(1)], 0, null);
       __player.failNext('remove', nativeError('index_out_of_bounds', 'The index is out of bounds'));
 
-      await controls.removeQueueIndex(500);
+      await controls.removeQueueIndex(INDEX_PAST_NATIVE_WINDOW);
 
       expect(testStores().error.getState().key).toBeNull();
     });
@@ -247,7 +261,7 @@ describe('createNativePlaybackActions', () => {
       const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore
         .getState()
-        .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0, null);
+        .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(SECOND_TRACK)], 0, null);
       __player.failNext('skip', nativeError('index_out_of_bounds', 'The index is out of bounds'));
 
       await controls.skipToQueueIndex(1);
@@ -263,8 +277,8 @@ describe('createNativePlaybackActions', () => {
       const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
       useQueueStore
         .getState()
-        .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0, null);
-      __player.failNext('skip', new NativeQueueTimeoutError(15_000));
+        .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(SECOND_TRACK)], 0, null);
+      __player.failNext('skip', new NativeQueueTimeoutError(QUEUE_OP_TIMEOUT_MS));
 
       await controls.skipToQueueIndex(1);
 
@@ -277,13 +291,13 @@ describe('createNativePlaybackActions', () => {
 
     it('reports a failed append against the remembered track when no queue is active', async () => {
       const native = createNativePlaybackActions(useQueueStore, jest.fn());
-      native.rememberTrack(numberedPreviewTrack(9));
+      native.rememberTrack(numberedPreviewTrack(REMEMBERED_TRACK));
       __player.failNext('add', nativeError('player_not_initialized', 'not initialized'));
 
-      await native.controls.appendToQueue(numberedPreviewTrack(10));
+      await native.controls.appendToQueue(numberedPreviewTrack(APPENDED_TRACK));
 
       expect(testStores().error.getState()).toMatchObject({
-        key: trackKey(numberedPreviewTrack(9)),
+        key: trackKey(numberedPreviewTrack(REMEMBERED_TRACK)),
         kind: 'queue_out_of_sync',
         message: QUEUE_OUT_OF_SYNC_MESSAGE,
       });
@@ -301,7 +315,7 @@ describe('createNativePlaybackActions', () => {
       __player.failNext('skipToNext');
 
       const pending = controls.skipNext();
-      useQueueStore.getState().loadQueue([numberedPreviewTrack(2)], 0, null);
+      useQueueStore.getState().loadQueue([numberedPreviewTrack(SECOND_TRACK)], 0, null);
       await pending;
 
       expect(testStores().error.getState().key).toBeNull();
@@ -360,7 +374,7 @@ describe('createNativePlaybackActions', () => {
         Object.assign(new Error('no current item'), { code: 'no_current_item' }),
       );
 
-      controls.seekTo(1500);
+      controls.seekTo(FIRST_SEEK_MS);
       await flushPromises();
 
       expect(testStores().error.getState()).toMatchObject({
@@ -376,7 +390,7 @@ describe('createNativePlaybackActions', () => {
 
     it('leaves the player paused when a pause lands during a seek in flight', async () => {
       const native = createNativePlaybackActions(useQueueStore, jest.fn(), true);
-      let releaseSeek = (): void => undefined;
+      let releaseSeek!: () => void;
       trackPlayerMocks.seekTo.mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
@@ -384,7 +398,7 @@ describe('createNativePlaybackActions', () => {
           }),
       );
 
-      native.controls.seekTo(1000);
+      native.controls.seekTo(ONE_SECOND_SEEK_MS);
       await flushPromises();
       native.controls.pause();
       releaseSeek();
@@ -398,7 +412,7 @@ describe('createNativePlaybackActions', () => {
 
     it('holds a resume until a seek in flight has settled natively', async () => {
       const native = createNativePlaybackActions(useQueueStore, jest.fn());
-      let releaseSeek = (): void => undefined;
+      let releaseSeek!: () => void;
       trackPlayerMocks.seekTo.mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
@@ -406,7 +420,7 @@ describe('createNativePlaybackActions', () => {
           }),
       );
 
-      native.controls.seekTo(1000);
+      native.controls.seekTo(ONE_SECOND_SEEK_MS);
       await flushPromises();
       native.controls.resume();
       await flushPromises();
@@ -421,7 +435,7 @@ describe('createNativePlaybackActions', () => {
 
     it('holds a second seek until the first has settled natively', async () => {
       const native = createNativePlaybackActions(useQueueStore, jest.fn());
-      let releaseFirstSeek = (): void => undefined;
+      let releaseFirstSeek!: () => void;
       trackPlayerMocks.seekTo.mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
@@ -429,8 +443,8 @@ describe('createNativePlaybackActions', () => {
           }),
       );
 
-      native.controls.seekTo(1000);
-      native.controls.seekTo(2000);
+      native.controls.seekTo(ONE_SECOND_SEEK_MS);
+      native.controls.seekTo(TWO_SECOND_SEEK_MS);
       await flushPromises();
 
       expect(__player.calls('seekTo')).toEqual([[1]]);
@@ -438,7 +452,7 @@ describe('createNativePlaybackActions', () => {
       releaseFirstSeek();
       await flushPromises();
 
-      expect(__player.calls('seekTo')).toEqual([[1], [2]]);
+      expect(__player.calls('seekTo')).toEqual([[1], [TWO_SECOND_SEEK_SECONDS]]);
     });
   });
 
@@ -470,7 +484,10 @@ describe('createNativePlaybackActions', () => {
     it('leaves the native queue empty when a queue load is still mid-flight', async () => {
       const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
 
-      const loading = controls.startQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0);
+      const loading = controls.startQueue(
+        [numberedPreviewTrack(1), numberedPreviewTrack(SECOND_TRACK)],
+        0,
+      );
       controls.stop();
       await loading;
       await flushPromises();
@@ -482,7 +499,7 @@ describe('createNativePlaybackActions', () => {
 
     it('waits for an in-flight native queue op instead of resetting underneath it', async () => {
       const { controls } = createNativePlaybackActions(useQueueStore, jest.fn());
-      let releaseHeldOp = (): void => undefined;
+      let releaseHeldOp!: () => void;
       const heldOp = withNativeQueue(
         () =>
           new Promise<void>((resolve) => {
@@ -527,7 +544,7 @@ describe('reportingQueueFailure — the still-current policy lives once', () => 
       () => key,
       'probe',
       () => {
-        key = trackKey(numberedPreviewTrack(2));
+        key = trackKey(numberedPreviewTrack(SECOND_TRACK));
         return Promise.reject(new Error('boom'));
       },
     );

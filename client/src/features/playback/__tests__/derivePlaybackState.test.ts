@@ -6,6 +6,9 @@ import {
   type DerivePlaybackStateInput,
 } from '@features/playback/core/derivePlaybackState';
 
+const POSITION_MS = 1234;
+const DURATION_MS = 5000;
+
 const TRACK: PlaybackTrack = {
   source: { kind: 'preview', previewUrl: 'https://cdn.example/p.mp3' },
   title: 'A Title',
@@ -21,8 +24,8 @@ function input(overrides: Partial<DerivePlaybackStateInput> = {}): DerivePlaybac
     track: TRACK,
     failure: null,
     phase: 'paused',
-    positionMs: 1234,
-    durationMs: 5000,
+    positionMs: POSITION_MS,
+    durationMs: DURATION_MS,
     ...overrides,
   };
 }
@@ -55,8 +58,8 @@ describe('derivePlaybackState — status precedence', () => {
     const state = derivePlaybackState(input({ phase: 'loading' }));
 
     expect(state.status).toBe('loading');
-    expect(state.positionMs).toBe(1234);
-    expect(state.durationMs).toBe(5000);
+    expect(state.positionMs).toBe(POSITION_MS);
+    expect(state.durationMs).toBe(DURATION_MS);
     expect(state.errorMessage).toBeNull();
     expect(state.errorKind).toBeNull();
   });
@@ -65,16 +68,16 @@ describe('derivePlaybackState — status precedence', () => {
     const state = derivePlaybackState(input({ phase: 'ended', positionMs: 10 }));
 
     expect(state.status).toBe('ended');
-    expect(state.positionMs).toBe(5000);
-    expect(state.durationMs).toBe(5000);
+    expect(state.positionMs).toBe(DURATION_MS);
+    expect(state.durationMs).toBe(DURATION_MS);
   });
 
   it('is playing in the playing phase', () => {
     const state = derivePlaybackState(input({ phase: 'playing' }));
 
     expect(state.status).toBe('playing');
-    expect(state.positionMs).toBe(1234);
-    expect(state.durationMs).toBe(5000);
+    expect(state.positionMs).toBe(POSITION_MS);
+    expect(state.durationMs).toBe(DURATION_MS);
     expect(state.errorMessage).toBeNull();
   });
 
@@ -82,8 +85,8 @@ describe('derivePlaybackState — status precedence', () => {
     const state = derivePlaybackState(input({ phase: 'paused' }));
 
     expect(state.status).toBe('paused');
-    expect(state.positionMs).toBe(1234);
-    expect(state.durationMs).toBe(5000);
+    expect(state.positionMs).toBe(POSITION_MS);
+    expect(state.durationMs).toBe(DURATION_MS);
   });
 });
 

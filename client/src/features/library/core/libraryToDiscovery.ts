@@ -10,7 +10,7 @@ export function albumToDiscoveryResult(album: AlbumGroup): DiscoveryResult {
     confidence: 'high',
     sources: [],
     extras: {
-      ...(album.year != null ? { year: album.year } : {}),
+      ...(album.year != null ? { year: album.year } : undefined),
       track_count: album.track_count,
     },
   };

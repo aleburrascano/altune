@@ -6,6 +6,11 @@ import { createQueueStore } from '@features/playback/core/queueStore';
 import { makeIdlePlayback } from '@testing/factories';
 
 const POSITION_TICK_MS = 1000;
+const THIRD_ROW = 2;
+const FOURTH_ROW = 3;
+const OUT_OF_RANGE_START = 3;
+const TWO_TRACKS = 2;
+const FOUR_TRACKS = 4;
 
 type PlaybackContextValue = ReturnType<typeof makeIdlePlayback>;
 
@@ -65,7 +70,7 @@ describe('playFromList / playTrack', () => {
     const { result } = setup(controls);
 
     act(() => {
-      result.current.playFromList([], 3, { kind: 'library' });
+      result.current.playFromList([], OUT_OF_RANGE_START, { kind: 'library' });
     });
 
     expect(controls.startQueue).toHaveBeenCalledWith([], -1);
@@ -88,11 +93,11 @@ describe('playFromList / playTrack', () => {
     const newTracks = [track('a'), track('b'), track('c')];
 
     act(() => {
-      result.current.playFromList(newTracks, 2, { kind: 'library' });
+      result.current.playFromList(newTracks, THIRD_ROW, { kind: 'library' });
     });
 
-    expect(controls.startQueue).toHaveBeenCalledWith(newTracks, 2);
-    expect(capturedAtCall.currentIndex).toBe(2);
+    expect(controls.startQueue).toHaveBeenCalledWith(newTracks, THIRD_ROW);
+    expect(capturedAtCall.currentIndex).toBe(THIRD_ROW);
     expect(capturedAtCall.tracks).toEqual(newTracks);
   });
 
@@ -148,7 +153,7 @@ describe('shuffleFromList', () => {
     expect(state.shuffled).toBe(true);
     expect(state.currentIndex).toBe(0);
     expect([...state.tracks]).toEqual(expect.arrayContaining(library));
-    expect(state.tracks).toHaveLength(4);
+    expect(state.tracks).toHaveLength(FOUR_TRACKS);
     expect(capturedAtCall.currentIndex).toBe(0);
     expect(capturedAtCall.tracks).not.toEqual(library);
     expect(capturedAtCall.tracks).toEqual(state.playOrder.map((i) => state.tracks[i]));
@@ -176,7 +181,7 @@ describe('shuffleFromList', () => {
     });
 
     const state = useQueueStore.getState();
-    expect(state.tracks).toHaveLength(2);
+    expect(state.tracks).toHaveLength(TWO_TRACKS);
     expect(state.shuffled).toBe(true);
   });
 });
@@ -352,7 +357,7 @@ describe('playNext', () => {
     expect(controls.insertNext).not.toHaveBeenCalled();
     const state = useQueueStore.getState();
     expect(state.tracks).toEqual([track('a'), track('b'), t]);
-    expect(state.playOrder).toEqual([0, 1, 2]);
+    expect(state.playOrder).toEqual([0, 1, THIRD_ROW]);
   });
 
   it('inserts at the position after the current track, already in range of the post-mutation queue', () => {
@@ -374,7 +379,7 @@ describe('playNext', () => {
     });
 
     expect(controls.insertNext).toHaveBeenCalledWith(t, 1);
-    expect(playOrderLengthAtCall).toBe(4);
+    expect(playOrderLengthAtCall).toBe(FOUR_TRACKS);
     const state = useQueueStore.getState();
     expect(state.playOrder.map((i) => state.tracks[i])).toEqual([
       track('a'),
@@ -415,12 +420,12 @@ describe('skipToIndex / removeFromQueue / moveQueueItem', () => {
     const { result } = setup(controls);
 
     act(() => {
-      result.current.skipToIndex(2);
+      result.current.skipToIndex(THIRD_ROW);
     });
 
-    expect(useQueueStore.getState().currentIndex).toBe(2);
+    expect(useQueueStore.getState().currentIndex).toBe(THIRD_ROW);
     expect(useQueueStore.getState().currentTrack()).toEqual(track('c'));
-    expect(controls.skipToQueueIndex).toHaveBeenCalledWith(2);
+    expect(controls.skipToQueueIndex).toHaveBeenCalledWith(THIRD_ROW);
   });
 
   it('leaves the store on the tapped row even when native skipToQueueIndex rejects', () => {
@@ -431,10 +436,10 @@ describe('skipToIndex / removeFromQueue / moveQueueItem', () => {
     const { result } = setup(controls);
 
     act(() => {
-      result.current.skipToIndex(2);
+      result.current.skipToIndex(THIRD_ROW);
     });
 
-    expect(useQueueStore.getState().currentIndex).toBe(2);
+    expect(useQueueStore.getState().currentIndex).toBe(THIRD_ROW);
   });
 
   it('removeFromQueue drops the swiped row from both the store and native', () => {
@@ -445,12 +450,12 @@ describe('skipToIndex / removeFromQueue / moveQueueItem', () => {
     const { result } = setup(controls);
 
     act(() => {
-      result.current.removeFromQueue(2);
+      result.current.removeFromQueue(THIRD_ROW);
     });
 
     const state = useQueueStore.getState();
     expect(state.tracks).toEqual([track('a'), track('b')]);
-    expect(controls.removeQueueIndex).toHaveBeenCalledWith(2);
+    expect(controls.removeQueueIndex).toHaveBeenCalledWith(THIRD_ROW);
   });
 
   it('leaves the row removed from the store even when native removeQueueIndex rejects', () => {
@@ -461,7 +466,7 @@ describe('skipToIndex / removeFromQueue / moveQueueItem', () => {
     const { result } = setup(controls);
 
     act(() => {
-      result.current.removeFromQueue(2);
+      result.current.removeFromQueue(THIRD_ROW);
     });
 
     expect(useQueueStore.getState().tracks).toEqual([track('a'), track('b')]);
@@ -481,10 +486,10 @@ describe('skipToIndex / removeFromQueue / moveQueueItem', () => {
     const { result } = setup(controls);
 
     act(() => {
-      result.current.moveQueueItem(2, 3);
+      result.current.moveQueueItem(THIRD_ROW, FOURTH_ROW);
     });
 
-    expect(playOrderAtCall).toEqual([0, 1, 3, 2]);
+    expect(playOrderAtCall).toEqual([0, 1, FOURTH_ROW, THIRD_ROW]);
     expect(controls.reorderUpcoming).toHaveBeenCalledWith([track('d'), track('c')]);
   });
 
@@ -496,10 +501,10 @@ describe('skipToIndex / removeFromQueue / moveQueueItem', () => {
     const { result } = setup(controls);
 
     act(() => {
-      result.current.moveQueueItem(2, 3);
+      result.current.moveQueueItem(THIRD_ROW, FOURTH_ROW);
     });
 
-    expect(useQueueStore.getState().playOrder).toEqual([0, 1, 3, 2]);
+    expect(useQueueStore.getState().playOrder).toEqual([0, 1, FOURTH_ROW, THIRD_ROW]);
   });
 });
 

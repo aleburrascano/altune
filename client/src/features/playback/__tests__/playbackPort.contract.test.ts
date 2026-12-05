@@ -10,6 +10,8 @@ import { signInTestUser } from '@testing/signInTestUser';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
+const URL_ORIGIN_PATTERN = /^[a-z]+:\/\/[^/]+/;
+const AUDIO_STREAM_PATH_PATTERN = /\/v1\/tracks\/t1\/audio$/;
 const NOT_FOUND_STATUS = 404;
 const NO_CONTENT_STATUS = 204;
 const AUDIO_URLS_PATH = '/v1/audio-urls';
@@ -33,10 +35,7 @@ function queueState(trackIds: string[]): QueueToSave {
 function servePlaybackOverHttp(): PlaybackPort {
   let saved: unknown;
   installFetch((url: string, init?: RequestInit) => {
-    const path =
-      String(url)
-        .replace(/^[a-z]+:\/\/[^/]+/, '')
-        .split('?')[0] ?? '';
+    const path = String(url).replace(URL_ORIGIN_PATTERN, '').split('?')[0] ?? '';
     const method = String(init?.method ?? 'GET').toUpperCase();
     if (method === 'POST' && path === AUDIO_URLS_PATH) {
       __http.replyOnce(`POST ${path}`, {
@@ -119,7 +118,7 @@ describe.each<[string, () => PlaybackPort, boolean]>([
   it('builds the audio stream url from the track id', () => {
     const port = portFor();
 
-    expect(port.audioStreamUrl(T1)).toMatch(/\/v1\/tracks\/t1\/audio$/);
+    expect(port.audioStreamUrl(T1)).toMatch(AUDIO_STREAM_PATH_PATTERN);
   });
 });
 

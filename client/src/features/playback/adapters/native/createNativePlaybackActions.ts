@@ -64,7 +64,7 @@ function createLoadCommands(
     }
   }
 
-  const play: PlaybackControls['play'] = async (newTrack) => {
+  async function play(newTrack: PlaybackTrack): Promise<void> {
     playStart.markPlayRequested('play');
     clearPlaybackError(stores.error);
     setTrack(newTrack);
@@ -76,9 +76,9 @@ function createLoadCommands(
     } catch (err) {
       reportLoadFailure(stores, newTrack, err);
     }
-  };
+  }
 
-  const retry: PlaybackControls['retry'] = () => {
+  function retry(): void {
     clearPlaybackError(stores.error);
     const state = queue.getState();
     if (state.currentTrack()) {
@@ -87,7 +87,7 @@ function createLoadCommands(
     }
     const trackToRetry = memory.lastPlayedTrack;
     if (trackToRetry) void play(trackToRetry);
-  };
+  }
 
   return { play, startQueue, retry };
 }

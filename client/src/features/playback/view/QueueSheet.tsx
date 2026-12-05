@@ -7,6 +7,7 @@ import {
   countLabel,
   useDialogs,
   ActionSheet,
+  type ActionSheetOption,
   Artwork,
   Tappable,
   Text,
@@ -51,19 +52,18 @@ export function QueueSheet(): ReactElement {
 
   const sourceLabel = queueSourceLabel(source);
 
-  const currentTrackData =
-    currentIndex >= 0 && currentIndex < playOrder.length ? tracks[playOrder[currentIndex]!] : null;
+  const currentTrackData = tracks[playOrder[currentIndex] ?? -1] ?? null;
 
   const upNextItems = buildUpNextItems(tracks, playOrder, currentIndex);
 
-  const handleClear = () => {
+  function handleClear() {
     confirmDestructive({
       title: 'Clear Queue',
       message: 'Remove all upcoming tracks?',
       confirmLabel: 'Clear',
       onConfirm: clearUpcoming,
     });
-  };
+  }
 
   function renderUpNextItem({ item }: ListRenderItemInfo<QueueItem>): ReactElement {
     return (
@@ -166,7 +166,7 @@ export function QueueSheet(): ReactElement {
                 moveQueueItem,
                 removeFromQueue,
               })
-            : []
+            : Array.of<ActionSheetOption>()
         }
         onClose={() => setMenuItem(null)}
       />

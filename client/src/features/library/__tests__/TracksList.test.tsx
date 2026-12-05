@@ -57,6 +57,7 @@ describe('library list shells — pull to refresh', () => {
   );
 });
 
+const NULLISH_OR_NAN_TEXT_PATTERN = /null|NaN|undefined/;
 const { Platform } = require('react-native');
 const { asTrackId } = require('@shared/catalog');
 
@@ -246,7 +247,7 @@ describe('TracksList — wide web table, from the outside (#2842)', () => {
 
     expect(screen.getByText('Title a')).toBeTruthy();
     expect(screen.getByText('Artist a')).toBeTruthy();
-    expect(screen.queryByText(/null|NaN|undefined/)).toBeNull();
+    expect(screen.queryByText(NULLISH_OR_NAN_TEXT_PATTERN)).toBeNull();
   });
 
   it('shows the album and the m:ss duration in their own cells of a wide row', () => {

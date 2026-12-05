@@ -25,7 +25,17 @@ import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 
-const noop = () => undefined;
+interface ScreenProps {
+  readonly view: ActiveView;
+}
+
+interface WrapperProps {
+  readonly children: ReactNode;
+}
+
+function noop(): undefined {
+  return undefined;
+}
 const showFailure = jest.fn();
 
 beforeEach(() => {
@@ -74,13 +84,13 @@ function TracksScreen({ queue = {} }: TracksScreenProps): ReactElement {
   return <Screen view={view} />;
 }
 
-function Screen({ view }: { view: ActiveView }): ReactElement {
+function Screen({ view }: ScreenProps): ReactElement {
   return view.error ? <View testID="library-error" /> : <>{view.content}</>;
 }
 
 function renderTracks(port: LibraryPort, queue: object = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  function wrapper({ children }: { children: ReactNode }) {
+  function wrapper({ children }: WrapperProps) {
     return (
       <QueryClientProvider client={client}>
         <TestAcquisitionProvider>

@@ -17,19 +17,19 @@ export function CreatePlaylistModal({
 }: CreatePlaylistModalProps): ReactElement {
   const [name, setName] = useState('');
 
-  const handleCreate = () => {
+  function handleCreate(): void {
     if (loading) return;
     const trimmed = name.trim();
     if (trimmed.length > 0) {
       onCreate(trimmed);
       setName('');
     }
-  };
+  }
 
-  const handleClose = () => {
+  function handleClose(): void {
     setName('');
     onClose();
-  };
+  }
 
   return (
     <ModalFrame

@@ -34,13 +34,13 @@ export interface PlaybackPort extends PinnedAudio {
 }
 
 export interface PlaybackControls extends QueueTransport {
-  play(track: PlaybackTrack): Promise<void>;
-  pause(): void;
-  resume(): void;
-  seekTo(positionMs: number): void;
-  setRate(rate: number): void;
-  stop(): void;
-  retry(): void;
+  play: (track: PlaybackTrack) => Promise<void>;
+  pause: () => void;
+  resume: () => void;
+  seekTo: (positionMs: number) => void;
+  setRate: (rate: number) => void;
+  stop: () => void;
+  retry: () => void;
 }
 
 export type PlaybackContextValue = PlaybackState & PlaybackControls;

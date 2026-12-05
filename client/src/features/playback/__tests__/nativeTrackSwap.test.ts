@@ -36,6 +36,12 @@ import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
+const ADD_ATTEMPTS_WITH_LOCAL_THEN_STREAM = 2;
+
+interface HeldOpen {
+  release: () => void;
+  stalled: Promise<void>;
+}
 
 let session: NativeSession;
 let stopReconciling: (() => void) | null = null;
@@ -240,7 +246,7 @@ describe('swapping an upcoming slot to a cached file', () => {
 
       await swapUpcomingToLocal(track, 'file:///cache/p.mp3');
 
-      expect(player.add).toHaveBeenCalledTimes(2);
+      expect(player.add).toHaveBeenCalledTimes(ADD_ATTEMPTS_WITH_LOCAL_THEN_STREAM);
       expect(testStores().error.getState().key).toBeNull();
     });
 
@@ -382,8 +388,10 @@ describe('sign-out racing a streaming repair', () => {
   const A_TRACK = libraryTrackWithId('trk-of-a');
 
   function heldPresign() {
-    let release: (v: ResolvedAudioUrl[]) => void = () => undefined;
-    const gate = new Promise<ResolvedAudioUrl[]>((resolve) => (release = resolve));
+    let release!: (v: ResolvedAudioUrl[]) => void;
+    const gate = new Promise<ResolvedAudioUrl[]>((resolve) => {
+      release = resolve;
+    });
     installMemoryPort({}, { fetchAudioUrls: () => gate });
     return (url: string) => release([{ trackId: asTrackId('trk-of-a'), url, version: 'v1' }]);
   }
@@ -460,7 +468,7 @@ describe('native slot ops that outlived the lock deadline', () => {
     testQueue.getState().clearQueue();
   });
 
-  function holdOpenPastDeadline(): { release: () => void; stalled: Promise<void> } {
+  function holdOpenPastDeadline(): HeldOpen {
     let release!: () => void;
     const stalled = new Promise<void>((resolve) => {
       release = resolve;

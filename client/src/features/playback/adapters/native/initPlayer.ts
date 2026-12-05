@@ -5,10 +5,11 @@ import { warnPlayback } from '@features/playback/core/errors';
 import { withDeadline } from '@shared/timing';
 
 const PLAYER_SETUP_TIMEOUT_MS = 15_000;
+const MS_PER_SECOND = 1000;
 
 class PlayerSetupTimeoutError extends Error {
   constructor(timeoutMs: number) {
-    super(`Playback setup timed out after ${timeoutMs / 1000}s`);
+    super(`Playback setup timed out after ${timeoutMs / MS_PER_SECOND}s`);
     this.name = 'PlayerSetupTimeoutError';
   }
 }

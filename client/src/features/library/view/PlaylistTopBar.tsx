@@ -25,7 +25,11 @@ function PlaylistGradient(): ReactElement {
   );
 }
 
-function OptionsButton(props: { onPress: () => void }): ReactElement {
+interface OptionsButtonProps {
+  onPress: () => void;
+}
+
+function OptionsButton(props: OptionsButtonProps): ReactElement {
   return (
     <IconButton
       action="library.playlist.options"
@@ -43,7 +47,9 @@ interface BackHeaderProps {
 }
 
 function PlaylistBackHeader(props: BackHeaderProps): ReactElement {
-  const onBack = (): void => goBackOrToLibrary(props.router);
+  function onBack(): void {
+    goBackOrToLibrary(props.router);
+  }
   return (
     <BackHeader onBack={onBack}>
       <OptionsButton onPress={props.onOptions} />
@@ -58,12 +64,19 @@ function useMenuItems(props: DetailProps): MenuItems {
   return menuItems(props, onDelete, supported ? offlineAction : null);
 }
 
+const TOP_BAR_BUTTON_ROW_HEIGHT = 44;
+
 function useAnchorTop(): number {
   const insets = useSafeAreaInsets();
-  return insets.top + spacing.xs + 44 + spacing.xs;
+  return insets.top + spacing.xs + TOP_BAR_BUTTON_ROW_HEIGHT + spacing.xs;
 }
 
-type MenuProps = DetailProps & { visible: boolean; onClose: () => void };
+interface MenuState {
+  visible: boolean;
+  onClose: () => void;
+}
+
+type MenuProps = DetailProps & MenuState;
 
 function PlaylistMenu(props: MenuProps): ReactElement {
   const anchorTop = useAnchorTop();

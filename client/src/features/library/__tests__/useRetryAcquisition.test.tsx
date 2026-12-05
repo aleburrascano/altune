@@ -50,6 +50,19 @@ import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 const { pinnedStore } = testOffline;
 
 const NOT_FOUND_STATUS = 404;
+const CONFLICT_STATUS = 409;
+const FORBIDDEN_STATUS = 403;
+const GONE_STATUS = 410;
+const SERVICE_UNAVAILABLE_STATUS = 503;
+const SIGN_IN_ATTEMPTS = 2;
+
+interface FailedTracksListProps {
+  readonly tracks: TrackResponse[];
+}
+
+interface WrapperProps {
+  readonly children: ReactNode;
+}
 
 const { __http } = require('@testing/doubles/fetch.js');
 
@@ -87,7 +100,7 @@ describe('useOneRunPerTrack', () => {
     });
   }
 
-  function FailedTracksList({ tracks }: { tracks: TrackResponse[] }) {
+  function FailedTracksList({ tracks }: FailedTracksListProps) {
     const retry = useRetryAcquisition();
     return (
       <TracksList
@@ -110,9 +123,13 @@ describe('useOneRunPerTrack', () => {
     await screen.findByTestId('library-row-retry-warm-up');
   });
 
-  const retryButton = (id: string) => screen.queryByTestId(`library-row-retry-${id}`);
+  function retryButton(id: string) {
+    return screen.queryByTestId(`library-row-retry-${id}`);
+  }
 
-  const retriedIds = (): TrackId[] => mockRetryAcquisition.mock.calls.map(([id]) => id);
+  function retriedIds(): TrackId[] {
+    return mockRetryAcquisition.mock.calls.map(([id]) => id);
+  }
 
   function tapRetry(id: string): void {
     const button = retryButton(id);
@@ -120,11 +137,11 @@ describe('useOneRunPerTrack', () => {
     fireEvent.press(button);
   }
 
-  const rowsCatchUp = async (): Promise<void> => {
+  async function rowsCatchUp(): Promise<void> {
     await act(async () => {
       await flushPromises();
     });
-  };
+  }
 
   beforeEach(() => {
     mockRetryAcquisition.mockReset();
@@ -269,7 +286,7 @@ describe('useReacquireTrack', () => {
     it('logs the failure with the track id and endpoint, and alerts with the shared tail', async () => {
       const { queryClient, wrapper, dialogs } = setup(ports);
       queryClient.setQueryData(PLAYLIST_KEY, playlist([track('t1')]));
-      const error = new ApiError(409, 'conflict');
+      const error = new ApiError(CONFLICT_STATUS, 'conflict');
       mockReacquireTrack.mockRejectedValue(error);
 
       const { result } = renderHook(() => useReacquireTrack(), { wrapper });
@@ -301,11 +318,11 @@ describe('useReacquireTrack', () => {
     it('a re-acquire refused for auth asks to sign in; one answered 410 drops the track', async () => {
       const { queryClient, wrapper, dialogs } = setup(ports);
       queryClient.setQueryData(PLAYLIST_KEY, playlist([track('t1'), track('t2')]));
-      mockReacquireTrack.mockRejectedValueOnce(new ApiError(403, 'forbidden'));
-      mockReacquireTrack.mockRejectedValueOnce(new ApiError(410, 'gone'));
+      mockReacquireTrack.mockRejectedValueOnce(new ApiError(FORBIDDEN_STATUS, 'forbidden'));
+      mockReacquireTrack.mockRejectedValueOnce(new ApiError(GONE_STATUS, 'gone'));
 
       const { result } = renderHook(() => useReacquireTrack(), { wrapper });
-      for (let attempt = 1; attempt <= 2; attempt++) {
+      for (let attempt = 1; attempt <= SIGN_IN_ATTEMPTS; attempt++) {
         act(() => result.current.mutate(asTrackId('t1')));
         await waitFor(() => {
           expect(dialogs.alerts).toHaveLength(attempt);
@@ -350,7 +367,7 @@ describe('useReacquireTrack', () => {
       await waitFor(() => expect(mockReacquireTrack).toHaveBeenCalledWith(asTrackId('a1')));
 
       signOutThenLoadUserB(queryClient, [track('a1'), track('b1')]);
-      await act(async () => request.reject(new ApiError(404, 'not found')));
+      await act(async () => request.reject(new ApiError(NOT_FOUND_STATUS, 'not found')));
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       expect(userBLibrary(queryClient)).toEqual(libraryOf([track('a1'), track('b1')]));
@@ -383,7 +400,7 @@ describe('useReacquireTrack', () => {
 
   describe('useReacquireTrack — re-acquires through the library port it is given (#1132)', () => {
     function portWrapper(queryClient: ReturnType<typeof setup>['queryClient'], port: LibraryPort) {
-      return function Wrapper({ children }: { children: ReactNode }) {
+      return function Wrapper({ children }: WrapperProps) {
         return (
           <TestServices>
             <QueryClientProvider client={queryClient}>
@@ -439,7 +456,7 @@ describe('useReacquireTrack', () => {
       const { queryClient, dialogs } = setup(ports);
       const port: LibraryPort = {
         ...createMemoryLibraryPort({ tracks: [track('t1')], showFailure: dialogs.showFailure }),
-        reacquireTrack: () => Promise.reject(new ApiError(409, 'conflict')),
+        reacquireTrack: () => Promise.reject(new ApiError(CONFLICT_STATUS, 'conflict')),
       };
       queryClient.setQueryData(PLAYLIST_KEY, playlist([track('t1')]));
 
@@ -520,7 +537,7 @@ describe('useRetryAcquisition', () => {
             .acquisition_status,
         ).toBe('pending'),
       );
-      await act(async () => reject(new ApiError(503, 'unavailable')));
+      await act(async () => reject(new ApiError(SERVICE_UNAVAILABLE_STATUS, 'unavailable')));
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       const detail = queryClient.getQueryData<PlaylistDetailResponse>(PLAYLIST_KEY)!.tracks[0]!;
@@ -551,7 +568,7 @@ describe('useRetryAcquisition', () => {
       expect(cached().failure_reason).toBeNull();
       expect(cached().failure_message).toBeNull();
 
-      await act(async () => reject(new ApiError(503, 'unavailable')));
+      await act(async () => reject(new ApiError(SERVICE_UNAVAILABLE_STATUS, 'unavailable')));
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       expect(cached()).toMatchObject({
@@ -588,7 +605,7 @@ describe('useRetryAcquisition', () => {
 
     it('logs the failure with the track id and endpoint, and alerts with the shared tail', async () => {
       const { wrapper, dialogs } = setup(ports);
-      const error = new ApiError(500, 'internal');
+      const error = new ApiError(HTTP_SERVER_ERROR_STATUS, 'internal');
       mockRetryAcquisition.mockRejectedValue(failureFromWire(error));
 
       const { result } = renderHook(() => useRetryAcquisition(), { wrapper });
@@ -663,7 +680,7 @@ describe('useRetryAcquisition', () => {
 
       const userBTracks = [track('a1', { acquisition_status: 'pending' }), track('b1')];
       signOutThenLoadUserB(queryClient, userBTracks);
-      await act(async () => request.reject(new ApiError(500, 'internal')));
+      await act(async () => request.reject(new ApiError(HTTP_SERVER_ERROR_STATUS, 'internal')));
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       expect(userBLibrary(queryClient)).toEqual(libraryOf(userBTracks));

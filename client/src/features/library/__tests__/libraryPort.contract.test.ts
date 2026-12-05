@@ -13,6 +13,9 @@ const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 const MAX_ALL_TRACKS = 10_000;
 const TRACKS_PATH = '/v1/tracks';
 const TRACK_PATH_PATTERN = /^\/v1\/tracks\/([^/]+)$/;
+const URL_ORIGIN_PATTERN = /^[a-z]+:\/\/[^/]+/;
+const MULTI_PAGE_TRACK_COUNT = 4500;
+const SMALL_SEED_TRACK_COUNT = 3;
 const NO_CONTENT_STATUS = 204;
 const SEEDED_TRACK_COUNT = 5;
 const WHOLE_LIBRARY_TRACK_COUNT = 450;
@@ -45,9 +48,7 @@ function wirePage(tracks: readonly TrackResponse[], query: URLSearchParams): Lis
 function serveLibraryOverHttp(seeded: readonly TrackResponse[]): LibraryPort {
   let tracks = [...seeded];
   installFetch((url: string, init?: RequestInit) => {
-    const [path = '', query = ''] = String(url)
-      .replace(/^[a-z]+:\/\/[^/]+/, '')
-      .split('?');
+    const [path = '', query = ''] = String(url).replace(URL_ORIGIN_PATTERN, '').split('?');
     const method = String(init?.method ?? 'GET').toUpperCase();
     const deletedId = TRACK_PATH_PATTERN.exec(path)?.[1];
     if (method === 'GET' && path === TRACKS_PATH) {
@@ -184,11 +185,11 @@ describe.each<[string, (tracks: TrackResponse[]) => LibraryPort]>([
   });
 
   it('returns a library larger than one server page whole and in order', async () => {
-    const port = seededPort(tracksNumbered(4500));
+    const port = seededPort(tracksNumbered(MULTI_PAGE_TRACK_COUNT));
 
     const whole = await port.getAllTracks({});
 
-    expect(whole.items).toHaveLength(4500);
+    expect(whole.items).toHaveLength(MULTI_PAGE_TRACK_COUNT);
     expect(whole.items[0]?.id).toBe('t0');
     expect(whole.items[2000]?.id).toBe('t2000');
     expect(whole.items[4499]?.id).toBe('t4499');
@@ -270,7 +271,7 @@ describe.each<[string, (tracks: TrackResponse[]) => LibraryPort]>([
 
 describe('createMemoryLibraryPort seeding', () => {
   it('leaves the seed array untouched when a track is deleted', async () => {
-    const seed = tracksNumbered(3);
+    const seed = tracksNumbered(SMALL_SEED_TRACK_COUNT);
     const port = createMemoryLibraryPort({ tracks: seed });
 
     await port.deleteTrack(asTrackId('t1'));

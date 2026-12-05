@@ -47,6 +47,10 @@ function reportLoadFailure(track: PlaybackTrack, err: unknown, message?: string)
 const { __http } = require('@testing/doubles/fetch.js');
 const HEALTH_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
+const OVERSIZED_MESSAGE_LENGTH = 200_000;
+const MESSAGE_CAP_UPPER_BOUND = 600;
+const SECRET_FRAGMENTS_PATTERN = /abc123|zzz999|kkk/;
+const TOKEN_FRAGMENT_PATTERN = /abc\.def/;
 
 const FAILED_KEY = trackKey(libraryTrack());
 const OTHER_KEY = trackKey(
@@ -161,7 +165,7 @@ describe('reportPlaybackError — secrets in a native error message are redacted
       'cannot open audio.altune.example/t.m4a?sig=abc123&exp=99 (signature: zzz999, api_key=kkk)',
     );
 
-    expect(message).not.toMatch(/abc123|zzz999|kkk/);
+    expect(message).not.toMatch(SECRET_FRAGMENTS_PATTERN);
     expect(message).toContain('audio.altune.example/t.m4a?[redacted]');
   });
 
@@ -176,9 +180,9 @@ describe('reportPlaybackError — secrets in a native error message are redacted
   });
 
   it('caps an oversized native message so redaction stays cheap', () => {
-    const message = storedMessage(`token=abc ${'a'.repeat(200_000)}`);
+    const message = storedMessage(`token=abc ${'a'.repeat(OVERSIZED_MESSAGE_LENGTH)}`);
 
-    expect(message?.length).toBeLessThan(600);
+    expect(message?.length).toBeLessThan(MESSAGE_CAP_UPPER_BOUND);
     expect(message).not.toContain('abc');
   });
 });
@@ -207,7 +211,7 @@ describe('reportLoadFailure — one log line and one health count per load failu
       '[playback] track load failed',
       {
         kind: 'unknown',
-        error: { kind: 'unknown', message: expect.not.stringMatching(/abc\.def/) },
+        error: { kind: 'unknown', message: expect.not.stringMatching(TOKEN_FRAGMENT_PATTERN) },
       },
     ]);
     expect(testStores().error.getState().key).toBe(FAILED_KEY);

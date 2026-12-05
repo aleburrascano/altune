@@ -163,10 +163,17 @@ function summarizeRun(
   };
 }
 
-function openTimedRun(handle: RunHandle): { run: BatchRun; done: () => void } {
+interface TimedRun {
+  run: BatchRun;
+  done: () => void;
+}
+
+function openTimedRun(handle: RunHandle): TimedRun {
   let expired = false;
   const timer = setTimeout(() => (expired = true), BULK_DELETE_DEADLINE_MS);
-  const stopped = () => handle.stopped() || !handle.inStartingSession();
+  function stopped(): boolean {
+    return handle.stopped() || !handle.inStartingSession();
+  }
   function done(): void {
     clearTimeout(timer);
     handle.finish();
@@ -201,7 +208,9 @@ async function runBulkDelete(
 function createRunHandle(session: SessionLifecycle, stops: Set<() => void>): RunHandle {
   let stopped = false;
   const epoch = session.currentSessionEpoch();
-  const stop = () => (stopped = true);
+  function stop(): void {
+    stopped = true;
+  }
   stops.add(stop);
   function inStartingSession(): boolean {
     return session.isSameSession(epoch);

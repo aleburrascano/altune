@@ -35,7 +35,7 @@ interface WideRowPressableState {
 function wideRowBaseStyle(theme: Theme, state: WideRowPressableState) {
   return {
     borderBottomColor: theme.color.border,
-    borderColor: state.focused ? theme.color.accent : 'transparent',
+    borderColor: state.focused === true ? theme.color.accent : 'transparent',
   };
 }
 
@@ -47,7 +47,7 @@ interface WideRowArgs {
 
 function wideRowHoverStyle({ theme, isPlaying, state }: WideRowArgs) {
   return [
-    state.hovered ? { backgroundColor: theme.color.surface2 } : null,
+    state.hovered === true ? { backgroundColor: theme.color.surface2 } : null,
     isPlaying ? { backgroundColor: theme.color.accentTint } : null,
     state.pressed ? PRESSED_STYLE : null,
   ];

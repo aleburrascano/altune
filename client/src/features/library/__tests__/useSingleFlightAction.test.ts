@@ -9,6 +9,11 @@ interface Props {
   onClose: () => void;
 }
 
+const GESTURE_RUN_COUNT = 2;
+const CLOSE_DELAY_MS = 700;
+const PARTWAY_THROUGH_DELAY_MS = 500;
+const WELL_PAST_DELAY_MS = 1000;
+
 function setup(
   resolve: () => Promise<string[]>,
   open = true,
@@ -31,9 +36,9 @@ describe('useSingleFlightAction(): run', () => {
     await act(() => result.current.run(dispatch));
     await act(() => result.current.run(dispatch));
 
-    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(resolve).toHaveBeenCalledTimes(GESTURE_RUN_COUNT);
     expect(dispatch).toHaveBeenNthCalledWith(1, ['a', 'b']);
-    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(dispatch).toHaveBeenCalledTimes(GESTURE_RUN_COUNT);
   });
 
   it('keeps the lock engaged after an empty resolve, dropping a replayed gesture', async () => {
@@ -50,7 +55,10 @@ describe('useSingleFlightAction(): run', () => {
   });
 
   it('drops a press replayed while the first resolve is still in flight, and reports resolving meanwhile', async () => {
-    let settle: (items: string[]) => void = () => {};
+    function notSettled(_items: string[]): void {
+      return undefined;
+    }
+    let settle: (items: string[]) => void = notSettled;
     const resolve = jest.fn(() => new Promise<string[]>((r) => (settle = r)));
     const dispatch = jest.fn();
     const { result } = setup(resolve);
@@ -107,8 +115,8 @@ describe('useSingleFlightAction(): run', () => {
     rerender({ open: true, resolve, onClose });
     await act(() => result.current.run(jest.fn()));
 
-    expect(resolve).toHaveBeenCalledTimes(2);
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(resolve).toHaveBeenCalledTimes(GESTURE_RUN_COUNT);
+    expect(onClose).toHaveBeenCalledTimes(GESTURE_RUN_COUNT);
   });
 });
 
@@ -121,10 +129,10 @@ describe('useSingleFlightAction(): scheduled close', () => {
     const order: string[] = [];
     onClose.mockImplementation(() => order.push('close'));
 
-    act(() => result.current.closeAfter(700, () => order.push('first')));
-    act(() => jest.advanceTimersByTime(500));
-    act(() => result.current.closeAfter(700, () => order.push('second')));
-    act(() => jest.advanceTimersByTime(699));
+    act(() => result.current.closeAfter(CLOSE_DELAY_MS, () => order.push('first')));
+    act(() => jest.advanceTimersByTime(PARTWAY_THROUGH_DELAY_MS));
+    act(() => result.current.closeAfter(CLOSE_DELAY_MS, () => order.push('second')));
+    act(() => jest.advanceTimersByTime(CLOSE_DELAY_MS - 1));
     expect(onClose).not.toHaveBeenCalled();
     act(() => jest.advanceTimersByTime(1));
 
@@ -135,9 +143,9 @@ describe('useSingleFlightAction(): scheduled close', () => {
     const { result, onClose } = setup(() => Promise.resolve([]));
     const beforeClose = jest.fn();
 
-    act(() => result.current.closeAfter(700, beforeClose));
+    act(() => result.current.closeAfter(CLOSE_DELAY_MS, beforeClose));
     act(() => result.current.cancelScheduledClose());
-    act(() => jest.advanceTimersByTime(1000));
+    act(() => jest.advanceTimersByTime(WELL_PAST_DELAY_MS));
 
     expect(beforeClose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -146,9 +154,9 @@ describe('useSingleFlightAction(): scheduled close', () => {
   it('unmounting clears the pending close', () => {
     const { result, unmount, onClose } = setup(() => Promise.resolve([]));
 
-    act(() => result.current.closeAfter(700, jest.fn()));
+    act(() => result.current.closeAfter(CLOSE_DELAY_MS, jest.fn()));
     unmount();
-    jest.advanceTimersByTime(1000);
+    jest.advanceTimersByTime(WELL_PAST_DELAY_MS);
 
     expect(onClose).not.toHaveBeenCalled();
   });

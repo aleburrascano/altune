@@ -11,6 +11,23 @@ import { PlayerOptionsSheets } from '@features/playback/view/PlayerOptionsSheets
 const SLOW_RATE = 1.25;
 const FAST_RATE = 1.5;
 const SLEEP_MINUTES = 30;
+const SLOWEST_RATE = 0.75;
+const FASTER_RATE = 1.75;
+const FASTEST_RATE = 2;
+const SPEED_OPTIONS = [SLOWEST_RATE, SLOW_RATE, FAST_RATE, FASTER_RATE, FASTEST_RATE];
+const QUARTER_HOUR_MINUTES = 15;
+const THREE_QUARTER_HOUR_MINUTES = 45;
+const HOUR_MINUTES = 60;
+const SLEEP_OPTION_MINUTES = [
+  QUARTER_HOUR_MINUTES,
+  SLEEP_MINUTES,
+  THREE_QUARTER_HOUR_MINUTES,
+  HOUR_MINUTES,
+];
+const START_TIME_MS = 1_700_000_000_000;
+const MINUTE_MS = 60_000;
+const TEN_MINUTES = 10;
+const TEN_MINUTES_MS = TEN_MINUTES * MINUTE_MS;
 
 const WithPlayer = playerContext();
 
@@ -54,26 +71,26 @@ describe('PlayerOptionsSheets', () => {
     expect(screen.getByTestId('player-speed-sheet').props.visible).toBe(true);
     expect(screen.queryByTestId('player-options-sheet')).toBeNull();
     expect(screen.getByLabelText('1×  ✓')).toBeTruthy();
-    for (const r of [0.75, 1.25, 1.5, 1.75, 2]) {
+    for (const r of SPEED_OPTIONS) {
       expect(screen.getByTestId(`player-rate-${r}`)).toBeTruthy();
     }
 
     fireEvent.press(screen.getByTestId('player-rate-1.25'));
 
     expect(testStores().rate.getState().rate).toBe(SLOW_RATE);
-    expect(setRate).toHaveBeenCalledWith(1.25);
+    expect(setRate).toHaveBeenCalledWith(SLOW_RATE);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('starts a sleep timer and then offers a live countdown and turn-off', () => {
     jest.useFakeTimers();
-    jest.setSystemTime(1_700_000_000_000);
+    jest.setSystemTime(START_TIME_MS);
     renderSheets();
 
     openSubmenu('player-options-sleep');
     expect(screen.getByTestId('player-sleep-sheet').props.visible).toBe(true);
     expect(screen.queryByTestId('player-sleep-off')).toBeNull();
-    for (const m of [15, 30, 45, 60]) {
+    for (const m of SLEEP_OPTION_MINUTES) {
       expect(screen.getByLabelText(`${m} minutes`)).toBeTruthy();
     }
 
@@ -81,7 +98,7 @@ describe('PlayerOptionsSheets', () => {
     expect(testStores().sleep.getState().minutes).toBe(SLEEP_MINUTES);
 
     act(() => {
-      jest.advanceTimersByTime(10 * 60_000);
+      jest.advanceTimersByTime(TEN_MINUTES_MS);
     });
     expect(screen.getByLabelText('Sleep timer · 20 min left')).toBeTruthy();
     openSubmenu('player-options-sleep');

@@ -27,7 +27,13 @@ const navigator: Navigator = {
   canGoBack: () => false,
 };
 
-function wrapper({ children }: { children: ReactNode }) {
+interface WrapperProps {
+  children: ReactNode;
+}
+
+const TEST_TIMEOUT_MS = 60_000;
+
+function wrapper({ children }: WrapperProps) {
   const client = new QueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: Infinity },
@@ -215,20 +221,27 @@ describe('PlaylistDetailScreen — offline download controls on native', () => {
     return screen;
   }
 
-  it('still offers Download all in the playlist options on native', async () => {
-    const screen = await renderLoaded();
-    fireEvent.press(screen.getByLabelText('Playlist options'));
-    expect(screen.getByLabelText('Download all (1)')).toBeTruthy();
-  }, 60000);
+  it(
+    'still offers Download all in the playlist options on native',
+    async () => {
+      const screen = await renderLoaded();
+      fireEvent.press(screen.getByLabelText('Playlist options'));
+      expect(screen.getByLabelText('Download all (1)')).toBeTruthy();
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('still offers Download in the selection bar on native', async () => {
-    const screen = await renderLoaded();
-    fireEvent(screen.getByTestId('library-row-t1'), 'longPress');
-    expect(screen.getByText('Download')).toBeTruthy();
-  }, 60000);
+  it(
+    'still offers Download in the selection bar on native',
+    async () => {
+      const screen = await renderLoaded();
+      fireEvent(screen.getByTestId('library-row-t1'), 'longPress');
+      expect(screen.getByText('Download')).toBeTruthy();
+    },
+    TEST_TIMEOUT_MS,
+  );
 
   describe('when a selected download fails', () => {
-    const SLOW_RENDER_TIMEOUT_MS = 60000;
     const realPinMany = pinnedStore.getState().pinMany;
 
     afterEach(() => {
@@ -249,7 +262,7 @@ describe('PlaylistDetailScreen — offline download controls on native', () => {
 
         await waitFor(() => expect(shownFailureSurfaces()).toEqual(['library.pin_batch']));
       },
-      SLOW_RENDER_TIMEOUT_MS,
+      TEST_TIMEOUT_MS,
     );
   });
 });
@@ -271,27 +284,41 @@ describe('PlaylistDetailScreen — wide web layout', () => {
     setWindowWidth(PHONE_WIDTH);
   });
 
-  it('puts the hero to the left and the tracks to the right at 1440px', async () => {
-    const screen = render(<PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />, {
-      wrapper,
-    });
-    await screen.findByText('Road Trip');
+  it(
+    'puts the hero to the left and the tracks to the right at 1440px',
+    async () => {
+      const screen = render(
+        <PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />,
+        {
+          wrapper,
+        },
+      );
+      await screen.findByText('Road Trip');
 
-    expect(screen.getByTestId('playlist-wide-hero')).toBeTruthy();
-    expect(screen.getByTestId('playlist-wide-tracks')).toBeTruthy();
-    const layout = screen.getByTestId('playlist-wide-layout');
-    expect(layout.props.style).toEqual(expect.objectContaining({ flexDirection: 'row' }));
-  }, 60000);
+      expect(screen.getByTestId('playlist-wide-hero')).toBeTruthy();
+      expect(screen.getByTestId('playlist-wide-tracks')).toBeTruthy();
+      const layout = screen.getByTestId('playlist-wide-layout');
+      expect(layout.props.style).toEqual(expect.objectContaining({ flexDirection: 'row' }));
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('keeps the single-column layout at a compact width even on web', async () => {
-    setWindowWidth(PHONE_WIDTH);
-    const screen = render(<PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />, {
-      wrapper,
-    });
-    await screen.findByText('Road Trip');
+  it(
+    'keeps the single-column layout at a compact width even on web',
+    async () => {
+      setWindowWidth(PHONE_WIDTH);
+      const screen = render(
+        <PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />,
+        {
+          wrapper,
+        },
+      );
+      await screen.findByText('Road Trip');
 
-    expect(screen.queryByTestId('playlist-wide-layout')).toBeNull();
-  }, 60000);
+      expect(screen.queryByTestId('playlist-wide-layout')).toBeNull();
+    },
+    TEST_TIMEOUT_MS,
+  );
 });
 
 describe('PlaylistDetailScreen — wide web layout edges (#2842)', () => {
@@ -312,86 +339,135 @@ describe('PlaylistDetailScreen — wide web layout edges (#2842)', () => {
     __http.reply('GET /v1/playlists/p1', { status: 200, json: oneReadyTrackPlaylist });
   }
 
-  it('keeps the hero-left layout for an empty playlist at 1440px', async () => {
-    __http.reply('GET /v1/playlists/p1', { status: 200, json: playlistBody });
-    const screen = render(<PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />, {
-      wrapper,
-    });
-    await screen.findByText('Road Trip');
+  it(
+    'keeps the hero-left layout for an empty playlist at 1440px',
+    async () => {
+      __http.reply('GET /v1/playlists/p1', { status: 200, json: playlistBody });
+      const screen = render(
+        <PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />,
+        {
+          wrapper,
+        },
+      );
+      await screen.findByText('Road Trip');
 
-    expect(screen.queryByTestId('library-row-t1')).toBeNull();
-    expect(screen.getByTestId('playlist-wide-hero')).toBeTruthy();
-    expect(screen.getByTestId('playlist-wide-layout').props.style).toEqual(
-      expect.objectContaining({ flexDirection: 'row' }),
-    );
-  }, 60000);
+      expect(screen.queryByTestId('library-row-t1')).toBeNull();
+      expect(screen.getByTestId('playlist-wide-hero')).toBeTruthy();
+      expect(screen.getByTestId('playlist-wide-layout').props.style).toEqual(
+        expect.objectContaining({ flexDirection: 'row' }),
+      );
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('lays the hero beside the tracks from exactly 1000px on web', async () => {
-    serveOneTrackPlaylist();
-    setWindowWidth(WIDE_EDGE_WIDTH);
-    const screen = render(<PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />, {
-      wrapper,
-    });
-    await screen.findByText('Road Trip');
+  it(
+    'lays the hero beside the tracks from exactly 1000px on web',
+    async () => {
+      serveOneTrackPlaylist();
+      setWindowWidth(WIDE_EDGE_WIDTH);
+      const screen = render(
+        <PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />,
+        {
+          wrapper,
+        },
+      );
+      await screen.findByText('Road Trip');
 
-    expect(screen.getByTestId('playlist-wide-layout')).toBeTruthy();
-  }, 60000);
+      expect(screen.getByTestId('playlist-wide-layout')).toBeTruthy();
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('keeps the single-column layout at 999px on web', async () => {
-    serveOneTrackPlaylist();
-    setWindowWidth(NARROW_EDGE_WIDTH);
-    const screen = render(<PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />, {
-      wrapper,
-    });
-    await screen.findByText('Road Trip');
+  it(
+    'keeps the single-column layout at 999px on web',
+    async () => {
+      serveOneTrackPlaylist();
+      setWindowWidth(NARROW_EDGE_WIDTH);
+      const screen = render(
+        <PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />,
+        {
+          wrapper,
+        },
+      );
+      await screen.findByText('Road Trip');
 
-    expect(screen.queryByTestId('playlist-wide-layout')).toBeNull();
-  }, 60000);
+      expect(screen.queryByTestId('playlist-wide-layout')).toBeNull();
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('keeps the single-column layout on native at 1440pt', async () => {
-    serveOneTrackPlaylist();
-    setPlatformOS('ios');
-    const screen = render(<PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />, {
-      wrapper,
-    });
-    await screen.findByText('Road Trip');
+  it(
+    'keeps the single-column layout on native at 1440pt',
+    async () => {
+      serveOneTrackPlaylist();
+      setPlatformOS('ios');
+      const screen = render(
+        <PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />,
+        {
+          wrapper,
+        },
+      );
+      await screen.findByText('Road Trip');
 
-    expect(screen.queryByTestId('playlist-wide-layout')).toBeNull();
-  }, 60000);
+      expect(screen.queryByTestId('playlist-wide-layout')).toBeNull();
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('keeps the single-column layout on native at 999pt', async () => {
-    serveOneTrackPlaylist();
-    setPlatformOS('android');
-    setWindowWidth(NARROW_EDGE_WIDTH);
-    const screen = render(<PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />, {
-      wrapper,
-    });
-    await screen.findByText('Road Trip');
+  it(
+    'keeps the single-column layout on native at 999pt',
+    async () => {
+      serveOneTrackPlaylist();
+      setPlatformOS('android');
+      setWindowWidth(NARROW_EDGE_WIDTH);
+      const screen = render(
+        <PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />,
+        {
+          wrapper,
+        },
+      );
+      await screen.findByText('Road Trip');
 
-    expect(screen.queryByTestId('playlist-wide-layout')).toBeNull();
-  }, 60000);
+      expect(screen.queryByTestId('playlist-wide-layout')).toBeNull();
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('enters selection mode from a long press on a track in the wide layout', async () => {
-    serveOneTrackPlaylist();
-    const screen = render(<PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />, {
-      wrapper,
-    });
-    await screen.findByText('Road Trip');
+  it(
+    'enters selection mode from a long press on a track in the wide layout',
+    async () => {
+      serveOneTrackPlaylist();
+      const screen = render(
+        <PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />,
+        {
+          wrapper,
+        },
+      );
+      await screen.findByText('Road Trip');
 
-    fireEvent(screen.getByTestId('library-row-t1'), 'longPress');
+      fireEvent(screen.getByTestId('library-row-t1'), 'longPress');
 
-    expect(screen.getByText('Add to Queue')).toBeTruthy();
-  }, 60000);
+      expect(screen.getByText('Add to Queue')).toBeTruthy();
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('keeps the playlist options menu in the wide layout', async () => {
-    serveOneTrackPlaylist();
-    const screen = render(<PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />, {
-      wrapper,
-    });
-    await screen.findByText('Road Trip');
+  it(
+    'keeps the playlist options menu in the wide layout',
+    async () => {
+      serveOneTrackPlaylist();
+      const screen = render(
+        <PlaylistDetailScreen playlistId={PLAYLIST_ID} navigator={navigator} />,
+        {
+          wrapper,
+        },
+      );
+      await screen.findByText('Road Trip');
 
-    fireEvent.press(screen.getByLabelText('Playlist options'));
+      fireEvent.press(screen.getByLabelText('Playlist options'));
 
-    expect(screen.getByLabelText('Delete Playlist')).toBeTruthy();
-  }, 60000);
+      expect(screen.getByLabelText('Delete Playlist')).toBeTruthy();
+    },
+    TEST_TIMEOUT_MS,
+  );
 });

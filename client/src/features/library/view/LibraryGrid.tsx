@@ -27,7 +27,7 @@ interface LibraryGridProps<TItem> {
 
 export function LibraryGrid<TItem>({
   testID,
-  data,
+  data: items,
   keyExtractor,
   columns,
   refresh,
@@ -41,13 +41,13 @@ export function LibraryGrid<TItem>({
   return (
     <FlatList
       testID={testID}
-      data={data}
+      data={items}
       keyExtractor={keyExtractor}
       key={`cols-${columns}`}
       numColumns={columns}
       onLayout={onLayout}
       columnWrapperStyle={columnWrapperStyle ?? (isWide ? styles.gridRowWide : styles.gridRow)}
-      contentContainerStyle={data.length === 0 ? listContent.empty : listContent.padded}
+      contentContainerStyle={items.length === 0 ? listContent.empty : listContent.padded}
       showsVerticalScrollIndicator={false}
       onRefresh={refresh.onRefresh}
       refreshing={refresh.refreshing}

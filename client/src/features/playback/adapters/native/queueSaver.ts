@@ -64,7 +64,11 @@ function fingerprintOf(s: PlayerQueueStore, positionMs: number): SaveFingerprint
 }
 
 function sameFingerprint(a: SaveFingerprint | null, b: SaveFingerprint): boolean {
-  return a !== null && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
+  if (a === null) return false;
+  for (const [i, value] of a.entries()) {
+    if (!Object.is(value, b[i])) return false;
+  }
+  return true;
 }
 
 async function sendSave(
@@ -145,7 +149,7 @@ async function saveOnce(
   session: NativeSession,
   queue: QueueStoreAccess,
   isSkippable: IsSkippable,
-  lastSaved: { current: SaveFingerprint | null },
+  lastSaved: FingerprintRef,
   lastReported: FingerprintRef,
 ): Promise<void> {
   const snapshot = await readSaveSnapshot(session, queue, isSkippable);

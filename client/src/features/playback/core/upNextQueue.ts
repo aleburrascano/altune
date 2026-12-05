@@ -12,11 +12,14 @@ export interface QueueItem {
   featuredArtists: readonly FeaturedArtist[] | undefined;
 }
 
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_DIGITS = 2;
+
 export function formatSeconds(sec: number | undefined): string {
   if (sec == null || sec === 0) return '';
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
+  const m = Math.floor(sec / SECONDS_PER_MINUTE);
+  const s = Math.floor(sec % SECONDS_PER_MINUTE);
+  return `${m}:${String(s).padStart(SECONDS_DIGITS, '0')}`;
 }
 
 export function queueSourceLabel(source: QueueSource | null): string {
@@ -38,7 +41,9 @@ export function buildUpNextItems(
 ): QueueItem[] {
   return playOrder.flatMap((trackIdx, queueIdx) => {
     const t = tracks[trackIdx];
-    return queueIdx > currentIndex && t ? [toQueueItem(t, trackIdx, queueIdx)] : [];
+    return queueIdx > currentIndex && t
+      ? [toQueueItem(t, trackIdx, queueIdx)]
+      : Array.of<QueueItem>();
   });
 }
 

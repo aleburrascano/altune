@@ -30,17 +30,60 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const HEALTH_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
+const HTTP_SERVICE_UNAVAILABLE = 503;
+
+const MEDIA_ERR_NETWORK = 2;
+const MEDIA_ERR_DECODE = 3;
+const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
+
+const SECOND_ATTEMPT = 2;
+const THIRD_ATTEMPT = 3;
+const PRESIGN_CALLS_WITH_RETRY = 2;
+
+const TWO_TRACKS = 2;
+const THREE_TRACKS = 3;
+const FIVE_TRACKS = 5;
+const SIX_TRACKS = 6;
+const FOURTH_TRACK_INDEX = 3;
+const LAST_OF_FIVE_INDEX = 5;
+
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTE_MS = SECONDS_PER_MINUTE * MS_PER_SECOND;
+const SEEK_10S_MS = 10_000;
+const SEEK_20S_MS = 20_000;
+const SEEK_30S_MS = 30_000;
+const SEEK_FRACTIONAL_MS = 42_500;
+const SEEK_FRACTIONAL_SECONDS = 42.5;
+const PLAYBACK_RATE = 1.5;
+const RESUME_SECONDS = 12;
+const OTHER_RESUME_SECONDS = 33;
+
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+interface RecordedRequest {
+  path: string;
+  body: string;
+}
+
+interface HealthPayload {
+  payload: Record<string, number>;
+}
+
+const LEAKED_URL_PARTS = /deadbeef|X-Amz|cdn\.example/;
 
 async function recordedFailures(): Promise<string[]> {
   flushPlaybackHealth();
   await act(async () => {
     await flushPromises();
   });
-  const requests: { path: string; body: string }[] = __http.requests;
+  const requests: RecordedRequest[] = __http.requests;
   return requests
     .filter((request) => isEventPath(request.path))
     .flatMap((request) => {
-      const { payload } = parseJson<{ payload: Record<string, number> }>(request.body);
+      const { payload } = parseJson<HealthPayload>(request.body);
       return Object.entries(payload)
         .filter(([key, n]) => key.startsWith('playback_failed_') && n > 0)
         .flatMap(([key, n]) => Array<string>(n).fill(key.slice('playback_failed_'.length)));
@@ -96,7 +139,9 @@ class FakeAudio {
   }
 
   emit(type: string): void {
-    for (const listener of this.listeners.get(type) ?? []) listener();
+    const registered = this.listeners.get(type);
+    if (registered === undefined) return;
+    for (const listener of registered) listener();
   }
 
   play(): Promise<void> {
@@ -151,8 +196,16 @@ function presignedUrl(id: string, attempt = 1): ResolvedAudioUrl {
   return { trackId, url: `https://bucket.example/${trackId}.mp3?sig=${attempt}`, version: 'v1' };
 }
 
-function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
-  let resolve: (value: T) => void = () => undefined;
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+}
+
+function deferred<T>(): Deferred<T> {
+  function ignore(): void {
+    return undefined;
+  }
+  let resolve: (value: T) => void = ignore;
   const promise = new Promise<T>((settle) => {
     resolve = settle;
   });
@@ -170,13 +223,15 @@ function trackNamed(id: string): PlaybackTrack {
 
 function renderWebPlayback() {
   const audio = new FakeAudio();
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <WithPlayer>
-      <WebPlaybackProvider createAudio={() => asAudioElement(audio)}>
-        {children}
-      </WebPlaybackProvider>
-    </WithPlayer>
-  );
+  function wrapper({ children }: WrapperProps) {
+    return (
+      <WithPlayer>
+        <WebPlaybackProvider createAudio={() => asAudioElement(audio)}>
+          {children}
+        </WebPlaybackProvider>
+      </WithPlayer>
+    );
+  }
   const rendered = renderHook(() => usePlayback(), { wrapper });
   return { audio, rendered, playback: () => rendered.result.current };
 }
@@ -190,18 +245,20 @@ async function playing(track: PlaybackTrack = libraryTrack()) {
 
 function renderWebPlaybackWithClock(now: () => number) {
   const audio = new FakeAudio();
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <WithPlayer>
-      <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
-        {children}
-      </WebPlaybackProvider>
-    </WithPlayer>
-  );
+  function wrapper({ children }: WrapperProps) {
+    return (
+      <WithPlayer>
+        <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
+          {children}
+        </WebPlaybackProvider>
+      </WithPlayer>
+    );
+  }
   const rendered = renderHook(() => usePlayback(), { wrapper });
   return { audio, playback: () => rendered.result.current };
 }
 
-const PRESIGN_TTL_MS = 60 * 60 * 1000;
+const PRESIGN_TTL_MS = SECONDS_PER_MINUTE * MINUTE_MS;
 
 afterEach(() => {
   testStores().volume.setState({ volume: toVolume(1) });
@@ -273,14 +330,14 @@ describe('WebPlaybackProvider', () => {
   it('seeks the audio element and reports the position and duration it plays at', async () => {
     const { audio, playback } = await playing();
 
-    act(() => playback().seekTo(42_500));
+    act(() => playback().seekTo(SEEK_FRACTIONAL_MS));
     audio.duration = 180.25;
     act(() => {
       audio.emit('timeupdate');
       audio.emit('durationchange');
     });
 
-    expect(audio.currentTime).toBe(42.5);
+    expect(audio.currentTime).toBe(SEEK_FRACTIONAL_SECONDS);
     expect(playback()).toMatchObject({ positionMs: 42_500, durationMs: 180_250 });
   });
 
@@ -305,9 +362,9 @@ describe('WebPlaybackProvider', () => {
   it('sets the playback rate on the audio element', async () => {
     const { audio, playback } = await playing();
 
-    act(() => playback().setRate(1.5));
+    act(() => playback().setRate(PLAYBACK_RATE));
 
-    expect(audio.playbackRate).toBe(1.5);
+    expect(audio.playbackRate).toBe(PLAYBACK_RATE);
   });
 
   it('reports loading while playback stalls for data', async () => {
@@ -369,9 +426,9 @@ describe('WebPlaybackProvider', () => {
   });
 
   it.each([
-    [2, 'network'],
-    [3, 'decode'],
-    [4, 'unknown'],
+    [MEDIA_ERR_NETWORK, 'network'],
+    [MEDIA_ERR_DECODE, 'decode'],
+    [MEDIA_ERR_SRC_NOT_SUPPORTED, 'unknown'],
   ] as const)('classifies media error code %i as %s', async (code, kind) => {
     const { audio, playback } = await playing();
 
@@ -385,7 +442,7 @@ describe('WebPlaybackProvider', () => {
   it('falls back to a readable message when the media error carries none', async () => {
     const { audio, playback } = await playing();
 
-    act(() => audio.failWith(2));
+    act(() => audio.failWith(MEDIA_ERR_NETWORK));
 
     expect(playback().errorMessage).toBe('The audio could not be played');
   });
@@ -404,14 +461,14 @@ describe('WebPlaybackProvider', () => {
 
   it('retries a failed track with a fresh presigned url and plays it', async () => {
     const { audio, playback } = await playing();
-    act(() => audio.failWith(2));
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
+    act(() => audio.failWith(MEDIA_ERR_NETWORK));
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
 
     await act(async () => playback().retry());
     act(() => audio.bufferEnough());
 
-    expect(presign).toHaveBeenCalledTimes(2);
-    expect(audio.src).toBe(presignedUrl('trk-1', 2).url);
+    expect(presign).toHaveBeenCalledTimes(PRESIGN_CALLS_WITH_RETRY);
+    expect(audio.src).toBe(presignedUrl('trk-1', SECOND_ATTEMPT).url);
     expect(playback()).toMatchObject({ status: 'playing', errorKind: null });
   });
 
@@ -425,7 +482,7 @@ describe('WebPlaybackProvider', () => {
   });
 
   it('surfaces a failed presign as an error classified from its status', async () => {
-    presign.mockRejectedValueOnce(new ApiError(503, 'unavailable'));
+    presign.mockRejectedValueOnce(new ApiError(HTTP_SERVICE_UNAVAILABLE, 'unavailable'));
     const { audio, playback } = renderWebPlayback();
 
     await act(() => playback().play(libraryTrack()));
@@ -453,7 +510,7 @@ describe('WebPlaybackProvider', () => {
     presign.mockReturnValueOnce(deferred<ResolvedAudioUrl[]>().promise);
 
     act(() => void playback().play(trackNamed('trk-2')));
-    act(() => audio.failWith(2));
+    act(() => audio.failWith(MEDIA_ERR_NETWORK));
 
     expect(playback()).toMatchObject({ status: 'loading', errorKind: null });
   });
@@ -574,11 +631,13 @@ describe('WebPlaybackProvider', () => {
         }
       },
     );
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <WithPlayer>
-        <WebPlaybackProvider>{children}</WebPlaybackProvider>
-      </WithPlayer>
-    );
+    function wrapper({ children }: WrapperProps) {
+      return (
+        <WithPlayer>
+          <WebPlaybackProvider>{children}</WebPlaybackProvider>
+        </WithPlayer>
+      );
+    }
     const { result } = renderHook(() => usePlayback(), { wrapper });
 
     await act(() => result.current.play(libraryTrack()));
@@ -615,7 +674,7 @@ describe('WebPlaybackProvider', () => {
       playback().startQueue([trackNamed('trk-1')], 0, { autoplay: false, startPositionMs: 30_000 }),
     );
 
-    expect(audio.currentTime).toBe(30);
+    expect(audio.currentTime).toBe(SEEK_30S_MS / MS_PER_SECOND);
     expect(audio.paused).toBe(true);
     expect(playback().status).toBe('paused');
   });
@@ -623,7 +682,7 @@ describe('WebPlaybackProvider', () => {
   it('ignores a start index outside the queue', async () => {
     const { playback } = renderWebPlayback();
 
-    await act(() => playback().startQueue([trackNamed('trk-1')], 5));
+    await act(() => playback().startQueue([trackNamed('trk-1')], LAST_OF_FIVE_INDEX));
 
     expect(presign).not.toHaveBeenCalled();
     expect(playback().status).toBe('idle');
@@ -741,44 +800,48 @@ describe('WebPlaybackProvider', () => {
 
   it('re-presigns and resumes at the same position when seeking a stale presigned url', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const { audio, playback } = renderWebPlaybackWithClock(now);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
 
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
     clock += PRESIGN_TTL_MS;
-    await act(async () => playback().seekTo(60_000));
+    await act(async () => playback().seekTo(MINUTE_MS));
 
-    expect(presign).toHaveBeenCalledTimes(2);
-    expect(audio.src).toBe(presignedUrl('trk-1', 2).url);
-    expect(audio.currentTime).toBe(60);
+    expect(presign).toHaveBeenCalledTimes(PRESIGN_CALLS_WITH_RETRY);
+    expect(audio.src).toBe(presignedUrl('trk-1', SECOND_ATTEMPT).url);
+    expect(audio.currentTime).toBe(SECONDS_PER_MINUTE);
   });
 
   it('recovers from a network media error once the presigned url is stale', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const { audio, playback } = renderWebPlaybackWithClock(now);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
-    audio.currentTime = 12;
+    audio.currentTime = RESUME_SECONDS;
     act(() => audio.pause());
 
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
     clock += PRESIGN_TTL_MS;
-    await act(async () => audio.failWith(2));
+    await act(async () => audio.failWith(MEDIA_ERR_NETWORK));
     act(() => audio.bufferEnough());
 
-    expect(presign).toHaveBeenCalledTimes(2);
-    expect(audio.src).toBe(presignedUrl('trk-1', 2).url);
-    expect(audio.currentTime).toBe(12);
+    expect(presign).toHaveBeenCalledTimes(PRESIGN_CALLS_WITH_RETRY);
+    expect(audio.src).toBe(presignedUrl('trk-1', SECOND_ATTEMPT).url);
+    expect(audio.currentTime).toBe(RESUME_SECONDS);
     expect(playback()).toMatchObject({ status: 'playing', errorMessage: null });
   });
 
   it('ignores a network media error on a fresh presigned url', async () => {
     const { audio, playback } = await playing(trackNamed('trk-1'));
 
-    act(() => audio.failWith(2));
+    act(() => audio.failWith(MEDIA_ERR_NETWORK));
 
     expect(presign).toHaveBeenCalledTimes(1);
     expect(playback()).toMatchObject({ status: 'error', errorKind: 'network' });
@@ -786,17 +849,19 @@ describe('WebPlaybackProvider', () => {
 
   it('gives up with a retryable error when the re-presigned url errors again', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const { audio, playback } = renderWebPlaybackWithClock(now);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
 
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
     clock += PRESIGN_TTL_MS;
-    await act(async () => audio.failWith(2));
-    act(() => audio.failWith(2));
+    await act(async () => audio.failWith(MEDIA_ERR_NETWORK));
+    act(() => audio.failWith(MEDIA_ERR_NETWORK));
 
-    expect(presign).toHaveBeenCalledTimes(2);
+    expect(presign).toHaveBeenCalledTimes(PRESIGN_CALLS_WITH_RETRY);
     expect(playback()).toMatchObject({ status: 'error', errorKind: 'network' });
   });
 
@@ -805,7 +870,7 @@ describe('WebPlaybackProvider', () => {
     const { audio, playback } = renderWebPlayback();
 
     act(() => void playback().play(trackNamed('trk-1')));
-    act(() => playback().seekTo(1_000));
+    act(() => playback().seekTo(MS_PER_SECOND));
 
     expect(presign).toHaveBeenCalledTimes(1);
     expect(audio.src).toBe('');
@@ -813,26 +878,30 @@ describe('WebPlaybackProvider', () => {
 
   it('treats a url right at the ttl margin as fresh, and just past it as stale', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const { audio, playback } = renderWebPlaybackWithClock(now);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
 
-    clock += PRESIGN_TTL_MS - 60_000 - 1;
-    act(() => playback().seekTo(10_000));
+    clock += PRESIGN_TTL_MS - MINUTE_MS - 1;
+    act(() => playback().seekTo(SEEK_10S_MS));
 
     expect(presign).toHaveBeenCalledTimes(1);
 
     clock += 1;
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
-    await act(async () => playback().seekTo(20_000));
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
+    await act(async () => playback().seekTo(SEEK_20S_MS));
 
-    expect(presign).toHaveBeenCalledTimes(2);
+    expect(presign).toHaveBeenCalledTimes(PRESIGN_CALLS_WITH_RETRY);
   });
 
   it('discards a stale-triggered re-presign that resolves after a newer track started', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const { audio, playback } = renderWebPlaybackWithClock(now);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
@@ -842,7 +911,7 @@ describe('WebPlaybackProvider', () => {
     clock += PRESIGN_TTL_MS;
     act(() => void playback().resume());
     await act(() => playback().play(trackNamed('trk-2')));
-    await act(async () => stalePresign.resolve([presignedUrl('trk-1', 2)]));
+    await act(async () => stalePresign.resolve([presignedUrl('trk-1', SECOND_ATTEMPT)]));
 
     expect(audio.src).toBe(presignedUrl('trk-2').url);
     expect(playback().track?.title).toBe('trk-2');
@@ -850,7 +919,9 @@ describe('WebPlaybackProvider', () => {
 
   it('reports loading while a stale-error recovery is in flight', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const { audio, playback } = renderWebPlaybackWithClock(now);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
@@ -858,40 +929,44 @@ describe('WebPlaybackProvider', () => {
     const stalePresign = deferred<ResolvedAudioUrl[]>();
     presign.mockReturnValueOnce(stalePresign.promise);
     clock += PRESIGN_TTL_MS;
-    act(() => void audio.failWith(2));
+    act(() => void audio.failWith(MEDIA_ERR_NETWORK));
 
     expect(playback().status).toBe('loading');
 
-    await act(async () => stalePresign.resolve([presignedUrl('trk-1', 2)]));
+    await act(async () => stalePresign.resolve([presignedUrl('trk-1', SECOND_ATTEMPT)]));
   });
 
   it('resumes recovery attempts for a newly loaded track after a previous track gave up', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const { audio, playback } = renderWebPlaybackWithClock(now);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
 
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
     clock += PRESIGN_TTL_MS;
-    await act(async () => audio.failWith(2));
-    act(() => audio.failWith(2));
+    await act(async () => audio.failWith(MEDIA_ERR_NETWORK));
+    act(() => audio.failWith(MEDIA_ERR_NETWORK));
     expect(playback()).toMatchObject({ status: 'error', errorKind: 'network' });
 
     await act(() => playback().play(trackNamed('trk-2')));
     act(() => audio.bufferEnough());
-    presign.mockResolvedValueOnce([presignedUrl('trk-2', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-2', SECOND_ATTEMPT)]);
     clock += PRESIGN_TTL_MS;
-    await act(async () => audio.failWith(2));
+    await act(async () => audio.failWith(MEDIA_ERR_NETWORK));
     act(() => audio.bufferEnough());
 
-    expect(audio.src).toBe(presignedUrl('trk-2', 2).url);
+    expect(audio.src).toBe(presignedUrl('trk-2', SECOND_ATTEMPT).url);
     expect(playback()).toMatchObject({ status: 'playing', errorMessage: null });
   });
 
   it('re-presigns before restarting a repeat-one track whose presigned url has gone stale', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const queue = [trackNamed('trk-1')];
     useQueueStore.getState().loadQueue(queue, 0, null);
     useQueueStore.getState().setRepeatMode('one');
@@ -900,28 +975,30 @@ describe('WebPlaybackProvider', () => {
     act(() => audio.bufferEnough());
     audio.currentTime = 90;
 
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
     clock += PRESIGN_TTL_MS;
     await act(async () => audio.reachEnd());
     act(() => audio.bufferEnough());
 
-    expect(presign).toHaveBeenCalledTimes(2);
-    expect(audio.src).toBe(presignedUrl('trk-1', 2).url);
+    expect(presign).toHaveBeenCalledTimes(PRESIGN_CALLS_WITH_RETRY);
+    expect(audio.src).toBe(presignedUrl('trk-1', SECOND_ATTEMPT).url);
     expect(audio.currentTime).toBe(0);
     expect(playback().status).toBe('playing');
   });
 
   it('keeps a paused track paused after re-presigning a stale seek', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const { audio, playback } = renderWebPlaybackWithClock(now);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
     act(() => audio.pause());
 
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
     clock += PRESIGN_TTL_MS;
-    await act(async () => playback().seekTo(30_000));
+    await act(async () => playback().seekTo(SEEK_30S_MS));
 
     expect(audio.paused).toBe(true);
     expect(playback().status).toBe('paused');
@@ -931,13 +1008,15 @@ describe('WebPlaybackProvider', () => {
 describe('WebPlaybackProvider through the queue controls a caller uses', () => {
   function renderWebQueue(now: () => number = Date.now) {
     const audio = new FakeAudio();
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <WithPlayer>
-        <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
-          {children}
-        </WebPlaybackProvider>
-      </WithPlayer>
-    );
+    function wrapper({ children }: WrapperProps) {
+      return (
+        <WithPlayer>
+          <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
+            {children}
+          </WebPlaybackProvider>
+        </WithPlayer>
+      );
+    }
     const rendered = renderHook(usePlaybackAndQueue, {
       wrapper,
     });
@@ -963,7 +1042,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('plays a playlist started from track 3 through 4 and 5 as each track ends', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(5), 2, null));
+    await act(async () => queue().playFromList(album(FIVE_TRACKS), TWO_TRACKS, null));
     act(() => audio.bufferEnough());
     const first = playback().track?.title;
 
@@ -986,11 +1065,11 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
       })),
     );
     const { audio, playback, queue } = renderWebQueue(() => clock);
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     act(() => audio.bufferEnough());
     act(() => playback().pause());
 
-    clock += 2 * PRESIGN_TTL_MS;
+    clock += TWO_TRACKS * PRESIGN_TTL_MS;
     await act(async () => playback().resume());
     act(() => audio.bufferEnough());
     await playEnd(audio);
@@ -1004,15 +1083,15 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     const { audio, playback } = renderWebPlaybackWithClock(() => clock);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
-    audio.currentTime = 33;
+    audio.currentTime = OTHER_RESUME_SECONDS;
 
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
     clock += PRESIGN_TTL_MS;
-    await act(async () => audio.failWith(4));
+    await act(async () => audio.failWith(MEDIA_ERR_SRC_NOT_SUPPORTED));
     act(() => audio.bufferEnough());
 
-    expect(audio.src).toBe(presignedUrl('trk-1', 2).url);
-    expect(audio.currentTime).toBe(33);
+    expect(audio.src).toBe(presignedUrl('trk-1', SECOND_ATTEMPT).url);
+    expect(audio.currentTime).toBe(OTHER_RESUME_SECONDS);
     expect(playback()).toMatchObject({ status: 'playing', errorMessage: null });
   });
 
@@ -1023,7 +1102,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     act(() => audio.bufferEnough());
     act(() => playback().pause());
 
-    presign.mockRejectedValueOnce(new ApiError(503, 'unavailable'));
+    presign.mockRejectedValueOnce(new ApiError(HTTP_SERVICE_UNAVAILABLE, 'unavailable'));
     clock += PRESIGN_TTL_MS;
     await act(async () => playback().resume());
 
@@ -1036,16 +1115,16 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     const { audio, playback } = renderWebPlaybackWithClock(() => clock);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', SECOND_ATTEMPT)]);
     clock += PRESIGN_TTL_MS;
-    await act(async () => audio.failWith(2));
-    act(() => audio.failWith(2));
+    await act(async () => audio.failWith(MEDIA_ERR_NETWORK));
+    act(() => audio.failWith(MEDIA_ERR_NETWORK));
 
-    presign.mockResolvedValueOnce([presignedUrl('trk-1', 3)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-1', THIRD_ATTEMPT)]);
     await act(async () => playback().retry());
     act(() => audio.bufferEnough());
 
-    expect(audio.src).toBe(presignedUrl('trk-1', 3).url);
+    expect(audio.src).toBe(presignedUrl('trk-1', THIRD_ATTEMPT).url);
     expect(playback()).toMatchObject({ status: 'playing', errorKind: null });
   });
 
@@ -1054,15 +1133,15 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     presign.mockReturnValueOnce(Promise.resolve([presignedUrl('trk-1', 1)]));
     presign.mockReturnValueOnce(late.promise);
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     await act(async () => audio.bufferEnough());
     act(() => playback().stop());
     await act(async () => late.resolve([presignedUrl('trk-2', 1)]));
-    presign.mockImplementation(async (ids) => ids.map((id) => presignedUrl(id, 2)));
+    presign.mockImplementation(async (ids) => ids.map((id) => presignedUrl(id, SECOND_ATTEMPT)));
 
     await act(() => playback().play(trackNamed('trk-2')));
 
-    expect(audio.src).toBe(presignedUrl('trk-2', 2).url);
+    expect(audio.src).toBe(presignedUrl('trk-2', SECOND_ATTEMPT).url);
   });
 
   it('discards a next-track prefetch that resolves after sign-out', async () => {
@@ -1070,22 +1149,22 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
     presign.mockReturnValueOnce(Promise.resolve([presignedUrl('trk-1', 1)]));
     presign.mockReturnValueOnce(late.promise);
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     await act(async () => audio.bufferEnough());
     act(() => runSignOutCleanups());
     await act(async () => late.resolve([presignedUrl('trk-2', 1)]));
-    presign.mockImplementation(async (ids) => ids.map((id) => presignedUrl(id, 2)));
+    presign.mockImplementation(async (ids) => ids.map((id) => presignedUrl(id, SECOND_ATTEMPT)));
 
     await act(() => playback().play(trackNamed('trk-2')));
 
-    expect(audio.src).toBe(presignedUrl('trk-2', 2).url);
+    expect(audio.src).toBe(presignedUrl('trk-2', SECOND_ATTEMPT).url);
   });
 
   it('plays a prefetched next track from its cached presign when nothing intervenes', async () => {
     const { audio, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     await act(async () => audio.bufferEnough());
-    presign.mockImplementation(async (ids) => ids.map((id) => presignedUrl(id, 2)));
+    presign.mockImplementation(async (ids) => ids.map((id) => presignedUrl(id, SECOND_ATTEMPT)));
 
     await playEnd(audio);
 
@@ -1094,7 +1173,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('plays the track after a removed next track when the current one ends', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(3), 0, null));
+    await act(async () => queue().playFromList(album(THREE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
 
     await act(async () => queue().removeFromQueue(1));
@@ -1106,10 +1185,10 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('plays the reordered next track when the current one ends', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(3), 0, null));
+    await act(async () => queue().playFromList(album(THREE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
 
-    await act(async () => queue().moveQueueItem(2, 1));
+    await act(async () => queue().moveQueueItem(TWO_TRACKS, 1));
     await playEnd(audio);
 
     expect(playback().track?.title).toBe('trk-3');
@@ -1118,7 +1197,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('plays a track queued with play next when the current one ends', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(3), 0, null));
+    await act(async () => queue().playFromList(album(THREE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
 
     await act(async () => queue().playNext(trackNamed('trk-9')));
@@ -1141,10 +1220,10 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('jumps to a queue track picked from the queue list', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(5), 0, null));
+    await act(async () => queue().playFromList(album(FIVE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
 
-    await act(async () => queue().skipToIndex(3));
+    await act(async () => queue().skipToIndex(FOURTH_TRACK_INDEX));
 
     expect(playback().track?.title).toBe('trk-4');
     expect(audio.src).toBe(presignedUrl('trk-4').url);
@@ -1152,7 +1231,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('follows the shuffled order when the current track ends after shuffle is turned on', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(6), 0, null));
+    await act(async () => queue().playFromList(album(SIX_TRACKS), 0, null));
     act(() => audio.bufferEnough());
 
     await act(async () => queue().toggleShuffle());
@@ -1164,7 +1243,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('skips next through the queue controls to the following track', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(3), 1, null));
+    await act(async () => queue().playFromList(album(THREE_TRACKS), 1, null));
     act(() => audio.bufferEnough());
 
     await act(async () => queue().skipToNext());
@@ -1175,7 +1254,7 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('presigns the next queue track before the current one ends', async () => {
     const { audio, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(3), 0, null));
+    await act(async () => queue().playFromList(album(THREE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
     expect(presignedIds()).toEqual(expect.arrayContaining(['trk-1', 'trk-2']));
   });
@@ -1187,17 +1266,17 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
       specLoad();
       audio.playbackRate = audio.defaultPlaybackRate ?? 1;
     };
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     act(() => audio.bufferEnough());
-    act(() => playback().setRate(1.5));
+    act(() => playback().setRate(PLAYBACK_RATE));
     await playEnd(audio);
     expect(playback().track?.title).toBe('trk-2');
-    expect(audio.playbackRate).toBe(1.5);
+    expect(audio.playbackRate).toBe(PLAYBACK_RATE);
   });
 
   it('reuses an already-fresh prefetch on a repeated playing event instead of re-presigning', async () => {
     const { audio, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     act(() => audio.bufferEnough());
     await act(async () => undefined);
     act(() => audio.emit('playing'));
@@ -1207,19 +1286,19 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
   it('re-presigns a next track whose lone prefetch went stale before it is needed', async () => {
     let clock = 0;
     const { audio, queue } = renderWebQueue(() => clock);
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     act(() => audio.bufferEnough());
     clock += PRESIGN_TTL_MS;
-    presign.mockResolvedValueOnce([presignedUrl('trk-2', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-2', SECOND_ATTEMPT)]);
     await playEnd(audio);
-    expect(audio.src).toBe(presignedUrl('trk-2', 2).url);
+    expect(audio.src).toBe(presignedUrl('trk-2', SECOND_ATTEMPT).url);
   });
 
   it('presigns the track that becomes next after a queue edit the control layer never re-prefetched', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(3), 0, null));
+    await act(async () => queue().playFromList(album(THREE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
-    useQueueStore.getState().reorderQueue(2, 1);
+    useQueueStore.getState().reorderQueue(TWO_TRACKS, 1);
     await playEnd(audio);
     expect(playback().track?.title).toBe('trk-3');
     expect(audio.src).toBe(presignedUrl('trk-3').url);
@@ -1227,45 +1306,47 @@ describe('WebPlaybackProvider through the queue controls a caller uses', () => {
 
   it('advances to the prefetched next track without presigning it again', async () => {
     const { audio, playback, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     act(() => audio.bufferEnough());
     await act(async () => undefined);
     await playEnd(audio);
     expect(playback().track?.title).toBe('trk-2');
-    expect(presign).toHaveBeenCalledTimes(2);
+    expect(presign).toHaveBeenCalledTimes(PRESIGN_CALLS_WITH_RETRY);
   });
 
   it('re-prefetches immediately when a queue edit changes the next track', async () => {
     const { audio, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(3), 0, null));
+    await act(async () => queue().playFromList(album(THREE_TRACKS), 0, null));
     act(() => audio.bufferEnough());
     await act(async () => undefined);
-    await act(async () => queue().moveQueueItem(2, 1));
+    await act(async () => queue().moveQueueItem(TWO_TRACKS, 1));
     expect(presignedIds()).toEqual(expect.arrayContaining(['trk-1', 'trk-2', 'trk-3']));
   });
 
   it('does not cache a broken prefetch when the next track fails to presign ahead', async () => {
     const { audio, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(2), 0, null));
-    presign.mockRejectedValueOnce(new ApiError(503, 'unavailable'));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
+    presign.mockRejectedValueOnce(new ApiError(HTTP_SERVICE_UNAVAILABLE, 'unavailable'));
     act(() => audio.bufferEnough());
     await act(async () => undefined);
-    presign.mockResolvedValueOnce([presignedUrl('trk-2', 2)]);
+    presign.mockResolvedValueOnce([presignedUrl('trk-2', SECOND_ATTEMPT)]);
     await playEnd(audio);
-    expect(audio.src).toBe(presignedUrl('trk-2', 2).url);
+    expect(audio.src).toBe(presignedUrl('trk-2', SECOND_ATTEMPT).url);
   });
 });
 
 describe('WebPlaybackProvider queue re-presign fixes for PR #2923', () => {
   function renderWebQueue(now: () => number = Date.now) {
     const audio = new FakeAudio();
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <WithPlayer>
-        <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
-          {children}
-        </WebPlaybackProvider>
-      </WithPlayer>
-    );
+    function wrapper({ children }: WrapperProps) {
+      return (
+        <WithPlayer>
+          <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
+            {children}
+          </WebPlaybackProvider>
+        </WithPlayer>
+      );
+    }
     const rendered = renderHook(usePlaybackAndQueue, {
       wrapper,
     });
@@ -1286,7 +1367,7 @@ describe('WebPlaybackProvider queue re-presign fixes for PR #2923', () => {
 
   it('presigns the wrap-to-first track ahead under repeat all', async () => {
     const { audio, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(2), 1, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 1, null));
     useQueueStore.getState().setRepeatMode('all');
     act(() => audio.bufferEnough());
 
@@ -1296,7 +1377,7 @@ describe('WebPlaybackProvider queue re-presign fixes for PR #2923', () => {
   it('discards a stale represign for a track after skipping away and back to it', async () => {
     let clock = 0;
     const { audio, playback, queue } = renderWebQueue(() => clock);
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     act(() => audio.bufferEnough());
     act(() => playback().pause());
 
@@ -1309,7 +1390,7 @@ describe('WebPlaybackProvider queue re-presign fixes for PR #2923', () => {
     await act(async () => queue().skipToIndex(0));
     const srcAfterReturn = audio.src;
 
-    await act(async () => stalePresign.resolve([presignedUrl('trk-1', 2)]));
+    await act(async () => stalePresign.resolve([presignedUrl('trk-1', SECOND_ATTEMPT)]));
 
     expect(audio.src).toBe(srcAfterReturn);
     expect(playback().track?.title).toBe('trk-1');
@@ -1317,7 +1398,9 @@ describe('WebPlaybackProvider queue re-presign fixes for PR #2923', () => {
 
   it('starts only one re-presign when two seeks land on a stale source before the first resolves', async () => {
     let clock = 0;
-    const now = () => clock;
+    function now(): number {
+      return clock;
+    }
     const { audio, playback } = renderWebPlaybackWithClock(now);
     await act(() => playback().play(trackNamed('trk-1')));
     act(() => audio.bufferEnough());
@@ -1325,25 +1408,27 @@ describe('WebPlaybackProvider queue re-presign fixes for PR #2923', () => {
     const stalePresign = deferred<ResolvedAudioUrl[]>();
     presign.mockReturnValueOnce(stalePresign.promise);
     clock += PRESIGN_TTL_MS;
-    act(() => playback().seekTo(10_000));
-    act(() => playback().seekTo(20_000));
+    act(() => playback().seekTo(SEEK_10S_MS));
+    act(() => playback().seekTo(SEEK_20S_MS));
 
-    await act(async () => stalePresign.resolve([presignedUrl('trk-1', 2)]));
+    await act(async () => stalePresign.resolve([presignedUrl('trk-1', SECOND_ATTEMPT)]));
 
-    expect(presign).toHaveBeenCalledTimes(2);
+    expect(presign).toHaveBeenCalledTimes(PRESIGN_CALLS_WITH_RETRY);
   });
 });
 
 describe('WebPlaybackProvider repeat-one prefetch suppression for PR #2923', () => {
   function renderWebQueue(now: () => number = Date.now) {
     const audio = new FakeAudio();
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <WithPlayer>
-        <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
-          {children}
-        </WebPlaybackProvider>
-      </WithPlayer>
-    );
+    function wrapper({ children }: WrapperProps) {
+      return (
+        <WithPlayer>
+          <WebPlaybackProvider createAudio={() => asAudioElement(audio)} now={now}>
+            {children}
+          </WebPlaybackProvider>
+        </WithPlayer>
+      );
+    }
     const rendered = renderHook(usePlaybackAndQueue, {
       wrapper,
     });
@@ -1364,7 +1449,7 @@ describe('WebPlaybackProvider repeat-one prefetch suppression for PR #2923', () 
 
   it('does not prefetch the queue track after the current one while repeat one is set', async () => {
     const { audio, queue } = renderWebQueue();
-    await act(async () => queue().playFromList(album(2), 0, null));
+    await act(async () => queue().playFromList(album(TWO_TRACKS), 0, null));
     useQueueStore.getState().setRepeatMode('one');
     act(() => audio.bufferEnough());
 
@@ -1374,13 +1459,15 @@ describe('WebPlaybackProvider repeat-one prefetch suppression for PR #2923', () 
 
 function renderWebQueueForHealth() {
   const audio = new FakeAudio();
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <WithPlayer>
-      <WebPlaybackProvider createAudio={() => asAudioElement(audio)}>
-        {children}
-      </WebPlaybackProvider>
-    </WithPlayer>
-  );
+  function wrapper({ children }: WrapperProps) {
+    return (
+      <WithPlayer>
+        <WebPlaybackProvider createAudio={() => asAudioElement(audio)}>
+          {children}
+        </WebPlaybackProvider>
+      </WithPlayer>
+    );
+  }
   const rendered = renderHook(() => useQueuePlayback(usePlayback()), { wrapper });
   return { audio, queue: () => rendered.result.current };
 }
@@ -1389,7 +1476,7 @@ describe('WebPlaybackProvider failure health', () => {
   it('counts a surfaced media error once by its kind', async () => {
     const { audio } = await playing();
 
-    act(() => audio.failWith(3, 'decode broke'));
+    act(() => audio.failWith(MEDIA_ERR_DECODE, 'decode broke'));
 
     expect(await recordedFailures()).toEqual(['decode']);
   });
@@ -1401,15 +1488,15 @@ describe('WebPlaybackProvider failure health', () => {
     act(() => audio.bufferEnough());
 
     clock += PRESIGN_TTL_MS;
-    await act(async () => audio.failWith(2));
+    await act(async () => audio.failWith(MEDIA_ERR_NETWORK));
     expect(await recordedFailures()).toEqual([]);
 
-    act(() => audio.failWith(2));
+    act(() => audio.failWith(MEDIA_ERR_NETWORK));
     expect(await recordedFailures()).toEqual(['network']);
   });
 
   it('counts a presign failure surfaced to the UI once', async () => {
-    presign.mockRejectedValueOnce(new ApiError(503, 'unavailable'));
+    presign.mockRejectedValueOnce(new ApiError(HTTP_SERVICE_UNAVAILABLE, 'unavailable'));
     const view = renderWebPlayback();
 
     await act(() => view.playback().play(libraryTrack()));
@@ -1423,7 +1510,7 @@ describe('WebPlaybackProvider failure health', () => {
     await act(async () =>
       queue().playFromList([trackNamed('trk-1'), trackNamed('trk-2')], 0, null),
     );
-    presign.mockRejectedValue(new ApiError(503, 'unavailable'));
+    presign.mockRejectedValue(new ApiError(HTTP_SERVICE_UNAVAILABLE, 'unavailable'));
     act(() => audio.bufferEnough());
 
     expect(await recordedFailures()).toEqual([]);
@@ -1440,7 +1527,7 @@ describe('WebPlaybackProvider failure health', () => {
 
     const logged = recorded.text();
     expect(logged).toContain('play() rejected');
-    expect(logged).not.toMatch(/deadbeef|X-Amz|cdn\.example/);
+    expect(logged).not.toMatch(LEAKED_URL_PARTS);
     expect(view.playback().status).toBe('paused');
   });
 });

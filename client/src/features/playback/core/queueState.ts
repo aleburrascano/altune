@@ -68,9 +68,11 @@ export function identityOrder(length: number): number[] {
   return Array.from({ length }, (_, i) => i);
 }
 
-export function orderedQueueTracks(state: {
+interface OrderedQueueInput {
   tracks: readonly PlaybackTrack[];
   playOrder: readonly number[];
-}): PlaybackTrack[] {
+}
+
+export function orderedQueueTracks(state: OrderedQueueInput): PlaybackTrack[] {
   return state.playOrder.map((i) => state.tracks[i]).filter((t): t is PlaybackTrack => t != null);
 }

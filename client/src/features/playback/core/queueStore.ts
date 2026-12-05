@@ -228,7 +228,8 @@ function buildQueueStore(set: Setter, get: () => QueueStoreState, random: Random
     removeFromQueue: (index) => {
       const { tracks, playOrder, currentIndex, shuffled, upNext, appended } = get();
       if (index < 0 || index >= playOrder.length) return;
-      const trackIdx = playOrder[index]!;
+      const trackIdx = playOrder[index];
+      if (trackIdx === undefined) return;
       const newTracks = tracks.filter((_, i) => i !== trackIdx);
       if (newTracks.length === 0) {
         set({ ...INITIAL, generation: get().generation + 1 });

@@ -124,6 +124,10 @@ function makeDeps(over: Record<string, unknown> = {}): FakeDeps {
   });
 }
 
+interface WrapperProps {
+  children: ReactNode;
+}
+
 let client: QueryClient;
 
 beforeEach(() => {
@@ -371,7 +375,7 @@ describe('useActiveLibraryView — playlist press', () => {
   }
 
   function renderNavigated(push: jest.Mock): void {
-    function wrapper({ children }: { children: ReactNode }) {
+    function wrapper({ children }: WrapperProps) {
       return (
         <QueryClientProvider client={client}>
           <TestAcquisitionProvider>

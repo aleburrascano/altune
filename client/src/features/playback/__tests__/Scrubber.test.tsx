@@ -7,6 +7,12 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 
 import { Scrubber } from '@features/playback/view/Scrubber';
 
+const PLAYBACK_POSITION_LABEL = /^Playback position/;
+const FULL_PERCENT = 100;
+const QUARTER_PERCENT = 25;
+const FAR_RIGHT_X = 9999;
+const FULL_DURATION_MS = 200000;
+
 function dragAndRelease(pageX: number) {
   const pan = getByGestureTestId('scrubber-pan');
   act(() => {
@@ -20,7 +26,7 @@ function dragAndRelease(pageX: number) {
 }
 
 function fillWidthPercent(): number {
-  const track = screen.getByLabelText(/^Playback position/);
+  const track = screen.getByLabelText(PLAYBACK_POSITION_LABEL);
   const widths = track
     .findAll((node) => typeof node.type === 'string')
     .map((node) => fieldOf(StyleSheet.flatten(node.props.style), 'width'))
@@ -32,7 +38,7 @@ describe('Scrubber progress bounds', () => {
   it('never fills past the track end when the position overshoots the duration', () => {
     render(<Scrubber positionMs={210000} durationMs={200000} onSeek={jest.fn()} />);
 
-    expect(fillWidthPercent()).toBe(100);
+    expect(fillWidthPercent()).toBe(FULL_PERCENT);
   });
 
   it('never fills before the track start when the position is negative', () => {
@@ -44,7 +50,7 @@ describe('Scrubber progress bounds', () => {
   it('fills proportionally within the track', () => {
     render(<Scrubber positionMs={50000} durationMs={200000} onSeek={jest.fn()} />);
 
-    expect(fillWidthPercent()).toBe(25);
+    expect(fillWidthPercent()).toBe(QUARTER_PERCENT);
   });
 });
 
@@ -53,7 +59,7 @@ describe('Scrubber drag seeking', () => {
     const onSeek = jest.fn();
     render(<Scrubber positionMs={0} durationMs={0} onSeek={onSeek} />);
 
-    dragAndRelease(9999);
+    dragAndRelease(FAR_RIGHT_X);
 
     expect(onSeek).not.toHaveBeenCalled();
   });
@@ -62,8 +68,8 @@ describe('Scrubber drag seeking', () => {
     const onSeek = jest.fn();
     render(<Scrubber positionMs={0} durationMs={200000} onSeek={onSeek} />);
 
-    dragAndRelease(9999);
+    dragAndRelease(FAR_RIGHT_X);
 
-    expect(onSeek).toHaveBeenCalledWith(200000);
+    expect(onSeek).toHaveBeenCalledWith(FULL_DURATION_MS);
   });
 });

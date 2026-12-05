@@ -4,7 +4,13 @@ const RECOVERY_ATTEMPTS_PER_TRACK = 2;
 
 const RECOVERY_COOLDOWN_BASE_MS = 30_000;
 
-const RECOVERY_MEMORY_MS = 10 * 60_000;
+const MS_PER_MINUTE = 60_000;
+
+const RECOVERY_MEMORY_MINUTES = 10;
+
+const RECOVERY_MEMORY_MS = RECOVERY_MEMORY_MINUTES * MS_PER_MINUTE;
+
+const COOLDOWN_GROWTH_FACTOR = 2;
 
 const MAX_TRACKED_RECOVERIES = 64;
 
@@ -26,7 +32,7 @@ function hasSettled(run: RecoveryRun, now: number): boolean {
 function cooldownMs(attempts: number): number {
   if (attempts < RECOVERY_ATTEMPTS_PER_TRACK) return 0;
   const doubledPerExtraAttempt =
-    RECOVERY_COOLDOWN_BASE_MS * 2 ** (attempts - RECOVERY_ATTEMPTS_PER_TRACK);
+    RECOVERY_COOLDOWN_BASE_MS * COOLDOWN_GROWTH_FACTOR ** (attempts - RECOVERY_ATTEMPTS_PER_TRACK);
   return Math.min(doubledPerExtraAttempt, RECOVERY_MEMORY_MS);
 }
 

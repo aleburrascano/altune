@@ -90,6 +90,10 @@ export interface PortOverrides {
   acquisition?: Partial<AcquisitionPort>;
 }
 
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
 export function setup({ library, acquisition }: PortOverrides = {}) {
   const queryClient = new RecordingQueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -106,7 +110,7 @@ export function setup({ library, acquisition }: PortOverrides = {}) {
     ...createMemoryAcquisitionPort().port,
     ...acquisition,
   };
-  function Wrapper({ children }: { children: React.ReactNode }) {
+  function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices>
         <QueryClientProvider client={queryClient}>

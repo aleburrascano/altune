@@ -22,7 +22,12 @@ function sidebarPlaylistRowProps(playlist: PlaylistResponse, onPress: () => void
   };
 }
 
-function SidebarPlaylistLabel({ name, color }: { name: string; color: string }) {
+interface SidebarPlaylistLabelProps {
+  name: string;
+  color: string;
+}
+
+function SidebarPlaylistLabel({ name, color }: SidebarPlaylistLabelProps) {
   return (
     <Text variant="label" style={{ color }} numberOfLines={1}>
       {name}
@@ -85,7 +90,12 @@ function sidebarPlaylistsRetryProps(onRetry: () => void, theme: Theme) {
   };
 }
 
-function SidebarPlaylistsRetryButton({ onRetry, theme }: { onRetry: () => void; theme: Theme }) {
+interface SidebarPlaylistsRetryButtonProps {
+  onRetry: () => void;
+  theme: Theme;
+}
+
+function SidebarPlaylistsRetryButton({ onRetry, theme }: SidebarPlaylistsRetryButtonProps) {
   return (
     <Tappable {...sidebarPlaylistsRetryProps(onRetry, theme)}>
       <Text variant="caption" style={{ color: theme.color.accent }}>
@@ -95,7 +105,11 @@ function SidebarPlaylistsRetryButton({ onRetry, theme }: { onRetry: () => void; 
   );
 }
 
-function SidebarPlaylistsErrorMessage({ color }: { color: string }) {
+interface SidebarPlaylistsErrorMessageProps {
+  color: string;
+}
+
+function SidebarPlaylistsErrorMessage({ color }: SidebarPlaylistsErrorMessageProps) {
   return (
     <Text variant="caption" style={{ color }}>
       Couldn&apos;t load playlists.
@@ -103,7 +117,11 @@ function SidebarPlaylistsErrorMessage({ color }: { color: string }) {
   );
 }
 
-function SidebarPlaylistsErrorHint({ onRetry }: { onRetry: () => void }) {
+interface SidebarPlaylistsErrorHintProps {
+  onRetry: () => void;
+}
+
+function SidebarPlaylistsErrorHint({ onRetry }: SidebarPlaylistsErrorHintProps) {
   const theme = useTheme();
   return (
     <View testID="sidebar-playlists-error">

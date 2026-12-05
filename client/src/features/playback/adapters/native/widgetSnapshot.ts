@@ -77,9 +77,12 @@ class SnapshotPublisher {
   };
 
   subscribe(): (() => void)[] {
+    const playbackState = TrackPlayer.addEventListener(Event.PlaybackState, this.request);
     return [
       this.queue.subscribe(this.request),
-      TrackPlayer.addEventListener(Event.PlaybackState, this.request).remove,
+      () => {
+        playbackState.remove();
+      },
       this.lifecycle.onIdentityChange(() => queueMicrotask(this.request)),
       this.lifecycle.onSignOut(this.clear),
     ];

@@ -112,8 +112,9 @@ describe('usePinnedStatus — the narrow per-row selector', () => {
 });
 
 describe('offlineEligibility — the ready-and-all-pinned rule, in one place', () => {
-  const statusOf = (entries: Record<string, 'ready' | undefined>) => (trackId: string) =>
-    entries[trackId];
+  function statusOf(entries: Record<string, 'ready' | undefined>) {
+    return (trackId: string) => entries[trackId];
+  }
 
   it('counts only ready tracks as downloadable, excluding a pending one', () => {
     const tracks = [
@@ -151,7 +152,9 @@ describe('offlineEligibility — the ready-and-all-pinned rule, in one place', (
 
   it('treats a queued or downloading pin as not-pinned, distinct from ready', () => {
     const tracks = [makeTrack({ id: asTrackId('r1'), acquisition_status: 'ready' })];
-    const downloading = (_trackId: string) => 'downloading' as const;
+    function downloading(_trackId: string) {
+      return 'downloading' as const;
+    }
     const result = offlineEligibility(tracks, downloading);
     expect(result.pinnedCount).toBe(0);
     expect(result.allPinned).toBe(false);

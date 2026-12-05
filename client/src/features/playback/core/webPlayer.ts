@@ -53,8 +53,12 @@ export const IDLE_PLAYBACK: WebPlayback = {
 
 const HAVE_FUTURE_DATA = 3;
 
-const PRESIGN_TTL_MS = 60 * 60 * 1000;
-const PRESIGN_REFRESH_MARGIN_MS = 60 * 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+const MS_PER_SECOND = 1000;
+
+const PRESIGN_TTL_MS = MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND;
+const PRESIGN_REFRESH_MARGIN_MS = SECONDS_PER_MINUTE * MS_PER_SECOND;
 
 type PlayerState = Omit<WebAudioPlayer, 'audio' | 'update' | 'now' | 'queue' | 'port' | 'health'>;
 
@@ -77,7 +81,9 @@ export function createWebAudioPlayer(
   port: PlaybackPort,
   health: PlaybackHealth,
 ): WebAudioPlayer {
-  const update = (patch: Partial<WebPlayback>) => setPlayback((prev) => ({ ...prev, ...patch }));
+  function update(patch: Partial<WebPlayback>): void {
+    setPlayback((prev) => ({ ...prev, ...patch }));
+  }
   return { audio, update, now, queue, port, health, ...initialPlayerState() };
 }
 

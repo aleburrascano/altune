@@ -51,6 +51,24 @@ const COULDNT_REMOVE_PREFIX = /^Couldn't remove the /;
 
 const REFUSED_STATUS = 422;
 
+const REQUEST_TIMEOUT_MS = 15_000;
+const DEFAULT_FLUSH_TICKS = 6;
+const LONG_FLUSH_TICKS = 20;
+const TRACK_COUNT_AFTER_ADD = 7;
+const TRACK_COUNT_AFTER_EMPTY_ADD = 5;
+const TRACK_COUNT_AFTER_SECOND_ADD = 9;
+const A_MIX_TRACK_COUNT = 2;
+const B_MIX_TRACK_COUNT = 3;
+
+interface WrapperProps {
+  readonly children: React.ReactNode;
+}
+
+interface RecordedRequest {
+  readonly method: string;
+  readonly path: string;
+}
+
 const EVENTS_ROUTE = EVENT_ROUTES;
 
 beforeEach(async () => {
@@ -153,7 +171,7 @@ function useRemoveTracksFromPlaylist(playlistId: PlaylistId) {
 }
 
 function createWrapper(queryClient: QueryClient) {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
+  return function Wrapper({ children }: WrapperProps) {
     return (
       <TestServices dialogs={dialogs}>
         <QueryClientProvider client={queryClient}>
@@ -164,7 +182,7 @@ function createWrapper(queryClient: QueryClient) {
   };
 }
 
-async function flushMicrotasks(times = 6): Promise<void> {
+async function flushMicrotasks(times = DEFAULT_FLUSH_TICKS): Promise<void> {
   for (let i = 0; i < times; i += 1) {
     await Promise.resolve();
   }
@@ -194,11 +212,11 @@ describe('useAddTracksToPlaylist(): onMutate optimistic bump', () => {
     });
 
     const midFlight = queryClient.getQueryData<ListPlaylistsResponse>(playlistKeys.list)!;
-    expect(midFlight.items.find((p) => p.id === 'p1')?.track_count).toBe(7);
+    expect(midFlight.items.find((p) => p.id === 'p1')?.track_count).toBe(TRACK_COUNT_AFTER_ADD);
     expect(midFlight.items.find((p) => p.id === 'p2')).toEqual(other);
 
     await act(async () => {
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
       await flushMicrotasks();
     });
   });
@@ -448,7 +466,7 @@ describe('useAddTracksToPlaylist(): onSuccess skip-count report', () => {
 
     expect(
       queryClient.getQueryData<ListPlaylistsResponse>(playlistKeys.list)!.items[0]!.track_count,
-    ).toBe(5);
+    ).toBe(TRACK_COUNT_AFTER_EMPTY_ADD);
     expect(dialogs.alerts).toEqual([]);
   });
 });
@@ -506,8 +524,8 @@ describe('useAddTracksToPlaylist(): onError rollback', () => {
     ]);
     queryClient.setQueryData(playlistKeys.list, sseRefetched);
     await act(async () => {
-      jest.advanceTimersByTime(15_000);
-      await flushMicrotasks(20);
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+      await flushMicrotasks(LONG_FLUSH_TICKS);
     });
 
     expect(result.current.isError).toBe(true);
@@ -561,8 +579,8 @@ describe('useAddTracksToPlaylist(): onError rollback', () => {
       items: prev!.items.map((p) => (p.id === 'p2' ? { ...p, name: 'Chill Renamed' } : p)),
     }));
     await act(async () => {
-      jest.advanceTimersByTime(15_000);
-      await flushMicrotasks(20);
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+      await flushMicrotasks(LONG_FLUSH_TICKS);
     });
 
     expect(result.current.isError).toBe(true);
@@ -673,7 +691,7 @@ describe('useAddTracksToPlaylist(): replay is not idempotent, and the skipped-tr
 
     expect(
       queryClient.getQueryData<ListPlaylistsResponse>(playlistKeys.list)!.items[0]!.track_count,
-    ).toBe(9);
+    ).toBe(TRACK_COUNT_AFTER_SECOND_ADD);
     const listInvalidations = queryClient.invalidated.filter(
       (filters) => filters?.queryKey === playlistKeys.list,
     );
@@ -752,7 +770,7 @@ describe('useRenamePlaylist(): onMutate optimistic rename', () => {
     });
 
     await act(async () => {
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
       await flushMicrotasks();
     });
   });
@@ -827,8 +845,8 @@ describe('useRenamePlaylist(): onError rollback', () => {
       }),
     );
     await act(async () => {
-      jest.advanceTimersByTime(15_000);
-      await flushMicrotasks(20);
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+      await flushMicrotasks(LONG_FLUSH_TICKS);
     });
 
     expect(result.current.isError).toBe(true);
@@ -863,8 +881,8 @@ describe('useRenamePlaylist(): onError rollback', () => {
       }),
     );
     await act(async () => {
-      jest.advanceTimersByTime(15_000);
-      await flushMicrotasks(20);
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+      await flushMicrotasks(LONG_FLUSH_TICKS);
     });
 
     expect(result.current.isError).toBe(true);
@@ -982,7 +1000,7 @@ describe('useRemoveTracksFromPlaylist(): onMutate filter', () => {
     expect(midFlight.tracks.map((t) => t.id)).toEqual(['a', 'c']);
 
     await act(async () => {
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
       await flushMicrotasks();
     });
   });
@@ -1021,8 +1039,7 @@ describe('useRemoveTracksFromPlaylist(): onMutate filter', () => {
       expect(detail.tracks.map((t) => t.id)).toEqual(expected);
 
       const request = __http.requests.find(
-        (r: { method: string; path: string }) =>
-          r.method === 'DELETE' && r.path === '/v1/playlists/p1/tracks',
+        (r: RecordedRequest) => r.method === 'DELETE' && r.path === '/v1/playlists/p1/tracks',
       )!;
       expect(request.method).toBe('DELETE');
       expect(request.path).toBe('/v1/playlists/p1/tracks');
@@ -1091,8 +1108,8 @@ describe('useRemoveTracksFromPlaylist(): onError rollback', () => {
     const refetched = makeDetail('p1', [a!, b!], { name: 'Refetched' });
     queryClient.setQueryData(playlistKeys.detail(asPlaylistId('p1')), refetched);
     await act(async () => {
-      jest.advanceTimersByTime(15_000);
-      await flushMicrotasks(20);
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+      await flushMicrotasks(LONG_FLUSH_TICKS);
     });
 
     expect(result.current.isError).toBe(true);
@@ -1129,8 +1146,8 @@ describe('useRemoveTracksFromPlaylist(): onError rollback', () => {
       }),
     );
     await act(async () => {
-      jest.advanceTimersByTime(15_000);
-      await flushMicrotasks(20);
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+      await flushMicrotasks(LONG_FLUSH_TICKS);
     });
 
     expect(result.current.isError).toBe(true);
@@ -1649,7 +1666,7 @@ describe('create', () => {
         'Could not create the playlist. Please try again.',
       ]);
       expect(
-        __http.requests.filter((r: { path: string }) => r.path.includes('tracks/batch')),
+        __http.requests.filter((r: RecordedRequest) => r.path.includes('tracks/batch')),
       ).toHaveLength(0);
     });
   });
@@ -1851,7 +1868,7 @@ describe('after sign-out', () => {
     });
   }
 
-  const USER_B_PLAYLISTS = { items: [playlist('b1', 'B Mix', 3)] };
+  const USER_B_PLAYLISTS = { items: [playlist('b1', 'B Mix', B_MIX_TRACK_COUNT)] };
 
   const port: PlaylistsPort = {
     ...createMemoryPlaylistsPort(),
@@ -1862,7 +1879,7 @@ describe('after sign-out', () => {
 
   function setup() {
     const queryClient = new ObservedQueryClient();
-    function Wrapper({ children }: { children: React.ReactNode }) {
+    function Wrapper({ children }: WrapperProps) {
       return (
         <TestServices dialogs={dialogs}>
           <QueryClientProvider client={queryClient}>
@@ -1974,7 +1991,9 @@ describe('after sign-out', () => {
 
     it("useAddTracksToPlaylist: an add answering after sign-out does not tell user B about user A's playlist", async () => {
       const { queryClient, wrapper } = setup();
-      queryClient.setQueryData(playlistKeys.list, { items: [playlist('a1', 'A Mix', 2)] });
+      queryClient.setQueryData(playlistKeys.list, {
+        items: [playlist('a1', 'A Mix', A_MIX_TRACK_COUNT)],
+      });
       const request = deferred<{ added: number; skipped: number }>();
       mockAddTracks.mockReturnValue(request.promise);
       const { result } = renderHook(() => useAddTracksToPlaylist(), { wrapper });

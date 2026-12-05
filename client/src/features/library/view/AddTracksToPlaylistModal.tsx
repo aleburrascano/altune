@@ -87,7 +87,11 @@ function LoadingSpinner(): ReactElement {
   );
 }
 
-function EmptyResults({ hasQuery }: { hasQuery: boolean }): ReactElement {
+interface EmptyResultsProps {
+  hasQuery: boolean;
+}
+
+function EmptyResults({ hasQuery }: EmptyResultsProps): ReactElement {
   return (
     <View style={styles.center}>
       <Text variant="label" tone="secondary">
@@ -108,11 +112,15 @@ function libraryRowProps(item: TrackResponse, selection: Selection): LibraryRowP
   };
 }
 
+interface TrackRowItem {
+  item: TrackResponse;
+}
+
 function renderTrackRow(existing: Set<TrackId>, selection: Selection) {
-  const renderItem = ({ item }: { item: TrackResponse }): ReactElement => {
+  function renderItem({ item }: TrackRowItem): ReactElement {
     if (existing.has(item.id)) return <AlreadyAddedRow title={item.title} />;
     return <LibraryRow {...libraryRowProps(item, selection)} />;
-  };
+  }
   return renderItem;
 }
 
@@ -128,7 +136,11 @@ function trackListProps(state: AddableTracksState) {
   };
 }
 
-function TracksSection({ state }: { state: AddableTracksState }): ReactElement {
+interface TracksSectionProps {
+  state: AddableTracksState;
+}
+
+function TracksSection({ state }: TracksSectionProps): ReactElement {
   if (state.query.isLoading) return <LoadingSpinner />;
   return <FlatList data={state.query.tracks} {...trackListProps(state)} />;
 }

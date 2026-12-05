@@ -5,13 +5,12 @@ import { ChevronDown } from 'lucide-react-native';
 
 import { IconButton, useTheme, spacing } from '@shared/ui';
 
-export function SheetScreen({
-  testID,
-  children,
-}: {
+interface SheetScreenProps {
   testID?: string;
   children: ReactNode;
-}): ReactElement {
+}
+
+export function SheetScreen({ testID, children }: SheetScreenProps): ReactElement {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -24,15 +23,13 @@ export function SheetScreen({
   );
 }
 
-export function SheetHeader({
-  onClose,
-  closeLabel,
-  children,
-}: {
+interface SheetHeaderProps {
   onClose: () => void;
   closeLabel: string;
   children: ReactNode;
-}): ReactElement {
+}
+
+export function SheetHeader({ onClose, closeLabel, children }: SheetHeaderProps): ReactElement {
   return (
     <View style={styles.header}>
       <View style={styles.leading}>
@@ -49,11 +46,19 @@ export function SheetHeader({
   );
 }
 
-export function SheetHeaderCenter({ children }: { children: ReactNode }): ReactElement {
+interface SheetHeaderCenterProps {
+  children: ReactNode;
+}
+
+export function SheetHeaderCenter({ children }: SheetHeaderCenterProps): ReactElement {
   return <View style={styles.center}>{children}</View>;
 }
 
-export function SheetHeaderTrailing({ children }: { children?: ReactNode }): ReactElement {
+interface SheetHeaderTrailingProps {
+  children?: ReactNode;
+}
+
+export function SheetHeaderTrailing({ children }: SheetHeaderTrailingProps): ReactElement {
   return <View style={styles.trailing}>{children}</View>;
 }
 

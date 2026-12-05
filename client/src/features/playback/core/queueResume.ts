@@ -83,12 +83,18 @@ function recordedRung(health: PlaybackHealth, rung: QueueRebuildRung): QueueRebu
   return rung;
 }
 
+function rungOf(natural: Attempt | null, playOrder: Attempt | null): QueueRebuildRung {
+  if (natural) return 'natural';
+  if (playOrder) return 'play_order';
+  return 'exhausted';
+}
+
 function recordedOutcome(
   health: PlaybackHealth,
   natural: Attempt | null,
   playOrder: Attempt | null,
 ): RungOutcome {
-  const rung = natural ? 'natural' : playOrder ? 'play_order' : 'exhausted';
+  const rung = rungOf(natural, playOrder);
   const chosen = natural ?? playOrder;
   const recorded = recordedRung(health, rung);
   if (chosen === null) return { rung: recorded, currentFound: false, plan: NO_STEPS };

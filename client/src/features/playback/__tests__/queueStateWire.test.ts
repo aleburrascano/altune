@@ -127,17 +127,21 @@ describe('fromWireSource — unrecognized kind', () => {
   });
 });
 
+const NUMERIC_ID = 2;
+
 describe('parseQueueState — the queue-state parse boundary', () => {
-  const wire = () => ({
-    track_ids: ['t1', 't2'],
-    current_index: 1,
-    position_ms: 1500,
-    shuffled: true,
-    repeat_mode: 'all',
-    source: { kind: 'search', query: 'jazz' },
-    natural_order: ['t2', 't1'],
-    current_track: currentTrackWire({ id: 't2', title: 'Two' }),
-  });
+  function wire() {
+    return {
+      track_ids: ['t1', 't2'],
+      current_index: 1,
+      position_ms: 1500,
+      shuffled: true,
+      repeat_mode: 'all',
+      source: { kind: 'search', query: 'jazz' },
+      natural_order: ['t2', 't1'],
+      current_track: currentTrackWire({ id: 't2', title: 'Two' }),
+    };
+  }
 
   it('returns the typed state for a well-formed body', () => {
     expect(parseQueueState(wire())).toEqual({ ok: true, value: wire() });
@@ -194,7 +198,11 @@ describe('parseQueueState — the queue-state parse boundary', () => {
   it.each<[string, unknown, string]>([
     ['a non-object body', null, 'QueueStateResponse'],
     ['non-array track_ids', { ...wire(), track_ids: null }, 'QueueStateResponse.track_ids'],
-    ['a non-string id', { ...wire(), track_ids: ['t1', 2] }, 'QueueStateResponse.track_ids[1]'],
+    [
+      'a non-string id',
+      { ...wire(), track_ids: ['t1', NUMERIC_ID] },
+      'QueueStateResponse.track_ids[1]',
+    ],
     ['a fractional index', { ...wire(), current_index: 1.5 }, 'QueueStateResponse.current_index'],
     ['a negative position', { ...wire(), position_ms: -1 }, 'QueueStateResponse.position_ms'],
     ['a string shuffled', { ...wire(), shuffled: 'yes' }, 'QueueStateResponse.shuffled'],

@@ -20,8 +20,12 @@ const DELETE_PROMPT = {
 export function usePlaylistDelete(playlistId: PlaylistId, navigator: Navigator): () => void {
   const deleteMut = useAppMutation(useLibraryPlaylists().deleteMutation(playlistId));
   const { confirmDestructive } = useLibraryPort();
-  const onSuccess = () => goBackOrToLibrary(navigator);
-  const onConfirm = () => deleteMut.mutate(undefined, { onSuccess });
+  function onSuccess(): void {
+    goBackOrToLibrary(navigator);
+  }
+  function onConfirm(): void {
+    deleteMut.mutate(undefined, { onSuccess });
+  }
   return () => confirmDestructive({ ...DELETE_PROMPT, onConfirm });
 }
 

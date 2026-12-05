@@ -8,20 +8,23 @@ export function albumSuffix(album: string | null): string {
   return album != null ? ` · ${album}` : '';
 }
 
-export function libraryRowAccessibilityLabel({
-  track,
-  retrying,
-  canRetry,
-  pinned,
-}: {
+interface RowLabelInput {
   track: TrackResponse;
   retrying: boolean;
   canRetry: boolean;
   pinned: PinnedStatus | undefined;
-}): string {
+}
+
+function retryLabelFor({ retrying, canRetry }: RowLabelInput): string {
+  if (retrying) return ', retrying';
+  return canRetry ? ', retry available' : '';
+}
+
+export function libraryRowAccessibilityLabel(input: RowLabelInput): string {
+  const { track, pinned } = input;
   const pendingLabel = isPending(track.acquisition_status) ? ', pending' : '';
   const failedLabel = isFailed(track.acquisition_status) ? ', failed' : '';
-  const retryLabel = retrying ? ', retrying' : canRetry ? ', retry available' : '';
+  const retryLabel = retryLabelFor(input);
   const offlineLabel = pinnedStatusDisplay(pinned).a11ySuffix;
   return `${track.title} by ${track.artist}${albumSuffix(track.album)}${pendingLabel}${failedLabel}${retryLabel}${offlineLabel}`;
 }

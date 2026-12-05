@@ -30,6 +30,7 @@ import {
 import { useSingleFlightAction } from '@features/library/view/useSingleFlightAction';
 import { warn } from '@shared/log';
 const SHEET_PLAYLIST_CAP = 2000;
+const NO_PLAYLISTS: readonly PlaylistResponse[] = [];
 
 function reportUnresolvedTracks(error: unknown): void {
   warn('[playlists] could not resolve the tracks to add; closing the sheet', error);
@@ -90,7 +91,7 @@ export function AddToPlaylistSheet({
     );
   }
 
-  const createAndAdd = (name: string): void => {
+  function createAndAdd(name: string): void {
     void withTrackIds((trackIds) =>
       createMut.mutate(
         { name, trackIds },
@@ -102,9 +103,9 @@ export function AddToPlaylistSheet({
         },
       ),
     );
-  };
+  }
 
-  const playlists = playlistsData?.items ?? [];
+  const playlists = playlistsData === undefined ? NO_PLAYLISTS : playlistsData.items;
 
   function renderPlaylistItem({ item }: ListRenderItemInfo<PlaylistResponse>): ReactElement {
     return (
@@ -144,11 +145,11 @@ export function AddToPlaylistSheet({
     );
   }
 
-  const handleClose = () => {
+  function handleClose(): void {
     cancelScheduledClose();
     setAddedTo(null);
     close();
-  };
+  }
 
   return (
     <>

@@ -125,7 +125,8 @@ export function movedOrder(
 ): number[] {
   const order = [...playOrder];
   const [moved] = order.splice(fromIndex, 1);
-  order.splice(toIndex, 0, moved!);
+  if (moved === undefined) return order;
+  order.splice(toIndex, 0, moved);
   return order;
 }
 
@@ -164,10 +165,19 @@ function survivingPositions(
   return indices.map((i) => renumbered.get(i)).filter((at) => at != null);
 }
 
+function tracksAt(tracks: readonly PlaybackTrack[], indices: readonly number[]): PlaybackTrack[] {
+  const found: PlaybackTrack[] = [];
+  for (const i of indices) {
+    const track = tracks[i];
+    if (track !== undefined) found.push(track);
+  }
+  return found;
+}
+
 export function withoutUpcoming(state: QueueState, kept: readonly number[]): Partial<QueueState> {
   const renumbered = new Map(kept.map((trackIdx, position) => [trackIdx, position]));
   return {
-    tracks: kept.map((i) => state.tracks[i]!),
+    tracks: tracksAt(state.tracks, kept),
     playOrder: identityOrder(kept.length),
     upNext: survivingPositions(state.upNext, renumbered),
     appended: survivingPositions(state.appended, renumbered),

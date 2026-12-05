@@ -95,7 +95,9 @@ type QueueEditControls = Pick<
 >;
 
 function queueEditControls(player: WebAudioPlayer): QueueEditControls {
-  const onEdit = (): Promise<void> => onQueueEdited(player);
+  function onEdit(): Promise<void> {
+    return onQueueEdited(player);
+  }
   return {
     reorderUpcoming: onEdit,
     appendToQueue: onEdit,

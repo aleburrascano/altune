@@ -21,6 +21,8 @@ import {
 } from '@features/playback/view/SheetHeader';
 
 const SCROLL_LEAD_PX = 140;
+const SKELETON_LINE_COUNT = 6;
+const SKELETON_SHORT_LINE_EVERY = 3;
 
 type SyncedLine = NonNullable<ReturnType<typeof useLyrics>['data']>['synced_lines'][number];
 
@@ -30,7 +32,7 @@ export function LyricsSheet(): ReactElement {
   const { track, positionMs, seekTo } = usePlayback();
 
   const query = useLyrics(track ? { title: track.title, artist: track.artist } : null);
-  const synced = query.data?.synced_lines ?? [];
+  const synced = query.data?.synced_lines ?? Array.of<SyncedLine>();
   const plain = query.data?.plain ?? '';
 
   const view = _lyricsView({
@@ -74,8 +76,13 @@ export function LyricsSheet(): ReactElement {
 
       {view === 'loading' ? (
         <View testID="lyrics-loading" style={styles.states}>
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} width={i % 3 === 0 ? '60%' : '85%'} height={20} radius={4} />
+          {Array.from({ length: SKELETON_LINE_COUNT }, (_, i) => (
+            <Skeleton
+              key={i}
+              width={i % SKELETON_SHORT_LINE_EVERY === 0 ? '60%' : '85%'}
+              height={20}
+              radius={4}
+            />
           ))}
         </View>
       ) : null}
@@ -171,8 +178,12 @@ function LyricLine(props: LyricLineProps): ReactElement {
   );
 }
 
-function Credits({ query }: { query: ReturnType<typeof useLyrics> }): ReactElement | null {
-  const writers = query.data?.writers ?? [];
+interface CreditsProps {
+  query: ReturnType<typeof useLyrics>;
+}
+
+function Credits({ query }: CreditsProps): ReactElement | null {
+  const writers = query.data?.writers ?? Array.of<string>();
   const copyright = query.data?.copyright ?? '';
   if (writers.length === 0 && copyright.length === 0) return null;
   return (

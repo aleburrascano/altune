@@ -40,10 +40,14 @@ import {
   spacing,
 } from '@shared/ui';
 
-function getStatusDisplay(
-  status: PlaybackStatus,
-  track: PlaybackTrack,
-): { label: string; tone: 'danger' | 'warning' | 'secondary' } {
+interface StatusDisplay {
+  label: string;
+  tone: 'danger' | 'warning' | 'secondary';
+}
+
+const ARTWORK_SIDE_MARGINS = 2;
+
+function getStatusDisplay(status: PlaybackStatus, track: PlaybackTrack): StatusDisplay {
   const isPreview = isPreviewTrack(track);
   if (status === 'error') return { label: 'Error', tone: 'danger' };
   if (status === 'ended') {
@@ -55,44 +59,50 @@ function getStatusDisplay(
   };
 }
 
-function PlayButton({
-  isPlaying,
-  isEnded,
-  onPress,
-  trackId,
-}: {
+interface PlayButtonProps {
   isPlaying: boolean;
   isEnded: boolean;
   onPress: () => void;
   trackId?: TrackId | undefined;
-}) {
+}
+
+const PLAY_BUTTON_FACES = {
+  pause: { icon: Pause, label: 'Pause' },
+  replay: { icon: RotateCcw, label: 'Play again' },
+  play: { icon: Play, label: 'Play' },
+};
+
+function playButtonFace({ isPlaying, isEnded }: Pick<PlayButtonProps, 'isPlaying' | 'isEnded'>) {
+  if (isPlaying) return PLAY_BUTTON_FACES.pause;
+  return isEnded ? PLAY_BUTTON_FACES.replay : PLAY_BUTTON_FACES.play;
+}
+
+function PlayButton({ isPlaying, isEnded, onPress, trackId }: PlayButtonProps) {
   const theme = useTheme();
+  const face = playButtonFace({ isPlaying, isEnded });
   return (
     <View style={[styles.playButton, { backgroundColor: theme.color.accent }]}>
       <IconButton
         action="playback.full.play_pause"
         trackId={trackId}
-        icon={isPlaying ? Pause : isEnded ? RotateCcw : Play}
+        icon={face.icon}
         size={32}
         color={theme.color.onAccent}
         onPress={onPress}
-        accessibilityLabel={isPlaying ? 'Pause' : isEnded ? 'Play again' : 'Play'}
+        accessibilityLabel={face.label}
       />
     </View>
   );
 }
 
-function ErrorAction({
-  errorKind,
-  hasNext,
-  onRetry,
-  onSkip,
-}: {
+interface ErrorActionProps {
   errorKind: PlaybackErrorKind | null;
   hasNext: boolean;
   onRetry: () => void;
   onSkip: () => void;
-}) {
+}
+
+function ErrorAction({ errorKind, hasNext, onRetry, onSkip }: ErrorActionProps) {
   if (canRetryPlaybackError(errorKind))
     return <Button action="playback.full.retry" label="Retry" onPress={onRetry} haptic />;
   if (!hasNext) return null;
@@ -126,7 +136,7 @@ export function FullPlayer() {
   const theme = useTheme();
   const navigation = usePlayerNavigation();
   const { width: screenWidth } = useWindowDimensions();
-  const artworkSize = screenWidth - spacing['3xl'] * 2;
+  const artworkSize = screenWidth - spacing['3xl'] * ARTWORK_SIDE_MARGINS;
   const shadowStyle = { boxShadow: `0 8px 24px ${theme.color.accent}59` };
 
   if (!track) {
@@ -139,6 +149,53 @@ export function FullPlayer() {
 
   const dimColor = theme.color.textTertiary;
   const activeColor = theme.color.accent;
+
+  const playButton = (
+    <PlayButton
+      isPlaying={isPlaying}
+      isEnded={isEnded}
+      onPress={onPlayPause}
+      trackId={libraryTrackId(track)}
+    />
+  );
+
+  const errorControls = (
+    <View style={styles.errorControls}>
+      <ErrorAction errorKind={errorKind} hasNext={hasNext} onRetry={retry} onSkip={skipToNext} />
+    </View>
+  );
+
+  const previewControls = (
+    <View style={styles.controls}>
+      <View style={styles.controlSpacer} />
+      {playButton}
+      <View style={styles.controlSpacer} />
+    </View>
+  );
+
+  const transportControls = (
+    <View style={styles.controls}>
+      <TransportControls
+        shuffled={shuffled}
+        repeatMode={repeatMode}
+        hasNext={hasNext}
+        hasPrevious={hasPrevious}
+        canRestart={shouldRestartOnPrevious(positionMs)}
+        smallIconSize={20}
+        largeIconSize={24}
+        dimColor={dimColor}
+        activeColor={activeColor}
+        primaryColor={theme.color.textPrimary}
+        onToggleShuffle={toggleShuffle}
+        onPrevious={onPrevious}
+        onNext={skipToNext}
+        onCycleRepeat={cycleRepeatMode}
+        center={playButton}
+      />
+    </View>
+  );
+
+  const playbackControls = isPreview ? previewControls : transportControls;
 
   return (
     <SheetScreen>
@@ -194,54 +251,7 @@ export function FullPlayer() {
 
       <VolumeSlider />
 
-      {isError ? (
-        <View style={styles.errorControls}>
-          <ErrorAction
-            errorKind={errorKind}
-            hasNext={hasNext}
-            onRetry={retry}
-            onSkip={skipToNext}
-          />
-        </View>
-      ) : isPreview ? (
-        <View style={styles.controls}>
-          <View style={styles.controlSpacer} />
-          <PlayButton
-            isPlaying={isPlaying}
-            isEnded={isEnded}
-            onPress={onPlayPause}
-            trackId={libraryTrackId(track)}
-          />
-          <View style={styles.controlSpacer} />
-        </View>
-      ) : (
-        <View style={styles.controls}>
-          <TransportControls
-            shuffled={shuffled}
-            repeatMode={repeatMode}
-            hasNext={hasNext}
-            hasPrevious={hasPrevious}
-            canRestart={shouldRestartOnPrevious(positionMs)}
-            smallIconSize={20}
-            largeIconSize={24}
-            dimColor={dimColor}
-            activeColor={activeColor}
-            primaryColor={theme.color.textPrimary}
-            onToggleShuffle={toggleShuffle}
-            onPrevious={onPrevious}
-            onNext={skipToNext}
-            onCycleRepeat={cycleRepeatMode}
-            center={
-              <PlayButton
-                isPlaying={isPlaying}
-                isEnded={isEnded}
-                onPress={onPlayPause}
-                trackId={libraryTrackId(track)}
-              />
-            }
-          />
-        </View>
-      )}
+      {isError ? errorControls : playbackControls}
 
       <PlayerOptionsSheets open={optionsOpen} onClose={() => setOptionsOpen(false)} />
     </SheetScreen>

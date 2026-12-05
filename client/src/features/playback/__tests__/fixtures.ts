@@ -47,9 +47,12 @@ function resolvedAudio(trackId: TrackId): ResolvedAudioUrl {
   return { trackId, url: `https://cdn.example/${trackId}.mp3`, version: 'v1' };
 }
 
-export function cdnAudioUrls(
-  ids: readonly string[],
-): Record<string, { url: string; version: string }> {
+interface CdnAudioUrl {
+  url: string;
+  version: string;
+}
+
+export function cdnAudioUrls(ids: readonly string[]): Record<string, CdnAudioUrl> {
   return Object.fromEntries(
     ids.map((id) => {
       const { url, version } = resolvedAudio(asTrackId(id));

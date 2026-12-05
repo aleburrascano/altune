@@ -41,6 +41,10 @@ const QUEUE_UPDATE_FAILED_MESSAGE = "Couldn't update the queue. Tap retry to res
 const MAX_TRACKED_RECOVERIES = 64;
 const RECOVERY_ATTEMPTS_PER_TRACK = 2;
 const SIGNED_URL_PATTERN = /deadbeef|X-Amz-Signature/;
+const LEAKED_SECRETS_PATTERN = /s3cr3t-token|deadbeef|audio\.altune\.example/;
+const MS_PER_SECOND = 1000;
+const EXTRA_ERRORS_PAST_BUDGET = 6;
+const SECOND_TRACK_NUMBER = 2;
 const RECOVERY_COOLDOWN_BASE_MS = 30_000;
 
 let session: NativeSession;
@@ -104,7 +108,11 @@ describe('the audio cache invalidator the service registers', () => {
 });
 
 describe('native PlaybackError handling', () => {
-  type PlaybackErrorHandler = (data: { code: string; message: string }) => void;
+  interface PlaybackErrorData {
+    code: string;
+    message: string;
+  }
+  type PlaybackErrorHandler = (data: PlaybackErrorData) => void;
 
   async function playbackErrorHandler(): Promise<PlaybackErrorHandler> {
     await playbackService();
@@ -132,7 +140,7 @@ describe('native PlaybackError handling', () => {
       await flushPromises();
       const stored = testStores().error.getState();
       expect(stored.key).toBe('preview:https://cdn.example/p.mp3');
-      expect(stored.message).not.toMatch(/s3cr3t-token|deadbeef|audio\.altune\.example/);
+      expect(stored.message).not.toMatch(LEAKED_SECRETS_PATTERN);
       expect(stored.message).toBe('Response code: 403 url=[redacted url]');
     });
   });
@@ -225,7 +233,7 @@ describe('native PlaybackError handling', () => {
   describe('playbackService — recovery is budgeted per track', () => {
     const RECOVER_TRACK_1 = 'POST /v1/tracks/trk-1/audio/recover';
     const RECOVER_TRACK_2 = 'POST /v1/tracks/trk-2/audio/recover';
-    const MANY_ERRORS = RECOVERY_ATTEMPTS_PER_TRACK + 6;
+    const MANY_ERRORS = RECOVERY_ATTEMPTS_PER_TRACK + EXTRA_ERRORS_PAST_BUDGET;
 
     let clock: FrozenDate;
 
@@ -401,7 +409,7 @@ describe('RemoteDuck interruption handling', () => {
 describe('remote skip commands', () => {
   const player = trackPlayerMocks;
 
-  const RESTART_THRESHOLD_SECONDS = RESTART_THRESHOLD_MS / 1000;
+  const RESTART_THRESHOLD_SECONDS = RESTART_THRESHOLD_MS / MS_PER_SECOND;
 
   function numberedPreviewTrack(n: number): PlaybackTrack {
     return previewTrack({
@@ -441,7 +449,7 @@ describe('remote skip commands', () => {
     it('surfaces a bridge failure on the current track when a hardware next rejects', async () => {
       useQueueStore
         .getState()
-        .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(2)], 0, null);
+        .loadQueue([numberedPreviewTrack(1), numberedPreviewTrack(SECOND_TRACK_NUMBER)], 0, null);
       const skipNext = await remoteHandler(Event.RemoteNext);
       __player.failNext('skipToNext', new Error('bridge hiccup'));
 
@@ -526,9 +534,9 @@ describe('remote skip commands', () => {
 describe('playbackService — handler rejections are reported, not left unhandled (#543)', () => {
   const RECOVER_TRACK_1 = 'POST /v1/tracks/trk-1/audio/recover';
   const unhandled: unknown[] = [];
-  const onUnhandled = (reason: unknown): void => {
+  function onUnhandled(reason: unknown): void {
     unhandled.push(reason);
-  };
+  }
   let recorded: RecordedLogs;
 
   async function handlerFor(event: unknown): Promise<(data?: unknown) => void> {

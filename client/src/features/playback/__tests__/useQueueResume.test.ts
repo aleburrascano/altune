@@ -83,6 +83,42 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const EVENTS_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
+const LONG_FLUSH_TURNS = 40;
+const MEDIUM_FLUSH_TURNS = 20;
+const LONGEST_FLUSH_TURNS = 60;
+const TWO_TRACKS = 2;
+const THREE_TRACKS = 3;
+const FOUR_TRACKS = 4;
+const THIRD_ROW = 2;
+const FOURTH_ROW = 3;
+const NON_STRING_ID = 7;
+const MS_PER_SECOND = 1000;
+const SAVED_POSITION_S = 5;
+const SAVED_POSITION_MS = SAVED_POSITION_S * MS_PER_SECOND;
+const LOADED_POSITION_S = 42;
+const EARLY_POSITION_S = 7;
+const SECOND_POSITION_S = 50;
+const THIRD_POSITION_S = 60;
+const FOURTH_POSITION_S = 70;
+const SHUFFLE_POSITION_S = 33;
+const LATE_POSITION_S = 99;
+const SAVE_INTERVAL_MS = 15_000;
+const TWO_PUTS = 2;
+const TWO_SAVES = 2;
+const HUGE_QUEUE_LENGTH = 12_000;
+const MIDDLE_INDEX = 6_000;
+const LAST_INDEX = HUGE_QUEUE_LENGTH - 1;
+const SAVED_IDS_CAP = 10_000;
+
+interface LibraryPage {
+  items: TrackResponse[];
+  truncated: boolean;
+}
+
+interface PlayingCopy {
+  index: number;
+  ids: string[];
+}
 
 interface SentEvent {
   type: string;
@@ -228,7 +264,7 @@ describe('restoring the saved queue', () => {
 
   async function settlePendingWork(): Promise<void> {
     await act(async () => {
-      for (let i = 0; i < 40; i++) await Promise.resolve();
+      for (let i = 0; i < LONG_FLUSH_TURNS; i++) await Promise.resolve();
     });
   }
 
@@ -270,7 +306,7 @@ describe('restoring the saved queue', () => {
       await restore(validWire());
 
       const s = useQueueStore.getState();
-      expect(s.tracks).toHaveLength(2);
+      expect(s.tracks).toHaveLength(TWO_TRACKS);
       expect(s.currentIndex).toBe(1);
       expect(s.source).toEqual({ kind: 'playlist', playlistId: 'p1', name: 'Chill' });
       expect(logged.warnings).toEqual([]);
@@ -280,7 +316,7 @@ describe('restoring the saved queue', () => {
       await restore({ ...validWire(), source: { kind: 'album' } });
 
       const s = useQueueStore.getState();
-      expect(s.tracks).toHaveLength(2);
+      expect(s.tracks).toHaveLength(TWO_TRACKS);
       expect(s.currentIndex).toBe(1);
       expect(s.source).toBeNull();
       expect(warnedMalformed()).toBe(false);
@@ -289,7 +325,7 @@ describe('restoring the saved queue', () => {
     it.each<[string, (w: Record<string, unknown>) => unknown]>([
       ['missing track_ids', ({ track_ids: _drop, ...rest }) => rest],
       ['non-array track_ids', (w) => ({ ...w, track_ids: 'x,y' })],
-      ['non-string track id', (w) => ({ ...w, track_ids: ['x', 7] })],
+      ['non-string track id', (w) => ({ ...w, track_ids: ['x', NON_STRING_ID] })],
       ['fractional current_index', (w) => ({ ...w, current_index: 0.5 })],
       ['negative current_index', (w) => ({ ...w, current_index: -1 })],
       ['string current_index', (w) => ({ ...w, current_index: '1' })],
@@ -311,7 +347,7 @@ describe('restoring the saved queue', () => {
       await restore({ ...legacy, source: null });
 
       const s = useQueueStore.getState();
-      expect(s.tracks).toHaveLength(2);
+      expect(s.tracks).toHaveLength(TWO_TRACKS);
       expect(s.currentIndex).toBe(1);
       expect(logged.warnings).toEqual([]);
     });
@@ -395,9 +431,9 @@ describe('restoring the saved queue', () => {
     }
 
     it('clears the placeholder it showed when the library fetch comes back empty', async () => {
-      let resolveLibrary!: (result: { items: TrackResponse[]; truncated: boolean }) => void;
+      let resolveLibrary!: (page: LibraryPage) => void;
       mockedGetAllTracks.mockReturnValue(
-        new Promise<{ items: TrackResponse[]; truncated: boolean }>((resolve) => {
+        new Promise<LibraryPage>((resolve) => {
           resolveLibrary = resolve;
         }),
       );
@@ -428,7 +464,7 @@ describe('restoring the saved queue', () => {
     it('keeps the rebuilt queue when the restore runs through to the native load', async () => {
       await restore(savedWithCurrentTrack());
 
-      expect(useQueueStore.getState().tracks).toHaveLength(2);
+      expect(useQueueStore.getState().tracks).toHaveLength(TWO_TRACKS);
       expect(__player.calls('add')).not.toHaveLength(0);
       expect(clearedPlaceholderFields()).toBeUndefined();
     });
@@ -530,7 +566,7 @@ describe('a restore whose native load fails', () => {
     getQueueState.mockResolvedValue(wire);
     renderHook(() => useQueueResume());
     await act(async () => {
-      for (let i = 0; i < 40; i++) await Promise.resolve();
+      for (let i = 0; i < LONG_FLUSH_TURNS; i++) await Promise.resolve();
     });
   }
 
@@ -562,7 +598,7 @@ describe('a restore whose native load fails', () => {
       });
       renderHook(() => useQueueResume());
       await act(async () => {
-        for (let i = 0; i < 40; i++) await Promise.resolve();
+        for (let i = 0; i < LONG_FLUSH_TURNS; i++) await Promise.resolve();
       });
 
       expect(useQueueStore.getState().resumePositionMs).toBe(0);
@@ -572,8 +608,8 @@ describe('a restore whose native load fails', () => {
     it('keeps the saved position when the saved current track is present', async () => {
       await restore();
 
-      expect(useQueueStore.getState().resumePositionMs).toBe(5000);
-      expect(nativePlayer.seekTo).toHaveBeenCalledWith(5);
+      expect(useQueueStore.getState().resumePositionMs).toBe(SAVED_POSITION_MS);
+      expect(nativePlayer.seekTo).toHaveBeenCalledWith(SAVED_POSITION_S);
     });
   });
 
@@ -666,7 +702,7 @@ describe('saving the queue state', () => {
 
   async function flush(): Promise<void> {
     await act(async () => {
-      for (let i = 0; i < 20; i++) await Promise.resolve();
+      for (let i = 0; i < MEDIUM_FLUSH_TURNS; i++) await Promise.resolve();
     });
   }
 
@@ -701,10 +737,10 @@ describe('saving the queue state', () => {
     mockedFetchUrls.mockReset().mockResolvedValue([]);
     useQueueStore.getState().clearQueue();
 
-    const a = tracks('a', 3);
+    const a = tracks('a', THREE_TRACKS);
     useQueueStore.getState().loadQueue(a, 1, null);
     await loadNativeQueue(orderedQueueTracks(useQueueStore.getState()), 1, { autoplay: false });
-    nativePosition = 42;
+    nativePosition = LOADED_POSITION_S;
   });
 
   afterEach(() => {
@@ -729,7 +765,7 @@ describe('saving the queue state', () => {
     });
 
     it('makes no save call when the current track is a preview in a library queue', async () => {
-      await loadAndBackground([...tracks('a', 2), previewTrack()], 2);
+      await loadAndBackground([...tracks('a', TWO_TRACKS), previewTrack()], THIRD_ROW);
 
       expect(mockedSave).not.toHaveBeenCalled();
     });
@@ -772,9 +808,9 @@ describe('saving the queue state', () => {
 
       const urls = deferred<ResolvedAudioUrl[]>();
       mockedFetchUrls.mockReturnValueOnce(urls.promise);
-      const b = tracks('b', 4);
-      useQueueStore.getState().loadQueue(b, 2, null);
-      const load = loadNativeQueue(orderedQueueTracks(useQueueStore.getState()), 2, {
+      const b = tracks('b', FOUR_TRACKS);
+      useQueueStore.getState().loadQueue(b, THIRD_ROW, null);
+      const load = loadNativeQueue(orderedQueueTracks(useQueueStore.getState()), THIRD_ROW, {
         autoplay: false,
       });
 
@@ -793,7 +829,7 @@ describe('saving the queue state', () => {
       await act(async () => {
         await load;
       });
-      nativePosition = 7;
+      nativePosition = EARLY_POSITION_S;
 
       await backgroundApp();
 
@@ -810,7 +846,7 @@ describe('saving the queue state', () => {
       await flush();
 
       const added = deferred<void>();
-      const b = tracks('b', 2);
+      const b = tracks('b', TWO_TRACKS);
       useQueueStore.getState().loadQueue(b, 0, null);
       const addImpl = player.add!.getMockImplementation()!;
       player.add!.mockImplementationOnce(async (items: NativeItem[]) => {
@@ -843,7 +879,7 @@ describe('saving the queue state', () => {
       renderHook(() => useQueueResume());
       await flush();
 
-      useQueueStore.getState().syncCurrentIndex(2);
+      useQueueStore.getState().syncCurrentIndex(THIRD_ROW);
 
       await backgroundApp();
 
@@ -888,12 +924,12 @@ describe('saving the queue state', () => {
       await flush();
 
       await act(async () => {
-        jest.advanceTimersByTime(15_000);
+        jest.advanceTimersByTime(SAVE_INTERVAL_MS);
       });
       await flush();
       expect(pendingPuts).toHaveLength(1);
 
-      nativePosition = 50;
+      nativePosition = SECOND_POSITION_S;
       await backgroundApp();
       for (const put of pendingPuts.slice(1)) put.resolve();
       await flush();
@@ -902,7 +938,7 @@ describe('saving the queue state', () => {
       for (const put of pendingPuts.slice(1)) put.resolve();
       await flush();
 
-      expect(server).toEqual({ position_ms: 50_000 });
+      expect(server).toEqual({ position_ms: SECOND_POSITION_S * MS_PER_SECOND });
       expect(maxInFlight).toBe(1);
     });
 
@@ -911,23 +947,26 @@ describe('saving the queue state', () => {
       await flush();
 
       await backgroundApp();
-      nativePosition = 60;
+      nativePosition = THIRD_POSITION_S;
       await backgroundApp();
       await backgroundApp();
       await act(async () => {
-        jest.advanceTimersByTime(15_000);
+        jest.advanceTimersByTime(SAVE_INTERVAL_MS);
       });
       await flush();
       expect(pendingPuts).toHaveLength(1);
 
       pendingPuts[0]!.resolve();
       await flush();
-      expect(pendingPuts).toHaveLength(2);
+      expect(pendingPuts).toHaveLength(TWO_PUTS);
       pendingPuts[1]!.resolve();
       await flush();
 
-      expect(mockedSave.mock.calls.map(([body]) => body.position_ms)).toEqual([42_000, 60_000]);
-      expect(server).toEqual({ position_ms: 60_000 });
+      expect(mockedSave.mock.calls.map(([body]) => body.position_ms)).toEqual([
+        LOADED_POSITION_S * MS_PER_SECOND,
+        THIRD_POSITION_S * MS_PER_SECOND,
+      ]);
+      expect(server).toEqual({ position_ms: THIRD_POSITION_S * MS_PER_SECOND });
     });
 
     it('logs the rejection the save PUT threw', async () => {
@@ -955,7 +994,7 @@ describe('saving the queue state', () => {
 
       await backgroundApp();
 
-      nativePosition = 70;
+      nativePosition = FOURTH_POSITION_S;
       await backgroundApp();
       pendingPuts[0]!.resolve();
       await flush();
@@ -996,12 +1035,12 @@ describe('saving the queue state', () => {
       useQueueStore.getState().clearQueue();
       useQueueStore.getState().loadQueue(queueOf('x', 'y', 'x', 'z'), startIndex, null);
       if (shuffled) {
-        useQueueStore.setState({ playOrder: [2, 1, 3, 0], shuffled: true });
+        useQueueStore.setState({ playOrder: [THIRD_ROW, 1, FOURTH_ROW, 0], shuffled: true });
       }
       await loadNativeQueue(orderedQueueTracks(useQueueStore.getState()), startIndex, {
         autoplay: false,
       });
-      nativePosition = 33;
+      nativePosition = SHUFFLE_POSITION_S;
 
       const { unmount } = renderHook(() => useQueueResume());
       await flush();
@@ -1024,7 +1063,7 @@ describe('saving the queue state', () => {
       await flush();
     }
 
-    function playingCopy(): { index: number; ids: string[] } {
+    function playingCopy(): PlayingCopy {
       const s = useQueueStore.getState();
       return {
         index: s.currentIndex,
@@ -1041,7 +1080,7 @@ describe('saving the queue state', () => {
     ])(
       'saves and restores the second copy of a duplicated track when it is playing (%s)',
       async (_label, shuffled, wire) => {
-        const startIndex = shuffled ? 3 : 2;
+        const startIndex = shuffled ? FOURTH_ROW : THIRD_ROW;
         const body = await saveWhilePlaying(startIndex, shuffled);
 
         expect(body.current_index).toBe(startIndex);
@@ -1053,7 +1092,7 @@ describe('saving the queue state', () => {
         expect(restored.ids).toEqual(body.track_ids);
         expect(restored.index).toBe(startIndex);
         expect(nativeIndex).toBe(startIndex);
-        expect(nativePosition).toBe(33);
+        expect(nativePosition).toBe(SHUFFLE_POSITION_S);
       },
     );
   });
@@ -1070,12 +1109,12 @@ describe('saving the queue state', () => {
     });
 
     it.each([
-      ['position', () => void (nativePosition = 50)],
+      ['position', () => void (nativePosition = SECOND_POSITION_S)],
       [
         'index',
         () => {
-          useQueueStore.getState().skipToIndex(2);
-          nativeIndex = 2;
+          useQueueStore.getState().skipToIndex(THIRD_ROW);
+          nativeIndex = THIRD_ROW;
         },
       ],
       ['shuffle', () => useQueueStore.getState().toggleShuffle()],
@@ -1090,7 +1129,7 @@ describe('saving the queue state', () => {
       });
       await backgroundApp();
 
-      expect(mockedSave).toHaveBeenCalledTimes(2);
+      expect(mockedSave).toHaveBeenCalledTimes(TWO_SAVES);
     });
 
     it('retries an unchanged queue after a failed save', async () => {
@@ -1101,13 +1140,13 @@ describe('saving the queue state', () => {
       await backgroundApp();
       await backgroundApp();
 
-      expect(mockedSave).toHaveBeenCalledTimes(2);
+      expect(mockedSave).toHaveBeenCalledTimes(TWO_SAVES);
     });
 
-    it.each([0, 6_000, 11_999])(
+    it.each([0, MIDDLE_INDEX, LAST_INDEX])(
       'caps a 12000-track queue at 10000 ids per list with the current track at %i',
       async (index) => {
-        const big = tracks('t', 12_000);
+        const big = tracks('t', HUGE_QUEUE_LENGTH);
         useQueueStore.getState().clearQueue();
         useQueueStore.getState().loadQueue(big, index, null);
         await loadNativeQueue(orderedQueueTracks(useQueueStore.getState()), index, {
@@ -1119,8 +1158,8 @@ describe('saving the queue state', () => {
         await backgroundApp();
 
         const body = mockedSave.mock.calls[0]![0];
-        expect(body.track_ids.length).toBeLessThanOrEqual(10_000);
-        expect(body.natural_order.length).toBeLessThanOrEqual(10_000);
+        expect(body.track_ids.length).toBeLessThanOrEqual(SAVED_IDS_CAP);
+        expect(body.natural_order.length).toBeLessThanOrEqual(SAVED_IDS_CAP);
         expect(body.track_ids[body.current_index]).toBe(`t${index}`);
         expect([...body.natural_order].sort()).toEqual([...body.track_ids].sort());
       },
@@ -1157,19 +1196,19 @@ describe('a save issued while another drains', () => {
         await loadNativeQueue(orderedQueueTracks(useQueueStore.getState()), 0, { autoplay: false });
         renderHook(() => useQueueResume());
         await act(async () => {
-          for (let i = 0; i < 20; i++) await Promise.resolve();
+          for (let i = 0; i < MEDIUM_FLUSH_TURNS; i++) await Promise.resolve();
         });
 
         await act(async () => {
           app.change('background');
           for (let tick = 0; tick < offset; tick++) await Promise.resolve();
-          position = 99;
+          position = LATE_POSITION_S;
           app.change('background');
-          for (let i = 0; i < 60; i++) await Promise.resolve();
+          for (let i = 0; i < LONGEST_FLUSH_TURNS; i++) await Promise.resolve();
         });
 
         const last = mockedSave.mock.calls.at(-1)![0];
-        expect(last.position_ms).toBe(99_000);
+        expect(last.position_ms).toBe(LATE_POSITION_S * MS_PER_SECOND);
       },
     );
   });
@@ -1204,7 +1243,7 @@ describe('restoring a saved queue when the library read hit its cap', () => {
   it('does not rebuild a queue that silently lacks a saved track past the cap', async () => {
     renderHook(() => useQueueResume());
     await act(async () => {
-      for (let i = 0; i < 40; i++) await Promise.resolve();
+      for (let i = 0; i < LONG_FLUSH_TURNS; i++) await Promise.resolve();
     });
 
     expect(useQueueStore.getState().tracks).toHaveLength(0);
@@ -1234,7 +1273,7 @@ describe('queue save and restore failures move playback_health counters', () => 
 
   async function settle(): Promise<void> {
     await act(async () => {
-      for (let i = 0; i < 40; i++) await Promise.resolve();
+      for (let i = 0; i < LONG_FLUSH_TURNS; i++) await Promise.resolve();
     });
   }
 
@@ -1487,7 +1526,7 @@ describe('resuming through a memory playback port', () => {
 
   async function settle(): Promise<void> {
     await act(async () => {
-      for (let i = 0; i < 40; i++) await Promise.resolve();
+      for (let i = 0; i < LONG_FLUSH_TURNS; i++) await Promise.resolve();
     });
   }
 

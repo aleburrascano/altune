@@ -6,10 +6,10 @@ import { useSleepOptions } from '@features/playback/view/useSleepTimer';
 const SLEEP_MINUTES = 30;
 
 const T0 = 1_700_000_000_000;
-const THIRTY_MIN_MS = 30 * 60_000;
+const ONE_MIN_MS = 60_000;
+const THIRTY_MIN_MS = SLEEP_MINUTES * ONE_MIN_MS;
 
 const TEN_MIN_MS = 600_000;
-const ONE_MIN_MS = 60_000;
 
 function minutesLeftAt(now: number): string {
   jest.useFakeTimers({ now });

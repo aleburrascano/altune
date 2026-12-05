@@ -13,6 +13,9 @@ import { createRecordingPlayerNavigation } from '@testing/fakes/playback/recordi
 
 const navigation = createRecordingPlayerNavigation();
 const RESTART_THRESHOLD_MS = 3_000;
+const PLAYBACK_POSITION_LABEL = /^Playback position/;
+const REPEAT_LABEL = /^Repeat/;
+const SEEK_FORWARD_TARGET_MS = 45000;
 
 const TRACK = libraryTrack();
 const NEXT_TRACK = libraryTrack({ source: { kind: 'library', trackId: asTrackId('trk-2') } });
@@ -85,11 +88,11 @@ describe('PlayerBar — playing controls', () => {
       durationMs: 200000,
     });
 
-    fireEvent(screen.getByLabelText(/^Playback position/), 'accessibilityAction', {
+    fireEvent(screen.getByLabelText(PLAYBACK_POSITION_LABEL), 'accessibilityAction', {
       nativeEvent: { actionName: 'increment' },
     });
 
-    expect(controls.seekTo).toHaveBeenCalledWith(45000);
+    expect(controls.seekTo).toHaveBeenCalledWith(SEEK_FORWARD_TARGET_MS);
   });
 });
 
@@ -228,7 +231,7 @@ describe('PlayerBar — previous, shuffle and repeat, as on the full player', ()
     fireEvent.press(screen.getByLabelText('Repeat: off'));
     expect(testQueue.getState().repeatMode).toBe('all');
 
-    fireEvent.press(screen.getByLabelText(/^Repeat/));
+    fireEvent.press(screen.getByLabelText(REPEAT_LABEL));
     expect(testQueue.getState().repeatMode).toBe('one');
     expect(screen.getByLabelText('Repeat: one')).toBeTruthy();
   });
@@ -253,7 +256,7 @@ describe('PlayerBar — a track still loading or of unknown length', () => {
       durationMs: 0,
     });
 
-    const scrubber = screen.getByLabelText(/^Playback position/);
+    const scrubber = screen.getByLabelText(PLAYBACK_POSITION_LABEL);
     fireEvent(scrubber, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
     fireEvent(scrubber, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
 

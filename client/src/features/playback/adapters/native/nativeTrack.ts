@@ -21,10 +21,19 @@ function playablePreviewUrl(previewUrl: string): string {
   return previewUrl;
 }
 
+interface NativeTrackOptions {
+  streamUrl?: string | undefined;
+  headers?: Record<string, string> | undefined;
+}
+
+function noHeaders(): Record<string, string> {
+  return Object.fromEntries(new Map<string, string>());
+}
+
 export function toNativeTrack(
   session: NativeSession,
   track: PlaybackTrack,
-  opts: { streamUrl?: string | undefined; headers?: Record<string, string> | undefined } = {},
+  opts: NativeTrackOptions = {},
 ): AddTrack {
   const { port, artworkPlaceholderUri } = session;
   const base = {
@@ -33,14 +42,15 @@ export function toNativeTrack(
     artist: track.artist,
     artwork: track.artworkUrl ?? artworkPlaceholderUri(),
   };
-  if (opts.streamUrl) return { ...base, url: opts.streamUrl };
+  if (opts.streamUrl !== undefined && opts.streamUrl !== '')
+    return { ...base, url: opts.streamUrl };
   if (track.source.kind === 'preview') {
     return { ...base, url: playablePreviewUrl(track.source.previewUrl) };
   }
   return {
     ...base,
     url: port.audioStreamUrl(track.source.trackId),
-    headers: opts.headers ?? {},
+    headers: opts.headers ?? noHeaders(),
   };
 }
 

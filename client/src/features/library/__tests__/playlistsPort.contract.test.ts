@@ -11,6 +11,8 @@ import { createMemoryPlaylistsPort } from '@testing/fakes/library/inMemoryPlayli
 import type { PlaylistsPort } from '@features/library';
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');
 
+const URL_ORIGIN_PATTERN = /^[a-z]+:\/\/[^/]+/;
+const TWO_TRACKS_ADDED = 2;
 const NO_CONTENT_STATUS = 204;
 const NOT_FOUND_STATUS = 404;
 const PLAYLISTS_PATH = '/v1/playlists';
@@ -52,18 +54,18 @@ function wireTrack(id: string): Record<string, unknown> {
 function serveFakeServer(): PlaylistsPort {
   const rows = new Map<string, FakeRow>();
   let nextId = 1;
-  const reply = (method: string, path: string, response: object) =>
-    __http.replyOnce(`${method} ${path}`, response);
-  const missing = (method: string, path: string) =>
-    reply(method, path, { status: NOT_FOUND_STATUS, json: { detail: 'not found' } });
-  const recount = (row: FakeRow) => {
+  function reply(method: string, path: string, response: object) {
+    return __http.replyOnce(`${method} ${path}`, response);
+  }
+  function missing(method: string, path: string) {
+    return reply(method, path, { status: NOT_FOUND_STATUS, json: { detail: 'not found' } });
+  }
+  function recount(row: FakeRow) {
     row.summary = { ...row.summary, track_count: row.trackIds.length };
-  };
+  }
 
   installFetch((url: string, init?: RequestInit) => {
-    const [path = '', query = ''] = String(url)
-      .replace(/^[a-z]+:\/\/[^/]+/, '')
-      .split('?');
+    const [path = '', query = ''] = String(url).replace(URL_ORIGIN_PATTERN, '').split('?');
     const method = String(init?.method ?? 'GET').toUpperCase();
     const one = PLAYLIST_PATH_PATTERN.exec(path)?.[1];
     const tracksOf = TRACKS_PATH_PATTERN.exec(path);
@@ -175,9 +177,9 @@ describe.each<[string, () => PlaylistsPort]>([
     const first = await port.addTracksToPlaylist(id, { track_ids: [t1, t2] });
     const again = await port.addTracksToPlaylist(id, { track_ids: [t1] });
 
-    expect(first.added).toBe(2);
+    expect(first.added).toBe(TWO_TRACKS_ADDED);
     expect(again.added).toBe(0);
-    expect((await port.getPlaylists()).items[0]?.track_count).toBe(2);
+    expect((await port.getPlaylists()).items[0]?.track_count).toBe(TWO_TRACKS_ADDED);
   });
 
   it('reads back the tracks a playlist holds by its id', async () => {

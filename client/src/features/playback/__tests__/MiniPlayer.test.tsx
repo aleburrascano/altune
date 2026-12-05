@@ -23,10 +23,15 @@ function rendered(instance: ReactTestInstance | null): ReactTestInstance {
 const FAILED_TRACK = libraryTrack();
 const NEXT_TRACK = libraryTrack({ source: { kind: 'library', trackId: asTrackId('trk-2') } });
 
+interface ErrorCommands {
+  retry: jest.Mock;
+  skipNext: jest.Mock;
+}
+
 function renderPlayerInError(
   Player: () => React.JSX.Element | null,
   errorKind: PlaybackErrorKind,
-): { retry: jest.Mock; skipNext: jest.Mock } {
+): ErrorCommands {
   const commands = { retry: jest.fn(), skipNext: jest.fn() };
   const value = makeIdlePlayback({
     ...commands,

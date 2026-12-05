@@ -20,13 +20,13 @@ export function usePlaylistRename(
   const renameMut = useOptimisticMutation(useLibraryPlaylists().renameMutation(playlistId));
   const inFlight = useRef(false);
 
-  const startEditing = () => {
+  function startEditing(): void {
     if (currentName === undefined) return;
     setEditName(currentName);
     setIsEditing(true);
-  };
+  }
 
-  const confirmRename = () => {
+  function confirmRename(): void {
     if (inFlight.current) return;
     const trimmed = editName.trim();
     if (trimmed.length === 0 || trimmed === currentName) {
@@ -40,7 +40,7 @@ export function usePlaylistRename(
         setIsEditing(false);
       },
     });
-  };
+  }
 
   return { isEditing, editName, setEditName, startEditing, confirmRename };
 }

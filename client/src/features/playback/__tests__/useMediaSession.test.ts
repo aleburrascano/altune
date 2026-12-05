@@ -9,6 +9,15 @@ import { libraryTrack } from '@features/playback/__tests__/fixtures';
 import { testStores, withNativePlayback } from '@features/playback/__tests__/fakes';
 
 const FAST_RATE = 1.5;
+const POSITION_10_S_MS = 10_000;
+const POSITION_15_S_MS = 15_000;
+const POSITION_30_S_MS = 30_000;
+const POSITION_50_S_MS = 50_000;
+const POSITION_70_S_MS = 70_000;
+const POSITION_200_S_MS = 200_000;
+const THROTTLE_STEP_MS = 100;
+const THROTTLE_LAST_MS = 900;
+const SECOND_CALL = 2;
 
 interface HookOptions<Props> {
   initialProps?: Props;
@@ -175,7 +184,7 @@ describe('useMediaSession', () => {
     renderHook(() => useMediaSession(playback, asSession(session)));
     act(() => session.fire('seekto', { seekTime: 30 }));
 
-    expect(playback.seekTo).toHaveBeenCalledWith(30_000);
+    expect(playback.seekTo).toHaveBeenCalledWith(POSITION_30_S_MS);
   });
 
   it('routes seekbackward and seekforward by the default 10 second step', () => {
@@ -186,8 +195,8 @@ describe('useMediaSession', () => {
     act(() => session.fire('seekbackward', {}));
     act(() => session.fire('seekforward', {}));
 
-    expect(playback.seekTo).toHaveBeenNthCalledWith(1, 10_000);
-    expect(playback.seekTo).toHaveBeenNthCalledWith(2, 30_000);
+    expect(playback.seekTo).toHaveBeenNthCalledWith(1, POSITION_10_S_MS);
+    expect(playback.seekTo).toHaveBeenNthCalledWith(SECOND_CALL, POSITION_30_S_MS);
   });
 
   it('clamps seekbackward to zero and honours a custom seek offset', () => {
@@ -247,7 +256,7 @@ describe('useMediaSession from the browser media hub', () => {
     rerender({ ...playback, positionMs: 60_000 });
     act(() => session.fire('seekforward', {}));
 
-    expect(playback.seekTo).toHaveBeenCalledWith(70_000);
+    expect(playback.seekTo).toHaveBeenCalledWith(POSITION_70_S_MS);
   });
 
   it('routes a media key to the latest playback controls after they change', () => {
@@ -276,8 +285,8 @@ describe('useMediaSession from the browser media hub', () => {
     act(() => session.fire('seekbackward', { seekOffset: 5 }));
     act(() => session.fire('seekforward', { seekOffset: 30 }));
 
-    expect(playback.seekTo).toHaveBeenNthCalledWith(1, 15_000);
-    expect(playback.seekTo).toHaveBeenNthCalledWith(2, 50_000);
+    expect(playback.seekTo).toHaveBeenNthCalledWith(1, POSITION_15_S_MS);
+    expect(playback.seekTo).toHaveBeenNthCalledWith(SECOND_CALL, POSITION_50_S_MS);
   });
 
   it('ignores a seekto that carries no seek time', () => {
@@ -352,7 +361,7 @@ describe('useMediaSession from the browser media hub', () => {
     renderHook(() => useMediaSession(playback, asSession(session)));
     act(() => session.fire('seekforward', {}));
 
-    expect(playback.seekTo).toHaveBeenCalledWith(200_000);
+    expect(playback.seekTo).toHaveBeenCalledWith(POSITION_200_S_MS);
   });
 
   it('survives setPositionState throwing on every call and keeps the action handlers registered', () => {
@@ -389,12 +398,12 @@ describe('useMediaSession from the browser media hub', () => {
         },
       );
 
-      for (let ms = 100; ms <= 900; ms += 100) {
-        jest.advanceTimersByTime(100);
+      for (let ms = THROTTLE_STEP_MS; ms <= THROTTLE_LAST_MS; ms += THROTTLE_STEP_MS) {
+        jest.advanceTimersByTime(THROTTLE_STEP_MS);
         rerender({ ...playback, positionMs: ms });
       }
 
-      expect(session.setPositionState.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(session.setPositionState.mock.calls.length).toBeLessThanOrEqual(SECOND_CALL);
     } finally {
       jest.useRealTimers();
     }

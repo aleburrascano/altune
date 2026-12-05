@@ -5,6 +5,15 @@ import { Check } from 'lucide-react-native';
 import { rowSurfaceStyle } from '@features/library/view/libraryRowStyle';
 import type { TrackResponse } from '@shared/catalog';
 
+interface LibraryRowSelectionProps {
+  track: TrackResponse;
+  a11yLabel: string;
+  selected: boolean;
+  onToggle: () => void;
+  onLongPress: (() => void) | undefined;
+  children: ReactNode;
+}
+
 export function LibraryRowSelection({
   track,
   a11yLabel,
@@ -12,14 +21,7 @@ export function LibraryRowSelection({
   onToggle,
   onLongPress,
   children,
-}: {
-  track: TrackResponse;
-  a11yLabel: string;
-  selected: boolean;
-  onToggle: () => void;
-  onLongPress: (() => void) | undefined;
-  children: ReactNode;
-}): ReactElement {
+}: LibraryRowSelectionProps): ReactElement {
   const theme = useTheme();
   const highlight = selected ? { backgroundColor: `${theme.color.accent}1A` } : null;
   return (
@@ -28,7 +30,7 @@ export function LibraryRowSelection({
       trackId={track.id}
       testID={`library-row-${track.id}`}
       onPress={onToggle}
-      {...(onLongPress != null ? { onLongPress } : {})}
+      {...(onLongPress != null ? { onLongPress } : undefined)}
       accessibilityRole="checkbox"
       accessibilityLabel={a11yLabel}
       accessibilityState={{ checked: selected }}

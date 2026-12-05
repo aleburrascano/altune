@@ -72,7 +72,21 @@ function recordedUserActions(): Record<string, unknown>[] {
     .map((e) => e.payload);
 }
 
+interface WrapperProps {
+  children: ReactNode;
+}
+
 const SERVER_FAULT = 500;
+const CONFLICT_STATUS = 409;
+const UNAUTHORIZED_STATUS = 401;
+const NOT_FOUND_STATUS = 404;
+const UNAVAILABLE_STATUS = 503;
+const CONCURRENCY_PROBE_COUNT = 20;
+const SMALL_BATCH = 10;
+const LIST_TOTAL = 10;
+const LARGE_BATCH = 100;
+const LOGGED_ID_CAP = 20;
+const TWO_TRACKS = 2;
 
 describe('useDeleteTracks', () => {
   const mockDeleteTrack = jest.fn<Promise<void>, [TrackId, AbortSignal?]>();
@@ -107,7 +121,7 @@ describe('useDeleteTracks', () => {
     it('invalidates nothing itself when a track was deleted: track_deleted refreshes the derived caches (#938)', async () => {
       const { queryClient, wrapper } = setup(ports);
       mockDeleteTrack.mockImplementation((id) =>
-        id === 'a' ? Promise.reject(new ApiError(500, 'boom')) : Promise.resolve(),
+        id === 'a' ? Promise.reject(new ApiError(SERVER_FAULT, 'boom')) : Promise.resolve(),
       );
 
       const { result } = renderHook(() => useDeleteTracks(), { wrapper });
@@ -119,7 +133,7 @@ describe('useDeleteTracks', () => {
 
     it('invalidates nothing when no track was deleted', async () => {
       const { queryClient, wrapper } = setup(ports);
-      mockDeleteTrack.mockRejectedValue(new ApiError(500, 'boom'));
+      mockDeleteTrack.mockRejectedValue(new ApiError(SERVER_FAULT, 'boom'));
 
       const { result } = renderHook(() => useDeleteTracks(), { wrapper });
       act(() => result.current.mutate([asTrackId('a')]));
@@ -136,8 +150,8 @@ describe('useDeleteTracks', () => {
         pages: [page([track('a'), track('b'), track('c')])],
         pageParams: [0],
       });
-      const conflict = new ApiError(409, 'conflict');
-      const unauthorized = new ApiError(401, 'unauthorized');
+      const conflict = new ApiError(CONFLICT_STATUS, 'conflict');
+      const unauthorized = new ApiError(UNAUTHORIZED_STATUS, 'unauthorized');
       mockDeleteTrack.mockImplementation((id) => {
         if (id === 'a') return Promise.reject(conflict);
         if (id === 'c') return Promise.reject(unauthorized);
@@ -179,14 +193,16 @@ describe('useDeleteTracks', () => {
 
   describe('useDeleteTracks — bounded concurrency, aggregate deadline, cancel on unmount', () => {
     const REQUEST_TIMEOUT_MS = 15_000;
-    const ids = (n: number): TrackId[] => Array.from({ length: n }, (_, i) => asTrackId(`t${i}`));
+    function ids(n: number): TrackId[] {
+      return Array.from({ length: n }, (_, i) => asTrackId(`t${i}`));
+    }
 
     it('sends a bounded batch of deletes in parallel instead of one at a time', async () => {
       const { wrapper } = setup(ports);
       mockDeleteTrack.mockReturnValue(new Promise(() => undefined));
 
       const { result } = renderHook(() => useDeleteTracks(), { wrapper });
-      act(() => result.current.mutate(ids(20)));
+      act(() => result.current.mutate(ids(CONCURRENCY_PROBE_COUNT)));
 
       await waitFor(() => expect(mockDeleteTrack).toHaveBeenCalledTimes(BULK_DELETE_CONCURRENCY));
       await act(async () => undefined);
@@ -204,7 +220,7 @@ describe('useDeleteTracks', () => {
         const { result } = renderHook(() => useDeleteTracks(), { wrapper });
         let run!: Promise<unknown>;
         act(() => {
-          run = result.current.mutateAsync(ids(100));
+          run = result.current.mutateAsync(ids(LARGE_BATCH));
         });
         await act(async () => {
           await jest.advanceTimersByTimeAsync(BULK_DELETE_DEADLINE_MS + REQUEST_TIMEOUT_MS);
@@ -213,9 +229,9 @@ describe('useDeleteTracks', () => {
           await run,
         );
 
-        expect(mockDeleteTrack.mock.calls.length).toBeLessThan(100);
+        expect(mockDeleteTrack.mock.calls.length).toBeLessThan(LARGE_BATCH);
         expect(outcome.deleted).toBe(0);
-        expect(outcome.failures.length + outcome.skipped).toBe(100);
+        expect(outcome.failures.length + outcome.skipped).toBe(LARGE_BATCH);
         expect(outcome.skipped).toBeGreaterThan(0);
         expect(dialogs.shown()).toEqual([
           ['Delete failed', `100 of 100 tracks could not be removed. ${RETRY_TAIL}`],
@@ -239,7 +255,7 @@ describe('useDeleteTracks', () => {
       const { result, unmount } = renderHook(() => useDeleteTracks(), { wrapper });
       let run!: Promise<unknown>;
       act(() => {
-        run = result.current.mutateAsync(ids(10));
+        run = result.current.mutateAsync(ids(SMALL_BATCH));
       });
       await waitFor(() => expect(pending).toHaveLength(BULK_DELETE_CONCURRENCY));
 
@@ -249,7 +265,7 @@ describe('useDeleteTracks', () => {
 
       expect(mockDeleteTrack).toHaveBeenCalledTimes(BULK_DELETE_CONCURRENCY);
       expect(outcome.deleted).toBe(BULK_DELETE_CONCURRENCY);
-      expect(outcome.skipped).toBe(10 - BULK_DELETE_CONCURRENCY);
+      expect(outcome.skipped).toBe(SMALL_BATCH - BULK_DELETE_CONCURRENCY);
       expect(pagedIds(queryClient)).toEqual(['t9']);
       expect(dialogs.alerts).toEqual([]);
     });
@@ -265,16 +281,16 @@ describe('useDeleteTracks', () => {
       const { result, unmount } = renderHook(() => useDeleteTracks(), { wrapper });
       let run!: Promise<unknown>;
       act(() => {
-        run = result.current.mutateAsync(ids(10));
+        run = result.current.mutateAsync(ids(SMALL_BATCH));
         void run.then(settled, settled);
       });
       await waitFor(() => expect(pending).toHaveLength(BULK_DELETE_CONCURRENCY));
       unmount();
       await act(async () => undefined);
 
-      const cancelled = mockDeleteTrack.mock.calls.flatMap(([id, signal]) =>
-        signal?.aborted ? [id] : [],
-      );
+      const cancelled = mockDeleteTrack.mock.calls
+        .filter(([, signal]) => signal?.aborted === true)
+        .map(([id]) => id);
       expect(cancelled).toEqual([]);
       expect(settled).not.toHaveBeenCalled();
       await act(async () => pending.forEach((resolve) => resolve()));
@@ -311,7 +327,9 @@ describe('useDeleteTracks', () => {
         pageParams: [0],
       });
       mockDeleteTrack.mockImplementation((id) =>
-        id === 'a' ? Promise.reject(new ApiError(404, 'not found')) : Promise.resolve(),
+        id === 'a'
+          ? Promise.reject(new ApiError(NOT_FOUND_STATUS, 'not found'))
+          : Promise.resolve(),
       );
 
       const { result } = renderHook(() => useDeleteTracks(), { wrapper });
@@ -325,10 +343,11 @@ describe('useDeleteTracks', () => {
   });
 
   describe('deleting a pinned track removes its download entry', () => {
-    const seedPinned = (id: string) =>
+    function seedPinned(id: string) {
       pinnedStore.setState({
         entries: { [id]: { trackId: asTrackId(id), status: 'ready', uri: `file:///${id}.m4a` } },
       });
+    }
 
     it('drops the entries of bulk-deleted tracks only', async () => {
       const { wrapper } = setup(ports);
@@ -340,7 +359,7 @@ describe('useDeleteTracks', () => {
         },
       }));
       mockDeleteTrack.mockImplementation((id) =>
-        id === 'b' ? Promise.reject(new ApiError(500, 'boom')) : Promise.resolve(),
+        id === 'b' ? Promise.reject(new ApiError(SERVER_FAULT, 'boom')) : Promise.resolve(),
       );
       const { result } = renderHook(() => useDeleteTracks(), { wrapper });
       act(() => result.current.mutate([asTrackId('a'), asTrackId('b')]));
@@ -364,7 +383,7 @@ describe('useDeleteTracks', () => {
         requests[0]!.resolve();
         requests
           .slice(1, BULK_DELETE_CONCURRENCY)
-          .forEach((r) => r.reject(new ApiError(500, 'internal')));
+          .forEach((r) => r.reject(new ApiError(SERVER_FAULT, 'internal')));
       });
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -398,13 +417,14 @@ describe('useDeleteTracks', () => {
   });
 
   describe('useDeleteTracks — local cleanup failure never loses a deleted track (#218)', () => {
-    const seedPinned = (id: string) =>
+    function seedPinned(id: string) {
       pinnedStore.setState((s) => ({
         entries: {
           ...s.entries,
           [id]: { trackId: asTrackId(id), status: 'ready', uri: `file:///${id}.m4a` },
         },
       }));
+    }
 
     it('succeeds, cleans the other tracks, and re-syncs every track cache family', async () => {
       const { queryClient, wrapper, dialogs } = setup(ports);
@@ -492,7 +512,7 @@ describe('useDeleteTracks', () => {
   describe('useDeleteTracks — partial failure alert uses the classified tail', () => {
     let dialogs: RecordingDialogs;
 
-    const runWithFailures = async (errors: Record<string, ApiError>) => {
+    async function runWithFailures(errors: Record<string, ApiError>) {
       const run = setup(ports);
       dialogs = run.dialogs;
       const { wrapper } = run;
@@ -502,11 +522,11 @@ describe('useDeleteTracks', () => {
       const { result } = renderHook(() => useDeleteTracks(), { wrapper });
       act(() => result.current.mutate(['a', 'b', 'c'].map(asTrackId)));
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    };
+    }
 
     it.each([
-      ['auth last', [409, 401]],
-      ['auth first', [401, 409]],
+      ['auth last', [CONFLICT_STATUS, UNAUTHORIZED_STATUS]],
+      ['auth first', [UNAUTHORIZED_STATUS, CONFLICT_STATUS]],
     ])('ends with the sign-in tail when a failure is auth (%s)', async (_name, [first, second]) => {
       await runWithFailures({ a: new ApiError(first!, 'x'), c: new ApiError(second!, 'y') });
       expect(dialogs.shown()).toEqual([
@@ -515,7 +535,10 @@ describe('useDeleteTracks', () => {
     });
 
     it('ends with the retry tail when no failure is auth', async () => {
-      await runWithFailures({ a: new ApiError(409, 'x'), c: new ApiError(500, 'y') });
+      await runWithFailures({
+        a: new ApiError(CONFLICT_STATUS, 'x'),
+        c: new ApiError(SERVER_FAULT, 'y'),
+      });
       expect(dialogs.shown()).toEqual([
         ['Delete failed', `2 of 3 tracks could not be removed. ${RETRY_TAIL}`],
       ]);
@@ -528,7 +551,7 @@ describe('useDeleteTracks', () => {
       mockDeleteTrack.mockResolvedValue(undefined);
       dialogs.failNextAlert(new Error('alert failed'));
       mockDeleteTrack.mockImplementation((id) =>
-        id === 't0' ? Promise.reject(new ApiError(500, 'boom')) : Promise.resolve(),
+        id === 't0' ? Promise.reject(new ApiError(SERVER_FAULT, 'boom')) : Promise.resolve(),
       );
       const ids = Array.from({ length: 25 }, (_, i) => asTrackId(`t${i}`));
 
@@ -538,7 +561,7 @@ describe('useDeleteTracks', () => {
 
       expect(warn).toHaveBeenCalledWith(
         '[library] bulk delete failed',
-        expect.objectContaining({ requested: 25, trackIds: ids.slice(0, 20) }),
+        expect.objectContaining({ requested: 25, trackIds: ids.slice(0, LOGGED_ID_CAP) }),
       );
       expect(queryClient.invalidated).toContainEqual(['library', 'tracks']);
     });
@@ -558,7 +581,7 @@ describe('useDeleteTracks', () => {
 
   describe('useDeleteTracks — deletes through the library port it is given (#1132)', () => {
     function portWrapper(queryClient: ReturnType<typeof setup>['queryClient'], port: LibraryPort) {
-      return function Wrapper({ children }: { children: ReactNode }) {
+      return function Wrapper({ children }: WrapperProps) {
         return (
           <TestServices>
             <QueryClientProvider client={queryClient}>
@@ -623,7 +646,7 @@ describe('useDeleteTracks', () => {
     it('reports a delete the port refuses as a failure with its own error and keeps that track', async () => {
       const { queryClient } = setup(ports);
       const memory = createMemoryLibraryPort({ tracks: [track('a'), track('b')] });
-      const refusal = new ApiError(500, 'boom');
+      const refusal = new ApiError(SERVER_FAULT, 'boom');
       const port: LibraryPort = {
         ...memory,
         deleteTrack: (id) => (id === 'a' ? Promise.reject(refusal) : memory.deleteTrack(id)),
@@ -662,7 +685,7 @@ describe('useDeleteTracks', () => {
 
     it('deleteOne rejects with the error the port gives, without falling back to HTTP', async () => {
       const { queryClient } = setup(ports);
-      const refusal = new ApiError(500, 'boom');
+      const refusal = new ApiError(SERVER_FAULT, 'boom');
       const port: LibraryPort = {
         ...createMemoryLibraryPort(),
         deleteTrack: () => Promise.reject(refusal),
@@ -714,7 +737,7 @@ describe('useDeleteTrack', () => {
       const { queryClient, wrapper } = setup(ports);
       const target = track('t2');
       queryClient.setQueryData(TRACKS_KEY, {
-        pages: [page([track('t1'), target, track('t3')], 10)],
+        pages: [page([track('t1'), target, track('t3')], LIST_TOTAL)],
         pageParams: [0],
       });
       queryClient.setQueryData(libraryKeys.featuring('who'), page([target], 1));
@@ -729,19 +752,19 @@ describe('useDeleteTrack', () => {
       act(() => result.current.mutate(asTrackId('t2')));
       await waitFor(() => expect(pagedIds(queryClient)).toEqual(['t1', 't3']));
 
-      await act(async () => reject(new ApiError(500, 'internal')));
+      await act(async () => reject(new ApiError(SERVER_FAULT, 'internal')));
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       expect(pagedIds(queryClient)).toEqual(['t1', 't2', 't3']);
       expect(
         queryClient.getQueryData<InfiniteData<ListTracksResponse>>(TRACKS_KEY)!.pages[0]!.total,
-      ).toBe(10);
+      ).toBe(LIST_TOTAL);
       expect(queryClient.getQueryData<ListTracksResponse>(libraryKeys.featuring('who'))).toEqual(
         page([target], 1),
       );
       const detail = queryClient.getQueryData<PlaylistDetailResponse>(PLAYLIST_KEY)!;
       expect(detail.tracks.map((t) => t.id)).toEqual(['t9', 't2']);
-      expect(detail.track_count).toBe(2);
+      expect(detail.track_count).toBe(TWO_TRACKS);
       expect(testAcquisition.trackStatus.getState().statuses['t2']).toEqual({
         acquisitionStatus: 'ready',
         failureMessage: null,
@@ -815,7 +838,7 @@ describe('useDeleteTrack', () => {
 
     it('invalidates nothing when the delete fails and the track is restored', async () => {
       const { queryClient, wrapper } = setup(ports);
-      mockDeleteTrack.mockRejectedValue(new ApiError(500, 'boom'));
+      mockDeleteTrack.mockRejectedValue(new ApiError(SERVER_FAULT, 'boom'));
 
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });
       act(() => result.current.mutate(asTrackId('t1')));
@@ -851,7 +874,7 @@ describe('useDeleteTrack', () => {
         pages: [page([track('t1'), track('t2')])],
         pageParams: [0],
       });
-      mockDeleteTrack.mockRejectedValue(new ApiError(404, 'not found'));
+      mockDeleteTrack.mockRejectedValue(new ApiError(NOT_FOUND_STATUS, 'not found'));
 
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });
       act(() => result.current.mutate(asTrackId('t2')));
@@ -868,11 +891,11 @@ describe('useDeleteTrack', () => {
         pages: [page([track('t1'), track('t2')])],
         pageParams: [0],
       });
-      mockDeleteTrack.mockRejectedValueOnce(new ApiError(401, 'unauthorized'));
-      mockDeleteTrack.mockRejectedValueOnce(new ApiError(503, 'unavailable'));
+      mockDeleteTrack.mockRejectedValueOnce(new ApiError(UNAUTHORIZED_STATUS, 'unauthorized'));
+      mockDeleteTrack.mockRejectedValueOnce(new ApiError(UNAVAILABLE_STATUS, 'unavailable'));
 
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < TWO_TRACKS; i++) {
         await act(async () => {
           await result.current.mutateAsync(asTrackId('t2')).catch(() => undefined);
         });
@@ -887,10 +910,11 @@ describe('useDeleteTrack', () => {
   });
 
   describe('deleting a pinned track removes its download entry', () => {
-    const seedPinned = (id: string) =>
+    function seedPinned(id: string) {
       pinnedStore.setState({
         entries: { [id]: { trackId: asTrackId(id), status: 'ready', uri: `file:///${id}.m4a` } },
       });
+    }
 
     it('drops the entry after a single delete succeeds', async () => {
       const { wrapper } = setup(ports);
@@ -905,7 +929,7 @@ describe('useDeleteTrack', () => {
     it('drops the entry when the server says the track is already gone', async () => {
       const { wrapper } = setup(ports);
       seedPinned('t1');
-      mockDeleteTrack.mockRejectedValue(new ApiError(404, 'not found'));
+      mockDeleteTrack.mockRejectedValue(new ApiError(NOT_FOUND_STATUS, 'not found'));
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });
       act(() => result.current.mutate(asTrackId('t1')));
       await waitFor(() => expect(result.current.isError).toBe(true));
@@ -915,7 +939,7 @@ describe('useDeleteTrack', () => {
     it('leaves the entry as it was when the delete fails', async () => {
       const { wrapper } = setup(ports);
       seedPinned('t1');
-      mockDeleteTrack.mockRejectedValue(new ApiError(500, 'boom'));
+      mockDeleteTrack.mockRejectedValue(new ApiError(SERVER_FAULT, 'boom'));
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });
       act(() => result.current.mutate(asTrackId('t1')));
       await waitFor(() => expect(result.current.isError).toBe(true));
@@ -935,7 +959,7 @@ describe('useDeleteTrack', () => {
       await waitFor(() => expect(mockDeleteTrack).toHaveBeenCalledWith('a1'));
 
       signOutThenLoadUserB(queryClient, [track('b1')]);
-      await act(async () => request.reject(new ApiError(500, 'internal')));
+      await act(async () => request.reject(new ApiError(SERVER_FAULT, 'internal')));
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       expect(userBLibrary(queryClient)).toEqual(libraryOf([track('b1')]));
@@ -946,7 +970,7 @@ describe('useDeleteTrack', () => {
 
   describe('useDeleteTrack — deletes through the library port it is given (#1132)', () => {
     function portWrapper(queryClient: ReturnType<typeof setup>['queryClient'], port: LibraryPort) {
-      return function Wrapper({ children }: { children: ReactNode }) {
+      return function Wrapper({ children }: WrapperProps) {
         return (
           <TestServices>
             <QueryClientProvider client={queryClient}>
@@ -1015,7 +1039,7 @@ describe('useDeleteTrack', () => {
       });
       const port: LibraryPort = {
         ...memory,
-        deleteTrack: () => Promise.reject(new ApiError(500, 'internal')),
+        deleteTrack: () => Promise.reject(new ApiError(SERVER_FAULT, 'internal')),
       };
       queryClient.setQueryData(TRACKS_KEY, libraryOf([track('t1'), track('t2')]));
 

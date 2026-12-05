@@ -11,6 +11,17 @@ import { rowSurfaceStyle } from '@features/library/view/libraryRowStyle';
 import type { TrackResponse } from '@shared/catalog';
 import { isReady } from '@shared/catalog';
 
+interface LibraryRowPlaybackProps {
+  track: TrackResponse;
+  a11yLabel: string;
+  pinned: PinnedStatus | undefined;
+  onPlay: (() => void) | undefined;
+  onPress: () => void;
+  onMore: (anchor: MenuAnchor) => void;
+  onLongPress: (() => void) | undefined;
+  children: ReactNode;
+}
+
 export function LibraryRowPlayback({
   track,
   a11yLabel,
@@ -20,29 +31,20 @@ export function LibraryRowPlayback({
   onMore,
   onLongPress,
   children,
-}: {
-  track: TrackResponse;
-  a11yLabel: string;
-  pinned: PinnedStatus | undefined;
-  onPlay: (() => void) | undefined;
-  onPress: () => void;
-  onMore: (anchor: MenuAnchor) => void;
-  onLongPress: (() => void) | undefined;
-  children: ReactNode;
-}): ReactElement {
+}: LibraryRowPlaybackProps): ReactElement {
   const theme = useTheme();
   const duration =
     track.duration_seconds != null && track.duration_seconds > 0
       ? formatDuration(track.duration_seconds)
       : null;
 
-  const playOrOpenTrack = () => {
+  function playOrOpenTrack(): void {
     if (isReady(track.acquisition_status) && onPlay) {
       onPlay();
       return;
     }
     onPress();
-  };
+  }
 
   return (
     <Tappable
@@ -50,7 +52,7 @@ export function LibraryRowPlayback({
       trackId={track.id}
       testID={`library-row-${track.id}`}
       onPress={playOrOpenTrack}
-      {...(onLongPress != null ? { onLongPress } : {})}
+      {...(onLongPress != null ? { onLongPress } : undefined)}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
       style={rowSurfaceStyle(theme, null)}

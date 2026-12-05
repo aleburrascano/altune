@@ -110,7 +110,8 @@ async function upcomingHeldNatively(fence: Fence): Promise<AddTrack[]> {
     TrackPlayer.getQueue(),
     TrackPlayer.getActiveTrackIndex(),
   ]);
-  return activeIndex === undefined ? [] : (held ?? []).slice(activeIndex + 1);
+  if (activeIndex === undefined || !Array.isArray(held)) return Array.of<AddTrack>();
+  return held.slice(activeIndex + 1);
 }
 
 async function restoreUpcoming(previous: readonly AddTrack[], fence: Fence): Promise<void> {

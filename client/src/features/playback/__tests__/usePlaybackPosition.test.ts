@@ -14,6 +14,12 @@ import { withNativePlayback } from '@features/playback/__tests__/fakes';
 
 const __player = trackPlayerDoubleOf(jest.requireMock('react-native-track-player'));
 
+const RESUME_POSITION_MS = 42_000;
+const NATIVE_POSITION_MS = 43_000;
+const FROZEN_POSITION_MS = 10_000;
+const TRACK_DURATION_MS = 200_000;
+const NATIVE_DURATION_MS = 180_000;
+
 function renderHook<T>(callback: () => T) {
   return renderHookBare(callback, { wrapper: withNativePlayback });
 }
@@ -40,15 +46,15 @@ beforeEach(() => {
 
 describe('usePlaybackPosition', () => {
   it('shows the resume point until native progress starts, then clears it', () => {
-    act(() => useQueueStore.getState().setResumePosition(42_000));
+    act(() => useQueueStore.getState().setResumePosition(RESUME_POSITION_MS));
     const { result, rerender } = renderHook(() => usePlaybackPosition(track));
-    expect(result.current.positionMs).toBe(42_000);
+    expect(result.current.positionMs).toBe(RESUME_POSITION_MS);
     expect(result.current.livePositionMs).toBe(0);
 
     __player.setProgress({ position: 43 });
     rerender({});
 
-    expect(result.current.positionMs).toBe(43_000);
+    expect(result.current.positionMs).toBe(NATIVE_POSITION_MS);
     expect(useQueueStore.getState().resumePositionMs).toBe(0);
   });
 
@@ -60,7 +66,7 @@ describe('usePlaybackPosition', () => {
     __player.setProgress({ position: 0 });
     rerender({});
 
-    expect(result.current.positionMs).toBe(10_000);
+    expect(result.current.positionMs).toBe(FROZEN_POSITION_MS);
     expect(result.current.livePositionMs).toBe(0);
 
     setForeground(true);
@@ -69,10 +75,10 @@ describe('usePlaybackPosition', () => {
 
   it('prefers native duration and falls back to track metadata', () => {
     const { result, rerender } = renderHook(() => usePlaybackPosition(track));
-    expect(result.current.durationMs).toBe(200_000);
+    expect(result.current.durationMs).toBe(TRACK_DURATION_MS);
 
     __player.setProgress({ duration: 180 });
     rerender({});
-    expect(result.current.durationMs).toBe(180_000);
+    expect(result.current.durationMs).toBe(NATIVE_DURATION_MS);
   });
 });

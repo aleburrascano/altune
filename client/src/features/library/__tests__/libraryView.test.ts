@@ -53,15 +53,15 @@ describe('sort option lists — labels are for display, keys are the wire values
   });
 });
 
-function inputs(
-  over: Partial<{
-    isLoading: boolean;
-    error: Error | null;
-    count: number;
-    showEmpty: boolean;
-  }> = {},
-) {
-  const base: { isLoading: boolean; error: Error | null; count: number; showEmpty: boolean } = {
+interface SectionInputs {
+  isLoading: boolean;
+  error: Error | null;
+  count: number;
+  showEmpty: boolean;
+}
+
+function inputs(over: Partial<SectionInputs> = {}) {
+  const base: SectionInputs = {
     isLoading: false,
     error: null,
     count: 1,
@@ -70,7 +70,9 @@ function inputs(
   return { ...base, ...over };
 }
 
-const viewOf = (over: Parameters<typeof inputs>[0]) => librarySection(inputs(over));
+function viewOf(over: Parameters<typeof inputs>[0]) {
+  return librarySection(inputs(over));
+}
 
 describe('librarySection — precedence', () => {
   it('a non-empty, non-error, settled state is ready', () => {

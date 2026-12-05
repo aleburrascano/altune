@@ -10,6 +10,8 @@ import {
 } from '@features/library/core/listPaging';
 import { useLoggedLibraryQueryFailure } from '@features/library/view/useLoggedLibraryQueryFailure';
 
+const NO_PLAYLISTS: readonly PlaylistResponse[] = [];
+
 export interface PlaylistActionsState {
   playlists: readonly PlaylistResponse[];
   playlistsError: Error | null;
@@ -52,7 +54,8 @@ export function usePlaylistActions(): PlaylistActionsState {
       nextGroupPageOffset(lastPage.items.length, lastOffset),
     staleTime: STALE.untilEvent,
   });
-  const playlists = playlistsData?.pages.flatMap((page) => page.items) ?? [];
+  const playlists =
+    playlistsData === undefined ? NO_PLAYLISTS : playlistsData.pages.flatMap((page) => page.items);
 
   useLoggedLibraryQueryFailure(error, { chip: 'playlists', isSearching: false });
 

@@ -73,7 +73,12 @@ describe('usePlaylistPlayback', () => {
     controls.play();
     expect(queue.playFromList).toHaveBeenLastCalledWith(expect.any(Array), 0, source);
     controls.playFrom(asTrackId('c'));
-    expect(queue.playFromList).toHaveBeenLastCalledWith(expect.any(Array), 2, source);
+    const CHOSEN_TRACK_INDEX = 2;
+    expect(queue.playFromList).toHaveBeenLastCalledWith(
+      expect.any(Array),
+      CHOSEN_TRACK_INDEX,
+      source,
+    );
     const TRACKS_IN_THE_PLAYLIST = 3;
     expect(queue.playFromList.mock.calls[1]?.[0]).toHaveLength(TRACKS_IN_THE_PLAYLIST);
   });

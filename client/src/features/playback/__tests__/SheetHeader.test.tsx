@@ -11,9 +11,10 @@ import {
   SheetScreen,
 } from '@features/playback/view/SheetHeader';
 
+const TOP_INSET = 37;
 const NOTCHED_PHONE = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
-  insets: { top: 37, bottom: 0, left: 0, right: 0 },
+  insets: { top: TOP_INSET, bottom: 0, left: 0, right: 0 },
 };
 
 function renderSheet(onClose = jest.fn()) {
@@ -52,7 +53,7 @@ describe('SheetScreen / SheetHeader', () => {
   it('pads the container below the top safe-area inset', () => {
     renderSheet();
     const style = styleOf(screen.getByTestId('sheet'));
-    expect(style.paddingTop).toBe(37);
+    expect(style.paddingTop).toBe(TOP_INSET);
     expect(style.flex).toBe(1);
   });
 });

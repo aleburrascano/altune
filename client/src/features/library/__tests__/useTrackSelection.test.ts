@@ -74,8 +74,14 @@ function allPinned(tracks: TrackResponse[]): Record<string, PinnedEntry> {
   return Object.fromEntries(tracks.map((t) => [t.id, pinned('ready')]));
 }
 
-const keysOf = (selected: TrackResponse[], opts: Opts) =>
-  buildSelectionActions(selected, opts).map((a) => a.key);
+const MIXED_BATCH_SIZE = 10;
+const REFUSED_BATCH_SIZE = 3;
+const CLEAN_BATCH_SIZE = 2;
+const CLEAN_REMOVAL_BATCH_SIZE = 4;
+
+function keysOf(selected: TrackResponse[], opts: Opts) {
+  return buildSelectionActions(selected, opts).map((a) => a.key);
+}
 
 describe('buildSelectionActions — the four-action bar in a fixed order', () => {
   it('always offers playlist, offline, queue and danger in that order', () => {
@@ -261,8 +267,10 @@ function shownAlerts(opts: Opts): FailureAlert[] {
 
 describe('buildSelectionActions — batch download summary', () => {
   it('shows "N of M downloads failed" once a mixed batch settles', async () => {
-    const opts = makeOpts({ pinMany: jest.fn().mockResolvedValue({ requested: 10, failed: 3 }) });
-    buildSelectionActions(readyTracks(10), opts)
+    const opts = makeOpts({
+      pinMany: jest.fn().mockResolvedValue({ requested: MIXED_BATCH_SIZE, failed: 3 }),
+    });
+    buildSelectionActions(readyTracks(MIXED_BATCH_SIZE), opts)
       .find((a) => a.key === 'offline')!
       .onPress();
     await flushPromises();
@@ -274,7 +282,7 @@ describe('buildSelectionActions — batch download summary', () => {
     const opts = makeOpts({
       pinMany: jest.fn().mockResolvedValue({ requested: 0, failed: 0, refused: 'storage-full' }),
     });
-    buildSelectionActions(readyTracks(3), opts)
+    buildSelectionActions(readyTracks(REFUSED_BATCH_SIZE), opts)
       .find((a) => a.key === 'offline')!
       .onPress();
     await flushPromises();
@@ -283,8 +291,10 @@ describe('buildSelectionActions — batch download summary', () => {
   });
 
   it('stays quiet when every download in the batch succeeded', async () => {
-    const opts = makeOpts({ pinMany: jest.fn().mockResolvedValue({ requested: 2, failed: 0 }) });
-    buildSelectionActions(readyTracks(2), opts)
+    const opts = makeOpts({
+      pinMany: jest.fn().mockResolvedValue({ requested: CLEAN_BATCH_SIZE, failed: 0 }),
+    });
+    buildSelectionActions(readyTracks(CLEAN_BATCH_SIZE), opts)
       .find((a) => a.key === 'offline')!
       .onPress();
     await flushPromises();
@@ -301,8 +311,8 @@ describe('buildSelectionActions — batch download-removal summary', () => {
   }
 
   it('shows "N of M downloads could not be removed" once a partial removal settles', async () => {
-    const selected = readyTracks(10);
-    const opts = removing(selected, { requested: 10, failed: 4 });
+    const selected = readyTracks(MIXED_BATCH_SIZE);
+    const opts = removing(selected, { requested: MIXED_BATCH_SIZE, failed: 4 });
 
     buildSelectionActions(selected, opts)
       .find((a) => a.key === 'offline')!
@@ -314,8 +324,8 @@ describe('buildSelectionActions — batch download-removal summary', () => {
   });
 
   it('stays quiet when every download in the selection was removed', async () => {
-    const selected = readyTracks(4);
-    const opts = removing(selected, { requested: 4, failed: 0 });
+    const selected = readyTracks(CLEAN_REMOVAL_BATCH_SIZE);
+    const opts = removing(selected, { requested: CLEAN_REMOVAL_BATCH_SIZE, failed: 0 });
 
     buildSelectionActions(selected, opts)
       .find((a) => a.key === 'offline')!

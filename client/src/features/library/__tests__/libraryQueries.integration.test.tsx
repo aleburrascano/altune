@@ -8,8 +8,16 @@ import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 const { __http } = require('@testing/doubles/fetch.js');
 
+interface WrapperProps {
+  children: ReactNode;
+}
+
+interface QueryProps {
+  q: string;
+}
+
 let client: QueryClient;
-function wrapper({ children }: { children: ReactNode }) {
+function wrapper({ children }: WrapperProps) {
   return (
     <QueryClientProvider client={client}>
       <HttpLibraryPorts>{children}</HttpLibraryPorts>
@@ -29,8 +37,11 @@ interface RecordedRequest {
   signal: AbortSignal;
 }
 
-const requestFor = (q: string): RecordedRequest | undefined =>
-  recordedRequests<RecordedRequest>().find((r) => new URLSearchParams(r.query).get('q') === q);
+function requestFor(q: string): RecordedRequest | undefined {
+  return recordedRequests<RecordedRequest>().find(
+    (r) => new URLSearchParams(r.query).get('q') === q,
+  );
+}
 
 describe.each([
   ['tracks', 'GET /v1/tracks', useLibraryTracks],
@@ -39,7 +50,7 @@ describe.each([
 ] as const)('useLibrary %s, superseded search requests', (_name, spec, useHook) => {
   it('aborts the in-flight request for the old query once the query changes', async () => {
     __http.hang(spec);
-    const { rerender, unmount } = renderHook(({ q }: { q: string }) => useHook(q, 'recent', true), {
+    const { rerender, unmount } = renderHook(({ q }: QueryProps) => useHook(q, 'recent', true), {
       wrapper,
       initialProps: { q: 'da' },
     });

@@ -10,12 +10,15 @@ import { resolveAfter } from '@testing/delays';
 import { flushPromises } from '@testing/flushPromises';
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
+const JUST_BEFORE_TIMEOUT_MS = 500;
 
-function deferred<T>(): {
+interface Deferred<T> {
   promise: Promise<T>;
   resolve: (v: T) => void;
   reject: (e: unknown) => void;
-} {
+}
+
+function deferred<T>(): Deferred<T> {
   let resolve!: (v: T) => void;
   let reject!: (e: unknown) => void;
   const promise = new Promise<T>((res, rej) => {
@@ -139,7 +142,7 @@ describe('withNativeQueue — serialising native queue operations', () => {
       const first = withNativeQueue(() => gate.promise);
       const second = withNativeQueue(() => resolveAfter(SECOND_OP_DURATION_MS, 'second'));
 
-      await jest.advanceTimersByTimeAsync(NATIVE_QUEUE_OP_TIMEOUT_MS - 500);
+      await jest.advanceTimersByTimeAsync(NATIVE_QUEUE_OP_TIMEOUT_MS - JUST_BEFORE_TIMEOUT_MS);
       gate.resolve();
       await first;
 

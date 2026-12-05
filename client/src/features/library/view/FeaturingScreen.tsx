@@ -24,6 +24,7 @@ import {
   spacing,
   AsyncSection,
   ContextMenu,
+  type ContextMenuItem,
   IconButton,
 } from '@shared/ui';
 import { featuringDetailRoute, goBackOrToLibrary } from '@features/library/core/libraryRoutes';
@@ -38,6 +39,9 @@ import { useRetryAcquisition } from '@features/library/view/useRetryAcquisition'
 import { useTrackMenu } from '@features/library/view/useTrackMenu';
 import { failureTail } from '@features/library/core/errors';
 import { TracksList } from '@features/library/view/TracksList';
+
+const NO_TRACKS: readonly TrackResponse[] = [];
+const NO_MENU_ITEMS: readonly ContextMenuItem[] = [];
 
 interface FeaturingParams {
   name?: string | readonly string[] | undefined;
@@ -81,8 +85,10 @@ export function FeaturingScreen({
   const { explore, exploring } = useExploreArtist(router);
   const handoffs = useDetailHandoffs();
 
-  const goBack = () => goBackOrToLibrary(router);
-  const tracks = featuring?.items ?? [];
+  function goBack(): void {
+    goBackOrToLibrary(router);
+  }
+  const tracks = featuring === undefined ? NO_TRACKS : featuring.items;
   const failure = apiFailureClassOf(error);
   const refresh = {
     refreshing: isRefetching,
@@ -91,9 +97,9 @@ export function FeaturingScreen({
     },
   };
 
-  const openTrackDetail = (track: TrackResponse): void => {
+  function openTrackDetail(track: TrackResponse): void {
     router.push(handoffs.href(detailPath, trackToDiscoveryResult(track)));
-  };
+  }
 
   const menu = useTrackMenu({
     queue,
@@ -202,7 +208,9 @@ export function FeaturingScreen({
       <ContextMenu
         visible={menu.trackAction != null}
         anchor={menu.trackAction?.anchor}
-        items={menu.trackAction != null ? menu.trackMenuItems(menu.trackAction.track) : []}
+        items={
+          menu.trackAction != null ? menu.trackMenuItems(menu.trackAction.track) : NO_MENU_ITEMS
+        }
         onClose={menu.closeTrackMenu}
       />
     </Screen>

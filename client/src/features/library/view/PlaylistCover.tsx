@@ -18,6 +18,7 @@ interface EmptyCellProps {
   half: number;
 }
 
+const HALVES = 2;
 const EMPTY_ICON_SCALE = 0.3;
 const EMPTY_ICON_PROPS = { strokeWidth: 1.5, style: { opacity: EMPTY_ICON_SCALE } };
 
@@ -46,74 +47,79 @@ function CoverCell({ url, half }: CoverCellProps): ReactElement {
   );
 }
 
-export function PlaylistCover({ artworkUrls, size }: PlaylistCoverProps): ReactElement {
+interface CoverSizeProps {
+  size: number;
+}
+
+function EmptyCover({ size }: CoverSizeProps): ReactElement {
   const theme = useTheme();
+  return (
+    <View
+      style={[
+        styles.container,
+        {
+          width: size,
+          height: size,
+          borderRadius: radius.sm,
+          backgroundColor: theme.color.surface2,
+        },
+      ]}
+    >
+      <Music
+        size={size * EMPTY_ICON_SCALE}
+        color={theme.color.textTertiary}
+        {...EMPTY_ICON_PROPS}
+      />
+    </View>
+  );
+}
+
+interface SingleCoverProps extends CoverSizeProps {
+  url: string;
+}
+
+function SingleCover({ url, size }: SingleCoverProps): ReactElement {
+  return (
+    <View style={{ width: size, height: size, borderRadius: radius.sm, overflow: 'hidden' }}>
+      <Image source={{ uri: url }} style={{ width: size, height: size }} contentFit="cover" />
+    </View>
+  );
+}
+
+interface SplitCoverProps extends CoverSizeProps {
+  left: string;
+  right: string;
+}
+
+function SplitCover({ left, right, size }: SplitCoverProps): ReactElement {
+  const half = size / HALVES;
+  return (
+    <View
+      style={[
+        styles.splitContainer,
+        { width: size, height: size, borderRadius: radius.sm, overflow: 'hidden' },
+      ]}
+    >
+      <Image source={{ uri: left }} style={{ width: half, height: size }} contentFit="cover" />
+      <Image source={{ uri: right }} style={{ width: half, height: size }} contentFit="cover" />
+    </View>
+  );
+}
+
+export function PlaylistCover({ artworkUrls, size }: PlaylistCoverProps): ReactElement {
   const urls = artworkUrls.filter(Boolean);
+  const [first, second, third, fourth] = urls;
 
-  if (urls.length === 0) {
-    return (
-      <View
-        style={[
-          styles.container,
-          {
-            width: size,
-            height: size,
-            borderRadius: radius.sm,
-            backgroundColor: theme.color.surface2,
-          },
-        ]}
-      >
-        <Music
-          size={size * 0.3}
-          color={theme.color.textTertiary}
-          strokeWidth={1.5}
-          style={{ opacity: 0.3 }}
-        />
-      </View>
-    );
-  }
+  if (first === undefined) return <EmptyCover size={size} />;
+  if (second === undefined) return <SingleCover url={first} size={size} />;
+  if (third === undefined) return <SplitCover left={first} right={second} size={size} />;
 
-  if (urls.length === 1) {
-    return (
-      <View style={{ width: size, height: size, borderRadius: radius.sm, overflow: 'hidden' }}>
-        <Image
-          source={{ uri: urls[0]! }}
-          style={{ width: size, height: size }}
-          contentFit="cover"
-        />
-      </View>
-    );
-  }
-
-  if (urls.length === 2) {
-    const half = size / 2;
-    return (
-      <View
-        style={[
-          styles.splitContainer,
-          { width: size, height: size, borderRadius: radius.sm, overflow: 'hidden' },
-        ]}
-      >
-        <Image
-          source={{ uri: urls[0]! }}
-          style={{ width: half, height: size }}
-          contentFit="cover"
-        />
-        <Image
-          source={{ uri: urls[1]! }}
-          style={{ width: half, height: size }}
-          contentFit="cover"
-        />
-      </View>
-    );
-  }
-
-  const half = size / 2;
+  const half = size / HALVES;
   const cells = [
-    { id: 'top-left', url: urls[0] },
-    { id: 'top-right', url: urls[1] },
-    { id: 'bottom-left', url: urls[2] },
-    { id: 'bottom-right', url: urls[3] },
+    { id: 'top-left', url: first },
+    { id: 'top-right', url: second },
+    { id: 'bottom-left', url: third },
+    { id: 'bottom-right', url: fourth },
   ];
 
   return (

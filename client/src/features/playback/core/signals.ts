@@ -4,9 +4,11 @@ import type { QueueSource } from '@features/playback/core/queueTypes';
 import { libraryTrackId } from '@features/playback/core/playerStatus';
 
 const LISTEN_THRESHOLD_MS = 30000;
+const LISTEN_THRESHOLD_FRACTION_OF_TRACK = 0.5;
 
 function listenThresholdMs(durationMs: number): number {
-  if (durationMs > 0) return Math.min(LISTEN_THRESHOLD_MS, durationMs * 0.5);
+  if (durationMs > 0)
+    return Math.min(LISTEN_THRESHOLD_MS, durationMs * LISTEN_THRESHOLD_FRACTION_OF_TRACK);
   return LISTEN_THRESHOLD_MS;
 }
 

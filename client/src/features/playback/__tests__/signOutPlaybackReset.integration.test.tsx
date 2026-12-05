@@ -37,12 +37,29 @@ const USER_B = rawUser({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
 
 const A_TRACK = libraryTrack({ title: 'Private Track Of A' });
 
+const MS_PER_SECOND = 1000;
+const SESSION_LIFETIME_SECONDS = 3600;
+const RESET_CALLS_AFTER_RETRY = 2;
+
+interface WrapperProps {
+  children: React.ReactNode;
+}
+
+interface Unmountable {
+  unmount: () => void;
+}
+
+interface Deferred {
+  promise: Promise<void>;
+  resolve: () => void;
+}
+
 function sessionFor(user: Session['user']): Session {
   return {
     access_token: `token-${user.id}`,
     refresh_token: `refresh-${user.id}`,
-    expires_at: Math.floor(Date.now() / 1000) + 3600,
-    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / MS_PER_SECOND) + SESSION_LIFETIME_SECONDS,
+    expires_in: SESSION_LIFETIME_SECONDS,
     token_type: 'bearer',
     user,
   };
@@ -54,7 +71,7 @@ async function bootSession(initial: Session | null) {
   auth = scriptedAuth(initial);
   const queryClient = new QueryClient();
   const hook = renderHook(() => useSession(), {
-    wrapper: ({ children }: { children: React.ReactNode }) => (
+    wrapper: ({ children }: WrapperProps) => (
       <TestServices auth={auth.appAuth}>
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
       </TestServices>
@@ -164,7 +181,7 @@ describe('sign-out resets the previous user playback (#827)', () => {
     stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
     const player = renderHook(() => usePlayback().track, {
-      wrapper: ({ children }: { children: React.ReactNode }) => (
+      wrapper: ({ children }: WrapperProps) => (
         <TestServices auth={auth.appAuth}>
           <QueryClientProvider client={new QueryClient()}>
             <Player>
@@ -216,7 +233,7 @@ describe('a native reset that fails during sign-out (#1728)', () => {
     return Object.assign(new Error(message), { code });
   }
 
-  async function signOutOfA(): Promise<{ unmount: () => void }> {
+  async function signOutOfA(): Promise<Unmountable> {
     stopService = registerPlaybackService(audioReplacements, testQueue);
     const session = await bootSession(sessionFor(USER_A));
     act(() => {
@@ -232,7 +249,7 @@ describe('a native reset that fails during sign-out (#1728)', () => {
 
     const session = await signOutOfA();
 
-    expect(__player.calls('reset')).toHaveLength(2);
+    expect(__player.calls('reset')).toHaveLength(RESET_CALLS_AFTER_RETRY);
     expect(logs.warnings).toContainEqual([
       '[playback] native queue mutation failed',
       expect.objectContaining({ op: 'signOutReset', kind: 'transient' }),
@@ -256,7 +273,7 @@ describe('a native reset that fails during sign-out (#1728)', () => {
         code: 'player_not_initialized',
       }),
     ]);
-    expect(__player.calls('reset')).toHaveLength(2);
+    expect(__player.calls('reset')).toHaveLength(RESET_CALLS_AFTER_RETRY);
 
     session.unmount();
   });
@@ -275,7 +292,7 @@ describe("A's prefetched audio leaves the device with A (#1722)", () => {
       .sort();
   }
 
-  function deferred(): { promise: Promise<void>; resolve: () => void } {
+  function deferred(): Deferred {
     let resolve!: () => void;
     const promise = new Promise<void>((r) => {
       resolve = r;

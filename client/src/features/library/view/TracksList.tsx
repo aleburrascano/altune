@@ -55,7 +55,11 @@ interface TracksListProps {
   selection?: Selection;
 }
 
-function ShuffleAllIcon({ busy }: { busy: boolean }): ReactElement {
+interface ShuffleAllIconProps {
+  busy: boolean;
+}
+
+function ShuffleAllIcon({ busy }: ShuffleAllIconProps): ReactElement {
   const theme = useTheme();
   if (busy) return <ActivityIndicator testID="library-shuffle-all-busy" size="small" />;
   return <Shuffle size={16} color={theme.color.textPrimary} />;
@@ -83,7 +87,12 @@ function useShuffleAllStyle() {
   return ({ pressed }: PressState) => [styles.shuffleAll, colors, pressed ? PRESSED_STYLE : null];
 }
 
-function ShuffleAllButton({ onPress, busy }: { onPress: () => void; busy: boolean }): ReactElement {
+interface ShuffleAllButtonProps {
+  onPress: () => void;
+  busy: boolean;
+}
+
+function ShuffleAllButton({ onPress, busy }: ShuffleAllButtonProps): ReactElement {
   const style = useShuffleAllStyle();
   return (
     <Tappable {...shuffleAllProps(onPress, busy)} style={style}>

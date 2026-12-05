@@ -4,6 +4,9 @@ import {
   artistToDiscoveryResult,
 } from '@features/library/core/libraryToDiscovery';
 
+const ALBUM_TRACK_COUNT = 14;
+const ALBUM_YEAR = 2001;
+
 function makeAlbum(over: Partial<AlbumGroup> = {}): AlbumGroup {
   return {
     key: 'alb-1',
@@ -40,7 +43,9 @@ describe('albumToDiscoveryResult — server-grouped album row to a discovery car
   });
 
   it('always carries track_count in extras', () => {
-    expect(albumToDiscoveryResult(makeAlbum({ track_count: 14 })).extras['track_count']).toBe(14);
+    expect(
+      albumToDiscoveryResult(makeAlbum({ track_count: ALBUM_TRACK_COUNT })).extras['track_count'],
+    ).toBe(ALBUM_TRACK_COUNT);
   });
 
   it('omits year from extras when the server sent null', () => {
@@ -52,9 +57,11 @@ describe('albumToDiscoveryResult — server-grouped album row to a discovery car
   });
 
   it('includes a real year alongside track_count', () => {
-    const extras = albumToDiscoveryResult(makeAlbum({ year: 2001, track_count: 14 })).extras;
-    expect(extras['year']).toBe(2001);
-    expect(extras['track_count']).toBe(14);
+    const extras = albumToDiscoveryResult(
+      makeAlbum({ year: ALBUM_YEAR, track_count: ALBUM_TRACK_COUNT }),
+    ).extras;
+    expect(extras['year']).toBe(ALBUM_YEAR);
+    expect(extras['track_count']).toBe(ALBUM_TRACK_COUNT);
   });
 
   it('passes a null artwork through as a null image_url rather than an empty string', () => {

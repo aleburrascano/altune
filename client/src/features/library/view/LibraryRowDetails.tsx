@@ -7,17 +7,19 @@ import { acquisitionProgressLabel, albumSuffix } from '@features/library/core/li
 import type { TrackResponse } from '@shared/catalog';
 import { useLibraryAcquisition } from '@features/library/view/LibraryProvider';
 
+interface LibraryRowDetailsProps {
+  track: TrackResponse;
+  isPlaying: boolean;
+  retrying: boolean;
+  onRetry: (() => void) | undefined;
+}
+
 export function LibraryRowDetails({
   track,
   isPlaying,
   retrying,
   onRetry,
-}: {
-  track: TrackResponse;
-  isPlaying: boolean;
-  retrying: boolean;
-  onRetry: (() => void) | undefined;
-}): ReactElement {
+}: LibraryRowDetailsProps): ReactElement {
   const { subscribeDownloads, downloadLabelOf } = useLibraryAcquisition();
   const phaseLabel = useSyncExternalStore(subscribeDownloads, () => downloadLabelOf(track.id));
   const progress = acquisitionProgressLabel(phaseLabel, track.acquisition_status);
@@ -26,7 +28,7 @@ export function LibraryRowDetails({
       <Text
         variant="bodyStrong"
         numberOfLines={1}
-        {...(isPlaying ? { tone: 'accent' as const } : {})}
+        {...(isPlaying ? { tone: 'accent' as const } : undefined)}
       >
         {track.title}
       </Text>

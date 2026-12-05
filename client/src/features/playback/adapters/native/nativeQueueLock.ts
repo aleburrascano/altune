@@ -2,10 +2,11 @@ import { warnPlayback } from '@features/playback/core/errors';
 import { withDeadline } from '@shared/timing';
 
 const NATIVE_QUEUE_OP_TIMEOUT_MS = 15_000;
+const MS_PER_SECOND = 1000;
 
 export class NativeQueueTimeoutError extends Error {
   constructor(timeoutMs: number) {
-    super(`Playback command timed out after ${timeoutMs / 1000}s`);
+    super(`Playback command timed out after ${timeoutMs / MS_PER_SECOND}s`);
     this.name = 'NativeQueueTimeoutError';
   }
 }

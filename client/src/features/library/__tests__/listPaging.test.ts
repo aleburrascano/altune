@@ -4,18 +4,26 @@ import {
   pagedListControls,
 } from '@features/library/core/listPaging';
 
+const DEFAULT_PAGE_SIZE = 50;
+const SHORT_PAGE_SIZE = 49;
+const CUSTOM_PAGE_SIZE = 5;
+const CUSTOM_PAGE_OFFSET = 10;
+const CUSTOM_NEXT_OFFSET = 15;
+
 describe('nextGroupPageOffset', () => {
   it('advances past a full default-sized page', () => {
-    expect(GROUP_PAGE_SIZE).toBe(50);
-    expect(nextGroupPageOffset(50, 0)).toBe(50);
+    expect(GROUP_PAGE_SIZE).toBe(DEFAULT_PAGE_SIZE);
+    expect(nextGroupPageOffset(DEFAULT_PAGE_SIZE, 0)).toBe(DEFAULT_PAGE_SIZE);
   });
 
   it('ends the list when a default-sized page comes back short', () => {
-    expect(nextGroupPageOffset(49, 0)).toBeUndefined();
+    expect(nextGroupPageOffset(SHORT_PAGE_SIZE, 0)).toBeUndefined();
   });
 
   it('advances past a full page at a custom page size', () => {
-    expect(nextGroupPageOffset(5, 10, 5)).toBe(15);
+    expect(nextGroupPageOffset(CUSTOM_PAGE_SIZE, CUSTOM_PAGE_OFFSET, CUSTOM_PAGE_SIZE)).toBe(
+      CUSTOM_NEXT_OFFSET,
+    );
   });
 });
 
