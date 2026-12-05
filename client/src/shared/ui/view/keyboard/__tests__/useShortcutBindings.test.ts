@@ -5,6 +5,13 @@ import { fakeOf } from '@testing/typedDoubles';
 
 import { useShortcutBindings } from '@shared/ui';
 
+const SEEK_FORWARD_TARGET_MS = 40_000;
+const SEEK_BACK_TARGET_MS = 80_000;
+const FIRST_DRIFTED_POSITION_MS = 31_000;
+const SECOND_DRIFTED_POSITION_MS = 32_000;
+const THIRD_DRIFTED_POSITION_MS = 33_000;
+const LISTENER_ADDS_AFTER_SWAP = 2;
+
 type PlaybackContextValue = ReturnType<typeof makeIdlePlayback>;
 
 interface FakeWindow {
@@ -130,7 +137,7 @@ describe('useShortcutBindings', () => {
 
     win.dispatch({ key: 'ArrowRight' });
 
-    expect(controls.seekTo).toHaveBeenCalledWith(40_000);
+    expect(controls.seekTo).toHaveBeenCalledWith(SEEK_FORWARD_TARGET_MS);
   });
 
   it('skips to the previous track on Shift+ArrowLeft', () => {
@@ -326,14 +333,18 @@ describe('useShortcutBindings caller edges', () => {
     rerender({});
     win.dispatch({ key: 'ArrowLeft' });
 
-    expect(current.seekTo).toHaveBeenCalledWith(80_000);
+    expect(current.seekTo).toHaveBeenCalledWith(SEEK_BACK_TARGET_MS);
   });
 
   it('keeps a single listener across rerenders', () => {
     const win = createFakeWindow();
     let current = controlsFixture({ positionMs: 30_000 });
     const { rerender } = renderHook(() => useShortcutBindings(current, win, focusSearch));
-    for (const positionMs of [31_000, 32_000, 33_000]) {
+    for (const positionMs of [
+      FIRST_DRIFTED_POSITION_MS,
+      SECOND_DRIFTED_POSITION_MS,
+      THIRD_DRIFTED_POSITION_MS,
+    ]) {
       current = controlsFixture({ positionMs });
       rerender({});
     }
@@ -382,7 +393,7 @@ describe('useShortcutBindings caller edges', () => {
     rerender({});
     win.dispatch({ key: ' ' });
 
-    expect(win.addEventListener).toHaveBeenCalledTimes(2);
+    expect(win.addEventListener).toHaveBeenCalledTimes(LISTENER_ADDS_AFTER_SWAP);
     expect(win.removeEventListener).toHaveBeenCalledTimes(1);
     expect(b.resume).toHaveBeenCalledTimes(1);
     expect(a.resume).not.toHaveBeenCalled();

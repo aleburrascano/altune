@@ -4,7 +4,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import { useTapFeedback } from '@shared/ui/view/haptics/TapFeedbackProvider';
 import { usePressScale } from '@shared/ui/view/motion/useMotion';
 import type { Theme } from '@shared/ui/core/theme/theme';
-import { minInteractiveHeight, radius, spacing } from '@shared/ui/core/theme/tokens';
+import { minInteractiveHeight, opacity, radius, spacing } from '@shared/ui/core/theme/tokens';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 import type { TrackId } from '@shared/catalog';
 import { useUiTelemetry } from '@shared/telemetry';
@@ -67,7 +67,7 @@ export function Button({
   const { onPressIn, onPressOut, animatedStyle } = usePressScale();
   const isDisabled = disabled || loading;
 
-  const handlePress = () => {
+  function handlePress() {
     if (isDisabled) {
       return;
     }
@@ -76,7 +76,7 @@ export function Button({
     }
     recordUserAction(tapAction(action, trackId));
     onPress();
-  };
+  }
 
   return (
     <Animated.View style={animatedStyle}>
@@ -94,7 +94,7 @@ export function Button({
             backgroundColor: pressed
               ? pressedBackground(theme, variant)
               : restingBackground(theme, variant),
-            opacity: isDisabled ? 0.5 : 1,
+            opacity: isDisabled ? opacity.disabled : 1,
           },
           style,
         ]}

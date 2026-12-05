@@ -70,7 +70,7 @@ export function ActionSheet({
                 pressed ? PRESSED_STYLE : null,
               ]}
             >
-              <Text variant="body" {...(opt.tone === 'danger' ? { tone: 'danger' } : {})}>
+              <Text variant="body" {...(opt.tone === 'danger' ? { tone: 'danger' } : undefined)}>
                 {opt.label}
               </Text>
             </Pressable>

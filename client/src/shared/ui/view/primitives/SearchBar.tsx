@@ -48,8 +48,10 @@ function surfaceStyle({ theme, focused, suggestionsOpen }: SearchBarProps) {
     backgroundColor: theme.color.surface1,
     color: theme.color.textPrimary,
     borderWidth: 1,
-    borderColor: focused ? theme.color.accent : 'transparent',
-    ...(suggestionsOpen ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } : null),
+    borderColor: focused === true ? theme.color.accent : 'transparent',
+    ...(suggestionsOpen === true
+      ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
+      : null),
   };
 }
 
@@ -122,7 +124,7 @@ interface PendingBarProps {
 }
 
 function PendingBar({ props }: PendingBarProps): ReactElement | null {
-  if (!props.pending) return null;
+  if (props.pending !== true) return null;
   return <View style={[styles.pendingBar, { backgroundColor: props.theme.color.accent }]} />;
 }
 
@@ -144,11 +146,15 @@ export function SearchBar({ ref, ...props }: SearchBarRefProps): ReactElement {
   );
 }
 
+interface ClearButtonPressState {
+  pressed: boolean;
+}
+
 const CLEAR_BUTTON_PROPS = {
   accessibilityRole: 'button' as const,
   accessibilityLabel: 'Clear search',
   hitSlop: 8,
-  style: ({ pressed }: { pressed: boolean }) => [
+  style: ({ pressed }: ClearButtonPressState) => [
     styles.clearButton,
     pressed ? { opacity: 0.5 } : null,
   ],

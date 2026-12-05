@@ -82,7 +82,7 @@ export function AuthHeroLayout({
       <View pointerEvents="box-none" style={[styles.hero, { top: insets.top + spacing['4xl'] }]}>
         <EqGlyph />
         <Wordmark size={34} />
-        {tagline ? (
+        {tagline !== undefined && tagline !== '' ? (
           <Text variant="label" tone="secondary">
             {tagline}
           </Text>

@@ -52,7 +52,11 @@ function bannerBoxStyle(theme: Theme, tone: BannerTone): ViewStyle {
   };
 }
 
-function BannerContent({ children }: { children: ReactNode }): ReactNode {
+interface BannerContentProps {
+  children: ReactNode;
+}
+
+function BannerContent({ children }: BannerContentProps): ReactNode {
   if (typeof children !== 'string') return children;
   return (
     <Text variant="label" tone="secondary">

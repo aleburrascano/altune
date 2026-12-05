@@ -13,19 +13,22 @@ export interface SkeletonProps {
   style?: StyleProp<ViewStyle>;
 }
 
+const DEFAULT_SKELETON_HEIGHT = 16;
+const SKELETON_DIM_OPACITY = 0.5;
+
 export function Skeleton({
   width = '100%',
-  height = 16,
+  height = DEFAULT_SKELETON_HEIGHT,
   radius = radiusTokens.sm,
   style,
 }: SkeletonProps) {
   const theme = useTheme();
   const reduceMotion = useReduceMotion();
-  const [opacity] = useState(() => new Animated.Value(0.5));
+  const [opacity] = useState(() => new Animated.Value(SKELETON_DIM_OPACITY));
 
   useEffect(() => {
     if (reduceMotion) {
-      opacity.setValue(0.5);
+      opacity.setValue(SKELETON_DIM_OPACITY);
       return;
     }
     const loop = Animated.loop(

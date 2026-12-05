@@ -8,6 +8,8 @@ import {
   useWideWebLayout,
   type LayoutMode,
 } from '@shared/ui';
+
+const EXPECTED_CONTENT_MAX_WIDTH = 1200;
 function layoutModeFor(width: number): LayoutMode {
   setWindowWidth(width);
   return renderHook(() => useLayoutMode()).result.current;
@@ -43,7 +45,7 @@ describe('useLayoutMode', () => {
 
 describe('CONTENT_MAX_WIDTH', () => {
   it('caps the wide-mode content column at 1200', () => {
-    expect(CONTENT_MAX_WIDTH).toBe(1200);
+    expect(CONTENT_MAX_WIDTH).toBe(EXPECTED_CONTENT_MAX_WIDTH);
   });
 });
 

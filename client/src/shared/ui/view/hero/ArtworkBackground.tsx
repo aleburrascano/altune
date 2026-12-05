@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { radius, useTheme, withAlpha } from '@shared/ui/view/theme';
+import { halved, radius, useTheme, withAlpha } from '@shared/ui/view/theme';
 
 const ARTWORK_ZOOM = 1.06;
 
@@ -17,12 +17,19 @@ const styles = StyleSheet.create({
 
 const COLS = 4;
 const ROWS = 4;
+const GRID_SCREEN_SCALE = 1.7;
+const GRID_TOP_SHIFT_RATIO = 0.16;
+const FADE_ALPHA_TOP = 0.3;
+const FADE_ALPHA_MIDDLE = 0.5;
+const FADE_ALPHA_BOTTOM = 0.96;
+const FADE_MIDDLE_STOP = 0.42;
+const FADE_BOTTOM_STOP = 0.78;
 
 export function ArtworkBackground() {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
 
-  const grid = Math.max(width, height) * 1.7;
+  const grid = Math.max(width, height) * GRID_SCREEN_SCALE;
   const cell = grid / COLS;
   const canvas = theme.color.canvas;
 
@@ -44,8 +51,8 @@ export function ArtworkBackground() {
         style={[
           styles.grid,
           {
-            top: (height - grid) / 2 - height * 0.16,
-            left: (width - grid) / 2,
+            top: halved(height - grid) - height * GRID_TOP_SHIFT_RATIO,
+            left: halved(width - grid),
             width: grid,
             height: grid,
           },
@@ -67,8 +74,13 @@ export function ArtworkBackground() {
       </View>
       <BlurView intensity={48} tint="dark" style={StyleSheet.absoluteFill} />
       <LinearGradient
-        colors={[withAlpha(canvas, 0.3), withAlpha(canvas, 0.5), withAlpha(canvas, 0.96), canvas]}
-        locations={[0, 0.42, 0.78, 1]}
+        colors={[
+          withAlpha(canvas, FADE_ALPHA_TOP),
+          withAlpha(canvas, FADE_ALPHA_MIDDLE),
+          withAlpha(canvas, FADE_ALPHA_BOTTOM),
+          canvas,
+        ]}
+        locations={[0, FADE_MIDDLE_STOP, FADE_BOTTOM_STOP, 1]}
         style={StyleSheet.absoluteFill}
       />
     </View>

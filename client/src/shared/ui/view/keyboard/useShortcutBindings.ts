@@ -30,8 +30,9 @@ export function useShortcutBindings(
   useEffect(() => {
     const win = resolveTarget(target);
     if (!win) return undefined;
-    const onKeyDown = (event: KeyboardEvent) =>
-      handleKeyboardEvent(event, playback, () => latestFocusSearch.current());
+    function onKeyDown(event: KeyboardEvent) {
+      return handleKeyboardEvent(event, playback, () => latestFocusSearch.current());
+    }
     win.addEventListener('keydown', onKeyDown);
     return () => win.removeEventListener('keydown', onKeyDown);
   }, [target, playback]);

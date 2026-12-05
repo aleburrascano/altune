@@ -45,7 +45,12 @@ function idleChipColors(theme: ChipTheme) {
   return { backgroundColor: theme.color.surface2, tone: 'secondary' as const };
 }
 
-function ChipLabel({ label, tone }: { label: string; tone: TextTone }) {
+interface ChipLabelProps {
+  label: string;
+  tone: TextTone;
+}
+
+function ChipLabel({ label, tone }: ChipLabelProps) {
   return (
     <Text variant="label" tone={tone}>
       {label}

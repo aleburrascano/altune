@@ -21,15 +21,17 @@ interface ScreenBoundaryState {
   componentStack: string | null;
 }
 
+interface ScreenErrorFallbackProps {
+  error: Error;
+  componentStack: string | null;
+  onRetry: () => void;
+}
+
 function ScreenErrorFallback({
   error,
   componentStack,
   onRetry,
-}: {
-  error: Error;
-  componentStack: string | null;
-  onRetry: () => void;
-}): ReactNode {
+}: ScreenErrorFallbackProps): ReactNode {
   const theme = useTheme();
   const reference = correlationIdOf(error);
   return (

@@ -1,5 +1,7 @@
 import { pageTitleFor } from '@shared/ui';
 
+const UNDEFINED_TEXT_PATTERN = /undefined/;
+
 describe('pageTitleFor', () => {
   it('titles the Library tab', () => {
     expect(pageTitleFor('/library')).toBe('Library · Altune');
@@ -19,7 +21,7 @@ describe('pageTitleFor', () => {
 
   it('falls back to a generic title on a playlist page before the name loads', () => {
     expect(pageTitleFor('/library/playlist/abc123', undefined)).toBe('Playlist · Altune');
-    expect(pageTitleFor('/library/playlist/abc123', undefined)).not.toMatch(/undefined/);
+    expect(pageTitleFor('/library/playlist/abc123', undefined)).not.toMatch(UNDEFINED_TEXT_PATTERN);
   });
 
   it('falls back to the app name on an unknown route', () => {

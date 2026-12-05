@@ -24,8 +24,8 @@ const itemStyles = StyleSheet.create({
 export function sidebarItemStyle(theme: Theme, state: 'active' | 'idle') {
   return ({ hovered, focused }: PressableWebState): StyleProp<ViewStyle> => [
     itemStyles.item,
-    hovered ? { backgroundColor: theme.color.surface2 } : null,
-    { borderColor: focused ? theme.color.accent : 'transparent' },
+    hovered === true ? { backgroundColor: theme.color.surface2 } : null,
+    { borderColor: focused === true ? theme.color.accent : 'transparent' },
     state === 'active' ? { backgroundColor: theme.color.accentTint } : null,
   ];
 }

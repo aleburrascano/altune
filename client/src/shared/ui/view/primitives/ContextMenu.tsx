@@ -24,12 +24,14 @@ interface ContextMenuProps {
   anchor?: MenuAnchor | undefined;
 }
 
+const DEFAULT_ANCHOR_TOP = 52;
+
 export function ContextMenu({
   visible,
   items,
   onClose,
   anchorRight = spacing.lg,
-  anchorTop = 52,
+  anchorTop = DEFAULT_ANCHOR_TOP,
   anchor,
 }: ContextMenuProps): ReactElement | null {
   const theme = useTheme();
@@ -91,7 +93,7 @@ export function ContextMenu({
           >
             <Text
               variant="body"
-              tone={item.disabled ? 'tertiary' : 'primary'}
+              tone={item.disabled === true ? 'tertiary' : 'primary'}
               style={item.tone === 'danger' ? { color: theme.color.danger } : undefined}
             >
               {item.label}

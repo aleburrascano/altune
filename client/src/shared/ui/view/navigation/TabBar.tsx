@@ -25,7 +25,7 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
     const Icon = routeInfo.Icon;
     const color = focused ? theme.color.accent : theme.color.textSecondary;
 
-    const onPress = () => {
+    function onPress() {
       const event = navigation.emit({
         type: 'tabPress',
         target: route.key,
@@ -34,7 +34,7 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
       if (!focused && !event.defaultPrevented) {
         navigation.navigate(route.name);
       }
-    };
+    }
 
     return [
       <Pressable
