@@ -3,8 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, spacing, useTheme } from '@shared/ui';
 const STAGING_AUTH_HOST = 'staging.altune.app';
 
-const STAGING_BANNER_COPY =
-  'Staging. Everything here is wiped every night. Use altune.duckdns.org.';
+const STAGING_BANNER_COPY = 'Staging. Everything here is wiped every night. Use altune.app.';
 
 const URL_HOST = /^https?:\/\/([^/:?#]+)/i;
 

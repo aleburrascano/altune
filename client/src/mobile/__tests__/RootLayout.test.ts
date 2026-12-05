@@ -122,7 +122,7 @@ describe('createAppApiClient — the app builds its API client from its build ta
     function start(): unknown {
       return createAppApiClient(
         {
-          apiUrl: 'https://altune.duckdns.org',
+          apiUrl: 'https://api.altune.app',
           mode: 'release',
           surface: 'web',
           pageOrigin: null,
