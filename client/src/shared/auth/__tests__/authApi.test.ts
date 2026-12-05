@@ -37,8 +37,8 @@ function sessionJson(userId: string, lifetimeS = HOUR_S) {
   };
 }
 
-function newClient() {
-  const items = new Map<string, string>();
+function newClient(held: Record<string, string> = {}) {
+  const items = new Map<string, string>(Object.entries(held));
   const navigated: string[] = [];
   const client = createAuthClient(FIXTURE, {
     storage: {
@@ -229,8 +229,9 @@ describe('password reset and the PKCE code', () => {
 
   it('spends a reset link started before the update, in the format the old client stored it', async () => {
     __http.reply('POST /auth/v1/token', { status: 200, json: sessionJson('u4b') });
-    const { auth, items, events } = newClient();
-    items.set('sb-fixture-auth-token-code-verifier', JSON.stringify('abc123/recovery'));
+    const { auth, events } = newClient({
+      'sb-fixture-auth-token-code-verifier': JSON.stringify('abc123/recovery'),
+    });
 
     const exchanged = await auth.exchangeCodeForSession('code-1');
 
