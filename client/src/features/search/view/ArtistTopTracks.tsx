@@ -16,7 +16,6 @@ const TRACK_CAP = 5;
 
 interface TopTracksProps {
   artist: ArtistDetailState;
-  artistResult: DiscoveryResult;
 }
 type TopTracksShown = 'capped' | 'all';
 type TopTrackRowsProps = TopTracksProps & { shown: TopTracksShown };
@@ -25,7 +24,6 @@ interface ArtistTopTrackRowProps {
   track: DiscoveryResult;
   index: number;
   owned: OwnedTrack | null;
-  fallbackArtist: string;
   onPress: () => void;
   onQuickSave: () => void;
 }
@@ -94,26 +92,24 @@ function topTrackHandlers(artist: ArtistDetailState, track: DiscoveryResult) {
 
 interface TopTrackRowArgs {
   artist: ArtistDetailState;
-  artistResult: DiscoveryResult;
   track: DiscoveryResult;
   index: number;
 }
 
-function topTrackRowProps({ artist, artistResult, track, index }: TopTrackRowArgs) {
+function topTrackRowProps({ artist, track, index }: TopTrackRowArgs) {
   return {
     track,
     index,
     owned: artist.ownedFor(track),
-    fallbackArtist: artistResult.title,
     ...topTrackHandlers(artist, track),
   };
 }
 
-function TopTrackRows({ artist, artistResult, shown }: TopTrackRowsProps): ReactElement[] {
+function TopTrackRows({ artist, shown }: TopTrackRowsProps): ReactElement[] {
   return visibleTopTracks(artist, shown).map((track, index) => (
     <ArtistTopTrackRow
       key={track.sources[0]?.external_id ?? index}
-      {...topTrackRowProps({ artist, artistResult, track, index })}
+      {...topTrackRowProps({ artist, track, index })}
     />
   ));
 }
@@ -126,14 +122,14 @@ function TopTracksAsyncList(props: TopTrackRowsProps): ReactElement {
   );
 }
 
-export function ArtistTopTracks({ artist, artistResult }: TopTracksProps): ReactElement {
+export function ArtistTopTracks({ artist }: TopTracksProps): ReactElement {
   const [shown, setShown] = useState<TopTracksShown>('capped');
   function onShowAll() {
     setShown('all');
   }
   return (
     <Section {...topTracksSectionProps(artist, shown, onShowAll)}>
-      <TopTracksAsyncList artist={artist} artistResult={artistResult} shown={shown} />
+      <TopTracksAsyncList artist={artist} shown={shown} />
     </Section>
   );
 }
@@ -199,7 +195,7 @@ function trackSaveProps(props: ArtistTopTrackRowProps) {
     testID: `detail-top-track-save-${props.index}`,
     owned: props.owned,
     title: props.track.title,
-    artist: props.track.subtitle ?? props.fallbackArtist,
+    identityKey: props.track.identity_key,
     onPress: props.onQuickSave,
   };
 }

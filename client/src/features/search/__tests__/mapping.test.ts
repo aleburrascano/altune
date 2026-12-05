@@ -17,6 +17,7 @@ const WIRE_UNRELEASED: WireUnreleasedTracks = {
   items: [
     {
       key: 'k1',
+      identity_key: 'leak|artist',
       genius_id: 7,
       tracker_key: null,
       title: 'Leak',

@@ -1,12 +1,5 @@
 import { parseTrackResponseLenient, textOrNull } from '@shared/apiClient';
-import {
-  acquisitionOf,
-  trackIdentityKey,
-  toFailed,
-  toPending,
-  toReady,
-  toTrackStatus,
-} from '@shared/catalog';
+import { acquisitionOf, toFailed, toPending, toReady, toTrackStatus } from '@shared/catalog';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import { libraryKeys } from '@shared/query';
 
@@ -75,7 +68,7 @@ function addTrack(ctx: AcquisitionContext, cache: EventCache, track: TrackRespon
   const { effects, tracks } = ctx;
   tracks.upsertTrackInCaches(cache, track);
   effects.statusReported(track.id, toTrackStatus(acquisitionOf(track)));
-  effects.trackIdentified(track.id, trackIdentityKey(track.title, track.artist));
+  effects.trackIdentified(track.id, track.identity_key);
   effects.downloadMetaKnown(track.id, trackMeta(track));
 }
 

@@ -16,23 +16,32 @@ type PlaybackContextValue = ReturnType<typeof usePlayback>;
 
 const REFERENCE_DATE = new Date('2026-01-01T00:00:00Z');
 
-export const trackResponseFactory = Factory.define<TrackResponse>(() => ({
-  id: asTrackId(faker.string.uuid()),
-  title: faker.music.songName(),
-  artist: faker.person.fullName(),
-  album: faker.lorem.words(2),
-  duration_seconds: faker.number.int({ min: 60, max: 600 }),
-  added_at: faker.date.past({ refDate: REFERENCE_DATE }).toISOString(),
-  acquisition_status: 'ready',
-  artwork_url: faker.image.url(),
-  failure_reason: null,
-  year: faker.number.int({ min: 1960, max: 2025 }),
-  genre: faker.music.genre(),
-  track_number: faker.number.int({ min: 1, max: 20 }),
-  album_artist: faker.person.fullName(),
-  isrc: faker.string.alphanumeric({ length: 12, casing: 'upper' }),
-  audio_ref: null,
-}));
+export function fixtureIdentityKey(title: string, artist: string): string {
+  return `${title.toLowerCase()}|${artist.toLowerCase()}`;
+}
+
+export const trackResponseFactory = Factory.define<TrackResponse>(({ params }) => {
+  const title = params.title ?? faker.music.songName();
+  const artist = params.artist ?? faker.person.fullName();
+  return {
+    id: asTrackId(faker.string.uuid()),
+    title,
+    artist,
+    identity_key: fixtureIdentityKey(title, artist),
+    album: faker.lorem.words(2),
+    duration_seconds: faker.number.int({ min: 60, max: 600 }),
+    added_at: faker.date.past({ refDate: REFERENCE_DATE }).toISOString(),
+    acquisition_status: 'ready',
+    artwork_url: faker.image.url(),
+    failure_reason: null,
+    year: faker.number.int({ min: 1960, max: 2025 }),
+    genre: faker.music.genre(),
+    track_number: faker.number.int({ min: 1, max: 20 }),
+    album_artist: faker.person.fullName(),
+    isrc: faker.string.alphanumeric({ length: 12, casing: 'upper' }),
+    audio_ref: null,
+  };
+});
 
 export const listTracksResponseFactory = Factory.define<ListTracksResponse>(({ params }) => ({
   items: [],
@@ -59,21 +68,28 @@ export const playlistDetailResponseFactory = Factory.define<PlaylistDetailRespon
   }),
 );
 
-export const discoveryResultFactory = Factory.define<DiscoveryResult>(() => ({
-  kind: 'track',
-  title: faker.music.songName(),
-  subtitle: faker.person.fullName(),
-  image_url: null,
-  confidence: 'high',
-  sources: [
-    {
-      provider: 'deezer',
-      external_id: faker.string.numeric(8),
-      url: faker.internet.url(),
-    },
-  ],
-  extras: {},
-}));
+export const discoveryResultFactory = Factory.define<DiscoveryResult>(({ params }) => {
+  const title = params.title ?? faker.music.songName();
+  const subtitle = params.subtitle === undefined ? faker.person.fullName() : params.subtitle;
+  return {
+    kind: 'track',
+    title,
+    subtitle,
+    ...((params.kind ?? 'track') === 'track'
+      ? { identity_key: fixtureIdentityKey(title, subtitle ?? '') }
+      : {}),
+    image_url: null,
+    confidence: 'high',
+    sources: [
+      {
+        provider: 'deezer',
+        external_id: faker.string.numeric(8),
+        url: faker.internet.url(),
+      },
+    ],
+    extras: {},
+  };
+});
 
 export const discoverySearchResponseFactory = Factory.define<DiscoverySearchResponse>(
   ({ params }) => ({

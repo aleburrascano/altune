@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -60,7 +61,7 @@ func fillableItem() service.OwnableItem {
 
 func fillableReader() stubOwnershipReader {
 	return stubOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipKey("Song", "Artist"): {TrackID: "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001", Title: "Song", Artist: "Artist", ISRC: "USRC17607839", Album: "Album"},
+		music.TrackIdentityKey("Song", "Artist"): {TrackID: "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001", Title: "Song", Artist: "Artist", ISRC: "USRC17607839", Album: "Album"},
 	}}
 }
 
@@ -72,7 +73,7 @@ func ownable(kind, title, artist string, extras domain.Extras) (service.OwnableI
 func TestStampOwnership_StampsOwnedTracksOnly(t *testing.T) {
 	bg := memory.NewTracker(t)
 	svc := memory.NewOwnership(t, bg, stubOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipKey("Song", "Artist"): {TrackID: "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0002", AcquisitionStatus: "ready"},
+		music.TrackIdentityKey("Song", "Artist"): {TrackID: "0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0002", AcquisitionStatus: "ready"},
 	}}, service.AbsentTrackNumberFiller{})
 	track, trackExtras := ownable("track", "Song", "Artist", domain.Extras{})
 	album, albumExtras := ownable("album", "Song", "Artist", domain.Extras{})
@@ -94,8 +95,8 @@ func TestStampOwnership_StampsOwnedTracksOnly(t *testing.T) {
 func TestStampOwnership_VersionedLibraryTrackDoesNotOwnTheStudioSong(t *testing.T) {
 	bg := memory.NewTracker(t)
 	svc := memory.NewOwnership(t, bg, stubOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipKey("Song (Live)", "X"):  {TrackID: "live"},
-		domain.OwnershipKey("Song (Remix)", "X"): {TrackID: "remix"},
+		music.TrackIdentityKey("Song (Live)", "X"):  {TrackID: "live"},
+		music.TrackIdentityKey("Song (Remix)", "X"): {TrackID: "remix"},
 	}}, service.AbsentTrackNumberFiller{})
 	studio, studioExtras := ownable("track", "Song", "X", domain.Extras{})
 	live, liveExtras := ownable("track", "Song (Live)", "X", domain.Extras{})
@@ -113,9 +114,9 @@ func TestStampOwnership_VersionedLibraryTrackDoesNotOwnTheStudioSong(t *testing.
 func TestStampOwnership_MatchesByISRCAndRefusesAConflictingISRC(t *testing.T) {
 	bg := memory.NewTracker(t)
 	svc := memory.NewOwnership(t, bg, stubOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipISRCKey("USRC17607839"):    {TrackID: "by-isrc", ISRC: "USRC17607839"},
-		domain.OwnershipKey("Song", "X"):           {TrackID: "other-recording", ISRC: "GBAAA0000001"},
-		domain.OwnershipKey("Respelled Song", "X"): {TrackID: "by-name"},
+		domain.OwnershipISRCKey("USRC17607839"):       {TrackID: "by-isrc", ISRC: "USRC17607839"},
+		music.TrackIdentityKey("Song", "X"):           {TrackID: "other-recording", ISRC: "GBAAA0000001"},
+		music.TrackIdentityKey("Respelled Song", "X"): {TrackID: "by-name"},
 	}}, service.AbsentTrackNumberFiller{})
 	sameRecording, sameExtras := ownable("track", "Song Retitled", "Y", domain.Extras{})
 	sameRecording.ISRC = "us-rc1-76-07839"
@@ -261,7 +262,7 @@ func enrichAndCollectWrites(t *testing.T, owned ports.OwnedTrack, items ...servi
 	bg := memory.NewTracker(t)
 	filler := recordingTrackNumberFiller{writes: make(chan fillWrite, 32)}
 	svc := memory.NewOwnership(t, bg, stubOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipKey(owned.Title, owned.Artist): owned,
+		music.TrackIdentityKey(owned.Title, owned.Artist): owned,
 	}}, filler)
 	select {
 	case <-svc.EnrichAlbumTracks(t.Context(), ids.UserId{}, items):

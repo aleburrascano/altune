@@ -1,0 +1,25 @@
+{
+  "source": "trackIdentityKey from client/src/shared/catalog/core/trackIdentity.ts at gitea/main f67b66c27, run once over each title and artist below",
+  "cases": [
+    {"title_a": "Don't Stop", "artist_a": "Fleetwood Mac", "title_b": "Dont Stop", "artist_b": "Fleetwood Mac", "old_client_key_a": "10:don't stop:fleetwood mac", "old_client_key_b": "9:dont stop:fleetwood mac", "old_client_same": false, "intent": "joins"},
+    {"title_a": "Song (Remastered 2011)", "artist_a": "Artist", "title_b": "Song", "artist_b": "Artist", "old_client_key_a": "22:song (remastered 2011):artist", "old_client_key_b": "4:song:artist", "old_client_same": false, "intent": "joins"},
+    {"title_a": "Halo", "artist_a": "Beyoncé", "title_b": "Halo", "artist_b": "Beyonce", "old_client_key_a": "4:halo:beyoncé", "old_client_key_b": "4:halo:beyonce", "old_client_same": false, "intent": "joins"},
+    {"title_a": "Love & Theft", "artist_a": "Artist", "title_b": "Love and Theft", "artist_b": "Artist", "old_client_key_a": "12:love & theft:artist", "old_client_key_b": "14:love and theft:artist", "old_client_same": false, "intent": "joins"},
+    {"title_a": "Bohemian Rhapsody - Remastered 2011", "artist_a": "Queen", "title_b": "Bohemian Rhapsody", "artist_b": "Queen", "old_client_key_a": "35:bohemian rhapsody - remastered 2011:queen", "old_client_key_b": "17:bohemian rhapsody:queen", "old_client_same": false, "intent": "joins"},
+    {"title_a": "Heroes [Deluxe Edition]", "artist_a": "David Bowie", "title_b": "Heroes", "artist_b": "David Bowie", "old_client_key_a": "23:heroes [deluxe edition]:david bowie", "old_client_key_b": "6:heroes:david bowie", "old_client_same": false, "intent": "joins"},
+    {"title_a": "Hello (Explicit)", "artist_a": "Adele", "title_b": "Hello", "artist_b": "Adele", "old_client_key_a": "16:hello (explicit):adele", "old_client_key_b": "5:hello:adele", "old_client_same": false, "intent": "joins"},
+    {"title_a": "Mr. Brightside", "artist_a": "The Killers", "title_b": "Mr Brightside", "artist_b": "The Killers", "old_client_key_a": "14:mr. brightside:the killers", "old_client_key_b": "13:mr brightside:the killers", "old_client_same": false, "intent": "joins"},
+    {"title_a": "Sigur Rós Song", "artist_a": "Sigur Rós", "title_b": "Sigur Ros Song", "artist_b": "Sigur Ros", "old_client_key_a": "14:sigur rós song:sigur rós", "old_client_key_b": "14:sigur ros song:sigur ros", "old_client_same": false, "intent": "joins"},
+    {"title_a": "Alive", "artist_a": "Pearl Jam", "title_b": "alive", "artist_b": "PEARL JAM", "old_client_key_a": "5:alive:pearl jam", "old_client_key_b": "5:alive:pearl jam", "old_client_same": true, "intent": "joins"},
+    {"title_a": "  Alive  ", "artist_a": "Pearl Jam", "title_b": "Alive", "artist_b": "Pearl Jam", "old_client_key_a": "5:alive:pearl jam", "old_client_key_b": "5:alive:pearl jam", "old_client_same": true, "intent": "joins"},
+    {"title_a": "Encore", "artist_a": "Jay Z Interlude", "title_b": "Encore Jay Z", "artist_b": "Interlude", "old_client_key_a": "6:encore:jay z interlude", "old_client_key_b": "12:encore jay z:interlude", "old_client_same": false, "intent": "stays_split"},
+    {"title_a": "Song (Live)", "artist_a": "Artist", "title_b": "Song", "artist_b": "Artist", "old_client_key_a": "11:song (live):artist", "old_client_key_b": "4:song:artist", "old_client_same": false, "intent": "stays_split"},
+    {"title_a": "Song (Remix)", "artist_a": "Artist", "title_b": "Song (Live)", "artist_b": "Artist", "old_client_key_a": "12:song (remix):artist", "old_client_key_b": "11:song (live):artist", "old_client_same": false, "intent": "stays_split"},
+    {"title_a": "Song - Part 2", "artist_a": "Artist", "title_b": "Song", "artist_b": "Artist", "old_client_key_a": "13:song - part 2:artist", "old_client_key_b": "4:song:artist", "old_client_same": false, "intent": "stays_split"},
+    {"title_a": "Song (Acoustic)", "artist_a": "Artist", "title_b": "Song", "artist_b": "Artist", "old_client_key_a": "15:song (acoustic):artist", "old_client_key_b": "4:song:artist", "old_client_same": false, "intent": "stays_split"},
+    {"title_a": "Alive", "artist_a": "Pearl Jam", "title_b": "Black", "artist_b": "Pearl Jam", "old_client_key_a": "5:alive:pearl jam", "old_client_key_b": "5:black:pearl jam", "old_client_same": false, "intent": "stays_split"},
+    {"title_a": "Alive", "artist_a": "Pearl Jam", "title_b": "Alive", "artist_b": "Eddie Vedder", "old_client_key_a": "5:alive:pearl jam", "old_client_key_b": "5:alive:eddie vedder", "old_client_same": false, "intent": "stays_split"},
+    {"title_a": "Song (feat. Y)", "artist_a": "Artist", "title_b": "Song", "artist_b": "Artist", "old_client_key_a": "14:song (feat. y):artist", "old_client_key_b": "4:song:artist", "old_client_same": false, "intent": "stays_split"},
+    {"title_a": "Song", "artist_a": "Artist A", "title_b": "Song", "artist_b": "Artist B", "old_client_key_a": "4:song:artist a", "old_client_key_b": "4:song:artist b", "old_client_same": false, "intent": "stays_split"}
+  ]
+}

@@ -35,6 +35,18 @@ export function parseTrackId(value: string): TrackIdResult {
   return isSafeId(value) ? ok(value as TrackId) : fail({ kind: 'invalid-track-id', value });
 }
 
+export const OPTIMISTIC_TRACK_ID_PREFIX = 'optimistic-';
+
+const MAX_OPTIMISTIC_ID_LENGTH = 512;
+
+export function asOptimisticTrackId(identityKey: string): TrackId {
+  const id = `${OPTIMISTIC_TRACK_ID_PREFIX}${identityKey}`;
+  if (identityKey === '' || id.length > MAX_OPTIMISTIC_ID_LENGTH) {
+    throw new ContractError('TrackId', 'not a valid optimistic id');
+  }
+  return id as TrackId;
+}
+
 export function parseTrackIds(values: readonly string[]): TrackId[] {
   const ids: TrackId[] = [];
   for (const value of values) {

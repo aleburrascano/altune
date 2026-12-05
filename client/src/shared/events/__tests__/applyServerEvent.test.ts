@@ -1,6 +1,7 @@
-import { trackIdentityKey, asPlaylistId, asTrackId } from '@shared/catalog';
-import { parseJson, partialOf, pick, recordedRequests } from '@testing/typedDoubles';
+import { asPlaylistId, asTrackId } from '@shared/catalog';
+import { parseJson, partialOf, pick, recordedRequests, without } from '@testing/typedDoubles';
 import {
+  fixtureIdentityKey,
   listTracksResponseFactory,
   playlistDetailResponseFactory,
   playlistResponseFactory,
@@ -71,10 +72,21 @@ function trackFixture(overrides: Partial<TrackResponse> = {}): TrackResponse {
     isrc: null,
     audio_ref: null,
   });
-  return partialOf<TrackResponse>({ ...defaults, ...overrides });
+  const merged = { ...defaults, ...overrides };
+  return partialOf<TrackResponse>({
+    ...merged,
+    identity_key: overrides.identity_key ?? fixtureIdentityKey(merged.title, merged.artist),
+  });
 }
 
-const TRACK_ADDED_FIELDS = ['id', 'title', 'artist', 'added_at', 'acquisition_status'] as const;
+const TRACK_ADDED_FIELDS = [
+  'id',
+  'title',
+  'artist',
+  'identity_key',
+  'added_at',
+  'acquisition_status',
+] as const;
 
 function trackAddedData(overrides: JsonObject = {}): JsonObject {
   const required = pick(
@@ -228,8 +240,27 @@ describe('track_added_to_library', () => {
       acquisitionStatus: 'pending',
       failureMessage: null,
     });
-    const identity = trackIdentityKey('Song Title', 'The Artist')!;
-    expect(testAcquisition.trackStatus.getState().identities[identity]).toBe('t1');
+    expect(
+      testAcquisition.trackStatus.getState().identities[
+        fixtureIdentityKey('Song Title', 'The Artist')
+      ],
+    ).toBe('t1');
+  });
+
+  it('links the identity key the server sent, not one rebuilt from the title and artist', () => {
+    const queryClient = makeClient();
+    seedTrackPages(queryClient, []);
+
+    applyServerEvent(
+      queryClient,
+      serverEvent('track_added_to_library', trackAddedData({ identity_key: 'server-key-K' })),
+      effects,
+    );
+
+    const { identities } = testAcquisition.trackStatus.getState();
+    expect(identities['server-key-K']).toBe('t1');
+    expect(identities['server-key-K-other']).toBeUndefined();
+    expect(identities[fixtureIdentityKey('Song Title', 'The Artist')]).toBeUndefined();
   });
 
   it('defaults every optional field to null when the thin payload omits it', () => {
@@ -254,6 +285,7 @@ describe('track_added_to_library', () => {
         track_id: 't2',
         title: 'Song Title',
         artist: 'The Artist',
+        identity_key: fixtureIdentityKey('Song Title', 'The Artist'),
         added_at: '2026-01-01T00:00:00Z',
         acquisition_status: 'pending',
       }),
@@ -285,6 +317,10 @@ describe('track_added_to_library', () => {
     ['artist', { id: '1', title: 't', added_at: 'd', acquisition_status: 'pending' }],
     ['added_at', { id: '1', title: 't', artist: 'a', acquisition_status: 'pending' }],
     ['acquisition_status', { id: '1', title: 't', artist: 'a', added_at: 'd' }],
+    [
+      'identity_key (an event from a server older than this client)',
+      without(trackAddedData(), 'identity_key'),
+    ],
   ])('falls back to refetch-invalidation when the payload is missing %s', (_label, payload) => {
     const queryClient = makeClient();
     const spy = recordingCache(queryClient);

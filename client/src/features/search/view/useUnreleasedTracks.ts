@@ -146,7 +146,7 @@ const LIBRARY_QUEUE = { kind: 'library' } as const;
 
 function useOwnedUnreleased(asTrack: DiscoveryResult): OwnedTrack | null {
   const stamped = ownedFromTrackInfo(trackExtras(asTrack.extras));
-  return useResolvedOwnedTrack(stamped, { title: asTrack.title, artist: asTrack.subtitle });
+  return useResolvedOwnedTrack(stamped, asTrack.identity_key);
 }
 
 function usePlayOwned(asTrack: DiscoveryResult, owned: OwnedTrack | null): () => void {

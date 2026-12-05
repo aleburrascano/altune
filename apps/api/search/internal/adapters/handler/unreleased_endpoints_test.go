@@ -8,6 +8,7 @@ import (
 	"altune/api/search/internal/service"
 	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
+	"altune/api/shared/music"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -211,7 +212,7 @@ func ownedUnreleasedRouter(t *testing.T, reader goldenOwnershipReader) chi.Route
 
 func TestHandleArtistUnreleased_StampsTheSongsTheUserOwns(t *testing.T) {
 	reader := goldenOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipKey("Dream", "Ken Carson"): {TrackID: "track-9", AcquisitionStatus: "ready"},
+		music.TrackIdentityKey("Dream", "Ken Carson"): {TrackID: "track-9", AcquisitionStatus: "ready"},
 	}}
 
 	rec := discServe(t, ownedUnreleasedRouter(t, reader), http.MethodGet, "/discovery/artists/deezer/1/unreleased?name=Ken+Carson", nil)
@@ -251,7 +252,7 @@ func TestHandleArtistUnreleased_TrackerOnlyItemHasNullGeniusFieldsOnTheWire(t *t
 	rec := discServe(t, r, http.MethodGet, "/discovery/artists/deezer/1/unreleased?name=Ken+Carson", nil)
 
 	discAssertStatus(t, rec, http.StatusOK)
-	want := `{"items":[{"genius_id":null,"title":"Dream [V2]","cover_url":null,"genius_url":null,"release_date":null,"has_media":true,"quality":"High Quality","quality_rank":3,"tracker_key":"ken-carson:dream-v2","off_streaming":true,"audio_links":[{"provider":"pixeldrain","external_id":"ozSpSjn7","url":"https://pixeldrain.com/u/ozSpSjn7"}],"extras":{},"best_version_title":"Dream [V2]"}],"pending":false}` + "\n"
+	want := `{"items":[{"genius_id":null,"title":"Dream [V2]","cover_url":null,"genius_url":null,"release_date":null,"has_media":true,"quality":"High Quality","quality_rank":3,"tracker_key":"ken-carson:dream-v2","off_streaming":true,"audio_links":[{"provider":"pixeldrain","external_id":"ozSpSjn7","url":"https://pixeldrain.com/u/ozSpSjn7"}],"extras":{},"best_version_title":"Dream [V2]","identity_key":"dream v2|ken carson"}],"pending":false}` + "\n"
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body = %s, want %s", got, want)
 	}
@@ -350,8 +351,8 @@ func TestHandleArtistUnreleased_OwnedVersionIsStampedByItsFullTitleNotTheBaseTit
 	}
 	svc := searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{})))
 	owned := goldenOwnershipReader{owned: map[string]ports.OwnedTrack{
-		domain.OwnershipKey("Sports Car [V3]", "Carti"): {TrackID: "saved-v3", AcquisitionStatus: "ready"},
-		domain.OwnershipKey("Other", "Carti"):           {TrackID: "streaming-other", AcquisitionStatus: "ready"},
+		music.TrackIdentityKey("Sports Car [V3]", "Carti"): {TrackID: "saved-v3", AcquisitionStatus: "ready"},
+		music.TrackIdentityKey("Other", "Carti"):           {TrackID: "streaming-other", AcquisitionStatus: "ready"},
 	}}
 	h := wireGoldenOwnership(t, memory.NewTracker(t), handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now), owned, service.AbsentTrackNumberFiller{})
 	router := chi.NewRouter()
@@ -409,6 +410,12 @@ func TestHandleArtistUnreleased_BestVersionTitleIsTheServersPickedVersion(t *tes
 	}
 	if items[1].BestVersionTitle != "Other" {
 		t.Errorf("single best_version_title = %q, want its own title", items[1].BestVersionTitle)
+	}
+	if want := "other|carti"; items[1].IdentityKey != want {
+		t.Errorf("single identity_key = %q, want %q", items[1].IdentityKey, want)
+	}
+	if want := music.TrackIdentityKey(best, "Carti"); items[0].IdentityKey != want {
+		t.Errorf("grouped identity_key = %q, want the key of its best version %q", items[0].IdentityKey, want)
 	}
 }
 

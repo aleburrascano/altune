@@ -34,6 +34,7 @@ const ARTIST: DiscoveryResult = discoveryResultFactory.build({
 function geniusEntry(id: number, offStreaming: boolean) {
   return {
     genius_id: id,
+    identity_key: `route entry ${id}|route artist`,
     title: `Route entry ${id}`,
     cover_url: null,
     genius_url: `https://genius.com/route-entry-${id}-lyrics`,

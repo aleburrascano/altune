@@ -1,19 +1,16 @@
 import { useSyncExternalStore } from 'react';
 
-import { trackIdentityKey, type TrackId, type TrackStatus } from '@shared/catalog';
+import type { TrackId, TrackStatus } from '@shared/catalog';
 import type { DetailAcquisition } from '@features/search/core/acquisitionSlot';
 import { useDetailAcquisition } from '@features/search/view/DetailProvider';
 
 import { ownedFromTrackInfo, ownedTrack, type OwnedTrack } from '@features/search/core/ownedTrack';
 import type { TrackExtras } from '@features/search/core/trackExtras';
 
-export interface TrackIdentity {
-  title: string;
-  artist: string | null;
-}
+type IdentityKey = string | null | undefined;
 
-export function useOwnedTrack(te: TrackExtras, identity?: TrackIdentity): OwnedTrack | null {
-  return useResolvedOwnedTrack(ownedFromTrackInfo(te), identity);
+export function useOwnedTrack(te: TrackExtras, identityKey?: IdentityKey): OwnedTrack | null {
+  return useResolvedOwnedTrack(ownedFromTrackInfo(te), identityKey);
 }
 
 interface LiveStatusFields {
@@ -33,19 +30,13 @@ function ownedFromLiveStatus(
   return ownedTrack(trackId, acquisitionStatus, failureMessage, retryable);
 }
 
-function identityKeyOf(identity: TrackIdentity | undefined): string | null {
-  if (identity?.artist == null) return null;
-  return trackIdentityKey(identity.title, identity.artist);
-}
-
 export function useResolvedOwnedTrack(
   stamped: OwnedTrack | null,
-  identity?: TrackIdentity,
+  identityKey?: IdentityKey,
 ): OwnedTrack | null {
   const acquisition = useDetailAcquisition();
-  const identityKey = identityKeyOf(identity);
   const linkedId = useSyncExternalStore(acquisition.subscribeStatuses, () =>
-    acquisition.trackIdAtCallTime(identityKey),
+    acquisition.trackIdAtCallTime(identityKey ?? null),
   );
   const trackId = stamped?.trackId ?? linkedId ?? null;
   const live = useSyncExternalStore(acquisition.subscribeStatuses, () =>
@@ -57,9 +48,9 @@ export function useResolvedOwnedTrack(
 export function resolveOwnedTrackAtActionTime(
   acquisition: DetailAcquisition,
   stamped: OwnedTrack | null,
-  identity?: TrackIdentity,
+  identityKey?: IdentityKey,
 ): OwnedTrack | null {
-  const linkedId = acquisition.trackIdAtCallTime(identityKeyOf(identity));
+  const linkedId = acquisition.trackIdAtCallTime(identityKey ?? null);
   const trackId = stamped?.trackId ?? linkedId ?? null;
   const live = acquisition.statusAtCallTime(trackId);
   return ownedFromLiveStatus(stamped, trackId, live);

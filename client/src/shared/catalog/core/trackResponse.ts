@@ -37,6 +37,7 @@ export interface TrackFields {
   readonly id: TrackId;
   readonly title: string;
   readonly artist: string;
+  readonly identity_key: string;
   readonly album: string | null;
   readonly duration_seconds: number | null;
   readonly added_at: string;

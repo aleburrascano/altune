@@ -46,7 +46,7 @@ export interface DetailPort extends DiscoverySearchPort {
     request: UnreleasedTracksRequest,
     signal?: AbortSignal,
   ) => Promise<UnreleasedTracksResponse>;
-  createTrack: (body: CreateTrackRequest, idempotencyKey?: string) => Promise<TrackResponse>;
+  createTrack: (body: CreateTrackRequest) => Promise<TrackResponse>;
   getTracks: (params: TracksPageParams, signal?: AbortSignal) => Promise<ListTracksResponse>;
   getLibraryAlbums: (
     query?: LibraryAlbumsQuery,

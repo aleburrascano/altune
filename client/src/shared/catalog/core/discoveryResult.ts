@@ -29,6 +29,7 @@ export interface DiscoveryResult {
   readonly confidence: DiscoveryConfidence;
   readonly result_signature?: string | undefined;
   readonly favorite_key?: FavoriteKey | undefined;
+  readonly identity_key?: string | undefined;
   readonly sources: readonly DiscoverySource[];
   readonly extras: Record<string, unknown>;
 }

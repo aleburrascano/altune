@@ -49,6 +49,7 @@ const ARTIST: DiscoveryResult = discoveryResultFactory.build({
 
 const CANCUN = {
   genius_id: 123,
+  identity_key: 'cancun|juice wrld',
   title: 'Cancun',
   cover_url: null,
   genius_url: 'https://genius.com/Juice-wrld-cancun-lyrics',
@@ -67,7 +68,13 @@ const FIRST_ID = 1000;
 const SECOND_REQUEST = 2;
 const POLLS_AFTER_RETRY = 3;
 
-const SILENT = { ...CANCUN, genius_id: 456, title: 'Silent Demo', has_media: false };
+const SILENT = {
+  ...CANCUN,
+  genius_id: 456,
+  identity_key: 'silent demo|juice wrld',
+  title: 'Silent Demo',
+  has_media: false,
+};
 
 const startQueue = jest.fn<Promise<void>, unknown[]>(() => Promise.resolve());
 const PLAYBACK = { ...idlePlayback, startQueue };
@@ -108,12 +115,14 @@ const SOUNDCLOUD_URL = 'https://soundcloud.com/ken/dream';
 const DREAM = {
   ...CANCUN,
   genius_id: 789,
+  identity_key: 'dream|juice wrld',
   title: 'Dream',
   audio_links: [{ provider: 'soundcloud', external_id: SOUNDCLOUD_URL, url: SOUNDCLOUD_URL }],
 };
 const OWNED_LOOT = {
   ...DREAM,
   genius_id: 790,
+  identity_key: 'loot|juice wrld',
   title: 'Loot',
   extras: { owned_track_id: 'track-owned-loot', owned_acquisition_status: 'ready' },
 };
@@ -226,7 +235,13 @@ describe('ArtistUnreleased', () => {
   });
 
   it('shows no audio hint only when has_media is exactly false', async () => {
-    const unknown = { ...CANCUN, genius_id: 789, title: 'Unknown Demo', has_media: null };
+    const unknown = {
+      ...CANCUN,
+      genius_id: 789,
+      identity_key: 'unknown demo|juice wrld',
+      title: 'Unknown Demo',
+      has_media: null,
+    };
     __http.reply(UNRELEASED, { status: 200, json: { items: [SILENT, unknown] } });
     renderSection();
 
@@ -277,7 +292,13 @@ describe('ArtistUnreleased', () => {
   });
 
   it('splits off-streaming releases from unreleased tracks behind chips', async () => {
-    const offStreaming = { ...CANCUN, genius_id: 789, title: 'Do You Want', off_streaming: true };
+    const offStreaming = {
+      ...CANCUN,
+      genius_id: 789,
+      identity_key: 'do you want|juice wrld',
+      title: 'Do You Want',
+      off_streaming: true,
+    };
     __http.reply(UNRELEASED, { status: 200, json: { items: [CANCUN, offStreaming] } });
     renderSection();
 
@@ -292,6 +313,7 @@ describe('ArtistUnreleased', () => {
     const many = Array.from({ length: OVER_CAP }, (_, i) => ({
       ...CANCUN,
       genius_id: FIRST_ID + i,
+      identity_key: `t${i}|juice wrld`,
       title: `T${i}`,
     }));
     __http.reply(UNRELEASED, { status: 200, json: { items: many } });
@@ -309,6 +331,7 @@ describe('ArtistUnreleased', () => {
     const twenty = Array.from({ length: RAIL_CAP }, (_, i) => ({
       ...CANCUN,
       genius_id: FIRST_ID + i,
+      identity_key: `u${i}|juice wrld`,
       title: `U${i}`,
     }));
     __http.reply(UNRELEASED, { status: 200, json: { items: twenty } });
@@ -434,7 +457,13 @@ describe('ArtistUnreleased', () => {
   });
 
   it('shows no versions line for a card with a single version', async () => {
-    const single = { ...DREAM, genius_id: 802, title: 'Quiet', versions: [{ title: 'Quiet' }] };
+    const single = {
+      ...DREAM,
+      genius_id: 802,
+      identity_key: 'quiet|juice wrld',
+      title: 'Quiet',
+      versions: [{ title: 'Quiet' }],
+    };
     __http.reply(UNRELEASED, { status: 200, json: { items: [single] } });
     renderSection();
 
@@ -445,6 +474,7 @@ describe('ArtistUnreleased', () => {
   it('renders a tracker-only song with its quality and saves it pinned to the pixeldrain file', async () => {
     const trackerOnly = {
       genius_id: null,
+      identity_key: 'dream v2 tracker|juice wrld',
       tracker_key: 'ken-carson:dream-v2',
       title: 'Dream [V2]',
       quality: 'High Quality',
@@ -483,6 +513,7 @@ describe('ArtistUnreleased', () => {
       ...CANCUN,
       genius_id: null,
       genius_url: null,
+      identity_key: 'dream v2 link|juice wrld',
       tracker_key: 'ken:dream-v2',
       title: 'Dream V2',
       open_url: 'https://mega.nz/file/abc',
@@ -522,6 +553,7 @@ describe('ArtistUnreleased', () => {
     const grouped = {
       ...DREAM,
       genius_id: 801,
+      identity_key: 'sports car|juice wrld',
       title: 'Sports Car',
       best_version_title: 'Sports Car [V10]',
       versions: [
@@ -547,6 +579,7 @@ describe('ArtistUnreleased', () => {
     const grouped = {
       ...DREAM,
       genius_id: 811,
+      identity_key: 'vault sheet demo|juice wrld',
       title: 'Vault Sheet Demo',
       versions: [
         { title: 'Vault Sheet Demo [V3]', label: 'V3', quality: 'Lossless' },
@@ -570,6 +603,7 @@ describe('ArtistUnreleased', () => {
     const grouped = {
       ...DREAM,
       genius_id: 821,
+      identity_key: 'tap vault demo|juice wrld',
       title: 'Tap Vault Demo',
       versions: [
         { title: 'Tap Vault Demo [V3]', label: 'V3', quality: 'Lossless' },
@@ -593,7 +627,13 @@ describe('ArtistUnreleased', () => {
   });
 
   it('opens no sheet on a long-press of a card with one version', async () => {
-    const single = { ...DREAM, genius_id: 812, title: 'Lone Vault Demo', versions: [] };
+    const single = {
+      ...DREAM,
+      genius_id: 812,
+      identity_key: 'lone vault demo|juice wrld',
+      title: 'Lone Vault Demo',
+      versions: [],
+    };
     __http.reply(UNRELEASED, { status: 200, json: { items: [single] } });
     renderSection();
 

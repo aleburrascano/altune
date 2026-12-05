@@ -162,7 +162,7 @@ export function createMemoryDetailPort(seed: MemoryDetailSeed = {}): RecordingDe
   const albumTracks = { ...seed.albumTracks };
   const relatedTracks = { ...seed.relatedTracksByExternalId };
   const artistContent = { ...seed.artistContent };
-  const createdByKey = new Map<string, TrackResponse>();
+  const createdByDedupKey = new Map<string, TrackResponse>();
   let created = 0;
 
   return recordWarnings({
@@ -184,13 +184,14 @@ export function createMemoryDetailPort(seed: MemoryDetailSeed = {}): RecordingDe
       ),
     getUnreleasedTracks: (_provider, _externalId, _request, signal) =>
       resolveOnLaterTick(signal, () => ({ items: [], pending: false })),
-    createTrack: async (body, idempotencyKey) => {
-      const replayed = idempotencyKey === undefined ? undefined : createdByKey.get(idempotencyKey);
-      if (replayed !== undefined) return replayed;
+    createTrack: async (body) => {
+      const dedupKey = [body.title, body.artist, body.album ?? ''].join('\u0000');
+      const existing = createdByDedupKey.get(dedupKey);
+      if (existing !== undefined) return existing;
       created += 1;
       const track = trackFrom(body, `created-${created}`);
       tracks.push(track);
-      if (idempotencyKey !== undefined) createdByKey.set(idempotencyKey, track);
+      createdByDedupKey.set(dedupKey, track);
       return track;
     },
     getTracks: ({ limit, offset }, signal) =>

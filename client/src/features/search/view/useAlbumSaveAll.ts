@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { trackIdentityKey, type DiscoveryResult } from '@shared/catalog';
+import type { DiscoveryResult } from '@shared/catalog';
 import { useSessionLifecycle, type SessionLifecycle } from '@shared/session';
 
 import { runBounded, type BatchOutcome } from '@shared/concurrency';
 
-import { toCreateTrackRequest, SAVE_ALL_CONCURRENCY } from '@features/search/core/saveTrack';
+import { toSaveInput, SAVE_ALL_CONCURRENCY } from '@features/search/core/saveTrack';
 import { trackExtras } from '@features/search/core/trackExtras';
 import { ownedFromTrackInfo } from '@features/search/core/ownedTrack';
 import type { useSaveTrack } from '@features/search/view/useSaveTrack';
@@ -35,14 +35,14 @@ function _ownedTracks(tracks: readonly DiscoveryResult[]): DiscoveryResult[] {
   return tracks.filter((t) => ownedFromTrackInfo(trackExtras(t.extras)) !== null);
 }
 
-function _trackIdentity(track: DiscoveryResult): string | null {
-  return trackIdentityKey(track.title, track.subtitle ?? '');
+function _serverIdentityOf(track: DiscoveryResult): string | null {
+  return track.identity_key ?? null;
 }
 
 function _identitiesOf(tracks: readonly DiscoveryResult[]): Set<string> {
   const identities = new Set<string>();
   for (const track of tracks) {
-    const identity = _trackIdentity(track);
+    const identity = _serverIdentityOf(track);
     if (identity !== null) identities.add(identity);
   }
   return identities;
@@ -53,7 +53,7 @@ function _notYetSaved(
   saved: ReadonlySet<string>,
 ): DiscoveryResult[] {
   return tracks.filter((track) => {
-    const identity = _trackIdentity(track);
+    const identity = _serverIdentityOf(track);
     return identity === null || !saved.has(identity);
   });
 }
@@ -80,7 +80,7 @@ interface AlbumSaveAll {
 }
 
 function _isClaimed(claims: ReadonlySet<string>, track: DiscoveryResult): boolean {
-  const identity = _trackIdentity(track);
+  const identity = _serverIdentityOf(track);
   return identity !== null && claims.has(identity);
 }
 
@@ -154,7 +154,7 @@ function _runBatch(
   args: AlbumSaveAllArgs,
 ): Promise<BatchOutcome<DiscoveryResult>> {
   const saveOne = (track: DiscoveryResult): Promise<unknown> =>
-    args.save.mutateAsync(toCreateTrackRequest(enrichAlbumTrack(track, args.album)));
+    args.save.mutateAsync(toSaveInput(enrichAlbumTrack(track, args.album)));
   const epoch = session.currentSessionEpoch();
   return runBounded(pending, SAVE_ALL_CONCURRENCY, saveOne, () => session.isSameSession(epoch));
 }

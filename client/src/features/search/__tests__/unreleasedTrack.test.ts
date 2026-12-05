@@ -14,6 +14,7 @@ const ARTIST: DiscoveryResult = discoveryResultFactory.build({
 
 const DREAM: UnreleasedTrack = {
   key: '1',
+  identity_key: 'dream|artist',
   versions: [],
   best_version_title: null,
   quality_rank: 0,

@@ -1,12 +1,12 @@
 import { TestDetailProvider } from '@testing/fakes/search/TestDetailProvider';
-import { trackIdentityKey, asTrackId } from '@shared/catalog';
+import { asTrackId } from '@shared/catalog';
+import { fixtureIdentityKey } from '@testing/factories';
 import { testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { renderHook } from '@testing-library/react-native';
 
 import { ownedTrack } from '@features/search/core/ownedTrack';
 import { useResolvedOwnedTrack } from '@features/search/view/useOwnedTrack';
 import type { OwnedTrack } from '@features/search/core/ownedTrack';
-import type { TrackIdentity } from '@features/search/view/useOwnedTrack';
 import { createAppTelemetry } from '@shared/telemetry';
 import { sendTestTelemetry } from '@testing/testApi';
 import {
@@ -25,11 +25,12 @@ beforeEach(() => {
 });
 
 const SAVED_ID = asTrackId('saved-1');
-const IDENTITY: TrackIdentity = { title: 'Idioteque', artist: 'Radiohead' };
+const IDENTITY_KEY = fixtureIdentityKey('Idioteque', 'Radiohead');
 
-function resolve(stamped: OwnedTrack | null, identity?: TrackIdentity): OwnedTrack | null {
-  return renderHook(() => useResolvedOwnedTrack(stamped, identity), { wrapper: TestDetailProvider })
-    .result.current;
+function resolve(stamped: OwnedTrack | null, identityKey?: string): OwnedTrack | null {
+  return renderHook(() => useResolvedOwnedTrack(stamped, identityKey), {
+    wrapper: TestDetailProvider,
+  }).result.current;
 }
 
 beforeEach(() => {
@@ -41,29 +42,26 @@ afterEach(() => {
 });
 
 describe('useResolvedOwnedTrack', () => {
-  it('finds a track saved under the same title and artist when the row carries no id', () => {
-    testAcquisition.trackStatus
-      .getState()
-      .link(trackIdentityKey(IDENTITY.title, 'Radiohead'), SAVED_ID);
+  it('finds a track saved under the same identity key when the row carries no id', () => {
+    testAcquisition.trackStatus.getState().link(IDENTITY_KEY, SAVED_ID);
     testAcquisition.trackStatus
       .getState()
       .patch(SAVED_ID, { acquisitionStatus: 'pending', failureMessage: null });
 
-    expect(resolve(null, IDENTITY)).toEqual({ trackId: SAVED_ID, acquisitionStatus: 'pending' });
+    expect(resolve(null, IDENTITY_KEY)).toEqual({
+      trackId: SAVED_ID,
+      acquisitionStatus: 'pending',
+    });
   });
 
-  it('finds nothing for a row without an artist, and does not throw', () => {
-    testAcquisition.trackStatus
-      .getState()
-      .link(trackIdentityKey(IDENTITY.title, 'Radiohead'), SAVED_ID);
+  it('finds nothing for a row whose identity key differs from the saved track', () => {
+    testAcquisition.trackStatus.getState().link(IDENTITY_KEY, SAVED_ID);
 
-    expect(resolve(null, { title: IDENTITY.title, artist: null })).toBeNull();
+    expect(resolve(null, 'other|radiohead')).toBeNull();
   });
 
   it('finds nothing when the row has neither a stamped track nor an identity', () => {
-    testAcquisition.trackStatus
-      .getState()
-      .link(trackIdentityKey(IDENTITY.title, 'Radiohead'), SAVED_ID);
+    testAcquisition.trackStatus.getState().link(IDENTITY_KEY, SAVED_ID);
 
     expect(resolve(null)).toBeNull();
   });
@@ -122,11 +120,9 @@ describe('cross-account acquisition-status leak on a shared device', () => {
     testAcquisition.trackStatus
       .getState()
       .patch(SAVED_ID, { acquisitionStatus: 'ready', failureMessage: null });
-    testAcquisition.trackStatus
-      .getState()
-      .link(trackIdentityKey(IDENTITY.title, 'Radiohead'), SAVED_ID);
+    testAcquisition.trackStatus.getState().link(IDENTITY_KEY, SAVED_ID);
 
-    const owned = renderHook(() => useResolvedOwnedTrack(null, IDENTITY), {
+    const owned = renderHook(() => useResolvedOwnedTrack(null, IDENTITY_KEY), {
       wrapper: TestDetailProvider,
     });
     expect(owned.result.current).toEqual({ trackId: SAVED_ID, acquisitionStatus: 'ready' });

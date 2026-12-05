@@ -117,6 +117,18 @@ describe('the index carries a schema version and older versions are migrated', (
   });
 });
 
+describe('an index written before tracks carried an identity_key', () => {
+  it('loads every entry, because a pinned entry holds no track metadata to re-decode', () => {
+    store.files.set(
+      INDEX_URI,
+      '{"schemaVersion":1,"entries":{"t1":{"trackId":"t1","status":"ready","uri":"file:///audio/t1.mp3"},"t2":{"trackId":"t2","status":"queued"}}}',
+    );
+
+    expect(loadIndex()).toEqual({ t1, t2 });
+    expect(warnings()).toEqual([]);
+  });
+});
+
 describe('index writes go through a temp file and a rename', () => {
   it('saveIndex leaves only the committed file behind', () => {
     saveIndex({ t1 });

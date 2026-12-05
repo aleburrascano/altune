@@ -52,7 +52,7 @@ export function createHttpDetailPort(
     getRelatedTracks: async (...args) => toContentFetch(await getRelatedTracks(...args)),
     getArtistContent: async (...args) => toArtistContent(await getArtistContent(...args)),
     getUnreleasedTracks: async (...args) => toUnreleasedTracks(await getUnreleasedTracks(...args)),
-    createTrack: (...args) => createTrack(...args),
+    createTrack: (body) => createTrack(body),
     getTracks: (...args) => getTracks(...args),
     getLibraryAlbums: async (...args) => toAlbumsPage(await getLibraryAlbums(...args)),
     warn: (message, detail) => warn(message, detail),

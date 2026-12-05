@@ -422,6 +422,41 @@ describe('Adversarial: malformed/off-contract discovery payloads fail as a typed
     await expect(searchDiscovery({ q: 'q' })).rejects.toBeInstanceOf(ContractError);
   });
 
+  it('a track result missing its identity_key is a ContractError naming the field', async () => {
+    const raw = bareSearchResponse({
+      results: [
+        without(
+          discoveryResultFactory.build({ kind: 'track', title: 'Keyless', subtitle: 'Artist' }),
+          'identity_key',
+        ),
+      ],
+      total: 1,
+    });
+    __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
+
+    await expect(searchDiscovery({ q: 'q' })).rejects.toMatchObject({
+      name: 'ContractError',
+      message: expect.stringContaining('identity_key'),
+    });
+  });
+
+  it('an artist result needs no identity_key and carries none through', async () => {
+    const raw = bareSearchResponse({
+      results: [
+        without(
+          discoveryResultFactory.build({ kind: 'artist', title: 'Someone', subtitle: null }),
+          'identity_key',
+        ),
+      ],
+      total: 1,
+    });
+    __http.reply('GET /v1/discovery/search', { status: 200, json: raw });
+
+    const page = await searchDiscovery({ q: 'q' });
+
+    expect(page.results[0]).not.toHaveProperty('identity_key');
+  });
+
   it('a null response body is a ContractError, not a TypeError that escapes the boundary', async () => {
     __http.reply('GET /v1/discovery/search', { status: 200, json: null });
 

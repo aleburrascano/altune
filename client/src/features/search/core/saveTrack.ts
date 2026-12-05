@@ -5,8 +5,8 @@ import {
   type DiscoveryResult,
   type TrackId,
   type TrackResponse,
-  asTrackId,
-  trackIdentityKey,
+  OPTIMISTIC_TRACK_ID_PREFIX,
+  asOptimisticTrackId,
   canRetry,
   isFailed,
   isPending,
@@ -68,7 +68,7 @@ function tagFields(te: TrackExtras) {
   };
 }
 
-export function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackRequest {
+function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackRequest {
   const te = trackExtras(picked.extras);
   return {
     ...displayFields(picked, te),
@@ -79,46 +79,31 @@ export function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackReques
   };
 }
 
-const FNV_OFFSET_BASIS = 0x811c9dc5;
-const FNV_PRIME = 0x01000193;
+export interface SaveInput {
+  readonly body: CreateTrackRequest;
+  readonly identityKey: string;
+}
 
-function fnv1aHex(input: string, basis: number): string {
-  let hash = basis;
-  for (const ch of input) {
-    hash ^= ch.codePointAt(0) ?? 0;
-    hash = Math.imul(hash, FNV_PRIME) >>> 0;
+export function toSaveInput(picked: DiscoveryResult): SaveInput {
+  if (picked.identity_key === undefined) {
+    throw new Error('a track result arrived without an identity_key');
   }
-  return hash.toString(16).padStart(8, '0');
+  return { body: toCreateTrackRequest(picked), identityKey: picked.identity_key };
 }
 
-function normalizedAlbum(body: CreateTrackRequest): string {
-  return (body.album ?? '').trim().toLowerCase();
-}
-
-const OPTIMISTIC_ID_PREFIX = 'optimistic-';
-
-export function optimisticTrackId(body: CreateTrackRequest): TrackId {
-  const identity = `${body.title}\u0000${body.artist}\u0000${normalizedAlbum(body)}`;
-  return asTrackId(`${OPTIMISTIC_ID_PREFIX}${fnv1aHex(identity, FNV_OFFSET_BASIS)}`);
+export function optimisticTrackId(input: SaveInput): TrackId {
+  return asOptimisticTrackId(input.identityKey);
 }
 
 export function isOptimisticTrackId(id: TrackId): boolean {
-  return id.startsWith(OPTIMISTIC_ID_PREFIX);
+  return id.startsWith(OPTIMISTIC_TRACK_ID_PREFIX);
 }
 
-export function saveIdempotencyKey(body: CreateTrackRequest): string | undefined {
-  const identity = trackIdentityKey(body.title, body.artist);
-  if (identity === null) {
-    return undefined;
-  }
-  const album = normalizedAlbum(body);
-  const canonical = `${album.length}:${album}:${identity}`;
-  return `save-${fnv1aHex(canonical, FNV_OFFSET_BASIS)}${fnv1aHex(canonical, FNV_PRIME)}`;
-}
-
-export function optimisticTrack(body: CreateTrackRequest, addedAt: string): TrackResponse {
+export function optimisticTrack(input: SaveInput, addedAt: string): TrackResponse {
+  const { body } = input;
   return {
-    id: optimisticTrackId(body),
+    id: optimisticTrackId(input),
+    identity_key: input.identityKey,
     title: body.title,
     artist: body.artist,
     album: body.album,

@@ -3,8 +3,7 @@ import { asTrackId } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import {
   optimisticTrack,
-  saveIdempotencyKey,
-  toCreateTrackRequest,
+  toSaveInput,
   isOptimisticTrackId,
   optimisticTrackId,
   saveControlLabel,
@@ -19,8 +18,13 @@ import {
 import { ownedTrack, type OwnedTrack } from '@features/search/core/ownedTrack';
 const MAX_PINNED_SOURCES = 16;
 
+function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackRequest {
+  return toSaveInput(picked).body;
+}
+
 describe('save cache', () => {
   interface ResultOverrides {
+    identityKey?: string | null;
     title?: string;
     subtitle?: string | null;
     image_url?: string | null;
@@ -29,15 +33,17 @@ describe('save cache', () => {
   }
 
   function result(overrides: ResultOverrides = {}): DiscoveryResult {
-    return discoveryResultFactory.build({
+    const built = discoveryResultFactory.build({
       kind: 'track',
       title: overrides.title ?? 'Song',
       subtitle: overrides.subtitle === undefined ? 'Artist' : overrides.subtitle,
       image_url: overrides.image_url === undefined ? 'https://cdn/art.jpg' : overrides.image_url,
       confidence: 'high',
+      identity_key: overrides.identityKey ?? 'song|artist',
       sources: overrides.sources ?? [],
       extras: overrides.extras ?? {},
     });
+    return overrides.identityKey === null ? { ...built, identity_key: undefined } : built;
   }
 
   describe('toCreateTrackRequest', () => {
@@ -183,64 +189,38 @@ describe('save cache', () => {
     });
   });
 
-  describe('saveIdempotencyKey', () => {
-    function body(overrides: Partial<CreateTrackRequest> = {}): CreateTrackRequest {
-      return { ...toCreateTrackRequest(result({ extras: { album: 'Album' } })), ...overrides };
-    }
+  describe('toSaveInput', () => {
+    it('pairs the create request with the identity key the server sent', () => {
+      const input = toSaveInput(result({ identityKey: 'song|artist' }));
 
-    it('is the same for two saves of one track, so the server can collapse them', () => {
-      expect(saveIdempotencyKey(body())).toBe(saveIdempotencyKey(body()));
+      expect(input.identityKey).toBe('song|artist');
+      expect(input.body).toEqual(toCreateTrackRequest(result({ identityKey: 'song|artist' })));
     });
 
-    it('ignores the fields the server does not dedup on, so enrichment cannot split a save', () => {
-      expect(saveIdempotencyKey(body({ artwork_url: 'https://cdn/other.jpg', year: 1994 }))).toBe(
-        saveIdempotencyKey(body()),
-      );
-    });
-
-    it('separates the same title and artist on two albums, as the server itself does', () => {
-      expect(saveIdempotencyKey(body({ album: 'Live' }))).not.toBe(saveIdempotencyKey(body()));
-    });
-
-    it('separates two tracks whose title and artist fields only look alike', () => {
-      const encore = body({ title: 'Encore', artist: 'Jay Z Interlude' });
-      const interlude = body({ title: 'Encore Jay Z', artist: 'Interlude' });
-
-      expect(saveIdempotencyKey(encore)).not.toBe(saveIdempotencyKey(interlude));
-    });
-
-    it('stays inside a header and inside the server key limit for an over-long title', () => {
-      const titleRepeats = 40;
-      const key = saveIdempotencyKey(
-        body({ title: 'Sinfonía '.repeat(titleRepeats), artist: 'Bläck Fööss' }),
-      );
-
-      expect(key).toMatch(/^save-[0-9a-f]{16}$/);
-    });
-
-    it('leaves a track with no usable identity on a per-attempt key', () => {
-      expect(saveIdempotencyKey(body({ artist: '' }))).toBeUndefined();
+    it('refuses a track result that arrived without an identity key', () => {
+      expect(() => toSaveInput(result({ identityKey: null }))).toThrow('identity_key');
     });
   });
 
   describe('optimisticTrack', () => {
-    it('stamps a pending placeholder keyed by title and artist', () => {
-      const body = toCreateTrackRequest(result());
+    it('stamps a pending placeholder tagged with the server identity key', () => {
+      const input = toSaveInput(result());
 
-      const track = optimisticTrack(body, '2026-01-01T00:00:00Z');
+      const track = optimisticTrack(input, '2026-01-01T00:00:00Z');
 
-      expect(track.id).toMatch(/^optimistic-[0-9a-f]{8}$/);
-      expect(optimisticTrack(body, '2026-02-02T00:00:00Z').id).toBe(track.id);
-      expect(optimisticTrack({ ...body, title: 'Other' }, '2026-01-01T00:00:00Z').id).not.toBe(
-        track.id,
-      );
+      expect(track.id).toBe('optimistic-song|artist');
+      expect(track.identity_key).toBe('song|artist');
+      expect(optimisticTrack(input, '2026-02-02T00:00:00Z').id).toBe(track.id);
+      expect(
+        optimisticTrack({ ...input, identityKey: 'other|artist' }, '2026-01-01T00:00:00Z').id,
+      ).not.toBe(track.id);
       expect(track.acquisition_status).toBe('pending');
       expect(track.added_at).toBe('2026-01-01T00:00:00Z');
       expect(track.audio_ref).toBeNull();
     });
 
     it('carries every populated request field onto the placeholder', () => {
-      const body = toCreateTrackRequest(
+      const input = toSaveInput(
         result({
           extras: {
             year: 1994,
@@ -253,7 +233,7 @@ describe('save cache', () => {
         }),
       );
 
-      const track = optimisticTrack(body, '2026-01-01T00:00:00Z');
+      const track = optimisticTrack(input, '2026-01-01T00:00:00Z');
 
       expect(track.year).toBe(1994);
       expect(track.genre).toBe('Rock');
@@ -264,10 +244,7 @@ describe('save cache', () => {
     });
 
     it('leaves featured_artists off the placeholder when the request omits them', () => {
-      const track = optimisticTrack(
-        toCreateTrackRequest(result({ extras: {} })),
-        '2026-01-01T00:00:00Z',
-      );
+      const track = optimisticTrack(toSaveInput(result({ extras: {} })), '2026-01-01T00:00:00Z');
 
       expect('featured_artists' in track).toBe(false);
     });
@@ -275,8 +252,7 @@ describe('save cache', () => {
 
   describe('isOptimisticTrackId', () => {
     it('recognizes the placeholder id a save mints for a track still in flight', () => {
-      const body = toCreateTrackRequest(result());
-      const placeholder = optimisticTrack(body, '2026-01-01T00:00:00Z');
+      const placeholder = optimisticTrack(toSaveInput(result()), '2026-01-01T00:00:00Z');
 
       expect(isOptimisticTrackId(placeholder.id)).toBe(true);
     });
@@ -287,30 +263,12 @@ describe('save cache', () => {
   });
 
   describe('optimisticTrackId', () => {
-    const base: CreateTrackRequest = {
-      title: 'Song',
-      artist: 'Artist',
-      album: null,
-      duration_seconds: null,
-      artwork_url: null,
-      isrc: null,
-      year: null,
-      genre: null,
-      album_artist: null,
-      track_number: null,
-    };
+    it('tags the server identity key and adds no rule of its own', () => {
+      const first = optimisticTrackId(toSaveInput(result({ identityKey: 'k1' })));
+      const second = optimisticTrackId(toSaveInput(result({ identityKey: 'k2', title: 'Song' })));
 
-    it('separates same-title same-artist saves that differ by album', () => {
-      const onAlbum = optimisticTrackId({ ...base, album: 'Album' });
-      const onCompilation = optimisticTrackId({ ...base, album: 'Greatest Hits' });
-
-      expect(onAlbum).not.toBe(onCompilation);
-    });
-
-    it('gives one id to the same save however the album is cased or padded', () => {
-      expect(optimisticTrackId({ ...base, album: ' ALBUM ' })).toBe(
-        optimisticTrackId({ ...base, album: 'album' }),
-      );
+      expect(first).toBe('optimistic-k1');
+      expect(second).toBe('optimistic-k2');
     });
   });
 });
@@ -402,10 +360,7 @@ describe('save control state', () => {
         sources: [],
         extras: {},
       });
-      const placeholderId = optimisticTrack(
-        toCreateTrackRequest(result),
-        '2026-01-01T00:00:00Z',
-      ).id;
+      const placeholderId = optimisticTrack(toSaveInput(result), '2026-01-01T00:00:00Z').id;
       const placeholder = ownedTrack(placeholderId, 'failed', 'network error');
 
       expect(ownedRetryTrackId(placeholder)).toBeNull();

@@ -49,6 +49,7 @@ function mainResponse(tracks: number): DiscoverySearchResponse {
 function leakHit(index: number, overrides: Record<string, unknown> = {}) {
   return {
     genius_id: FIRST_ID + index,
+    identity_key: `leak ${index}|artist ${index}`,
     title: `Leak ${index}`,
     cover_url: null,
     genius_url: 'https://genius.com/leak',

@@ -95,6 +95,7 @@ function toUnreleasedTrack(wire: WireUnreleasedTrack): UnreleasedTrack {
     open_host: wire.open_host,
     versions: wire.versions.map(toVersion),
     best_version_title: wire.best_version_title,
+    identity_key: wire.identity_key,
     extras: wire.extras,
   };
 }

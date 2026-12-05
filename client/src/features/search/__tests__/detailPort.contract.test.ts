@@ -195,16 +195,16 @@ describe('createMemoryDetailPort seeding', () => {
 });
 
 describe('httpDetailPort', () => {
-  it('sends POST /v1/tracks with the given Idempotency-Key', async () => {
+  it('sends POST /v1/tracks with an Idempotency-Key not derived from the track', async () => {
     const port = serveDetailOverHttp();
 
-    await port.createTrack(newTrack('keyed'), 'k1');
+    await port.createTrack(newTrack('keyed'));
 
     const sent: RecordedRequest = __http.last();
     expect({ method: sent.method, path: sent.path }).toEqual({
       method: 'POST',
       path: TRACKS_PATH,
     });
-    expect(sent.headers['Idempotency-Key']).toBe('k1');
+    expect(String(sent.headers['Idempotency-Key'])).not.toContain('keyed');
   });
 });

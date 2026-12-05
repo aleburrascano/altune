@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/music"
 	"altune/api/shared/requestuser"
 	"context"
 	"net/http"
@@ -14,7 +15,7 @@ func unreleasedSearchToDTO(hits []ports.UnreleasedHit) UnreleasedSearchResponseD
 	items := make([]UnreleasedSearchItemDTO, len(hits))
 	for i, hit := range hits {
 		items[i] = UnreleasedSearchItemDTO{
-			UnreleasedItemDTO: unreleasedSongToDTO(hit.Song),
+			UnreleasedItemDTO: unreleasedSongToDTO(hit.Song, hit.ArtistName),
 			Artist:            UnreleasedArtistDTO{Provider: hit.Artist.Provider.String(), ExternalID: domain.ProviderExternalID(hit.Artist.ExternalID), Name: hit.ArtistName},
 		}
 	}
@@ -44,17 +45,18 @@ func searchOwnableItems(items []UnreleasedSearchItemDTO) []ownable {
 	return out
 }
 
-func unreleasedToDTO(found service.Lookup) UnreleasedResponseDTO {
+func unreleasedToDTO(found service.Lookup, artistName string) UnreleasedResponseDTO {
 	items := make([]UnreleasedItemDTO, len(found.Songs))
 	for i, s := range found.Songs {
-		items[i] = unreleasedSongToDTO(s)
+		items[i] = unreleasedSongToDTO(s, artistName)
 	}
 	return UnreleasedResponseDTO{Items: items, Pending: found.Pending}
 }
 
-func unreleasedSongToDTO(s domain.UnreleasedSong) UnreleasedItemDTO {
+func unreleasedSongToDTO(s domain.UnreleasedSong, artistName string) UnreleasedItemDTO {
 	return UnreleasedItemDTO{
 		BestVersionTitle: ownedTitle(s),
+		IdentityKey:      music.TrackIdentityKey(ownedTitle(s), artistName),
 		GeniusID:         nonZero(s.GeniusID),
 		Title:            s.Title,
 		CoverURL:         nonEmpty(s.CoverURL),
@@ -136,7 +138,7 @@ func ownableSongItems(artistName string, item *UnreleasedItemDTO) []ownable {
 }
 
 func (h *DiscoveryHandler) writeUnreleased(w http.ResponseWriter, r *http.Request, artistName string, found service.Lookup) {
-	dto := unreleasedToDTO(found)
+	dto := unreleasedToDTO(found, artistName)
 	h.stampOwnership(r.Context(), requestuser.UserID(r), unreleasedOwnableItems(artistName, dto.Items))
 	httpserver.WriteJSON(w, http.StatusOK, dto)
 }

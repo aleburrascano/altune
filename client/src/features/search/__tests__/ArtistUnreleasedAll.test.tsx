@@ -45,6 +45,7 @@ const ARTIST: DiscoveryResult = discoveryResultFactory.build({
 function genius(index: number, offStreaming: boolean) {
   return {
     genius_id: index,
+    identity_key: `full list entry ${index}|full list artist`,
     title: `Full list entry ${index}`,
     cover_url: null,
     genius_url: `https://genius.com/full-list-entry-${index}-lyrics`,

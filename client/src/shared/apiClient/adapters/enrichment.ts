@@ -249,6 +249,7 @@ export interface UnreleasedTrack {
   open_host: string | null;
   versions: readonly UnreleasedVersion[];
   best_version_title: string | null;
+  identity_key: string;
   extras: Record<string, unknown>;
 }
 
@@ -377,6 +378,7 @@ function parseUnreleasedDetails(r: Record<string, unknown>, at: string) {
     open_host: nullableString(r.open_host, `${at}.open_host`),
     versions: parseVersions(r.versions),
     best_version_title: optionalString(r.best_version_title),
+    identity_key: asString(r.identity_key, `${at}.identity_key`),
     extras: parseOwnershipExtras(r.extras, `${at}.extras`),
   };
 }

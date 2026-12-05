@@ -21,6 +21,7 @@ export function trackToDiscoveryResult(track: TrackResponse): DiscoveryResult {
     subtitle: track.artist,
     image_url: track.artwork_url === '' ? null : track.artwork_url,
     confidence: 'high',
+    identity_key: track.identity_key,
     sources: [],
     extras: trackExtras(track),
   };

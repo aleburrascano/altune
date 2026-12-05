@@ -1,4 +1,3 @@
-import { trackIdentityKey } from '@shared/catalog';
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { testAcquisition, testAcquisitionEffects } from '@testing/fakes/download/testAcquisition';
 import React, { useEffect } from 'react';

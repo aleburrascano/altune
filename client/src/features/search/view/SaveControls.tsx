@@ -22,7 +22,7 @@ import {
 } from '@features/search/core/saveTrack';
 import { sharedStyles } from '@features/search/view/detailStyles';
 import type { OwnedTrack } from '@features/search/core/ownedTrack';
-import { useResolvedOwnedTrack, type TrackIdentity } from '@features/search/view/useOwnedTrack';
+import { useResolvedOwnedTrack } from '@features/search/view/useOwnedTrack';
 
 interface SaveGlyphProps {
   state: SaveControlState;
@@ -102,8 +102,7 @@ const SIZE = 40;
 
 interface SaveControlTrack {
   owned: OwnedTrack | null;
-  title: string;
-  artist?: string | null | undefined;
+  identityKey?: string | undefined;
 }
 
 interface TrackSaveLook {
@@ -111,9 +110,8 @@ interface TrackSaveLook {
   interactive: boolean;
 }
 
-function useOwnSaveState({ owned, title, artist }: SaveControlTrack): SaveControlState {
-  const identity: TrackIdentity | undefined = artist != null ? { title, artist } : undefined;
-  return saveControlState(useResolvedOwnedTrack(owned, identity));
+function useOwnSaveState({ owned, identityKey }: SaveControlTrack): SaveControlState {
+  return saveControlState(useResolvedOwnedTrack(owned, identityKey));
 }
 
 function batchSaveLook(ownState: SaveControlState): TrackSaveLook {
@@ -136,19 +134,19 @@ export function TrackSaveControl({
   owned,
   onPress,
   title,
-  artist,
+  identityKey,
   savingInBatch = false,
   testID,
 }: {
   owned: OwnedTrack | null;
   onPress: () => void;
   title: string;
-  artist?: string | null;
+  identityKey?: string | undefined;
   savingInBatch?: boolean;
   testID?: string;
 }): ReactElement {
   const theme = useTheme();
-  const ownState = useOwnSaveState({ owned, title, artist });
+  const ownState = useOwnSaveState({ owned, identityKey });
   const { effective, interactive } = savingInBatch
     ? batchSaveLook(ownState)
     : ownSaveLook(ownState);
