@@ -21,6 +21,11 @@ import {
   reorderPlaylistCache as reorderTrackIds,
 } from '@shared/events';
 
+const PAGE_SIZE = 50;
+const NS_PER_MS = 1e6;
+const REVISED_TRACK_COUNT = 2;
+const UNTOUCHED_TRACK_COUNT = 5;
+
 function reorderPlaylistCache(
   client: QueryClient,
   playlistId: ReturnType<typeof asPlaylistId>,
@@ -87,7 +92,7 @@ function makeList(
 function makePages(pages: PlaylistResponse[][]): InfiniteData<ListPlaylistsResponse, number> {
   return {
     pages: pages.map((items) => makeList(items)),
-    pageParams: pages.map((_unused, i) => i * 50),
+    pageParams: pages.map((_unused, i) => i * PAGE_SIZE),
   };
 }
 
@@ -214,7 +219,7 @@ describe('removeTrackFromPlaylistCache', () => {
       playlistKeys.detail(asPlaylistId('p1')),
     )!;
     expect(detail.tracks.map((t) => t.id)).toEqual(['a', 'c']);
-    expect(detail.track_count).toBe(2);
+    expect(detail.track_count).toBe(REVISED_TRACK_COUNT);
   });
 
   it('decrements only the matching entry in the cached list', () => {
@@ -230,8 +235,8 @@ describe('removeTrackFromPlaylistCache', () => {
     removeTrackFromPlaylistCache(client, asPlaylistId('p1'), asTrackId('target'));
 
     const list = client.getQueryData<ListPlaylistsResponse>(playlistKeys.list)!;
-    expect(list.items[0]!.track_count).toBe(2);
-    expect(list.items[1]!.track_count).toBe(5);
+    expect(list.items[0]!.track_count).toBe(REVISED_TRACK_COUNT);
+    expect(list.items[1]!.track_count).toBe(UNTOUCHED_TRACK_COUNT);
   });
 
   it('never drops the list track_count below zero', () => {
@@ -259,7 +264,7 @@ describe('removeTrackFromPlaylistCache', () => {
       playlistKeys.detail(asPlaylistId('p1')),
     )!;
     expect(detail.tracks.map((t) => t.id)).toEqual(['a', 'b']);
-    expect(detail.track_count).toBe(2);
+    expect(detail.track_count).toBe(REVISED_TRACK_COUNT);
   });
 
   it('is a no-op on the detail cache when nothing is cached for that playlist id', () => {
@@ -474,7 +479,7 @@ describe('the library grid pages', () => {
 
     removeTrackFromPlaylistCache(client, asPlaylistId('p1'), asTrackId('target'));
 
-    expect(pagedPlaylists(client).pages[0]!.items[0]!.track_count).toBe(2);
+    expect(pagedPlaylists(client).pages[0]!.items[0]!.track_count).toBe(REVISED_TRACK_COUNT);
   });
 
   it('are left alone when the grid has never been opened', () => {
@@ -553,7 +558,7 @@ describe('scale', () => {
   }
 
   function nowMs(): number {
-    return Number(process.hrtime.bigint()) / 1e6;
+    return Number(process.hrtime.bigint()) / NS_PER_MS;
   }
 
   function msPerTrack(size: number): number {

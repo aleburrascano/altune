@@ -30,6 +30,33 @@ const MAX_RESPONSE_BYTES = 524_288;
 const CORRELATION_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MIDDLE_JITTER = 0.5;
 const NEAR_FULL_JITTER = 0.99;
+const BACKOFF_CAP_MS = 30_000;
+const SECOND_BACKOFF_MS = 2_000;
+const THIRD_BACKOFF_MS = 4_000;
+const FOURTH_BACKOFF_MS = 8_000;
+const FIFTH_BACKOFF_MS = 16_000;
+const POLL_STEP_MS = 100;
+const GIVE_UP_AFTER_MS = 600_000;
+const RETRY_AFTER_DATE_MS = 7_000;
+const RETRY_AFTER_SECONDS_MS = 12_000;
+const SHORT_OF_BACKOFF_MS = 10;
+const NEARLY_FIRST_BACKOFF_MS = FIRST_BACKOFF_MS - SHORT_OF_BACKOFF_MS;
+const THREE_REQUESTS = 3;
+const FOUR_REQUESTS = 4;
+const SIX_REQUESTS = 6;
+const SEVEN_REQUESTS = 7;
+const TWO_EVENTS = 2;
+const THREE_EVENTS = 3;
+const SECOND_REQUEST_INDEX = 2;
+const SIXTH_REQUEST_INDEX = 5;
+const CAP_REACHING_ATTEMPTS = 5;
+const DELAY_SERIES_ATTEMPTS = 7;
+const STATUS_OK = 200;
+const STATUS_UNAUTHORIZED = 401;
+const STATUS_FORBIDDEN = 403;
+const STATUS_INTERNAL_ERROR = 500;
+const STATUS_BAD_GATEWAY = 502;
+const STATUS_UNAVAILABLE = 503;
 
 interface SentRequest {
   path: string;
@@ -120,15 +147,13 @@ function xhrAt(index: number): FakeXHR {
   return xhr;
 }
 
-function block({
-  id = '',
-  type = '',
-  data,
-}: {
-  id?: string;
-  type?: string;
-  data: unknown;
-}): string {
+interface BlockOptions {
+  readonly id?: string;
+  readonly type?: string;
+  readonly data: unknown;
+}
+
+function block({ id = '', type = '', data }: BlockOptions): string {
   const lines: string[] = [];
   if (id) lines.push(`id: ${id}`);
   if (type) lines.push(`event: ${type}`);
@@ -182,7 +207,7 @@ describe('SSEClient', () => {
       const { client } = makeClient();
       await client.connect();
       xhrAt(0).triggerError();
-      await jest.advanceTimersByTimeAsync(30_000);
+      await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS);
 
       const first = xhrAt(0).requestHeaders['X-Correlation-ID'];
       const second = xhrAt(1).requestHeaders['X-Correlation-ID'];
@@ -248,7 +273,7 @@ describe('SSEClient', () => {
 
       xhrAt(0).emit(block({ id: '1', data: { seq: 1 } }) + block({ id: '2', data: { seq: 2 } }));
 
-      expect(onEvent).toHaveBeenCalledTimes(2);
+      expect(onEvent).toHaveBeenCalledTimes(TWO_EVENTS);
       expect(onEvent.mock.calls[0]?.[0]?.data).toEqual({ seq: 1 });
       expect(onEvent.mock.calls[1]?.[0]?.data).toEqual({ seq: 2 });
     });
@@ -349,7 +374,7 @@ describe('SSEClient', () => {
           block({ id: '3', data: { seq: 3 } }),
       );
 
-      expect(onEvent).toHaveBeenCalledTimes(3);
+      expect(onEvent).toHaveBeenCalledTimes(THREE_EVENTS);
       expect(onEvent.mock.calls[1]?.[0]?.data).toEqual({ seq: 2 });
       expect(onEvent.mock.calls[2]?.[0]?.data).toEqual({ seq: 3 });
     });
@@ -467,8 +492,8 @@ describe('SSEClient', () => {
       expect(onError).toHaveBeenCalledTimes(1);
       expect(onError.mock.calls[0]?.[0]).toBeInstanceOf(Error);
 
-      await jest.advanceTimersByTimeAsync(30_000);
-      expect(FakeXHR.instances.length).toBe(2);
+      await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
     });
 
     it('schedules a reconnect when the stream ends without an error firing', async () => {
@@ -477,8 +502,8 @@ describe('SSEClient', () => {
 
       xhrAt(0).triggerLoadEnd();
 
-      await jest.advanceTimersByTimeAsync(30_000);
-      expect(FakeXHR.instances.length).toBe(2);
+      await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
     });
 
     it('does not double-schedule a reconnect when error and loadend both fire for one failure', async () => {
@@ -490,17 +515,17 @@ describe('SSEClient', () => {
       first.triggerError();
       first.triggerLoadEnd();
 
-      await jest.advanceTimersByTimeAsync(999);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS - 1);
       expect(FakeXHR.instances.length).toBe(1);
       await jest.advanceTimersByTimeAsync(1);
-      expect(FakeXHR.instances.length).toBe(2);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
 
       const second = xhrAt(1);
       second.triggerError();
-      await jest.advanceTimersByTimeAsync(1_999);
-      expect(FakeXHR.instances.length).toBe(2);
+      await jest.advanceTimersByTimeAsync(SECOND_BACKOFF_MS - 1);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
       await jest.advanceTimersByTimeAsync(1);
-      expect(FakeXHR.instances.length).toBe(3);
+      expect(FakeXHR.instances.length).toBe(THREE_REQUESTS);
     });
 
     it('reconnects after a backoff delay, not immediately, when the buffered response exceeds MAX_RESPONSE_BYTES without lastEventId progress', async () => {
@@ -512,10 +537,10 @@ describe('SSEClient', () => {
       await flush();
       expect(FakeXHR.instances.length).toBe(1);
 
-      await jest.advanceTimersByTimeAsync(999);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS - 1);
       expect(FakeXHR.instances.length).toBe(1);
       await jest.advanceTimersByTimeAsync(1);
-      expect(FakeXHR.instances.length).toBe(2);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
     });
 
     it('retries after a null token so a sign-in during the session still connects', async () => {
@@ -526,7 +551,7 @@ describe('SSEClient', () => {
       expect(FakeXHR.instances.length).toBe(0);
 
       getToken.mockResolvedValue('token-after-sign-in');
-      await jest.advanceTimersByTimeAsync(30_000);
+      await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS);
 
       expect(FakeXHR.instances.length).toBe(1);
     });
@@ -558,7 +583,7 @@ describe('SSEClient', () => {
       expect(FakeXHR.instances.length).toBe(0);
 
       getToken.mockResolvedValue('token-after-recovery');
-      await jest.advanceTimersByTimeAsync(30_000);
+      await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS);
 
       expect(FakeXHR.instances.length).toBe(1);
     });
@@ -616,7 +641,7 @@ describe('SSEClient', () => {
       xhrAt(0).triggerError();
 
       client.disconnect();
-      await jest.advanceTimersByTimeAsync(60_000);
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_WATCHDOG_MS);
 
       expect(FakeXHR.instances.length).toBe(1);
     });
@@ -716,7 +741,7 @@ describe('SSEClient', () => {
       client.disconnect();
       rejectToken(new Error('secure store unavailable'));
       await connectPromise;
-      await jest.advanceTimersByTimeAsync(60_000);
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_WATCHDOG_MS);
 
       expect(onError).not.toHaveBeenCalled();
       expect(FakeXHR.instances.length).toBe(0);
@@ -758,23 +783,23 @@ describe('SSEClient', () => {
 
       xhrAt(0).triggerError();
 
-      await jest.advanceTimersByTimeAsync(1_000);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS);
       expect(FakeXHR.instances.length).toBe(1);
 
-      await jest.advanceTimersByTimeAsync(990);
-      expect(FakeXHR.instances.length).toBe(2);
+      await jest.advanceTimersByTimeAsync(NEARLY_FIRST_BACKOFF_MS);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
     });
 
     it('does not re-arm the watchdog on a progress event that carried no bytes', async () => {
       const { client } = makeClient();
       await client.connect();
 
-      await jest.advanceTimersByTimeAsync(HEARTBEAT_WATCHDOG_MS - 1_000);
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_WATCHDOG_MS - FIRST_BACKOFF_MS);
       xhrAt(0).emit('');
 
-      await jest.advanceTimersByTimeAsync(1_000);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS);
 
-      expect(FakeXHR.instances.length).toBe(2);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
     });
 
     it('forces a reconnect exactly at the watchdog timeout, not before', async () => {
@@ -785,23 +810,23 @@ describe('SSEClient', () => {
       expect(FakeXHR.instances.length).toBe(1);
 
       await jest.advanceTimersByTimeAsync(1);
-      expect(FakeXHR.instances.length).toBe(2);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
     });
 
     it('resets the watchdog window on data receipt, deferring the forced reconnect', async () => {
       const { client } = makeClient();
       await client.connect();
 
-      await jest.advanceTimersByTimeAsync(59_000);
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_WATCHDOG_MS - FIRST_BACKOFF_MS);
       expect(FakeXHR.instances.length).toBe(1);
 
       xhrAt(0).emit(block({ id: '1', data: { a: 1 } }));
 
-      await jest.advanceTimersByTimeAsync(59_000);
+      await jest.advanceTimersByTimeAsync(HEARTBEAT_WATCHDOG_MS - FIRST_BACKOFF_MS);
       expect(FakeXHR.instances.length).toBe(1);
 
-      await jest.advanceTimersByTimeAsync(1_000);
-      expect(FakeXHR.instances.length).toBe(2);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
     });
 
     it('reconnects at the exact base backoff delay after the first failure', async () => {
@@ -811,10 +836,10 @@ describe('SSEClient', () => {
 
       xhrAt(0).triggerError();
 
-      await jest.advanceTimersByTimeAsync(999);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS - 1);
       expect(FakeXHR.instances.length).toBe(1);
       await jest.advanceTimersByTimeAsync(1);
-      expect(FakeXHR.instances.length).toBe(2);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
     });
 
     it('doubles the backoff on consecutive failures and resets it after a successful data receipt', async () => {
@@ -823,21 +848,21 @@ describe('SSEClient', () => {
       await client.connect();
 
       xhrAt(0).triggerError();
-      await jest.advanceTimersByTimeAsync(1_000);
-      expect(FakeXHR.instances.length).toBe(2);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
 
       xhrAt(1).triggerError();
-      await jest.advanceTimersByTimeAsync(1_999);
-      expect(FakeXHR.instances.length).toBe(2);
+      await jest.advanceTimersByTimeAsync(SECOND_BACKOFF_MS - 1);
+      expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
       await jest.advanceTimersByTimeAsync(1);
-      expect(FakeXHR.instances.length).toBe(3);
+      expect(FakeXHR.instances.length).toBe(THREE_REQUESTS);
 
-      xhrAt(2).emit(block({ id: '1', data: { a: 1 } }));
-      xhrAt(2).triggerError();
-      await jest.advanceTimersByTimeAsync(999);
-      expect(FakeXHR.instances.length).toBe(3);
+      xhrAt(SECOND_REQUEST_INDEX).emit(block({ id: '1', data: { a: 1 } }));
+      xhrAt(SECOND_REQUEST_INDEX).triggerError();
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS - 1);
+      expect(FakeXHR.instances.length).toBe(THREE_REQUESTS);
       await jest.advanceTimersByTimeAsync(1);
-      expect(FakeXHR.instances.length).toBe(4);
+      expect(FakeXHR.instances.length).toBe(FOUR_REQUESTS);
     });
 
     it('caps the backoff delay at MAX_RECONNECT_MS after repeated failures', async () => {
@@ -845,17 +870,17 @@ describe('SSEClient', () => {
       const { client } = makeClient();
       await client.connect();
 
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < CAP_REACHING_ATTEMPTS; i++) {
         xhrAt(FakeXHR.instances.length - 1).triggerError();
-        await jest.advanceTimersByTimeAsync(30_000);
+        await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS);
       }
-      expect(FakeXHR.instances.length).toBe(6);
+      expect(FakeXHR.instances.length).toBe(SIX_REQUESTS);
 
-      xhrAt(5).triggerError();
-      await jest.advanceTimersByTimeAsync(29_999);
-      expect(FakeXHR.instances.length).toBe(6);
+      xhrAt(SIXTH_REQUEST_INDEX).triggerError();
+      await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS - 1);
+      expect(FakeXHR.instances.length).toBe(SIX_REQUESTS);
       await jest.advanceTimersByTimeAsync(1);
-      expect(FakeXHR.instances.length).toBe(7);
+      expect(FakeXHR.instances.length).toBe(SEVEN_REQUESTS);
     });
   });
 
@@ -875,7 +900,7 @@ describe('SSEClient', () => {
       xhrAt(0).emit(block({ id: 'evt-42', data: { a: 1 } }));
       xhrAt(0).triggerError();
 
-      await jest.advanceTimersByTimeAsync(1_000);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS);
       expect(xhrAt(1).requestHeaders['Last-Event-ID']).toBe('evt-42');
     });
   });
@@ -888,7 +913,7 @@ describe('response cap reconnect', () => {
     static instances: CapXHR[] = [];
 
     responseText = '';
-    status = 200;
+    status = STATUS_OK;
     aborted = false;
     onprogress: Handler | null = null;
     onerror: Handler | null = null;
@@ -950,8 +975,8 @@ describe('response cap reconnect', () => {
       await Promise.resolve();
 
       expect(CapXHR.instances.length).toBe(1);
-      await jest.advanceTimersByTimeAsync(1_000);
-      expect(CapXHR.instances.length).toBe(2);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS);
+      expect(CapXHR.instances.length).toBe(BOTH_REQUESTS);
     });
 
     it('closes the stalled request at the cap while it waits to reconnect', async () => {
@@ -969,13 +994,13 @@ describe('response cap reconnect', () => {
       await client.connect();
 
       opened(0).emit('x'.repeat(MAX_RESPONSE_BYTES));
-      await jest.advanceTimersByTimeAsync(1_000);
+      await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS);
       opened(1).emit('x'.repeat(MAX_RESPONSE_BYTES));
 
-      await jest.advanceTimersByTimeAsync(1_999);
-      expect(CapXHR.instances.length).toBe(2);
+      await jest.advanceTimersByTimeAsync(SECOND_BACKOFF_MS - 1);
+      expect(CapXHR.instances.length).toBe(BOTH_REQUESTS);
       await jest.advanceTimersByTimeAsync(1);
-      expect(CapXHR.instances.length).toBe(3);
+      expect(CapXHR.instances.length).toBe(THREE_REQUESTS);
     });
 
     it('reconnects immediately when the stream advanced lastEventId', async () => {
@@ -986,7 +1011,7 @@ describe('response cap reconnect', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(CapXHR.instances.length).toBe(2);
+      expect(CapXHR.instances.length).toBe(BOTH_REQUESTS);
     });
   });
 });
@@ -1064,9 +1089,9 @@ describe('HTTP status handling', () => {
     const before = StatusXHR.instances.length;
     let waited = 0;
     while (StatusXHR.instances.length === before) {
-      await jest.advanceTimersByTimeAsync(100);
-      waited += 100;
-      if (waited > 10 * 60_000) throw new Error('client never reconnected');
+      await jest.advanceTimersByTimeAsync(POLL_STEP_MS);
+      waited += POLL_STEP_MS;
+      if (waited > GIVE_UP_AFTER_MS) throw new Error('client never reconnected');
     }
     return waited;
   }
@@ -1085,19 +1110,27 @@ describe('HTTP status handling', () => {
       clearSessionExpired();
     });
 
-    it.each([429, 502])(
+    it.each([TOO_MANY_REQUESTS, STATUS_BAD_GATEWAY])(
       'grows the backoff to the cap when every %i response carries a body',
       async (status) => {
         const { client } = makeClient();
         await client.connect();
 
         const delays: number[] = [];
-        for (let attempt = 0; attempt < 7; attempt++) {
+        for (let attempt = 0; attempt < DELAY_SERIES_ATTEMPTS; attempt++) {
           latest().respond(status, ERROR_BODY);
           delays.push(await msUntilNextOpen());
         }
 
-        expect(delays).toEqual([1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000]);
+        expect(delays).toEqual([
+          FIRST_BACKOFF_MS,
+          SECOND_BACKOFF_MS,
+          THIRD_BACKOFF_MS,
+          FOURTH_BACKOFF_MS,
+          FIFTH_BACKOFF_MS,
+          BACKOFF_CAP_MS,
+          BACKOFF_CAP_MS,
+        ]);
       },
     );
 
@@ -1106,7 +1139,7 @@ describe('HTTP status handling', () => {
       await client.connect();
       const sent = latest().requestHeaders['X-Correlation-ID'] ?? null;
 
-      latest().respond(502, ERROR_BODY);
+      latest().respond(STATUS_BAD_GATEWAY, ERROR_BODY);
 
       expect(onError).toHaveBeenCalledTimes(1);
       const error = onError.mock.calls[0]?.[0];
@@ -1120,7 +1153,7 @@ describe('HTTP status handling', () => {
       const { client, onEvent, onError } = makeClient();
       await client.connect();
 
-      latest().respond(500, 'id: 9\ndata: {"leak":true}\n\n');
+      latest().respond(STATUS_INTERNAL_ERROR, 'id: 9\ndata: {"leak":true}\n\n');
 
       expect(onEvent).not.toHaveBeenCalled();
       expect(onError.mock.calls.map(([error]) => error)).toEqual([
@@ -1132,7 +1165,7 @@ describe('HTTP status handling', () => {
       const { client } = makeClient();
       await client.connect();
 
-      latest().respond(401, '{"error":"unauthorized"}');
+      latest().respond(STATUS_UNAUTHORIZED, '{"error":"unauthorized"}');
 
       expect(getSessionExpired()).toBe(true);
     });
@@ -1141,7 +1174,7 @@ describe('HTTP status handling', () => {
       const { client } = makeClient();
       await client.connect();
 
-      latest().respond(403, '{"error":"forbidden"}');
+      latest().respond(STATUS_FORBIDDEN, '{"error":"forbidden"}');
 
       expect(getSessionExpired()).toBe(false);
     });
@@ -1151,7 +1184,7 @@ describe('HTTP status handling', () => {
       await client.connect();
 
       renewSessionCredentials();
-      latest().respond(401, '{"error":"unauthorized"}');
+      latest().respond(STATUS_UNAUTHORIZED, '{"error":"unauthorized"}');
 
       expect(getSessionExpired()).toBe(false);
     });
@@ -1160,39 +1193,39 @@ describe('HTTP status handling', () => {
       const { client } = makeClient();
       await client.connect();
 
-      latest().respond(429, ERROR_BODY, { 'Retry-After': '12' });
+      latest().respond(TOO_MANY_REQUESTS, ERROR_BODY, { 'Retry-After': '12' });
 
-      expect(await msUntilNextOpen()).toBe(12_000);
+      expect(await msUntilNextOpen()).toBe(RETRY_AFTER_SECONDS_MS);
     });
 
     it('honours a Retry-After given as an HTTP date', async () => {
       const { client } = makeClient();
       await client.connect();
 
-      const at = new Date(Date.now() + 7_000).toUTCString();
-      latest().respond(503, ERROR_BODY, { 'Retry-After': at });
+      const at = new Date(Date.now() + RETRY_AFTER_DATE_MS).toUTCString();
+      latest().respond(STATUS_UNAVAILABLE, ERROR_BODY, { 'Retry-After': at });
 
       const waited = await msUntilNextOpen();
-      expect(waited).toBeGreaterThanOrEqual(6_000);
-      expect(waited).toBeLessThanOrEqual(7_000);
+      expect(waited).toBeGreaterThanOrEqual(RETRY_AFTER_DATE_MS - FIRST_BACKOFF_MS);
+      expect(waited).toBeLessThanOrEqual(RETRY_AFTER_DATE_MS);
     });
 
     it('bounds a hostile Retry-After to five minutes', async () => {
       const { client } = makeClient();
       await client.connect();
 
-      latest().respond(429, ERROR_BODY, { 'Retry-After': '999999999' });
+      latest().respond(TOO_MANY_REQUESTS, ERROR_BODY, { 'Retry-After': '999999999' });
 
-      expect(await msUntilNextOpen()).toBe(5 * 60_000);
+      expect(await msUntilNextOpen()).toBe(FIVE_MINUTES_MS);
     });
 
     it('falls back to the backoff when Retry-After is unparseable', async () => {
       const { client } = makeClient();
       await client.connect();
 
-      latest().respond(429, ERROR_BODY, { 'Retry-After': 'soon' });
+      latest().respond(TOO_MANY_REQUESTS, ERROR_BODY, { 'Retry-After': 'soon' });
 
-      expect(await msUntilNextOpen()).toBe(1_000);
+      expect(await msUntilNextOpen()).toBe(FIRST_BACKOFF_MS);
     });
 
     it('reconnects without reporting an error when a 200 stream ends', async () => {
@@ -1240,16 +1273,16 @@ describe('HTTP status handling', () => {
       const { client, onEvent } = makeClient();
       await client.connect();
 
-      latest().respond(502, ERROR_BODY);
+      latest().respond(STATUS_BAD_GATEWAY, ERROR_BODY);
       await msUntilNextOpen();
-      latest().respond(502, ERROR_BODY);
+      latest().respond(STATUS_BAD_GATEWAY, ERROR_BODY);
       await msUntilNextOpen();
 
       latest().stream('id: 1\ndata: {"a":1}\n\n');
       latest().onloadend?.();
 
       expect(onEvent).toHaveBeenCalledTimes(1);
-      expect(await msUntilNextOpen()).toBe(1_000);
+      expect(await msUntilNextOpen()).toBe(FIRST_BACKOFF_MS);
     });
   });
 });
@@ -1272,15 +1305,15 @@ describe('SSEClient reconnect telemetry', () => {
     await client.connect();
 
     xhrAt(0).triggerError();
-    await jest.advanceTimersByTimeAsync(30_000);
+    await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS);
     xhrAt(1).triggerError();
-    await jest.advanceTimersByTimeAsync(30_000);
+    await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS);
     const afterFirstEpisode = reconnectEventsSent();
     expect(afterFirstEpisode).toBe(1);
     expect(JSON.parse(__http.last().body)).toMatchObject({ type: 'sse_reconnect' });
 
-    xhrAt(2).emit(block({ id: '1', type: 'x', data: {} }));
-    xhrAt(2).triggerError();
+    xhrAt(SECOND_REQUEST_INDEX).emit(block({ id: '1', type: 'x', data: {} }));
+    xhrAt(SECOND_REQUEST_INDEX).triggerError();
     await jest.advanceTimersByTimeAsync(0);
 
     expect(reconnectEventsSent()).toBe(afterFirstEpisode + 1);
@@ -1292,9 +1325,9 @@ describe('SSEClient reconnect telemetry', () => {
     await client.connect();
 
     xhrAt(0).triggerError();
-    await jest.advanceTimersByTimeAsync(30_000);
+    await jest.advanceTimersByTimeAsync(BACKOFF_CAP_MS);
 
-    expect(FakeXHR.instances.length).toBe(2);
+    expect(FakeXHR.instances.length).toBe(BOTH_REQUESTS);
   });
 });
 

@@ -21,8 +21,9 @@ function revisePlaylistEverywhere(
   playlistId: PlaylistId,
   revise: (playlist: PlaylistResponse) => PlaylistResponse,
 ): void {
-  const reviseOne = (p: PlaylistResponse): PlaylistResponse =>
-    p.id === playlistId ? revise(p) : p;
+  function reviseOne(p: PlaylistResponse): PlaylistResponse {
+    return p.id === playlistId ? revise(p) : p;
+  }
 
   cache.setQueryData<ListPlaylistsResponse>(playlistKeys.list, (prev) =>
     prev ? { ...prev, items: prev.items.map(reviseOne) } : prev,

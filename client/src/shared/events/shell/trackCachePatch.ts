@@ -66,7 +66,9 @@ function dedupById(items: readonly TrackResponse[]): TrackResponse[] {
 
 function removeTrackFromCaches(patcher: TrackPatcher, cache: EventCache, trackId: TrackId): void {
   patcher.flush();
-  const drop: MapItems = (items) => items.filter((t) => t.id !== trackId);
+  function drop(items: readonly TrackResponse[]): readonly TrackResponse[] {
+    return items.filter((t) => t.id !== trackId);
+  }
   for (const family of TRACK_CACHE_FAMILY_LIST) {
     writeFamily(cache, family, { queryKey: family.prefix }, drop, RESIZE_POLICY);
   }

@@ -16,6 +16,8 @@ import { recordingCache } from '@shared/events/__tests__/recordingCache';
 const PATCHED_CACHES = 3;
 
 const BATCH_PLAYLIST = 3000;
+const HALVES = 2;
+const HALF_BATCH = BATCH_PLAYLIST / HALVES;
 const LISTED_COUNT = 9;
 const NUMERIC_ID = 7;
 
@@ -91,7 +93,7 @@ describe('removing a large batch of tracks from a tracks_removed_from_playlist e
     const queryClient = new QueryClient();
     const tracks = makeTracks(BATCH_PLAYLIST);
     seedPlaylist(queryClient, tracks);
-    const removedIds = tracks.slice(0, BATCH_PLAYLIST / 2).map((t) => t.id);
+    const removedIds = tracks.slice(0, HALF_BATCH).map((t) => t.id);
     const cache = recordingCache(queryClient);
 
     PLAYLIST_HANDLERS.tracks_removed_from_playlist(
@@ -107,7 +109,7 @@ describe('removing a large batch of tracks from a tracks_removed_from_playlist e
     const queryClient = new QueryClient();
     const tracks = makeTracks(BATCH_PLAYLIST);
     seedPlaylist(queryClient, tracks);
-    const removedIds = tracks.slice(0, BATCH_PLAYLIST / 2).map((t) => t.id);
+    const removedIds = tracks.slice(0, HALF_BATCH).map((t) => t.id);
 
     PLAYLIST_HANDLERS.tracks_removed_from_playlist(
       queryClient,
@@ -115,12 +117,12 @@ describe('removing a large batch of tracks from a tracks_removed_from_playlist e
     );
 
     const detail = cachedDetail(queryClient);
-    expect(detail.tracks).toHaveLength(BATCH_PLAYLIST / 2);
-    expect(detail.tracks[0]!.id).toBe(`t${BATCH_PLAYLIST / 2}`);
-    expect(detail.track_count).toBe(BATCH_PLAYLIST / 2);
+    expect(detail.tracks).toHaveLength(HALF_BATCH);
+    expect(detail.tracks[0]!.id).toBe(`t${HALF_BATCH}`);
+    expect(detail.track_count).toBe(HALF_BATCH);
     expect(
       queryClient.getQueryData<ListPlaylistsResponse>(playlistKeys.list)!.items[0]!.track_count,
-    ).toBe(BATCH_PLAYLIST / 2);
+    ).toBe(HALF_BATCH);
   });
 });
 
