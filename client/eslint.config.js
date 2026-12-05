@@ -623,8 +623,14 @@ const uiFrameworkOnlyInView = {
   message: `Only view/ imports the UI framework. ${READ_THE_RULES}`,
 };
 
+const noSupabasePackage = {
+  group: ['@supabase/*'],
+  message: `Auth is our own fetch client in src/shared/auth/adapters/http; no @supabase/* package. ${READ_THE_RULES}`,
+};
+
 const plainPartPatterns = [
   uiFrameworkOnlyInView,
+  noSupabasePackage,
   {
     regex: importsNoneOf([...PROJECT_IMPORTS, ...UI_PACKAGES, ...PURE_PACKAGES]),
     message: `core/, shell/ and ports/ import no package but ${PURE_PACKAGES.join(' and ')}: I/O belongs in adapters/. ${READ_THE_RULES}`,
@@ -669,6 +675,7 @@ const viewImportsOnlyTheUiFramework = {
       'error',
       {
         patterns: [
+          noSupabasePackage,
           {
             regex: importsNoneOf([
               ...PROJECT_IMPORTS,
@@ -682,11 +689,6 @@ const viewImportsOnlyTheUiFramework = {
       },
     ],
   },
-};
-
-const noSupabasePackage = {
-  group: ['@supabase/*'],
-  message: `Auth is our own fetch client in src/shared/auth/adapters/http; no @supabase/* package. ${READ_THE_RULES}`,
 };
 
 const noSupabasePackageAnywhere = {

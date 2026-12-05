@@ -69,12 +69,19 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
     timer = undefined;
   }
 
-  function arm(session: AuthApiSession): void {
+  function schedule(delayMs: number): void {
     disarm();
-    const dueMs = ((session.expires_at ?? 0) - EXPIRY_MARGIN_S) * MS_PER_SECOND - wallNow();
-    const armed = setTimeout(wakeUp, Math.max(MIN_RENEWAL_DELAY_MS, dueMs));
+    const armed = setTimeout(wakeUp, Math.max(MIN_RENEWAL_DELAY_MS, delayMs));
     if (typeof armed === 'object' && 'unref' in armed) armed.unref();
     timer = armed;
+  }
+
+  function arm(session: AuthApiSession): void {
+    schedule(((session.expires_at ?? 0) - EXPIRY_MARGIN_S) * MS_PER_SECOND - wallNow());
+  }
+
+  function retryLater(): void {
+    schedule(MIN_RENEWAL_DELAY_MS);
   }
 
   function wakeUp(): void {
@@ -101,12 +108,16 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
       query: { grant_type: 'refresh_token' },
       body: { refresh_token: refreshToken },
     });
+    const stillHeld = (await readStored(storage, key))?.refresh_token === refreshToken;
     if (!outcome.ok) {
+      if (!stillHeld) return { data: { session: null }, error: outcome.error };
       if (isDefinitiveRefusal(outcome.error)) await drop();
+      else retryLater();
       return { data: { session: null }, error: outcome.error };
     }
     const session = readSession(outcome.json);
     if (session === null) return { data: { session: null }, error: unreadableReply() };
+    if (!stillHeld) return { data: { session: null }, error: null };
     await keep(session, 'TOKEN_REFRESHED');
     return { data: { session }, error: null };
   }

@@ -38,17 +38,44 @@ describe('migratingLegacySessionKeys', () => {
     },
   );
 
-  it('moves a half-finished sign-in code verifier with it', async () => {
+  it('moves a half-finished sign-in code verifier in the format the new client reads', async () => {
     const { items, storage } = heldStorage({
-      'sb-altune-auth-token-code-verifier': 'verifier/PASSWORD_RECOVERY',
+      'sb-altune-auth-token-code-verifier': JSON.stringify('abc123'),
     });
 
     const migrating = migratingLegacySessionKeys(storage, PROD_URL, 'altune-auth-session-altune');
 
     await expect(migrating.getItem('altune-auth-session-altune-code-verifier')).resolves.toBe(
-      'verifier/PASSWORD_RECOVERY',
+      'abc123',
     );
     expect(items.size).toBe(1);
+  });
+
+  it('turns the old recovery mark of a half-finished password reset into ours', async () => {
+    const { storage } = heldStorage({
+      'sb-altune-auth-token-code-verifier': JSON.stringify('abc123/recovery'),
+    });
+
+    const migrating = migratingLegacySessionKeys(storage, PROD_URL, 'altune-auth-session-altune');
+
+    await expect(migrating.getItem('altune-auth-session-altune-code-verifier')).resolves.toBe(
+      'abc123/PASSWORD_RECOVERY',
+    );
+  });
+
+  it('drops a code verifier it cannot read instead of copying it', async () => {
+    const logs = recordLogs();
+    const { items, storage } = heldStorage({
+      'sb-altune-auth-token-code-verifier': 'not json',
+    });
+
+    const migrating = migratingLegacySessionKeys(storage, PROD_URL, 'altune-auth-session-altune');
+
+    await expect(migrating.getItem('altune-auth-session-altune-code-verifier')).resolves.toBeNull();
+    expect(items.size).toBe(0);
+    expect(logs.warnings.map(([message]) => message)).toContain(
+      '[auth] dropped a sign-in code verifier it could not read',
+    );
   });
 
   it('keeps the session under the new key and still deletes the old one when both exist', async () => {

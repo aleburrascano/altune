@@ -101,6 +101,10 @@ export function createAuthApi(parts: AuthApiParts): AuthApi {
     announce(event, session);
   }
 
+  function refusedForGood(status: number): boolean {
+    return status < 500 && status !== 429 && status !== 408;
+  }
+
   function drop(): void {
     parts.storage.removeItem(parts.storageKey);
     announce("SIGNED_OUT", null);
@@ -120,7 +124,7 @@ export function createAuthApi(parts: AuthApiParts): AuthApi {
     try {
       const response = await post("/token", "?grant_type=refresh_token", { refresh_token: refreshToken });
       if (!response.ok) {
-        if (response.status < 500 && response.status !== 429) drop();
+        if (refusedForGood(response.status)) drop();
         return { data: { session: null }, error: await failureOf(response) };
       }
       const session = readSession(await response.json(), parts.nowMs);

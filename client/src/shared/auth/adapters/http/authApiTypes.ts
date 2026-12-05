@@ -108,7 +108,7 @@ export interface NewPassword {
   password: string;
 }
 
-export interface SignOutOptions {
+export interface LogoutRequest {
   scope?: SignOutScope;
 }
 
@@ -132,7 +132,7 @@ export interface AuthApi {
   signUp(request: SignUpRequest): Promise<SignUpReply>;
   resetPasswordForEmail(email: string, options?: RecoveryRedirect): Promise<FailureOnly>;
   updateUser(attributes: NewPassword): Promise<FailureOnly>;
-  signOut(options?: SignOutOptions): Promise<FailureOnly>;
+  signOut(options?: LogoutRequest): Promise<FailureOnly>;
   signInWithOAuth(request: ProviderRequest): Promise<AuthorizationReply>;
   exchangeCodeForSession(code: string): Promise<SessionReply>;
   verifyOtp(request: VerifyRequest): Promise<SessionReply>;

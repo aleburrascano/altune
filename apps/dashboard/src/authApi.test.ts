@@ -135,7 +135,7 @@ describe("getSession and refreshSession", () => {
     expect(events).toEqual(["SIGNED_OUT"]);
   });
 
-  it.each([503, 429])("keeps the session when the refresh answers %i", async (status) => {
+  it.each([503, 429, 408])("keeps the session when the refresh answers %i", async (status) => {
     const { api, items } = setup(() => reply(status, {}));
     seed(items, "u5", 30);
 

@@ -16,6 +16,8 @@ const FORBIDDEN = 403;
 const NOT_FOUND = 404;
 const RATE_LIMITED = 429;
 const EXPIRING_S = 30;
+const RETRY_AFTER_MS = 30_000;
+const FAILED_THEN_RETRIED = 2;
 const UNAVAILABLE = 503;
 const SERVER_ERROR = 500;
 
@@ -221,6 +223,19 @@ describe('password reset and the PKCE code', () => {
     expect(__http.last().query).toBe('grant_type=pkce');
     expect(lastBody()).toEqual({ auth_code: 'code-1', code_verifier: verifier });
     expect(items.has(VERIFIER_KEY)).toBe(false);
+    await flushPromises();
+    expect(eventNames(events)).toContain('PASSWORD_RECOVERY');
+  });
+
+  it('spends a reset link started before the update, in the format the old client stored it', async () => {
+    __http.reply('POST /auth/v1/token', { status: 200, json: sessionJson('u4b') });
+    const { auth, items, events } = newClient();
+    items.set('sb-fixture-auth-token-code-verifier', JSON.stringify('abc123/recovery'));
+
+    const exchanged = await auth.exchangeCodeForSession('code-1');
+
+    expect(exchanged.error).toBeNull();
+    expect(lastBody()).toEqual({ auth_code: 'code-1', code_verifier: 'abc123' });
     await flushPromises();
     expect(eventNames(events)).toContain('PASSWORD_RECOVERY');
   });
@@ -515,6 +530,57 @@ describe('the stored session and its renewal', () => {
 
     expect(error?.name).toBe('AuthRetryableFetchError');
     expect(items.has(SESSION_KEY)).toBe(true);
+  });
+
+  it('tries the renewal again later after the server was unavailable, so the person is not stuck signed out', async () => {
+    jest.useFakeTimers();
+    __http.replyOnce('POST /auth/v1/token', { status: UNAVAILABLE, json: {} });
+    const { auth, items } = newClient();
+    seed(items, 'u16', EXPIRING_S);
+    await auth.getSession();
+    __http.reply('POST /auth/v1/token', {
+      status: 200,
+      json: { ...sessionJson('u16-renewed'), expires_at: undefined },
+    });
+
+    await jest.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+
+    await flushPromises();
+    expect(__http.countFor('POST /auth/v1/token')).toBe(FAILED_THEN_RETRIED);
+    expect(presentOrFail(items.get(SESSION_KEY))).toContain('access-u16-renewed');
+  });
+
+  it('does not bring a session back when sign-out finished while its renewal was in flight', async () => {
+    const release = __http.hold('POST /auth/v1/token', { status: 200, json: sessionJson('u17') });
+    const client = newClient();
+    seed(client.items, 'u17', EXPIRING_S);
+
+    const renewal = client.auth.getSession();
+    await flushPromises();
+    await client.clearPersistedSession();
+    release();
+    await renewal;
+    await flushPromises();
+
+    expect(client.items.has(SESSION_KEY)).toBe(false);
+    expect(eventNames(client.events)).not.toContain('TOKEN_REFRESHED');
+  });
+
+  it('keeps a newer session when a renewal of the previous one is refused for good', async () => {
+    const release = __http.hold('POST /auth/v1/token', {
+      status: REFUSED,
+      json: { error_code: 'refresh_token_not_found' },
+    });
+    const { auth, items } = newClient();
+    seed(items, 'u18', EXPIRING_S);
+
+    const renewal = auth.getSession();
+    await flushPromises();
+    seed(items, 'u18-newer');
+    release();
+    await renewal;
+
+    expect(presentOrFail(items.get(SESSION_KEY))).toContain('access-u18-newer');
   });
 
   it('renews on its own shortly before the access token expires', async () => {

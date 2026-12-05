@@ -2,7 +2,7 @@
 ./internal/library/internal/adapters/handler 83
 ./internal/library/internal/adapters/persistence 51
 ./internal/download/internal/adapters/persistence 35
-./internal/platform/auth/internal/adapters/supabase 31
+./internal/platform/auth/internal/adapters/tokenverify 31
 ./internal/download/internal/service 26
 ./scripts/nocomments 26
 ./internal/download/internal/adapters/ytdlp 16

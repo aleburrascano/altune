@@ -33,6 +33,21 @@ describe("moveLegacySession", () => {
     expect([...items.entries()]).toEqual([[sessionStorageKey, "new"]]);
   });
 
+  it("warns and carries on when the storage cannot be read", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const storage = {
+      getItem: () => {
+        throw new Error("storage blocked");
+      },
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    };
+
+    expect(() => moveLegacySession(storage)).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
   it("does nothing when there is no old key", () => {
     const { items, storage } = held({ unrelated: "value" });
 
