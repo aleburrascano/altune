@@ -7,9 +7,12 @@ import { libraryTrackId } from '@features/playback/core/playerStatus';
 
 const CACHE_SUBDIR = 'audio-prefetch';
 const KEEP_WINDOW = 4;
-const MB = 1024 * 1024;
-const MAX_CACHE_BYTES = 300 * MB;
-export const MAX_PREFETCH_FILE_BYTES = 150 * MB;
+const BYTES_PER_KIB = 1024;
+const BYTES_PER_MIB = BYTES_PER_KIB * BYTES_PER_KIB;
+const MAX_CACHE_MIB = 300;
+const MAX_PREFETCH_FILE_MIB = 150;
+const MAX_CACHE_BYTES = MAX_CACHE_MIB * BYTES_PER_MIB;
+export const MAX_PREFETCH_FILE_BYTES = MAX_PREFETCH_FILE_MIB * BYTES_PER_MIB;
 
 export function cacheDir(): Directory {
   const dir = new Directory(Paths.cache, CACHE_SUBDIR);
@@ -91,7 +94,7 @@ function trackIdOf(file: File): TrackId | null {
 
 function sizeOf(file: File): number {
   try {
-    return file.size ?? 0;
+    return file.size;
   } catch (error) {
     warnPlayback('could not read a cached file size', {}, error);
     return 0;
@@ -149,7 +152,7 @@ export function evict(
   deleteEach(
     files.filter((file) => {
       const id = trackIdOf(file);
-      return id && !keep.has(id);
+      return id !== null && !keep.has(id);
     }),
   );
   enforceByteCap(

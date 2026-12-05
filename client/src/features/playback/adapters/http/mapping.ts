@@ -216,7 +216,7 @@ function buildQueueState(value: unknown, at: string): QueueStateResponse {
         : safeIds(r.natural_order, `${at}.natural_order`),
     ...(r.current_track != null
       ? { current_track: parseCurrentTrack(r.current_track, `${at}.current_track`) }
-      : {}),
+      : undefined),
   };
 }
 

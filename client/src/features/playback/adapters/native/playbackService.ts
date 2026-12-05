@@ -127,6 +127,10 @@ async function failedTrackAndKey(
   return [failed, key ?? (failed ? trackKey(failed) : null)];
 }
 
+function textOrEmpty(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 function recordNativeFailure(
   session: NativeSession,
   event: PlaybackErrorEvent,
@@ -134,7 +138,7 @@ function recordNativeFailure(
 ): void {
   const { stores } = session;
   const { code, message } = event;
-  const kind = classifyNativePlaybackError(code ?? '', message ?? '');
+  const kind = classifyNativePlaybackError(textOrEmpty(code), textOrEmpty(message));
   recordPlaybackFailure(stores.health, kind);
   if (kind === 'unknown') warnUnmappedPlaybackError(event, failedKey);
   if (failedKey !== null) {
@@ -173,9 +177,9 @@ function warnUnmappedPlaybackError(
   failedKey: TrackKey | null,
 ): void {
   warn('[playback] unmapped native error', {
-    code: redactPlaybackErrorMessage(code ?? ''),
+    code: redactPlaybackErrorMessage(textOrEmpty(code)),
     trackKey: failedKey && redactPlaybackErrorMessage(failedKey),
-    error: redactPlaybackErrorMessage(message ?? ''),
+    error: redactPlaybackErrorMessage(textOrEmpty(message)),
   });
 }
 

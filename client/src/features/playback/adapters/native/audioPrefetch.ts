@@ -56,18 +56,18 @@ function boundedDownload(url: string, dest: File, controller: AbortController): 
   return new Promise<File>((resolve, reject) => {
     let stallTimer: ReturnType<typeof setTimeout> | undefined;
     let abandonedAs = 'superseded';
-    const abandon = (why: string): void => {
+    function abandon(why: string): void {
       abandonedAs = why;
       controller.abort();
-    };
-    const armStall = (): void => {
+    }
+    function armStall(): void {
       clearTimeout(stallTimer);
       stallTimer = setTimeout(() => abandon('stalled'), PREFETCH_STALL_TIMEOUT_MS);
-    };
-    const onAbort = (): void => {
+    }
+    function onAbort(): void {
       clearTimeout(stallTimer);
       reject(new Error(`prefetch download aborted: ${abandonedAs}`));
-    };
+    }
     signal.addEventListener('abort', onAbort, { once: true });
     armStall();
 
@@ -88,10 +88,15 @@ function boundedDownload(url: string, dest: File, controller: AbortController): 
   });
 }
 
+interface UpcomingLibraryTrack {
+  track: PlaybackTrack;
+  trackId: TrackId;
+}
+
 function upcomingLibraryTrack(
   queue: QueueStoreAccess,
   activeIndex: number,
-): { track: PlaybackTrack; trackId: TrackId } | null {
+): UpcomingLibraryTrack | null {
   const track = orderedQueueTracks(queue.getState())[activeIndex + 1];
   if (!track || track.source.kind !== 'library') return null;
   const parsed = parseTrackId(track.source.trackId);

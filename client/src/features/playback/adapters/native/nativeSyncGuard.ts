@@ -20,7 +20,10 @@ export function createNativeSyncGuard(): NativeSyncGuard {
       return generation;
     },
     endNativeLoad: (generation) => {
-      pending = generation == null ? [] : pending.filter((p) => p.generation !== generation);
+      pending =
+        generation == null
+          ? Array.of<PendingLoad>()
+          : pending.filter((p) => p.generation !== generation);
     },
     shouldApplyActiveIndex: (index) => {
       if (pending.length === 0) return true;
