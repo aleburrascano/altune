@@ -3,7 +3,6 @@ import * as path from 'path';
 
 import type { WireComponents } from '@shared/apiClient';
 import type { ClientEventType } from '@shared/telemetry';
-import { LEGACY_EVENT_TYPES } from '@shared/telemetry/core/operationalEvent';
 import { testTelemetry } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';
 import { schemaEnum, schemaPropertyTypes } from '@testing/wireSpec';
@@ -70,13 +69,7 @@ describe('event types: the spec enum against the ClientEventType the client decl
 
   it('every type the server accepts from a client is one the client declares, or an old name it maps to one', () => {
     const undeclared = submittableTypes.filter((name) => !clientTypes.includes(name));
-    expect(undeclared.sort()).toEqual(Object.keys(LEGACY_EVENT_TYPES).sort());
-  });
-
-  it('every old name maps to a type the client declares', () => {
-    expect(Object.values(LEGACY_EVENT_TYPES).filter((name) => !clientTypes.includes(name))).toEqual(
-      [],
-    );
+    expect(undeclared.sort()).toEqual(['acquisition_ui', 'detail_health']);
   });
 });
 

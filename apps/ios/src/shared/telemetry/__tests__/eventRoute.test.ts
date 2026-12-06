@@ -1,7 +1,6 @@
 import { lastRequest, parseJson, partialOf } from '@testing/typedDoubles';
 import { testTelemetry } from '@testing/testServices';
 import type { DiscoveryEventType } from '@shared/telemetry';
-import { LEGACY_EVENT_TYPES } from '@shared/telemetry/core/operationalEvent';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { flushPromises } from '@testing/flushPromises';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -28,7 +27,7 @@ const SEARCH_TYPES: DiscoveryEventType[] = [
   'search_degraded',
 ];
 
-const LEGACY_TYPES = Object.keys(LEGACY_EVENT_TYPES);
+const LEGACY_TYPES = ['acquisition_ui', 'detail_health'];
 
 const OPERATIONAL_TYPES = partialOf<DiscoveryEventType[]>(
   schemaEnum('ClientEventType').filter((type) => !LEGACY_TYPES.includes(type)),

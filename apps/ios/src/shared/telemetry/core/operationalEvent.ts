@@ -39,7 +39,7 @@ const OPERATIONAL_TYPES: ReadonlySet<ClientEventType> = new Set<OperationalEvent
   'play_start',
 ]);
 
-export const LEGACY_EVENT_TYPES: Readonly<Record<string, OperationalEventType>> = {
+const LEGACY_EVENT_TYPES: Readonly<Record<string, OperationalEventType>> = {
   detail_health: 'search_detail_health',
   acquisition_ui: 'download_ui',
 };
