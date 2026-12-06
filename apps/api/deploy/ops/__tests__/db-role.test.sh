@@ -22,8 +22,13 @@ as_migrator() {
     docker exec -i -e PGPASSWORD=pw "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$MIGRATOR" -d app "$@"
 }
 
+as_superuser() {
+    docker exec -i "$RUN_ID" psql -X -q -At -v ON_ERROR_STOP=1 -U postgres -d app "$@"
+}
+
 in_vm() {
-    docker exec -u "$(id -u)" -w /api "$RUN_ID" bash deploy/ops/db-role.sh "$@" >"$WORK/out" 2>&1
+    docker exec -u "$(id -u)" -w /api -e LOCK_FILE=/api/.release.lock -e LOCK_TIMEOUT="${LOCK_TIMEOUT:-5}" \
+        "$RUN_ID" bash deploy/ops/db-role.sh "$@" >"$WORK/out" 2>&1
 }
 
 check() {
@@ -74,7 +79,7 @@ start_postgres() {
         <"$HERE/postgres/tls-setup.sh" >/dev/null || { printf 'FAIL: the test certificate was not created\n'; exit 1; }
     docker run -d --label altune-ci=1 --name "$RUN_ID" -e POSTGRES_PASSWORD=pw \
         -v "$WORK/api:/api" -v "$RUN_ID-tls:/tls:ro" "$IMAGE" \
-        postgres -c ssl=on -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key >/dev/null || exit 1
+        postgres -c log_statement=all -c ssl=on -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key >/dev/null || exit 1
     for _ in $(seq 1 60); do
         docker exec "$RUN_ID" pg_isready -q -U postgres -h 127.0.0.1 && return 0
         sleep 0.5
@@ -127,6 +132,10 @@ test_create() {
     check "the migrator file is seeded with the old URL" 1 "$(grep -c "^MIGRATE_DATABASE_URL=postgresql://$MIGRATOR:pw@" "$WORK/api/.env.migrate.staging")"
     check "the app URL is stored for the switch" 1 "$(grep -c "^APP_DATABASE_URL=postgresql://$APP:" "$WORK/api/.env.migrate.staging")"
     check "the password never reaches the output" 0 "$(leaked_secret)"
+    check "the server stores a SCRAM-SHA-256 verifier" 1 \
+        "$(docker exec -i "$RUN_ID" psql -X -q -At -U postgres -d app -c "SELECT count(*) FROM pg_authid WHERE rolname = '$APP' AND rolpassword ~ '^SCRAM-SHA-256\\\$4096:[A-Za-z0-9+/=]+\\\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+\$'")"
+    check "the plain password never reaches the server's statement log" 0 \
+        "$(docker logs "$RUN_ID" 2>&1 | grep -cF -- "$(app_password)")"
     check "the app env is untouched by create" 1 "$(grep -c "^DATABASE_URL=postgresql://$MIGRATOR:" "$WORK/api/.env.staging")"
 
     local before after
@@ -154,8 +163,15 @@ test_grants_then_switch_then_check() {
     check "check refuses while the app still runs as the migrator" 1 "$?"
     check_out "the refusal names the user" "DATABASE_URL user is the app role"
 
-    in_vm switch staging
-    check "switch succeeds" 0 "$?"
+    docker exec -d -u "$(id -u)" "$RUN_ID" flock -x /api/.release.lock sleep 4
+    sleep 1
+    LOCK_TIMEOUT=1 in_vm switch staging
+    check "switch refuses while a release holds the lock" 1 "$?"
+    check_out "the refusal names the lock" "timed out waiting for /api/.release.lock"
+    check "a refused switch leaves the app env alone" 1 "$(grep -c "^DATABASE_URL=postgresql://$MIGRATOR:" "$WORK/api/.env.staging")"
+    check "a refused switch makes no backup" 0 "$(find "$WORK/api" -maxdepth 1 -name '.env.staging.bak-approle-*' | wc -l | tr -d ' ')"
+    LOCK_TIMEOUT=30 in_vm switch staging
+    check "switch waits for the release to finish, then succeeds" 0 "$?"
     check "the app env has the app URL" 1 "$(grep -c "^DATABASE_URL=postgresql://$APP:" "$WORK/api/.env.staging")"
     check "the app env keeps its other lines" 2 "$(grep -cE '^(PORT=8000|OTHER=keep-me)$' "$WORK/api/.env.staging")"
     check "the app env keeps its mode" 600 "$(stat -c %a "$WORK/api/.env.staging")"
@@ -172,6 +188,9 @@ test_grants_then_switch_then_check() {
     in_vm check staging
     check "check passes for the app role" 0 "$?"
     check_out "check proves the DDL denial" "cannot CREATE TABLE in public"
+    check_out "check proves the INSERT" "ok: altune_app can INSERT into tracks (rolled back)"
+    check_out "check proves pg_trgm" "ok: the app role can use pg_trgm"
+    check "the INSERT probe leaves no row behind" 0 "$(as_migrator -c "SELECT count(*) FROM tracks WHERE dedup_key = 'altune-role-probe'")"
     check_out "check ends green" "db role check passed on staging"
     check "the app role still holds the health role while the check passes" t \
         "$(as_migrator -c "SELECT pg_has_role('$APP', 'altune_pg_health', 'MEMBER')")"
@@ -219,6 +238,18 @@ test_check_catches_a_broken_grant() {
     as_migrator -c "ALTER TABLE later_table ENABLE ROW LEVEL SECURITY"
     in_vm check staging
     check "check passes once row level security is on" 0 "$?"
+
+    as_migrator -c "REVOKE INSERT ON public.tracks FROM \"$APP\""
+    in_vm check staging
+    check "check fails when the app role cannot insert" 1 "$?"
+    check_out "the failure names the INSERT" "could not: INSERT into tracks"
+    as_migrator -c "GRANT INSERT ON public.tracks TO \"$APP\""
+
+    as_superuser -c "REVOKE EXECUTE ON FUNCTION similarity(text, text) FROM PUBLIC, \"$APP\""
+    in_vm check staging
+    check "check fails when the app role cannot run pg_trgm" 1 "$?"
+    check_out "the failure names pg_trgm" "FAILED: the app role can use pg_trgm"
+    as_superuser -c "GRANT EXECUTE ON FUNCTION similarity(text, text) TO PUBLIC"
 
     as_migrator -c "GRANT CREATE ON SCHEMA public TO \"$APP\""
     in_vm check staging

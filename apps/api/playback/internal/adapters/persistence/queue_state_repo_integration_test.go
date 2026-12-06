@@ -471,6 +471,49 @@ func TestUpdatePosition_DelayedPastAnErasureDoesNotRecreateTheRow(t *testing.T) 
 	}
 }
 
+func TestUpsert_NoSourceStoresNullAndReadsBackEmpty(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	repo := persistence.NewPostgresQueueStateRepository(pool, silentQueueStateMetrics{}, clock.Now)
+	ctx := t.Context()
+	userId := sharedids.NewUserId(sharedids.Real())
+	dropQueueStateOnCleanup(t, pool, userId)
+
+	if err := repo.Upsert(ctx, stateAt(userId, 1000, clock.Now().UTC())); err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+
+	var stored *string
+	if err := pool.QueryRow(ctx, `SELECT source_id FROM playback_queue_state WHERE user_id = $1`, userId.UUID()).Scan(&stored); err != nil {
+		t.Fatalf("read source_id: %v", err)
+	}
+	if stored != nil {
+		t.Errorf("source_id = %q, want NULL for no source", *stored)
+	}
+	got, err := repo.GetForUser(ctx, userId)
+	if err != nil {
+		t.Fatalf("GetForUser: %v", err)
+	}
+	if got.SourceId != "" {
+		t.Errorf("SourceId = %q, want empty", got.SourceId)
+	}
+}
+
+func TestQueueStateTable_RefusesEmptySourceId(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	userId := sharedids.NewUserId(sharedids.Real())
+	dropQueueStateOnCleanup(t, pool, userId)
+
+	_, err := pool.Exec(t.Context(),
+		`INSERT INTO playback_queue_state (user_id, source_id) VALUES ($1, '')`, userId.UUID())
+
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+		t.Fatalf("inserting an empty source_id: err = %v, want a check violation (23514)", err)
+	}
+}
+
 func TestDeleteForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -499,13 +542,17 @@ func TestDeleteForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
 
 	var got domain.QueueState
 	var repeatMode string
+	var source *string
 	err := pool.QueryRow(ctx,
 		`SELECT track_ids, current_idx, position_ms, shuffled, repeat_mode, source_id, natural_order
 		 FROM playback_queue_state WHERE user_id = $1`, userId.UUID(),
 	).Scan(&got.TrackIds, &got.CurrentIdx, &got.PositionMs, &got.Shuffled,
-		&repeatMode, &got.SourceId, &got.NaturalOrder)
+		&repeatMode, &source, &got.NaturalOrder)
 	if err != nil {
 		t.Fatalf("read erased row: %v", err)
+	}
+	if source != nil {
+		t.Errorf("an erased row has source_id %q, want NULL", *source)
 	}
 
 	want := *emptyQueueState(userId)
