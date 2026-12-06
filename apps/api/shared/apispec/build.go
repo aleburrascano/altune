@@ -324,8 +324,10 @@ func addErrors(obj *operationObject, op operation) error {
 			return errors.New("the error list holds a zero code")
 		}
 		status := httpserver.StatusForCode(code)
-		if !slices.Contains(byStatus[status], code.String()) {
-			byStatus[status] = append(byStatus[status], code.String())
+		for _, name := range code.Spellings() {
+			if !slices.Contains(byStatus[status], name) {
+				byStatus[status] = append(byStatus[status], name)
+			}
 		}
 	}
 	for status, names := range byStatus {

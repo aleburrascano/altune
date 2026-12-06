@@ -49,8 +49,8 @@ var interactionTypeNames = map[InteractionType]string{
 	InteractionTypeSearchFailed:        "search_failed",
 	InteractionTypeSearchDegraded:      "search_degraded",
 	InteractionTypePlaybackHealth:      "playback_health",
-	InteractionTypeDetailHealth:        "detail_health",
-	InteractionTypeAcquisitionUi:       "acquisition_ui",
+	InteractionTypeDetailHealth:        "search_detail_health",
+	InteractionTypeAcquisitionUi:       "download_ui",
 	InteractionTypeClientError:         "client_error",
 	InteractionTypeUserAction:          "user_action",
 	InteractionTypeFailureShown:        "failure_shown",
@@ -96,7 +96,24 @@ func ClientSubmittableTypeNames() []string {
 	return names
 }
 
+var legacyInteractionNames = map[string]InteractionType{
+	"detail_health":  InteractionTypeDetailHealth,
+	"acquisition_ui": InteractionTypeAcquisitionUi,
+}
+
+func LegacyTypeNames() []string {
+	names := make([]string, 0, len(legacyInteractionNames))
+	for name := range legacyInteractionNames {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
 func ParseInteractionType(s string) InteractionType {
+	if t, ok := legacyInteractionNames[s]; ok {
+		return t
+	}
 	for t, name := range interactionTypeNames {
 		if name == s {
 			return t

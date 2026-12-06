@@ -81,7 +81,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		EventId:          req.EventID,
 		CorrelationId:    boundedCorrelationID(req.CorrelationID),
 		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
-		Payload:          payload,
+		Payload:          telemetry.CurrentPayload(payload),
 	}
 	if err := h.recorder.Record(r.Context(), event); err != nil {
 		httpserver.HandleServiceError(w, r, mapClientEventError(err))

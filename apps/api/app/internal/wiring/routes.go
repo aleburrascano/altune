@@ -8,6 +8,8 @@ import (
 	"altune/api/playback"
 	"altune/api/search"
 	"altune/api/shared/clock"
+	"altune/api/shared/httpserver"
+	"altune/api/shared/telemetry"
 	"fmt"
 	"net/http"
 	"time"
@@ -27,7 +29,10 @@ func (a *Module) mountRoutes(
 	discovery *search.Module,
 	clientEventRoutes http.Handler,
 ) (*chi.Mux, error) {
-	r := a.newRouter(apiWriteTimeout)
+	r, err := a.newRouter(apiWriteTimeout)
+	if err != nil {
+		return nil, err
+	}
 	discoveryRoutes := discovery.Routes()
 	events, err := eventstream.New(eventstream.Deps{
 		Now:           clock.Now,
@@ -72,11 +77,16 @@ func (a *Module) mountRoutes(
 	return r, nil
 }
 
-func (a *Module) newRouter(writeTimeout time.Duration) *chi.Mux {
+func (a *Module) newRouter(writeTimeout time.Duration) (*chi.Mux, error) {
+	spelling, err := httpserver.NewCodeSpelling(telemetry.AppVersionHeader, a.cfg.CurrentErrorCodesMinAppVersion)
+	if err != nil {
+		return nil, fmt.Errorf("CURRENT_ERROR_CODES_MIN_APP_VERSION: %w", err)
+	}
 	return server.BuildRouter(server.RouterSettings{
 		WriteTimeout: writeTimeout,
 		CORSOrigins:  a.cfg.CORSOrigins,
 		Development:  a.cfg.Environment().IsDevelopment(),
 		Latency:      a.latency,
-	})
+		CodeSpelling: spelling,
+	}), nil
 }

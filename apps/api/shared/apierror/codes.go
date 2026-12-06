@@ -1,7 +1,21 @@
 package apierror
 
+import "strings"
+
+var renamedPrefixes = [...]struct{ old, current string }{
+	{"discovery.", "search."},
+	{"catalog.", "library."},
+	{"acquisition.", "download."},
+}
+
 func code(name string, kind Kind, title string) Code {
-	return Code{name: name, kind: kind, title: title}
+	c := Code{name: name, kind: kind, title: title}
+	for _, p := range renamedPrefixes {
+		if rest, ok := strings.CutPrefix(name, p.old); ok {
+			c.successor = p.current + rest
+		}
+	}
+	return c
 }
 
 func Catalog() []Code {

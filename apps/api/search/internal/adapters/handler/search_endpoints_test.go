@@ -1582,9 +1582,25 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 			}},
 			want: domain.InteractionTypeUserAction,
 			payload: map[string]any{
-				"action": "detail.save", "outcome": "failed", "track_id": "t-1",
+				"action": "search.detail.save", "outcome": "failed", "track_id": "t-1",
 				"correlation_id": "corr-1", "error": strings.Repeat("x", 300),
 			},
+		},
+		{
+			name: "user_action under the current action name is stored as sent",
+			body: map[string]any{"type": "user_action", "payload": map[string]any{
+				"action": "search.detail.save", "outcome": "tapped", "session_id": "s-1",
+			}},
+			want:    domain.InteractionTypeUserAction,
+			payload: map[string]any{"action": "search.detail.save", "outcome": "tapped"},
+		},
+		{
+			name: "download_ui under its current name",
+			body: map[string]any{"type": "download_ui", "event_id": mobileOutboxEventID, "payload": map[string]any{
+				"action": "retry_tapped", "session_id": "s-1",
+			}},
+			want:    domain.InteractionTypeAcquisitionUi,
+			payload: map[string]any{"action": "retry_tapped"},
 		},
 		{
 			name: "failure_shown with track",

@@ -42,15 +42,37 @@ func (k Kind) String() string {
 	return "kind(" + strconv.Itoa(int(k)) + ")"
 }
 
+type Spelling int
+
+const (
+	SpellingLegacy Spelling = iota
+	SpellingCurrent
+)
+
 type Code struct {
-	name  string
-	kind  Kind
-	title string
+	name      string
+	successor string
+	kind      Kind
+	title     string
 }
 
 func (c Code) String() string { return c.name }
 func (c Code) Kind() Kind     { return c.kind }
 func (c Code) Title() string  { return c.title }
+
+func (c Code) In(s Spelling) string {
+	if s == SpellingCurrent && c.successor != "" {
+		return c.successor
+	}
+	return c.name
+}
+
+func (c Code) Spellings() []string {
+	if c.successor == "" {
+		return []string{c.name}
+	}
+	return []string{c.name, c.successor}
+}
 
 type CodedError struct {
 	code       Code

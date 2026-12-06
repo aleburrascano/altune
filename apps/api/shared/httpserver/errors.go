@@ -84,13 +84,14 @@ func newProblem(r *http.Request, code apierror.Code, detail string) Problem {
 	if detail == "" {
 		detail = code.Title()
 	}
+	name := code.In(spellingOf(r.Context()))
 	return Problem{
-		Type:     problemTypePrefix + code.String(),
+		Type:     problemTypePrefix + name,
 		Title:    code.Title(),
 		Status:   statusOf(code.Kind()),
 		Detail:   detail,
 		Instance: logging.CorrelationIDFromContext(r.Context()),
-		Code:     code.String(),
+		Code:     name,
 	}
 }
 

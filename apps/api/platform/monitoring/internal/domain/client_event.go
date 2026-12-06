@@ -15,8 +15,10 @@ type ClientEventType string
 
 const (
 	ClientEventPlaybackHealth    ClientEventType = "playback_health"
-	ClientEventDetailHealth      ClientEventType = "detail_health"
-	ClientEventAcquisitionUI     ClientEventType = "acquisition_ui"
+	ClientEventSearchDetailHealth ClientEventType = "search_detail_health"
+	ClientEventDownloadUI         ClientEventType = "download_ui"
+	ClientEventLegacyDetailHealth ClientEventType = "detail_health"
+	ClientEventLegacyAcquisition  ClientEventType = "acquisition_ui"
 	ClientEventClientError       ClientEventType = "client_error"
 	ClientEventUserAction        ClientEventType = "user_action"
 	ClientEventFailureShown      ClientEventType = "failure_shown"
@@ -29,8 +31,10 @@ const (
 
 var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventPlaybackHealth):    ClientEventPlaybackHealth,
-	string(ClientEventDetailHealth):      ClientEventDetailHealth,
-	string(ClientEventAcquisitionUI):     ClientEventAcquisitionUI,
+	string(ClientEventSearchDetailHealth): ClientEventSearchDetailHealth,
+	string(ClientEventDownloadUI):         ClientEventDownloadUI,
+	string(ClientEventLegacyDetailHealth): ClientEventSearchDetailHealth,
+	string(ClientEventLegacyAcquisition):  ClientEventDownloadUI,
 	string(ClientEventClientError):       ClientEventClientError,
 	string(ClientEventUserAction):        ClientEventUserAction,
 	string(ClientEventFailureShown):      ClientEventFailureShown,
@@ -48,9 +52,9 @@ func ParseClientEventType(s string) (ClientEventType, bool) {
 
 func (t ClientEventType) RequiresEventID() bool {
 	switch t {
-	case ClientEventAcquisitionUI, ClientEventClientError:
+	case ClientEventDownloadUI, ClientEventLegacyAcquisition, ClientEventClientError:
 		return true
-	case ClientEventPlaybackHealth, ClientEventDetailHealth, ClientEventUserAction, ClientEventFailureShown,
+	case ClientEventPlaybackHealth, ClientEventSearchDetailHealth, ClientEventLegacyDetailHealth, ClientEventUserAction, ClientEventFailureShown,
 		ClientEventSseReconnect, ClientEventOutboxFlushFailed, ClientEventDownloadFailed, ClientEventScreenView,
 		ClientEventPlayStart:
 		return false

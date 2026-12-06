@@ -210,8 +210,12 @@ func TestBuild_ListsTheErrorCodesAsOneProblemSchema(t *testing.T) {
 	doc := build(t, r)
 
 	codes := toStrings(at(t, doc, "components", "schemas", "Problem", "properties", "code", "enum"))
-	if len(codes) != len(apierror.Catalog()) {
-		t.Errorf("Problem.code lists %d codes, want the %d of the catalog", len(codes), len(apierror.Catalog()))
+	want := 0
+	for _, c := range apierror.Catalog() {
+		want += len(c.Spellings())
+	}
+	if len(codes) != want {
+		t.Errorf("Problem.code lists %d codes, want the %d spellings of the catalog", len(codes), want)
 	}
 	allOf := at(t, doc, "paths", "/v1/paints", "get", "responses", "400", "content", "application/problem+json", "schema", "allOf").([]any)
 	narrowed := toStrings(at(t, allOf[1], "properties", "code", "enum"))
