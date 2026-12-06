@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
-import { testAppAuth, testLifecycle, TestServices } from '@testing/testServices';
+import { testAppAuth, testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
 import { partialOf } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
 import {
@@ -18,7 +18,7 @@ import { testPlayerQueue, testQueue } from '@testing/fakes/playback/testQueue';
 import { libraryTrack } from '@features/playback/__tests__/fixtures';
 import { WebPlaybackProvider } from '@features/playback/view/WebPlaybackProvider';
 
-const stores = createPlayerStores();
+const stores = createPlayerStores(testTelemetry);
 const port = createTestPlaybackHttp({ pinnedUri: () => undefined });
 const session = createNativeSession({
   port,

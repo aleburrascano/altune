@@ -4,7 +4,7 @@ import { PlaybackContext } from '@features/playback/view/usePlayback';
 import type { PlaybackContextValue } from '@features/playback/ports/ports';
 import type { PlaybackState } from '@shared/catalog';
 import { useSessionLifecycle, type SessionLifecycle } from '@shared/session';
-import { wallNow } from '@shared/timing';
+import { appLoadedAt, wallNow } from '@shared/timing';
 
 import { derivePlaybackState } from '@features/playback/core/derivePlaybackState';
 import { useMediaSession } from '@features/playback/view/useMediaSession';
@@ -32,9 +32,10 @@ import {
 } from '@features/playback/view/PlayerProvider';
 import { secondsToMs } from '@features/playback/core/time';
 import { createPlayStartTracker } from '@features/playback/core/playStartTrace';
+import { useAuthServices } from '@shared/auth';
 import { useTelemetry } from '@shared/telemetry';
 
-const PHASE_EVENTS = ['play', 'pause', 'waiting', 'seeked'];
+const PHASE_EVENTS = ['play', 'waiting', 'seeked'];
 
 function createAudioElement(): HTMLAudioElement {
   return new Audio();
@@ -50,7 +51,15 @@ function audioEventListeners(player: WebAudioPlayer): Record<string, () => void>
     canplay: () => noteSourceReady(player),
     playing: () => markRecovered(player),
     ended: () => advanceOnEnded(player),
-    timeupdate: () => player.update({ positionMs: secondsToMs(player.audio.currentTime) }),
+    pause: () => {
+      player.playStart.noteNotPlaying();
+      sync();
+    },
+    timeupdate: () => {
+      const positionMs = secondsToMs(player.audio.currentTime);
+      player.playStart.noteProgress(positionMs);
+      player.update({ positionMs });
+    },
     durationchange: () => player.update({ durationMs: secondsToMs(player.audio.duration) }),
     error: () => reportMediaError(player),
   };
@@ -93,6 +102,7 @@ function useWebPlayback(
   const port = usePlaybackPort();
   const { health, volume } = usePlayerStores();
   const telemetry = useTelemetry();
+  const { source } = useAuthServices();
   const [player] = useState(() =>
     createWebAudioPlayer(
       createAudio(),
@@ -101,7 +111,10 @@ function useWebPlayback(
       queue,
       port,
       health,
-      createPlayStartTracker(health, telemetry, now),
+      createPlayStartTracker(health, telemetry, now, {
+        launchedAt: appLoadedAt(),
+        isSessionRenewing: () => source.isRenewing(),
+      }),
     ),
   );
   const [controls] = useState(() => createWebControls(player));

@@ -111,6 +111,23 @@ describe('a web session that keeps its refresh token in a cookie', () => {
     expect(items.size).toBe(0);
   });
 
+  it('says it is renewing from the moment the restoring refresh is sent until its reply lands', async () => {
+    const release = __http.hold('POST /auth/v1/token', {
+      status: 200,
+      json: replyBody('u2', false),
+    });
+    const client = webClient();
+    const before = client.isRenewing();
+
+    const restoring = client.auth.getSession();
+    await flushPromises();
+    const during = client.isRenewing();
+    release();
+    await restoring;
+
+    expect([before, during, client.isRenewing()]).toEqual([false, true, false]);
+  });
+
   it('reports a visitor with no cookie as signed out, without an error', async () => {
     __http.reply('POST /auth/v1/token', {
       status: REFUSED,

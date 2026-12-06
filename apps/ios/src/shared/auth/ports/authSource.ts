@@ -30,4 +30,5 @@ export interface AuthSource {
   onAuthStateChange(listener: AuthStateListener): AuthSubscription;
   signOut(options?: SignOutOptions): Promise<SignOutReply>;
   clearPersistedSession(): Promise<void>;
+  isRenewing(): boolean;
 }

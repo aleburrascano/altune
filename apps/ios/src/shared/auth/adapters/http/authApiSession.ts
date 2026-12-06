@@ -33,6 +33,7 @@ export interface SessionKeeper {
   keep(session: AuthApiSession, event: AuthChangeEvent): Promise<void>;
   drop(): Promise<void>;
   forget(): Promise<void>;
+  isRenewing(): boolean;
 }
 
 interface KeeperParts {
@@ -272,5 +273,9 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
     return { data: { session: held }, error: null };
   }
 
-  return { current, keep, drop, forget };
+  function isRenewing(): boolean {
+    return inflight !== null || restoring !== null;
+  }
+
+  return { current, keep, drop, forget, isRenewing };
 }

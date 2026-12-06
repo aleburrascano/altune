@@ -13,13 +13,25 @@ export type PlayTrigger = 'play' | 'queue' | 'resume' | 'remote';
 export type PlayStartOutcome = 'playing' | 'never_started';
 
 const GIVE_UP_MS = 60_000;
+const PROGRESS_WINDOW_MS = 5000;
+
+const AUDIO_ROUTE_UNKNOWN = 'unknown';
+
+export interface PlayStartProbes {
+  readonly launchedAt: number;
+  isSessionRenewing(): boolean;
+}
 
 interface Marks {
   readonly requestedAt: number;
+  readonly firstSinceLaunch: boolean;
+  readonly sinceLaunchMs: number;
+  readonly sessionRenewing: boolean;
   urlsAt: number | null;
   readyAt: number | null;
   local: boolean;
   prefetched: boolean;
+  setupNeeded: boolean;
   acquiredMs: number | null;
 }
 
@@ -30,15 +42,27 @@ interface Pending {
   readonly giveUp: ReturnType<typeof setTimeout>;
 }
 
+interface AwaitingProgress {
+  readonly start: Pending;
+  readonly payload: JsonObject;
+  readonly playingAt: number;
+  readonly deadline: ReturnType<typeof setTimeout>;
+  baselineMs: number | null;
+}
+
 export interface PlayStartTracker {
   isPending(): boolean;
+  isAwaitingProgress(): boolean;
   begin(trigger: PlayTrigger): void;
   noteUrlsResolved(): void;
   noteReady(): void;
   noteLocal(local: boolean): void;
   notePrefetched(prefetched: boolean): void;
+  noteSetupNeeded(): void;
   noteAcquired(waitedMs: number): void;
   notePlaying(): void;
+  noteProgress(positionMs: number): void;
+  noteNotPlaying(): void;
   cancel(): void;
   reset(): void;
 }
@@ -49,7 +73,7 @@ function sinceMs(from: number, to: number): number {
 
 function stepPayload(marks: Marks, now: number): JsonObject {
   const { requestedAt, urlsAt, readyAt, acquiredMs } = marks;
-  const steps: readonly (readonly [string, number | boolean | null])[] = [
+  const steps: readonly (readonly [string, number | boolean | string | null])[] = [
     ['start_ms', sinceMs(requestedAt, now)],
     ['urls_ms', urlsAt === null ? null : sinceMs(requestedAt, urlsAt)],
     ['ready_ms', readyAt === null ? null : sinceMs(requestedAt, readyAt)],
@@ -57,6 +81,11 @@ function stepPayload(marks: Marks, now: number): JsonObject {
     ['local', marks.local],
     ['acquired', acquiredMs !== null],
     ['acquire_ms', acquiredMs === null ? null : sinceMs(0, acquiredMs)],
+    ['first_play_since_launch', marks.firstSinceLaunch],
+    ['since_launch_ms', marks.sinceLaunchMs],
+    ['session_restoring', marks.sessionRenewing],
+    ['setup_needed', marks.setupNeeded],
+    ['route', AUDIO_ROUTE_UNKNOWN],
   ];
   return Object.fromEntries(steps.filter(([, value]) => value !== null));
 }
@@ -69,13 +98,16 @@ export function createPlayStartTracker(
   health: PlaybackHealth,
   telemetry: Pick<Telemetry, 'recordEvent'>,
   now: () => number,
+  probes: PlayStartProbes,
 ): PlayStartTracker {
   let pending: Pending | null = null;
+  let awaiting: AwaitingProgress | null = null;
   let hasBeenAudible = false;
+  let hasBegun = false;
 
-  function send(start: Pending, outcome: PlayStartOutcome): void {
-    const { trigger, cold, marks } = start;
-    const payload = { outcome, trigger, cold, ...stepPayload(marks, now()) };
+  function send(start: Pending, outcome: PlayStartOutcome, stepPart: JsonObject): void {
+    const { trigger, cold } = start;
+    const payload = { outcome, trigger, cold, ...stepPart };
     telemetry.recordEvent({ type: 'play_start', payload }).catch(warnRecordFailed);
   }
 
@@ -87,14 +119,34 @@ export function createPlayStartTracker(
     return start;
   }
 
+  function finishProgress(progressMs: number | undefined): void {
+    const waiting = awaiting;
+    if (waiting === null) return;
+    awaiting = null;
+    clearTimeout(waiting.deadline);
+    const payload =
+      progressMs === undefined ? waiting.payload : { ...waiting.payload, progress_ms: progressMs };
+    send(waiting.start, 'playing', payload);
+  }
+
   function settle(outcome: PlayStartOutcome): void {
     const start = take();
     if (start === null) return;
-    if (outcome === 'playing') {
-      hasBeenAudible = true;
-      recordPlayStarted(health, now() - start.marks.requestedAt);
+    const at = now();
+    const stepPart = stepPayload(start.marks, at);
+    if (outcome === 'never_started') {
+      send(start, outcome, stepPart);
+      return;
     }
-    send(start, outcome);
+    hasBeenAudible = true;
+    recordPlayStarted(health, at - start.marks.requestedAt);
+    awaiting = {
+      start,
+      payload: stepPart,
+      playingAt: at,
+      deadline: setTimeout(() => finishProgress(undefined), PROGRESS_WINDOW_MS),
+      baselineMs: null,
+    };
   }
 
   function mark(change: (marks: Marks) => void): void {
@@ -102,16 +154,24 @@ export function createPlayStartTracker(
   }
 
   function begin(trigger: PlayTrigger): void {
+    finishProgress(undefined);
     take();
+    const requestedAt = now();
+    const firstSinceLaunch = !hasBegun;
+    hasBegun = true;
     pending = {
       trigger,
       cold: !hasBeenAudible,
       marks: {
-        requestedAt: now(),
+        requestedAt,
+        firstSinceLaunch,
+        sinceLaunchMs: sinceMs(probes.launchedAt, requestedAt),
+        sessionRenewing: probes.isSessionRenewing(),
         urlsAt: null,
         readyAt: null,
         local: false,
         prefetched: false,
+        setupNeeded: false,
         acquiredMs: null,
       },
       giveUp: setTimeout(() => settle('never_started'), GIVE_UP_MS),
@@ -119,8 +179,16 @@ export function createPlayStartTracker(
     recordPlayAttempt(health);
   }
 
+  function noteProgress(positionMs: number): void {
+    const waiting = awaiting;
+    if (waiting === null) return;
+    waiting.baselineMs ??= positionMs;
+    if (positionMs > waiting.baselineMs) finishProgress(sinceMs(waiting.playingAt, now()));
+  }
+
   return {
     isPending: () => pending !== null,
+    isAwaitingProgress: () => awaiting !== null,
     begin,
     noteUrlsResolved: () =>
       mark((m) => {
@@ -138,14 +206,25 @@ export function createPlayStartTracker(
       mark((m) => {
         m.prefetched = prefetched;
       }),
+    noteSetupNeeded: () =>
+      mark((m) => {
+        m.setupNeeded = true;
+      }),
     noteAcquired: (waitedMs) =>
       mark((m) => {
         m.acquiredMs = waitedMs;
       }),
     notePlaying: () => settle('playing'),
-    cancel: () => void take(),
+    noteProgress,
+    noteNotPlaying: () => finishProgress(undefined),
+    cancel: () => {
+      finishProgress(undefined);
+      take();
+    },
     reset: () => {
       take();
+      if (awaiting !== null) clearTimeout(awaiting.deadline);
+      awaiting = null;
       hasBeenAudible = false;
     },
   };

@@ -5,3 +5,9 @@ export function wallNow(): number {
 export function nowIso(): string {
   return new Date(wallNow()).toISOString();
 }
+
+const LOADED_AT = wallNow();
+
+export function appLoadedAt(): number {
+  return LOADED_AT;
+}

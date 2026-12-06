@@ -4,7 +4,9 @@ import type { AuthSource } from '@shared/auth';
 import type { PlaybackTrack } from '@shared/catalog';
 import type { SessionLifecycle } from '@shared/session';
 import type { Telemetry } from '@shared/telemetry';
+import { appLoadedAt } from '@shared/timing';
 
+import { progressSecondsToMs } from '@features/playback/core/time';
 import {
   createLoadTokens,
   type LoadToken,
@@ -60,7 +62,7 @@ export interface NativeSession {
   port: PlaybackPort;
   lifecycle: SessionLifecycle;
   telemetry: PlayerTelemetry;
-  authSource: Pick<AuthSource, 'getSession'>;
+  authSource: Pick<AuthSource, 'getSession' | 'isRenewing'>;
   stores: PlayerStores;
   artworkPlaceholderUri: () => string;
   ensureSetup: () => Promise<void>;
@@ -80,12 +82,22 @@ export interface NativeSessionDeps {
   port: PlaybackPort;
   lifecycle: SessionLifecycle;
   telemetry: PlayerTelemetry;
-  authSource: Pick<AuthSource, 'getSession'>;
+  authSource: Pick<AuthSource, 'getSession' | 'isRenewing'>;
   stores: PlayerStores;
   artworkPlaceholderUri: () => string;
 }
 
+async function playerPositionMs(): Promise<number> {
+  const { position } = await TrackPlayer.getProgress();
+  return progressSecondsToMs(position);
+}
+
 export function createNativeSession(deps: NativeSessionDeps): NativeSession {
+  const playStart = createPlayStartTiming(deps.stores.health, deps.telemetry, {
+    launchedAt: appLoadedAt(),
+    isSessionRenewing: () => deps.authSource.isRenewing(),
+    readPositionMs: playerPositionMs,
+  });
   return {
     port: deps.port,
     lifecycle: deps.lifecycle,
@@ -93,14 +105,14 @@ export function createNativeSession(deps: NativeSessionDeps): NativeSession {
     authSource: deps.authSource,
     stores: deps.stores,
     artworkPlaceholderUri: deps.artworkPlaceholderUri,
-    ensureSetup: createEnsurePlayerSetup(TrackPlayer),
+    ensureSetup: createEnsurePlayerSetup(TrackPlayer, () => playStart.noteSetupNeeded()),
     loadTokens: createLoadTokens(),
     presignWindow: createPresignWindow(),
     queueLock: createNativeQueueLock(),
     swaps: createSwapMemory(),
     recoveryBudget: createRecoveryBudget(),
     syncGuard: createNativeSyncGuard(),
-    playStart: createPlayStartTiming(deps.stores.health, deps.telemetry),
+    playStart,
     tails: { requested: null, inFlight: null },
     reconcile: { inFlight: false },
     prefetch: { inflight: new Map(), invalidated: new Set(), superseded: new WeakSet() },

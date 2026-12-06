@@ -7,6 +7,7 @@ import { asTrackId, type PlaybackTrack, type TrackId } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/playback/core/queueTypes';
 import { usePlayback } from '@features/playback/view/usePlayback';
 import { runSignOutCleanups } from '@testing/testServices';
+import { appLoadedAt } from '@shared/timing';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -1541,7 +1542,17 @@ describe('WebPlaybackProvider play_start: tap to audio, step by step', () => {
   const READY_MS = 300;
   const PLAYING_MS = 500;
   const GIVE_UP_MS = 60_000;
+  const PROGRESS_MS = 80;
+  const PROGRESS_WINDOW_MS = 5000;
+  const AFTER_LAUNCH_MS = 3000;
   let clock = 0;
+
+  function advancePosition(audio: FakeAudio): void {
+    act(() => {
+      audio.currentTime += 1;
+      audio.emit('timeupdate');
+    });
+  }
 
   interface SentRequest {
     method: string;
@@ -1588,6 +1599,8 @@ describe('WebPlaybackProvider play_start: tap to audio, step by step', () => {
     act(() => audio.emit('loadeddata'));
     clock = PLAYING_MS;
     act(() => audio.bufferEnough());
+    clock = PLAYING_MS + PROGRESS_MS;
+    advancePosition(audio);
 
     expect(await sentPlayStarts()).toEqual([
       expect.objectContaining({
@@ -1597,11 +1610,58 @@ describe('WebPlaybackProvider play_start: tap to audio, step by step', () => {
         start_ms: PLAYING_MS,
         urls_ms: URLS_MS,
         ready_ms: READY_MS,
+        progress_ms: PROGRESS_MS,
         prefetched: false,
         local: false,
         acquired: false,
+        setup_needed: false,
+        route: 'unknown',
+        session_restoring: false,
       }),
     ]);
+  });
+
+  it('says how long after the app loaded the first tap came, and that later taps are not first', async () => {
+    const { audio, playback } = renderTimed();
+    clock = appLoadedAt() + AFTER_LAUNCH_MS;
+
+    await act(() => playback().play(libraryTrack()));
+    act(() => audio.bufferEnough());
+    advancePosition(audio);
+    await act(() => playback().play(libraryTrack()));
+    act(() => audio.bufferEnough());
+    advancePosition(audio);
+
+    expect(await sentPlayStarts()).toEqual([
+      expect.objectContaining({ first_play_since_launch: true, since_launch_ms: AFTER_LAUNCH_MS }),
+      expect.objectContaining({ first_play_since_launch: false, since_launch_ms: AFTER_LAUNCH_MS }),
+    ]);
+  });
+
+  it('sends without progress_ms when the position never advances inside the window', async () => {
+    jest.useFakeTimers();
+    const { audio, playback } = renderTimed();
+
+    await act(() => playback().play(libraryTrack()));
+    act(() => audio.bufferEnough());
+    await act(async () => jest.advanceTimersByTimeAsync(PROGRESS_WINDOW_MS));
+    const sent = await sentPlayStarts();
+    jest.useRealTimers();
+
+    expect(sent).toEqual([expect.objectContaining({ outcome: 'playing' })]);
+    expect(sent[0]).not.toHaveProperty('progress_ms');
+  });
+
+  it('sends without progress_ms when the user pauses inside the window', async () => {
+    const { audio, playback } = renderTimed();
+
+    await act(() => playback().play(libraryTrack()));
+    act(() => audio.bufferEnough());
+    act(() => playback().pause());
+
+    const sent = await sentPlayStarts();
+    expect(sent).toEqual([expect.objectContaining({ outcome: 'playing' })]);
+    expect(sent[0]).not.toHaveProperty('progress_ms');
   });
 
   it('sends only counts, flags and names: no track, user or url content', async () => {
@@ -1610,17 +1670,24 @@ describe('WebPlaybackProvider play_start: tap to audio, step by step', () => {
     await act(() => playback().play(libraryTrack()));
     act(() => audio.emit('canplay'));
     act(() => audio.bufferEnough());
+    advancePosition(audio);
 
     const keys = (await sentPlayStarts()).map((payload) => Object.keys(payload).sort());
     expect(keys).toEqual([
       [
         'acquired',
         'cold',
+        'first_play_since_launch',
         'local',
         'outcome',
         'prefetched',
+        'progress_ms',
         'ready_ms',
+        'route',
         'session_id',
+        'session_restoring',
+        'setup_needed',
+        'since_launch_ms',
         'start_ms',
         'trigger',
         'urls_ms',
@@ -1633,6 +1700,7 @@ describe('WebPlaybackProvider play_start: tap to audio, step by step', () => {
 
     await act(() => playback().play(previewTrack()));
     act(() => audio.bufferEnough());
+    advancePosition(audio);
 
     const [sent] = await sentPlayStarts();
     expect(sent).toMatchObject({ outcome: 'playing', prefetched: false });
@@ -1648,6 +1716,7 @@ describe('WebPlaybackProvider play_start: tap to audio, step by step', () => {
 
     await act(() => playback().skipNext());
     act(() => audio.bufferEnough());
+    advancePosition(audio);
 
     const sent = await sentPlayStarts();
     expect(sent[0]).toMatchObject({ prefetched: false, cold: true, trigger: 'queue' });
@@ -1689,6 +1758,7 @@ describe('WebPlaybackProvider play_start: tap to audio, step by step', () => {
     await act(async () => first.resolve([presignedUrl('trk-1')]));
     clock = PLAYING_MS;
     act(() => audio.bufferEnough());
+    advancePosition(audio);
 
     expect(await sentPlayStarts()).toEqual([
       expect.objectContaining({ start_ms: PLAYING_MS - URLS_MS }),

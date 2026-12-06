@@ -5,6 +5,7 @@ type SetupPlayer = Parameters<typeof createEnsurePlayerSetup>[0];
 
 const PLAYER_SETUP_TIMEOUT_MS = 15_000;
 const ATTEMPTS_AFTER_A_FAILURE = 2;
+const CALLS_BEFORE_READY = 2;
 
 const STILL_PENDING = 'still pending';
 
@@ -75,6 +76,19 @@ describe('ensurePlayerSetup', () => {
     await ensurePlayerSetup();
 
     expect(native.setupCalls()).toBe(1);
+  });
+
+  it('says the player was not ready until its setup finished, and not after', async () => {
+    const native = fakePlayer();
+    const notReady = jest.fn();
+    const ensurePlayerSetup = createEnsurePlayerSetup(native.player, notReady);
+
+    const first = ensurePlayerSetup();
+    const whileSettingUp = ensurePlayerSetup();
+    await Promise.all([first, whileSettingUp]);
+    await ensurePlayerSetup();
+
+    expect(notReady).toHaveBeenCalledTimes(CALLS_BEFORE_READY);
   });
 
   it('retries setup after a failed attempt instead of replaying the cached rejection', async () => {

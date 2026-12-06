@@ -67,6 +67,7 @@ function redirectQuery(redirectTo: string | undefined): Record<string, string> |
 export interface AuthApiHandle {
   auth: AuthApi;
   forgetSession: () => Promise<void>;
+  isRenewing: () => boolean;
 }
 
 export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthApiHandle {
@@ -234,5 +235,5 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthA
       };
     },
   };
-  return { auth: api, forgetSession: () => keeper.forget() };
+  return { auth: api, forgetSession: () => keeper.forget(), isRenewing: () => keeper.isRenewing() };
 }

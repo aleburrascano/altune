@@ -92,6 +92,7 @@ export function noteSourceReady(player: WebAudioPlayer): void {
 
 export function markRecovered(player: WebAudioPlayer): void {
   player.playStart.notePlaying();
+  player.playStart.noteProgress(secondsToMs(player.audio.currentTime));
   player.recoveryAttempted = false;
   syncPhase(player);
   void prefetchNextTrack(player);
@@ -207,6 +208,7 @@ export function stopPlayer(player: WebAudioPlayer): void {
 }
 
 export function endForSignOut(player: WebAudioPlayer): void {
+  player.playStart.reset();
   stopPlayer(player);
   player.queue.getState().clearQueue();
 }
