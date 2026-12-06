@@ -12,7 +12,7 @@ func (h *Handler) serveAcquisition(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) serveEval(w http.ResponseWriter, _ *http.Request) {
 	if h.deps.Eval == nil {
-		httpserver.WriteJSON(w, http.StatusOK, evalStatusDTO{Enabled: false, State: string(service.StateDisabled)})
+		httpserver.WriteJSON(w, http.StatusOK, evalStatusDTO{Enabled: false, State: service.StateDisabled})
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, projectEvalStatus(h.deps.Eval.Status()))
@@ -20,7 +20,7 @@ func (h *Handler) serveEval(w http.ResponseWriter, _ *http.Request) {
 
 func projectEvalStatus(st service.MeterStatus) evalStatusDTO {
 	out := evalStatusDTO{
-		Enabled: st.Enabled, Paused: st.Paused, State: string(st.State),
+		Enabled: st.Enabled, Paused: st.Paused, State: st.State,
 		Score: st.Score, Baseline: st.Baseline, Errored: st.Errored,
 		LastRun: st.LastRun, Error: st.Error,
 	}

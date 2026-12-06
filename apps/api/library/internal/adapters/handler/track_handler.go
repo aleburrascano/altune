@@ -203,7 +203,7 @@ func (h *TrackHandler) handleGetTrackStatus(w http.ResponseWriter, r *http.Reque
 
 	httpserver.WriteJSON(w, http.StatusOK, TrackStatusResponse{
 		ID:             track.ID().UUID(),
-		DownloadStatus: track.DownloadStatus().String(),
+		DownloadStatus: track.DownloadStatus().Wire(),
 		FailureReason:  track.FailureReason(),
 	})
 }

@@ -552,7 +552,7 @@ func (r *PostgresTrackRepository) listOwnedTrackRefsPage(
 	defer cancel()
 
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, title, artist, acquisition_status, track_number, COALESCE(isrc, ''), COALESCE(album, '')
+		`SELECT id, title, artist, acquisition_status, track_number, COALESCE(isrc, ''), COALESCE(album, ''), COALESCE(album_artist, '')
 		FROM tracks WHERE user_id = $1 AND id > $2
 		ORDER BY id
 		LIMIT $3`,
@@ -657,7 +657,7 @@ func scanOwnedTrackRefs(rows pgx.Rows) ([]domain.OwnedTrackRef, error) {
 	refs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.OwnedTrackRef, error) {
 		var ref domain.OwnedTrackRef
 		var id uuid.UUID
-		if err := row.Scan(&id, &ref.Title, &ref.Artist, &ref.DownloadStatus, &ref.TrackNumber, &ref.ISRC, &ref.Album); err != nil {
+		if err := row.Scan(&id, &ref.Title, &ref.Artist, &ref.DownloadStatus, &ref.TrackNumber, &ref.ISRC, &ref.Album, &ref.AlbumArtist); err != nil {
 			return domain.OwnedTrackRef{}, fmt.Errorf("scan owned track ref: %w", err)
 		}
 		ref.ID = domain.TrackIdFromUUID(id)

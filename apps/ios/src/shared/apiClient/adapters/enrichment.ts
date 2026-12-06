@@ -1,8 +1,7 @@
 import { ContractError, fail, ok, type Result } from '@shared/failure';
 import { warn } from '@shared/log';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
-import { parseDiscoveryResult } from '@shared/apiClient/adapters/discovery';
-import { emptyKeyReporter } from '@shared/apiClient/adapters/emptyFavoriteKey';
+import { parseResultArray } from '@shared/apiClient/adapters/discovery';
 import { PROVIDER_STATUSES, sourceIdList } from '@shared/catalog';
 import {
   setQueryParam,
@@ -25,6 +24,7 @@ import {
   nullableBoolean,
   nullableNumber,
   nullableString,
+  type OpenEnum,
 } from '@shared/apiClient/core/wireDecoders';
 import type { components } from '@shared/apiClient/core/wire.generated';
 import type {
@@ -37,11 +37,18 @@ import type {
 type Schemas = components['schemas'];
 
 const asWireContentFetch =
-  conformsTo<Pick<Schemas['ContentFetchResponseDTO'], 'provider_name' | 'status'>>();
+  conformsTo<
+    Pick<OpenEnum<Schemas['ContentFetchResponseDTO'], 'provider_name'>, 'provider_name' | 'status'>
+  >();
 const asWireEnrichment = conformsTo<Omit<Schemas['EnrichmentResponseDTO'], 'degraded'>>();
 const asWireDeezerEnrichment =
-  conformsTo<Omit<Schemas['DeezerEnrichmentResponseDTO'], 'degraded' | 'featured_artists'>>();
-const asWireAudioLink = conformsTo<Schemas['AudioLinkDTO']>();
+  conformsTo<
+    Omit<
+      OpenEnum<Schemas['DeezerEnrichmentResponseDTO'], 'record_type'>,
+      'degraded' | 'featured_artists'
+    >
+  >();
+const asWireAudioLink = conformsTo<OpenEnum<Schemas['AudioLinkDTO'], 'provider'>>();
 const asWireUnreleasedIdentity =
   conformsTo<
     Pick<Schemas['UnreleasedItemDTO'], 'genius_id' | 'tracker_key' | 'title' | 'genius_url'>
@@ -73,13 +80,6 @@ function parseStringMap(value: unknown, at: string): Record<string, string> {
   );
 }
 
-function parseContentItems(value: unknown, at: string): DiscoveryResult[] {
-  const reportEmptyKey = emptyKeyReporter();
-  return parseArray(value, at, (item, itemAt) =>
-    parseDiscoveryResult(item, itemAt, reportEmptyKey),
-  );
-}
-
 function parseContentFetchResponse(
   value: unknown,
   at = 'ContentFetchResponse',
@@ -90,7 +90,7 @@ function parseContentFetchResponse(
       provider_name: asString(r.provider_name, `${at}.provider_name`),
       status: member(r.status, PROVIDER_STATUSES, `${at}.status`),
     }),
-    items: parseContentItems(r.items, `${at}.items`),
+    items: parseResultArray(r.items, `${at}.items`),
   };
 }
 

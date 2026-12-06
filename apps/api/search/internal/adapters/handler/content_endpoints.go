@@ -20,8 +20,8 @@ func contentFetchToDTO(resp *service.ContentFetchResponse) ContentFetchResponseD
 		items[i] = searchResultToDTO(r)
 	}
 	return ContentFetchResponseDTO{
-		Provider: resp.ProviderName.String(),
-		Status:   resp.Status.String(),
+		Provider: resp.ProviderName,
+		Status:   providerStatusToWire(resp.Status),
 		Items:    items,
 		Partial:  resp.Partial,
 		Code:     codeOf(contentFetchFailure(resp)),
@@ -47,11 +47,11 @@ func contentFetchFailure(resp *service.ContentFetchResponse) *apierror.CodedErro
 	return apierror.NewError(apierror.CodeDiscoveryProviderError, "")
 }
 
-func codeOf(failure *apierror.CodedError) string {
+func codeOf(failure *apierror.CodedError) ContentFetchCode {
 	if failure == nil {
 		return ""
 	}
-	return failure.Code().String()
+	return ContentFetchCode(failure.Code().String())
 }
 
 func failContentFetch(w http.ResponseWriter, r *http.Request, err error, operation, provider, externalID string) {

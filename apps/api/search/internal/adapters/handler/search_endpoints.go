@@ -42,7 +42,7 @@ func (h *DiscoveryHandler) handleSuggest(w http.ResponseWriter, r *http.Request)
 	for i, e := range entries {
 		dtos[i] = SuggestionDTO{
 			Text:       e.Term,
-			Kind:       string(e.Kind),
+			Kind:       e.Kind,
 			Popularity: e.Popularity,
 		}
 	}

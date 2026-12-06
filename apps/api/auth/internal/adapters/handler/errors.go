@@ -62,7 +62,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	if !errors.As(err, &rejection) {
 		slog.ErrorContext(r.Context(), "auth request failed", logging.KeyPath, r.URL.Path, logging.KeyError, err)
 		writeJSON(w, http.StatusInternalServerError, errorBody{
-			Code: http.StatusInternalServerError, ErrorCode: string(domain.KindUnexpected), Message: "Internal Server Error",
+			Code: http.StatusInternalServerError, ErrorCode: domain.KindUnexpected, Message: "Internal Server Error",
 		})
 		return
 	}
@@ -70,7 +70,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	if !known {
 		status = http.StatusInternalServerError
 	}
-	body := errorBody{Code: status, ErrorCode: string(rejection.Kind), Message: rejection.Message}
+	body := errorBody{Code: status, ErrorCode: rejection.Kind, Message: rejection.Message}
 	if len(rejection.Reasons) > 0 {
 		body.WeakPassword = &weakPassword{Reasons: rejection.Reasons}
 	}
@@ -83,7 +83,7 @@ func writeRateLimited(w http.ResponseWriter, kind domain.Kind, wait time.Duratio
 	if kind == domain.KindEmailRateLimited {
 		message = "Email rate limit exceeded"
 	}
-	writeJSON(w, http.StatusTooManyRequests, errorBody{Code: http.StatusTooManyRequests, ErrorCode: string(kind), Message: message})
+	writeJSON(w, http.StatusTooManyRequests, errorBody{Code: http.StatusTooManyRequests, ErrorCode: kind, Message: message})
 }
 
 func rejectBody(message string) error { return domain.Reject(domain.KindValidation, message) }

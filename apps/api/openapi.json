@@ -5,6 +5,596 @@
     "version": "v1"
   },
   "paths": {
+    "/auth/v1/.well-known/jwks.json": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JwksBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/authorize": {
+      "get": {
+        "parameters": [
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge_method",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "S256"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "email",
+                "google"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "redirect_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/callback": {
+      "get": {
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error_description",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/logout": {
+      "post": {
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "global",
+                "local",
+                "others"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/recover": {
+      "post": {
+        "parameters": [
+          {
+            "name": "redirect_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/signup": {
+      "post": {
+        "parameters": [
+          {
+            "name": "redirect_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/token": {
+      "post": {
+        "parameters": [
+          {
+            "name": "grant_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "password",
+                "refresh_token",
+                "pkce"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/user": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/verify": {
+      "get": {
+        "parameters": [
+          {
+            "name": "redirect_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "signup",
+                "recovery",
+                "email"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "See Other"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/observe/acquisition": {
       "get": {
         "responses": {
@@ -6856,6 +7446,18 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "recent",
+                "az"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11455,23 +12057,25 @@
             "type": "string"
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "format": "text"
           },
           "scheduled_at": {
             "type": "string",
             "format": "date-time"
           },
           "source": {
-            "type": "string"
+            "type": "string",
+            "format": "text"
           },
           "source_url": {
             "type": "string"
           },
           "stage": {
-            "type": "string"
+            "$ref": "#/components/schemas/AcquisitionStage"
           },
           "state": {
-            "type": "string"
+            "$ref": "#/components/schemas/AcquisitionJobState"
           },
           "title": {
             "type": "string"
@@ -11481,6 +12085,18 @@
           }
         },
         "type": "object"
+      },
+      "AcquisitionJobState": {
+        "enum": [
+          "queued",
+          "running",
+          "succeeded",
+          "failed",
+          "cancelled",
+          "retrying",
+          "kept"
+        ],
+        "type": "string"
       },
       "AcquisitionStage": {
         "enum": [
@@ -11556,6 +12172,14 @@
           }
         },
         "type": "object"
+      },
+      "AcquisitionStatusName": {
+        "enum": [
+          "pending",
+          "ready",
+          "failed"
+        ],
+        "type": "string"
       },
       "AcquisitionToolsDTO": {
         "required": [
@@ -11724,7 +12348,7 @@
             "type": "string"
           },
           "provider": {
-            "type": "string"
+            "$ref": "#/components/schemas/Provider"
           },
           "url": {
             "type": "string"
@@ -11847,7 +12471,8 @@
             "type": "object"
           },
           "level": {
-            "type": "string"
+            "type": "string",
+            "format": "text"
           },
           "msg": {
             "type": "string"
@@ -11989,6 +12614,24 @@
         },
         "type": "object"
       },
+      "ConfidenceName": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "type": "string"
+      },
+      "ContentFetchCode": {
+        "enum": [
+          "discovery.content_unserved",
+          "discovery.provider_timeout",
+          "discovery.provider_rate_limited",
+          "discovery.provider_circuit_open",
+          "discovery.provider_error"
+        ],
+        "type": "string"
+      },
       "ContentFetchResponseDTO": {
         "required": [
           "provider_name",
@@ -11998,7 +12641,7 @@
         ],
         "properties": {
           "code": {
-            "type": "string"
+            "$ref": "#/components/schemas/ContentFetchCode"
           },
           "items": {
             "items": {
@@ -12010,10 +12653,10 @@
             "type": "boolean"
           },
           "provider_name": {
-            "type": "string"
+            "$ref": "#/components/schemas/Provider"
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/ProviderStatusName"
           }
         },
         "type": "object"
@@ -12126,7 +12769,7 @@
         ],
         "properties": {
           "acquisition_status": {
-            "type": "string"
+            "$ref": "#/components/schemas/AcquisitionStatusName"
           },
           "artist": {
             "type": "string"
@@ -12196,7 +12839,7 @@
             "type": "string"
           },
           "record_type": {
-            "type": "string"
+            "$ref": "#/components/schemas/RecordType"
           },
           "upc": {
             "type": "string"
@@ -12421,6 +13064,9 @@
         },
         "type": "object"
       },
+      "EmptyBody": {
+        "type": "object"
+      },
       "EnrichmentResponseDTO": {
         "required": [
           "mbid",
@@ -12464,7 +13110,8 @@
             "type": "string"
           },
           "primary_type": {
-            "type": "string"
+            "type": "string",
+            "format": "text"
           },
           "rating": {
             "type": "number"
@@ -12480,6 +13127,28 @@
           },
           "year": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ErrorBody": {
+        "required": [
+          "code",
+          "error_code",
+          "msg"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "error_code": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "weak_password": {
+            "$ref": "#/components/schemas/WeakPassword"
           }
         },
         "type": "object"
@@ -13204,7 +13873,7 @@
             ]
           },
           "state": {
-            "type": "string"
+            "$ref": "#/components/schemas/State"
           }
         },
         "type": "object"
@@ -13269,7 +13938,8 @@
             "type": "string"
           },
           "artist_type": {
-            "type": "string"
+            "type": "string",
+            "format": "text"
           },
           "artwork_path": {
             "$ref": "#/components/schemas/ArtworkPath"
@@ -13335,7 +14005,10 @@
             "type": "integer"
           },
           "owned_acquisition_status": {
-            "type": "string"
+            "$ref": "#/components/schemas/AcquisitionStatusName"
+          },
+          "owned_count": {
+            "type": "integer"
           },
           "owned_track_id": {
             "type": "string"
@@ -13362,13 +14035,13 @@
             "type": "integer"
           },
           "resolution_tier": {
-            "type": "string"
+            "$ref": "#/components/schemas/ResolutionTierName"
           },
           "secondary_types": {
             "type": "string"
           },
           "source": {
-            "type": "string"
+            "$ref": "#/components/schemas/ExtrasSourceName"
           },
           "top_pick": {
             "type": "boolean"
@@ -13388,6 +14061,12 @@
         },
         "type": "object"
       },
+      "ExtrasSourceName": {
+        "enum": [
+          "library"
+        ],
+        "type": "string"
+      },
       "FavoriteDTO": {
         "required": [
           "kind",
@@ -13402,7 +14081,7 @@
             "type": "string"
           },
           "kind": {
-            "type": "string"
+            "$ref": "#/components/schemas/ResultKindName"
           },
           "subtitle": {
             "type": "string"
@@ -13491,6 +14170,12 @@
         },
         "type": "object"
       },
+      "FeaturedRoleName": {
+        "enum": [
+          "featured"
+        ],
+        "type": "string"
+      },
       "HealthResponse": {
         "required": [
           "db",
@@ -13522,6 +14207,146 @@
           }
         },
         "type": "object"
+      },
+      "IdentityBody": {
+        "required": [
+          "identity_id",
+          "id",
+          "user_id",
+          "identity_data",
+          "provider",
+          "last_sign_in_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "identity_data": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataBody"
+              }
+            ]
+          },
+          "identity_id": {
+            "type": "string"
+          },
+          "last_sign_in_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/IdentityProviderName"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "IdentityProviderName": {
+        "enum": [
+          "email",
+          "google"
+        ],
+        "type": "string"
+      },
+      "JwkBody": {
+        "required": [
+          "kty",
+          "kid",
+          "alg",
+          "use",
+          "key_ops"
+        ],
+        "properties": {
+          "alg": {
+            "type": "string"
+          },
+          "key_ops": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kid": {
+            "type": "string"
+          },
+          "kty": {
+            "type": "string"
+          },
+          "use": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "JwksBody": {
+        "required": [
+          "keys"
+        ],
+        "properties": {
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/JwkBody"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Kind": {
+        "enum": [
+          "invalid_credentials",
+          "email_not_confirmed",
+          "user_already_exists",
+          "weak_password",
+          "validation_failed",
+          "bad_json",
+          "signup_disabled",
+          "refresh_token_not_found",
+          "refresh_token_already_used",
+          "session_expired",
+          "session_not_found",
+          "flow_state_not_found",
+          "flow_state_expired",
+          "bad_code_verifier",
+          "otp_expired",
+          "user_not_found",
+          "user_banned",
+          "over_request_rate_limit",
+          "over_email_send_rate_limit",
+          "bad_jwt",
+          "no_authorization",
+          "same_password",
+          "insufficient_aal",
+          "bad_oauth_state",
+          "bad_oauth_callback",
+          "oauth_provider_not_supported",
+          "email_exists",
+          "unexpected_failure",
+          "provider_email_needs_verification"
+        ],
+        "type": "string"
       },
       "LatencyStats": {
         "required": [
@@ -13694,6 +14519,10 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "MetadataBody": {
+        "additionalProperties": true,
         "type": "object"
       },
       "PlaylistCreated": {
@@ -14127,10 +14956,31 @@
             "type": "string"
           },
           "type": {
-            "type": "string"
+            "type": "string",
+            "format": "uri-reference"
           }
         },
         "type": "object"
+      },
+      "Provider": {
+        "enum": [
+          "unknown",
+          "deezer",
+          "musicbrainz",
+          "soundcloud",
+          "itunes",
+          "theaudiodb",
+          "discogs",
+          "youtube",
+          "applemusic",
+          "spotify",
+          "wikidata",
+          "coverartarchive",
+          "fanart",
+          "genius",
+          "ytmusic"
+        ],
+        "type": "string"
       },
       "ProviderLink": {
         "required": [
@@ -14143,7 +14993,7 @@
             "type": "string"
           },
           "Provider": {
-            "type": "string"
+            "$ref": "#/components/schemas/Provider"
           },
           "URL": {
             "type": "string"
@@ -14182,16 +15032,27 @@
             "type": "integer"
           },
           "provider": {
-            "type": "string"
+            "$ref": "#/components/schemas/Provider"
           },
           "result_count": {
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/ProviderStatusName"
           }
         },
         "type": "object"
+      },
+      "ProviderStatusName": {
+        "enum": [
+          "ok",
+          "timeout",
+          "error",
+          "rate_limited",
+          "circuit_open",
+          "pending"
+        ],
+        "type": "string"
       },
       "QueueSourceDTO": {
         "oneOf": [
@@ -14319,7 +15180,7 @@
             "type": "integer"
           },
           "repeat_mode": {
-            "type": "string"
+            "$ref": "#/components/schemas/RepeatModeName"
           },
           "shuffled": {
             "type": "boolean"
@@ -14364,6 +15225,20 @@
         ],
         "type": "string"
       },
+      "RecoverRequest": {
+        "properties": {
+          "code_challenge": {
+            "type": "string"
+          },
+          "code_challenge_method": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "RelatedGroupDTO": {
         "required": [
           "relationship",
@@ -14381,10 +15256,18 @@
             "type": "string"
           },
           "relationship": {
-            "type": "string"
+            "$ref": "#/components/schemas/RelationshipKind"
           }
         },
         "type": "object"
+      },
+      "RelationshipKind": {
+        "enum": [
+          "library_matches",
+          "album_tracks",
+          "artist_albums"
+        ],
+        "type": "string"
       },
       "RemoveTracksFromPlaylistRequest": {
         "properties": {
@@ -14427,6 +15310,24 @@
         },
         "type": "object"
       },
+      "RepeatModeName": {
+        "enum": [
+          "off",
+          "all",
+          "one"
+        ],
+        "type": "string"
+      },
+      "ResolutionTierName": {
+        "enum": [
+          "none",
+          "isrc",
+          "upc",
+          "mbid",
+          "bridge"
+        ],
+        "type": "string"
+      },
       "ResolveAudioURLsRequest": {
         "properties": {
           "track_ids": {
@@ -14456,6 +15357,16 @@
         },
         "type": "object"
       },
+      "ResultKindName": {
+        "enum": [
+          "unknown",
+          "artist",
+          "album",
+          "track",
+          "playlist"
+        ],
+        "type": "string"
+      },
       "ResultSectionDTO": {
         "required": [
           "kind",
@@ -14473,7 +15384,7 @@
             "type": "array"
           },
           "kind": {
-            "type": "string"
+            "$ref": "#/components/schemas/ResultKindName"
           }
         },
         "type": "object"
@@ -14597,7 +15508,7 @@
             "type": "string"
           },
           "role": {
-            "type": "string"
+            "$ref": "#/components/schemas/FeaturedRoleName"
           }
         },
         "type": "object"
@@ -14651,10 +15562,10 @@
         ],
         "properties": {
           "artwork_source": {
-            "type": "string"
+            "$ref": "#/components/schemas/Provider"
           },
           "confidence": {
-            "type": "string"
+            "$ref": "#/components/schemas/ConfidenceName"
           },
           "extras": {
             "$ref": "#/components/schemas/ExtrasDTO"
@@ -14669,7 +15580,7 @@
             "type": "string"
           },
           "kind": {
-            "type": "string"
+            "$ref": "#/components/schemas/ResultKindName"
           },
           "result_signature": {
             "type": "string"
@@ -14697,6 +15608,43 @@
         },
         "type": "object"
       },
+      "SignUpRequest": {
+        "properties": {
+          "code_challenge": {
+            "type": "string"
+          },
+          "code_challenge_method": {
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataBody"
+              }
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SignUpResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TokenBody"
+          },
+          {
+            "$ref": "#/components/schemas/UserBody"
+          }
+        ]
+      },
       "SourceRefDTO": {
         "required": [
           "provider",
@@ -14708,13 +15656,32 @@
             "type": "string"
           },
           "provider": {
-            "type": "string"
+            "$ref": "#/components/schemas/Provider"
           },
           "url": {
             "type": "string"
           }
         },
         "type": "object"
+      },
+      "SpellingHintsKind": {
+        "enum": [
+          "artist",
+          "track",
+          "album",
+          "query"
+        ],
+        "type": "string"
+      },
+      "State": {
+        "enum": [
+          "disabled",
+          "no_data",
+          "ok",
+          "regression",
+          "error"
+        ],
+        "type": "string"
       },
       "StatusClassStats": {
         "required": [
@@ -14833,7 +15800,7 @@
         ],
         "properties": {
           "kind": {
-            "type": "string"
+            "$ref": "#/components/schemas/SpellingHintsKind"
           },
           "popularity": {
             "type": "integer"
@@ -14884,13 +15851,79 @@
             "format": "date-time"
           },
           "type": {
-            "type": "string"
+            "type": "string",
+            "format": "text"
           },
           "user": {
             "type": "string"
           }
         },
         "type": "object"
+      },
+      "TokenBody": {
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "expires_at",
+          "user"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "expires_in": {
+            "type": "integer"
+          },
+          "provider_refresh_token": {
+            "type": "string"
+          },
+          "provider_token": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "$ref": "#/components/schemas/TokenTypeName"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserBody"
+          },
+          "weak_password": {
+            "$ref": "#/components/schemas/WeakPassword"
+          }
+        },
+        "type": "object"
+      },
+      "TokenRequest": {
+        "properties": {
+          "auth_code": {
+            "type": "string"
+          },
+          "code_verifier": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TokenTypeName": {
+        "enum": [
+          "bearer"
+        ],
+        "type": "string"
       },
       "TrackAcquisitionCompleted": {
         "required": [
@@ -14934,7 +15967,8 @@
         ],
         "properties": {
           "reason": {
-            "type": "string"
+            "type": "string",
+            "format": "text"
           },
           "track_id": {
             "type": "string"
@@ -15132,7 +16166,7 @@
         ],
         "properties": {
           "acquisition_status": {
-            "type": "string"
+            "$ref": "#/components/schemas/AcquisitionStatusName"
           },
           "added_at": {
             "type": "string",
@@ -15175,7 +16209,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "text"
           },
           "featured_artists": {
             "items": {
@@ -15292,7 +16327,8 @@
         ],
         "properties": {
           "reason": {
-            "type": "string"
+            "type": "string",
+            "format": "text"
           },
           "track_id": {
             "type": "string"
@@ -15327,13 +16363,14 @@
         ],
         "properties": {
           "acquisition_status": {
-            "type": "string"
+            "$ref": "#/components/schemas/AcquisitionStatusName"
           },
           "failure_reason": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "text"
           },
           "id": {
             "$ref": "#/components/schemas/UUID"
@@ -15438,7 +16475,7 @@
             "type": "string"
           },
           "provider": {
-            "type": "string"
+            "$ref": "#/components/schemas/Provider"
           }
         },
         "type": "object"
@@ -15519,7 +16556,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "text"
           },
           "quality_rank": {
             "type": "integer"
@@ -15646,7 +16684,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "text"
           },
           "quality_rank": {
             "type": "integer"
@@ -15714,10 +16753,186 @@
             "type": "string"
           },
           "quality": {
-            "type": "string"
+            "type": "string",
+            "format": "text"
           },
           "title": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateUserRequest": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataBody"
+              }
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UserBody": {
+        "required": [
+          "id",
+          "aud",
+          "role",
+          "email",
+          "email_confirmed_at",
+          "phone",
+          "confirmed_at",
+          "last_sign_in_at",
+          "app_metadata",
+          "user_metadata",
+          "identities",
+          "created_at",
+          "updated_at",
+          "is_anonymous"
+        ],
+        "properties": {
+          "app_metadata": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataBody"
+              }
+            ]
+          },
+          "aud": {
+            "type": "string"
+          },
+          "confirmation_sent_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "confirmed_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_confirmed_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityBody"
+            },
+            "type": "array"
+          },
+          "is_anonymous": {
+            "type": "boolean"
+          },
+          "last_sign_in_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "recovery_sent_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "role": {
+            "type": "string",
+            "format": "text"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_metadata": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataBody"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "VerifyRequest": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "redirect_to": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "token_hash": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/VerifyTypeName"
+          }
+        },
+        "type": "object"
+      },
+      "VerifyTypeName": {
+        "enum": [
+          "signup",
+          "recovery",
+          "email"
+        ],
+        "type": "string"
+      },
+      "WeakPassword": {
+        "required": [
+          "reasons"
+        ],
+        "properties": {
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"

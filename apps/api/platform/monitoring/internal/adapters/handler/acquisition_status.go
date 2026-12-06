@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/platform/monitoring/internal/ports"
+	"altune/api/shared/events"
 	"context"
 	"net/url"
 )
@@ -33,8 +34,8 @@ func newAcquisitionJobDTOs(jobs []ports.AcquisitionJob) []acquisitionJobDTO {
 			Album:          j.Album,
 			SourceURL:      redactSourceURL(j.SourceURL),
 			ResolvedSource: j.ResolvedSource,
-			State:          j.State,
-			Stage:          j.Stage,
+			State:          AcquisitionJobState(j.State),
+			Stage:          events.AcquisitionStage(j.Stage),
 			ScheduledAt:    j.ScheduledAt.UTC(),
 			ElapsedMs:      j.ElapsedMs,
 			Reason:         j.Reason,

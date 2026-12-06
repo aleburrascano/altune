@@ -4,6 +4,7 @@ import (
 	"altune/api/auth/internal/domain"
 	"altune/api/auth/internal/ports"
 	"altune/api/auth/internal/service"
+	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
@@ -51,20 +52,47 @@ func New(svc *service.Service, limits Limits, now clock.Func) (*Handler, error) 
 	}, nil
 }
 
+func SpecRoutes() http.Handler {
+	return (&Handler{}).Routes()
+}
+
+func failures(statuses ...int) []apispec.Option {
+	options := make([]apispec.Option, len(statuses))
+	for i, status := range statuses {
+		options[i] = apispec.Returns[errorBody](status)
+	}
+	return options
+}
+
+func declared(failed []apispec.Option, options ...apispec.Option) []apispec.Option {
+	return append(append([]apispec.Option{apispec.Public()}, options...), failed...)
+}
+
 func (h *Handler) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(cors)
-	r.Post("/token", h.token)
-	r.Post("/signup", h.signUpHandler)
-	r.Post("/recover", h.recoverHandler)
-	r.Get("/user", h.getUser)
-	r.Put("/user", h.putUser)
-	r.Post("/logout", h.logout)
-	r.Get("/authorize", h.authorize)
-	r.Get("/callback", h.callback)
-	r.Get("/verify", h.verifyLink)
-	r.Post("/verify", h.verifyPost)
-	r.Get("/.well-known/jwks.json", h.jwks)
+	apispec.Post(r, "/token", h.token, declared(failures(http.StatusBadRequest, http.StatusTooManyRequests),
+		apispec.Query[tokenQuery](), apispec.Body[tokenRequest](), apispec.Returns[tokenBody](http.StatusOK))...)
+	apispec.Post(r, "/signup", h.signUpHandler, declared(failures(http.StatusBadRequest, http.StatusUnprocessableEntity, http.StatusTooManyRequests),
+		apispec.Query[redirectQuery](), apispec.Body[signUpRequest](), apispec.Returns[signUpResponse](http.StatusOK))...)
+	apispec.Post(r, "/recover", h.recoverHandler, declared(failures(http.StatusBadRequest, http.StatusTooManyRequests),
+		apispec.Query[redirectQuery](), apispec.Body[recoverRequest](), apispec.Returns[emptyBody](http.StatusOK))...)
+	apispec.Get(r, "/user", h.getUser, declared(failures(http.StatusUnauthorized, http.StatusForbidden),
+		apispec.Returns[userBody](http.StatusOK))...)
+	apispec.Put(r, "/user", h.putUser, declared(failures(http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity),
+		apispec.Body[updateUserRequest](), apispec.Returns[userBody](http.StatusOK))...)
+	apispec.Post(r, "/logout", h.logout, declared(failures(http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden),
+		apispec.Query[logoutQuery](), apispec.NoBody(), apispec.Status(http.StatusNoContent))...)
+	apispec.Get(r, "/authorize", h.authorize, declared(failures(http.StatusBadRequest),
+		apispec.Query[authorizeQuery](), apispec.Status(http.StatusFound))...)
+	apispec.Get(r, "/callback", h.callback, declared(failures(http.StatusBadRequest),
+		apispec.Query[callbackQuery](), apispec.Status(http.StatusFound))...)
+	apispec.Get(r, "/verify", h.verifyLink, declared(failures(http.StatusBadRequest, http.StatusTooManyRequests),
+		apispec.Query[verifyLinkQuery](), apispec.Status(http.StatusSeeOther))...)
+	apispec.Post(r, "/verify", h.verifyPost, declared(failures(http.StatusBadRequest, http.StatusForbidden, http.StatusTooManyRequests),
+		apispec.Body[verifyRequest](), apispec.Returns[tokenBody](http.StatusOK))...)
+	apispec.Get(r, "/.well-known/jwks.json", h.jwks, declared(failures(http.StatusInternalServerError),
+		apispec.Returns[jwksBody](http.StatusOK))...)
 	return r
 }
 
@@ -141,12 +169,12 @@ func ipKey(r *http.Request) string { return "ip:" + requestuser.ClientKey(r) }
 func accountKey(email string) string { return "acct:" + strings.ToLower(strings.TrimSpace(email)) }
 
 func (h *Handler) token(w http.ResponseWriter, r *http.Request) {
-	switch r.URL.Query().Get("grant_type") {
-	case "password":
+	switch GrantTypeName(r.URL.Query().Get("grant_type")) {
+	case GrantTypeNamePassword:
 		h.passwordGrant(w, r)
-	case "refresh_token":
+	case GrantTypeNameRefreshToken:
 		h.refreshGrant(w, r)
-	case "pkce":
+	case GrantTypeNamePKCE:
 		h.codeGrant(w, r)
 	default:
 		writeError(w, r, domain.Reject(domain.KindInvalidCredentials, "unsupported_grant_type"))
@@ -154,7 +182,7 @@ func (h *Handler) token(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) passwordGrant(w http.ResponseWriter, r *http.Request) {
-	in, err := decode[passwordGrantRequest](w, r)
+	in, err := decode[tokenRequest](w, r)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -171,7 +199,7 @@ func (h *Handler) passwordGrant(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) refreshGrant(w http.ResponseWriter, r *http.Request) {
-	in, err := decode[refreshGrantRequest](w, r)
+	in, err := decode[tokenRequest](w, r)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -190,7 +218,7 @@ func (h *Handler) refreshGrant(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) codeGrant(w http.ResponseWriter, r *http.Request) {
-	in, err := decode[codeGrantRequest](w, r)
+	in, err := decode[tokenRequest](w, r)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -218,7 +246,7 @@ func (h *Handler) signUpHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := h.svc.SignUp(r.Context(), service.SignUpInput{
-		Email: in.Email, Password: in.Password, Data: in.Data, Challenge: challenge, RedirectTo: r.URL.Query().Get("redirect_to"),
+		Email: in.Email, Password: in.Password, Data: domain.Metadata(in.Data), Challenge: challenge, RedirectTo: r.URL.Query().Get("redirect_to"),
 	}, clientOf(r))
 	if err != nil {
 		writeError(w, r, err)
@@ -273,7 +301,7 @@ func (h *Handler) putUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	user, err := h.svc.UpdateUser(r.Context(), caller, service.UpdateInput{Email: in.Email, Password: in.Password, Data: in.Data})
+	user, err := h.svc.UpdateUser(r.Context(), caller, service.UpdateInput{Email: in.Email, Password: in.Password, Data: domain.Metadata(in.Data)})
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -355,7 +383,7 @@ func (h *Handler) verifyPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	grant, err := h.svc.VerifyToken(r.Context(), service.VerifyInput{
-		Type: in.Type, Token: in.Token, TokenHash: in.TokenHash, Email: in.Email, RedirectTo: in.RedirectTo,
+		Type: string(in.Type), Token: in.Token, TokenHash: in.TokenHash, Email: in.Email, RedirectTo: in.RedirectTo,
 	}, clientOf(r))
 	if err != nil {
 		writeError(w, r, err)

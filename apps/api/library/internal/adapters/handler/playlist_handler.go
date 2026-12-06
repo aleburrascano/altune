@@ -72,12 +72,17 @@ func (h *PlaylistHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 func (h *PlaylistHandler) handleList(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
+	order, err := domain.ParsePlaylistSort(r.URL.Query().Get("sort"))
+	if err != nil {
+		HandleError(w, r, err)
+		return
+	}
 	limit, offset, err := pageBounds(r)
 	if err != nil {
 		HandleError(w, r, err)
 		return
 	}
-	playlists, err := h.lifecycle.List(r.Context(), userId, limit, offset)
+	playlists, err := h.lifecycle.List(r.Context(), userId, order, limit, offset)
 	if err != nil {
 		HandleError(w, r, err)
 		return

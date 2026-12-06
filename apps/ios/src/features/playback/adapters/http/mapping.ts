@@ -201,6 +201,13 @@ function parseCurrentTrack(value: unknown, at: string): QueueStateCurrentTrack {
   };
 }
 
+const REPEAT_MODES: readonly QueueStateResponse['repeat_mode'][] = ['off', 'all', 'one'];
+
+function asRepeatMode(value: unknown, at: string): QueueStateResponse['repeat_mode'] {
+  const text = asString(value, at);
+  return REPEAT_MODES.find((mode) => mode === text) ?? 'off';
+}
+
 function buildQueueState(value: unknown, at: string): QueueStateResponse {
   const r = asRecord(value, at);
   return {
@@ -208,7 +215,7 @@ function buildQueueState(value: unknown, at: string): QueueStateResponse {
     current_index: asIndex(r.current_index, `${at}.current_index`),
     position_ms: asIndex(r.position_ms, `${at}.position_ms`),
     shuffled: asBoolean(r.shuffled, `${at}.shuffled`),
-    repeat_mode: asString(r.repeat_mode, `${at}.repeat_mode`),
+    repeat_mode: asRepeatMode(r.repeat_mode, `${at}.repeat_mode`),
     source: parseSource(r.source, `${at}.source`),
     natural_order:
       r.natural_order == null

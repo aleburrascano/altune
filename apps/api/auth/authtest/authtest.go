@@ -1,13 +1,19 @@
 package authtest
 
 import (
+	"altune/api/auth/internal/adapters/handler"
 	"altune/api/auth/internal/adapters/memory"
 	"altune/api/auth/internal/domain"
 	"altune/api/auth/internal/ports"
 	"context"
 	"fmt"
+	"net/http"
 	"sync"
 )
+
+func SpecRoutes() http.Handler {
+	return handler.SpecRoutes()
+}
 
 type (
 	Mail        = ports.Mail

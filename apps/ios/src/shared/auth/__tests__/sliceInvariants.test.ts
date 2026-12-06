@@ -1,6 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import ts from 'typescript';
+
 const SRC_ROOT = path.join(process.cwd(), 'src');
 if (!fs.existsSync(SRC_ROOT)) {
   throw new Error(
@@ -9,6 +11,7 @@ if (!fs.existsSync(SRC_ROOT)) {
 }
 const AUTH_DIR = path.join(SRC_ROOT, 'shared', 'auth');
 const TYPESCRIPT_FILE_NAME = /\.tsx?$/;
+const AUTH_PATH = '/auth/v1';
 const CONSOLE_LOG_CALL = /console\.log\(/;
 const ASYNC_STORAGE_REFERENCE = /AsyncStorage|async-storage/;
 const TOKEN_INSPECTION = /atob\(|jwt-decode|jwtDecode|\.split\(['"]\.['"]\)/;
@@ -27,6 +30,37 @@ function listSourceFiles(dir: string): string[] {
   return files;
 }
 
+function parseSource(file: string): ts.SourceFile {
+  return ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+}
+
+function isAuthPathValue(node: ts.Node): boolean {
+  const isText = ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node);
+  return isText && node.text.includes(AUTH_PATH) && !ts.isPropertySignature(node.parent);
+}
+
+function holdsAuthPathAsValue(node: ts.Node): boolean {
+  return isAuthPathValue(node) || ts.forEachChild(node, holdsAuthPathAsValue) === true;
+}
+
+function holds(code: string): boolean {
+  return holdsAuthPathAsValue(ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true));
+}
+
+describe('the auth path finder tells a value from a type member', () => {
+  it.each([
+    ['a string literal', "const url = '/auth/v1/token';"],
+    ['a template literal', 'const url = `${base}/auth/v1/token`;'],
+    ['a template literal with no substitution', 'const url = `/auth/v1/token`;'],
+  ])('finds the path in %s', (_label, code) => {
+    expect(holds(code)).toBe(true);
+  });
+
+  it('does not find it in the name of an interface member, which only describes the server', () => {
+    expect(holds("interface paths { '/auth/v1/token': { post: never } }")).toBe(false);
+  });
+});
+
 describe('sanity: this suite is actually scanning the real slice', () => {
   it('finds source files under apps/ios/src/shared/auth, so a broken walk cannot pass by finding nothing', () => {
     expect(listSourceFiles(AUTH_DIR).length).toBeGreaterThan(0);
@@ -34,9 +68,9 @@ describe('sanity: this suite is actually scanning the real slice', () => {
 });
 
 describe('architecture: the auth server is addressed from one file', () => {
-  it('only auth/adapters/http/authApiWire.ts and authApi.ts name the /auth/v1 path', () => {
+  it('only auth/adapters/http/authApiWire.ts and authApi.ts hold the /auth/v1 path as a value, since a type member named by it addresses nothing', () => {
     const namers = listSourceFiles(SRC_ROOT)
-      .filter((file) => fs.readFileSync(file, 'utf8').includes('/auth/v1'))
+      .filter((file) => holdsAuthPathAsValue(parseSource(file)))
       .map((file) => path.relative(SRC_ROOT, file))
       .sort();
 

@@ -21,7 +21,7 @@ var ErrTooManySubscribers = errors.New("logging: too many log stream subscribers
 
 type CapturedRecord struct {
 	Time    time.Time         `json:"time"`
-	Level   string            `json:"level"`
+	Level   string            `json:"level" format:"text"`
 	Message string            `json:"msg"`
 	Attrs   map[string]string `json:"attrs,omitempty"`
 }

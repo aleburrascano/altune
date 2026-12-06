@@ -10,6 +10,13 @@ import (
 	"github.com/google/uuid"
 )
 
+type PlaylistSortName string
+
+const (
+	PlaylistSortNameRecent PlaylistSortName = "recent"
+	PlaylistSortNameAZ     PlaylistSortName = "az"
+)
+
 type libraryPageQuery struct {
 	Sort   string `query:"sort"`
 	Search string `query:"q"`
@@ -31,8 +38,9 @@ type backfillQuery struct {
 type rawTrackID string
 
 type playlistPageQuery struct {
-	Limit  int `query:"limit" maximum:"2000"`
-	Offset int `query:"offset"`
+	Sort   PlaylistSortName `query:"sort"`
+	Limit  int              `query:"limit" maximum:"2000"`
+	Offset int              `query:"offset"`
 }
 
 type resolveAudioURLsRequest struct {
@@ -185,9 +193,9 @@ func tracksToDTO(tracks []*domain.Track) []TrackResponse {
 }
 
 type TrackStatusResponse struct {
-	ID             uuid.UUID `json:"id"`
-	DownloadStatus string    `json:"acquisition_status"`
-	FailureReason  *string   `json:"failure_reason,omitempty"`
+	ID             uuid.UUID                   `json:"id"`
+	DownloadStatus music.AcquisitionStatusName `json:"acquisition_status"`
+	FailureReason  *string                     `json:"failure_reason,omitempty" format:"text"`
 }
 
 type FeaturedArtistRequest struct {
@@ -218,23 +226,23 @@ func domainFeaturedFromDTOs(dtos []FeaturedArtistRequest) []domain.FeaturedArtis
 }
 
 type TrackDTO struct {
-	ID              uuid.UUID           `json:"id"`
-	Title           string              `json:"title"`
-	Artist          string              `json:"artist"`
-	IdentityKey     string              `json:"identity_key"`
-	Album           *string             `json:"album"`
-	DurationSeconds *float64            `json:"duration_seconds"`
-	AddedAt         time.Time           `json:"added_at"`
-	DownloadStatus  string              `json:"acquisition_status"`
-	ArtworkURL      *string             `json:"artwork_url"`
-	Year            *int                `json:"year,omitempty"`
-	Genre           *string             `json:"genre,omitempty"`
-	TrackNumber     *int                `json:"track_number,omitempty"`
-	AlbumArtist     *string             `json:"album_artist,omitempty"`
-	ISRC            *string             `json:"isrc,omitempty"`
-	FailureReason   *string             `json:"failure_reason,omitempty"`
-	FailureMessage  *string             `json:"failure_message,omitempty"`
-	FeaturedArtists []FeaturedArtistDTO `json:"featured_artists,omitempty"`
+	ID              uuid.UUID                   `json:"id"`
+	Title           string                      `json:"title"`
+	Artist          string                      `json:"artist"`
+	IdentityKey     string                      `json:"identity_key"`
+	Album           *string                     `json:"album"`
+	DurationSeconds *float64                    `json:"duration_seconds"`
+	AddedAt         time.Time                   `json:"added_at"`
+	DownloadStatus  music.AcquisitionStatusName `json:"acquisition_status"`
+	ArtworkURL      *string                     `json:"artwork_url"`
+	Year            *int                        `json:"year,omitempty"`
+	Genre           *string                     `json:"genre,omitempty"`
+	TrackNumber     *int                        `json:"track_number,omitempty"`
+	AlbumArtist     *string                     `json:"album_artist,omitempty"`
+	ISRC            *string                     `json:"isrc,omitempty"`
+	FailureReason   *string                     `json:"failure_reason,omitempty" format:"text"`
+	FailureMessage  *string                     `json:"failure_message,omitempty"`
+	FeaturedArtists []FeaturedArtistDTO         `json:"featured_artists,omitempty"`
 
 	AudioRef *string `json:"-"`
 }
@@ -263,7 +271,7 @@ func TrackToDTO(t *domain.Track) TrackDTO {
 		Album:           album,
 		DurationSeconds: t.Duration().OptionalSeconds(),
 		AddedAt:         t.AddedAt(),
-		DownloadStatus:  t.DownloadStatus().String(),
+		DownloadStatus:  t.DownloadStatus().Wire(),
 		ArtworkURL:      t.ArtworkURL(),
 		Year:            t.Year(),
 		Genre:           t.Genre(),

@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -266,6 +267,54 @@ func TestHandleListPlaylistsRejectsANegativeOffset(t *testing.T) {
 	router := playlistRoutes(plRepo, memory.NewTrackRepo())
 
 	rec := request(t, router, http.MethodGet, "/playlists?offset=-1", nil)
+
+	assertStatus(t, rec, http.StatusBadRequest)
+}
+
+func listedPlaylistNames(t *testing.T, router chi.Router, query string) []string {
+	t.Helper()
+	rec := request(t, router, http.MethodGet, "/playlists"+query, nil)
+	assertStatus(t, rec, http.StatusOK)
+	var body httpserver.List[handler.PlaylistResponse]
+	decodeJSON(t, rec, &body)
+	names := make([]string, len(body.Items))
+	for i, item := range body.Items {
+		names[i] = item.Name
+	}
+	return names
+}
+
+func TestHandleListPlaylistsSortsByTheSortParameter(t *testing.T) {
+	plRepo := memory.NewPlaylistRepo()
+	for _, name := range []string{"banana", "Apple", "cherry"} {
+		librarytest.SeedPlaylist(t, plRepo, librarytest.UserId(), name)
+	}
+	router := playlistRoutes(plRepo, memory.NewTrackRepo())
+
+	tests := []struct {
+		query string
+		want  []string
+	}{
+		{query: "?sort=az", want: []string{"Apple", "banana", "cherry"}},
+		{query: "?sort=recent", want: []string{"cherry", "Apple", "banana"}},
+		{query: "", want: []string{"cherry", "Apple", "banana"}},
+		{query: "?sort=az&limit=1&offset=1", want: []string{"banana"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.query, func(t *testing.T) {
+			got := listedPlaylistNames(t, router, tt.query)
+
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("names = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHandleListPlaylistsRejectsAnUnknownSort(t *testing.T) {
+	router := playlistRoutes(seededPlaylistRepo(t, 2), memory.NewTrackRepo())
+
+	rec := request(t, router, http.MethodGet, "/playlists?sort=oldest", nil)
 
 	assertStatus(t, rec, http.StatusBadRequest)
 }

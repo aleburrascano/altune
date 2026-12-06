@@ -6,6 +6,7 @@ import (
 	sharedids "altune/api/shared/ids"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -15,7 +16,7 @@ type PlaylistRepositoryUnderTest interface {
 	GetByID(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (*domain.Playlist, domain.PlaylistSummary, error)
 	GetWithTracks(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (*domain.Playlist, []*domain.Track, error)
 	Exists(ctx context.Context, playlistId domain.PlaylistId, userId sharedids.UserId) (bool, error)
-	ListForUser(ctx context.Context, userId sharedids.UserId, limit, offset int) ([]domain.PlaylistWithSummary, error)
+	ListForUser(ctx context.Context, userId sharedids.UserId, order domain.PlaylistSort, limit, offset int) ([]domain.PlaylistWithSummary, error)
 	CountForUser(ctx context.Context, userId sharedids.UserId, atMost int) (int, error)
 	Update(ctx context.Context, playlist *domain.Playlist) error
 	Delete(ctx context.Context, id domain.PlaylistId, userId sharedids.UserId) (bool, error)
@@ -100,6 +101,7 @@ func PlaylistRepositoryContract(t *testing.T, newRepo func(t *testing.T) Playlis
 	t.Run("reorder with a permutation succeeds", suite.reorderWithPermutationSucceeds)
 	t.Run("reorder refuses a plan that is not exactly the members", suite.reorderRefusesPlanThatIsNotTheMembers)
 	t.Run("list pages newest first and counts", suite.listPagesNewestFirstAndCounts)
+	t.Run("list sorts by name ignoring case and pages in that order", suite.listSortsByNameIgnoringCaseAndPagesInThatOrder)
 	t.Run("delete removes the playlist once", suite.deleteRemovesPlaylistOnce)
 }
 
@@ -408,6 +410,42 @@ func (s *playlistContractSuite) reorderRefusesPlanThatIsNotTheMembers(t *testing
 	contractSameIds(t, "members", contractMembers(t, repo, pl), ids[:2])
 }
 
+func (s *playlistContractSuite) listSortsByNameIgnoringCaseAndPagesInThatOrder(t *testing.T) {
+	repo := s.newRepo(t)
+	userId := randomIDs.NewUserId()
+	for i, name := range []string{"banana", "Apple", "cherry"} {
+		pl, err := domain.NewPlaylist(userId, name, s.now.Add(time.Duration(i)*time.Minute), randomIDs)
+		if err != nil {
+			t.Fatalf("NewPlaylist %q: %v", name, err)
+		}
+		if err := repo.Create(t.Context(), pl); err != nil {
+			t.Fatalf("Create %q: %v", name, err)
+		}
+	}
+
+	names := func(order domain.PlaylistSort, limit, offset int) []string {
+		rows, err := repo.ListForUser(t.Context(), userId, order, limit, offset)
+		if err != nil {
+			t.Fatalf("ListForUser: %v", err)
+		}
+		out := make([]string, len(rows))
+		for i, row := range rows {
+			out[i] = row.Playlist.Name
+		}
+		return out
+	}
+
+	if got := names(domain.PlaylistSortAlphabetical, 10, 0); !slices.Equal(got, []string{"Apple", "banana", "cherry"}) {
+		t.Errorf("az order = %v, want Apple banana cherry", got)
+	}
+	if got := names(domain.PlaylistSortAlphabetical, 2, 2); !slices.Equal(got, []string{"cherry"}) {
+		t.Errorf("az second page = %v, want cherry", got)
+	}
+	if got := names(domain.PlaylistSortRecent, 10, 0); !slices.Equal(got, []string{"cherry", "Apple", "banana"}) {
+		t.Errorf("recent order = %v, want cherry Apple banana", got)
+	}
+}
+
 func (s *playlistContractSuite) listPagesNewestFirstAndCounts(t *testing.T) {
 	repo := s.newRepo(t)
 	userId := randomIDs.NewUserId()
@@ -422,11 +460,11 @@ func (s *playlistContractSuite) listPagesNewestFirstAndCounts(t *testing.T) {
 		t.Fatalf("AddTracks: %v", err)
 	}
 
-	first, err := repo.ListForUser(t.Context(), userId, 2, 0)
+	first, err := repo.ListForUser(t.Context(), userId, domain.PlaylistSortRecent, 2, 0)
 	if err != nil {
 		t.Fatalf("ListForUser: %v", err)
 	}
-	second, err := repo.ListForUser(t.Context(), userId, 2, 2)
+	second, err := repo.ListForUser(t.Context(), userId, domain.PlaylistSortRecent, 2, 2)
 	if err != nil {
 		t.Fatalf("ListForUser second page: %v", err)
 	}
@@ -436,7 +474,7 @@ func (s *playlistContractSuite) listPagesNewestFirstAndCounts(t *testing.T) {
 	s.assertPagesNewestFirst(t, first, second, created)
 	s.assertPageTrackCounts(t, append(first, second...), created[0].ID)
 
-	beyond, err := repo.ListForUser(t.Context(), userId, 2, 3)
+	beyond, err := repo.ListForUser(t.Context(), userId, domain.PlaylistSortRecent, 2, 3)
 	if err != nil || len(beyond) != 0 {
 		t.Errorf("page past the end = %d rows, %v, want none", len(beyond), err)
 	}

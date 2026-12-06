@@ -9,7 +9,6 @@ import {
   asRecord,
   asString,
   conformsTo,
-  member,
   parseListEnvelope,
 } from '@shared/apiClient/core/wireDecoders';
 import type { components } from '@shared/apiClient/core/wire.generated';
@@ -73,9 +72,12 @@ function parseFavorite(
     reportEmptyKey(`${at}.key`);
     return null;
   }
+  const kindText = asString(r.kind, `${at}.kind`);
+  const kind = DISCOVERY_KINDS.find((candidate) => candidate === kindText);
+  if (kind === undefined) return null;
   return {
     ...asWireFavorite({
-      kind: member(r.kind, DISCOVERY_KINDS, `${at}.kind`),
+      kind,
       key,
       title: asString(r.title, `${at}.title`),
     }),

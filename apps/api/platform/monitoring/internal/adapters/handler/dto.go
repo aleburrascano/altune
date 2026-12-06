@@ -3,7 +3,21 @@ package handler
 import (
 	"altune/api/platform/monitoring/internal/domain"
 	"altune/api/platform/monitoring/internal/ports"
+	"altune/api/platform/monitoring/internal/service"
+	"altune/api/shared/events"
 	"time"
+)
+
+type AcquisitionJobState string
+
+const (
+	AcquisitionJobStateQueued    AcquisitionJobState = "queued"
+	AcquisitionJobStateRunning   AcquisitionJobState = "running"
+	AcquisitionJobStateSucceeded AcquisitionJobState = "succeeded"
+	AcquisitionJobStateFailed    AcquisitionJobState = "failed"
+	AcquisitionJobStateCancelled AcquisitionJobState = "cancelled"
+	AcquisitionJobStateRetrying  AcquisitionJobState = "retrying"
+	AcquisitionJobStateKept      AcquisitionJobState = "kept"
 )
 
 type discographyQualityResponse struct {
@@ -44,7 +58,7 @@ type postgresHealthResponse struct {
 }
 
 type tapEventDTO struct {
-	Type      string           `json:"type"`
+	Type      string           `json:"type" format:"text"`
 	Timestamp time.Time        `json:"timestamp"`
 	User      string           `json:"user,omitempty"`
 	Subject   string           `json:"subject,omitempty"`
@@ -61,7 +75,7 @@ type evalQueryDTO struct {
 type evalStatusDTO struct {
 	Enabled  bool           `json:"enabled"`
 	Paused   bool           `json:"paused"`
-	State    string         `json:"state"`
+	State    service.State  `json:"state"`
 	Score    *float64       `json:"score,omitempty"`
 	Baseline *float64       `json:"baseline,omitempty"`
 	Errored  int            `json:"errored,omitempty"`
@@ -78,18 +92,18 @@ type acquisitionToolsDTO struct {
 }
 
 type acquisitionJobDTO struct {
-	TrackID        acquisitionTrackID `json:"track_id"`
-	Title          string             `json:"title,omitempty"`
-	Artist         string             `json:"artist,omitempty"`
-	Album          string             `json:"album,omitempty"`
-	SourceURL      string             `json:"source_url,omitempty"`
-	ResolvedSource string             `json:"source,omitempty"`
-	State          string             `json:"state"`
-	Stage          string             `json:"stage,omitempty"`
-	ScheduledAt    time.Time          `json:"scheduled_at"`
-	ElapsedMs      int64              `json:"elapsed_ms"`
-	Reason         string             `json:"reason,omitempty"`
-	Provenance     string             `json:"provenance,omitempty"`
+	TrackID        acquisitionTrackID      `json:"track_id"`
+	Title          string                  `json:"title,omitempty"`
+	Artist         string                  `json:"artist,omitempty"`
+	Album          string                  `json:"album,omitempty"`
+	SourceURL      string                  `json:"source_url,omitempty"`
+	ResolvedSource string                  `json:"source,omitempty" format:"text"`
+	State          AcquisitionJobState     `json:"state"`
+	Stage          events.AcquisitionStage `json:"stage,omitempty"`
+	ScheduledAt    time.Time               `json:"scheduled_at"`
+	ElapsedMs      int64                   `json:"elapsed_ms"`
+	Reason         string                  `json:"reason,omitempty" format:"text"`
+	Provenance     string                  `json:"provenance,omitempty"`
 }
 
 type acquisitionStatusDTO struct {

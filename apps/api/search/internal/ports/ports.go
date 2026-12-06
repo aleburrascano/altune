@@ -290,6 +290,7 @@ type OwnedTrack struct {
 	TrackNumber       *int
 	ISRC              string
 	Album             string
+	AlbumArtist       string
 }
 
 type TrackNumberFiller interface {
@@ -298,6 +299,7 @@ type TrackNumberFiller interface {
 
 type OwnershipReader interface {
 	OwnedByTitleArtist(ctx context.Context, userId ids.UserId) (map[string]OwnedTrack, error)
+	OwnedCounts(ctx context.Context, userId ids.UserId) (domain.OwnedCounts, error)
 }
 
 type OwnedTrackLister interface {

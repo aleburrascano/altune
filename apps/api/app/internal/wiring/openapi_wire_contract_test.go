@@ -1,13 +1,16 @@
 package wiring_test
 
 import (
+	authsurface "altune/api/auth/authtest"
 	"altune/api/platform/auth/authtest"
 	"altune/api/shared/apispec"
 	"altune/api/shared/jsoncontract"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,9 +34,14 @@ func TestWire_OpenAPISpec(t *testing.T) {
 	jsoncontract.AssertExactFile(t, openAPISpecPath, spec)
 }
 
-func buildProductionSpec(t *testing.T, r chi.Routes) []byte {
+const authMount = "/auth/v1"
+
+func buildProductionSpec(t *testing.T, r chi.Router) []byte {
 	t.Helper()
-	spec, err := apispec.Build(r, authtest.ErrorCodes()...)
+	surface := chi.NewRouter()
+	surface.Mount(authMount, authsurface.SpecRoutes())
+	surface.Mount("/", r)
+	spec, err := apispec.Build(surface, authtest.ErrorCodes()...)
 	if err != nil {
 		t.Fatalf("Build the spec of the production router: %v", err)
 	}
@@ -56,6 +64,9 @@ func TestWire_EveryOperationTheSpecSaysNeedsAuthRefusesARequestWithNoToken(t *te
 	}
 	checked := 0
 	for path, operations := range doc.Paths {
+		if strings.HasPrefix(path, authMount+"/") {
+			continue
+		}
 		for method, op := range operations {
 			_, listsAuth := op.Responses["401"]
 			target := pathParamPattern.ReplaceAllString(path, "00000000-0000-4000-8000-000000000001")
@@ -112,6 +123,165 @@ func TestWire_EveryRefInTheSpecNamesASchemaTheSpecHolds(t *testing.T) {
 		if _, held := doc.Components.Schemas[name]; !found || !held {
 			t.Errorf("the spec refers to %q, which it does not hold", ref)
 		}
+	}
+}
+
+var closedSetName = regexp.MustCompile(`(^|_)(kind|status|type|stage|state|confidence|provider|reason|role|level|mode|source|code|tier|relationship|quality|sort)$`)
+
+func isUnclosedString(schema map[string]any) bool {
+	if _, closed := schema["enum"]; closed {
+		return false
+	}
+	if _, closed := schema["const"]; closed {
+		return false
+	}
+	if _, formatted := schema["format"]; formatted {
+		return false
+	}
+	switch kind := schema["type"].(type) {
+	case string:
+		return kind == "string"
+	case []any:
+		return slices.Contains(kind, any("string"))
+	}
+	return false
+}
+
+type specResponseDocument struct {
+	Components struct {
+		Schemas map[string]json.RawMessage `json:"schemas"`
+	} `json:"components"`
+	Paths map[string]map[string]struct {
+		Responses map[string]struct {
+			Content map[string]struct {
+				Schema json.RawMessage `json:"schema"`
+			} `json:"content"`
+		} `json:"responses"`
+	} `json:"paths"`
+}
+
+func refsOf(t *testing.T, raw json.RawMessage) map[string]bool {
+	t.Helper()
+	var node any
+	if err := json.Unmarshal(raw, &node); err != nil {
+		t.Fatalf("decode a schema: %v", err)
+	}
+	refs := map[string]bool{}
+	collectRefs(node, refs)
+	return refs
+}
+
+func responseRoots(doc specResponseDocument) []json.RawMessage {
+	var roots []json.RawMessage
+	for _, operations := range doc.Paths {
+		for _, op := range operations {
+			for _, response := range op.Responses {
+				for _, media := range response.Content {
+					roots = append(roots, media.Schema)
+				}
+			}
+		}
+	}
+	return roots
+}
+
+func responseSchemaNames(t *testing.T, doc specResponseDocument) map[string]bool {
+	t.Helper()
+	reached := map[string]bool{}
+	var queue []string
+	visit := func(raw json.RawMessage) {
+		for ref := range refsOf(t, raw) {
+			name, found := strings.CutPrefix(ref, "#/components/schemas/")
+			if found && !reached[name] {
+				reached[name] = true
+				queue = append(queue, name)
+			}
+		}
+	}
+	for _, root := range responseRoots(doc) {
+		visit(root)
+	}
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		visit(doc.Components.Schemas[name])
+	}
+	return reached
+}
+
+func closedSetCandidates(t *testing.T, spec []byte) map[string]bool {
+	t.Helper()
+	var doc specResponseDocument
+	if err := json.Unmarshal(spec, &doc); err != nil {
+		t.Fatalf("decode the spec: %v", err)
+	}
+	found := map[string]bool{}
+	for name := range responseSchemaNames(t, doc) {
+		var schema struct {
+			Properties map[string]map[string]any `json:"properties"`
+		}
+		if err := json.Unmarshal(doc.Components.Schemas[name], &schema); err != nil {
+			t.Fatalf("decode schema %s: %v", name, err)
+		}
+		for field, property := range schema.Properties {
+			if closedSetName.MatchString(strings.ToLower(field)) {
+				found[name+"."+field] = isUnclosedString(property)
+			}
+		}
+	}
+	return found
+}
+
+func reportClosedSetFindings(t *testing.T, candidates map[string]bool) {
+	t.Helper()
+	for name, unclosed := range candidates {
+		if unclosed {
+			t.Errorf("%s is a response string named like a closed set but the spec gives it neither an enum nor a format: give it a Go string type with constants, or mark open text with a format tag (format:\"text\", or format:\"opaque\" for a token)", name)
+		}
+	}
+}
+
+func TestWire_EveryClosedSetFieldTheSpecHoldsIsAnEnumOrNamedFreeText(t *testing.T) {
+	candidates := closedSetCandidates(t, buildProductionSpec(t, acquisitionRouter(t)))
+	if len(candidates) == 0 {
+		t.Fatal("no field named like a closed set, so this test checked nothing")
+	}
+	reportClosedSetFindings(t, candidates)
+}
+
+func TestClosedSetCandidates_FlagsAPlainStringNamedLikeAClosedSetAndNotATypedOne(t *testing.T) {
+	spec := []byte(`{
+		"components": {"schemas": {
+			"Thing": {"properties": {
+				"kind": {"type": "string"},
+				"status": {"type": "string", "enum": ["a"]},
+				"stage": {"const": "x", "type": "string"},
+				"note_type": {"type": "string", "format": "text"},
+				"created_at": {"type": "string", "format": "date-time"},
+				"title": {"type": "string"},
+				"part": {"$ref": "#/components/schemas/Part"}
+			}},
+			"Part": {"properties": {"mode": {"type": "string"}}},
+			"Ask": {"properties": {"kind": {"type": "string"}}}
+		}},
+		"paths": {"/v1/things": {"post": {
+			"parameters": [{"name": "sort", "in": "query", "schema": {"type": "string"}}],
+			"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Ask"}}}},
+			"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Thing"}}}}}
+		}}}
+	}`)
+
+	got := closedSetCandidates(t, spec)
+
+	want := map[string]bool{
+		"Thing.kind":      true,
+		"Thing.status":    false,
+		"Thing.stage":     false,
+		"Thing.note_type": false,
+		"Part.mode":       true,
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("candidates = %v, want %v", got, want)
 	}
 }
 

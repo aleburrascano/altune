@@ -193,6 +193,23 @@ func TestBuild_DescribesTheShapeTheDTOSends(t *testing.T) {
 	}
 }
 
+type holdsFormattedText struct {
+	Note string `json:"note" format:"text"`
+}
+
+func TestBuild_CarriesAFormatTagOntoTheStringSchema(t *testing.T) {
+	r := v1(t, func(r chi.Router) {
+		apispec.Get(r, "/notes", noop, apispec.Returns[holdsFormattedText](http.StatusOK))
+	})
+
+	doc := build(t, r)
+
+	props := at(t, doc, "components", "schemas", "HoldsFormattedText", "properties").(map[string]any)
+	if got := props["note"].(map[string]any)["format"]; got != "text" {
+		t.Errorf("note format = %v, want text", got)
+	}
+}
+
 func toStrings(v any) []string {
 	var out []string
 	for _, item := range v.([]any) {

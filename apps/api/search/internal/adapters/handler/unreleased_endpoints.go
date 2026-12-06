@@ -16,7 +16,7 @@ func unreleasedSearchToDTO(hits []ports.UnreleasedHit) UnreleasedSearchResponseD
 	for i, hit := range hits {
 		items[i] = UnreleasedSearchItemDTO{
 			UnreleasedItemDTO: unreleasedSongToDTO(hit.Song, hit.ArtistName),
-			Artist:            UnreleasedArtistDTO{Provider: hit.Artist.Provider.String(), ExternalID: domain.ProviderExternalID(hit.Artist.ExternalID), Name: hit.ArtistName},
+			Artist:            UnreleasedArtistDTO{Provider: hit.Artist.Provider, ExternalID: domain.ProviderExternalID(hit.Artist.ExternalID), Name: hit.ArtistName},
 		}
 	}
 	return UnreleasedSearchResponseDTO{Items: items}
@@ -78,7 +78,7 @@ func unreleasedSongToDTO(s domain.UnreleasedSong, artistName string) UnreleasedI
 func audioLinkDTOs(links []domain.AudioLink) []AudioLinkDTO {
 	out := make([]AudioLinkDTO, len(links))
 	for i, l := range links {
-		out[i] = AudioLinkDTO{Provider: string(l.Provider), ExternalID: l.ExternalID, URL: l.URL}
+		out[i] = AudioLinkDTO{Provider: domain.Provider(l.Provider), ExternalID: l.ExternalID, URL: l.URL}
 	}
 	return out
 }

@@ -32,6 +32,18 @@ func (r ownershipReader) OwnedByTitleArtist(ctx context.Context, userId ids.User
 	return owned, nil
 }
 
+func (r ownershipReader) OwnedCounts(ctx context.Context, userId ids.UserId) (domain.OwnedCounts, error) {
+	tracks, err := r.tracks.ListOwnedTracks(ctx, userId)
+	if err != nil {
+		return domain.OwnedCounts{}, fmt.Errorf("read owned tracks: %w", err)
+	}
+	entries := make([]domain.OwnedEntry, len(tracks))
+	for i, track := range tracks {
+		entries[i] = domain.OwnedEntry{Album: track.Album, AlbumArtist: track.AlbumArtist, Artist: track.Artist}
+	}
+	return domain.NewOwnedCounts(entries), nil
+}
+
 func claim(ctx context.Context, owned map[string]ports.OwnedTrack, key string, track ports.OwnedTrack) {
 	if key == "" {
 		return

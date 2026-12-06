@@ -15,12 +15,12 @@ const (
 
 var DefaultAuthFailureLimit = RequestLimit{Max: 10, Window: time.Minute}
 
-var authFailureReasons = map[string]struct{}{
-	"invalid_credentials": {},
-	"email_not_confirmed": {},
-	"network":             {},
-	"too_many_attempts":   {},
-	"unknown":             {},
+var authFailureReasons = map[AuthFailureReason]struct{}{
+	AuthFailureReasonInvalidCredentials: {},
+	AuthFailureReasonEmailNotConfirmed:  {},
+	AuthFailureReasonNetwork:            {},
+	AuthFailureReasonTooManyAttempts:    {},
+	AuthFailureReasonUnknown:            {},
 }
 
 var authFailureAppVersion = regexp.MustCompile(`^[0-9A-Za-z.+-]{1,32}$`)
@@ -29,7 +29,7 @@ func validAuthFailure(req authFailureRequest) bool {
 	if req.Reason == nil || req.AppVersion == nil {
 		return false
 	}
-	if _, known := authFailureReasons[*req.Reason]; !known {
+	if _, known := authFailureReasons[AuthFailureReason(*req.Reason)]; !known {
 		return false
 	}
 	return authFailureAppVersion.MatchString(*req.AppVersion)

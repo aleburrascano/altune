@@ -9,6 +9,7 @@ import (
 	"altune/api/shared/music"
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 )
 
@@ -76,10 +77,39 @@ func (s *OwnershipEnrichmentService) stampOwnedItems(
 		slog.WarnContext(ctx, "ownership.lookup_failed", logging.KeyError, err)
 		return nil
 	}
+	counts := s.countsFor(ctx, userId, items)
 	for _, item := range items {
 		stampOwned(item, owned)
+		stampOwnedCount(item, counts)
 	}
 	return owned
+}
+
+func (s *OwnershipEnrichmentService) countsFor(ctx context.Context, userId ids.UserId, items []OwnableItem) domain.OwnedCounts {
+	if !slices.ContainsFunc(items, countsOwnership) {
+		return domain.OwnedCounts{}
+	}
+	counts, err := s.ownership.OwnedCounts(ctx, userId)
+	if err != nil {
+		slog.WarnContext(ctx, "ownership.counts_failed", logging.KeyError, err)
+		return domain.OwnedCounts{}
+	}
+	return counts
+}
+
+func countsOwnership(item OwnableItem) bool {
+	return item.Extras != nil && (item.Kind == domain.ResultKindAlbum.String() || item.Kind == domain.ResultKindArtist.String())
+}
+
+func stampOwnedCount(item OwnableItem, counts domain.OwnedCounts) {
+	if !countsOwnership(item) {
+		return
+	}
+	if item.Kind == domain.ResultKindAlbum.String() {
+		item.Extras.OwnedCount = counts.ForAlbum(item.Title, item.Artist)
+		return
+	}
+	item.Extras.OwnedCount = counts.ForArtist(item.Title)
 }
 
 func stampOwned(item OwnableItem, owned map[string]ports.OwnedTrack) {

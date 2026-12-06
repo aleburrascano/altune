@@ -20,7 +20,7 @@ func (h *DiscoveryHandler) handleListFavorites(w http.ResponseWriter, r *http.Re
 
 	items := httpserver.MapSlice(favorites, func(f domain.Favorite) FavoriteDTO {
 		return FavoriteDTO{
-			Kind:     f.Kind.String(),
+			Kind:     resultKindToWire(f.Kind),
 			Key:      f.Key,
 			Title:    f.Title,
 			Subtitle: f.Subtitle,
@@ -49,7 +49,7 @@ func (h *DiscoveryHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 	}
 
 	httpserver.WriteJSON(w, http.StatusOK, FavoriteDTO{
-		Kind:     kind.String(),
+		Kind:     resultKindToWire(kind),
 		Key:      domain.FavoriteKey(kind, req.Title, req.Subtitle),
 		Title:    req.Title,
 		Subtitle: req.Subtitle,

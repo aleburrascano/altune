@@ -9,6 +9,23 @@ import (
 
 type PlaylistId struct{ ids.EntityId }
 
+type PlaylistSort int
+
+const (
+	PlaylistSortRecent PlaylistSort = iota
+	PlaylistSortAlphabetical
+)
+
+func ParsePlaylistSort(s string) (PlaylistSort, error) {
+	switch strings.TrimSpace(s) {
+	case "", "recent":
+		return PlaylistSortRecent, nil
+	case "az":
+		return PlaylistSortAlphabetical, nil
+	}
+	return PlaylistSortRecent, NewValidationError("unknown playlist sort: " + s)
+}
+
 func ParsePlaylistId(s string) (PlaylistId, error) {
 	id, err := ids.ParseEntityId(s)
 	if err != nil {

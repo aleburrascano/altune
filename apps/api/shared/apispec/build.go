@@ -21,6 +21,7 @@ import (
 const (
 	v1Prefix       = "/v1/"
 	observePrefix  = "/observe/"
+	authPrefix     = "/auth/v1/"
 	openAPIVersion = "3.1.0"
 	infoTitle      = "altune go-api"
 	infoVersion    = "v1"
@@ -156,13 +157,13 @@ func collect(router chi.Routes) ([]route, error) {
 	}
 	if len(missing) > 0 {
 		slices.Sort(missing)
-		return nil, fmt.Errorf("these /v1 and /observe routes are not registered through apispec: %s", strings.Join(missing, ", "))
+		return nil, fmt.Errorf("these /v1, /observe and /auth/v1 routes are not registered through apispec: %s", strings.Join(missing, ", "))
 	}
 	return routes, nil
 }
 
 func documented(path string) bool {
-	return strings.HasPrefix(path, v1Prefix) || strings.HasPrefix(path, observePrefix)
+	return strings.HasPrefix(path, v1Prefix) || strings.HasPrefix(path, observePrefix) || strings.HasPrefix(path, authPrefix)
 }
 
 func endpoint(h http.Handler) http.Handler {

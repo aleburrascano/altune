@@ -13,18 +13,94 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
 )
 
 type stubOwnershipReader struct {
-	owned map[string]ports.OwnedTrack
-	err   error
+	owned     map[string]ports.OwnedTrack
+	err       error
+	counts    domain.OwnedCounts
+	countsErr error
 }
 
 func (r stubOwnershipReader) OwnedByTitleArtist(context.Context, ids.UserId) (map[string]ports.OwnedTrack, error) {
 	return r.owned, r.err
+}
+
+func (r stubOwnershipReader) OwnedCounts(context.Context, ids.UserId) (domain.OwnedCounts, error) {
+	return r.counts, r.countsErr
+}
+
+func ownedCountsOf(entries ...domain.OwnedEntry) domain.OwnedCounts {
+	return domain.NewOwnedCounts(entries)
+}
+
+func TestStampOwnership_AlbumAndArtistCarryTheCountOfMatchingLibraryTracks(t *testing.T) {
+	bg := memory.NewTracker(t)
+	reader := stubOwnershipReader{counts: ownedCountsOf(
+		domain.OwnedEntry{Album: "Currents", Artist: "Tame Impala"},
+		domain.OwnedEntry{Album: "currents ", AlbumArtist: "TAME IMPALA", Artist: "Tame Impala feat. X"},
+		domain.OwnedEntry{Album: "Currents", Artist: "Someone Else"},
+		domain.OwnedEntry{Album: "Lonerism", Artist: "Tame Impala"},
+		domain.OwnedEntry{Artist: "Tame Impala"},
+	)}
+	svc := memory.NewOwnership(t, bg, reader, service.AbsentTrackNumberFiller{})
+	album := &domain.Extras{}
+	albumNoArtist := &domain.Extras{}
+	artist := &domain.Extras{}
+	absentAlbum := &domain.Extras{}
+	absentArtist := &domain.Extras{}
+	track := &domain.Extras{}
+
+	svc.StampOwnership(t.Context(), testUser(), []service.OwnableItem{
+		{Kind: "album", Title: "Currents", Artist: "tame impala", Extras: album},
+		{Kind: "album", Title: "Currents", Extras: albumNoArtist},
+		{Kind: "artist", Title: " Tame Impala", Extras: artist},
+		{Kind: "album", Title: "Currents", Artist: "Nobody", Extras: absentAlbum},
+		{Kind: "artist", Title: "Nobody", Extras: absentArtist},
+		{Kind: "track", Title: "Currents", Artist: "Tame Impala", Extras: track},
+	})
+
+	got := []int{album.OwnedCount, albumNoArtist.OwnedCount, artist.OwnedCount, absentAlbum.OwnedCount, absentArtist.OwnedCount, track.OwnedCount}
+	want := []int{2, 3, 3, 0, 0, 0}
+	if !slices.Equal(got, want) {
+		t.Errorf("owned counts = %v, want %v", got, want)
+	}
+}
+
+func TestStampOwnership_AnAlbumWithNoTitleOwnsNothing(t *testing.T) {
+	bg := memory.NewTracker(t)
+	svc := memory.NewOwnership(t, bg, stubOwnershipReader{counts: ownedCountsOf(domain.OwnedEntry{Artist: "A"})}, service.AbsentTrackNumberFiller{})
+	album := &domain.Extras{}
+
+	svc.StampOwnership(t.Context(), testUser(), []service.OwnableItem{{Kind: "album", Title: "", Artist: "A", Extras: album}})
+
+	if album.OwnedCount != 0 {
+		t.Errorf("OwnedCount = %d, want 0", album.OwnedCount)
+	}
+}
+
+func TestStampOwnership_ACountsFailureLeavesTheCountUnsetAndStillStampsTracks(t *testing.T) {
+	bg := memory.NewTracker(t)
+	reader := stubOwnershipReader{
+		owned:     map[string]ports.OwnedTrack{music.TrackIdentityKey("Song", "Artist"): {TrackID: "t1", AcquisitionStatus: "ready"}},
+		countsErr: errors.New("db down"),
+	}
+	svc := memory.NewOwnership(t, bg, reader, service.AbsentTrackNumberFiller{})
+	album := &domain.Extras{}
+	track := &domain.Extras{}
+
+	svc.StampOwnership(t.Context(), testUser(), []service.OwnableItem{
+		{Kind: "album", Title: "A", Artist: "B", Extras: album},
+		{Kind: "track", Title: "Song", Artist: "Artist", Extras: track},
+	})
+
+	if album.OwnedCount != 0 || track.OwnedTrackID != "t1" {
+		t.Errorf("album count = %d, track id = %q, want 0 and t1", album.OwnedCount, track.OwnedTrackID)
+	}
 }
 
 type panickingTrackNumberFiller struct{ called chan struct{} }
