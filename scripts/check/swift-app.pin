@@ -1,0 +1,2 @@
+swift_app_dir=apps/ios-swift
+openapi_spec=apps/api/openapi.json

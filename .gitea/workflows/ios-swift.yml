@@ -1,0 +1,44 @@
+name: ios-swift
+
+on:
+  pull_request:
+    paths:
+      - apps/ios-swift/**
+      - packages/design-tokens/**
+      - apps/api/openapi.json
+      - scripts/check/xcodebuild-ios.sh
+      - scripts/check/swift-app.pin
+      - .gitea/workflows/ios-swift.yml
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ios-swift-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos
+    timeout-minutes: 60
+    steps:
+      - name: check out the pull request head
+        env:
+          TOKEN: ${{ github.token }}
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote remove origin 2>/dev/null || true
+          git remote add origin "$SERVER_URL/$REPOSITORY.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64)
+          git -c "http.extraheader=Authorization: Basic $auth" fetch -q --depth=1 origin "+refs/pull/$PR/head:refs/remotes/origin/pr/$PR"
+          git checkout -q -f "refs/remotes/origin/pr/$PR"
+          git clean -ffdxq
+          [ "$(git rev-parse HEAD)" = "$HEAD_SHA" ] || { echo "the pull request head moved to $(git rev-parse HEAD) while this run started for $HEAD_SHA; the newer push starts its own run" >&2; exit 1; }
+      - name: build and test the app on an iOS simulator
+        run: bash scripts/check/xcodebuild-ios.sh

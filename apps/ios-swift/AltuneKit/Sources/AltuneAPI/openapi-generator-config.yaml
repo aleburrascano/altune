@@ -1,0 +1,9 @@
+generate:
+  - types
+  - client
+accessModifier: public
+namingStrategy: idiomatic
+filter:
+  paths:
+    - /auth/v1/token
+    - /auth/v1/logout
