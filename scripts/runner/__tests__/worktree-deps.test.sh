@@ -209,7 +209,8 @@ grep -q "Node 22 (.nvmrc) not found" "$wt/err.log" || { echo "FAIL the fallback 
 unset STUB_NODE_MAJOR STUB_NPM_CI_EXIT
 rm -rf "$HOME/.nvm"
 
-mkdir -p "$wt/sub/dir" "$wt/apps/ios" "$wt/apps/dashboard" "$main/apps/ios/node_modules" "$main/apps/dashboard/node_modules"
+mkdir -p "$wt/sub/dir" "$wt/apps/ios" "$wt/apps/dashboard" "$wt/apps/web" "$main/apps/ios/node_modules" "$main/apps/dashboard/node_modules" "$main/apps/web/node_modules"
+: >"$wt/apps/web/package-lock.json"; : >"$main/apps/web/package-lock.json"; : >"$main/apps/web/node_modules/.complete"
 : >"$wt/apps/ios/package-lock.json"; : >"$main/apps/ios/package-lock.json"
 : >"$wt/apps/dashboard/package-lock.json"; : >"$main/apps/dashboard/package-lock.json"
 : >"$main/apps/ios/node_modules/.complete"; : >"$main/apps/dashboard/node_modules/.complete"
@@ -219,6 +220,7 @@ OUT=$(cd "$wt/sub/dir" && bash "$wd" 2>"$wt/err.log"); CODE=$?
 check 0 "runs from a subdirectory of the worktree"
 [ -L "$wt/apps/ios/node_modules" ] || { echo "FAIL apps/ios node_modules should be linked from a subdirectory run"; fail=1; }
 [ -L "$wt/apps/dashboard/node_modules" ] || { echo "FAIL the default set should link apps/dashboard too"; fail=1; }
+[ -L "$wt/apps/web/node_modules" ] || { echo "FAIL the default set should link apps/web too"; fail=1; }
 [ -e "$wt/sub/dir/node_modules" ] && { echo "FAIL nothing should be linked into the current directory"; fail=1; }
 
 rm -rf "$wt/apps/ios/node_modules"

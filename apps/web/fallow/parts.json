@@ -1,0 +1,56 @@
+{
+  "$schema": "../node_modules/fallow/schema.json",
+  "extends": ["../.fallowrc.json"],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "door",
+        "patterns": ["src/features/*/index.ts", "src/shared/*/index.ts"],
+        "publicFiles": ["src/features/*/index.ts", "src/shared/*/index.ts"]
+      },
+      { "name": "core", "patterns": ["src/features/*/core/**", "src/shared/*/core/**"] },
+      { "name": "ports", "patterns": ["src/features/*/ports/**", "src/shared/*/ports/**"] },
+      { "name": "shell", "patterns": ["src/features/*/shell/**", "src/shared/*/shell/**"] },
+      { "name": "view", "patterns": ["src/features/*/view/**", "src/shared/*/view/**"] },
+      {
+        "name": "adapters",
+        "patterns": ["src/features/*/adapters/**", "src/shared/*/adapters/**"]
+      },
+      { "name": "web", "patterns": ["src/web/**", "src/main.tsx", "src/styles.css"] },
+      { "name": "generated", "patterns": ["src/generated/**"] }
+    ],
+    "rules": [
+      { "from": "door", "allow": ["core", "ports", "shell", "view", "adapters"] },
+      { "from": "core", "allow": ["door", "ports", "generated"] },
+      { "from": "ports", "allow": ["door", "core", "generated"] },
+      { "from": "shell", "allow": ["door", "core", "ports", "adapters", "generated"] },
+      { "from": "view", "allow": ["door", "core", "ports", "generated"] },
+      { "from": "adapters", "allow": ["door", "core", "ports", "generated"] },
+      {
+        "from": "web",
+        "allow": ["door", "core", "ports", "shell", "view", "adapters", "generated"]
+      },
+      { "from": "generated", "allow": ["door"] }
+    ],
+    "coverage": {
+      "requireAllFiles": true,
+      "allowUnmatched": [
+        "*.config.js",
+        "*.config.ts",
+        "index.html",
+        "eslint.config.test.js",
+        "scripts/**",
+        "eslint/**",
+        "testing/**"
+      ]
+    },
+    "calls": {
+      "forbidden": [
+        { "from": "core", "callee": "fetch" },
+        { "from": "ports", "callee": "fetch" },
+        { "from": "shell", "callee": "fetch" },
+        { "from": "view", "callee": "fetch" }
+      ]
+    }
+  }
+}

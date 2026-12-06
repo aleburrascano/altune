@@ -1,5 +1,4 @@
 const SCHEMES = ['light', 'dark'];
-const DEFAULT_SCHEME = 'light';
 const COLOR_GROUP = 'color';
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const SWIFT_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -83,35 +82,42 @@ export function typescriptFormat({ dictionary }) {
   return `${exports.join('\n\n')}\n`;
 }
 
-function cssLine(path, value) {
-  return `  --${kebab(path)}: ${value};`;
-}
+const HEX_COLOR = /#[0-9A-Fa-f]{3,8}\b/g;
+const COMMA_WITHOUT_SPACE = /,(?=\S)/g;
 
-function indented(lines, extra) {
-  return lines.map((line) => `${extra}${line}`);
+function cssValue(value) {
+  return String(value)
+    .replace(HEX_COLOR, (hex) => hex.toLowerCase())
+    .replace(COMMA_WITHOUT_SPACE, ', ');
 }
 
 export function cssFormat({ dictionary }) {
   const tokens = readTokens(dictionary);
   const names = new Set();
-  const themed = new Map(SCHEMES.map((scheme) => [scheme, []]));
+  const themed = new Map();
   const plain = [];
   for (const { path, $value } of tokens) {
-    const isThemed = path[0] === COLOR_GROUP && themed.has(path[1]);
+    const isThemed = path[0] === COLOR_GROUP && SCHEMES.includes(path[1]);
     const name = kebab(isThemed ? [COLOR_GROUP, ...path.slice(2)] : path);
     const key = `${isThemed ? path[1] : ''}/${name}`;
     if (names.has(key)) {
       throw new Error(`${path.join('.')}: the custom property --${name} is already taken`);
     }
     names.add(key);
-    const line = `  --${name}: ${$value};`;
-    (isThemed ? themed.get(path[1]) : plain).push(line);
+    if (isThemed) {
+      themed.set(name, { ...themed.get(name), [path[1]]: $value });
+    } else {
+      plain.push(`  --${name}: ${cssValue($value)};`);
+    }
   }
-  const dark = themed.get('dark');
+  const themedLines = [...themed].map(
+    ([name, values]) =>
+      `  --${name}: light-dark(${cssValue(values.light)}, ${cssValue(values.dark)});`,
+  );
   const blocks = [
-    [':root {', ...themed.get(DEFAULT_SCHEME), ...plain, '}'],
-    ['@media (prefers-color-scheme: dark) {', "  :root:not([data-theme='light']) {", ...indented(dark, '  '), '  }', '}'],
-    [":root[data-theme='dark'] {", ...dark, '}'],
+    [':root {', '  color-scheme: light dark;', ...themedLines, ...plain, '}'],
+    [":root[data-theme='light'] {", '  color-scheme: light;', '}'],
+    [":root[data-theme='dark'] {", '  color-scheme: dark;', '}'],
   ];
   return `${blocks.map((block) => block.join('\n')).join('\n\n')}\n`;
 }

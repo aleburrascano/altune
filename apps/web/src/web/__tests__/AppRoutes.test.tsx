@@ -1,0 +1,114 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { AuthProvider } from '@shared/auth';
+import type { AuthSession, CurrentSession } from '@shared/auth';
+import { AppRoutes } from '@/web/view/AppRoutes';
+import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
+import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
+import type { FakeAuthSource } from '@testing/fakeAuthSource';
+
+const ONE_HOUR_S = 3600;
+const FAR_FUTURE_EXPIRY_S = 4_102_444_800;
+
+const SESSION: AuthSession = tokenBodyFactory.build({
+  access_token: 'access-1',
+  expires_in: ONE_HOUR_S,
+  expires_at: FAR_FUTURE_EXPIRY_S,
+  user: userBodyFactory.build({ id: 'user-1', email: 'ada@example.com' }),
+});
+
+function signedInRead(): Promise<CurrentSession> {
+  return Promise.resolve({ session: SESSION, error: null });
+}
+
+function renderAt(path: string, fake: FakeAuthSource) {
+  render(
+    <AuthProvider source={fake.source}>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </AuthProvider>,
+  );
+  return userEvent.setup();
+}
+
+describe('AppRoutes', () => {
+  it('shows that it is loading until the session is known, and nothing else', () => {
+    const read = deferred<CurrentSession>();
+
+    renderAt('/', fakeAuthSource({ session: read.promise }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  });
+
+  it.each(['/', '/sign-in', '/library/tracks'])(
+    'sends a signed-out person at %s to the sign-in screen',
+    async (path) => {
+      renderAt(path, fakeAuthSource({ session: signedOutRead() }));
+
+      expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('shows a signed-in person the shell with their email, a sign-out button and an empty home', async () => {
+    renderAt('/', fakeAuthSource({ session: signedInRead() }));
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('Altune');
+    expect(screen.getByRole('banner')).toHaveTextContent('ada@example.com');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveTextContent('Nothing here yet');
+  });
+
+  it('takes a signed-in person away from the sign-in screen', async () => {
+    renderAt('/sign-in', fakeAuthSource({ session: signedInRead() }));
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
+  });
+
+  it('says a page does not exist inside the shell, with a way home', async () => {
+    renderAt('/nowhere', fakeAuthSource({ session: signedInRead() }));
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+  });
+
+  it('moves from the sign-in screen to home when the person signs in', async () => {
+    const fake: FakeAuthSource = fakeAuthSource({
+      session: signedOutRead(),
+      signIn: () => {
+        fake.emit('SIGNED_IN', SESSION);
+        return Promise.resolve({ ok: true, session: SESSION });
+      },
+    });
+    const user = renderAt('/', fake);
+    await user.type(await screen.findByLabelText('Email'), 'ada@example.com');
+    await user.type(screen.getByLabelText('Password'), 'correct horse');
+
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+  });
+
+  it('moves back to the sign-in screen when the person signs out', async () => {
+    const fake: FakeAuthSource = fakeAuthSource({
+      session: signedInRead(),
+      signOut: () => {
+        fake.emit('SIGNED_OUT', null);
+        return Promise.resolve({ error: null });
+      },
+    });
+    const user = renderAt('/', fake);
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+});

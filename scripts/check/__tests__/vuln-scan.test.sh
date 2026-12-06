@@ -54,6 +54,7 @@ logged "--lockfile pnpm-lock.yaml" "the pnpm lockfile is scanned"
 logged "--lockfile apps/api/go.mod" "the go-api module file is scanned"
 logged "--lockfile apps/dashboard/package-lock.json" "the dashboard lockfile is scanned"
 logged "--lockfile packages/design-tokens/package-lock.json" "the design-tokens lockfile is scanned"
+logged "--lockfile apps/web/package-lock.json" "the web lockfile is scanned"
 
 t 0 "tools build with their own toolchain when the job pins one" "" GOTOOLCHAIN=go1.26.11
 logged "go install golang.org/x/vuln/cmd/govulncheck@v1.8.0 toolchain=auto" "govulncheck builds under GOTOOLCHAIN=auto"

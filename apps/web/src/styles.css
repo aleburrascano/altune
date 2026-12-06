@@ -1,0 +1,130 @@
+@import 'tailwindcss';
+@import '@generated/tokens.css';
+
+@font-face {
+  font-family: 'Inter_400Regular';
+  src: url('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter_500Medium';
+  src: url('@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf') format('truetype');
+  font-weight: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter_600SemiBold';
+  src: url('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf') format('truetype');
+  font-weight: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PlusJakartaSans_600SemiBold';
+  src: url('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf')
+    format('truetype');
+  font-weight: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PlusJakartaSans_700Bold';
+  src: url('@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf')
+    format('truetype');
+  font-weight: normal;
+  font-display: swap;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-canvas);
+  color: var(--color-text-primary);
+  font-family: var(--text-style-body-font-family), system-ui, sans-serif;
+  font-size: var(--text-style-body-font-size);
+  line-height: var(--text-style-body-line-height);
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--text-style-display-l-font-family), system-ui, sans-serif;
+  font-size: var(--text-style-display-l-font-size);
+  line-height: var(--text-style-display-l-line-height);
+  letter-spacing: var(--text-style-display-l-letter-spacing);
+}
+
+a {
+  color: var(--color-accent-text);
+}
+
+label {
+  font-family: var(--text-style-label-font-family), system-ui, sans-serif;
+  font-size: var(--text-style-label-font-size);
+  line-height: var(--text-style-label-line-height);
+}
+
+:focus-visible {
+  outline: var(--border-width-emphasis) solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--size-touch-target);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface1);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.field[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.button {
+  min-height: var(--size-touch-target);
+  padding: var(--spacing-sm) var(--spacing-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface1);
+  color: var(--color-text-primary);
+  font-family: var(--text-style-label-font-family), system-ui, sans-serif;
+  font-size: var(--text-style-label-font-size);
+  cursor: pointer;
+}
+
+.button-primary {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-style-caption-font-size);
+  line-height: var(--text-style-caption-line-height);
+}
+
+.alert {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.muted {
+  color: var(--color-text-secondary);
+}
+
+.frame-header {
+  border-bottom: 1px solid var(--color-border);
+}

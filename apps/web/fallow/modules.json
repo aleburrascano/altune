@@ -1,0 +1,32 @@
+{
+  "$schema": "../node_modules/fallow/schema.json",
+  "extends": ["../.fallowrc.json"],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "featureDoors",
+        "patterns": ["src/features/*/index.ts"],
+        "publicFiles": ["src/features/*/index.ts"]
+      },
+      {
+        "name": "sharedDoors",
+        "patterns": ["src/shared/*/index.ts"],
+        "publicFiles": ["src/shared/*/index.ts"]
+      },
+      { "name": "webDoor", "patterns": ["src/web/index.ts"], "publicFiles": ["src/web/index.ts"] },
+      { "name": "features", "patterns": ["src/features/**"], "autoDiscover": ["src/features"] },
+      { "name": "shared", "patterns": ["src/shared/**"], "autoDiscover": ["src/shared"] },
+      { "name": "web", "patterns": ["src/web/**", "src/main.tsx"] },
+      { "name": "generated", "patterns": ["src/generated/**"] }
+    ],
+    "rules": [
+      { "from": "featureDoors", "allow": ["features", "generated"] },
+      { "from": "sharedDoors", "allow": ["shared", "generated"] },
+      { "from": "webDoor", "allow": ["web"] },
+      { "from": "features", "allow": ["sharedDoors", "generated"] },
+      { "from": "shared", "allow": ["sharedDoors", "generated"] },
+      { "from": "web", "allow": ["featureDoors", "sharedDoors", "webDoor", "generated"] },
+      { "from": "generated", "allow": ["sharedDoors"] }
+    ]
+  }
+}
