@@ -18,28 +18,31 @@ expect_out() {
   grep -qF -- "$1" <<<"$OUT" || { echo "FAIL output should mention '$1'"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
 }
 
+tick='`'
+row() { printf '| %s%s%s%s | %s |' "$tick" "$1" "$tick" "${3:-}" "$2"; }
+
 write_readme() {
-  printf '%s\n' '# Rules' '' '## Works offline' '' '| Id | What works |' '| --- | --- |' "$@" '' '## Other' '| `not-a-row` | x |' >"$readme"
+  printf '%s\n' '# Rules' '' '## Works offline' '' '| Id | What works |' '| --- | --- |' "$@" '' '## Other' "$(row not-a-row x)" >"$readme"
 }
 write_spec() {
   printf '%s\n' "import { networkOff } from '@testing/networkOff';" "$@" >"$spec"
 }
 
-write_readme '| `play-pinned` | plays a download |'
+write_readme "$(row play-pinned 'plays a download')"
 write_spec "it('[offline:play-pinned] plays', () => { networkOff(); });"
 run "$readme" "$tests"
 check 0 "a row with a network-off test passes"
 
-write_readme '| `play-pinned`     | plays a download |'
+write_readme "$(row play-pinned 'plays a download' '     ')"
 run "$readme" "$tests"
 check 0 "a row padded to align its table passes"
 
-write_readme '| `play-pinned` | plays a download |' '| `unpin` | removes one |'
+write_readme "$(row play-pinned 'plays a download')" "$(row unpin 'removes one')"
 run "$readme" "$tests"
 check 1 "a row without a test fails"
 expect_out "the row 'unpin'"
 
-write_readme '| `play-pinned` | plays a download |'
+write_readme "$(row play-pinned 'plays a download')"
 write_spec "it('[offline:play-pinned] plays', () => { networkOff(); });" "it('[offline:ghost] haunts', () => { networkOff(); });"
 run "$readme" "$tests"
 check 1 "a test without a row fails"
@@ -56,7 +59,7 @@ run "$readme" "$tests"
 check 1 "an empty table fails"
 expect_out "has no row"
 
-write_readme '| `play-pinned` | plays a download |'
+write_readme "$(row play-pinned 'plays a download')"
 write_spec "it('plays', () => { networkOff(); });"
 run "$readme" "$tests"
 check 1 "a row whose test lacks the [offline:id] title fails"
