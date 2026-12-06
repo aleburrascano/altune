@@ -2,22 +2,11 @@ import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
-import type { ProxyOptions } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { proxyTo } from '#scripts/devProxy';
 
 function fromHere(path: string): string {
   return fileURLToPath(new URL(path, import.meta.url));
-}
-
-const PROXIED_PATHS = ['/auth', '/v1', '/health'];
-
-function proxyTo(apiUrl: string | undefined): Record<string, ProxyOptions> {
-  const proxy: Record<string, ProxyOptions> = {};
-  if (apiUrl === undefined || apiUrl === '') return proxy;
-  for (const path of PROXIED_PATHS) {
-    proxy[path] = { target: apiUrl, changeOrigin: true, secure: true };
-  }
-  return proxy;
 }
 
 export default defineConfig(({ mode }) => {
@@ -38,7 +27,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./testing/setup.ts'],
-      include: ['src/**/*.test.{ts,tsx}'],
+      include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
     },
   };
 });

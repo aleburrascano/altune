@@ -221,7 +221,7 @@ check 0 "runs from a subdirectory of the worktree"
 [ -L "$wt/apps/ios/node_modules" ] || { echo "FAIL apps/ios node_modules should be linked from a subdirectory run"; fail=1; }
 [ -L "$wt/apps/dashboard/node_modules" ] || { echo "FAIL the default set should link apps/dashboard too"; fail=1; }
 [ -L "$wt/apps/web/node_modules" ] || { echo "FAIL the default set should link apps/web too"; fail=1; }
-[ -e "$wt/sub/dir/node_modules" ] &&{ echo "FAIL nothing should be linked into the current directory"; fail=1; }
+[ -e "$wt/sub/dir/node_modules" ] && { echo "FAIL nothing should be linked into the current directory"; fail=1; }
 
 rm -rf "$wt/apps/ios/node_modules"
 STUB_RACE_LINK="$main/apps/ios/node_modules" run apps/ios

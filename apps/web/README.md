@@ -16,7 +16,7 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` serves on Vite's port. Set `ALTUNE_API_URL` (for example in `.env.local`) to proxy `/auth`, `/v1` and `/health` to that API; without it the page has no API to talk to. The session cookie is `same-origin`, so the proxy is what makes sign-in work in development.
+`npm run dev` serves on Vite's port. Set `ALTUNE_API_URL` (for example in `.env.local`) to proxy `/auth`, `/v1` and `/health` to that API; without it the page has no API to talk to. The session cookie is `same-origin`, so the proxy is what makes sign-in work in development. The proxy also sets the request's `Origin` to the API's own origin, since the API refuses a cookie call whose `Origin` is another host. The refresh cookie is `Secure`, which a browser accepts over plain http only on `localhost`: open the dev server there, not on a LAN address.
 
 | Command                    | What it does                                                           |
 | -------------------------- | ---------------------------------------------------------------------- |
