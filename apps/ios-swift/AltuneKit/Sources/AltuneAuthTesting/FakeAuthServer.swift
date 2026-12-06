@@ -1,11 +1,7 @@
 import AltuneAuth
+import Foundation
 
 public actor FakeAuthServer: AuthServer {
-    private struct CallWatcher {
-        let count: Int
-        let continuation: CheckedContinuation<Void, Never>
-    }
-
     public private(set) var signInEmails: [String] = []
     public private(set) var refreshTokens: [String] = []
     public private(set) var signOutTokens: [String] = []
@@ -17,7 +13,8 @@ public actor FakeAuthServer: AuthServer {
     private var signOutFailure: AuthFailure?
     private var refreshesHeld = false
     private var heldRefreshes: [CheckedContinuation<Void, Never>] = []
-    private var watchers: [CallWatcher] = []
+    private var autoRelease: Task<Void, Never>?
+    private let waitList = WaitList()
 
     public init() {}
 
@@ -35,10 +32,16 @@ public actor FakeAuthServer: AuthServer {
 
     public func holdRefreshes() {
         refreshesHeld = true
+        autoRelease = Task {
+            guard (try? await Task.sleep(for: WaitList.defaultTimeout)) != nil else { return }
+            releaseRefreshes()
+        }
     }
 
     public func releaseRefreshes() {
         refreshesHeld = false
+        autoRelease?.cancel()
+        autoRelease = nil
         let waiting = heldRefreshes
         heldRefreshes = []
         for continuation in waiting {
@@ -46,10 +49,21 @@ public actor FakeAuthServer: AuthServer {
         }
     }
 
-    public func waitForRefreshCalls(_ count: Int) async {
-        guard refreshTokens.count < count else { return }
-        await withCheckedContinuation { continuation in
-            watchers.append(CallWatcher(count: count, continuation: continuation))
+    public func waitForRefreshCalls(_ count: Int) async throws {
+        let id = UUID()
+        let watchdog = waitList.watchdog(
+            id, what: "\(count) refresh call(s)", timeout: WaitList.defaultTimeout)
+        defer { watchdog.cancel() }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                if refreshTokens.count >= count {
+                    continuation.resume()
+                } else {
+                    waitList.add(id, threshold: count, continuation)
+                }
+            }
+        } onCancel: {
+            waitList.fail(id, with: CancellationError())
         }
     }
 
@@ -60,11 +74,7 @@ public actor FakeAuthServer: AuthServer {
 
     public func refresh(refreshToken: String) async throws(AuthFailure) -> Session {
         refreshTokens.append(refreshToken)
-        let ready = watchers.filter { $0.count <= refreshTokens.count }
-        watchers.removeAll { $0.count <= refreshTokens.count }
-        for watcher in ready {
-            watcher.continuation.resume()
-        }
+        waitList.release(upTo: refreshTokens.count)
         if refreshesHeld {
             await withCheckedContinuation { heldRefreshes.append($0) }
         }

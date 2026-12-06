@@ -69,7 +69,7 @@ expect_out "the Altune app builds and its tests pass"
 expect_log "build -project $swift_app_dir/Altune.xcodeproj -scheme Altune -destination id=DDDDDDDD-0000-0000-0000-000000000004"
 expect_log "test -project $swift_app_dir/Altune.xcodeproj"
 expect_log "-skipPackagePluginValidation"
-expect_log "CODE_SIGNING_ALLOWED=NO"
+expect_log "CODE_SIGN_IDENTITY=-"
 [ "$(grep -c . "$work/log")" = 2 ] || failed "exactly one build and one test run: $(cat "$work/log")"
 
 STUB_FAIL='build' run_script "$repo"

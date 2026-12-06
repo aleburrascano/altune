@@ -7,16 +7,11 @@ public final class ManualWallClock: WallClock, @unchecked Sendable {
         let continuation: CheckedContinuation<Void, any Error>
     }
 
-    private struct Watcher {
-        let count: Int
-        let continuation: CheckedContinuation<Void, Never>
-    }
-
+    private let waitList = WaitList()
     private let lock = NSLock()
     private var current: Date
     private var sleepers: [UUID: Sleeper] = [:]
     private var cancelledBeforeSleeping: Set<UUID> = []
-    private var watchers: [Watcher] = []
 
     public init(start: Date) {
         current = start
@@ -41,14 +36,22 @@ public final class ManualWallClock: WallClock, @unchecked Sendable {
         }
     }
 
-    public func waitForSleepers(_ count: Int) async {
-        await withCheckedContinuation { continuation in
-            let ready = lock.withLock {
-                guard sleepers.count < count else { return true }
-                watchers.append(Watcher(count: count, continuation: continuation))
-                return false
+    public func waitForSleepers(_ count: Int) async throws {
+        let id = UUID()
+        let watchdog = waitList.watchdog(
+            id, what: "\(count) sleeper(s) on the clock", timeout: WaitList.defaultTimeout)
+        defer { watchdog.cancel() }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let ready = lock.withLock { sleepers.count >= count }
+                if ready {
+                    continuation.resume()
+                } else {
+                    waitList.add(id, threshold: count, continuation)
+                }
             }
-            if ready { continuation.resume() }
+        } onCancel: {
+            waitList.fail(id, with: CancellationError())
         }
     }
 
@@ -71,25 +74,21 @@ public final class ManualWallClock: WallClock, @unchecked Sendable {
         enum Outcome {
             case resume
             case cancel
-            case wait([Watcher])
+            case wait(sleeperCount: Int)
         }
         let outcome: Outcome = lock.withLock {
             if cancelledBeforeSleeping.remove(id) != nil { return .cancel }
             if deadline <= current { return .resume }
             sleepers[id] = Sleeper(deadline: deadline, continuation: continuation)
-            let ready = watchers.filter { $0.count <= sleepers.count }
-            watchers.removeAll { $0.count <= sleepers.count }
-            return .wait(ready)
+            return .wait(sleeperCount: sleepers.count)
         }
         switch outcome {
         case .resume:
             continuation.resume()
         case .cancel:
             continuation.resume(throwing: CancellationError())
-        case .wait(let ready):
-            for watcher in ready {
-                watcher.continuation.resume()
-            }
+        case .wait(let sleeperCount):
+            waitList.release(upTo: sleeperCount)
         }
     }
 

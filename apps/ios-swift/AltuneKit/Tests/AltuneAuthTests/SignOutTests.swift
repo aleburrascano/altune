@@ -20,7 +20,7 @@ struct SignOutTests {
     func stopsRenewal() async throws {
         let rig = Rig(stored: Fixtures.session())
         _ = await rig.service.currentSession()
-        await rig.clock.waitForSleepers(1)
+        try await rig.clock.waitForSleepers(1)
 
         try await rig.service.signOut()
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: xcodebuild-ios.sh   run on the Mac from the repo root: xcodebuild build, then xcodebuild test, of the Altune scheme on the newest iOS simulator that has an iPhone, with no signing and package plugins allowed; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
+usage="usage: xcodebuild-ios.sh   run on the Mac from the repo root: xcodebuild build, then xcodebuild test, of the Altune scheme on the newest iOS simulator that has an iPhone, ad-hoc signed (no certificate or team; the simulator Keychain needs the entitlements an ad-hoc signature carries) and with package plugins allowed; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." >/dev/null 2>&1 && git rev-parse --show-toplevel 2>/dev/null) \
@@ -45,7 +45,9 @@ run_action() {
     -derivedDataPath "$derived" \
     -skipPackagePluginValidation \
     -skipMacroValidation \
-    CODE_SIGNING_ALLOWED=NO >"$log" 2>&1; then
+    CODE_SIGN_IDENTITY=- \
+    CODE_SIGNING_ALLOWED=YES \
+    CODE_SIGNING_REQUIRED=NO >"$log" 2>&1; then
     echo "xcodebuild-ios: xcodebuild $action passed"
     return 0
   fi

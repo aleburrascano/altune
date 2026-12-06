@@ -12,7 +12,6 @@
 		AC000000000000000000001A /* AltuneNetworking in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000015 /* AltuneNetworking */; };
 		AC000000000000000000001B /* AltuneShared in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000016 /* AltuneShared */; };
 		AC000000000000000000001C /* AltuneAuthTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000017 /* AltuneAuthTesting */; };
-		AC000000000000000000001D /* AltuneAuth in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000018 /* AltuneAuth */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,7 +58,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AC000000000000000000001D /* AltuneAuth in Frameworks */,
 				AC000000000000000000001C /* AltuneAuthTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -142,7 +140,6 @@
 			name = AltuneTests;
 			packageProductDependencies = (
 				AC0000000000000000000017 /* AltuneAuthTesting */,
-				AC0000000000000000000018 /* AltuneAuth */,
 			);
 			productName = AltuneTests;
 			productReference = AC0000000000000000000008 /* AltuneTests.xctest */;
@@ -426,10 +423,6 @@
 		AC0000000000000000000017 /* AltuneAuthTesting */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AltuneAuthTesting;
-		};
-		AC0000000000000000000018 /* AltuneAuth */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = AltuneAuth;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

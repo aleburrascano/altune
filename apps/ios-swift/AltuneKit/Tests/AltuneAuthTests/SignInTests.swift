@@ -33,7 +33,7 @@ struct SignInTests {
 
         _ = try await submit(rig)
 
-        await rig.clock.waitForSleepers(1)
+        try await rig.clock.waitForSleepers(1)
         let expected = Fixtures.start.addingTimeInterval(
             Fixtures.hourSeconds - Fixtures.renewalMarginSeconds)
         #expect(rig.clock.pendingDeadlines == [expected])
