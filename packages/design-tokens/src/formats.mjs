@@ -82,10 +82,6 @@ export function typescriptFormat({ dictionary }) {
   return `${exports.join('\n\n')}\n`;
 }
 
-function cssLine(path, value) {
-  return `  --${kebab(path)}: ${value};`;
-}
-
 const HEX_COLOR = /#[0-9A-Fa-f]{3,8}\b/g;
 const COMMA_WITHOUT_SPACE = /,(?=\S)/g;
 

@@ -32,6 +32,10 @@ npm run dev
 
 `scripts/check/run.sh push` runs all of them (the `web-*` checks), and CI runs the same checks. `gen:wire:check` fails when the generated types are stale against the spec.
 
+## Browsers
+
+The token colours use CSS `light-dark()`, which needs Chrome 123, Firefox 120 or Safari 17.5. An older browser reads every colour variable as invalid and shows the page unthemed, in the browser's default colours; this client is not live yet, so raise the build target or add a fallback before it replaces the Expo web build if older Safari matters. The `@font-face` rules register each font at weight 400 under its own family name, so a bold element would be synthesised bold on top of an already bold face: use a token text style, not `<b>` or a bold class.
+
 ## Where things are
 
 `src/README.md` has the module shape and the rules; each module's own `README.md` says what it owns and what it must not do. Sign-in and the session are in `src/shared/auth` and `src/features/account`.
