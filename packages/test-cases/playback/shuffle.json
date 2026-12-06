@@ -1,0 +1,116 @@
+{
+  "cases": [
+    {
+      "name": "shuffle with seed 42 keeps the playing track first (it is already first)",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 42 },
+      "expect": { "state": { "order": ["a", "b", "e", "c", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle with seed 42 moves a playing track from the middle to the front",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 42 },
+      "expect": { "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle with seed 0",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 0 },
+      "expect": { "state": { "order": ["a", "e", "d", "b", "c"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle with the largest seed, 4294967295, playing the last track",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 4, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 4294967295 },
+      "expect": { "state": { "order": ["e", "c", "b", "a", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle eight tracks with seed 1 while the last one plays",
+      "state": { "order": ["a", "b", "c", "d", "e", "f", "g", "h"], "natural": ["a", "b", "c", "d", "e", "f", "g", "h"], "current": 7, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 1 },
+      "expect": { "state": { "order": ["h", "b", "f", "g", "d", "c", "a", "e"], "natural": ["a", "b", "c", "d", "e", "f", "g", "h"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle twelve tracks with seed 2024 while the sixth plays",
+      "state": { "order": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"], "natural": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"], "current": 5, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 2024 },
+      "expect": { "state": { "order": ["f", "k", "c", "e", "a", "b", "h", "d", "l", "g", "i", "j"], "natural": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle two tracks swaps them when the second plays",
+      "state": { "order": ["a", "b"], "natural": ["a", "b"], "current": 1, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 7 },
+      "expect": { "state": { "order": ["b", "a"], "natural": ["a", "b"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle keeps the playing occurrence of a repeated track first",
+      "state": { "order": ["a", "b", "a", "c"], "natural": ["a", "b", "a", "c"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 123456789 },
+      "expect": { "state": { "order": ["a", "c", "b", "a"], "natural": ["a", "b", "a", "c"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle one track changes nothing but the flag",
+      "state": { "order": ["a"], "natural": ["a"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 5 },
+      "expect": { "state": { "order": ["a"], "natural": ["a"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle an empty queue sets the flag only",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false },
+      "op": "shuffle",
+      "args": { "seed": 5 },
+      "expect": { "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "shuffle again reshuffles the current order, keeps list order and repeat mode",
+      "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 1, "repeat": "all", "shuffled": true },
+      "op": "shuffle",
+      "args": { "seed": 42 },
+      "expect": { "state": { "order": ["a", "c", "d", "e", "b"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "all", "shuffled": true } }
+    },
+    {
+      "name": "unshuffle restores list order and follows the playing track",
+      "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": true },
+      "op": "unshuffle",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 4, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "unshuffle follows the second occurrence of a repeated track by its rank",
+      "state": { "order": ["a", "c", "b", "a"], "natural": ["a", "b", "a", "c"], "current": 3, "repeat": "off", "shuffled": true },
+      "op": "unshuffle",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "a", "c"], "natural": ["a", "b", "a", "c"], "current": 2, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "unshuffle follows the first occurrence of a repeated track by its rank",
+      "state": { "order": ["a", "c", "b", "a"], "natural": ["a", "b", "a", "c"], "current": 0, "repeat": "off", "shuffled": true },
+      "op": "unshuffle",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "a", "c"], "natural": ["a", "b", "a", "c"], "current": 0, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "unshuffle puts a track that was queued while shuffled at its list position",
+      "state": { "order": ["c", "a", "x", "e", "b", "d"], "natural": ["a", "b", "c", "x", "d", "e"], "current": 0, "repeat": "one", "shuffled": true },
+      "op": "unshuffle",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "x", "d", "e"], "natural": ["a", "b", "c", "x", "d", "e"], "current": 2, "repeat": "one", "shuffled": false } }
+    },
+    {
+      "name": "unshuffle an empty queue clears the flag",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": true },
+      "op": "unshuffle",
+      "args": {},
+      "expect": { "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false } }
+    }
+  ]
+}

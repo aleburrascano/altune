@@ -1,0 +1,88 @@
+{
+  "cases": [
+    {
+      "name": "remove a track before the playing track moves the playing position up",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "remove",
+      "args": { "index": 0 },
+      "expect": { "state": { "order": ["b", "c", "d", "e"], "natural": ["b", "c", "d", "e"], "current": 1, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "remove a track after the playing track leaves the playing position",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 1, "repeat": "off", "shuffled": false },
+      "op": "remove",
+      "args": { "index": 3 },
+      "expect": { "state": { "order": ["a", "b", "c", "e"], "natural": ["a", "b", "c", "e"], "current": 1, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "remove the playing track in the middle makes the next track current",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "remove",
+      "args": { "index": 2 },
+      "expect": { "state": { "order": ["a", "b", "d", "e"], "natural": ["a", "b", "d", "e"], "current": 2, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "remove the playing last track makes the new last track current",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 4, "repeat": "off", "shuffled": false },
+      "op": "remove",
+      "args": { "index": 4 },
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "remove the playing first track makes the next track current at position 0",
+      "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 0, "repeat": "all", "shuffled": false },
+      "op": "remove",
+      "args": { "index": 0 },
+      "expect": { "state": { "order": ["b", "c"], "natural": ["b", "c"], "current": 0, "repeat": "all", "shuffled": false } }
+    },
+    {
+      "name": "remove the only track empties the queue",
+      "state": { "order": ["a"], "natural": ["a"], "current": 0, "repeat": "one", "shuffled": false },
+      "op": "remove",
+      "args": { "index": 0 },
+      "expect": { "state": { "order": [], "natural": [], "current": -1, "repeat": "one", "shuffled": false } }
+    },
+    {
+      "name": "remove past the end changes nothing",
+      "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 1, "repeat": "off", "shuffled": false },
+      "op": "remove",
+      "args": { "index": 3 },
+      "expect": { "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 1, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "remove a negative position changes nothing",
+      "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 1, "repeat": "off", "shuffled": false },
+      "op": "remove",
+      "args": { "index": -1 },
+      "expect": { "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 1, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "remove from an empty queue changes nothing",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false },
+      "op": "remove",
+      "args": { "index": 0 },
+      "expect": { "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "remove in a shuffled queue drops the track from both orders",
+      "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 1, "repeat": "all", "shuffled": true },
+      "op": "remove",
+      "args": { "index": 3 },
+      "expect": { "state": { "order": ["c", "a", "e", "d"], "natural": ["a", "c", "d", "e"], "current": 1, "repeat": "all", "shuffled": true } }
+    },
+    {
+      "name": "remove the second occurrence of a repeated track drops the second occurrence from list order",
+      "state": { "order": ["a", "c", "b", "a"], "natural": ["a", "b", "a", "c"], "current": 0, "repeat": "off", "shuffled": true },
+      "op": "remove",
+      "args": { "index": 3 },
+      "expect": { "state": { "order": ["a", "c", "b"], "natural": ["a", "b", "c"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "remove the first occurrence of a repeated track drops the first occurrence from list order",
+      "state": { "order": ["a", "c", "b", "a"], "natural": ["a", "b", "a", "c"], "current": 3, "repeat": "off", "shuffled": true },
+      "op": "remove",
+      "args": { "index": 0 },
+      "expect": { "state": { "order": ["c", "b", "a"], "natural": ["b", "a", "c"], "current": 2, "repeat": "off", "shuffled": true } }
+    }
+  ]
+}

@@ -9,7 +9,6 @@ export {
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search/adapters/http/searchHttp';
-export { createPlayerComingPort } from '@features/search/adapters/player/playerComing';
 export { SEARCH_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search/core/routes';
 export type {
   ArtistContent,

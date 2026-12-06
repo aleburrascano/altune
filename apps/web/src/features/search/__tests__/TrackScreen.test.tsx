@@ -86,7 +86,15 @@ describe('TrackScreen', () => {
     expect(playback.requests).toEqual([
       {
         kind: 'library',
-        tracks: [{ trackId: TRACK_ID, title: 'First Light', artist: 'Ada Artist' }],
+        tracks: [
+          {
+            trackId: TRACK_ID,
+            title: 'First Light',
+            artist: 'Ada Artist',
+            artworkUrl: null,
+            durationSeconds: null,
+          },
+        ],
       },
     ]);
     expect(screen.getByText(PLAYER_NOTICE)).toBeVisible();

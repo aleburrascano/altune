@@ -1,0 +1,639 @@
+import { failureKindOf } from '@shared/failure';
+import { warn } from '@shared/log';
+import { isUsable } from '@features/playback/core/audioUrls';
+import type { PlayTrigger } from '@features/playback/core/playStart';
+import {
+  EMPTY_QUEUE,
+  advance,
+  currentKey,
+  enqueue,
+  jumpTo,
+  keyAt,
+  loadQueue,
+  moveEntry,
+  nextRepeat,
+  playNext,
+  removeEntry,
+  skipNext,
+  shuffleQueue,
+  skipPrevious,
+  unshuffleQueue,
+} from '@features/playback/core/queue';
+import type { QueueState, QueueStep } from '@features/playback/core/queue';
+import { queueToSave, restoredQueue } from '@features/playback/core/savedQueue';
+import type { QueueTrack } from '@features/playback/core/track';
+import type {
+  AudioEngine,
+  AudioStore,
+  AudioUrlsPort,
+  CachedAudio,
+  ConnectionWarmer,
+  EngineEvent,
+  EngineFailure,
+  PlayerClock,
+  PlayerProbes,
+  QueueStatePort,
+  TelemetryPort,
+} from '@features/playback/ports/playbackPorts';
+import type {
+  PlayFailure,
+  Player,
+  PlayerPhase,
+  PlayerSnapshot,
+} from '@features/playback/ports/player';
+import { createFastStart } from '@features/playback/shell/fastStart';
+import { createPlayStartTracker } from '@features/playback/shell/playStartTracker';
+import { createQueueSaver } from '@features/playback/shell/queueSaver';
+import { createUrlBook } from '@features/playback/shell/urlBook';
+
+export interface PlayerDeps {
+  readonly engine: AudioEngine;
+  readonly store: AudioStore;
+  readonly urls: AudioUrlsPort;
+  readonly queueState: QueueStatePort;
+  readonly telemetry: TelemetryPort;
+  readonly connection: ConnectionWarmer;
+  readonly clock: PlayerClock;
+  readonly probes: PlayerProbes;
+}
+
+interface LoadedSource {
+  readonly trackId: string | null;
+  readonly expiresAt: number | null;
+  readonly cached: CachedAudio | null;
+  retried: boolean;
+}
+
+interface StartOptions {
+  readonly trigger: PlayTrigger;
+  readonly measure: boolean;
+  readonly afterRetry?: true;
+  readonly autoplay: boolean;
+  readonly startMs: number;
+}
+
+type Resolution =
+  | {
+      readonly kind: 'ready';
+      readonly url: string;
+      readonly source: LoadedSource;
+    }
+  | { readonly kind: 'failed'; readonly failure: PlayFailure };
+
+const RESTART_THRESHOLD_MS = 3000;
+const POSITION_SAVE_INTERVAL_MS = 30_000;
+const MS_PER_SECOND = 1000;
+const MAX_WARMED_TRACKS = 10;
+
+function entriesOf(tracks: readonly QueueTrack[]): Map<string, QueueTrack> {
+  return new Map(tracks.map((track) => [track.key, track]));
+}
+
+function withTracks(
+  entries: ReadonlyMap<string, QueueTrack>,
+  tracks: readonly QueueTrack[],
+): Map<string, QueueTrack> {
+  return new Map([...entries, ...entriesOf(tracks)]);
+}
+
+function failureOfEngine(reason: EngineFailure): PlayFailure {
+  return reason === 'network' ? 'offline' : 'unplayable';
+}
+
+export function createPlayer(deps: PlayerDeps): Player {
+  const { engine, store, queueState, clock } = deps;
+  const book = createUrlBook({ urls: deps.urls, connection: deps.connection, now: clock.now });
+  const fastStart = createFastStart({ book, store });
+  const tracker = createPlayStartTracker({
+    telemetry: deps.telemetry,
+    now: clock.now,
+    probes: deps.probes,
+  });
+  const listeners = new Set<() => void>();
+
+  let queue: QueueState = EMPTY_QUEUE;
+  let entries: ReadonlyMap<string, QueueTrack> = new Map();
+  let ordered: readonly QueueTrack[] = [];
+  let phase: PlayerPhase = 'idle';
+  let positionMs = 0;
+  let durationMs = 0;
+  let failure: PlayFailure | null = null;
+  let loadSeq = 0;
+  let generation = 0;
+  let source: LoadedSource | null = null;
+  let bypassCacheFor: string | null = null;
+  let restoring = false;
+  let started = false;
+  let lastPositionSaveAt = 0;
+  let snapshot: PlayerSnapshot = buildSnapshot();
+
+  const saver = createQueueSaver({
+    port: queueState,
+    snapshot: () => (restoring ? null : queueToSave(queue, entries, positionMs, null)),
+  });
+
+  function buildSnapshot(): PlayerSnapshot {
+    const key = currentKey(queue);
+    return {
+      current: key === null ? null : (entries.get(key) ?? null),
+      phase,
+      positionMs,
+      durationMs,
+      queue: ordered,
+      currentIndex: queue.current,
+      repeat: queue.repeat,
+      shuffled: queue.shuffled,
+      failure,
+    };
+  }
+
+  function publish(): void {
+    snapshot = buildSnapshot();
+    for (const listener of [...listeners]) listener();
+  }
+
+  function setQueue(next: QueueState, nextEntries: ReadonlyMap<string, QueueTrack>): void {
+    queue = next;
+    entries = nextEntries;
+    ordered = queue.order.map((key) => entries.get(key)).filter((track) => track !== undefined);
+  }
+
+  function currentTrack(): QueueTrack | null {
+    const key = currentKey(queue);
+    return key === null ? null : (entries.get(key) ?? null);
+  }
+
+  function nextTrack(): QueueTrack | null {
+    if (queue.repeat === 'one') return null;
+    const key =
+      keyAt(queue, queue.current + 1) ?? (queue.repeat === 'all' ? keyAt(queue, 0) : null);
+    return key === null ? null : (entries.get(key) ?? null);
+  }
+
+  function takeOver(): void {
+    generation += 1;
+    restoring = false;
+  }
+
+  function releaseSource(): void {
+    source?.cached?.release();
+    source = null;
+  }
+
+  function stopAudio(): void {
+    loadSeq += 1;
+    tracker.cancel();
+    engine.release();
+    releaseSource();
+    phase = 'idle';
+    positionMs = 0;
+    durationMs = 0;
+    failure = null;
+  }
+
+  function isExpired(): boolean {
+    const expiresAt = source?.expiresAt ?? null;
+    return expiresAt !== null && !isUsable(expiresAt, clock.now());
+  }
+
+  async function resolve(track: QueueTrack, seq: number): Promise<Resolution> {
+    if (track.previewUrl !== null) {
+      return {
+        kind: 'ready',
+        url: track.previewUrl,
+        source: { trackId: null, expiresAt: null, cached: null, retried: false },
+      };
+    }
+    const trackId = track.trackId;
+    if (trackId === null) return { kind: 'failed', failure: 'unplayable' };
+    if (store.has(trackId) && bypassCacheFor !== trackId) {
+      const cached = await store.open(trackId);
+      if (cached !== null) {
+        if (seq === loadSeq) tracker.noteCacheHit();
+        return {
+          kind: 'ready',
+          url: cached.url,
+          source: { trackId, expiresAt: null, cached, retried: false },
+        };
+      }
+    }
+    try {
+      const taken = await book.take(trackId);
+      if (seq === loadSeq) {
+        if (taken.prefetched) tracker.noteUrlPrefetched();
+        else tracker.noteUrlsResolved();
+      }
+      return {
+        kind: 'ready',
+        url: taken.url,
+        source: { trackId, expiresAt: taken.expiresAt, cached: null, retried: false },
+      };
+    } catch (error) {
+      warn('[playback] could not resolve audio for a track', error);
+      return { kind: 'failed', failure: failureKindOf(error) };
+    }
+  }
+
+  async function startCurrent(options: StartOptions): Promise<void> {
+    const track = currentTrack();
+    if (track === null) {
+      stopAudio();
+      publish();
+      return;
+    }
+    loadSeq += 1;
+    const seq = loadSeq;
+    engine.release();
+    releaseSource();
+    phase = options.autoplay ? 'loading' : 'paused';
+    positionMs = options.startMs;
+    durationMs = (track.durationSeconds ?? 0) * MS_PER_SECOND;
+    failure = null;
+    if (options.measure) tracker.begin(options.trigger);
+    else tracker.cancel();
+    publish();
+    const resolution = await resolve(track, seq);
+    if (seq !== loadSeq) {
+      if (resolution.kind === 'ready') resolution.source.cached?.release();
+      return;
+    }
+    if (resolution.kind === 'failed') {
+      tracker.cancel();
+      phase = 'failed';
+      failure = resolution.failure;
+      publish();
+      return;
+    }
+    source =
+      options.afterRetry === true ? { ...resolution.source, retried: true } : resolution.source;
+    engine.load({ url: resolution.url, startMs: options.startMs, autoplay: options.autoplay });
+    if (options.autoplay) playEngine(seq);
+  }
+
+  function playEngine(seq: number): void {
+    engine.play().catch((error: unknown) => {
+      if (seq !== loadSeq) return;
+      if (error instanceof Error && error.name === 'AbortError') return;
+      tracker.cancel();
+      if (error instanceof Error && error.name === 'NotAllowedError') {
+        phase = 'paused';
+      } else {
+        phase = 'failed';
+        failure = 'unplayable';
+        warn('[playback] the browser refused to play', error);
+      }
+      publish();
+    });
+  }
+
+  function prefetchAhead(): void {
+    fastStart.afterPlaying(currentTrack(), nextTrack());
+  }
+
+  function startMeasured(trigger: PlayTrigger, startMs: number): void {
+    void startCurrent({ trigger, measure: true, autoplay: true, startMs });
+  }
+
+  function isPlayingOrLoading(): boolean {
+    return phase === 'playing' || phase === 'loading';
+  }
+
+  function onPlaying(): void {
+    phase = 'playing';
+    failure = null;
+    if (source !== null) source.retried = false;
+    tracker.notePlaying();
+    publish();
+    prefetchAhead();
+    saver.request();
+  }
+
+  function onPaused(): void {
+    if (phase !== 'playing') return;
+    phase = 'paused';
+    tracker.noteNotPlaying();
+    publish();
+    saver.flush();
+  }
+
+  function onTime(time: number): void {
+    positionMs = time;
+    tracker.noteProgress(time);
+    publish();
+    if (phase === 'playing' && clock.now() - lastPositionSaveAt >= POSITION_SAVE_INTERVAL_MS) {
+      lastPositionSaveAt = clock.now();
+      saver.request();
+    }
+  }
+
+  function onEnded(): void {
+    const step = advance(queue);
+    queue = step.state;
+    if (step.play === null) {
+      phase = 'ended';
+      publish();
+      saver.flush();
+      return;
+    }
+    if (queue.repeat === 'one' && source !== null && !isExpired()) {
+      engine.seek(0);
+      playEngine(loadSeq);
+      return;
+    }
+    startMeasured('queue', 0);
+    saver.request();
+  }
+
+  function onFailed(reason: EngineFailure): void {
+    const loaded = source;
+    if (loaded?.cached !== null && loaded?.cached !== undefined && loaded.trackId !== null) {
+      bypassCacheFor = loaded.trackId;
+      resumeWithFreshSource(loaded);
+      return;
+    }
+    if (loaded !== null && !loaded.retried && reason !== 'decode') {
+      resumeWithFreshSource(loaded);
+      return;
+    }
+    tracker.cancel();
+    phase = 'failed';
+    failure = failureOfEngine(reason);
+    publish();
+  }
+
+  function resumeWithFreshSource(loaded: LoadedSource): void {
+    if (loaded.trackId !== null) book.forget(loaded.trackId);
+    const resumeAt = engine.positionMs();
+    void startCurrent({
+      trigger: 'resume',
+      measure: false,
+      autoplay: isPlayingOrLoading(),
+      startMs: resumeAt,
+      afterRetry: true,
+    });
+  }
+
+  function onEngine(event: EngineEvent): void {
+    switch (event.type) {
+      case 'playing':
+        onPlaying();
+        return;
+      case 'waiting':
+        if (phase === 'playing') {
+          phase = 'loading';
+          publish();
+        }
+        return;
+      case 'paused':
+        onPaused();
+        return;
+      case 'ended':
+        onEnded();
+        return;
+      case 'ready':
+        tracker.noteReady();
+        return;
+      case 'time':
+        onTime(event.positionMs);
+        return;
+      case 'duration':
+        durationMs = event.durationMs;
+        publish();
+        return;
+      case 'failed':
+        onFailed(event.reason);
+        return;
+    }
+  }
+
+  engine.listen(onEngine);
+
+  function addAndStart(
+    tracks: readonly QueueTrack[],
+    apply: (state: QueueState, key: string) => QueueState,
+  ): void {
+    if (tracks.length === 0) return;
+    takeOver();
+    const wasEmpty = queue.order.length === 0;
+    let next = queue;
+    for (const track of tracks) next = apply(next, track.key);
+    setQueue(next, withTracks(entries, tracks));
+    publish();
+    saver.request();
+    if (wasEmpty) startMeasured('play', 0);
+    else if (phase === 'playing') prefetchAhead();
+  }
+
+  function stepTo(step: QueueStep, trigger: PlayTrigger): void {
+    if (step.play === null) return;
+    takeOver();
+    queue = step.state;
+    startMeasured(trigger, 0);
+    saver.request();
+  }
+
+  async function restore(owned: number): Promise<void> {
+    restoring = true;
+    store.ready().catch((error: unknown) => {
+      warn('[playback] the local audio cache is unavailable', error);
+    });
+    try {
+      const saved = await queueState.load();
+      if (saved === null || saved.trackIds.length === 0 || generation !== owned) return;
+      const placeholder = saved.currentTrack;
+      if (placeholder !== null) {
+        setQueue(loadQueue(queue, [placeholder.key], 0), entriesOf([placeholder]));
+        await startCurrent({
+          trigger: 'resume',
+          measure: false,
+          autoplay: false,
+          startMs: saved.positionMs,
+        });
+      }
+      const library = await queueState.libraryTracks();
+      if (generation !== owned) return;
+      const available = new Set(library.tracks.map((track) => track.key));
+      const restored = restoredQueue(saved, available);
+      if (restored === null) return;
+      const sameCurrent = currentKey(restored.state) === currentKey(queue);
+      setQueue(restored.state, entriesOf(library.tracks));
+      publish();
+      if (!sameCurrent) {
+        await startCurrent({
+          trigger: 'resume',
+          measure: false,
+          autoplay: false,
+          startMs: restored.positionMs,
+        });
+      }
+    } catch (error) {
+      warn('[playback] could not restore the saved queue', error);
+    } finally {
+      if (generation === owned) restoring = false;
+    }
+  }
+
+  return {
+    getSnapshot: () => snapshot,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    playTracks: (tracks, startIndex) => {
+      if (tracks.length === 0) return;
+      takeOver();
+      setQueue(
+        loadQueue(
+          queue,
+          tracks.map((track) => track.key),
+          startIndex,
+        ),
+        entriesOf(tracks),
+      );
+      saver.request();
+      startMeasured('play', 0);
+    },
+    playNext: (tracks) => {
+      addAndStart([...tracks].reverse(), playNext);
+    },
+    enqueue: (tracks) => {
+      addAndStart(tracks, enqueue);
+    },
+    toggle: () => {
+      if (phase === 'ended') startMeasured('play', 0);
+      else if (isPlayingOrLoading()) pauseNow();
+      else resumeNow('resume');
+    },
+    pause: pauseNow,
+    resume: (trigger = 'resume') => {
+      resumeNow(trigger);
+    },
+    seek: (target) => {
+      if (currentTrack() === null) return;
+      if (isExpired()) {
+        void startCurrent({
+          trigger: 'resume',
+          measure: false,
+          autoplay: isPlayingOrLoading(),
+          startMs: target,
+        });
+        return;
+      }
+      engine.seek(target);
+      positionMs = target;
+      publish();
+    },
+    skipNext: (trigger = 'queue') => {
+      stepTo(skipNext(queue), trigger);
+    },
+    skipPrevious: (trigger = 'queue') => {
+      if (positionMs > RESTART_THRESHOLD_MS) {
+        engine.seek(0);
+        positionMs = 0;
+        publish();
+        return;
+      }
+      stepTo(skipPrevious(queue), trigger);
+    },
+    jumpTo: (index) => {
+      stepTo(jumpTo(queue, index), 'queue');
+    },
+    moveEntry: (from, to) => {
+      takeOver();
+      setQueue(moveEntry(queue, from, to), entries);
+      publish();
+      saver.request();
+      if (phase === 'playing') prefetchAhead();
+    },
+    removeEntry: (index) => {
+      const wasCurrent = index === queue.current;
+      const next = removeEntry(queue, index);
+      if (next === queue) return;
+      takeOver();
+      setQueue(next, entries);
+      saver.request();
+      if (!wasCurrent) {
+        publish();
+        if (phase === 'playing') prefetchAhead();
+      } else if (next.order.length === 0) {
+        stopAudio();
+        publish();
+      } else {
+        void startCurrent({
+          trigger: 'queue',
+          measure: isPlayingOrLoading(),
+          autoplay: isPlayingOrLoading(),
+          startMs: 0,
+        });
+      }
+    },
+    toggleShuffle: () => {
+      takeOver();
+      setQueue(
+        queue.shuffled ? unshuffleQueue(queue) : shuffleQueue(queue, clock.newSeed()),
+        entries,
+      );
+      publish();
+      saver.request();
+      if (phase === 'playing') prefetchAhead();
+    },
+    cycleRepeat: () => {
+      takeOver();
+      setQueue({ ...queue, repeat: nextRepeat(queue.repeat) }, entries);
+      publish();
+      saver.request();
+    },
+    retry: () => {
+      if (currentTrack() !== null) startMeasured('play', positionMs);
+    },
+    warm: (trackIds) => {
+      book.warm(trackIds.slice(0, MAX_WARMED_TRACKS));
+    },
+    start: () => {
+      if (started) return;
+      started = true;
+      void restore(generation);
+    },
+    flush: () => {
+      saver.flush();
+    },
+    reset: () => {
+      takeOver();
+      started = false;
+      fastStart.cancel();
+      saver.dispose();
+      tracker.reset();
+      stopAudio();
+      setQueue(EMPTY_QUEUE, new Map());
+      book.clear();
+      store.clear().catch((error: unknown) => {
+        warn('[playback] could not clear the local audio cache', error);
+      });
+      publish();
+    },
+  };
+
+  function pauseNow(): void {
+    engine.pause();
+    if (phase === 'playing' || phase === 'loading') {
+      phase = 'paused';
+      tracker.cancel();
+      publish();
+    }
+    saver.flush();
+  }
+
+  function resumeNow(trigger: PlayTrigger): void {
+    if (currentTrack() === null) return;
+    if (engine.hasSource() && !isExpired() && failure === null) {
+      tracker.begin(trigger);
+      phase = 'loading';
+      publish();
+      playEngine(loadSeq);
+      return;
+    }
+    startMeasured(trigger, positionMs);
+  }
+}

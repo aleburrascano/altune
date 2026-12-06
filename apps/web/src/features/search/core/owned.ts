@@ -62,7 +62,13 @@ export function anyAcquiring(hits: readonly Hit[]): boolean {
 
 export function playableOf(hit: Hit): PlayTrack | null {
   if (hit.ownedStatus !== 'ready' || hit.ownedTrackId === null) return null;
-  return { trackId: hit.ownedTrackId, title: hit.title, artist: hit.subtitle };
+  return {
+    trackId: hit.ownedTrackId,
+    title: hit.title,
+    artist: hit.subtitle,
+    artworkUrl: hit.imageUrl,
+    durationSeconds: hit.durationSeconds,
+  };
 }
 
 export function playableTracks(hits: readonly Hit[]): readonly PlayTrack[] {

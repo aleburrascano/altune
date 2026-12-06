@@ -115,6 +115,29 @@ export const playlistDetailFactory = Factory.define<Schemas['PlaylistDetailRespo
   tracks: [],
 }));
 
+export const audioUrlFactory = Factory.define<Schemas['AudioURLDTO']>(() => ({
+  expires_at: '2030-01-01T01:00:00Z',
+  track_id: 'track-1',
+  url: 'https://audio.example.com/track-1.m4a',
+  version: 'v1',
+}));
+
+export const resolveAudioUrlsFactory = Factory.define<Schemas['ResolveAudioURLsResponse']>(() => ({
+  prefetch_enabled: true,
+  urls: [],
+}));
+
+export const queueStateFactory = Factory.define<Schemas['QueueStateResponse']>(() => ({
+  current_index: 0,
+  natural_order: ['track-1'],
+  position_ms: 0,
+  repeat_mode: 'off',
+  shuffled: false,
+  source: null,
+  source_id: 'source-1',
+  track_ids: ['track-1'],
+}));
+
 export const errorBodyFactory = Factory.define<Schemas['ErrorBody']>(() => ({
   code: 400,
   error_code: 'unexpected_failure',

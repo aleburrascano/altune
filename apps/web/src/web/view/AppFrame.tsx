@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { SignOutButton } from '@features/account';
 import { LIBRARY_PATH } from '@features/library';
+import { PlayerBar } from '@features/playback';
 import { SEARCH_PATH } from '@features/search';
 
 interface AppFrameProps {
@@ -30,6 +31,7 @@ export function AppFrame({ email }: AppFrameProps) {
       <main className="mx-auto w-full max-w-3xl p-4">
         <Outlet />
       </main>
+      <PlayerBar />
     </>
   );
 }

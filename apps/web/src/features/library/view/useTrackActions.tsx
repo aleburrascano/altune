@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
 import { ConfirmDialog, failureText } from '@shared/ui';
 import { isTrackGone } from '@features/library/core/errors';
-import { queueFrom, trackLabel } from '@features/library/core/display';
+import { playableOf, queueFrom, trackLabel, warmableIds } from '@features/library/core/display';
 import { libraryKeys } from '@features/library/core/queries';
-import type { LibraryTrack } from '@features/library/core/types';
+import type { LibraryTrack, QueueRequest } from '@features/library/core/types';
 import { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import type { TrackRowActions } from '@features/library/view/TrackRows';
@@ -60,6 +60,16 @@ export function useTrackActions(
   const [asked, setAsked] = useState<LibraryTrack | null>(null);
   const [adding, setAdding] = useState<LibraryTrack | null>(null);
 
+  const warmIds = useMemo(() => warmableIds(tracks), [tracks]);
+  useEffect(() => {
+    if (warmIds.length > 0) playback.warm(warmIds);
+  }, [playback, warmIds]);
+
+  function queueTrack(where: QueueRequest['where'], track: LibraryTrack): void {
+    const playable = playableOf(track);
+    if (playable !== null) setNotice(playback.queue({ where, track: playable }).notice);
+  }
+
   function refresh(): Promise<void> {
     return client.invalidateQueries({ queryKey: libraryKeys.all });
   }
@@ -86,6 +96,12 @@ export function useTrackActions(
   const rows: TrackRowActions = {
     play: (track) => {
       setNotice(playback.play({ kind: 'library', tracks: queueFrom(tracks, track.id) }).notice);
+    },
+    queueNext: (track) => {
+      queueTrack('next', track);
+    },
+    queueLast: (track) => {
+      queueTrack('last', track);
     },
     retry: (track) => {
       if (!retrying.includes(track.id)) retry.mutate(track);

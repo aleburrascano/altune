@@ -341,6 +341,59 @@ describe('the library tracks', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('queues a track next or last, and only for tracks that have downloaded', async () => {
+    const playback = recordingLibraryPlayback(null);
+    const user = renderLibrary(
+      portsWith({
+        playback: playback.port,
+        library: {
+          tracks: () =>
+            Promise.resolve(
+              trackPageOf([
+                trackOf({ id: 'a', title: 'First Light' }),
+                trackOf({ id: 'c', title: 'Not Yet', status: 'pending' }),
+              ]),
+            ),
+        },
+      }),
+      TRACKS,
+    );
+    await screen.findByText('First Light');
+
+    await user.click(screen.getByRole('button', { name: 'Play First Light next' }));
+    await user.click(screen.getByRole('button', { name: 'Add First Light to the queue' }));
+
+    expect(playback.queued.map((request) => [request.where, request.track.trackId])).toEqual([
+      ['next', 'a'],
+      ['last', 'a'],
+    ]);
+    expect(
+      within(rowOf('Not Yet')).queryByRole('button', { name: 'Add Not Yet to the queue' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('tells the player which downloaded tracks are on screen so it can get them ready', async () => {
+    const playback = recordingLibraryPlayback(null);
+    renderLibrary(
+      portsWith({
+        playback: playback.port,
+        library: {
+          tracks: () =>
+            Promise.resolve(
+              trackPageOf([
+                trackOf({ id: 'a', title: 'First Light' }),
+                trackOf({ id: 'c', title: 'Not Yet', status: 'pending' }),
+              ]),
+            ),
+        },
+      }),
+      TRACKS,
+    );
+    await screen.findByText('First Light');
+
+    expect(playback.warmed.at(-1)).toEqual(['a']);
+  });
+
   it('retries a failed download once, shows it is working, and refreshes the row', async () => {
     const retried = deferred<undefined>();
     const retriedIds: string[] = [];

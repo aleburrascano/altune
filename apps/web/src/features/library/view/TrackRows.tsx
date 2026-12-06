@@ -4,6 +4,8 @@ import type { LibraryTrack } from '@features/library/core/types';
 
 export interface TrackRowActions {
   readonly play: (track: LibraryTrack) => void;
+  readonly queueNext: (track: LibraryTrack) => void;
+  readonly queueLast: (track: LibraryTrack) => void;
   readonly retry: (track: LibraryTrack) => void;
   readonly isRetrying: (track: LibraryTrack) => boolean;
   readonly addToPlaylist: (track: LibraryTrack) => void;
@@ -33,16 +35,38 @@ function TrackRow({ track, actions }: TrackRowProps) {
       </div>
       <div className="hit-controls">
         {track.status === 'ready' && (
-          <button
-            type="button"
-            className="button"
-            aria-label={`Play ${track.title}`}
-            onClick={() => {
-              actions.play(track);
-            }}
-          >
-            Play
-          </button>
+          <>
+            <button
+              type="button"
+              className="button"
+              aria-label={`Play ${track.title}`}
+              onClick={() => {
+                actions.play(track);
+              }}
+            >
+              Play
+            </button>
+            <button
+              type="button"
+              className="button"
+              aria-label={`Play ${track.title} next`}
+              onClick={() => {
+                actions.queueNext(track);
+              }}
+            >
+              Play next
+            </button>
+            <button
+              type="button"
+              className="button"
+              aria-label={`Add ${track.title} to the queue`}
+              onClick={() => {
+                actions.queueLast(track);
+              }}
+            >
+              Add to queue
+            </button>
+          </>
         )}
         {track.status === 'failed' && (
           <button

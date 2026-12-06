@@ -66,16 +66,29 @@ export function playlistDetailOf(overrides: Partial<PlaylistDetail> = {}): Playl
 export interface PlayedTracks {
   readonly port: PlaybackPort;
   readonly requests: Parameters<PlaybackPort['play']>[0][];
+  readonly queued: Parameters<PlaybackPort['queue']>[0][];
+  readonly warmed: (readonly string[])[];
 }
 
 export function recordingLibraryPlayback(notice: string | null): PlayedTracks {
   const requests: PlayedTracks['requests'] = [];
+  const queued: PlayedTracks['queued'] = [];
+  const warmed: (readonly string[])[] = [];
   return {
     requests,
+    queued,
+    warmed,
     port: {
       play: (request) => {
         requests.push(request);
         return { started: false, notice };
+      },
+      queue: (request) => {
+        queued.push(request);
+        return { started: true, notice };
+      },
+      warm: (trackIds) => {
+        warmed.push(trackIds);
       },
     },
   };

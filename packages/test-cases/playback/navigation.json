@@ -1,0 +1,165 @@
+{
+  "cases": [
+    {
+      "name": "skipNext in the middle moves to the next track (repeat off)",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "off", "shuffled": false },
+      "op": "skipNext",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 2, "repeat": "off", "shuffled": false }, "play": "c" }
+    },
+    {
+      "name": "skipNext on the last track with repeat off plays nothing and changes nothing",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "off", "shuffled": false },
+      "op": "skipNext",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "off", "shuffled": false }, "play": null }
+    },
+    {
+      "name": "skipNext on the last track with repeat all wraps to the first",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "all", "shuffled": false },
+      "op": "skipNext",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 0, "repeat": "all", "shuffled": false }, "play": "a" }
+    },
+    {
+      "name": "skipNext with repeat one still moves on (the user asked for the next track)",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "one", "shuffled": false },
+      "op": "skipNext",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 2, "repeat": "one", "shuffled": false }, "play": "c" }
+    },
+    {
+      "name": "skipNext on the last track with repeat one plays nothing",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "one", "shuffled": false },
+      "op": "skipNext",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "one", "shuffled": false }, "play": null }
+    },
+    {
+      "name": "skipNext with one track and repeat all plays that track again",
+      "state": { "order": ["a"], "natural": ["a"], "current": 0, "repeat": "all", "shuffled": false },
+      "op": "skipNext",
+      "args": {},
+      "expect": { "state": { "order": ["a"], "natural": ["a"], "current": 0, "repeat": "all", "shuffled": false }, "play": "a" }
+    },
+    {
+      "name": "skipNext on an empty queue plays nothing",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "all", "shuffled": false },
+      "op": "skipNext",
+      "args": {},
+      "expect": { "state": { "order": [], "natural": [], "current": -1, "repeat": "all", "shuffled": false }, "play": null }
+    },
+    {
+      "name": "skipNext in a shuffled queue follows the shuffled order and wraps with repeat all",
+      "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 4, "repeat": "all", "shuffled": true },
+      "op": "skipNext",
+      "args": {},
+      "expect": { "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "all", "shuffled": true }, "play": "c" }
+    },
+    {
+      "name": "advance (a track ended) in the middle moves to the next track",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "off", "shuffled": false },
+      "op": "advance",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 2, "repeat": "off", "shuffled": false }, "play": "c" }
+    },
+    {
+      "name": "advance on the last track with repeat off stops",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "off", "shuffled": false },
+      "op": "advance",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "off", "shuffled": false }, "play": null }
+    },
+    {
+      "name": "advance with repeat one plays the same track again",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "one", "shuffled": false },
+      "op": "advance",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "one", "shuffled": false }, "play": "b" }
+    },
+    {
+      "name": "advance on the last track with repeat all wraps to the first",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "all", "shuffled": false },
+      "op": "advance",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 0, "repeat": "all", "shuffled": false }, "play": "a" }
+    },
+    {
+      "name": "advance on an empty queue with repeat one plays nothing",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "one", "shuffled": false },
+      "op": "advance",
+      "args": {},
+      "expect": { "state": { "order": [], "natural": [], "current": -1, "repeat": "one", "shuffled": false }, "play": null }
+    },
+    {
+      "name": "skipPrevious in the middle moves to the previous track",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "skipPrevious",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "off", "shuffled": false }, "play": "b" }
+    },
+    {
+      "name": "skipPrevious on the first track with repeat off plays the first track again",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "skipPrevious",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 0, "repeat": "off", "shuffled": false }, "play": "a" }
+    },
+    {
+      "name": "skipPrevious on the first track with repeat all wraps to the last",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 0, "repeat": "all", "shuffled": false },
+      "op": "skipPrevious",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 3, "repeat": "all", "shuffled": false }, "play": "d" }
+    },
+    {
+      "name": "skipPrevious on the first track with repeat one plays the first track again",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 0, "repeat": "one", "shuffled": false },
+      "op": "skipPrevious",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 0, "repeat": "one", "shuffled": false }, "play": "a" }
+    },
+    {
+      "name": "skipPrevious in the middle with repeat one still moves back",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 2, "repeat": "one", "shuffled": false },
+      "op": "skipPrevious",
+      "args": {},
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "one", "shuffled": false }, "play": "b" }
+    },
+    {
+      "name": "skipPrevious with one track and repeat all plays that track again",
+      "state": { "order": ["a"], "natural": ["a"], "current": 0, "repeat": "all", "shuffled": false },
+      "op": "skipPrevious",
+      "args": {},
+      "expect": { "state": { "order": ["a"], "natural": ["a"], "current": 0, "repeat": "all", "shuffled": false }, "play": "a" }
+    },
+    {
+      "name": "skipPrevious on an empty queue plays nothing",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false },
+      "op": "skipPrevious",
+      "args": {},
+      "expect": { "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false }, "play": null }
+    },
+    {
+      "name": "jump to a valid position plays that track",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "jump",
+      "args": { "index": 2 },
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 2, "repeat": "off", "shuffled": false }, "play": "c" }
+    },
+    {
+      "name": "jump past the end changes nothing",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "off", "shuffled": false },
+      "op": "jump",
+      "args": { "index": 4 },
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "off", "shuffled": false }, "play": null }
+    },
+    {
+      "name": "jump to a negative position changes nothing",
+      "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "off", "shuffled": false },
+      "op": "jump",
+      "args": { "index": -1 },
+      "expect": { "state": { "order": ["a", "b", "c", "d"], "natural": ["a", "b", "c", "d"], "current": 1, "repeat": "off", "shuffled": false }, "play": null }
+    }
+  ]
+}

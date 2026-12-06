@@ -49,6 +49,8 @@ describe('ownership of a result', () => {
       trackId: 'lib-1',
       title: 'First Light',
       artist: 'Ada Artist',
+      artworkUrl: null,
+      durationSeconds: null,
     });
     expect(playableOf(pending)).toBeNull();
     expect(playableOf(hitOf())).toBeNull();
