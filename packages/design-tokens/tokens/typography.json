@@ -1,0 +1,55 @@
+{
+  "fontFamily": {
+    "$type": "fontFamily",
+    "displaySemiBold": { "$value": "PlusJakartaSans_700Bold" },
+    "displayMedium": { "$value": "PlusJakartaSans_600SemiBold" },
+    "bodyRegular": { "$value": "Inter_400Regular" },
+    "bodyMedium": { "$value": "Inter_500Medium" },
+    "bodySemiBold": { "$value": "Inter_600SemiBold" }
+  },
+  "textStyle": {
+    "displayL": {
+      "fontFamily": { "$type": "fontFamily", "$value": "{fontFamily.displaySemiBold}" },
+      "fontSize": { "$type": "dimension", "$value": { "value": 28, "unit": "px" } },
+      "lineHeight": { "$type": "dimension", "$value": { "value": 34, "unit": "px" } },
+      "letterSpacing": { "$type": "dimension", "$value": { "value": -0.5, "unit": "px" } }
+    },
+    "editorial": {
+      "fontFamily": { "$type": "fontFamily", "$value": "{fontFamily.displaySemiBold}" },
+      "fontSize": { "$type": "dimension", "$value": { "value": 34, "unit": "px" } },
+      "lineHeight": { "$type": "dimension", "$value": { "value": 38, "unit": "px" } },
+      "letterSpacing": { "$type": "dimension", "$value": { "value": -1, "unit": "px" } }
+    },
+    "title": {
+      "fontFamily": { "$type": "fontFamily", "$value": "{fontFamily.displayMedium}" },
+      "fontSize": { "$type": "dimension", "$value": { "value": 20, "unit": "px" } },
+      "lineHeight": { "$type": "dimension", "$value": { "value": 26, "unit": "px" } }
+    },
+    "body": {
+      "fontFamily": { "$type": "fontFamily", "$value": "{fontFamily.bodyRegular}" },
+      "fontSize": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } },
+      "lineHeight": { "$type": "dimension", "$value": { "value": 22, "unit": "px" } }
+    },
+    "bodyStrong": {
+      "fontFamily": { "$type": "fontFamily", "$value": "{fontFamily.bodySemiBold}" },
+      "fontSize": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } },
+      "lineHeight": { "$type": "dimension", "$value": { "value": 22, "unit": "px" } }
+    },
+    "label": {
+      "fontFamily": { "$type": "fontFamily", "$value": "{fontFamily.bodyMedium}" },
+      "fontSize": { "$type": "dimension", "$value": { "value": 14, "unit": "px" } },
+      "lineHeight": { "$type": "dimension", "$value": { "value": 18, "unit": "px" } }
+    },
+    "caption": {
+      "fontFamily": { "$type": "fontFamily", "$value": "{fontFamily.bodyMedium}" },
+      "fontSize": { "$type": "dimension", "$value": { "value": 12, "unit": "px" } },
+      "lineHeight": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } }
+    },
+    "overline": {
+      "fontFamily": { "$type": "fontFamily", "$value": "{fontFamily.bodySemiBold}" },
+      "fontSize": { "$type": "dimension", "$value": { "value": 10, "unit": "px" } },
+      "lineHeight": { "$type": "dimension", "$value": { "value": 13, "unit": "px" } },
+      "letterSpacing": { "$type": "dimension", "$value": { "value": 0.8, "unit": "px" } }
+    }
+  }
+}

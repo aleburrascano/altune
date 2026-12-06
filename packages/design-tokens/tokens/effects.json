@@ -1,0 +1,26 @@
+{
+  "opacity": {
+    "$type": "number",
+    "pressed": { "$value": 0.6 },
+    "pressedSubtle": { "$value": 0.85 },
+    "dimmed": { "$value": 0.7 },
+    "disabled": { "$value": 0.5 }
+  },
+  "zLayer": {
+    "$type": "number",
+    "searchField": { "$value": 10 },
+    "suggestions": { "$value": 20 }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "cover": {
+      "$value": {
+        "color": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.45 },
+        "offsetX": { "value": 0, "unit": "px" },
+        "offsetY": { "value": 8, "unit": "px" },
+        "blur": { "value": 24, "unit": "px" },
+        "spread": { "value": 0, "unit": "px" }
+      }
+    }
+  }
+}

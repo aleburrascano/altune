@@ -1,0 +1,22 @@
+{
+  "name": "@altune/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The design tokens in the W3C Design Tokens format, built by Style Dictionary into CSS, TypeScript and Swift.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node --test \"__tests__/*.test.mjs\""
+  },
+  "devDependencies": {
+    "style-dictionary": "5.8.0"
+  },
+  "overrides": {
+    "glob": "14.0.6",
+    "minimatch": "11.0.10"
+  }
+}
