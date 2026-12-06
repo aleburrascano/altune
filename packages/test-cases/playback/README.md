@@ -1,4 +1,4 @@
-Plain JSON cases for the play queue rules. These files are the one source of the rules: the web player's tests (`apps/web`, `features/playback/__tests__/queueCases.test.ts`) load them from here by path, and the Swift app runs the same files. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees.
+Plain JSON cases for the play queue rules. These files are the one source of the rules: the web player's tests (`apps/web`, `features/playback/__tests__/queue.test.ts`) load them from here by path, and the Swift app runs the same files. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees.
 
 ## Files
 
