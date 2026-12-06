@@ -6,5 +6,5 @@ export needs="npm"
 export deps="apps/web"
 . "$(dirname "$0")/../lib.sh"
 cd apps/web
-heavy npm run --silent fallow
+heavy npm run --silent fallow:dead-code
 heavy npm run --silent fallow:rules

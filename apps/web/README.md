@@ -18,17 +18,17 @@ npm run dev
 
 `npm run dev` serves on Vite's port. Set `ALTUNE_API_URL` (for example in `.env.local`) to proxy `/auth`, `/v1` and `/health` to that API; without it the page has no API to talk to. The session cookie is `same-origin`, so the proxy is what makes sign-in work in development.
 
-| Command                | What it does                                                          |
-| ---------------------- | --------------------------------------------------------------------- |
-| `npm run typecheck`    | `tsc --noEmit`                                                        |
-| `npm run lint`         | eslint at zero warnings, with the client rules in `eslint.config.js`  |
-| `npm test`             | vitest and Testing Library                                            |
-| `npm run test:rules`   | the tests of the lint rules and of `eslint.config.js`                 |
-| `npm run format:check` | prettier                                                              |
-| `npm run fallow`       | dead code                                                             |
-| `npm run fallow:rules` | module and part boundaries, duplication                               |
-| `npm run gen:wire`     | rewrite `src/generated/wire.generated.ts` from `apps/api/openapi.json` |
-| `npm run build`        | typecheck, then the production bundle in `dist/`                      |
+| Command                    | What it does                                                           |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `npm run typecheck`        | `tsc --noEmit`                                                         |
+| `npm run lint`             | eslint at zero warnings, with the client rules in `eslint.config.js`   |
+| `npm test`                 | vitest and Testing Library                                             |
+| `npm run test:rules`       | the tests of the lint rules and of `eslint.config.js`                  |
+| `npm run format:check`     | prettier                                                               |
+| `npm run fallow:dead-code` | dead code                                                              |
+| `npm run fallow:rules`     | module and part boundaries, duplication                                |
+| `npm run gen:wire`         | rewrite `src/generated/wire.generated.ts` from `apps/api/openapi.json` |
+| `npm run build`            | typecheck, then the production bundle in `dist/`                       |
 
 `scripts/check/run.sh push` runs all of them (the `web-*` checks), and CI runs the same checks. `gen:wire:check` fails when the generated types are stale against the spec.
 
