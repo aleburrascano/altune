@@ -4,16 +4,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@shared/auth';
+import { AddToPlaylistSheet, LibraryProvider } from '@features/library';
 import { SearchProvider } from '@features/search';
 import type { AuthSession, CurrentSession } from '@shared/auth';
 import { AppRoutes } from '@/web/view/AppRoutes';
 import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
+import { fakeLibraryPorts } from '@testing/libraryFakes';
 import { fakeSearchPorts } from '@testing/searchFakes';
 
 const ONE_HOUR_S = 3600;
 const FAR_FUTURE_EXPIRY_S = 4_102_444_800;
+const NO_PLAYLISTS = /No playlists yet/;
 
 const SESSION: AuthSession = tokenBodyFactory.build({
   access_token: 'access-1',
@@ -32,11 +35,13 @@ function renderAt(path: string, fake: FakeAuthSource) {
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <SearchProvider ports={fakeSearchPorts()}>
-          <MemoryRouter initialEntries={[path]}>
-            <AppRoutes />
-          </MemoryRouter>
-        </SearchProvider>
+        <LibraryProvider ports={fakeLibraryPorts()}>
+          <SearchProvider ports={fakeSearchPorts()} playlistSheet={AddToPlaylistSheet}>
+            <MemoryRouter initialEntries={[path]}>
+              <AppRoutes />
+            </MemoryRouter>
+          </SearchProvider>
+        </LibraryProvider>
       </QueryClientProvider>
     </AuthProvider>,
   );
@@ -81,6 +86,28 @@ describe('AppRoutes', () => {
     expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
     expect(screen.getByRole('combobox')).toBeInTheDocument();
   });
+
+  it('reaches the library from the main navigation and shows its sections', async () => {
+    const user = renderAt('/', fakeAuthSource({ session: signedInRead() }));
+
+    await user.click(await screen.findByRole('link', { name: 'Library' }));
+
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Playlists' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(await screen.findByText(NO_PLAYLISTS)).toBeInTheDocument();
+  });
+
+  it.each(['/library/albums/a-1?title=Dawn', '/library/artists/b-1', '/library/playlists/p-1'])(
+    'keeps a signed-out person at %s away from it',
+    async (path) => {
+      renderAt(path, fakeAuthSource({ session: signedOutRead() }));
+
+      expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    },
+  );
 
   it('sends a signed-out person at a search address to sign in', async () => {
     renderAt('/search?q=first', fakeAuthSource({ session: signedOutRead() }));

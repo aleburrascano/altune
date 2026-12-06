@@ -1,0 +1,73 @@
+import type { LibrarySort } from '@features/library/core/libraryView';
+import type {
+  AddOutcome,
+  AlbumGroup,
+  ArtistGroup,
+  GroupPage,
+  PlayTrack,
+  Playlist,
+  PlaylistDetail,
+  PlaylistPage,
+  TrackPage,
+} from '@features/library/core/types';
+
+export type TrackScope =
+  | { readonly by: 'all' }
+  | { readonly by: 'album'; readonly identityKey: string }
+  | { readonly by: 'artist'; readonly identityKey: string };
+
+export interface PageRequest {
+  readonly q: string;
+  readonly sort: LibrarySort | null;
+  readonly offset: number;
+  readonly limit: number;
+}
+
+export interface TrackRequest extends PageRequest {
+  readonly scope: TrackScope;
+}
+
+export interface LibraryPort {
+  tracks(request: TrackRequest, signal?: AbortSignal): Promise<TrackPage>;
+  albums(request: PageRequest, signal?: AbortSignal): Promise<GroupPage<AlbumGroup>>;
+  artists(request: PageRequest, signal?: AbortSignal): Promise<GroupPage<ArtistGroup>>;
+  deleteTrack(trackId: string): Promise<void>;
+  retryDownload(trackId: string): Promise<void>;
+}
+
+export interface PlaylistListRequest {
+  readonly sort: 'recent' | 'az';
+  readonly offset: number;
+  readonly limit: number;
+}
+
+export interface PlaylistsPort {
+  list(request: PlaylistListRequest, signal?: AbortSignal): Promise<PlaylistPage>;
+  detail(playlistId: string, signal?: AbortSignal): Promise<PlaylistDetail>;
+  create(name: string, idempotencyKey: string): Promise<Playlist>;
+  rename(playlistId: string, name: string): Promise<Playlist>;
+  remove(playlistId: string): Promise<void>;
+  addTracks(playlistId: string, trackIds: readonly string[]): Promise<AddOutcome>;
+  removeTracks(playlistId: string, trackIds: readonly string[]): Promise<void>;
+}
+
+export interface PlayRequest {
+  readonly kind: 'library';
+  readonly tracks: readonly PlayTrack[];
+}
+
+export interface PlayOutcome {
+  readonly started: boolean;
+  readonly notice: string | null;
+}
+
+export interface PlaybackPort {
+  play(request: PlayRequest): PlayOutcome;
+}
+
+export interface LibraryPorts {
+  readonly library: LibraryPort;
+  readonly playlists: PlaylistsPort;
+  readonly playback: PlaybackPort;
+  readonly newKey: () => string;
+}

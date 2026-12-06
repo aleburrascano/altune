@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Thumb } from '@features/search/view/ResultRow';
+import { Thumb } from '@shared/ui';
 
 interface DetailHeaderProps {
   title: string;

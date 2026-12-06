@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
 import { favoriteRefOf, isFavorite } from '@features/search/core/favorites';
-import { failureText } from '@features/search/core/failureText';
+import { failureText } from '@shared/ui';
 import type { FavoriteEntry, Hit } from '@features/search/core/hit';
 import { favoritesOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';

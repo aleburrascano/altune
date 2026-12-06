@@ -8,6 +8,14 @@ import {
   SearchScreen,
   TrackScreen,
 } from '@features/search';
+import {
+  AlbumLibraryScreen,
+  ArtistLibraryScreen,
+  LIBRARY_PATH,
+  LIBRARY_ROUTE_PATTERNS,
+  LibraryScreen,
+  PlaylistScreen,
+} from '@features/library';
 import { useSession } from '@shared/auth';
 import { AppFrame } from '@/web/view/AppFrame';
 import { HomeScreen } from '@/web/view/HomeScreen';
@@ -34,6 +42,10 @@ export function AppRoutes() {
         <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />
         <Route path={SEARCH_ROUTE_PATTERNS.album} element={<AlbumScreen />} />
         <Route path={SEARCH_ROUTE_PATTERNS.artist} element={<ArtistScreen />} />
+        <Route path={LIBRARY_PATH} element={<LibraryScreen />} />
+        <Route path={LIBRARY_ROUTE_PATTERNS.album} element={<AlbumLibraryScreen />} />
+        <Route path={LIBRARY_ROUTE_PATTERNS.artist} element={<ArtistLibraryScreen />} />
+        <Route path={LIBRARY_ROUTE_PATTERNS.playlist} element={<PlaylistScreen />} />
         <Route path="*" element={<NotFoundScreen />} />
       </Route>
     </Routes>

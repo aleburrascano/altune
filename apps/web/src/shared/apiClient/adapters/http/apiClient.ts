@@ -5,6 +5,7 @@ import type {
   AccessToken,
   ApiClient,
   ApiFetch,
+  ApiHeaders,
   ApiQuery,
   ApiWriteMethod,
 } from '@shared/apiClient/ports/apiClient';
@@ -13,6 +14,7 @@ const API_TIMEOUT_MS = 15_000;
 const HTTP_NO_CONTENT = 204;
 const HTTP_ACCEPTED = 202;
 const JSON_TYPE = 'application/json';
+const NO_HEADERS: ApiHeaders = {};
 
 export interface ApiClientConfig {
   readonly baseUrl: string;
@@ -96,12 +98,16 @@ export function createApiClient(config: ApiClientConfig, parts: ApiClientParts):
   return {
     get: (path, query, signal) =>
       exchange(urlFor(config.baseUrl, path, query), { method: 'GET' }, signal),
-    send: (method: ApiWriteMethod, path, body) =>
+    send: (method: ApiWriteMethod, path, body, headers = NO_HEADERS) =>
       exchange(
         urlFor(config.baseUrl, path, {}),
         body === undefined
-          ? { method }
-          : { method, body: JSON.stringify(body), headers: { 'Content-Type': JSON_TYPE } },
+          ? { method, headers }
+          : {
+              method,
+              body: JSON.stringify(body),
+              headers: { ...headers, 'Content-Type': JSON_TYPE },
+            },
         undefined,
       ),
   };

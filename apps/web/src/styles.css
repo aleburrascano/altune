@@ -344,3 +344,92 @@ label {
   border-radius: var(--radius-md);
   background-color: var(--color-surface1);
 }
+
+.library-row .pick-label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.library-row input[type='checkbox'] {
+  width: var(--spacing-xl);
+  height: var(--spacing-xl);
+  accent-color: var(--color-accent);
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+}
+
+.sort-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.sort-control .field {
+  width: auto;
+}
+
+.link-row .result-title {
+  text-decoration: none;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-layer-suggestions) + 1);
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-lg);
+  background-color: var(--color-scrim);
+}
+
+.dialog {
+  box-sizing: border-box;
+  width: min(100%, 32rem);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--spacing-xl);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-canvas);
+  color: var(--color-text-primary);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+}
+
+.dialog-scroll {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.dialog-list {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.option-button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  text-align: start;
+}
+
+.button-danger {
+  border-color: var(--color-danger);
+  background-color: var(--color-danger);
+  color: var(--color-on-accent);
+}

@@ -2,9 +2,12 @@ import type { Hit } from '@features/search/core/hit';
 import { playableOf } from '@features/search/core/owned';
 import { useFavorites } from '@features/search/view/useFavorites';
 import { usePlayback } from '@features/search/view/usePlayback';
+import { useOpenPlaylistSheet } from '@features/search/view/SearchProvider';
 import { useSaveTrack } from '@features/search/view/useSaveTrack';
 
 export interface RowActions {
+  canAddToPlaylist(hit: Hit): boolean;
+  addToPlaylist(hit: Hit): void;
   isFavorite(hit: Hit): boolean;
   favoriteBusy(hit: Hit): boolean;
   toggleFavorite(hit: Hit): void;
@@ -23,8 +26,17 @@ export function useRowActions(): RowActionsControl {
   const favorites = useFavorites();
   const saving = useSaveTrack();
   const playback = usePlayback();
+  const openSheet = useOpenPlaylistSheet();
   return {
     actions: {
+      canAddToPlaylist: (hit) => hit.kind === 'track' && hit.ownedTrackId !== null,
+      addToPlaylist: (hit) => {
+        if (hit.ownedTrackId === null) return;
+        openSheet({
+          trackIds: [hit.ownedTrackId],
+          label: hit.subtitle === null ? hit.title : `${hit.title} — ${hit.subtitle}`,
+        });
+      },
       isFavorite: favorites.isFavorite,
       favoriteBusy: favorites.isBusy,
       toggleFavorite: favorites.toggle,

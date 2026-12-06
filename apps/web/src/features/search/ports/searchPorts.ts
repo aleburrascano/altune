@@ -83,6 +83,12 @@ export interface PlaybackPort {
   play(request: PlayRequest): PlayOutcome;
 }
 
+export interface PlaylistSheetProps {
+  readonly trackIds: readonly string[];
+  readonly label: string;
+  readonly onClose: () => void;
+}
+
 export interface SearchPorts {
   readonly search: SearchPort;
   readonly detail: DetailPort;

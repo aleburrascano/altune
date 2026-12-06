@@ -6,7 +6,7 @@ import type { Hit } from '@features/search/core/hit';
 import { toNewTrack } from '@features/search/core/newTrack';
 import { saveStateOf } from '@features/search/core/owned';
 import { searchKeys } from '@features/search/core/queries';
-import { failureText } from '@features/search/core/failureText';
+import { failureText } from '@shared/ui';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 
 const NO_KEYS: readonly string[] = [];

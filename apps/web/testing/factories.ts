@@ -72,6 +72,49 @@ export const trackDtoFactory = Factory.define<Schemas['TrackDTO']>(() => ({
   title: 'First Light',
 }));
 
+export const listTracksResponseFactory = Factory.define<Schemas['ListTracksResponse']>(() => ({
+  has_more: false,
+  items: [],
+  limit: 50,
+  offset: 0,
+  total: 0,
+}));
+
+export const albumGroupFactory = Factory.define<Schemas['AlbumGroupDTO']>(() => ({
+  album: 'Dawn',
+  artist: 'Ada Artist',
+  artwork_url: null,
+  identity_key: 'album-identity-1',
+  key: 'album-key-1',
+  most_recent_added_at: LONG_AGO,
+  track_count: 3,
+  year: 1999,
+}));
+
+export const artistGroupFactory = Factory.define<Schemas['ArtistGroupDTO']>(() => ({
+  artist: 'Ada Artist',
+  artwork_url: null,
+  identity_key: 'artist-identity-1',
+  key: 'artist-key-1',
+  most_recent_added_at: LONG_AGO,
+  track_count: 5,
+}));
+
+export const playlistResponseFactory = Factory.define<Schemas['PlaylistResponse']>(() => ({
+  created_at: LONG_AGO,
+  id: 'playlist-1',
+  name: 'Morning',
+  preview_artwork_urls: [],
+  track_count: 2,
+  updated_at: LONG_AGO,
+}));
+
+export const playlistDetailFactory = Factory.define<Schemas['PlaylistDetailResponse']>(() => ({
+  ...playlistResponseFactory.build(),
+  total_duration_seconds: 600,
+  tracks: [],
+}));
+
 export const errorBodyFactory = Factory.define<Schemas['ErrorBody']>(() => ({
   code: 400,
   error_code: 'unexpected_failure',

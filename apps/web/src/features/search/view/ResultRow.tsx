@@ -1,23 +1,11 @@
 import { Link } from 'react-router-dom';
 import type { Hit } from '@features/search/core/hit';
-import { formatDuration, hitLine } from '@features/search/core/display';
+import { Thumb, formatDuration } from '@shared/ui';
+import { hitLine } from '@features/search/core/display';
 import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/HitControls';
 import type { RowActions } from '@features/search/view/useRowActions';
-
-interface ThumbProps {
-  url: string | null;
-  round: 'round' | 'square';
-}
-
-export function Thumb({ url, round }: ThumbProps) {
-  return (
-    <div className={round === 'round' ? 'thumb thumb-round' : 'thumb'} aria-hidden="true">
-      {url !== null && <img src={url} alt="" loading="lazy" className="thumb-image" />}
-    </div>
-  );
-}
 
 interface ResultRowProps {
   hit: Hit;

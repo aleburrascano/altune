@@ -1,0 +1,110 @@
+import type {
+  AlbumGroup,
+  ArtistGroup,
+  LibraryPorts,
+  LibraryTrack,
+  Playlist,
+  PlaylistDetail,
+  PlaybackPort,
+  TrackPage,
+} from '@features/library';
+
+export function trackOf(overrides: Partial<LibraryTrack> = {}): LibraryTrack {
+  return {
+    id: 'track-1',
+    title: 'First Light',
+    artist: 'Ada Artist',
+    album: 'Dawn',
+    artworkUrl: null,
+    durationSeconds: 215,
+    status: 'ready',
+    ...overrides,
+  };
+}
+
+export function trackPageOf(items: readonly LibraryTrack[], overrides: Partial<TrackPage> = {}) {
+  return { items, total: items.length, offset: 0, hasMore: false, ...overrides };
+}
+
+export function albumOf(overrides: Partial<AlbumGroup> = {}): AlbumGroup {
+  return {
+    key: 'album-key-1',
+    identityKey: 'album-identity-1',
+    album: 'Dawn',
+    artist: 'Ada Artist',
+    artworkUrl: null,
+    year: 1999,
+    trackCount: 3,
+    ...overrides,
+  };
+}
+
+export function artistOf(overrides: Partial<ArtistGroup> = {}): ArtistGroup {
+  return {
+    key: 'artist-key-1',
+    identityKey: 'artist-identity-1',
+    artist: 'Ada Artist',
+    artworkUrl: null,
+    trackCount: 5,
+    ...overrides,
+  };
+}
+
+export function playlistOf(overrides: Partial<Playlist> = {}): Playlist {
+  return { id: 'playlist-1', name: 'Morning', trackCount: 2, artworkUrls: [], ...overrides };
+}
+
+export function playlistDetailOf(overrides: Partial<PlaylistDetail> = {}): PlaylistDetail {
+  return {
+    ...playlistOf(),
+    totalDurationSeconds: 600,
+    tracks: [trackOf()],
+    ...overrides,
+  };
+}
+
+export interface PlayedTracks {
+  readonly port: PlaybackPort;
+  readonly requests: Parameters<PlaybackPort['play']>[0][];
+}
+
+export function recordingLibraryPlayback(notice: string | null): PlayedTracks {
+  const requests: PlayedTracks['requests'] = [];
+  return {
+    requests,
+    port: {
+      play: (request) => {
+        requests.push(request);
+        return { started: false, notice };
+      },
+    },
+  };
+}
+
+function unscripted(name: string): () => Promise<never> {
+  return () => Promise.reject(new Error(`${name} was not scripted`));
+}
+
+export function fakeLibraryPorts(overrides: Partial<LibraryPorts> = {}): LibraryPorts {
+  return {
+    library: {
+      tracks: () => Promise.resolve(trackPageOf([])),
+      albums: () => Promise.resolve({ items: [], total: 0 }),
+      artists: () => Promise.resolve({ items: [], total: 0 }),
+      deleteTrack: unscripted('library.deleteTrack'),
+      retryDownload: unscripted('library.retryDownload'),
+    },
+    playlists: {
+      list: () => Promise.resolve({ items: [], total: 0 }),
+      detail: unscripted('playlists.detail'),
+      create: unscripted('playlists.create'),
+      rename: unscripted('playlists.rename'),
+      remove: unscripted('playlists.remove'),
+      addTracks: unscripted('playlists.addTracks'),
+      removeTracks: unscripted('playlists.removeTracks'),
+    },
+    playback: recordingLibraryPlayback(null).port,
+    newKey: () => 'key-1',
+    ...overrides,
+  };
+}

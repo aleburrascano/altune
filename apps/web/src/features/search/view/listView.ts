@@ -1,5 +1,5 @@
 import { failureKindOf } from '@shared/failure';
-import { failureText } from '@features/search/core/failureText';
+import { failureText } from '@shared/ui';
 import type { Hit, HitList } from '@features/search/core/hit';
 
 export type ListView =

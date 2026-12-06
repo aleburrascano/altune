@@ -19,7 +19,7 @@ import type {
   UnreleasedList,
 } from '@features/search/core/hit';
 import { parseHitList } from '@features/search/adapters/http/hitDecode';
-import { webUrlOrNull } from '@features/search/core/webUrl';
+import { webUrlOrNull } from '@shared/ui';
 
 const ACQUISITION_STATUSES: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 

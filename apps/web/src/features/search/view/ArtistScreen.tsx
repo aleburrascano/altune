@@ -9,7 +9,7 @@ import { DetailHeader } from '@features/search/view/DetailHeader';
 import { HitControls } from '@features/search/view/HitControls';
 import { HitListSection } from '@features/search/view/HitListSection';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
-import { ActionMessages } from '@features/search/view/Notices';
+import { ActionMessages } from '@shared/ui';
 import { listViewOf } from '@features/search/view/listView';
 import { useDetailHit } from '@features/search/view/useDetailHit';
 import { useRowActions } from '@features/search/view/useRowActions';

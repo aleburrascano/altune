@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { failureKindOf } from '@shared/failure';
+import { warn } from '@shared/log';
+import { ConfirmDialog, failureText } from '@shared/ui';
+import { isTrackGone } from '@features/library/core/errors';
+import { queueFrom, trackLabel } from '@features/library/core/display';
+import { libraryKeys } from '@features/library/core/queries';
+import type { LibraryTrack } from '@features/library/core/types';
+import { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
+import { useLibraryPorts } from '@features/library/view/LibraryProvider';
+import type { TrackRowActions } from '@features/library/view/TrackRows';
+
+const NO_IDS: readonly string[] = [];
+
+export interface DangerAction {
+  readonly label: string;
+  readonly title: string;
+  readonly confirmLabel: string;
+  readonly messageFor: (track: LibraryTrack) => string;
+  readonly failureAction: string;
+  readonly run: (track: LibraryTrack) => Promise<void>;
+}
+
+export interface TrackActions {
+  readonly rows: TrackRowActions;
+  readonly overlay: ReactNode;
+  readonly failure: string | null;
+  readonly notice: string | null;
+}
+
+export function useDeleteDanger(): DangerAction {
+  const { library } = useLibraryPorts();
+  return {
+    label: 'Delete',
+    title: 'Delete track',
+    confirmLabel: 'Delete',
+    messageFor: (track) => `Delete ${trackLabel(track)} from your library? This cannot be undone.`,
+    failureAction: 'delete the track',
+    run: async (track) => {
+      try {
+        await library.deleteTrack(track.id);
+      } catch (error) {
+        if (!isTrackGone(error)) throw error;
+        warn('[library] deleted a track that was already gone', error);
+      }
+    },
+  };
+}
+
+export function useTrackActions(
+  tracks: readonly LibraryTrack[],
+  danger: DangerAction,
+): TrackActions {
+  const { library, playback } = useLibraryPorts();
+  const client = useQueryClient();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(NO_IDS);
+  const [asked, setAsked] = useState<LibraryTrack | null>(null);
+  const [adding, setAdding] = useState<LibraryTrack | null>(null);
+
+  function refresh(): Promise<void> {
+    return client.invalidateQueries({ queryKey: libraryKeys.all });
+  }
+
+  const retry = useMutation({
+    mutationFn: (track: LibraryTrack) => library.retryDownload(track.id),
+    onMutate: (track) => {
+      setRetrying((ids) => [...ids, track.id]);
+    },
+    onSettled: async (_reply, _error, track) => {
+      setRetrying((ids) => ids.filter((id) => id !== track.id));
+      await refresh();
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (track: LibraryTrack) => danger.run(track),
+    onSuccess: () => {
+      setAsked(null);
+    },
+    onSettled: refresh,
+  });
+
+  const rows: TrackRowActions = {
+    play: (track) => {
+      setNotice(playback.play({ kind: 'library', tracks: queueFrom(tracks, track.id) }).notice);
+    },
+    retry: (track) => {
+      if (!retrying.includes(track.id)) retry.mutate(track);
+    },
+    isRetrying: (track) => retrying.includes(track.id),
+    addToPlaylist: setAdding,
+    dangerLabel: danger.label,
+    askDanger: (track) => {
+      remove.reset();
+      setAsked(track);
+    },
+  };
+
+  const overlay = (
+    <>
+      {asked !== null && (
+        <ConfirmDialog
+          title={danger.title}
+          message={danger.messageFor(asked)}
+          confirmLabel={danger.confirmLabel}
+          busy={remove.isPending}
+          failure={
+            remove.isError ? failureText(danger.failureAction, failureKindOf(remove.error)) : null
+          }
+          onConfirm={() => {
+            if (!remove.isPending) remove.mutate(asked);
+          }}
+          onClose={() => {
+            setAsked(null);
+          }}
+        />
+      )}
+      {adding !== null && (
+        <AddToPlaylistSheet
+          trackIds={[adding.id]}
+          label={trackLabel(adding)}
+          onClose={() => {
+            setAdding(null);
+          }}
+        />
+      )}
+    </>
+  );
+
+  return {
+    rows,
+    overlay,
+    failure: retry.isError ? failureText('retry the download', failureKindOf(retry.error)) : null,
+    notice,
+  };
+}

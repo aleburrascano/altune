@@ -1,0 +1,87 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
+import type { LibrarySort } from '@features/library/core/libraryView';
+import { albumLine, artistLine, playlistLine } from '@features/library/core/display';
+import {
+  albumsOptions,
+  artistsOptions,
+  loadedItems,
+  playlistsOptions,
+} from '@features/library/core/queries';
+import { albumPath, artistPath, playlistPath } from '@features/library/core/routes';
+import { LinkRows } from '@features/library/view/LinkRows';
+import { useLibraryPorts } from '@features/library/view/LibraryProvider';
+import { PagedBody } from '@features/library/view/PagedBody';
+
+interface GroupSectionProps {
+  q: string;
+  sort: LibrarySort;
+}
+
+export function AlbumsSection({ q, sort }: GroupSectionProps) {
+  const { library } = useLibraryPorts();
+  const query = useInfiniteQuery(albumsOptions(library, q, sort));
+  const albums = loadedItems(query.data);
+  return (
+    <PagedBody query={query} count={albums.length} noun="albums" emptyText="No albums yet.">
+      <LinkRows
+        shape="square"
+        items={albums.map((album) => ({
+          key: album.key,
+          to: albumPath(album),
+          title: album.album,
+          line: albumLine(album),
+          imageUrl: album.artworkUrl,
+        }))}
+      />
+    </PagedBody>
+  );
+}
+
+export function ArtistsSection({ q, sort }: GroupSectionProps) {
+  const { library } = useLibraryPorts();
+  const query = useInfiniteQuery(artistsOptions(library, q, sort));
+  const artists = loadedItems(query.data);
+  return (
+    <PagedBody query={query} count={artists.length} noun="artists" emptyText="No artists yet.">
+      <LinkRows
+        shape="round"
+        items={artists.map((artist) => ({
+          key: artist.key,
+          to: artistPath(artist),
+          title: artist.artist,
+          line: artistLine(artist),
+          imageUrl: artist.artworkUrl,
+        }))}
+      />
+    </PagedBody>
+  );
+}
+
+interface PlaylistsSectionProps {
+  sort: 'recent' | 'az';
+}
+
+export function PlaylistsSection({ sort }: PlaylistsSectionProps) {
+  const { playlists } = useLibraryPorts();
+  const query = useInfiniteQuery(playlistsOptions(playlists, sort));
+  const items = loadedItems(query.data);
+  return (
+    <PagedBody
+      query={query}
+      count={items.length}
+      noun="playlists"
+      emptyText="No playlists yet. Create one to get started."
+    >
+      <LinkRows
+        shape="square"
+        items={items.map((playlist) => ({
+          key: playlist.id,
+          to: playlistPath(playlist),
+          title: playlist.name,
+          line: playlistLine(playlist),
+          imageUrl: playlist.artworkUrls[0] ?? null,
+        }))}
+      />
+    </PagedBody>
+  );
+}

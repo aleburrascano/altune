@@ -1,5 +1,5 @@
 import type { HistoryEntry } from '@features/search/core/hit';
-import { Loading, RetryNotice } from '@features/search/view/Notices';
+import { Loading, RetryNotice } from '@shared/ui';
 
 interface RecentSearchesProps {
   items: readonly HistoryEntry[];

@@ -1,0 +1,107 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it } from 'vitest';
+import { ConfirmDialog, Dialog } from '@shared/ui';
+
+function Host() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Open
+      </button>
+      {open && (
+        <Dialog
+          title="Rename"
+          onClose={() => {
+            setOpen(false);
+          }}
+        >
+          <input aria-label="Name" />
+          <button type="button">Save</button>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+describe('Dialog', () => {
+  it('is a labelled modal that moves focus to its first control', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+
+    expect(screen.getByRole('dialog', { name: 'Rename' })).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+  });
+
+  it('keeps Tab and Shift+Tab inside the dialog', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+  });
+
+  it('closes on Escape and gives focus back to the button that opened it', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
+  });
+});
+
+describe('ConfirmDialog', () => {
+  function confirming(busy: boolean, failure: string | null) {
+    const calls: string[] = [];
+    render(
+      <ConfirmDialog
+        title="Delete track"
+        message="Delete it?"
+        confirmLabel="Delete"
+        busy={busy}
+        failure={failure}
+        onConfirm={() => {
+          calls.push('confirm');
+        }}
+        onClose={() => {
+          calls.push('close');
+        }}
+      />,
+    );
+    return { calls, user: userEvent.setup() };
+  }
+
+  it('asks, and confirms or cancels', async () => {
+    const { calls, user } = confirming(false, null);
+
+    expect(screen.getByText('Delete it?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(calls).toEqual(['confirm', 'close']);
+  });
+
+  it('disables the confirm button while working and shows a failure as an alert', () => {
+    confirming(true, "Couldn't delete. Try again.");
+
+    expect(screen.getByRole('button', { name: 'Working…' })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't delete. Try again.");
+  });
+});

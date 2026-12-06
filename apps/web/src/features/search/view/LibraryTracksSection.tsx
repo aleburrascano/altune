@@ -1,12 +1,10 @@
 import { useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { failureKindOf } from '@shared/failure';
-import { countLabel, formatDuration } from '@features/search/core/display';
-import { failureText } from '@features/search/core/failureText';
+import { Loading, RetryNotice, countLabel, failureText, formatDuration } from '@shared/ui';
 import type { LibraryTrack, LibraryTrackPage, OwnedStatus } from '@features/search/core/hit';
 import { libraryTracksOptions } from '@features/search/core/queries';
-import { Loading, RetryNotice } from '@features/search/view/Notices';
-import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useOpenPlaylistSheet, useSearchPorts } from '@features/search/view/SearchProvider';
 
 const NO_IDENTITY = '';
 
@@ -27,6 +25,7 @@ interface LibraryRowProps {
 }
 
 function LibraryRow({ track }: LibraryRowProps) {
+  const openSheet = useOpenPlaylistSheet();
   const detail = [track.artist, track.album].filter((part) => part !== null).join(' · ');
   return (
     <li className="library-row">
@@ -38,6 +37,16 @@ function LibraryRow({ track }: LibraryRowProps) {
         {track.durationSeconds === null ? '' : `${formatDuration(track.durationSeconds)} · `}
         {statusText(track.status)}
       </span>
+      <button
+        type="button"
+        className="button"
+        aria-label={`Add ${track.title} to a playlist`}
+        onClick={() => {
+          openSheet({ trackIds: [track.id], label: `${track.title} — ${track.artist}` });
+        }}
+      >
+        Add to playlist
+      </button>
     </li>
   );
 }

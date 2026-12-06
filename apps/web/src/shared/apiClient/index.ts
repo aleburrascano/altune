@@ -17,6 +17,7 @@ export type {
   AccessToken,
   ApiClient,
   ApiFetch,
+  ApiHeaders,
   ApiQuery,
   ApiWriteMethod,
 } from '@shared/apiClient/ports/apiClient';

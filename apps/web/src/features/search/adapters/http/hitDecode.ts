@@ -24,7 +24,7 @@ import type {
   Suggestion,
   SuggestionKind,
 } from '@features/search/core/hit';
-import { webUrlOrNull } from '@features/search/core/webUrl';
+import { webUrlOrNull } from '@shared/ui';
 
 const HIT_KINDS: readonly HitKind[] = ['track', 'album', 'artist', 'other'];
 const OWNED_STATUSES: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
