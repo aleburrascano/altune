@@ -67,7 +67,11 @@ const OUTBOX_SCHEMA: SchemaSpec = {
 };
 
 function parsePersistedEntries(entries: readonly unknown[], log: TelemetryLog): OutboxEntry[] {
-  const kept = entries.map(withCurrentType).filter(isPersistedEntry);
+  const kept: OutboxEntry[] = [];
+  for (const raw of entries) {
+    const entry = withCurrentType(raw);
+    if (isPersistedEntry(entry)) kept.push(entry);
+  }
   const dropped = entries.length - kept.length;
   if (dropped > 0) log.warn(`[telemetry] dropped ${dropped} malformed outbox entries at load`);
   return kept;
