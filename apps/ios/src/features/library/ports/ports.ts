@@ -39,6 +39,7 @@ interface AllTracks {
 interface PlaylistsPageParams {
   limit?: number;
   offset?: number;
+  sort?: 'recent' | 'az';
 }
 
 interface DiscoverySearchParams {

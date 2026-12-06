@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"altune/api/shared/music"
 	"strings"
 	"time"
 )
@@ -70,10 +71,31 @@ func NormalizeLibraryPage(query LibraryQuery) (LibraryQuery, error) {
 }
 
 type LibraryQuery struct {
-	Search string
-	Sort   LibrarySort
-	Limit  int
-	Offset int
+	Search    string
+	AlbumKey  string
+	ArtistKey string
+	Sort      LibrarySort
+	Limit     int
+	Offset    int
+}
+
+func (q LibraryQuery) MatchesIdentity(album, albumArtist, artist string) bool {
+	if q.ArtistKey != "" && music.ArtistIdentityKey(artist) != q.ArtistKey {
+		return false
+	}
+	return q.AlbumKey == "" || music.AlbumKeyMatches(q.AlbumKey, album, albumArtist, artist)
+}
+
+func (q LibraryQuery) MatchesAlbumOwner(albumArtist, artist string) bool {
+	owner := albumArtist
+	if owner == "" {
+		owner = artist
+	}
+	return q.ArtistKey == "" || music.ArtistIdentityKey(owner) == q.ArtistKey
+}
+
+func (q LibraryQuery) HasIdentityKey() bool {
+	return q.AlbumKey != "" || q.ArtistKey != ""
 }
 
 type AlbumGroup struct {

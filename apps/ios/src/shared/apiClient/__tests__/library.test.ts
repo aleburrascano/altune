@@ -21,6 +21,7 @@ function albumsPayload(): ListAlbumsResponse {
     items: [
       {
         key: 'a1',
+        identity_key: 'ok computer|radiohead',
         album: 'OK Computer',
         artist: 'Radiohead',
         artwork_url: null,
@@ -38,6 +39,7 @@ function artistsPayload(): ListArtistsResponse {
     items: [
       {
         key: 'ar1',
+        identity_key: 'radiohead',
         artist: 'Radiohead',
         artwork_url: null,
         track_count: 40,
@@ -145,6 +147,7 @@ describe('wire parsing', () => {
           items: [
             {
               key: 'a1',
+              identity_key: 'ok computer|radiohead',
               album: 'OK Computer',
               artist: 'Radiohead',
               artwork_url: 'https://img/ok.png',
@@ -169,6 +172,7 @@ describe('wire parsing', () => {
           items: [
             {
               key: 'ar1',
+              identity_key: 'radiohead',
               artist: 'Radiohead',
               artwork_url: null,
               track_count: 40,

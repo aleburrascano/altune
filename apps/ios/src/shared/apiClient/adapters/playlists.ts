@@ -89,12 +89,14 @@ function parseRemoveTracksFromPlaylistResponse(
 export interface PlaylistPage {
   limit?: number;
   offset?: number;
+  sort?: 'recent' | 'az';
 }
 
 function playlistPageParams(page: PlaylistPage): URLSearchParams {
   const params = new URLSearchParams();
   if (page.limit !== undefined) params.set('limit', String(clampLimit('library_page', page.limit)));
   if (page.offset !== undefined) params.set('offset', String(page.offset));
+  if (page.sort !== undefined) params.set('sort', page.sort);
   return params;
 }
 

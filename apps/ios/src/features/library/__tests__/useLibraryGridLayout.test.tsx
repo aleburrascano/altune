@@ -32,6 +32,7 @@ const playlists: PlaylistResponse[] = Array.from({ length: 11 }, (_, i) =>
 
 const albums: AlbumGroup[] = Array.from({ length: 12 }, (_, i) => ({
   key: `al-${i}`,
+  identity_key: `album ${i}|artist`,
   album: `Album ${i}`,
   artist: 'Artist',
   artwork_url: null,
@@ -42,6 +43,7 @@ const albums: AlbumGroup[] = Array.from({ length: 12 }, (_, i) => ({
 
 const artists: ArtistGroup[] = Array.from({ length: 12 }, (_, i) => ({
   key: `ar-${i}`,
+  identity_key: `artist ${i}`,
   artist: `Artist ${i}`,
   artwork_url: null,
   track_count: 1,

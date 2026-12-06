@@ -10,6 +10,7 @@ const ALBUM_YEAR = 2001;
 function makeAlbum(over: Partial<AlbumGroup> = {}): AlbumGroup {
   return {
     key: 'alb-1',
+    identity_key: 'discovery|daft punk',
     album: 'Discovery',
     artist: 'Daft Punk',
     artwork_url: 'https://a.example/discovery.jpg',
@@ -23,6 +24,7 @@ function makeAlbum(over: Partial<AlbumGroup> = {}): AlbumGroup {
 function makeArtist(over: Partial<ArtistGroup> = {}): ArtistGroup {
   return {
     key: 'art-1',
+    identity_key: 'daft punk',
     artist: 'Daft Punk',
     artwork_url: 'https://a.example/dp.jpg',
     track_count: 27,

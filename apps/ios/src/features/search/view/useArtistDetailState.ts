@@ -63,7 +63,7 @@ export function useArtistDetailState(
   const save = useSaveTrack();
   const hasSources = artist.sources.length > 0;
 
-  const localTracks = useLibraryTracksForArtist(artist.title);
+  const localTracks = useLibraryTracksForArtist(artist);
   const hasLibraryTracks = localTracks.length > 0;
 
   const [exploreExpanded, setExploreExpanded] = useState(hasSources);
@@ -92,7 +92,7 @@ export function useArtistDetailState(
   });
 
   const libraryTracksAsDiscovery = localTracks.map(trackToDiscoveryResult);
-  const libraryAlbums = useLibraryAlbumsForArtist(artist.title, !hasSources);
+  const libraryAlbums = useLibraryAlbumsForArtist(artist, !hasSources);
 
   const { topTracks, isLoadingTracks, tracksFailure } = hasSources
     ? {

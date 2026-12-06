@@ -67,7 +67,6 @@ export function useActiveLibraryView(
 
   const playlistsView = usePlaylistsView({
     pl,
-    sort: sortByChip.playlists,
     onPlaylistPress: navigation.navigateToPlaylist,
   });
 

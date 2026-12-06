@@ -10,5 +10,5 @@ export function useDownloadPhase(trackId: TrackId): DownloadPhase | undefined {
 
 export function useActiveDownloadItems(): DownloadEntry[] {
   const entries = useStore(useAcquisition().downloads, (s) => s.entries);
-  return Object.values(entries).sort((a, b) => a.trackId.localeCompare(b.trackId));
+  return Object.values(entries);
 }

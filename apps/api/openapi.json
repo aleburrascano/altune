@@ -6378,6 +6378,14 @@
       "get": {
         "parameters": [
           {
+            "name": "artist_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -9840,6 +9848,22 @@
       "get": {
         "parameters": [
           {
+            "name": "album_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "artist_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -12241,6 +12265,7 @@
       "AlbumGroupDTO": {
         "required": [
           "key",
+          "identity_key",
           "album",
           "artist",
           "artwork_url",
@@ -12260,6 +12285,9 @@
               "null",
               "string"
             ]
+          },
+          "identity_key": {
+            "type": "string"
           },
           "key": {
             "type": "string"
@@ -12297,6 +12325,7 @@
       "ArtistGroupDTO": {
         "required": [
           "key",
+          "identity_key",
           "artist",
           "artwork_url",
           "track_count",
@@ -12311,6 +12340,9 @@
               "null",
               "string"
             ]
+          },
+          "identity_key": {
+            "type": "string"
           },
           "key": {
             "type": "string"

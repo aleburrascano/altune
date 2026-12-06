@@ -12,6 +12,7 @@ import { asTrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/playback/core/queueTypes';
 import { ApiError, HTTP_UNAUTHORIZED } from '@shared/failure';
 import { testOffline } from '@testing/fakes/offline/testOffline';
+import { networkOff } from '@testing/networkOff';
 import type { PlaybackPort } from '@features/playback/ports/ports';
 import {
   appendNativeTrack as appendNativeTrackOn,
@@ -409,6 +410,14 @@ describe('presign failure and pinned audio', () => {
       __http.fail('POST /v1/audio-urls');
 
       await loadNativeTrack(TRACK, { autoplay: false });
+
+      expect(addedUrls()).toEqual([PINNED_URI]);
+    });
+
+    it('[offline:play-pinned] plays a downloaded track from its file with every request failing', async () => {
+      networkOff();
+
+      await loadNativeQueue([TRACK], 0, { autoplay: false });
 
       expect(addedUrls()).toEqual([PINNED_URI]);
     });

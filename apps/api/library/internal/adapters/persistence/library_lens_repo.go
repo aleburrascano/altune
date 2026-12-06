@@ -101,6 +101,11 @@ func (r *PostgresLibraryLensRepository) ListAlbumsForUser(
 		sql += ` AND (t.album ILIKE $2 OR t.artist ILIKE $2 OR t.album_artist ILIKE $2)`
 		args = append(args, likePattern(query.Search))
 	}
+	ownerWhere, err := r.albumOwnerClause(ctx, userId, query, &args)
+	if err != nil {
+		return nil, fmt.Errorf("list library albums: %w", classifyDBError(err))
+	}
+	sql += ownerWhere
 	sql += ` GROUP BY ` + albumGroupKey + albumOrderBy(query.Sort)
 	sql += limitOffsetClause(query, &args)
 
@@ -120,6 +125,25 @@ func (r *PostgresLibraryLensRepository) ListAlbumsForUser(
 		return nil, fmt.Errorf("scan library albums: %w", classifyDBError(err))
 	}
 	return albums, nil
+}
+
+func (r *PostgresLibraryLensRepository) albumOwnerClause(
+	ctx context.Context,
+	userId ids.UserId,
+	query domain.LibraryQuery,
+	args *[]any,
+) (string, error) {
+	if query.ArtistKey == "" {
+		return "", nil
+	}
+	owned, err := r.trackIDsWhere(ctx, userId, func(_, albumArtist, artist string) bool {
+		return query.MatchesAlbumOwner(albumArtist, artist)
+	})
+	if err != nil {
+		return "", err
+	}
+	*args = append(*args, owned)
+	return ` AND t.id = ANY($` + strconv.Itoa(len(*args)) + `::uuid[])`, nil
 }
 
 func (r *PostgresLibraryLensRepository) ListArtistsForUser(
@@ -169,6 +193,53 @@ func trackOrderBy(sort domain.LibrarySort) string {
 	return ` ORDER BY added_at DESC, id DESC`
 }
 
+func (r *PostgresLibraryLensRepository) identityClause(
+	ctx context.Context,
+	userId ids.UserId,
+	query domain.LibraryQuery,
+	placeholder func(any) string,
+) (clause string, matchesNothing bool, err error) {
+	if !query.HasIdentityKey() {
+		return "", false, nil
+	}
+	matching, err := r.trackIDsWhere(ctx, userId, query.MatchesIdentity)
+	if err != nil {
+		return "", false, err
+	}
+	if len(matching) == 0 {
+		return "", true, nil
+	}
+	return ` AND id = ANY(` + placeholder(matching) + `::uuid[])`, false, nil
+}
+
+func (r *PostgresLibraryLensRepository) trackIDsWhere(
+	ctx context.Context,
+	userId ids.UserId,
+	keep func(album, albumArtist, artist string) bool,
+) ([]string, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id::text, coalesce(album, ''), coalesce(album_artist, ''), artist FROM tracks WHERE user_id = $1`,
+		userId.UUID())
+	if err != nil {
+		return nil, fmt.Errorf("list track identities: %w", err)
+	}
+	defer rows.Close()
+	matching := []string{}
+	for rows.Next() {
+		var id, album, albumArtist, artist string
+		if err := rows.Scan(&id, &album, &albumArtist, &artist); err != nil {
+			return nil, fmt.Errorf("scan track identity: %w", err)
+		}
+		if keep(album, albumArtist, artist) {
+			matching = append(matching, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read track identities: %w", err)
+	}
+	return matching, nil
+}
+
 func (r *PostgresLibraryLensRepository) ListFilteredForUser(
 	ctx context.Context,
 	userId ids.UserId,
@@ -188,6 +259,14 @@ func (r *PostgresLibraryLensRepository) ListFilteredForUser(
 		p := placeholder(likePattern(query.Search))
 		where += ` AND (title ILIKE ` + p + ` OR artist ILIKE ` + p + ` OR album ILIKE ` + p + `)`
 	}
+	identityWhere, matchesNothing, err := r.identityClause(ctx, userId, query, placeholder)
+	if err != nil {
+		return nil, 0, classifyDBError(err)
+	}
+	if matchesNothing {
+		return []*domain.Track{}, 0, nil
+	}
+	where += identityWhere
 	filterArgs := len(args)
 	sql := `SELECT ` + trackColumns + where + trackOrderBy(query.Sort)
 	sql += ` LIMIT ` + placeholder(query.Limit) + ` OFFSET ` + placeholder(query.Offset)

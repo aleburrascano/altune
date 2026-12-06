@@ -61,6 +61,7 @@ export const detailKeys = {
 export const playlistKeys = {
   list: ['playlists'] as const,
   paged: ['playlists', 'paged'] as const,
+  pagedBy: (sort: 'recent' | 'az') => ['playlists', 'paged', sort] as const,
   details: ['playlist'] as const,
   detail: (playlistId: PlaylistId) => ['playlist', playlistId] as const,
 };

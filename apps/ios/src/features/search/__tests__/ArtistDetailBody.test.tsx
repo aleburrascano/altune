@@ -250,6 +250,7 @@ function replyLibraryTracks(count: number) {
 function libraryAlbumGroup(index: number) {
   return {
     key: `boc-album-${index}`,
+    identity_key: `album ${index}|boards of canada`,
     album: `Album ${index}`,
     artist: 'Boards of Canada',
     artwork_url: null,

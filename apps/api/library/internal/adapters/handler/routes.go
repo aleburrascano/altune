@@ -82,7 +82,7 @@ func playlistBodyErrors(extra ...apierror.Code) apispec.Option {
 
 func (h *TrackHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	apispec.Get(r, "/", h.handleListTracks, apispec.Query[libraryPageQuery](),
+	apispec.Get(r, "/", h.handleListTracks, apispec.Query[tracksPageQuery](),
 		apispec.Returns[ListTracksResponse](http.StatusOK), readErrors())
 	apispec.Post(r.With(h.writeLimiter), "/", h.handleCreateTrack, apispec.Body[CreateTrackRequest](),
 		apispec.Returns[TrackResponse](http.StatusCreated), apispec.Returns[TrackResponse](http.StatusOK),
@@ -108,7 +108,7 @@ func (h *FeaturedArtistHandler) Routes(r chi.Router) {
 
 func (h *LibraryHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	apispec.Get(r, "/albums", h.handleAlbums, apispec.Query[libraryPageQuery](),
+	apispec.Get(r, "/albums", h.handleAlbums, apispec.Query[albumsPageQuery](),
 		apispec.Returns[ListAlbumsResponse](http.StatusOK), readErrors())
 	apispec.Get(r, "/artists", h.handleArtists, apispec.Query[libraryPageQuery](),
 		apispec.Returns[ListArtistsResponse](http.StatusOK), readErrors())

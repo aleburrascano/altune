@@ -16,6 +16,7 @@ type WireArtistsPage = Schemas['ListArtistsResponse'];
 function toAlbumGroup(wire: WireAlbumGroup): AlbumGroup {
   return {
     key: wire.key,
+    identity_key: wire.identity_key,
     album: wire.album,
     artist: wire.artist,
     artwork_url: wire.artwork_url,
@@ -28,6 +29,7 @@ function toAlbumGroup(wire: WireAlbumGroup): AlbumGroup {
 function toArtistGroup(wire: WireArtistGroup): ArtistGroup {
   return {
     key: wire.key,
+    identity_key: wire.identity_key,
     artist: wire.artist,
     artwork_url: wire.artwork_url,
     track_count: wire.track_count,

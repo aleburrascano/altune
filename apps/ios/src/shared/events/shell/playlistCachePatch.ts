@@ -28,7 +28,7 @@ function revisePlaylistEverywhere(
   cache.setQueryData<ListPlaylistsResponse>(playlistKeys.list, (prev) =>
     prev ? { ...prev, items: prev.items.map(reviseOne) } : prev,
   );
-  cache.setQueryData<PlaylistPages>(playlistKeys.paged, (prev) =>
+  cache.setQueriesData<PlaylistPages>({ queryKey: playlistKeys.paged }, (prev) =>
     prev
       ? {
           ...prev,

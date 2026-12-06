@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"altune/api/shared/timingtest"
 	"strconv"
 	"testing"
@@ -158,6 +159,144 @@ func TestPostgresTrackRepo_ListFilteredForUser_IlikeMatching(t *testing.T) {
 				t.Fatalf("%s: got %v, want %v", c.name, gotTitles, c.want)
 			}
 		}
+	}
+}
+
+func TestPostgresTrackRepo_ListFilteredForUser_IdentityKeys(t *testing.T) {
+	pool := dbtest.Pool(t)
+	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
+	otherUser := ids.NewUserId(ids.Real())
+
+	t.Cleanup(func() {
+		for _, id := range []ids.UserId{userId, otherUser} {
+			_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, id.UUID())
+		}
+	})
+
+	base := clock.Now().UTC().Truncate(time.Second)
+	mac := "Fleetwood Mac"
+	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
+		title: "Dreams", artist: "Fleetwood Mac", album: "Rumours", albumArtist: &mac,
+		addedAt: base.Add(-4 * time.Hour),
+	})
+	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
+		title: "Gold Dust Woman", artist: "FLEETWOOD  MAC", album: "RUMOURS",
+		addedAt: base.Add(-3 * time.Hour),
+	})
+	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
+		title: "Rumours", artist: "Other Band", album: "Rumours",
+		addedAt: base.Add(-2 * time.Hour),
+	})
+	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
+		title: "Halo", artist: "Beyoncé", album: "I Am",
+		addedAt: base.Add(-1 * time.Hour),
+	})
+	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
+		title: "Perfect", artist: "Ed Sheeran", album: "÷",
+		addedAt: base.Add(-30 * time.Minute),
+	})
+	seedLibraryTrack(t, repo, otherUser, libraryTrackSpec{
+		title: "Not Mine", artist: "Fleetwood Mac", album: "Rumours",
+		addedAt: base,
+	})
+
+	cases := []struct {
+		name  string
+		query domain.LibraryQuery
+		want  []string
+	}{
+		{
+			name:  "album and its artist, spelled any way",
+			query: domain.LibraryQuery{AlbumKey: music.AlbumIdentityKey("rumours", "fleetwood mac")},
+			want:  []string{"Gold Dust Woman", "Dreams"},
+		},
+		{
+			name:  "album with no artist wanted",
+			query: domain.LibraryQuery{AlbumKey: music.AlbumIdentityKey("Rumours", "")},
+			want:  []string{"Rumours", "Gold Dust Woman", "Dreams"},
+		},
+		{
+			name:  "artist spelled without the accent",
+			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("BEYONCE")},
+			want:  []string{"Halo"},
+		},
+		{
+			name: "artist and album together",
+			query: domain.LibraryQuery{
+				ArtistKey: music.ArtistIdentityKey("Fleetwood Mac"),
+				AlbumKey:  music.AlbumIdentityKey("Rumours", ""),
+			},
+			want: []string{"Gold Dust Woman", "Dreams"},
+		},
+		{
+			name:  "the key and the search term both apply",
+			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("Fleetwood Mac"), Search: "dreams"},
+			want:  []string{"Dreams"},
+		},
+		{
+			name:  "an album whose title is only a symbol",
+			query: domain.LibraryQuery{AlbumKey: music.AlbumIdentityKey("÷", "Ed Sheeran")},
+			want:  []string{"Perfect"},
+		},
+		{
+			name:  "an artist an unrelated symbol-only key does not match",
+			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("!!!")},
+			want:  []string{},
+		},
+		{
+			name:  "an artist the user has no tracks of",
+			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("Nobody")},
+			want:  []string{},
+		},
+	}
+	for _, c := range cases {
+		c.query.Sort = domain.SortRecent
+		c.query.Limit = 100
+		got, total, err := repo.ListFilteredForUser(ctx, userId, c.query)
+		if err != nil {
+			t.Fatalf("%s: ListFilteredForUser: %v", c.name, err)
+		}
+		if total != len(c.want) {
+			t.Errorf("%s: total = %d, want %d", c.name, total, len(c.want))
+		}
+		assertOrder(t, domain.SortRecent, titlesOf(got), c.want)
+	}
+}
+
+func TestPostgresTrackRepo_ListAlbumsForUser_ArtistKey(t *testing.T) {
+	pool := dbtest.Pool(t)
+	repo := persistence.NewPostgresCatalogTrackRepository(pool, librarytest.DiscardDBCallMetrics())
+	ctx := t.Context()
+	userId := ids.NewUserId(ids.Real())
+
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE user_id = $1`, userId.UUID())
+	})
+
+	base := clock.Now().UTC().Truncate(time.Second)
+	various := "Various Artists"
+	seedLibraryTrack(t, repo, userId, libraryTrackSpec{title: "a", artist: "Beyoncé", album: "Lemonade", addedAt: base.Add(-3 * time.Hour)})
+	seedLibraryTrack(t, repo, userId, libraryTrackSpec{title: "b", artist: "Beyoncé", album: "Mix", albumArtist: &various, addedAt: base.Add(-2 * time.Hour)})
+	seedLibraryTrack(t, repo, userId, libraryTrackSpec{title: "c", artist: "Other", album: "Elsewhere", addedAt: base.Add(-1 * time.Hour)})
+
+	got, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{
+		ArtistKey: music.ArtistIdentityKey("BEYONCE"), Sort: domain.SortRecent, Limit: 100,
+	})
+	if err != nil {
+		t.Fatalf("ListAlbumsForUser: %v", err)
+	}
+	assertOrder(t, domain.SortRecent, albumsOf(got), []string{"Lemonade"})
+
+	none, err := repo.ListAlbumsForUser(ctx, userId, domain.LibraryQuery{
+		ArtistKey: music.ArtistIdentityKey("Nobody"), Sort: domain.SortRecent, Limit: 100,
+	})
+	if err != nil {
+		t.Fatalf("ListAlbumsForUser: %v", err)
+	}
+	if len(none) != 0 {
+		t.Errorf("albums for an unknown artist = %v, want none", albumsOf(none))
 	}
 }
 

@@ -60,6 +60,7 @@ const requests = [];
 const rules = [];
 const hanging = new Set();
 let fallback = null;
+let networkIsOff = false;
 
 function matches(rule, method, path) {
   if (rule.method !== null && rule.method !== method) return false;
@@ -95,6 +96,8 @@ async function fakeFetch(url, init = {}) {
     signal: signal ?? new AbortController().signal,
   });
 
+  if (networkIsOff) throw transportError();
+
   const rule = takeRule(method, path) ?? fallback;
   if (rule === null) {
     throw new Error(`http double: no rule registered for ${method} ${path}`);
@@ -128,6 +131,12 @@ const __http = {
     requests.length = 0;
     rules.length = 0;
     fallback = null;
+    networkIsOff = false;
+  },
+
+  networkOff() {
+    networkIsOff = true;
+    return __http;
   },
 
   reply(spec, response) {

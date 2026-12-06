@@ -5,6 +5,7 @@ import (
 	"altune/api/library/internal/service"
 	"altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/music"
 	"altune/api/shared/requestuser"
 	"fmt"
 	"math"
@@ -35,12 +36,33 @@ func libraryQuery(r *http.Request) (domain.LibraryQuery, error) {
 	if err != nil {
 		return domain.LibraryQuery{}, err
 	}
+	albumKey, err := identityKeyParam(r, "album_key")
+	if err != nil {
+		return domain.LibraryQuery{}, err
+	}
+	artistKey, err := identityKeyParam(r, "artist_key")
+	if err != nil {
+		return domain.LibraryQuery{}, err
+	}
 	return domain.LibraryQuery{
-		Search: search,
-		Sort:   sort,
-		Limit:  limit,
-		Offset: offset,
+		Search:    search,
+		AlbumKey:  albumKey,
+		ArtistKey: artistKey,
+		Sort:      sort,
+		Limit:     limit,
+		Offset:    offset,
 	}, nil
+}
+
+func identityKeyParam(r *http.Request, name string) (string, error) {
+	key := strings.TrimSpace(r.URL.Query().Get(name))
+	if err := domain.ValidateText(key, name); err != nil {
+		return "", fmt.Errorf("validate text: %w", err)
+	}
+	if len(key) > domain.MaxLibrarySearchLength {
+		return "", domain.NewValidationError(name + " exceeds " + strconv.Itoa(domain.MaxLibrarySearchLength) + " characters")
+	}
+	return key, nil
 }
 
 func librarySearchTerm(raw string) (string, error) {
@@ -96,6 +118,7 @@ func (h *LibraryHandler) handleAlbums(w http.ResponseWriter, r *http.Request) {
 	items := httpserver.MapSlice(albums, func(a domain.AlbumGroup) AlbumGroupDTO {
 		return AlbumGroupDTO{
 			Key:               a.Key,
+			IdentityKey:       music.AlbumIdentityKey(a.Album, a.Artist),
 			Album:             a.Album,
 			Artist:            a.Artist,
 			ArtworkURL:        a.ArtworkURL,
@@ -124,6 +147,7 @@ func (h *LibraryHandler) handleArtists(w http.ResponseWriter, r *http.Request) {
 	items := httpserver.MapSlice(artists, func(a domain.ArtistGroup) ArtistGroupDTO {
 		return ArtistGroupDTO{
 			Key:               a.Key,
+			IdentityKey:       music.ArtistIdentityKey(a.Artist),
 			Artist:            a.Artist,
 			ArtworkURL:        a.ArtworkURL,
 			TrackCount:        a.TrackCount,

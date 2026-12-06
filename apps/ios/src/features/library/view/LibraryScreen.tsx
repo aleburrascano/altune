@@ -22,7 +22,12 @@ import { useLibrarySearch } from '@features/library/view/useLibrarySearch';
 import { useLibraryTrackSelection } from '@features/library/view/useLibraryTrackSelection';
 import { usePlaylistActions } from '@features/library/view/usePlaylistActions';
 import { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
-import { librarySection, type LibraryChip, type SortKey } from '@features/library/core/libraryView';
+import {
+  librarySection,
+  playlistSortOf,
+  type LibraryChip,
+  type SortKey,
+} from '@features/library/core/libraryView';
 import { LibraryChips } from '@features/library/view/LibraryChips';
 import {
   LibraryHeader,
@@ -52,7 +57,9 @@ interface LibraryScreenProps {
 
 export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
   const theme = useTheme();
-  const pl = usePlaylistActions();
+  const [chip, setChip] = useState<LibraryChip>('playlists');
+  const [sortByChip, setSortByChip] = useState<Record<LibraryChip, SortKey>>(DEFAULT_SORTS);
+  const pl = usePlaylistActions(playlistSortOf(sortByChip.playlists));
   const { AddToPlaylistSheet, CreatePlaylistModal } = useLibraryPlaylists();
   const search = useLibrarySearch();
   const navigation = libraryNavigation(navigator, useDetailHandoffs());
@@ -60,8 +67,6 @@ export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
   const playback = useLibraryPlayback();
   const queue = useLibraryQueuePlayback();
 
-  const [chip, setChip] = useState<LibraryChip>('playlists');
-  const [sortByChip, setSortByChip] = useState<Record<LibraryChip, SortKey>>(DEFAULT_SORTS);
   const [searchFocused, setSearchFocused] = useState(false);
 
   const libraryIsEmpty = useLibraryIsEmpty();

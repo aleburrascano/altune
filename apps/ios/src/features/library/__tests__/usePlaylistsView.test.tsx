@@ -62,7 +62,7 @@ function noop(): undefined {
 
 function PlaylistsScreen(): ReactElement {
   const pl = usePlaylistActions();
-  const { view } = usePlaylistsView({ pl, sort: 'recent', onPlaylistPress: noop });
+  const { view } = usePlaylistsView({ pl, onPlaylistPress: noop });
   return (
     <>
       <SortControl
@@ -109,7 +109,7 @@ function showsPlaylistCount(count: number): Promise<void> {
 
 function WarmUpPlaylistsScreen(): ReactElement {
   const pl = usePlaylistActions();
-  const { content } = usePlaylistsView({ pl, sort: 'recent', onPlaylistPress: noop }).view;
+  const { content } = usePlaylistsView({ pl, onPlaylistPress: noop }).view;
   if (!isValidElement(content)) throw new Error('playlists view content is not an element');
   return content;
 }
@@ -189,31 +189,50 @@ describe('a library whose playlists all fit in one page', () => {
   });
 });
 
-describe('sorting playlists A to Z', () => {
+interface SortProps {
+  readonly sort: 'az' | 'recent';
+}
+
+describe('sorting playlists is the server job', () => {
   function viewWith(sort: 'az' | 'recent') {
     return renderHook(
       () => {
-        const pl = usePlaylistActions();
-        return usePlaylistsView({ pl, sort, onPlaylistPress: noop }).playlists;
+        const pl = usePlaylistActions(sort);
+        return usePlaylistsView({ pl, onPlaylistPress: noop }).playlists;
       },
       { wrapper },
     );
   }
 
-  it('loads every remaining page and orders all of them A to Z', async () => {
+  it('asks the server for the A to Z order and shows the page in the order it came', async () => {
     const { result } = viewWith('az');
 
-    await waitFor(() => expect(result.current).toHaveLength(PLAYLIST_COUNT));
+    await waitFor(() => expect(result.current).toHaveLength(GROUP_PAGE_SIZE));
 
-    const names = result.current.map((p) => p.name);
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(port.getPlaylists.mock.calls.map(([page]) => page?.sort)).toEqual(['az']);
+    expect(result.current.map((p) => p.id)).toEqual(
+      playlists.slice(0, GROUP_PAGE_SIZE).map((p) => p.id),
+    );
   });
 
-  it('fetches no extra pages for the recent sort', async () => {
+  it('asks for recent by default and fetches no extra pages', async () => {
     const { result } = viewWith('recent');
 
     await waitFor(() => expect(result.current).toHaveLength(GROUP_PAGE_SIZE));
 
-    expect(port.getPlaylists).toHaveBeenCalledTimes(1);
+    expect(port.getPlaylists.mock.calls.map(([page]) => page?.sort)).toEqual(['recent']);
+  });
+
+  it('keeps each order in its own cache, so switching back does not show the other order', async () => {
+    const { result, rerender } = renderHook(
+      ({ sort }: SortProps) => usePlaylistActions(sort).playlists,
+      { wrapper, initialProps: { sort: 'recent' } },
+    );
+    await waitFor(() => expect(result.current).toHaveLength(GROUP_PAGE_SIZE));
+
+    rerender({ sort: 'az' });
+    await waitFor(() =>
+      expect(port.getPlaylists.mock.calls.map(([page]) => page?.sort)).toEqual(['recent', 'az']),
+    );
   });
 });

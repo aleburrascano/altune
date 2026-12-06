@@ -27,6 +27,21 @@ const source = partialOf<DiscoveryResult['sources'][number]>({
   external_id: 'abc',
 });
 
+const otherSource = partialOf<DiscoveryResult['sources'][number]>({
+  provider: 'deezer',
+  external_id: 'other',
+});
+
+function album(title: string): DiscoveryResult {
+  return discoveryResultFactory.build({
+    kind: 'album',
+    title,
+    subtitle: 'Fleetwood Mac',
+    sources: [],
+    extras: {},
+  });
+}
+
 interface Search {
   q: string;
   kinds: readonly string[] | undefined;
@@ -90,12 +105,18 @@ describe('useResolveMissingSources', () => {
     expect(searches).toEqual([{ q: 'Karma Police Radiohead', kinds: ['track'] }]);
   });
 
-  it('backfills sources from the exact title and artist match, keeping its own extras on top', async () => {
+  it('backfills sources from the candidate with the same server identity key, keeping its own extras on top', async () => {
     const { port } = seeded([
-      track({ title: 'Karma Police', subtitle: 'Someone Else', sources: [source] }),
+      track({
+        title: 'Karma Police',
+        subtitle: 'Someone Else',
+        identity_key: 'karma police|someone else',
+        sources: [source],
+      }),
       track({
         title: ' karma police ',
         subtitle: 'RADIOHEAD',
+        identity_key: 'karma police|radiohead',
         sources: [source],
         extras: { a: 1, b: 1 },
       }),
@@ -127,7 +148,13 @@ describe('useResolveMissingSources', () => {
   });
 
   it('keeps the original result when no candidate matches', async () => {
-    const { port } = seeded([track({ title: 'Paranoid Android', sources: [source] })]);
+    const { port } = seeded([
+      track({
+        title: 'Paranoid Android',
+        identity_key: 'paranoid android|radiohead',
+        sources: [source],
+      }),
+    ]);
     const input = track();
     const { result } = renderHook(() => useResolveMissingSources(input), {
       wrapper: wrapperFor(port),
@@ -135,6 +162,18 @@ describe('useResolveMissingSources', () => {
 
     await waitFor(() => expect(result.current.isResolving).toBe(false));
     expect(result.current.resolved).toBe(input);
+  });
+
+  it('matches an album by the identity key the server sent, not by its stored name', async () => {
+    const { port } = seeded([
+      { ...album('Tusk'), sources: [otherSource] },
+      { ...album('Rumours'), sources: [source] },
+    ]);
+    const { result } = renderHook(() => useResolveMissingSources(album('RUMOURS')), {
+      wrapper: wrapperFor(port),
+    });
+
+    await waitFor(() => expect(result.current.resolved.sources).toEqual([source]));
   });
 
   it('stays silent when the query succeeds with no match', async () => {

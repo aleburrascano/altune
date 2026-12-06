@@ -131,7 +131,7 @@ describe('a failed usePlaylistActions load', () => {
     const { result } = renderHook(
       () => {
         const pl = usePlaylistActions();
-        return usePlaylistsView({ pl, sort: 'az', onPlaylistPress: jest.fn() });
+        return usePlaylistsView({ pl, onPlaylistPress: jest.fn() });
       },
       { wrapper: wrapperFor(port) },
     );

@@ -21,7 +21,8 @@ import type {
 interface TracksPageParams {
   limit: number;
   offset: number;
-  q?: string;
+  album_key?: string;
+  artist_key?: string;
 }
 
 export interface DetailPort extends DiscoverySearchPort {

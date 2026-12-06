@@ -308,7 +308,7 @@ describe('reset', () => {
 });
 
 describe('useActiveDownloadItems', () => {
-  it('keeps failed entries, so the bar can count them, and sorts every entry by trackId', () => {
+  it('keeps failed entries, so the bar can count them, in the order the downloads started', () => {
     seedPhase('zebra', 'finding');
     seedPhase('alpha', 'downloading');
     seedPhase('middle', 'finishing');
@@ -318,18 +318,18 @@ describe('useActiveDownloadItems', () => {
     const { result } = renderWithAcquisition(acquisition, () => useActiveDownloadItems());
 
     expect(result.current.map((e) => e.trackId)).toEqual([
-      'alpha',
-      'delta',
-      'middle',
-      'omega',
       'zebra',
+      'alpha',
+      'middle',
+      'delta',
+      'omega',
     ]);
     expect(result.current.map((e) => e.phase)).toEqual([
-      'downloading',
-      'done',
-      'finishing',
-      'failed',
       'finding',
+      'downloading',
+      'finishing',
+      'done',
+      'failed',
     ]);
   });
 

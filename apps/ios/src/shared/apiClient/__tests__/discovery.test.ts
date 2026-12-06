@@ -203,6 +203,7 @@ describe('response normalization', () => {
     expect(result.top_result).toEqual({
       kind: 'artist',
       title: 'Radiohead',
+      identity_key: 'radiohead',
       confidence: 'high',
       sources: [],
       extras: {},

@@ -17,16 +17,15 @@ import {
 } from '@features/search/view/useAlbumSaveAll';
 import { useOwnedPlayback } from '@features/search/view/useOwnedPlayback';
 import { trackExtras } from '@features/search/core/trackExtras';
-import { normalizeForCompare } from '@features/search/core/normalizeForCompare';
+import { ownedFromTrackInfo } from '@features/search/core/ownedTrack';
 
-function _isTrackOwned(title: string, ownedTitles: Set<string>): boolean {
-  return ownedTitles.has(normalizeForCompare(title));
+function isOwnedAccordingToServer(track: DiscoveryResult, libraryIdentities: ReadonlySet<string>) {
+  if (ownedFromTrackInfo(trackExtras(track.extras)) !== null) return true;
+  return track.identity_key !== undefined && libraryIdentities.has(track.identity_key);
 }
 
-function byTrackPosition(a: DiscoveryResult, b: DiscoveryResult): number {
-  const pa = trackExtras(a.extras).trackPosition ?? Number.MAX_SAFE_INTEGER;
-  const pb = trackExtras(b.extras).trackPosition ?? Number.MAX_SAFE_INTEGER;
-  return pa - pb;
+function positionOf(track: DiscoveryResult): number {
+  return trackExtras(track.extras).trackPosition ?? Number.MAX_SAFE_INTEGER;
 }
 
 export interface AlbumDetailState {
@@ -107,8 +106,10 @@ export function useAlbumDetailState(
     refetch,
   } = useAlbumTracks(albumTracksArgs(album, effectiveSource));
 
-  const localTracks = useLibraryTracksForAlbum(album.title, album.subtitle);
-  const localAsDiscovery = [...localTracks.map(trackToDiscoveryResult)].sort(byTrackPosition);
+  const localTracks = useLibraryTracksForAlbum(album);
+  const localAsDiscovery = localTracks
+    .map(trackToDiscoveryResult)
+    .sort((a, b) => positionOf(a) - positionOf(b));
 
   const [moreExpanded, setMoreExpanded] = useState(false);
 
@@ -118,8 +119,10 @@ export function useAlbumDetailState(
     enabled: !hasSources && album.title !== '',
   });
 
-  const ownedTitles = new Set(localTracks.map((t) => normalizeForCompare(t.title)));
-  const moreTracks = discovery.tracks.filter((t) => !_isTrackOwned(t.title, ownedTitles));
+  const libraryIdentities = new Set(localTracks.map((t) => t.identity_key));
+  const moreTracks = discovery.tracks.filter(
+    (t) => !isOwnedAccordingToServer(t, libraryIdentities),
+  );
 
   const { tracks, isLoading, failure } = hasSources
     ? { tracks: apiTracks, isLoading: apiLoading, failure: apiFailure }

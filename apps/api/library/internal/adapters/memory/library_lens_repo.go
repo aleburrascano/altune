@@ -16,7 +16,8 @@ func (r *TrackRepo) ListFilteredForUser(_ context.Context, userId sharedids.User
 	}
 	needle := strings.ToLower(query.Search)
 	matched := r.userTracks(userId, func(t *domain.Track) bool {
-		return containsFold(t.Title(), needle) || containsFold(t.Artist(), needle) || containsFold(t.Album(), needle)
+		searched := containsFold(t.Title(), needle) || containsFold(t.Artist(), needle) || containsFold(t.Album(), needle)
+		return searched && query.MatchesIdentity(t.Album(), derefText(t.AlbumArtist()), t.Artist())
 	})
 	slices.SortFunc(matched, trackOrder(query.Sort))
 	start := min(query.Offset, len(matched))
@@ -32,6 +33,13 @@ func (r *TrackRepo) userTracks(userId sharedids.UserId, keep func(*domain.Track)
 		}
 	}
 	return out
+}
+
+func derefText(text *string) string {
+	if text == nil {
+		return ""
+	}
+	return *text
 }
 
 func containsFold(text, loweredNeedle string) bool {
@@ -124,7 +132,8 @@ func (r *TrackRepo) ListAlbumsForUser(_ context.Context, userId sharedids.UserId
 	needle := strings.ToLower(query.Search)
 	tracks := r.userTracks(userId, func(t *domain.Track) bool {
 		return t.Album() != "" &&
-			(containsFold(t.Album(), needle) || containsFold(t.Artist(), needle) || containsFold(albumArtistOrNil(t), needle))
+			(containsFold(t.Album(), needle) || containsFold(t.Artist(), needle) || containsFold(albumArtistOrNil(t), needle)) &&
+			query.MatchesAlbumOwner(albumArtistOrNil(t), t.Artist())
 	})
 	groups := groupTracks(tracks, func(t *domain.Track) (string, string, string) {
 		artist := albumArtist(t)

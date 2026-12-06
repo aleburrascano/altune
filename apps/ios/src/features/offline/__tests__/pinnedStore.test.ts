@@ -24,6 +24,7 @@ import type { PinnedEntry } from '@features/offline/core/pinnedEntry';
 import { createTestOffline } from '@features/offline/__tests__/fakes';
 import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
+import { networkOff } from '@testing/networkOff';
 
 type PinnedStatus = PinnedEntry['status'];
 type UnpinBatchResult = Awaited<
@@ -3533,5 +3534,59 @@ describe('pinMany settles its batch from the ids each writer changed', () => {
     pinnedStore.setState({ entries: counter.instrument({ b0: entryWith('b0', 'queued') }) });
 
     expect(counter.reads()).toBe(0);
+  });
+});
+
+describe('downloads on a device with no connection', () => {
+  const OFFLINE_INDEX_URI = 'file:///document/offline/pinned.json';
+  const OFFLINE_AUDIO_URI = 'file:///document/offline-audio/t1.mp3';
+  const offlineTrack = asTrackId('t1');
+
+  function seedDownloadOnDisk(): void {
+    fileSystemDouble.seedFile(OFFLINE_AUDIO_URI, 'audio-bytes');
+    fileSystemDouble.seedFile(
+      OFFLINE_INDEX_URI,
+      JSON.stringify({
+        t1: { trackId: offlineTrack, status: 'ready', uri: OFFLINE_AUDIO_URI, version: 'v1' },
+      }),
+    );
+  }
+
+  it('[offline:list-downloads] lists the downloaded tracks at launch from the device index', () => {
+    seedDownloadOnDisk();
+    networkOff();
+
+    const { offline } = createTestOffline();
+
+    expect(offline.pinnedStore.getState().entries['t1']).toMatchObject({
+      status: 'ready',
+      uri: OFFLINE_AUDIO_URI,
+    });
+    expect(offline.resolvePinnedUri(offlineTrack)).toBe(OFFLINE_AUDIO_URI);
+    offline.dispose();
+  });
+
+  it('[offline:remove-download] removes a download from the device and the list', () => {
+    seedDownloadOnDisk();
+    networkOff();
+    const { offline } = createTestOffline();
+
+    offline.pinnedStore.getState().unpin(offlineTrack);
+
+    expect(offline.pinnedStore.getState().entries['t1']).toBeUndefined();
+    expect(fileSystemDouble.readFile(OFFLINE_AUDIO_URI)).toBeUndefined();
+    offline.dispose();
+  });
+
+  it('[offline:sign-out-clears-downloads] clears every download when the user signs out', () => {
+    seedDownloadOnDisk();
+    networkOff();
+    const { offline } = createTestOffline();
+
+    runSignOutCleanups();
+
+    expect(offline.pinnedStore.getState().entries).toEqual({});
+    expect(fileSystemDouble.readFile(OFFLINE_AUDIO_URI)).toBeUndefined();
+    offline.dispose();
   });
 });

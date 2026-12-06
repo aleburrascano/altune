@@ -13,6 +13,7 @@ import type {
 interface PlaylistPage {
   limit?: number;
   offset?: number;
+  sort?: 'recent' | 'az';
 }
 
 export interface PlaylistsPort {

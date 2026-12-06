@@ -22,6 +22,12 @@ export const TRACK_SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'year', label: 'Year' },
 ];
 
+export type PlaylistSort = 'recent' | 'az';
+
+export function playlistSortOf(key: SortKey): PlaylistSort {
+  return key === 'az' ? 'az' : 'recent';
+}
+
 export const PLAYLIST_SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'recent', label: 'Recent' },
   { key: 'az', label: 'A–Z' },
