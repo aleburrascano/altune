@@ -74,7 +74,7 @@ for file in "${scripts[@]}"; do
   [ "$folder" != scripts/check/checks ] || called=1
   for needle in "$file" "$base"; do
     [ $called = 0 ] || break
-    if git grep -qP -e "$(named "$needle")" -- . ":!$file" ":!$folder/README.md" ':!*/__tests__/*' ':!docs/design-review'; then
+    if git grep -qP -e "$(named "$needle")" -- . ":!$file" ":!$folder/README.md" ':!*/__tests__/*'; then
       called=1
       break
     fi

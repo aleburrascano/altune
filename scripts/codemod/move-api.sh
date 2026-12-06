@@ -10,7 +10,6 @@ cd "$root"
 old_name=go-api
 old_dir=services/$old_name
 new_dir=apps/api
-dated_docs=docs/design-review
 
 die() {
   echo "move-api: $*" >&2
@@ -18,7 +17,7 @@ die() {
 }
 
 stale_files() {
-  git grep -lI -e "services/$old_name" -e "altune/$old_name" -- . ":!$dated_docs" ":!scripts/codemod" || true
+  git grep -lI -e "services/$old_name" -e "altune/$old_name" -- . ":!scripts/codemod" || true
 }
 
 if [ ! -d "$old_dir" ] && [ -z "$(stale_files)" ]; then
@@ -57,19 +56,19 @@ if [ -d "$old_dir" ]; then
   [ ! -d services ] || rmdir services || die "services/ still holds files after the move"
 fi
 
-mapfile -d '' go_files < <(git ls-files -z '*.go' ":!$dated_docs" ":!scripts/codemod")
+mapfile -d '' go_files < <(git ls-files -z '*.go' ":!scripts/codemod")
 : >"$tmp/go.changed"
 [ "${#go_files[@]}" = 0 ] || printf '%s\0' "${go_files[@]}" | xargs -0 "$tmp/rewrite" -mode go -modules "$modules" >"$tmp/go.changed"
 
 in_scope=(apps/api docs .claude scripts .github .gitea README.md)
-{ git grep -lIz -e '' -- "${in_scope[@]}" ":!$dated_docs" ':!*.go' ":!scripts/codemod" || true; } | xargs -0 -r "$tmp/rewrite" -mode text -modules "$modules" >"$tmp/scope.changed"
+{ git grep -lIz -e '' -- "${in_scope[@]}" ':!*.go' ":!scripts/codemod" || true; } | xargs -0 -r "$tmp/rewrite" -mode text -modules "$modules" >"$tmp/scope.changed"
 excluded=()
 for path in "${in_scope[@]}"; do excluded+=(":!$path"); done
-{ git grep -lIz -e '' -- . "${excluded[@]}" ":!$dated_docs" ':!*.go' || true; } | xargs -0 -r "$tmp/rewrite" -mode text >"$tmp/rest.changed"
+{ git grep -lIz -e '' -- . "${excluded[@]}" ':!*.go' || true; } | xargs -0 -r "$tmp/rewrite" -mode text >"$tmp/rest.changed"
 
 git add -A
 
-left=$(git grep -nI -e "services/$old_name" -e "altune/$old_name" -- . ":!$dated_docs" ":!scripts/codemod" || true)
+left=$(git grep -nI -e "services/$old_name" -e "altune/$old_name" -- . ":!scripts/codemod" || true)
 [ -z "$left" ] || die "paths that name the old places remain; teach rewrite-paths.go or fix them by hand:
 $(echo "$left" | head -20)"
 

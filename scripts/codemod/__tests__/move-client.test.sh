@@ -36,7 +36,7 @@ make_repo() {
     write apps/api/openapi.json <<<'{}'
     write apps/api/shared/music/testdata/identity_old_client_golden.json <<<"{\"source\": \"$old/src/a.ts at an old commit\"}"
     write "$old/src/deep/x.ts" <<<"const p = '../../../../apps/api/openapi.json';"
-    write docs/conventions/auth.md <<<"no SDK is a dependency of \`client\` or \`apps/dashboard\`."
+    write docs/sdk-rule.md <<<"no SDK is a dependency of \`client\` or \`apps/dashboard\`."
     write "$old/eslint.config.test.js" <<<$'cwd: join(__dirname, \'..\'),\nassert.match(message, /client\\/src\\/README\\.md/);'
     write scripts/runner/__tests__/step-worktree.test.sh <<<"grep -q \"deps=. client\$\" \"\$work/out\""
     write README.md <<<'├── client/              # Expo app'
@@ -47,7 +47,6 @@ make_repo() {
     write scripts/release/web/web-build.sh <<<$'cd "$WT/client"\ndist=$root/client/dist'
     write apps/dashboard/eslint.config.js <<<'import noComments from "../../client/eslint/rules/no-comments.js";'
     write apps/api/tools/go-http-client.txt <<<'tools/client/index and go-http-client/1.1 and react-dom/client stay'
-    write docs/design-review/dated.md <<<"the old layout was $old/src/README.md"
     commit base
 }
 
@@ -88,7 +87,7 @@ grep -qF '/apps\/ios\/src\/README\.md/' "$new/eslint.config.test.js" || fail "an
 grep -qF "cwd: join(__dirname, '..', '..')," "$new/eslint.config.test.js" || fail "a test that starts at the repo root should climb one more level: $(cat "$new/eslint.config.test.js")"
 grep -qF "'../../../../apps/api/openapi.json'" "$new/src/deep/x.ts" || fail "a path out of a deeper file must not be touched"
 grep -qF "$old/src/a.ts at an old commit" apps/api/shared/music/testdata/identity_old_client_golden.json || fail "a golden file that records history must stay as written"
-grep -qF "dependency of \`apps/ios\` or" docs/conventions/auth.md || fail "a bare folder name in backticks should be rewritten: $(cat docs/conventions/auth.md)"
+grep -qF "dependency of \`apps/ios\` or" docs/sdk-rule.md || fail "a bare folder name in backticks should be rewritten: $(cat docs/sdk-rule.md)"
 grep -q "react-dom/client" "$new/src/imports.ts" || fail "an import of a package named client must stay"
 grep -q 'working-directory: apps/ios' .github/workflows/ci.yml || fail "a workflow directory should be rewritten"
 grep -q 'cache-dependency-path: apps/ios/package-lock.json' .github/workflows/ci.yml || fail "a workflow path should be rewritten"
@@ -102,7 +101,6 @@ grep -q '"../ios/eslint/rules/no-comments.js"' apps/dashboard/eslint.config.js |
 grep -qx '├── apps/ios/            # Expo app' README.md || fail "the layout tree should keep its comment column: $(cat README.md)"
 grep -q 'real_client/../../scripts/runner' scripts/check/__tests__/client-mutate.test.sh || fail "a path up from the folder should gain a level: $(cat scripts/check/__tests__/client-mutate.test.sh)"
 grep -q 'tools/client/index and go-http-client/1.1 and react-dom/client stay' apps/api/tools/go-http-client.txt || fail "other things named client must stay"
-grep -q "$old/src/README.md" docs/design-review/dated.md || fail "a dated design review must stay as written"
 [ -z "$(git diff --name-only)" ] || fail "everything should be staged: $(git diff --name-only)"
 
 CASE="a second run is a no-op"

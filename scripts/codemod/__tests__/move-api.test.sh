@@ -73,7 +73,6 @@ EOF
     write "$old/deploy/release.sh" <<<"cd $old && bash deploy/staging.sh"
     write .github/workflows/ci.yml <<<"working-directory: $old"
     write docs/guide.md <<<"Modules sit in internal/search and internal/shared/clock under $old."
-    write docs/design-review/dated.md <<<"the old layout was $old/internal/search"
     commit base
 }
 
@@ -124,7 +123,6 @@ grep -q 'Door reads shared/clock, see apps/api/search' apps/api/search/search.go
 grep -q 'cd apps/api && bash' apps/api/deploy/release.sh || fail "a script should be rewritten"
 grep -q 'working-directory: apps/api' .github/workflows/ci.yml || fail "a workflow should be rewritten"
 grep -q 'sit in search and shared/clock under apps/api' docs/guide.md || fail "a doc should be rewritten: $(cat docs/guide.md)"
-grep -q "$old/internal/search" docs/design-review/dated.md || fail "a dated design review must stay as written"
 [ -z "$(git diff --name-only)" ] || fail "everything should be staged: $(git diff --name-only)"
 
 CASE="a second run is a no-op"
