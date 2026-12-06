@@ -1,5 +1,5 @@
 self-hosted-runner:
-  labels: [ci, host, precheck, macos-26]
+  labels: [ci, host, precheck, macos, macos-26]
 paths:
   .gitea/workflows/github-bridge.yml:
     ignore: ['scheduled job runs too frequently']
