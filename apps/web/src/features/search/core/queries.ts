@@ -28,7 +28,15 @@ export const searchKeys = {
   unreleased: (q: string) => ['search', 'unreleased', q],
   favorites: ['search', 'favorites'],
   detail: ['search', 'detail'],
-  resolve: (kind: HitKind, q: string) => ['search', 'detail', 'resolve', kind, q],
+  resolve: (kind: HitKind, source: HitSource, q: string) => [
+    'search',
+    'detail',
+    'resolve',
+    kind,
+    source.provider,
+    source.externalId,
+    q,
+  ],
   albumTracks: (source: HitSource) => [
     'search',
     'detail',
@@ -142,7 +150,7 @@ export function favoritesOptions(port: FavoritesPort) {
 
 export function resolveHitOptions(port: SearchPort, kind: HitKind, source: HitSource, q: string) {
   return queryOptions({
-    queryKey: searchKeys.resolve(kind, q),
+    queryKey: searchKeys.resolve(kind, source, q),
     queryFn: async ({ signal }) => {
       const page = await port.search(
         { q, offset: 0, limit: SINGLE_RESOLVE_LIMIT, searchId: null, kinds: [kind] },

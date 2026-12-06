@@ -12,7 +12,7 @@ import {
   searchResultFactory,
   trackDtoFactory,
 } from '@testing/factories';
-import { emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 
 const STATUS_OK = 200;
@@ -273,7 +273,7 @@ describe('the favourites and library ports over HTTP', () => {
   });
 
   it('retries a failed download by track id', async () => {
-    const { script, client } = wired([emptyReply()]);
+    const { script, client } = wired([acceptedReply()]);
 
     await createHttpLibraryPort(client).retryDownload('t/1');
 

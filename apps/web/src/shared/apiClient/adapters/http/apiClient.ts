@@ -11,6 +11,7 @@ import type {
 
 const API_TIMEOUT_MS = 15_000;
 const HTTP_NO_CONTENT = 204;
+const HTTP_ACCEPTED = 202;
 const JSON_TYPE = 'application/json';
 
 export interface ApiClientConfig {
@@ -53,7 +54,7 @@ async function problemOf(response: Response): Promise<ApiError> {
 
 async function replyOf(response: Response): Promise<unknown> {
   if (!response.ok) throw await problemOf(response);
-  if (response.status === HTTP_NO_CONTENT) return null;
+  if (response.status === HTTP_NO_CONTENT || response.status === HTTP_ACCEPTED) return null;
   return readJson(response);
 }
 
