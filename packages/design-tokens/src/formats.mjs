@@ -86,6 +86,15 @@ function cssLine(path, value) {
   return `  --${kebab(path)}: ${value};`;
 }
 
+const HEX_COLOR = /#[0-9A-Fa-f]{3,8}\b/g;
+const COMMA_WITHOUT_SPACE = /,(?=\S)/g;
+
+function cssValue(value) {
+  return String(value)
+    .replace(HEX_COLOR, (hex) => hex.toLowerCase())
+    .replace(COMMA_WITHOUT_SPACE, ', ');
+}
+
 export function cssFormat({ dictionary }) {
   const tokens = readTokens(dictionary);
   const names = new Set();
@@ -102,11 +111,12 @@ export function cssFormat({ dictionary }) {
     if (isThemed) {
       themed.set(name, { ...themed.get(name), [path[1]]: $value });
     } else {
-      plain.push(`  --${name}: ${$value};`);
+      plain.push(`  --${name}: ${cssValue($value)};`);
     }
   }
   const themedLines = [...themed].map(
-    ([name, values]) => `  --${name}: light-dark(${values.light}, ${values.dark});`,
+    ([name, values]) =>
+      `  --${name}: light-dark(${cssValue(values.light)}, ${cssValue(values.dark)});`,
   );
   const blocks = [
     [':root {', '  color-scheme: light dark;', ...themedLines, ...plain, '}'],

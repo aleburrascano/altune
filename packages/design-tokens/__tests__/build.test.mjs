@@ -42,8 +42,8 @@ test('a built tree is current, and one edited output is the only one reported', 
 test('the css gives each color once as light-dark(), following the system unless data-theme forces a scheme', async () => {
   const css = await readFile(join(REPO_ROOT, 'apps/web/src/generated/tokens.css'), 'utf8');
   assert.match(css, /:root {\n {2}color-scheme: light dark;\n/);
-  assert.match(css, /--color-canvas: light-dark\(#FFFFFF, #121214\);/);
-  assert.match(css, /--color-scrim: light-dark\(rgba\(0,0,0,0\.4\), rgba\(0,0,0,0\.6\)\);/);
+  assert.match(css, /--color-canvas: light-dark\(#ffffff, #121214\);/);
+  assert.match(css, /--color-scrim: light-dark\(rgba\(0, 0, 0, 0\.4\), rgba\(0, 0, 0, 0\.6\)\);/);
   assert.match(css, /:root\[data-theme='light'\] {\n {2}color-scheme: light;\n}/);
   assert.match(css, /:root\[data-theme='dark'\] {\n {2}color-scheme: dark;\n}/);
   assert.equal(css.match(/--color-canvas:/g).length, 1);
