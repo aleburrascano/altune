@@ -35,7 +35,7 @@ export function Section({ label, action, children }: SectionProps): ReactElement
         </Text>
         {action != null ? (
           <Tappable
-            action="detail.section.action"
+            action="search.detail.section.action"
             testID={action.testID}
             onPress={action.onPress}
             hitSlop={8}
@@ -98,7 +98,7 @@ export function SectionError({
         </Text>
       ) : (
         <Button
-          action="detail.section.retry"
+          action="search.detail.section.retry"
           testID={`${testIDPrefix}-retry`}
           label="Retry"
           onPress={onRetry}

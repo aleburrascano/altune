@@ -57,7 +57,7 @@ function PrimaryPill({
 
   return (
     <Tappable
-      action="detail.primary_action"
+      action="search.detail.primary_action"
       testID={testID}
       onPress={() => {
         tapFeedback();
@@ -102,7 +102,7 @@ export function SecondaryAction({
   const theme = useTheme();
   return (
     <Tappable
-      action="detail.secondary_action"
+      action="search.detail.secondary_action"
       testID={testID}
       onPress={onPress}
       accessibilityRole="button"

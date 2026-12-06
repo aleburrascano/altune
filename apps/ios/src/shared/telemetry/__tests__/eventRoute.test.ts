@@ -1,6 +1,7 @@
 import { lastRequest, parseJson, partialOf } from '@testing/typedDoubles';
 import { testTelemetry } from '@testing/testServices';
 import type { DiscoveryEventType } from '@shared/telemetry';
+import { LEGACY_EVENT_TYPES } from '@shared/telemetry/core/operationalEvent';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { flushPromises } from '@testing/flushPromises';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -27,7 +28,11 @@ const SEARCH_TYPES: DiscoveryEventType[] = [
   'search_degraded',
 ];
 
-const OPERATIONAL_TYPES = partialOf<DiscoveryEventType[]>(schemaEnum('ClientEventType'));
+const LEGACY_TYPES = Object.keys(LEGACY_EVENT_TYPES);
+
+const OPERATIONAL_TYPES = partialOf<DiscoveryEventType[]>(
+  schemaEnum('ClientEventType').filter((type) => !LEGACY_TYPES.includes(type)),
+);
 
 beforeEach(async () => {
   await signInTestUser();
@@ -53,7 +58,9 @@ describe('which route an event type goes to', () => {
   it('knows no type outside the two lists, so a new type must pick a route', () => {
     const submittable = schemaEnum('EventTypeName');
 
-    expect([...SEARCH_TYPES, ...OPERATIONAL_TYPES].sort()).toEqual([...submittable].sort());
+    expect([...SEARCH_TYPES, ...OPERATIONAL_TYPES, ...LEGACY_TYPES].sort()).toEqual(
+      [...submittable].sort(),
+    );
   });
 });
 
@@ -91,7 +98,7 @@ describe('what an operational event carries to the telemetry route', () => {
 });
 
 describe('the events that need an id carry one on the telemetry route', () => {
-  it.each(['client_error', 'acquisition_ui'] as const)('stamps event_id on %s', async (type) => {
+  it.each(['client_error', 'download_ui'] as const)('stamps event_id on %s', async (type) => {
     await enqueueCritical({ type, payload: {} });
     await flushOutbox();
     await flushPromises();

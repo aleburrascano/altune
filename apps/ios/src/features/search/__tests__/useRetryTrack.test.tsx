@@ -146,7 +146,7 @@ describe('useRetryTrack', () => {
 
     await waitFor(() =>
       expect(postedEvents()).toContainEqual({
-        type: 'acquisition_ui',
+        type: 'download_ui',
         event_id: expect.any(String),
         client_occurred_at: expect.any(String),
         payload: {

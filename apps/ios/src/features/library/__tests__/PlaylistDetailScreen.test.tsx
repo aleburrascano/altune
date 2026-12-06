@@ -139,7 +139,7 @@ describe('PlaylistDetailScreen — a failed load', () => {
         expect.objectContaining({
           playlistId: 'p1',
           status: 500,
-          code: 'catalog.temporarily_unavailable',
+          code: 'library.temporarily_unavailable',
           failure: 'server',
         }),
       ],

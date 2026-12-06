@@ -67,7 +67,7 @@ function StaticHeader({ label }: HeaderLabelProps): ReactElement {
 
 function headerPressableProps(props: CollapsibleSectionHeaderProps, onToggle: () => void) {
   return {
-    action: 'detail.section.toggle',
+    action: 'search.detail.section.toggle',
     testID: props.testID,
     onPress: onToggle,
     accessibilityRole: 'button' as const,

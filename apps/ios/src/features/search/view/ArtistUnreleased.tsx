@@ -132,7 +132,10 @@ function useTrackFilter(tracks: readonly UnreleasedTrack[]) {
   return { groups, activeType: activeType ?? UNRELEASED, onSelect: setPicked };
 }
 
-const CHIP_IDS = { action: 'detail.unreleased.select', testIDPrefix: 'detail-unreleased-group' };
+const CHIP_IDS = {
+  action: 'search.detail.unreleased.select',
+  testIDPrefix: 'detail-unreleased-group',
+};
 
 const RAIL_CAP = 20;
 const SEE_ALL_HIT_SLOP = 8;
@@ -144,7 +147,7 @@ interface SeeAllProps {
 type SeeAllWhereProps = RailSectionProps & { where: UnreleasedWhere; total: number };
 
 const SEE_ALL_STATIC = {
-  action: 'detail.artist.unreleased.see_all',
+  action: 'search.detail.artist.unreleased.see_all',
   testID: 'detail-unreleased-see-all',
   hitSlop: SEE_ALL_HIT_SLOP,
   accessibilityRole: 'button' as const,

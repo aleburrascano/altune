@@ -29,7 +29,7 @@ export function DiscographySections({
         groups={present}
         activeType={active.type}
         onSelect={select}
-        action="detail.discography.select"
+        action="search.detail.discography.select"
         testIDPrefix="detail-discography"
       />
       <AlbumRail

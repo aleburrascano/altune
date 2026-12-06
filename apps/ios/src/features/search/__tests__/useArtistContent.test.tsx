@@ -369,7 +369,7 @@ describe('useArtistContent tallies each fetch for the detail health metric', () 
     return requests
       .filter((request) => request.method === 'POST' && isEventPath(request.path))
       .map((request) => parseJson<SentEvent>(request.body))
-      .filter((event) => event.type === 'detail_health')
+      .filter((event) => event.type === 'search_detail_health')
       .map((event) => event.payload);
   }
 

@@ -60,7 +60,7 @@ function GlassButton({ icon: Icon, ...props }: GlassButtonProps): ReactElement {
 }
 
 const BACK_GLASS = {
-  action: 'detail.back',
+  action: 'search.detail.back',
   testID: 'detail-back',
   accessibilityLabel: 'Go back',
   icon: ChevronLeft,
@@ -68,7 +68,7 @@ const BACK_GLASS = {
 } as const;
 
 const MENU_GLASS = {
-  action: 'detail.menu_open',
+  action: 'search.detail.menu_open',
   testID: 'detail-menu',
   accessibilityLabel: 'More options',
   icon: MoreHorizontal,

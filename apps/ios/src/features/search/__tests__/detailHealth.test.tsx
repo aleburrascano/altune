@@ -68,7 +68,7 @@ function sentPayloads(): Record<string, unknown>[] {
         type: string;
         payload: Record<string, unknown>;
       }>(request.body);
-      expect(event.type).toBe('detail_health');
+      expect(event.type).toBe('search_detail_health');
       return Object.fromEntries(
         Object.entries(event.payload).filter(([key]) => key !== 'session_id'),
       );

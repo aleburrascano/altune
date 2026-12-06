@@ -26,7 +26,7 @@ interface FailureLogFields {
   corr_id?: string;
 }
 
-const AUDIO_ORPHANED_CODE: ApiErrorCode = 'catalog.audio_orphaned';
+const AUDIO_ORPHANED_CODE: ApiErrorCode = 'library.audio_orphaned';
 
 export function isTrackGoneAfterDelete(error: unknown): boolean {
   if (error instanceof ApiError && error.code === AUDIO_ORPHANED_CODE) return true;

@@ -29,7 +29,7 @@ function useRetryMutation(entryPoint: RetryEntryPoint): RetryRun {
   }
   const mutation = useAppMutation(
     acquisition.retryMutation({
-      action: 'detail.retry',
+      action: 'search.detail.retry',
       entryPoint,
       onMutate: markPending,
       onError: markFailed,

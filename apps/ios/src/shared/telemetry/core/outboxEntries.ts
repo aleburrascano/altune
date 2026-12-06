@@ -7,7 +7,7 @@ export type OutboxEntry = ClientEvent & {
 };
 
 const DIAGNOSTIC_TYPES: ReadonlySet<ClientEventType> = new Set<ClientEventType>([
-  'acquisition_ui',
+  'download_ui',
   'client_error',
 ]);
 

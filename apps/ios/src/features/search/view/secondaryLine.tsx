@@ -25,7 +25,7 @@ export function secondaryLine({
 
   return (
     <Tappable
-      action="detail.artist_link.open"
+      action="search.detail.artist_link.open"
       testID="detail-artist-link"
       onPress={() => void lateralNav.navigateTo(artist, 'artist')}
       disabled={lateralNav.state === 'searching'}

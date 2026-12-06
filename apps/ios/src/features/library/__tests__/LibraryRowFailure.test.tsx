@@ -85,7 +85,7 @@ describe('LibraryRowFailure — failure_shown telemetry', () => {
     await waitFor(() =>
       expect(sentEvents()).toEqual([
         {
-          type: 'acquisition_ui',
+          type: 'download_ui',
           payload: { track_id: 't-1', action: 'failure_shown', message: 'No source found' },
         },
       ]),

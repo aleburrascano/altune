@@ -15,11 +15,11 @@ const MANY_FAILURES = 99;
 
 describe('isSettledContentFailure', () => {
   it.each<[number, ApiErrorCode]>([
-    [NOT_FOUND, 'discovery.content_unserved'],
-    [GATEWAY_TIMEOUT, 'discovery.provider_timeout'],
-    [SERVICE_UNAVAILABLE, 'discovery.provider_rate_limited'],
-    [SERVICE_UNAVAILABLE, 'discovery.provider_circuit_open'],
-    [BAD_GATEWAY, 'discovery.provider_error'],
+    [NOT_FOUND, 'search.content_unserved'],
+    [GATEWAY_TIMEOUT, 'search.provider_timeout'],
+    [SERVICE_UNAVAILABLE, 'search.provider_rate_limited'],
+    [SERVICE_UNAVAILABLE, 'search.provider_circuit_open'],
+    [BAD_GATEWAY, 'search.provider_error'],
   ])('is settled for %i %s', (status, code) => {
     expect(contentFailure(true, new ApiError(status, 'x', code), undefined)).toBe('settled');
   });
@@ -35,7 +35,7 @@ describe('isSettledContentFailure', () => {
 });
 
 describe('failFastOnSettledContentFailure', () => {
-  const settled = new ApiError(SERVICE_UNAVAILABLE, 'x', 'discovery.provider_circuit_open');
+  const settled = new ApiError(SERVICE_UNAVAILABLE, 'x', 'search.provider_circuit_open');
   const other = new ApiError(SERVICE_UNAVAILABLE, 'x', 'internal');
 
   it('never retries a settled content failure, whatever the fallback', () => {
@@ -86,10 +86,10 @@ describe('isContentError', () => {
 
 describe('contentFailure', () => {
   it.each([
-    ['unserved content', new ApiError(NOT_FOUND, 'x', 'discovery.content_unserved')],
+    ['unserved content', new ApiError(NOT_FOUND, 'x', 'search.content_unserved')],
     [
       'a settled provider failure',
-      new ApiError(SERVICE_UNAVAILABLE, 'x', 'discovery.provider_circuit_open'),
+      new ApiError(SERVICE_UNAVAILABLE, 'x', 'search.provider_circuit_open'),
     ],
   ])('is settled for %s', (_label, error) => {
     expect(contentFailure(true, error, undefined)).toBe('settled');

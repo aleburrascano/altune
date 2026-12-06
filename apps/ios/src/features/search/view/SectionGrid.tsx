@@ -119,7 +119,7 @@ function GridResultCard({ item, position, grid }: GridResultCardProps): ReactEle
   const testID = `discover-grid-card-body-${item.kind}-${position}`;
   return (
     <Tappable
-      action="discover.grid.open"
+      action="search.grid.open"
       {...gridCardPressableProps(item, position, grid)}
       {...pressableProps}
     >

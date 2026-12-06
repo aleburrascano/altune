@@ -110,7 +110,7 @@ export function AddToPlaylistSheet({
   function renderPlaylistItem({ item }: ListRenderItemInfo<PlaylistResponse>): ReactElement {
     return (
       <Tappable
-        action="playlists.add_to_playlist.pick"
+        action="library.playlists.add_to_playlist.pick"
         testID={`add-to-playlist-${item.id}`}
         onPress={() => addToPlaylist(item.id)}
         disabled={busy}
@@ -158,7 +158,7 @@ export function AddToPlaylistSheet({
         visible={visible && !createVisible}
         variant="sheet"
         onClose={handleClose}
-        closeAction="playlists.add_to_playlist.close"
+        closeAction="library.playlists.add_to_playlist.close"
       >
         <View style={[styles.sheet, { backgroundColor: theme.color.surface1 }]}>
           <View style={[styles.handle, { backgroundColor: theme.color.border }]} />
@@ -173,7 +173,7 @@ export function AddToPlaylistSheet({
           </View>
 
           <Tappable
-            action="playlists.add_to_playlist.create_new"
+            action="library.playlists.add_to_playlist.create_new"
             testID="add-to-playlist-create-new"
             onPress={() => setCreateVisible(true)}
             disabled={busy}

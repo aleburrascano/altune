@@ -26,7 +26,7 @@ const built: Tally[] = [];
 
 function buildTally(onFlushFailure: (error: unknown) => void = () => undefined): Tally {
   const tally = createHealthTally<Key>({
-    eventType: 'detail_health',
+    eventType: 'search_detail_health',
     keys: KEYS,
     onFlushFailure,
     telemetry: testTelemetry,
@@ -88,7 +88,7 @@ describe('createHealthTally', () => {
     tally.flush();
 
     expect(await sentEvents()).toEqual([
-      { type: 'detail_health', payload: { a_ok: 2, a_failed: 0, b_ok: 1 } },
+      { type: 'search_detail_health', payload: { a_ok: 2, a_failed: 0, b_ok: 1 } },
     ]);
   });
 
@@ -101,8 +101,8 @@ describe('createHealthTally', () => {
     tally.flush();
 
     expect(await sentEvents()).toEqual([
-      { type: 'detail_health', payload: { a_ok: 1, a_failed: 0, b_ok: 0 } },
-      { type: 'detail_health', payload: { a_ok: 0, a_failed: 0, b_ok: 1 } },
+      { type: 'search_detail_health', payload: { a_ok: 1, a_failed: 0, b_ok: 0 } },
+      { type: 'search_detail_health', payload: { a_ok: 0, a_failed: 0, b_ok: 1 } },
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('createHealthTally', () => {
     tally.count('a_failed');
 
     expect(await sentEvents()).toEqual([
-      { type: 'detail_health', payload: { a_ok: 0, a_failed: HEALTH_BATCH, b_ok: 0 } },
+      { type: 'search_detail_health', payload: { a_ok: 0, a_failed: HEALTH_BATCH, b_ok: 0 } },
     ]);
   });
 

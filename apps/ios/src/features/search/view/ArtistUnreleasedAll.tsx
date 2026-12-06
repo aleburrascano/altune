@@ -56,8 +56,8 @@ const INITIAL_ROWS_RENDERED = 12;
 const PENDING_NOTE = 'Still finding more';
 const EMPTY_NOTE = 'No playable tracks for this artist';
 const FAILED_MESSAGE = "Couldn't load unreleased tracks";
-const CHIP_IDS = { action: 'detail.unreleased.filter', isActionPerChip: true };
-const SORT_IDS = { action: 'detail.unreleased.sort.open', testID: 'detail-unreleased-sort' };
+const CHIP_IDS = { action: 'search.detail.unreleased.filter', isActionPerChip: true };
+const SORT_IDS = { action: 'search.detail.unreleased.sort.open', testID: 'detail-unreleased-sort' };
 const SORT_OPTIONS: SortOption<UnreleasedSort>[] = [
   { key: 'popular', label: 'Popular' },
   { key: 'best_quality', label: 'Best quality' },
@@ -179,7 +179,7 @@ function whatGroups(tracks: readonly UnreleasedTrack[], where: UnreleasedWhere):
 type RecordUserAction = Telemetry['recordUserAction'];
 
 function recordSortPick(recordUserAction: RecordUserAction, key: UnreleasedSort): void {
-  recordUserAction({ action: `detail.unreleased.sort.${key}`, outcome: 'tapped' });
+  recordUserAction({ action: `search.detail.unreleased.sort.${key}`, outcome: 'tapped' });
 }
 
 function sortPicker(recordUserAction: RecordUserAction, choice: ViewChoice) {

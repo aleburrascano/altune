@@ -83,10 +83,22 @@ describe('primitive narrowers return the value or throw a ContractError', () => 
 
 describe('parseErrorBody — lenient extraction of the machine-readable error code', () => {
   it('pulls code and detail from a well-formed error body', () => {
-    expect(parseErrorBody({ detail: 'track not found', code: 'catalog.track_not_found' })).toEqual({
+    expect(parseErrorBody({ detail: 'track not found', code: 'library.track_not_found' })).toEqual({
       detail: 'track not found',
-      code: 'catalog.track_not_found',
+      code: 'library.track_not_found',
     });
+  });
+
+  it.each([
+    ['catalog.track_not_found', 'library.track_not_found'],
+    ['library.track_not_found', 'library.track_not_found'],
+    ['discovery.provider_timeout', 'search.provider_timeout'],
+    ['search.provider_timeout', 'search.provider_timeout'],
+    ['acquisition.paused', 'download.paused'],
+    ['download.paused', 'download.paused'],
+    ['request.invalid_body', 'request.invalid_body'],
+  ])('reads %s, the old or the new spelling, as %s', (sent, current) => {
+    expect(parseErrorBody({ code: sent })).toEqual({ code: current });
   });
 
   it('omits code when absent, still returning the detail (a usable body)', () => {

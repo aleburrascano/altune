@@ -10,7 +10,7 @@ interface UnreleasedVersionsSheetProps {
   onClose: () => void;
 }
 
-const CLOSE_ACTION = 'detail.artist.unreleased.versions.close';
+const CLOSE_ACTION = 'search.detail.artist.unreleased.versions.close';
 
 interface TrackProps {
   track: UnreleasedTrack;

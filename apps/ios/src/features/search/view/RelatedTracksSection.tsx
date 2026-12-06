@@ -81,7 +81,7 @@ function relatedCardProps(card: RelatedCardProps): TappableProps {
   const { track, index, onPress } = card;
   return {
     ...relatedCardA11y(track),
-    action: 'detail.related_track.open',
+    action: 'search.detail.related_track.open',
     testID: `detail-related-${index}`,
     onPress: () => onPress(track),
     style: relatedCardStyle,

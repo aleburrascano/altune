@@ -1,5 +1,6 @@
 import {
   ContractError,
+  currentApiErrorCode,
   isApiErrorCode,
   type ApiErrorCode,
   type ApiErrorExtras,
@@ -146,7 +147,7 @@ export function parseErrorBody(value: unknown): ApiErrorBody {
   if (!isRecord(value)) return {};
   const record = value;
   const rawCode = optionalString(record, 'code');
-  const known = isApiErrorCode(rawCode) ? rawCode : undefined;
+  const known = isApiErrorCode(rawCode) ? currentApiErrorCode(rawCode) : undefined;
   const fields = {
     detail: optionalString(record, 'detail'),
     type: optionalString(record, 'type'),

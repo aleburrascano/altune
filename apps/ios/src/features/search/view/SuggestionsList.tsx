@@ -32,7 +32,7 @@ export function SuggestionsList({ suggestions, onSelect }: SuggestionsListProps)
     >
       {suggestions.map((s, i) => (
         <Tappable
-          action="discover.suggestion.select"
+          action="search.suggestion.select"
           key={`${s.text}-${i}`}
           style={({ pressed }) => [
             styles.row,

@@ -64,7 +64,7 @@ function SeeAllLabel({ title }: SeeAllLabelProps): ReactElement {
 
 function SeeAllLink(props: SeeAllLinkProps): ReactElement {
   return (
-    <Tappable action="discover.section.see_all" {...seeAllPressableProps(props)}>
+    <Tappable action="search.section.see_all" {...seeAllPressableProps(props)}>
       <SeeAllLabel title={props.title} />
     </Tappable>
   );

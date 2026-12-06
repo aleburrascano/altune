@@ -32,7 +32,7 @@ function useRecordHistoryMutation(): UseMutationResult<void, Error, string, unde
   const port = useDiscoverPort();
   const queryClient = useQueryClient();
   return useAppMutation({
-    action: 'discover.record_search_history',
+    action: 'search.record_search_history',
     mutationFn: (query: string) => port.recordSearchHistory(query),
     onSuccess: () => refetchWithoutEvent(queryClient, [discoveryKeys.history]),
   });

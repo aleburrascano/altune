@@ -251,10 +251,10 @@ describe('the machine-readable error code (ADR-0021) surfaces on ApiError', () =
     const error = await apiFetch('/v1/tracks/t1').catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
-    expect(instanceOrFail(error, ApiError).code).toBe('catalog.track_not_found');
+    expect(instanceOrFail(error, ApiError).code).toBe('library.track_not_found');
 
     const branch =
-      error instanceof ApiError && error.code === 'catalog.track_not_found'
+      error instanceof ApiError && error.code === 'library.track_not_found'
         ? 'missing-track'
         : 'other';
     expect(branch).toBe('missing-track');
@@ -691,7 +691,7 @@ describe('failure logging', () => {
           path: '/v1/playlists/p1/tracks',
           corr_id: expect.any(String),
           status: 409,
-          code: 'catalog.playlist_full',
+          code: 'library.playlist_full',
         },
       ]);
     });

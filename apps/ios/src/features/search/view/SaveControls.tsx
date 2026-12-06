@@ -71,7 +71,7 @@ function shellA11y(props: SavePillShellProps) {
 
 function shellProps(props: SavePillShellProps, theme: Theme) {
   return {
-    action: 'detail.save_pill',
+    action: 'search.detail.save_pill',
     testID: props.testID,
     onPress: props.onPress,
     disabled: props.disabled,
@@ -155,7 +155,7 @@ export function TrackSaveControl({
 
   return (
     <Tappable
-      action="detail.track_save"
+      action="search.detail.track_save"
       testID={testID}
       onPress={(e) => {
         if (typeof e.stopPropagation === 'function') e.stopPropagation();

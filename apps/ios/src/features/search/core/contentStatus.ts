@@ -14,11 +14,11 @@ export function hasDegradedStatus(response: ProviderStatusCarrier | null | undef
 }
 
 const SETTLED_CONTENT_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
-  'discovery.content_unserved',
-  'discovery.provider_timeout',
-  'discovery.provider_rate_limited',
-  'discovery.provider_circuit_open',
-  'discovery.provider_error',
+  'search.content_unserved',
+  'search.provider_timeout',
+  'search.provider_rate_limited',
+  'search.provider_circuit_open',
+  'search.provider_error',
 ]);
 
 function isSettledContentFailure(error: unknown): boolean {

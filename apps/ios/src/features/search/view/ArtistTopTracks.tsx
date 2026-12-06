@@ -194,7 +194,7 @@ function TrackDurationLabel({ track }: TrackResultProps): ReactElement | null {
 
 function trackRowPressableProps(props: ArtistTopTrackRowProps) {
   return {
-    action: 'detail.artist.top_track',
+    action: 'search.detail.artist.top_track',
     testID: `detail-top-track-${props.index}`,
     onPress: props.onPress,
     accessibilityRole: 'button' as const,
