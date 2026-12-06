@@ -2,7 +2,7 @@
 
 set -uo pipefail
 
-HERE=$(cd "$(dirname "$0")/../.." && pwd)
+HERE=$(cd "$(dirname "$0")/../../.." && pwd)
 FAILURES=0
 RUN_ID="play-start-report-test-$$"
 IMAGE=postgres:17
@@ -60,8 +60,8 @@ start_postgres() {
 seed() {
     in_pg -c 'CREATE DATABASE altune_staging' || exit 1
     in_pg -d altune_staging -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"' || exit 1
-    in_pg -d altune_staging <"$HERE/../migrations/060_client_events.sql" || exit 1
-    in_pg -d altune_staging <"$HERE/../migrations/068_client_events_platform_app_version.sql" || exit 1
+    in_pg -d altune_staging -1 <"$HERE/migrations/060_client_events.sql" || exit 1
+    in_pg -d altune_staging -1 <"$HERE/migrations/068_client_events_platform_app_version.sql" || exit 1
     in_pg -d altune_staging <<'SQL' || exit 1
 CREATE FUNCTION add_event(kind text, plat text, ver text, body jsonb, age interval) RETURNS void
 LANGUAGE sql AS $$

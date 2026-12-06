@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../.." || exit
 USAGE="usage: play-start-report.sh <staging|prod> [days 1-90, default 7]"
 [ $# -ge 1 ] && [ $# -le 2 ] || { echo "$USAGE" >&2; exit 2; }
 TIER=$1
-DAYS=${2:-7}
+DAYS=${2-7}
 require_tier "$TIER"
 case $DAYS in
     '' | *[!0-9]*) echo "$USAGE" >&2; exit 2 ;;
