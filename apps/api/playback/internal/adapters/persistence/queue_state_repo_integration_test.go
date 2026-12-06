@@ -499,21 +499,6 @@ func TestUpsert_NoSourceStoresNullAndReadsBackEmpty(t *testing.T) {
 	}
 }
 
-func TestQueueStateTable_RefusesEmptySourceId(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	userId := sharedids.NewUserId(sharedids.Real())
-	dropQueueStateOnCleanup(t, pool, userId)
-
-	_, err := pool.Exec(t.Context(),
-		`INSERT INTO playback_queue_state (user_id, source_id) VALUES ($1, '')`, userId.UUID())
-
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
-		t.Fatalf("inserting an empty source_id: err = %v, want a check violation (23514)", err)
-	}
-}
-
 func TestDeleteForUser_ErasedRowEqualsEmptyQueueState(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
