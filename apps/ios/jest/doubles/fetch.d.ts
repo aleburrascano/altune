@@ -20,6 +20,7 @@ type Route = string | readonly string[];
 export interface HttpDouble {
   abortHanging(): void;
   reset(): void;
+  networkOff(): HttpDouble;
   reply(route: Route, response?: HttpReply): HttpDouble;
   replyOnce(route: Route, response?: HttpReply): HttpDouble;
   replyAll(response?: HttpReply): HttpDouble;

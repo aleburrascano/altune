@@ -9,6 +9,7 @@ export interface LibraryQuery {
 
 interface LibraryGroup {
   key: string;
+  identity_key: string;
   artwork_url: string | null;
   track_count: number;
   most_recent_added_at: string;

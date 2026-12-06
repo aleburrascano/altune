@@ -5,7 +5,6 @@ import { libraryKeys, STALE } from '@shared/query';
 import type { LibraryAlbum } from '@features/search/core/content';
 import type { DetailPort } from '@features/search/ports/detailPorts';
 import { useDetailPort } from '@features/search/view/DetailProvider';
-import { normalizeForCompare } from '@features/search/core/normalizeForCompare';
 import { DETAIL_LIST_CAP } from '@features/search/core/contentStatus';
 
 const LOOKUP_LIMIT = 200;
@@ -17,61 +16,83 @@ interface Lookup {
 }
 export type LibraryMatches = readonly TrackResponse[] & { complete?: boolean };
 
-async function fetchLookup(port: DetailPort, q: string, signal?: AbortSignal): Promise<Lookup> {
+interface AlbumKeyFilter {
+  album_key: string;
+}
+interface ArtistKeyFilter {
+  artist_key: string;
+}
+type TrackKeyFilter = AlbumKeyFilter | ArtistKeyFilter;
+
+function cacheKeyOf(filter: TrackKeyFilter | null): string {
+  if (filter === null) return '';
+  return 'album_key' in filter
+    ? `album_key:${filter.album_key}`
+    : `artist_key:${filter.artist_key}`;
+}
+
+async function fetchLookup(
+  port: DetailPort,
+  filter: TrackKeyFilter,
+  signal?: AbortSignal,
+): Promise<Lookup> {
   const items: TrackResponse[] = [];
   for (let page = 0; page < LOOKUP_MAX_PAGES; page++) {
-    const res = await port.getTracks({ limit: LOOKUP_LIMIT, offset: items.length, q }, signal);
+    const res = await port.getTracks(
+      { limit: LOOKUP_LIMIT, offset: items.length, ...filter },
+      signal,
+    );
     items.push(...res.items);
     if (!res.has_more || res.items.length === 0) return { items, complete: true };
   }
   return { items, complete: false };
 }
 
-function useLibraryLookup(search: string): Lookup {
+function useLibraryLookup(filter: TrackKeyFilter | null): LibraryMatches {
   const port = useDetailPort();
-  const trimmed = search.trim();
   const { data: lookup, isError } = useQuery({
-    queryKey: libraryKeys.lookup(trimmed),
-    queryFn: ({ signal }) => fetchLookup(port, trimmed, signal),
-    enabled: trimmed.length > 0,
+    queryKey: libraryKeys.lookup(cacheKeyOf(filter)),
+    queryFn: ({ signal }) => (filter === null ? emptyLookup() : fetchLookup(port, filter, signal)),
+    enabled: filter !== null,
     staleTime: STALE.minute,
   });
-  return lookup ?? { items: [], complete: !isError };
+  const { items, complete } = lookup ?? { items: [], complete: !isError };
+  return Object.assign([...items], { complete });
 }
 
-function withCompleteness(matches: readonly TrackResponse[], complete: boolean): LibraryMatches {
-  return Object.assign([...matches], { complete });
+function emptyLookup(): Promise<Lookup> {
+  return Promise.resolve({ items: [], complete: true });
 }
 
-export function useLibraryTracksForAlbum(
-  albumTitle: string,
-  artist: string | null,
-): LibraryMatches {
-  const { items: candidates, complete } = useLibraryLookup(albumTitle);
-  const albumNorm = normalizeForCompare(albumTitle);
-  const artistNorm = normalizeForCompare(artist);
-
-  const matches = candidates.filter((t) => {
-    const tAlbum = normalizeForCompare(t.album);
-    const tArtist = normalizeForCompare(t.album_artist ?? t.artist);
-    return tAlbum === albumNorm && (artistNorm === '' || tArtist === artistNorm);
-  });
-  return withCompleteness(matches, complete);
+function keyOrNull(entity: DiscoveryResult): string | null {
+  const key = entity.identity_key;
+  return key === undefined || key === '' ? null : key;
 }
 
-export function useLibraryTracksForArtist(artistName: string): LibraryMatches {
-  const { items: candidates, complete } = useLibraryLookup(artistName);
-  const artistNorm = normalizeForCompare(artistName);
-  const matches = candidates.filter((t) => normalizeForCompare(t.artist) === artistNorm);
-  return withCompleteness(matches, complete);
+export function useLibraryTracksForAlbum(album: DiscoveryResult): LibraryMatches {
+  const key = keyOrNull(album);
+  return useLibraryLookup(key === null ? null : { album_key: key });
+}
+
+export function useLibraryTracksForArtist(artist: DiscoveryResult): LibraryMatches {
+  const key = keyOrNull(artist);
+  return useLibraryLookup(key === null ? null : { artist_key: key });
 }
 
 function albumExtrasFor(group: LibraryAlbum) {
-  return { track_count: group.track_count, ...(group.year != null && { year: group.year }) };
+  return {
+    track_count: group.track_count,
+    ...(group.year != null && { year: group.year }),
+  };
 }
 
 function albumIdentity(group: LibraryAlbum) {
-  return { title: group.album, subtitle: group.artist, image_url: group.artwork_url };
+  return {
+    title: group.album,
+    subtitle: group.artist,
+    identity_key: group.identity_key,
+    image_url: group.artwork_url,
+  };
 }
 
 function albumFromLibraryGroup(group: LibraryAlbum): DiscoveryResult {
@@ -84,24 +105,22 @@ function albumFromLibraryGroup(group: LibraryAlbum): DiscoveryResult {
   };
 }
 
-function useLibraryAlbumsQuery(artistName: string, enabled: boolean) {
+export function useLibraryAlbumsForArtist(
+  artist: DiscoveryResult,
+  enabled: boolean,
+): DiscoveryResult[] {
   const port = useDetailPort();
-  return useQuery({
-    queryKey: libraryKeys.albums(artistName, 'recent', DETAIL_LIST_CAP),
+  const artistKey = keyOrNull(artist);
+  const { data: response } = useQuery({
+    queryKey: libraryKeys.albums(`artist_key:${artistKey ?? ''}`, 'recent', DETAIL_LIST_CAP),
     queryFn: ({ signal }) =>
-      port.getLibraryAlbums({ q: artistName, sort: 'recent', limit: DETAIL_LIST_CAP }, signal),
-    enabled: enabled && artistName.length > 0,
+      port.getLibraryAlbums(
+        { artist_key: artistKey ?? '', sort: 'recent', limit: DETAIL_LIST_CAP },
+        signal,
+      ),
+    enabled: enabled && artistKey !== null,
     staleTime: STALE.minute,
   });
-}
-
-export function useLibraryAlbumsForArtist(artistName: string, enabled: boolean): DiscoveryResult[] {
-  const { data: response } = useLibraryAlbumsQuery(artistName, enabled);
-  const wanted = normalizeForCompare(artistName);
-  const matches: DiscoveryResult[] = [];
-  if (!response) return matches;
-  for (const group of response.items) {
-    if (normalizeForCompare(group.artist) === wanted) matches.push(albumFromLibraryGroup(group));
-  }
-  return matches;
+  if (!response) return [];
+  return response.items.map(albumFromLibraryGroup);
 }

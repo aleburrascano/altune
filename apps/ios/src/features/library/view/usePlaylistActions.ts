@@ -9,6 +9,7 @@ import {
   nextGroupPageOffset,
 } from '@features/library/core/listPaging';
 import { useLoggedLibraryQueryFailure } from '@features/library/view/useLoggedLibraryQueryFailure';
+import type { PlaylistSort } from '@features/library/core/libraryView';
 
 const NO_PLAYLISTS: readonly PlaylistResponse[] = [];
 
@@ -30,7 +31,7 @@ export interface PlaylistActionsState {
   retryMorePlaylists: () => void;
 }
 
-export function usePlaylistActions(): PlaylistActionsState {
+export function usePlaylistActions(sort: PlaylistSort = 'recent'): PlaylistActionsState {
   const port = useLibraryPort();
   const [createModalVisible, setCreateModalVisible] = useState(false);
   const [addToPlaylistTrack, setAddToPlaylistTrack] = useState<TrackResponse | null>(null);
@@ -46,10 +47,10 @@ export function usePlaylistActions(): PlaylistActionsState {
     hasNextPage,
     fetchNextPage,
   } = useInfiniteQuery({
-    queryKey: playlistKeys.paged,
+    queryKey: playlistKeys.pagedBy(sort),
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
-      port.getPlaylists({ limit: GROUP_PAGE_SIZE, offset: pageParam }, signal),
+      port.getPlaylists({ limit: GROUP_PAGE_SIZE, offset: pageParam, sort }, signal),
     getNextPageParam: (lastPage, _pages, lastOffset) =>
       nextGroupPageOffset(lastPage.items.length, lastOffset),
     staleTime: STALE.untilEvent,

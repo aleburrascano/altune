@@ -470,6 +470,22 @@ describe('the library grid pages', () => {
     expect(paged.pages[0]!.items[0]).toEqual(other);
   });
 
+  it('carries the new name in every sort order the grid was opened in', () => {
+    const client = newClient();
+    const target = makePlaylistSummary({ id: asPlaylistId('p1'), name: 'Old Name' });
+    client.setQueryData(playlistKeys.pagedBy('recent'), makePages([[target]]));
+    client.setQueryData(playlistKeys.pagedBy('az'), makePages([[target]]));
+
+    patchPlaylistName(client, asPlaylistId('p1'), 'New Name');
+
+    for (const sort of ['recent', 'az'] as const) {
+      const cached = client.getQueryData<InfiniteData<ListPlaylistsResponse, number>>(
+        playlistKeys.pagedBy(sort),
+      )!;
+      expect(cached.pages[0]!.items[0]!.name).toBe('New Name');
+    }
+  });
+
   it('carries one track fewer after a track is removed from a playlist', () => {
     const client = newClient();
     client.setQueryData(

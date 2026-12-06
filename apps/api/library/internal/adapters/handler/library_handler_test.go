@@ -22,6 +22,34 @@ func libraryRoutes(repo *memory.TrackRepo) chi.Router {
 	return router
 }
 
+func TestLibraryHandler_GroupsCarryIdentityKeysAndAlbumsFilterByArtistKey(t *testing.T) {
+	repo := memory.NewTrackRepo()
+	user := librarytest.UserId()
+	librarytest.SeedTrack(t, repo, user, "Dreams", "Beyoncé", "Lemonade")
+	librarytest.SeedTrack(t, repo, user, "Halo", "Someone Else", "Elsewhere")
+	router := libraryRoutes(repo)
+
+	rec := request(t, router, http.MethodGet, "/library/albums?artist_key=beyonce", nil)
+	assertStatus(t, rec, http.StatusOK)
+	var albums handler.ListAlbumsResponse
+	decodeJSON(t, rec, &albums)
+	if len(albums.Items) != 1 || albums.Items[0].IdentityKey != "lemonade|beyonce" {
+		t.Errorf("albums = %+v, want only Lemonade keyed lemonade|beyonce", albums.Items)
+	}
+
+	rec = request(t, router, http.MethodGet, "/library/artists", nil)
+	assertStatus(t, rec, http.StatusOK)
+	var artists handler.ListArtistsResponse
+	decodeJSON(t, rec, &artists)
+	keys := map[string]bool{}
+	for _, a := range artists.Items {
+		keys[a.IdentityKey] = true
+	}
+	if !keys["beyonce"] || !keys["someone else"] || len(keys) != 2 {
+		t.Errorf("artist keys = %v, want beyonce and someone else", keys)
+	}
+}
+
 func TestLibraryHandler_NegativeOffsetRejected(t *testing.T) {
 	for _, path := range []string{"/library/albums", "/library/artists"} {
 		t.Run(path, func(t *testing.T) {

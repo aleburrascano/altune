@@ -43,6 +43,41 @@ func TestTrackIdentityKey_AgreesWithTheOldClientRuleExceptWhereItIsMeantToJoinMo
 	}
 }
 
+func TestAlbumAndArtistIdentityKeys_FoldSpellings(t *testing.T) {
+	if music.ArtistIdentityKey("Beyoncé") != music.ArtistIdentityKey(" BEYONCE ") {
+		t.Error("spellings of one artist must share a key")
+	}
+	if music.AlbumIdentityKey("Rumours", "Fleetwood Mac") != music.AlbumIdentityKey("rumours", "FLEETWOOD  MAC") {
+		t.Error("spellings of one album must share a key")
+	}
+	if music.AlbumIdentityKey("Rumours", "Fleetwood Mac") == music.AlbumIdentityKey("Rumours", "Other") {
+		t.Error("the same title by another artist must not share a key")
+	}
+}
+
+func TestAlbumKeyMatches(t *testing.T) {
+	key := music.AlbumIdentityKey("Rumours", "Fleetwood Mac")
+	cases := []struct {
+		name                     string
+		key                      string
+		album, albumArtist, from string
+		want                     bool
+	}{
+		{"same spelling", key, "Rumours", "Fleetwood Mac", "Fleetwood Mac", true},
+		{"other case", key, "rumours", "fleetwood mac", "x", true},
+		{"track artist stands in for a missing album artist", key, "Rumours", "", "Fleetwood Mac", true},
+		{"album artist wins over the track artist", key, "Rumours", "Other", "Fleetwood Mac", false},
+		{"other album", key, "Tusk", "Fleetwood Mac", "Fleetwood Mac", false},
+		{"no artist wanted matches any artist", music.AlbumIdentityKey("Rumours", ""), "Rumours", "Anyone", "Anyone", true},
+		{"no title never matches", music.AlbumIdentityKey("", "Fleetwood Mac"), "", "Fleetwood Mac", "Fleetwood Mac", false},
+	}
+	for _, c := range cases {
+		if got := music.AlbumKeyMatches(c.key, c.album, c.albumArtist, c.from); got != c.want {
+			t.Errorf("%s: AlbumKeyMatches = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestTrackIdentityKey_FoldsTitleAndArtistSpellings(t *testing.T) {
 	if music.TrackIdentityKey("Alive", "Pearl Jam") != music.TrackIdentityKey("alive", "PEARL JAM") {
 		t.Fatal("case-only spellings of one title and artist must share a key")

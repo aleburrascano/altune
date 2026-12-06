@@ -126,6 +126,7 @@ const { asPlaylistId: probeAsPlaylistId } = require('@shared/catalog');
 
 const probeAlbumList: AlbumGroup[] = Array.from({ length: 12 }, (_, i) => ({
   key: `al-${i}`,
+  identity_key: `album ${i}|artist`,
   album: `Album ${i}`,
   artist: 'Artist',
   artwork_url: null,
@@ -136,6 +137,7 @@ const probeAlbumList: AlbumGroup[] = Array.from({ length: 12 }, (_, i) => ({
 
 const probeArtistList = Array.from({ length: 12 }, (_, i) => ({
   key: `ar-${i}`,
+  identity_key: `artist ${i}`,
   artist: `Artist ${i}`,
   artwork_url: null,
   track_count: 1,

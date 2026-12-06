@@ -314,10 +314,17 @@ func searchResultToDTO(sr domain.SearchResult) SearchResultDTO {
 }
 
 func identityKeyOf(sr domain.SearchResult) string {
-	if sr.Kind != domain.ResultKindTrack {
+	switch sr.Kind {
+	case domain.ResultKindTrack:
+		return music.TrackIdentityKey(sr.Title, sr.Subtitle)
+	case domain.ResultKindAlbum:
+		return music.AlbumIdentityKey(sr.Title, sr.Subtitle)
+	case domain.ResultKindArtist:
+		return music.ArtistIdentityKey(sr.Title)
+	case domain.ResultKindUnknown, domain.ResultKindPlaylist:
 		return ""
 	}
-	return music.TrackIdentityKey(sr.Title, sr.Subtitle)
+	return ""
 }
 
 func searchResultsToDTOs(results []domain.SearchResult) []SearchResultDTO {

@@ -101,7 +101,7 @@ describe('removing a large batch of tracks from a tracks_removed_from_playlist e
       serverEvent('tracks_removed_from_playlist', { playlist_id: 'p1', track_ids: removedIds }),
     );
 
-    expect(cache.writes).toHaveLength(PATCHED_CACHES);
+    expect(cache.writes.length + cache.bulkWrites.length).toBe(PATCHED_CACHES);
     expect(cache.reads).toHaveLength(1);
   });
 

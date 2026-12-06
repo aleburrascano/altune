@@ -52,6 +52,7 @@ export interface DeezerLookup {
 }
 
 export interface LibraryAlbum {
+  identity_key: string;
   album: string;
   artist: string;
   artwork_url: string | null;
@@ -60,7 +61,7 @@ export interface LibraryAlbum {
 }
 
 export interface LibraryAlbumsQuery {
-  q?: string;
+  artist_key?: string;
   sort?: 'recent' | 'az' | 'year';
   limit?: number;
   offset?: number;

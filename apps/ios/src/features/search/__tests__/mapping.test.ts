@@ -73,12 +73,13 @@ describe('toUnreleasedTracks', () => {
 });
 
 describe('toAlbumsPage', () => {
-  it('keeps the total and the five fields of each album group, and drops the rest', () => {
+  it('keeps the total and the six fields of each album group, and drops the rest', () => {
     const wire: WireAlbumsPage = {
       total: 9,
       items: [
         {
           key: 'radiohead|ok computer',
+          identity_key: 'ok computer|radiohead',
           most_recent_added_at: '2026-01-01T00:00:00Z',
           album: 'OK Computer',
           artist: 'Radiohead',
@@ -93,6 +94,7 @@ describe('toAlbumsPage', () => {
       total: 9,
       items: [
         {
+          identity_key: 'ok computer|radiohead',
           album: 'OK Computer',
           artist: 'Radiohead',
           artwork_url: null,

@@ -19,6 +19,7 @@ export type LibrarySort = 'recent' | 'az' | 'year';
 
 export interface LibraryQuery {
   q?: string;
+  artist_key?: string;
   sort?: LibrarySort;
   limit?: number;
   offset?: number;
@@ -38,6 +39,7 @@ function parseAlbumGroup(value: unknown, at: string): AlbumGroup {
   const r = asRecord(value, at);
   return {
     key: asString(r.key, `${at}.key`),
+    identity_key: asString(r.identity_key, `${at}.identity_key`),
     album: asString(r.album, `${at}.album`),
     artist: asString(r.artist, `${at}.artist`),
     artwork_url: nullableString(r.artwork_url, `${at}.artwork_url`),
@@ -51,6 +53,7 @@ function parseArtistGroup(value: unknown, at: string): ArtistGroup {
   const r = asRecord(value, at);
   return {
     key: asString(r.key, `${at}.key`),
+    identity_key: asString(r.identity_key, `${at}.identity_key`),
     artist: asString(r.artist, `${at}.artist`),
     artwork_url: nullableString(r.artwork_url, `${at}.artwork_url`),
     track_count: asNumber(r.track_count, `${at}.track_count`),
@@ -71,6 +74,7 @@ function parseListArtistsResponse(value: unknown, at = 'ListArtistsResponse'): L
 function libraryParams(query: LibraryQuery): URLSearchParams {
   const params = new URLSearchParams();
   setQueryParam(params, 'q', query.q);
+  setQueryParam(params, 'artist_key', query.artist_key);
   if (query.sort) params.set('sort', query.sort);
   if (query.limit !== undefined)
     params.set('limit', String(clampLimit('library_page', query.limit)));

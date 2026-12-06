@@ -17,6 +17,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -97,6 +98,51 @@ func TestHandleListTracks(t *testing.T) {
 				t.Errorf("page = %+v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+func TestHandleListTracks_FiltersByTheIdentityKeysOfAnAlbumAndAnArtist(t *testing.T) {
+	repo := memory.NewTrackRepo()
+	user := librarytest.UserId()
+	librarytest.SeedTrack(t, repo, user, "Dreams", "Fleetwood Mac", "Rumours")
+	librarytest.SeedTrack(t, repo, user, "Gold Dust Woman", "FLEETWOOD  MAC", "RUMOURS")
+	librarytest.SeedTrack(t, repo, user, "Rumours", "Other Band", "Rumours")
+	librarytest.SeedTrack(t, repo, user, "Halo", "Beyoncé", "I Am")
+	router := trackRoutes(repo)
+
+	tests := []struct {
+		name  string
+		query string
+		want  int
+	}{
+		{"an album and its artist, spelled any way", "?album_key=" + url.QueryEscape("rumours|fleetwood mac"), 2},
+		{"an album whatever its artist", "?album_key=" + url.QueryEscape("rumours|"), 3},
+		{"an artist spelled without the accent", "?artist_key=beyonce", 1},
+		{"an artist the library has none of", "?artist_key=nobody", 0},
+		{"no key lists everything", "", 4},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := request(t, router, http.MethodGet, "/tracks"+tt.query, nil)
+
+			assertStatus(t, rec, http.StatusOK)
+			var body handler.ListTracksResponse
+			decodeJSON(t, rec, &body)
+			if len(body.Items) != tt.want || body.Total != tt.want {
+				t.Errorf("items = %d, total = %d, want %d", len(body.Items), body.Total, tt.want)
+			}
+		})
+	}
+}
+
+func TestHandleListTracks_IdentityKeyLengthCapped(t *testing.T) {
+	router := trackRoutes(memory.NewTrackRepo())
+	overCap := strings.Repeat("a", domain.MaxLibrarySearchLength+1)
+
+	for _, param := range []string{"album_key", "artist_key"} {
+		rec := request(t, router, http.MethodGet, "/tracks?"+param+"="+overCap, nil)
+
+		assertStatus(t, rec, http.StatusBadRequest)
 	}
 }
 

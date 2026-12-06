@@ -75,9 +75,8 @@ export const discoveryResultFactory = Factory.define<DiscoveryResult>(({ params 
     kind: 'track',
     title,
     subtitle,
-    ...((params.kind ?? 'track') === 'track'
-      ? { identity_key: fixtureIdentityKey(title, subtitle ?? '') }
-      : {}),
+    identity_key:
+      params.kind === 'artist' ? title.toLowerCase() : fixtureIdentityKey(title, subtitle ?? ''),
     image_url: null,
     confidence: 'high',
     sources: [

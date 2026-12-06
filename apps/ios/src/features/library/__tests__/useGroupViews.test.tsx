@@ -76,6 +76,7 @@ describe('useAlbumsView', () => {
 
     const albums: AlbumGroup[] = Array.from({ length: LIBRARY_SIZE }, (_, i) => ({
       key: `al${i}`,
+      identity_key: `album ${i}|radiohead`,
       album: `Album ${i}`,
       artist: 'Radiohead',
       artwork_url: null,
@@ -161,6 +162,7 @@ describe('useAlbumsView', () => {
     function album(i: number) {
       return {
         key: `al${i}`,
+        identity_key: `album ${i}|radiohead`,
         album: `Album ${i}`,
         artist: 'Radiohead',
         artwork_url: null,
@@ -297,6 +299,7 @@ describe('useArtistsView', () => {
 
     const artists: ArtistGroup[] = Array.from({ length: LIBRARY_SIZE }, (_, i) => ({
       key: `ar${i}`,
+      identity_key: `artist ${i}`,
       artist: `Artist ${i}`,
       artwork_url: null,
       track_count: 1,
@@ -368,6 +371,7 @@ describe('useArtistsView', () => {
     function artist(i: number) {
       return {
         key: `ar${i}`,
+        identity_key: `artist ${i}`,
         artist: `Artist ${i}`,
         artwork_url: null,
         track_count: 1,

@@ -66,7 +66,7 @@ func sameJSON(t *testing.T, got, want any) bool {
 	return bytes.Equal(g, w)
 }
 
-const searchDTOTypedExtrasGolden = `[{"kind":"album","title":"Blue","subtitle":"Band","confidence":"high","result_signature":"album|blue|band","favorite_key":"band|blue","sources":[{"provider":"deezer","external_id":"1","url":""},{"provider":"applemusic","external_id":"2","url":""}],"extras":{"genre_id":1,"record_type":"ep","resolution_tier":"upc","track_count":5,"upc":"123"}},{"kind":"album","title":"Red","subtitle":"Band","confidence":"low","result_signature":"album|red|band","favorite_key":"band|red","sources":[{"provider":"deezer","external_id":"3","url":""}],"extras":{"record_type":"compile"}},{"kind":"artist","title":"Band","confidence":"low","result_signature":"artist|band|","favorite_key":"band","sources":[{"provider":"deezer","external_id":"4","url":""}],"extras":{"collapsed_artists":[{"title":"Band","subtitle":"","sources":[{"Provider":"spotify","ExternalID":"5","URL":""}],"extras":{"mbid":"m1","resolution_tier":"isrc"}}]}}]`
+const searchDTOTypedExtrasGolden = `[{"kind":"album","title":"Blue","subtitle":"Band","confidence":"high","result_signature":"album|blue|band","favorite_key":"band|blue","identity_key":"blue|band","sources":[{"provider":"deezer","external_id":"1","url":""},{"provider":"applemusic","external_id":"2","url":""}],"extras":{"genre_id":1,"record_type":"ep","resolution_tier":"upc","track_count":5,"upc":"123"}},{"kind":"album","title":"Red","subtitle":"Band","confidence":"low","result_signature":"album|red|band","favorite_key":"band|red","identity_key":"red|band","sources":[{"provider":"deezer","external_id":"3","url":""}],"extras":{"record_type":"compile"}},{"kind":"artist","title":"Band","confidence":"low","result_signature":"artist|band|","favorite_key":"band","identity_key":"band","sources":[{"provider":"deezer","external_id":"4","url":""}],"extras":{"collapsed_artists":[{"title":"Band","subtitle":"","sources":[{"Provider":"spotify","ExternalID":"5","URL":""}],"extras":{"mbid":"m1","resolution_tier":"isrc"}}]}}]`
 
 func TestSearchResultToDTO_typedRecordTypeAndTierKeepWireBytes(t *testing.T) {
 	dz := memory.NewResult(
@@ -185,7 +185,22 @@ func TestSearchResultToDTO_EveryDomainExtrasFieldReachesTheWire(t *testing.T) {
 	}
 }
 
-func TestSearchResultToDTO_TrackCarriesTheIdentityKeyAndOtherKindsDoNot(t *testing.T) {
+func TestSearchResultToDTO_AlbumAndArtistCarryTheIdentityKeysTheLibraryFilterTakes(t *testing.T) {
+	album := servedItem(t, memory.NewResult(domain.ResultKindAlbum, "Rumours", memory.WithSubtitle("Fleetwood Mac")))
+	if want := music.AlbumIdentityKey("Rumours", "Fleetwood Mac"); album.IdentityKey != want || want != "rumours|fleetwood mac" {
+		t.Errorf("album identity_key = %q, want %q", album.IdentityKey, want)
+	}
+	respelled := servedItem(t, memory.NewResult(domain.ResultKindAlbum, "RUMOURS", memory.WithSubtitle("fleetwood  mac")))
+	if respelled.IdentityKey != album.IdentityKey {
+		t.Errorf("respelled album identity_key = %q, want %q", respelled.IdentityKey, album.IdentityKey)
+	}
+	artist := servedItem(t, memory.NewResult(domain.ResultKindArtist, "Beyoncé"))
+	if want := "beyonce"; artist.IdentityKey != want {
+		t.Errorf("artist identity_key = %q, want %q", artist.IdentityKey, want)
+	}
+}
+
+func TestSearchResultToDTO_TrackCarriesTheIdentityKeyAndAPlaylistDoesNot(t *testing.T) {
 	track := servedItem(t, memory.NewResult(domain.ResultKindTrack, "Don't Stop (Remastered 2011)", memory.WithSubtitle("Fleetwood Mac")))
 	if want := "dont stop|fleetwood mac"; track.IdentityKey != want {
 		t.Errorf("track identity_key = %q, want %q", track.IdentityKey, want)
@@ -194,9 +209,9 @@ func TestSearchResultToDTO_TrackCarriesTheIdentityKeyAndOtherKindsDoNot(t *testi
 	if respelled.IdentityKey != track.IdentityKey {
 		t.Errorf("respelled track identity_key = %q, want it equal to %q", respelled.IdentityKey, track.IdentityKey)
 	}
-	album := servedItem(t, memory.NewResult(domain.ResultKindAlbum, "Rumours", memory.WithSubtitle("Fleetwood Mac")))
-	if album.IdentityKey != "" {
-		t.Errorf("album identity_key = %q, want it absent", album.IdentityKey)
+	playlist := servedItem(t, memory.NewResult(domain.ResultKindPlaylist, "Mix"))
+	if playlist.IdentityKey != "" {
+		t.Errorf("playlist identity_key = %q, want it absent", playlist.IdentityKey)
 	}
 }
 

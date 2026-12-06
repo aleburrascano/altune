@@ -24,6 +24,23 @@ type libraryPageQuery struct {
 	Offset int    `query:"offset"`
 }
 
+type albumsPageQuery struct {
+	Sort      string `query:"sort"`
+	Search    string `query:"q"`
+	ArtistKey string `query:"artist_key"`
+	Limit     int    `query:"limit" maximum:"2000"`
+	Offset    int    `query:"offset"`
+}
+
+type tracksPageQuery struct {
+	Sort      string `query:"sort"`
+	Search    string `query:"q"`
+	AlbumKey  string `query:"album_key"`
+	ArtistKey string `query:"artist_key"`
+	Limit     int    `query:"limit" maximum:"2000"`
+	Offset    int    `query:"offset"`
+}
+
 type featuringQuery struct {
 	Name     string          `query:"name"`
 	MBID     domain.MBID     `query:"mbid"`
@@ -61,6 +78,7 @@ type resolveAudioURLsResponse struct {
 
 type AlbumGroupDTO struct {
 	Key               string  `json:"key"`
+	IdentityKey       string  `json:"identity_key"`
 	Album             string  `json:"album"`
 	Artist            string  `json:"artist"`
 	ArtworkURL        *string `json:"artwork_url"`
@@ -71,6 +89,7 @@ type AlbumGroupDTO struct {
 
 type ArtistGroupDTO struct {
 	Key               string  `json:"key"`
+	IdentityKey       string  `json:"identity_key"`
 	Artist            string  `json:"artist"`
 	ArtworkURL        *string `json:"artwork_url"`
 	TrackCount        int     `json:"track_count"`

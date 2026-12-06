@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { DiscoveryResult } from '@shared/catalog';
 import { resolveEntityQuery } from '@features/search/core/resolveEntityQuery';
-import { normalizeForCompare } from '@features/search/core/normalizeForCompare';
 import { realPhotoUrl } from '@features/search/core/artistPhoto';
 import type { DetailPort } from '@features/search/ports/detailPorts';
 import { useDetailPort } from '@features/search/view/DetailProvider';
@@ -43,25 +42,15 @@ function useResolveSearch(entity: DiscoveryResult, enabled: boolean) {
   });
 }
 
-function sameArtist(entity: DiscoveryResult, other: DiscoveryResult): boolean {
-  if (entity.subtitle === null || entity.subtitle === '') return true;
-  return (
-    other.subtitle != null &&
-    normalizeForCompare(other.subtitle) === normalizeForCompare(entity.subtitle)
-  );
+function sameServerIdentity(entity: DiscoveryResult, other: DiscoveryResult): boolean {
+  return entity.identity_key !== undefined && other.identity_key === entity.identity_key;
 }
 
 function findMatch(
   entity: DiscoveryResult,
   candidates: readonly DiscoveryResult[],
 ): DiscoveryResult | null {
-  const titleNorm = normalizeForCompare(entity.title);
-  function matches(r: DiscoveryResult): boolean {
-    return (
-      r.kind === entity.kind && normalizeForCompare(r.title) === titleNorm && sameArtist(entity, r)
-    );
-  }
-  return candidates.find(matches) ?? null;
+  return candidates.find((r) => r.kind === entity.kind && sameServerIdentity(entity, r)) ?? null;
 }
 
 function withSourcesFrom(entity: DiscoveryResult, match: DiscoveryResult | null): DiscoveryResult {

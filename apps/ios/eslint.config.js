@@ -249,12 +249,45 @@ const moduleStateSelectors = [
   },
 ];
 
+const SERVER_OWNS_THE_RULES =
+  'The server decides what matches and what comes first: read owned_count, identity_key and the sort parameter it sends, never fold, compare or order names here (see "What the client never derives" in apps/ios/src/shared/catalog/README.md).';
+
+const SORT_BY_A_NUMBER =
+  'The one sort allowed is an arrow comparator that subtracts two numbers: TypeScript rejects subtracting strings, so it cannot order by name.';
+
+const rulesComeFromTheServer = [
+  {
+    selector: 'CallExpression[callee.property.name=/^(localeCompare|normalize)$/]',
+    message: SERVER_OWNS_THE_RULES,
+  },
+  { selector: "Identifier[name='normalizeForCompare']", message: SERVER_OWNS_THE_RULES },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(sort|toSorted)$/]:not([arguments.0.type='ArrowFunctionExpression'][arguments.0.body.operator='-'])",
+    message: `${SERVER_OWNS_THE_RULES} ${SORT_BY_A_NUMBER}`,
+  },
+];
+
+const compositionRootNeverDerivesTheRules = {
+  name: 'compositionRootNeverDerivesTheRules',
+  files: ['src/mobile/**/*.{ts,tsx}'],
+  ignores: TEST_FILES,
+  rules: {
+    'no-restricted-syntax': ['error', ...syntaxBannedEverywhere, ...rulesComeFromTheServer],
+  },
+};
+
 const noModuleLevelState = {
   name: 'noModuleLevelState',
   files: ['src/**/*.{ts,tsx}'],
   ignores: [...TEST_FILES, 'src/mobile/**'],
   rules: {
-    'no-restricted-syntax': ['error', ...syntaxBannedEverywhere, ...moduleStateSelectors],
+    'no-restricted-syntax': [
+      'error',
+      ...syntaxBannedEverywhere,
+      ...moduleStateSelectors,
+      ...rulesComeFromTheServer,
+    ],
   },
 };
 
@@ -287,6 +320,7 @@ const noInlinePlatformBranchesInFeatureUi = {
       'error',
       ...syntaxBannedEverywhere,
       ...moduleStateSelectors,
+      ...rulesComeFromTheServer,
       {
         selector: "MemberExpression[object.name='Platform'][property.name='OS']",
         message:
@@ -701,6 +735,7 @@ const jsxOnlyInView = {
       'error',
       ...syntaxBannedEverywhere,
       ...moduleStateSelectors,
+      ...rulesComeFromTheServer,
       { selector: 'JSXElement', message: JSX_ONLY_IN_VIEW },
       { selector: 'JSXFragment', message: JSX_ONLY_IN_VIEW },
     ],
@@ -845,6 +880,7 @@ const styleRulesConfig = [
   rulesWrittenForTheWebAndWrongForReactNative,
   noAbortApisTheHermesPolyfillLacks,
   noModuleLevelState,
+  compositionRootNeverDerivesTheRules,
   noInlinePlatformBranchesInFeatureUi,
   browserGlobalsOnlyInWebCode,
   reactCompilerRulesRestoredToErrors,

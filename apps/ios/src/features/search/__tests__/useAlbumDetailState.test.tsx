@@ -138,11 +138,11 @@ async function tick(): Promise<void> {
   });
 }
 
+const ALBUM_LOOKUP_KEY = libraryKeys.lookup('album_key:album|artist');
+
 async function lookupSettled(client: QueryClient): Promise<void> {
   await waitFor(() =>
-    expect(['success', 'error']).toContain(
-      client.getQueryState(libraryKeys.lookup('Album'))?.status,
-    ),
+    expect(['success', 'error']).toContain(client.getQueryState(ALBUM_LOOKUP_KEY)?.status),
   );
 }
 
@@ -322,7 +322,7 @@ describe('saving all with a partial library lookup', () => {
       };
       const { result, client } = await renderAlbum(port, albumResult, 1);
 
-      expect(client.getQueryState(libraryKeys.lookup('Album'))?.status).toBe('error');
+      expect(client.getQueryState(ALBUM_LOOKUP_KEY)?.status).toBe('error');
       act(() => result.current.onSaveAll());
       await tick();
 

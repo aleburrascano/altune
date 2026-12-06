@@ -202,6 +202,8 @@ interface GetTracksParams {
   limit: number;
   offset: number;
   q?: string;
+  album_key?: string;
+  artist_key?: string;
   sort?: LibrarySort;
 }
 
@@ -215,6 +217,8 @@ export function createTracksApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch
       offset: String(params.offset),
     });
     setQueryParam(qs, 'q', params.q);
+    setQueryParam(qs, 'album_key', params.album_key);
+    setQueryParam(qs, 'artist_key', params.artist_key);
     if (params.sort) qs.set('sort', params.sort);
     return parseListTracksResponse(await apiFetch(withQuery('/v1/tracks', qs), signalInit(signal)));
   }

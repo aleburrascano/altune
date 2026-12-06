@@ -5,17 +5,17 @@ export type UnreleasedSort = 'popular' | 'best_quality' | 'most_versions' | 'new
 export type UnreleasedWhere = 'all' | 'released' | 'unreleased';
 export type UnreleasedWhat = 'all' | 'playable';
 
-type Comparator = (a: UnreleasedTrack, b: UnreleasedTrack) => number;
+type NumberOf = (track: UnreleasedTrack) => number;
 
-function byNewest(a: UnreleasedTrack, b: UnreleasedTrack): number {
-  return (b.release_date ?? '').localeCompare(a.release_date ?? '');
+function releasedAtMillis(track: UnreleasedTrack): number {
+  return Date.parse(track.release_date ?? '') || 0;
 }
 
-const COMPARATORS: Record<UnreleasedSort, Comparator | null> = {
+const DESCENDING_BY: Record<UnreleasedSort, NumberOf | null> = {
   popular: null,
-  best_quality: (a, b) => b.quality_rank - a.quality_rank,
-  most_versions: (a, b) => b.versions.length - a.versions.length,
-  newest: byNewest,
+  best_quality: (t) => t.quality_rank,
+  most_versions: (t) => t.versions.length,
+  newest: releasedAtMillis,
 };
 
 function matchesWhere(track: UnreleasedTrack, where: UnreleasedWhere): boolean {
@@ -34,6 +34,6 @@ export function unreleasedView(
   what: UnreleasedWhat,
 ): UnreleasedTrack[] {
   const kept = items.filter((t) => matchesWhere(t, where) && matchesWhat(t, what));
-  const compare = COMPARATORS[sort];
-  return compare === null ? kept : kept.sort(compare);
+  const numberOf = DESCENDING_BY[sort];
+  return numberOf === null ? kept : kept.sort((a, b) => numberOf(b) - numberOf(a));
 }

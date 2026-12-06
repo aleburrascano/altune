@@ -107,6 +107,7 @@ export function toUnreleasedTracks(wire: WireUnreleasedTracks): UnreleasedTracks
 export function toAlbumsPage(wire: WireAlbumsPage): LibraryAlbumsPage {
   return {
     items: wire.items.map((group) => ({
+      identity_key: group.identity_key,
       album: group.album,
       artist: group.artist,
       artwork_url: group.artwork_url,

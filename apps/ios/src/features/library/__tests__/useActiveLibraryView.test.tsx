@@ -63,6 +63,7 @@ function row(id: string): TrackResponse {
 function album(key: string): AlbumGroup {
   return {
     key,
+    identity_key: `album ${key}|an artist`,
     album: `Album ${key}`,
     artist: 'An Artist',
     artwork_url: null,
@@ -75,6 +76,7 @@ function album(key: string): AlbumGroup {
 function artist(key: string): ArtistGroup {
   return {
     key,
+    identity_key: `artist ${key}`,
     artist: `Artist ${key}`,
     artwork_url: null,
     track_count: 1,
@@ -271,8 +273,8 @@ describe('useActiveLibraryView — the chip picks its own view', () => {
   });
 });
 
-describe('useActiveLibraryView — playlist sort', () => {
-  function sortedIds(playlists: PlaylistResponse[], sort: 'recent' | 'az'): string[] {
+describe('useActiveLibraryView — playlist order', () => {
+  function shownIds(playlists: PlaylistResponse[], sort: 'recent' | 'az'): string[] {
     const deps = makeDeps({
       pl: { ...makeDeps().pl, playlists },
     });
@@ -283,34 +285,16 @@ describe('useActiveLibraryView — playlist sort', () => {
     return view().playlists.map((p) => p.id);
   }
 
-  it('orders same-second timestamps of differing precision by instant, newest first', () => {
-    const whole = playlist('whole', 'Whole', '2026-01-01T00:00:00Z');
-    const half = playlist('half', 'Half', '2026-01-01T00:00:00.5Z');
-    const tenth = playlist('tenth', 'Tenth', '2026-01-01T00:00:00.123Z');
+  it.each(['recent', 'az'] as const)(
+    'shows the playlists in the order the server sent them for %s',
+    (sort) => {
+      const second = playlist('second', 'Zulu', '2020-01-01T00:00:00Z');
+      const first = playlist('first', 'Alpha', '2026-01-01T00:00:00Z');
+      const unparseable = playlist('last', 'Mid', 'not-a-date');
 
-    expect(sortedIds([whole, tenth, half], 'recent')).toEqual(['half', 'tenth', 'whole']);
-  });
-
-  it('orders timestamps with different UTC offsets by instant', () => {
-    const earlier = playlist('earlier', 'Earlier', '2026-01-01T10:00:00+02:00');
-    const later = playlist('later', 'Later', '2026-01-01T09:00:00Z');
-
-    expect(sortedIds([earlier, later], 'recent')).toEqual(['later', 'earlier']);
-  });
-
-  it('sorts unparseable timestamps last', () => {
-    const bad = playlist('bad', 'Bad', 'not-a-date');
-    const good = playlist('good', 'Good', '2020-01-01T00:00:00Z');
-
-    expect(sortedIds([bad, good], 'recent')).toEqual(['good', 'bad']);
-  });
-
-  it('still sorts by name for az', () => {
-    const b = playlist('b', 'Beta', '2026-01-01T00:00:00Z');
-    const a = playlist('a', 'Alpha', '2020-01-01T00:00:00Z');
-
-    expect(sortedIds([b, a], 'az')).toEqual(['a', 'b']);
-  });
+      expect(shownIds([second, unparseable, first], sort)).toEqual(['second', 'last', 'first']);
+    },
+  );
 });
 
 describe('useActiveLibraryView — shuffleWholeLibrary', () => {

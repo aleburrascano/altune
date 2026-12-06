@@ -174,6 +174,7 @@ describe('playlistKeys — literal shape', () => {
 
   it("paged is the grid's own key under list", () => {
     expect(playlistKeys.paged).toEqual(['playlists', 'paged']);
+    expect(playlistKeys.pagedBy('az')).toEqual(['playlists', 'paged', 'az']);
   });
 
   it('details is the singleton "playlist" prefix, spelled differently from list', () => {
