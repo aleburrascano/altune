@@ -28,7 +28,7 @@ cd apps/ios && npm start
 ├── apps/ios/            # Expo app; vertical slices under src/features/
 ├── apps/dashboard/      # overseer web UI (Vite and React), built into the overseer binary
 ├── apps/api/            # Go API, features at apps/api/<feature>; hexagonal, deploy/ holds everything Docker; overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
-├── docs/                # durable docs: conventions, features, providers, diagrams, glossary (see docs/README.md)
+├── docs/                # durable docs: features and provider notes (see docs/README.md)
 ├── scripts/             # repo tooling by job: check (the runner and its checks), release/{ios,ota,web}, runner (CI machine setup), ops
 ├── .gitea/workflows/    # all CI and deploys, on the self-hosted Gitea
 └── .github/workflows/   # the iOS release only (needs a macOS runner); GitHub is otherwise a read mirror of main
@@ -41,5 +41,5 @@ cd apps/ios && npm start
 - PR titles: `type(scope): subject`, checked by `scripts/check/pr-shape.sh`
 - One edited file: `bash scripts/check/check-file.sh <path>` runs the fast checks on it; the editor's post-edit hook calls it
 - Go formatting: `bash apps/api/scripts/guardrails.sh fmt` is the formatter of record — golangci-lint's bundled gofumpt, the exact formatter the CI gate enforces, across both Go modules. **Never run standalone `gofumpt -w`:** it splits stdlib from local imports while the gate wants a single alphabetical group (local `altune/...` first), so its output is rejected by CI.
-- Domain vocabulary is fixed by [`docs/ubiquitous-language.md`](docs/ubiquitous-language.md) — "Song" is banned; the noun is `Track`
+- The noun is `Track`, never "Song": the `no-banned-noun` eslint rule fails it in the app's source (the Go API has no such check)
 - Features are planned and tracked as Gitea issues — one ticket per unit of work, closed by its PR

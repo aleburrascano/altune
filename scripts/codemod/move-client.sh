@@ -9,7 +9,6 @@ cd "$root"
 
 old_dir=client
 new_dir=apps/ios
-dated_docs=docs/design-review
 fixture_only=scripts/check/__tests__/test-home.test.sh
 dated_golden=apps/api/shared/music/testdata/identity_old_client_golden.json
 
@@ -18,7 +17,7 @@ die() {
   exit 1
 }
 
-skip=(":!$dated_docs" ":!scripts/codemod" ":!$fixture_only" ":!$dated_golden" ':!*package-lock.json' ':!pnpm-lock.yaml')
+skip=(":!scripts/codemod" ":!$fixture_only" ":!$dated_golden" ':!*package-lock.json' ':!pnpm-lock.yaml')
 stale_re='(^|[^A-Za-z0-9_./$~-])client/|(^|[^A-Za-z0-9_.$~-])client\\/|working-directory: client$|deps\.sh"? client|deps=\. client\$|--prefix client|changed_files client|(^| )cd client( |$)|(inputs|deps)="([^"]* )?client[ "]'
 
 stale_files() {
