@@ -101,9 +101,10 @@ async function fetchResolvedUrls(
   session: NativeSession,
   ids: readonly TrackId[],
 ): Promise<ResolvedUrls> {
-  const { port, stores } = session;
+  const { port, stores, playStart } = session;
   try {
     const resolved = await port.fetchAudioUrls(ids);
+    playStart.noteUrlsResolved();
     recordPresignOk(stores.health);
     return { urls: new Map(resolved.map((r) => [r.trackId, r])), denied: false, presigned: true };
   } catch (err) {
@@ -120,19 +121,28 @@ async function resolveLibraryUrls(
   return fetchResolvedUrls(session, ids);
 }
 
-function signedUrl(
+function pinnedFile(
   session: NativeSession,
   track: PlaybackTrack,
   resolved: ResolvedUrls,
 ): string | undefined {
   if (track.source.kind !== 'library' || resolved.denied) return undefined;
   const { port } = session;
-  const match = resolved.urls.get(track.source.trackId);
-  return port.pinnedUri(track.source.trackId, match?.version) ?? match?.url;
+  return port.pinnedUri(track.source.trackId, resolved.urls.get(track.source.trackId)?.version);
+}
+
+function signedUrl(
+  session: NativeSession,
+  track: PlaybackTrack,
+  resolved: ResolvedUrls,
+): string | undefined {
+  if (track.source.kind !== 'library' || resolved.denied) return undefined;
+  return pinnedFile(session, track, resolved) ?? resolved.urls.get(track.source.trackId)?.url;
 }
 
 interface NativeTrackBuild {
   build: (track: PlaybackTrack) => AddTrack;
+  isPinned: (track: PlaybackTrack) => boolean;
   presigned: boolean;
 }
 
@@ -148,6 +158,7 @@ export async function nativeTrackBuilder(
   return {
     build: (track) =>
       toNativeTrack(session, track, { streamUrl: signedUrl(session, track, resolved), headers }),
+    isPinned: (track) => pinnedFile(session, track, resolved) !== undefined,
     presigned: resolved.presigned,
   };
 }

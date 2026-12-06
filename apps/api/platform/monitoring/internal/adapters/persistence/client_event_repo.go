@@ -31,8 +31,8 @@ func NewPostgresClientEventStore(pool *pgxpool.Pool) *PostgresClientEventStore {
 }
 
 const appendClientEventSQL = `INSERT INTO client_events
-		(user_id, event_type, event_id, correlation_id, client_occurred_at, payload, occurred_at)
-	VALUES ($1, $2, $3, $4, $5, $6, $7)
+		(user_id, event_type, event_id, correlation_id, client_occurred_at, payload, occurred_at, platform, app_version)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	ON CONFLICT (user_id, event_id) WHERE event_id IS NOT NULL DO NOTHING`
 
 func (s *PostgresClientEventStore) Append(ctx context.Context, event domain.ClientEvent) error {
@@ -67,10 +67,18 @@ func (s *PostgresClientEventStore) Append(ctx context.Context, event domain.Clie
 
 	if _, err := s.pool.Exec(ctx, appendClientEventSQL,
 		event.UserId.UUID(), string(event.Type), eventID, correlationID, clientOccurredAt, string(payloadJSON), event.OccurredAt.UTC(),
+		nullIfEmpty(event.Platform), nullIfEmpty(event.AppVersion),
 	); err != nil {
 		return database.WrapUnreadable("append client event", domain.ErrClientEventsUnavailable, err)
 	}
 	return nil
+}
+
+func nullIfEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 const healthTotalsSQL = `SELECT k.key, COALESCE(SUM(LEAST(GREATEST(FLOOR((e.payload->>k.key)::numeric), 0), $5)), 0)::bigint

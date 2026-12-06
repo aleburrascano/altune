@@ -14,15 +14,29 @@ class PlayerSetupTimeoutError extends Error {
   }
 }
 
+function ignore(): void {
+  return undefined;
+}
+
 type SetupPlayer = Pick<typeof TrackPlayer, 'setupPlayer' | 'updateOptions'>;
 
-export function createEnsurePlayerSetup(player: SetupPlayer): () => Promise<void> {
+export function createEnsurePlayerSetup(
+  player: SetupPlayer,
+  onNotReady: () => void = ignore,
+): () => Promise<void> {
   let setupPromise: Promise<void> | null = null;
+  let isReady = false;
   return () => {
-    setupPromise ??= setupWithinBudget(player).catch((error: unknown) => {
-      setupPromise = null;
-      throw error;
-    });
+    if (!isReady) onNotReady();
+    setupPromise ??= setupWithinBudget(player).then(
+      () => {
+        isReady = true;
+      },
+      (error: unknown) => {
+        setupPromise = null;
+        throw error;
+      },
+    );
     return setupPromise;
   };
 }

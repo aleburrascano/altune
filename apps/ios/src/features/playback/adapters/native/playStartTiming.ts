@@ -1,102 +1,97 @@
 import { State } from 'react-native-track-player';
 
-import type { JsonObject } from '@shared/files';
 import type { Telemetry } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
 
-import {
-  recordPlayAttempt,
-  recordPlayStarted,
-  type PlaybackHealth,
-} from '@features/playback/core/playbackHealth';
 import { warnPlayback } from '@features/playback/core/errors';
+import type { PlaybackHealth } from '@features/playback/core/playbackHealth';
+import {
+  createPlayStartTracker,
+  type PlayStartProbes,
+  type PlayTrigger,
+} from '@features/playback/core/playStartTrace';
 
-export type PlayTrigger = 'play' | 'queue' | 'resume' | 'remote';
-
-const GIVE_UP_MS = 60_000;
-
-interface PendingStart {
-  trigger: PlayTrigger;
-  requestedAt: number;
-  cold: boolean;
-  giveUp: ReturnType<typeof setTimeout>;
-}
-
-type PlayStartOutcome = 'playing' | 'never_started';
+export type { PlayTrigger };
 
 const LOADS_NEW_AUDIO: ReadonlySet<PlayTrigger> = new Set(['play', 'queue']);
+const PROGRESS_POLL_MS = 250;
+
+export interface PlayStartDeps extends PlayStartProbes {
+  readPositionMs(): Promise<number>;
+}
 
 export interface PlayStartTiming {
   markPlayRequested(trigger: PlayTrigger): void;
+  noteUrlsResolved(): void;
+  noteLocal(local: boolean): void;
+  noteSetupNeeded(): void;
   notePlaybackState(state: State | undefined): void;
   reset(): void;
-}
-
-function playStartPayload(start: PendingStart, outcome: PlayStartOutcome): JsonObject {
-  const { trigger, cold } = start;
-  return { outcome, trigger, cold, start_ms: wallNow() - start.requestedAt };
-}
-
-function warnRecordFailed(err: unknown): void {
-  warnPlayback('failed to record play start', {}, err);
-}
-
-function sendPlayStart(
-  { recordEvent }: Pick<Telemetry, 'recordEvent'>,
-  start: PendingStart,
-  outcome: PlayStartOutcome,
-): void {
-  const payload = playStartPayload(start, outcome);
-  recordEvent({ type: 'play_start', payload }).catch(warnRecordFailed);
 }
 
 export function createPlayStartTiming(
   health: PlaybackHealth,
   telemetry: Pick<Telemetry, 'recordEvent'>,
+  deps: PlayStartDeps,
 ): PlayStartTiming {
-  let pending: PendingStart | null = null;
+  const tracker = createPlayStartTracker(health, telemetry, wallNow, deps);
   let isAudible = false;
-  let hasBeenAudible = false;
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let isPolling = false;
 
   function changesWhatIsHeard(trigger: PlayTrigger): boolean {
     return !isAudible || LOADS_NEW_AUDIO.has(trigger);
   }
 
-  function settle(outcome: PlayStartOutcome): void {
-    const start = pending;
-    if (start === null) return;
-    pending = null;
-    clearTimeout(start.giveUp);
-    if (outcome === 'playing') {
-      hasBeenAudible = true;
-      recordPlayStarted(health, wallNow() - start.requestedAt);
-    }
-    sendPlayStart(telemetry, start, outcome);
+  function pollProgress(): void {
+    pollTimer = undefined;
+    if (isPolling || !tracker.isAwaitingProgress()) return;
+    isPolling = true;
+    deps
+      .readPositionMs()
+      .then((positionMs) => tracker.noteProgress(positionMs))
+      .catch((err: unknown) => warnPlayback('failed to read the position of a new start', {}, err))
+      .finally(() => {
+        isPolling = false;
+        schedulePoll();
+      });
+  }
+
+  function schedulePoll(): void {
+    if (pollTimer !== undefined || !tracker.isAwaitingProgress()) return;
+    pollTimer = setTimeout(pollProgress, PROGRESS_POLL_MS);
   }
 
   function markPlayRequested(trigger: PlayTrigger): void {
-    const isRetryWhileSilent = pending !== null;
+    const isRetryWhileSilent = tracker.isPending();
     if (isRetryWhileSilent || !changesWhatIsHeard(trigger)) return;
-    pending = {
-      trigger,
-      requestedAt: wallNow(),
-      cold: !hasBeenAudible,
-      giveUp: setTimeout(() => settle('never_started'), GIVE_UP_MS),
-    };
-    recordPlayAttempt(health);
+    tracker.begin(trigger);
   }
 
   function notePlaybackState(state: State | undefined): void {
     isAudible = state === State.Playing;
-    if (isAudible) settle('playing');
+    if (state === State.Ready) tracker.noteReady();
+    if (!isAudible) {
+      tracker.noteNotPlaying();
+      return;
+    }
+    tracker.notePlaying();
+    if (tracker.isAwaitingProgress()) pollProgress();
   }
 
   function reset(): void {
-    if (pending !== null) clearTimeout(pending.giveUp);
-    pending = null;
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+    tracker.reset();
     isAudible = false;
-    hasBeenAudible = false;
   }
 
-  return { markPlayRequested, notePlaybackState, reset };
+  return {
+    markPlayRequested,
+    noteUrlsResolved: () => tracker.noteUrlsResolved(),
+    noteLocal: (local) => tracker.noteLocal(local),
+    noteSetupNeeded: () => tracker.noteSetupNeeded(),
+    notePlaybackState,
+    reset,
+  };
 }

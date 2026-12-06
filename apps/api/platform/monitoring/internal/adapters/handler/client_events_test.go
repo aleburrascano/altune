@@ -73,6 +73,50 @@ func TestClientEvents_ARecordedEventAnswers204AndIsEmittedWithTheBoundedCorrelat
 	}
 }
 
+func TestClientEvents_TheRecordedEventCarriesThePlatformAndAppVersionOfTheRequest(t *testing.T) {
+	rec, sink := &stubRecorder{}, &stubSink{}
+	h := clientEventsRouter(t, rec, sink, handler.DefaultClientEventLimit)
+
+	resp := postClientEvent(t, h, ids.NewUserId(ids.Real()), `{"type":"play_start","payload":{"start_ms":900}}`)
+
+	if resp.Code != http.StatusNoContent || len(rec.recorded) != 1 {
+		t.Fatalf("status = %d, recorded = %d, want 204 and 1", resp.Code, len(rec.recorded))
+	}
+	if got := rec.recorded[0]; got.Platform != "ios" || got.AppVersion != "1.2.3" || got.Type != domain.ClientEventPlayStart {
+		t.Errorf("recorded = %+v, want a play_start with platform ios and app version 1.2.3", got)
+	}
+}
+
+func TestClientEvents_ABadOrMissingClientHeaderIsStoredEmptyNotRejected(t *testing.T) {
+	cases := map[string][2]string{
+		"missing":             {"", ""},
+		"platform with space": {"i os", "1.0"},
+		"platform too long":   {strings.Repeat("a", 33), "1.0"},
+		"version with ctrl":   {"", "1.\x00\n2"},
+	}
+	for name, headers := range cases {
+		t.Run(name, func(t *testing.T) {
+			rec, sink := &stubRecorder{}, &stubSink{}
+			router := clientEventsRouter(t, rec, sink, handler.DefaultClientEventLimit)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/events", strings.NewReader(`{"type":"screen_view"}`))
+			req = req.WithContext(requestuser.ContextWithUserID(req.Context(), ids.NewUserId(ids.Real())))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header["X-Altune-Platform"] = []string{headers[0]}
+			req.Header["X-Altune-App-Version"] = []string{headers[1]}
+			resp := httptest.NewRecorder()
+			router.ServeHTTP(resp, req)
+
+			if resp.Code != http.StatusNoContent || len(rec.recorded) != 1 {
+				t.Fatalf("status = %d, recorded = %d, want 204 and 1", resp.Code, len(rec.recorded))
+			}
+			got := rec.recorded[0]
+			if got.Platform != "" || strings.ContainsAny(got.AppVersion, "\x00\n") || len(got.AppVersion) > 64 {
+				t.Errorf("recorded platform %q version %q, want an empty platform and a clean version", got.Platform, got.AppVersion)
+			}
+		})
+	}
+}
+
 func TestClientEvents_AnOverlongCorrelationIdIsDroppedNotRejected(t *testing.T) {
 	rec, sink := &stubRecorder{}, &stubSink{}
 	h := clientEventsRouter(t, rec, sink, handler.DefaultClientEventLimit)

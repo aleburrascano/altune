@@ -45,7 +45,7 @@ export function createAuthClient(config: AuthClientConfig, parts: AuthClientPart
   const url = requiredEnv(config.url, 'EXPO_PUBLIC_AUTH_URL');
   const storageKey = sessionStorageKey(url);
   const storage = migratingLegacySessionKeys(parts.storage, url, storageKey);
-  const { auth, forgetSession } = createAuthApi(
+  const { auth, forgetSession, isRenewing } = createAuthApi(
     parts.cookieOrigin === undefined
       ? { url, storageKey }
       : { url: parts.cookieOrigin, storageKey, transport: 'cookie' },
@@ -55,5 +55,5 @@ export function createAuthClient(config: AuthClientConfig, parts: AuthClientPart
       navigate: parts.navigate ?? navigateToProvider,
     },
   );
-  return { auth, clearPersistedSession: forgetSession };
+  return { auth, clearPersistedSession: forgetSession, isRenewing };
 }

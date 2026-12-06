@@ -16,5 +16,6 @@ const (
 var (
 	Setup           = otlp.Setup
 	RequestSpan     = otlp.RequestSpan
+	ClientOf        = otlp.ClientOf
 	NewClientEvents = otlp.NewClientEvents
 )

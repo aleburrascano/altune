@@ -75,7 +75,10 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	client := telemetry.ClientOf(r)
 	event := domain.ClientEvent{
+		Platform:         client.Platform,
+		AppVersion:       client.AppVersion,
 		UserId:           userId,
 		Type:             eventType,
 		EventId:          req.EventID,
@@ -92,8 +95,8 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		Type:          string(eventType),
 		EventID:       string(req.EventID),
 		CorrelationID: string(event.CorrelationId),
-		AppVersion:    r.Header.Get(telemetry.AppVersionHeader),
-		Platform:      r.Header.Get(telemetry.PlatformHeader),
+		AppVersion:    client.AppVersion,
+		Platform:      client.Platform,
 		UserID:        userId.String(),
 		Payload:       sinkPayload(event.Payload),
 	})

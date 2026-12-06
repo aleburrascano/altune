@@ -102,6 +102,32 @@ func TestAudioURLs_ResponseIsNeverCached(t *testing.T) {
 	assertAudioCacheControl(t, rec, "private, no-store")
 }
 
+func TestAudioURLs_TheTimingLogLineNamesTheDurationAndTheClientBuild(t *testing.T) {
+	ring := logging.CaptureRing(t, "info")
+	repo, router := audioURLRoutes(storage.NoAudioLinks{}, handler.AudioURLSettings{})
+	track := librarytest.SeedReadyTrack(t, repo, librarytest.UserId(), "Track", "Artist", "Album", "audio/ok.opus")
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/audio-urls", jsonBody(t, resolveRequest{TrackIDs: []string{track.ID().UUID().String()}}))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Altune-Platform", "Web")
+	req.Header.Set("X-Altune-App-Version", "abc123/1.4.0")
+
+	assertStatus(t, sendAs(router, req, librarytest.UserId()), http.StatusOK)
+
+	var handled []logging.CapturedRecord
+	for _, r := range ring.Snapshot() {
+		if r.Message == "audio_urls.handled" {
+			handled = append(handled, r)
+		}
+	}
+	if len(handled) != 1 {
+		t.Fatalf("audio_urls.handled lines = %d, want 1", len(handled))
+	}
+	attrs := handled[0].Attrs
+	if _, ok := attrs[logging.KeyDurationMS]; !ok || attrs["platform"] != "web" || attrs["app_version"] != "abc123/1.4.0" {
+		t.Errorf("attrs = %v, want duration_ms, platform=web and app_version=abc123/1.4.0", attrs)
+	}
+}
+
 type failingSigner struct {
 	*memory.AudioStore
 }

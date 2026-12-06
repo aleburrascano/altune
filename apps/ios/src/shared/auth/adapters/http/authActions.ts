@@ -8,6 +8,7 @@ interface PasswordChange {
 export interface AuthClient {
   readonly auth: AuthApi;
   clearPersistedSession(): Promise<void>;
+  isRenewing(): boolean;
 }
 
 export interface AppAuth {
@@ -37,6 +38,7 @@ export function createAppAuth(client: AuthClient): AppAuth {
       onAuthStateChange: (listener) => auth.onAuthStateChange(listener),
       signOut: (options) => auth.signOut(options),
       clearPersistedSession: () => client.clearPersistedSession(),
+      isRenewing: () => client.isRenewing(),
     },
     signInWithPassword: (...args) => auth.signInWithPassword(...args),
     signUp: (...args) => auth.signUp(...args),

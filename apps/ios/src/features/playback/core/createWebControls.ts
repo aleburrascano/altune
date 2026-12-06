@@ -9,7 +9,11 @@ import {
   stopPlayer,
 } from '@features/playback/core/webLoad';
 import { msToSeconds, secondsToMs } from '@features/playback/core/time';
-import { isSourceStale, type WebAudioPlayer } from '@features/playback/core/webPlayer';
+import {
+  isSourceStale,
+  type LoadOptions,
+  type WebAudioPlayer,
+} from '@features/playback/core/webPlayer';
 import { prefetchNextTrack } from '@features/playback/core/webPresign';
 
 function resumeAudio(player: WebAudioPlayer): void {
@@ -40,7 +44,15 @@ function setAudioRate(audio: HTMLAudioElement, rate: number): void {
 
 function playWithoutQueue(player: WebAudioPlayer, track: PlaybackTrack): Promise<void> {
   player.queue.getState().clearQueue();
-  return loadTrack(player, track);
+  return loadTrack(player, track, { trigger: 'play' });
+}
+
+function tappedLoad(
+  player: WebAudioPlayer,
+  track: PlaybackTrack | null | undefined,
+  options?: LoadOptions,
+): Promise<void> {
+  return loadIfPresent(player, track, { ...options, trigger: 'queue' });
 }
 
 function loadControls(
@@ -48,9 +60,8 @@ function loadControls(
 ): Pick<PlaybackControls, 'play' | 'startQueue' | 'retry'> {
   return {
     play: (track) => playWithoutQueue(player, track),
-    startQueue: (ordered, startIndex, options) =>
-      loadIfPresent(player, ordered[startIndex], options),
-    retry: () => void loadIfPresent(player, player.lastTrack),
+    startQueue: (ordered, startIndex, options) => tappedLoad(player, ordered[startIndex], options),
+    retry: () => void tappedLoad(player, player.lastTrack),
   };
 }
 
@@ -71,16 +82,16 @@ function skipToPreviousOrRestart(player: WebAudioPlayer): Promise<void> {
     seekAudio(player, 0);
     return Promise.resolve();
   }
-  return loadIfPresent(player, player.queue.getState().skipToPrevious());
+  return tappedLoad(player, player.queue.getState().skipToPrevious());
 }
 
 function skipControls(
   player: WebAudioPlayer,
 ): Pick<PlaybackControls, 'skipNext' | 'skipPrevious' | 'skipToQueueIndex'> {
   return {
-    skipNext: () => loadIfPresent(player, player.queue.getState().skipToNext()),
+    skipNext: () => tappedLoad(player, player.queue.getState().skipToNext()),
     skipPrevious: () => skipToPreviousOrRestart(player),
-    skipToQueueIndex: () => loadIfPresent(player, player.queue.getState().currentTrack()),
+    skipToQueueIndex: () => tappedLoad(player, player.queue.getState().currentTrack()),
   };
 }
 

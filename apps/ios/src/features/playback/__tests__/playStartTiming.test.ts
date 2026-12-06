@@ -22,7 +22,15 @@ const EVENTS = EVENT_ROUTES;
 const SILENT_MS = 1200;
 const GIVE_UP_MS = 60_000;
 
+const LAUNCH_AGE_MS = 4000;
+const POSITION_STEP_MS = 100;
+const POLL_MS = 250;
+const PROGRESS_WINDOW_MS = 5000;
+
 let timing: PlayStartTiming;
+let renewing = false;
+let reads = 0;
+let stalled = false;
 
 function markPlayRequested(trigger: PlayTrigger): void {
   timing.markPlayRequested(trigger);
@@ -70,7 +78,14 @@ async function waitMs(ms: number): Promise<void> {
 beforeEach(async () => {
   await signInTestUser();
   __http.reply(EVENTS, { status: 202 });
-  timing = createPlayStartTiming(testStores().health, testTelemetry);
+  renewing = false;
+  reads = 0;
+  stalled = false;
+  timing = createPlayStartTiming(testStores().health, testTelemetry, {
+    launchedAt: Date.now() - LAUNCH_AGE_MS,
+    isSessionRenewing: () => renewing,
+    readPositionMs: () => Promise.resolve(stalled ? 0 : (reads += 1) * POSITION_STEP_MS),
+  });
   resetPlaybackHealth();
   jest.useFakeTimers();
 });
@@ -85,7 +100,7 @@ describe('play_start: time from a play request until the player reports playing'
     markPlayRequested('remote');
     await waitMs(SILENT_MS);
     notePlaybackState(State.Playing);
-    await waitMs(0);
+    await waitMs(POLL_MS);
 
     expect(sentPlayStarts()).toEqual([
       expect.objectContaining({
@@ -104,7 +119,7 @@ describe('play_start: time from a play request until the player reports playing'
     markPlayRequested('resume');
     await waitMs(SILENT_MS);
     notePlaybackState(State.Playing);
-    await waitMs(0);
+    await waitMs(POLL_MS);
 
     expect(sentPlayStarts().map((p) => p.cold)).toEqual([true, false]);
   });
@@ -115,7 +130,7 @@ describe('play_start: time from a play request until the player reports playing'
     markPlayRequested('play');
     await waitMs(SILENT_MS);
     notePlaybackState(State.Playing);
-    await waitMs(0);
+    await waitMs(POLL_MS);
 
     expect(sentPlayStarts()).toEqual([
       expect.objectContaining({ start_ms: SILENT_MS + SILENT_MS }),
@@ -139,7 +154,7 @@ describe('play_start: time from a play request until the player reports playing'
     notePlaybackState(State.Loading);
     await waitMs(SILENT_MS);
     notePlaybackState(State.Playing);
-    await waitMs(0);
+    await waitMs(POLL_MS);
 
     expect(sentPlayStarts()).toEqual([
       expect.objectContaining({ trigger: 'play' }),
@@ -161,6 +176,225 @@ describe('play_start: time from a play request until the player reports playing'
     markPlayRequested('play');
     resetPlayStartTiming();
     await waitMs(GIVE_UP_MS);
+
+    expect(sentPlayStarts()).toEqual([]);
+  });
+});
+
+describe('play_start step timings', () => {
+  const URLS_MS = 120;
+  const READY_MS = 700;
+  const PLAYING_MS = 900;
+
+  it('times the audio-urls response, the player ready state and the audible start from the tap', async () => {
+    markPlayRequested('play');
+    await waitMs(URLS_MS);
+    timing.noteUrlsResolved();
+    timing.noteLocal(false);
+    await waitMs(READY_MS - URLS_MS);
+    notePlaybackState(State.Ready);
+    await waitMs(PLAYING_MS - READY_MS);
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    expect(sentPlayStarts()).toEqual([
+      expect.objectContaining({
+        start_ms: PLAYING_MS,
+        urls_ms: URLS_MS,
+        ready_ms: READY_MS,
+        local: false,
+        prefetched: false,
+        acquired: false,
+      }),
+    ]);
+  });
+
+  it('keeps the first audio-urls and ready marks when they repeat', async () => {
+    markPlayRequested('play');
+    await waitMs(URLS_MS);
+    timing.noteUrlsResolved();
+    notePlaybackState(State.Ready);
+    await waitMs(READY_MS);
+    timing.noteUrlsResolved();
+    notePlaybackState(State.Ready);
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    expect(sentPlayStarts()).toEqual([
+      expect.objectContaining({ urls_ms: URLS_MS, ready_ms: URLS_MS }),
+    ]);
+  });
+
+  it('omits the steps it never saw and says a downloaded file played locally', async () => {
+    markPlayRequested('queue');
+    timing.noteLocal(true);
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    const [sent] = sentPlayStarts();
+    expect(sent).toMatchObject({ local: true, start_ms: 0 });
+    expect(sent).not.toHaveProperty('urls_ms');
+    expect(sent).not.toHaveProperty('ready_ms');
+    expect(sent).not.toHaveProperty('acquire_ms');
+  });
+
+  it('ignores marks that arrive while no start is pending', async () => {
+    timing.noteUrlsResolved();
+    timing.noteLocal(true);
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    const [sent] = sentPlayStarts();
+    expect(sent).toMatchObject({ local: false });
+    expect(sent).not.toHaveProperty('urls_ms');
+  });
+
+  it('carries only counts, flags and names: no track, user or url content', async () => {
+    markPlayRequested('play');
+    timing.noteUrlsResolved();
+    notePlaybackState(State.Ready);
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    expect(sentPlayStarts().map((payload) => Object.keys(payload).sort())).toEqual([
+      [
+        'acquired',
+        'cold',
+        'first_play_since_launch',
+        'local',
+        'outcome',
+        'prefetched',
+        'progress_ms',
+        'ready_ms',
+        'route',
+        'session_id',
+        'session_restoring',
+        'setup_needed',
+        'since_launch_ms',
+        'start_ms',
+        'trigger',
+        'urls_ms',
+      ],
+    ]);
+  });
+});
+
+describe('play_start launch, session, setup, route and progress splits', () => {
+  it('says how long after launch the first tap came, and that only the first is first', async () => {
+    await waitMs(SILENT_MS);
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+    notePlaybackState(State.Paused);
+    markPlayRequested('resume');
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    expect(sentPlayStarts()).toEqual([
+      expect.objectContaining({
+        first_play_since_launch: true,
+        since_launch_ms: LAUNCH_AGE_MS + SILENT_MS,
+      }),
+      expect.objectContaining({
+        first_play_since_launch: false,
+        since_launch_ms: LAUNCH_AGE_MS + SILENT_MS + POLL_MS,
+      }),
+    ]);
+  });
+
+  it('keeps first-play across a sign-out, since it counts the app launch', async () => {
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    resetPlayStartTiming();
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    expect(sentPlayStarts().map((p) => p.first_play_since_launch)).toEqual([false]);
+  });
+
+  it('records whether the session was renewing when the tap came, not when audio began', async () => {
+    renewing = true;
+    markPlayRequested('play');
+    renewing = false;
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    expect(sentPlayStarts()).toEqual([expect.objectContaining({ session_restoring: true })]);
+  });
+
+  it('records that the player had to be set up for this play', async () => {
+    markPlayRequested('play');
+    timing.noteSetupNeeded();
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    expect(sentPlayStarts()).toEqual([expect.objectContaining({ setup_needed: true })]);
+  });
+
+  it('says setup was not needed when nothing reported it, and the route as unknown', async () => {
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    expect(sentPlayStarts()).toEqual([
+      expect.objectContaining({ setup_needed: false, route: 'unknown' }),
+    ]);
+  });
+
+  it('times from playing to the first advance of the position, apart from start_ms', async () => {
+    markPlayRequested('play');
+    await waitMs(SILENT_MS);
+    notePlaybackState(State.Playing);
+    await waitMs(POLL_MS);
+
+    expect(sentPlayStarts()).toEqual([
+      expect.objectContaining({ start_ms: SILENT_MS, progress_ms: POLL_MS }),
+    ]);
+  });
+
+  it('sends without progress_ms when the position never advances in the window', async () => {
+    stalled = true;
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    await waitMs(PROGRESS_WINDOW_MS - 1);
+    const early = sentPlayStarts();
+    await waitMs(1);
+
+    expect(early).toEqual([]);
+    expect(sentPlayStarts()).toEqual([expect.objectContaining({ outcome: 'playing' })]);
+    expect(sentPlayStarts()[0]).not.toHaveProperty('progress_ms');
+  });
+
+  it('sends without progress_ms when the user pauses inside the window', async () => {
+    stalled = true;
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    notePlaybackState(State.Paused);
+    await waitMs(0);
+
+    expect(sentPlayStarts()).toEqual([expect.objectContaining({ outcome: 'playing' })]);
+    expect(sentPlayStarts()[0]).not.toHaveProperty('progress_ms');
+  });
+
+  it('sends without progress_ms when a new play supersedes it inside the window', async () => {
+    stalled = true;
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    markPlayRequested('queue');
+    await waitMs(0);
+
+    expect(sentPlayStarts()).toEqual([expect.objectContaining({ trigger: 'play' })]);
+    expect(sentPlayStarts()[0]).not.toHaveProperty('progress_ms');
+  });
+
+  it('sends nothing for the window of a start that sign-out dropped', async () => {
+    stalled = true;
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    resetPlayStartTiming();
+    await waitMs(PROGRESS_WINDOW_MS);
 
     expect(sentPlayStarts()).toEqual([]);
   });

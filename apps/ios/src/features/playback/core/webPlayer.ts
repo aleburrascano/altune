@@ -3,6 +3,7 @@ import type { TrackKey, PlaybackTrack } from '@shared/catalog';
 import type { PlayerPhase } from '@features/playback/core/derivePlaybackState';
 import type { RedactedPlaybackFailure } from '@features/playback/core/errors';
 import type { PlaybackHealth } from '@features/playback/core/playbackHealth';
+import type { PlayStartTracker, PlayTrigger } from '@features/playback/core/playStartTrace';
 import type { QueueStoreAccess } from '@features/playback/core/queueTypes';
 import type { PlaybackPort } from '@features/playback/ports/ports';
 
@@ -27,6 +28,7 @@ export interface WebAudioPlayer {
   readonly queue: QueueStoreAccess;
   readonly port: PlaybackPort;
   readonly health: PlaybackHealth;
+  readonly playStart: PlayStartTracker;
   loadSeq: number;
   awaitingSource: boolean;
   lastTrack: PlaybackTrack | null;
@@ -38,6 +40,7 @@ export interface WebAudioPlayer {
 export interface LoadOptions {
   autoplay?: boolean;
   startPositionMs?: number;
+  trigger?: PlayTrigger;
 }
 
 export type SourceOutcome =
@@ -60,7 +63,10 @@ const MS_PER_SECOND = 1000;
 const PRESIGN_TTL_MS = MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND;
 const PRESIGN_REFRESH_MARGIN_MS = SECONDS_PER_MINUTE * MS_PER_SECOND;
 
-type PlayerState = Omit<WebAudioPlayer, 'audio' | 'update' | 'now' | 'queue' | 'port' | 'health'>;
+type PlayerState = Omit<
+  WebAudioPlayer,
+  'audio' | 'update' | 'now' | 'queue' | 'port' | 'health' | 'playStart'
+>;
 
 function initialPlayerState(): PlayerState {
   return {
@@ -80,11 +86,12 @@ export function createWebAudioPlayer(
   queue: QueueStoreAccess,
   port: PlaybackPort,
   health: PlaybackHealth,
+  playStart: PlayStartTracker,
 ): WebAudioPlayer {
   function update(patch: Partial<WebPlayback>): void {
     setPlayback((prev) => ({ ...prev, ...patch }));
   }
-  return { audio, update, now, queue, port, health, ...initialPlayerState() };
+  return { audio, update, now, queue, port, health, playStart, ...initialPlayerState() };
 }
 
 function phaseFromAudioElement(player: WebAudioPlayer): PlayerPhase {
