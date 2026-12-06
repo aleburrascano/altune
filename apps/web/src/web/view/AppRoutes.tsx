@@ -1,5 +1,13 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { SignInScreen } from '@features/account';
+import {
+  AlbumScreen,
+  ArtistScreen,
+  SEARCH_PATH,
+  SEARCH_ROUTE_PATTERNS,
+  SearchScreen,
+  TrackScreen,
+} from '@features/search';
 import { useSession } from '@shared/auth';
 import { AppFrame } from '@/web/view/AppFrame';
 import { HomeScreen } from '@/web/view/HomeScreen';
@@ -22,6 +30,10 @@ export function AppRoutes() {
       <Route path="/sign-in" element={signInPage} />
       <Route element={frame}>
         <Route index element={<HomeScreen />} />
+        <Route path={SEARCH_PATH} element={<SearchScreen />} />
+        <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />
+        <Route path={SEARCH_ROUTE_PATTERNS.album} element={<AlbumScreen />} />
+        <Route path={SEARCH_ROUTE_PATTERNS.artist} element={<ArtistScreen />} />
         <Route path="*" element={<NotFoundScreen />} />
       </Route>
     </Routes>

@@ -1,6 +1,7 @@
 import type { AuthFetch } from '@shared/auth';
 
 const HTTP_NO_CONTENT = 204;
+const HTTP_ACCEPTED = 202;
 
 export interface RecordedRequest {
   readonly url: string;
@@ -30,6 +31,10 @@ export function textReply(status: number, body: string): Response {
 
 export function emptyReply(): Response {
   return new Response(null, { status: HTTP_NO_CONTENT });
+}
+
+export function acceptedReply(): Response {
+  return new Response(null, { status: HTTP_ACCEPTED });
 }
 
 function headersOf(init: RequestInit | undefined): Record<string, string> {

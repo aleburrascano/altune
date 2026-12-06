@@ -6,6 +6,8 @@
 2. Feature by feature, port each Expo screen into the feature named after its backend module (`search`, `library`, `playback`, `download`, plus `offline`, `settings`, `account`), with its tests.
 3. At parity, switch the web host from the Expo build to this build in `deploy-web.yml` and Caddy, in one separate change.
 
+Ported so far: `search` (the search page, and the track, album and artist pages; see `src/features/search/README.md`). Playback is a port that answers "player coming" until the player is ported.
+
 Until step 3 nobody is sent to this app. Colours, spacing, radii and type styles come from the design tokens: `packages/design-tokens` writes `src/generated/tokens.css`, `src/styles.css` imports it, and no file here names a colour (eslint fails a hex, `rgb()` or palette class). Its font families are the Expo asset names (`Inter_400Regular`), so `src/styles.css` registers `@font-face` under those names from the same `@expo-google-fonts` packages the Expo app uses.
 
 ## Work on it

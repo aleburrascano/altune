@@ -1,6 +1,13 @@
 export { API_ERROR_CODES } from '@shared/failure/core/apiErrorCodes';
 export type { ApiErrorCode } from '@shared/failure/core/apiErrorCodes';
 export { kindOfCode, kindOfStatus } from '@shared/failure/core/failureKind';
+export {
+  ApiError,
+  ContractError,
+  NetworkFailure,
+  failureKindOf,
+  isAbort,
+} from '@shared/failure/core/failures';
 export type { FailureKind } from '@shared/failure/core/failureKind';
 export {
   HTTP_CLIENT_ERROR_STATUS,

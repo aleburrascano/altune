@@ -1,0 +1,80 @@
+import { useQuery } from '@tanstack/react-query';
+import { hitLine } from '@features/search/core/display';
+import type { Hit, HitSource } from '@features/search/core/hit';
+import { libraryCountText } from '@features/search/core/owned';
+import { artistContentOptions } from '@features/search/core/queries';
+import { ArtistUnreleased } from '@features/search/view/ArtistUnreleased';
+import { DetailGate } from '@features/search/view/DetailGate';
+import { DetailHeader } from '@features/search/view/DetailHeader';
+import { HitControls } from '@features/search/view/HitControls';
+import { HitListSection } from '@features/search/view/HitListSection';
+import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
+import { ActionMessages } from '@features/search/view/Notices';
+import { listViewOf } from '@features/search/view/listView';
+import { useDetailHit } from '@features/search/view/useDetailHit';
+import { useRowActions } from '@features/search/view/useRowActions';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
+
+interface ArtistBodyProps {
+  hit: Hit;
+  source: HitSource;
+  backTo: string;
+}
+
+function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
+  const { detail } = useSearchPorts();
+  const { actions, failure, notice } = useRowActions();
+  const content = useQuery(artistContentOptions(detail, source));
+  const owned = libraryCountText(hit);
+  function retry(): void {
+    void content.refetch();
+  }
+  return (
+    <div className="grid gap-6">
+      <DetailHeader
+        title={hit.title}
+        line={hitLine(hit)}
+        imageUrl={hit.imageUrl}
+        shape="round"
+        backTo={backTo}
+      >
+        {owned !== null && <p className="owned-note">{owned}</p>}
+        <HitControls hit={hit} actions={actions} />
+        <ActionMessages failure={failure} notice={notice} />
+      </DetailHeader>
+      <HitListSection
+        title="Top tracks"
+        view={listViewOf({
+          status: content.status,
+          list: content.data?.topTracks,
+          error: content.error,
+        })}
+        emptyText="No top tracks found."
+        actions={actions}
+        onRetry={retry}
+      />
+      <HitListSection
+        title="Albums"
+        view={listViewOf({
+          status: content.status,
+          list: content.data?.albums,
+          error: content.error,
+        })}
+        emptyText="No albums found."
+        actions={actions}
+        onRetry={retry}
+      />
+      <ArtistUnreleased source={source} artistName={hit.title} />
+      <LibraryTracksSection by="artist" identityKey={hit.identityKey} />
+    </div>
+  );
+}
+
+export function ArtistScreen() {
+  const detail = useDetailHit('artist');
+  return (
+    <DetailGate detail={detail}>
+      {(hit, source, backTo) => <ArtistBody hit={hit} source={source} backTo={backTo} />}
+    </DetailGate>
+  );
+}

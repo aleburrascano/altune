@@ -1,13 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@shared/auth';
+import { SearchProvider } from '@features/search';
 import type { AuthSession, CurrentSession } from '@shared/auth';
 import { AppRoutes } from '@/web/view/AppRoutes';
 import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
+import { fakeSearchPorts } from '@testing/searchFakes';
 
 const ONE_HOUR_S = 3600;
 const FAR_FUTURE_EXPIRY_S = 4_102_444_800;
@@ -26,9 +29,15 @@ function signedInRead(): Promise<CurrentSession> {
 function renderAt(path: string, fake: FakeAuthSource) {
   render(
     <AuthProvider source={fake.source}>
-      <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
-      </MemoryRouter>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <SearchProvider ports={fakeSearchPorts()}>
+          <MemoryRouter initialEntries={[path]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </SearchProvider>
+      </QueryClientProvider>
     </AuthProvider>,
   );
   return userEvent.setup();
@@ -62,6 +71,21 @@ describe('AppRoutes', () => {
     expect(screen.getByRole('banner')).toHaveTextContent('ada@example.com');
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveTextContent('Nothing here yet');
+  });
+
+  it('reaches search from the main navigation, and keeps a signed-out person away from it', async () => {
+    const user = renderAt('/', fakeAuthSource({ session: signedInRead() }));
+
+    await user.click(await screen.findByRole('link', { name: 'Search' }));
+
+    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toBeInTheDocument();
+  });
+
+  it('sends a signed-out person at a search address to sign in', async () => {
+    renderAt('/search?q=first', fakeAuthSource({ session: signedOutRead() }));
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('takes a signed-in person away from the sign-in screen', async () => {

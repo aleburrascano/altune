@@ -1,0 +1,211 @@
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import type { HitKind, HitList, HitSource, SearchPage } from '@features/search/core/hit';
+import { anyAcquiring } from '@features/search/core/owned';
+import { sameSource } from '@features/search/core/routes';
+import { isSearchableQuery } from '@features/search/core/searchQuery';
+import type {
+  DetailPort,
+  EntityHint,
+  FavoritesPort,
+  LibraryFilter,
+  SearchPort,
+} from '@features/search/ports/searchPorts';
+
+const SEARCH_PAGE_SIZE = 20;
+const MAX_SEARCH_PAGES = 25;
+const SUGGESTION_STALE_MS = 60_000;
+const RESULTS_STALE_MS = 30_000;
+const DETAIL_STALE_MS = 300_000;
+const ACQUISITION_POLL_MS = 5_000;
+const NO_KINDS: readonly HitKind[] = [];
+const SINGLE_RESOLVE_LIMIT = 20;
+
+export const searchKeys = {
+  all: ['search'],
+  results: (q: string) => ['search', 'results', q],
+  suggestions: (q: string) => ['search', 'suggestions', q],
+  history: ['search', 'history'],
+  unreleased: (q: string) => ['search', 'unreleased', q],
+  favorites: ['search', 'favorites'],
+  detail: ['search', 'detail'],
+  resolve: (kind: HitKind, source: HitSource, q: string) => [
+    'search',
+    'detail',
+    'resolve',
+    kind,
+    source.provider,
+    source.externalId,
+    q,
+  ],
+  albumTracks: (source: HitSource) => [
+    'search',
+    'detail',
+    'album-tracks',
+    source.provider,
+    source.externalId,
+  ],
+  related: (source: HitSource) => [
+    'search',
+    'detail',
+    'related',
+    source.provider,
+    source.externalId,
+  ],
+  artistContent: (source: HitSource) => [
+    'search',
+    'detail',
+    'artist-content',
+    source.provider,
+    source.externalId,
+  ],
+  artistUnreleased: (source: HitSource) => [
+    'search',
+    'detail',
+    'artist-unreleased',
+    source.provider,
+    source.externalId,
+  ],
+  library: (filter: LibraryFilter) => [
+    'search',
+    'detail',
+    'library',
+    filter.by,
+    filter.identityKey,
+  ],
+} as const;
+
+interface PageParam {
+  readonly offset: number;
+  readonly searchId: string | null;
+}
+
+const FIRST_PAGE: PageParam = { offset: 0, searchId: null };
+
+function nextPageParam(last: SearchPage, pages: readonly SearchPage[]): PageParam | undefined {
+  if (!last.hasMore || pages.length >= MAX_SEARCH_PAGES || last.results.length === 0) {
+    return undefined;
+  }
+  return { offset: last.offset + last.results.length, searchId: last.searchId };
+}
+
+function pollWhileAcquiring(pages: readonly SearchPage[] | undefined): number | false {
+  if (pages === undefined) return false;
+  return anyAcquiring(pages.flatMap((page) => page.results)) ? ACQUISITION_POLL_MS : false;
+}
+
+export function searchResultsOptions(port: SearchPort, q: string) {
+  return infiniteQueryOptions({
+    queryKey: searchKeys.results(q),
+    queryFn: ({ pageParam, signal }) =>
+      port.search(
+        {
+          q,
+          offset: pageParam.offset,
+          limit: SEARCH_PAGE_SIZE,
+          searchId: pageParam.searchId,
+          kinds: NO_KINDS,
+        },
+        signal,
+      ),
+    initialPageParam: FIRST_PAGE,
+    getNextPageParam: nextPageParam,
+    enabled: isSearchableQuery(q),
+    staleTime: RESULTS_STALE_MS,
+    refetchInterval: (query) => pollWhileAcquiring(query.state.data?.pages),
+  });
+}
+
+export function suggestionsOptions(port: SearchPort, q: string) {
+  return queryOptions({
+    queryKey: searchKeys.suggestions(q),
+    queryFn: ({ signal }) => port.suggest(q, signal),
+    enabled: isSearchableQuery(q),
+    staleTime: SUGGESTION_STALE_MS,
+  });
+}
+
+export function historyOptions(port: SearchPort) {
+  return queryOptions({
+    queryKey: searchKeys.history,
+    queryFn: ({ signal }) => port.listHistory(signal),
+  });
+}
+
+export function unreleasedSearchOptions(port: SearchPort, q: string) {
+  return queryOptions({
+    queryKey: searchKeys.unreleased(q),
+    queryFn: ({ signal }) => port.searchUnreleased(q, signal),
+    enabled: isSearchableQuery(q),
+    staleTime: RESULTS_STALE_MS,
+    retry: false,
+  });
+}
+
+export function favoritesOptions(port: FavoritesPort) {
+  return queryOptions({
+    queryKey: searchKeys.favorites,
+    queryFn: ({ signal }) => port.list(signal),
+  });
+}
+
+export function resolveHitOptions(port: SearchPort, kind: HitKind, source: HitSource, q: string) {
+  return queryOptions({
+    queryKey: searchKeys.resolve(kind, source, q),
+    queryFn: async ({ signal }) => {
+      const page = await port.search(
+        { q, offset: 0, limit: SINGLE_RESOLVE_LIMIT, searchId: null, kinds: [kind] },
+        signal,
+      );
+      return page.results.find((hit) => hit.kind === kind && sameSource(hit, source)) ?? null;
+    },
+    enabled: isSearchableQuery(q),
+    staleTime: DETAIL_STALE_MS,
+  });
+}
+
+function pollList(list: HitList | undefined): number | false {
+  if (list === undefined) return false;
+  return anyAcquiring(list.items) ? ACQUISITION_POLL_MS : false;
+}
+
+export function albumTracksOptions(port: DetailPort, source: HitSource, hint: EntityHint) {
+  return queryOptions({
+    queryKey: searchKeys.albumTracks(source),
+    queryFn: ({ signal }) => port.albumTracks(source, hint, signal),
+    staleTime: DETAIL_STALE_MS,
+    refetchInterval: (query) => pollList(query.state.data),
+  });
+}
+
+export function relatedTracksOptions(port: DetailPort, source: HitSource) {
+  return queryOptions({
+    queryKey: searchKeys.related(source),
+    queryFn: ({ signal }) => port.relatedTracks(source, signal),
+    staleTime: DETAIL_STALE_MS,
+  });
+}
+
+export function artistContentOptions(port: DetailPort, source: HitSource) {
+  return queryOptions({
+    queryKey: searchKeys.artistContent(source),
+    queryFn: ({ signal }) => port.artistContent(source, signal),
+    staleTime: DETAIL_STALE_MS,
+  });
+}
+
+export function artistUnreleasedOptions(port: DetailPort, source: HitSource, artistName: string) {
+  return queryOptions({
+    queryKey: searchKeys.artistUnreleased(source),
+    queryFn: ({ signal }) => port.artistUnreleased(source, artistName, signal),
+    staleTime: DETAIL_STALE_MS,
+    retry: false,
+  });
+}
+
+export function libraryTracksOptions(port: DetailPort, filter: LibraryFilter) {
+  return queryOptions({
+    queryKey: searchKeys.library(filter),
+    queryFn: ({ signal }) => port.libraryTracks(filter, signal),
+    staleTime: RESULTS_STALE_MS,
+  });
+}

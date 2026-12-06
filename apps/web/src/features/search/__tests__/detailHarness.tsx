@@ -1,0 +1,66 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  AlbumScreen,
+  ArtistScreen,
+  SEARCH_PATH,
+  SEARCH_ROUTE_PATTERNS,
+  SearchProvider,
+  TrackScreen,
+} from '@features/search';
+import type {
+  DetailPort,
+  FavoritesPort,
+  Hit,
+  LibraryPort,
+  PlaybackPort,
+  SearchPort,
+  SearchPorts,
+} from '@features/search';
+import { fakeSearchPorts, pageOf } from '@testing/searchFakes';
+
+export interface PortPatch {
+  readonly search?: Partial<SearchPort>;
+  readonly detail?: Partial<DetailPort>;
+  readonly favorites?: Partial<FavoritesPort>;
+  readonly library?: Partial<LibraryPort>;
+  readonly playback?: PlaybackPort;
+}
+
+export const PLAYER_NOTICE = 'Player coming soon';
+
+export function portsResolving(hit: Hit, patch: PortPatch = {}): SearchPorts {
+  const base = fakeSearchPorts();
+  return {
+    search: {
+      ...base.search,
+      search: () => Promise.resolve(pageOf({ results: [hit] })),
+      ...patch.search,
+    },
+    detail: { ...base.detail, ...patch.detail },
+    favorites: { ...base.favorites, ...patch.favorites },
+    library: { ...base.library, ...patch.library },
+    playback: patch.playback ?? base.playback,
+  };
+}
+
+export function renderDetail(path: string, ports: SearchPorts) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <SearchProvider ports={ports}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path={SEARCH_PATH} element={<p>search page</p>} />
+            <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />
+            <Route path={SEARCH_ROUTE_PATTERNS.album} element={<AlbumScreen />} />
+            <Route path={SEARCH_ROUTE_PATTERNS.artist} element={<ArtistScreen />} />
+          </Routes>
+        </MemoryRouter>
+      </SearchProvider>
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+}

@@ -1,0 +1,203 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { Hit, HitSource, LibraryTrackPage } from '@features/search';
+import { hitListOf, hitOf, libraryPageOf, recordingPlayback } from '@testing/searchFakes';
+import {
+  PLAYER_NOTICE,
+  portsResolving,
+  renderDetail,
+} from '@features/search/__tests__/detailHarness';
+
+const PATH = '/album/deezer/100?q=dawn+ada+artist';
+const OWNED_TRACKS = 3;
+const ALBUM_TRACKS = 10;
+const LIBRARY_TOTAL = 2;
+const ALBUM: Hit = hitOf({
+  kind: 'album',
+  title: 'Dawn',
+  subtitle: 'Ada Artist',
+  identityKey: 'album-key-1',
+  ownedCount: OWNED_TRACKS,
+  trackCount: ALBUM_TRACKS,
+});
+const OWNED_TRACK = hitOf({
+  title: 'Opening',
+  sources: [{ provider: 'deezer', externalId: '11' }],
+  ownedTrackId: 'lib-1',
+  ownedStatus: 'ready',
+});
+const OTHER_TRACK = hitOf({
+  title: 'Closing',
+  sources: [{ provider: 'deezer', externalId: '12' }],
+});
+
+function libraryPage(): LibraryTrackPage {
+  return libraryPageOf({
+    total: LIBRARY_TOTAL,
+    items: [
+      {
+        id: 'lib-1',
+        title: 'Opening',
+        artist: 'Ada Artist',
+        album: 'Dawn',
+        durationSeconds: 61,
+        status: 'ready',
+      },
+      {
+        id: 'lib-2',
+        title: 'Closing',
+        artist: 'Ada Artist',
+        album: 'Dawn',
+        durationSeconds: null,
+        status: 'pending',
+      },
+    ],
+  });
+}
+
+describe('AlbumScreen', () => {
+  it('shows the album with the library count the server sent', async () => {
+    renderDetail(PATH, portsResolving(ALBUM));
+
+    expect(await screen.findByRole('heading', { name: 'Dawn' })).toBeVisible();
+    expect(screen.getByText('3 of 10 in your library')).toBeVisible();
+  });
+
+  it('says it cannot find the album when no result carries the ids in the path', async () => {
+    renderDetail('/album/deezer/999?q=dawn', portsResolving(ALBUM));
+
+    expect(await screen.findByRole('heading', { name: "We couldn't find that" })).toBeVisible();
+  });
+
+  it('asks for the tracks of the album with its title and artist, and lists them in server order', async () => {
+    const asked: { source: HitSource; title: string; artist: string | null }[] = [];
+    const ports = portsResolving(ALBUM, {
+      detail: {
+        albumTracks: (source, hint) => {
+          asked.push({ source, title: hint.title, artist: hint.artist });
+          return Promise.resolve(hitListOf([OWNED_TRACK, OTHER_TRACK]));
+        },
+      },
+    });
+    renderDetail(PATH, ports);
+
+    const rows = await screen.findAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Opening');
+    expect(rows[1]).toHaveTextContent('Closing');
+    expect(asked).toEqual([
+      { source: { provider: 'deezer', externalId: '100' }, title: 'Dawn', artist: 'Ada Artist' },
+    ]);
+  });
+
+  it('plays the tracks that are in the library and tells the person the player is coming', async () => {
+    const playback = recordingPlayback(PLAYER_NOTICE);
+    const ports = portsResolving(ALBUM, {
+      playback: playback.port,
+      detail: { albumTracks: () => Promise.resolve(hitListOf([OWNED_TRACK, OTHER_TRACK])) },
+    });
+    const user = renderDetail(PATH, ports);
+
+    await user.click(await screen.findByRole('button', { name: 'Play 1' }));
+
+    expect(playback.requests).toEqual([
+      {
+        kind: 'library',
+        tracks: [{ trackId: 'lib-1', title: 'Opening', artist: 'Ada Artist' }],
+      },
+    ]);
+    expect(screen.getByText(PLAYER_NOTICE)).toBeVisible();
+  });
+
+  it('disables play and says why when none of the tracks is in the library', async () => {
+    const ports = portsResolving(ALBUM, {
+      detail: { albumTracks: () => Promise.resolve(hitListOf([OTHER_TRACK])) },
+    });
+    renderDetail(PATH, ports);
+
+    expect(await screen.findByRole('button', { name: 'Play' })).toBeDisabled();
+    expect(screen.getByText('Save tracks to your library to play them here.')).toBeVisible();
+  });
+
+  it('lists the library tracks asked for with the identity key of the album', async () => {
+    const asked: unknown[] = [];
+    const ports = portsResolving(ALBUM, {
+      detail: {
+        libraryTracks: (filter) => {
+          asked.push(filter);
+          return Promise.resolve(libraryPage());
+        },
+      },
+    });
+    renderDetail(PATH, ports);
+
+    expect(await screen.findByText('2 tracks in your library')).toBeVisible();
+    expect(asked).toEqual([{ by: 'album', identityKey: 'album-key-1' }]);
+    expect(screen.getByText('Downloading…', { exact: false })).toBeVisible();
+    expect(screen.getByText('1:01 · In library')).toBeVisible();
+  });
+
+  it('asks for no library tracks when the server sent no identity key', async () => {
+    const asked: unknown[] = [];
+    const ports = portsResolving(hitOf({ ...ALBUM, identityKey: null }), {
+      detail: {
+        libraryTracks: (filter) => {
+          asked.push(filter);
+          return Promise.resolve(libraryPage());
+        },
+      },
+    });
+    renderDetail(PATH, ports);
+
+    await screen.findByRole('heading', { name: 'Dawn' });
+
+    expect(screen.queryByRole('heading', { name: 'In your library' })).not.toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
+  it('says the tracks are still loading when the source has not answered', async () => {
+    const ports = portsResolving(ALBUM, {
+      detail: { albumTracks: () => Promise.resolve({ items: [], outcome: 'pending' }) },
+    });
+    renderDetail(PATH, ports);
+
+    expect(await screen.findByText('Still loading, check back in a moment.')).toBeVisible();
+  });
+
+  it('offers a retry when the tracks could not be loaded from the source', async () => {
+    let attempts = 0;
+    const ports = portsResolving(ALBUM, {
+      detail: {
+        albumTracks: () => {
+          attempts += 1;
+          return Promise.resolve(
+            attempts === 1 ? { items: [], outcome: 'failed' } : hitListOf([OTHER_TRACK]),
+          );
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports);
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Closing')).toBeVisible();
+  });
+
+  it('keeps the page when the library list fails and offers a retry', async () => {
+    let attempts = 0;
+    const ports = portsResolving(ALBUM, {
+      detail: {
+        libraryTracks: () => {
+          attempts += 1;
+          return attempts === 1
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(libraryPage());
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports);
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('2 tracks in your library')).toBeVisible();
+  });
+});

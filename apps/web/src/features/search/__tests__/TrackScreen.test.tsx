@@ -1,0 +1,249 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { FavoriteEntry, HitList, SavedTrack } from '@features/search';
+import { deferred } from '@testing/fakeAuthSource';
+import { flushPromises } from '@testing/flushPromises';
+import { hitListOf, hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
+import {
+  PLAYER_NOTICE,
+  portsResolving,
+  renderDetail,
+} from '@features/search/__tests__/detailHarness';
+
+const PATH = '/track/deezer/100?q=first+light';
+const TRACK_ID = 'owned-1';
+const UNOWNED = hitOf({ title: 'First Light', subtitle: 'Ada Artist' });
+const READY = hitOf({ ownedTrackId: TRACK_ID, ownedStatus: 'ready' });
+const FAILED = hitOf({ ownedTrackId: TRACK_ID, ownedStatus: 'failed' });
+const TWO_ATTEMPTS = 2;
+const SAVE_BUTTON = 'Save First Light to your library';
+
+function relatedOf(list: HitList) {
+  return { relatedTracks: () => Promise.resolve(list) };
+}
+
+describe('TrackScreen', () => {
+  it('shows it is loading, then the track with its facts and library state', async () => {
+    const hit = hitOf({ album: 'Dawn', year: 2021, durationSeconds: 215, genre: 'Pop' });
+    renderDetail(PATH, portsResolving(hit));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(await screen.findByRole('heading', { name: 'First Light' })).toBeInTheDocument();
+    expect(screen.getByText('Not in your library yet. Save it to download it.')).toBeVisible();
+    expect(screen.getByText('Dawn')).toBeVisible();
+    expect(screen.getByText('2021')).toBeVisible();
+    expect(screen.getByText('3:35')).toBeVisible();
+    expect(screen.getByText('Pop')).toBeVisible();
+    expect(document.title).toBe('First Light · Altune');
+  });
+
+  it('says it cannot find the track when the page has no search to repeat', async () => {
+    renderDetail('/track/deezer/100', portsResolving(UNOWNED));
+
+    expect(await screen.findByRole('heading', { name: "We couldn't find that" })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Search for it again' })).toHaveAttribute(
+      'href',
+      '/search',
+    );
+  });
+
+  it('says it cannot find the track when no result carries the ids in the path', async () => {
+    renderDetail('/track/deezer/999?q=first+light', portsResolving(UNOWNED));
+
+    expect(await screen.findByRole('heading', { name: "We couldn't find that" })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Search for it again' })).toHaveAttribute(
+      'href',
+      '/search?q=first+light',
+    );
+  });
+
+  it('keeps the page and offers a retry when finding the track fails', async () => {
+    let attempts = 0;
+    const ports = portsResolving(UNOWNED, {
+      search: {
+        search: () => {
+          attempts += 1;
+          return attempts === 1
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(pageOf({ results: [UNOWNED] }));
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load.");
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: 'First Light' })).toBeInTheDocument();
+  });
+
+  it('plays an owned track through the player port and tells the person the player is coming', async () => {
+    const playback = recordingPlayback(PLAYER_NOTICE);
+    const user = renderDetail(PATH, portsResolving(READY, { playback: playback.port }));
+
+    await user.click(await screen.findByRole('button', { name: 'Play First Light' }));
+
+    expect(playback.requests).toEqual([
+      {
+        kind: 'library',
+        tracks: [{ trackId: TRACK_ID, title: 'First Light', artist: 'Ada Artist' }],
+      },
+    ]);
+    expect(screen.getByText(PLAYER_NOTICE)).toBeVisible();
+    expect(screen.getByText('In your library.')).toBeVisible();
+  });
+
+  it('offers a preview for a track that is not owned', async () => {
+    const playback = recordingPlayback(PLAYER_NOTICE);
+    const hit = hitOf({ previewUrl: 'https://cdn.example.com/p.mp3' });
+    const user = renderDetail(PATH, portsResolving(hit, { playback: playback.port }));
+
+    await user.click(await screen.findByRole('button', { name: 'Play a preview of First Light' }));
+
+    expect(playback.requests).toEqual([
+      { kind: 'preview', url: 'https://cdn.example.com/p.mp3', title: 'First Light' },
+    ]);
+  });
+
+  it('saves once however often the button is pressed, and shows it is downloading', async () => {
+    const saved = deferred<SavedTrack>();
+    const sent: string[] = [];
+    const ports = portsResolving(UNOWNED, {
+      library: {
+        addTrack: (track) => {
+          sent.push(track.title);
+          return saved.promise;
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports);
+
+    await user.click(await screen.findByRole('button', { name: SAVE_BUTTON }));
+    const working = await screen.findByRole('button', { name: 'First Light is downloading' });
+    await user.click(working);
+
+    expect(working).toBeDisabled();
+    expect(sent).toEqual(['First Light']);
+  });
+
+  it('keeps the page and says what to do when saving fails, and lets the person retry', async () => {
+    let attempts = 0;
+    const ports = portsResolving(UNOWNED, {
+      library: {
+        addTrack: () => {
+          attempts += 1;
+          return attempts === 1
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve({ id: 'new-1', status: 'pending' });
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports);
+
+    await user.click(await screen.findByRole('button', { name: SAVE_BUTTON }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save.");
+    await user.click(screen.getByRole('button', { name: SAVE_BUTTON }));
+    expect(attempts).toBe(TWO_ATTEMPTS);
+  });
+
+  it('says a download failed and retries it once for the owned track', async () => {
+    const retried: string[] = [];
+    const retrying = deferred<undefined>();
+    const ports = portsResolving(FAILED, {
+      library: {
+        retryDownload: (trackId) => {
+          retried.push(trackId);
+          return retrying.promise;
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports);
+    expect(await screen.findByText('The download failed. Press Retry to try again.')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Retry saving First Light' }));
+    await user.click(await screen.findByRole('button', { name: 'First Light is downloading' }));
+
+    expect(retried).toEqual([TRACK_ID]);
+  });
+
+  it('adds the track to favourites', async () => {
+    const entries: FavoriteEntry[] = [];
+    const added: string[] = [];
+    const ports = portsResolving(UNOWNED, {
+      favorites: {
+        list: () => Promise.resolve([...entries]),
+        add: (ref) => {
+          added.push(`${ref.kind}:${ref.title}:${ref.subtitle ?? ''}`);
+          entries.push({
+            key: 'fav-1',
+            kind: ref.kind,
+            title: ref.title,
+            subtitle: ref.subtitle,
+            imageUrl: null,
+          });
+          return Promise.resolve();
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports);
+    await screen.findByRole('heading', { name: 'First Light' });
+    await flushPromises();
+
+    await user.click(screen.getByRole('button', { name: 'Add First Light to favourites' }));
+
+    expect(added).toEqual(['track:First Light:Ada Artist']);
+    expect(
+      await screen.findByRole('button', { name: 'Remove First Light from favourites' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('lists related tracks as links to their own pages', async () => {
+    const related = hitOf({
+      title: 'Second Light',
+      sources: [{ provider: 'deezer', externalId: '7' }],
+    });
+    renderDetail(PATH, portsResolving(UNOWNED, { detail: relatedOf(hitListOf([related])) }));
+
+    expect(await screen.findByRole('link', { name: 'Second Light' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/track/deezer/7'),
+    );
+  });
+
+  it('says related tracks are still loading when the source has not answered yet', async () => {
+    renderDetail(
+      PATH,
+      portsResolving(UNOWNED, { detail: relatedOf({ items: [], outcome: 'pending' }) }),
+    );
+
+    expect(await screen.findByText('Still loading, check back in a moment.')).toBeVisible();
+  });
+
+  it('offers a retry when the related tracks could not be loaded', async () => {
+    let attempts = 0;
+    const ports = portsResolving(UNOWNED, {
+      detail: {
+        relatedTracks: () => {
+          attempts += 1;
+          return Promise.resolve(
+            attempts === 1
+              ? { items: [], outcome: 'failed' }
+              : hitListOf([hitOf({ title: 'Second Light', sources: [] })]),
+          );
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports);
+
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Second Light')).toBeVisible();
+  });
+
+  it('says there are no related tracks when the source answered with none', async () => {
+    renderDetail(PATH, portsResolving(UNOWNED, { detail: relatedOf(hitListOf([])) }));
+
+    expect(await screen.findByText('No related tracks found.')).toBeVisible();
+  });
+});
