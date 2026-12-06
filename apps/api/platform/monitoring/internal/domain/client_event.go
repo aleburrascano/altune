@@ -75,6 +75,8 @@ type ClientEvent struct {
 	CorrelationId    ClientCorrelationID
 	ClientOccurredAt time.Time
 	OccurredAt       time.Time
+	Platform         string
+	AppVersion       string
 	Payload          Payload
 }
 

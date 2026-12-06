@@ -114,6 +114,34 @@ func TestPostgresClientEventStore_AppendStoresTheEventAndIgnoresARepeatedEventId
 	}
 }
 
+func TestPostgresClientEventStore_AppendStoresPlatformAndAppVersionOrNull(t *testing.T) {
+	ctx := t.Context()
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresClientEventStore(pool)
+	withClient, bare := newOwner(), newOwner()
+	for owner, client := range map[ids.UserId][2]string{withClient: {"web", "abc/1.4.0"}, bare: {"", ""}} {
+		event := domain.ClientEvent{UserId: owner, Type: domain.ClientEventPlayStart, OccurredAt: clock.Now(), Platform: client[0], AppVersion: client[1]}
+		if err := store.Append(ctx, event); err != nil {
+			t.Fatalf("Append: %v", err)
+		}
+	}
+
+	var platform, version *string
+	read := `SELECT platform, app_version FROM client_events WHERE user_id = $1`
+	if err := pool.QueryRow(ctx, read, withClient.UUID()).Scan(&platform, &version); err != nil {
+		t.Fatalf("read the row back: %v", err)
+	}
+	if platform == nil || *platform != "web" || version == nil || *version != "abc/1.4.0" {
+		t.Errorf("row = (%v, %v), want (web, abc/1.4.0)", platform, version)
+	}
+	if err := pool.QueryRow(ctx, read, bare.UUID()).Scan(&platform, &version); err != nil {
+		t.Fatalf("read the bare row back: %v", err)
+	}
+	if platform != nil || version != nil {
+		t.Errorf("row = (%v, %v), want NULLs for a client that sent no headers", platform, version)
+	}
+}
+
 func TestPostgresClientEventStore_EventsWithoutAnIdAreAllKept(t *testing.T) {
 	ctx := t.Context()
 	pool := dbtest.Pool(t)

@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
 	"altune/api/shared/requestuser"
+	"altune/api/shared/telemetry"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -81,9 +82,12 @@ func (h *AudioURLHandler) HandleResolve(w http.ResponseWriter, r *http.Request) 
 			ExpiresAt: ru.ExpiresAt.Format(time.RFC3339),
 		})
 	}
+	client := telemetry.ClientOf(r)
 	slog.InfoContext(r.Context(), "audio_urls.handled",
 		"requested", len(ids),
 		"resolved", len(urls),
+		"platform", client.Platform,
+		"app_version", client.AppVersion,
 		logging.KeyDurationMS, h.now().Sub(start).Milliseconds(),
 	)
 	w.Header().Set("Cache-Control", httpserver.CacheControlPrivateNoStore)
