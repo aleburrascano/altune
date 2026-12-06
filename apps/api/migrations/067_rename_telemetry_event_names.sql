@@ -5,26 +5,25 @@ UPDATE search_events SET event_type = 'download_ui' WHERE event_type = 'acquisit
 UPDATE client_events SET event_type = 'search_detail_health' WHERE event_type = 'detail_health';
 UPDATE client_events SET event_type = 'download_ui' WHERE event_type = 'acquisition_ui';
 
-UPDATE search_events
-SET payload = jsonb_set(payload, '{action}', to_jsonb(
-    CASE
-        WHEN payload->>'action' LIKE 'detail.%' THEN 'search.detail.' || substr(payload->>'action', 8)
-        WHEN payload->>'action' LIKE 'discover.%' THEN 'search.' || substr(payload->>'action', 10)
-        WHEN payload->>'action' LIKE 'acquisition.%' THEN 'download.' || substr(payload->>'action', 13)
-        ELSE 'library.playlists.' || substr(payload->>'action', 11)
-    END))
-WHERE event_type = 'user_action'
-  AND jsonb_typeof(payload->'action') = 'string'
-  AND payload->>'action' ~ '^(detail|discover|acquisition|playlists)\.';
-
-UPDATE client_events
-SET payload = jsonb_set(payload, '{action}', to_jsonb(
-    CASE
-        WHEN payload->>'action' LIKE 'detail.%' THEN 'search.detail.' || substr(payload->>'action', 8)
-        WHEN payload->>'action' LIKE 'discover.%' THEN 'search.' || substr(payload->>'action', 10)
-        WHEN payload->>'action' LIKE 'acquisition.%' THEN 'download.' || substr(payload->>'action', 13)
-        ELSE 'library.playlists.' || substr(payload->>'action', 11)
-    END))
-WHERE event_type = 'user_action'
-  AND jsonb_typeof(payload->'action') = 'string'
-  AND payload->>'action' ~ '^(detail|discover|acquisition|playlists)\.';
+DO $$
+DECLARE
+    tbl text;
+    key text;
+BEGIN
+    FOREACH tbl IN ARRAY ARRAY['search_events', 'client_events'] LOOP
+        FOREACH key IN ARRAY ARRAY['action', 'surface'] LOOP
+            EXECUTE format($q$
+                UPDATE %1$I
+                SET payload = jsonb_set(payload, ARRAY[%2$L], to_jsonb(
+                    CASE
+                        WHEN payload->>%2$L LIKE 'detail.%%' THEN 'search.detail.' || substr(payload->>%2$L, 8)
+                        WHEN payload->>%2$L LIKE 'discover.%%' THEN 'search.' || substr(payload->>%2$L, 10)
+                        WHEN payload->>%2$L LIKE 'acquisition.%%' THEN 'download.' || substr(payload->>%2$L, 13)
+                        ELSE 'library.playlists.' || substr(payload->>%2$L, 11)
+                    END))
+                WHERE jsonb_typeof(payload->%2$L) = 'string'
+                  AND payload->>%2$L ~ '^(detail|discover|acquisition|playlists)\.'
+            $q$, tbl, key);
+        END LOOP;
+    END LOOP;
+END $$;

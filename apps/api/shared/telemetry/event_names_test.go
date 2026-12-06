@@ -70,6 +70,29 @@ func TestCurrentPayload_RewritesTheActionAndLeavesTheInputAlone(t *testing.T) {
 	}
 }
 
+func TestCurrentPayload_RenamesTheSurfaceOfAFailureLikeAnAction(t *testing.T) {
+	in := map[string]json.RawMessage{
+		"surface": json.RawMessage(`"detail.lateral_nav"`),
+		"action":  json.RawMessage(`"discover.row.open"`),
+		"message": json.RawMessage(`"detail.not_a_name"`),
+	}
+
+	out := telemetry.CurrentPayload(in)
+
+	for key, want := range map[string]string{
+		"surface": `"search.detail.lateral_nav"`,
+		"action":  `"search.row.open"`,
+		"message": `"detail.not_a_name"`,
+	} {
+		if string(out[key]) != want {
+			t.Errorf("%s = %s, want %s", key, out[key], want)
+		}
+	}
+	if string(in["surface"]) != `"detail.lateral_nav"` {
+		t.Errorf("the caller's payload changed to %s", in["surface"])
+	}
+}
+
 func TestCurrentPayload_PassesThroughWhatItCannotRename(t *testing.T) {
 	tests := map[string]map[string]json.RawMessage{
 		"no action":         {"outcome": json.RawMessage(`"tapped"`)},

@@ -34,7 +34,9 @@ func TestClientEvents_TheTelemetryRenameMigrationMovesStoredHistoryToTheNewNames
 		{"user_action", `{"action": "playlists.create.confirm"}`, "user_action", `{"action": "library.playlists.create.confirm"}`},
 		{"user_action", `{"action": "library.retry"}`, "user_action", `{"action": "library.retry"}`},
 		{"user_action", `{"action": 42}`, "user_action", `{"action": 42}`},
-		{"playback_health", `{"action": "detail.save"}`, "playback_health", `{"action": "detail.save"}`},
+		{"playback_health", `{"action": "detail.save"}`, "playback_health", `{"action": "search.detail.save"}`},
+		{"failure_shown", `{"surface": "detail.lateral_nav", "message": "detail.x"}`, "failure_shown", `{"message": "detail.x", "surface": "search.detail.lateral_nav"}`},
+		{"failure_shown", `{"surface": "alert.delete_track"}`, "failure_shown", `{"surface": "alert.delete_track"}`},
 	}
 	for i, s := range seeded {
 		if _, err := tx.Exec(t.Context(),

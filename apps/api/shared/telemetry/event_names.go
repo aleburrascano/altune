@@ -2,10 +2,11 @@ package telemetry
 
 import (
 	"encoding/json"
+	"maps"
 	"strings"
 )
 
-const actionKey = "action"
+var renamedKeys = [...]string{"action", "surface"}
 
 var renamedActionPrefixes = [...]struct{ old, current string }{
 	{"detail.", "search.detail."},
@@ -23,27 +24,35 @@ func currentAction(action string) string {
 	return action
 }
 
-func CurrentPayload(payload map[string]json.RawMessage) map[string]json.RawMessage {
-	raw, present := payload[actionKey]
-	if !present {
-		return payload
+func currentValue(raw json.RawMessage) (json.RawMessage, bool) {
+	var name string
+	if json.Unmarshal(raw, &name) != nil {
+		return nil, false
 	}
-	var action string
-	if json.Unmarshal(raw, &action) != nil {
-		return payload
-	}
-	current := currentAction(action)
-	if current == action {
-		return payload
+	current := currentAction(name)
+	if current == name {
+		return nil, false
 	}
 	encoded, err := json.Marshal(current)
 	if err != nil {
-		return payload
+		return nil, false
 	}
-	out := make(map[string]json.RawMessage, len(payload))
-	for k, v := range payload {
-		out[k] = v
+	return encoded, true
+}
+
+func CurrentPayload(payload map[string]json.RawMessage) map[string]json.RawMessage {
+	out := payload
+	cloned := false
+	for _, key := range renamedKeys {
+		encoded, renamed := currentValue(payload[key])
+		if !renamed {
+			continue
+		}
+		if !cloned {
+			out = maps.Clone(payload)
+			cloned = true
+		}
+		out[key] = encoded
 	}
-	out[actionKey] = encoded
 	return out
 }
