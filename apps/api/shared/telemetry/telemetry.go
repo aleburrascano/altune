@@ -5,7 +5,6 @@ import "altune/api/shared/telemetry/internal/adapters/otlp"
 type (
 	Service     = otlp.Service
 	ClientEvent = otlp.ClientEvent
-	ClientInfo  = otlp.ClientInfo
 )
 
 const (

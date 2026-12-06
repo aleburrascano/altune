@@ -10,7 +10,7 @@ import { warnPlayback } from '@features/playback/core/errors';
 
 export type PlayTrigger = 'play' | 'queue' | 'resume' | 'remote';
 
-export type PlayStartOutcome = 'playing' | 'never_started';
+type PlayStartOutcome = 'playing' | 'never_started';
 
 const GIVE_UP_MS = 60_000;
 const PROGRESS_WINDOW_MS = 5000;

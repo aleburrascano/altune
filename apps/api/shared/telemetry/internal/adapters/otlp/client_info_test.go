@@ -1,7 +1,7 @@
-package telemetry_test
+package otlp_test
 
 import (
-	"altune/api/shared/telemetry"
+	"altune/api/shared/telemetry/internal/adapters/otlp"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,12 +9,12 @@ import (
 	"unicode/utf8"
 )
 
-func clientOf(t *testing.T, platform, version string) telemetry.ClientInfo {
+func clientOf(t *testing.T, platform, version string) otlp.ClientInfo {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-	req.Header[telemetry.PlatformHeader] = []string{platform}
-	req.Header[telemetry.AppVersionHeader] = []string{version}
-	return telemetry.ClientOf(req)
+	req.Header[otlp.PlatformHeader] = []string{platform}
+	req.Header[otlp.AppVersionHeader] = []string{version}
+	return otlp.ClientOf(req)
 }
 
 func TestClientOf_ReadsAndNormalisesBothHeaders(t *testing.T) {
