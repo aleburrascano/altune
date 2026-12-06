@@ -85,6 +85,7 @@ SELECT add_event('play_start', 'ios', 'v2', jsonb_build_object(
     'prefetched', false, 'local', false, 'acquired', true, 'acquire_ms', 18000,
     'first_play_since_launch', false, 'route', 'builtInSpeaker'), interval '1 hour');
 
+SELECT add_event('play_start', 'ios', 'v3', jsonb_build_object('outcome', 'playing', 'start_ms', 300, 'route', E'x\ty'), interval '1 hour');
 SELECT add_event('play_start', NULL, NULL, jsonb_build_object('outcome', 'playing', 'start_ms', 700), interval '1 hour');
 SELECT add_event('play_start', 'web', 'v1', jsonb_build_object('outcome', 'never_started', 'start_ms', 60000), interval '1 hour');
 SELECT add_event('play_start', 'web', 'v1', jsonb_build_object('outcome', 'playing', 'start_ms', 'fast'), interval '1 hour');
@@ -105,7 +106,7 @@ test_usage_and_bad_arguments() {
     report dev
     check "an unknown tier exits 2" 2 "$?"
     local days
-    for days in 0 91 abc -1 ""; do
+    for days in 0 31 abc -1 ""; do
         report staging "$days"
         check "days [$days] exits 2" 2 "$?"
     done
@@ -136,6 +137,7 @@ test_percentiles_per_step_and_split() {
     check_row "version split" "version${tab}ios${tab}v2${tab}-${tab}tap_to_audible${tab}2${tab}10100${tab}18020${tab}19802"
     check_row "first play versus warm" "launch${tab}ios${tab}first_play${tab}-${tab}tap_to_audible${tab}1${tab}200${tab}200${tab}200"
     check_row "route split" "route${tab}ios${tab}bluetoothA2DP${tab}-${tab}tap_to_audible${tab}1${tab}200${tab}200${tab}200"
+    check_row "a route with a tab cannot break the row layout" "route${tab}ios${tab}xy${tab}-${tab}tap_to_audible${tab}1${tab}300${tab}300${tab}300"
     check_row "the 10 day old play stays out of the 7 day window" "path${tab}web${tab}cached${tab}cold${tab}tap_to_audible${tab}5${tab}3000${tab}4600${tab}4960"
 }
 

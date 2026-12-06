@@ -11,7 +11,7 @@ WITH plays AS (
             ELSE 'cold'
         END AS start_kind,
         CASE WHEN payload->>'first_play_since_launch' = 'true' THEN 'first_play' ELSE 'warm' END AS launch,
-        coalesce(nullif(left(payload->>'route', 32), ''), 'unknown') AS route,
+        coalesce(nullif(left(regexp_replace(payload->>'route', '[^A-Za-z0-9_.-]', '', 'g'), 32), ''), 'unknown') AS route,
         CASE WHEN jsonb_typeof(payload->'start_ms') = 'number' THEN (payload->>'start_ms')::numeric END AS start_ms,
         CASE WHEN jsonb_typeof(payload->'urls_ms') = 'number' THEN (payload->>'urls_ms')::numeric END AS urls_ms,
         CASE WHEN jsonb_typeof(payload->'ready_ms') = 'number' THEN (payload->>'ready_ms')::numeric END AS ready_ms,
@@ -19,7 +19,7 @@ WITH plays AS (
         CASE WHEN jsonb_typeof(payload->'acquire_ms') = 'number' THEN (payload->>'acquire_ms')::numeric END AS acquire_ms
     FROM client_events
     WHERE event_type = 'play_start'
-      AND occurred_at >= now() - make_interval(days => :days)
+      AND occurred_at >= now() - make_interval(days => current_setting('play_report.days')::int)
       AND payload->>'outcome' = 'playing'
 ),
 steps AS (
