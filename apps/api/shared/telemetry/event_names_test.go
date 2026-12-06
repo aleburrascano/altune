@@ -6,7 +6,21 @@ import (
 	"testing"
 )
 
-func TestCurrentAction_RenamesOnlyTheOldModulePrefixes(t *testing.T) {
+func actionAfter(t *testing.T, action string) string {
+	t.Helper()
+	raw, err := json.Marshal(action)
+	if err != nil {
+		t.Fatalf("encode %q: %v", action, err)
+	}
+	out := telemetry.CurrentPayload(map[string]json.RawMessage{"action": raw})
+	var got string
+	if err := json.Unmarshal(out["action"], &got); err != nil {
+		t.Fatalf("decode %s: %v", out["action"], err)
+	}
+	return got
+}
+
+func TestCurrentPayload_RenamesOnlyTheOldModulePrefixesOfAnAction(t *testing.T) {
 	tests := map[string]string{
 		"detail.save":                "search.detail.save",
 		"detail.artist.top_track":    "search.detail.artist.top_track",
@@ -22,17 +36,17 @@ func TestCurrentAction_RenamesOnlyTheOldModulePrefixes(t *testing.T) {
 		"playback.queue.open_detail": "playback.queue.open_detail",
 	}
 	for old, want := range tests {
-		if got := telemetry.CurrentAction(old); got != want {
-			t.Errorf("CurrentAction(%q) = %q, want %q", old, got, want)
+		if got := actionAfter(t, old); got != want {
+			t.Errorf("action %q became %q, want %q", old, got, want)
 		}
 	}
 }
 
-func TestCurrentAction_IsIdempotent(t *testing.T) {
+func TestCurrentPayload_IsIdempotent(t *testing.T) {
 	for _, old := range []string{"detail.save", "discover.row.open", "acquisition.paused", "playlists.create.cancel"} {
-		once := telemetry.CurrentAction(old)
-		if twice := telemetry.CurrentAction(once); twice != once {
-			t.Errorf("CurrentAction(CurrentAction(%q)) = %q, want %q", old, twice, once)
+		once := actionAfter(t, old)
+		if twice := actionAfter(t, once); twice != once {
+			t.Errorf("renaming %q twice gave %q, once gave %q", old, twice, once)
 		}
 	}
 }

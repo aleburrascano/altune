@@ -14,7 +14,7 @@ var renamedActionPrefixes = [...]struct{ old, current string }{
 	{"playlists.", "library.playlists."},
 }
 
-func CurrentAction(action string) string {
+func currentAction(action string) string {
 	for _, p := range renamedActionPrefixes {
 		if rest, ok := strings.CutPrefix(action, p.old); ok {
 			return p.current + rest
@@ -32,7 +32,7 @@ func CurrentPayload(payload map[string]json.RawMessage) map[string]json.RawMessa
 	if json.Unmarshal(raw, &action) != nil {
 		return payload
 	}
-	current := CurrentAction(action)
+	current := currentAction(action)
 	if current == action {
 		return payload
 	}

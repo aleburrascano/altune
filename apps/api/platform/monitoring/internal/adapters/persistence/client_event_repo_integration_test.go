@@ -8,11 +8,63 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func TestClientEvents_TheTelemetryRenameMigrationMovesStoredHistoryToTheNewNames(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	tx := dbtest.Tx(t)
+	script, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "migrations", "067_rename_telemetry_event_names.sql"))
+	if err != nil {
+		t.Fatalf("read the migration: %v", err)
+	}
+	owner := newOwner()
+	seeded := []struct{ eventType, payload, wantType, wantPayload string }{
+		{"detail_health", `{"ok": 5}`, "search_detail_health", `{"ok": 5}`},
+		{"acquisition_ui", `{"action": "retry_tapped"}`, "download_ui", `{"action": "retry_tapped"}`},
+		{"user_action", `{"action": "detail.save"}`, "user_action", `{"action": "search.detail.save"}`},
+		{"user_action", `{"action": "discover.history.clear"}`, "user_action", `{"action": "search.history.clear"}`},
+		{"user_action", `{"action": "acquisition.paused"}`, "user_action", `{"action": "download.paused"}`},
+		{"user_action", `{"action": "playlists.create.confirm"}`, "user_action", `{"action": "library.playlists.create.confirm"}`},
+		{"user_action", `{"action": "library.retry"}`, "user_action", `{"action": "library.retry"}`},
+		{"user_action", `{"action": 42}`, "user_action", `{"action": 42}`},
+		{"playback_health", `{"action": "detail.save"}`, "playback_health", `{"action": "detail.save"}`},
+	}
+	for i, s := range seeded {
+		if _, err := tx.Exec(t.Context(),
+			`INSERT INTO client_events (user_id, event_type, payload, occurred_at)
+			 VALUES ($1, $2, $3::jsonb || jsonb_build_object('n', $4::int), now())`,
+			owner.UUID(), s.eventType, s.payload, i); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+	}
+
+	for run := 1; run <= 2; run++ {
+		if _, err := tx.Exec(t.Context(), string(script)); err != nil {
+			t.Fatalf("run %d of the migration: %v", run, err)
+		}
+	}
+
+	var got []string
+	if err := tx.QueryRow(t.Context(),
+		`SELECT array_agg(event_type || ' ' || (payload - 'n')::text ORDER BY (payload->>'n')::int)
+		 FROM client_events WHERE user_id = $1`, owner.UUID()).Scan(&got); err != nil {
+		t.Fatalf("read back: %v", err)
+	}
+	var want []string
+	for _, s := range seeded {
+		want = append(want, s.wantType+" "+s.wantPayload)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("stored rows = %q, want %q", got, want)
+	}
+}
 
 func newOwner() ids.UserId { return ids.NewUserId(ids.Real()) }
 
