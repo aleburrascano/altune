@@ -115,7 +115,7 @@ func (r *PostgresQueueStateRepository) Upsert(ctx context.Context, state *domain
 			state.PositionMs,
 			state.Shuffled,
 			state.RepeatMode.String(),
-			string(state.SourceId),
+			storedSourceId(state.SourceId),
 			trackIDStrings(state.NaturalOrder),
 			handlingAge{stampedAt: state.UpdatedAt, now: r.now},
 			defaultQueueStateOpTimeout.Microseconds(),
@@ -249,7 +249,7 @@ func (r *PostgresQueueStateRepository) DeleteForUser(ctx context.Context, userId
 		 ON CONFLICT (user_id) DO UPDATE SET
 		   track_ids = '{}',
 		   natural_order = '{}',
-		   source_id = '',
+		   source_id = NULL,
 		   current_idx = 0,
 		   position_ms = 0,
 		   shuffled = FALSE,
@@ -345,6 +345,14 @@ func ownerPage(owners []queueStateOwner, after ids.UserId, window int) ports.Own
 		}
 	}
 	return page
+}
+
+func storedSourceId(id domain.SourceID) *string {
+	if id == "" {
+		return nil
+	}
+	s := string(id)
+	return &s
 }
 
 func sourceIdFromStored(stored *string) string {

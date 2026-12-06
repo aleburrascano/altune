@@ -497,14 +497,14 @@ func (f *fakeStore) Exec(_ context.Context, sql string, args ...any) (pgconn.Com
 	case strings.Contains(normalized, "INSERT INTO playback_queue_state (user_id, updated_at, erased_at)"):
 		delete(f.rows, id)
 	case strings.HasPrefix(normalized, "INSERT INTO playback_queue_state (user_id, track_ids"):
-		source := args[6].(string)
+		source, _ := args[6].(*string)
 		f.rows[id] = storedRow{
 			trackIds:     args[1].([]string),
 			currentIdx:   args[2].(int),
 			positionMs:   args[3].(int64),
 			shuffled:     args[4].(bool),
 			repeatMode:   args[5].(string),
-			sourceId:     &source,
+			sourceId:     source,
 			naturalOrder: args[7].([]string),
 			updatedAt:    clock.Now(),
 		}
