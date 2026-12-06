@@ -67,6 +67,36 @@ describe('Dialog', () => {
   });
 });
 
+function Rerendering() {
+  const [count, setCount] = useState(0);
+  return (
+    <Dialog title="Busy" onClose={() => undefined}>
+      <button type="button">First</button>
+      <button
+        type="button"
+        onClick={() => {
+          setCount((value) => value + 1);
+        }}
+      >
+        {`Bump ${String(count)}`}
+      </button>
+    </Dialog>
+  );
+}
+
+describe('Dialog when its parent re-renders', () => {
+  it('keeps focus on the control the person is on', async () => {
+    const user = userEvent.setup();
+    render(<Rerendering />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Bump 0' })).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('button', { name: 'Bump 1' })).toHaveFocus();
+  });
+});
+
 describe('ConfirmDialog', () => {
   function confirming(busy: boolean, failure: string | null) {
     const calls: string[] = [];

@@ -108,8 +108,12 @@ export function useRenamePlaylist(): Control<RenameRequest, Playlist> {
 export function useDeletePlaylist(): Control<string, void> {
   const { playlists } = useLibraryPorts();
   const refresh = useRefreshLibrary();
+  const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: (playlistId: string) => playlists.remove(playlistId),
+    onSuccess: (_reply, playlistId) => {
+      client.removeQueries({ queryKey: libraryKeys.playlist(playlistId) });
+    },
     onSettled: refresh,
   });
   return controlOf(mutation, 'delete the playlist');

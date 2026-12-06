@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 
 const FOCUSABLE =
@@ -27,6 +27,11 @@ function wrapTab(event: KeyboardEvent, panel: HTMLElement): void {
 }
 
 export function useDialogFocus(panelRef: RefObject<HTMLElement>, onClose: () => void): void {
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     const panel = panelRef.current;
     if (panel === null) return;
@@ -35,7 +40,7 @@ export function useDialogFocus(panelRef: RefObject<HTMLElement>, onClose: () => 
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        closeRef.current();
       } else if (event.key === 'Tab' && panel !== null) {
         wrapTab(event, panel);
       }
@@ -45,5 +50,5 @@ export function useDialogFocus(panelRef: RefObject<HTMLElement>, onClose: () => 
       panel.removeEventListener('keydown', onKeyDown);
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
-  }, [panelRef, onClose]);
+  }, [panelRef]);
 }
