@@ -30,7 +30,13 @@ describe('library display', () => {
 
   it('plays only a track that has finished downloading', () => {
     expect(queueFrom([trackOf({ status: 'ready' })], 'track-1')).toEqual([
-      { trackId: 'track-1', title: 'First Light', artist: 'Ada Artist' },
+      {
+        trackId: 'track-1',
+        title: 'First Light',
+        artist: 'Ada Artist',
+        artworkUrl: null,
+        durationSeconds: 215,
+      },
     ]);
     expect(queueFrom([trackOf({ status: 'pending' })], 'track-1')).toEqual([]);
     expect(queueFrom([trackOf({ status: 'failed' })], 'track-1')).toEqual([]);

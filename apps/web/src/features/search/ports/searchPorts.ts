@@ -68,6 +68,8 @@ export interface PlayTrack {
   readonly trackId: string;
   readonly title: string;
   readonly artist: string | null;
+  readonly artworkUrl: string | null;
+  readonly durationSeconds: number | null;
 }
 
 export type PlayRequest =

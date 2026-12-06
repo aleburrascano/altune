@@ -6,6 +6,7 @@ import type {
   GroupPage,
   PlayTrack,
   Playlist,
+  QueueRequest,
   PlaylistDetail,
   PlaylistPage,
   TrackPage,
@@ -63,6 +64,8 @@ export interface PlayOutcome {
 
 export interface PlaybackPort {
   play(request: PlayRequest): PlayOutcome;
+  queue(request: QueueRequest): PlayOutcome;
+  warm(trackIds: readonly string[]): void;
 }
 
 export interface LibraryPorts {

@@ -433,3 +433,59 @@ label {
   background-color: var(--color-danger);
   color: var(--color-on-accent);
 }
+
+.player-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md) var(--spacing-lg);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface2);
+  z-index: var(--z-layer-suggestions);
+}
+
+.player-info {
+  display: flex;
+  min-width: 0;
+  min-height: var(--size-touch-target);
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: var(--spacing-md);
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.player-transport,
+.player-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.player-progress {
+  width: 100%;
+}
+
+.player-now {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.player-scrubber {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.player-slider {
+  min-height: var(--size-touch-target);
+  flex: 1 1 auto;
+  min-width: 0;
+}

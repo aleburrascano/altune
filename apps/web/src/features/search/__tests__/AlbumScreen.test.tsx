@@ -102,7 +102,15 @@ describe('AlbumScreen', () => {
     expect(playback.requests).toEqual([
       {
         kind: 'library',
-        tracks: [{ trackId: 'lib-1', title: 'Opening', artist: 'Ada Artist' }],
+        tracks: [
+          {
+            trackId: 'lib-1',
+            title: 'Opening',
+            artist: 'Ada Artist',
+            artworkUrl: null,
+            durationSeconds: null,
+          },
+        ],
       },
     ]);
     expect(screen.getByText(PLAYER_NOTICE)).toBeVisible();

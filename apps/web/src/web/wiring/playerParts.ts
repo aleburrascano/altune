@@ -1,0 +1,89 @@
+import type { ApiClient, ApiFetch } from '@shared/apiClient';
+import type { AuthSource } from '@shared/auth';
+import { warn } from '@shared/log';
+import { wallNow } from '@shared/timing';
+import {
+  bindMediaSession,
+  createAudioStore,
+  createHtmlAudioEngine,
+  createHttpAudioUrlsPort,
+  createHttpQueueStatePort,
+  createHttpTelemetryPort,
+  createPlayer,
+  createPreconnectWarmer,
+} from '@features/playback';
+import type { AudioCacheStorage, Player } from '@features/playback';
+
+const BEARER = 'Bearer';
+
+function cacheStorageOf(scope: Window): AudioCacheStorage | null {
+  return 'caches' in scope ? scope.caches : null;
+}
+
+async function quotaOf(scope: Window): Promise<number | null> {
+  try {
+    const estimate = await scope.navigator.storage.estimate();
+    return estimate.quota ?? null;
+  } catch (error) {
+    warn('[playback] could not read the storage quota', error);
+    return null;
+  }
+}
+
+function authorizedFetch(source: AuthSource, fetch: ApiFetch): ApiFetch {
+  return async (input, init) => {
+    const { session } = await source.getSession();
+    const headers = new Headers(init?.headers);
+    if (session !== null) headers.set('Authorization', `${BEARER} ${session.access_token}`);
+    return fetch(input, { ...init, headers });
+  };
+}
+
+function seedOf(scope: Window): number {
+  const seed = new Uint32Array(1);
+  scope.crypto.getRandomValues(seed);
+  return seed[0] ?? 1;
+}
+
+export function createAppPlayer(
+  origin: string,
+  client: ApiClient,
+  source: AuthSource,
+  fetch: ApiFetch,
+  scope: Window,
+): Player {
+  const audio = new Audio();
+  const player = createPlayer({
+    engine: createHtmlAudioEngine(audio),
+    store: createAudioStore({
+      storage: cacheStorageOf(scope),
+      streamUrl: (trackId) => `${origin}/v1/tracks/${encodeURIComponent(trackId)}/audio`,
+      fetchAudio: authorizedFetch(source, fetch),
+      objectUrls: {
+        create: (blob) => URL.createObjectURL(blob),
+        revoke: (url) => {
+          URL.revokeObjectURL(url);
+        },
+      },
+      quotaBytes: () => quotaOf(scope),
+      now: wallNow,
+    }),
+    urls: createHttpAudioUrlsPort(client),
+    queueState: createHttpQueueStatePort(client),
+    telemetry: createHttpTelemetryPort(client, wallNow),
+    connection: createPreconnectWarmer(scope.document.head),
+    clock: { now: wallNow, newSeed: () => seedOf(scope) },
+    probes: { launchedAt: wallNow(), isSessionRenewing: () => false },
+  });
+  if ('mediaSession' in scope.navigator) {
+    bindMediaSession(
+      scope.navigator.mediaSession,
+      { create: (init) => new MediaMetadata(init) },
+      player,
+    );
+  }
+  scope.document.addEventListener('visibilitychange', () => {
+    if (scope.document.visibilityState === 'hidden') player.flush();
+  });
+  return player;
+}

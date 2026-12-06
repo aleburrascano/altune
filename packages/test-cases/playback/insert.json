@@ -1,0 +1,109 @@
+{
+  "cases": [
+    {
+      "name": "load a list starts at the chosen track and keeps the repeat mode",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "all", "shuffled": false },
+      "op": "load",
+      "args": { "keys": ["a", "b", "c"], "start": 1 },
+      "expect": { "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 1, "repeat": "all", "shuffled": false } }
+    },
+    {
+      "name": "load a list with a start past the end starts at the last track",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false },
+      "op": "load",
+      "args": { "keys": ["a", "b", "c"], "start": 9 },
+      "expect": { "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 2, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "load a list with a negative start starts at the first track",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false },
+      "op": "load",
+      "args": { "keys": ["a", "b", "c"], "start": -3 },
+      "expect": { "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 0, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "load an empty list empties the queue",
+      "state": { "order": ["a", "b"], "natural": ["a", "b"], "current": 1, "repeat": "one", "shuffled": false },
+      "op": "load",
+      "args": { "keys": [], "start": 0 },
+      "expect": { "state": { "order": [], "natural": [], "current": -1, "repeat": "one", "shuffled": false } }
+    },
+    {
+      "name": "load a list replaces a shuffled queue and clears the shuffle flag",
+      "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 3, "repeat": "off", "shuffled": true },
+      "op": "load",
+      "args": { "keys": ["x", "y"], "start": 0 },
+      "expect": { "state": { "order": ["x", "y"], "natural": ["x", "y"], "current": 0, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "playNext inserts right after the playing track",
+      "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "playNext",
+      "args": { "key": "x" },
+      "expect": { "state": { "order": ["a", "x", "b", "c"], "natural": ["a", "x", "b", "c"], "current": 0, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "playNext on the last track appends",
+      "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "playNext",
+      "args": { "key": "x" },
+      "expect": { "state": { "order": ["a", "b", "c", "x"], "natural": ["a", "b", "c", "x"], "current": 2, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "playNext on an empty queue makes the track the current one",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false },
+      "op": "playNext",
+      "args": { "key": "x" },
+      "expect": { "state": { "order": ["x"], "natural": ["x"], "current": 0, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "playNext in a shuffled queue sits after the playing track in both orders",
+      "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": true },
+      "op": "playNext",
+      "args": { "key": "x" },
+      "expect": { "state": { "order": ["c", "x", "a", "e", "b", "d"], "natural": ["a", "b", "c", "x", "d", "e"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "playNext in a shuffled queue follows the playing track in list order",
+      "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": true },
+      "op": "playNext",
+      "args": { "key": "x" },
+      "expect": { "state": { "order": ["c", "a", "e", "x", "b", "d"], "natural": ["a", "b", "c", "d", "e", "x"], "current": 2, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "playNext of a track already queued adds a second copy",
+      "state": { "order": ["a", "b"], "natural": ["a", "b"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "playNext",
+      "args": { "key": "a" },
+      "expect": { "state": { "order": ["a", "a", "b"], "natural": ["a", "a", "b"], "current": 0, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "enqueue appends to the end",
+      "state": { "order": ["a", "b"], "natural": ["a", "b"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "enqueue",
+      "args": { "key": "c" },
+      "expect": { "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 0, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "enqueue in a shuffled queue appends to both orders",
+      "state": { "order": ["b", "a"], "natural": ["a", "b"], "current": 0, "repeat": "off", "shuffled": true },
+      "op": "enqueue",
+      "args": { "key": "c" },
+      "expect": { "state": { "order": ["b", "a", "c"], "natural": ["a", "b", "c"], "current": 0, "repeat": "off", "shuffled": true } }
+    },
+    {
+      "name": "enqueue on an empty queue makes the track the current one",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "all", "shuffled": false },
+      "op": "enqueue",
+      "args": { "key": "x" },
+      "expect": { "state": { "order": ["x"], "natural": ["x"], "current": 0, "repeat": "all", "shuffled": false } }
+    },
+    {
+      "name": "enqueue of a track already queued adds a second copy at the end",
+      "state": { "order": ["a", "b"], "natural": ["a", "b"], "current": 1, "repeat": "off", "shuffled": false },
+      "op": "enqueue",
+      "args": { "key": "a" },
+      "expect": { "state": { "order": ["a", "b", "a"], "natural": ["a", "b", "a"], "current": 1, "repeat": "off", "shuffled": false } }
+    }
+  ]
+}

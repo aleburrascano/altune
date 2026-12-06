@@ -340,7 +340,15 @@ describe('what a person can do with a result', () => {
     expect(played.requests).toEqual([
       {
         kind: 'library',
-        tracks: [{ trackId: 'track-1', title: 'First Light', artist: 'Ada Artist' }],
+        tracks: [
+          {
+            trackId: 'track-1',
+            title: 'First Light',
+            artist: 'Ada Artist',
+            artworkUrl: null,
+            durationSeconds: null,
+          },
+        ],
       },
     ]);
     expect(await screen.findByText('The player is coming soon.')).toBeInTheDocument();

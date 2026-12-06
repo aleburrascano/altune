@@ -1,0 +1,88 @@
+{
+  "cases": [
+    {
+      "name": "move a later track before the playing track pushes the playing track down",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 3, "to": 1 },
+      "expect": { "state": { "order": ["a", "d", "b", "c", "e"], "natural": ["a", "d", "b", "c", "e"], "current": 3, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move an earlier track after the playing track pulls the playing track up",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 0, "to": 3 },
+      "expect": { "state": { "order": ["b", "c", "d", "a", "e"], "natural": ["b", "c", "d", "a", "e"], "current": 1, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move the playing track takes the playing position with it",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 2, "to": 4 },
+      "expect": { "state": { "order": ["a", "b", "d", "e", "c"], "natural": ["a", "b", "d", "e", "c"], "current": 4, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move the first track down while it plays",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 0, "to": 2 },
+      "expect": { "state": { "order": ["b", "c", "a", "d", "e"], "natural": ["b", "c", "a", "d", "e"], "current": 2, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move two tracks that are both after the playing track leaves it in place",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 1, "to": 3 },
+      "expect": { "state": { "order": ["a", "c", "d", "b", "e"], "natural": ["a", "c", "d", "b", "e"], "current": 0, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move the last track up by one",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 4, "to": 3 },
+      "expect": { "state": { "order": ["a", "b", "c", "e", "d"], "natural": ["a", "b", "c", "e", "d"], "current": 0, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move a later track onto the playing position pushes the playing track down",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 4, "to": 2 },
+      "expect": { "state": { "order": ["a", "b", "e", "c", "d"], "natural": ["a", "b", "e", "c", "d"], "current": 3, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move an earlier track onto the playing position pulls the playing track up",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 1, "to": 2 },
+      "expect": { "state": { "order": ["a", "c", "b", "d", "e"], "natural": ["a", "c", "b", "d", "e"], "current": 1, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move to the same position changes nothing",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 3, "to": 3 },
+      "expect": { "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move to a position past the end changes nothing",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": 1, "to": 5 },
+      "expect": { "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move from a negative position changes nothing",
+      "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false },
+      "op": "move",
+      "args": { "from": -1, "to": 1 },
+      "expect": { "state": { "order": ["a", "b", "c", "d", "e"], "natural": ["a", "b", "c", "d", "e"], "current": 2, "repeat": "off", "shuffled": false } }
+    },
+    {
+      "name": "move in a shuffled queue changes the play order and leaves list order alone",
+      "state": { "order": ["c", "a", "e", "b", "d"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "all", "shuffled": true },
+      "op": "move",
+      "args": { "from": 4, "to": 1 },
+      "expect": { "state": { "order": ["c", "d", "a", "e", "b"], "natural": ["a", "b", "c", "d", "e"], "current": 0, "repeat": "all", "shuffled": true } }
+    }
+  ]
+}

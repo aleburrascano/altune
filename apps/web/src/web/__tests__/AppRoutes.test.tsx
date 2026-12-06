@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@shared/auth';
 import { AddToPlaylistSheet, LibraryProvider } from '@features/library';
+import { PlayerProvider } from '@features/playback';
 import { SearchProvider } from '@features/search';
 import type { AuthSession, CurrentSession } from '@shared/auth';
 import { AppRoutes } from '@/web/view/AppRoutes';
@@ -12,6 +13,7 @@ import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { fakeLibraryPorts } from '@testing/libraryFakes';
+import { fakePlayer } from '@testing/fakePlayer';
 import { fakeSearchPorts } from '@testing/searchFakes';
 
 const ONE_HOUR_S = 3600;
@@ -35,13 +37,15 @@ function renderAt(path: string, fake: FakeAuthSource) {
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <LibraryProvider ports={fakeLibraryPorts()}>
-          <SearchProvider ports={fakeSearchPorts()} playlistSheet={AddToPlaylistSheet}>
-            <MemoryRouter initialEntries={[path]}>
-              <AppRoutes />
-            </MemoryRouter>
-          </SearchProvider>
-        </LibraryProvider>
+        <PlayerProvider player={fakePlayer()}>
+          <LibraryProvider ports={fakeLibraryPorts()}>
+            <SearchProvider ports={fakeSearchPorts()} playlistSheet={AddToPlaylistSheet}>
+              <MemoryRouter initialEntries={[path]}>
+                <AppRoutes />
+              </MemoryRouter>
+            </SearchProvider>
+          </LibraryProvider>
+        </PlayerProvider>
       </QueryClientProvider>
     </AuthProvider>,
   );

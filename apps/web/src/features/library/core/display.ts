@@ -46,9 +46,24 @@ export function playlistSummary(trackCount: number, totalDurationSeconds: number
   return minutes < 1 ? tracks : `${tracks} · ${String(minutes)} min`;
 }
 
-function playableOf(track: LibraryTrack): PlayTrack | null {
+const WARM_LIMIT = 10;
+
+export function warmableIds(tracks: readonly LibraryTrack[]): readonly string[] {
+  return tracks
+    .filter((track) => track.status === 'ready')
+    .slice(0, WARM_LIMIT)
+    .map((track) => track.id);
+}
+
+export function playableOf(track: LibraryTrack): PlayTrack | null {
   if (track.status !== 'ready') return null;
-  return { trackId: track.id, title: track.title, artist: track.artist };
+  return {
+    trackId: track.id,
+    title: track.title,
+    artist: track.artist,
+    artworkUrl: track.artworkUrl,
+    durationSeconds: track.durationSeconds,
+  };
 }
 
 export function queueFrom(tracks: readonly LibraryTrack[], startId: string): readonly PlayTrack[] {
