@@ -1,0 +1,403 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { FavoriteEntry, SavedTrack } from '@features/search';
+import { deferred } from '@testing/fakeAuthSource';
+import { flushPromises } from '@testing/flushPromises';
+import { hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
+import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
+
+const PATH = '/search?q=first+light';
+const SEARCH_FAILED = "Couldn't search.";
+const FIRST_PAGE_SIZE = 3;
+const NO_MATCHES = /No matches for/;
+const SHOWING_FOR = /Showing results for/;
+const SEARCH_INSTEAD = /Search instead for/;
+const LOAD_MORE = /Load more/;
+const SEE_ALL = /See all/;
+const TRACK = hitOf();
+const ALBUM = hitOf({
+  kind: 'album',
+  title: 'Dawn',
+  subtitle: 'Ada Artist',
+  favoriteKey: 'fav-album',
+  sources: [{ provider: 'deezer', externalId: '200' }],
+  ownedCount: 3,
+  trackCount: 10,
+});
+const ARTIST = hitOf({
+  kind: 'artist',
+  title: 'Ada Artist',
+  subtitle: null,
+  favoriteKey: 'fav-artist',
+  sources: [{ provider: 'deezer', externalId: '300' }],
+});
+const UNKNOWN = hitOf({ kind: 'other', title: 'Mystery Item', favoriteKey: 'fav-other' });
+
+function fullPage() {
+  return pageOf({
+    results: [TRACK, ALBUM, ARTIST],
+    topResult: ARTIST,
+    sections: [
+      { kind: 'track', hasMore: true, items: [TRACK] },
+      { kind: 'album', hasMore: false, items: [ALBUM] },
+    ],
+  });
+}
+
+function rowOf(title: string): HTMLElement {
+  const link = screen.queryByRole('link', { name: title });
+  const row = (link ?? screen.getByText(title)).closest('li');
+  if (row === null) throw new Error(`no row for ${title}`);
+  return row;
+}
+
+describe('the results', () => {
+  it('shows a loading state, then the top result and the server sections with their kinds', async () => {
+    const reply = deferred<ReturnType<typeof fullPage>>();
+    renderSearch(portsWith({ search: () => reply.promise }), PATH);
+
+    expect(await screen.findByText('Searching…')).toBeInTheDocument();
+    reply.resolve(fullPage());
+
+    expect(await screen.findByRole('heading', { name: 'Top result' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tracks' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Albums' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dawn' })).toHaveAttribute(
+      'href',
+      '/album/deezer/200?q=Dawn+Ada+Artist',
+    );
+    expect(rowOf('Dawn')).toHaveTextContent('3 of 10 in your library');
+    expect(screen.getByRole('button', { name: 'See all tracks' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'See all albums' })).not.toBeInTheDocument();
+  });
+
+  it('announces how many results there are', async () => {
+    renderSearch(portsWith({ search: () => Promise.resolve(fullPage()) }), PATH);
+
+    await screen.findByRole('heading', { name: 'Top result' });
+
+    expect(screen.getByText('3 results')).toBeInTheDocument();
+  });
+
+  it('says what failed and searches again on request', async () => {
+    const script = scriptedSearch([new Error('down'), fullPage()]);
+    const user = renderSearch(portsWith({ search: script.search }), PATH);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(SEARCH_FAILED);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: 'Top result' })).toBeInTheDocument();
+    expect(script.queries).toEqual(['first light', 'first light']);
+  });
+
+  it('says there are no matches, and keeps the box so the person can edit', async () => {
+    renderSearch(portsWith({ search: () => Promise.resolve(pageOf()) }), PATH);
+
+    expect(await screen.findByText(NO_MATCHES)).toHaveTextContent('first light');
+    expect(screen.getByRole('combobox')).toHaveValue('first light');
+  });
+
+  it('warns that some results may be missing when a provider did not answer', async () => {
+    renderSearch(
+      portsWith({ search: () => Promise.resolve({ ...fullPage(), partial: true }) }),
+      PATH,
+    );
+
+    expect(await screen.findByRole('note')).toHaveTextContent('Some results may be missing');
+  });
+
+  it('offers the original query when the server corrected it', async () => {
+    renderSearch(
+      portsWith({
+        search: () =>
+          Promise.resolve({
+            ...fullPage(),
+            correctedQuery: 'first light',
+            originalQuery: 'frist lite',
+          }),
+      }),
+      PATH,
+    );
+
+    expect(await screen.findByText(SHOWING_FOR)).toHaveTextContent('first light');
+    expect(screen.getByRole('link', { name: SEARCH_INSTEAD })).toHaveAttribute(
+      'href',
+      '/search?q=frist+lite',
+    );
+  });
+
+  it('filters by kind with the chips and shows an empty kind plainly', async () => {
+    const user = renderSearch(portsWith({ search: () => Promise.resolve(fullPage()) }), PATH);
+    await screen.findByRole('heading', { name: 'Top result' });
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Albums' }));
+
+    expect(screen.getByRole('button', { name: 'Albums' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: 'Dawn' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'First Light' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Top result' })).not.toBeInTheDocument();
+  });
+
+  it('opens a kind from See all of its section', async () => {
+    const user = renderSearch(portsWith({ search: () => Promise.resolve(fullPage()) }), PATH);
+
+    await user.click(await screen.findByRole('button', { name: 'See all tracks' }));
+
+    expect(screen.getByRole('button', { name: 'Tracks' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('loads more of a kind, and keeps what is shown when the next page fails, then retries', async () => {
+    const more = hitOf({
+      title: 'Second Wind',
+      favoriteKey: 'fav-2',
+      sources: [{ provider: 'deezer', externalId: '101' }],
+    });
+    const script = scriptedSearch([
+      { ...fullPage(), hasMore: true },
+      new Error('down'),
+      pageOf({ offset: FIRST_PAGE_SIZE, results: [more] }),
+    ]);
+    const user = renderSearch(portsWith({ search: script.search }), PATH);
+    await screen.findByRole('heading', { name: 'Top result' });
+    await user.click(screen.getByRole('button', { name: 'Tracks' }));
+
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load.");
+    expect(screen.getByRole('link', { name: 'First Light' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Try loading more again' }));
+    expect(await screen.findByRole('link', { name: 'Second Wind' })).toBeInTheDocument();
+    expect(script.offsets).toEqual([0, FIRST_PAGE_SIZE, FIRST_PAGE_SIZE]);
+    expect(screen.queryByRole('button', { name: LOAD_MORE })).not.toBeInTheDocument();
+  });
+
+  it('shows a result of a kind it does not know as plain text with no link', async () => {
+    renderSearch(
+      portsWith({
+        search: () =>
+          Promise.resolve(
+            pageOf({
+              results: [UNKNOWN],
+              sections: [{ kind: 'other', hasMore: true, items: [UNKNOWN] }],
+            }),
+          ),
+      }),
+      PATH,
+    );
+
+    expect(await screen.findByText('Mystery Item')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'More results' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Mystery Item' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: SEE_ALL })).not.toBeInTheDocument();
+  });
+});
+
+describe('what a person can do with a result', () => {
+  it('saves a track once however often the button is pressed, and says it is saving', async () => {
+    const reply = deferred<SavedTrack>();
+    const added: string[] = [];
+    const user = renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(fullPage()) },
+        {
+          library: {
+            addTrack: (track) => {
+              added.push(track.title);
+              return reply.promise;
+            },
+            retryDownload: () => Promise.resolve(),
+          },
+        },
+      ),
+      PATH,
+    );
+    const save = await screen.findByRole('button', { name: 'Save First Light to your library' });
+
+    await user.click(save);
+    const saving = await screen.findByRole('button', { name: 'First Light is downloading' });
+    await user.click(saving);
+
+    expect(saving).toBeDisabled();
+    expect(added).toEqual(['First Light']);
+    reply.resolve({ id: 'track-1', status: 'pending' });
+  });
+
+  it('keeps the page and says what failed when a save fails, so it can be retried', async () => {
+    const user = renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(fullPage()) },
+        {
+          library: {
+            addTrack: () => Promise.reject(new Error('down')),
+            retryDownload: () => Promise.resolve(),
+          },
+        },
+      ),
+      PATH,
+    );
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Save First Light to your library' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save.");
+    expect(screen.getByRole('button', { name: 'Save First Light to your library' })).toBeEnabled();
+  });
+
+  it('retries the download of a failed track by its owned id', async () => {
+    const retried: string[] = [];
+    const failed = hitOf({ ownedTrackId: 'track-9', ownedStatus: 'failed' });
+    const user = renderSearch(
+      portsWith(
+        {
+          search: () =>
+            Promise.resolve(
+              pageOf({
+                results: [failed],
+                sections: [{ kind: 'track', hasMore: false, items: [failed] }],
+              }),
+            ),
+        },
+        {
+          library: {
+            addTrack: () => Promise.reject(new Error('not used')),
+            retryDownload: (id) => {
+              retried.push(id);
+              return Promise.resolve();
+            },
+          },
+        },
+      ),
+      PATH,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Retry saving First Light' }));
+
+    await waitFor(() => {
+      expect(retried).toEqual(['track-9']);
+    });
+  });
+
+  it('toggles a favourite at once and sends the change', async () => {
+    const added: string[] = [];
+    const stored: FavoriteEntry[] = [];
+    const user = renderSearch(
+      portsWith(
+        { search: () => Promise.resolve(fullPage()) },
+        {
+          favorites: {
+            list: () => Promise.resolve([...stored]),
+            add: (ref) => {
+              added.push(ref.title);
+              stored.push({
+                key: 'fav-1',
+                kind: ref.kind,
+                title: ref.title,
+                subtitle: ref.subtitle,
+                imageUrl: null,
+              });
+              return Promise.resolve();
+            },
+            remove: () => Promise.resolve(),
+          },
+        },
+      ),
+      PATH,
+    );
+    const heart = await screen.findByRole('button', { name: 'Add First Light to favourites' });
+    await flushPromises();
+
+    await user.click(heart);
+
+    expect(
+      await screen.findByRole('button', { name: 'Remove First Light from favourites' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(added).toEqual(['First Light']);
+  });
+
+  it('plays an owned track through the player port and shows that the player is coming', async () => {
+    const owned = hitOf({ ownedTrackId: 'track-1', ownedStatus: 'ready' });
+    const played = recordingPlayback('The player is coming soon.');
+    const user = renderSearch(
+      portsWith(
+        {
+          search: () =>
+            Promise.resolve(
+              pageOf({
+                results: [owned],
+                sections: [{ kind: 'track', hasMore: false, items: [owned] }],
+              }),
+            ),
+        },
+        { playback: played.port },
+      ),
+      PATH,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Play First Light' }));
+
+    expect(played.requests).toEqual([
+      {
+        kind: 'library',
+        tracks: [{ trackId: 'track-1', title: 'First Light', artist: 'Ada Artist' }],
+      },
+    ]);
+    expect(await screen.findByText('The player is coming soon.')).toBeInTheDocument();
+  });
+});
+
+describe('the unreleased tracks', () => {
+  const unreleased = {
+    identityKey: 'u-1',
+    title: 'Lost Demo',
+    artistName: 'Ada Artist',
+    coverUrl: null,
+    releaseDate: '2026-12-24',
+    versionCount: 3,
+    openUrl: 'https://genius.example/lost-demo',
+    openHost: 'genius.example',
+    offStreaming: true,
+  };
+
+  it('lists them with a link that opens safely in a new tab, only when there is a link', async () => {
+    const noLink = {
+      ...unreleased,
+      identityKey: 'u-2',
+      title: 'Quiet Take',
+      openUrl: null,
+      openHost: null,
+    };
+    const user = renderSearch(
+      portsWith({
+        search: () => Promise.resolve(fullPage()),
+        searchUnreleased: () => Promise.resolve([unreleased, noLink]),
+      }),
+      PATH,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Unreleased' }));
+
+    const link = await screen.findByRole('link', { name: 'Open Lost Demo on genius.example' });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noreferrer noopener');
+    expect(link).toHaveAttribute('href', 'https://genius.example/lost-demo');
+    expect(rowOf('Lost Demo')).toHaveTextContent('3 versions');
+    expect(within(rowOf('Quiet Take')).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('only notes quietly that they are unavailable when their search fails', async () => {
+    renderSearch(
+      portsWith({
+        search: () => Promise.resolve(fullPage()),
+        searchUnreleased: () => Promise.reject(new Error('down')),
+      }),
+      PATH,
+    );
+
+    expect(
+      await screen.findByText("Unreleased tracks aren't available right now."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Top result' })).toBeInTheDocument();
+  });
+});

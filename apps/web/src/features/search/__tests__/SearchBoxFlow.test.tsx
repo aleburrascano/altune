@@ -1,0 +1,247 @@
+import { screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { HistoryEntry, Suggestion } from '@features/search';
+import { deferred } from '@testing/fakeAuthSource';
+import { hitOf, pageOf } from '@testing/searchFakes';
+import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
+
+const DEBOUNCE_MS = 300;
+const HALF_DEBOUNCE_MS = 150;
+const THREE_KEYS = 'abc';
+const SECOND_ATTEMPT = 2;
+const BAND_OPTION = /first light band/;
+const NO_HISTORY_TEXT = /Nothing searched yet/;
+const NO_HISTORY: readonly HistoryEntry[] = [];
+
+const HISTORY: readonly HistoryEntry[] = [
+  { query: 'first light', executedAt: '2026-12-01T10:00:00Z' },
+  { query: 'dawn', executedAt: '2026-12-01T09:00:00Z' },
+];
+
+const SUGGESTIONS: readonly Suggestion[] = [
+  { text: 'first light', kind: 'track' },
+  { text: 'first light band', kind: 'artist' },
+];
+
+function searchInput(): HTMLElement {
+  return screen.getByRole('combobox', { name: 'Search for tracks, albums and artists' });
+}
+
+async function expectLocation(path: string): Promise<void> {
+  await waitFor(() => {
+    expect(screen.getByTestId('location').textContent).toBe(path);
+  });
+}
+
+describe('the search box', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('commits one search after the person stops typing, and records nothing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const script = scriptedSearch([pageOf({ results: [hitOf()] })]);
+    const recorded: string[] = [];
+    const user = renderSearch(
+      portsWith({
+        search: script.search,
+        recordHistory: (query) => {
+          recorded.push(query);
+          return Promise.resolve();
+        },
+      }),
+    );
+
+    await user.type(searchInput(), THREE_KEYS);
+    await vi.advanceTimersByTimeAsync(HALF_DEBOUNCE_MS);
+    expect(script.queries).toEqual([]);
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+
+    await waitFor(() => {
+      expect(script.queries).toEqual([THREE_KEYS]);
+    });
+    await expectLocation('/search?q=abc');
+    expect(recorded).toEqual([]);
+  });
+
+  it('searches at once on Enter and records the search in the history', async () => {
+    const script = scriptedSearch([pageOf({ results: [hitOf()] })]);
+    const recorded: string[] = [];
+    const user = renderSearch(
+      portsWith({
+        search: script.search,
+        recordHistory: (query) => {
+          recorded.push(query);
+          return Promise.resolve();
+        },
+      }),
+    );
+
+    await user.type(searchInput(), '  first   light {enter}');
+
+    await waitFor(() => {
+      expect(recorded).toEqual(['first light']);
+    });
+    await expectLocation('/search?q=first+light');
+    expect(await screen.findByRole('link', { name: 'First Light' })).toBeInTheDocument();
+  });
+
+  it('asks for two characters and does not search for one', async () => {
+    const script = scriptedSearch([pageOf()]);
+    const user = renderSearch(portsWith({ search: script.search }));
+
+    await user.type(searchInput(), 'a{enter}');
+
+    expect(screen.getByText('Type at least 2 characters to search.')).toBeInTheDocument();
+    await expectLocation('/search');
+    expect(script.queries).toEqual([]);
+  });
+
+  it('offers suggestions, and picking one searches it and records it', async () => {
+    const script = scriptedSearch([pageOf({ results: [hitOf()] })]);
+    const recorded: string[] = [];
+    const user = renderSearch(
+      portsWith({
+        search: script.search,
+        suggest: () => Promise.resolve(SUGGESTIONS),
+        recordHistory: (query) => {
+          recorded.push(query);
+          return Promise.resolve();
+        },
+      }),
+    );
+
+    await user.type(searchInput(), 'first');
+    await user.click(await screen.findByRole('option', { name: BAND_OPTION }));
+
+    await expectLocation('/search?q=first+light+band');
+    expect(recorded).toEqual(['first light band']);
+    expect(searchInput()).toHaveValue('first light band');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('moves through suggestions with the arrow keys, picks with Enter and closes with Escape', async () => {
+    const user = renderSearch(
+      portsWith({
+        suggest: () => Promise.resolve(SUGGESTIONS),
+        searchUnreleased: () => Promise.resolve([]),
+      }),
+    );
+    await user.type(searchInput(), 'first');
+    await screen.findByRole('listbox');
+    expect(searchInput()).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    const second = screen.getByRole('option', { name: BAND_OPTION });
+    expect(second).toHaveAttribute('aria-selected', 'true');
+    expect(searchInput()).toHaveAttribute('aria-activedescendant', second.id);
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(searchInput()).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard('{ArrowDown}{ArrowUp}{Enter}');
+    await expectLocation('/search?q=first+light+band');
+  });
+
+  it('clears the box and goes back to the recent searches', async () => {
+    const user = renderSearch(
+      portsWith({ listHistory: () => Promise.resolve(HISTORY) }),
+      '/search?q=dawn',
+    );
+    expect(searchInput()).toHaveValue('dawn');
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+    expect(searchInput()).toHaveValue('');
+    await expectLocation('/search');
+    expect(await screen.findByRole('heading', { name: 'Recent searches' })).toBeInTheDocument();
+  });
+});
+
+describe('the recent searches', () => {
+  it('lists them when nothing is searched, and a tap searches again', async () => {
+    const recorded: string[] = [];
+    const user = renderSearch(
+      portsWith({
+        listHistory: () => Promise.resolve(HISTORY),
+        recordHistory: (query) => {
+          recorded.push(query);
+          return Promise.resolve();
+        },
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'dawn' }));
+
+    await expectLocation('/search?q=dawn');
+    expect(recorded).toEqual(['dawn']);
+  });
+
+  it('says what to do when there is no history', async () => {
+    renderSearch(portsWith({}));
+
+    expect(await screen.findByText(NO_HISTORY_TEXT)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument();
+  });
+
+  it('empties at once on clear, before the server answers', async () => {
+    const reply = deferred<undefined>();
+    let cleared = 0;
+    const user = renderSearch(
+      portsWith({
+        listHistory: () => Promise.resolve(HISTORY),
+        clearHistory: async () => {
+          cleared += 1;
+          await reply.promise;
+        },
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Clear history' }));
+
+    expect(await screen.findByText(NO_HISTORY_TEXT)).toBeInTheDocument();
+    expect(cleared).toBe(1);
+    reply.resolve(undefined);
+  });
+
+  it('puts the history back and says what failed when the clear fails, then clears on retry', async () => {
+    let attempts = 0;
+    const user = renderSearch(
+      portsWith({
+        listHistory: () => Promise.resolve(attempts < SECOND_ATTEMPT ? HISTORY : NO_HISTORY),
+        clearHistory: () => {
+          attempts += 1;
+          return attempts === 1 ? Promise.reject(new Error('down')) : Promise.resolve();
+        },
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Clear history' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't clear history.");
+    expect(await screen.findByRole('button', { name: 'dawn' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear history' }));
+    expect(await screen.findByText(NO_HISTORY_TEXT)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says the history could not load and loads it again on request', async () => {
+    let attempts = 0;
+    const user = renderSearch(
+      portsWith({
+        listHistory: () => {
+          attempts += 1;
+          return attempts === 1 ? Promise.reject(new Error('down')) : Promise.resolve(HISTORY);
+        },
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't load your recent searches",
+    );
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('button', { name: 'first light' })).toBeInTheDocument();
+  });
+});

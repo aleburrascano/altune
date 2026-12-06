@@ -32,6 +32,46 @@ export const tokenBodyFactory = Factory.define<Schemas['TokenBody']>(() => ({
   user: userBodyFactory.build(),
 }));
 
+export const searchResultFactory = Factory.define<Schemas['SearchResultDTO']>(() => ({
+  confidence: 'high',
+  extras: {},
+  favorite_key: 'fav-1',
+  identity_key: 'id-1',
+  kind: 'track',
+  result_signature: 'sig-1',
+  sources: [{ provider: 'deezer', external_id: '100', url: 'https://example.com/100' }],
+  subtitle: 'Ada Artist',
+  title: 'First Light',
+}));
+
+export const discoverySearchResponseFactory = Factory.define<Schemas['DiscoverySearchResponse']>(
+  () => ({
+    cache: { fetched_at: null, hit: false },
+    has_more: false,
+    offset: 0,
+    partial: false,
+    providers: [],
+    query: 'first light',
+    query_norm: 'first light',
+    results: [],
+    search_id: 'search-1',
+    sections: [],
+    total: 0,
+  }),
+);
+
+export const trackDtoFactory = Factory.define<Schemas['TrackDTO']>(() => ({
+  acquisition_status: 'ready',
+  added_at: LONG_AGO,
+  album: 'Dawn',
+  artist: 'Ada Artist',
+  artwork_url: null,
+  duration_seconds: 215,
+  id: 'track-1',
+  identity_key: 'id-1',
+  title: 'First Light',
+}));
+
 export const errorBodyFactory = Factory.define<Schemas['ErrorBody']>(() => ({
   code: 400,
   error_code: 'unexpected_failure',

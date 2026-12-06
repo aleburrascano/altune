@@ -1,0 +1,92 @@
+import type {
+  ArtistContent,
+  FavoriteEntry,
+  FavoriteRef,
+  HistoryEntry,
+  HitKind,
+  HitList,
+  HitSource,
+  LibraryTrackPage,
+  SavedTrack,
+  SearchPage,
+  Suggestion,
+  UnreleasedHit,
+  UnreleasedList,
+} from '@features/search/core/hit';
+import type { NewTrack } from '@features/search/core/newTrack';
+
+export interface SearchRequest {
+  readonly q: string;
+  readonly offset: number;
+  readonly limit: number;
+  readonly searchId: string | null;
+  readonly kinds: readonly HitKind[];
+}
+
+export interface SearchPort {
+  search(request: SearchRequest, signal?: AbortSignal): Promise<SearchPage>;
+  suggest(q: string, signal?: AbortSignal): Promise<readonly Suggestion[]>;
+  listHistory(signal?: AbortSignal): Promise<readonly HistoryEntry[]>;
+  recordHistory(query: string): Promise<void>;
+  clearHistory(): Promise<void>;
+  searchUnreleased(q: string, signal?: AbortSignal): Promise<readonly UnreleasedHit[]>;
+}
+
+export interface EntityHint {
+  readonly title: string;
+  readonly artist: string | null;
+}
+
+export type LibraryFilter =
+  | { readonly by: 'album'; readonly identityKey: string }
+  | { readonly by: 'artist'; readonly identityKey: string };
+
+export interface DetailPort {
+  albumTracks(source: HitSource, hint: EntityHint, signal?: AbortSignal): Promise<HitList>;
+  relatedTracks(source: HitSource, signal?: AbortSignal): Promise<HitList>;
+  artistContent(source: HitSource, signal?: AbortSignal): Promise<ArtistContent>;
+  artistUnreleased(
+    source: HitSource,
+    artistName: string,
+    signal?: AbortSignal,
+  ): Promise<UnreleasedList>;
+  libraryTracks(filter: LibraryFilter, signal?: AbortSignal): Promise<LibraryTrackPage>;
+}
+
+export interface FavoritesPort {
+  list(signal?: AbortSignal): Promise<readonly FavoriteEntry[]>;
+  add(ref: FavoriteRef): Promise<void>;
+  remove(ref: FavoriteRef): Promise<void>;
+}
+
+export interface LibraryPort {
+  addTrack(track: NewTrack): Promise<SavedTrack>;
+  retryDownload(trackId: string): Promise<void>;
+}
+
+export interface PlayTrack {
+  readonly trackId: string;
+  readonly title: string;
+  readonly artist: string | null;
+}
+
+export type PlayRequest =
+  | { readonly kind: 'library'; readonly tracks: readonly PlayTrack[] }
+  | { readonly kind: 'preview'; readonly url: string; readonly title: string };
+
+export interface PlayOutcome {
+  readonly started: boolean;
+  readonly notice: string | null;
+}
+
+export interface PlaybackPort {
+  play(request: PlayRequest): PlayOutcome;
+}
+
+export interface SearchPorts {
+  readonly search: SearchPort;
+  readonly detail: DetailPort;
+  readonly favorites: FavoritesPort;
+  readonly library: LibraryPort;
+  readonly playback: PlaybackPort;
+}

@@ -1,0 +1,67 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { failureKindOf } from '@shared/failure';
+import { warn } from '@shared/log';
+import { failureText } from '@features/search/core/failureText';
+import type { HistoryEntry } from '@features/search/core/hit';
+import { historyOptions, searchKeys } from '@features/search/core/queries';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
+
+const NO_ENTRIES: readonly HistoryEntry[] = [];
+
+export interface SearchHistoryControl {
+  items: readonly HistoryEntry[];
+  loading: boolean;
+  loadFailed: boolean;
+  reload: () => void;
+  clear: () => void;
+  clearing: boolean;
+  clearFailure: string | null;
+  record: (query: string) => void;
+}
+
+export function useSearchHistory(): SearchHistoryControl {
+  const { search } = useSearchPorts();
+  const client = useQueryClient();
+  const list = useQuery(historyOptions(search));
+  const listKey = historyOptions(search).queryKey;
+
+  const record = useMutation({
+    mutationFn: (query: string) => search.recordHistory(query),
+    onError: (error) => {
+      warn('[search] recording a search failed', error);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: searchKeys.history }),
+  });
+
+  const clear = useMutation({
+    mutationFn: () => search.clearHistory(),
+    onMutate: async () => {
+      await client.cancelQueries({ queryKey: searchKeys.history });
+      const before = client.getQueryData(listKey);
+      client.setQueryData(listKey, NO_ENTRIES);
+      return { before };
+    },
+    onError: (error, _variables, context) => {
+      warn('[search] clearing the history failed', error);
+      client.setQueryData(listKey, context?.before);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: searchKeys.history }),
+  });
+
+  return {
+    items: list.data ?? NO_ENTRIES,
+    loading: list.isPending,
+    loadFailed: list.isError && list.data === undefined,
+    reload: () => {
+      void list.refetch();
+    },
+    clear: () => {
+      if (!clear.isPending) clear.mutate();
+    },
+    clearing: clear.isPending,
+    clearFailure: clear.isError ? failureText('clear history', failureKindOf(clear.error)) : null,
+    record: (query) => {
+      record.mutate(query);
+    },
+  };
+}

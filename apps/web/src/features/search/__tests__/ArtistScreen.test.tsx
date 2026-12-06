@@ -1,0 +1,209 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { ArtistContent, Hit, UnreleasedList } from '@features/search';
+import { hitListOf, hitOf, libraryPageOf } from '@testing/searchFakes';
+import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+
+const PATH = '/artist/deezer/100?q=ada+artist';
+const OWNED_TRACKS = 5;
+const ARTIST: Hit = hitOf({
+  kind: 'artist',
+  title: 'Ada Artist',
+  subtitle: null,
+  identityKey: 'artist-key-1',
+  ownedCount: OWNED_TRACKS,
+});
+const TOP_TRACK = hitOf({
+  title: 'First Light',
+  sources: [{ provider: 'deezer', externalId: '11' }],
+});
+const ALBUM = hitOf({
+  kind: 'album',
+  title: 'Dawn',
+  sources: [{ provider: 'deezer', externalId: '200' }],
+});
+
+function content(overrides: Partial<ArtistContent> = {}): ArtistContent {
+  return { topTracks: hitListOf([TOP_TRACK]), albums: hitListOf([ALBUM]), ...overrides };
+}
+
+function unreleased(overrides: Partial<UnreleasedList> = {}): UnreleasedList {
+  return { items: [], pending: false, ...overrides };
+}
+
+describe('ArtistScreen', () => {
+  it('shows the artist with the library count the server sent', async () => {
+    renderDetail(PATH, portsResolving(ARTIST));
+
+    expect(await screen.findByRole('heading', { name: 'Ada Artist' })).toBeVisible();
+    expect(screen.getByText('5 in your library')).toBeVisible();
+  });
+
+  it('says it cannot find the artist when the search no longer returns it', async () => {
+    renderDetail('/artist/deezer/999?q=ada+artist', portsResolving(ARTIST));
+
+    expect(await screen.findByRole('heading', { name: "We couldn't find that" })).toBeVisible();
+  });
+
+  it('lists top tracks and albums, and albums link to their own pages', async () => {
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, { detail: { artistContent: () => Promise.resolve(content()) } }),
+    );
+
+    expect(await screen.findByRole('link', { name: 'First Light' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/track/deezer/11'),
+    );
+    expect(screen.getByRole('link', { name: 'Dawn' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/album/deezer/200'),
+    );
+  });
+
+  it('keeps the page and offers a retry when the content cannot be loaded', async () => {
+    let attempts = 0;
+    const ports = portsResolving(ARTIST, {
+      detail: {
+        artistContent: () => {
+          attempts += 1;
+          return attempts === 1 ? Promise.reject(new Error('down')) : Promise.resolve(content());
+        },
+      },
+    });
+    const user = renderDetail(PATH, ports);
+
+    const retries = await screen.findAllByRole('button', { name: 'Try again' });
+    await user.click(retries[0] ?? screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('link', { name: 'Dawn' })).toBeVisible();
+  });
+
+  it('says albums are still loading while top tracks are shown', async () => {
+    const ports = portsResolving(ARTIST, {
+      detail: {
+        artistContent: () =>
+          Promise.resolve(content({ albums: { items: [], outcome: 'pending' } })),
+      },
+    });
+    renderDetail(PATH, ports);
+
+    expect(await screen.findByText('Still loading, check back in a moment.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'First Light' })).toBeVisible();
+  });
+
+  it('says albums could not be loaded from their source', async () => {
+    const ports = portsResolving(ARTIST, {
+      detail: {
+        artistContent: () => Promise.resolve(content({ albums: { items: [], outcome: 'failed' } })),
+      },
+    });
+    renderDetail(PATH, ports);
+
+    expect(
+      await screen.findByText("Couldn't load this from its source right now. Try again."),
+    ).toBeVisible();
+  });
+
+  it('lists the library tracks asked for with the identity key of the artist', async () => {
+    const asked: unknown[] = [];
+    const ports = portsResolving(ARTIST, {
+      detail: {
+        libraryTracks: (filter) => {
+          asked.push(filter);
+          return Promise.resolve(
+            libraryPageOf({
+              total: 1,
+              items: [
+                {
+                  id: 'lib-1',
+                  title: 'First Light',
+                  artist: 'Ada Artist',
+                  album: null,
+                  durationSeconds: null,
+                  status: 'failed',
+                },
+              ],
+            }),
+          );
+        },
+      },
+    });
+    renderDetail(PATH, ports);
+
+    expect(await screen.findByText('1 track in your library')).toBeVisible();
+    expect(screen.getByText('Download failed')).toBeVisible();
+    expect(asked).toEqual([{ by: 'artist', identityKey: 'artist-key-1' }]);
+  });
+
+  it('asks for no library tracks when the server sent no identity key', async () => {
+    const asked: unknown[] = [];
+    const ports = portsResolving(hitOf({ ...ARTIST, identityKey: null }), {
+      detail: {
+        libraryTracks: (filter) => {
+          asked.push(filter);
+          return Promise.resolve(libraryPageOf());
+        },
+      },
+    });
+    renderDetail(PATH, ports);
+
+    await screen.findByRole('heading', { name: 'Ada Artist' });
+
+    expect(screen.queryByRole('heading', { name: 'In your library' })).not.toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
+  it('lists unreleased tracks with a safe external link', async () => {
+    const ports = portsResolving(ARTIST, {
+      detail: {
+        artistUnreleased: () =>
+          Promise.resolve(
+            unreleased({
+              items: [
+                {
+                  identityKey: 'u-1',
+                  title: 'Lost Demo',
+                  artistName: null,
+                  coverUrl: null,
+                  releaseDate: '2027-01-01',
+                  versionCount: 2,
+                  openUrl: 'https://genius.example.com/lost-demo',
+                  openHost: 'genius.example.com',
+                  offStreaming: true,
+                },
+              ],
+            }),
+          ),
+      },
+    });
+    renderDetail(PATH, ports);
+
+    expect(await screen.findByRole('heading', { name: 'Unreleased' })).toBeVisible();
+    expect(screen.getByText('Lost Demo')).toBeVisible();
+    const link = screen.getByRole('link', { name: 'Open on genius.example.com' });
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('says quietly that unreleased tracks are unavailable when that call fails', async () => {
+    const ports = portsResolving(ARTIST, {
+      detail: { artistUnreleased: () => Promise.reject(new Error('down')) },
+    });
+    renderDetail(PATH, ports);
+
+    expect(await screen.findByText("Unreleased tracks aren't available right now.")).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Ada Artist' })).toBeVisible();
+  });
+
+  it('says it is still checking when unreleased tracks are pending', async () => {
+    const ports = portsResolving(ARTIST, {
+      detail: { artistUnreleased: () => Promise.resolve(unreleased({ pending: true })) },
+    });
+    renderDetail(PATH, ports);
+
+    expect(
+      await screen.findByText('Still checking for unreleased tracks. Check back in a moment.'),
+    ).toBeVisible();
+  });
+});

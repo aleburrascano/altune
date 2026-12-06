@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import {
+  announcement,
+  completenessOf,
+  correctionOf,
+  ofKind,
+  resultsOf,
+  viewOf,
+} from '@features/search/core/searchView';
+import { hitOf, pageOf } from '@testing/searchFakes';
+
+const FOUND = pageOf({ results: [hitOf()] });
+const FIVE = 5;
+
+describe('viewOf', () => {
+  it('is idle until the query is long enough', () => {
+    expect(viewOf({ query: 'a', pending: false, failed: false, pages: undefined })).toBe('idle');
+  });
+
+  it('loads, then fails, when there is no data yet', () => {
+    expect(viewOf({ query: 'ab', pending: true, failed: false, pages: undefined })).toBe('loading');
+    expect(viewOf({ query: 'ab', pending: false, failed: true, pages: undefined })).toBe('error');
+  });
+
+  it('keeps showing results when a refresh fails', () => {
+    expect(viewOf({ query: 'ab', pending: false, failed: true, pages: [FOUND] })).toBe('results');
+  });
+
+  it('says empty only when every page is empty', () => {
+    expect(viewOf({ query: 'ab', pending: false, failed: false, pages: [pageOf()] })).toBe('empty');
+    expect(viewOf({ query: 'ab', pending: false, failed: false, pages: [pageOf(), FOUND] })).toBe(
+      'results',
+    );
+  });
+});
+
+describe('search answers', () => {
+  it('offers a correction only when the server sent both texts', () => {
+    expect(correctionOf(pageOf({ correctedQuery: 'beatles', originalQuery: 'beatels' }))).toEqual({
+      corrected: 'beatles',
+      original: 'beatels',
+    });
+    expect(correctionOf(pageOf({ correctedQuery: 'beatles' }))).toBeNull();
+    expect(correctionOf(pageOf({ correctedQuery: '', originalQuery: 'x' }))).toBeNull();
+    expect(correctionOf(undefined)).toBeNull();
+  });
+
+  it('flattens pages in server order and filters only by kind', () => {
+    const album = hitOf({ kind: 'album', title: 'Dawn' });
+    const pages = [
+      pageOf({ results: [hitOf(), album] }),
+      pageOf({ results: [hitOf({ title: 'B' })] }),
+    ];
+
+    expect(resultsOf(pages).map((hit) => hit.title)).toEqual(['First Light', 'Dawn', 'B']);
+    expect(ofKind(resultsOf(pages), 'album')).toEqual([album]);
+  });
+
+  it('announces the count, and that results may be missing', () => {
+    expect(announcement('results', 1, 'complete')).toBe('1 result');
+    expect(announcement('results', FIVE, 'incomplete')).toBe(
+      '5 results. Some results may be missing',
+    );
+    expect(announcement('empty', 0, 'complete')).toBe('No matches');
+    expect(announcement('error', 0, 'complete')).toBe('Search failed');
+    expect(announcement('loading', 0, 'complete')).toBe('');
+    expect(completenessOf(pageOf({ partial: true }))).toBe('incomplete');
+    expect(completenessOf(undefined)).toBe('complete');
+  });
+});

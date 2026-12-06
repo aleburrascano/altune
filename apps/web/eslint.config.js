@@ -376,6 +376,26 @@ const WIRE_AGGREGATES_BUILT_IN_FACTORIES = {
     keys: ['code', 'error_code', 'msg'],
     builder: 'errorBodyFactory',
   },
+  SearchResultDTO: {
+    keys: ['confidence', 'extras', 'favorite_key', 'kind', 'result_signature', 'sources', 'title'],
+    builder: 'searchResultFactory',
+  },
+  DiscoverySearchResponse: {
+    keys: ['cache', 'has_more', 'offset', 'partial', 'providers', 'query', 'results', 'sections'],
+    builder: 'discoverySearchResponseFactory',
+  },
+  TrackDTO: {
+    keys: [
+      'acquisition_status',
+      'added_at',
+      'artist',
+      'artwork_url',
+      'id',
+      'identity_key',
+      'title',
+    ],
+    builder: 'trackDtoFactory',
+  },
 };
 
 const testsBuildWireAggregatesThroughFactories = {

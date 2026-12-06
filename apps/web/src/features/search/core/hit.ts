@@ -1,0 +1,128 @@
+export type HitKind = 'track' | 'album' | 'artist' | 'other';
+
+export type OwnedStatus = 'pending' | 'ready' | 'failed' | 'unknown';
+
+export interface HitSource {
+  readonly provider: string;
+  readonly externalId: string;
+}
+
+export interface Hit {
+  readonly kind: HitKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly imageUrl: string | null;
+  readonly identityKey: string | null;
+  readonly favoriteKey: string;
+  readonly sources: readonly HitSource[];
+  readonly year: number | null;
+  readonly durationSeconds: number | null;
+  readonly explicit: boolean | null;
+  readonly album: string | null;
+  readonly isrc: string | null;
+  readonly genre: string | null;
+  readonly mbid: string | null;
+  readonly trackNumber: number | null;
+  readonly previewUrl: string | null;
+  readonly featuredArtists: readonly string[];
+  readonly trackCount: number | null;
+  readonly ownedTrackId: string | null;
+  readonly ownedStatus: OwnedStatus | null;
+  readonly ownedCount: number | null;
+}
+
+export interface HitSection {
+  readonly kind: HitKind;
+  readonly hasMore: boolean;
+  readonly items: readonly Hit[];
+}
+
+export interface SearchPage {
+  readonly query: string;
+  readonly offset: number;
+  readonly hasMore: boolean;
+  readonly total: number;
+  readonly partial: boolean;
+  readonly searchId: string | null;
+  readonly correctedQuery: string | null;
+  readonly originalQuery: string | null;
+  readonly topResult: Hit | null;
+  readonly sections: readonly HitSection[];
+  readonly results: readonly Hit[];
+}
+
+export type SuggestionKind = 'artist' | 'track' | 'album' | 'query' | 'other';
+
+export interface Suggestion {
+  readonly text: string;
+  readonly kind: SuggestionKind;
+}
+
+export interface HistoryEntry {
+  readonly query: string;
+  readonly executedAt: string;
+}
+
+export interface FavoriteEntry {
+  readonly key: string;
+  readonly kind: HitKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly imageUrl: string | null;
+}
+
+export interface FavoriteRef {
+  readonly kind: HitKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly imageUrl: string | null;
+}
+
+export type ProviderOutcome = 'ok' | 'pending' | 'failed';
+
+export interface HitList {
+  readonly items: readonly Hit[];
+  readonly outcome: ProviderOutcome;
+}
+
+export interface ArtistContent {
+  readonly topTracks: HitList;
+  readonly albums: HitList;
+}
+
+export interface UnreleasedHit {
+  readonly identityKey: string;
+  readonly title: string;
+  readonly artistName: string | null;
+  readonly coverUrl: string | null;
+  readonly releaseDate: string | null;
+  readonly versionCount: number;
+  readonly openUrl: string | null;
+  readonly openHost: string | null;
+  readonly offStreaming: boolean;
+}
+
+export interface UnreleasedList {
+  readonly items: readonly UnreleasedHit[];
+  readonly pending: boolean;
+}
+
+export interface LibraryTrack {
+  readonly id: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string | null;
+  readonly durationSeconds: number | null;
+  readonly status: OwnedStatus;
+}
+
+export interface LibraryTrackPage {
+  readonly items: readonly LibraryTrack[];
+  readonly total: number;
+  readonly hasMore: boolean;
+}
+
+export interface SavedTrack {
+  readonly id: string;
+  readonly status: OwnedStatus;
+}

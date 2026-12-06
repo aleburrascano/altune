@@ -1,0 +1,227 @@
+import { useState } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { failureKindOf } from '@shared/failure';
+import { kindPlural } from '@features/search/core/display';
+import { failureText } from '@features/search/core/failureText';
+import type { HitSection, SearchPage } from '@features/search/core/hit';
+import { searchResultsOptions, unreleasedSearchOptions } from '@features/search/core/queries';
+import {
+  SECTION_PREVIEW_COUNT,
+  UNRELEASED_PREVIEW_COUNT,
+  filterOfKind,
+  seeAllOffered,
+} from '@features/search/core/resultsFilter';
+import type { ResultsFilter } from '@features/search/core/resultsFilter';
+import { searchPath } from '@features/search/core/routes';
+import {
+  announcement,
+  completenessOf,
+  correctionOf,
+  ofKind,
+  resultsOf,
+  viewOf,
+} from '@features/search/core/searchView';
+import { FilterChips } from '@features/search/view/FilterChips';
+import { HitList } from '@features/search/view/HitList';
+import { ActionMessages, Loading, RetryNotice } from '@features/search/view/Notices';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { UnreleasedList } from '@features/search/view/UnreleasedList';
+import { useRowActions } from '@features/search/view/useRowActions';
+import type { RowActions } from '@features/search/view/useRowActions';
+
+const NO_PAGES: readonly SearchPage[] = [];
+const UNRELEASED_UNAVAILABLE = "Unreleased tracks aren't available right now.";
+
+interface SectionBlockProps {
+  section: HitSection;
+  actions: RowActions;
+  onSeeAll: (filter: ResultsFilter) => void;
+}
+
+function SectionBlock({ section, actions, onSeeAll }: SectionBlockProps) {
+  const filter = filterOfKind(section.kind);
+  const title = kindPlural(section.kind);
+  return (
+    <section aria-label={title} className="grid gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="section-title">{title}</h2>
+        {filter !== null && seeAllOffered(section) && (
+          <button
+            type="button"
+            className="button"
+            aria-label={`See all ${title.toLowerCase()}`}
+            onClick={() => {
+              onSeeAll(filter);
+            }}
+          >
+            See all
+          </button>
+        )}
+      </div>
+      <HitList hits={section.items.slice(0, SECTION_PREVIEW_COUNT)} actions={actions} />
+    </section>
+  );
+}
+
+interface UnreleasedBlockProps {
+  query: string;
+  preview: 'preview' | 'full';
+  onSeeAll: (filter: ResultsFilter) => void;
+}
+
+function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
+  const { search } = useSearchPorts();
+  const unreleased = useQuery(unreleasedSearchOptions(search, query));
+  if (unreleased.isError) return <p className="muted">{UNRELEASED_UNAVAILABLE}</p>;
+  if (unreleased.isPending) return <Loading label="Looking for unreleased tracks…" />;
+  const hits = unreleased.data;
+  if (hits.length === 0) {
+    return preview === 'full' ? <p className="muted">No unreleased tracks found.</p> : null;
+  }
+  if (preview === 'full') return <UnreleasedList hits={hits} />;
+  return (
+    <section aria-label="Unreleased" className="grid gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="section-title">Unreleased</h2>
+        {hits.length > UNRELEASED_PREVIEW_COUNT && (
+          <button
+            type="button"
+            className="button"
+            aria-label="See all unreleased"
+            onClick={() => {
+              onSeeAll('unreleased');
+            }}
+          >
+            See all
+          </button>
+        )}
+      </div>
+      <UnreleasedList hits={hits.slice(0, UNRELEASED_PREVIEW_COUNT)} />
+    </section>
+  );
+}
+
+interface NextPageState {
+  readonly fetching: boolean;
+  readonly failed: boolean;
+}
+
+function loadMoreLabel({ fetching, failed }: NextPageState): string {
+  if (fetching) return 'Loading more…';
+  return failed ? 'Try loading more again' : 'Load more';
+}
+
+interface ResultsSectionProps {
+  query: string;
+}
+
+export function ResultsSection({ query }: ResultsSectionProps) {
+  const { search } = useSearchPorts();
+  const results = useInfiniteQuery(searchResultsOptions(search, query));
+  const { actions, failure, notice } = useRowActions();
+  const [filter, setFilter] = useState<ResultsFilter>('all');
+  const pages = results.data?.pages ?? NO_PAGES;
+  const first = pages[0];
+  const view = viewOf({
+    query,
+    pending: results.isPending,
+    failed: results.isError,
+    pages: results.data?.pages,
+  });
+  const all = resultsOf(pages);
+  const correction = correctionOf(first);
+  const kind = filter === 'all' || filter === 'unreleased' ? null : filter;
+
+  if (view === 'error') {
+    return (
+      <RetryNotice
+        text={failureText('search', failureKindOf(results.error))}
+        onRetry={() => {
+          void results.refetch();
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="grid gap-4">
+      <p aria-live="polite" className="sr-only">
+        {announcement(view, all.length, completenessOf(first))}
+      </p>
+      {view === 'loading' && <Loading label="Searching…" />}
+      {view === 'empty' && (
+        <p>{`No matches for “${query}”. Check the spelling or try fewer words.`}</p>
+      )}
+      {correction !== null && (
+        <p className="notice">
+          {`Showing results for “${correction.corrected}”.`}
+          <Link to={searchPath(correction.original)}>
+            {`Search instead for “${correction.original}”`}
+          </Link>
+        </p>
+      )}
+      {view === 'results' && first?.partial === true && (
+        <p role="note" className="muted">
+          Some results may be missing. A music source did not answer in time.
+        </p>
+      )}
+      {view !== 'loading' && <FilterChips value={filter} onChange={setFilter} />}
+      <ActionMessages failure={failure} notice={notice} />
+      {view !== 'loading' && filter === 'all' && (
+        <>
+          {first?.topResult != null && (
+            <section aria-label="Top result" className="grid gap-2">
+              <h2 className="section-title">Top result</h2>
+              <HitList hits={[first.topResult]} actions={actions} />
+            </section>
+          )}
+          {first !== undefined && first.sections.length === 0 && first.topResult === null && (
+            <HitList hits={first.results} actions={actions} />
+          )}
+          {first?.sections.map((section) => (
+            <SectionBlock
+              key={section.kind}
+              section={section}
+              actions={actions}
+              onSeeAll={setFilter}
+            />
+          ))}
+          <UnreleasedBlock query={query} preview="preview" onSeeAll={setFilter} />
+        </>
+      )}
+      {kind !== null && (
+        <section aria-label={kindPlural(kind)} className="grid gap-2">
+          {ofKind(all, kind).length === 0 ? (
+            <p className="muted">{`No ${kindPlural(kind).toLowerCase()} found.`}</p>
+          ) : (
+            <HitList hits={ofKind(all, kind)} actions={actions} />
+          )}
+          {results.isFetchNextPageError && (
+            <p role="alert" className="alert">
+              {failureText('load', failureKindOf(results.error))}
+            </p>
+          )}
+          {(results.hasNextPage || results.isFetchNextPageError) && (
+            <button
+              type="button"
+              className="button"
+              disabled={results.isFetchingNextPage}
+              onClick={() => {
+                void results.fetchNextPage();
+              }}
+            >
+              {loadMoreLabel({
+                fetching: results.isFetchingNextPage,
+                failed: results.isFetchNextPageError,
+              })}
+            </button>
+          )}
+        </section>
+      )}
+      {filter === 'unreleased' && (
+        <UnreleasedBlock query={query} preview="full" onSeeAll={setFilter} />
+      )}
+    </div>
+  );
+}

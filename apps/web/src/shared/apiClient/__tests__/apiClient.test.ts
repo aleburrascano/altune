@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { createApiClient } from '@shared/apiClient';
+import type { ApiClient } from '@shared/apiClient';
+import { ApiError, ContractError, NetworkFailure, failureKindOf, isAbort } from '@shared/failure';
+import { emptyReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
+import type { ScriptedReply } from '@testing/scriptedFetch';
+
+const STATUS_OK = 200;
+const STATUS_BAD_REQUEST = 400;
+const STATUS_SERVER_ERROR = 503;
+const BASE = 'https://api.example.com';
+
+function clientOver(replies: readonly ScriptedReply[], token: string | null = 'tok-1') {
+  const script = scriptedFetch(replies);
+  const client: ApiClient = createApiClient(
+    { baseUrl: BASE },
+    { fetch: script.fetch, accessToken: () => Promise.resolve(token) },
+  );
+  return { client, script };
+}
+
+describe('createApiClient', () => {
+  it('sends the token and the query, and returns the decoded reply', async () => {
+    const { client, script } = clientOver([jsonReply(STATUS_OK, { ok: true })]);
+
+    const reply = await client.get('/v1/x', { q: 'a b', skip: undefined, limit: 5 });
+
+    expect(reply).toEqual({ ok: true });
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/x?q=a+b&limit=5`);
+    expect(script.requests[0]?.headers['authorization']).toBe('Bearer tok-1');
+  });
+
+  it('sends a JSON body and answers null for an empty reply', async () => {
+    const { client, script } = clientOver([emptyReply()]);
+
+    const reply = await client.send('PUT', '/v1/y', { a: 1 });
+
+    expect(reply).toBeNull();
+    expect(script.requests[0]).toMatchObject({ method: 'PUT', body: { a: 1 } });
+    expect(script.requests[0]?.headers['content-type']).toBe('application/json');
+  });
+
+  it('refuses before sending anything when nobody is signed in', async () => {
+    const { client, script } = clientOver([], null);
+
+    await expect(client.get('/v1/x', {})).rejects.toBeInstanceOf(ApiError);
+    expect(script.requests).toHaveLength(0);
+  });
+
+  it('turns a problem reply into an ApiError with its code and kind', async () => {
+    const { client } = clientOver([
+      jsonReply(STATUS_BAD_REQUEST, { code: 'discovery.q_required', detail: 'q is required' }),
+    ]);
+
+    const failure = await client.get('/v1/x', {}).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: STATUS_BAD_REQUEST, code: 'discovery.q_required' });
+    expect(failureKindOf(failure)).toBe('rejected');
+  });
+
+  it('classifies an unreadable error body by its status', async () => {
+    const { client } = clientOver([textReply(STATUS_SERVER_ERROR, 'oops')]);
+
+    const failure = await client.get('/v1/x', {}).catch((error: unknown) => error);
+
+    expect(failureKindOf(failure)).toBe('server');
+  });
+
+  it('reports a reply that is not JSON as a contract error', async () => {
+    const { client } = clientOver([textReply(STATUS_OK, 'not json')]);
+
+    await expect(client.get('/v1/x', {})).rejects.toBeInstanceOf(ContractError);
+  });
+
+  it('reports no network as offline', async () => {
+    const { client } = clientOver([new Error('down')]);
+
+    const failure = await client.get('/v1/x', {}).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(NetworkFailure);
+    expect(failureKindOf(failure)).toBe('offline');
+  });
+
+  it('passes the caller abort through untouched', async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const { client } = clientOver([Object.assign(new Error('stop'), { name: 'AbortError' })]);
+
+    const failure = await client.get('/v1/x', {}, abort.signal).catch((error: unknown) => error);
+
+    expect(isAbort(failure)).toBe(true);
+  });
+});

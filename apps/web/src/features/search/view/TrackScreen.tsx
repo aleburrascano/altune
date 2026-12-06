@@ -1,0 +1,105 @@
+import { useQuery } from '@tanstack/react-query';
+import { formatDuration, hitLine, withFeaturing } from '@features/search/core/display';
+import type { Hit, HitSource } from '@features/search/core/hit';
+import { saveStateOf } from '@features/search/core/owned';
+import type { SaveState } from '@features/search/core/owned';
+import { relatedTracksOptions } from '@features/search/core/queries';
+import { DetailGate } from '@features/search/view/DetailGate';
+import { DetailHeader } from '@features/search/view/DetailHeader';
+import { HitControls } from '@features/search/view/HitControls';
+import { HitListSection } from '@features/search/view/HitListSection';
+import { ActionMessages } from '@features/search/view/Notices';
+import { listViewOf } from '@features/search/view/listView';
+import { useDetailHit } from '@features/search/view/useDetailHit';
+import { useRowActions } from '@features/search/view/useRowActions';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
+
+function ownershipText(state: SaveState): string {
+  switch (state) {
+    case 'add':
+      return 'Not in your library yet. Save it to download it.';
+    case 'saving':
+      return 'Downloading to your library…';
+    case 'ready':
+      return 'In your library.';
+    case 'failed':
+      return 'The download failed. Press Retry to try again.';
+    case 'unknown':
+      return 'In your library.';
+  }
+}
+
+interface Fact {
+  readonly label: string;
+  readonly value: string;
+}
+
+function factsOf(hit: Hit): readonly Fact[] {
+  const facts: Fact[] = [];
+  if (hit.album !== null) facts.push({ label: 'Album', value: hit.album });
+  if (hit.year !== null) facts.push({ label: 'Year', value: String(hit.year) });
+  if (hit.durationSeconds !== null) {
+    facts.push({ label: 'Length', value: formatDuration(hit.durationSeconds) });
+  }
+  if (hit.genre !== null) facts.push({ label: 'Genre', value: hit.genre });
+  if (hit.featuredArtists.length > 0) {
+    facts.push({ label: 'Featuring', value: withFeaturing('', hit.featuredArtists).trim() });
+  }
+  return facts;
+}
+
+interface TrackBodyProps {
+  hit: Hit;
+  source: HitSource;
+  backTo: string;
+}
+
+function TrackBody({ hit, source, backTo }: TrackBodyProps) {
+  const { detail } = useSearchPorts();
+  const { actions, failure, notice } = useRowActions();
+  const related = useQuery(relatedTracksOptions(detail, source));
+  const facts = factsOf(hit);
+  return (
+    <div className="grid gap-6">
+      <DetailHeader
+        title={hit.title}
+        line={hitLine(hit)}
+        imageUrl={hit.imageUrl}
+        shape="square"
+        backTo={backTo}
+      >
+        <HitControls hit={hit} actions={actions} />
+        <ActionMessages failure={failure} notice={notice} />
+        <p role="status">{ownershipText(saveStateOf(hit))}</p>
+      </DetailHeader>
+      {facts.length > 0 && (
+        <dl className="facts">
+          {facts.map((fact) => (
+            <div key={fact.label}>
+              <dt className="muted">{fact.label}</dt>
+              <dd>{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <HitListSection
+        title="Related tracks"
+        view={listViewOf({ status: related.status, list: related.data, error: related.error })}
+        emptyText="No related tracks found."
+        actions={actions}
+        onRetry={() => {
+          void related.refetch();
+        }}
+      />
+    </div>
+  );
+}
+
+export function TrackScreen() {
+  const detail = useDetailHit('track');
+  return (
+    <DetailGate detail={detail}>
+      {(hit, source, backTo) => <TrackBody hit={hit} source={source} backTo={backTo} />}
+    </DetailGate>
+  );
+}

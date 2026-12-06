@@ -1,0 +1,45 @@
+import type { Hit, HitKind, HitSource } from '@features/search/core/hit';
+
+export const SEARCH_PATH = '/search';
+
+export const SEARCH_ROUTE_PATTERNS = {
+  track: '/track/:provider/:externalId',
+  album: '/album/:provider/:externalId',
+  artist: '/artist/:provider/:externalId',
+} as const;
+
+export const QUERY_PARAM = 'q';
+
+export type DetailKind = 'track' | 'album' | 'artist';
+
+function detailKindOf(kind: HitKind): DetailKind | null {
+  return kind === 'other' ? null : kind;
+}
+
+export function searchPath(query: string): string {
+  const text = new URLSearchParams({ [QUERY_PARAM]: query }).toString();
+  return query === '' ? SEARCH_PATH : `${SEARCH_PATH}?${text}`;
+}
+
+function sourceOf(hit: Hit): HitSource | null {
+  return hit.sources.find((source) => source.externalId !== '') ?? null;
+}
+
+function recoveryQuery(hit: Hit): string {
+  return hit.subtitle === null ? hit.title : `${hit.title} ${hit.subtitle}`;
+}
+
+export function detailPath(hit: Hit): string | null {
+  const kind = detailKindOf(hit.kind);
+  const source = sourceOf(hit);
+  if (kind === null || source === null) return null;
+  const query = new URLSearchParams({ [QUERY_PARAM]: recoveryQuery(hit) }).toString();
+  const provider = encodeURIComponent(source.provider);
+  return `/${kind}/${provider}/${encodeURIComponent(source.externalId)}?${query}`;
+}
+
+export function sameSource(hit: Hit, wanted: HitSource): boolean {
+  return hit.sources.some(
+    (source) => source.provider === wanted.provider && source.externalId === wanted.externalId,
+  );
+}
