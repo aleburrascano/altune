@@ -15,6 +15,7 @@ import {
 import { trackResponseFactory } from '@testing/factories';
 import { useReacquireTrack, useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
 import { TracksList } from '@features/library/view/TracksList';
+import { toTrackRow } from '@features/library/core/libraryRows';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
 import {
   setup,
@@ -96,7 +97,6 @@ describe('useOneRunPerTrack', () => {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: null,
     });
   }
 
@@ -104,13 +104,13 @@ describe('useOneRunPerTrack', () => {
     const retry = useRetryAcquisition();
     return (
       <TracksList
-        tracks={tracks}
+        tracks={tracks.map(toTrackRow)}
         emptyLabel=""
         refresh={{ refreshing: false, onRefresh: jest.fn() }}
         onPlay={jest.fn()}
         onPress={jest.fn()}
         onMore={jest.fn()}
-        onRetry={(track) => retry.mutate(track.id)}
+        onRetry={(trackId) => retry.mutate(trackId)}
         isRetrying={retry.isInFlight}
         isPlaying={() => false}
       />

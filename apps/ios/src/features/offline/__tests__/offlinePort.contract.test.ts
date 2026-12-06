@@ -2,6 +2,7 @@ import { httpOfflinePort } from '@testing/testApi';
 import { installFetch, parseJson } from '@testing/typedDoubles';
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
+import type { WireSchemas } from '@shared/wire';
 
 import { type OfflinePort } from '@features/offline/ports/ports';
 import {
@@ -15,7 +16,7 @@ const AUDIO_URLS_PATH = '/v1/audio-urls';
 const T1_URL = 'https://cdn.example.com/t1.mp3?sig=a';
 
 function wireUrls(urls: SeededAudioUrls, body: unknown): unknown {
-  const parsed = parseJson<{ track_ids: string[] }>(String(body));
+  const parsed = parseJson<Required<WireSchemas['ResolveAudioURLsRequest']>>(String(body));
   const requested = parsed.track_ids;
   return {
     urls: requested

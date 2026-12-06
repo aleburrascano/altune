@@ -8,11 +8,11 @@ import {
   LibraryRowPinnedIcon,
 } from '@features/library/view/LibraryRowAccessories';
 import { rowSurfaceStyle } from '@features/library/view/libraryRowStyle';
-import type { TrackResponse } from '@shared/catalog';
+import type { TrackRowData } from '@features/library/core/libraryRows';
 import { isReady } from '@shared/catalog';
 
 interface LibraryRowPlaybackProps {
-  track: TrackResponse;
+  track: TrackRowData;
   a11yLabel: string;
   pinned: PinnedStatus | undefined;
   onPlay: (() => void) | undefined;
@@ -34,12 +34,12 @@ export function LibraryRowPlayback({
 }: LibraryRowPlaybackProps): ReactElement {
   const theme = useTheme();
   const duration =
-    track.duration_seconds != null && track.duration_seconds > 0
-      ? formatDuration(track.duration_seconds)
+    track.durationSeconds != null && track.durationSeconds > 0
+      ? formatDuration(track.durationSeconds)
       : null;
 
   function playOrOpenTrack(): void {
-    if (isReady(track.acquisition_status) && onPlay) {
+    if (isReady(track.status) && onPlay) {
       onPlay();
       return;
     }
@@ -59,7 +59,7 @@ export function LibraryRowPlayback({
     >
       <Row
         leading={
-          <Artwork uri={track.artwork_url} size={48} radius={6} accessibilityLabel="Album art" />
+          <Artwork uri={track.artworkUrl} size={48} radius={6} accessibilityLabel="Album art" />
         }
         trailing={
           <View style={styles.trailing}>

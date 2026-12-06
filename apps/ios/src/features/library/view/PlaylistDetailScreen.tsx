@@ -1,27 +1,18 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { PlaylistDetailResponse, PlaylistId } from '@shared/catalog';
+import type { PlaylistId } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
 import { Screen, Skeleton, spacing, Button, Text } from '@shared/ui';
 import { goBackOrToLibrary } from '@features/library/core/libraryRoutes';
 import {
-  useLoggedPlaylistDetailFailure,
-  usePlaylistDetail,
+  usePlaylistScreenQuery,
+  type PlaylistScreenQuery,
 } from '@features/library/view/usePlaylistDetail';
 import { BackHeader } from '@features/library/view/BackHeader';
-import {
-  PlaylistDetailContent,
-  type ContentProps,
-} from '@features/library/view/PlaylistDetailContent';
+import { PlaylistDetailContent } from '@features/library/view/PlaylistDetailContent';
 import { apiFailureClassOf, describeError } from '@shared/failure';
 
-interface ScreenQuery {
-  playlist: PlaylistDetailResponse | undefined;
-  isLoading: boolean;
-  isRefetching: boolean;
-  error: Error | null;
-  refetch: () => void;
-}
+type ScreenQuery = PlaylistScreenQuery;
 
 interface StatesProps {
   router: Navigator;
@@ -52,12 +43,6 @@ function PlaylistDetailLoading({ onBack }: PlaylistDetailLoadingProps): ReactEle
   );
 }
 
-function usePlaylistScreenQuery(playlistId: PlaylistId): ScreenQuery {
-  const { data: playlist, isLoading, isRefetching, error, refetch } = usePlaylistDetail(playlistId);
-  useLoggedPlaylistDetailFailure(playlistId, error);
-  return { playlist, isLoading, isRefetching, error, refetch: () => void refetch() };
-}
-
 interface FailedProps {
   state: ScreenQuery;
   onBack: () => void;
@@ -74,13 +59,8 @@ function PlaylistDetailFailedView({ state, onBack, onLibrary }: FailedProps): Re
   );
 }
 
-function loadedProps(props: StatesProps, playlist: PlaylistDetailResponse): ContentProps {
-  const { router, playlistId, state } = props;
-  return { playlistId, playlist, router, refreshing: state.isRefetching, onRefresh: state.refetch };
-}
-
 function PlaylistDetailStates(props: StatesProps): ReactElement {
-  const { playlist, error, isLoading } = props.state;
+  const { hasPlaylist, error, isLoading } = props.state;
   function goBack(): void {
     goBackOrToLibrary(props.router);
   }
@@ -88,10 +68,10 @@ function PlaylistDetailStates(props: StatesProps): ReactElement {
     props.router.replace('/library');
   }
   if (isLoading) return <PlaylistDetailLoading onBack={goBack} />;
-  if (error || !playlist) {
+  if (error || !hasPlaylist) {
     return <PlaylistDetailFailedView state={props.state} onBack={goBack} onLibrary={onLibrary} />;
   }
-  return <PlaylistDetailContent {...loadedProps(props, playlist)} />;
+  return <PlaylistDetailContent playlistId={props.playlistId} router={props.router} />;
 }
 
 interface PlaylistDetailScreenProps {

@@ -6,18 +6,21 @@ import { Text, spacing } from '@shared/ui';
 import { CorrectionBanner } from '@features/search/view/CorrectionBanner';
 import { DiscoverRow } from '@features/search/view/DiscoverRow';
 import { ResultsList, type ResultsCommonProps } from '@features/search/view/ResultsList';
-import { kindLabel, resultKey } from '@features/search/core/resultDisplay';
-import type { DiscoveryKind, DiscoveryResult } from '@shared/catalog';
+import { kindLabel } from '@features/search/core/resultDisplay';
+import type { ResultRowModel } from '@features/search/core/resultRow';
+import type { DiscoveryKind } from '@shared/catalog';
 
 interface FilteredResultsProps {
   kind: DiscoveryKind;
-  results: readonly DiscoveryResult[];
+  items: readonly ResultRowModel[];
   common: ResultsCommonProps;
 }
 
-export function FilteredResults({ kind, results, common }: FilteredResultsProps): ReactElement {
-  const items = results.filter((r) => r.kind === kind);
+function rowKey(row: ResultRowModel): string {
+  return row.key;
+}
 
+export function FilteredResults({ kind, items, common }: FilteredResultsProps): ReactElement {
   if (items.length === 0) {
     return (
       <View testID="discover-filtered-empty" style={styles.filteredEmpty}>
@@ -38,11 +41,9 @@ export function FilteredResults({ kind, results, common }: FilteredResultsProps)
   return (
     <ResultsList
       data={items}
-      keyExtractor={resultKey}
+      keyExtractor={rowKey}
       common={common}
-      renderItem={({ item, index }) => (
-        <DiscoverRow picked={item} position={index} onPress={common.onResultTap} />
-      )}
+      renderItem={({ item, index }) => <DiscoverRow picked={item} position={index} />}
     />
   );
 }

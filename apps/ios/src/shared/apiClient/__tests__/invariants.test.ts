@@ -4,7 +4,6 @@ import * as path from 'path';
 import { apiClientPath, apiClientSourceFiles } from '@shared/apiClient/__tests__/apiClientSources';
 
 const FETCH_WRAPPER_FILES = ['index.ts', path.join('adapters', 'http.ts')];
-const GENERATED_TYPES_FILE = path.join('core', 'wire.generated.ts');
 const BARE_FETCH_CALL_PATTERN = /\bfetch\(/;
 const JSON_CONTENT_TYPE_PATTERN = /application\/json/;
 const JSON_STRINGIFY_CALL_PATTERN = /JSON\.stringify\(/;
@@ -37,7 +36,6 @@ describe('apiFetch is the single fetch wrapper', () => {
 describe('apiSend is the single JSON mutation builder', () => {
   it('names the JSON content type in no file of the slice but the fetch wrapper', () => {
     const namingFiles = endpointFiles()
-      .filter((filePath) => apiClientPath(filePath) !== GENERATED_TYPES_FILE)
       .filter((filePath) => JSON_CONTENT_TYPE_PATTERN.test(fs.readFileSync(filePath, 'utf8')))
       .map(apiClientPath);
 

@@ -13,8 +13,8 @@ import {
   type QueueStateCurrentTrack,
   type QueueStateResponse,
   type SaveQueueStateRequest,
-  type WireComponents,
 } from '@shared/apiClient';
+import type { WireComponents } from '@shared/wire';
 import {
   type AcquisitionStatus,
   asTrackId,

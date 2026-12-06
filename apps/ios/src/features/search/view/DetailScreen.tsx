@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
 
 import type { DetailHandoff, Navigator, TabRoot } from '@shared/navigation';
-import { featuredArtistsFromExtras } from '@shared/catalog';
+import { featuredArtistsFromExtras, withFeaturing } from '@shared/catalog';
+import { DetailSubjectProvider } from '@features/search/view/useDetailEntity';
 import { useArtistDiscovery } from '@features/search/view/useEntityDiscovery';
 import { realPhotoUrl } from '@features/search/core/artistPhoto';
 import { useDetailEnrichments } from '@features/search/view/useDetailEnrichments';
@@ -62,7 +63,7 @@ function DetailContent({ handoff, tabRoot }: ContentProps): ReactElement {
     secondary: secondaryLine({
       isArtist,
       artist: entity.subtitle,
-      albumCollaborators,
+      credit: entity.subtitle === null ? null : withFeaturing(entity.subtitle, albumCollaborators),
       lateralNav,
     }),
     onBack: () => {
@@ -74,29 +75,23 @@ function DetailContent({ handoff, tabRoot }: ContentProps): ReactElement {
     },
   };
 
-  if (entity.kind === 'album') {
-    return (
-      <AlbumDetailBody
-        chrome={chrome}
-        picked={entity}
-        detailRoute={detailRoute}
-        mbYear={enrichments.musicbrainz?.year ?? 0}
-      />
-    );
-  }
-
-  if (entity.kind === 'artist') {
-    return <ArtistDetailBody chrome={chrome} picked={entity} detailRoute={detailRoute} />;
-  }
+  const subject = {
+    entity,
+    mbYear: enrichments.musicbrainz?.year ?? 0,
+    deezerFeatured: featuredArtistsFromExtras(enrichments.deezer?.featured_artists),
+  };
 
   return (
-    <TrackDetailBody
-      chrome={chrome}
-      picked={entity}
-      lateralNav={lateralNav}
-      detailRoute={detailRoute}
-      deezerFeatured={featuredArtistsFromExtras(enrichments.deezer?.featured_artists)}
-      mbYear={enrichments.musicbrainz?.year ?? 0}
-    />
+    <DetailSubjectProvider value={subject}>
+      {entity.kind === 'album' ? (
+        <AlbumDetailBody chrome={chrome} detailRoute={detailRoute} />
+      ) : null}
+      {entity.kind === 'artist' ? (
+        <ArtistDetailBody chrome={chrome} detailRoute={detailRoute} />
+      ) : null}
+      {entity.kind === 'track' ? (
+        <TrackDetailBody chrome={chrome} lateralNav={lateralNav} detailRoute={detailRoute} />
+      ) : null}
+    </DetailSubjectProvider>
   );
 }

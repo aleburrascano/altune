@@ -30,7 +30,6 @@ afterAll(() => {
 
 function common(over: Partial<ResultsCommonProps>): ResultsCommonProps {
   return {
-    onResultTap: jest.fn(),
     impression: {
       viewabilityConfig: { itemVisiblePercentThreshold: 50 },
       onViewableItemsChanged: jest.fn(),

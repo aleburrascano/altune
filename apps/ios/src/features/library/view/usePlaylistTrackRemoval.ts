@@ -2,11 +2,8 @@ import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { PlaylistId, TrackId, TrackResponse } from '@shared/catalog';
 import { countLabel } from '@shared/ui';
 import { useOptimisticMutation } from '@shared/query';
-import {
-  useLibraryPlaylists,
-  useLibraryPort,
-  type PlaylistMutation,
-} from '@features/library/view/LibraryProvider';
+import { useLibraryPlaylists, useLibraryPort } from '@features/library/view/LibraryProvider';
+import type { PlaylistMutation } from '@features/library/view/libraryPlaylists';
 import type { LibraryPort } from '@features/library/ports/ports';
 import type { libraryNavigation } from '@features/library/view/libraryNavigation';
 import {

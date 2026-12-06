@@ -267,7 +267,6 @@ describe('the detail route under the library tab', () => {
     track_number: null,
     album_artist: null,
     isrc: null,
-    audio_ref: null,
     acquisition_status: 'pending',
     failure_reason: null,
   });
@@ -326,7 +325,6 @@ describe('the featuring screen opened from the discover tab', () => {
     track_number: null,
     album_artist: null,
     isrc: null,
-    audio_ref: null,
     acquisition_status: 'pending',
     failure_reason: null,
   });

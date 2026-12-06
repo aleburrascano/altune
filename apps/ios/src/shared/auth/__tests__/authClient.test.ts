@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import * as SecureStore from 'expo-secure-store';
 
 import { createAuthClient } from '@shared/auth';
+import type { WireSchemas } from '@shared/wire';
 import { createAuthStorage } from '@shared/auth/adapters/storage/authStorage';
 import { wallNow } from '@shared/timing';
 import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
@@ -219,7 +220,9 @@ describe("createAuthClient() — the client's session policy", () => {
     await auth.signInWithPassword({ email: 'a@b.co', password: 'pw' });
 
     const stored = presentOrFail(await parts.storage.getItem(FIXTURE_SESSION_KEY));
-    expect(parseJson<{ access_token: string }>(stored).access_token).toBe('fresh-access-token');
+    expect(parseJson<Pick<WireSchemas['TokenBody'], 'access_token'>>(stored).access_token).toBe(
+      'fresh-access-token',
+    );
   });
 
   it('reads a session persisted before startup back from the storage it was given', async () => {

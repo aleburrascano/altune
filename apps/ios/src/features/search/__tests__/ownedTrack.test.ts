@@ -6,12 +6,11 @@ import { playButtonState, splitOwned, toPlaybackQueue } from '@features/search/c
 const TRACK_SECONDS = 200;
 
 describe('owned playback', () => {
-  interface ResultOverrides {
+  type ResultOverrides = Partial<Pick<DiscoveryResult, 'image_url'>> & {
     title?: string;
     subtitle?: string | null;
-    image_url?: string | null;
     extras?: Record<string, unknown>;
-  }
+  };
 
   function trackResult(overrides: ResultOverrides = {}): DiscoveryResult {
     const { extras = {} } = overrides;

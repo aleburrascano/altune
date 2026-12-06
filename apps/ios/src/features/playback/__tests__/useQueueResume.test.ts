@@ -1,6 +1,7 @@
 import { testQueue as useQueueStore } from '@testing/fakes/playback/testQueue';
 import { act, renderHook as renderHookBare } from '@testing-library/react-native';
 import TrackPlayer from 'react-native-track-player';
+import type { WireSchemas } from '@shared/wire';
 import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 
 import { signInTestUser } from '@testing/signInTestUser';
@@ -255,7 +256,6 @@ describe('restoring the saved queue', () => {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: null,
     });
   }
 
@@ -557,7 +557,6 @@ describe('a restore whose native load fails', () => {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: null,
     });
   }
 
@@ -897,7 +896,7 @@ describe('saving the queue state', () => {
   });
 
   describe('useQueueResume save — concurrent triggers land in snapshot order', () => {
-    let server: { position_ms: number } | null;
+    let server: Pick<WireSchemas['QueueStateResponse'], 'position_ms'> | null;
     let inFlight: number;
     let maxInFlight: number;
     let pendingPuts: { resolve: () => void }[];
@@ -1029,7 +1028,6 @@ describe('saving the queue state', () => {
         track_number: null,
         album_artist: null,
         isrc: null,
-        audio_ref: null,
       });
     }
 
@@ -1509,7 +1507,6 @@ describe('resuming through a memory playback port', () => {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: null,
     });
   }
 

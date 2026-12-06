@@ -18,6 +18,13 @@ import {
 import { useOwnedPlayback } from '@features/search/view/useOwnedPlayback';
 import { trackExtras } from '@features/search/core/trackExtras';
 import { ownedFromTrackInfo } from '@features/search/core/ownedTrack';
+import {
+  toTrackRow,
+  type TrackRowDeps,
+  type TrackRowModel,
+} from '@features/search/core/detailRows';
+import { buildAlbumFacts, type DetailFact } from '@features/search/core/buildDetailFacts';
+import { albumYear } from '@features/search/core/formatters';
 
 function isOwnedAccordingToServer(track: DiscoveryResult, libraryIdentities: ReadonlySet<string>) {
   if (ownedFromTrackInfo(trackExtras(track.extras)) !== null) return true;
@@ -28,8 +35,10 @@ function positionOf(track: DiscoveryResult): number {
   return trackExtras(track.extras).trackPosition ?? Number.MAX_SAFE_INTEGER;
 }
 
-export interface AlbumDetailState {
-  tracks: readonly DiscoveryResult[];
+export interface AlbumViewState {
+  trackRows: readonly TrackRowModel[];
+  moreTrackRows: readonly TrackRowModel[];
+  facts: readonly (DetailFact | null)[];
   isLoading: boolean;
   isError: boolean;
   failure: ContentFailure | null;
@@ -37,20 +46,24 @@ export interface AlbumDetailState {
   hasSources: boolean;
   moreExpanded: boolean;
   setMoreExpanded: Dispatch<SetStateAction<boolean>>;
-  moreTracks: readonly DiscoveryResult[];
   discoveryError: boolean;
   discoveryFailure: ContentFailure | null;
   discoveryRefetch: () => void;
   lastBatch?: LastBatch | null;
   savingAll: boolean;
-  isSavingInBatch: (track: DiscoveryResult) => boolean;
-  onTrackPress: (track: DiscoveryResult) => void;
-  onQuickSave: (track: DiscoveryResult) => void;
   onSaveAll: () => void;
-  ownedFor: (track: DiscoveryResult) => OwnedTrack | null;
   owned: OwnedSplit;
   playButton: { label: string; disabled: boolean };
   onPlayOwned: () => void;
+}
+
+export interface AlbumDetailState extends AlbumViewState {
+  tracks: readonly DiscoveryResult[];
+  moreTracks: readonly DiscoveryResult[];
+  isSavingInBatch: (track: DiscoveryResult) => boolean;
+  onTrackPress: (track: DiscoveryResult) => void;
+  onQuickSave: (track: DiscoveryResult) => void;
+  ownedFor: (track: DiscoveryResult) => OwnedTrack | null;
 }
 
 type AlbumSource = DiscoveryResult['sources'][number];
@@ -89,9 +102,14 @@ function localShownTracks(local: LocalAlbumTracks): ShownTracks {
   return { tracks: local.tracks, isLoading, failure: null };
 }
 
+function albumYearFor(album: DiscoveryResult, mbYear: number | undefined): string | null {
+  return mbYear != null && mbYear > 0 ? String(mbYear) : albumYear(album);
+}
+
 export function useAlbumDetailState(
   album: DiscoveryResult,
   detailRoute: DetailRoute,
+  mbYear?: number,
 ): AlbumDetailState {
   const openDetail = useOpenDetail(detailRoute);
   const save = useSaveTrack();
@@ -154,8 +172,17 @@ export function useAlbumDetailState(
     save,
   );
 
+  const rowDeps: TrackRowDeps = { ownedFor, isSavingInBatch, onTrackPress, onQuickSave };
+
   return {
     tracks,
+    trackRows: tracks.map((track, index) =>
+      toTrackRow(track, { index, fallbackKey: `local-${index}` }, rowDeps),
+    ),
+    moreTrackRows: moreTracks.map((track, index) =>
+      toTrackRow(track, { index: tracks.length + index, fallbackKey: `more-${index}` }, rowDeps),
+    ),
+    facts: buildAlbumFacts(tracks, albumYearFor(album, mbYear)),
     isLoading,
     isError: failure !== null,
     failure,

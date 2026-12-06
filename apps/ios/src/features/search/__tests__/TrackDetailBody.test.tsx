@@ -13,8 +13,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { DiscoveryResult } from '@shared/catalog';
 
 import { optimisticTrackId, toSaveInput } from '@features/search/core/saveTrack';
-import { RelatedTracksSection } from '@features/search/view/RelatedTracksSection';
-import { TrackDetailBody } from '@features/search/view/TrackDetailBody';
+import { RelatedTracksSection, TrackDetailBody } from '@features/search/__tests__/detailBodies';
 import type { LateralNavHandle } from '@features/search/view/useDetailNavigation';
 import { readDetailHandoff } from '@testing/testServices';
 import {
@@ -257,7 +256,6 @@ function savedTrackResponse(acquisitionStatus: 'pending' | 'ready') {
     track_number: null,
     album_artist: null,
     isrc: null,
-    audio_ref: null,
   });
 }
 

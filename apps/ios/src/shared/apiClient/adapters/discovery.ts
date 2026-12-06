@@ -3,7 +3,7 @@ import {
   DISCOVERY_KINDS,
   PROVIDER_STATUSES,
   asFavoriteKey,
-  type FavoriteKey,
+  type DiscoveryConfidence,
   type DiscoveryKind,
   type DiscoveryProviderInfo,
   type DiscoveryResult,
@@ -30,13 +30,11 @@ import {
   asRecord,
   asString,
   conformsTo,
-  member,
+  parseKnownOrFallback,
   nullableString,
   type OpenEnum,
 } from '@shared/apiClient/core/wireDecoders';
-import type { components } from '@shared/apiClient/core/wire.generated';
-
-type Schemas = components['schemas'];
+import type { WireSchemas as Schemas } from '@shared/wire';
 
 type OpenSource = OpenEnum<Schemas['SourceRefDTO'], 'provider'>;
 
@@ -64,19 +62,14 @@ function parseDiscoverySource(value: unknown, at: string): DiscoverySource {
   });
 }
 
-function isMember<T extends string>(text: string, allowed: readonly T[]): text is T {
-  return allowed.some((candidate) => candidate === text);
-}
-
 function parseDiscoveryResult(
-  value: unknown,
+  r: Record<string, unknown>,
   at: string,
   reportEmptyKey: EmptyKeyReporter,
+  kind: DiscoveryKind,
+  confidence: DiscoveryConfidence,
 ): DiscoveryResult {
-  const r = asRecord(value, at);
   if (r.favorite_key === '') reportEmptyKey(`${at}.favorite_key`);
-  const kind = member(r.kind, DISCOVERY_KINDS, `${at}.kind`);
-  const confidence = member(r.confidence, DISCOVERY_CONFIDENCES, `${at}.confidence`);
   return {
     ...asWireResult({
       kind,
@@ -93,29 +86,26 @@ function parseDiscoveryResult(
   };
 }
 
-interface ResultSignatureField {
-  result_signature?: string;
-}
-
-interface IdentityKeyField {
-  identity_key?: string;
-}
-
-function identityKeyField(r: Record<string, unknown>, at: string): IdentityKeyField {
+function identityKeyField(
+  r: Record<string, unknown>,
+  at: string,
+): Pick<DiscoveryResult, 'identity_key'> {
   if (r.identity_key == null && r.kind !== 'track') return {};
   return { identity_key: asString(r.identity_key, `${at}.identity_key`) };
 }
 
-interface FavoriteKeyField {
-  favorite_key?: FavoriteKey;
-}
-
-function optionalResultSignature(r: Record<string, unknown>, at: string): ResultSignatureField {
+function optionalResultSignature(
+  r: Record<string, unknown>,
+  at: string,
+): Pick<DiscoveryResult, 'result_signature'> {
   if (r.result_signature == null) return {};
   return { result_signature: asString(r.result_signature, `${at}.result_signature`) };
 }
 
-function optionalFavoriteKey(r: Record<string, unknown>, at: string): FavoriteKeyField {
+function optionalFavoriteKey(
+  r: Record<string, unknown>,
+  at: string,
+): Pick<DiscoveryResult, 'favorite_key'> {
   if (r.favorite_key == null || r.favorite_key === '') return {};
   return { favorite_key: asFavoriteKey(asString(r.favorite_key, `${at}.favorite_key`)) };
 }
@@ -126,10 +116,10 @@ function parseSearchResult(
   reportEmptyKey: EmptyKeyReporter,
 ): DiscoveryResult | null {
   const r = asRecord(value, at);
-  if (!isMember(asString(r.kind, `${at}.kind`), DISCOVERY_KINDS)) return null;
-  const confidence = asString(r.confidence, `${at}.confidence`);
-  const known = isMember(confidence, DISCOVERY_CONFIDENCES) ? confidence : 'low';
-  return parseDiscoveryResult({ ...r, confidence: known }, at, reportEmptyKey);
+  const kind = parseKnownOrFallback(r.kind, DISCOVERY_KINDS, null);
+  if (kind === null) return null;
+  const confidence = parseKnownOrFallback(r.confidence, DISCOVERY_CONFIDENCES, 'low');
+  return parseDiscoveryResult(r, at, reportEmptyKey, kind, confidence);
 }
 
 export function parseResultArray(value: unknown, at: string): DiscoveryResult[] {
@@ -141,10 +131,9 @@ export function parseResultArray(value: unknown, at: string): DiscoveryResult[] 
 
 function parseProvider(value: unknown, at: string): DiscoveryProviderInfo {
   const r = asRecord(value, at);
-  const status = asString(r.status, `${at}.status`);
   return asWireProvider({
     provider: asString(r.provider, `${at}.provider`),
-    status: isMember(status, PROVIDER_STATUSES) ? status : 'error',
+    status: parseKnownOrFallback(r.status, PROVIDER_STATUSES, 'error'),
     result_count: asNumber(r.result_count, `${at}.result_count`),
     latency_ms: asNumber(r.latency_ms, `${at}.latency_ms`),
   });
@@ -152,8 +141,8 @@ function parseProvider(value: unknown, at: string): DiscoveryProviderInfo {
 
 function parseSection(value: unknown, at: string): ResultSection | null {
   const r = asRecord(value, at);
-  const kind = asString(r.kind, `${at}.kind`);
-  if (!isMember(kind, DISCOVERY_KINDS)) return null;
+  const kind = parseKnownOrFallback(r.kind, DISCOVERY_KINDS, null);
+  if (kind === null) return null;
   return {
     ...asWireSection({ kind, has_more: asBoolean(r.has_more, `${at}.has_more`) }),
     items: parseResultArray(r.items, `${at}.items`),
@@ -171,12 +160,7 @@ function parseRelated(value: unknown, at: string): RelatedGroup {
   };
 }
 
-interface CacheInfo {
-  hit: boolean;
-  fetched_at: string | null;
-}
-
-function parseCache(value: unknown, at: string): CacheInfo {
+function parseCache(value: unknown, at: string): Schemas['CacheDTO'] {
   const r = asRecord(value, at);
   return asWireCache({
     hit: asBoolean(r.hit, `${at}.hit`),
@@ -184,11 +168,7 @@ function parseCache(value: unknown, at: string): CacheInfo {
   });
 }
 
-interface TopResultField {
-  top_result?: DiscoveryResult;
-}
-
-function topResult(parsed: DiscoveryResult | null): TopResultField {
+function topResult(parsed: DiscoveryResult | null): Pick<DiscoverySearchResponse, 'top_result'> {
   if (parsed === null) return {};
   return { top_result: parsed };
 }

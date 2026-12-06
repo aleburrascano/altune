@@ -24,13 +24,14 @@ import {
   type ApiErrorBody,
 } from '@shared/apiClient/core/wireDecoders';
 import { REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
+import type { WireSchemas } from '@shared/wire';
 
 type CorrelationId = string | undefined;
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 interface StoredSession {
-  readonly data: { readonly session: { readonly access_token: string } | null };
+  readonly data: { readonly session: Pick<WireSchemas['TokenBody'], 'access_token'> | null };
   readonly error: { readonly message: string } | null;
 }
 

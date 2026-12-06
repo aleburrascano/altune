@@ -15,16 +15,10 @@ import {
 } from '@shared/ui';
 import { Play, Plus, Shuffle } from 'lucide-react-native';
 import { PlaylistCover } from '@features/library/view/PlaylistCover';
-
-interface PlaylistData {
-  name: string;
-  track_count: number;
-  preview_artwork_urls: readonly string[];
-  total_duration_seconds?: number;
-}
+import type { PlaylistHeroData } from '@features/library/core/libraryRows';
 
 interface PlaylistHeroProps {
-  playlist: PlaylistData;
+  playlist: PlaylistHeroData;
   isEditing: boolean;
   editName: string;
   onEditNameChange: (text: string) => void;
@@ -59,14 +53,14 @@ export function PlaylistHero({
   onAddTracks,
 }: PlaylistHeroProps): ReactElement {
   const theme = useTheme();
-  const duration = formatTotalDuration(playlist.total_duration_seconds);
-  const meta = `${playlist.track_count} ${countLabel(playlist.track_count, 'track')}${duration ? ` · ${duration}` : ''}`;
+  const duration = formatTotalDuration(playlist.totalDurationSeconds);
+  const meta = `${playlist.trackCount} ${countLabel(playlist.trackCount, 'track')}${duration ? ` · ${duration}` : ''}`;
 
   return (
     <View style={styles.wrapper}>
       <View style={styles.hero}>
         <View style={styles.coverShadow}>
-          <PlaylistCover artworkUrls={playlist.preview_artwork_urls} size={160} />
+          <PlaylistCover artworkUrls={playlist.previewArtworkUrls} size={160} />
         </View>
         {isEditing ? (
           <TextInput

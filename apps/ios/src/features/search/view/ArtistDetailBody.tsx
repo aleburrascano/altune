@@ -5,12 +5,12 @@ import { Play } from 'lucide-react-native';
 
 import { Text } from '@shared/ui';
 
-import type { DiscoveryResult } from '@shared/catalog';
 import {
   useArtistDetailState,
-  type ArtistDetailState,
+  type ArtistViewState,
 } from '@features/search/view/useArtistDetailState';
 import type { DetailRoute } from '@features/search/core/detailNavigation';
+import { useDetailEntity } from '@features/search/view/useDetailEntity';
 
 import { DetailFacts } from '@features/search/view/DetailFacts';
 import { buildArtistFacts } from '@features/search/core/buildDetailFacts';
@@ -25,25 +25,26 @@ import { ArtistUnreleased } from '@features/search/view/ArtistUnreleased';
 
 interface ArtistDetailBodyProps {
   chrome: DetailChrome;
-  picked: DiscoveryResult;
   detailRoute: DetailRoute;
 }
 
 interface ArtistStateProps {
-  artist: ArtistDetailState;
+  artist: ArtistViewState;
 }
 
 interface ArtistDetailContentProps extends ArtistDetailBodyProps {
-  artist: ArtistDetailState;
+  artist: ArtistViewState;
 }
 
-function artistFactsFor(artist: ArtistDetailState) {
-  const releases = artist.hasSources ? artist.apiAlbums.length : artist.libraryAlbums.length;
+function artistFactsFor(artist: ArtistViewState) {
+  const releases = artist.hasSources
+    ? artist.apiAlbumCards.length
+    : artist.libraryAlbumCards.length;
   const inLibrary = artist.owned.playable.length + artist.owned.acquiringCount;
   return buildArtistFacts({ releases, inLibrary });
 }
 
-function artistPrimaryAction(artist: ArtistDetailState) {
+function artistPrimaryAction(artist: ArtistViewState) {
   return {
     label: artist.playButton.label,
     icon: Play,
@@ -54,7 +55,7 @@ function artistPrimaryAction(artist: ArtistDetailState) {
   };
 }
 
-function scaffoldContentProps(artist: ArtistDetailState) {
+function scaffoldContentProps(artist: ArtistViewState) {
   return {
     facts: <DetailFacts facts={artistFactsFor(artist)} testID="detail-artist-facts" />,
     actions: <DetailActions primary={artistPrimaryAction(artist)} />,
@@ -69,7 +70,7 @@ function ApiDiscographySkeleton(): ReactElement {
   );
 }
 
-function apiDiscographyErrorProps(artist: ArtistDetailState) {
+function apiDiscographyErrorProps(artist: ArtistViewState) {
   return {
     testIDPrefix: 'detail-albums',
     message: "Couldn't load albums.",
@@ -84,11 +85,11 @@ const API_DISCOGRAPHY_EMPTY = {
   tone: 'tertiary' as const,
 };
 
-function apiDiscographyProps(artist: ArtistDetailState) {
+function apiDiscographyProps(artist: ArtistViewState) {
   return {
     isLoading: artist.isLoadingAlbums,
     isError: artist.isErrorAlbums,
-    isEmpty: artist.apiAlbums.length === 0,
+    isEmpty: artist.apiAlbumCards.length === 0,
     skeleton: ApiDiscographySkeleton,
     error: apiDiscographyErrorProps(artist),
     empty: API_DISCOGRAPHY_EMPTY,
@@ -99,17 +100,17 @@ function ApiDiscography({ artist }: ArtistStateProps): ReactElement {
   return (
     <Section label="Discography">
       <AsyncListSection {...apiDiscographyProps(artist)}>
-        <DiscographySections albums={artist.apiAlbums} onAlbumPress={artist.onAlbumPress} />
+        <DiscographySections albums={artist.apiAlbumCards} />
       </AsyncListSection>
     </Section>
   );
 }
 
 function LibraryAlbums({ artist }: ArtistStateProps): ReactElement | null {
-  if (artist.hasSources || artist.libraryAlbums.length === 0) return null;
+  if (artist.hasSources || artist.libraryAlbumCards.length === 0) return null;
   return (
     <Section label="Your albums">
-      <DiscographySections albums={artist.libraryAlbums} onAlbumPress={artist.onAlbumPress} />
+      <DiscographySections albums={artist.libraryAlbumCards} />
     </Section>
   );
 }
@@ -138,7 +139,7 @@ function ArtistDetailContentBody(props: ArtistDetailContentProps) {
       <IncompleteLibraryNotice artist={props.artist} />
       <LibraryAlbums artist={props.artist} />
       <ArtistDiscography artist={props.artist} />
-      <ArtistUnreleased artist={props.picked} detailRoute={props.detailRoute} />
+      <ArtistUnreleased detailRoute={props.detailRoute} />
     </>
   );
 }
@@ -152,7 +153,7 @@ function ArtistDetailContent(props: ArtistDetailContentProps): ReactElement {
 }
 
 export function ArtistDetailBody(props: ArtistDetailBodyProps): ReactElement {
-  const artist = useArtistDetailState(props.picked, props.detailRoute);
+  const artist = useArtistDetailState(useDetailEntity(), props.detailRoute);
   return (
     <DetailScaffold {...props.chrome} {...scaffoldContentProps(artist)}>
       <ArtistDetailContent {...props} artist={artist} />

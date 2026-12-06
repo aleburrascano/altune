@@ -2,20 +2,12 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Tappable, Text, spacing, formatDuration } from '@shared/ui';
-import type { DiscoveryResult } from '@shared/catalog';
-import { trackExtras } from '@features/search/core/trackExtras';
-import type { OwnedTrack } from '@features/search/core/ownedTrack';
+import type { TrackRowModel } from '@features/search/core/detailRows';
 import { sharedStyles } from '@features/search/view/detailStyles';
 import { TrackSaveControl } from '@features/search/view/SaveControls';
 
 interface AlbumTrackRowProps {
-  track: DiscoveryResult;
-  index: number;
-  subtitle: string;
-  owned: OwnedTrack | null;
-  onPress: () => void;
-  onQuickSave: () => void;
-  savingInBatch?: boolean;
+  row: TrackRowModel;
 }
 
 interface RowPlace {
@@ -23,10 +15,9 @@ interface RowPlace {
   duration: string | null;
 }
 
-function rowPositionAndDuration(track: DiscoveryResult, index: number): RowPlace {
-  const te = trackExtras(track.extras);
-  const position = te.trackPosition ?? index + 1;
-  const duration = te.durationSeconds != null ? formatDuration(te.durationSeconds) : null;
+function rowPositionAndDuration(row: TrackRowModel): RowPlace {
+  const position = row.trackPosition ?? row.index + 1;
+  const duration = row.durationSeconds != null ? formatDuration(row.durationSeconds) : null;
   return { position, duration };
 }
 
@@ -58,24 +49,16 @@ function RowDuration({ duration }: RowDurationProps): ReactElement | null {
   ) : null;
 }
 
-export function AlbumTrackRow({
-  track,
-  index,
-  subtitle,
-  owned,
-  onPress,
-  onQuickSave,
-  savingInBatch = false,
-}: AlbumTrackRowProps): ReactElement {
-  const { position, duration } = rowPositionAndDuration(track, index);
+export function AlbumTrackRow({ row }: AlbumTrackRowProps): ReactElement {
+  const { position, duration } = rowPositionAndDuration(row);
 
   return (
     <Tappable
       action="search.detail.album.track"
-      testID={`detail-track-${index}`}
-      onPress={onPress}
+      testID={`detail-track-${row.index}`}
+      onPress={row.onPress}
       accessibilityRole="button"
-      accessibilityLabel={rowLabel(position, track.title, duration)}
+      accessibilityLabel={rowLabel(position, row.title, duration)}
       style={({ pressed }) => [sharedStyles.trackRow, pressed ? sharedStyles.pressed : null]}
     >
       <Text variant="label" tone="tertiary" style={styles.position}>
@@ -83,18 +66,18 @@ export function AlbumTrackRow({
       </Text>
       <View style={sharedStyles.trackInfo}>
         <Text variant="body" numberOfLines={1}>
-          {track.title}
+          {row.title}
         </Text>
-        <RowSubtitle subtitle={subtitle} />
+        <RowSubtitle subtitle={row.subtitle} />
       </View>
       <RowDuration duration={duration} />
       <TrackSaveControl
-        testID={`detail-track-save-${index}`}
-        owned={owned}
-        title={track.title}
-        identityKey={track.identity_key}
-        savingInBatch={savingInBatch}
-        onPress={onQuickSave}
+        testID={`detail-track-save-${row.index}`}
+        owned={row.owned}
+        title={row.title}
+        identityKey={row.identityKey}
+        savingInBatch={row.savingInBatch}
+        onPress={row.onQuickSave}
       />
     </Tappable>
   );

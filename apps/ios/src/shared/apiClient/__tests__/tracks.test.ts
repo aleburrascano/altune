@@ -67,7 +67,6 @@ function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
     track_number: null,
     album_artist: null,
     isrc: null,
-    audio_ref: null,
   });
   return partialOf<TrackResponse>({ ...defaults, ...overrides });
 }
@@ -574,7 +573,6 @@ describe('wire parsing', () => {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: null,
     });
     return { ...track };
   }
@@ -621,11 +619,15 @@ describe('wire parsing', () => {
       expect(track).not.toHaveProperty('failure_message');
     });
 
-    it('rejects an off-contract acquisition_status as a ContractError', () => {
-      expect(() => parseTrackResponse({ ...fullTrack(), acquisition_status: 'weird' })).toThrow(
-        ContractError,
-      );
-    });
+    it.each(['weird', true, null])(
+      'reads an unknown AcquisitionStatusName (%p) as pending and keeps the track',
+      (status) => {
+        const track = parseTrackResponse({ ...fullTrack(), acquisition_status: status });
+
+        expect(track.acquisition_status).toBe('pending');
+        expect(track.title).toBe(fullTrack().title);
+      },
+    );
   });
 
   describe('parseTrackResponseLenient — the lenient SSE sibling of parseTrackResponse', () => {
@@ -646,12 +648,11 @@ describe('wire parsing', () => {
     it('returns a contract failure instead of throwing when a required field is missing or the wrong type', () => {
       const rejected = [
         { ...fullTrack(), artist: 42 },
-        { ...fullTrack(), acquisition_status: 'weird' },
         { ...fullTrack(), title: undefined },
         null,
         [],
       ].map((wire) => parseTrackResponseLenient(wire).ok);
-      expect(rejected).toEqual([false, false, false, false, false]);
+      expect(rejected).toEqual([false, false, false, false]);
     });
 
     it('coerces an off-type nullable field to null rather than rejecting the whole track', () => {

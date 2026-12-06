@@ -5,6 +5,7 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { ApiError, NetworkError } from '@shared/failure';
 import { guardedMutationOptions } from '@shared/session';
+import type { WireSchemas } from '@shared/wire';
 import {
   runSignOutCleanups,
   testLifecycle,
@@ -34,11 +35,10 @@ interface SentRequest {
 interface WrapperProps {
   children: React.ReactNode;
 }
-interface SentEvent {
+type SentEvent = Pick<WireSchemas['ClientEventRequest'], 'correlation_id'> & {
   type: string;
-  correlation_id?: string;
   payload: Record<string, unknown>;
-}
+};
 
 beforeEach(async () => {
   await signInTestUser();

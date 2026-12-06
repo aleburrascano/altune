@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { findById, toPlaylistTile } from '@features/library/core/libraryRows';
 import type { PlaylistResponse } from '@shared/catalog';
 import type { PlaylistActionsState } from '@features/library/view/usePlaylistActions';
 import {
@@ -21,6 +22,7 @@ interface PlaylistsView {
 
 export function usePlaylistsView({ pl, onPlaylistPress }: PlaylistsViewDeps): PlaylistsView {
   const playlists = pl.playlists;
+  const tiles = playlists.map(toPlaylistTile);
 
   const refresh: ListRefresh = {
     refreshing: pl.isRefetchingPlaylists,
@@ -44,9 +46,12 @@ export function usePlaylistsView({ pl, onPlaylistPress }: PlaylistsViewDeps): Pl
       error: pl.playlistsError,
       onRetry: pl.refetchPlaylists,
       content: createElement(PlaylistsGrid, {
-        playlists,
+        playlists: tiles,
         refresh,
-        onPlaylistPress,
+        onPlaylistPress: (playlistId) => {
+          const playlist = findById(playlists, playlistId);
+          if (playlist !== undefined) onPlaylistPress(playlist);
+        },
         onCreatePress: () => pl.setCreateModalVisible(true),
         paging,
       }),

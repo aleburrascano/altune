@@ -1,17 +1,28 @@
-export interface AuthApiUser {
-  readonly id: string;
-  readonly email?: string | undefined;
-  readonly identities?: readonly unknown[] | null | undefined;
-}
+import type { Optional, Override, WireSchemas } from '@shared/wire';
 
-export interface AuthApiSession {
-  readonly access_token: string;
-  readonly refresh_token?: string | undefined;
-  readonly expires_in: number;
-  readonly expires_at?: number | undefined;
-  readonly token_type: string;
-  readonly user: AuthApiUser;
-}
+type UserBody = WireSchemas['UserBody'];
+type TokenBody = WireSchemas['TokenBody'];
+
+export type AuthApiUser = Optional<
+  Override<Pick<UserBody, 'id' | 'email' | 'identities'>, 'identities', readonly unknown[] | null>,
+  'email' | 'identities'
+>;
+
+export type AuthApiSession = Optional<
+  Override<
+    Override<
+      Pick<
+        TokenBody,
+        'access_token' | 'refresh_token' | 'expires_in' | 'expires_at' | 'token_type' | 'user'
+      >,
+      'token_type',
+      string
+    >,
+    'user',
+    AuthApiUser
+  >,
+  'refresh_token' | 'expires_at'
+>;
 
 type AuthApiErrorName =
   | 'AuthApiError'
@@ -122,10 +133,11 @@ export interface ProviderRequest {
   options?: ProviderOptions;
 }
 
-export interface VerifyRequest {
-  type: OtpType;
-  token_hash: string;
-}
+export type VerifyRequest = Override<
+  Required<Pick<WireSchemas['VerifyRequest'], 'type' | 'token_hash'>>,
+  'type',
+  OtpType
+>;
 
 export interface AuthApi {
   signInWithPassword(credentials: Credentials): Promise<SessionReply>;

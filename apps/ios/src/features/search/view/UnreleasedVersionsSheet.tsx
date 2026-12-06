@@ -1,25 +1,28 @@
-import type { UnreleasedTrack, UnreleasedVersion } from '@shared/catalog';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ModalFrame, Text, spacing, useTheme, sheetGrabber, sheetTopRadius } from '@shared/ui';
+import type {
+  UnreleasedRowModel,
+  UnreleasedVersionModel,
+} from '@features/search/view/unreleasedRows';
 
 interface UnreleasedVersionsSheetProps {
-  track: UnreleasedTrack;
+  row: UnreleasedRowModel;
   visible: boolean;
   onClose: () => void;
 }
 
 const CLOSE_ACTION = 'search.detail.artist.unreleased.versions.close';
 
-interface TrackProps {
-  track: UnreleasedTrack;
+interface RowProps {
+  row: UnreleasedRowModel;
 }
 interface QualityProps {
   quality: string | null;
 }
 interface VersionRowProps {
-  version: UnreleasedVersion;
+  version: UnreleasedVersionModel;
   testID: string;
 }
 
@@ -41,45 +44,45 @@ function VersionRow({ version, testID }: VersionRowProps): ReactElement {
   );
 }
 
-function VersionRows({ track }: TrackProps): ReactElement {
-  const rows = track.versions.map((version, index) => (
+function VersionRows({ row }: RowProps): ReactElement {
+  const rows = row.versions.map((version, index) => (
     <VersionRow
       key={`${index}-${version.title}`}
       version={version}
-      testID={`detail-unreleased-version-${track.key}-${index}`}
+      testID={`detail-unreleased-version-${row.key}-${index}`}
     />
   ));
   return <>{rows}</>;
 }
 
-function SheetTitle({ track }: TrackProps): ReactElement {
+function SheetTitle({ row }: RowProps): ReactElement {
   return (
     <Text variant="title" numberOfLines={2} style={sheetStyles.title}>
-      {track.title}
+      {row.title}
     </Text>
   );
 }
 
-function SheetBody({ track }: TrackProps): ReactElement {
+function SheetBody({ row }: RowProps): ReactElement {
   const { color } = useTheme();
   return (
     <View style={[sheetStyles.sheet, { backgroundColor: color.surface1 }]}>
       <View style={[sheetStyles.handle, { backgroundColor: color.border }]} />
-      <SheetTitle track={track} />
-      <VersionRows track={track} />
+      <SheetTitle row={row} />
+      <VersionRows row={row} />
     </View>
   );
 }
 
-function frameProps({ track, visible, onClose }: UnreleasedVersionsSheetProps) {
-  const testID = `detail-unreleased-versions-sheet-${track.key}`;
+function frameProps({ row, visible, onClose }: UnreleasedVersionsSheetProps) {
+  const testID = `detail-unreleased-versions-sheet-${row.key}`;
   return { visible, onClose, testID, variant: 'sheet' as const, closeAction: CLOSE_ACTION };
 }
 
 export function UnreleasedVersionsSheet(props: UnreleasedVersionsSheetProps): ReactElement {
   return (
     <ModalFrame {...frameProps(props)}>
-      <SheetBody track={props.track} />
+      <SheetBody row={props.row} />
     </ModalFrame>
   );
 }

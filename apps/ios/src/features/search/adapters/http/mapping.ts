@@ -2,7 +2,6 @@ import type { UnreleasedSearchHit } from '@shared/catalog';
 import type {
   Favorite as WireFavorite,
   FavoritesResponse as WireFavorites,
-  UnreleasedSearchHit as WireUnreleasedHit,
 } from '@shared/apiClient';
 
 import type { Favorite, FavoritesResponse } from '@features/search/core/favorites';
@@ -22,7 +21,7 @@ export function toFavorites(wire: WireFavorites): FavoritesResponse {
   return { items: wire.items.map(toFavorite), total: wire.total };
 }
 
-function toUnreleasedHit(wire: WireUnreleasedHit): UnreleasedSearchHit {
+function toUnreleasedHit(wire: UnreleasedSearchHit): UnreleasedSearchHit {
   return {
     key: wire.key,
     title: wire.title,
@@ -46,10 +45,6 @@ function toUnreleasedHit(wire: WireUnreleasedHit): UnreleasedSearchHit {
   };
 }
 
-interface WireUnreleasedSearch {
-  items: readonly WireUnreleasedHit[];
-}
-
-export function toUnreleasedSearch(wire: WireUnreleasedSearch): UnreleasedSearchResponse {
+export function toUnreleasedSearch(wire: UnreleasedSearchResponse): UnreleasedSearchResponse {
   return { items: wire.items.map(toUnreleasedHit) };
 }

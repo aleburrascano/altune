@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { TrackPlayback, UnreleasedSearchHit } from '@shared/catalog';
+import type { TrackPlayback } from '@shared/catalog';
+import type { UnreleasedHitModel } from '@features/search/view/unreleasedRows';
 import { createFavoriteLanes, type FavoriteLanes } from '@features/search/core/favoriteLanes';
 import {
   createReportedFailures,
@@ -22,7 +23,7 @@ import type {
 } from '@features/search/ports/ports';
 
 export interface UnreleasedHitsViewProps {
-  hits: readonly UnreleasedSearchHit[];
+  hits: readonly UnreleasedHitModel[];
   limit?: number;
 }
 

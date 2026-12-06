@@ -67,7 +67,6 @@ function libraryTrack(id: string, title: string, artist: string, album: string) 
     track_number: 1,
     album_artist: artist,
     isrc: null,
-    audio_ref: null,
   });
 }
 

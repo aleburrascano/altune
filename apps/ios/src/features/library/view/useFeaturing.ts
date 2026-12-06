@@ -23,6 +23,23 @@ export function parseStringParam(raw: string | readonly string[] | undefined): s
   return first === undefined || first.length === 0 ? null : first;
 }
 
+type DeezerIdParam = {
+  readonly [K in keyof Pick<FeaturedArtist, 'deezer_id'>]?: string | undefined;
+};
+
+export interface FeaturingParams extends DeezerIdParam {
+  name?: string | readonly string[] | undefined;
+  mbid?: string | readonly string[] | undefined;
+}
+
+export function featuredArtistOf(params: FeaturingParams): FeaturedArtist {
+  return {
+    name: parseStringParam(params.name) ?? '',
+    mbid: parseStringParam(params.mbid),
+    deezer_id: parseDeezerIdParam(params.deezer_id),
+  };
+}
+
 function useLoggedFeaturingQueryFailure(error: Error | null, key: string): void {
   const { warn } = useLibraryPort();
   useEffect(() => {

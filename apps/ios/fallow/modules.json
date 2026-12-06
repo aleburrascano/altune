@@ -3,11 +3,23 @@
   "extends": ["../.fallowrc.json"],
   "boundaries": {
     "zones": [
-      { "name": "featureDoors", "patterns": ["src/features/*/index.ts"], "publicFiles": ["src/features/*/index.ts"] },
-      { "name": "sharedDoors", "patterns": ["src/shared/*/index.ts"], "publicFiles": ["src/shared/*/index.ts"] },
-      { "name": "mobileDoor", "patterns": ["src/mobile/index.ts"], "publicFiles": ["src/mobile/index.ts"] },
-      { "name": "features", "patterns": ["src/features/**"], "autoDiscover": ["src/features"] },
-      { "name": "shared", "patterns": ["src/shared/**"], "autoDiscover": ["src/shared"] },
+      {
+        "name": "featureDoors",
+        "patterns": ["src/features/*/index.ts"],
+        "publicFiles": ["src/features/*/index.ts"]
+      },
+      {
+        "name": "sharedDoors",
+        "patterns": ["src/shared/{*,ui/view/layout,ui/view/primitives,ui/view/theme}/index.ts"],
+        "publicFiles": ["src/shared/{*,ui/view/layout,ui/view/primitives,ui/view/theme}/index.ts"]
+      },
+      {
+        "name": "mobileDoor",
+        "patterns": ["src/mobile/index.ts"],
+        "publicFiles": ["src/mobile/index.ts"]
+      },
+      { "name": "features", "autoDiscover": ["src/features"] },
+      { "name": "shared", "autoDiscover": ["src/shared"] },
       { "name": "mobile", "patterns": ["src/mobile/**"] },
       { "name": "app", "patterns": ["src/app/**"] },
       { "name": "nativeModules", "patterns": ["modules/**"] }

@@ -4,7 +4,7 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import { darkTheme } from '@shared/ui';
 
-import { AlbumRail } from '@features/search/view/AlbumRail';
+import { AlbumRail } from '@features/search/__tests__/albumViews';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@testing/setWindowWidth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';

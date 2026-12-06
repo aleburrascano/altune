@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { stateOf } from '@testing/nodeProps';
 import { asTrackId, type DiscoveryResult, type TrackResponse } from '@shared/catalog';
-import { AlbumDetailBody } from '@features/search/view/AlbumDetailBody';
+import { AlbumDetailBody } from '@features/search/__tests__/detailBodies';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import {
   discoveryResultFactory,
@@ -116,7 +116,6 @@ function replyWithLibraryChain(): void {
       track_number: 1,
       album_artist: 'Fleetwood Mac',
       isrc: null,
-      audio_ref: null,
     }),
   ]);
 }
@@ -352,7 +351,6 @@ describe('AlbumDetailBody: the Save N pill', () => {
         track_number: null,
         album_artist: null,
         isrc: null,
-        audio_ref: null,
       }),
     };
   }

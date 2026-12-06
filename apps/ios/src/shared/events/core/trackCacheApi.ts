@@ -1,12 +1,15 @@
-import type { AcquisitionTransition, TrackFields, TrackId, TrackResponse } from '@shared/catalog';
+import type {
+  AcquisitionTransition,
+  TrackAcquisition,
+  TrackFields,
+  TrackId,
+  TrackResponse,
+} from '@shared/catalog';
 import type { CacheKey, EventCache } from '@shared/events/core/eventCache';
 import type { TrackCacheShape } from '@shared/events/core/trackCacheShapes';
 
 export type TrackPatch = Partial<TrackFields> &
-  (
-    | AcquisitionTransition
-    | { acquisition_status?: never; failure_reason?: never; failure_message?: never }
-  );
+  (AcquisitionTransition | { readonly [K in keyof TrackAcquisition]?: never });
 
 export interface TrackCachePlacement {
   readonly queryKey: CacheKey;

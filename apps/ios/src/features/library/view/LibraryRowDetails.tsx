@@ -1,14 +1,14 @@
 import { useSyncExternalStore, type ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
-import { isFailedTrack, withFeaturing } from '@shared/catalog';
+import { isFailed } from '@shared/catalog';
 import { Text, spacing } from '@shared/ui';
 import { LibraryRowFailure } from '@features/library/view/LibraryRowFailure';
 import { acquisitionProgressLabel, albumSuffix } from '@features/library/core/libraryRowLabels';
-import type { TrackResponse } from '@shared/catalog';
+import type { TrackRowData } from '@features/library/core/libraryRows';
 import { useLibraryAcquisition } from '@features/library/view/LibraryProvider';
 
 interface LibraryRowDetailsProps {
-  track: TrackResponse;
+  track: TrackRowData;
   isPlaying: boolean;
   retrying: boolean;
   onRetry: (() => void) | undefined;
@@ -22,7 +22,7 @@ export function LibraryRowDetails({
 }: LibraryRowDetailsProps): ReactElement {
   const { subscribeDownloads, downloadLabelOf } = useLibraryAcquisition();
   const phaseLabel = useSyncExternalStore(subscribeDownloads, () => downloadLabelOf(track.id));
-  const progress = acquisitionProgressLabel(phaseLabel, track.acquisition_status);
+  const progress = acquisitionProgressLabel(phaseLabel, track.status);
   return (
     <>
       <Text
@@ -33,7 +33,7 @@ export function LibraryRowDetails({
         {track.title}
       </Text>
       <Text variant="label" tone="secondary" numberOfLines={1} style={styles.subtitle}>
-        {withFeaturing(track.artist, track.featured_artists)}
+        {track.artistLine}
         {albumSuffix(track.album)}
       </Text>
       {progress != null ? (
@@ -46,7 +46,7 @@ export function LibraryRowDetails({
           {progress}
         </Text>
       ) : null}
-      {isFailedTrack(track) ? (
+      {isFailed(track.status) ? (
         <LibraryRowFailure track={track} retrying={retrying} onRetry={onRetry} />
       ) : null}
     </>

@@ -1,4 +1,4 @@
-import type { WireComponents } from '@shared/apiClient';
+import type { WireComponents } from '@shared/wire';
 import { testApiClient } from '@testing/testApi';
 import { clearSessionExpired, getSessionExpired } from '@testing/testServices';
 import {

@@ -5,7 +5,7 @@ import openapiTS, { astToString, type OpenAPI3 } from 'openapi-typescript';
 import ts from 'typescript';
 
 const SPEC_URL = new URL('../../api/openapi.json', import.meta.url);
-const OUTPUT_URL = new URL('../src/shared/apiClient/core/wire.generated.ts', import.meta.url);
+const OUTPUT_URL = new URL('../src/shared/wire/core/wire.generated.ts', import.meta.url);
 const OUTPUT_PATH = fileURLToPath(OUTPUT_URL);
 const MISE_RUN_PATH = fileURLToPath(new URL('../../../scripts/check/mise-run.sh', import.meta.url));
 const CODES_URL = new URL('../src/shared/failure/core/apiErrorCodes.generated.ts', import.meta.url);

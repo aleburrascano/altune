@@ -1,6 +1,7 @@
 import { lastRequest, parseJson, partialOf } from '@testing/typedDoubles';
 import { testTelemetry } from '@testing/testServices';
 import type { DiscoveryEventType } from '@shared/telemetry';
+import type { WireSchemas } from '@shared/wire';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { flushPromises } from '@testing/flushPromises';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -75,9 +76,11 @@ describe('what an operational event carries to the telemetry route', () => {
       },
     });
 
-    const sent = parseJson<{ correlation_id: string; payload: Record<string, unknown> }>(
-      __http.last().body,
-    );
+    const sent = parseJson<
+      Required<Pick<WireSchemas['ClientEventRequest'], 'correlation_id'>> & {
+        payload: Record<string, unknown>;
+      }
+    >(__http.last().body);
     expect(__http.last().path).toBe(TELEMETRY_PATH);
     expect(sent.correlation_id).toBe('c-1');
     expect(sent.payload).toEqual({
@@ -102,7 +105,9 @@ describe('the events that need an id carry one on the telemetry route', () => {
     await flushOutbox();
     await flushPromises();
 
-    const sent = parseJson<{ event_id?: string }>(lastRequest().body);
+    const sent = parseJson<Pick<WireSchemas['DiscoveryEventRequest'], 'event_id'>>(
+      lastRequest().body,
+    );
     expect(__http.last().path).toBe(TELEMETRY_PATH);
     expect(sent.event_id).toMatch(UUID_PATTERN);
   });

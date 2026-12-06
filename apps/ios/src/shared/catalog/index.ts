@@ -67,6 +67,7 @@ export {
   PROVIDER_STATUSES,
 } from '@shared/catalog/core/discoveryResult';
 export type {
+  DiscoveryConfidence,
   DiscoveryKind,
   DiscoveryProviderInfo,
   DiscoveryProviderStatus,

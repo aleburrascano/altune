@@ -13,6 +13,7 @@ import {
   type TrackSelectionOptions,
 } from '@features/library/view/useTrackSelection';
 import { TrackSelectionOverlay } from '@features/library/view/TrackSelectionOverlay';
+import { useTrackSelectionOverlay } from '@features/library/view/useTrackSelectionOverlay';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
@@ -37,7 +38,6 @@ function track(id: string): TrackResponse {
     track_number: null,
     album_artist: null,
     isrc: null,
-    audio_ref: null,
   });
 }
 
@@ -59,14 +59,13 @@ function Harness({ tracks, expose }: HarnessProps): ReactElement {
     selectionDanger: { label: 'Remove', onRemove },
     showFailure: jest.fn(),
   });
+  const overlay = useTrackSelectionOverlay({
+    controller: current,
+    tracks,
+    barVisible: current.selection.active,
+  });
   useEffect(() => expose(current));
-  return (
-    <TrackSelectionOverlay
-      controller={current}
-      tracks={tracks}
-      barVisible={current.selection.active}
-    />
-  );
+  return <TrackSelectionOverlay {...overlay} />;
 }
 
 function renderWith(tracks: TrackResponse[]) {

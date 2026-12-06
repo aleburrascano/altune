@@ -1,4 +1,4 @@
-import type { WireComponents } from '@shared/apiClient';
+import type { WireComponents } from '@shared/wire';
 import type { LifecyclePhase } from '@features/download/core/acquisitionLifecycle';
 
 export type AcquisitionPhase =

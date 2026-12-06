@@ -50,7 +50,6 @@ function trackResponse(overrides: Partial<TrackResponse> = {}): TrackResponse {
     track_number: 3,
     album_artist: 'Album Artist',
     isrc: 'US1234567890',
-    audio_ref: 'ref-1',
     featured_artists: [{ name: 'Featured', mbid: null, deezer_id: null }],
   });
   return partialOf<TrackResponse>({ ...defaults, ...overrides });

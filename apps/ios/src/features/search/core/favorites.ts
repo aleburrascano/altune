@@ -1,24 +1,14 @@
-import type { DiscoveryKind, FavoriteKey } from '@shared/catalog';
+import type { FavoriteTarget } from '@shared/apiClient';
+import type { FavoriteModel } from '@features/search/core/resultRow';
 
-interface Shown {
-  title: string;
-  image_url?: string | undefined;
-}
+export type { Favorite, FavoriteRef, FavoriteTarget, FavoritesResponse } from '@shared/apiClient';
 
-export type FavoriteRef = Shown & {
-  kind: DiscoveryKind;
-  subtitle: string;
-};
-
-export type FavoriteTarget = FavoriteRef & { favorite_key: FavoriteKey };
-
-export type Favorite = Shown & {
-  kind: DiscoveryKind;
-  key: FavoriteKey;
-  subtitle?: string | undefined;
-};
-
-export interface FavoritesResponse {
-  total: number;
-  items: readonly Favorite[];
+export function toFavoriteTarget(model: FavoriteModel): FavoriteTarget {
+  return {
+    kind: model.kind,
+    favorite_key: model.favoriteKey,
+    title: model.title,
+    subtitle: model.subtitle,
+    image_url: model.imageUrl,
+  };
 }

@@ -1,5 +1,6 @@
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import {
+  type TrackId,
   type TrackResponse,
   type PlaybackState,
   playingLibraryTrackId,
@@ -19,6 +20,7 @@ import {
 } from '@features/library/core/libraryView';
 import { type ActiveView } from '@features/library/view/LibraryListParts';
 import { TracksList } from '@features/library/view/TracksList';
+import { forTrack, useTrackRows } from '@features/library/view/useTrackRows';
 
 interface TracksViewDeps {
   query: string;
@@ -76,6 +78,7 @@ export function useTracksView({
   showFailure,
 }: TracksViewDeps): TracksView {
   const tracksState = useLibraryTracks(query, sort, isActive);
+  const { rows, find } = useTrackRows(tracksState.tracks);
 
   const { busy: wholeLibraryBusy, run: exclusively } = useExclusive();
   const playingId = playingLibraryTrackId(playback);
@@ -93,11 +96,11 @@ export function useTracksView({
     );
   }
 
-  function playWholeLibraryFrom(track: TrackResponse): Promise<void> {
+  function playWholeLibraryFrom(trackId: TrackId): Promise<void> {
     return exclusively(async () => {
       const whole = await loadAllOrWarn();
-      const all = whole.some((t) => t.id === track.id) ? whole : tracksState.tracks;
-      const { playable, startIndex } = buildPlayableQueue(all, track.id);
+      const all = whole.some((t) => t.id === trackId) ? whole : tracksState.tracks;
+      const { playable, startIndex } = buildPlayableQueue(all, trackId);
       queue.playFromList(playable, startIndex, { kind: 'library' });
     });
   }
@@ -133,16 +136,16 @@ export function useTracksView({
       error: tracksState.tracks.length === 0 ? tracksState.error : null,
       onRetry: tracksState.refetch,
       content: createElement(TracksList, {
-        tracks: tracksState.tracks,
+        tracks: rows,
         emptyLabel: 'No tracks yet',
         refresh,
         paging,
         shuffleBusy: wholeLibraryBusy,
         onShuffleAll: () => void shuffleWholeLibrary(),
-        onPlay: (track) => void playWholeLibraryFrom(track),
-        onPress: onTrackPress,
-        onMore: onTrackMore,
-        onRetry: (track) => retryMutation.mutate(track.id),
+        onPlay: (trackId) => void playWholeLibraryFrom(trackId),
+        onPress: forTrack(find, onTrackPress),
+        onMore: forTrack(find, onTrackMore),
+        onRetry: (trackId) => retryMutation.mutate(trackId),
         isRetrying: retryMutation.isInFlight,
         isPlaying: (id) => id === playingId,
         selection,

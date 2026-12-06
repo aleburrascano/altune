@@ -168,7 +168,6 @@ describe('usePlaylistOfflineAction', () => {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: null,
     });
   }
 

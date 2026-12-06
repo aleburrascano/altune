@@ -6,6 +6,7 @@ import { playlistResponseFactory } from '@testing/factories';
 import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
 import type { PlaylistResponse } from '@shared/catalog';
 import type { ListRefresh } from '@features/library/core/libraryView';
+import { toAlbumTile, toArtistTile, toPlaylistTile } from '@features/library/core/libraryRows';
 import { AlbumsGrid, ArtistsGrid } from '@features/library/view/GroupGrids';
 import { PlaylistsGrid } from '@features/library/view/PlaylistsGrid';
 import { setPlatformOS } from '@testing/setPlatformOS';
@@ -57,7 +58,7 @@ const PLAYLIST_CELL = /^library-(create-playlist|playlist-)/;
 function renderAlbums() {
   render(
     <AlbumsGrid
-      albums={albums}
+      albums={albums.map(toAlbumTile)}
       emptyLabel="No albums yet"
       refresh={idleRefresh()}
       onAlbumPress={jest.fn()}
@@ -68,7 +69,7 @@ function renderAlbums() {
 function renderArtists() {
   render(
     <ArtistsGrid
-      artists={artists}
+      artists={artists.map(toArtistTile)}
       emptyLabel="No artists yet"
       refresh={idleRefresh()}
       onArtistPress={jest.fn()}
@@ -79,7 +80,7 @@ function renderArtists() {
 function renderPlaylists() {
   render(
     <PlaylistsGrid
-      playlists={playlists}
+      playlists={playlists.map(toPlaylistTile)}
       refresh={idleRefresh()}
       onPlaylistPress={jest.fn()}
       onCreatePress={jest.fn()}

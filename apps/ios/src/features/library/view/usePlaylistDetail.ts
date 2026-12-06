@@ -14,6 +14,19 @@ export function usePlaylistDetail(playlistId: PlaylistId) {
   });
 }
 
+export interface PlaylistScreenQuery {
+  hasPlaylist: boolean;
+  isLoading: boolean;
+  error: Error | null;
+  refetch: () => void;
+}
+
+export function usePlaylistScreenQuery(playlistId: PlaylistId): PlaylistScreenQuery {
+  const { data: playlist, isLoading, error, refetch } = usePlaylistDetail(playlistId);
+  useLoggedPlaylistDetailFailure(playlistId, error);
+  return { hasPlaylist: playlist !== undefined, isLoading, error, refetch: () => void refetch() };
+}
+
 export function useLoggedPlaylistDetailFailure(playlistId: PlaylistId, error: Error | null): void {
   const { warn } = useLibraryPort();
   useEffect(() => {

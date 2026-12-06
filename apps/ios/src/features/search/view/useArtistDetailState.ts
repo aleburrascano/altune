@@ -13,17 +13,23 @@ import {
 } from '@features/search/view/useLibraryMatches';
 import { useSaveTrack } from '@features/search/view/useSaveTrack';
 import { useOwnedPlayback } from '@features/search/view/useOwnedPlayback';
+import {
+  toAlbumCards,
+  toTrackRow,
+  type AlbumCardModel,
+  type TrackRowModel,
+} from '@features/search/core/detailRows';
 
-export interface ArtistDetailState {
+export interface ArtistViewState {
   hasSources: boolean;
-  topTracks: readonly DiscoveryResult[];
+  topTrackRows: readonly TrackRowModel[];
+  libraryAlbumCards: readonly AlbumCardModel[];
+  apiAlbumCards: readonly AlbumCardModel[];
   isLoadingTracks: boolean;
   libraryTracksComplete: boolean;
   isErrorTracks: boolean;
   tracksFailure: ContentFailure | null;
   refetchTracks: () => void;
-  libraryAlbums: readonly DiscoveryResult[];
-  apiAlbums: readonly DiscoveryResult[];
   isLoadingAlbums: boolean;
   isErrorAlbums: boolean;
   albumsFailure: ContentFailure | null;
@@ -33,13 +39,19 @@ export interface ArtistDetailState {
   discoveryLoading: boolean;
   discoveryError: boolean;
   discoveryRefetch: () => void;
+  owned: OwnedSplit;
+  playButton: { label: string; disabled: boolean };
+  onPlayOwned: () => void;
+}
+
+export interface ArtistDetailState extends ArtistViewState {
+  topTracks: readonly DiscoveryResult[];
+  libraryAlbums: readonly DiscoveryResult[];
+  apiAlbums: readonly DiscoveryResult[];
   onTrackPress: (track: DiscoveryResult) => void;
   onAlbumPress: (album: DiscoveryResult) => void;
   onQuickSave: (track: DiscoveryResult) => void;
   ownedFor: (track: DiscoveryResult) => OwnedTrack | null;
-  owned: OwnedSplit;
-  playButton: { label: string; disabled: boolean };
-  onPlayOwned: () => void;
 }
 
 function discoveredSourcesOrOwn(
@@ -128,9 +140,16 @@ export function useArtistDetailState(
     save,
   );
 
+  const rowDeps = { ownedFor, isSavingInBatch: () => false, onTrackPress, onQuickSave };
+
   return {
     hasSources,
     topTracks,
+    topTrackRows: topTracks.map((track, index) =>
+      toTrackRow(track, { index, fallbackKey: String(index) }, rowDeps),
+    ),
+    libraryAlbumCards: toAlbumCards(libraryAlbums, onAlbumPress),
+    apiAlbumCards: toAlbumCards(apiAlbums, onAlbumPress),
     isLoadingTracks,
     libraryTracksComplete: localTracks.complete !== false,
     isErrorTracks: tracksFailure !== null,

@@ -1,18 +1,19 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View, type ListRenderItemInfo } from 'react-native';
-import type { PlaylistResponse } from '@shared/catalog';
+import type { PlaylistId } from '@shared/catalog';
+import type { PlaylistTileData } from '@features/library/core/libraryRows';
 import { countLabel, Tappable, Text, PRESSED_STYLE, radius, spacing, useTheme } from '@shared/ui';
 import { LibraryGrid } from '@features/library/view/LibraryGrid';
 import { PlaylistCover } from '@features/library/view/PlaylistCover';
 import { useLibraryGridLayout } from '@features/library/view/useLibraryGridLayout';
 import type { ListPaging, ListRefresh } from '@features/library/core/libraryView';
 
-type Cell = { kind: 'create' } | { kind: 'playlist'; playlist: PlaylistResponse };
+type Cell = { kind: 'create' } | { kind: 'playlist'; playlist: PlaylistTileData };
 
 interface PlaylistsGridProps {
-  playlists: readonly PlaylistResponse[];
+  playlists: readonly PlaylistTileData[];
   refresh: ListRefresh;
-  onPlaylistPress: (playlist: PlaylistResponse) => void;
+  onPlaylistPress: (playlistId: PlaylistId) => void;
   onCreatePress: () => void;
   paging?: ListPaging;
 }
@@ -69,17 +70,17 @@ export function PlaylistsGrid({
       <Tappable
         action="library.playlist.open"
         testID={`library-playlist-${playlist.id}`}
-        onPress={() => onPlaylistPress(playlist)}
+        onPress={() => onPlaylistPress(playlist.id)}
         style={({ pressed }) => [styles.cell, pressed ? PRESSED_STYLE : null]}
         accessibilityRole="button"
-        accessibilityLabel={`${playlist.name}, ${playlist.track_count} tracks`}
+        accessibilityLabel={`${playlist.name}, ${playlist.trackCount} tracks`}
       >
-        <PlaylistCover artworkUrls={playlist.preview_artwork_urls} size={coverSize} />
+        <PlaylistCover artworkUrls={playlist.previewArtworkUrls} size={coverSize} />
         <Text variant="label" numberOfLines={1} style={styles.name}>
           {playlist.name}
         </Text>
         <Text variant="caption" tone="secondary" numberOfLines={1}>
-          {playlist.track_count} {countLabel(playlist.track_count, 'track')}
+          {playlist.trackCount} {countLabel(playlist.trackCount, 'track')}
         </Text>
       </Tappable>
     );

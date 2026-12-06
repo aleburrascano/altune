@@ -1,3 +1,5 @@
+import type { WireSchemas } from '@shared/wire';
+
 export type LibrarySort = 'recent' | 'az' | 'year';
 
 export interface LibraryQuery {
@@ -7,22 +9,9 @@ export interface LibraryQuery {
   offset?: number;
 }
 
-interface LibraryGroup {
-  key: string;
-  identity_key: string;
-  artwork_url: string | null;
-  track_count: number;
-  most_recent_added_at: string;
-}
+export type ArtistGroup = WireSchemas['ArtistGroupDTO'];
 
-export interface ArtistGroup extends LibraryGroup {
-  artist: string;
-}
-
-export interface AlbumGroup extends ArtistGroup {
-  album: string;
-  year: number | null;
-}
+export type AlbumGroup = WireSchemas['AlbumGroupDTO'];
 
 interface GroupsPage<Group> {
   items: readonly Group[];

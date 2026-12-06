@@ -1,10 +1,5 @@
 import { useDiscoveryPlayback } from '@features/search/view/DiscoveryProvider';
-import {
-  type DiscoveryResult,
-  type TrackPlayback,
-  getPreviewUrl,
-  type PlaybackState,
-} from '@shared/catalog';
+import { type TrackPlayback, type PlaybackState } from '@shared/catalog';
 import { tapFeedback } from '@shared/ui';
 
 export type PreviewPlayback =
@@ -17,11 +12,18 @@ export type PreviewPlayback =
 
 type Playback = TrackPlayback;
 
+export interface PreviewSource {
+  title: string;
+  subtitle: string | null;
+  imageUrl: string | null;
+  previewUrl: string | null;
+}
+
 interface PreviewToggle {
   playback: Pick<Playback, 'play' | 'pause'>;
   isPlaying: boolean;
   feedback: typeof tapFeedback;
-  item: DiscoveryResult;
+  item: PreviewSource;
   previewUrl: string;
 }
 
@@ -36,16 +38,12 @@ function isPreviewPlaying(
   );
 }
 
-function previewUrlOf(item: DiscoveryResult): string | null {
-  return item.kind === 'track' ? getPreviewUrl(item.extras) : null;
-}
-
-function previewTrack(item: DiscoveryResult, previewUrl: string): Parameters<Playback['play']>[0] {
+function previewTrack(item: PreviewSource, previewUrl: string): Parameters<Playback['play']>[0] {
   return {
     source: { kind: 'preview', previewUrl },
     title: item.title,
     artist: item.subtitle ?? '',
-    artworkUrl: item.image_url,
+    artworkUrl: item.imageUrl,
   };
 }
 
@@ -62,10 +60,10 @@ function previewToggle(toggle: PreviewToggle): () => void {
   return () => togglePreview(toggle);
 }
 
-export function usePreviewPlayback(item: DiscoveryResult, feedback = tapFeedback): PreviewPlayback {
+export function usePreviewPlayback(item: PreviewSource, feedback = tapFeedback): PreviewPlayback {
   const playback = useDiscoveryPlayback();
   const { track, status } = playback;
-  const previewUrl = previewUrlOf(item);
+  const { previewUrl } = item;
   if (previewUrl === null) return { hasPreview: false };
   const isPlaying = isPreviewPlaying({ track, status }, previewUrl);
   const toggle = previewToggle({ isPlaying, playback, feedback, item, previewUrl });

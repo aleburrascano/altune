@@ -20,32 +20,27 @@ import {
   Tappable,
   halved,
 } from '@shared/ui';
-import { FavoriteButton, type FavoriteButtonProps } from '@features/search/view/FavoriteButton';
-import type { DiscoveryResult, FavoriteKey } from '@shared/catalog';
-import type { ResultTapHandler } from '@features/search/view/useResultTap';
-
-import { resultSecondaryLine } from '@features/search/core/resultDisplay';
+import { FavoriteButton } from '@features/search/view/FavoriteButton';
+import type { ResultRowModel } from '@features/search/core/resultRow';
 import { usePreviewPlayback, type PreviewPlayback } from '@features/search/view/usePreviewPlayback';
 interface DiscoverRowProps {
-  picked: DiscoveryResult;
+  picked: ResultRowModel;
   position: number;
-  onPress: ResultTapHandler;
 }
 
 interface RowItemProps {
-  item: DiscoveryResult;
+  item: ResultRowModel;
   position: number;
 }
 interface RowArtworkProps {
-  item: DiscoveryResult;
+  item: ResultRowModel;
 }
 interface RowTextProps {
   title: string;
   secondary: string;
 }
 type RowBodyProps = RowItemProps & { secondary: string };
-type RowTapArgs = RowBodyProps & { onPress: ResultTapHandler };
-type RowTappableProps = RowTapArgs & { children: ReactNode };
+type RowTappableProps = RowBodyProps & { children: ReactNode };
 type RowTapProps = Pick<
   ComponentProps<typeof Tappable>,
   'action' | 'testID' | 'onPress' | 'accessibilityRole' | 'accessibilityLabel'
@@ -55,27 +50,15 @@ interface RowPreviewProps {
   position: number;
 }
 type ShownPreview = Extract<PreviewPlayback, { hasPreview: true }>;
-type FavoriteTarget = FavoriteButtonProps['target'];
 type IconButtonProps = ComponentProps<typeof IconButton>;
 type PressedRowStyle = (state: PressableStateCallbackType) => StyleProp<ViewStyle>;
 
 export const ART_SIZE = 56;
 const PREVIEW_ICON_SIZE = 18;
 
-function favoriteTarget(item: DiscoveryResult, key: FavoriteKey): FavoriteTarget {
-  return {
-    kind: item.kind,
-    favorite_key: key,
-    title: item.title,
-    subtitle: item.subtitle ?? '',
-    image_url: item.image_url ?? undefined,
-  };
-}
-
 function RowFavorite({ item, position }: RowItemProps): ReactElement | null {
-  if (item.favorite_key == null) return null;
-  const target = favoriteTarget(item, item.favorite_key);
-  return <FavoriteButton testID={`discover-favorite-${position}`} target={target} />;
+  if (item.favorite == null) return null;
+  return <FavoriteButton testID={`discover-favorite-${position}`} favorite={item.favorite} />;
 }
 
 function previewToggleProps(preview: ShownPreview, position: number): IconButtonProps {
@@ -112,7 +95,7 @@ function RowTrailing({ item, position }: RowItemProps): ReactElement {
 function RowArtwork({ item }: RowArtworkProps): ReactElement {
   const shape = item.kind === 'artist' ? radius.full : radius.md;
   return (
-    <Artwork uri={item.image_url} size={ART_SIZE} radius={shape} accessibilityLabel={item.title} />
+    <Artwork uri={item.imageUrl} size={ART_SIZE} radius={shape} accessibilityLabel={item.title} />
   );
 }
 
@@ -143,11 +126,11 @@ function RowBody({ item, position, secondary }: RowBodyProps): ReactElement {
   );
 }
 
-function rowTapProps({ item, position, onPress, secondary }: RowTapArgs): RowTapProps {
+function rowTapProps({ item, position, secondary }: RowBodyProps): RowTapProps {
   return {
     action: 'search.row.open',
     testID: `discover-row-${item.kind}-${position}`,
-    onPress: () => onPress(item, position),
+    onPress: item.onPress,
     accessibilityRole: 'button',
     accessibilityLabel: `${item.title}${secondary ? `, ${secondary}` : ''}`,
   };
@@ -170,10 +153,10 @@ function RowTappable({ children, ...tap }: RowTappableProps): ReactElement {
   );
 }
 
-export function DiscoverRow({ picked: item, position, onPress }: DiscoverRowProps): ReactElement {
-  const secondary = resultSecondaryLine(item);
+export function DiscoverRow({ picked: item, position }: DiscoverRowProps): ReactElement {
+  const secondary = item.secondaryLine;
   return (
-    <RowTappable item={item} position={position} onPress={onPress} secondary={secondary}>
+    <RowTappable item={item} position={position} secondary={secondary}>
       <RowBody item={item} position={position} secondary={secondary} />
     </RowTappable>
   );

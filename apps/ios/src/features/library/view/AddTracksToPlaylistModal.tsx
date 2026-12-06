@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactElement } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { TrackId, TrackResponse } from '@shared/catalog';
+import type { TrackId } from '@shared/catalog';
+import type { TrackRowData } from '@features/library/core/libraryRows';
 import { Text, spacing, useTheme, type Theme, ModalFrame, SearchBar } from '@shared/ui';
 import type { Selection } from '@features/library/view/useSelection';
 import {
@@ -36,7 +37,7 @@ const SEARCH_BAR_CONFIG = {
   placeholder: 'Search your library',
 } as const;
 const TRACK_LIST_CONFIG = {
-  keyExtractor: (t: TrackResponse) => t.id,
+  keyExtractor: (t: TrackRowData) => t.id,
   onEndReachedThreshold: 0.5,
   keyboardShouldPersistTaps: 'handled' as const,
 };
@@ -103,7 +104,7 @@ function EmptyResults({ hasQuery }: EmptyResultsProps): ReactElement {
 
 type LibraryRowProps = ComponentProps<typeof LibraryRow>;
 
-function libraryRowProps(item: TrackResponse, selection: Selection): LibraryRowProps {
+function libraryRowProps(item: TrackRowData, selection: Selection): LibraryRowProps {
   return {
     track: item,
     onPress: () => selection.toggle(item.id),
@@ -113,7 +114,7 @@ function libraryRowProps(item: TrackResponse, selection: Selection): LibraryRowP
 }
 
 interface TrackRowItem {
-  item: TrackResponse;
+  item: TrackRowData;
 }
 
 function renderTrackRow(existing: Set<TrackId>, selection: Selection) {
@@ -128,8 +129,8 @@ function trackListProps(state: AddableTracksState) {
   return {
     ...TRACK_LIST_CONFIG,
     renderItem: renderTrackRow(state.existing, state.selection),
-    onEndReached: state.query.onEndReached,
-    ListFooterComponent: state.query.isFetchingNextPage ? (
+    onEndReached: state.onEndReached,
+    ListFooterComponent: state.isFetchingNextPage ? (
       <ActivityIndicator style={styles.footerSpinner} />
     ) : null,
     ListEmptyComponent: <EmptyResults hasQuery={state.search.hasQuery} />,
@@ -141,21 +142,21 @@ interface TracksSectionProps {
 }
 
 function TracksSection({ state }: TracksSectionProps): ReactElement {
-  if (state.query.isLoading) return <LoadingSpinner />;
-  return <FlatList data={state.query.tracks} {...trackListProps(state)} />;
+  if (state.isLoading) return <LoadingSpinner />;
+  return <FlatList data={state.rows} {...trackListProps(state)} />;
 }
 
 function selectAllHandler(state: AddableTracksState): () => void {
   return () => {
     if (state.allSelected) return state.selection.clear();
-    return state.selection.selectAll(state.addable.map((t) => t.id));
+    return state.selection.selectAll(state.addableIds);
   };
 }
 
 function selectAllProps(state: AddableTracksState): ComponentProps<typeof SelectAllButton> {
   return {
     allSelected: state.allSelected,
-    disabled: state.addable.length === 0,
+    disabled: state.addableIds.length === 0,
     onPress: selectAllHandler(state),
   };
 }

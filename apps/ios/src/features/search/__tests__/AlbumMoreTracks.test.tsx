@@ -5,6 +5,7 @@ import { styleOf } from '@testing/nodeProps';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import { AlbumMoreTracks } from '@features/search/view/AlbumMoreTracks';
+import { toTrackRow, type TrackRowModel } from '@features/search/core/detailRows';
 
 function track(title: string): DiscoveryResult {
   return discoveryResultFactory.build({
@@ -18,34 +19,30 @@ function track(title: string): DiscoveryResult {
   });
 }
 
-interface RowActionOverrides {
-  ownedFor?: React.ComponentProps<typeof AlbumMoreTracks>['rowActions']['ownedFor'];
-  isSavingInBatch?: React.ComponentProps<typeof AlbumMoreTracks>['rowActions']['isSavingInBatch'];
-  onTrackPress?: React.ComponentProps<typeof AlbumMoreTracks>['rowActions']['onTrackPress'];
-  onQuickSave?: React.ComponentProps<typeof AlbumMoreTracks>['rowActions']['onQuickSave'];
+const BASE_INDEX = 1;
+
+function rowsFor(tracks: DiscoveryResult[]): TrackRowModel[] {
+  const deps = {
+    ownedFor: () => null,
+    isSavingInBatch: () => false,
+    onTrackPress: jest.fn(),
+    onQuickSave: jest.fn(),
+  };
+  return tracks.map((t, index) =>
+    toTrackRow(t, { index: BASE_INDEX + index, fallbackKey: `more-${index}` }, deps),
+  );
 }
 
-function renderMore(
-  overrides: Partial<Omit<React.ComponentProps<typeof AlbumMoreTracks>, 'rowActions'>> &
-    RowActionOverrides = {},
-) {
-  const { ownedFor, isSavingInBatch, onTrackPress, onQuickSave, ...rest } = overrides;
+function renderMore(overrides: Partial<React.ComponentProps<typeof AlbumMoreTracks>> = {}) {
   const props: React.ComponentProps<typeof AlbumMoreTracks> = {
-    tracks: [track('Dreams'), track('Songbird')],
-    baseIndex: 1,
+    rows: rowsFor([track('Dreams'), track('Songbird')]),
     expanded: false,
     onToggle: jest.fn(),
     savingAll: false,
     onSaveAll: jest.fn(),
-    rowActions: {
-      ownedFor: ownedFor ?? (() => null),
-      isSavingInBatch: isSavingInBatch ?? (() => false),
-      onTrackPress: onTrackPress ?? jest.fn(),
-      onQuickSave: onQuickSave ?? jest.fn(),
-    },
     failure: null,
     onRetry: jest.fn(),
-    ...rest,
+    ...overrides,
   };
   render(<AlbumMoreTracks {...props} />, { wrapper: TestDetailProvider });
   return props;
@@ -81,7 +78,7 @@ describe('AlbumMoreTracks: the interactive header', () => {
   });
 
   it('renders nothing when there are no extra tracks and no failure', () => {
-    renderMore({ tracks: [] });
+    renderMore({ rows: [] });
 
     expect(screen.queryByTestId('detail-more-from-album')).toBeNull();
     expect(screen.queryByTestId('detail-more-from-album-error')).toBeNull();
@@ -90,7 +87,7 @@ describe('AlbumMoreTracks: the interactive header', () => {
 
 describe('AlbumMoreTracks: the static failure header', () => {
   it('shows the error with a retry that calls onRetry on a transient failure', () => {
-    const props = renderMore({ tracks: [], failure: 'transient' });
+    const props = renderMore({ rows: [], failure: 'transient' });
 
     expect(screen.getByTestId('detail-more-from-album-error')).toBeTruthy();
     fireEvent.press(screen.getByTestId('detail-more-from-album-retry'));
@@ -100,14 +97,14 @@ describe('AlbumMoreTracks: the static failure header', () => {
   });
 
   it('offers no toggle button in its header while failed', () => {
-    renderMore({ tracks: [], failure: 'transient' });
+    renderMore({ rows: [], failure: 'transient' });
 
     expect(screen.queryByRole('button', { name: MORE_BUTTON_NAME })).toBeNull();
     expect(screen.queryByTestId('detail-more-from-album')).toBeNull();
   });
 
   it('drops the retry on a settled failure', () => {
-    renderMore({ tracks: [], failure: 'settled' });
+    renderMore({ rows: [], failure: 'settled' });
 
     expect(screen.getByTestId('detail-more-from-album-settled')).toBeTruthy();
     expect(screen.queryByTestId('detail-more-from-album-retry')).toBeNull();

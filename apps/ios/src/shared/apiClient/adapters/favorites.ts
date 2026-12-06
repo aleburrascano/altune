@@ -9,55 +9,46 @@ import {
   asRecord,
   asString,
   conformsTo,
+  parseKnownOrFallback,
   parseListEnvelope,
 } from '@shared/apiClient/core/wireDecoders';
-import type { components } from '@shared/apiClient/core/wire.generated';
-import type { DiscoveryKind, FavoriteKey } from '@shared/catalog';
+import type { DiscoveryKind, DiscoveryResult, FavoriteKey } from '@shared/catalog';
+import type { Loose, Optional, Override, Present, WireSchemas } from '@shared/wire';
 
-const asWireFavorite =
-  conformsTo<Pick<components['schemas']['FavoriteDTO'], 'kind' | 'key' | 'title'>>();
-type FavoriteRequestWire = components['schemas']['FavoriteRequest'];
-const asWireFavoriteRequest =
-  conformsTo<{
-    [K in keyof FavoriteRequestWire]: FavoriteRequestWire[K] | undefined;
-  }>();
+type FavoriteDto = WireSchemas['FavoriteDTO'];
 
-export interface Favorite {
-  kind: DiscoveryKind;
-  key: FavoriteKey;
-  title: string;
-  subtitle?: string | undefined;
-  image_url?: string | undefined;
-}
+const asWireFavorite = conformsTo<Pick<FavoriteDto, 'kind' | 'key' | 'title'>>();
+const asWireFavoriteRequest = conformsTo<Loose<WireSchemas['FavoriteRequest']>>();
 
-export interface FavoritesResponse {
-  items: readonly Favorite[];
-  total: number;
-}
+export type Favorite = Optional<
+  Override<Override<FavoriteDto, 'kind', DiscoveryKind>, 'key', FavoriteKey>,
+  'subtitle' | 'image_url'
+>;
 
-export interface FavoriteRef {
-  kind: DiscoveryKind;
-  title: string;
-  subtitle: string;
-  image_url?: string | undefined;
-}
+export type FavoritesResponse = Override<
+  WireSchemas['FavoritesResponse'],
+  'items',
+  readonly Favorite[]
+>;
 
-export type FavoriteTarget = FavoriteRef & { favorite_key: FavoriteKey };
+export type FavoriteRef = Optional<
+  Override<
+    Present<WireSchemas['FavoriteRequest'], 'title' | 'subtitle' | 'kind'>,
+    'kind',
+    DiscoveryKind
+  >,
+  'image_url'
+>;
 
-interface SubtitleField {
-  subtitle?: string;
-}
+export type FavoriteTarget = FavoriteRef &
+  Required<Override<Pick<DiscoveryResult, 'favorite_key'>, 'favorite_key', FavoriteKey>>;
 
-interface ImageUrlField {
-  image_url?: string;
-}
-
-function optionalSubtitle(r: Record<string, unknown>, at: string): SubtitleField {
+function optionalSubtitle(r: Record<string, unknown>, at: string): Pick<Favorite, 'subtitle'> {
   if (r.subtitle == null) return {};
   return { subtitle: asString(r.subtitle, `${at}.subtitle`) };
 }
 
-function optionalImageUrl(r: Record<string, unknown>, at: string): ImageUrlField {
+function optionalImageUrl(r: Record<string, unknown>, at: string): Pick<Favorite, 'image_url'> {
   if (r.image_url == null) return {};
   return { image_url: asString(r.image_url, `${at}.image_url`) };
 }
@@ -73,9 +64,8 @@ function parseFavorite(
     reportEmptyKey(`${at}.key`);
     return null;
   }
-  const kindText = asString(r.kind, `${at}.kind`);
-  const kind = DISCOVERY_KINDS.find((candidate) => candidate === kindText);
-  if (kind === undefined) return null;
+  const kind = parseKnownOrFallback(r.kind, DISCOVERY_KINDS, null);
+  if (kind === null) return null;
   return {
     ...asWireFavorite({
       kind,

@@ -1,4 +1,5 @@
-import { parseTrackResponse, type WireComponents } from '@shared/apiClient';
+import { parseTrackResponse } from '@shared/apiClient';
+import type { WireComponents } from '@shared/wire';
 import { asTrackId, toPlaybackTrack } from '@shared/catalog';
 import { trackResponseFactory } from '@testing/factories';
 

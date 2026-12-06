@@ -1,6 +1,7 @@
 import { ApiError, HTTP_SERVER_ERROR_STATUS } from '@shared/failure';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
+import type { WireSchemas } from '@shared/wire';
 import { signInTestUser } from '@testing/signInTestUser';
 import { testTelemetry } from '@testing/testServices';
 
@@ -20,11 +21,10 @@ const TRIM_LIMIT = 500;
 const TWO_MESSAGES = 2;
 const OVERSIZED_LENGTH = 10_000;
 
-interface SentEvent {
+type SentEvent = Pick<WireSchemas['ClientEventRequest'], 'correlation_id'> & {
   type: string;
-  correlation_id?: string;
   payload: Record<string, unknown>;
-}
+};
 
 interface HttpRequest {
   path: string;

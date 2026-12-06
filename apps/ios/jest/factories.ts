@@ -39,7 +39,6 @@ export const trackResponseFactory = Factory.define<TrackResponse>(({ params }) =
     track_number: faker.number.int({ min: 1, max: 20 }),
     album_artist: faker.person.fullName(),
     isrc: faker.string.alphanumeric({ length: 12, casing: 'upper' }),
-    audio_ref: null,
   };
 });
 

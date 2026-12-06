@@ -1,14 +1,12 @@
-import type { PlaylistId, PlaylistDetailResponse } from '@shared/catalog';
+import type { MenuAnchor } from '@shared/ui';
+import type { TrackId } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
+import type { PlaylistHeroData, TrackRowData } from '@features/library/core/libraryRows';
+import type { MenuItems } from '@features/library/view/playlistMenuItems';
 import type { usePlaylistRename } from '@features/library/view/usePlaylistRename';
-
-export interface ContentProps {
-  playlistId: PlaylistId;
-  playlist: PlaylistDetailResponse;
-  refreshing: boolean;
-  onRefresh: () => void;
-  router: Navigator;
-}
+import type { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
+import type { Selection } from '@features/library/view/useSelection';
+import type { TrackSelectionOverlayProps } from '@features/library/view/TrackSelectionOverlay';
 
 export interface DetailActions {
   rename: ReturnType<typeof usePlaylistRename>;
@@ -17,4 +15,24 @@ export interface DetailActions {
   onCloseAdd: () => void;
 }
 
-export type DetailProps = ContentProps & DetailActions;
+export interface PlaylistDetailModel extends DetailActions {
+  router: Navigator;
+  hero: PlaylistHeroData;
+  playlistName: string;
+  rows: readonly TrackRowData[];
+  existingTrackIds: readonly TrackId[];
+  refreshing: boolean;
+  onRefresh: () => void;
+  menuItems: MenuItems;
+  adding: boolean;
+  onAdd: (trackIds: readonly TrackId[]) => void;
+  onPlayAll: () => void;
+  onShuffle: () => void;
+  onPlayTrack: (trackId: TrackId) => void;
+  onOpenTrack: (trackId: TrackId) => void;
+  onMoreTrack: (trackId: TrackId, anchor: MenuAnchor) => void;
+  selection: Selection;
+  retry: ReturnType<typeof useRetryAcquisition>;
+  playingTrackId: TrackId | null;
+  overlay: TrackSelectionOverlayProps;
+}

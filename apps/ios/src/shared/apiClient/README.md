@@ -4,4 +4,4 @@
 
 `core/wireDecoders.ts` is the one place a response is checked: `isRecord`, `asStringArray`, `textOrNull` and the other decoders return a typed value or throw a `ContractError` that names the field, so no adapter casts a response. Ids leave this module as `TrackId` or `PlaylistId`, parsed here and never again.
 
-`core/wire.generated.ts` holds the request and response types, written from `apps/api/openapi.json` by `npm run gen:wire` in `apps/ios/`; never edit it by hand. The check runner fails when it is stale. Playback and library use them, and the discovery and lyrics decoders return objects that must fit the generated search types (`conformsTo`); the other adapters still hold their own wire interfaces until their module moves over.
+The request and response types are `@shared/wire` (see its README): every adapter's response type is an alias of a spec schema, never a hand-written copy. A decoder never throws on a value of a server enum it does not know: `parseKnownOrFallback(value, allowed, fallback)` gives the safe fallback, and each enum the client decodes has an `unknown <EnumName>` test.

@@ -1,14 +1,14 @@
 import { useState, type ReactElement } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Tappable, Text, HorizontalRail, spacing } from '@shared/ui';
-import { useOpenUnreleased } from '@features/search/view/useDetailNavigation';
 import type { DetailRoute } from '@features/search/core/detailNavigation';
 import type { UnreleasedWhere } from '@features/search/core/unreleasedView';
-import { hasManyVersions } from '@features/search/core/unreleasedTrack';
-import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
-import { warn } from '@shared/log';
-import { useUnreleasedCard, useUnreleasedTracks } from '@features/search/view/useUnreleasedTracks';
+import {
+  useArtistUnreleased,
+  type ArtistUnreleasedState,
+} from '@features/search/view/useArtistUnreleased';
+import type { UnreleasedRowModel } from '@features/search/view/unreleasedRows';
 import { FilterChips, type ChipGroup } from '@features/search/view/DiscographySections';
 import { DETAIL_GUTTER } from '@features/search/view/detailStyles';
 import { AlbumCardsSkeleton } from '@features/search/view/DetailSkeleton';
@@ -16,92 +16,64 @@ import { Section, SectionError } from '@features/search/view/Section';
 import { UnreleasedCard } from '@features/search/view/UnreleasedCard';
 import { UnreleasedVersionsSheet } from '@features/search/view/UnreleasedVersionsSheet';
 
-interface UnreleasedArtistRowProps {
-  artist: DiscoveryResult;
-  track: UnreleasedTrack;
+interface UnreleasedRowProps {
+  row: UnreleasedRowModel;
 }
 interface UnreleasedListProps {
-  artist: DiscoveryResult;
-  tracks: readonly UnreleasedTrack[];
+  rows: readonly UnreleasedRowModel[];
 }
 interface ArtistUnreleasedProps {
-  artist: DiscoveryResult;
   detailRoute: DetailRoute;
 }
-type RailSectionProps = UnreleasedListProps & { detailRoute: DetailRoute };
+type RailSectionProps = UnreleasedListProps & Pick<ArtistUnreleasedState, 'openAll'>;
 interface RetryProps {
   onRetry: () => void;
 }
 
-function openGenius(track: UnreleasedTrack): void {
-  if (track.genius_url === null) return;
-  Linking.openURL(track.genius_url).catch((error: unknown) => {
-    warn('[detail] could not open the Genius page', {
-      geniusId: track.genius_id,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  });
-}
-
-function openLink(track: UnreleasedTrack): void {
-  if (track.open_url === null) return;
-  Linking.openURL(track.open_url).catch((error: unknown) => {
-    warn('[detail] could not open the track link', {
-      key: track.key,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  });
-}
-
-function useVersionsSheet(track: UnreleasedTrack) {
+function useVersionsSheet(row: UnreleasedRowModel) {
   const [open, setOpen] = useState(false);
   function onOpen() {
     setOpen(true);
   }
-  if (!hasManyVersions(track)) return { onOpen, onLongPress: undefined, sheet: null };
-  const props = { track, visible: open, onClose: () => setOpen(false) };
+  if (!row.hasManyVersions) return { onOpen, onLongPress: undefined, sheet: null };
+  const props = { row, visible: open, onClose: () => setOpen(false) };
   return { onOpen, onLongPress: onOpen, sheet: <UnreleasedVersionsSheet {...props} /> };
 }
 
-function useRowCard({ artist, track }: UnreleasedArtistRowProps) {
-  return useUnreleasedCard({
-    track,
-    artist,
-    openGenius: () => openGenius(track),
-    openLink: () => openLink(track),
-  });
-}
-
-export function UnreleasedRow(props: UnreleasedArtistRowProps): ReactElement {
-  const card = useRowCard(props);
-  const versions = useVersionsSheet(props.track);
+export function UnreleasedRow({ row }: UnreleasedRowProps): ReactElement {
+  const card = row.useCard();
+  const versions = useVersionsSheet(row);
   return (
     <>
-      <UnreleasedCard artist={props.artist} track={props.track} card={card} versions={versions} />
+      <UnreleasedCard row={row} card={card} versions={versions} />
       {versions.sheet}
     </>
   );
 }
 
-function unreleasedKey(track: UnreleasedTrack): string {
-  return track.key;
+function unreleasedKey(row: UnreleasedRowModel): string {
+  return row.key;
 }
 
 interface UnreleasedItemInfo {
-  item: UnreleasedTrack;
+  item: UnreleasedRowModel;
 }
 
-function rowRenderer(artist: DiscoveryResult) {
-  return function renderUnreleasedRow({ item }: UnreleasedItemInfo): ReactElement {
-    return <UnreleasedRow artist={artist} track={item} />;
-  };
+function renderUnreleasedRow({ item }: UnreleasedItemInfo): ReactElement {
+  return <UnreleasedRow row={item} />;
 }
 
 const RAIL_LAYOUT = { testID: 'detail-unreleased-rail', keyExtractor: unreleasedKey };
 
-function UnreleasedRail({ artist, tracks }: UnreleasedListProps): ReactElement {
-  const renderItem = rowRenderer(artist);
-  return <HorizontalRail {...RAIL_LAYOUT} {...railStyle()} data={tracks} renderItem={renderItem} />;
+function UnreleasedRail({ rows }: UnreleasedListProps): ReactElement {
+  return (
+    <HorizontalRail
+      {...RAIL_LAYOUT}
+      {...railStyle()}
+      data={rows}
+      renderItem={renderUnreleasedRow}
+    />
+  );
 }
 
 function railStyle() {
@@ -112,21 +84,21 @@ const SECTION_LABEL = 'Not on streaming';
 const RELEASED: UnreleasedWhere = 'released';
 const UNRELEASED: UnreleasedWhere = 'unreleased';
 
-function trackGroups(tracks: readonly UnreleasedTrack[]): ChipGroup[] {
-  const released = tracks.filter((t) => t.off_streaming).length;
+function trackGroups(rows: readonly UnreleasedRowModel[]): ChipGroup[] {
+  const released = rows.filter((row) => row.isReleased).length;
   const groups = [
     { type: RELEASED, label: 'Released', count: released },
-    { type: UNRELEASED, label: 'Unreleased', count: tracks.length - released },
+    { type: UNRELEASED, label: 'Unreleased', count: rows.length - released },
   ];
   return groups.filter((g) => g.count > 0);
 }
 
-function inGroup(tracks: readonly UnreleasedTrack[], type: string): UnreleasedTrack[] {
-  return tracks.filter((t) => t.off_streaming === (type === RELEASED));
+function inGroup(rows: readonly UnreleasedRowModel[], type: string): UnreleasedRowModel[] {
+  return rows.filter((row) => row.isReleased === (type === RELEASED));
 }
 
-function useTrackFilter(tracks: readonly UnreleasedTrack[]) {
-  const groups = trackGroups(tracks);
+function useTrackFilter(rows: readonly UnreleasedRowModel[]) {
+  const groups = trackGroups(rows);
   const [picked, setPicked] = useState<string | null>(null);
   const activeType = groups.some((g) => g.type === picked) ? picked : groups[0]?.type;
   return { groups, activeType: activeType ?? UNRELEASED, onSelect: setPicked };
@@ -166,24 +138,23 @@ function SeeAllButton(props: SeeAllProps): ReactElement {
 }
 
 function SeeAll(props: SeeAllWhereProps): ReactElement | null {
-  const open = useOpenUnreleased(props.detailRoute);
   if (props.total <= RAIL_CAP) return null;
-  return <SeeAllButton total={props.total} onPress={() => open(props.artist, props.where)} />;
+  return <SeeAllButton total={props.total} onPress={() => props.openAll(props.where)} />;
 }
 
-function useRailView(tracks: readonly UnreleasedTrack[]) {
-  const filter = useTrackFilter(tracks);
+function useRailView(rows: readonly UnreleasedRowModel[]) {
+  const filter = useTrackFilter(rows);
   const where = filter.activeType === RELEASED ? RELEASED : UNRELEASED;
-  return { filter, where, shown: inGroup(tracks, filter.activeType) };
+  return { filter, where, shown: inGroup(rows, filter.activeType) };
 }
 
 function RailBody(props: RailSectionProps): ReactElement {
-  const { filter, where, shown } = useRailView(props.tracks);
+  const { filter, where, shown } = useRailView(props.rows);
   return (
     <>
       <FilterChips {...filter} {...CHIP_IDS} />
       <SeeAll {...props} where={where} total={shown.length} />
-      <UnreleasedRail artist={props.artist} tracks={shown.slice(0, RAIL_CAP)} />
+      <UnreleasedRail rows={shown.slice(0, RAIL_CAP)} />
     </>
   );
 }
@@ -219,13 +190,9 @@ function UnreleasedFailed({ onRetry }: RetryProps): ReactElement {
   );
 }
 
-export function ArtistUnreleased({
-  artist,
-  detailRoute,
-}: ArtistUnreleasedProps): ReactElement | null {
-  const { tracks, isLoading, isFailed, retry } = useUnreleasedTracks(artist);
-  if (tracks.length > 0)
-    return <UnreleasedSection artist={artist} tracks={tracks} detailRoute={detailRoute} />;
+export function ArtistUnreleased({ detailRoute }: ArtistUnreleasedProps): ReactElement | null {
+  const { rows, isLoading, isFailed, retry, openAll } = useArtistUnreleased(detailRoute);
+  if (rows.length > 0) return <UnreleasedSection rows={rows} openAll={openAll} />;
   if (isLoading) return <UnreleasedLoading />;
   return isFailed ? <UnreleasedFailed onRetry={retry} /> : null;
 }

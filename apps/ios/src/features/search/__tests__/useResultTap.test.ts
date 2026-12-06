@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import type { WireSchemas } from '@shared/wire';
 import { parseJson, pushedHref as pushedHrefOf, recordedRequests } from '@testing/typedDoubles';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
@@ -25,11 +26,10 @@ interface RecordedRequest {
   body: string;
 }
 
-interface RecordedEvent {
+type RecordedEvent = Pick<WireSchemas['DiscoveryEventRequest'], 'search_id'> & {
   type: string;
-  search_id?: string;
   payload: { position: number } & Record<string, unknown>;
-}
+};
 
 function sentEvents(): RecordedEvent[] {
   return recordedRequests<RecordedRequest>()

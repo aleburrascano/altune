@@ -1,4 +1,4 @@
-import type { WireComponents } from '@shared/apiClient';
+import type { WireComponents } from '@shared/wire';
 import type { TrackId, WireTrackStatus } from '@shared/catalog';
 import type { EventCache } from '@shared/events/core/eventCache';
 import type { ServerEvent } from '@shared/events/core/sseFrames';

@@ -1,20 +1,16 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { DiscoveryResult } from '@shared/catalog';
+import type { AlbumCardModel } from '@features/search/core/detailRows';
 import { Tappable, Text, radius, spacing, useTheme } from '@shared/ui';
 import { useDiscographyFilter } from '@features/search/view/useDiscographyFilter';
 import { AlbumRail } from '@features/search/view/AlbumRail';
 import { sharedStyles } from '@features/search/view/detailStyles';
 
 interface DiscographySectionsProps {
-  albums: readonly DiscoveryResult[];
-  onAlbumPress: (album: DiscoveryResult) => void;
+  albums: readonly AlbumCardModel[];
 }
 
-export function DiscographySections({
-  albums,
-  onAlbumPress,
-}: DiscographySectionsProps): ReactElement | null {
+export function DiscographySections({ albums }: DiscographySectionsProps): ReactElement | null {
   const filter = useDiscographyFilter(albums);
 
   if (filter === null) {
@@ -38,7 +34,6 @@ export function DiscographySections({
         hasMore={hasMore}
         typeKey={active.type}
         typeLabel={active.label}
-        onAlbumPress={onAlbumPress}
         onSeeAll={expand}
       />
     </View>

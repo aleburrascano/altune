@@ -5,7 +5,7 @@ import {
   type ApiClient,
 } from '@shared/apiClient/adapters/http';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
-import type { components } from '@shared/apiClient/core/wire.generated';
+import type { WireSchemas as Schemas } from '@shared/wire';
 import {
   parseListEnvelope,
   asNumber,
@@ -24,8 +24,6 @@ export interface LibraryQuery {
   limit?: number;
   offset?: number;
 }
-
-type Schemas = components['schemas'];
 
 type AlbumGroup = Schemas['AlbumGroupDTO'];
 

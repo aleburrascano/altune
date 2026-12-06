@@ -117,7 +117,6 @@ export function optimisticTrack(input: SaveInput, addedAt: string): TrackRespons
     track_number: body.track_number ?? null,
     album_artist: body.album_artist ?? null,
     isrc: body.isrc ?? null,
-    audio_ref: null,
     ...(body.featured_artists != null && { featured_artists: body.featured_artists }),
   };
 }

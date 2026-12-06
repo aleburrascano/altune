@@ -6,8 +6,8 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
-import type { PlaylistId, TrackId, PlaylistResponse } from '@shared/catalog';
+import type { PlaylistId, TrackId } from '@shared/catalog';
+import type { PlaylistTileData } from '@features/library/core/libraryRows';
 import {
   countLabel,
   Text,
@@ -20,18 +20,14 @@ import {
   sheetGrabber,
   sheetTopRadius,
 } from '@shared/ui';
-import { playlistKeys, STALE } from '@shared/query';
 import { CreatePlaylistModal } from '@features/library/view/CreatePlaylistModal';
-import { usePlaylistsPort } from '@features/library/view/PlaylistsProvider';
+import { useSheetPlaylists } from '@features/library/view/useSheetPlaylists';
 import {
   useAddTracksToPlaylist,
   useCreatePlaylistWithTracks,
 } from '@features/library/view/usePlaylistMutations';
 import { useSingleFlightAction } from '@features/library/view/useSingleFlightAction';
 import { warn } from '@shared/log';
-const SHEET_PLAYLIST_CAP = 2000;
-const NO_PLAYLISTS: readonly PlaylistResponse[] = [];
-
 function reportUnresolvedTracks(error: unknown): void {
   warn('[playlists] could not resolve the tracks to add; closing the sheet', error);
 }
@@ -65,13 +61,7 @@ export function AddToPlaylistSheet({
     onClose,
   });
 
-  const port = usePlaylistsPort();
-  const { data: playlistsData, isLoading: playlistsLoading } = useQuery({
-    queryKey: playlistKeys.list,
-    queryFn: ({ signal }) => port.getPlaylists({ limit: SHEET_PLAYLIST_CAP }, signal),
-    enabled: visible,
-    staleTime: STALE.untilEvent,
-  });
+  const { playlists, isLoading: playlistsLoading } = useSheetPlaylists(visible);
 
   const addMut = useAddTracksToPlaylist();
   const createMut = useCreatePlaylistWithTracks();
@@ -105,9 +95,7 @@ export function AddToPlaylistSheet({
     );
   }
 
-  const playlists = playlistsData === undefined ? NO_PLAYLISTS : playlistsData.items;
-
-  function renderPlaylistItem({ item }: ListRenderItemInfo<PlaylistResponse>): ReactElement {
+  function renderPlaylistItem({ item }: ListRenderItemInfo<PlaylistTileData>): ReactElement {
     return (
       <Tappable
         action="library.playlists.add_to_playlist.pick"
@@ -115,7 +103,7 @@ export function AddToPlaylistSheet({
         onPress={() => addToPlaylist(item.id)}
         disabled={busy}
         accessibilityRole="button"
-        accessibilityLabel={`Add to ${item.name}, ${item.track_count} ${countLabel(item.track_count, 'track')}`}
+        accessibilityLabel={`Add to ${item.name}, ${item.trackCount} ${countLabel(item.trackCount, 'track')}`}
         accessibilityState={{ disabled: busy }}
         style={({ pressed }) => [
           styles.playlistRow,
@@ -133,7 +121,7 @@ export function AddToPlaylistSheet({
             {item.name}
           </Text>
           <Text variant="caption" tone="secondary">
-            {item.track_count} {countLabel(item.track_count, 'track')}
+            {item.trackCount} {countLabel(item.trackCount, 'track')}
           </Text>
         </View>
         {addedTo === item.id ? (

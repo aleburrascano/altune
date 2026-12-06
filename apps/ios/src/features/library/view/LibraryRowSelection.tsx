@@ -3,10 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { Tappable, Row, useTheme, Artwork, halved } from '@shared/ui';
 import { Check } from 'lucide-react-native';
 import { rowSurfaceStyle } from '@features/library/view/libraryRowStyle';
-import type { TrackResponse } from '@shared/catalog';
+import type { TrackRowData } from '@features/library/core/libraryRows';
 
 interface LibraryRowSelectionProps {
-  track: TrackResponse;
+  track: TrackRowData;
   a11yLabel: string;
   selected: boolean;
   onToggle: () => void;
@@ -38,7 +38,7 @@ export function LibraryRowSelection({
     >
       <Row
         leading={
-          <Artwork uri={track.artwork_url} size={48} radius={6} accessibilityLabel="Album art" />
+          <Artwork uri={track.artworkUrl} size={48} radius={6} accessibilityLabel="Album art" />
         }
         trailing={
           <View

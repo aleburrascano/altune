@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { findByKey, toAlbumTile, toArtistTile } from '@features/library/core/libraryRows';
 import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
 import { useLibraryAlbums, useLibraryArtists } from '@features/library/view/useLibraryGroups';
 import {
@@ -41,10 +42,13 @@ export function useAlbumsView({ query, sort, isActive, onAlbumPress }: AlbumsVie
     error: albumsState.albums.length === 0 ? albumsState.error : null,
     onRetry: albumsState.refetch,
     content: createElement(AlbumsGrid, {
-      albums: albumsState.albums,
+      albums: albumsState.albums.map(toAlbumTile),
       emptyLabel: 'No albums yet',
       refresh,
-      onAlbumPress,
+      onAlbumPress: (albumKey) => {
+        const album = findByKey(albumsState.albums, albumKey);
+        if (album !== undefined) onAlbumPress(album);
+      },
       paging,
     }),
   };
@@ -85,10 +89,13 @@ export function useArtistsView({
     error: artistsState.artists.length === 0 ? artistsState.error : null,
     onRetry: artistsState.refetch,
     content: createElement(ArtistsGrid, {
-      artists: artistsState.artists,
+      artists: artistsState.artists.map(toArtistTile),
       emptyLabel: 'No artists yet',
       refresh,
-      onArtistPress,
+      onArtistPress: (artistKey) => {
+        const artist = findByKey(artistsState.artists, artistKey);
+        if (artist !== undefined) onArtistPress(artist);
+      },
       paging,
     }),
   };

@@ -2,7 +2,7 @@ import { CORRELATION_HEADER } from '@shared/apiClient/adapters/correlationId';
 import { ContractError, isSessionRefusal } from '@shared/failure';
 import { idPathSegment, parseTrackId, type TrackId } from '@shared/catalog';
 import { logFailure, type ApiClient } from '@shared/apiClient/adapters/http';
-import type { components } from '@shared/apiClient/core/wire.generated';
+import type { WireSchemas } from '@shared/wire';
 import {
   asArray,
   asHttpsUrl,
@@ -92,7 +92,7 @@ export function createAudioApi({
   function postAudioUrls(trackIds: readonly TrackId[], signal: AbortSignal): Promise<unknown> {
     const body = {
       track_ids: [...trackIds],
-    } satisfies components['schemas']['ResolveAudioURLsRequest'];
+    } satisfies WireSchemas['ResolveAudioURLsRequest'];
     return apiSend('/v1/audio-urls', 'POST', body, { signal });
   }
 

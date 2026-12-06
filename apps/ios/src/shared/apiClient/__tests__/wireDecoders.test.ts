@@ -5,11 +5,11 @@ import {
   asNumber,
   asRecord,
   asString,
-  member,
   nullableBoolean,
   nullableNumber,
   nullableString,
   parseErrorBody,
+  parseKnownOrFallback,
 } from '@shared/apiClient';
 
 const SOME_NUMBER = 5;
@@ -66,14 +66,26 @@ describe('primitive narrowers return the value or throw a ContractError', () => 
     expect(() => nullableBoolean('x', 'nb')).toThrow(ContractError);
   });
 
-  it('member accepts a declared value, rejects an undeclared one, and rejects a non-string', () => {
-    expect(member('ready', ['pending', 'ready', 'failed'] as const, 'm')).toBe('ready');
-    expect(() => member('nope', ['pending', 'ready', 'failed'] as const, 'm')).toThrow(
-      ContractError,
+  it('parseKnownOrFallback returns a declared value', () => {
+    expect(parseKnownOrFallback('ready', ['pending', 'ready', 'failed'] as const, 'pending')).toBe(
+      'ready',
     );
-    expect(() => member(SOME_NUMBER, ['pending', 'ready', 'failed'] as const, 'm')).toThrow(
-      ContractError,
+  });
+
+  it('parseKnownOrFallback returns the fallback for an undeclared value', () => {
+    expect(parseKnownOrFallback('nope', ['pending', 'ready', 'failed'] as const, 'pending')).toBe(
+      'pending',
     );
+  });
+
+  it('parseKnownOrFallback returns the fallback for a non-string', () => {
+    expect(
+      parseKnownOrFallback(SOME_NUMBER, ['pending', 'ready', 'failed'] as const, 'pending'),
+    ).toBe('pending');
+  });
+
+  it('parseKnownOrFallback accepts null as the fallback', () => {
+    expect(parseKnownOrFallback('nope', ['pending', 'ready', 'failed'] as const, null)).toBeNull();
   });
 
   it('classifies a ContractError as non-retryable (an off-contract body will not heal on retry)', () => {

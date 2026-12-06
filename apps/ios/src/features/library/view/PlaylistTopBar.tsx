@@ -5,14 +5,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { EllipsisVertical } from 'lucide-react-native';
 import { spacing, useTheme, IconButton, ContextMenu } from '@shared/ui';
 import { goBackOrToLibrary } from '@features/library/core/libraryRoutes';
-import { useLibraryOffline } from '@features/library/view/useLibraryOffline';
-import {
-  usePlaylistDelete,
-  usePlaylistOfflineAction,
-} from '@features/library/view/usePlaylistMenu';
+import type { Navigator } from '@shared/navigation';
 import { BackHeader } from '@features/library/view/BackHeader';
-import { menuItems, type MenuItems } from '@features/library/view/playlistMenuItems';
-import type { DetailProps } from '@features/library/view/playlistDetailTypes';
+import type { MenuItems } from '@features/library/view/playlistMenuItems';
 
 function PlaylistGradient(): ReactElement {
   const { color } = useTheme();
@@ -42,7 +37,7 @@ function OptionsButton(props: OptionsButtonProps): ReactElement {
 }
 
 interface BackHeaderProps {
-  router: DetailProps['router'];
+  router: Navigator;
   onOptions: () => void;
 }
 
@@ -57,13 +52,6 @@ function PlaylistBackHeader(props: BackHeaderProps): ReactElement {
   );
 }
 
-function useMenuItems(props: DetailProps): MenuItems {
-  const onDelete = usePlaylistDelete(props.playlistId, props.router);
-  const { supported } = useLibraryOffline();
-  const offlineAction = usePlaylistOfflineAction(props.playlist.tracks);
-  return menuItems(props, onDelete, supported ? offlineAction : null);
-}
-
 const TOP_BAR_BUTTON_ROW_HEIGHT = 44;
 
 function useAnchorTop(): number {
@@ -71,27 +59,29 @@ function useAnchorTop(): number {
   return insets.top + spacing.xs + TOP_BAR_BUTTON_ROW_HEIGHT + spacing.xs;
 }
 
-interface MenuState {
+interface MenuProps {
+  items: MenuItems;
   visible: boolean;
   onClose: () => void;
 }
 
-type MenuProps = DetailProps & MenuState;
-
-function PlaylistMenu(props: MenuProps): ReactElement {
+function PlaylistMenu({ items, visible, onClose }: MenuProps): ReactElement {
   const anchorTop = useAnchorTop();
-  const items = useMenuItems(props);
-  const { visible, onClose } = props;
   return <ContextMenu visible={visible} onClose={onClose} anchorTop={anchorTop} items={items} />;
 }
 
-export function PlaylistTopBar(props: DetailProps): ReactElement {
+interface PlaylistTopBarProps {
+  router: Navigator;
+  menuItems: MenuItems;
+}
+
+export function PlaylistTopBar({ router, menuItems }: PlaylistTopBarProps): ReactElement {
   const [visible, setVisible] = useState(false);
   return (
     <>
       <PlaylistGradient />
-      <PlaylistBackHeader router={props.router} onOptions={() => setVisible(true)} />
-      <PlaylistMenu {...props} visible={visible} onClose={() => setVisible(false)} />
+      <PlaylistBackHeader router={router} onOptions={() => setVisible(true)} />
+      <PlaylistMenu items={menuItems} visible={visible} onClose={() => setVisible(false)} />
     </>
   );
 }

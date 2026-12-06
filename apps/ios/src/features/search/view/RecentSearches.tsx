@@ -5,13 +5,13 @@ import { Search } from 'lucide-react-native';
 import { Button, Chip, Text, PRESSED_STYLE, spacing, useTheme, Tappable } from '@shared/ui';
 import { sliceCodePoints } from '@features/search/core/searchPaging';
 import { SectionLabel } from '@features/search/view/SectionLabel';
-import type { SearchHistoryItem } from '@shared/catalog';
+import type { HistoryEntry } from '@features/search/core/searchLists';
 
 const HISTORY_LABEL_MAX_CHARS = 40;
 
 interface RecentSearchesProps {
-  historyItems: readonly SearchHistoryItem[];
-  onHistoryTap: (item: SearchHistoryItem) => void;
+  historyItems: readonly HistoryEntry[];
+  onHistoryTap: (query: string) => void;
   onClearHistory: () => void;
   clearHistoryFailed?: boolean | undefined;
   historyFailed?: boolean | undefined;
@@ -21,9 +21,9 @@ interface RecentSearchesProps {
 type ChipsProps = Pick<RecentSearchesProps, 'historyItems' | 'onHistoryTap'>;
 
 interface ChipProps {
-  item: SearchHistoryItem;
+  item: HistoryEntry;
   index: number;
-  onTap: (item: SearchHistoryItem) => void;
+  onTap: (query: string) => void;
 }
 
 function historyLabel(query: string): string {
@@ -101,7 +101,7 @@ function HistoryChip({ item, index, onTap }: ChipProps): ReactElement {
       action="search.history.recent"
       testID={`discover-history-row-${index}`}
       label={historyLabel(item.query)}
-      onPress={() => onTap(item)}
+      onPress={() => onTap(item.query)}
     />
   );
 }
@@ -110,7 +110,7 @@ function HistoryChips(props: ChipsProps): ReactElement {
   return (
     <View style={styles.chipCloud}>
       {props.historyItems.map((item, index) => (
-        <HistoryChip key={item.query_norm} item={item} index={index} onTap={props.onHistoryTap} />
+        <HistoryChip key={item.key} item={item} index={index} onTap={props.onHistoryTap} />
       ))}
     </View>
   );

@@ -19,16 +19,16 @@ export type UserActionOutcome = 'tapped' | 'succeeded' | 'failed';
 export interface UserActionPayload {
   action: string;
   outcome: UserActionOutcome;
-  track_id?: TrackId;
+  trackId?: TrackId;
   status?: number;
-  correlation_id?: string;
+  correlationId?: string;
   error?: string;
 }
 
 interface FailureShownPayload {
   surface: string;
   message: string;
-  track_id?: TrackId;
+  trackId?: TrackId;
 }
 
 interface UserTelemetryDeps {
@@ -42,17 +42,26 @@ export function createUserTelemetry({ recordEvent, log }: UserTelemetryDeps) {
   }
 
   function recordUserAction(payload: UserActionPayload): void {
-    const { error, ...rest } = payload;
+    const { error, trackId, correlationId, ...rest } = payload;
     recordEvent({
       type: 'user_action',
-      payload: { ...rest, ...(error !== undefined && { error: trimmed(error) }) },
+      payload: {
+        ...rest,
+        ...(trackId !== undefined && { track_id: trackId }),
+        ...(correlationId !== undefined && { correlation_id: correlationId }),
+        ...(error !== undefined && { error: trimmed(error) }),
+      },
     }).catch(logFailure);
   }
 
-  function recordFailureShown(payload: FailureShownPayload): void {
+  function recordFailureShown({ trackId, ...payload }: FailureShownPayload): void {
     recordEvent({
       type: 'failure_shown',
-      payload: { ...payload, message: trimmed(payload.message) },
+      payload: {
+        ...payload,
+        message: trimmed(payload.message),
+        ...(trackId !== undefined && { track_id: trackId }),
+      },
     }).catch(logFailure);
   }
 

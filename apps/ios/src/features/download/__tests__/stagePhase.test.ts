@@ -21,7 +21,7 @@ describe('stageToPhase', () => {
     expect(stageToPhase('')).toBe('working');
   });
 
-  it('falls back to working for an unrecognized stage', () => {
+  it('falls back to working for an unknown AcquisitionStage', () => {
     expect(stageToPhase('probe_new_step')).toBe('working');
   });
 

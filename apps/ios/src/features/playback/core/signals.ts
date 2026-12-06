@@ -16,29 +16,18 @@ export function hasCrossedListenThreshold(positionMs: number, durationMs: number
   return positionMs >= listenThresholdMs(durationMs);
 }
 
-export interface TrackEventPayload extends JsonObject {
-  title: string;
-  artist: string;
-  source_kind: string;
-  track_id: string | null;
-  surface: string | null;
-  result_signature?: string;
-  dwell_ms?: number;
-}
-
 export function buildTrackPayload(
   track: PlaybackTrack,
   queueSource: QueueSource | null,
   dwellMs?: number,
-): TrackEventPayload {
-  const payload: TrackEventPayload = {
+): JsonObject {
+  return {
     title: track.title,
     artist: track.artist,
     source_kind: track.source.kind,
     track_id: libraryTrackId(track) ?? null,
     surface: queueSource?.kind ?? null,
+    ...(track.resultSignature != null && { result_signature: track.resultSignature }),
+    ...(dwellMs !== undefined && { dwell_ms: Math.round(dwellMs) }),
   };
-  if (track.resultSignature != null) payload.result_signature = track.resultSignature;
-  if (dwellMs !== undefined) payload.dwell_ms = Math.round(dwellMs);
-  return payload;
 }

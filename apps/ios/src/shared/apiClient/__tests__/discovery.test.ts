@@ -510,7 +510,7 @@ describe('Off-contract union values fail at the boundary rather than flowing on 
     return { ...result };
   }
 
-  it("a confidence outside 'high'|'medium'|'low' is coerced to 'low'", async () => {
+  it("an unknown ConfidenceName (outside 'high'|'medium'|'low') is coerced to 'low'", async () => {
     __http.reply('GET /v1/discovery/search', {
       status: 200,
       json: responseWith({ ...baseResult(), confidence: 'extreme' }),
@@ -521,7 +521,7 @@ describe('Off-contract union values fail at the boundary rather than flowing on 
     expect(page.results[0]?.confidence).toBe('low');
   });
 
-  it("a kind outside 'artist'|'album'|'track' is dropped from results", async () => {
+  it("an unknown ResultKindName (outside 'artist'|'album'|'track') is dropped from results", async () => {
     __http.reply('GET /v1/discovery/search', {
       status: 200,
       json: responseWith({ ...baseResult(), kind: 'playlist' }),
@@ -531,7 +531,7 @@ describe('Off-contract union values fail at the boundary rather than flowing on 
     expect(page.results).toEqual([]);
   });
 
-  it("a provider status outside the declared set is coerced to 'error'", async () => {
+  it("an unknown ProviderStatusName is coerced to 'error'", async () => {
     const raw = {
       ...bareSearchResponse(),
       providers: [{ provider: 'musicbrainz', status: 'exploded', result_count: 0, latency_ms: 5 }],

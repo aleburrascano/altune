@@ -1,10 +1,8 @@
 import { type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { DiscoveryResult } from '@shared/catalog';
 import { asyncView, AsyncSection, Text, spacing } from '@shared/ui';
-import type { AlbumDetailState } from '@features/search/view/useAlbumDetailState';
+import type { AlbumViewState } from '@features/search/view/useAlbumDetailState';
 
-import { trackSubtitleWithFeaturing } from '@features/search/core/formatters';
 import { AlbumMoreTracks } from '@features/search/view/AlbumMoreTracks';
 import { AlbumTrackRow } from '@features/search/view/AlbumTrackRow';
 import { TrackRowsSkeleton } from '@features/search/view/DetailSkeleton';
@@ -15,7 +13,7 @@ interface TracksSectionProps {
 }
 
 interface AlbumStateProps {
-  album: AlbumDetailState;
+  album: AlbumViewState;
 }
 
 function TracksSection({ children }: TracksSectionProps): ReactElement {
@@ -30,7 +28,7 @@ function TracksSkeleton(): ReactElement {
   );
 }
 
-function tracksErrorProps(album: AlbumDetailState) {
+function tracksErrorProps(album: AlbumViewState) {
   return {
     testIDPrefix: 'detail-tracklist',
     message: "Couldn't load tracks.",
@@ -65,64 +63,30 @@ function TracksEmpty(): ReactElement {
   );
 }
 
-function albumTrackRowMeta(album: AlbumDetailState, track: DiscoveryResult) {
-  return {
-    subtitle: trackSubtitleWithFeaturing(track),
-    owned: album.ownedFor(track),
-    savingInBatch: album.isSavingInBatch(track),
-  };
-}
-
-function albumTrackRowProps(album: AlbumDetailState, track: DiscoveryResult, index: number) {
-  return {
-    track,
-    index,
-    ...albumTrackRowMeta(album, track),
-    onPress: () => album.onTrackPress(track),
-    onQuickSave: () => album.onQuickSave(track),
-  };
-}
-
-function albumTrackRows(album: AlbumDetailState): ReactElement[] {
-  return album.tracks.map((track, index) => (
-    <AlbumTrackRow
-      key={track.sources[0]?.external_id ?? `local-${index}`}
-      {...albumTrackRowProps(album, track, index)}
-    />
-  ));
+function albumTrackRows(album: AlbumViewState): ReactElement[] {
+  return album.trackRows.map((row) => <AlbumTrackRow key={row.key} row={row} />);
 }
 
 function TrackRows({ album }: AlbumStateProps): ReactElement {
   return <TracksSection>{albumTrackRows(album)}</TracksSection>;
 }
 
-function moreFromAlbumVisibility(album: AlbumDetailState) {
+function moreFromAlbumVisibility(album: AlbumViewState) {
   return {
-    tracks: album.moreTracks,
-    baseIndex: album.tracks.length,
+    rows: album.moreTrackRows,
     expanded: album.moreExpanded,
     onToggle: () => album.setMoreExpanded((prev) => !prev),
   };
 }
 
-function moreFromAlbumSaveState(album: AlbumDetailState) {
+function moreFromAlbumSaveState(album: AlbumViewState) {
   return { savingAll: album.savingAll, onSaveAll: album.onSaveAll, lastBatch: album.lastBatch };
 }
 
-function moreFromAlbumRowActions(album: AlbumDetailState) {
-  return {
-    ownedFor: album.ownedFor,
-    isSavingInBatch: album.isSavingInBatch,
-    onTrackPress: album.onTrackPress,
-    onQuickSave: album.onQuickSave,
-  };
-}
-
-function moreFromAlbumProps(album: AlbumDetailState) {
+function moreFromAlbumProps(album: AlbumViewState) {
   return {
     ...moreFromAlbumVisibility(album),
     ...moreFromAlbumSaveState(album),
-    rowActions: moreFromAlbumRowActions(album),
     failure: album.discoveryFailure,
     onRetry: album.discoveryRefetch,
   };
@@ -142,7 +106,7 @@ function TrackListContent({ album }: AlbumStateProps): ReactElement {
   );
 }
 
-function trackListAsyncProps(album: AlbumDetailState) {
+function trackListAsyncProps(album: AlbumViewState) {
   return {
     view: tracksAsyncView(album),
     skeleton: TracksSkeleton,
@@ -151,11 +115,11 @@ function trackListAsyncProps(album: AlbumDetailState) {
   };
 }
 
-function tracksAsyncView(album: AlbumDetailState) {
+function tracksAsyncView(album: AlbumViewState) {
   return asyncView({
     isLoading: album.isLoading,
     isError: album.isError,
-    isEmpty: album.tracks.length === 0 && !album.moreExpanded && !album.discoveryError,
+    isEmpty: album.trackRows.length === 0 && !album.moreExpanded && !album.discoveryError,
   });
 }
 

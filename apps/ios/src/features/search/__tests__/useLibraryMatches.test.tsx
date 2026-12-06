@@ -72,7 +72,6 @@ describe('useLibraryTracks', () => {
       track_number: null,
       album_artist: 'Artist',
       isrc: null,
-      audio_ref: null,
     });
   }
 

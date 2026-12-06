@@ -28,7 +28,6 @@ function track(id: string, status: TrackResponse['acquisition_status'] = 'ready'
     track_number: null,
     album_artist: null,
     isrc: null,
-    audio_ref: null,
   });
 }
 

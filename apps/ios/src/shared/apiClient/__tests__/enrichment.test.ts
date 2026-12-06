@@ -1,4 +1,5 @@
 import type { ContentFetchResponse } from '@shared/apiClient';
+import type { Override, WireSchemas } from '@shared/wire';
 import { testApis } from '@testing/testApi';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
@@ -556,11 +557,6 @@ describe('content fetch responses are parsed, not cast', () => {
       'ContentFetchResponse.items[0].title',
     ],
     [
-      'status is not a provider status',
-      { ...emptyContent, status: 'degraded' },
-      'ContentFetchResponse.status',
-    ],
-    [
       'provider_name is missing',
       { ...emptyContent, provider_name: undefined },
       'ContentFetchResponse.provider_name',
@@ -573,6 +569,21 @@ describe('content fetch responses are parsed, not cast', () => {
       at,
     });
   });
+
+  it.each(['melting', true, null])(
+    'reads an unknown ProviderStatusName (%p) as an error status and keeps the content',
+    async (status) => {
+      __http.reply('GET /v1/discovery/tracks/soundcloud/sc-1/related', {
+        status: 200,
+        json: { ...emptyContent, status },
+      });
+
+      const result = await getRelatedTracks('soundcloud', 'sc-1');
+
+      expect(result.status).toBe('error');
+      expect(result.items).toEqual([]);
+    },
+  );
 
   it('getArtistContent names which half of the pair broke the contract', async () => {
     __http.reply('GET /v1/discovery/artists/deezer/art-1/content', {
@@ -607,7 +618,8 @@ describe('getUnreleasedTracks', () => {
     extras: {},
   };
 
-  type WireRow = Record<string, unknown> & { genius_id: number };
+  type WireRow = Record<string, unknown> &
+    Override<Pick<WireSchemas['UnreleasedItemDTO'], 'genius_id'>, 'genius_id', number>;
   function asParsed(wire: WireRow) {
     return {
       key: String(wire.genius_id),
