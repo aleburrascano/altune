@@ -50,7 +50,8 @@ scan_lockfiles() {
       --lockfile pnpm-lock.yaml \
       --lockfile apps/ios/package-lock.json \
       --lockfile apps/dashboard/package-lock.json \
-      --lockfile packages/design-tokens/package-lock.json || rc=$?
+      --lockfile packages/design-tokens/package-lock.json \
+      --lockfile apps/web/package-lock.json || rc=$?
     [ "$rc" != 127 ] && break
     echo "vuln-scan: osv-scanner failed on attempt $attempt (exit 127, usually the network)" >&2
   done

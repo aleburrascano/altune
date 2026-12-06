@@ -1,0 +1,37 @@
+`apps/web` is altune's own web client: React 18, TypeScript and Vite, a single-page app that Caddy serves. It is not live. The Expo app's web build (`apps/ios`, deployed by `deploy-web.yml`) stays the web client until this one matches it screen for screen, and nothing here changes `deploy-web.yml` or Caddy.
+
+## Plan
+
+1. This scaffold: sign-in against `/auth/v1` in cookie mode, a signed-in shell with routing and an empty home, the generated API types and the client rules.
+2. Feature by feature, port each Expo screen into the feature named after its backend module (`search`, `library`, `playback`, `download`, plus `offline`, `settings`, `account`), with its tests.
+3. At parity, switch the web host from the Expo build to this build in `deploy-web.yml` and Caddy, in one separate change.
+
+Until step 3 nobody is sent to this app. The design tokens (`packages/design-tokens` writes `src/generated/tokens.css`) are imported once that package has merged; until then no file here names a colour.
+
+## Work on it
+
+```sh
+cd apps/web
+npm ci
+npm run dev
+```
+
+`npm run dev` serves on Vite's port. Set `ALTUNE_API_URL` (for example in `.env.local`) to proxy `/auth`, `/v1` and `/health` to that API; without it the page has no API to talk to. The session cookie is `same-origin`, so the proxy is what makes sign-in work in development.
+
+| Command                | What it does                                                          |
+| ---------------------- | --------------------------------------------------------------------- |
+| `npm run typecheck`    | `tsc --noEmit`                                                        |
+| `npm run lint`         | eslint at zero warnings, with the client rules in `eslint.config.js`  |
+| `npm test`             | vitest and Testing Library                                            |
+| `npm run test:rules`   | the tests of the lint rules and of `eslint.config.js`                 |
+| `npm run format:check` | prettier                                                              |
+| `npm run fallow`       | dead code                                                             |
+| `npm run fallow:rules` | module and part boundaries, duplication                               |
+| `npm run gen:wire`     | rewrite `src/generated/wire.generated.ts` from `apps/api/openapi.json` |
+| `npm run build`        | typecheck, then the production bundle in `dist/`                      |
+
+`scripts/check/run.sh push` runs all of them (the `web-*` checks), and CI runs the same checks. `gen:wire:check` fails when the generated types are stale against the spec.
+
+## Where things are
+
+`src/README.md` has the module shape and the rules; each module's own `README.md` says what it owns and what it must not do. Sign-in and the session are in `src/shared/auth` and `src/features/account`.

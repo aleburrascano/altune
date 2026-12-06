@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background-color: Canvas;
+  color: CanvasText;
+  font-family: system-ui, sans-serif;
+}
