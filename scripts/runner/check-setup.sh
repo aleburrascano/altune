@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: check-setup.sh   run in CI from the checkout: install what the ci tier of scripts/check/run.sh needs (the go tools, the pinned shellcheck, and the node dependencies of the root, client and apps/dashboard) side by side, then show each install's whole output in a fixed order; exits 1 when any install failed"
+usage="usage: check-setup.sh   run in CI from the checkout: install what the ci tier of scripts/check/run.sh needs (the go tools, the pinned shellcheck, and the node dependencies of the root, apps/ios and apps/dashboard) side by side, then show each install's whole output in a fixed order; exits 1 when any install failed"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -21,7 +21,7 @@ start() {
 start go-tools bash scripts/runner/go-tools.sh
 start shellcheck bash scripts/check/shellcheck-install.sh
 start root-deps bash -c 'corepack enable && pnpm install --frozen-lockfile'
-start client-deps npm ci --prefix client
+start client-deps npm ci --prefix apps/ios
 start dashboard-deps npm ci --prefix apps/dashboard
 
 failed=0

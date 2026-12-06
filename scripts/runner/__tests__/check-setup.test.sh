@@ -30,7 +30,7 @@ t() {
 }
 
 t 0 "every install runs and its output is shown" "npm ci --prefix apps/dashboard"
-for want in "go-tools " "shellcheck-install " "corepack enable" "pnpm install --frozen-lockfile" "npm ci --prefix client"; do
+for want in "go-tools " "shellcheck-install " "corepack enable" "pnpm install --frozen-lockfile" "npm ci --prefix apps/ios"; do
   grep -qF -- "$want" <<<"$LAST" || { echo "FAIL missing output: $want"; fail=1; }
 done
 order=$(grep '^::group::' <<<"$LAST" | sed -E 's/^::group::([a-z-]+).*/\1/' | tr '\n' ' ')
@@ -38,7 +38,7 @@ order=$(grep '^::group::' <<<"$LAST" | sed -E 's/^::group::([a-z-]+).*/\1/' | tr
 
 t 1 "a failed install fails the run and shows its output" "go-tools broke" FAIL_STEP=go-tools
 grep -qF "go-tools failed with exit 7" <<<"$LAST" || { echo "FAIL the failing install is not named"; fail=1; }
-grep -qF "npm ci --prefix client" <<<"$LAST" || { echo "FAIL the other installs did not finish after one failed"; fail=1; }
+grep -qF "npm ci --prefix apps/ios" <<<"$LAST" || { echo "FAIL the other installs did not finish after one failed"; fail=1; }
 
 t 1 "a failed node install fails the run" "npm broke" FAIL_STEP=npm
 

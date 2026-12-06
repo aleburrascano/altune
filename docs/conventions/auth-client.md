@@ -1,10 +1,10 @@
 # The auth client
 
-The app and the overseer dashboard talk to the auth API over HTTP, under `<AUTH_URL>/auth/v1`. Neither knows what server answers: no client file, folder, identifier, test name or comment names it, and no hosted-auth SDK package is a dependency of `client` or `apps/dashboard`. `no-restricted-imports` in both `eslint.config.js` files bans that scope outright.
+The app and the overseer dashboard talk to the auth API over HTTP, under `<AUTH_URL>/auth/v1`. Neither knows what server answers: no client file, folder, identifier, test name or comment names it, and no hosted-auth SDK package is a dependency of `apps/ios` or `apps/dashboard`. `no-restricted-imports` in both `eslint.config.js` files bans that scope outright.
 
 ## Where it lives
 
-- `client/src/shared/auth/adapters/http/`: `authApi.ts` (the nine requests), `authApiWire.ts` (request helper, error mapping, reply parsing), `authApiSession.ts` (stored session, expiry, single-flight refresh and the renewal timer), `authApiEvents.ts` (`onAuthStateChange`), `authApiPkce.ts` (verifier and challenge), `authActions.ts` (the `AuthClient` and `AppAuth` ports callers use), `authClient.ts` (assembly and the per-host session key), `authFetch.ts` (the 10 s deadline), `providerRedirect.web.ts` (full-page redirect on web).
+- `apps/ios/src/shared/auth/adapters/http/`: `authApi.ts` (the nine requests), `authApiWire.ts` (request helper, error mapping, reply parsing), `authApiSession.ts` (stored session, expiry, single-flight refresh and the renewal timer), `authApiEvents.ts` (`onAuthStateChange`), `authApiPkce.ts` (verifier and challenge), `authActions.ts` (the `AuthClient` and `AppAuth` ports callers use), `authClient.ts` (assembly and the per-host session key), `authFetch.ts` (the 10 s deadline), `providerRedirect.web.ts` (full-page redirect on web).
 - `apps/dashboard/src/authApi.ts`: the dashboard's own small client (password sign-in, session, refresh, sign-out), with no PKCE because the dashboard has no OAuth.
 
 ## The nine requests
@@ -36,7 +36,7 @@ On web the refresh token is not in the session at all: it travels in an `HttpOnl
 | client | `altune-auth-session-<first label of the auth host>` (and `-code-verifier` beside it while a PKCE flow is open) |
 | dashboard | `overseer-auth-session` |
 
-Sessions written before these keys existed sit under the old names. On start the client (mobile and web) reads the old key once when the new one is missing, writes the value under the new key and deletes the old one, so nobody is signed out. The old client stored the code verifier as JSON text with a `/recovery` suffix for a password reset; the move rewrites it to the plain `<verifier>/PASSWORD_RECOVERY` form this client reads, and drops one it cannot parse: `client/src/shared/auth/adapters/http/legacySessionKeys.ts`, with a test. It is the only file that carries the old names. The dashboard has no move: its operators sign in once more. Remove it once no signed-in client older than this change can exist (the refresh token's 90 day inactivity limit, after the last release that carried it).
+Sessions written before these keys existed sit under the old names. On start the client (mobile and web) reads the old key once when the new one is missing, writes the value under the new key and deletes the old one, so nobody is signed out. The old client stored the code verifier as JSON text with a `/recovery` suffix for a password reset; the move rewrites it to the plain `<verifier>/PASSWORD_RECOVERY` form this client reads, and drops one it cannot parse: `apps/ios/src/shared/auth/adapters/http/legacySessionKeys.ts`, with a test. It is the only file that carries the old names. The dashboard has no move: its operators sign in once more. Remove it once no signed-in client older than this change can exist (the refresh token's 90 day inactivity limit, after the last release that carried it).
 
 ## The server
 

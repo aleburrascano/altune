@@ -16,7 +16,7 @@ vocabulary, kept current.
 
 And the diagrams: [`diagrams/`](diagrams/), one file per area, Mermaid drawn from
 the code. They are hand-kept, so a PR that changes a drawn flow updates its diagram.
-Module boundaries in `apps/api` are checked by `golangci-lint` (see `apps/api/README.md`), and in `client` by fallow and eslint (see `client/src/README.md`). The overseer lives in `apps/api/overseer` and follows the same checks (see its `README.md`).
+Module boundaries in `apps/api` are checked by `golangci-lint` (see `apps/api/README.md`), and in `apps/ios` by fallow and eslint (see `apps/ios/src/README.md`). The overseer lives in `apps/api/overseer` and follows the same checks (see its `README.md`).
 
 **What does NOT go here:** brainstorms, plans, specs, ideation, handoffs. That
 thinking belongs to a ticket — the Gitea issue is the spec. `docs/` holds only

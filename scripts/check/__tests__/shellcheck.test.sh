@@ -12,7 +12,7 @@ failed() { echo "FAIL $1"; fail=1; }
 
 new_repo() {
   local dir=$1
-  mkdir -p "$dir/scripts/check" "$dir/apps/api/deploy" "$dir/client/deploy" "$dir/.husky" "$dir/docs"
+  mkdir -p "$dir/scripts/check" "$dir/apps/api/deploy" "$dir/apps/ios/deploy" "$dir/.husky" "$dir/docs"
   cp "$script" "$dir/scripts/check/shellcheck.sh"
   cp "$install" "$dir/scripts/check/shellcheck-install.sh"
   cp "$pin" "$dir/scripts/check/shellcheck.pin"
@@ -47,7 +47,7 @@ chmod +x "$stub_cache/0.11.0/shellcheck"
 repo=$work/repo
 new_repo "$repo"
 add "$repo" apps/api/deploy/a.sh '#!/usr/bin/env bash'
-add "$repo" client/deploy/b.test.sh '#!/usr/bin/env bash'
+add "$repo" apps/ios/deploy/b.test.sh '#!/usr/bin/env bash'
 add "$repo" scripts/duckdns '#!/usr/bin/env bash'
 add "$repo" .husky/pre-commit '#!/usr/bin/env sh'
 add "$repo" scripts/check/tool '#!/bin/bash'
@@ -57,7 +57,7 @@ add "$repo" docs/untracked.sh '#!/usr/bin/env bash'
 add "$repo" docs/runner '#!/usr/bin/env python3'
 ln -s a.sh "$repo/apps/api/deploy/link.sh"
 git -C "$repo" add -- . ':!docs/untracked.sh'
-want="-x -P SCRIPTDIR -P apps/api .husky/pre-commit apps/api/deploy/a.sh client/deploy/b.test.sh scripts/check/shellcheck-install.sh scripts/check/shellcheck.sh scripts/check/tool scripts/duckdns"
+want="-x -P SCRIPTDIR -P apps/api .husky/pre-commit apps/api/deploy/a.sh apps/ios/deploy/b.test.sh scripts/check/shellcheck-install.sh scripts/check/shellcheck.sh scripts/check/tool scripts/duckdns"
 
 for dir in "$repo" "$repo/apps/api" "$work"; do
   log=$work/stub.log

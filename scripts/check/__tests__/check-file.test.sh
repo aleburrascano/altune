@@ -3,7 +3,7 @@ cd "$(dirname "$0")/../../.." || exit 1
 root=$PWD
 fail=0
 
-[ -d "$root/client/node_modules" ] || { echo "check-file.test.sh: client/node_modules is missing, run bash scripts/runner/worktree-deps.sh client"; exit 1; }
+[ -d "$root/apps/ios/node_modules" ] || { echo "check-file.test.sh: apps/ios/node_modules is missing, run bash scripts/runner/worktree-deps.sh apps/ios"; exit 1; }
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/check file.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
@@ -12,7 +12,7 @@ git clone -q --shared "$root" "$clone" || exit 1
 mkdir -p "$clone/scripts/check" "$clone/scripts/runner"
 cp "$root/scripts/check/check-file.sh" "$root/scripts/check/check-file.mjs" "$clone/scripts/check/"
 cp "$root/scripts/runner/golangci-cache.sh" "$clone/scripts/runner/"
-ln -s "$root/client/node_modules" "$clone/client/node_modules"
+ln -s "$root/apps/ios/node_modules" "$clone/apps/ios/node_modules"
 script=$clone/scripts/check/check-file.sh
 
 commit() { git -C "$clone" add -A && git -C "$clone" -c user.name=test -c user.email=test@example.com commit -q --no-verify -m "$1"; }
@@ -68,7 +68,7 @@ run "$go_dir/commented.go"; check 1 "a new comment fails"
 expect_out "Comments are banned" "the comment failure says so"
 rm -f "$go_dir/commented.go"
 
-ts_dir=$clone/client/src/shared
+ts_dir=$clone/apps/ios/src/shared
 lint_file=$ts_dir/zzCheckfileLint.ts
 format_file=$ts_dir/zzCheckfileFormat.ts
 printf 'const unusedBefore = 1;\nexport const kept = 1;\n' >"$lint_file"
@@ -141,7 +141,7 @@ git -C "$clone" checkout -q -- "$batch_a" "$batch_b"
 OUT=$(cd "$clone" && CHECK_ROOT=$clone bash scripts/check/checks/staged-files.sh 2>&1); CODE=$?
 check 0 "nothing staged passes the commit check"
 
-rm "$clone/client/node_modules"
+rm "$clone/apps/ios/node_modules"
 run "$clean_file"; check 3 "missing node_modules is reported as a missing tool"
 expect_out "worktree-deps.sh" "the missing-tool message says how to install"
 

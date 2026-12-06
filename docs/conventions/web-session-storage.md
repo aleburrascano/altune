@@ -1,6 +1,6 @@
 # Web session storage
 
-The web app does not hold its refresh token. The auth server (`apps/api/auth`) keeps it in an `HttpOnly` cookie that page script cannot read. Native keeps its session, refresh token included, in the platform secure store (`client/src/shared/auth/adapters/storage/authStorage.ts`, `SecureStore`: the Keychain on iOS, the Keystore on Android), and the operator dashboard keeps its own body-based session; neither changes.
+The web app does not hold its refresh token. The auth server (`apps/api/auth`) keeps it in an `HttpOnly` cookie that page script cannot read. Native keeps its session, refresh token included, in the platform secure store (`apps/ios/src/shared/auth/adapters/storage/authStorage.ts`, `SecureStore`: the Keychain on iOS, the Keystore on Android), and the operator dashboard keeps its own body-based session; neither changes.
 
 ## How it works
 

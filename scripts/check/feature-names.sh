@@ -2,7 +2,7 @@
 set -uo pipefail
 
 BACKEND_MODULES_DIR=apps/api
-CLIENT_FEATURES_DIR=client/src/features
+CLIENT_FEATURES_DIR=apps/ios/src/features
 DEVICE_ONLY="offline settings account"
 
 usage() {

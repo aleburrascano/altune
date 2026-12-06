@@ -15,13 +15,13 @@ STUB
 chmod +x "$work/bin/npx" "$work/bin/gh"
 fail() { echo "FAIL $1"; exit 1; }
 run() {
-  rm -rf "$work/client" && mkdir -p "$work/client" && ln -s "$work/shared/node_modules" "$work/client/node_modules"
-  (cd "$work/client" && PATH="$work/bin:$PATH" FAKE_RUNTIME=$1 SHIPPED=$2 bash "$script" 2>"$work/err")
+  rm -rf "$work/apps/ios" && mkdir -p "$work/apps/ios" && ln -s "$work/shared/node_modules" "$work/apps/ios/node_modules"
+  (cd "$work/apps/ios" && PATH="$work/bin:$PATH" FAKE_RUNTIME=$1 SHIPPED=$2 bash "$script" 2>"$work/err")
 }
 out=$(run ae2a ae2a) || fail "a runtime matching the latest iOS release was rejected: $(cat "$work/err")"
 [ "$out" = ae2a ] || fail "printed '$out', not the runtime"
-[ -L "$work/client/node_modules" ] && fail "node_modules stayed a link, so the fingerprint hashes paths outside the checkout"
-[ -d "$work/client/node_modules/pkg" ] || fail "the copied node_modules lost its packages"
+[ -L "$work/apps/ios/node_modules" ] && fail "node_modules stayed a link, so the fingerprint hashes paths outside the checkout"
+[ -d "$work/apps/ios/node_modules/pkg" ] || fail "the copied node_modules lost its packages"
 run 3c7b ae2a >/dev/null && fail "a runtime no iOS release runs was accepted"
 grep -q "v2.2.1 runs ae2a" "$work/err" || fail "the mismatch error does not name the release and its runtime: $(cat "$work/err")"
 echo "ota-runtime tests ok"

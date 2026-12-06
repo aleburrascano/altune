@@ -45,38 +45,38 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: apps/ios/package-lock.json
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
 
       - name: Install JS deps
-        working-directory: client
+        working-directory: apps/ios
         run: npm ci
 
       - name: Resolve the over-the-air runtime
         id: runtime
-        working-directory: client
+        working-directory: apps/ios
         run: echo "version=$(npx expo-updates runtimeversion:resolve --platform ios | tail -1 | jq -r .runtimeVersion)" >>"$GITHUB_OUTPUT"
 
       - name: Stamp version into app.json
-        working-directory: client
+        working-directory: apps/ios
         env:
           VERSION: ${{ steps.meta.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: bash "$GITHUB_WORKSPACE/scripts/release/ios/release-ios-stamp.sh"
 
       - name: Expo prebuild (generate native iOS project)
-        working-directory: client
+        working-directory: apps/ios
         run: npx expo prebuild --platform ios --no-install
 
       - name: Install CocoaPods
-        working-directory: client/ios
+        working-directory: apps/ios/ios
         run: pod install
 
       - name: Build unsigned archive
-        working-directory: client/ios
+        working-directory: apps/ios/ios
         run: bash "$GITHUB_WORKSPACE/scripts/release/ios/release-ios-build.sh"
 
       - name: Package .ipa

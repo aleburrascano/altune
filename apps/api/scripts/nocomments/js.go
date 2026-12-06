@@ -22,7 +22,7 @@ var jsKind = kind{
 
 var jsOwnedByOtherTools = []string{"/apps/dashboard/", "/node_modules/"}
 
-const jsClientRoot = "client/"
+const jsClientRoot = "apps/ios/"
 
 func matchJSFile(path string, _ []byte) bool {
 	switch filepath.Ext(path) {

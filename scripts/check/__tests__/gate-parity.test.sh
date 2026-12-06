@@ -138,7 +138,7 @@ jobs:
           bash scripts/check/go-test-shard.sh "$GO_TEST_SHARD"
   mobile-quality:
     steps:
-      - working-directory: client
+      - working-directory: apps/ios
         run: npm run react-doctor
 YML
 t 1 "a CI job that runs go tests no local tier runs is named" "gate-parity: pr-checks job backend-tests-shard runs go tests, and no local tier (commit, push or ci) runs it"

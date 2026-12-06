@@ -48,7 +48,7 @@ scan_lockfiles() {
     "$bin" scan source \
       --lockfile apps/api/go.mod \
       --lockfile pnpm-lock.yaml \
-      --lockfile client/package-lock.json \
+      --lockfile apps/ios/package-lock.json \
       --lockfile apps/dashboard/package-lock.json || rc=$?
     [ "$rc" != 127 ] && break
     echo "vuln-scan: osv-scanner failed on attempt $attempt (exit 127, usually the network)" >&2

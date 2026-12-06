@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 export name="client wire types match the go-api spec (genWireTypes --check)"
 export tiers="push ci"
-export inputs="client apps/api/openapi.json"
+export inputs="apps/ios apps/api/openapi.json"
 export needs="node"
-export deps="client"
+export deps="apps/ios"
 . "$(dirname "$0")/../lib.sh"
-cd client
+cd apps/ios
 npm run --silent gen:wire:check
