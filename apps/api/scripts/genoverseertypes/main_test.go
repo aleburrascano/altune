@@ -43,6 +43,25 @@ func generated(t *testing.T, spec string) string {
 	return string(out)
 }
 
+func TestGenerate_ReadsAnEnumSchemaAsItsBaseType(t *testing.T) {
+	spec := `{
+  "paths": {"/observe/status": {"get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Status"}}}}}}}},
+  "components": {"schemas": {
+    "Status": {"type": "object", "required": ["state"], "properties": {"state": {"$ref": "#/components/schemas/State"}}},
+    "State": {"type": "string", "enum": ["ok", "down"]}
+  }}
+}`
+
+	out := strings.Join(strings.Fields(generated(t, spec)), " ")
+
+	if !strings.Contains(out, "State string `json:\"state\"`") {
+		t.Errorf("the state field is not a plain string:\n%s", out)
+	}
+	if strings.Contains(out, "type State") {
+		t.Errorf("the output declares a type for an enum schema:\n%s", out)
+	}
+}
+
 func TestGenerate_TypesEachSchemaAnObserveResponseReaches(t *testing.T) {
 	out := generated(t, sampleSpec)
 

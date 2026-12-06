@@ -30,6 +30,7 @@ type schema struct {
 	Items                *schema           `json:"items"`
 	AdditionalProperties json.RawMessage   `json:"additionalProperties"`
 	Minimum              *float64          `json:"minimum"`
+	Enum                 []json.RawMessage `json:"enum"`
 }
 
 type specMedia struct {
@@ -91,6 +92,9 @@ func Generate(spec []byte, pkg string) ([]byte, error) {
 	}
 	g := &emitter{schemas: doc.Components.Schemas}
 	for _, name := range names {
+		if len(g.schemas[name].Enum) > 0 {
+			continue
+		}
 		if err := g.declare(name); err != nil {
 			return nil, err
 		}
@@ -213,9 +217,17 @@ func (g *emitter) declare(name string) error {
 	return nil
 }
 
+func (g *emitter) refType(name string) (string, error) {
+	target := g.schemas[name]
+	if len(target.Enum) > 0 {
+		return g.goType(target)
+	}
+	return name, nil
+}
+
 func (g *emitter) goType(s schema) (string, error) {
 	if name, ok := strings.CutPrefix(s.Ref, refPrefix); ok {
-		return name, nil
+		return g.refType(name)
 	}
 	k, err := parseKinds(s.Type)
 	if err != nil {

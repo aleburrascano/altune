@@ -104,7 +104,14 @@ func (r *PostgresPlaylistRepository) findByIdempotencyKey(ctx context.Context, u
 	return &domain.Playlist{ID: domain.PlaylistIdFromUUID(pid), UserId: userId, Name: name, CreatedAt: createdAt, UpdatedAt: updatedAt}, true, nil
 }
 
-func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sharedids.UserId, limit, offset int) ([]domain.PlaylistWithSummary, error) {
+func playlistOrderBy(order domain.PlaylistSort) string {
+	if order == domain.PlaylistSortAlphabetical {
+		return `ORDER BY lower(p.name) ASC, p.id DESC`
+	}
+	return `ORDER BY p.created_at DESC, p.id DESC`
+}
+
+func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sharedids.UserId, order domain.PlaylistSort, limit, offset int) ([]domain.PlaylistWithSummary, error) {
 	ctx, cancel := withDBTimeout(ctx, r.metrics)
 	defer cancel()
 
@@ -124,7 +131,7 @@ func (r *PostgresPlaylistRepository) ListForUser(ctx context.Context, userId sha
 			), '{}') AS preview_artwork
 		FROM playlists p
 		WHERE p.user_id = $1
-		ORDER BY p.created_at DESC, p.id DESC
+		`+playlistOrderBy(order)+`
 		LIMIT $3 OFFSET $4`,
 		userId.UUID(), domain.PreviewArtworkLimit, limit, offset,
 	)

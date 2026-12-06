@@ -493,6 +493,37 @@ describe('content fetch responses are parsed, not cast', () => {
     ]);
   });
 
+  it.each(['unknown', 'playlist'])(
+    'leaves out an item of the kind %s, which this client does not render, and keeps the rest',
+    async (kind) => {
+      __http.reply('GET /v1/discovery/albums/musicbrainz/mb-1/tracks', {
+        status: 200,
+        json: { ...emptyContent, items: [{ ...trackItem, kind }, trackItem] },
+      });
+
+      const result = await getAlbumTracks({ provider: 'musicbrainz', externalId: 'mb-1' });
+
+      expect(result.items.map((item) => item.title)).toEqual(['Dreams']);
+    },
+  );
+
+  it('reads an item with a provider this client has not heard of as a plain string provider', async () => {
+    const newProvider = {
+      ...trackItem,
+      sources: [{ provider: 'tidal', external_id: 't-1', url: 'https://tidal/1' }],
+    };
+    __http.reply('GET /v1/discovery/albums/musicbrainz/mb-1/tracks', {
+      status: 200,
+      json: { ...emptyContent, items: [newProvider] },
+    });
+
+    const result = await getAlbumTracks({ provider: 'musicbrainz', externalId: 'mb-1' });
+
+    expect(result.items[0]?.sources).toEqual([
+      { provider: 'tidal', external_id: 't-1', url: 'https://tidal/1' },
+    ]);
+  });
+
   it('logs each item with an empty favorite key once, with a running count and no title', async () => {
     const logs = recordLogs();
     const hidden = { ...trackItem, title: 'Hidden Song', favorite_key: '' };

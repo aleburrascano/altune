@@ -93,6 +93,10 @@ export function parseArray<T>(
   return asArray(value, at).map((item, i) => parseItem(item, `${at}[${i}]`));
 }
 
+export type OpenEnum<Wire, Keys extends keyof Wire> = {
+  [K in keyof Wire]: K extends Keys ? string : Wire[K];
+};
+
 export function conformsTo<Wire>(_schema?: Wire): <T extends Wire>(value: T) => T {
   return (value) => value;
 }

@@ -22,7 +22,7 @@ const (
 )
 
 type Problem struct {
-	Type     string `json:"type"`
+	Type     string `json:"type" format:"uri-reference"`
 	Title    string `json:"title"`
 	Status   int    `json:"status"`
 	Detail   string `json:"detail"`

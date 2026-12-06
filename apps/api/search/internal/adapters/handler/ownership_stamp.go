@@ -97,7 +97,7 @@ func albumTrackItems(albumTitle string, items []SearchResultDTO) []ownable {
 
 func ownableItem(dto *SearchResultDTO) ownable {
 	return ownable{
-		item: service.OwnableItem{Kind: dto.Kind, Title: dto.Title, Artist: dto.Subtitle, ISRC: dto.isrc, TrackPosition: dto.position, Extras: &dto.extras},
+		item: service.OwnableItem{Kind: string(dto.Kind), Title: dto.Title, Artist: dto.Subtitle, ISRC: dto.isrc, TrackPosition: dto.position, Extras: &dto.extras},
 		seal: func() { dto.Extras = extrasToDTO(dto.extras) },
 	}
 }
@@ -121,7 +121,7 @@ func blendedSlateToDTOs(slate service.BlendedSlate) (*SearchResultDTO, []ResultS
 	sections := make([]ResultSectionDTO, 0, len(slate.Sections))
 	for _, s := range slate.Sections {
 		sections = append(sections, ResultSectionDTO{
-			Kind:    s.Kind.String(),
+			Kind:    resultKindToWire(s.Kind),
 			Items:   searchResultsToDTOs(s.Items),
 			HasMore: s.HasMore,
 		})

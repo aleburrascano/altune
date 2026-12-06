@@ -32,21 +32,28 @@ import {
   conformsTo,
   member,
   nullableString,
+  type OpenEnum,
 } from '@shared/apiClient/core/wireDecoders';
 import type { components } from '@shared/apiClient/core/wire.generated';
 
 type Schemas = components['schemas'];
 
-const asWireSource = conformsTo<Schemas['SourceRefDTO']>();
-const asWireSuggestion = conformsTo<Schemas['SuggestionDTO']>();
+type OpenSource = OpenEnum<Schemas['SourceRefDTO'], 'provider'>;
+
+const asWireSource = conformsTo<OpenSource>();
+const asWireSuggestion = conformsTo<OpenEnum<Schemas['SuggestionDTO'], 'kind'>>();
 const asWireHistoryItem = conformsTo<Schemas['SearchHistoryItemDTO']>();
 const asWireHistoryRequest = conformsTo<Schemas['RecordSearchHistoryRequest']>();
-const asWireProvider = conformsTo<Schemas['ProviderStatusDTO']>();
+const asWireProvider = conformsTo<OpenEnum<Schemas['ProviderStatusDTO'], 'provider'>>();
 const asWireCache = conformsTo<Schemas['CacheDTO']>();
 const asWireSection = conformsTo<Omit<Schemas['ResultSectionDTO'], 'items'>>();
-const asWireRelated = conformsTo<Omit<Schemas['RelatedGroupDTO'], 'items'>>();
-const asWireResult =
-  conformsTo<Pick<Schemas['SearchResultDTO'], 'kind' | 'title' | 'confidence' | 'sources'>>();
+const asWireRelated =
+  conformsTo<Omit<OpenEnum<Schemas['RelatedGroupDTO'], 'relationship'>, 'items'>>();
+const asWireResult = conformsTo<
+  Pick<Schemas['SearchResultDTO'], 'kind' | 'title' | 'confidence'> & {
+    readonly sources: readonly OpenSource[];
+  }
+>();
 
 function parseDiscoverySource(value: unknown, at: string): DiscoverySource {
   const r = asRecord(value, at);
@@ -61,18 +68,20 @@ function isMember<T extends string>(text: string, allowed: readonly T[]): text i
   return allowed.some((candidate) => candidate === text);
 }
 
-export function parseDiscoveryResult(
+function parseDiscoveryResult(
   value: unknown,
   at: string,
   reportEmptyKey: EmptyKeyReporter,
 ): DiscoveryResult {
   const r = asRecord(value, at);
   if (r.favorite_key === '') reportEmptyKey(`${at}.favorite_key`);
+  const kind = member(r.kind, DISCOVERY_KINDS, `${at}.kind`);
+  const confidence = member(r.confidence, DISCOVERY_CONFIDENCES, `${at}.confidence`);
   return {
     ...asWireResult({
-      kind: member(r.kind, DISCOVERY_KINDS, `${at}.kind`),
+      kind,
       title: asString(r.title, `${at}.title`),
-      confidence: member(r.confidence, DISCOVERY_CONFIDENCES, `${at}.confidence`),
+      confidence,
       sources: parseArray(r.sources, `${at}.sources`, parseDiscoverySource),
     }),
     subtitle: nullableString(r.subtitle, `${at}.subtitle`),
@@ -123,7 +132,7 @@ function parseSearchResult(
   return parseDiscoveryResult({ ...r, confidence: known }, at, reportEmptyKey);
 }
 
-function parseResultArray(value: unknown, at: string): DiscoveryResult[] {
+export function parseResultArray(value: unknown, at: string): DiscoveryResult[] {
   const reportEmptyKey = emptyKeyReporter();
   return parseArray(value, at, (item, itemAt) =>
     parseSearchResult(item, itemAt, reportEmptyKey),

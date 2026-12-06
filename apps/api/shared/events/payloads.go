@@ -90,7 +90,7 @@ func (p TrackAcquisitionCompleted) Subject() string { return p.TrackID }
 
 type TrackAcquisitionFailed struct {
 	TrackID string `json:"track_id"`
-	Reason  string `json:"reason"`
+	Reason  string `json:"reason" format:"text"`
 }
 
 func (TrackAcquisitionFailed) EventType() EventType { return TypeTrackAcquisitionFailed }
@@ -99,7 +99,7 @@ func (p TrackAcquisitionFailed) Subject() string { return p.TrackID }
 
 type TrackReplaceFailed struct {
 	TrackID string `json:"track_id"`
-	Reason  string `json:"reason"`
+	Reason  string `json:"reason" format:"text"`
 }
 
 func (TrackReplaceFailed) EventType() EventType { return TypeTrackReplaceFailed }

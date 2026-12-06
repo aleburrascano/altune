@@ -161,8 +161,17 @@ function sourceAsServed(source: QueueSourceRequestWire | null): QueueSourceWire 
   }
 }
 
+function repeatModeAsServed(mode: string): QueueStateResponse['repeat_mode'] {
+  if (mode === 'all' || mode === 'one') return mode;
+  return 'off';
+}
+
 function queueStateAsServed(body: SaveQueueStateRequest): QueueStateResponse {
-  return { ...body, source: sourceAsServed(body.source) };
+  return {
+    ...body,
+    repeat_mode: repeatModeAsServed(body.repeat_mode),
+    source: sourceAsServed(body.source),
+  };
 }
 
 const wiredPort: PlaybackPort = {

@@ -56,8 +56,29 @@ describe('listFavorites', () => {
     });
   });
 
+  it.each(['unknown', 'playlist', 'podcast'])(
+    'leaves out an entry of the kind %s, which this client cannot show, and keeps the rest',
+    async (kind) => {
+      __http.reply('GET /v1/discovery/favorites', {
+        status: 200,
+        json: {
+          items: [
+            { kind, key: 'k', title: 'T' },
+            { kind: 'artist', key: 'don toliver', title: 'Don Toliver' },
+          ],
+          total: 2,
+        },
+      });
+
+      await expect(listFavorites()).resolves.toEqual({
+        items: [{ kind: 'artist', key: 'don toliver', title: 'Don Toliver' }],
+        total: 2,
+      });
+    },
+  );
+
   it.each([
-    ['an entry with an off-contract kind', { kind: 'playlist', key: 'k', title: 'T' }, 'kind'],
+    ['an entry with a non-string kind', { kind: 7, key: 'k', title: 'T' }, 'kind'],
     ['an entry missing its key', { kind: 'artist', title: 'T' }, 'key'],
     ['an entry with a non-string title', { kind: 'artist', key: 'k', title: 7 }, 'title'],
   ])(

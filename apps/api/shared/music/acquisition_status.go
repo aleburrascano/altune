@@ -21,6 +21,18 @@ const (
 	acquisitionFailedWire  = "failed"
 )
 
+type AcquisitionStatusName string
+
+const (
+	AcquisitionStatusPending AcquisitionStatusName = acquisitionPendingWire
+	AcquisitionStatusReady   AcquisitionStatusName = acquisitionReadyWire
+	AcquisitionStatusFailed  AcquisitionStatusName = acquisitionFailedWire
+)
+
+func (s AcquisitionStatus) Wire() AcquisitionStatusName {
+	return AcquisitionStatusName(s.String())
+}
+
 func (s AcquisitionStatus) String() string {
 	switch s {
 	case AcquisitionPending:

@@ -35,6 +35,7 @@ func (o ownedTracks) ListOwnedTracks(ctx context.Context, userId ids.UserId) ([]
 			TrackNumber:       ref.TrackNumber,
 			ISRC:              ref.ISRC,
 			Album:             ref.Album,
+			AlbumArtist:       ref.AlbumArtist,
 		}
 	}
 	return tracks, nil

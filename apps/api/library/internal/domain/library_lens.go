@@ -102,4 +102,5 @@ type OwnedTrackRef struct {
 	TrackNumber    *int
 	ISRC           string
 	Album          string
+	AlbumArtist    string
 }

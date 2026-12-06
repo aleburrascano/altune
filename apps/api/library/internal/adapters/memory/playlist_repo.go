@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 )
 
 type PlaylistRepo struct {
@@ -78,13 +79,28 @@ func (r *PlaylistRepo) GetByIdempotencyKey(_ context.Context, userId sharedids.U
 	return existing, ok, nil
 }
 
-func (r *PlaylistRepo) ListForUser(_ context.Context, userId sharedids.UserId, limit, offset int) ([]domain.PlaylistWithSummary, error) {
+func (r *PlaylistRepo) ListForUser(_ context.Context, userId sharedids.UserId, order domain.PlaylistSort, limit, offset int) ([]domain.PlaylistWithSummary, error) {
 	if r.ErrOnList != nil {
 		return nil, r.ErrOnList
 	}
 	owned := r.summariesOwnedBy(userId)
-	sort.Slice(owned, func(i, j int) bool { return newerFirst(owned[i].Playlist, owned[j].Playlist) })
+	sort.Slice(owned, func(i, j int) bool { return playlistBefore(order, owned[i].Playlist, owned[j].Playlist) })
 	return playlistWindow(owned, limit, offset), nil
+}
+
+func playlistBefore(order domain.PlaylistSort, a, b *domain.Playlist) bool {
+	if order != domain.PlaylistSortAlphabetical {
+		return newerFirst(a, b)
+	}
+	return nameFirst(a, b)
+}
+
+func nameFirst(a, b *domain.Playlist) bool {
+	an, bn := strings.ToLower(a.Name), strings.ToLower(b.Name)
+	if an != bn {
+		return an < bn
+	}
+	return a.ID.String() > b.ID.String()
 }
 
 func (r *PlaylistRepo) CountForUser(_ context.Context, userId sharedids.UserId, atMost int) (int, error) {

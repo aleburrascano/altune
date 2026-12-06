@@ -147,6 +147,18 @@ describe('parseQueueState — the queue-state parse boundary', () => {
     expect(parseQueueState(wire())).toEqual({ ok: true, value: wire() });
   });
 
+  it.each(['off', 'all', 'one'])('keeps the repeat mode %s as the server sent it', (mode) => {
+    const parsed = parseQueueState({ ...wire(), repeat_mode: mode });
+
+    expect(parsed.ok && parsed.value.repeat_mode).toBe(mode);
+  });
+
+  it('reads a repeat mode the client does not know as off instead of failing the resume', () => {
+    const parsed = parseQueueState({ ...wire(), repeat_mode: 'shuffle_all' });
+
+    expect(parsed.ok && parsed.value.repeat_mode).toBe('off');
+  });
+
   it.each<[string, Record<string, unknown>]>([
     ['track_ids', { track_ids: ['t1', 'a/b'] }],
     ['natural_order', { natural_order: ['t2', ''] }],

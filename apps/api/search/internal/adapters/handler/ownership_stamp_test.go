@@ -13,6 +13,8 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/timingtest"
 	"context"
+	"encoding/json"
+	"maps"
 	"net/http"
 	"regexp"
 	"sort"
@@ -24,11 +26,16 @@ import (
 )
 
 type goldenOwnershipReader struct {
-	owned map[string]ports.OwnedTrack
+	owned  map[string]ports.OwnedTrack
+	counts domain.OwnedCounts
 }
 
 func (r goldenOwnershipReader) OwnedByTitleArtist(context.Context, ids.UserId) (map[string]ports.OwnedTrack, error) {
 	return r.owned, nil
+}
+
+func (r goldenOwnershipReader) OwnedCounts(context.Context, ids.UserId) (domain.OwnedCounts, error) {
+	return r.counts, nil
 }
 
 type fillCall struct {
@@ -143,6 +150,47 @@ const (
 	ownershipArtistContentGolden = `{"top_tracks":{"provider_name":"deezer","status":"ok","items":[{"kind":"track","title":"Owned Song","subtitle":"Artist","confidence":"high","result_signature":"track|owned song|artist","favorite_key":"artist|owned song","identity_key":"owned song|artist","sources":[{"provider":"deezer","external_id":"1","url":""}],"extras":{"owned_acquisition_status":"ready","owned_track_id":"0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001"}},{"kind":"track","title":"Stranger Song","subtitle":"Artist","confidence":"high","result_signature":"track|stranger song|artist","favorite_key":"artist|stranger song","identity_key":"stranger song|artist","sources":[{"provider":"deezer","external_id":"2","url":""}],"extras":{}},{"kind":"track","title":"Placed Song","subtitle":"Artist","confidence":"high","result_signature":"track|placed song|artist","favorite_key":"artist|placed song","identity_key":"placed song|artist","sources":[{"provider":"deezer","external_id":"3","url":""}],"extras":{"owned_acquisition_status":"pending","owned_track_id":"track-2","track_number":7}},{"kind":"album","title":"Owned Song","subtitle":"Artist","confidence":"high","result_signature":"album|owned song|artist","favorite_key":"artist|owned song","sources":[{"provider":"deezer","external_id":"4","url":""}],"extras":{}}],"partial":false},"albums":{"provider_name":"deezer","status":"ok","items":[{"kind":"track","title":"Owned Song","subtitle":"Artist","confidence":"high","result_signature":"track|owned song|artist","favorite_key":"artist|owned song","identity_key":"owned song|artist","sources":[{"provider":"deezer","external_id":"1","url":""}],"extras":{}},{"kind":"track","title":"Stranger Song","subtitle":"Artist","confidence":"high","result_signature":"track|stranger song|artist","favorite_key":"artist|stranger song","identity_key":"stranger song|artist","sources":[{"provider":"deezer","external_id":"2","url":""}],"extras":{}},{"kind":"track","title":"Placed Song","subtitle":"Artist","confidence":"high","result_signature":"track|placed song|artist","favorite_key":"artist|placed song","identity_key":"placed song|artist","sources":[{"provider":"deezer","external_id":"3","url":""}],"extras":{"track_number":7}}],"partial":false}}`
 	ownershipRelatedGolden       = `{"provider_name":"soundcloud","status":"ok","items":[{"kind":"track","title":"Owned Song","subtitle":"Artist","confidence":"high","result_signature":"track|owned song|artist","favorite_key":"artist|owned song","identity_key":"owned song|artist","sources":[{"provider":"deezer","external_id":"1","url":""}],"extras":{"owned_acquisition_status":"ready","owned_track_id":"0b1f4c0e-6f3a-4a52-9a53-5f0c7a1d0001"}},{"kind":"track","title":"Stranger Song","subtitle":"Artist","confidence":"high","result_signature":"track|stranger song|artist","favorite_key":"artist|stranger song","identity_key":"stranger song|artist","sources":[{"provider":"deezer","external_id":"2","url":""}],"extras":{}},{"kind":"track","title":"Placed Song","subtitle":"Artist","confidence":"high","result_signature":"track|placed song|artist","favorite_key":"artist|placed song","identity_key":"placed song|artist","sources":[{"provider":"deezer","external_id":"3","url":""}],"extras":{"owned_acquisition_status":"pending","owned_track_id":"track-2","track_number":7}},{"kind":"album","title":"Owned Song","subtitle":"Artist","confidence":"high","result_signature":"album|owned song|artist","favorite_key":"artist|owned song","sources":[{"provider":"deezer","external_id":"4","url":""}],"extras":{}}],"partial":false}`
 )
+
+func TestOwnership_SearchServesTheOwnedCountOfAnAlbumAndOmitsItWhenNothingMatches(t *testing.T) {
+	reader := goldenOwned()
+	reader.counts = domain.NewOwnedCounts([]domain.OwnedEntry{
+		{Album: "Owned Song", Artist: "Artist"},
+		{Album: "Owned Song", Artist: "Artist"},
+	})
+	bg := memory.NewTracker(t)
+	provider := &fakeSearchProvider{name: domain.ProviderDeezer, results: []domain.SearchResult{
+		goldenAlbum("Owned Song", "4"),
+		goldenAlbum("Stranger Song", "5"),
+	}}
+	svcs := searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search: searchtest.NewSearchService(t, bg, []ports.SearchProvider{provider}, service.NewCircuitBreaker(clock.Now)),
+	})
+	h := wireGoldenOwnership(t, bg, handler.MustNewDiscoveryHandler(svcs, clock.Now), reader, &recordingTrackNumberFiller{done: make(chan struct{})})
+	router := chi.NewRouter()
+	router.Use(discAsTestUser)
+	router.Mount("/discovery", h.Routes())
+
+	rec := discServe(t, router, http.MethodGet, "/discovery/search?q=song&save_history=false", nil)
+
+	discAssertStatus(t, rec, http.StatusOK)
+	var body struct {
+		Results []struct {
+			Title  string         `json:"title"`
+			Extras map[string]any `json:"extras"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode the search response: %v", err)
+	}
+	got := map[string]any{}
+	for _, result := range body.Results {
+		got[result.Title] = result.Extras["owned_count"]
+	}
+	want := map[string]any{"Owned Song": float64(2), "Stranger Song": nil}
+	if !maps.Equal(got, want) {
+		t.Errorf("owned_count by title = %v, want %v", got, want)
+	}
+}
 
 func TestOwnershipGolden_Search(t *testing.T) {
 	bg := memory.NewTracker(t)

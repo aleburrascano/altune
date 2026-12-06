@@ -177,7 +177,7 @@ func TestPlaylistAndLibraryPaths_ClassifyTransientDBFailures(t *testing.T) {
 		{"playlist list", func(e error) error {
 			repo := memory.NewPlaylistRepo()
 			repo.ErrOnList = e
-			_, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), clock.Now, ids.Real).List(ctx, userId, 10, 0)
+			_, err := service.MustNewPlaylistLifecycleService(repo, events.NoopPublisher(), clock.Now, ids.Real).List(ctx, userId, domain.PlaylistSortRecent, 10, 0)
 			return errtest.Surface(err)
 		}},
 		{"playlist get", func(e error) error {

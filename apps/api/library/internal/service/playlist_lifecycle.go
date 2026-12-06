@@ -110,12 +110,12 @@ func (s *PlaylistLifecycleService) requirePlaylistSpace(ctx context.Context, use
 	return nil
 }
 
-func (s *PlaylistLifecycleService) List(ctx context.Context, userId ids.UserId, limit, offset int) ([]domain.PlaylistWithSummary, error) {
+func (s *PlaylistLifecycleService) List(ctx context.Context, userId ids.UserId, sort domain.PlaylistSort, limit, offset int) ([]domain.PlaylistWithSummary, error) {
 	limit, err := domain.NormalizePage(limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("normalize page: %w", err)
 	}
-	result, err := s.playlistRepo.ListForUser(ctx, userId, limit, offset)
+	result, err := s.playlistRepo.ListForUser(ctx, userId, sort, limit, offset)
 	if err != nil {
 		return nil, wrapRepoError(ctx, "list playlists", err)
 	}

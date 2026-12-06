@@ -4,6 +4,7 @@ import (
 	"altune/api/playback/internal/domain"
 	"altune/api/playback/internal/ports"
 	"altune/api/playback/internal/service"
+	"altune/api/shared/music"
 )
 
 type saveQueueRequest struct {
@@ -21,6 +22,26 @@ type saveQueuePositionRequest struct {
 	CurrentIdx     int            `json:"current_index"`
 	CurrentTrackId domain.TrackID `json:"current_track_id"`
 	PositionMs     int64          `json:"position_ms"`
+}
+
+type repeatModeName string
+
+const (
+	repeatModeOff repeatModeName = "off"
+	repeatModeAll repeatModeName = "all"
+	repeatModeOne repeatModeName = "one"
+)
+
+func repeatModeToWire(mode domain.RepeatMode) repeatModeName {
+	switch mode {
+	case domain.RepeatAll:
+		return repeatModeAll
+	case domain.RepeatOne:
+		return repeatModeOne
+	case domain.RepeatOff:
+		return repeatModeOff
+	}
+	return repeatModeOff
 }
 
 type queueSourceKind string
@@ -64,7 +85,7 @@ type queueStateResponse struct {
 	CurrentIdx              int                   `json:"current_index"`
 	PositionMs              int64                 `json:"position_ms"`
 	Shuffled                bool                  `json:"shuffled"`
-	RepeatMode              string                `json:"repeat_mode"`
+	RepeatMode              repeatModeName        `json:"repeat_mode"`
 	SourceId                domain.SourceID       `json:"source_id"`
 	Source                  *queueSourceDTO       `json:"source"`
 	NaturalOrder            []domain.TrackID      `json:"natural_order"`
@@ -73,12 +94,12 @@ type queueStateResponse struct {
 }
 
 type currentTrackResponse struct {
-	Id                domain.TrackID `json:"id"`
-	Title             string         `json:"title"`
-	Artist            string         `json:"artist"`
-	ArtworkURL        *string        `json:"artwork_url"`
-	DurationSeconds   *float64       `json:"duration_seconds"`
-	AcquisitionStatus string         `json:"acquisition_status"`
+	Id                domain.TrackID              `json:"id"`
+	Title             string                      `json:"title"`
+	Artist            string                      `json:"artist"`
+	ArtworkURL        *string                     `json:"artwork_url"`
+	DurationSeconds   *float64                    `json:"duration_seconds"`
+	AcquisitionStatus music.AcquisitionStatusName `json:"acquisition_status"`
 }
 
 func toResponse(view *service.ResumeView) queueStateResponse {
@@ -88,7 +109,7 @@ func toResponse(view *service.ResumeView) queueStateResponse {
 		CurrentIdx:   state.CurrentIdx,
 		PositionMs:   state.PositionMs,
 		Shuffled:     state.Shuffled,
-		RepeatMode:   state.RepeatMode.String(),
+		RepeatMode:   repeatModeToWire(state.RepeatMode),
 		SourceId:     state.SourceId,
 		Source:       sourceToDTO(domain.ParseQueueSource(state.SourceId)),
 		NaturalOrder: nonNil(state.NaturalOrder),
@@ -115,7 +136,7 @@ func toCurrentTrackResponse(c *ports.NowPlayingTrack) *currentTrackResponse {
 		Artist:            c.Artist,
 		ArtworkURL:        c.ArtworkURL,
 		DurationSeconds:   c.DurationSeconds,
-		AcquisitionStatus: c.AcquisitionStatus,
+		AcquisitionStatus: music.AcquisitionStatusName(c.AcquisitionStatus),
 	}
 }
 

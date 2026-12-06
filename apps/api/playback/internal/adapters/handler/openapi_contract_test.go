@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/apispec/apispectest"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"altune/api/shared/requestuser"
 	"encoding/json"
 	"net/http"
@@ -62,7 +63,7 @@ func drawSaveRequest(t *rapid.T) handler.SaveQueueRequest {
 		CurrentIdx:   rapid.Int().Draw(t, "current_index"),
 		PositionMs:   rapid.Int64().Draw(t, "position_ms"),
 		Shuffled:     rapid.Bool().Draw(t, "shuffled"),
-		RepeatMode:   rapid.SampledFrom([]string{"", "off", "all", "one"}).Draw(t, "repeat_mode"),
+		RepeatMode:   rapid.String().Draw(t, "repeat_mode"),
 		SourceId:     domain.SourceID(rapid.String().Draw(t, "source_id")),
 		NaturalOrder: drawStrings(t, "natural_order"),
 	}
@@ -78,7 +79,7 @@ func drawCurrentTrack(t *rapid.T) *handler.CurrentTrackResponse {
 		Id:                domain.TrackID(rapid.String().Draw(t, "id")),
 		Title:             rapid.String().Draw(t, "title"),
 		Artist:            rapid.String().Draw(t, "artist"),
-		AcquisitionStatus: rapid.String().Draw(t, "acquisition_status"),
+		AcquisitionStatus: rapid.SampledFrom([]music.AcquisitionStatusName{music.AcquisitionStatusPending, music.AcquisitionStatusReady, music.AcquisitionStatusFailed}).Draw(t, "acquisition_status"),
 	}
 	if rapid.Bool().Draw(t, "has_artwork") {
 		artwork := rapid.String().Draw(t, "artwork_url")
@@ -97,7 +98,7 @@ func drawResponse(t *rapid.T) handler.QueueStateResponse {
 		CurrentIdx:              rapid.Int().Draw(t, "current_index"),
 		PositionMs:              rapid.Int64().Draw(t, "position_ms"),
 		Shuffled:                rapid.Bool().Draw(t, "shuffled"),
-		RepeatMode:              rapid.SampledFrom([]string{"off", "all", "one"}).Draw(t, "repeat_mode"),
+		RepeatMode:              rapid.SampledFrom([]handler.RepeatModeName{handler.RepeatModeOff, handler.RepeatModeAll, handler.RepeatModeOne}).Draw(t, "repeat_mode"),
 		SourceId:                domain.SourceID(rapid.String().Draw(t, "source_id")),
 		NaturalOrder:            drawStrings(t, "natural_order"),
 		CurrentTrackUnavailable: rapid.Bool().Draw(t, "unavailable"),

@@ -33,6 +33,7 @@ type Extras struct {
 	MBID                   MusicBrainzID
 	FanCount               int64
 	OwnedAcquisitionStatus string
+	OwnedCount             int
 	OwnedTrackID           OwnedTrackID
 	PlaybackCount          int64
 	PreviewURL             string
