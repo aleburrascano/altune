@@ -4,6 +4,11 @@ public struct WaitTimedOut: Error, CustomStringConvertible {
     public let what: String
     public let timeout: Duration
 
+    public init(what: String, timeout: Duration) {
+        self.what = what
+        self.timeout = timeout
+    }
+
     public var description: String {
         "gave up waiting for \(what) after \(timeout); the code under test never got there"
     }

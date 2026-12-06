@@ -13,7 +13,7 @@ struct SignOutTests {
 
         #expect(await rig.server.signOutTokens == ["access-u1"])
         #expect(await rig.storedSession() == nil)
-        #expect(await events.firstEvent() == .signedOut)
+        #expect(try await events.firstEvent() == .signedOut)
     }
 
     @Test("signing out stops the timer that would renew the session")

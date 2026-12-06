@@ -44,8 +44,20 @@ struct Rig {
 }
 
 extension AsyncStream where Element == AuthEvent {
-    func firstEvent() async -> AuthEvent? {
-        var iterator = makeAsyncIterator()
-        return await iterator.next()
+    func firstEvent() async throws -> AuthEvent? {
+        let timeout = Duration.seconds(5)
+        return try await withThrowingTaskGroup(of: AuthEvent?.self) { group in
+            group.addTask {
+                var iterator = self.makeAsyncIterator()
+                return await iterator.next()
+            }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                throw WaitTimedOut(what: "an auth event", timeout: timeout)
+            }
+            defer { group.cancelAll() }
+            guard let first = try await group.next() else { return nil }
+            return first
+        }
     }
 }

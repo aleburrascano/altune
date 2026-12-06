@@ -26,7 +26,7 @@ struct RenewalTests {
     }
 
     @Test("a stored value that cannot be read is cleared and counts as signed out")
-    func unreadableStoredValue() async {
+    func unreadableStoredValue() async throws {
         let rig = Rig(stored: Fixtures.session())
         await rig.store.failLoads(with: .unreadable)
         let events = await rig.service.events()
@@ -34,7 +34,7 @@ struct RenewalTests {
         let read = await rig.service.currentSession()
 
         #expect(read == .signedOut(refusal: nil))
-        #expect(await events.firstEvent() == .signedOut)
+        #expect(try await events.firstEvent() == .signedOut)
     }
 
     @Test("a store that cannot be read right now is reported, never read as signed out")
@@ -48,7 +48,7 @@ struct RenewalTests {
     }
 
     @Test("an expiring session is renewed with its refresh token and announced")
-    func renewsExpiringSession() async {
+    func renewsExpiringSession() async throws {
         let rig = Rig(stored: Fixtures.session("old", lifetimeSeconds: 30))
         let renewed = Fixtures.session("new")
         await rig.server.replyToRefreshes(with: [.success(renewed)])
@@ -59,7 +59,7 @@ struct RenewalTests {
         #expect(read == .signedIn(renewed))
         #expect(await rig.server.refreshTokens == ["refresh-old"])
         #expect(await rig.storedSession() == renewed)
-        #expect(await events.firstEvent() == .tokenRefreshed(renewed))
+        #expect(try await events.firstEvent() == .tokenRefreshed(renewed))
     }
 
     @Test(
@@ -101,7 +101,7 @@ struct RenewalTests {
         "a refusal that is not a 5xx, 408 or 429 ends the session for good",
         arguments: [400, 401, 403, 404, 409]
     )
-    func definitiveRefusal(status: Int) async {
+    func definitiveRefusal(status: Int) async throws {
         let rig = Rig(stored: Fixtures.session("old", lifetimeSeconds: 30))
         let refusal = Fixtures.refused(status, code: "refresh_token_not_found")
         await rig.server.replyToRefreshes(with: [.failure(refusal)])
@@ -111,7 +111,7 @@ struct RenewalTests {
 
         #expect(read == .signedOut(refusal: refusal))
         #expect(await rig.storedSession() == nil)
-        #expect(await events.firstEvent() == .signedOut)
+        #expect(try await events.firstEvent() == .signedOut)
     }
 
     @Test(

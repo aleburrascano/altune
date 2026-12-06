@@ -43,12 +43,12 @@ public final class ManualWallClock: WallClock, @unchecked Sendable {
         defer { watchdog.cancel() }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                let ready = lock.withLock { sleepers.count >= count }
-                if ready {
-                    continuation.resume()
-                } else {
+                let ready = lock.withLock {
+                    guard sleepers.count < count else { return true }
                     waitList.add(id, threshold: count, continuation)
+                    return false
                 }
+                if ready { continuation.resume() }
             }
         } onCancel: {
             waitList.fail(id, with: CancellationError())

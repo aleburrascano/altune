@@ -23,7 +23,7 @@ struct SignInTests {
         #expect(returned == session)
         #expect(await rig.storedSession() == session)
         #expect(await rig.server.signInEmails == ["u1@altune.test"])
-        #expect(await events.firstEvent() == .signedIn(session))
+        #expect(try await events.firstEvent() == .signedIn(session))
     }
 
     @Test("a good sign-in arms the renewal 90 seconds before the token expires")
