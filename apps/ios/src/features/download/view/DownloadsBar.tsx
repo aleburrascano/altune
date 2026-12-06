@@ -61,7 +61,7 @@ export function DownloadsBar({ items, onPress }: DownloadsBarProps): ReactElemen
       }}
     >
       <Tappable
-        action="acquisition.downloads_bar.expand"
+        action="download.downloads_bar.expand"
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`${heading}. ${phaseLabel(phase)}. Tap to expand.`}

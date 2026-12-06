@@ -87,7 +87,7 @@ export function TopResultCard({ picked: item, onPress }: TopResultCardProps): Re
     <View style={styles.topResultWrap}>
       <SectionLabel style={styles.sectionHeaderSpacing}>TOP RESULT</SectionLabel>
       <Tappable
-        action="discover.top_result.open"
+        action="search.top_result.open"
         testID="discover-top-result"
         onPress={() => onPress(item, 0)}
         {...pressableProps}

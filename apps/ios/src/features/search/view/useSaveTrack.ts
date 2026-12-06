@@ -202,7 +202,7 @@ export function useSaveTrack(): SaveTrack {
       onError: (error, input, context) =>
         settleFailed(port, acquisition, { queryClient, trackCache }, error, input.body, context),
     }),
-    action: 'detail.save_track',
+    action: 'search.detail.save_track',
     trackIdOf: optimisticTrackId,
   });
 

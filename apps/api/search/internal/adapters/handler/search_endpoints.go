@@ -227,7 +227,7 @@ func (h *DiscoveryHandler) handleRecordEvent(w http.ResponseWriter, r *http.Requ
 		EventId:          req.EventID,
 		CorrelationId:    boundedCorrelationID(req.CorrelationID),
 		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
-		Payload:          domain.EventPayload(req.Payload),
+		Payload:          telemetry.CurrentPayload(req.Payload),
 	}
 	if err := h.eventSvc.Execute(r.Context(), userId, input); err != nil {
 		handleError(w, r, err)

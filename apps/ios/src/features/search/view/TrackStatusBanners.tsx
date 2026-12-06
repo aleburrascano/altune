@@ -43,7 +43,7 @@ function SaveFailureBanner({ saveFailure }: SaveFailureBannerProps): ReactElemen
     if (trackId !== undefined) recordFailureShownOnce(trackId, message);
   }, [recordFailureShownOnce, trackId, message]);
   return (
-    <Banner testID="detail-save-error" surface="detail.save" {...dangerBannerProps}>
+    <Banner testID="detail-save-error" surface="search.detail.save" {...dangerBannerProps}>
       {saveFailureBanner(saveFailure)}
     </Banner>
   );
@@ -55,7 +55,11 @@ interface LateralErrorBannerProps {
 
 function LateralErrorBanner({ error }: LateralErrorBannerProps): ReactElement {
   return (
-    <Banner testID="detail-lateral-error" surface="detail.lateral_nav" {...dangerBannerProps}>
+    <Banner
+      testID="detail-lateral-error"
+      surface="search.detail.lateral_nav"
+      {...dangerBannerProps}
+    >
       {error}
     </Banner>
   );

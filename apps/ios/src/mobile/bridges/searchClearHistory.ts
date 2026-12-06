@@ -14,7 +14,7 @@ export function discoveryClearHistory(
 ): ClearHistoryMutation {
   return (retryOptions) =>
     clearSearchHistoryMutation(queryClient, port, {
-      action: 'discover.clear_search_history',
+      action: 'search.clear_search_history',
       retryOptions,
       session,
     });

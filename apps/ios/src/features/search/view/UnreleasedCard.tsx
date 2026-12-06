@@ -64,7 +64,7 @@ function cardHint(track: UnreleasedTrack, state: UnreleasedCardState): string | 
 
 function versionsButtonProps({ track, onOpen }: VersionsButtonProps) {
   return {
-    action: 'detail.artist.unreleased.versions.open',
+    action: 'search.detail.artist.unreleased.versions.open',
     testID: `detail-unreleased-versions-${track.key}`,
     accessibilityRole: 'button' as const,
     accessibilityLabel: `Show ${track.versions.length} versions of ${track.title}`,
@@ -170,7 +170,7 @@ const LINK_STATES: ReadonlySet<UnreleasedCardState> = new Set(['genius', 'open']
 
 function unreleasedRowProps({ track, card }: UnreleasedCardProps) {
   return {
-    action: `detail.artist.unreleased.${card.state}`,
+    action: `search.detail.artist.unreleased.${card.state}`,
     testID: `detail-unreleased-${track.key}`,
     onPress: card.onPress,
     accessibilityRole: LINK_STATES.has(card.state) ? ('link' as const) : ('button' as const),

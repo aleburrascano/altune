@@ -77,12 +77,7 @@ export function DiscoverFullError({ error, onRetry }: FullErrorProps): ReactElem
   return (
     <View testID="discover-full-error" style={errorStyles.center}>
       <ErrorCopy {...copy} />
-      <Button
-        action="discover.error.retry"
-        testID="discover-retry"
-        label="Retry"
-        onPress={onRetry}
-      />
+      <Button action="search.error.retry" testID="discover-retry" label="Retry" onPress={onRetry} />
     </View>
   );
 }

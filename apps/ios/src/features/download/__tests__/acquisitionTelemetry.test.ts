@@ -81,7 +81,7 @@ describe('recordRetryTapped', () => {
   it('carries the track id and action, with no entry point when none is given', async () => {
     recordRetryTapped(asTrackId('t-1'), undefined);
 
-    expect((await delivered())[0]?.type).toBe('acquisition_ui');
+    expect((await delivered())[0]?.type).toBe('download_ui');
     expect(await lastPayload()).toEqual({ track_id: 't-1', action: 'retry_tapped' });
   });
 

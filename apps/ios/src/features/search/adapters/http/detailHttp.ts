@@ -36,7 +36,7 @@ export function createHttpDetailPort(
   const { createTrack, getTracks } = tracks;
   const health = createHealthTally({
     telemetry,
-    eventType: 'detail_health',
+    eventType: 'search_detail_health',
     keys: HEALTH_KEYS,
     onFlushFailure: (error: unknown) => {
       warn('[detail] health flush failed', { error });

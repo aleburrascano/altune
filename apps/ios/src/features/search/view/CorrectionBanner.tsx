@@ -22,7 +22,7 @@ export function CorrectionBanner({
         </Text>
       </Text>
       <Tappable
-        action="discover.correction.search_original"
+        action="search.correction.search_original"
         onPress={onSearchOriginal}
         accessibilityRole="link"
         accessibilityLabel={`Search instead for ${originalQuery}`}

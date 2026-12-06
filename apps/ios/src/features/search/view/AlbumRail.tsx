@@ -70,7 +70,7 @@ function seeAllStyle(theme: ReturnType<typeof useTheme>, size: number) {
 
 function seeAllPressableProps(props: SeeAllProps, theme: ReturnType<typeof useTheme>) {
   return {
-    action: 'detail.discography.see_all',
+    action: 'search.detail.discography.see_all',
     testID: `detail-see-all-${props.typeKey}`,
     onPress: props.onPress,
     accessibilityRole: 'button' as const,
@@ -355,7 +355,7 @@ interface AlbumCardPressableArgs {
 
 function albumCardPressableProps({ props, year, trackCount }: AlbumCardPressableArgs) {
   return {
-    action: 'detail.discography.album',
+    action: 'search.detail.discography.album',
     testID: props.testID,
     onPress: props.onPress,
     accessibilityRole: 'button' as const,

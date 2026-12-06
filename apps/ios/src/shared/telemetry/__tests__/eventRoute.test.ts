@@ -27,7 +27,11 @@ const SEARCH_TYPES: DiscoveryEventType[] = [
   'search_degraded',
 ];
 
-const OPERATIONAL_TYPES = partialOf<DiscoveryEventType[]>(schemaEnum('ClientEventType'));
+const LEGACY_TYPES = ['acquisition_ui', 'detail_health'];
+
+const OPERATIONAL_TYPES = partialOf<DiscoveryEventType[]>(
+  schemaEnum('ClientEventType').filter((type) => !LEGACY_TYPES.includes(type)),
+);
 
 beforeEach(async () => {
   await signInTestUser();
@@ -53,7 +57,9 @@ describe('which route an event type goes to', () => {
   it('knows no type outside the two lists, so a new type must pick a route', () => {
     const submittable = schemaEnum('EventTypeName');
 
-    expect([...SEARCH_TYPES, ...OPERATIONAL_TYPES].sort()).toEqual([...submittable].sort());
+    expect([...SEARCH_TYPES, ...OPERATIONAL_TYPES, ...LEGACY_TYPES].sort()).toEqual(
+      [...submittable].sort(),
+    );
   });
 });
 
@@ -91,7 +97,7 @@ describe('what an operational event carries to the telemetry route', () => {
 });
 
 describe('the events that need an id carry one on the telemetry route', () => {
-  it.each(['client_error', 'acquisition_ui'] as const)('stamps event_id on %s', async (type) => {
+  it.each(['client_error', 'download_ui'] as const)('stamps event_id on %s', async (type) => {
     await enqueueCritical({ type, payload: {} });
     await flushOutbox();
     await flushPromises();

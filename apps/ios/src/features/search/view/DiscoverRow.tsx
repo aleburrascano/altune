@@ -80,7 +80,7 @@ function RowFavorite({ item, position }: RowItemProps): ReactElement | null {
 
 function previewToggleProps(preview: ShownPreview, position: number): IconButtonProps {
   return {
-    action: 'discover.preview.toggle',
+    action: 'search.preview.toggle',
     testID: `discover-preview-${position}`,
     icon: preview.isPlaying ? Pause : Play,
     size: PREVIEW_ICON_SIZE,
@@ -145,7 +145,7 @@ function RowBody({ item, position, secondary }: RowBodyProps): ReactElement {
 
 function rowTapProps({ item, position, onPress, secondary }: RowTapArgs): RowTapProps {
   return {
-    action: 'discover.row.open',
+    action: 'search.row.open',
     testID: `discover-row-${item.kind}-${position}`,
     onPress: () => onPress(item, position),
     accessibilityRole: 'button',

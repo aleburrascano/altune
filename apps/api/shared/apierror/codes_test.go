@@ -158,10 +158,55 @@ func TestCatalog_ListsEveryCodeTheAPICanAnswerWith(t *testing.T) {
 func TestCatalog_NamesAreUnique(t *testing.T) {
 	seen := map[string]bool{}
 	for _, c := range apierror.Catalog() {
-		if seen[c.String()] {
-			t.Errorf("code %s is in the catalog twice", c)
+		for _, name := range c.Spellings() {
+			if seen[name] {
+				t.Errorf("spelling %s is in the catalog twice", name)
+			}
+			seen[name] = true
 		}
-		seen[c.String()] = true
+	}
+}
+
+func TestCode_InCurrentSpellingTakesTheOwningModulesName(t *testing.T) {
+	tests := []struct {
+		code        apierror.Code
+		legacy, new string
+	}{
+		{apierror.CodeDiscoveryRateLimited, "discovery.rate_limited", "search.rate_limited"},
+		{apierror.CodeDiscoveryQueryRequired, "discovery.q_required", "search.q_required"},
+		{apierror.CodeCatalogTrackNotFound, "catalog.track_not_found", "library.track_not_found"},
+		{apierror.CodeAcquisitionPaused, "acquisition.paused", "download.paused"},
+		{apierror.CodeRequestInvalid, "request.invalid_body", "request.invalid_body"},
+		{apierror.CodeEnrichmentUnavailable, "enrichment_unavailable", "enrichment_unavailable"},
+		{apierror.CodeObserveInvalidGroupBy, "observe.invalid_group_by", "observe.invalid_group_by"},
+	}
+	for _, tc := range tests {
+		if got := tc.code.In(apierror.SpellingLegacy); got != tc.legacy {
+			t.Errorf("%s in legacy spelling = %q, want %q", tc.code, got, tc.legacy)
+		}
+		if got := tc.code.In(apierror.SpellingCurrent); got != tc.new {
+			t.Errorf("%s in current spelling = %q, want %q", tc.code, got, tc.new)
+		}
+	}
+}
+
+func TestCatalog_NoCodeStillCarriesAnOldModulePrefixInItsCurrentSpelling(t *testing.T) {
+	for _, c := range apierror.Catalog() {
+		current := c.In(apierror.SpellingCurrent)
+		for _, old := range []string{"discovery.", "catalog.", "acquisition."} {
+			if strings.HasPrefix(current, old) {
+				t.Errorf("%s has no current spelling: it still says %s", c, current)
+			}
+		}
+	}
+}
+
+func TestCode_SpellingsListsLegacyFirstAndOnlyOnceWhenNotRenamed(t *testing.T) {
+	if got := strings.Join(apierror.CodeDiscoveryRateLimited.Spellings(), ","); got != "discovery.rate_limited,search.rate_limited" {
+		t.Errorf("Spellings() = %q", got)
+	}
+	if got := apierror.CodeInternal.Spellings(); len(got) != 1 || got[0] != "internal" {
+		t.Errorf("Spellings() of an unrenamed code = %v, want [internal]", got)
 	}
 }
 

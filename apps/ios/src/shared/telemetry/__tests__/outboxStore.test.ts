@@ -49,6 +49,25 @@ function seed(raw: unknown): void {
   __fs.seedFile(OUTBOX_FILE_URI, JSON.stringify(raw));
 }
 
+describe('loadPersistedOutbox — entries queued under an old event type name', () => {
+  it('keeps them and sends them under the current name, so an update loses no queued event', () => {
+    seed({
+      schemaVersion: OUTBOX_SCHEMA_VERSION,
+      entries: [
+        { ...entry({ event_id: 'e1' }), type: 'acquisition_ui' },
+        { ...entry({ event_id: 'e2' }), type: 'detail_health' },
+        entry({ event_id: 'e3', type: 'download_ui' }),
+      ],
+    });
+
+    expect(loadPersistedOutbox().map((e) => [e.event_id, e.type])).toEqual([
+      ['e1', 'download_ui'],
+      ['e2', 'search_detail_health'],
+      ['e3', 'download_ui'],
+    ]);
+  });
+});
+
 describe('persistOutbox / loadPersistedOutbox — round trip', () => {
   it('writes entries to disk and reads back exactly what was written', () => {
     const entries = [entry({ event_id: 'e1' }), entry({ event_id: 'e2', type: 'skip' })];

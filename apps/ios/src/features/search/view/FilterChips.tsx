@@ -40,7 +40,7 @@ export function FilterChips({
       {chips.map(({ filter, label, testID }) => (
         <Chip
           key={filter}
-          action={`discover.filter.${filter}`}
+          action={`search.filter.${filter}`}
           testID={testID}
           label={label}
           selected={active === filter}

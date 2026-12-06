@@ -8,7 +8,7 @@ import {
   type SchemaSpec,
   type StoredDirectory,
 } from '@shared/files';
-import type { ClientEventType } from '@shared/telemetry/core/operationalEvent';
+import { currentEventType, type ClientEventType } from '@shared/telemetry/core/operationalEvent';
 import type { OutboxEntry } from '@shared/telemetry/core/outboxEntries';
 import type { OutboxStore, TelemetryLog } from '@shared/telemetry/ports/telemetry';
 
@@ -26,8 +26,8 @@ const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
   search_failed: true,
   search_degraded: true,
   playback_health: true,
-  detail_health: true,
-  acquisition_ui: true,
+  search_detail_health: true,
+  download_ui: true,
   client_error: true,
   user_action: true,
   failure_shown: true,
@@ -53,6 +53,12 @@ function isPersistedEntry(e: unknown): e is OutboxEntry {
   return typeof record['client_occurred_at'] === 'string';
 }
 
+function withCurrentType(entry: unknown): unknown {
+  if (!isRecord(entry)) return entry;
+  const type = currentEventType(entry['type']);
+  return type === entry['type'] ? entry : { ...entry, type };
+}
+
 const OUTBOX_SCHEMA_VERSION = 1;
 
 const OUTBOX_SCHEMA: SchemaSpec = {
@@ -61,7 +67,11 @@ const OUTBOX_SCHEMA: SchemaSpec = {
 };
 
 function parsePersistedEntries(entries: readonly unknown[], log: TelemetryLog): OutboxEntry[] {
-  const kept = entries.filter(isPersistedEntry);
+  const kept: OutboxEntry[] = [];
+  for (const raw of entries) {
+    const entry = withCurrentType(raw);
+    if (isPersistedEntry(entry)) kept.push(entry);
+  }
   const dropped = entries.length - kept.length;
   if (dropped > 0) log.warn(`[telemetry] dropped ${dropped} malformed outbox entries at load`);
   return kept;

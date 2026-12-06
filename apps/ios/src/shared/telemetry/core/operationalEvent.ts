@@ -2,8 +2,8 @@ import type { DiscoveryEvent, EventPayload } from '@shared/telemetry/core/discov
 
 export type OperationalEventType =
   | 'playback_health'
-  | 'detail_health'
-  | 'acquisition_ui'
+  | 'search_detail_health'
+  | 'download_ui'
   | 'client_error'
   | 'user_action'
   | 'failure_shown'
@@ -27,8 +27,8 @@ export type ClientEventType = ClientEvent['type'];
 
 const OPERATIONAL_TYPES: ReadonlySet<ClientEventType> = new Set<OperationalEventType>([
   'playback_health',
-  'detail_health',
-  'acquisition_ui',
+  'search_detail_health',
+  'download_ui',
   'client_error',
   'user_action',
   'failure_shown',
@@ -38,6 +38,16 @@ const OPERATIONAL_TYPES: ReadonlySet<ClientEventType> = new Set<OperationalEvent
   'screen_view',
   'play_start',
 ]);
+
+const LEGACY_EVENT_TYPES: Readonly<Record<string, OperationalEventType>> = {
+  detail_health: 'search_detail_health',
+  acquisition_ui: 'download_ui',
+};
+
+export function currentEventType(type: unknown): unknown {
+  if (typeof type !== 'string') return type;
+  return Object.hasOwn(LEGACY_EVENT_TYPES, type) ? LEGACY_EVENT_TYPES[type] : type;
+}
 
 export function isOperationalEvent(event: ClientEvent): event is OperationalEvent {
   return OPERATIONAL_TYPES.has(event.type);

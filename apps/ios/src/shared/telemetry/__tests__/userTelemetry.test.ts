@@ -66,7 +66,7 @@ describe('recordUserAction()', () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
 
     recordUserAction({
-      action: 'detail.save',
+      action: 'search.detail.save',
       outcome: 'failed',
       status: 500,
       correlation_id: 'corr-1',
@@ -81,7 +81,7 @@ describe('recordUserAction()', () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
 
     recordUserAction({
-      action: 'detail.save',
+      action: 'search.detail.save',
       outcome: 'failed',
       error: 'x'.repeat(OVERSIZED_LENGTH),
     });
@@ -182,7 +182,7 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
     __http.reply(EVENT_ROUTES, { status: 202 });
     const just299 = 'e'.repeat(JUST_UNDER_LIMIT);
 
-    recordUserAction({ action: 'detail.save', outcome: 'failed', error: just299 });
+    recordUserAction({ action: 'search.detail.save', outcome: 'failed', error: just299 });
     await settle();
 
     expect(sentBody().payload.error).toBe(just299);
@@ -192,7 +192,7 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
     __http.reply(EVENT_ROUTES, { status: 202 });
 
     recordUserAction({
-      action: 'detail.save',
+      action: 'search.detail.save',
       outcome: 'failed',
       error: `HEAD${'-'.repeat(HEAD_FILLER)}TAIL${'-'.repeat(TAIL_FILLER)}`,
     });
@@ -273,7 +273,7 @@ describe('user telemetry: trim boundaries (message / error trimmed to 300 chars)
     __http.reply(EVENT_ROUTES, { status: 202 });
 
     recordUserAction({
-      action: 'detail.save',
+      action: 'search.detail.save',
       outcome: 'failed',
       error: 'a'.repeat(JUST_UNDER_LIMIT) + '🎵🎵🎵',
     });
@@ -315,7 +315,7 @@ describe('user telemetry: envelope and privacy (small flat payloads, session_id 
     __http.reply(EVENT_ROUTES, { status: 202 });
 
     recordUserAction({
-      action: 'detail.save',
+      action: 'search.detail.save',
       outcome: 'failed',
       track_id: asTrackId('t-9'),
       status: 503,
@@ -327,7 +327,7 @@ describe('user telemetry: envelope and privacy (small flat payloads, session_id 
     const body = sentBody();
     expect(body.type).toBe('user_action');
     expect(body.payload).toEqual({
-      action: 'detail.save',
+      action: 'search.detail.save',
       outcome: 'failed',
       track_id: asTrackId('t-9'),
       status: 503,
@@ -384,7 +384,7 @@ describe('user telemetry: errors are swallowed (fire-and-forget, never throws)',
     __http.reply(EVENT_ROUTES, { status: 500 });
     const unhandled = collectUnhandled();
 
-    recordUserAction({ action: 'detail.save', outcome: 'failed', status: 500 });
+    recordUserAction({ action: 'search.detail.save', outcome: 'failed', status: 500 });
     recordFailureShown({ surface: 'alert.delete_track', message: 'boom' });
     await flushMacrotasks();
 

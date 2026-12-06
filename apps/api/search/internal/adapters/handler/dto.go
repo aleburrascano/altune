@@ -258,6 +258,9 @@ func (EventTypeName) JSONSchema() (jsonschema.Schema, error) {
 	for _, name := range domain.ClientSubmittableTypeNames() {
 		s.Enum = append(s.Enum, name)
 	}
+	for _, name := range domain.LegacyTypeNames() {
+		s.Enum = append(s.Enum, name)
+	}
 	return s, nil
 }
 

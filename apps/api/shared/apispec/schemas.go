@@ -225,9 +225,9 @@ func (g *generator) problem() error {
 		return fmt.Errorf("the %s schema has no code property", problemName)
 	}
 	catalog := apierror.Catalog()
-	names := make([]string, len(catalog))
-	for i, c := range catalog {
-		names[i] = c.String()
+	var names []string
+	for _, c := range catalog {
+		names = append(names, c.Spellings()...)
 	}
 	s.Properties["code"] = codeSchema(names)
 	g.schemas[problemName] = s
@@ -244,8 +244,10 @@ func codeKindsSchema(catalog []apierror.Code) jsonschema.Schema {
 		kind.AddType(jsonschema.String)
 		value := any(c.Kind().String())
 		kind.Const = &value
-		s.Properties[c.String()] = kind.ToSchemaOrBool()
-		s.Required = append(s.Required, c.String())
+		for _, name := range c.Spellings() {
+			s.Properties[name] = kind.ToSchemaOrBool()
+			s.Required = append(s.Required, name)
+		}
 	}
 	return s
 }

@@ -307,7 +307,7 @@ describe('useDeleteTracks', () => {
       });
       mockDeleteTrack.mockImplementation((id) =>
         id === 'a'
-          ? Promise.reject(new ApiError(SERVER_FAULT, 'orphaned', 'catalog.audio_orphaned'))
+          ? Promise.reject(new ApiError(SERVER_FAULT, 'orphaned', 'library.audio_orphaned'))
           : Promise.resolve(),
       );
 
@@ -856,7 +856,7 @@ describe('useDeleteTrack', () => {
         pageParams: [0],
       });
       mockDeleteTrack.mockRejectedValue(
-        new ApiError(SERVER_FAULT, 'orphaned', 'catalog.audio_orphaned'),
+        new ApiError(SERVER_FAULT, 'orphaned', 'library.audio_orphaned'),
       );
 
       const { result } = renderHook(() => useDeleteTrack(), { wrapper });

@@ -217,8 +217,11 @@ export interface paths {
               readonly code?:
                 | 'request.invalid_body'
                 | 'catalog.validation_error'
+                | 'library.validation_error'
                 | 'catalog.batch_too_large'
-                | 'catalog.invalid_track_id';
+                | 'library.batch_too_large'
+                | 'catalog.invalid_track_id'
+                | 'library.invalid_track_id';
             };
           };
         };
@@ -385,7 +388,7 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'discovery.favorites_full';
+              readonly code?: 'discovery.favorites_full' | 'search.favorites_full';
             };
           };
         };
@@ -450,7 +453,12 @@ export interface paths {
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
               readonly code?:
-                'discovery.q_required' | 'discovery.invalid_param' | 'discovery.invalid_kind';
+                | 'discovery.q_required'
+                | 'search.q_required'
+                | 'discovery.invalid_param'
+                | 'search.invalid_param'
+                | 'discovery.invalid_kind'
+                | 'search.invalid_kind';
             };
           };
         };
@@ -461,7 +469,10 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'discovery.all_providers_failed' | 'auth.unavailable';
+              readonly code?:
+                | 'discovery.all_providers_failed'
+                | 'search.all_providers_failed'
+                | 'auth.unavailable';
             };
           };
         };
@@ -499,7 +510,11 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'discovery.invalid_body' | 'discovery.invalid_param';
+              readonly code?:
+                | 'discovery.invalid_body'
+                | 'search.invalid_body'
+                | 'discovery.invalid_param'
+                | 'search.invalid_param';
             };
           };
         };
@@ -539,7 +554,11 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'discovery.q_required' | 'discovery.invalid_param';
+              readonly code?:
+                | 'discovery.q_required'
+                | 'search.q_required'
+                | 'discovery.invalid_param'
+                | 'search.invalid_param';
             };
           };
         };
@@ -772,7 +791,11 @@ export interface paths {
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
               readonly code?:
-                'request.invalid_body' | 'catalog.validation_error' | 'catalog.too_many_playlists';
+                | 'request.invalid_body'
+                | 'catalog.validation_error'
+                | 'library.validation_error'
+                | 'catalog.too_many_playlists'
+                | 'library.too_many_playlists';
             };
           };
         };
@@ -843,7 +866,9 @@ export interface paths {
                 | 'request.invalid_id'
                 | 'request.invalid_body'
                 | 'catalog.validation_error'
-                | 'catalog.playlist_full';
+                | 'library.validation_error'
+                | 'catalog.playlist_full'
+                | 'library.playlist_full';
             };
           };
         };
@@ -852,7 +877,11 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'catalog.playlist_not_found' | 'catalog.track_not_found';
+              readonly code?:
+                | 'catalog.playlist_not_found'
+                | 'library.playlist_not_found'
+                | 'catalog.track_not_found'
+                | 'library.track_not_found';
             };
           };
         };
@@ -860,7 +889,8 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'catalog.track_already_in_playlist';
+              readonly code?:
+                'catalog.track_already_in_playlist' | 'library.track_already_in_playlist';
             };
           };
         };
@@ -892,7 +922,9 @@ export interface paths {
                 | 'request.invalid_id'
                 | 'request.invalid_body'
                 | 'catalog.validation_error'
-                | 'catalog.track_ids_required';
+                | 'library.validation_error'
+                | 'catalog.track_ids_required'
+                | 'library.track_ids_required';
             };
           };
         };
@@ -928,8 +960,11 @@ export interface paths {
                 | 'request.invalid_id'
                 | 'request.invalid_body'
                 | 'catalog.validation_error'
+                | 'library.validation_error'
                 | 'catalog.track_ids_required'
-                | 'catalog.playlist_full';
+                | 'library.track_ids_required'
+                | 'catalog.playlist_full'
+                | 'library.playlist_full';
             };
           };
         };
@@ -995,7 +1030,7 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'discovery.rate_limited';
+              readonly code?: 'discovery.rate_limited' | 'search.rate_limited';
             };
           };
         };
@@ -1044,7 +1079,11 @@ export interface paths {
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
               readonly code?:
-                'request.invalid_body' | 'catalog.validation_error' | 'catalog.library_full';
+                | 'request.invalid_body'
+                | 'catalog.validation_error'
+                | 'library.validation_error'
+                | 'catalog.library_full'
+                | 'library.library_full';
             };
           };
         };
@@ -1072,7 +1111,7 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'catalog.backfill_in_progress';
+              readonly code?: 'catalog.backfill_in_progress' | 'library.backfill_in_progress';
             };
           };
         };
@@ -1080,7 +1119,10 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'catalog.backfill_cooling_down' | 'auth.throttled';
+              readonly code?:
+                | 'catalog.backfill_cooling_down'
+                | 'library.backfill_cooling_down'
+                | 'auth.throttled';
             };
           };
         };
@@ -1111,8 +1153,11 @@ export interface paths {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
               readonly code?:
                 | 'catalog.validation_error'
+                | 'library.validation_error'
                 | 'catalog.featured_artist_key_required'
-                | 'catalog.invalid_deezer_id';
+                | 'library.featured_artist_key_required'
+                | 'catalog.invalid_deezer_id'
+                | 'library.invalid_deezer_id';
             };
           };
         };
@@ -1178,7 +1223,11 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'acquisition.job_in_flight' | 'acquisition.reacquire_not_ready';
+              readonly code?:
+                | 'acquisition.job_in_flight'
+                | 'download.job_in_flight'
+                | 'acquisition.reacquire_not_ready'
+                | 'download.reacquire_not_ready';
             };
           };
         };
@@ -1200,7 +1249,11 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'acquisition.job_in_flight' | 'acquisition.retry_not_failed';
+              readonly code?:
+                | 'acquisition.job_in_flight'
+                | 'download.job_in_flight'
+                | 'acquisition.retry_not_failed'
+                | 'download.retry_not_failed';
             };
           };
         };
@@ -1372,6 +1425,8 @@ export interface components {
     };
     readonly ClientEventType:
       | 'playback_health'
+      | 'search_detail_health'
+      | 'download_ui'
       | 'detail_health'
       | 'acquisition_ui'
       | 'client_error'
@@ -1564,10 +1619,36 @@ export interface components {
       readonly 'discovery.provider_timeout': 'timeout';
       readonly 'discovery.q_required': 'invalid';
       readonly 'discovery.rate_limited': 'rate_limited';
+      readonly 'download.cooldown_active': 'rate_limited';
+      readonly 'download.job_in_flight': 'conflict';
+      readonly 'download.paused': 'unavailable';
+      readonly 'download.reacquire_not_ready': 'conflict';
+      readonly 'download.retry_not_failed': 'conflict';
+      readonly 'download.shutting_down': 'unavailable';
       readonly enrichment_unavailable: 'unavailable';
       readonly 'eventstream.streaming_unsupported': 'internal';
       readonly 'eventstream.too_many_streams': 'rate_limited';
       readonly internal: 'internal';
+      readonly 'library.audio_not_available': 'not_found';
+      readonly 'library.audio_orphaned': 'internal';
+      readonly 'library.audio_rate_limited': 'rate_limited';
+      readonly 'library.audio_temporarily_unavailable': 'unavailable';
+      readonly 'library.backfill_cooling_down': 'rate_limited';
+      readonly 'library.backfill_in_progress': 'conflict';
+      readonly 'library.batch_too_large': 'invalid';
+      readonly 'library.featured_artist_key_required': 'invalid';
+      readonly 'library.invalid_deezer_id': 'invalid';
+      readonly 'library.invalid_track_id': 'invalid';
+      readonly 'library.library_full': 'invalid';
+      readonly 'library.playlist_full': 'invalid';
+      readonly 'library.playlist_not_found': 'not_found';
+      readonly 'library.temporarily_unavailable': 'unavailable';
+      readonly 'library.too_many_playlists': 'invalid';
+      readonly 'library.track_already_in_playlist': 'conflict';
+      readonly 'library.track_ids_required': 'invalid';
+      readonly 'library.track_not_found': 'not_found';
+      readonly 'library.validation_error': 'invalid';
+      readonly 'library.write_rate_limited': 'rate_limited';
       readonly 'observe.discography_quality_timeout': 'timeout';
       readonly 'observe.event_feed_unavailable': 'unavailable';
       readonly 'observe.invalid_group_by': 'invalid';
@@ -1595,6 +1676,22 @@ export interface components {
       readonly 'request.invalid_id': 'invalid';
       readonly 'request.timeout': 'timeout';
       readonly 'request.too_large': 'too_large';
+      readonly 'search.all_providers_failed': 'unavailable';
+      readonly 'search.content_unserved': 'not_found';
+      readonly 'search.favorites_full': 'conflict';
+      readonly 'search.invalid_body': 'invalid';
+      readonly 'search.invalid_event': 'invalid';
+      readonly 'search.invalid_event_type': 'invalid';
+      readonly 'search.invalid_favorite': 'invalid';
+      readonly 'search.invalid_kind': 'invalid';
+      readonly 'search.invalid_param': 'invalid';
+      readonly 'search.invalid_provider': 'invalid';
+      readonly 'search.provider_circuit_open': 'unavailable';
+      readonly 'search.provider_error': 'upstream_failed';
+      readonly 'search.provider_rate_limited': 'unavailable';
+      readonly 'search.provider_timeout': 'timeout';
+      readonly 'search.q_required': 'invalid';
+      readonly 'search.rate_limited': 'rate_limited';
     };
     readonly EvalQueryDTO: {
       readonly expect: string;
@@ -1621,11 +1718,10 @@ export interface components {
       readonly zero_result?: boolean;
     } & Record<string, unknown>;
     readonly EventTypeName:
-      | 'acquisition_ui'
       | 'client_error'
       | 'completed'
-      | 'detail_health'
       | 'download_failed'
+      | 'download_ui'
       | 'failure_shown'
       | 'library_add'
       | 'outbox_flush_failed'
@@ -1636,11 +1732,14 @@ export interface components {
       | 'results_shown'
       | 'screen_view'
       | 'search_degraded'
+      | 'search_detail_health'
       | 'search_failed'
       | 'skip'
       | 'sse_reconnect'
       | 'user_action'
-      | 'wrong_album';
+      | 'wrong_album'
+      | 'acquisition_ui'
+      | 'detail_health';
     readonly ExtrasDTO: {
       readonly album?: string;
       readonly apple_digital_master?: boolean;
@@ -2222,7 +2321,7 @@ interface SharedShape8 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'discovery.invalid_param';
+      readonly code?: 'discovery.invalid_param' | 'search.invalid_param';
     };
   };
 }
@@ -2238,7 +2337,8 @@ interface SharedShape10 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'catalog.audio_rate_limited' | 'auth.throttled';
+      readonly code?:
+        'catalog.audio_rate_limited' | 'library.audio_rate_limited' | 'auth.throttled';
     };
   };
 }
@@ -2246,7 +2346,8 @@ interface SharedShape11 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'catalog.temporarily_unavailable' | 'auth.unavailable';
+      readonly code?:
+        'catalog.temporarily_unavailable' | 'library.temporarily_unavailable' | 'auth.unavailable';
     };
   };
 }
@@ -2258,7 +2359,11 @@ interface SharedShape14 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'discovery.invalid_provider' | 'discovery.invalid_param';
+      readonly code?:
+        | 'discovery.invalid_provider'
+        | 'search.invalid_provider'
+        | 'discovery.invalid_param'
+        | 'search.invalid_param';
     };
   };
 }
@@ -2266,7 +2371,7 @@ interface SharedShape15 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'discovery.content_unserved';
+      readonly code?: 'discovery.content_unserved' | 'search.content_unserved';
     };
   };
 }
@@ -2274,7 +2379,7 @@ interface SharedShape16 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'discovery.rate_limited' | 'auth.throttled';
+      readonly code?: 'discovery.rate_limited' | 'search.rate_limited' | 'auth.throttled';
     };
   };
 }
@@ -2282,7 +2387,7 @@ interface SharedShape17 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'discovery.provider_error';
+      readonly code?: 'discovery.provider_error' | 'search.provider_error';
     };
   };
 }
@@ -2291,7 +2396,11 @@ interface SharedShape18 {
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
       readonly code?:
-        'discovery.provider_rate_limited' | 'discovery.provider_circuit_open' | 'auth.unavailable';
+        | 'discovery.provider_rate_limited'
+        | 'search.provider_rate_limited'
+        | 'discovery.provider_circuit_open'
+        | 'search.provider_circuit_open'
+        | 'auth.unavailable';
     };
   };
 }
@@ -2299,7 +2408,7 @@ interface SharedShape19 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'discovery.provider_timeout';
+      readonly code?: 'discovery.provider_timeout' | 'search.provider_timeout';
     };
   };
 }
@@ -2335,7 +2444,11 @@ interface SharedShape21 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'discovery.invalid_kind' | 'discovery.invalid_param';
+      readonly code?:
+        | 'discovery.invalid_kind'
+        | 'search.invalid_kind'
+        | 'discovery.invalid_param'
+        | 'search.invalid_param';
     };
   };
 }
@@ -2364,7 +2477,12 @@ interface SharedShape24 {
     readonly content: {
       readonly 'application/problem+json': components['schemas']['Problem'] & {
         readonly code?:
-          'discovery.invalid_body' | 'discovery.invalid_event_type' | 'discovery.invalid_event';
+          | 'discovery.invalid_body'
+          | 'search.invalid_body'
+          | 'discovery.invalid_event_type'
+          | 'search.invalid_event_type'
+          | 'discovery.invalid_event'
+          | 'search.invalid_event';
       };
     };
   };
@@ -2385,9 +2503,13 @@ interface SharedShape27 {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
       readonly code?:
         | 'discovery.invalid_body'
+        | 'search.invalid_body'
         | 'discovery.invalid_kind'
+        | 'search.invalid_kind'
         | 'discovery.invalid_param'
-        | 'discovery.invalid_favorite';
+        | 'search.invalid_param'
+        | 'discovery.invalid_favorite'
+        | 'search.invalid_favorite';
     };
   };
 }
@@ -2406,7 +2528,7 @@ interface SharedShape30 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'catalog.validation_error';
+      readonly code?: 'catalog.validation_error' | 'library.validation_error';
     };
   };
 }
@@ -2450,7 +2572,8 @@ interface SharedShape36 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'catalog.write_rate_limited' | 'auth.throttled';
+      readonly code?:
+        'catalog.write_rate_limited' | 'library.write_rate_limited' | 'auth.throttled';
     };
   };
 }
@@ -2471,7 +2594,7 @@ interface SharedShape39 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'catalog.playlist_not_found';
+      readonly code?: 'catalog.playlist_not_found' | 'library.playlist_not_found';
     };
   };
 }
@@ -2488,7 +2611,11 @@ interface SharedShape41 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'request.invalid_id' | 'request.invalid_body' | 'catalog.validation_error';
+      readonly code?:
+        | 'request.invalid_id'
+        | 'request.invalid_body'
+        | 'catalog.validation_error'
+        | 'library.validation_error';
     };
   };
 }
@@ -2507,7 +2634,7 @@ interface SharedShape44 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'catalog.track_not_found';
+      readonly code?: 'catalog.track_not_found' | 'library.track_not_found';
     };
   };
 }
@@ -2515,7 +2642,7 @@ interface SharedShape45 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'internal' | 'catalog.audio_orphaned';
+      readonly code?: 'internal' | 'catalog.audio_orphaned' | 'library.audio_orphaned';
     };
   };
 }
@@ -2529,7 +2656,11 @@ interface SharedShape47 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'catalog.track_not_found' | 'catalog.audio_not_available';
+      readonly code?:
+        | 'catalog.track_not_found'
+        | 'library.track_not_found'
+        | 'catalog.audio_not_available'
+        | 'library.audio_not_available';
     };
   };
 }
@@ -2539,7 +2670,9 @@ interface SharedShape48 {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
       readonly code?:
         | 'catalog.temporarily_unavailable'
+        | 'library.temporarily_unavailable'
         | 'catalog.audio_temporarily_unavailable'
+        | 'library.audio_temporarily_unavailable'
         | 'auth.unavailable';
     };
   };
@@ -2548,7 +2681,7 @@ interface SharedShape49 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'catalog.invalid_track_id';
+      readonly code?: 'catalog.invalid_track_id' | 'library.invalid_track_id';
     };
   };
 }
@@ -2556,7 +2689,7 @@ interface SharedShape50 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'acquisition.cooldown_active' | 'auth.throttled';
+      readonly code?: 'acquisition.cooldown_active' | 'download.cooldown_active' | 'auth.throttled';
     };
   };
 }
@@ -2564,7 +2697,12 @@ interface SharedShape51 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'acquisition.shutting_down' | 'acquisition.paused' | 'auth.unavailable';
+      readonly code?:
+        | 'acquisition.shutting_down'
+        | 'download.shutting_down'
+        | 'acquisition.paused'
+        | 'download.paused'
+        | 'auth.unavailable';
     };
   };
 }

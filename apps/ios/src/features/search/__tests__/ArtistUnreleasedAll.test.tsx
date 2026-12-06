@@ -167,8 +167,8 @@ describe('UnreleasedAllScreen', () => {
       await waitFor(() =>
         expect(recordedActions()).toEqual(
           expect.arrayContaining([
-            'detail.unreleased.sort.best_quality',
-            'detail.unreleased.filter.playable',
+            'search.detail.unreleased.sort.best_quality',
+            'search.detail.unreleased.filter.playable',
           ]),
         ),
       );

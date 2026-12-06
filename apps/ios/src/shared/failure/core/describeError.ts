@@ -35,27 +35,27 @@ const COPY_BY_KIND: Readonly<Record<FailureKind, ErrorCopy>> = {
 };
 
 const COPY_BY_CODE: Readonly<Partial<Record<ApiErrorCode, ErrorCopy>>> = {
-  'catalog.track_already_in_playlist': {
+  'library.track_already_in_playlist': {
     title: 'Already in this playlist',
     body: 'That track is already in this playlist.',
   },
-  'catalog.playlist_full': {
+  'library.playlist_full': {
     title: 'Playlist is full',
     body: 'Remove a track from this playlist to add another.',
   },
-  'catalog.too_many_playlists': {
+  'library.too_many_playlists': {
     title: 'Too many playlists',
     body: 'Delete a playlist to create another.',
   },
-  'catalog.library_full': {
+  'library.library_full': {
     title: 'Library is full',
     body: 'Remove a track from your library to add another.',
   },
-  'discovery.favorites_full': {
+  'search.favorites_full': {
     title: 'Favorites are full',
     body: 'Remove a favorite to add another.',
   },
-  'catalog.batch_too_large': {
+  'library.batch_too_large': {
     title: 'Too many tracks at once',
     body: 'Pick fewer tracks and try again.',
   },
@@ -63,15 +63,15 @@ const COPY_BY_CODE: Readonly<Partial<Record<ApiErrorCode, ErrorCopy>>> = {
     title: 'Queue is too long',
     body: 'Remove some tracks from the queue, then try again.',
   },
-  'acquisition.retry_not_failed': {
+  'download.retry_not_failed': {
     title: 'Nothing to retry',
     body: 'This track has not failed, so there is nothing to retry.',
   },
-  'acquisition.reacquire_not_ready': {
+  'download.reacquire_not_ready': {
     title: 'Not ready yet',
     body: "This track isn't ready to re-download yet. Try again in a minute.",
   },
-  'discovery.provider_rate_limited': {
+  'search.provider_rate_limited': {
     title: 'Music source is busy',
     body: 'The music source is busy. Try again in a minute.',
   },

@@ -21,6 +21,24 @@ func TestParseClientEventType_OnlyOperationalTypesAreOurs(t *testing.T) {
 	}
 }
 
+func TestParseClientEventType_OldNamesAreStoredUnderTheNewOnes(t *testing.T) {
+	for old, want := range map[string]string{
+		"detail_health":        "search_detail_health",
+		"acquisition_ui":       "download_ui",
+		"search_detail_health": "search_detail_health",
+		"download_ui":          "download_ui",
+	} {
+		got, ok := domain.ParseClientEventType(old)
+		if !ok || string(got) != want {
+			t.Errorf("ParseClientEventType(%q) = %q, %v, want %q", old, got, ok, want)
+		}
+	}
+	downloadUI, _ := domain.ParseClientEventType("acquisition_ui")
+	if !downloadUI.RequiresEventID() {
+		t.Error("the renamed download_ui lost its event id requirement")
+	}
+}
+
 func TestClientEvent_Validate(t *testing.T) {
 	const eventID = "6f1c2f6e-8f3a-4f0e-9d1c-0a3b6a8c9d10"
 	cases := map[string]struct {

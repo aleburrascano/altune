@@ -66,7 +66,7 @@ export function createAcquisitionTelemetry({
 }: Pick<Telemetry, 'enqueueCritical'>) {
   function recordAcquisitionUi(trackId: TrackId, action: string, payload: EventPayload): void {
     void enqueueCritical({
-      type: 'acquisition_ui',
+      type: 'download_ui',
       payload: { track_id: trackId, action, ...payload },
     });
   }

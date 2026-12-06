@@ -24,8 +24,8 @@ const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
   search_failed: true,
   search_degraded: true,
   playback_health: true,
-  detail_health: true,
-  acquisition_ui: true,
+  search_detail_health: true,
+  download_ui: true,
   client_error: true,
   user_action: true,
   failure_shown: true,
@@ -67,8 +67,9 @@ describe('event types: the spec enum against the ClientEventType the client decl
     expect(clientTypes.filter((name) => !submittableTypes.includes(name))).toEqual([]);
   });
 
-  it('every type the server accepts from a client is one the client declares', () => {
-    expect(submittableTypes.filter((name) => !clientTypes.includes(name))).toEqual([]);
+  it('every type the server accepts from a client is one the client declares, or an old name it maps to one', () => {
+    const undeclared = submittableTypes.filter((name) => !clientTypes.includes(name));
+    expect(undeclared.sort()).toEqual(['acquisition_ui', 'detail_health']);
   });
 });
 

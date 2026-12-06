@@ -24,6 +24,7 @@ type RouterSettings struct {
 	CORSOrigins  []string
 	Development  bool
 	Latency      *requestmetrics.Registry
+	CodeSpelling httpserver.CodeSpelling
 }
 
 func BuildRouter(s RouterSettings) *chi.Mux {
@@ -41,6 +42,7 @@ func BuildOpenRouter(s RouterSettings) *chi.Mux {
 		httpserver.LogRequest,
 	))
 	r.Use(httpserver.WriteDeadline(clock.Now, s.WriteTimeout))
+	r.Use(s.CodeSpelling.Middleware)
 	r.Use(httpserver.Recoverer)
 	r.Use(httpserver.MaxBodySize(maxBodyBytes))
 	return r

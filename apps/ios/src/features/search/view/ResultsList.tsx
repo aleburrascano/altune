@@ -212,7 +212,7 @@ interface RetryFooterProps {
 function RetryFooter({ onRetry }: RetryFooterProps): ReactElement {
   return (
     <Tappable
-      action="discover.results.retry_next_page"
+      action="search.results.retry_next_page"
       {...retryFooterProps}
       onPress={() => onRetry?.()}
     >

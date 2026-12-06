@@ -79,7 +79,7 @@ describe('the detail bridge to acquisition', () => {
       () =>
         useAppMutation(
           slot.retryMutation({
-            action: 'detail.retry',
+            action: 'search.detail.retry',
             entryPoint: 'detail',
             onMutate: () => ({}),
             onError: jest.fn(),
@@ -101,7 +101,7 @@ describe('the detail bridge to acquisition', () => {
       () =>
         useAppMutation(
           slot.retryMutation({
-            action: 'detail.retry',
+            action: 'search.detail.retry',
             entryPoint: 'detail',
             onMutate: () => ({}),
             onError,

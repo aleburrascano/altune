@@ -133,7 +133,7 @@ function TrackNavRow({ nav, interaction }: TrackNavRowProps): ReactElement {
   const { color } = useTheme();
   return (
     <Tappable
-      action="detail.track_nav.open"
+      action="search.detail.track_nav.open"
       {...interaction}
       accessibilityRole="link"
       style={pressableStyle(color.border)}

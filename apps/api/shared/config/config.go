@@ -31,6 +31,8 @@ type Config struct {
 
 	CORSOrigins []string `env:"CORS_ORIGINS" envSeparator:"," envDefault:"http://localhost:8081,http://localhost:19006"`
 
+	CurrentErrorCodesMinAppVersion string `env:"CURRENT_ERROR_CODES_MIN_APP_VERSION"`
+
 	DatabaseURL string `env:"DATABASE_URL"`
 
 	Auth authConfig `envPrefix:"AUTH_"`

@@ -1343,7 +1343,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.invalid_param"
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -1531,8 +1532,11 @@
                           "enum": [
                             "request.invalid_body",
                             "catalog.validation_error",
+                            "library.validation_error",
                             "catalog.batch_too_large",
-                            "catalog.invalid_track_id"
+                            "library.batch_too_large",
+                            "catalog.invalid_track_id",
+                            "library.invalid_track_id"
                           ],
                           "type": "string"
                         }
@@ -1618,6 +1622,7 @@
                         "code": {
                           "enum": [
                             "catalog.audio_rate_limited",
+                            "library.audio_rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -1669,6 +1674,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -1771,7 +1777,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_provider",
-                            "discovery.invalid_param"
+                            "search.invalid_provider",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -1831,7 +1839,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.content_unserved"
+                            "discovery.content_unserved",
+                            "search.content_unserved"
                           ],
                           "type": "string"
                         }
@@ -1857,6 +1866,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -1907,7 +1917,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_error"
+                            "discovery.provider_error",
+                            "search.provider_error"
                           ],
                           "type": "string"
                         }
@@ -1933,7 +1944,9 @@
                         "code": {
                           "enum": [
                             "discovery.provider_rate_limited",
+                            "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
+                            "search.provider_circuit_open",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -1959,7 +1972,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_timeout"
+                            "discovery.provider_timeout",
+                            "search.provider_timeout"
                           ],
                           "type": "string"
                         }
@@ -2037,7 +2051,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_provider",
-                            "discovery.invalid_param"
+                            "search.invalid_provider",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -2097,7 +2113,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.content_unserved"
+                            "discovery.content_unserved",
+                            "search.content_unserved"
                           ],
                           "type": "string"
                         }
@@ -2123,6 +2140,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -2173,7 +2191,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_error"
+                            "discovery.provider_error",
+                            "search.provider_error"
                           ],
                           "type": "string"
                         }
@@ -2199,7 +2218,9 @@
                         "code": {
                           "enum": [
                             "discovery.provider_rate_limited",
+                            "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
+                            "search.provider_circuit_open",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -2225,7 +2246,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_timeout"
+                            "discovery.provider_timeout",
+                            "search.provider_timeout"
                           ],
                           "type": "string"
                         }
@@ -2313,7 +2335,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_provider",
-                            "discovery.invalid_param"
+                            "search.invalid_provider",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -2373,7 +2397,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.content_unserved"
+                            "discovery.content_unserved",
+                            "search.content_unserved"
                           ],
                           "type": "string"
                         }
@@ -2399,6 +2424,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -2449,7 +2475,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_error"
+                            "discovery.provider_error",
+                            "search.provider_error"
                           ],
                           "type": "string"
                         }
@@ -2475,7 +2502,9 @@
                         "code": {
                           "enum": [
                             "discovery.provider_rate_limited",
+                            "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
+                            "search.provider_circuit_open",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -2501,7 +2530,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_timeout"
+                            "discovery.provider_timeout",
+                            "search.provider_timeout"
                           ],
                           "type": "string"
                         }
@@ -2579,7 +2609,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_provider",
-                            "discovery.invalid_param"
+                            "search.invalid_provider",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -2639,7 +2671,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.content_unserved"
+                            "discovery.content_unserved",
+                            "search.content_unserved"
                           ],
                           "type": "string"
                         }
@@ -2665,6 +2698,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -2715,7 +2749,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_error"
+                            "discovery.provider_error",
+                            "search.provider_error"
                           ],
                           "type": "string"
                         }
@@ -2741,7 +2776,9 @@
                         "code": {
                           "enum": [
                             "discovery.provider_rate_limited",
+                            "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
+                            "search.provider_circuit_open",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -2767,7 +2804,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_timeout"
+                            "discovery.provider_timeout",
+                            "search.provider_timeout"
                           ],
                           "type": "string"
                         }
@@ -2843,7 +2881,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_provider",
-                            "discovery.invalid_param"
+                            "search.invalid_provider",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -2903,7 +2943,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.content_unserved"
+                            "discovery.content_unserved",
+                            "search.content_unserved"
                           ],
                           "type": "string"
                         }
@@ -2929,6 +2970,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -2979,7 +3021,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_error"
+                            "discovery.provider_error",
+                            "search.provider_error"
                           ],
                           "type": "string"
                         }
@@ -3005,7 +3048,9 @@
                         "code": {
                           "enum": [
                             "discovery.provider_rate_limited",
+                            "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
+                            "search.provider_circuit_open",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -3031,7 +3076,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_timeout"
+                            "discovery.provider_timeout",
+                            "search.provider_timeout"
                           ],
                           "type": "string"
                         }
@@ -3107,7 +3153,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_kind",
-                            "discovery.invalid_param"
+                            "search.invalid_kind",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -3168,6 +3216,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -3287,7 +3336,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_kind",
-                            "discovery.invalid_param"
+                            "search.invalid_kind",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -3348,6 +3399,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -3444,8 +3496,11 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_body",
+                            "search.invalid_body",
                             "discovery.invalid_event_type",
-                            "discovery.invalid_event"
+                            "search.invalid_event_type",
+                            "discovery.invalid_event",
+                            "search.invalid_event"
                           ],
                           "type": "string"
                         }
@@ -3531,6 +3586,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -3626,9 +3682,13 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_body",
+                            "search.invalid_body",
                             "discovery.invalid_kind",
+                            "search.invalid_kind",
                             "discovery.invalid_param",
-                            "discovery.invalid_favorite"
+                            "search.invalid_param",
+                            "discovery.invalid_favorite",
+                            "search.invalid_favorite"
                           ],
                           "type": "string"
                         }
@@ -3714,6 +3774,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -3839,6 +3900,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -3939,9 +4001,13 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_body",
+                            "search.invalid_body",
                             "discovery.invalid_kind",
+                            "search.invalid_kind",
                             "discovery.invalid_param",
-                            "discovery.invalid_favorite"
+                            "search.invalid_param",
+                            "discovery.invalid_favorite",
+                            "search.invalid_favorite"
                           ],
                           "type": "string"
                         }
@@ -4001,7 +4067,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.favorites_full"
+                            "discovery.favorites_full",
+                            "search.favorites_full"
                           ],
                           "type": "string"
                         }
@@ -4052,6 +4119,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -4170,7 +4238,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_kind",
-                            "discovery.invalid_param"
+                            "search.invalid_kind",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -4231,6 +4301,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -4380,8 +4451,11 @@
                         "code": {
                           "enum": [
                             "discovery.q_required",
+                            "search.q_required",
                             "discovery.invalid_param",
-                            "discovery.invalid_kind"
+                            "search.invalid_param",
+                            "discovery.invalid_kind",
+                            "search.invalid_kind"
                           ],
                           "type": "string"
                         }
@@ -4442,6 +4516,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -4493,6 +4568,7 @@
                         "code": {
                           "enum": [
                             "discovery.all_providers_failed",
+                            "search.all_providers_failed",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -4563,6 +4639,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -4664,7 +4741,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.invalid_param"
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -4725,6 +4803,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -4818,7 +4897,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_body",
-                            "discovery.invalid_param"
+                            "search.invalid_body",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -4904,6 +4985,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -5016,7 +5098,9 @@
                         "code": {
                           "enum": [
                             "discovery.q_required",
-                            "discovery.invalid_param"
+                            "search.q_required",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -5077,6 +5161,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -5197,7 +5282,9 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_provider",
-                            "discovery.invalid_param"
+                            "search.invalid_provider",
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -5257,7 +5344,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.content_unserved"
+                            "discovery.content_unserved",
+                            "search.content_unserved"
                           ],
                           "type": "string"
                         }
@@ -5283,6 +5371,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -5333,7 +5422,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_error"
+                            "discovery.provider_error",
+                            "search.provider_error"
                           ],
                           "type": "string"
                         }
@@ -5359,7 +5449,9 @@
                         "code": {
                           "enum": [
                             "discovery.provider_rate_limited",
+                            "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
+                            "search.provider_circuit_open",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -5385,7 +5477,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.provider_timeout"
+                            "discovery.provider_timeout",
+                            "search.provider_timeout"
                           ],
                           "type": "string"
                         }
@@ -5436,7 +5529,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.invalid_param"
+                            "discovery.invalid_param",
+                            "search.invalid_param"
                           ],
                           "type": "string"
                         }
@@ -5497,6 +5591,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -5750,7 +5845,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.validation_error"
+                            "catalog.validation_error",
+                            "library.validation_error"
                           ],
                           "type": "string"
                         }
@@ -5861,6 +5957,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -5937,7 +6034,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.validation_error"
+                            "catalog.validation_error",
+                            "library.validation_error"
                           ],
                           "type": "string"
                         }
@@ -6048,6 +6146,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -6783,7 +6882,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.validation_error"
+                            "catalog.validation_error",
+                            "library.validation_error"
                           ],
                           "type": "string"
                         }
@@ -6894,6 +6994,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -6955,7 +7056,9 @@
                           "enum": [
                             "request.invalid_body",
                             "catalog.validation_error",
-                            "catalog.too_many_playlists"
+                            "library.validation_error",
+                            "catalog.too_many_playlists",
+                            "library.too_many_playlists"
                           ],
                           "type": "string"
                         }
@@ -7041,6 +7144,7 @@
                         "code": {
                           "enum": [
                             "catalog.write_rate_limited",
+                            "library.write_rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -7092,6 +7196,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -7196,7 +7301,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.playlist_not_found"
+                            "catalog.playlist_not_found",
+                            "library.playlist_not_found"
                           ],
                           "type": "string"
                         }
@@ -7272,6 +7378,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -7381,7 +7488,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.playlist_not_found"
+                            "catalog.playlist_not_found",
+                            "library.playlist_not_found"
                           ],
                           "type": "string"
                         }
@@ -7457,6 +7565,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -7518,7 +7627,8 @@
                           "enum": [
                             "request.invalid_id",
                             "request.invalid_body",
-                            "catalog.validation_error"
+                            "catalog.validation_error",
+                            "library.validation_error"
                           ],
                           "type": "string"
                         }
@@ -7578,7 +7688,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.playlist_not_found"
+                            "catalog.playlist_not_found",
+                            "library.playlist_not_found"
                           ],
                           "type": "string"
                         }
@@ -7679,6 +7790,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -7743,223 +7855,9 @@
                             "request.invalid_id",
                             "request.invalid_body",
                             "catalog.validation_error",
-                            "catalog.track_ids_required"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "auth.token_missing",
-                            "auth.token_malformed",
-                            "auth.token_invalid",
-                            "auth.token_signature_invalid",
-                            "auth.token_expired",
-                            "auth.token_revoked",
-                            "auth.token_claim_missing_exp",
-                            "auth.token_claim_invalid_iss",
-                            "auth.token_claim_invalid_aud",
-                            "auth.token_claim_invalid_sub",
-                            "auth.token_claim_invalid_iat"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "catalog.playlist_not_found"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Request Entity Too Large",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.too_large"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "auth.throttled"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "internal"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "catalog.temporarily_unavailable",
-                            "auth.unavailable"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "parameters": [
-          {
-            "name": "playlistId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddTrackToPlaylistRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.invalid_id",
-                            "request.invalid_body",
-                            "catalog.validation_error",
-                            "catalog.playlist_full"
+                            "library.validation_error",
+                            "catalog.track_ids_required",
+                            "library.track_ids_required"
                           ],
                           "type": "string"
                         }
@@ -8020,32 +7918,7 @@
                         "code": {
                           "enum": [
                             "catalog.playlist_not_found",
-                            "catalog.track_not_found"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "catalog.track_already_in_playlist"
+                            "library.playlist_not_found"
                           ],
                           "type": "string"
                         }
@@ -8095,7 +7968,6 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.write_rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -8147,6 +8019,257 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
+                            "auth.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "parameters": [
+          {
+            "name": "playlistId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTrackToPlaylistRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request.invalid_id",
+                            "request.invalid_body",
+                            "catalog.validation_error",
+                            "library.validation_error",
+                            "catalog.playlist_full",
+                            "library.playlist_full"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "catalog.playlist_not_found",
+                            "library.playlist_not_found",
+                            "catalog.track_not_found",
+                            "library.track_not_found"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "catalog.track_already_in_playlist",
+                            "library.track_already_in_playlist"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request.too_large"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "catalog.write_rate_limited",
+                            "library.write_rate_limited",
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -8211,8 +8334,11 @@
                             "request.invalid_id",
                             "request.invalid_body",
                             "catalog.validation_error",
+                            "library.validation_error",
                             "catalog.track_ids_required",
-                            "catalog.playlist_full"
+                            "library.track_ids_required",
+                            "catalog.playlist_full",
+                            "library.playlist_full"
                           ],
                           "type": "string"
                         }
@@ -8272,7 +8398,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.playlist_not_found"
+                            "catalog.playlist_not_found",
+                            "library.playlist_not_found"
                           ],
                           "type": "string"
                         }
@@ -8323,6 +8450,7 @@
                         "code": {
                           "enum": [
                             "catalog.write_rate_limited",
+                            "library.write_rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -8374,6 +8502,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -8430,7 +8559,8 @@
                           "enum": [
                             "request.invalid_id",
                             "request.invalid_body",
-                            "catalog.validation_error"
+                            "catalog.validation_error",
+                            "library.validation_error"
                           ],
                           "type": "string"
                         }
@@ -8490,7 +8620,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.playlist_not_found"
+                            "catalog.playlist_not_found",
+                            "library.playlist_not_found"
                           ],
                           "type": "string"
                         }
@@ -8591,6 +8722,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -8703,7 +8835,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.playlist_not_found"
+                            "catalog.playlist_not_found",
+                            "library.playlist_not_found"
                           ],
                           "type": "string"
                         }
@@ -8779,6 +8912,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -8873,7 +9007,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "discovery.rate_limited"
+                            "discovery.rate_limited",
+                            "search.rate_limited"
                           ],
                           "type": "string"
                         }
@@ -8943,8 +9078,11 @@
                         "code": {
                           "enum": [
                             "discovery.invalid_body",
+                            "search.invalid_body",
                             "discovery.invalid_event_type",
-                            "discovery.invalid_event"
+                            "search.invalid_event_type",
+                            "discovery.invalid_event",
+                            "search.invalid_event"
                           ],
                           "type": "string"
                         }
@@ -9030,6 +9168,7 @@
                         "code": {
                           "enum": [
                             "discovery.rate_limited",
+                            "search.rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -9156,7 +9295,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.validation_error"
+                            "catalog.validation_error",
+                            "library.validation_error"
                           ],
                           "type": "string"
                         }
@@ -9267,6 +9407,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -9328,7 +9469,9 @@
                           "enum": [
                             "request.invalid_body",
                             "catalog.validation_error",
-                            "catalog.library_full"
+                            "library.validation_error",
+                            "catalog.library_full",
+                            "library.library_full"
                           ],
                           "type": "string"
                         }
@@ -9414,6 +9557,7 @@
                         "code": {
                           "enum": [
                             "catalog.write_rate_limited",
+                            "library.write_rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -9465,6 +9609,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -9524,7 +9669,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.validation_error"
+                            "catalog.validation_error",
+                            "library.validation_error"
                           ],
                           "type": "string"
                         }
@@ -9584,7 +9730,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.backfill_in_progress"
+                            "catalog.backfill_in_progress",
+                            "library.backfill_in_progress"
                           ],
                           "type": "string"
                         }
@@ -9610,6 +9757,7 @@
                         "code": {
                           "enum": [
                             "catalog.backfill_cooling_down",
+                            "library.backfill_cooling_down",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -9661,6 +9809,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -9729,8 +9878,11 @@
                         "code": {
                           "enum": [
                             "catalog.validation_error",
+                            "library.validation_error",
                             "catalog.featured_artist_key_required",
-                            "catalog.invalid_deezer_id"
+                            "library.featured_artist_key_required",
+                            "catalog.invalid_deezer_id",
+                            "library.invalid_deezer_id"
                           ],
                           "type": "string"
                         }
@@ -9841,6 +9993,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -9945,7 +10098,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.track_not_found"
+                            "catalog.track_not_found",
+                            "library.track_not_found"
                           ],
                           "type": "string"
                         }
@@ -9996,7 +10150,8 @@
                         "code": {
                           "enum": [
                             "internal",
-                            "catalog.audio_orphaned"
+                            "catalog.audio_orphaned",
+                            "library.audio_orphaned"
                           ],
                           "type": "string"
                         }
@@ -10022,6 +10177,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -10146,7 +10302,9 @@
                         "code": {
                           "enum": [
                             "catalog.track_not_found",
-                            "catalog.audio_not_available"
+                            "library.track_not_found",
+                            "catalog.audio_not_available",
+                            "library.audio_not_available"
                           ],
                           "type": "string"
                         }
@@ -10172,6 +10330,7 @@
                         "code": {
                           "enum": [
                             "catalog.audio_rate_limited",
+                            "library.audio_rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -10198,7 +10357,8 @@
                         "code": {
                           "enum": [
                             "internal",
-                            "catalog.audio_orphaned"
+                            "catalog.audio_orphaned",
+                            "library.audio_orphaned"
                           ],
                           "type": "string"
                         }
@@ -10224,7 +10384,9 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "catalog.audio_temporarily_unavailable",
+                            "library.audio_temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -10330,7 +10492,9 @@
                         "code": {
                           "enum": [
                             "catalog.track_not_found",
-                            "catalog.audio_not_available"
+                            "library.track_not_found",
+                            "catalog.audio_not_available",
+                            "library.audio_not_available"
                           ],
                           "type": "string"
                         }
@@ -10356,6 +10520,7 @@
                         "code": {
                           "enum": [
                             "catalog.audio_rate_limited",
+                            "library.audio_rate_limited",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -10382,7 +10547,8 @@
                         "code": {
                           "enum": [
                             "internal",
-                            "catalog.audio_orphaned"
+                            "catalog.audio_orphaned",
+                            "library.audio_orphaned"
                           ],
                           "type": "string"
                         }
@@ -10408,7 +10574,9 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "catalog.audio_temporarily_unavailable",
+                            "library.audio_temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -10453,7 +10621,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.invalid_track_id"
+                            "catalog.invalid_track_id",
+                            "library.invalid_track_id"
                           ],
                           "type": "string"
                         }
@@ -10513,7 +10682,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.track_not_found"
+                            "catalog.track_not_found",
+                            "library.track_not_found"
                           ],
                           "type": "string"
                         }
@@ -10539,7 +10709,9 @@
                         "code": {
                           "enum": [
                             "acquisition.job_in_flight",
-                            "acquisition.reacquire_not_ready"
+                            "download.job_in_flight",
+                            "acquisition.reacquire_not_ready",
+                            "download.reacquire_not_ready"
                           ],
                           "type": "string"
                         }
@@ -10565,6 +10737,7 @@
                         "code": {
                           "enum": [
                             "acquisition.cooldown_active",
+                            "download.cooldown_active",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -10616,7 +10789,9 @@
                         "code": {
                           "enum": [
                             "acquisition.shutting_down",
+                            "download.shutting_down",
                             "acquisition.paused",
+                            "download.paused",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -10661,7 +10836,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.invalid_track_id"
+                            "catalog.invalid_track_id",
+                            "library.invalid_track_id"
                           ],
                           "type": "string"
                         }
@@ -10721,7 +10897,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.track_not_found"
+                            "catalog.track_not_found",
+                            "library.track_not_found"
                           ],
                           "type": "string"
                         }
@@ -10747,7 +10924,9 @@
                         "code": {
                           "enum": [
                             "acquisition.job_in_flight",
-                            "acquisition.retry_not_failed"
+                            "download.job_in_flight",
+                            "acquisition.retry_not_failed",
+                            "download.retry_not_failed"
                           ],
                           "type": "string"
                         }
@@ -10773,6 +10952,7 @@
                         "code": {
                           "enum": [
                             "acquisition.cooldown_active",
+                            "download.cooldown_active",
                             "auth.throttled"
                           ],
                           "type": "string"
@@ -10824,7 +11004,9 @@
                         "code": {
                           "enum": [
                             "acquisition.shutting_down",
+                            "download.shutting_down",
                             "acquisition.paused",
+                            "download.paused",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -10936,7 +11118,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.track_not_found"
+                            "catalog.track_not_found",
+                            "library.track_not_found"
                           ],
                           "type": "string"
                         }
@@ -11012,6 +11195,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -11068,7 +11252,8 @@
                           "enum": [
                             "request.invalid_id",
                             "request.invalid_body",
-                            "catalog.validation_error"
+                            "catalog.validation_error",
+                            "library.validation_error"
                           ],
                           "type": "string"
                         }
@@ -11128,7 +11313,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "catalog.track_not_found"
+                            "catalog.track_not_found",
+                            "library.track_not_found"
                           ],
                           "type": "string"
                         }
@@ -11229,6 +11415,7 @@
                         "code": {
                           "enum": [
                             "catalog.temporarily_unavailable",
+                            "library.temporarily_unavailable",
                             "auth.unavailable"
                           ],
                           "type": "string"
@@ -11723,6 +11910,8 @@
       "ClientEventType": {
         "enum": [
           "playback_health",
+          "search_detail_health",
+          "download_ui",
           "detail_health",
           "acquisition_ui",
           "client_error",
@@ -12327,42 +12516,78 @@
           "observe.streaming_unsupported",
           "observe.stream_unavailable",
           "catalog.track_not_found",
+          "library.track_not_found",
           "catalog.playlist_not_found",
+          "library.playlist_not_found",
           "catalog.audio_not_available",
+          "library.audio_not_available",
           "catalog.audio_temporarily_unavailable",
+          "library.audio_temporarily_unavailable",
           "catalog.temporarily_unavailable",
+          "library.temporarily_unavailable",
           "catalog.audio_orphaned",
+          "library.audio_orphaned",
           "catalog.track_already_in_playlist",
+          "library.track_already_in_playlist",
           "catalog.track_ids_required",
+          "library.track_ids_required",
           "catalog.batch_too_large",
+          "library.batch_too_large",
           "catalog.invalid_track_id",
+          "library.invalid_track_id",
           "catalog.featured_artist_key_required",
+          "library.featured_artist_key_required",
           "catalog.invalid_deezer_id",
+          "library.invalid_deezer_id",
           "catalog.playlist_full",
+          "library.playlist_full",
           "catalog.too_many_playlists",
+          "library.too_many_playlists",
           "catalog.library_full",
+          "library.library_full",
           "catalog.backfill_cooling_down",
+          "library.backfill_cooling_down",
           "catalog.backfill_in_progress",
+          "library.backfill_in_progress",
           "catalog.audio_rate_limited",
+          "library.audio_rate_limited",
           "catalog.write_rate_limited",
+          "library.write_rate_limited",
           "catalog.validation_error",
+          "library.validation_error",
           "discovery.rate_limited",
+          "search.rate_limited",
           "discovery.invalid_favorite",
+          "search.invalid_favorite",
           "discovery.favorites_full",
+          "search.favorites_full",
           "discovery.invalid_event",
+          "search.invalid_event",
           "discovery.invalid_body",
+          "search.invalid_body",
           "discovery.invalid_event_type",
+          "search.invalid_event_type",
           "discovery.invalid_kind",
+          "search.invalid_kind",
           "discovery.invalid_param",
+          "search.invalid_param",
           "discovery.invalid_provider",
+          "search.invalid_provider",
           "discovery.q_required",
+          "search.q_required",
           "discovery.all_providers_failed",
+          "search.all_providers_failed",
           "discovery.content_unserved",
+          "search.content_unserved",
           "discovery.provider_timeout",
+          "search.provider_timeout",
           "discovery.provider_rate_limited",
+          "search.provider_rate_limited",
           "discovery.provider_circuit_open",
+          "search.provider_circuit_open",
           "enrichment_unavailable",
           "discovery.provider_error",
+          "search.provider_error",
           "playback.rate_limited",
           "playback.unavailable",
           "playback.stale_queue_write",
@@ -12379,11 +12604,17 @@
           "playback.malformed_track_id",
           "playback.natural_order_mismatch",
           "acquisition.retry_not_failed",
+          "download.retry_not_failed",
           "acquisition.cooldown_active",
+          "download.cooldown_active",
           "acquisition.reacquire_not_ready",
+          "download.reacquire_not_ready",
           "acquisition.job_in_flight",
+          "download.job_in_flight",
           "acquisition.shutting_down",
-          "acquisition.paused"
+          "download.shutting_down",
+          "acquisition.paused",
+          "download.paused"
         ],
         "properties": {
           "acquisition.cooldown_active": {
@@ -12610,6 +12841,30 @@
             "const": "rate_limited",
             "type": "string"
           },
+          "download.cooldown_active": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "download.job_in_flight": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "download.paused": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "download.reacquire_not_ready": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "download.retry_not_failed": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "download.shutting_down": {
+            "const": "unavailable",
+            "type": "string"
+          },
           "enrichment_unavailable": {
             "const": "unavailable",
             "type": "string"
@@ -12624,6 +12879,86 @@
           },
           "internal": {
             "const": "internal",
+            "type": "string"
+          },
+          "library.audio_not_available": {
+            "const": "not_found",
+            "type": "string"
+          },
+          "library.audio_orphaned": {
+            "const": "internal",
+            "type": "string"
+          },
+          "library.audio_rate_limited": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "library.audio_temporarily_unavailable": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "library.backfill_cooling_down": {
+            "const": "rate_limited",
+            "type": "string"
+          },
+          "library.backfill_in_progress": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "library.batch_too_large": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "library.featured_artist_key_required": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "library.invalid_deezer_id": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "library.invalid_track_id": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "library.library_full": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "library.playlist_full": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "library.playlist_not_found": {
+            "const": "not_found",
+            "type": "string"
+          },
+          "library.temporarily_unavailable": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "library.too_many_playlists": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "library.track_already_in_playlist": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "library.track_ids_required": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "library.track_not_found": {
+            "const": "not_found",
+            "type": "string"
+          },
+          "library.validation_error": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "library.write_rate_limited": {
+            "const": "rate_limited",
             "type": "string"
           },
           "observe.discography_quality_timeout": {
@@ -12733,6 +13068,70 @@
           "request.too_large": {
             "const": "too_large",
             "type": "string"
+          },
+          "search.all_providers_failed": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "search.content_unserved": {
+            "const": "not_found",
+            "type": "string"
+          },
+          "search.favorites_full": {
+            "const": "conflict",
+            "type": "string"
+          },
+          "search.invalid_body": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "search.invalid_event": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "search.invalid_event_type": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "search.invalid_favorite": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "search.invalid_kind": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "search.invalid_param": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "search.invalid_provider": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "search.provider_circuit_open": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "search.provider_error": {
+            "const": "upstream_failed",
+            "type": "string"
+          },
+          "search.provider_rate_limited": {
+            "const": "unavailable",
+            "type": "string"
+          },
+          "search.provider_timeout": {
+            "const": "timeout",
+            "type": "string"
+          },
+          "search.q_required": {
+            "const": "invalid",
+            "type": "string"
+          },
+          "search.rate_limited": {
+            "const": "rate_limited",
+            "type": "string"
           }
         },
         "type": "object"
@@ -12833,11 +13232,10 @@
       },
       "EventTypeName": {
         "enum": [
-          "acquisition_ui",
           "client_error",
           "completed",
-          "detail_health",
           "download_failed",
+          "download_ui",
           "failure_shown",
           "library_add",
           "outbox_flush_failed",
@@ -12848,11 +13246,14 @@
           "results_shown",
           "screen_view",
           "search_degraded",
+          "search_detail_health",
           "search_failed",
           "skip",
           "sse_reconnect",
           "user_action",
-          "wrong_album"
+          "wrong_album",
+          "acquisition_ui",
+          "detail_health"
         ],
         "type": "string"
       },
@@ -13611,42 +14012,78 @@
               "observe.streaming_unsupported",
               "observe.stream_unavailable",
               "catalog.track_not_found",
+              "library.track_not_found",
               "catalog.playlist_not_found",
+              "library.playlist_not_found",
               "catalog.audio_not_available",
+              "library.audio_not_available",
               "catalog.audio_temporarily_unavailable",
+              "library.audio_temporarily_unavailable",
               "catalog.temporarily_unavailable",
+              "library.temporarily_unavailable",
               "catalog.audio_orphaned",
+              "library.audio_orphaned",
               "catalog.track_already_in_playlist",
+              "library.track_already_in_playlist",
               "catalog.track_ids_required",
+              "library.track_ids_required",
               "catalog.batch_too_large",
+              "library.batch_too_large",
               "catalog.invalid_track_id",
+              "library.invalid_track_id",
               "catalog.featured_artist_key_required",
+              "library.featured_artist_key_required",
               "catalog.invalid_deezer_id",
+              "library.invalid_deezer_id",
               "catalog.playlist_full",
+              "library.playlist_full",
               "catalog.too_many_playlists",
+              "library.too_many_playlists",
               "catalog.library_full",
+              "library.library_full",
               "catalog.backfill_cooling_down",
+              "library.backfill_cooling_down",
               "catalog.backfill_in_progress",
+              "library.backfill_in_progress",
               "catalog.audio_rate_limited",
+              "library.audio_rate_limited",
               "catalog.write_rate_limited",
+              "library.write_rate_limited",
               "catalog.validation_error",
+              "library.validation_error",
               "discovery.rate_limited",
+              "search.rate_limited",
               "discovery.invalid_favorite",
+              "search.invalid_favorite",
               "discovery.favorites_full",
+              "search.favorites_full",
               "discovery.invalid_event",
+              "search.invalid_event",
               "discovery.invalid_body",
+              "search.invalid_body",
               "discovery.invalid_event_type",
+              "search.invalid_event_type",
               "discovery.invalid_kind",
+              "search.invalid_kind",
               "discovery.invalid_param",
+              "search.invalid_param",
               "discovery.invalid_provider",
+              "search.invalid_provider",
               "discovery.q_required",
+              "search.q_required",
               "discovery.all_providers_failed",
+              "search.all_providers_failed",
               "discovery.content_unserved",
+              "search.content_unserved",
               "discovery.provider_timeout",
+              "search.provider_timeout",
               "discovery.provider_rate_limited",
+              "search.provider_rate_limited",
               "discovery.provider_circuit_open",
+              "search.provider_circuit_open",
               "enrichment_unavailable",
               "discovery.provider_error",
+              "search.provider_error",
               "playback.rate_limited",
               "playback.unavailable",
               "playback.stale_queue_write",
@@ -13663,11 +14100,17 @@
               "playback.malformed_track_id",
               "playback.natural_order_mismatch",
               "acquisition.retry_not_failed",
+              "download.retry_not_failed",
               "acquisition.cooldown_active",
+              "download.cooldown_active",
               "acquisition.reacquire_not_ready",
+              "download.reacquire_not_ready",
               "acquisition.job_in_flight",
+              "download.job_in_flight",
               "acquisition.shutting_down",
-              "acquisition.paused"
+              "download.shutting_down",
+              "acquisition.paused",
+              "download.paused"
             ],
             "type": "string"
           },

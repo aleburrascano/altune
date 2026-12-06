@@ -66,7 +66,7 @@ interface ClearButtonProps {
 
 function ClearButton({ onPress }: ClearButtonProps): ReactElement {
   return (
-    <Tappable action="discover.history.clear" onPress={onPress} style={clearStyle} {...CLEAR_A11Y}>
+    <Tappable action="search.history.clear" onPress={onPress} style={clearStyle} {...CLEAR_A11Y}>
       <Text variant="caption" tone="accent">
         Clear
       </Text>
@@ -98,7 +98,7 @@ function ClearFailed(): ReactElement {
 function HistoryChip({ item, index, onTap }: ChipProps): ReactElement {
   return (
     <Chip
-      action="discover.history.recent"
+      action="search.history.recent"
       testID={`discover-history-row-${index}`}
       label={historyLabel(item.query)}
       onPress={() => onTap(item)}
@@ -127,7 +127,7 @@ function HistoryFailed({ onRetry }: HistoryFailedProps): ReactElement {
         Couldn't load recent searches.
       </Text>
       <Button
-        action="discover.history.retry"
+        action="search.history.retry"
         testID="discover-history-retry"
         label="Retry"
         onPress={() => onRetry?.()}

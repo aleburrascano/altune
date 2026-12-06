@@ -51,7 +51,7 @@ export function DownloadsSheet({ visible, items, onClose }: DownloadsSheetProps)
       visible={visible}
       variant="sheet"
       onClose={onClose}
-      closeAction="acquisition.downloads_sheet.close"
+      closeAction="download.downloads_sheet.close"
       closeLabel="Close downloads"
     >
       <View

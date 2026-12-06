@@ -119,24 +119,24 @@ describe('describeError — an ApiError is never a transport failure', () => {
 
 describe('describeError — codes whose server kind would hide the fix get their own copy', () => {
   it.each([
-    ['catalog.batch_too_large', 'Too many tracks at once', 'Pick fewer tracks and try again.'],
+    ['library.batch_too_large', 'Too many tracks at once', 'Pick fewer tracks and try again.'],
     [
       'playback.queue_too_long',
       'Queue is too long',
       'Remove some tracks from the queue, then try again.',
     ],
     [
-      'acquisition.retry_not_failed',
+      'download.retry_not_failed',
       'Nothing to retry',
       'This track has not failed, so there is nothing to retry.',
     ],
     [
-      'acquisition.reacquire_not_ready',
+      'download.reacquire_not_ready',
       'Not ready yet',
       "This track isn't ready to re-download yet. Try again in a minute.",
     ],
     [
-      'discovery.provider_rate_limited',
+      'search.provider_rate_limited',
       'Music source is busy',
       'The music source is busy. Try again in a minute.',
     ],
@@ -148,7 +148,7 @@ describe('describeError — codes whose server kind would hide the fix get their
   it('keeps the specific copy when an action is named', () => {
     const status = 400;
     expect(
-      describeError(new ApiError(status, 'x', 'catalog.batch_too_large'), 'add the tracks'),
+      describeError(new ApiError(status, 'x', 'library.batch_too_large'), 'add the tracks'),
     ).toEqual({
       title: 'Too many tracks at once',
       body: 'Pick fewer tracks and try again.',

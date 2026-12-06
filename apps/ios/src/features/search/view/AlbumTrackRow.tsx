@@ -71,7 +71,7 @@ export function AlbumTrackRow({
 
   return (
     <Tappable
-      action="detail.album.track"
+      action="search.detail.album.track"
       testID={`detail-track-${index}`}
       onPress={onPress}
       accessibilityRole="button"

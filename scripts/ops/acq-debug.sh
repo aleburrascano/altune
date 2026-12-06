@@ -251,7 +251,7 @@ SELECT occurred_at::timestamp(0), event_type, payload->>'track_id' AS track_id,
   FROM (SELECT user_id, event_type, payload, occurred_at FROM search_events
         UNION ALL
         SELECT user_id, event_type, payload, occurred_at FROM client_events) e
- WHERE event_type IN ('acquisition_ui', 'client_error')
+ WHERE event_type IN ('download_ui', 'acquisition_ui', 'client_error')
    AND occurred_at > now() - (:'since')::interval
    AND (:'track' = '' OR payload->>'track_id' = :'track')
  ORDER BY occurred_at DESC LIMIT 200;
