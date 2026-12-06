@@ -157,6 +157,18 @@ describe('the local audio cache', () => {
     expect(memory.deletedBuckets).toBe(1);
   });
 
+  it('does not report a track as cached when the cache was cleared while it was filling', async () => {
+    const memory = memoryOf();
+    const store = storeOver(memory, { at: 1 });
+    await store.ready();
+
+    const filling = store.fill('a', new AbortController().signal);
+    const clearing = store.clear();
+    await Promise.all([filling, clearing]);
+
+    expect(store.has('a')).toBe(false);
+  });
+
   it('starts empty and keeps working when the saved index is corrupt', async () => {
     const memory = memoryOf();
     memory.bodies.set('https://altune-audio.invalid/index', new Blob(['not json']));

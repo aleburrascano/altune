@@ -496,7 +496,8 @@ export function createPlayer(deps: PlayerDeps): Player {
       startMeasured('play', 0);
     },
     playNext: (tracks) => {
-      addAndStart([...tracks].reverse(), playNext);
+      if (queue.order.length === 0) addAndStart(tracks, enqueue);
+      else addAndStart([...tracks].reverse(), playNext);
     },
     enqueue: (tracks) => {
       addAndStart(tracks, enqueue);

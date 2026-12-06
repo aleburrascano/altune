@@ -109,6 +109,18 @@ describe('the presigned url book', () => {
     expect(requests).toHaveLength(TWO_REQUESTS);
   });
 
+  it('drops a reply that arrives after the book was cleared on sign out', async () => {
+    const { book, requests } = bookOf();
+    book.warm(['a']);
+    book.clear();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const taken = await book.take('a');
+
+    expect(taken.prefetched).toBe(false);
+    expect(requests).toHaveLength(TWO_REQUESTS);
+  });
+
   it('stops prefetching when the server turns it off', async () => {
     const { book } = bookOf(false);
     await book.take('a');

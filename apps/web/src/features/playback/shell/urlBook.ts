@@ -34,6 +34,7 @@ export function createUrlBook({ urls, connection, now }: UrlBookDeps): UrlBook {
   let wanted: readonly string[] = [];
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
   let prefetchEnabled = true;
+  let generation = 0;
 
   function freshEntry(trackId: string): AudioUrl | null {
     const entry = held.get(trackId);
@@ -67,12 +68,14 @@ export function createUrlBook({ urls, connection, now }: UrlBookDeps): UrlBook {
   }
 
   function request(trackIds: readonly string[]): void {
+    const owned = generation;
     const batch = urls.resolve(trackIds);
     void batch.then((reply) => {
-      prefetchEnabled = reply.prefetchEnabled;
+      if (owned === generation) prefetchEnabled = reply.prefetchEnabled;
     }, noteIgnored);
     for (const trackId of trackIds) {
       const entry = batch.then((reply) => {
+        if (owned !== generation) throw new Error('audio urls were cleared before they arrived');
         const match = reply.urls.find((candidate) => candidate.trackId === trackId);
         if (match === undefined) throw new Error(`no audio url for track ${trackId}`);
         remember(match);
@@ -134,6 +137,7 @@ export function createUrlBook({ urls, connection, now }: UrlBookDeps): UrlBook {
     },
     allowsPrefetch: () => prefetchEnabled,
     clear: () => {
+      generation += 1;
       held.clear();
       inflight.clear();
       wanted = [];

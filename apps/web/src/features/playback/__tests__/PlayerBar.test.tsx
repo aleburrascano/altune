@@ -174,6 +174,22 @@ describe('keyboard shortcuts', () => {
     expect(calls).toEqual([]);
   });
 
+  it('leaves the keys to another dialog that is open on top of the page', async () => {
+    const { player, calls } = recording(PLAYING);
+    const user = renderBar(player);
+    render(
+      <div role="dialog" aria-label="Add to playlist">
+        <button type="button">Choose</button>
+      </div>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Choose' }));
+    await user.keyboard('kq');
+
+    expect(calls).toEqual([]);
+    expect(screen.queryByRole('dialog', { name: 'Now playing' })).not.toBeInTheDocument();
+  });
+
   it('opens the queue with q', async () => {
     const user = renderBar(recording(PLAYING).player);
 

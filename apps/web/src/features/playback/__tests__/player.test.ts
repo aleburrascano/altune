@@ -163,6 +163,14 @@ describe('moving through the queue', () => {
     expect(harness.player.getSnapshot().queue.map((track) => track.key)).toEqual(['a', 'd', 'b']);
   });
 
+  it('keeps the given order when several tracks are put next into an empty queue', async () => {
+    const harness = harnessOf();
+
+    harness.player.playNext([trackOf('a'), trackOf('b'), trackOf('c')]);
+
+    expect(harness.player.getSnapshot().queue.map((track) => track.key)).toEqual(['a', 'b', 'c']);
+  });
+
   it('shuffles the rest and back to the natural order', async () => {
     const harness = harnessOf();
     harness.player.playTracks([trackOf('a'), trackOf('b'), trackOf('c'), trackOf('d')], 0);

@@ -17,6 +17,16 @@ function targetKindOf(target: EventTarget | null): KeyTarget {
   return CONTROL_TAGS.includes(target.tagName) ? 'control' : 'other';
 }
 
+function isOverAnotherDialog(target: EventTarget | null): boolean {
+  const open = document.querySelector('[role="dialog"]');
+  if (open === null) return false;
+  return !(target instanceof Node && open.contains(target) && isNowPlaying(open));
+}
+
+function isNowPlaying(dialog: Element): boolean {
+  return dialog.querySelector('.player-now') !== null;
+}
+
 function run(command: PlayerCommand, player: Player, openQueue: () => void): void {
   const { positionMs, durationMs } = player.getSnapshot();
   switch (command) {
@@ -51,6 +61,7 @@ export function useShortcuts(player: Player, openQueue: () => void): void {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
       if (player.getSnapshot().current === null) return;
+      if (isOverAnotherDialog(event.target)) return;
       const command = commandForKey({
         key: event.key,
         ctrlKey: event.ctrlKey,

@@ -76,13 +76,16 @@ export function createAudioStore(deps: AudioStoreDeps): AudioStore {
   let entries: readonly CacheEntry[] = [];
   let opening: Promise<Opened | null> | null = null;
   let writes: Promise<void> = Promise.resolve();
+  let generation = 0;
 
   async function loadIndex(storage: AudioCacheStorage, bucket: AudioCacheBucket): Promise<void> {
+    const owned = generation;
     const stored = await bucket.match(INDEX_KEY);
     if (stored === undefined) return;
     try {
       const parsed: unknown = await stored.json();
-      entries = listOf(parsed, 'audio cache index', entryOf);
+      const loaded = listOf(parsed, 'audio cache index', entryOf);
+      if (owned === generation) entries = loaded;
     } catch (error) {
       warn('[playback] the local audio cache index is unreadable; starting it again', error);
       entries = [];
@@ -159,6 +162,7 @@ export function createAudioStore(deps: AudioStoreDeps): AudioStore {
   }
 
   async function fill(trackId: string, signal: AbortSignal): Promise<void> {
+    const owned = generation;
     const cache = await opened();
     if (cache === null || entries.some((entry) => entry.trackId === trackId)) return;
     const reply = await deps.fetchAudio(deps.streamUrl(trackId), { signal });
@@ -167,14 +171,16 @@ export function createAudioStore(deps: AudioStoreDeps): AudioStore {
     if (!blob.type.startsWith(AUDIO_TYPE_PREFIX)) throw new Error('audio stream is not audio');
     const incoming: CacheEntry = { trackId, bytes: blob.size, usedAt: deps.now() };
     const plan = admission(entries, incoming, cache.cap);
-    if (!plan.admit || signal.aborted) return;
+    if (!plan.admit || signal.aborted || owned !== generation) return;
     await dropTracks(cache.bucket, plan.evict);
     await putWithRoom(cache.bucket, trackId, blob);
+    if (owned !== generation) return;
     entries = withEntry(entries, incoming);
     persist(cache.bucket);
   }
 
   async function clear(): Promise<void> {
+    generation += 1;
     entries = [];
     opening = null;
     await writes;
