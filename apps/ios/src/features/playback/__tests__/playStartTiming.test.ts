@@ -166,6 +166,99 @@ describe('play_start: time from a play request until the player reports playing'
   });
 });
 
+describe('play_start step timings', () => {
+  const URLS_MS = 120;
+  const READY_MS = 700;
+  const PLAYING_MS = 900;
+
+  it('times the audio-urls response, the player ready state and the audible start from the tap', async () => {
+    markPlayRequested('play');
+    await waitMs(URLS_MS);
+    timing.noteUrlsResolved();
+    timing.noteLocal(false);
+    await waitMs(READY_MS - URLS_MS);
+    notePlaybackState(State.Ready);
+    await waitMs(PLAYING_MS - READY_MS);
+    notePlaybackState(State.Playing);
+    await waitMs(0);
+
+    expect(sentPlayStarts()).toEqual([
+      expect.objectContaining({
+        start_ms: PLAYING_MS,
+        urls_ms: URLS_MS,
+        ready_ms: READY_MS,
+        local: false,
+        prefetched: false,
+        acquired: false,
+      }),
+    ]);
+  });
+
+  it('keeps the first audio-urls and ready marks when they repeat', async () => {
+    markPlayRequested('play');
+    await waitMs(URLS_MS);
+    timing.noteUrlsResolved();
+    notePlaybackState(State.Ready);
+    await waitMs(READY_MS);
+    timing.noteUrlsResolved();
+    notePlaybackState(State.Ready);
+    notePlaybackState(State.Playing);
+    await waitMs(0);
+
+    expect(sentPlayStarts()).toEqual([
+      expect.objectContaining({ urls_ms: URLS_MS, ready_ms: URLS_MS }),
+    ]);
+  });
+
+  it('omits the steps it never saw and says a downloaded file played locally', async () => {
+    markPlayRequested('queue');
+    timing.noteLocal(true);
+    notePlaybackState(State.Playing);
+    await waitMs(0);
+
+    const [sent] = sentPlayStarts();
+    expect(sent).toMatchObject({ local: true, start_ms: 0 });
+    expect(sent).not.toHaveProperty('urls_ms');
+    expect(sent).not.toHaveProperty('ready_ms');
+    expect(sent).not.toHaveProperty('acquire_ms');
+  });
+
+  it('ignores marks that arrive while no start is pending', async () => {
+    timing.noteUrlsResolved();
+    timing.noteLocal(true);
+    markPlayRequested('play');
+    notePlaybackState(State.Playing);
+    await waitMs(0);
+
+    const [sent] = sentPlayStarts();
+    expect(sent).toMatchObject({ local: false });
+    expect(sent).not.toHaveProperty('urls_ms');
+  });
+
+  it('carries only counts, flags and names: no track, user or url content', async () => {
+    markPlayRequested('play');
+    timing.noteUrlsResolved();
+    notePlaybackState(State.Ready);
+    notePlaybackState(State.Playing);
+    await waitMs(0);
+
+    expect(sentPlayStarts().map((payload) => Object.keys(payload).sort())).toEqual([
+      [
+        'acquired',
+        'cold',
+        'local',
+        'outcome',
+        'prefetched',
+        'ready_ms',
+        'session_id',
+        'start_ms',
+        'trigger',
+        'urls_ms',
+      ],
+    ]);
+  });
+});
+
 describe('play_attempt, play_ok and the fast or slow start: the play-a-song SLI in the health tally', () => {
   const FAST_MS = 500;
   const SLOW_MS = 3000;

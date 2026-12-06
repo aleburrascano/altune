@@ -12,6 +12,7 @@ import {
   advanceOnEnded,
   endForSignOut,
   markRecovered,
+  noteSourceReady,
   reportMediaError,
   stopPlayer,
 } from '@features/playback/core/webLoad';
@@ -30,6 +31,8 @@ import {
   usePlayerStores,
 } from '@features/playback/view/PlayerProvider';
 import { secondsToMs } from '@features/playback/core/time';
+import { createPlayStartTracker } from '@features/playback/core/playStartTrace';
+import { useTelemetry } from '@shared/telemetry';
 
 const PHASE_EVENTS = ['play', 'pause', 'waiting', 'seeked'];
 
@@ -43,6 +46,8 @@ function audioEventListeners(player: WebAudioPlayer): Record<string, () => void>
   }
   return {
     ...Object.fromEntries(PHASE_EVENTS.map((type) => [type, sync])),
+    loadeddata: () => noteSourceReady(player),
+    canplay: () => noteSourceReady(player),
     playing: () => markRecovered(player),
     ended: () => advanceOnEnded(player),
     timeupdate: () => player.update({ positionMs: secondsToMs(player.audio.currentTime) }),
@@ -87,8 +92,17 @@ function useWebPlayback(
   const queue = usePlayerQueue().store;
   const port = usePlaybackPort();
   const { health, volume } = usePlayerStores();
+  const telemetry = useTelemetry();
   const [player] = useState(() =>
-    createWebAudioPlayer(createAudio(), setPlayback, now, queue, port, health),
+    createWebAudioPlayer(
+      createAudio(),
+      setPlayback,
+      now,
+      queue,
+      port,
+      health,
+      createPlayStartTracker(health, telemetry, now),
+    ),
   );
   const [controls] = useState(() => createWebControls(player));
   const session = useSessionLifecycle();

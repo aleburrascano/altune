@@ -86,7 +86,12 @@ export function reportMediaError(player: WebAudioPlayer): void {
   surfaceFailure(player, mediaFailure(player.audio.error));
 }
 
+export function noteSourceReady(player: WebAudioPlayer): void {
+  if (!player.awaitingSource) player.playStart.noteReady();
+}
+
 export function markRecovered(player: WebAudioPlayer): void {
+  player.playStart.notePlaying();
   player.recoveryAttempted = false;
   syncPhase(player);
   void prefetchNextTrack(player);
@@ -130,6 +135,7 @@ function beginLoad(player: WebAudioPlayer, track: PlaybackTrack): number {
   player.lastTrack = track;
   player.sourceIssuedAt = null;
   player.recoveryAttempted = false;
+  player.playStart.cancel();
   releaseSource(player.audio);
   player.update({ ...IDLE_PLAYBACK, track, phase: 'loading' });
   return player.loadSeq;
@@ -169,9 +175,15 @@ export async function loadTrack(
   options: LoadOptions = {},
 ): Promise<void> {
   const seq = beginLoad(player, track);
+  const { playStart } = player;
+  const { trigger, autoplay } = options;
+  if (trigger !== undefined && autoplay !== false) playStart.begin(trigger);
   const cached = takeNextPresign(player, track);
+  playStart.notePrefetched(cached !== null);
   const outcome = cached ? { url: cached.url } : await resolveSource(player.port, track.source);
-  if (seq === player.loadSeq) applySource(player, outcome, options, cached?.issuedAt);
+  if (seq !== player.loadSeq) return;
+  if (!cached && track.source.kind === 'library') playStart.noteUrlsResolved();
+  applySource(player, outcome, options, cached?.issuedAt);
 }
 
 export async function loadIfPresent(
@@ -189,6 +201,7 @@ export function stopPlayer(player: WebAudioPlayer): void {
   player.sourceIssuedAt = null;
   player.recoveryAttempted = false;
   player.nextPresign = null;
+  player.playStart.cancel();
   releaseSource(player.audio);
   player.update(IDLE_PLAYBACK);
 }

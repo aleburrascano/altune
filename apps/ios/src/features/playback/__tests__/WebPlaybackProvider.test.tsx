@@ -1536,6 +1536,194 @@ describe('WebPlaybackProvider failure health', () => {
   });
 });
 
+describe('WebPlaybackProvider play_start: tap to audio, step by step', () => {
+  const URLS_MS = 120;
+  const READY_MS = 300;
+  const PLAYING_MS = 500;
+  const GIVE_UP_MS = 60_000;
+  let clock = 0;
+
+  interface SentRequest {
+    method: string;
+    path: string;
+    body?: string;
+  }
+
+  interface SentEvent {
+    type?: string;
+    payload: Record<string, unknown>;
+  }
+
+  async function sentPlayStarts(): Promise<Record<string, unknown>[]> {
+    await act(async () => {
+      await flushPromises();
+    });
+    const requests: SentRequest[] = __http.requests;
+    return requests
+      .filter((r) => r.method === 'POST' && isEventPath(r.path))
+      .map((r) => parseJson<SentEvent>(r.body ?? '{}'))
+      .filter((body) => body.type === 'play_start')
+      .map((body) => body.payload);
+  }
+
+  function renderTimed() {
+    clock = 0;
+    const view = renderWebPlaybackWithClock(() => clock);
+    return view;
+  }
+
+  beforeEach(() => {
+    clock = 0;
+  });
+
+  it('times the audio-urls response, the first data and the audible start from the tap', async () => {
+    const pending = deferred<ResolvedAudioUrl[]>();
+    presign.mockReturnValueOnce(pending.promise);
+    const { audio, playback } = renderTimed();
+
+    act(() => void playback().play(libraryTrack()));
+    clock = URLS_MS;
+    await act(async () => pending.resolve([presignedUrl('trk-1')]));
+    clock = READY_MS;
+    act(() => audio.emit('loadeddata'));
+    clock = PLAYING_MS;
+    act(() => audio.bufferEnough());
+
+    expect(await sentPlayStarts()).toEqual([
+      expect.objectContaining({
+        outcome: 'playing',
+        trigger: 'play',
+        cold: true,
+        start_ms: PLAYING_MS,
+        urls_ms: URLS_MS,
+        ready_ms: READY_MS,
+        prefetched: false,
+        local: false,
+        acquired: false,
+      }),
+    ]);
+  });
+
+  it('sends only counts, flags and names: no track, user or url content', async () => {
+    const { audio, playback } = renderTimed();
+
+    await act(() => playback().play(libraryTrack()));
+    act(() => audio.emit('canplay'));
+    act(() => audio.bufferEnough());
+
+    const keys = (await sentPlayStarts()).map((payload) => Object.keys(payload).sort());
+    expect(keys).toEqual([
+      [
+        'acquired',
+        'cold',
+        'local',
+        'outcome',
+        'prefetched',
+        'ready_ms',
+        'session_id',
+        'start_ms',
+        'trigger',
+        'urls_ms',
+      ],
+    ]);
+  });
+
+  it('leaves out the audio-urls step for a preview, which needs no presign', async () => {
+    const { audio, playback } = renderTimed();
+
+    await act(() => playback().play(previewTrack()));
+    act(() => audio.bufferEnough());
+
+    const [sent] = await sentPlayStarts();
+    expect(sent).toMatchObject({ outcome: 'playing', prefetched: false });
+    expect(sent).not.toHaveProperty('urls_ms');
+  });
+
+  it('marks a skip onto a prefetched next track, with no audio-urls step, and later starts as warm', async () => {
+    useQueueStore.getState().loadQueue([trackNamed('trk-1'), trackNamed('trk-2')], 0, null);
+    const { audio, playback } = renderTimed();
+    await act(() => playback().startQueue([trackNamed('trk-1'), trackNamed('trk-2')], 0));
+    act(() => audio.bufferEnough());
+    await act(async () => flushPromises());
+
+    await act(() => playback().skipNext());
+    act(() => audio.bufferEnough());
+
+    const sent = await sentPlayStarts();
+    expect(sent[0]).toMatchObject({ prefetched: false, cold: true, trigger: 'queue' });
+    expect(sent[1]).toMatchObject({ prefetched: true, cold: false, trigger: 'queue' });
+    expect(sent[1]).not.toHaveProperty('urls_ms');
+  });
+
+  it('sends nothing for a track that advances on its own when the last one ends', async () => {
+    useQueueStore.getState().loadQueue([trackNamed('trk-1'), trackNamed('trk-2')], 0, null);
+    const { audio, playback } = renderTimed();
+    await act(() => playback().startQueue([trackNamed('trk-1'), trackNamed('trk-2')], 0));
+    act(() => audio.bufferEnough());
+    await act(async () => flushPromises());
+
+    await act(async () => audio.reachEnd());
+    act(() => audio.bufferEnough());
+
+    expect(await sentPlayStarts()).toHaveLength(1);
+  });
+
+  it('sends nothing for a load that does not autoplay', async () => {
+    const { audio, playback } = renderTimed();
+
+    await act(() => playback().startQueue([trackNamed('trk-1')], 0, { autoplay: false }));
+    act(() => audio.bufferEnough());
+
+    expect(await sentPlayStarts()).toEqual([]);
+  });
+
+  it('measures only the load that was not superseded', async () => {
+    const first = deferred<ResolvedAudioUrl[]>();
+    presign.mockReturnValueOnce(first.promise);
+    const { audio, playback } = renderTimed();
+
+    act(() => void playback().play(trackNamed('trk-1')));
+    clock = URLS_MS;
+    await act(() => playback().play(trackNamed('trk-2')));
+    clock = READY_MS;
+    await act(async () => first.resolve([presignedUrl('trk-1')]));
+    clock = PLAYING_MS;
+    act(() => audio.bufferEnough());
+
+    expect(await sentPlayStarts()).toEqual([
+      expect.objectContaining({ start_ms: PLAYING_MS - URLS_MS }),
+    ]);
+  });
+
+  it('sends nothing for a start abandoned by stop', async () => {
+    jest.useFakeTimers();
+    const { playback } = renderTimed();
+
+    await act(() => playback().play(libraryTrack()));
+    act(() => playback().stop());
+    await act(async () => jest.advanceTimersByTimeAsync(GIVE_UP_MS));
+    const sent = await sentPlayStarts();
+    jest.useRealTimers();
+
+    expect(sent).toEqual([]);
+  });
+
+  it('reports never_started when the audio never becomes audible', async () => {
+    jest.useFakeTimers();
+    const { playback } = renderTimed();
+
+    await act(() => playback().play(libraryTrack()));
+    clock = GIVE_UP_MS;
+    await act(async () => jest.advanceTimersByTimeAsync(GIVE_UP_MS));
+    const sent = await sentPlayStarts();
+    jest.useRealTimers();
+
+    expect(sent).toEqual([
+      expect.objectContaining({ outcome: 'never_started', start_ms: GIVE_UP_MS }),
+    ]);
+  });
+});
+
 describe('resolveSource preview url trust', () => {
   it.each(['http://x/a.mp3', 'javascript:alert(1)', 'data:audio/mp3;base64,AAAA'])(
     'refuses %s',

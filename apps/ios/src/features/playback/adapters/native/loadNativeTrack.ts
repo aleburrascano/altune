@@ -36,8 +36,9 @@ export async function loadNativeTrack(
   if (token.isStale()) return;
   await resetNative(session);
   if (token.isStale()) return;
-  const { build } = await nativeTrackBuilder(session, [track]);
+  const { build, isPinned } = await nativeTrackBuilder(session, [track]);
   if (token.isStale()) return;
+  session.playStart.noteLocal(isPinned(track));
 
   await queueLock.run(async () => {
     if (token.isStale()) return;
@@ -153,8 +154,14 @@ export async function loadNativeQueue(
   if (tracks.length === 0) return;
 
   const idx = clamp(startIndex, 0, tracks.length - 1);
-  const { build, presigned } = await nativeTrackBuilder(session, tracks.slice(idx), tracks);
+  const { build, isPinned, presigned } = await nativeTrackBuilder(
+    session,
+    tracks.slice(idx),
+    tracks,
+  );
   if (token.isStale()) return;
+  const started = tracks[idx];
+  if (started) session.playStart.noteLocal(isPinned(started));
 
   presignWindow.markPresignedFrom(idx, presigned ? tracks.length - idx : 0);
   const plan: StartPlan = { idx, startPositionMs, autoplay, token };
