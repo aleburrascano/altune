@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export name="dependency scan (osv-scanner)"
 export tiers="push ci"
-export inputs="@daily apps/api/go.sum pnpm-lock.yaml apps/ios/package-lock.json apps/dashboard/package-lock.json scripts/check/vuln-scan.sh"
+export inputs="@daily apps/api/go.sum pnpm-lock.yaml apps/ios/package-lock.json apps/dashboard/package-lock.json packages/design-tokens/package-lock.json scripts/check/vuln-scan.sh"
 export needs="go"
 . "$(dirname "$0")/../lib.sh"
 bash scripts/check/vuln-scan.sh --osv

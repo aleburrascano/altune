@@ -232,6 +232,7 @@ jobs:
             pnpm-lock.yaml
             apps/ios/package-lock.json
             apps/dashboard/package-lock.json
+            packages/design-tokens/package-lock.json
       - name: tools and dependencies
         run: bash scripts/runner/check-setup.sh
       - name: passes of unchanged checks (actions/cache 4.2.3, pinned)

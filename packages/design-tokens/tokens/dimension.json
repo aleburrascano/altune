@@ -1,0 +1,41 @@
+{
+  "spacing": {
+    "$type": "dimension",
+    "none": { "$value": { "value": 0, "unit": "px" } },
+    "2xs": { "$value": { "value": 2, "unit": "px" } },
+    "xs": { "$value": { "value": 4, "unit": "px" } },
+    "sm": { "$value": { "value": 8, "unit": "px" } },
+    "md": { "$value": { "value": 12, "unit": "px" } },
+    "lg": { "$value": { "value": 16, "unit": "px" } },
+    "xl": { "$value": { "value": 20, "unit": "px" } },
+    "2xl": { "$value": { "value": 24, "unit": "px" } },
+    "3xl": { "$value": { "value": 32, "unit": "px" } },
+    "4xl": { "$value": { "value": 40, "unit": "px" } },
+    "5xl": { "$value": { "value": 48, "unit": "px" } }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm": { "$value": { "value": 8, "unit": "px" } },
+    "md": { "$value": { "value": 12, "unit": "px" } },
+    "lg": { "$value": { "value": 16, "unit": "px" } },
+    "xl": { "$value": { "value": 24, "unit": "px" } },
+    "full": { "$value": { "value": 999, "unit": "px" } }
+  },
+  "size": {
+    "$type": "dimension",
+    "minInteractiveHeight": { "$value": { "value": 48, "unit": "px" } },
+    "touchTarget": { "$value": { "value": 44, "unit": "px" } },
+    "sheetTopRadius": { "$value": { "value": 20, "unit": "px" } },
+    "pillPaddingVertical": { "$value": { "value": 10, "unit": "px" } }
+  },
+  "borderWidth": {
+    "$type": "dimension",
+    "emphasis": { "$value": { "value": 2, "unit": "px" } }
+  },
+  "sheetGrabber": {
+    "$type": "dimension",
+    "width": { "$value": { "value": 36, "unit": "px" } },
+    "height": { "$value": { "value": 4, "unit": "px" } },
+    "borderRadius": { "$value": { "value": 2, "unit": "px" } }
+  }
+}
