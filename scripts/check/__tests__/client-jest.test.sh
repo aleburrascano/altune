@@ -10,8 +10,8 @@ cat >"$work/bin/npx" <<'STUB'
 printf '%s\n' "$*" >"$STUB_ARGS"
 for a in "$@"; do case $a in --outputFile=*) file=${a#--outputFile=} ;; esac; done
 case "${STUB_JEST:-pass}" in
-  pass) printf '{"testResults":[{"name":"/x/client/src/a/__tests__/a.test.ts","assertionResults":[{"fullName":"a works","status":"passed"}]}]}' >"$file"; exit 0 ;;
-  red) printf '{"testResults":[{"name":"/x/client/src/a/__tests__/a.test.ts","assertionResults":[{"fullName":"a works","status":"failed"}]}]}' >"$file"; exit 1 ;;
+  pass) printf '{"testResults":[{"name":"/x/apps/ios/src/a/__tests__/a.test.ts","assertionResults":[{"fullName":"a works","status":"passed"}]}]}' >"$file"; exit 0 ;;
+  red) printf '{"testResults":[{"name":"/x/apps/ios/src/a/__tests__/a.test.ts","assertionResults":[{"fullName":"a works","status":"failed"}]}]}' >"$file"; exit 1 ;;
   crash) exit 7 ;;
   silent) exit 0 ;;
 esac

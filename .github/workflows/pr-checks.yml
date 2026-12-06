@@ -118,11 +118,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: client/.nvmrc
+          node-version-file: apps/ios/.nvmrc
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: apps/ios/package-lock.json
       - name: dependencies
-        working-directory: client
+        working-directory: apps/ios
         run: npm ci
       - name: jest, this shard's test files
         env:
@@ -179,17 +179,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: client/.nvmrc
+          node-version-file: apps/ios/.nvmrc
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: apps/ios/package-lock.json
       - name: dependencies
-        working-directory: client
+        working-directory: apps/ios
         run: npm ci
       - name: react-doctor
-        working-directory: client
+        working-directory: apps/ios
         run: npm run react-doctor
       - name: dead code and duplication (fallow)
-        working-directory: client
+        working-directory: apps/ios
         run: npm run fallow
 
   workflow-lint:
@@ -226,11 +226,11 @@ jobs:
             scripts/runner/go-tools.sh
       - uses: actions/setup-node@v4
         with:
-          node-version-file: client/.nvmrc
+          node-version-file: apps/ios/.nvmrc
           cache: npm
           cache-dependency-path: |
             pnpm-lock.yaml
-            client/package-lock.json
+            apps/ios/package-lock.json
             apps/dashboard/package-lock.json
       - name: tools and dependencies
         run: bash scripts/runner/check-setup.sh

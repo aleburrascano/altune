@@ -6,7 +6,7 @@ out=$1
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-cd "$here/../../client"
+cd "$here/../../apps/ios"
 rc=0
 shard=()
 if [ -n "${JEST_SHARD:-}" ]; then

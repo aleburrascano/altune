@@ -3,7 +3,7 @@
 set -euo pipefail
 
 APP=${1:?usage: release-ios-sign.sh <path to .app>}
-IOS_DIR="$GITHUB_WORKSPACE/client/ios"
+IOS_DIR="$GITHUB_WORKSPACE/apps/ios/ios"
 APP_ENTITLEMENTS="$IOS_DIR/Altune/Altune.entitlements"
 WIDGET_ENTITLEMENTS="$IOS_DIR/.targets/AltuneWidget/generated.entitlements"
 APP_GROUP_KEY="com.apple.security.application-groups"

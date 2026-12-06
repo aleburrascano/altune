@@ -32,7 +32,7 @@ expect() {
 change apps/api/main.go
 expect "a go-api change flags only the backend" $'backend=true\nmobile=false\noverseer=false' "$base"
 
-change client/src/app.ts
+change apps/ios/src/app.ts
 expect "a client change adds the mobile job" $'backend=true\nmobile=true\noverseer=false' "$base"
 
 change apps/dashboard/src/x.tsx

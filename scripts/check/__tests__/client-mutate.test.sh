@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
 script=$PWD/client-mutate.sh
-real_client=$(git rev-parse --show-toplevel)/client
+real_client=$(git rev-parse --show-toplevel)/apps/ios
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
-eval "$(bash "$real_client/../scripts/runner/worktree-deps.sh" client)" || { echo "FAIL  client-mutate needs the client's node_modules, and scripts/runner/worktree-deps.sh could not provide them"; exit 1; }
+eval "$(bash "$real_client/../../scripts/runner/worktree-deps.sh" apps/ios)" || { echo "FAIL  client-mutate needs the client's node_modules, and scripts/runner/worktree-deps.sh could not provide them"; exit 1; }
 
 repo=$work/repo
-client=$repo/client
+client=$repo/apps/ios
 mkdir -p "$client"
 git init -qb main "$repo"
 commit() { git -C "$repo" add -A && git -C "$repo" -c user.email=t@example.com -c user.name=t commit -qm "$1"; }
@@ -126,7 +126,7 @@ expect "an unchanged line between two changed lines is not mutated" 0 '2 changed
 
 sed -i "s/const suffix = '?';/const suffix = n > 3 ? '?' : '!';/" "$client/src/shared/label/core/label.ts"
 commit later-line-mutable
-expect "a mutant the tests miss fails and names its line" 1 'client/src/shared/label/core/label.ts:4:[0-9]+ Survived'
+expect "a mutant the tests miss fails and names its line" 1 'apps/ios/src/shared/label/core/label.ts:4:[0-9]+ Survived'
 if grep -q 'label.ts:3:' <<<"$out"; then
   echo "FAIL  the unchanged line between them stays unmutated:"; printf '      %s\n' "${out//$'\n'/$'\n'      }"; fail=1
 else
@@ -141,7 +141,7 @@ export function senior(age: number): boolean {
 }
 TS
 commit untested
-expect "a changed line no test covers fails and names the line" 1 'client/src/shared/clamp/core/adult.ts:[0-9]+:[0-9]+ (Survived|NoCoverage)'
+expect "a changed line no test covers fails and names the line" 1 'apps/ios/src/shared/clamp/core/adult.ts:[0-9]+:[0-9]+ (Survived|NoCoverage)'
 base=$(git -C "$repo" rev-parse HEAD)
 
 sed -i 's/cents >= 100/cents > 99/' "$client/src/features/price/core/price.web.ts"
@@ -186,10 +186,10 @@ test('minor', () => {
 });
 TS
 commit tested-only-by-another-module
-expect "another module's tests cannot kill a module's mutant" 1 'client/src/shared/clamp/core/minor.ts:[0-9]+:[0-9]+ (Survived|NoCoverage)'
+expect "another module's tests cannot kill a module's mutant" 1 'apps/ios/src/shared/clamp/core/minor.ts:[0-9]+:[0-9]+ (Survived|NoCoverage)'
 base=$(git -C "$repo" rev-parse HEAD)
 
-git -C "$repo" mv client/src/shared/clamp/core/minor.ts client/src/shared/clamp/core/young.ts
+git -C "$repo" mv apps/ios/src/shared/clamp/core/minor.ts apps/ios/src/shared/clamp/core/young.ts
 sed -i 's#./core/minor#./core/young#' "$client/src/shared/clamp/index.ts"
 commit renamed
 expect "a file renamed with no edits mutates nothing" 0 'killed 0, survived 0'
@@ -210,7 +210,7 @@ export function alone(n: number): boolean {
 TS
 commit untested-module
 expect "a changed file no test reaches names its module's test folder" 1 'no test in src/shared/lonely runs src/shared/lonely/core/alone.ts'
-git -C "$repo" rm -rq client/src/shared/lonely
+git -C "$repo" rm -rq apps/ios/src/shared/lonely
 commit drop-untested-module
 base=$(git -C "$repo" rev-parse HEAD)
 
@@ -247,7 +247,7 @@ expect "a run past its time limit is stopped and fails saying so" 1 'passed its 
 run_env=(CLIENT_MUTATE_TIME_LIMIT_SECONDS=soon)
 expect "a time limit that is not whole seconds is refused" 2 "CLIENT_MUTATE_TIME_LIMIT_SECONDS is 'soon'"
 run_env=()
-git -C "$repo" rm -rq client/src/shared/slow
+git -C "$repo" rm -rq apps/ios/src/shared/slow
 cp "$work/stryker.config.json.real" "$client/stryker.config.json"
 commit drop-slow
 base=$(git -C "$repo" rev-parse HEAD)

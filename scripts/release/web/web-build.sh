@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$WT/client"
+cd "$WT/apps/ios"
 rm -rf dist "$WT/web-release"
 npx expo export -p web --clear
 bash "$WT/scripts/release/web/deploy-web-csp-check.sh"

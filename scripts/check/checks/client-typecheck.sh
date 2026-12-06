@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 export name="mobile typecheck"
 export tiers="push ci"
-export inputs="client"
+export inputs="apps/ios"
 export needs="npx"
-export deps="client"
+export deps="apps/ios"
 . "$(dirname "$0")/../lib.sh"
-cd client
+cd apps/ios
 heavy npx tsc --noEmit
