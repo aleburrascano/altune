@@ -8,10 +8,10 @@
 | ---------------- | ------------------------------------------------------------------------------ |
 | `color.json`     | `color.light.*` and `color.dark.*`, the same names in both                     |
 | `dimension.json` | `spacing`, `radius`, `size`, `borderWidth`, `sheetGrabber`                     |
-| `typography.json`| `fontFamily` and `typography.<variant>.{fontFamily,fontSize,lineHeight,letterSpacing}` |
+| `typography.json`| `fontFamily` and `textStyle.<variant>.{fontFamily,fontSize,lineHeight,letterSpacing}` |
 | `effects.json`   | `opacity`, `zLayer`, `shadow`                                                  |
 
-Values are the 2025.10 object forms: a color is `{ colorSpace: "srgb", components, alpha, hex }`, a dimension is `{ value, unit: "px" }`, a shadow is one object of color, offsets, blur and spread. A line height is a dimension in px, because the apps set absolute line heights; the spec's composite `typography` type takes a unitless multiplier, so the type styles are groups of single tokens instead.
+Values are the 2025.10 object forms: a color is `{ colorSpace: "srgb", components, alpha, hex }`, a dimension is `{ value, unit: "px" }`, a shadow is one object of color, offsets, blur and spread. A line height is a dimension in px, because the apps set absolute line heights; the spec's composite `typography` type takes a unitless multiplier, so the type styles are groups of single tokens instead. The group is named `textStyle`, not `typography`, so the generated export does not share a name with the typed `typography` that `tokens.ts` builds from it.
 
 The build refuses what it cannot render, naming the token: a color space other than `srgb`, a `hex` that disagrees with its `components`, a unit other than `px`, a `$type` with no output, and light and dark colors that define different names.
 

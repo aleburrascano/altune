@@ -91,7 +91,7 @@ public enum Tokens {
         public static let bodySemiBold: String = "Inter_600SemiBold"
     }
 
-    public enum Typography {
+    public enum TextStyle {
         public enum DisplayL {
             public static let fontFamily: String = "PlusJakartaSans_700Bold"
             public static let fontSize: CGFloat = 28

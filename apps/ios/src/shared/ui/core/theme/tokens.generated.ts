@@ -88,7 +88,7 @@ export const fontFamily = {
   bodySemiBold: 'Inter_600SemiBold',
 } as const;
 
-export const typography = {
+export const textStyle = {
   displayL: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 28,

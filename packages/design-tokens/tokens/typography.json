@@ -7,7 +7,7 @@
     "bodyMedium": { "$value": "Inter_500Medium" },
     "bodySemiBold": { "$value": "Inter_600SemiBold" }
   },
-  "typography": {
+  "textStyle": {
     "displayL": {
       "fontFamily": { "$type": "fontFamily", "$value": "{fontFamily.displaySemiBold}" },
       "fontSize": { "$type": "dimension", "$value": { "value": 28, "unit": "px" } },

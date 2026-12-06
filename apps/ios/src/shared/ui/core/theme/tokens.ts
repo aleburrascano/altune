@@ -1,4 +1,4 @@
-import { size, typography as generatedTypography } from '@shared/ui/core/theme/tokens.generated';
+import { size, textStyle } from '@shared/ui/core/theme/tokens.generated';
 
 export {
   borderWidth,
@@ -11,7 +11,7 @@ export {
   zLayer,
 } from '@shared/ui/core/theme/tokens.generated';
 
-export type TypographyVariant = keyof typeof generatedTypography;
+export type TypographyVariant = keyof typeof textStyle;
 
 export interface TypographyStyle {
   fontFamily: string;
@@ -20,7 +20,7 @@ export interface TypographyStyle {
   letterSpacing?: number;
 }
 
-export const typography: Record<TypographyVariant, TypographyStyle> = generatedTypography;
+export const typography: Record<TypographyVariant, TypographyStyle> = textStyle;
 
 export const { minInteractiveHeight, touchTarget, sheetTopRadius, pillPaddingVertical } = size;
 
