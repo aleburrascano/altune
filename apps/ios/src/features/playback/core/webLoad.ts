@@ -11,6 +11,7 @@ import {
   isSourceStale,
   syncPhase,
   type LoadOptions,
+  type PendingPresign,
   type SourceOutcome,
   type WebAudioPlayer,
 } from '@features/playback/core/webPlayer';
@@ -182,8 +183,17 @@ export async function loadTrack(
   const cached = takeNextPresign(player, track);
   playStart.notePrefetched(cached !== null);
   const outcome = cached ? { url: cached.url } : await resolveSource(player.port, track.source);
-  if (seq !== player.loadSeq) return;
-  if (!cached && track.source.kind === 'library') playStart.noteUrlsResolved();
+  if (seq === player.loadSeq) finishLoad(player, track, outcome, options, cached);
+}
+
+function finishLoad(
+  player: WebAudioPlayer,
+  track: PlaybackTrack,
+  outcome: SourceOutcome,
+  options: LoadOptions,
+  cached: PendingPresign | null,
+): void {
+  if (!cached && track.source.kind === 'library') player.playStart.noteUrlsResolved();
   applySource(player, outcome, options, cached?.issuedAt);
 }
 
