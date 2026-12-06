@@ -19,6 +19,7 @@ import type {
   SearchPort,
   SearchPorts,
 } from '@features/search';
+import { FakePlaylistSheet } from '@testing/fakePlaylistSheet';
 import { fakeSearchPorts, pageOf } from '@testing/searchFakes';
 
 export interface PortPatch {
@@ -50,7 +51,7 @@ export function renderDetail(path: string, ports: SearchPorts) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <SearchProvider ports={ports}>
+      <SearchProvider ports={ports} playlistSheet={FakePlaylistSheet}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path={SEARCH_PATH} element={<p>search page</p>} />

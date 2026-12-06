@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { SearchProvider, SearchScreen } from '@features/search';
 import type { SearchPage, SearchPort, SearchPorts } from '@features/search';
+import { FakePlaylistSheet } from '@testing/fakePlaylistSheet';
 import { fakeSearchPorts } from '@testing/searchFakes';
 
 export type PageReply = SearchPage | Error;
@@ -51,7 +52,7 @@ export function renderSearch(ports: SearchPorts, path = '/search') {
   });
   render(
     <QueryClientProvider client={queries}>
-      <SearchProvider ports={ports}>
+      <SearchProvider ports={ports} playlistSheet={FakePlaylistSheet}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route

@@ -1,0 +1,75 @@
+export type AcquisitionStatus = 'pending' | 'ready' | 'failed' | 'unknown';
+
+export interface LibraryTrack {
+  readonly id: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string | null;
+  readonly artworkUrl: string | null;
+  readonly durationSeconds: number | null;
+  readonly status: AcquisitionStatus;
+}
+
+export interface TrackPage {
+  readonly items: readonly LibraryTrack[];
+  readonly total: number;
+  readonly offset: number;
+  readonly hasMore: boolean;
+}
+
+export interface AlbumGroup {
+  readonly key: string;
+  readonly identityKey: string;
+  readonly album: string;
+  readonly artist: string;
+  readonly artworkUrl: string | null;
+  readonly year: number | null;
+  readonly trackCount: number;
+}
+
+export interface ArtistGroup {
+  readonly key: string;
+  readonly identityKey: string;
+  readonly artist: string;
+  readonly artworkUrl: string | null;
+  readonly trackCount: number;
+}
+
+export interface GroupPage<Group> {
+  readonly items: readonly Group[];
+  readonly total: number;
+}
+
+export interface Playlist {
+  readonly id: string;
+  readonly name: string;
+  readonly trackCount: number;
+  readonly artworkUrls: readonly string[];
+}
+
+export interface PlaylistPage {
+  readonly items: readonly Playlist[];
+  readonly total: number;
+}
+
+export interface PlaylistDetail extends Playlist {
+  readonly totalDurationSeconds: number;
+  readonly tracks: readonly LibraryTrack[];
+}
+
+export interface AddOutcome {
+  readonly added: number;
+  readonly skipped: number;
+}
+
+export interface CreatedPlaylist {
+  readonly playlist: Playlist;
+  readonly outcome: AddOutcome | null;
+  readonly addFailed: boolean;
+}
+
+export interface PlayTrack {
+  readonly trackId: string;
+  readonly title: string;
+  readonly artist: string | null;
+}

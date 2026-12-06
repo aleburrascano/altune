@@ -30,6 +30,7 @@ export type {
   FavoritesPort,
   LibraryPort,
   PlaybackPort,
+  PlaylistSheetProps,
   SearchPort,
   SearchPorts,
 } from '@features/search/ports/searchPorts';

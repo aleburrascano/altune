@@ -40,6 +40,25 @@ describe('createApiClient', () => {
     expect(script.requests[0]?.headers['content-type']).toBe('application/json');
   });
 
+  it('sends a PATCH with extra headers beside the token and the content type', async () => {
+    const { client, script } = clientOver([jsonReply(STATUS_OK, { ok: true })]);
+
+    await client.send('PATCH', '/v1/z', { name: 'n' }, { 'Idempotency-Key': 'key-1' });
+
+    expect(script.requests[0]).toMatchObject({ method: 'PATCH', body: { name: 'n' } });
+    expect(script.requests[0]?.headers['idempotency-key']).toBe('key-1');
+    expect(script.requests[0]?.headers['content-type']).toBe('application/json');
+    expect(script.requests[0]?.headers['authorization']).toBe('Bearer tok-1');
+  });
+
+  it('sends a header on a call with no body', async () => {
+    const { client, script } = clientOver([emptyReply()]);
+
+    await client.send('POST', '/v1/q', undefined, { 'Idempotency-Key': 'key-2' });
+
+    expect(script.requests[0]?.headers['idempotency-key']).toBe('key-2');
+  });
+
   it('refuses before sending anything when nobody is signed in', async () => {
     const { client, script } = clientOver([], null);
 

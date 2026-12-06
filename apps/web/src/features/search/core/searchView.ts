@@ -1,6 +1,6 @@
 import type { Hit, HitKind, SearchPage } from '@features/search/core/hit';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
-import { countLabel } from '@features/search/core/display';
+import { countLabel } from '@shared/ui';
 
 export type SearchView = 'idle' | 'loading' | 'error' | 'empty' | 'results';
 

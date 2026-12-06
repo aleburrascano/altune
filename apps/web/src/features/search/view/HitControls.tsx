@@ -51,6 +51,21 @@ function SaveButton({ hit, actions }: HitControlsProps) {
   );
 }
 
+function PlaylistButton({ hit, actions }: HitControlsProps) {
+  return (
+    <button
+      type="button"
+      className="button"
+      aria-label={`Add ${hit.title} to a playlist`}
+      onClick={() => {
+        actions.addToPlaylist(hit);
+      }}
+    >
+      Add to playlist
+    </button>
+  );
+}
+
 function PlayButton({ hit, actions }: HitControlsProps) {
   const owned = playableOf(hit) !== null;
   return (
@@ -73,6 +88,7 @@ export function HitControls({ hit, actions }: HitControlsProps) {
     <div className="hit-controls">
       {canPlay && <PlayButton hit={hit} actions={actions} />}
       {hit.kind === 'track' && <SaveButton hit={hit} actions={actions} />}
+      {actions.canAddToPlaylist(hit) && <PlaylistButton hit={hit} actions={actions} />}
       <FavoriteToggle hit={hit} actions={actions} />
     </div>
   );

@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { SignOutButton } from '@features/account';
+import { LIBRARY_PATH } from '@features/library';
 import { SEARCH_PATH } from '@features/search';
 
 interface AppFrameProps {
@@ -15,6 +16,9 @@ export function AppFrame({ email }: AppFrameProps) {
           <nav aria-label="Main">
             <NavLink to={SEARCH_PATH} className="nav-link">
               Search
+            </NavLink>
+            <NavLink to={LIBRARY_PATH} className="nav-link">
+              Library
             </NavLink>
           </nav>
         </div>

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatDuration, hitLine, withFeaturing } from '@features/search/core/display';
+import { ActionMessages, formatDuration } from '@shared/ui';
+import { hitLine, withFeaturing } from '@features/search/core/display';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { saveStateOf } from '@features/search/core/owned';
 import type { SaveState } from '@features/search/core/owned';
@@ -8,7 +9,6 @@ import { DetailGate } from '@features/search/view/DetailGate';
 import { DetailHeader } from '@features/search/view/DetailHeader';
 import { HitControls } from '@features/search/view/HitControls';
 import { HitListSection } from '@features/search/view/HitListSection';
-import { ActionMessages } from '@features/search/view/Notices';
 import { listViewOf } from '@features/search/view/listView';
 import { useDetailHit } from '@features/search/view/useDetailHit';
 import { useRowActions } from '@features/search/view/useRowActions';

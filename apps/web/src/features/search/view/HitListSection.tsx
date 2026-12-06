@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { hitKey } from '@features/search/core/display';
-import { Loading, RetryNotice } from '@features/search/view/Notices';
+import { Loading, RetryNotice } from '@shared/ui';
 import { ResultRow } from '@features/search/view/ResultRow';
 import type { ListView } from '@features/search/view/listView';
 import type { RowActions } from '@features/search/view/useRowActions';

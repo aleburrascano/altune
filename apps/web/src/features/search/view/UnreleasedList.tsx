@@ -1,6 +1,5 @@
 import type { UnreleasedHit } from '@features/search/core/hit';
-import { countLabel } from '@features/search/core/display';
-import { Thumb } from '@features/search/view/ResultRow';
+import { Thumb, countLabel } from '@shared/ui';
 
 interface UnreleasedCardProps {
   hit: UnreleasedHit;

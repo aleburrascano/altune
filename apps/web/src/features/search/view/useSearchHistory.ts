@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
-import { failureText } from '@features/search/core/failureText';
+import { failureText } from '@shared/ui';
 import type { HistoryEntry } from '@features/search/core/hit';
 import { historyOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';

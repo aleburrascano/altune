@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDebouncedValue } from '@shared/ui';
+import {
+  MIN_QUERY_LENGTH,
+  defaultSortOf,
+  paramsOf,
+  searchOf,
+  searchableText,
+} from '@features/library/core/libraryView';
+import type { LibraryParams } from '@features/library/core/libraryView';
+import { playlistPath } from '@features/library/core/routes';
+import {
+  AlbumsSection,
+  ArtistsSection,
+  PlaylistsSection,
+} from '@features/library/view/GroupSections';
+import { LibraryControls } from '@features/library/view/LibraryControls';
+import { NameDialog } from '@features/library/view/NameDialog';
+import { TracksSection } from '@features/library/view/TracksSection';
+import { useCreatePlaylist } from '@features/library/view/usePlaylistMutations';
+
+const QUERY_DEBOUNCE_MS = 300;
+const ALL_TRACKS = { by: 'all' } as const;
+const SHORT_HINT = `Type at least ${String(MIN_QUERY_LENGTH)} characters to search.`;
+
+interface SectionProps {
+  params: LibraryParams;
+}
+
+function Section({ params }: SectionProps) {
+  switch (params.chip) {
+    case 'playlists':
+      return <PlaylistsSection sort={params.sort === 'az' ? 'az' : 'recent'} />;
+    case 'tracks':
+      return (
+        <TracksSection
+          scope={ALL_TRACKS}
+          q={params.q}
+          sort={params.sort}
+          emptyText={
+            params.q === '' ? 'No tracks yet. Search for music and save it.' : 'No tracks match.'
+          }
+        />
+      );
+    case 'albums':
+      return <AlbumsSection q={params.q} sort={params.sort} />;
+    case 'artists':
+      return <ArtistsSection q={params.q} sort={params.sort} />;
+  }
+}
+
+export function LibraryScreen() {
+  const [search, setSearch] = useSearchParams();
+  const params = paramsOf(search);
+  const navigate = useNavigate();
+  const create = useCreatePlaylist();
+  const [creating, setCreating] = useState(false);
+  const [text, setText] = useState(params.q);
+  const debounced = useDebouncedValue(text, QUERY_DEBOUNCE_MS);
+  const handled = useRef(debounced);
+
+  function change(next: Partial<LibraryParams>, mode: 'push' | 'replace'): void {
+    setSearch(searchOf({ ...params, ...next }), { replace: mode === 'replace' });
+  }
+
+  useEffect(() => {
+    setText((current) => (searchableText(current) === params.q ? current : params.q));
+  }, [params.q]);
+
+  useEffect(() => {
+    if (handled.current === debounced) return;
+    handled.current = debounced;
+    const wanted = searchableText(debounced);
+    if (wanted !== params.q) {
+      setSearch(searchOf({ ...params, q: wanted }), { replace: true });
+    }
+  }, [debounced, params, setSearch]);
+
+  const typed = text.trim();
+  return (
+    <section aria-labelledby="library-title" className="grid gap-4">
+      <div className="title-row">
+        <h1 id="library-title">Library</h1>
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={() => {
+            create.reset();
+            setCreating(true);
+          }}
+        >
+          New playlist
+        </button>
+      </div>
+      <LibraryControls
+        chip={params.chip}
+        sort={params.sort}
+        text={text}
+        hint={typed !== '' && typed.length < MIN_QUERY_LENGTH ? SHORT_HINT : null}
+        onText={setText}
+        onSubmit={() => {
+          change({ q: searchableText(text) }, 'replace');
+        }}
+        onClear={() => {
+          setText('');
+          change({ q: '' }, 'replace');
+        }}
+        onChip={(chip) => {
+          change({ chip, sort: defaultSortOf(chip) }, 'push');
+        }}
+        onSort={(sort) => {
+          change({ sort }, 'push');
+        }}
+      />
+      <Section params={params} />
+      {creating && (
+        <NameDialog
+          title="New playlist"
+          initial=""
+          submitLabel="Create"
+          busy={create.busy}
+          failure={create.failure}
+          onSubmit={(name) => {
+            create.run({ name, trackIds: [] }, ({ playlist }) => {
+              setCreating(false);
+              void navigate(playlistPath(playlist));
+            });
+          }}
+          onClose={() => {
+            setCreating(false);
+          }}
+        />
+      )}
+    </section>
+  );
+}

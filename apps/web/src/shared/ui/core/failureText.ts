@@ -1,7 +1,5 @@
 import type { FailureKind } from '@shared/failure';
 
-export type FailedAction = 'search' | 'load' | 'save' | 'retry' | 'favourite' | 'clear history';
-
 function reasonFor(kind: FailureKind): string {
   switch (kind) {
     case 'offline':
@@ -25,6 +23,6 @@ function reasonFor(kind: FailureKind): string {
   }
 }
 
-export function failureText(action: FailedAction, kind: FailureKind): string {
+export function failureText(action: string, kind: FailureKind): string {
   return `Couldn't ${action}. ${reasonFor(kind)} Try again.`;
 }

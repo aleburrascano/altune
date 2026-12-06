@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Hit, HitSource } from '@features/search/core/hit';
-import { Loading, RetryNotice } from '@features/search/view/Notices';
+import { Loading, RetryNotice } from '@shared/ui';
 import type { DetailState } from '@features/search/view/useDetailHit';
 
 interface DetailGateProps {

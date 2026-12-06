@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { failureKindOf } from '@shared/failure';
 import { kindPlural } from '@features/search/core/display';
-import { failureText } from '@features/search/core/failureText';
+import { ActionMessages, Loading, RetryNotice, failureText } from '@shared/ui';
 import type { HitSection, SearchPage } from '@features/search/core/hit';
 import { searchResultsOptions, unreleasedSearchOptions } from '@features/search/core/queries';
 import {
@@ -24,7 +24,6 @@ import {
 } from '@features/search/core/searchView';
 import { FilterChips } from '@features/search/view/FilterChips';
 import { HitList } from '@features/search/view/HitList';
-import { ActionMessages, Loading, RetryNotice } from '@features/search/view/Notices';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/UnreleasedList';
 import { useRowActions } from '@features/search/view/useRowActions';

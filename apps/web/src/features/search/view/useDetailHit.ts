@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { failureKindOf } from '@shared/failure';
-import { failureText } from '@features/search/core/failureText';
+import { failureText } from '@shared/ui';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { resolveHitOptions } from '@features/search/core/queries';
 import { QUERY_PARAM, searchPath } from '@features/search/core/routes';

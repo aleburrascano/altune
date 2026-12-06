@@ -1,6 +1,4 @@
-import { createApiClient } from '@shared/apiClient';
-import type { ApiFetch } from '@shared/apiClient';
-import type { AuthSource } from '@shared/auth';
+import type { ApiClient } from '@shared/apiClient';
 import {
   createHttpDetailPort,
   createHttpFavoritesPort,
@@ -10,20 +8,7 @@ import {
 } from '@features/search';
 import type { SearchPorts } from '@features/search';
 
-async function accessTokenOf(source: AuthSource): Promise<string | null> {
-  const { session } = await source.getSession();
-  return session?.access_token ?? null;
-}
-
-export function createSearchPorts(
-  origin: string,
-  source: AuthSource,
-  fetch: ApiFetch,
-): SearchPorts {
-  const client = createApiClient(
-    { baseUrl: origin },
-    { fetch, accessToken: () => accessTokenOf(source) },
-  );
+export function createSearchPorts(client: ApiClient): SearchPorts {
   return {
     search: createHttpSearchPort(client),
     detail: createHttpDetailPort(client),

@@ -1,0 +1,75 @@
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  AlbumLibraryScreen,
+  ArtistLibraryScreen,
+  LIBRARY_PATH,
+  LIBRARY_ROUTE_PATTERNS,
+  LibraryProvider,
+  LibraryScreen,
+  PlaylistScreen,
+} from '@features/library';
+import type { LibraryPort, LibraryPorts, PlaylistsPort } from '@features/library';
+import { fakeLibraryPorts } from '@testing/libraryFakes';
+
+export interface PortPatch {
+  readonly library?: Partial<LibraryPort>;
+  readonly playlists?: Partial<PlaylistsPort>;
+  readonly playback?: LibraryPorts['playback'];
+  readonly newKey?: LibraryPorts['newKey'];
+}
+
+export function portsWith(patch: PortPatch): LibraryPorts {
+  const base = fakeLibraryPorts();
+  return {
+    library: { ...base.library, ...patch.library },
+    playlists: { ...base.playlists, ...patch.playlists },
+    playback: patch.playback ?? base.playback,
+    newKey: patch.newKey ?? base.newKey,
+  };
+}
+
+function LocationProbe() {
+  const location = useLocation();
+  return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
+}
+
+export function renderLibrary(ports: LibraryPorts, path = LIBRARY_PATH) {
+  const queries = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={queries}>
+      <LibraryProvider ports={ports}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route
+              path={LIBRARY_PATH}
+              element={
+                <>
+                  <LibraryScreen />
+                  <LocationProbe />
+                </>
+              }
+            />
+            <Route path={LIBRARY_ROUTE_PATTERNS.album} element={<AlbumLibraryScreen />} />
+            <Route path={LIBRARY_ROUTE_PATTERNS.artist} element={<ArtistLibraryScreen />} />
+            <Route
+              path={LIBRARY_ROUTE_PATTERNS.playlist}
+              element={
+                <>
+                  <PlaylistScreen />
+                  <LocationProbe />
+                </>
+              }
+            />
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </LibraryProvider>
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+}

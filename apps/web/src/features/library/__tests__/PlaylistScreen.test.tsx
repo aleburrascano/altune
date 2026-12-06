@@ -1,0 +1,380 @@
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { ApiError, NetworkFailure } from '@shared/failure';
+import type { PlaylistDetail } from '@features/library';
+import { deferred } from '@testing/fakeAuthSource';
+import {
+  playlistDetailOf,
+  recordingLibraryPlayback,
+  trackOf,
+  trackPageOf,
+} from '@testing/libraryFakes';
+import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+
+const NOT_FOUND = 404;
+const SERVER_ERROR = 500;
+const PATH = '/library/playlists/playlist-1';
+const PLAYER_NOTICE = 'Player coming soon';
+const ADD_TWO = /Add 2 tracks/;
+const FIRST_LIGHT = /First Light/;
+const THIRD_SONG = /Third Song/;
+const FOURTH_SONG = /Fourth Song/;
+const EMPTY_PLAYLIST = /This playlist is empty/;
+
+function morning(): PlaylistDetail {
+  return playlistDetailOf({
+    name: 'Morning',
+    trackCount: 2,
+    tracks: [
+      trackOf({ id: 'a', title: 'First Light' }),
+      trackOf({ id: 'b', title: 'Slow Tide', status: 'pending' }),
+    ],
+  });
+}
+
+function rowOf(title: string): HTMLElement {
+  const row = screen.getByText(title).closest('li');
+  if (row === null) throw new Error(`no row for ${title}`);
+  return row;
+}
+
+describe('the playlist page', () => {
+  it('shows the name, the size and the tracks in the order the server sent, and plays from one', async () => {
+    const playback = recordingLibraryPlayback(PLAYER_NOTICE);
+    const reply = deferred<PlaylistDetail>();
+    const user = renderLibrary(
+      portsWith({ playback: playback.port, playlists: { detail: () => reply.promise } }),
+      PATH,
+    );
+
+    expect(await screen.findByText('Loading the playlist…')).toBeInTheDocument();
+    reply.resolve(morning());
+
+    expect(await screen.findByRole('heading', { name: 'Morning' })).toBeInTheDocument();
+    expect(screen.getByText('2 tracks · 10 min')).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('.result-title')?.textContent),
+    ).toEqual(['First Light', 'Slow Tide']);
+    await user.click(screen.getByRole('button', { name: 'Play First Light' }));
+    expect(playback.requests[0]?.tracks.map((track) => track.trackId)).toEqual(['a']);
+    expect(screen.getByText(PLAYER_NOTICE)).toBeInTheDocument();
+  });
+
+  it('says the playlist is empty and what to do', async () => {
+    renderLibrary(
+      portsWith({ playlists: { detail: () => Promise.resolve(playlistDetailOf({ tracks: [] })) } }),
+      PATH,
+    );
+
+    expect(await screen.findByText(EMPTY_PLAYLIST)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add tracks' })).toBeInTheDocument();
+  });
+
+  it('says a missing playlist no longer exists, with a way back', async () => {
+    renderLibrary(
+      portsWith({
+        playlists: { detail: () => Promise.reject(new ApiError(NOT_FOUND, 'no', undefined)) },
+      }),
+      PATH,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This playlist no longer exists.');
+    expect(screen.getByRole('link', { name: 'Back to library' })).toHaveAttribute(
+      'href',
+      '/library',
+    );
+  });
+
+  it('says it could not load, and retries', async () => {
+    let calls = 0;
+    const user = renderLibrary(
+      portsWith({
+        playlists: {
+          detail: () => {
+            calls += 1;
+            return calls === 1
+              ? Promise.reject(new NetworkFailure('timeout', 'slow'))
+              : Promise.resolve(morning());
+          },
+        },
+      }),
+      PATH,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't load the playlist. The server took too long to answer. Try again.",
+    );
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: 'Morning' })).toBeInTheDocument();
+  });
+});
+
+describe('renaming a playlist', () => {
+  function renamingPorts(rename: (name: string) => Promise<void>) {
+    let name = 'Morning';
+    return portsWith({
+      playlists: {
+        detail: () => Promise.resolve(playlistDetailOf({ name, tracks: [] })),
+        rename: async (id, next) => {
+          await rename(next);
+          name = next;
+          return playlistDetailOf({ id, name });
+        },
+      },
+    });
+  }
+
+  it('starts from the current name, refuses an unchanged one, and shows the new name', async () => {
+    const renamed: string[] = [];
+    const user = renderLibrary(
+      renamingPorts((next) => {
+        renamed.push(next);
+        return Promise.resolve();
+      }),
+      PATH,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    const dialog = screen.getByRole('dialog', { name: 'Rename playlist' });
+    const field = within(dialog).getByLabelText('Playlist name');
+    expect(field).toHaveValue('Morning');
+    await user.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('That is already its name.');
+    await user.clear(field);
+    await user.type(field, ' Night {Enter}');
+
+    expect(await screen.findByRole('heading', { name: 'Night' })).toBeInTheDocument();
+    expect(renamed).toEqual(['Night']);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the dialog and the typed name when renaming fails', async () => {
+    const user = renderLibrary(
+      renamingPorts(() => Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined))),
+      PATH,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    const dialog = screen.getByRole('dialog');
+    const field = within(dialog).getByLabelText('Playlist name');
+    await user.clear(field);
+    await user.type(field, 'Night{Enter}');
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "Couldn't rename the playlist. The server had a problem. Try again.",
+    );
+    expect(field).toHaveValue('Night');
+    expect(screen.getByRole('heading', { name: 'Morning' })).toBeInTheDocument();
+  });
+});
+
+describe('deleting a playlist', () => {
+  it('asks first, and leaves everything alone when the person cancels', async () => {
+    const removed: string[] = [];
+    const user = renderLibrary(
+      portsWith({
+        playlists: {
+          detail: () => Promise.resolve(morning()),
+          remove: (id) => {
+            removed.push(id);
+            return Promise.resolve();
+          },
+        },
+      }),
+      PATH,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Delete playlist' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete playlist' });
+    expect(dialog).toHaveTextContent('Delete Morning? The tracks stay in your library.');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(removed).toEqual([]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('deletes once the person confirms, and goes back to the library', async () => {
+    const removed: string[] = [];
+    const user = renderLibrary(
+      portsWith({
+        playlists: {
+          detail: () => Promise.resolve(morning()),
+          remove: (id) => {
+            removed.push(id);
+            return Promise.resolve();
+          },
+        },
+      }),
+      PATH,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Delete playlist' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete playlist' }),
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
+    expect(removed).toEqual(['playlist-1']);
+    expect(screen.getByTestId('location')).toHaveTextContent('/library');
+  });
+
+  it('keeps the dialog and says what failed', async () => {
+    const user = renderLibrary(
+      portsWith({
+        playlists: {
+          detail: () => Promise.resolve(morning()),
+          remove: () => Promise.reject(new NetworkFailure('unreachable', 'down')),
+        },
+      }),
+      PATH,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Delete playlist' }));
+    const dialog = screen.getByRole('dialog');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete playlist' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "Couldn't delete the playlist. You seem to be offline. Try again.",
+    );
+    expect(screen.getByRole('heading', { name: 'Morning' })).toBeInTheDocument();
+  });
+});
+
+describe('removing a track from a playlist', () => {
+  function removingPorts(removeTracks: (ids: readonly string[]) => Promise<void>) {
+    let removed = false;
+    return portsWith({
+      playlists: {
+        detail: () =>
+          Promise.resolve(
+            removed
+              ? playlistDetailOf({
+                  name: 'Morning',
+                  trackCount: 1,
+                  tracks: [morning().tracks[1] ?? trackOf()],
+                })
+              : morning(),
+          ),
+        removeTracks: async (_id, ids) => {
+          await removeTracks(ids);
+          removed = true;
+        },
+      },
+    });
+  }
+
+  it('asks first, then removes just that track in one call', async () => {
+    const calls: (readonly string[])[] = [];
+    const user = renderLibrary(
+      removingPorts((ids) => {
+        calls.push(ids);
+        return Promise.resolve();
+      }),
+      PATH,
+    );
+    await screen.findByText('First Light');
+
+    await user.click(
+      within(rowOf('First Light')).getByRole('button', { name: 'Remove First Light' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Remove from playlist' });
+    expect(dialog).toHaveTextContent('Remove First Light — Ada Artist from Morning?');
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
+
+    expect(await screen.findByText('1 track · 10 min')).toBeInTheDocument();
+    expect(screen.queryByText('First Light')).not.toBeInTheDocument();
+    expect(calls).toEqual([['a']]);
+  });
+
+  it('keeps the track and says what failed when the removal fails', async () => {
+    const user = renderLibrary(
+      removingPorts(() => Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined))),
+      PATH,
+    );
+    await screen.findByText('First Light');
+    await user.click(
+      within(rowOf('First Light')).getByRole('button', { name: 'Remove First Light' }),
+    );
+    const dialog = screen.getByRole('dialog');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "Couldn't remove the track. The server had a problem. Try again.",
+    );
+    expect(screen.getByText('First Light')).toBeInTheDocument();
+  });
+});
+
+describe('adding library tracks to a playlist', () => {
+  it('lists the library, marks what is already in, and adds the picked tracks in one batch', async () => {
+    const added: { id: string; ids: readonly string[] }[] = [];
+    const asked: string[] = [];
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: (request) => {
+            asked.push(request.q);
+            return Promise.resolve(
+              trackPageOf([
+                trackOf({ id: 'a', title: 'First Light' }),
+                trackOf({ id: 'c', title: 'Third Song' }),
+                trackOf({ id: 'd', title: 'Fourth Song' }),
+              ]),
+            );
+          },
+        },
+        playlists: {
+          detail: () => Promise.resolve(morning()),
+          addTracks: (id, ids) => {
+            added.push({ id, ids });
+            return Promise.resolve({ added: 2, skipped: 0 });
+          },
+        },
+      }),
+      PATH,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Add tracks' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add tracks to Morning' });
+    expect(await within(dialog).findByLabelText(FIRST_LIGHT)).toBeDisabled();
+    expect(within(dialog).getByLabelText(FIRST_LIGHT)).toBeChecked();
+    expect(dialog).toHaveTextContent('In playlist');
+    expect(within(dialog).getByRole('button', { name: 'Add 0 tracks' })).toBeDisabled();
+    await user.click(within(dialog).getByLabelText(THIRD_SONG));
+    await user.click(within(dialog).getByLabelText(FOURTH_SONG));
+    await user.click(within(dialog).getByRole('button', { name: ADD_TWO }));
+
+    await screen.findByRole('heading', { name: 'Morning' });
+    expect(added).toEqual([{ id: 'playlist-1', ids: ['c', 'd'] }]);
+    expect(asked[0]).toBe('');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the picks and says what failed when adding fails', async () => {
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          tracks: () => Promise.resolve(trackPageOf([trackOf({ id: 'c', title: 'Third Song' })])),
+        },
+        playlists: {
+          detail: () => Promise.resolve(morning()),
+          addTracks: () => Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined)),
+        },
+      }),
+      PATH,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Add tracks' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(await within(dialog).findByLabelText(THIRD_SONG));
+
+    await user.click(within(dialog).getByRole('button', { name: 'Add 1 track' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "Couldn't add to the playlist. The server had a problem. Try again.",
+    );
+    expect(within(dialog).getByLabelText(THIRD_SONG)).toBeChecked();
+  });
+});

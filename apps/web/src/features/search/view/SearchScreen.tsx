@@ -9,7 +9,7 @@ import { RecentSearches } from '@features/search/view/RecentSearches';
 import { ResultsSection } from '@features/search/view/ResultsSection';
 import { SearchBox } from '@features/search/view/SearchBox';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { useDebouncedValue } from '@features/search/view/useDebouncedValue';
+import { useDebouncedValue } from '@shared/ui';
 import { useSearchHistory } from '@features/search/view/useSearchHistory';
 
 const SEARCH_DEBOUNCE_MS = 300;

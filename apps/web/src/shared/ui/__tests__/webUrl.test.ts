@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { webUrlOrNull } from '@features/search/core/webUrl';
+import { webUrlOrNull } from '@shared/ui/core/webUrl';
 
 describe('webUrlOrNull', () => {
   it.each([
