@@ -6,8 +6,7 @@ interface SignOutPromptProps {
   onConfirm: () => void;
 }
 
-const BUTTON_CLASS =
-  'min-h-11 rounded border border-current px-4 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60';
+const BUTTON_CLASS = 'button';
 
 const SIGN_OUT_FAILURE_TEXT = "Couldn't sign you out. Try again.";
 
@@ -44,7 +43,11 @@ export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps
       >
         Cancel
       </button>
-      {failed && <p role="alert">{SIGN_OUT_FAILURE_TEXT}</p>}
+      {failed && (
+        <p role="alert" className="alert">
+          {SIGN_OUT_FAILURE_TEXT}
+        </p>
+      )}
     </div>
   );
 }

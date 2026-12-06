@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { pointOriginAt, proxyTo } from '#scripts/devProxy';
 
-const API_URL = 'https://api.altune.test/v1';
+const API_ORIGIN = 'https://api.altune.test';
+const API_URL = `${API_ORIGIN}/v1`;
 const PROXIED_PATH_COUNT = 3;
 
 describe('proxyTo', () => {
@@ -14,7 +15,11 @@ describe('proxyTo', () => {
     const proxy = proxyTo(API_URL);
 
     expect(Object.keys(proxy)).toEqual(['/auth', '/v1', '/health']);
-    expect(proxy['/auth']).toMatchObject({ target: API_URL, changeOrigin: true, secure: true });
+    expect(proxy['/auth']).toMatchObject({ target: API_ORIGIN, changeOrigin: true, secure: true });
+  });
+
+  it('proxies to the origin only, since a path on the target would prefix every route', () => {
+    expect(proxyTo(API_URL)['/v1']).toMatchObject({ target: API_ORIGIN });
   });
 
   it('hands every proxied path a hook that rewrites the request origin', () => {

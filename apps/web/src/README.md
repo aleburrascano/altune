@@ -3,7 +3,7 @@ Each folder under `features/` and `shared/` is one module, and its folder says i
 - `features/<name>/` is a feature. It imports only shared modules, never another feature, so each one can change alone. A feature takes the name of the backend module that owns its data (`search`, `download`, `library`, `playback`), plus the device-only `offline`, `settings` and `account`. `scripts/check/feature-names.sh` fails in the check runner for any other folder. A screen that spans modules belongs to the module whose data it shows, so a new screen never makes a new feature.
 - `shared/<name>/` is shared. Any module may import it, and it imports only other shared modules.
 - `web/` is the app. It builds every module, fills each port with its adapter (`wiring/`), and draws the routes and the frame around every screen (`view/`). Only it reads `import.meta.env`, and it passes the values down. `main.tsx` is the entry: it finds `#root` and calls `mount`.
-- `generated/` holds what a generator writes: `wire.generated.ts`, the request and response types from `apps/api/openapi.json` (`npm run gen:wire`), and later `tokens.css`. Never edit it by hand; the check runner fails when it is stale.
+- `generated/` holds what a generator writes: `wire.generated.ts`, the request and response types from `apps/api/openapi.json` (`npm run gen:wire`), and `tokens.css`, the design tokens written by `packages/design-tokens`. Never edit it by hand; the check runner fails when it is stale.
 
 Code reaches another module only through its door, `index.ts`. Inside a feature or shared module, every file but the door sits in one of five parts:
 

@@ -6,7 +6,7 @@
 2. Feature by feature, port each Expo screen into the feature named after its backend module (`search`, `library`, `playback`, `download`, plus `offline`, `settings`, `account`), with its tests.
 3. At parity, switch the web host from the Expo build to this build in `deploy-web.yml` and Caddy, in one separate change.
 
-Until step 3 nobody is sent to this app. The design tokens (`packages/design-tokens` writes `src/generated/tokens.css`) are imported once that package has merged; until then no file here names a colour.
+Until step 3 nobody is sent to this app. Colours, spacing, radii and type styles come from the design tokens: `packages/design-tokens` writes `src/generated/tokens.css`, `src/styles.css` imports it, and no file here names a colour (eslint fails a hex, `rgb()` or palette class). Its font families are the Expo asset names (`Inter_400Regular`), so `src/styles.css` registers `@font-face` under those names from the same `@expo-google-fonts` packages the Expo app uses.
 
 ## Work on it
 
@@ -16,7 +16,7 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` serves on Vite's port. Set `ALTUNE_API_URL` (for example in `.env.local`) to proxy `/auth`, `/v1` and `/health` to that API; without it the page has no API to talk to. The session cookie is `same-origin`, so the proxy is what makes sign-in work in development. The proxy also sets the request's `Origin` to the API's own origin, since the API refuses a cookie call whose `Origin` is another host. The refresh cookie is `Secure`, which a browser accepts over plain http only on `localhost`: open the dev server there, not on a LAN address.
+`npm run dev` serves on Vite's port. Set `ALTUNE_API_URL` to the API's origin, such as `https://api.example.com` (for example in `.env.local`; a path on it is dropped), to proxy `/auth`, `/v1` and `/health` to that API; without it the page has no API to talk to. The session cookie is `same-origin`, so the proxy is what makes sign-in work in development. The proxy also sets the request's `Origin` to the API's own origin, since the API refuses a cookie call whose `Origin` is another host. The refresh cookie is `Secure`, which a browser accepts over plain http only on `localhost`: open the dev server there, not on a LAN address.
 
 | Command                    | What it does                                                           |
 | -------------------------- | ---------------------------------------------------------------------- |

@@ -18,7 +18,7 @@ export function proxyTo(apiUrl: string | undefined): Record<string, ProxyOptions
   const origin = new URL(apiUrl).origin;
   for (const path of PROXIED_PATHS) {
     proxy[path] = {
-      target: apiUrl,
+      target: origin,
       changeOrigin: true,
       secure: true,
       configure: (server) => {

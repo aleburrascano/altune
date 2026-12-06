@@ -8,10 +8,10 @@ interface AppFrameProps {
 export function AppFrame({ email }: AppFrameProps) {
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-current p-4">
-        <span className="text-lg font-semibold">Altune</span>
+      <header className="frame-header flex flex-wrap items-center justify-between gap-2 p-4">
+        <span className="text-lg">Altune</span>
         <div className="flex flex-wrap items-center gap-2">
-          {email !== undefined && <span>{email}</span>}
+          {email !== undefined && <span className="muted">{email}</span>}
           <SignOutButton />
         </div>
       </header>

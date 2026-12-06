@@ -9,9 +9,6 @@ interface SignInFormProps {
   onSubmit: (credentials: Credentials) => void;
 }
 
-const FIELD_CLASS =
-  'w-full min-h-11 rounded border border-current bg-transparent px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2';
-
 export function SignInForm({ pending, failure, onSubmit }: SignInFormProps) {
   const ids = useId();
   const [email, setEmail] = useState('');
@@ -28,9 +25,7 @@ export function SignInForm({ pending, failure, onSubmit }: SignInFormProps) {
 
   return (
     <form onSubmit={submit} noValidate aria-labelledby={`${ids}-title`} className="grid gap-4">
-      <h1 id={`${ids}-title`} className="text-2xl font-semibold">
-        Sign in
-      </h1>
+      <h1 id={`${ids}-title`}>Sign in</h1>
       <div className="grid gap-1">
         <label htmlFor={`${ids}-email`}>Email</label>
         <input
@@ -44,9 +39,13 @@ export function SignInForm({ pending, failure, onSubmit }: SignInFormProps) {
           }}
           aria-invalid={problems.email !== null}
           aria-describedby={problems.email === null ? undefined : `${ids}-email-problem`}
-          className={FIELD_CLASS}
+          className="field"
         />
-        {problems.email !== null && <p id={`${ids}-email-problem`}>{problems.email}</p>}
+        {problems.email !== null && (
+          <p id={`${ids}-email-problem`} className="problem">
+            {problems.email}
+          </p>
+        )}
       </div>
       <div className="grid gap-1">
         <label htmlFor={`${ids}-password`}>Password</label>
@@ -61,16 +60,20 @@ export function SignInForm({ pending, failure, onSubmit }: SignInFormProps) {
           }}
           aria-invalid={problems.password !== null}
           aria-describedby={problems.password === null ? undefined : `${ids}-password-problem`}
-          className={FIELD_CLASS}
+          className="field"
         />
-        {problems.password !== null && <p id={`${ids}-password-problem`}>{problems.password}</p>}
+        {problems.password !== null && (
+          <p id={`${ids}-password-problem`} className="problem">
+            {problems.password}
+          </p>
+        )}
       </div>
-      {failure !== null && <p role="alert">{failure}</p>}
-      <button
-        type="submit"
-        disabled={pending}
-        className="min-h-11 rounded border border-current px-4 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
-      >
+      {failure !== null && (
+        <p role="alert" className="alert">
+          {failure}
+        </p>
+      )}
+      <button type="submit" disabled={pending} className="button button-primary">
         {pending ? 'Signing in…' : 'Sign in'}
       </button>
     </form>
