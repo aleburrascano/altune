@@ -53,6 +53,12 @@ run "$readme" "$tests"
 check 1 "a test file that never imports networkOff fails"
 expect_out "never imports networkOff"
 
+write_readme "$(row play-pinned 'plays a download')" "$(row unpin 'removes one')"
+write_spec "it('[offline:play-pinned] plays', () => { networkOff(); });" "it('[offline:unpin] removes', () => {});"
+run "$readme" "$tests"
+check 1 "a test that never calls networkOff fails even when its file does"
+expect_out "only 1 networkOff() calls"
+
 write_spec "it('[offline:play-pinned] plays', () => { networkOff(); });"
 printf '%s\n' '# Rules' '## Works offline' '## Other' >"$readme"
 run "$readme" "$tests"

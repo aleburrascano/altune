@@ -164,7 +164,7 @@ describe('useResolveMissingSources', () => {
     expect(result.current.resolved).toBe(input);
   });
 
-  it('matches an album by its server identity key, whatever its spelling', async () => {
+  it('matches an album by the identity key the server sent, not by its stored name', async () => {
     const { port } = seeded([
       { ...album('Tusk'), sources: [otherSource] },
       { ...album('Rumours'), sources: [source] },

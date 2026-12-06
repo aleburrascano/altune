@@ -17,26 +17,33 @@ func TrackIdentityKey(title, artist string) string {
 const identityKeySeparator = "|"
 
 func ArtistIdentityKey(name string) string {
-	return NormalizeForIdentity(name)
+	return foldedName(name)
 }
 
 func AlbumIdentityKey(title, artist string) string {
-	return NormalizeForIdentity(title) + identityKeySeparator + NormalizeForIdentity(artist)
+	return foldedName(title) + identityKeySeparator + foldedName(artist)
 }
 
 func AlbumKeyMatches(key, album, albumArtist, artist string) bool {
 	wantTitle, wantArtist, _ := strings.Cut(key, identityKeySeparator)
-	if wantTitle == "" || NormalizeForIdentity(album) != wantTitle {
+	if wantTitle == "" || foldedName(album) != wantTitle {
 		return false
 	}
 	if wantArtist == "" {
 		return true
 	}
-	owner := NormalizeForIdentity(albumArtist)
+	owner := foldedName(albumArtist)
 	if owner == "" {
-		owner = NormalizeForIdentity(artist)
+		owner = foldedName(artist)
 	}
 	return owner == wantArtist
+}
+
+func foldedName(name string) string {
+	if folded := NormalizeForIdentity(name); folded != "" {
+		return folded
+	}
+	return strings.Join(strings.Fields(strings.ToLower(strings.ReplaceAll(name, identityKeySeparator, " "))), " ")
 }
 
 func titleKey(title string) string {

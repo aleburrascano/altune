@@ -56,6 +56,12 @@ while IFS= read -r file; do
     echo "client-offline-list: $file has an [offline:...] test but never imports networkOff from '@testing/networkOff', so nothing proves the network was off"
     status=1
   }
+  titles=$(grep -c '\[offline:' "$file")
+  calls=$(grep -c 'networkOff()' "$file")
+  [ "$calls" -ge "$titles" ] || {
+    echo "client-offline-list: $file has $titles [offline:...] tests but only $calls networkOff() calls, so a test runs with the network on"
+    status=1
+  }
 done < <(cut -d: -f1 <<<"$titled" | sort -u)
 
 exit $status

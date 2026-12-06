@@ -193,6 +193,10 @@ func TestPostgresTrackRepo_ListFilteredForUser_IdentityKeys(t *testing.T) {
 		title: "Halo", artist: "Beyoncé", album: "I Am",
 		addedAt: base.Add(-1 * time.Hour),
 	})
+	seedLibraryTrack(t, repo, userId, libraryTrackSpec{
+		title: "Perfect", artist: "Ed Sheeran", album: "÷",
+		addedAt: base.Add(-30 * time.Minute),
+	})
 	seedLibraryTrack(t, repo, otherUser, libraryTrackSpec{
 		title: "Not Mine", artist: "Fleetwood Mac", album: "Rumours",
 		addedAt: base,
@@ -230,6 +234,16 @@ func TestPostgresTrackRepo_ListFilteredForUser_IdentityKeys(t *testing.T) {
 			name:  "the key and the search term both apply",
 			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("Fleetwood Mac"), Search: "dreams"},
 			want:  []string{"Dreams"},
+		},
+		{
+			name:  "an album whose title is only a symbol",
+			query: domain.LibraryQuery{AlbumKey: music.AlbumIdentityKey("÷", "Ed Sheeran")},
+			want:  []string{"Perfect"},
+		},
+		{
+			name:  "an artist an unrelated symbol-only key does not match",
+			query: domain.LibraryQuery{ArtistKey: music.ArtistIdentityKey("!!!")},
+			want:  []string{},
 		},
 		{
 			name:  "an artist the user has no tracks of",

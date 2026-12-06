@@ -55,6 +55,21 @@ func TestAlbumAndArtistIdentityKeys_FoldSpellings(t *testing.T) {
 	}
 }
 
+func TestAlbumAndArtistIdentityKeys_KeepNamesMadeOfSymbols(t *testing.T) {
+	for _, name := range []string{"÷", "+", "×", "!!!", "†††"} {
+		if key := music.ArtistIdentityKey(name); key == "" {
+			t.Errorf("ArtistIdentityKey(%q) is empty, so the artist could never find its tracks", name)
+		}
+		key := music.AlbumIdentityKey(name, "Ed Sheeran")
+		if !music.AlbumKeyMatches(key, name, "", "Ed Sheeran") {
+			t.Errorf("album %q does not match its own key %q", name, key)
+		}
+	}
+	if music.ArtistIdentityKey("!!!") == music.ArtistIdentityKey("???") {
+		t.Error("two different symbol-only names must not share a key")
+	}
+}
+
 func TestAlbumKeyMatches(t *testing.T) {
 	key := music.AlbumIdentityKey("Rumours", "Fleetwood Mac")
 	cases := []struct {
