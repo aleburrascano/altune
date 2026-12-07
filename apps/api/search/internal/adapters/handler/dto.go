@@ -12,8 +12,8 @@ import (
 
 type searchQuery struct {
 	Q           string          `query:"q" required:"true" maxLength:"200" maxWords:"32"`
-	Limit       int             `query:"limit" default:"20" maximum:"50"`
-	Offset      int             `query:"offset" default:"0" maximum:"200"`
+	Limit       int             `query:"limit" default:"20" minimum:"0" maximum:"50"`
+	Offset      int             `query:"offset" default:"0" minimum:"0" maximum:"200"`
 	Kinds       string          `query:"kinds"`
 	SaveHistory string          `query:"save_history"`
 	SearchID    domain.SearchID `query:"search_id"`
@@ -21,15 +21,15 @@ type searchQuery struct {
 
 type suggestQuery struct {
 	Q     string `query:"q" required:"true"`
-	Limit int    `query:"limit" default:"5" maximum:"10"`
+	Limit int    `query:"limit" default:"5" minimum:"0" maximum:"10"`
 }
 
 type searchHistoryQuery struct {
-	Limit int `query:"limit" default:"10" maximum:"100"`
+	Limit int `query:"limit" default:"10" minimum:"0" maximum:"100"`
 }
 
 type relatedTracksQuery struct {
-	Limit int `query:"limit" default:"20" maximum:"50"`
+	Limit int `query:"limit" default:"20" minimum:"0" maximum:"50"`
 }
 
 type textQuery struct {
@@ -39,7 +39,7 @@ type textQuery struct {
 type providerRefs string
 
 type albumTracksQuery struct {
-	Limit  int                  `query:"limit" default:"250" maximum:"250"`
+	Limit  int                  `query:"limit" default:"250" minimum:"0" maximum:"250"`
 	Title  string               `query:"title"`
 	Artist string               `query:"artist"`
 	MBID   domain.MusicBrainzID `query:"mbid"`
@@ -48,17 +48,17 @@ type albumTracksQuery struct {
 
 type artistContentQuery struct {
 	IDs         providerRefs `query:"ids"`
-	TracksLimit int          `query:"tracks_limit" default:"5" maximum:"50"`
-	AlbumsLimit int          `query:"albums_limit" default:"100" maximum:"200"`
+	TracksLimit int          `query:"tracks_limit" default:"5" minimum:"0" maximum:"50"`
+	AlbumsLimit int          `query:"albums_limit" default:"100" minimum:"0" maximum:"200"`
 }
 
 type topTracksQuery struct {
-	Limit int          `query:"limit" default:"5" maximum:"50"`
+	Limit int          `query:"limit" default:"5" minimum:"0" maximum:"50"`
 	IDs   providerRefs `query:"ids"`
 }
 
 type artistAlbumsQuery struct {
-	Limit int          `query:"limit" default:"50" maximum:"100"`
+	Limit int          `query:"limit" default:"50" minimum:"0" maximum:"100"`
 	IDs   providerRefs `query:"ids"`
 }
 

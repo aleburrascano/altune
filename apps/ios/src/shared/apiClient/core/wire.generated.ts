@@ -10,6 +10,7 @@ export interface paths {
           };
         };
         readonly '500': SharedShape1;
+        readonly '503': SharedShape1;
       };
     };
   };
@@ -51,6 +52,7 @@ export interface paths {
         readonly '400': SharedShape1;
         readonly '401': SharedShape1;
         readonly '403': SharedShape1;
+        readonly '503': SharedShape1;
       };
     };
   };
@@ -71,6 +73,7 @@ export interface paths {
         };
         readonly '400': SharedShape1;
         readonly '429': SharedShape1;
+        readonly '503': SharedShape1;
       };
     };
   };
@@ -92,6 +95,7 @@ export interface paths {
         readonly '400': SharedShape1;
         readonly '422': SharedShape1;
         readonly '429': SharedShape1;
+        readonly '503': SharedShape1;
       };
     };
   };
@@ -111,6 +115,7 @@ export interface paths {
         readonly '200': SharedShape5;
         readonly '400': SharedShape1;
         readonly '429': SharedShape1;
+        readonly '503': SharedShape1;
       };
     };
   };
@@ -120,6 +125,7 @@ export interface paths {
         readonly '200': SharedShape6;
         readonly '401': SharedShape1;
         readonly '403': SharedShape1;
+        readonly '503': SharedShape1;
       };
     };
     readonly put: {
@@ -134,6 +140,7 @@ export interface paths {
         readonly '401': SharedShape1;
         readonly '403': SharedShape1;
         readonly '422': SharedShape1;
+        readonly '503': SharedShape1;
       };
     };
   };
@@ -150,6 +157,7 @@ export interface paths {
         readonly '303': SharedShape3;
         readonly '400': SharedShape1;
         readonly '429': SharedShape1;
+        readonly '503': SharedShape1;
       };
     };
     readonly post: {
@@ -163,6 +171,7 @@ export interface paths {
         readonly '400': SharedShape1;
         readonly '403': SharedShape1;
         readonly '429': SharedShape1;
+        readonly '503': SharedShape1;
       };
     };
   };
@@ -217,7 +226,8 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'observe.event_feed_unavailable' | 'auth.unavailable';
+              readonly code?:
+                'observe.event_feed_unavailable' | 'auth.unavailable' | 'service.unavailable';
             };
           };
         };
@@ -258,7 +268,8 @@ export interface paths {
           readonly headers: Record<string, unknown>;
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
-              readonly code?: 'observe.stream_unavailable' | 'auth.unavailable';
+              readonly code?:
+                'observe.stream_unavailable' | 'auth.unavailable' | 'service.unavailable';
             };
           };
         };
@@ -638,7 +649,8 @@ export interface paths {
               readonly code?:
                 | 'discovery.all_providers_failed'
                 | 'search.all_providers_failed'
-                | 'auth.unavailable';
+                | 'auth.unavailable'
+                | 'service.unavailable';
             };
           };
         };
@@ -1222,6 +1234,14 @@ export interface paths {
           };
         };
         readonly '500': SharedShape11;
+        readonly '503': {
+          readonly headers: Record<string, unknown>;
+          readonly content: {
+            readonly 'application/problem+json': components['schemas']['Problem'] & {
+              readonly code?: 'service.unavailable';
+            };
+          };
+        };
       };
     };
   };
@@ -1912,6 +1932,7 @@ export interface components {
       readonly 'search.provider_timeout': 'timeout';
       readonly 'search.q_required': 'invalid';
       readonly 'search.rate_limited': 'rate_limited';
+      readonly 'service.unavailable': 'unavailable';
     };
     readonly EvalQueryDTO: {
       readonly expect: string;
@@ -2628,6 +2649,7 @@ interface SharedShape3 {
 interface SharedShape2 {
   readonly '302': SharedShape3;
   readonly '400': SharedShape1;
+  readonly '503': SharedShape1;
 }
 interface SharedShape4 {
   readonly query?: {
@@ -2694,7 +2716,7 @@ interface SharedShape12 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'auth.unavailable';
+      readonly code?: 'auth.unavailable' | 'service.unavailable';
     };
   };
 }
@@ -2744,7 +2766,10 @@ interface SharedShape18 {
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
       readonly code?:
-        'catalog.temporarily_unavailable' | 'library.temporarily_unavailable' | 'auth.unavailable';
+        | 'catalog.temporarily_unavailable'
+        | 'library.temporarily_unavailable'
+        | 'auth.unavailable'
+        | 'service.unavailable';
     };
   };
 }
@@ -2797,7 +2822,8 @@ interface SharedShape25 {
         | 'search.provider_rate_limited'
         | 'discovery.provider_circuit_open'
         | 'search.provider_circuit_open'
-        | 'auth.unavailable';
+        | 'auth.unavailable'
+        | 'service.unavailable';
     };
   };
 }
@@ -2853,7 +2879,7 @@ interface SharedShape29 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'enrichment_unavailable' | 'auth.unavailable';
+      readonly code?: 'enrichment_unavailable' | 'auth.unavailable' | 'service.unavailable';
     };
   };
 }
@@ -2930,7 +2956,7 @@ interface SharedShape37 {
   readonly headers: Record<string, unknown>;
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
-      readonly code?: 'playback.unavailable' | 'auth.unavailable';
+      readonly code?: 'playback.unavailable' | 'auth.unavailable' | 'service.unavailable';
     };
   };
 }
@@ -3053,7 +3079,8 @@ interface SharedShape52 {
         | 'library.temporarily_unavailable'
         | 'catalog.audio_temporarily_unavailable'
         | 'library.audio_temporarily_unavailable'
-        | 'auth.unavailable';
+        | 'auth.unavailable'
+        | 'service.unavailable';
     };
   };
 }
@@ -3082,7 +3109,8 @@ interface SharedShape55 {
         | 'download.shutting_down'
         | 'acquisition.paused'
         | 'download.paused'
-        | 'auth.unavailable';
+        | 'auth.unavailable'
+        | 'service.unavailable';
     };
   };
 }

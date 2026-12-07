@@ -422,7 +422,7 @@ func TestHandleSuggest_Limit(t *testing.T) {
 	})
 
 	t.Run("store error returns 500", func(t *testing.T) {
-		router := buildSuggestRouter(t, &fakeVocabStore{err: context.DeadlineExceeded})
+		router := buildSuggestRouter(t, &fakeVocabStore{err: errStoreFailed})
 		rec := discServe(t, router, http.MethodGet, "/discovery/suggest?q=x", nil)
 		discAssertStatus(t, rec, http.StatusInternalServerError)
 	})
@@ -432,7 +432,7 @@ func TestHandleSuggest_StoreErrorDoesNotLogQueryText(t *testing.T) {
 	ring := logging.CaptureRing(t, "error")
 
 	const secret = "kendricksecretunreleasedcut"
-	router := buildSuggestRouter(t, &fakeVocabStore{err: context.DeadlineExceeded})
+	router := buildSuggestRouter(t, &fakeVocabStore{err: errStoreFailed})
 	rec := discServe(t, router, http.MethodGet, "/discovery/suggest?q="+secret, nil)
 	discAssertStatus(t, rec, http.StatusInternalServerError)
 
@@ -570,8 +570,10 @@ func TestHandleSearchHistory_UTCTimestampFormat(t *testing.T) {
 	}
 }
 
+var errStoreFailed = errors.New("store failed")
+
 func TestHandleSearchHistory_RepoErrorReturns500(t *testing.T) {
-	historyRepo := &fakeSearchHistoryRepo{err: context.DeadlineExceeded}
+	historyRepo := &fakeSearchHistoryRepo{err: errStoreFailed}
 	router := buildDiscoveryRouter(t, nil, historyRepo, nil, nil)
 
 	rec := discServe(t, router, http.MethodGet, "/discovery/search-history", nil)
@@ -579,7 +581,7 @@ func TestHandleSearchHistory_RepoErrorReturns500(t *testing.T) {
 }
 
 func TestHandleClearSearchHistory_RepoErrorReturns500(t *testing.T) {
-	historyRepo := &fakeSearchHistoryRepo{err: context.DeadlineExceeded}
+	historyRepo := &fakeSearchHistoryRepo{err: errStoreFailed}
 	router := buildDiscoveryRouter(t, nil, historyRepo, nil, nil)
 
 	rec := discServe(t, router, http.MethodDelete, "/discovery/search-history", nil)
@@ -587,7 +589,7 @@ func TestHandleClearSearchHistory_RepoErrorReturns500(t *testing.T) {
 }
 
 func TestHandleRecordEvent_StoreErrorReturns500(t *testing.T) {
-	router := buildEventRouter(t, &recordingEventStore{err: context.DeadlineExceeded})
+	router := buildEventRouter(t, &recordingEventStore{err: errStoreFailed})
 
 	body := map[string]any{"type": "play"}
 	rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
@@ -1750,7 +1752,7 @@ func TestHandleRecordEvent_AnOldBuildThatSendsAnalyticsOffIsStillRecorded(t *tes
 func TestHandleRecordEvent_ClientEventSkippedWhenStoreFails(t *testing.T) {
 	logger := &recordingLogger{}
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Event:        memory.NewRecordEvent(t, &recordingEventStore{err: context.DeadlineExceeded}),
+		Event:        memory.NewRecordEvent(t, &recordingEventStore{err: errStoreFailed}),
 		ClientEvents: telemetry.NewClientEvents(clock.Now, "k", logger),
 	}), clock.Now)
 	r := chi.NewRouter()

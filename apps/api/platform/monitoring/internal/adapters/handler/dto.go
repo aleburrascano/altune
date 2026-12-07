@@ -225,7 +225,7 @@ type discographyQualityResult struct {
 const eventStreamMedia = "text/event-stream"
 
 type discographyQualityQuery struct {
-	WindowDays int                      `query:"window_days" default:"30" maximum:"365"`
+	WindowDays int                      `query:"window_days" default:"30" minimum:"1" maximum:"365"`
 	By         ports.DiscographyGroupBy `query:"by"`
 }
 

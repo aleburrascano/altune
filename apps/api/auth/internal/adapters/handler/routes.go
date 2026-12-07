@@ -65,7 +65,8 @@ func failures(statuses ...int) []apispec.Option {
 }
 
 func declared(failed []apispec.Option, options ...apispec.Option) []apispec.Option {
-	return append(append([]apispec.Option{apispec.Public()}, options...), failed...)
+	always := []apispec.Option{apispec.Public(), apispec.Returns[errorBody](http.StatusServiceUnavailable)}
+	return append(append(always, options...), failed...)
 }
 
 func (h *Handler) Routes() http.Handler {

@@ -3,6 +3,7 @@ package handler
 import (
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
+	"altune/api/shared/httpserver"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -23,17 +24,23 @@ func NewRoutes(tracks *TrackHandler, library *LibraryHandler, playlists *Playlis
 }
 
 func (rt Routes) Bounded(r chi.Router) {
-	r.Route("/tracks", func(r chi.Router) {
-		r.Mount("/", rt.tracks.Routes())
+	r.Group(func(r chi.Router) {
+		r.Use(httpserver.UnavailableAs(apierror.CodeCatalogTemporarilyDown))
+		r.Route("/tracks", func(r chi.Router) {
+			r.Mount("/", rt.tracks.Routes())
+		})
+		rt.stream.RecoverRoute(r)
+		rt.audioURLs.Routes(r)
+		r.Mount("/library", rt.library.Routes())
+		r.Mount("/playlists", rt.playlists.Routes())
 	})
-	rt.stream.RecoverRoute(r)
-	rt.audioURLs.Routes(r)
-	r.Mount("/library", rt.library.Routes())
-	r.Mount("/playlists", rt.playlists.Routes())
 }
 
 func (rt Routes) LongLived(r chi.Router) {
-	rt.stream.StreamRoute(r)
+	r.Group(func(r chi.Router) {
+		r.Use(httpserver.UnavailableAs(apierror.CodeCatalogTemporarilyDown))
+		rt.stream.StreamRoute(r)
+	})
 }
 
 func readErrors(extra ...apierror.Code) apispec.Option {

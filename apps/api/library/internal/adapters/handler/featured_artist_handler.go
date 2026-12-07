@@ -3,12 +3,11 @@ package handler
 import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/service"
+	"altune/api/shared/apierror"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
 	"fmt"
 	"net/http"
-	"net/url"
-	"strconv"
 )
 
 type FeaturedArtistHandler struct {
@@ -51,7 +50,7 @@ func withBackfillProgress(err error, result *service.BackfillFeaturedResult) err
 
 func (h *FeaturedArtistHandler) handleListFeaturing(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
-	fa, err := featuredArtistFromQuery(r.URL.Query())
+	fa, err := featuredArtistFromQuery(r)
 	if err != nil {
 		HandleError(w, r, err)
 		return
@@ -66,8 +65,9 @@ func (h *FeaturedArtistHandler) handleListFeaturing(w http.ResponseWriter, r *ht
 	httpserver.WriteJSON(w, http.StatusOK, ListFeaturingResponse(httpserver.NewList(tracksToDTO(tracks))))
 }
 
-func featuredArtistFromQuery(q url.Values) (domain.FeaturedArtist, error) {
-	deezerID, err := parseDeezerID(q.Get("deezer_id"))
+func featuredArtistFromQuery(r *http.Request) (domain.FeaturedArtist, error) {
+	q := r.URL.Query()
+	deezerID, err := parseDeezerID(r)
 	if err != nil {
 		return domain.FeaturedArtist{}, err
 	}
@@ -79,13 +79,12 @@ func featuredArtistFromQuery(q url.Values) (domain.FeaturedArtist, error) {
 	return domain.FeaturedArtistForQuery(name, domain.MBID(mbid), deezerID), nil
 }
 
-func parseDeezerID(raw string) (domain.DeezerID, error) {
-	if raw == "" {
-		return 0, nil
+const maxDeezerID = 1<<53 - 1
+
+func parseDeezerID(r *http.Request) (domain.DeezerID, error) {
+	id, err := httpserver.ParseQueryInt(r, "deezer_id", 0, 1, maxDeezerID, apierror.CodeCatalogInvalidDeezerID)
+	if err != nil {
+		return 0, fmt.Errorf("parse deezer_id: %w", err)
 	}
-	deezerID, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || deezerID <= 0 {
-		return 0, domain.ErrInvalidDeezerID
-	}
-	return domain.DeezerID(deezerID), nil
+	return domain.DeezerID(id), nil
 }

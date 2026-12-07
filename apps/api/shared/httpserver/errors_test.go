@@ -273,15 +273,22 @@ func TestHandleServiceError_ARefusalStaysARefusalAfterTheClientLeft(t *testing.T
 }
 
 func TestHandleServiceError_InternalCancellationOrTimeoutIsAFaultWhileTheRequestLives(t *testing.T) {
-	for name, cause := range map[string]error{"canceled": context.Canceled, "deadline": context.DeadlineExceeded} {
+	for name, tc := range map[string]struct {
+		cause  error
+		status int
+		code   string
+	}{
+		"canceled": {context.Canceled, http.StatusInternalServerError, "internal"},
+		"deadline": {context.DeadlineExceeded, http.StatusServiceUnavailable, "service.unavailable"},
+	} {
 		t.Run(name, func(t *testing.T) {
 			ring := captureLogs(t)
 			rec := httptest.NewRecorder()
 
-			httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil), fmt.Errorf("provider call: %w", cause))
+			httpserver.HandleServiceError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil), fmt.Errorf("provider call: %w", tc.cause))
 
-			if p := decodeProblem(t, rec); rec.Code != http.StatusInternalServerError || p.Code != "internal" {
-				t.Errorf("answered %d %+v, want 500 internal", rec.Code, p)
+			if p := decodeProblem(t, rec); rec.Code != tc.status || p.Code != tc.code {
+				t.Errorf("answered %d %+v, want %d %s", rec.Code, p, tc.status, tc.code)
 			}
 			if logged := onlyRecord(t, ring, "request.failed"); logged.Level != slog.LevelError.String() {
 				t.Errorf("request.failed level = %s, want ERROR", logged.Level)

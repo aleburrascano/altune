@@ -78,19 +78,19 @@ func librarySearchTerm(raw string) (string, error) {
 }
 
 func pageBounds(r *http.Request) (limit, offset int, err error) {
-	limit, err = optionalIntParam(r, "limit")
+	limit, err = optionalIntParam(r, "limit", math.MinInt32, math.MaxInt32)
 	if err != nil {
 		return 0, 0, err
 	}
-	offset, err = optionalIntParam(r, "offset")
+	offset, err = optionalIntParam(r, "offset", 0, math.MaxInt32)
 	if err != nil {
 		return 0, 0, err
 	}
 	return limit, offset, nil
 }
 
-func optionalIntParam(r *http.Request, name string) (int, error) {
-	n, err := httpserver.ParseQueryInt(r, name, 0, math.MinInt, math.MaxInt, apierror.CodeCatalogValidation)
+func optionalIntParam(r *http.Request, name string, lo, hi int) (int, error) {
+	n, err := httpserver.ParseQueryInt(r, name, 0, lo, hi, apierror.CodeCatalogValidation)
 	if err != nil {
 		return 0, fmt.Errorf("parse query int %q: %w", name, err)
 	}
