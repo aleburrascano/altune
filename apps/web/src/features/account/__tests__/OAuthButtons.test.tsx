@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SignInScreen } from '@features/account';
 import type { TransientFailureReason, TransientReply } from '@shared/auth';
@@ -19,6 +19,35 @@ describe('Continue with Google', () => {
     expect(fake.oauths).toEqual(['google']);
     reply.resolve({ ok: true });
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeEnabled();
+  });
+
+  it('can be pressed again when the page comes back from the browser cache', async () => {
+    const reply = deferred<TransientReply>();
+    const fake = fakeAuthSource({ oauth: () => reply.promise });
+    const user = renderAccount(fake, <SignInScreen />);
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    expect(screen.getByRole('button', { name: 'Opening Google…' })).toBeDisabled();
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    expect(fake.oauths).toEqual(['google', 'google']);
+  });
+
+  it('stays pending on a page show that is not a return from the cache', async () => {
+    const reply = deferred<TransientReply>();
+    const fake = fakeAuthSource({ oauth: () => reply.promise });
+    const user = renderAccount(fake, <SignInScreen />);
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }));
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+    });
+
+    expect(screen.getByRole('button', { name: 'Opening Google…' })).toBeDisabled();
   });
 
   it.each<[TransientFailureReason, string]>([

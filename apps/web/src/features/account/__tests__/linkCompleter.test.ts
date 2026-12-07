@@ -7,9 +7,16 @@ import { tokenBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import type { CurrentSession } from '@shared/auth';
 
-const RECOVERY: LinkIntent = { kind: 'recovery', type: 'recovery', tokenHash: 'hash-1' };
-const CONFIRM: LinkIntent = { kind: 'confirm', type: 'signup', tokenHash: 'hash-2' };
-const OAUTH: LinkIntent = { kind: 'oauth', code: 'code-1' };
+const RECOVERY: LinkIntent = {
+  kind: 'hash',
+  flow: 'recovery',
+  type: 'recovery',
+  tokenHash: 'hash-1',
+};
+const CONFIRM: LinkIntent = { kind: 'hash', flow: 'confirm', type: 'signup', tokenHash: 'hash-2' };
+const OAUTH: LinkIntent = { kind: 'code', flow: 'oauth', code: 'code-1' };
+const RECOVERY_CODE: LinkIntent = { kind: 'code', flow: 'recovery', code: 'code-2' };
+const CONFIRM_CODE: LinkIntent = { kind: 'code', flow: 'confirm', code: 'code-3' };
 const LANDED: LinkReply = { ok: true, session: tokenBodyFactory.build() };
 const SIGNED_IN_READ: CurrentSession = { session: tokenBodyFactory.build(), error: null };
 
@@ -28,6 +35,66 @@ describe('createLinkCompleter', () => {
 
     expect(await createLinkCompleter(fake.source).complete(OAUTH)).toBe('landed');
     expect(fake.exchanges).toEqual(['code-1']);
+  });
+
+  it.each([
+    ['recovery', RECOVERY_CODE, 'code-2'],
+    ['confirm', CONFIRM_CODE, 'code-3'],
+  ] as const)(
+    'exchanges the auth code of a %s link with the stored verifier',
+    async (_kind, intent, code) => {
+      const fake = fakeAuthSource({ exchange: () => Promise.resolve(LANDED) });
+
+      expect(await createLinkCompleter(fake.source).complete(intent)).toBe('landed');
+      expect(fake.exchanges).toEqual([code]);
+      expect(fake.verifies).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ['a spent code', { ok: false, reason: 'unknown' }, 'refused'],
+    ['a rate limit', { ok: false, reason: 'too_many_attempts' }, 'refused'],
+    ['no network', { ok: false, reason: 'network' }, 'unreachable'],
+  ] as const)('words %s on a recovery code as %s', async (_label, reply, expected) => {
+    const fake = fakeAuthSource({ exchange: () => Promise.resolve(reply) });
+
+    expect(await createLinkCompleter(fake.source).complete(RECOVERY_CODE)).toBe(expected);
+  });
+
+  it('does not spend a recovery or confirm code for someone who is already signed in', async () => {
+    const fake = fakeAuthSource({ session: Promise.resolve(SIGNED_IN_READ) });
+    const completer = createLinkCompleter(fake.source);
+
+    expect(await completer.complete(RECOVERY_CODE)).toBe('refused');
+    expect(await completer.complete(CONFIRM_CODE)).toBe('refused');
+    expect(fake.exchanges).toHaveLength(0);
+  });
+
+  it('spends a recovery code once when it is delivered twice, and does not fail the second', async () => {
+    const reply = deferred<LinkReply>();
+    const fake = fakeAuthSource({ exchange: () => reply.promise });
+    const completer = createLinkCompleter(fake.source);
+
+    const first = completer.complete(RECOVERY_CODE);
+    const second = completer.complete(RECOVERY_CODE);
+    reply.resolve(LANDED);
+
+    expect(await Promise.all([first, second])).toEqual(['landed', 'landed']);
+    expect(await completer.complete(RECOVERY_CODE)).toBe('landed');
+    expect(fake.exchanges).toHaveLength(1);
+  });
+
+  it('refuses a link the server redirected with an error, without calling the server', async () => {
+    const fake = fakeAuthSource();
+
+    const outcome = await createLinkCompleter(fake.source).complete({
+      kind: 'refused',
+      errorCode: 'access_denied',
+      description: null,
+    });
+
+    expect(outcome).toBe('refused');
+    expect(fake.exchanges).toHaveLength(0);
   });
 
   it('does not spend a confirm link for someone who is already signed in', async () => {

@@ -13,6 +13,7 @@ export type Attempt<Done> =
 interface ActionControl<Arg, Done> {
   state: ActionState<Done>;
   run: (arg: Arg) => void;
+  reset: () => void;
 }
 
 const IDLE = { kind: 'idle' } as const;
@@ -46,7 +47,12 @@ export function useAction<Arg, Done>(
     void settle(arg);
   }
 
-  return { state, run };
+  function reset(): void {
+    running.current = false;
+    setState(IDLE);
+  }
+
+  return { state, run, reset };
 }
 
 export function failureTextOf<Done>(state: ActionState<Done>): string | null {

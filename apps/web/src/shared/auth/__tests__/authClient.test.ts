@@ -348,6 +348,15 @@ describe('createAuthClient in cookie mode', () => {
       expect(wire.requests).toHaveLength(TWO_REQUESTS);
     });
 
+    it('removes a PKCE verifier left by a sign-in that was never finished', async () => {
+      const { auth, storage } = await signedInPage(emptyReply());
+      await storage.setItem(`${SESSION_KEY}-code-verifier`, 'left-over');
+
+      await auth.signOut();
+
+      expect(storage.entries()).toEqual({ [SIGNED_OUT_KEY]: '1' });
+    });
+
     it('tells listeners the session ended', async () => {
       const { auth } = await signedInPage(emptyReply());
       const events = recordEvents(auth);

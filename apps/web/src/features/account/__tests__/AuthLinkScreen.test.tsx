@@ -55,6 +55,78 @@ describe('AuthLinkScreen', () => {
     expect(fake.verifies).toEqual([{ type: 'recovery', tokenHash: 'h1' }]);
   });
 
+  it('spends the auth code on a recovery link once, even when the page draws twice, and opens the reset page', async () => {
+    const fake = fakeAuthSource({ exchange: () => Promise.resolve(LANDED) });
+
+    renderLink(fake, 'recovery', '/link?code=rc1');
+
+    expect(await screen.findByTestId('where')).toHaveTextContent(
+      '/reset-password|{"recovery":true}',
+    );
+    expect(fake.exchanges).toEqual(['rc1']);
+    expect(fake.verifies).toHaveLength(0);
+  });
+
+  it('spends the auth code on a confirm link and goes home', async () => {
+    const fake = fakeAuthSource({ exchange: () => Promise.resolve(LANDED) });
+
+    renderLink(fake, 'confirm', '/link?code=cc1');
+
+    expect(await screen.findByTestId('where')).toHaveTextContent('/|null');
+    expect(fake.exchanges).toEqual(['cc1']);
+  });
+
+  it.each(['recovery', 'confirm'] as const)(
+    'says a spent %s code did not work and does not open the next page',
+    async (kind) => {
+      const fake = fakeAuthSource({
+        exchange: () => Promise.resolve({ ok: false, reason: 'unknown' }),
+      });
+
+      renderLink(fake, kind, '/link?code=spent');
+
+      expect(
+        await screen.findByRole('heading', { name: "This link didn't work" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('expired or already been used');
+      expect(screen.queryByTestId('where')).not.toBeInTheDocument();
+    },
+  );
+
+  it('says the server could not be reached when the code exchange had no network', async () => {
+    const fake = fakeAuthSource({
+      exchange: () => Promise.resolve({ ok: false, reason: 'network' }),
+    });
+
+    renderLink(fake, 'recovery', '/link?code=rc1');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not reach the server');
+  });
+
+  it('shows the cause the server redirected an OAuth callback with, as plain text', async () => {
+    const fake = fakeAuthSource();
+
+    renderLink(
+      fake,
+      'oauth',
+      '/link?error=access_denied&error_code=bad_oauth_state&error_description=%3Cb%3Ebad%3C%2Fb%3E+state',
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('<b>bad</b> state');
+    expect(screen.getByRole('alert').querySelector('b')).toBeNull();
+    expect(fake.exchanges).toHaveLength(0);
+  });
+
+  it('words a closed sign-up on the callback', async () => {
+    renderLink(
+      fakeAuthSource(),
+      'oauth',
+      '/link?error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed',
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign-ups are closed right now.');
+  });
+
   it('confirms an email read from the fragment and goes home', async () => {
     const fake = fakeAuthSource({ verify: () => Promise.resolve(LANDED) });
 

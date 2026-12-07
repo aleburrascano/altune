@@ -1,8 +1,6 @@
 import { createAccountCalls, keepSignedIn } from '@shared/auth/adapters/http/authApiAccount';
 import { createAuthEvents } from '@shared/auth/adapters/http/authApiEvents';
 import type { LogoutQuery } from '@shared/auth/adapters/http/authApiWire';
-
-type LogoutScope = NonNullable<LogoutQuery['scope']>;
 import type { SignOutReply } from '@shared/auth/core/authTypes';
 import type { CreatePkcePair } from '@shared/auth/ports/pkce';
 import { createSessionKeeper } from '@shared/auth/adapters/http/authApiSession';
@@ -18,6 +16,9 @@ import type { AuthStorage } from '@shared/auth/ports/authStorage';
 import { warn } from '@shared/log';
 
 const ALREADY_GONE: readonly FailureKind[] = ['unauthorized', 'not-found'];
+const VERIFIER_KEY_SUFFIX = '-code-verifier';
+
+type LogoutScope = NonNullable<LogoutQuery['scope']>;
 
 export interface AuthApiConfig {
   url: string;
@@ -45,6 +46,8 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthS
     events,
   });
 
+  const verifierKey = `${config.storageKey}${VERIFIER_KEY_SUFFIX}`;
+
   async function endSessions(scope: LogoutScope): Promise<SignOutReply> {
     const { session, error } = await keeper.current();
     if (error !== null) return { error };
@@ -71,7 +74,7 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthS
     ...createAccountCalls({
       origin: config.url,
       storage: parts.storage,
-      verifierKey: `${config.storageKey}-code-verifier`,
+      verifierKey,
       send,
       keeper,
       createPkcePair: parts.createPkcePair,
@@ -80,7 +83,10 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthS
 
     async signOut() {
       const reply = await endSessions('global');
-      if (reply.error === null) await keeper.drop();
+      if (reply.error === null) {
+        await parts.storage.removeItem(verifierKey);
+        await keeper.drop();
+      }
       return reply;
     },
 

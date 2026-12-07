@@ -31,10 +31,15 @@ async function spend(source: AuthSource, intent: LinkIntent): Promise<LinkOutcom
     case 'invalid':
       warn('[account] a link carried nothing to spend', intent.cause);
       return 'refused';
-    case 'oauth':
+    case 'refused':
+      warn('[account] the server refused the link', intent.errorCode);
+      return 'refused';
+    case 'code': {
+      const refusal = intent.flow === 'oauth' ? null : await refusalWhileSignedIn(source);
+      if (refusal !== null) return refusal;
       return outcomeOfReply(await source.exchangeCode(intent.code));
-    case 'confirm':
-    case 'recovery': {
+    }
+    case 'hash': {
       const refusal = await refusalWhileSignedIn(source);
       if (refusal !== null) return refusal;
       return outcomeOfReply(

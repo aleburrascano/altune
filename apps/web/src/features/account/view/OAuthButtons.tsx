@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useAction } from '@features/account/view/useAction';
 import type { Attempt } from '@features/account/view/useAction';
 import { authFailureText } from '@features/account/core/authText';
@@ -8,7 +9,7 @@ const GENERIC_OAUTH_TEXT = "Couldn't sign in with that provider. Please try agai
 
 export function OAuthButtons() {
   const source = useAuthSource();
-  const { state, run } = useAction<OAuthProvider, null>(
+  const { state, run, reset } = useAction<OAuthProvider, null>(
     async (provider): Promise<Attempt<null>> => {
       const reply = await source.startOAuth(provider);
       return reply.ok
@@ -18,6 +19,16 @@ export function OAuthButtons() {
     GENERIC_OAUTH_TEXT,
   );
   const pending = state.kind === 'pending';
+
+  useEffect(() => {
+    function restoredFromCache(event: PageTransitionEvent): void {
+      if (event.persisted) reset();
+    }
+    window.addEventListener('pageshow', restoredFromCache);
+    return () => {
+      window.removeEventListener('pageshow', restoredFromCache);
+    };
+  }, [reset]);
   return (
     <section aria-label="Other ways to sign in" className="grid gap-2">
       <p className="muted">or</p>

@@ -2,23 +2,41 @@ import type { LinkType } from '@shared/auth';
 
 export type LinkKind = 'oauth' | 'confirm' | 'recovery';
 
+type EmailLinkKind = Exclude<LinkKind, 'oauth'>;
+
 export type LinkRefusal = 'no_spendable_credential' | 'otp_type_not_allowed_for_path';
 
 export type LinkIntent =
-  | { readonly kind: 'oauth'; readonly code: string }
+  | { readonly kind: 'code'; readonly flow: LinkKind; readonly code: string }
   | {
-      readonly kind: 'confirm' | 'recovery';
+      readonly kind: 'hash';
+      readonly flow: EmailLinkKind;
       readonly type: LinkType;
       readonly tokenHash: string;
     }
-  | { readonly kind: 'invalid'; readonly cause: LinkRefusal };
+  | { readonly kind: 'invalid'; readonly cause: LinkRefusal }
+  | {
+      readonly kind: 'refused';
+      readonly errorCode: string | null;
+      readonly description: string | null;
+    };
+
+export type LinkFailure = 'refused' | 'unreachable';
 
 const MAX_LINK_LENGTH = 4096;
+const MAX_DESCRIPTION_LENGTH = 200;
 const LEADING_HASH_PATTERN = /^#/;
-const OTP_TYPES: Readonly<Record<'confirm' | 'recovery', readonly LinkType[]>> = {
+const OTP_TYPES: Readonly<Record<EmailLinkKind, readonly LinkType[]>> = {
   confirm: ['signup', 'email'],
   recovery: ['recovery'],
 };
+
+const REFUSED_TEXT =
+  'It may have expired or already been used. Request a new one from the sign-in screen.';
+const UNREACHABLE_TEXT =
+  'We could not reach the server. Check your connection and open the link again.';
+const SIGNUP_CLOSED_TEXT = 'Sign-ups are closed right now.';
+const EXPIRED_TEXT = 'This link has expired. Request a new one from the sign-in screen.';
 
 function paramsOf(search: string, hash: string): URLSearchParams {
   if (search.length + hash.length > MAX_LINK_LENGTH) return new URLSearchParams();
@@ -34,29 +52,48 @@ function presentParam(params: URLSearchParams, name: string): string | undefined
   return value === null || value === '' ? undefined : value;
 }
 
-export function linkIntentOf(kind: LinkKind, search: string, hash: string): LinkIntent {
-  const params = paramsOf(search, hash);
-  if (kind === 'oauth') {
-    const code = presentParam(params, 'code');
-    return code === undefined
-      ? { kind: 'invalid', cause: 'no_spendable_credential' }
-      : { kind: 'oauth', code };
-  }
+function hashIntent(flow: EmailLinkKind, params: URLSearchParams): LinkIntent {
   const tokenHash = presentParam(params, 'token_hash');
   if (tokenHash === undefined) return { kind: 'invalid', cause: 'no_spendable_credential' };
-  const type = OTP_TYPES[kind].find((allowed) => allowed === params.get('type'));
+  const type = OTP_TYPES[flow].find((allowed) => allowed === params.get('type'));
   if (type === undefined) return { kind: 'invalid', cause: 'otp_type_not_allowed_for_path' };
-  return { kind, type, tokenHash };
+  return { kind: 'hash', flow, type, tokenHash };
+}
+
+export function linkIntentOf(kind: LinkKind, search: string, hash: string): LinkIntent {
+  const params = paramsOf(search, hash);
+  const errorCode = presentParam(params, 'error_code') ?? presentParam(params, 'error') ?? null;
+  const description = presentParam(params, 'error_description') ?? null;
+  if (errorCode !== null || description !== null) {
+    return { kind: 'refused', errorCode, description };
+  }
+  const code = presentParam(params, 'code');
+  if (code !== undefined) return { kind: 'code', flow: kind, code };
+  if (kind === 'oauth') return { kind: 'invalid', cause: 'no_spendable_credential' };
+  return hashIntent(kind, params);
 }
 
 export function credentialKeyOf(intent: LinkIntent): string | null {
   switch (intent.kind) {
-    case 'oauth':
+    case 'code':
       return `code:${intent.code}`;
-    case 'confirm':
-    case 'recovery':
+    case 'hash':
       return `token_hash:${intent.tokenHash}`;
     case 'invalid':
+    case 'refused':
       return null;
   }
+}
+
+function serverRefusalText(errorCode: string | null, description: string | null): string {
+  if (errorCode === 'signup_disabled') return SIGNUP_CLOSED_TEXT;
+  if (errorCode === 'otp_expired') return EXPIRED_TEXT;
+  if (description === null) return REFUSED_TEXT;
+  return `The sign-in was refused: ${description.slice(0, MAX_DESCRIPTION_LENGTH)}`;
+}
+
+export function linkFailureText(intent: LinkIntent, failure: LinkFailure): string {
+  if (failure === 'unreachable') return UNREACHABLE_TEXT;
+  if (intent.kind === 'refused') return serverRefusalText(intent.errorCode, intent.description);
+  return REFUSED_TEXT;
 }
