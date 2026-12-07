@@ -180,6 +180,20 @@ describe('startEventStream', () => {
     expect(harness.wire.requests).toHaveLength(TWO);
   });
 
+  it('reconnects when the server accepts the connection and never sends headers', async () => {
+    const harness = start({ kind: 'hangs' }, { kind: 'live' });
+    await flushPromises();
+
+    harness.clock.advance(SILENCE_MS);
+    await flushPromises();
+    expect(harness.wire.requests[0]?.signal.aborted).toBe(true);
+    expect(harness.states.at(-1)).toBe('down');
+    harness.clock.advance(FIRST_DELAY_MS);
+    await flushPromises();
+
+    expect(harness.wire.requests).toHaveLength(TWO);
+  });
+
   it('aborts the request and schedules nothing once stopped', async () => {
     const harness = start({ kind: 'live' });
     await pushed(harness, 0, ': hello\n\n');

@@ -86,12 +86,12 @@ export function startEventStream(deps: EventStreamDeps): () => void {
     const { signal } = controller;
     let minimumMs = 0;
     try {
+      arm(SILENCE_LIMIT_MS, goneQuiet);
       const opening = await deps.opener.open({ lastEventId, signal });
       if (opening.kind === 'refused') {
         minimumMs = retryAfterMs(opening.retryAfter, deps.now());
         warn(`[download] the event stream was refused (status ${String(opening.status)})`, opening);
       } else {
-        arm(SILENCE_LIMIT_MS, goneQuiet);
         await read(opening.chunks);
       }
     } catch (error) {

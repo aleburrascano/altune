@@ -122,7 +122,8 @@ export function liveStream(signal: AbortSignal): LiveStream {
 export type OpenStep =
   | { readonly kind: 'live' }
   | { readonly kind: 'refused'; readonly status: number; readonly retryAfter: string | null }
-  | { readonly kind: 'throws'; readonly error: Error };
+  | { readonly kind: 'throws'; readonly error: Error }
+  | { readonly kind: 'hangs' };
 
 export interface FakeOpener {
   readonly opener: StreamOpener;
@@ -142,6 +143,13 @@ export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
         const step = steps[requests.length - 1];
         if (step === undefined) return Promise.reject(new Error('no open step scripted'));
         if (step.kind === 'throws') return Promise.reject(step.error);
+        if (step.kind === 'hangs') {
+          return new Promise((_settle, fail) => {
+            request.signal.addEventListener('abort', () => {
+              fail(new Error('the request was aborted'));
+            });
+          });
+        }
         if (step.kind === 'refused') {
           return Promise.resolve({
             kind: 'refused',
