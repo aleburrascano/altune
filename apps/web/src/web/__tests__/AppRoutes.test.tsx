@@ -187,3 +187,45 @@ describe('AppRoutes', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 });
+
+describe('AppRoutes account pages', () => {
+  it.each([
+    ['/sign-up', 'Create your account'],
+    ['/forgot-password', 'Reset your password'],
+  ])('shows %s to a signed-out person', async (path, heading) => {
+    renderAt(path, fakeAuthSource({ session: signedOutRead() }));
+
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+  });
+
+  it.each(['/sign-up', '/forgot-password'])('sends a signed-in person at %s home', async (path) => {
+    renderAt(path, fakeAuthSource({ session: signedInRead() }));
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+  });
+
+  it('sends a signed-out person at the reset page to sign in', async () => {
+    renderAt('/reset-password', fakeAuthSource({ session: signedOutRead() }));
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('refuses the reset page to a signed-in person who did not come from a reset link', async () => {
+    renderAt('/reset-password', fakeAuthSource({ session: signedInRead() }));
+
+    expect(
+      await screen.findByRole('heading', { name: "This link isn't valid" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each(['/auth/callback', '/auth/confirm', '/auth/recovery'])(
+    'shows %s to a signed-out person, who is not sent to sign in before the link is spent',
+    async (path) => {
+      renderAt(path, fakeAuthSource({ session: signedOutRead() }));
+
+      expect(
+        await screen.findByRole('heading', { name: "This link didn't work" }),
+      ).toBeInTheDocument();
+    },
+  );
+});
