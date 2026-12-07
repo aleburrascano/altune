@@ -1,0 +1,111 @@
+import { warn } from '@shared/log';
+import { parseChunk } from '@features/download/core/frames';
+import type { ParsedBlock, ServerFrame } from '@features/download/core/frames';
+import { reconnectDelayMs, retryAfterMs } from '@features/download/core/stream';
+import type { StreamState } from '@features/download/core/stream';
+import type { Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
+
+const SILENCE_LIMIT_MS = 60_000;
+
+export interface EventStreamDeps {
+  readonly opener: StreamOpener;
+  readonly scheduler: Scheduler;
+  readonly random: () => number;
+  readonly now: () => number;
+  readonly onFrame: (frame: ServerFrame) => void;
+  readonly onState: (state: StreamState) => void;
+}
+
+function nothing(): void {
+  return undefined;
+}
+
+export function startEventStream(deps: EventStreamDeps): () => void {
+  let stopped = false;
+  let attempt = 0;
+  let lastEventId = '';
+  let live = false;
+  let cancelTimer = nothing;
+  let controller = new AbortController();
+
+  function arm(ms: number, run: () => void): void {
+    cancelTimer();
+    cancelTimer = deps.scheduler.after(ms, run);
+  }
+
+  function deliver(block: ParsedBlock): void {
+    if (block.kind === 'malformed') {
+      warn(
+        `[download] dropped a frame with an unreadable payload (${block.event}, ${String(block.length)} chars)`,
+        block,
+      );
+      return;
+    }
+    try {
+      deps.onFrame(block.frame);
+    } catch (error) {
+      warn(`[download] handling the ${block.frame.event} frame failed`, error);
+    }
+  }
+
+  function goneQuiet(): void {
+    warn('[download] the event stream went quiet; reconnecting', attempt);
+    controller.abort();
+  }
+
+  async function read(chunks: AsyncIterable<string>): Promise<void> {
+    let buffer = '';
+    for await (const chunk of chunks) {
+      if (stopped) return;
+      attempt = 0;
+      if (!live) {
+        live = true;
+        deps.onState('live');
+      }
+      arm(SILENCE_LIMIT_MS, goneQuiet);
+      const parsed = parseChunk(buffer, chunk, lastEventId);
+      buffer = parsed.remainder;
+      lastEventId = parsed.lastEventId;
+      parsed.blocks.forEach(deliver);
+    }
+  }
+
+  function reconnectAfter(minimumMs: number): void {
+    if (stopped) return;
+    live = false;
+    deps.onState('down');
+    const delay = reconnectDelayMs(attempt, minimumMs, deps.random());
+    attempt += 1;
+    arm(delay, () => {
+      void run();
+    });
+  }
+
+  async function run(): Promise<void> {
+    controller = new AbortController();
+    const { signal } = controller;
+    let minimumMs = 0;
+    try {
+      const opening = await deps.opener.open({ lastEventId, signal });
+      if (opening.kind === 'refused') {
+        minimumMs = retryAfterMs(opening.retryAfter, deps.now());
+        warn(`[download] the event stream was refused (status ${String(opening.status)})`, opening);
+      } else {
+        arm(SILENCE_LIMIT_MS, goneQuiet);
+        await read(opening.chunks);
+      }
+    } catch (error) {
+      if (!stopped && !signal.aborted) warn('[download] the event stream failed', error);
+    }
+    reconnectAfter(minimumMs);
+  }
+
+  deps.onState('connecting');
+  void run();
+
+  return () => {
+    stopped = true;
+    cancelTimer();
+    controller.abort();
+  };
+}

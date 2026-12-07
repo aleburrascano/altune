@@ -13,6 +13,10 @@ const NO_FIELDS: Readonly<Record<string, unknown>> = Object.freeze({});
 export type TokenQuery = paths['/auth/v1/token']['post']['parameters']['query'];
 export type LogoutQuery = NonNullable<paths['/auth/v1/logout']['post']['parameters']['query']>;
 
+interface RedirectQuery {
+  readonly redirect_to: string;
+}
+
 export type AuthApiRequest =
   | {
       readonly path: '/token';
@@ -23,6 +27,25 @@ export type AuthApiRequest =
       readonly path: '/logout';
       readonly query: LogoutQuery;
       readonly accessToken: string;
+    }
+  | {
+      readonly path: '/signup';
+      readonly query: RedirectQuery;
+      readonly body: components['schemas']['SignUpRequest'];
+    }
+  | {
+      readonly path: '/recover';
+      readonly query: RedirectQuery;
+      readonly body: components['schemas']['RecoverRequest'];
+    }
+  | {
+      readonly path: '/verify';
+      readonly body: components['schemas']['VerifyRequest'];
+    }
+  | {
+      readonly path: '/user';
+      readonly accessToken: string;
+      readonly body: components['schemas']['UpdateUserRequest'];
     };
 
 export type AuthApiOutcome =
@@ -84,22 +107,47 @@ function headersFor(request: AuthApiRequest): Record<string, string> {
     'Content-Type': 'application/json;charset=UTF-8',
     [SESSION_MODE_HEADER]: SESSION_MODE_COOKIE,
   };
-  if (request.path === '/logout') headers['Authorization'] = `Bearer ${request.accessToken}`;
+  if (request.path === '/logout' || request.path === '/user') {
+    headers['Authorization'] = `Bearer ${request.accessToken}`;
+  }
   return headers;
 }
 
+function queryOf(request: AuthApiRequest): URLSearchParams {
+  const query = new URLSearchParams();
+  if (request.path === '/verify' || request.path === '/user') return query;
+  Object.entries(request.query).forEach(([name, value]) => {
+    if (typeof value === 'string') query.set(name, value);
+  });
+  return query;
+}
+
+function bodyOf(request: AuthApiRequest): string | undefined {
+  switch (request.path) {
+    case '/logout':
+      return undefined;
+    case '/token':
+    case '/signup':
+    case '/recover':
+    case '/verify':
+    case '/user':
+      return JSON.stringify(request.body);
+  }
+}
+
 function urlFor(baseUrl: string, request: AuthApiRequest): string {
-  const query = new URLSearchParams(request.query).toString();
+  const query = queryOf(request).toString();
   return `${baseUrl}/auth/v1${request.path}${query === '' ? '' : `?${query}`}`;
 }
 
 function initFor(request: AuthApiRequest): RequestInit {
   const init: RequestInit = {
-    method: 'POST',
+    method: request.path === '/user' ? 'PUT' : 'POST',
     headers: headersFor(request),
     credentials: 'same-origin',
   };
-  if (request.path === '/token') init.body = JSON.stringify(request.body);
+  const body = bodyOf(request);
+  if (body !== undefined) init.body = body;
   return init;
 }
 

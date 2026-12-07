@@ -1,0 +1,168 @@
+import type { DownloadsService, StreamOpener, StreamRequest } from '@features/download';
+import type { ServerFrame } from '@features/download/core/frames';
+
+export interface WireFrame {
+  readonly id?: string;
+  readonly event: string;
+  readonly data: unknown;
+}
+
+export function serverFrameOf(frame: WireFrame): ServerFrame {
+  const fields = Object.assign({}, frame.data);
+  return {
+    id: frame.id ?? '',
+    event: frame.event,
+    data: Object.fromEntries(Object.entries(fields)),
+  };
+}
+
+export function sseText(frame: WireFrame): string {
+  const id = frame.id === undefined ? '' : `id: ${frame.id}\n`;
+  return `${id}event: ${frame.event}\ndata: ${JSON.stringify(frame.data)}\n\n`;
+}
+
+interface Timer {
+  readonly at: number;
+  readonly run: () => void;
+}
+
+export interface FakeScheduler {
+  readonly scheduler: {
+    after(ms: number, run: () => void): () => void;
+  };
+  advance(ms: number): void;
+  pending(): number;
+}
+
+export function fakeScheduler(): FakeScheduler {
+  let now = 0;
+  const timers = new Set<Timer>();
+  function dueBy(limit: number): Timer | undefined {
+    return [...timers]
+      .filter((timer) => timer.at <= limit)
+      .sort((left, right) => left.at - right.at)[0];
+  }
+  return {
+    pending: () => timers.size,
+    scheduler: {
+      after: (ms, run) => {
+        const timer: Timer = { at: now + ms, run };
+        timers.add(timer);
+        return () => {
+          timers.delete(timer);
+        };
+      },
+    },
+    advance: (ms) => {
+      const limit = now + ms;
+      for (let next = dueBy(limit); next !== undefined; next = dueBy(limit)) {
+        timers.delete(next);
+        now = next.at;
+        next.run();
+      }
+      now = limit;
+    },
+  };
+}
+
+type Piece =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'end' }
+  | { readonly kind: 'error'; readonly error: Error };
+
+export interface LiveStream {
+  readonly chunks: AsyncIterable<string>;
+  push(text: string): void;
+  end(): void;
+  fail(error: Error): void;
+}
+
+export function liveStream(signal: AbortSignal): LiveStream {
+  const pieces: Piece[] = [];
+  const wakers: (() => void)[] = [];
+  function add(piece: Piece): void {
+    pieces.push(piece);
+    wakers.splice(0).forEach((wake) => {
+      wake();
+    });
+  }
+  signal.addEventListener('abort', () => {
+    add({ kind: 'error', error: new DOMException('aborted', 'AbortError') });
+  });
+  async function* iterate(): AsyncGenerator<string> {
+    for (;;) {
+      const piece = pieces.shift();
+      if (piece === undefined) {
+        await new Promise<void>((wake) => {
+          wakers.push(wake);
+        });
+      } else if (piece.kind === 'end') {
+        return;
+      } else if (piece.kind === 'error') {
+        throw piece.error;
+      } else {
+        yield piece.text;
+      }
+    }
+  }
+  return {
+    chunks: iterate(),
+    push: (text) => {
+      add({ kind: 'text', text });
+    },
+    end: () => {
+      add({ kind: 'end' });
+    },
+    fail: (error) => {
+      add({ kind: 'error', error });
+    },
+  };
+}
+
+export type OpenStep =
+  | { readonly kind: 'live' }
+  | { readonly kind: 'refused'; readonly status: number; readonly retryAfter: string | null }
+  | { readonly kind: 'throws'; readonly error: Error };
+
+export interface FakeOpener {
+  readonly opener: StreamOpener;
+  readonly requests: StreamRequest[];
+  readonly streams: LiveStream[];
+}
+
+export function fakeOpener(...steps: readonly OpenStep[]): FakeOpener {
+  const requests: StreamRequest[] = [];
+  const streams: LiveStream[] = [];
+  return {
+    requests,
+    streams,
+    opener: {
+      open: (request) => {
+        requests.push(request);
+        const step = steps[requests.length - 1];
+        if (step === undefined) return Promise.reject(new Error('no open step scripted'));
+        if (step.kind === 'throws') return Promise.reject(step.error);
+        if (step.kind === 'refused') {
+          return Promise.resolve({
+            kind: 'refused',
+            status: step.status,
+            retryAfter: step.retryAfter,
+          });
+        }
+        const stream = liveStream(request.signal);
+        streams.push(stream);
+        return Promise.resolve({ kind: 'open', chunks: stream.chunks });
+      },
+    },
+  };
+}
+
+export function fakeDownloadsService(): DownloadsService {
+  const state = { lifecycle: { entries: {}, statuses: {} }, stream: 'live' } as const;
+  return {
+    getState: () => state,
+    subscribe: () => () => undefined,
+    connect: () => () => undefined,
+    retry: () => Promise.resolve({ kind: 'started' }),
+  };
+}

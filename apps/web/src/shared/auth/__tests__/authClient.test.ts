@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAuthClient } from '@shared/auth/adapters/http/authClient';
 import type { AuthChangeEvent, AuthSource } from '@shared/auth';
+import { authPartsHarness } from '@testing/authParts';
 import { errorBodyFactory, tokenBodyFactory } from '@testing/factories';
 import { memoryStorage } from '@testing/memoryStorage';
 import type { MemoryStorage } from '@testing/memoryStorage';
@@ -35,7 +36,10 @@ interface Harness {
 
 function pageLoad(replies: readonly ScriptedReply[], storage = memoryStorage()): Harness {
   const wire = scriptedFetch(replies);
-  const auth = createAuthClient({ origin: ORIGIN }, { storage, fetch: wire.fetch });
+  const auth = createAuthClient(
+    { origin: ORIGIN },
+    { ...authPartsHarness([]).parts, storage, fetch: wire.fetch },
+  );
   return { auth, wire, storage };
 }
 

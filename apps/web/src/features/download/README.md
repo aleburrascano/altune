@@ -1,0 +1,17 @@
+`download` owns how a track's download progress is followed and shown (the live bar and the downloads list), the server event stream that feeds it, and the retry of a failed download.
+
+The web port of `apps/ios/src/features/download` and of the acquisition part of `shared/events`. Saving a track already makes the server acquire it (`search` and `library` send the save and show the status); this module shows the progress. `GET /v1/events` is read with `fetch` and a stream reader (`adapters/http/streamHttp.ts`), the Bearer token coming from the same source the api client uses. `shell/eventStream.ts` parses the frames (`core/frames.ts`), reconnects with backoff and `Last-Event-ID`, honours `Retry-After`, and treats 60 seconds of silence as a dead connection. `core/lifecycle.ts` (`nextLifecycle`) is the one table that decides which events are stale, how a finished entry lingers and what sign-out clears. `DownloadsDock` (mounted by the frame, so only while signed in) opens the stream, draws the bar, the list in a dialog and a notice while the stream is down; leaving the frame aborts the stream and clears every entry.
+
+Retry is `POST /v1/tracks/{trackId}/retry`, as in Expo: it restarts a failed track. `/reacquire` is not used because it replaces the audio of a track that already has some and answers 409 `reacquire_not_ready` for a failed one. Each documented refusal (409 in flight or not failed, 429 cooldown or throttled, 503 paused, shutting down or unavailable, 404, no answer) has its own words in `core/retry.ts`.
+
+A frame the module does not know is ignored and logged; a progress stage it does not know is ignored; library queries are refreshed through the `onLibraryChanged` callback that `src/web` fills, never by importing `library`.
+
+## Must not
+
+- Keep a second guard for stale events outside `nextLifecycle`.
+- Hold state at module level: the store, its timers and the stream belong to one `DownloadsService`, so sign-out clears them for the next account.
+- Let a view import the network layer or touch timers: views get a `DownloadsService`.
+- Import another feature: the library refresh goes out through `onLibraryChanged`.
+- Show a failed download as done, or drop it while another is running: it lingers for a few seconds.
+- Send one retry twice: the service shares the running call for the same track and the button is disabled while it runs.
+- Not ported: the audio-cache invalidation listener, telemetry, artwork (the events carry none), the offline downloads (`offline`).

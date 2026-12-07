@@ -7,6 +7,18 @@ const FAR_FUTURE_EXPIRY_S = 4_102_444_800;
 const ONE_HOUR_S = 3600;
 const LONG_AGO = '2026-01-01T00:00:00Z';
 
+export const identityBodyFactory = Factory.define<Schemas['IdentityBody']>(() => ({
+  id: 'user-1',
+  user_id: 'user-1',
+  identity_id: 'identity-1',
+  identity_data: null,
+  provider: 'email',
+  email: 'ada@example.com',
+  last_sign_in_at: LONG_AGO,
+  created_at: LONG_AGO,
+  updated_at: LONG_AGO,
+}));
+
 export const userBodyFactory = Factory.define<Schemas['UserBody']>(() => ({
   id: 'user-1',
   aud: 'authenticated',
@@ -80,6 +92,16 @@ export const listTracksResponseFactory = Factory.define<Schemas['ListTracksRespo
   total: 0,
 }));
 
+export const backfillFeaturedResponseFactory = Factory.define<Schemas['BackfillFeaturedResponse']>(
+  () => ({
+    failed: 0,
+    next_offset: 0,
+    scanned: 10,
+    truncated: false,
+    updated: 3,
+  }),
+);
+
 export const albumGroupFactory = Factory.define<Schemas['AlbumGroupDTO']>(() => ({
   album: 'Dawn',
   artist: 'Ada Artist',
@@ -142,4 +164,53 @@ export const errorBodyFactory = Factory.define<Schemas['ErrorBody']>(() => ({
   code: 400,
   error_code: 'unexpected_failure',
   msg: 'the auth server refused the request',
+}));
+
+export const acquisitionStartedFrameFactory = Factory.define<
+  Schemas['TrackAcquisitionStartedFrame']
+>(() => ({
+  id: 'evt-1',
+  event: 'track_acquisition_started',
+  data: { track_id: 'track-1', title: 'First Light', artist: 'Ada Artist' },
+}));
+
+export const acquisitionProgressFrameFactory = Factory.define<
+  Schemas['TrackAcquisitionProgressFrame']
+>(() => ({
+  id: 'evt-2',
+  event: 'track_acquisition_progress',
+  data: { track_id: 'track-1', title: 'First Light', artist: 'Ada Artist', stage: 'download' },
+}));
+
+export const acquisitionCompletedFrameFactory = Factory.define<
+  Schemas['TrackAcquisitionCompletedFrame']
+>(() => ({
+  id: 'evt-3',
+  event: 'track_acquisition_completed',
+  data: { track_id: 'track-1', audio_ref: 'audio/track-1.m4a' },
+}));
+
+export const acquisitionFailedFrameFactory = Factory.define<Schemas['TrackAcquisitionFailedFrame']>(
+  () => ({
+    id: 'evt-4',
+    event: 'track_acquisition_failed',
+    data: { track_id: 'track-1', reason: 'no_match' },
+  }),
+);
+
+export const replaceFailedFrameFactory = Factory.define<Schemas['TrackReplaceFailedFrame']>(() => ({
+  id: 'evt-5',
+  event: 'track_replace_failed',
+  data: { track_id: 'track-1', reason: 'store_failed' },
+}));
+
+export const trackDeletedFrameFactory = Factory.define<Schemas['TrackDeletedFrame']>(() => ({
+  id: 'evt-6',
+  event: 'track_deleted',
+  data: { track_id: 'track-1' },
+}));
+
+export const resyncFrameFactory = Factory.define<Schemas['ResyncFrame']>(() => ({
+  event: 'resync',
+  data: {},
 }));

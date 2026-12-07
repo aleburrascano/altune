@@ -1,0 +1,51 @@
+import type { components } from '@generated/wire.generated';
+
+export type InFlightPhase = 'finding' | 'downloading' | 'finishing';
+
+export type Phase = InFlightPhase | 'done' | 'failed';
+
+type Stage = components['schemas']['AcquisitionStage'];
+
+const STAGE_PHASE: Readonly<Record<Stage, InFlightPhase>> = {
+  search: 'finding',
+  select: 'finding',
+  download: 'downloading',
+  tag: 'finishing',
+  store: 'finishing',
+  update_track: 'finishing',
+};
+
+const PHASE_RANK: Readonly<Record<Phase, number>> = {
+  finding: 0,
+  downloading: 1,
+  finishing: 2,
+  done: 3,
+  failed: 3,
+};
+
+const PHASE_LABEL: Readonly<Record<Phase, string>> = {
+  finding: 'Finding source…',
+  downloading: 'Downloading…',
+  finishing: 'Finishing up…',
+  done: 'Done',
+  failed: 'Failed',
+};
+
+export const IN_FLIGHT_PHASES: readonly InFlightPhase[] = ['finding', 'downloading', 'finishing'];
+
+export function phaseOfStage(stage: unknown): InFlightPhase | null {
+  const known = Object.entries(STAGE_PHASE).find(([name]) => name === stage);
+  return known?.[1] ?? null;
+}
+
+export function phaseRank(phase: Phase): number {
+  return PHASE_RANK[phase];
+}
+
+export function phaseLabel(phase: Phase): string {
+  return PHASE_LABEL[phase];
+}
+
+export function isSettled(phase: Phase): boolean {
+  return phase === 'done' || phase === 'failed';
+}

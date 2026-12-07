@@ -9,6 +9,7 @@ export {
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search/adapters/http/searchHttp';
+export { searchKeys } from '@features/search/core/queries';
 export { SEARCH_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search/core/routes';
 export type {
   ArtistContent,

@@ -489,3 +489,70 @@ label {
   flex: 1 1 auto;
   min-width: 0;
 }
+
+.activity-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-layer-suggestions);
+}
+
+.downloads-dock {
+  display: grid;
+}
+
+.downloads-notice {
+  margin: 0;
+  padding: var(--spacing-sm) var(--spacing-lg);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface1);
+}
+
+.downloads-bar {
+  display: grid;
+  gap: var(--spacing-sm);
+  width: 100%;
+  min-height: var(--size-touch-target);
+  padding: var(--spacing-md) var(--spacing-lg);
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface1);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.downloads-text {
+  display: grid;
+  min-width: 0;
+}
+
+.downloads-segments {
+  display: flex;
+  gap: var(--spacing-xs);
+}
+
+.downloads-segment {
+  flex: 1 1 0;
+  height: var(--spacing-xs);
+  border-radius: var(--radius-full);
+  background-color: var(--color-border);
+}
+
+.downloads-segment-filled {
+  background-color: var(--color-accent);
+}
+
+@keyframes downloads-pulse {
+  from {
+    opacity: var(--opacity-dimmed);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .downloads-segment-active {
+    animation: downloads-pulse 720ms ease-in-out infinite alternate;
+  }
+}

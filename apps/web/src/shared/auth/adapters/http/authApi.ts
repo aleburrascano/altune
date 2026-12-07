@@ -1,17 +1,21 @@
+import { createAccountCalls, keepSignedIn } from '@shared/auth/adapters/http/authApiAccount';
 import { createAuthEvents } from '@shared/auth/adapters/http/authApiEvents';
+import type { LogoutQuery } from '@shared/auth/adapters/http/authApiWire';
+
+type LogoutScope = NonNullable<LogoutQuery['scope']>;
+import type { SignOutReply } from '@shared/auth/core/authTypes';
+import type { CreatePkcePair } from '@shared/auth/ports/pkce';
 import { createSessionKeeper } from '@shared/auth/adapters/http/authApiSession';
 import { createAuthApiSend } from '@shared/auth/adapters/http/authApiWire';
 import type { SessionKeeper } from '@shared/auth/adapters/http/authApiSession';
 import { signInReasonOf } from '@shared/auth/adapters/http/signInReason';
 import type { FailureKind } from '@shared/failure';
 import { HTTP_CLIENT_ERROR_STATUS, kindOfStatus } from '@shared/failure';
-import { readSession } from '@shared/auth/core/session';
 import type { AuthApiError } from '@shared/auth/core/authTypes';
 import type { AuthFetch } from '@shared/auth/ports/authFetch';
 import type { AuthSource } from '@shared/auth/ports/authSource';
 import type { AuthStorage } from '@shared/auth/ports/authStorage';
 import { warn } from '@shared/log';
-import { wallNow } from '@shared/timing';
 
 const ALREADY_GONE: readonly FailureKind[] = ['unauthorized', 'not-found'];
 
@@ -23,6 +27,8 @@ export interface AuthApiConfig {
 export interface AuthApiParts {
   storage: AuthStorage;
   fetch: AuthFetch;
+  createPkcePair: CreatePkcePair;
+  navigate: (url: string) => void;
 }
 
 function isAlreadyGone(error: AuthApiError): boolean {
@@ -39,6 +45,19 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthS
     events,
   });
 
+  async function endSessions(scope: LogoutScope): Promise<SignOutReply> {
+    const { session, error } = await keeper.current();
+    if (error !== null) return { error };
+    if (session === null) return { error: null };
+    const outcome = await send({
+      path: '/logout',
+      query: { scope },
+      accessToken: session.access_token,
+    });
+    if (!outcome.ok && !isAlreadyGone(outcome.error)) return { error: outcome.error };
+    return { error: null };
+  }
+
   return {
     async signInWithPassword({ email, password }) {
       const outcome = await send({
@@ -46,27 +65,26 @@ export function createAuthApi(config: AuthApiConfig, parts: AuthApiParts): AuthS
         query: { grant_type: 'password' },
         body: { email, password },
       });
-      if (!outcome.ok) return { ok: false, reason: signInReasonOf(outcome.error) };
-      const session = readSession(outcome.json, wallNow());
-      if (session === null) return { ok: false, reason: 'unknown' };
-      await keeper.keep(session, 'SIGNED_IN');
-      return { ok: true, session };
+      return keepSignedIn(keeper, outcome, signInReasonOf);
     },
 
+    ...createAccountCalls({
+      origin: config.url,
+      storage: parts.storage,
+      verifierKey: `${config.storageKey}-code-verifier`,
+      send,
+      keeper,
+      createPkcePair: parts.createPkcePair,
+      navigate: parts.navigate,
+    }),
+
     async signOut() {
-      const { session, error } = await keeper.current();
-      if (error !== null) return { error };
-      if (session !== null) {
-        const outcome = await send({
-          path: '/logout',
-          query: { scope: 'global' },
-          accessToken: session.access_token,
-        });
-        if (!outcome.ok && !isAlreadyGone(outcome.error)) return { error: outcome.error };
-      }
-      await keeper.drop();
-      return { error: null };
+      const reply = await endSessions('global');
+      if (reply.error === null) await keeper.drop();
+      return reply;
     },
+
+    signOutOtherSessions: () => endSessions('others'),
 
     getSession: () => keeper.current(),
 

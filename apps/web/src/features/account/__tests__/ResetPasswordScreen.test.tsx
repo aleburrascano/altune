@@ -1,0 +1,137 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { ResetPasswordScreen } from '@features/account';
+import { RECOVERY_ENTRY } from '@features/account/core/paths';
+import { AuthProvider } from '@shared/auth';
+import type { PasswordUpdateReply, UpdatePasswordFailureReason } from '@shared/auth';
+import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
+import type { FakeAuthSource } from '@testing/fakeAuthSource';
+
+const STRONG = 'New-password-2';
+const TWO_CALLS = 2;
+
+function renderReset(fake: FakeAuthSource, state: unknown = RECOVERY_ENTRY) {
+  render(
+    <AuthProvider source={fake.source}>
+      <MemoryRouter initialEntries={[{ pathname: '/reset-password', state }]}>
+        <Routes>
+          <Route path="/reset-password" element={<ResetPasswordScreen />} />
+          <Route path="*" element={<p>landed home</p>} />
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>,
+  );
+  return userEvent.setup();
+}
+
+async function fillAndSubmit(user: ReturnType<typeof renderReset>) {
+  await user.type(screen.getByLabelText('New password'), STRONG);
+  await user.type(screen.getByLabelText('Confirm new password'), STRONG);
+  await user.click(screen.getByRole('button', { name: 'Update password' }));
+}
+
+describe('ResetPasswordScreen', () => {
+  it.each([[], null, {}, { recovery: false }, 'recovery'])(
+    'refuses to show the form when the page was not reached from a reset link (state %j)',
+    (state) => {
+      renderReset(fakeAuthSource(), state);
+
+      expect(screen.getByRole('heading', { name: "This link isn't valid" })).toBeInTheDocument();
+      expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Request a new link' })).toHaveAttribute(
+        'href',
+        '/forgot-password',
+      );
+    },
+  );
+
+  it('asks for the password twice, with the rules, before it calls the server', async () => {
+    const fake = fakeAuthSource();
+    const user = renderReset(fake);
+    await user.type(screen.getByLabelText('New password'), 'weak');
+    await user.type(screen.getByLabelText('Confirm new password'), 'other');
+
+    await user.click(screen.getByRole('button', { name: 'Update password' }));
+
+    expect(fake.updates).toHaveLength(0);
+    expect(screen.getByLabelText('New password')).toHaveAccessibleDescription(
+      expect.stringContaining("doesn't meet the requirements"),
+    );
+    expect(screen.getByLabelText('Confirm new password')).toHaveAccessibleDescription(
+      "Passwords don't match.",
+    );
+  });
+
+  it('updates the password, ends the other sessions and goes home', async () => {
+    const fake = fakeAuthSource({ updatePassword: () => Promise.resolve({ ok: true }) });
+    const user = renderReset(fake);
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByText('landed home')).toBeInTheDocument();
+    expect(fake.updates).toEqual([STRONG]);
+    expect(fake.revokeCount()).toBe(1);
+  });
+
+  it('updates once however often it is pressed', async () => {
+    const reply = deferred<PasswordUpdateReply>();
+    const fake = fakeAuthSource({ updatePassword: () => reply.promise });
+    const user = renderReset(fake);
+    await user.type(screen.getByLabelText('New password'), STRONG);
+    await user.type(screen.getByLabelText('Confirm new password'), `${STRONG}{Enter}`);
+
+    const working = screen.getByRole('button', { name: 'Updating…' });
+    expect(working).toBeDisabled();
+    await user.click(working);
+
+    expect(fake.updates).toHaveLength(1);
+    reply.resolve({ ok: true });
+    expect(await screen.findByText('landed home')).toBeInTheDocument();
+  });
+
+  it('tells the person when the other devices could not be signed out, after trying twice', async () => {
+    const fake = fakeAuthSource({
+      updatePassword: () => Promise.resolve({ ok: true }),
+      revokeOthers: () => Promise.reject(new Error('offline')),
+    });
+    const user = renderReset(fake);
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByRole('heading', { name: 'Password updated' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent("couldn't sign out your other devices");
+    expect(fake.revokeCount()).toBe(TWO_CALLS);
+    expect(screen.getByRole('link', { name: 'Continue to Altune' })).toHaveAttribute('href', '/');
+  });
+
+  it.each<[UpdatePasswordFailureReason, string]>([
+    ['weak_password', 'Choose a stronger password.'],
+    ['network', "Can't reach the server. Check your connection and try again."],
+    ['too_many_attempts', 'Too many attempts. Wait a moment and try again.'],
+    ['unknown', "Couldn't update your password. Please try again."],
+  ])(
+    'says what went wrong for %s, keeps the typing and does not end other sessions',
+    async (reason, text) => {
+      const fake = fakeAuthSource({ updatePassword: () => Promise.resolve({ ok: false, reason }) });
+      const user = renderReset(fake);
+
+      await fillAndSubmit(user);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+      expect(screen.getByLabelText('New password')).toHaveValue(STRONG);
+      expect(fake.revokeCount()).toBe(0);
+      expect(screen.getByRole('button', { name: 'Update password' })).toBeEnabled();
+    },
+  );
+
+  it('says so when the update call itself throws', async () => {
+    const fake = fakeAuthSource({ updatePassword: () => Promise.reject(new Error('boom')) });
+    const user = renderReset(fake);
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't update your password");
+  });
+});

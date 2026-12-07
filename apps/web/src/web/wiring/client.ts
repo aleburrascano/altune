@@ -2,7 +2,7 @@ import { createApiClient } from '@shared/apiClient';
 import type { ApiClient, ApiFetch } from '@shared/apiClient';
 import type { AuthSource } from '@shared/auth';
 
-async function accessTokenOf(source: AuthSource): Promise<string | null> {
+export async function accessTokenOf(source: AuthSource): Promise<string | null> {
   const { session } = await source.getSession();
   return session?.access_token ?? null;
 }

@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient } from '@tanstack/react-query';
 import { appAuthParts, createAuthClient } from '@shared/auth';
 import type { AuthClientParts } from '@shared/auth';
+import { createDevicePrefs, createLocalPrefsStorage, createThemeRoot } from '@shared/devicePrefs';
+import { createSettingsPorts } from '@/web/wiring/settingsPorts';
+import { createAppDownloads } from '@/web/wiring/downloadPorts';
 import { createLibraryPorts } from '@/web/wiring/libraryPorts';
 import { createClient } from '@/web/wiring/client';
 import { createAppPlayer } from '@/web/wiring/playerParts';
@@ -32,8 +35,14 @@ export function mount(
         source={source}
         queries={queries}
         player={player}
+        downloads={createAppDownloads(origin, client, source, parts.fetch, queries)}
         searchPorts={createSearchPorts(client, player)}
         libraryPorts={createLibraryPorts(client, player)}
+        settingsPorts={createSettingsPorts(client, queries)}
+        prefs={createDevicePrefs({
+          storage: createLocalPrefsStorage(),
+          theme: createThemeRoot(document.documentElement),
+        })}
       />
     </StrictMode>,
   );

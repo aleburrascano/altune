@@ -1,3 +1,4 @@
+import type { ShortcutsPreference } from '@shared/devicePrefs';
 import { Dialog, Thumb } from '@shared/ui';
 import { failureMessage, repeatLabel } from '@features/playback/core/display';
 import { SHORTCUT_HELP } from '@features/playback/core/shortcuts';
@@ -15,10 +16,11 @@ type NowPlayingActions = TransportActions &
 interface NowPlayingProps {
   snapshot: PlayerSnapshot;
   actions: NowPlayingActions;
+  shortcuts: ShortcutsPreference;
   onClose: () => void;
 }
 
-export function NowPlaying({ snapshot, actions, onClose }: NowPlayingProps) {
+export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlayingProps) {
   const { current, failure } = snapshot;
   if (current === null) return null;
   return (
@@ -70,14 +72,18 @@ export function NowPlaying({ snapshot, actions, onClose }: NowPlayingProps) {
       <QueueList snapshot={snapshot} actions={actions} />
       <details>
         <summary>Keyboard shortcuts</summary>
-        <dl className="facts">
-          {SHORTCUT_HELP.map(([keys, what]) => (
-            <div key={keys}>
-              <dt className="muted">{keys}</dt>
-              <dd>{what}</dd>
-            </div>
-          ))}
-        </dl>
+        {shortcuts === 'off' ? (
+          <p className="muted">Keyboard shortcuts are off. Turn them on in Settings.</p>
+        ) : (
+          <dl className="facts">
+            {SHORTCUT_HELP.map(([keys, what]) => (
+              <div key={keys}>
+                <dt className="muted">{keys}</dt>
+                <dd>{what}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </details>
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose}>

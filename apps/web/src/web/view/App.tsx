@@ -3,35 +3,59 @@ import type { QueryClient } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from '@shared/auth';
 import type { AuthSource } from '@shared/auth';
+import { DevicePrefsProvider } from '@shared/devicePrefs';
+import type { DevicePrefsStore } from '@shared/devicePrefs';
+import { DownloadsProvider } from '@features/download';
+import type { DownloadsService } from '@features/download';
 import { AddToPlaylistSheet, LibraryProvider } from '@features/library';
 import type { LibraryPorts } from '@features/library';
 import { PlayerProvider } from '@features/playback';
 import type { Player } from '@features/playback';
 import { SearchProvider } from '@features/search';
 import type { SearchPorts } from '@features/search';
+import { SettingsProvider } from '@features/settings';
+import type { SettingsPorts } from '@features/settings';
 import { AppRoutes } from '@/web/view/AppRoutes';
 
 interface AppProps {
   source: AuthSource;
   queries: QueryClient;
   player: Player;
+  downloads: DownloadsService;
   searchPorts: SearchPorts;
   libraryPorts: LibraryPorts;
+  settingsPorts: SettingsPorts;
+  prefs: DevicePrefsStore;
 }
 
-export function App({ source, queries, player, searchPorts, libraryPorts }: AppProps) {
+export function App({
+  source,
+  queries,
+  player,
+  downloads,
+  searchPorts,
+  libraryPorts,
+  settingsPorts,
+  prefs,
+}: AppProps) {
   return (
     <AuthProvider source={source}>
       <QueryClientProvider client={queries}>
-        <PlayerProvider player={player}>
-          <LibraryProvider ports={libraryPorts}>
-            <SearchProvider ports={searchPorts} playlistSheet={AddToPlaylistSheet}>
-              <BrowserRouter>
-                <AppRoutes />
-              </BrowserRouter>
-            </SearchProvider>
-          </LibraryProvider>
-        </PlayerProvider>
+        <DevicePrefsProvider store={prefs}>
+          <PlayerProvider player={player}>
+            <DownloadsProvider service={downloads}>
+              <LibraryProvider ports={libraryPorts}>
+                <SearchProvider ports={searchPorts} playlistSheet={AddToPlaylistSheet}>
+                  <SettingsProvider ports={settingsPorts}>
+                    <BrowserRouter>
+                      <AppRoutes />
+                    </BrowserRouter>
+                  </SettingsProvider>
+                </SearchProvider>
+              </LibraryProvider>
+            </DownloadsProvider>
+          </PlayerProvider>
+        </DevicePrefsProvider>
       </QueryClientProvider>
     </AuthProvider>
   );

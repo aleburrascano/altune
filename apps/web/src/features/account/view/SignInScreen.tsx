@@ -1,15 +1,24 @@
+import { Link } from 'react-router-dom';
+import { ACCOUNT_PATH } from '@features/account/core/paths';
+import { AuthPage } from '@features/account/view/AuthPage';
+import { OAuthButtons } from '@features/account/view/OAuthButtons';
 import { SignInForm } from '@features/account/view/SignInForm';
+import { failureTextOf } from '@features/account/view/useAction';
 import { useSignIn } from '@features/account/view/useSignIn';
 
 export function SignInScreen() {
-  const { state, signIn } = useSignIn();
+  const { state, run } = useSignIn();
   return (
-    <main className="mx-auto w-full max-w-sm p-4">
+    <AuthPage>
       <SignInForm
         pending={state.kind === 'pending'}
-        failure={state.kind === 'failed' ? state.text : null}
-        onSubmit={signIn}
+        failure={failureTextOf(state)}
+        onSubmit={run}
       />
-    </main>
+      <OAuthButtons />
+      <p>
+        No account? <Link to={ACCOUNT_PATH.signUp}>Sign up</Link>
+      </p>
+    </AuthPage>
   );
 }

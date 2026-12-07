@@ -1,8 +1,10 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { SignOutButton } from '@features/account';
+import { DownloadsDock } from '@features/download';
 import { LIBRARY_PATH } from '@features/library';
 import { PlayerBar } from '@features/playback';
 import { SEARCH_PATH } from '@features/search';
+import { SETTINGS_PATH } from '@features/settings';
 
 interface AppFrameProps {
   email: string | undefined;
@@ -21,6 +23,9 @@ export function AppFrame({ email }: AppFrameProps) {
             <NavLink to={LIBRARY_PATH} className="nav-link">
               Library
             </NavLink>
+            <NavLink to={SETTINGS_PATH} className="nav-link">
+              Settings
+            </NavLink>
           </nav>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -31,7 +36,10 @@ export function AppFrame({ email }: AppFrameProps) {
       <main className="mx-auto w-full max-w-3xl p-4">
         <Outlet />
       </main>
-      <PlayerBar />
+      <div className="activity-dock">
+        <DownloadsDock />
+        <PlayerBar />
+      </div>
     </>
   );
 }
