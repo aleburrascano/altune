@@ -1,6 +1,6 @@
 `apps/ios-swift` is the native iOS app (SwiftUI) that will replace the Expo app in `apps/ios`: the Xcode project holds the screens, and the Swift package `AltuneKit` holds the logic.
 
-Until the Expo app moves to `apps/expo`, this app lives here. The follow-up PR that moves it also renames `apps/ios-swift` to `apps/ios`. Nothing under this folder names its own path, and the project reaches `packages/design-tokens` by a path that has the same depth after the rename. The places that name `apps/ios-swift` are `scripts/check/swift-app.pin` (the one place scripts read it from), the `inputs` lines of `scripts/check/checks/swift-*.sh`, the `paths` of `.gitea/workflows/ios-swift.yml`, and this README.
+Until the Expo app moves to the planned apps/expo folder, this app lives here. The follow-up PR that moves it also renames `apps/ios-swift` to `apps/ios`. Nothing under this folder names its own path, and the project reaches `packages/design-tokens` by a path that has the same depth after the rename. The places that name `apps/ios-swift` are `scripts/check/swift-app.pin` (the one place scripts read it from), the `inputs` lines of `scripts/check/checks/swift-*.sh`, the `paths` of `.gitea/workflows/ios-swift.yml`, and this README.
 
 ## Layout
 
@@ -79,4 +79,4 @@ The app reads the server address from `ALTUNE_API_URL` when set (an Xcode scheme
 
 1. This PR: the package, the generated client, native-body auth with its tests, the sign-in screen, a signed-in shell with an empty home, and the Linux and Mac checks.
 2. Feature by feature to parity with the Expo app, one PR each, in the order of the backend modules: `library`, `search`, `download`, then `playback` (AVFoundation behind a port, implemented in the app target). Each feature ports the Expo rules and tests before its screens.
-3. When the native app reaches parity: a PR moves the Expo app to `apps/expo` and renames `apps/ios-swift` to `apps/ios`, and a release replaces the Expo build.
+3. When the native app reaches parity: a PR moves the Expo app to the planned apps/expo folder and renames `apps/ios-swift` to `apps/ios`, and a release replaces the Expo build.
