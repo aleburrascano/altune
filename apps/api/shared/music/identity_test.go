@@ -56,7 +56,7 @@ func TestAlbumAndArtistIdentityKeys_FoldSpellings(t *testing.T) {
 }
 
 func TestAlbumAndArtistIdentityKeys_KeepNamesMadeOfSymbols(t *testing.T) {
-	for _, name := range []string{"÷", "+", "×", "!!!", "†††"} {
+	for _, name := range []string{"÷", "+", "×", "!!!", "†††", "|", "!|!"} {
 		if key := music.ArtistIdentityKey(name); key == "" {
 			t.Errorf("ArtistIdentityKey(%q) is empty, so the artist could never find its tracks", name)
 		}

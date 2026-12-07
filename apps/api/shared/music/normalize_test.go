@@ -244,7 +244,7 @@ func TestNameKeyDistinguishesSplitsOfTheSameWords(t *testing.T) {
 	}
 }
 
-func TestNormalizeForIdentityStripsEveryASCIISymbolAsTheOldRegexDid(t *testing.T) {
+func TestNormalizeWordsStripsEveryASCIISymbolAsTheOldRegexDid(t *testing.T) {
 	oldASCIIOnlyRe := regexp.MustCompile(`[^\w\s]`)
 	for asciiByte := 0; asciiByte < 128; asciiByte++ {
 		symbol := string(rune(asciiByte))
@@ -253,15 +253,15 @@ func TestNormalizeForIdentityStripsEveryASCIISymbolAsTheOldRegexDid(t *testing.T
 		}
 		in := "x" + symbol + "y"
 		want := strings.Join(strings.Fields(oldASCIIOnlyRe.ReplaceAllString(strings.ToLower(in), " ")), " ")
-		if got := music.NormalizeForIdentity(in); got != want {
-			t.Errorf("NormalizeForIdentity(%q) = %q, old regex = %q", in, got, want)
+		if got := music.NormalizeWords(in); got != want {
+			t.Errorf("NormalizeWords(%q) = %q, old regex = %q", in, got, want)
 		}
 	}
 }
 
-func TestNormalizeForIdentityDropsZeroWidthSpace(t *testing.T) {
-	if got := music.NormalizeForIdentity("Instru\u200bmental"); got != "instrumental" {
-		t.Errorf("NormalizeForIdentity with zero-width space = %q, want %q", got, "instrumental")
+func TestNormalizeWordsDropsZeroWidthSpace(t *testing.T) {
+	if got := music.NormalizeWords("Instru\u200bmental"); got != "instrumental" {
+		t.Errorf("NormalizeWords with zero-width space = %q, want %q", got, "instrumental")
 	}
 }
 

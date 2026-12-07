@@ -201,7 +201,7 @@ func StripFeatureCredits(title string) string {
 var separatorRe = regexp.MustCompile(`[._,]+`)
 
 func TitleTokens(s string) []string {
-	return strings.Fields(NormalizeForIdentity(separatorRe.ReplaceAllString(s, " ")))
+	return strings.Fields(normalizeForIdentity(separatorRe.ReplaceAllString(s, " ")))
 }
 
 func containsPhrase(tokens, phrase []string) bool {

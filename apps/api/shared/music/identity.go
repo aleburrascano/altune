@@ -14,14 +14,21 @@ func TrackIdentityKey(title, artist string) string {
 	return titleKey(title) + "|" + NormalizeForMatch(artist)
 }
 
-const identityKeySeparator = "|"
+const (
+	identityKeySeparator = "|"
+	brokenBar            = "¦"
+)
 
 func ArtistIdentityKey(name string) string {
 	return foldedName(name)
 }
 
+func ExactTitleIdentityKey(title string) string {
+	return foldedName(title)
+}
+
 func AlbumIdentityKey(title, artist string) string {
-	return foldedName(title) + identityKeySeparator + foldedName(artist)
+	return ExactTitleIdentityKey(title) + identityKeySeparator + ArtistIdentityKey(artist)
 }
 
 func AlbumKeyMatches(key, album, albumArtist, artist string) bool {
@@ -40,10 +47,10 @@ func AlbumKeyMatches(key, album, albumArtist, artist string) bool {
 }
 
 func foldedName(name string) string {
-	if folded := NormalizeForIdentity(name); folded != "" {
+	if folded := normalizeForIdentity(name); folded != "" {
 		return folded
 	}
-	return strings.Join(strings.Fields(strings.ToLower(strings.ReplaceAll(name, identityKeySeparator, " "))), " ")
+	return strings.Join(strings.Fields(strings.ToLower(strings.ReplaceAll(name, identityKeySeparator, brokenBar))), " ")
 }
 
 func titleKey(title string) string {
@@ -55,7 +62,7 @@ func titleKey(title string) string {
 			kept = append(kept, suffix)
 		}
 	}
-	return NormalizeForIdentity(strings.Join(kept, " "))
+	return normalizeForIdentity(strings.Join(kept, " "))
 }
 
 func keepUnlessDecoration(segment string) string {
@@ -66,6 +73,6 @@ func keepUnlessDecoration(segment string) string {
 }
 
 func isDecoration(segment string) bool {
-	words := NormalizeForIdentity(strings.Trim(segment, " ()[]{}-–—"))
+	words := normalizeForIdentity(strings.Trim(segment, " ()[]{}-–—"))
 	return isEditionLabel(words) || isReleaseMarker(words)
 }

@@ -330,8 +330,8 @@ func provenIdentity(a, b domain.SearchResult) (proven domain.SearchResult, ok bo
 }
 
 func sameVersionIdentity(a, b domain.SearchResult) bool {
-	title := music.NormalizeForIdentity(a.Title)
-	if title == "" || title != music.NormalizeForIdentity(b.Title) {
+	title := music.NormalizeWords(a.Title)
+	if title == "" || title != music.NormalizeWords(b.Title) {
 		return false
 	}
 	first, second := a.Duration, b.Duration

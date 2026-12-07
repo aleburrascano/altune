@@ -127,7 +127,7 @@ func titleIdentity(title string) string {
 }
 
 func exactTitle(want, got string) bool {
-	return music.NormalizeForIdentity(want) == music.NormalizeForIdentity(got)
+	return music.ExactTitleIdentityKey(want) == music.ExactTitleIdentityKey(got)
 }
 
 func albumKnown(t TitleTarget) bool {

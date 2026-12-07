@@ -6,7 +6,7 @@ import (
 )
 
 func CreditKey(name string) string {
-	return music.NormalizeForIdentity(strings.ReplaceAll(name, "$", "s"))
+	return music.NormalizeWords(strings.ReplaceAll(name, "$", "s"))
 }
 
 func Credits(credited []string, artist string) bool {

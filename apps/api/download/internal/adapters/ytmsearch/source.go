@@ -114,5 +114,5 @@ func matches(song Song, req domain.FindRequest) bool {
 func CreditsArtist(artists []string, artist string) bool { return domain.Credits(artists, artist) }
 
 func comparableTitle(title string) string {
-	return music.NormalizeForIdentity(domain.CreditBrackets.ReplaceAllString(title, ""))
+	return music.ExactTitleIdentityKey(domain.CreditBrackets.ReplaceAllString(title, ""))
 }

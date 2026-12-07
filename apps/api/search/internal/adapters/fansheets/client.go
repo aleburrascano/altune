@@ -57,7 +57,7 @@ func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]domain.U
 	if err != nil {
 		return nil, fmt.Errorf("tracker hub: %w", err)
 	}
-	sheetID, ok := index[music.NormalizeForIdentity(artistName)]
+	sheetID, ok := index[music.ArtistIdentityKey(artistName)]
 	if !ok {
 		return []domain.UnreleasedSong{}, nil
 	}

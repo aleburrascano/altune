@@ -19,8 +19,12 @@ func NormalizeForMatch(text string) string {
 	return finishNormalize(bracketSuffixRe.ReplaceAllString(foldCase(text), " "))
 }
 
-func NormalizeForIdentity(text string) string {
+func normalizeForIdentity(text string) string {
 	return finishNormalize(foldCase(text))
+}
+
+func NormalizeWords(text string) string {
+	return normalizeForIdentity(text)
 }
 
 func foldCase(text string) string {
