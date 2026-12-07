@@ -49,6 +49,21 @@ func TestDecodeJSON(t *testing.T) {
 	})
 }
 
+func TestDecodeJSONRejectsANullBody(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/x", strings.NewReader(` null `))
+
+	var body struct {
+		Name string `json:"name"`
+	}
+	if ok := httpserver.DecodeJSON(rec, req, &body); ok {
+		t.Fatal("DecodeJSON: got true, want false for a JSON null")
+	}
+	if p := decodeProblem(t, rec); p.Code != "request.invalid_body" || p.Status != http.StatusBadRequest {
+		t.Errorf("problem = %+v, want 400 request.invalid_body", p)
+	}
+}
+
 func TestDecodeJSONRejectsUnknownFields(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/x", strings.NewReader(`{"name":"hi","extra":1}`))
@@ -73,6 +88,8 @@ func TestQueryInt(t *testing.T) {
 		detail string
 	}{
 		{name: "absent uses the default", query: "", want: 7},
+		{name: "present but empty", query: "limit=", detail: "limit must be an integer"},
+		{name: "negative", query: "limit=-1", detail: "limit must be between 1 and 10"},
 		{name: "in range", query: "limit=3", want: 3},
 		{name: "lower bound", query: "limit=1", want: 1},
 		{name: "upper bound", query: "limit=10", want: 10},

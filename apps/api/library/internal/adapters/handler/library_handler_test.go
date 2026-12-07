@@ -64,6 +64,22 @@ func TestLibraryHandler_NegativeOffsetRejected(t *testing.T) {
 	}
 }
 
+func TestLibraryHandler_OutOfRangeOrEmptyLimitRejected(t *testing.T) {
+	for _, path := range []string{"/library/albums", "/library/artists"} {
+		for _, query := range []string{"?limit=-1", "?limit=", "?limit=2001", "?offset="} {
+			t.Run(path+query, func(t *testing.T) {
+				repo := memory.NewTrackRepo()
+				librarytest.SeedTrack(t, repo, librarytest.UserId(), "One", "Metallica", "And Justice for All")
+				router := libraryRoutes(repo)
+
+				rec := request(t, router, http.MethodGet, path+query, nil)
+
+				assertStatus(t, rec, http.StatusBadRequest)
+			})
+		}
+	}
+}
+
 func TestLibraryHandler_UnparseableLimitOrOffsetRejected(t *testing.T) {
 	for query, wantDetail := range map[string]string{
 		"?limit=abc": "limit must be an integer",

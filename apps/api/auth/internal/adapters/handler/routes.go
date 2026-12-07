@@ -121,7 +121,14 @@ func cors(next http.Handler) http.Handler {
 func decode[T any](w http.ResponseWriter, r *http.Request) (T, error) {
 	var out T
 	body := http.MaxBytesReader(w, r.Body, maxBodyBytes)
-	if err := json.NewDecoder(body).Decode(&out); err != nil {
+	var raw json.RawMessage
+	if err := json.NewDecoder(body).Decode(&raw); err != nil {
+		return out, decodeFailure(err)
+	}
+	if string(raw) == "null" {
+		return out, badJSON()
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
 		return out, decodeFailure(err)
 	}
 	return out, nil

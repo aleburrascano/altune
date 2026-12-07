@@ -54,7 +54,7 @@ func TestHandleAlbumTracks_LimitClamping(t *testing.T) {
 	runLimitClamping(t, []limitCase{
 		{"explicit limit truncates", "?limit=2", 2},
 		{"absent limit serves the whole album", "", 3},
-		{"non-positive limit falls back to default", "?limit=-5", 3},
+		{"zero limit falls back to default", "?limit=0", 3},
 	}, "/discovery/albums/deezer/1/tracks", func(t *testing.T) chi.Router {
 		albumProviders := map[domain.Provider]ports.AlbumContentProvider{
 			domain.ProviderDeezer: &memory.AlbumContentProvider{Results: seedTracks(3)},
@@ -86,6 +86,8 @@ func TestContentEndpoints_AnOverRangeLimitIsA400NamingTheRange(t *testing.T) {
 		"content albums":  "/discovery/artists/deezer/1/content?albums_limit=201",
 		"absurdly large":  "/discovery/artists/deezer/1/top-tracks?limit=1000000000",
 		"unparseable too": "/discovery/artists/deezer/1/top-tracks?limit=lots",
+		"negative":        "/discovery/artists/deezer/1/top-tracks?limit=-5",
+		"negative album":  "/discovery/albums/deezer/1/tracks?limit=-5",
 	} {
 		t.Run(name, func(t *testing.T) {
 			router := buildDiscoveryRouter(t, nil, &fakeSearchHistoryRepo{}, nil, nil)

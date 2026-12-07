@@ -251,15 +251,17 @@ func TestHandleListPlaylistsPagesWithoutRepeatingARow(t *testing.T) {
 	}
 }
 
-func TestHandleListPlaylistsCapsAnOversizedLimit(t *testing.T) {
+func TestHandleListPlaylistsServesTheRowCapAndRefusesAnOversizedLimit(t *testing.T) {
 	plRepo := seededPlaylistRepo(t, domain.MaxLibraryPageSize+1)
 	router := playlistRoutes(plRepo, memory.NewTrackRepo())
 
-	got := listedPlaylistIds(t, router, "?limit=999999")
+	got := listedPlaylistIds(t, router, "?limit=2000")
+	over := request(t, router, http.MethodGet, "/playlists?limit=2001", nil)
 
 	if len(got) != domain.MaxLibraryPageSize {
 		t.Errorf("len(Items) = %d, want the %d row cap", len(got), domain.MaxLibraryPageSize)
 	}
+	assertStatus(t, over, http.StatusBadRequest)
 }
 
 func TestHandleListPlaylistsRejectsANegativeOffset(t *testing.T) {
@@ -267,6 +269,23 @@ func TestHandleListPlaylistsRejectsANegativeOffset(t *testing.T) {
 	router := playlistRoutes(plRepo, memory.NewTrackRepo())
 
 	rec := request(t, router, http.MethodGet, "/playlists?offset=-1", nil)
+
+	assertStatus(t, rec, http.StatusBadRequest)
+}
+
+func TestHandleListPlaylistsRejectsANegativeLimit(t *testing.T) {
+	plRepo := seededPlaylistRepo(t, 1)
+	router := playlistRoutes(plRepo, memory.NewTrackRepo())
+
+	rec := request(t, router, http.MethodGet, "/playlists?limit=-1", nil)
+
+	assertStatus(t, rec, http.StatusBadRequest)
+}
+
+func TestHandleListTracksRejectsANegativeLimit(t *testing.T) {
+	router := trackRoutes(memory.NewTrackRepo())
+
+	rec := request(t, router, http.MethodGet, "/tracks?limit=-1", nil)
 
 	assertStatus(t, rec, http.StatusBadRequest)
 }

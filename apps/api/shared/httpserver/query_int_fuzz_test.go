@@ -45,11 +45,7 @@ func requireAcceptedInt(t *testing.T, raw string, got int) {
 	if got < fuzzLow || got > fuzzHigh {
 		t.Fatalf("QueryInt(%q) accepted %d, outside [%d, %d]", raw, got, fuzzLow, fuzzHigh)
 	}
-	want := fuzzDefault
-	var err error
-	if raw != "" {
-		want, err = strconv.Atoi(raw)
-	}
+	want, err := strconv.Atoi(raw)
 	if err != nil || want != got {
 		t.Fatalf("QueryInt(%q) accepted %d, but the text reads as %d with error %v: a silent default or a guess", raw, got, want, err)
 	}

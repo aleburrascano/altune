@@ -78,7 +78,7 @@ func librarySearchTerm(raw string) (string, error) {
 }
 
 func pageBounds(r *http.Request) (limit, offset int, err error) {
-	limit, err = optionalIntParam(r, "limit", math.MinInt32, math.MaxInt32)
+	limit, err = optionalIntParam(r, "limit", 0, domain.MaxLibraryPageSize)
 	if err != nil {
 		return 0, 0, err
 	}

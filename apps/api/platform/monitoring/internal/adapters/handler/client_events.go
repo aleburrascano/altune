@@ -63,6 +63,11 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 	if !httpserver.DecodeJSONWithCode(w, r, &req, apierror.CodeDiscoveryInvalidBody) {
 		return
 	}
+	eventID, err := optionalEventID(req.EventID)
+	if err != nil {
+		httpserver.HandleServiceError(w, r, err)
+		return
+	}
 	eventType, ok := domain.ParseClientEventType(string(req.Type))
 	if !ok {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type"))
@@ -81,7 +86,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		AppVersion:       client.AppVersion,
 		UserId:           userId,
 		Type:             eventType,
-		EventId:          req.EventID,
+		EventId:          eventID,
 		CorrelationId:    boundedCorrelationID(req.CorrelationID),
 		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
 		Payload:          telemetry.CurrentPayload(payload),
@@ -93,7 +98,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 
 	h.sink.Emit(r.Context(), telemetry.ClientEvent{
 		Type:          string(eventType),
-		EventID:       string(req.EventID),
+		EventID:       string(eventID),
 		CorrelationID: string(event.CorrelationId),
 		AppVersion:    client.AppVersion,
 		Platform:      client.Platform,
@@ -101,6 +106,16 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		Payload:       sinkPayload(event.Payload),
 	})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func optionalEventID(id *domain.ClientEventID) (domain.ClientEventID, error) {
+	if id == nil {
+		return "", nil
+	}
+	if *id == "" {
+		return "", apierror.NewError(apierror.CodeDiscoveryInvalidBody, "event_id must not be empty")
+	}
+	return *id, nil
 }
 
 func cleanedPayload(p clientEventPayload) (domain.Payload, error) {

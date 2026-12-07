@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 )
@@ -38,6 +39,15 @@ func TestUser_PutMergesMetadataAndRefusesTheSamePassword(t *testing.T) {
 	}
 	assertError(t, same, http.StatusUnprocessableEntity, "same_password")
 	assertError(t, weak, http.StatusUnprocessableEntity, "weak_password")
+}
+
+func TestUser_PutRefusesAJSONNullBody(t *testing.T) {
+	h := newHarness(t, options{})
+	h.seedUser(testEmail, oldHash)
+
+	got := h.call(http.MethodPut, "/user", json.RawMessage("null"), bearerOf(h.signIn(), t)...)
+
+	assertError(t, got, http.StatusBadRequest, "bad_json")
 }
 
 func TestUser_ChangingThePasswordEndsTheOtherSessions(t *testing.T) {

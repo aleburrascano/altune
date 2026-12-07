@@ -2441,6 +2441,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 250,
               "maximum": 250,
               "minimum": 0,
@@ -2733,6 +2734,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 50,
               "maximum": 100,
               "minimum": 0,
@@ -3001,6 +3003,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 100,
               "maximum": 200,
               "minimum": 0,
@@ -3020,6 +3023,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 5,
               "maximum": 50,
               "minimum": 0,
@@ -3296,6 +3300,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 5,
               "maximum": 50,
               "minimum": 0,
@@ -5112,6 +5117,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 20,
               "maximum": 50,
               "minimum": 0,
@@ -5443,6 +5449,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 10,
               "maximum": 100,
               "minimum": 0,
@@ -5794,6 +5801,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 5,
               "maximum": 10,
               "minimum": 0,
@@ -5988,6 +5996,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 20,
               "maximum": 50,
               "minimum": 0,
@@ -6541,6 +6550,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Page size; 0 selects the default page size of 50.",
               "maximum": 2000,
               "minimum": 0,
               "type": "integer"
@@ -6734,6 +6744,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Page size; 0 selects the default page size of 50.",
               "maximum": 2000,
               "minimum": 0,
               "type": "integer"
@@ -7606,6 +7617,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Page size; 0 selects the default page size of 50.",
               "maximum": 2000,
               "minimum": 0,
               "type": "integer"
@@ -10070,6 +10082,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Page size; 0 selects the default page size of 50.",
               "maximum": 2000,
               "minimum": 0,
               "type": "integer"
@@ -10466,6 +10479,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Accepted and ignored; the backfill pages by offset.",
               "maximum": 2000,
               "minimum": 0,
               "type": "integer"
@@ -12762,7 +12776,11 @@
             "type": "string"
           },
           "event_id": {
-            "type": "string"
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "payload": {
             "anyOf": [

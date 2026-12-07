@@ -92,6 +92,14 @@ func TestAudioURLs_RejectsAMalformedTrackIDWithItsOwnCode(t *testing.T) {
 	assertErrorCode(t, rec, "catalog.invalid_track_id")
 }
 
+func TestAudioURLs_RejectsAJSONNullBody(t *testing.T) {
+	_, router := audioURLRoutes(storage.NoAudioLinks{}, handler.AudioURLSettings{})
+
+	rec := request(t, router, http.MethodPost, "/audio-urls", jsonBody(t, nil))
+
+	assertStatus(t, rec, http.StatusBadRequest)
+}
+
 func TestAudioURLs_ResponseIsNeverCached(t *testing.T) {
 	repo, router := audioURLRoutes(storage.NoAudioLinks{}, handler.AudioURLSettings{})
 	track := librarytest.SeedReadyTrack(t, repo, librarytest.UserId(), "Track", "Artist", "Album", "audio/ok.opus")

@@ -1643,7 +1643,7 @@ export interface components {
     readonly ClientEventRequest: {
       readonly client_occurred_at?: string;
       readonly correlation_id?: string;
-      readonly event_id?: string;
+      readonly event_id?: null | string;
       readonly payload?: null | components['schemas']['ClientEventPayload'];
       readonly query_norm?: string;
       readonly search_id?: string;
