@@ -242,6 +242,14 @@ jobs:
           path: ${{ runner.temp }}/altune-check
           key: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-${{ github.sha }}
           restore-keys: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-
+      - name: lint and Swift build caches (actions/cache 4.2.3, pinned)
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            .cache/golangci-lint-*
+            apps/ios-swift/AltuneKit/.build
+          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios-swift/AltuneKit/Package.swift', 'apps/ios-swift/AltuneKit/Package.resolved') }}-${{ github.sha }}
+          restore-keys: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios-swift/AltuneKit/Package.swift', 'apps/ios-swift/AltuneKit/Package.resolved') }}-
       - name: checks, the ci tier
         env:
           BEFORE: ${{ github.event.before }}
@@ -256,6 +264,14 @@ jobs:
         with:
           path: ${{ runner.temp }}/altune-check
           key: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-${{ github.sha }}
+      - name: keep the lint and Swift build caches, from main only so branches restore main's (actions/cache 4.2.3, pinned)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            .cache/golangci-lint-*
+            apps/ios-swift/AltuneKit/.build
+          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios-swift/AltuneKit/Package.swift', 'apps/ios-swift/AltuneKit/Package.resolved') }}-${{ github.sha }}
 
   pr-checks:
     needs: [changes, backend-tests, mobile-tests, mobile-quality, workflow-lint, precheck]
