@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import type { TrackResponse, DiscoveryResult } from '@shared/catalog';
 import { libraryKeys, STALE } from '@shared/query';
+import type { Present, WireQuery } from '@shared/wire';
 import type { LibraryAlbum } from '@features/search/core/content';
 import type { DetailPort } from '@features/search/ports/detailPorts';
 import { useDetailPort } from '@features/search/view/DetailProvider';
@@ -16,12 +17,9 @@ interface Lookup {
 }
 export type LibraryMatches = readonly TrackResponse[] & { complete?: boolean };
 
-interface AlbumKeyFilter {
-  album_key: string;
-}
-interface ArtistKeyFilter {
-  artist_key: string;
-}
+type TrackQuery = WireQuery<'/v1/tracks', 'get'>;
+type AlbumKeyFilter = Present<Pick<TrackQuery, 'album_key'>, 'album_key'>;
+type ArtistKeyFilter = Present<Pick<TrackQuery, 'artist_key'>, 'artist_key'>;
 type TrackKeyFilter = AlbumKeyFilter | ArtistKeyFilter;
 
 function cacheKeyOf(filter: TrackKeyFilter | null): string {

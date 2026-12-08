@@ -1,4 +1,5 @@
 import type { CreateTrackRequest, ListTracksResponse, TrackResponse } from '@shared/catalog';
+import type { Present, WireQuery } from '@shared/wire';
 import type { DiscoverySearchPort } from '@features/search/core/resolveEntityQuery';
 import type {
   AlbumTracksRequest,
@@ -18,12 +19,7 @@ import type {
   UnreleasedTracksResponse,
 } from '@features/search/core/unreleasedTracks';
 
-interface TracksPageParams {
-  limit: number;
-  offset: number;
-  album_key?: string;
-  artist_key?: string;
-}
+type TracksPageParams = Present<WireQuery<'/v1/tracks', 'get'>, 'limit' | 'offset'>;
 
 export interface DetailPort extends DiscoverySearchPort {
   getEnrichment: (params: EnrichmentLookup) => Promise<EnrichmentResponse>;

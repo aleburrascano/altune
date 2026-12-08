@@ -117,6 +117,7 @@ describe('toAlbumTile and toArtistTile', () => {
   it('maps an album group', () => {
     const tile = toAlbumTile({
       key: 'al-1',
+      identity_key: 'discovery|daft punk',
       album: 'Discovery',
       artist: 'Daft Punk',
       artwork_url: null,
@@ -137,6 +138,7 @@ describe('toAlbumTile and toArtistTile', () => {
   it('maps an artist group', () => {
     const tile = toArtistTile({
       key: 'ar-1',
+      identity_key: 'daft punk',
       artist: 'Daft Punk',
       artwork_url: 'https://img/d.jpg',
       track_count: 14,

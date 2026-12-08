@@ -24,7 +24,11 @@ Dynamic: the fields below stay.
 | Field | Why |
 | ----- | --- |
 
-Device-only work.
+## Device-only work
+
+| Id | What |
+| -- | ---- |
+| `Other.view` | a later table that is not the Dynamic one |
 EOF
 
 cat >"$spec" <<'EOF'
@@ -47,6 +51,15 @@ expect_out "layout field Home.layout"
 expect_out "Dynamic table"
 
 cat >"$spec" <<'EOF'
+{"components":{"schemas":{
+  "Other":{"type":"object","properties":{"view":{"type":"object"}}}
+}}}
+EOF
+run "$spec" "$readme"
+check 1 "a row under a later heading is not in the Dynamic table"
+expect_out "Other.view"
+
+cat >"$spec" <<'EOF'
 {"paths":{"/v1/home":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{
   "type":"object","properties":{"blocks":{"type":"array"}}}}}}}}}}}
 EOF
@@ -66,7 +79,7 @@ Dynamic: the fields below stay.
 | ----- | --- |
 | `Home.layout` | the home screen is server driven |
 
-Device-only work.
+## Device-only work
 EOF
 run "$spec" "$readme"
 check 0 "a field listed in the Dynamic table passes"

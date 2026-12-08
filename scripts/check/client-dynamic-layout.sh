@@ -28,7 +28,7 @@ found=$(jq -r --arg re "$LAYOUT_NAMES" '
 
 listed=$(awk '
   /^Dynamic:/ { on = 1; next }
-  /^Device-only/ { on = 0 }
+  /^## / { on = 0 }
   on && /^\|/ { gsub(/[| `]/, " "); print $1 }
 ' "$readme")
 

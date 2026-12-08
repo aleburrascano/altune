@@ -1,5 +1,5 @@
 import type { DiscoveryKind } from '@shared/catalog';
-import type { WireSchemas } from '@shared/wire';
+import type { Override, WireQuery, WireSchemas } from '@shared/wire';
 
 export type {
   AlbumTracksRequest,
@@ -30,12 +30,11 @@ export type LibraryAlbum = Pick<
   'identity_key' | 'album' | 'artist' | 'artwork_url' | 'year' | 'track_count'
 >;
 
-export interface LibraryAlbumsQuery {
-  artist_key?: string;
-  sort?: 'recent' | 'az' | 'year';
-  limit?: number;
-  offset?: number;
-}
+export type LibraryAlbumsQuery = Override<
+  Pick<WireQuery<'/v1/library/albums', 'get'>, 'artist_key' | 'sort' | 'limit' | 'offset'>,
+  'sort',
+  'recent' | 'az' | 'year'
+>;
 
 export interface LibraryAlbumsPage {
   items: readonly LibraryAlbum[];

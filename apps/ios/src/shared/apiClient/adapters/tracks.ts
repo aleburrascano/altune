@@ -1,4 +1,5 @@
 import { randomUuid } from '@shared/id';
+import type { Override, Present, WireQuery } from '@shared/wire';
 
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
 import { ContractError, fail, ok, type Result } from '@shared/failure';
@@ -190,14 +191,11 @@ interface AllTracksResult {
   truncated: boolean;
 }
 
-interface GetTracksParams {
-  limit: number;
-  offset: number;
-  q?: string;
-  album_key?: string;
-  artist_key?: string;
-  sort?: LibrarySort;
-}
+type GetTracksParams = Override<
+  Present<WireQuery<'/v1/tracks', 'get'>, 'limit' | 'offset'>,
+  'sort',
+  LibrarySort
+>;
 
 export function createTracksApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
   async function getTracks(

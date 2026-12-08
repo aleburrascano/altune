@@ -5,7 +5,7 @@ import {
   type ApiClient,
 } from '@shared/apiClient/adapters/http';
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
-import type { WireSchemas as Schemas } from '@shared/wire';
+import type { Override, WireQuery, WireSchemas as Schemas } from '@shared/wire';
 import {
   parseListEnvelope,
   asNumber,
@@ -17,13 +17,7 @@ import {
 
 export type LibrarySort = 'recent' | 'az' | 'year';
 
-export interface LibraryQuery {
-  q?: string;
-  artist_key?: string;
-  sort?: LibrarySort;
-  limit?: number;
-  offset?: number;
-}
+export type LibraryQuery = Override<WireQuery<'/v1/library/albums', 'get'>, 'sort', LibrarySort>;
 
 type AlbumGroup = Schemas['AlbumGroupDTO'];
 
