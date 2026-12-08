@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { DevicePrefsProvider, createDevicePrefs } from '@shared/devicePrefs';
+import type { ShortcutsPreference } from '@shared/devicePrefs';
 import { PlayerBar } from '@features/playback/view/PlayerBar';
 import { PlayerProvider } from '@features/playback/view/PlayerProvider';
 import { trackOf } from '@features/playback/__tests__/playerHarness';
@@ -51,12 +53,18 @@ function recording(snapshot: PlayerSnapshot): Recording {
   };
 }
 
-function renderBar(player: Player) {
+function renderBar(player: Player, shortcuts: ShortcutsPreference = 'on') {
+  const prefs = createDevicePrefs({
+    storage: { read: () => shortcuts, write: () => undefined },
+    theme: { show: () => undefined },
+  });
   render(
-    <PlayerProvider player={player}>
-      <input aria-label="Search box" />
-      <PlayerBar />
-    </PlayerProvider>,
+    <DevicePrefsProvider store={prefs}>
+      <PlayerProvider player={player}>
+        <input aria-label="Search box" />
+        <PlayerBar />
+      </PlayerProvider>
+    </DevicePrefsProvider>,
   );
   return userEvent.setup();
 }
@@ -188,6 +196,35 @@ describe('keyboard shortcuts', () => {
 
     expect(calls).toEqual([]);
     expect(screen.queryByRole('dialog', { name: 'Now playing' })).not.toBeInTheDocument();
+  });
+
+  it('does nothing for a letter, a space or an arrow while shortcuts are off', async () => {
+    const { player, calls } = recording(PLAYING);
+    const user = renderBar(player, 'off');
+
+    await user.keyboard('knpsjlrq {ArrowRight}{ArrowLeft}');
+
+    expect(calls).toEqual([]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('still plays with the on-screen buttons while shortcuts are off', async () => {
+    const { player, calls } = recording(PLAYING);
+    const user = renderBar(player, 'off');
+
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+
+    expect(calls).toEqual(['toggle']);
+  });
+
+  it('tells the person the shortcuts are off, in the now-playing view', async () => {
+    const user = renderBar(recording(PLAYING).player, 'off');
+
+    await user.click(screen.getByRole('button', { name: 'Open now playing: Title a' }));
+
+    expect(
+      screen.getByText('Keyboard shortcuts are off. Turn them on in Settings.'),
+    ).toBeInTheDocument();
   });
 
   it('opens the queue with q', async () => {

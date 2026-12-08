@@ -8,6 +8,7 @@ export {
   createHttpLibraryPort,
   createHttpPlaylistsPort,
 } from '@features/library/adapters/http/libraryHttp';
+export { libraryKeys } from '@features/library/core/queries';
 export { LIBRARY_PATH, LIBRARY_ROUTE_PATTERNS } from '@features/library/core/routes';
 export type {
   AddOutcome,

@@ -1,0 +1,140 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { SignUpScreen } from '@features/account';
+import type { SignUpFailureReason, SignUpReply } from '@shared/auth';
+import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
+import { renderAccount } from '@features/account/__tests__/renderAccount';
+
+const EMAIL = 'ada@example.com';
+const STRONG = 'Correct-horse-1';
+const CONFIRMING: SignUpReply = { ok: true, outcome: 'awaiting-confirmation' };
+
+const TWO_CALLS = 2;
+
+type Typist = ReturnType<typeof renderAccount>;
+
+async function fill(user: Typist, password = STRONG, confirm = STRONG) {
+  await user.type(screen.getByLabelText('Email'), EMAIL);
+  await user.type(screen.getByLabelText('Password'), password);
+  await user.type(screen.getByLabelText('Confirm password'), confirm);
+}
+
+describe('SignUpScreen', () => {
+  it('offers labelled fields, the password rules, Google and a way back to sign in', () => {
+    renderAccount(fakeAuthSource(), <SignUpScreen />);
+
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+      expect.stringContaining('8+ characters'),
+    );
+    expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'new-password');
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
+  });
+
+  it('signs up with the email and password as typed and asks to check the inbox', async () => {
+    const fake = fakeAuthSource({ signUp: () => Promise.resolve(CONFIRMING) });
+    const user = renderAccount(fake, <SignUpScreen />);
+    await fill(user);
+
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    expect(fake.signUps).toEqual([{ email: EMAIL, password: STRONG }]);
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('confirm your account');
+  });
+
+  it('asks for every field before it calls the server', async () => {
+    const fake = fakeAuthSource();
+    const user = renderAccount(fake, <SignUpScreen />);
+    await user.type(screen.getByLabelText('Email'), 'ada');
+    await user.type(screen.getByLabelText('Password'), 'weak');
+    await user.type(screen.getByLabelText('Confirm password'), 'other');
+
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    expect(fake.signUps).toHaveLength(0);
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(
+      'Enter a valid email address.',
+    );
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+      expect.stringContaining("doesn't meet the requirements"),
+    );
+    expect(screen.getByLabelText('Confirm password')).toHaveAccessibleDescription(
+      "Passwords don't match.",
+    );
+  });
+
+  it('shows it is working and signs up once however often it is pressed', async () => {
+    const reply = deferred<SignUpReply>();
+    const fake = fakeAuthSource({ signUp: () => reply.promise });
+    const user = renderAccount(fake, <SignUpScreen />);
+    await fill(user);
+    await user.type(screen.getByLabelText('Confirm password'), '{Enter}');
+
+    const working = screen.getByRole('button', { name: 'Signing up…' });
+    expect(working).toBeDisabled();
+    await user.type(screen.getByLabelText('Confirm password'), '{Enter}');
+    await user.click(working);
+
+    expect(fake.signUps).toHaveLength(1);
+    reply.resolve(CONFIRMING);
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
+  });
+
+  it.each<[SignUpFailureReason, string]>([
+    ['network', "Can't reach the server. Check your connection and try again."],
+    ['too_many_attempts', 'Too many attempts. Wait a moment and try again.'],
+    ['signup_disabled', 'Sign-ups are closed right now.'],
+    ['weak_password', 'Choose a stronger password.'],
+    ['already_registered', "Couldn't create your account. Please try again."],
+    ['unknown', "Couldn't create your account. Please try again."],
+  ])(
+    'says what went wrong for %s, without saying the credentials are wrong',
+    async (reason, text) => {
+      const fake = fakeAuthSource({ signUp: () => Promise.resolve({ ok: false, reason }) });
+      const user = renderAccount(fake, <SignUpScreen />);
+      await fill(user);
+
+      await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(text);
+      expect(alert).not.toHaveTextContent('incorrect');
+    },
+  );
+
+  it('keeps what was typed after a failure and can try again', async () => {
+    let attempts = 0;
+    const fake = fakeAuthSource({
+      signUp: () => {
+        attempts += 1;
+        return Promise.resolve<SignUpReply>(
+          attempts === 1 ? { ok: false, reason: 'network' } : CONFIRMING,
+        );
+      },
+    });
+    const user = renderAccount(fake, <SignUpScreen />);
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+    await screen.findByRole('alert');
+
+    expect(screen.getByLabelText('Email')).toHaveValue(EMAIL);
+    expect(screen.getByLabelText('Password')).toHaveValue(STRONG);
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
+    expect(fake.signUps).toHaveLength(TWO_CALLS);
+  });
+
+  it('says so when the call itself throws, and keeps what was typed', async () => {
+    const fake = fakeAuthSource({ signUp: () => Promise.reject(new Error('boom')) });
+    const user = renderAccount(fake, <SignUpScreen />);
+    await fill(user);
+
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't create your account");
+    expect(screen.getByLabelText('Password')).toHaveValue(STRONG);
+  });
+});

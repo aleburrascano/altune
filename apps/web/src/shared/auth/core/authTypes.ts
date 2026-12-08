@@ -1,6 +1,7 @@
 import type { components } from '@generated/wire.generated';
 
 type TokenBody = components['schemas']['TokenBody'];
+type VerifyRequest = components['schemas']['VerifyRequest'];
 
 export interface AuthUser {
   readonly id: string;
@@ -40,6 +41,22 @@ export type AuthChangeListener = (event: AuthChangeEvent, session: AuthSession |
 export type SignInFailureReason =
   'invalid_credentials' | 'email_not_confirmed' | 'network' | 'too_many_attempts' | 'unknown';
 
+export type TransientFailureReason = 'network' | 'too_many_attempts' | 'unknown';
+
+export type SignUpFailureReason =
+  TransientFailureReason | 'weak_password' | 'already_registered' | 'signup_disabled';
+
+export type UpdatePasswordFailureReason = TransientFailureReason | 'weak_password';
+
+export type OAuthProvider = 'google';
+
+export type LinkType = NonNullable<VerifyRequest['type']>;
+
+export interface LinkRequest {
+  readonly type: LinkType;
+  readonly tokenHash: string;
+}
+
 export interface Credentials {
   readonly email: string;
   readonly password: string;
@@ -53,6 +70,20 @@ export interface CurrentSession {
 export type SignInReply =
   | { readonly ok: true; readonly session: AuthSession }
   | { readonly ok: false; readonly reason: SignInFailureReason };
+
+export type SignUpReply =
+  | { readonly ok: true; readonly outcome: 'signed-in' | 'awaiting-confirmation' }
+  | { readonly ok: false; readonly reason: SignUpFailureReason };
+
+export type TransientReply =
+  { readonly ok: true } | { readonly ok: false; readonly reason: TransientFailureReason };
+
+export type PasswordUpdateReply =
+  { readonly ok: true } | { readonly ok: false; readonly reason: UpdatePasswordFailureReason };
+
+export type LinkReply =
+  | { readonly ok: true; readonly session: AuthSession }
+  | { readonly ok: false; readonly reason: TransientFailureReason };
 
 export interface SignOutReply {
   readonly error: AuthApiError | null;

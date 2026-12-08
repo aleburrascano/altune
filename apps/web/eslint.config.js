@@ -504,7 +504,10 @@ const EFFECT_HOMES = {
   http: ['src/shared/auth/adapters/http/authClient.ts'],
   console: ['src/shared/log/shell/log.ts'],
   secureStore: [],
-  webStorage: ['src/shared/auth/adapters/storage/authStorage.ts'],
+  webStorage: [
+    'src/shared/auth/adapters/storage/authStorage.ts',
+    'src/shared/devicePrefs/adapters/storage/localPrefsStorage.ts',
+  ],
   asyncStorage: [],
 };
 

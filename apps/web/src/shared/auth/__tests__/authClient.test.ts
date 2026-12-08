@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAuthClient } from '@shared/auth/adapters/http/authClient';
 import type { AuthChangeEvent, AuthSource } from '@shared/auth';
+import { authPartsHarness } from '@testing/authParts';
 import { errorBodyFactory, tokenBodyFactory } from '@testing/factories';
 import { memoryStorage } from '@testing/memoryStorage';
 import type { MemoryStorage } from '@testing/memoryStorage';
@@ -35,7 +36,10 @@ interface Harness {
 
 function pageLoad(replies: readonly ScriptedReply[], storage = memoryStorage()): Harness {
   const wire = scriptedFetch(replies);
-  const auth = createAuthClient({ origin: ORIGIN }, { storage, fetch: wire.fetch });
+  const auth = createAuthClient(
+    { origin: ORIGIN },
+    { ...authPartsHarness([]).parts, storage, fetch: wire.fetch },
+  );
   return { auth, wire, storage };
 }
 
@@ -342,6 +346,15 @@ describe('createAuthClient in cookie mode', () => {
       expect(storage.entries()).toEqual({ [SIGNED_OUT_KEY]: '1' });
       expect(await auth.getSession()).toEqual({ session: null, error: null });
       expect(wire.requests).toHaveLength(TWO_REQUESTS);
+    });
+
+    it('removes a PKCE verifier left by a sign-in that was never finished', async () => {
+      const { auth, storage } = await signedInPage(emptyReply());
+      await storage.setItem(`${SESSION_KEY}-code-verifier`, 'left-over');
+
+      await auth.signOut();
+
+      expect(storage.entries()).toEqual({ [SIGNED_OUT_KEY]: '1' });
     });
 
     it('tells listeners the session ended', async () => {

@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { createHttpStreamOpener } from '@features/download';
+import type { StreamOpener } from '@features/download';
+import { scriptedFetch, textReply } from '@testing/scriptedFetch';
+import type { ScriptedReply } from '@testing/scriptedFetch';
+
+const URL_OF_EVENTS = 'https://altune.test/v1/events';
+const OK = 200;
+const UTF8_LEAD_BYTE = 195;
+const UNAUTHORIZED = 401;
+const TOO_MANY = 429;
+
+function openerOver(replies: readonly ScriptedReply[], token: string | null = 'access-1') {
+  const wire = scriptedFetch(replies);
+  const opener: StreamOpener = createHttpStreamOpener({
+    url: URL_OF_EVENTS,
+    fetch: wire.fetch,
+    accessToken: () => Promise.resolve(token),
+  });
+  return { wire, opener };
+}
+
+function bodyOf(parts: readonly Uint8Array[]): Response {
+  const body = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      parts.forEach((part) => {
+        controller.enqueue(part);
+      });
+      controller.close();
+    },
+  });
+  return new Response(body, { status: OK });
+}
+
+async function collected(chunks: AsyncIterable<string>): Promise<string> {
+  let text = '';
+  for await (const chunk of chunks) text += chunk;
+  return text;
+}
+
+describe('createHttpStreamOpener', () => {
+  it('asks with the bearer token and the event-stream type, resuming from the last event id', async () => {
+    const { wire, opener } = openerOver([bodyOf([])]);
+
+    await opener.open({ lastEventId: 'evt-9', signal: new AbortController().signal });
+
+    expect(wire.requests[0]?.url).toBe(URL_OF_EVENTS);
+    expect(wire.requests[0]?.headers).toMatchObject({
+      authorization: 'Bearer access-1',
+      accept: 'text/event-stream',
+      'last-event-id': 'evt-9',
+    });
+  });
+
+  it('sends no Last-Event-ID on the first connection', async () => {
+    const { wire, opener } = openerOver([bodyOf([])]);
+
+    await opener.open({ lastEventId: '', signal: new AbortController().signal });
+
+    expect(wire.requests[0]?.headers['last-event-id']).toBeUndefined();
+  });
+
+  it('decodes the body as text even when a character is split across reads', async () => {
+    const bytes = new TextEncoder().encode('data: {"t":"é"}\n\n');
+    const split = bytes.indexOf(UTF8_LEAD_BYTE) + 1;
+    const { opener } = openerOver([bodyOf([bytes.slice(0, split), bytes.slice(split)])]);
+
+    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+
+    expect(opening.kind).toBe('open');
+    if (opening.kind === 'open') {
+      expect(await collected(opening.chunks)).toBe('data: {"t":"é"}\n\n');
+    }
+  });
+
+  it('is refused without a request when there is no signed-in token', async () => {
+    const { wire, opener } = openerOver([], null);
+
+    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+
+    expect(opening).toEqual({ kind: 'refused', status: UNAUTHORIZED, retryAfter: null });
+    expect(wire.requests).toEqual([]);
+  });
+
+  it('reports the status and Retry-After when the server refuses', async () => {
+    const refusal = new Response('slow down', {
+      status: TOO_MANY,
+      headers: { 'Retry-After': '7' },
+    });
+    const { opener } = openerOver([refusal]);
+
+    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+
+    expect(opening).toEqual({ kind: 'refused', status: TOO_MANY, retryAfter: '7' });
+  });
+
+  it('is refused when an answer has no body', async () => {
+    const { opener } = openerOver([new Response(null, { status: OK })]);
+
+    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+
+    expect(opening.kind).toBe('refused');
+  });
+
+  it('is refused on a plain error page', async () => {
+    const { opener } = openerOver([textReply(TOO_MANY, 'nope')]);
+
+    const opening = await opener.open({ lastEventId: '', signal: new AbortController().signal });
+
+    expect(opening).toMatchObject({ kind: 'refused', status: TOO_MANY });
+  });
+
+  it('rejects when the network is down so the caller can back off', async () => {
+    const { opener } = openerOver([new TypeError('Failed to fetch')]);
+
+    await expect(
+      opener.open({ lastEventId: '', signal: new AbortController().signal }),
+    ).rejects.toThrow('Failed to fetch');
+  });
+});

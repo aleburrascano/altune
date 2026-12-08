@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@shared/auth';
 import { AddToPlaylistSheet, LibraryProvider } from '@features/library';
+import { ShellProviders } from '@testing/shellProviders';
 import { PlayerProvider } from '@features/playback';
 import { SearchProvider } from '@features/search';
 import type { AuthSession, CurrentSession } from '@shared/auth';
@@ -37,15 +38,17 @@ function renderAt(path: string, fake: FakeAuthSource) {
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <PlayerProvider player={fakePlayer()}>
-          <LibraryProvider ports={fakeLibraryPorts()}>
-            <SearchProvider ports={fakeSearchPorts()} playlistSheet={AddToPlaylistSheet}>
-              <MemoryRouter initialEntries={[path]}>
-                <AppRoutes />
-              </MemoryRouter>
-            </SearchProvider>
-          </LibraryProvider>
-        </PlayerProvider>
+        <ShellProviders>
+          <PlayerProvider player={fakePlayer()}>
+            <LibraryProvider ports={fakeLibraryPorts()}>
+              <SearchProvider ports={fakeSearchPorts()} playlistSheet={AddToPlaylistSheet}>
+                <MemoryRouter initialEntries={[path]}>
+                  <AppRoutes />
+                </MemoryRouter>
+              </SearchProvider>
+            </LibraryProvider>
+          </PlayerProvider>
+        </ShellProviders>
       </QueryClientProvider>
     </AuthProvider>,
   );
@@ -102,6 +105,23 @@ describe('AppRoutes', () => {
       'true',
     );
     expect(await screen.findByText(NO_PLAYLISTS)).toBeInTheDocument();
+  });
+
+  it('reaches the settings from the main navigation and shows the email and the shortcut switch', async () => {
+    const user = renderAt('/', fakeAuthSource({ session: signedInRead() }));
+
+    await user.click(await screen.findByRole('link', { name: 'Settings' }));
+
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveTextContent('ada@example.com');
+    expect(screen.getByRole('checkbox', { name: 'Player keyboard shortcuts' })).toBeChecked();
+  });
+
+  it('keeps a signed-out person at the settings address away from it', async () => {
+    renderAt('/settings', fakeAuthSource({ session: signedOutRead() }));
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Settings' })).not.toBeInTheDocument();
   });
 
   it.each(['/library/albums/a-1?title=Dawn', '/library/artists/b-1', '/library/playlists/p-1'])(
@@ -166,4 +186,46 @@ describe('AppRoutes', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
+});
+
+describe('AppRoutes account pages', () => {
+  it.each([
+    ['/sign-up', 'Create your account'],
+    ['/forgot-password', 'Reset your password'],
+  ])('shows %s to a signed-out person', async (path, heading) => {
+    renderAt(path, fakeAuthSource({ session: signedOutRead() }));
+
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+  });
+
+  it.each(['/sign-up', '/forgot-password'])('sends a signed-in person at %s home', async (path) => {
+    renderAt(path, fakeAuthSource({ session: signedInRead() }));
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+  });
+
+  it('sends a signed-out person at the reset page to sign in', async () => {
+    renderAt('/reset-password', fakeAuthSource({ session: signedOutRead() }));
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('refuses the reset page to a signed-in person who did not come from a reset link', async () => {
+    renderAt('/reset-password', fakeAuthSource({ session: signedInRead() }));
+
+    expect(
+      await screen.findByRole('heading', { name: "This link isn't valid" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each(['/auth/callback', '/auth/confirm', '/auth/recovery'])(
+    'shows %s to a signed-out person, who is not sent to sign in before the link is spent',
+    async (path) => {
+      renderAt(path, fakeAuthSource({ session: signedOutRead() }));
+
+      expect(
+        await screen.findByRole('heading', { name: "This link didn't work" }),
+      ).toBeInTheDocument();
+    },
+  );
 });

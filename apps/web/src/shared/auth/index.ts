@@ -9,10 +9,22 @@ export type {
   AuthUser,
   Credentials,
   CurrentSession,
+  LinkReply,
+  LinkRequest,
+  LinkType,
+  OAuthProvider,
+  PasswordUpdateReply,
   SignInFailureReason,
   SignInReply,
   SignOutReply,
+  SignUpFailureReason,
+  SignUpReply,
+  TransientFailureReason,
+  TransientReply,
+  UpdatePasswordFailureReason,
 } from '@shared/auth/core/authTypes';
+export { AUTH_LANDING_PATH } from '@shared/auth/core/landing';
+export type { CreatePkcePair, PkcePair } from '@shared/auth/ports/pkce';
 export type { AuthFetch } from '@shared/auth/ports/authFetch';
 export type { AuthSource } from '@shared/auth/ports/authSource';
 export type { AuthStorage } from '@shared/auth/ports/authStorage';

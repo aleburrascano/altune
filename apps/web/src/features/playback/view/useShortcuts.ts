@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { ShortcutsPreference } from '@shared/devicePrefs';
 import { commandForKey, SEEK_STEP_MS } from '@features/playback/core/shortcuts';
 import type { KeyTarget, PlayerCommand } from '@features/playback/core/shortcuts';
 import type { Player } from '@features/playback/ports/player';
@@ -57,8 +58,13 @@ function run(command: PlayerCommand, player: Player, openQueue: () => void): voi
   }
 }
 
-export function useShortcuts(player: Player, openQueue: () => void): void {
+export function useShortcuts(
+  player: Player,
+  openQueue: () => void,
+  shortcuts: ShortcutsPreference,
+): void {
   useEffect(() => {
+    if (shortcuts === 'off') return undefined;
     function onKeyDown(event: KeyboardEvent): void {
       if (player.getSnapshot().current === null) return;
       if (isOverAnotherDialog(event.target)) return;
@@ -77,5 +83,5 @@ export function useShortcuts(player: Player, openQueue: () => void): void {
     return () => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [player, openQueue]);
+  }, [player, openQueue, shortcuts]);
 }

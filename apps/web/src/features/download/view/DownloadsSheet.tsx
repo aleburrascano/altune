@@ -1,0 +1,44 @@
+import { Dialog, Thumb } from '@shared/ui';
+import type { DownloadEntry } from '@features/download/core/lifecycle';
+import { phaseLabel } from '@features/download/core/phase';
+import { RetryButton } from '@features/download/view/RetryButton';
+
+interface DownloadsSheetProps {
+  items: readonly DownloadEntry[];
+  onClose: () => void;
+}
+
+interface DownloadRowProps {
+  entry: DownloadEntry;
+}
+
+function DownloadRow({ entry }: DownloadRowProps) {
+  return (
+    <li className="result-row">
+      <Thumb url={null} round="square" />
+      <div className="result-main">
+        <span className="result-title">{entry.title ?? 'Track'}</span>
+        <span className="muted result-line">{entry.artist ?? ''}</span>
+        <span className="result-line">{phaseLabel(entry.phase)}</span>
+      </div>
+      {entry.phase === 'failed' && <RetryButton entry={entry} />}
+    </li>
+  );
+}
+
+export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
+  return (
+    <Dialog title="Downloads" onClose={onClose}>
+      <ul className="result-list dialog-list" aria-live="polite">
+        {items.map((entry) => (
+          <DownloadRow key={entry.trackId} entry={entry} />
+        ))}
+      </ul>
+      <div className="dialog-actions">
+        <button type="button" className="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Dialog>
+  );
+}

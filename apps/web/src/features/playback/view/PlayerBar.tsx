@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useDevicePrefs } from '@shared/devicePrefs';
 import { MiniPlayer } from '@features/playback/view/MiniPlayer';
 import { NowPlaying } from '@features/playback/view/NowPlaying';
 import { usePlayer, usePlayerSnapshot } from '@features/playback/view/PlayerProvider';
@@ -11,7 +12,8 @@ export function PlayerBar() {
   const openQueue = useCallback(() => {
     setOpen(true);
   }, []);
-  useShortcuts(player, openQueue);
+  const { shortcuts } = useDevicePrefs();
+  useShortcuts(player, openQueue, shortcuts);
   return (
     <>
       <MiniPlayer snapshot={snapshot} actions={player} onOpen={openQueue} />
@@ -19,6 +21,7 @@ export function PlayerBar() {
         <NowPlaying
           snapshot={snapshot}
           actions={player}
+          shortcuts={shortcuts}
           onClose={() => {
             setOpen(false);
           }}
