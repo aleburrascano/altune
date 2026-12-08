@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+cd "$(dirname "$0")/.." || exit 1
+check=$PWD/checks/go-migration-safety.sh
+fail=0
+
+command -v squawk >/dev/null || { echo "go-migration-safety.test: squawk is not installed; run mise install" >&2; exit 1; }
+
+scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
+repo=$scratch/repo
+mig=apps/api/migrations
+
+OUT=""; CODE=0
+run() { OUT=$(CHECK_ROOT=$repo CHECK_BASE=$base bash "$check" 2>&1); CODE=$?; }
+check() {
+  [ "$CODE" = "$1" ] || { echo "FAIL want $1 got $CODE: $2"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
+}
+expect_out() {
+  grep -qF -- "$1" <<<"$OUT" || { echo "FAIL output should mention '$1'"; printf '    %s\n' "${OUT//$'\n'/$'\n'    }"; fail=1; }
+}
+add() { printf '%s\n' "$2" >"$repo/$mig/$1"; git -C "$repo" add -A && git -C "$repo" commit -qm "add $1"; }
+reset_repo() { git -C "$repo" reset -q --hard "$base" && git -C "$repo" clean -qfd; }
+
+git init -q "$repo" && git -C "$repo" config user.email t@t && git -C "$repo" config user.name t
+mkdir -p "$repo/$mig" "$repo/scripts/check"
+cp "$PWD/migration-truncate.sh" "$repo/scripts/check/"
+printf 'excluded_rules = []\n' >"$repo/apps/api/.squawk.toml"
+printf "SET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '60s';\nCREATE TABLE IF NOT EXISTS a (id integer PRIMARY KEY, n integer);\nCREATE INDEX idx_a_n ON a (n);\n" >"$repo/$mig/001_old.sql"
+git -C "$repo" add -A && git -C "$repo" commit -qm base
+base=$(git -C "$repo" rev-parse HEAD)
+
+run
+check 0 "an applied migration that breaks rules is not checked when nothing was added"
+
+add 002_clean.sql "SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+ALTER TABLE a ADD COLUMN IF NOT EXISTS note text;"
+run
+check 0 "an added clean migration passes"
+reset_repo
+
+add 002_index.sql "SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+CREATE INDEX IF NOT EXISTS idx_a_note ON a (n);"
+run
+check 1 "an added CREATE INDEX without CONCURRENTLY on an existing table fails"
+expect_out "require-concurrent-index-creation"
+reset_repo
+
+add 002_int.sql "SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+ALTER TABLE a ADD COLUMN IF NOT EXISTS count integer;"
+run
+check 1 "an added integer column fails prefer-bigint-over-int"
+expect_out "prefer-bigint-over-int"
+reset_repo
+
+add 002_timeouts.sql "ALTER TABLE a ADD COLUMN IF NOT EXISTS note text;"
+run
+check 1 "an added migration without lock and statement timeouts fails"
+expect_out "require-lock-timeout"
+reset_repo
+
+add 002_truncate.sql "SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+TRUNCATE a;"
+run
+check 1 "an added TRUNCATE fails"
+expect_out "TRUNCATE"
+reset_repo
+
+add 002_contract_drop_note.sql "SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+ALTER TABLE a DROP COLUMN IF EXISTS n;"
+run
+check 1 "a contract migration is checked like any other and fails ban-drop-column"
+expect_out "ban-drop-column"
+
+exit "$fail"

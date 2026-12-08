@@ -18,7 +18,7 @@ hooks {
       }
       ["squawk"] {
         glob = List("apps/api/migrations/*.sql")
-        check = "bash -c 'for f in \"$@\"; do base=$(basename \"$f\"); [[ \"$base\" =~ ^0*(2[6-9]|[3-9][0-9]|[1-9][0-9]{2,})_ ]] || continue; [[ \"$base\" == *_contract_* ]] && continue; squawk -c apps/api/.squawk.toml \"$f\" || exit 1; done' -- {{files}}"
+        check = "squawk -c apps/api/.squawk.toml {{files}}"
       }
       ["shellcheck"] {
         glob = List("**/*.sh")
