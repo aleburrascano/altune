@@ -64,7 +64,12 @@ find_node_bin() {
   fi
 }
 
-node_modules_matches_lockfile() { (cd "$1" && npm ls --depth=0) >/dev/null 2>&1; }
+node_modules_matches_lockfile() {
+  if [ -f "$1/node_modules/.package-lock.json" ] && cmp -s "$1/package-lock.json" "$1/node_modules/.package-lock.json"; then
+    return 0
+  fi
+  (cd "$1" && npm ls --depth=0) >/dev/null 2>&1
+}
 
 lockfile_same_as_main() { cmp -s "$1/package-lock.json" "$main_tree/$1/package-lock.json"; }
 
@@ -91,7 +96,12 @@ borrow_allowed() {
 
 for dir in "$@"; do
   if [ -f "$dir/pnpm-lock.yaml" ]; then
+    if [ -f "$dir/node_modules/.altune-pnpm-lock" ] && cmp -s "$dir/pnpm-lock.yaml" "$dir/node_modules/.altune-pnpm-lock"; then
+      log "$dir: pnpm node_modules already complete"
+      continue
+    fi
     (cd "$dir" && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile --prefer-offline --ignore-scripts --reporter=silent) 1>&2 || { log "$dir: pnpm install failed"; exit 1; }
+    [ ! -d "$dir/node_modules" ] || cp -f "$dir/pnpm-lock.yaml" "$dir/node_modules/.altune-pnpm-lock" 2>/dev/null || true
     continue
   fi
   [ -f "$dir/package-lock.json" ] || continue
@@ -106,7 +116,7 @@ for dir in "$@"; do
   fi
   [ -L "$dir/node_modules" ] && rm "$dir/node_modules"
   log "$dir: running npm ci --ignore-scripts"
-  if ! (cd "$dir" && npm ci --ignore-scripts) 1>&2; then
+  if ! (cd "$dir" && npm ci --ignore-scripts --prefer-offline --no-audit --no-fund) 1>&2; then
     log "$dir: npm ci failed"
     exit 1
   fi

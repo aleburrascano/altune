@@ -80,6 +80,7 @@ func TestCatalog_APartialOCIS3ConfigFailsAssemblyEvenWithMusicDir(t *testing.T) 
 }
 
 func TestCatalog_ADBCallTimeoutReachesOperatorLiveMetrics(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("waits out the 5s production DB-call deadline")
 	}

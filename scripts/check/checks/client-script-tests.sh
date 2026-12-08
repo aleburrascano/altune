@@ -7,6 +7,4 @@ export deps="apps/ios"
 . "$(dirname "$0")/../lib.sh"
 cd apps/ios
 mapfile -t files < <(git ls-files "scripts/__tests__/*.test.mjs" "eslint/rules/__tests__/*.test.js")
-[ ${#files[@]} -eq 0 ] || node --test "${files[@]}"
-heavy node --test eslint.config.test.js
-heavy node --test jest.config.test.js
+heavy node --test "${files[@]}" eslint.config.test.js jest.config.test.js

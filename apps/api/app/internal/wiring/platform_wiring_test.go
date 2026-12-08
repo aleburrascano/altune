@@ -36,6 +36,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -173,13 +174,30 @@ type jwksFixture struct {
 	keysDown *atomic.Bool
 }
 
-func newRSAKey(t *testing.T) *rsa.PrivateKey {
+const wiringTestRSAKeyBits = 2048
+
+var (
+	wiringPrimaryRSAKeyOnce = sync.OnceValues(func() (*rsa.PrivateKey, error) { return rsa.GenerateKey(rand.Reader, wiringTestRSAKeyBits) })
+	wiringForgingRSAKeyOnce = sync.OnceValues(func() (*rsa.PrivateKey, error) { return rsa.GenerateKey(rand.Reader, wiringTestRSAKeyBits) })
+)
+
+func loadWiringRSAKey(t *testing.T, load func() (*rsa.PrivateKey, error)) *rsa.PrivateKey {
 	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	key, err := load()
 	if err != nil {
 		t.Fatalf("generate key: %v", err)
 	}
 	return key
+}
+
+func newRSAKey(t *testing.T) *rsa.PrivateKey {
+	t.Helper()
+	return loadWiringRSAKey(t, wiringPrimaryRSAKeyOnce)
+}
+
+func newForgingRSAKey(t *testing.T) *rsa.PrivateKey {
+	t.Helper()
+	return loadWiringRSAKey(t, wiringForgingRSAKeyOnce)
 }
 
 func newJWKSFixture(t *testing.T) jwksFixture {
@@ -358,7 +376,7 @@ func TestAuth_RejectionsAndAnUnreachableKeySetReachLiveMetrics(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("the operator once the key set is back: status %d, want 200 within 10s; body %s", code, body)
 	}
-	if code, _ := getFrom(t, h, forgingClient, "/observe/metrics/live", signedToken(t, newRSAKey(t), f.operator)); code != http.StatusUnauthorized {
+	if code, _ := getFrom(t, h, forgingClient, "/observe/metrics/live", signedToken(t, newForgingRSAKey(t), f.operator)); code != http.StatusUnauthorized {
 		t.Fatalf("token signed by another key: status %d, want 401", code)
 	}
 

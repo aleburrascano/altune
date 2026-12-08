@@ -17,7 +17,7 @@ func TestClassifyJWTError_RealJWXSignatureFailures(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newTestJWTFixture(t)
 			verifier := f.newVerifier(t)
-			f.privateKey, f.keyID = generateRSAKey(t), tc.kid
+			f.privateKey, f.keyID = secondaryTestRSAKey(t), tc.kid
 
 			_, err := verifier.Verify(t.Context(), f.validToken(t))
 

@@ -6,4 +6,4 @@ export needs="npx"
 export deps="apps/web"
 . "$(dirname "$0")/../lib.sh"
 cd apps/web
-heavy npm run --silent lint
+heavy npx eslint --concurrency auto . --max-warnings 0

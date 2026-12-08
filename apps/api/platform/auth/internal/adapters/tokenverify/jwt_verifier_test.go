@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -72,7 +73,7 @@ func newKeylessFixture() *testJWTFixture {
 func newTestJWTFixture(t *testing.T) *testJWTFixture {
 	t.Helper()
 	f := newKeylessFixture()
-	f.privateKey, f.keyID = generateRSAKey(t), "test-key-1"
+	f.privateKey, f.keyID = primaryTestRSAKey(t), "test-key-1"
 	keySet := jwk.NewSet()
 	_ = keySet.AddKey(signingJWK(t, f.privateKey.PublicKey, f.keyID))
 	keySetJSON, err := json.Marshal(keySet)
@@ -180,9 +181,26 @@ func validClaims(issuer, audience string) map[string]interface{} {
 	}
 }
 
-func generateRSAKey(t *testing.T) *rsa.PrivateKey {
+const testRSAKeyBits = 2048
+
+var (
+	primaryRSAKeyOnce   = sync.OnceValues(func() (*rsa.PrivateKey, error) { return rsa.GenerateKey(rand.Reader, testRSAKeyBits) })
+	secondaryRSAKeyOnce = sync.OnceValues(func() (*rsa.PrivateKey, error) { return rsa.GenerateKey(rand.Reader, testRSAKeyBits) })
+)
+
+func primaryTestRSAKey(t *testing.T) *rsa.PrivateKey {
 	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	return loadTestRSAKey(t, primaryRSAKeyOnce)
+}
+
+func secondaryTestRSAKey(t *testing.T) *rsa.PrivateKey {
+	t.Helper()
+	return loadTestRSAKey(t, secondaryRSAKeyOnce)
+}
+
+func loadTestRSAKey(t *testing.T, load func() (*rsa.PrivateKey, error)) *rsa.PrivateKey {
+	t.Helper()
+	key, err := load()
 	if err != nil {
 		t.Fatalf("generate RSA key: %v", err)
 	}
@@ -245,7 +263,7 @@ func (s *rotatingJWKSServer) publishNoKeys() {
 func newRotatingFixture(t *testing.T) (*testJWTFixture, *rotatingJWKSServer) {
 	t.Helper()
 	f := newKeylessFixture()
-	f.privateKey, f.keyID = generateRSAKey(t), "key-a"
+	f.privateKey, f.keyID = primaryTestRSAKey(t), "key-a"
 	jwks := newRotatingJWKSServer(t, &f.privateKey.PublicKey, f.keyID)
 	f.jwksServer = jwks.server
 	return f, jwks
@@ -343,6 +361,7 @@ func TestJWTVerifier_MissingExp(t *testing.T) {
 }
 
 func TestJWTVerifier_SlowJWKSEndpointDoesNotHang(t *testing.T) {
+	t.Parallel()
 	blockForever := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-blockForever }))
 	t.Cleanup(server.Close)
@@ -413,6 +432,7 @@ func TestJWTVerifier_CheckHealth(t *testing.T) {
 }
 
 func TestJWTVerifier_CheckHealthDegradesAfterSustainedBackgroundRefreshFailure(t *testing.T) {
+	t.Parallel()
 	f, jwks := newRotatingFixture(t)
 	clock := &testClock{}
 	metrics := &countingAuthMetrics{}
@@ -464,6 +484,7 @@ func TestJWTVerifier_EmptyKeySetDoesNotResetStaleness(t *testing.T) {
 }
 
 func TestJWTVerifier_UnprimedConcurrentVerifyCoalescesFetches(t *testing.T) {
+	t.Parallel()
 	release := make(chan struct{})
 	server, hits := newCountingJWKSServer(t, release)
 	verifier := newVerifier(t, server.URL, wallclock.Now)
@@ -513,6 +534,7 @@ func TestJWTVerifier_UnprimedFailureBacksOffInsteadOfRetryingEveryRequest(t *tes
 }
 
 func TestJWTVerifier_CanceledCallerIsReleasedFromSharedFetch(t *testing.T) {
+	t.Parallel()
 	release := make(chan struct{})
 	server, hits := newCountingJWKSServer(t, release)
 	t.Cleanup(func() { close(release) })
@@ -540,7 +562,7 @@ func TestJWTVerifier_KeyRotationRefreshesOnceAndAcceptsNewKey(t *testing.T) {
 		t.Fatalf("Verify with pre-rotation key: %v", err)
 	}
 
-	f.privateKey, f.keyID = generateRSAKey(t), "key-b"
+	f.privateKey, f.keyID = secondaryTestRSAKey(t), "key-b"
 	jwks.rotate(t, &f.privateKey.PublicKey, f.keyID)
 	jwks.hits.Store(0)
 
@@ -553,11 +575,12 @@ func TestJWTVerifier_KeyRotationRefreshesOnceAndAcceptsNewKey(t *testing.T) {
 }
 
 func TestJWTVerifier_UnknownKidFloodCannotForceUnboundedFetches(t *testing.T) {
+	t.Parallel()
 	f, jwks := newRotatingFixture(t)
 	clock := &testClock{}
 	verifier := newVerifier(t, f.jwksServer.URL, clock.now)
 	jwks.hits.Store(0)
-	f.privateKey = generateRSAKey(t)
+	f.privateKey = secondaryTestRSAKey(t)
 	unknownKid := func() string {
 		f.keyID = ids.Real().String()
 		return f.validToken(t)
@@ -603,7 +626,7 @@ func TestJWTVerifier_FailedUnknownKidRefreshKeepsCachedKeys(t *testing.T) {
 
 	jwks.down.Store(true)
 	jwks.hits.Store(0)
-	f.privateKey, f.keyID = generateRSAKey(t), "made-up"
+	f.privateKey, f.keyID = secondaryTestRSAKey(t), "made-up"
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
 	assertVerifierUnavailable(t, err)
 	if got := jwks.hits.Load(); got != 1 {
@@ -620,7 +643,7 @@ func TestJWTVerifier_UnknownKidDuringRefreshBackoffIsUnavailable(t *testing.T) {
 	verifier := f.newVerifier(t)
 
 	jwks.down.Store(true)
-	f.privateKey, f.keyID = generateRSAKey(t), "made-up"
+	f.privateKey, f.keyID = secondaryTestRSAKey(t), "made-up"
 	token := f.validToken(t)
 	_, err := verifier.Verify(t.Context(), token)
 	assertVerifierUnavailable(t, err)
@@ -637,7 +660,7 @@ func TestJWTVerifier_UnknownKidDuringRefreshBackoffIsUnavailable(t *testing.T) {
 func TestJWTVerifier_UnknownKidInsideRecentRefreshWindowIsRejected(t *testing.T) {
 	f, jwks := newRotatingFixture(t)
 	verifier := f.newVerifier(t)
-	f.privateKey, f.keyID = generateRSAKey(t), "made-up"
+	f.privateKey, f.keyID = secondaryTestRSAKey(t), "made-up"
 	token := f.validToken(t)
 	_, err := verifier.Verify(t.Context(), token)
 	assertInvalidTokenReason(t, err, string(domain.ReasonSignatureInvalid))
@@ -655,7 +678,7 @@ func TestJWTVerifier_RefreshPublishingNoKeysKeepsCachedKeys(t *testing.T) {
 	known := f.validToken(t)
 
 	jwks.publishNoKeys()
-	f.privateKey, f.keyID = generateRSAKey(t), "made-up"
+	f.privateKey, f.keyID = secondaryTestRSAKey(t), "made-up"
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
 	assertVerifierUnavailable(t, err)
 
@@ -784,6 +807,7 @@ func TestJWTVerifier_CountsStartupAndForcedJWKSFetchFailures(t *testing.T) {
 }
 
 func TestJWTVerifier_CountsBackgroundJWKSRefreshFailures(t *testing.T) {
+	t.Parallel()
 	f, jwks := newRotatingFixture(t)
 	metrics := &countingAuthMetrics{}
 	newVerifier(t, f.jwksServer.URL, wallclock.Now, withJWKSMetrics(metrics), fastBackgroundRefresh)
@@ -797,6 +821,7 @@ func TestJWTVerifier_CountsBackgroundJWKSRefreshFailures(t *testing.T) {
 }
 
 func TestJWTVerifier_VerifyRefusesKeySetPastStalenessBound(t *testing.T) {
+	t.Parallel()
 	f, jwks := newRotatingFixture(t)
 	clock := &testClock{}
 	metrics := &countingAuthMetrics{}
@@ -822,6 +847,7 @@ func TestJWTVerifier_VerifyRefusesKeySetPastStalenessBound(t *testing.T) {
 }
 
 func TestJWTVerifier_VerifyAcceptsAgainOnceKeySetRefreshes(t *testing.T) {
+	t.Parallel()
 	f, jwks := newRotatingFixture(t)
 	clock := &testClock{}
 	verifier := newVerifier(t, f.jwksServer.URL, clock.now, fastBackgroundRefresh)
@@ -902,7 +928,7 @@ func TestJWTVerifier_RevokerSeesTheTokensSubjectAndIssuedAt(t *testing.T) {
 func TestJWTVerifier_InvalidSignature(t *testing.T) {
 	f := newTestJWTFixture(t)
 	verifier := f.newVerifier(t)
-	f.privateKey = generateRSAKey(t)
+	f.privateKey = secondaryTestRSAKey(t)
 
 	_, err := verifier.Verify(t.Context(), f.validToken(t))
 
@@ -1004,6 +1030,7 @@ func TestJWTVerifier_NonPositiveRefreshIntervalKeepsTheFifteenMinuteDefault(t *t
 }
 
 func TestJWTVerifier_StalledBackgroundRefreshFailsWithinTheFetchTimeout(t *testing.T) {
+	t.Parallel()
 	f, jwks := newRotatingFixture(t)
 	metrics := &countingAuthMetrics{}
 	newVerifier(t, f.jwksServer.URL, wallclock.Now, withJWKSMetrics(metrics), withJWKSFetchTimeout(200*time.Millisecond), fastBackgroundRefresh)

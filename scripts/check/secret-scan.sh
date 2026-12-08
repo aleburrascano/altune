@@ -16,11 +16,16 @@ else
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+pids=()
 n=0
 for scope in "${scopes[@]}"; do
   n=$((n + 1))
   read -r -a scope_args <<<"$scope"
-  if ! "$gitleaks" git "$root" "${scope_args[@]}" --config "$root/.gitleaks.toml" --redact=100 --no-banner --log-level error --exit-code 0 --report-format json --report-path "$work/$n.json" >/dev/null; then
+  "$gitleaks" git "$root" "${scope_args[@]}" --config "$root/.gitleaks.toml" --redact=100 --no-banner --log-level error --exit-code 0 --report-format json --report-path "$work/$n.json" >/dev/null &
+  pids+=($!)
+done
+for pid in "${pids[@]}"; do
+  if ! wait "$pid"; then
     echo "secret-scan: $gitleaks failed, so nothing was checked" >&2
     exit 2
   fi

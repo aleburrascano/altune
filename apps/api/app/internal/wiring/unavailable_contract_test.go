@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -412,6 +413,7 @@ func cmpFirst(a, b string) string {
 }
 
 func TestWire_EveryRouteThatReachesTheDatabaseAnswers503WithItsModulesCodeWhileItIsUnreachable(t *testing.T) {
+	t.Parallel()
 	f := newJWKSFixture(t)
 	f.cfg.YtDLPEnabled = true
 	spec := buildProductionSpec(t, assembledRouter(t, f.cfg, unreachablePool(t)))
@@ -420,25 +422,33 @@ func TestWire_EveryRouteThatReachesTheDatabaseAnswers503WithItsModulesCodeWhileI
 	now := clock.Now()
 	apiToken, authToken := signedToken(t, f.key, f.operator), authAccessToken(t, now)
 
+	var reachedMu sync.Mutex
 	reached := map[string]int{}
-	for _, o := range ops {
-		token := apiToken
-		if strings.HasPrefix(o.path, authMount+"/") {
-			token = authToken
-		}
-		touched := &atomic.Bool{}
-		req := requestFor(t, doc, o, now, token)
-		req = req.WithContext(context.WithValue(req.Context(), touchKey{}, touched))
-		rec := httptest.NewRecorder()
+	t.Run("routes", func(t *testing.T) {
+		for _, o := range ops {
+			t.Run(o.name(), func(t *testing.T) {
+				t.Parallel()
+				token := apiToken
+				if strings.HasPrefix(o.path, authMount+"/") {
+					token = authToken
+				}
+				touched := &atomic.Bool{}
+				req := requestFor(t, doc, o, now, token)
+				req = req.WithContext(context.WithValue(req.Context(), touchKey{}, touched))
+				rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+				router.ServeHTTP(rec, req)
 
-		out := probeOutcome{op: o, status: rec.Code, body: strings.TrimSpace(rec.Body.String()), touched: touched.Load()}
-		checkProbe(t, out)
-		if out.touched && out.status == http.StatusServiceUnavailable {
-			reached[out.code()]++
+				out := probeOutcome{op: o, status: rec.Code, body: strings.TrimSpace(rec.Body.String()), touched: touched.Load()}
+				checkProbe(t, out)
+				if out.touched && out.status == http.StatusServiceUnavailable {
+					reachedMu.Lock()
+					reached[out.code()]++
+					reachedMu.Unlock()
+				}
+			})
 		}
-	}
+	})
 
 	t.Logf("%d operations probed; 503s from routes that reached the database, by code: %v", len(ops), reached)
 	for _, want := range []string{"catalog.temporarily_unavailable", "playback.unavailable", "service.unavailable", "unexpected_failure"} {

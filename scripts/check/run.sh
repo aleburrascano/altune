@@ -7,9 +7,11 @@ shift
 case $tier in commit | push | ci) ;; *) echo "$usage" >&2; exit 2 ;; esac
 use_cache=1
 shard=
+list_reqs=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-cache) use_cache=0; shift ;;
+    --list-requirements) list_reqs=1; shift ;;
     --shard)
       [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
       shard=$2
@@ -139,6 +141,7 @@ if [ $cache_on = 1 ]; then
   mkdir -p "$cache_dir" 2>/dev/null || cache_on=0
 fi
 if [ $cache_on = 1 ]; then
+  export CHECK_CACHE_DIR=$cache_dir
   git status --porcelain=v1 --no-renames -uall -z >"$work/dirty"
   cache_toolchain=$( { go version; golangci-lint --version; node --version; jq --version; } 2>/dev/null)
 fi
@@ -338,7 +341,24 @@ if [ "$shard_count" -gt 0 ]; then
       printf '%s %s\n' "$weight" "$file"
     done | sort -k1,1nr -k2,2
   )
-  echo "run: shard $shard_index of $shard_count, ${#shard_keep[@]} checks"
+  if [ "$list_reqs" = 0 ]; then
+    echo "run: shard $shard_index of $shard_count, ${#shard_keep[@]} checks"
+  fi
+fi
+
+if [ "$list_reqs" = 1 ]; then
+  finished=1
+  for file in "$here"/checks/*.sh; do
+    [ -f "$file" ] || continue
+    name='' tiers='' inputs='' needs='' locks='' deps='' base_key='' alone=''
+    eval "$(grep -E '^export (name|tiers|inputs|needs|locks|deps|base_key|alone)=' "$file")"
+    [[ " $tiers " == *" $tier "* ]] || continue
+    [ "$shard_count" = 0 ] || [ -n "${shard_keep[$file]:-}" ] || continue
+    printf 'check:%s\n' "$(basename "$file" .sh)"
+    for tool in $needs; do printf 'needs:%s\n' "$tool"; done
+    for dir in $deps; do printf 'deps:%s\n' "$dir"; done
+  done | sort -u
+  exit 0
 fi
 
 selected=0

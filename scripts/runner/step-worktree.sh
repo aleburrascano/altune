@@ -11,5 +11,7 @@ wt=$(mktemp -d "${TMPDIR:-/tmp}/ci-wf.XXXXXX")
 trap 'git -C "$repo" worktree remove --force "$wt" 2>/dev/null || rm -rf "$wt"' EXIT
 git -C "$repo" worktree add -q --detach "$wt" "$ref"
 cd "$wt"
-deps=$(bash scripts/runner/worktree-deps.sh "$@")
-eval "$deps"
+if [ "${1:-}" != --no-deps ]; then
+  deps=$(bash scripts/runner/worktree-deps.sh "$@")
+  eval "$deps"
+fi

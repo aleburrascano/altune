@@ -186,7 +186,7 @@ func TestCappedJWKSBodyTransport_CapsDecompressedBytes(t *testing.T) {
 
 func TestJWTVerifier_OversizedJWKSBodyKeepsCachedKeys(t *testing.T) {
 	f, _ := newRotatingFixture(t)
-	keyB := generateRSAKey(t)
+	keyB := secondaryTestRSAKey(t)
 	oversized := append(marshalKeySet(t, &keyB.PublicKey, "key-b"), bytes.Repeat([]byte{' '}, maxJWKSBody)...)
 	withinCap := marshalKeySet(t, &f.privateKey.PublicKey, f.keyID)
 	var serveOversized atomic.Bool

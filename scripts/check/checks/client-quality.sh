@@ -6,5 +6,15 @@ export needs="npm"
 export deps="apps/ios"
 . "$(dirname "$0")/../lib.sh"
 cd apps/ios
-npm run --silent fallow
-heavy npm run --silent react-doctor
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+npm run --silent fallow >"$out/fallow.log" 2>&1 &
+p_fallow=$!
+heavy npm run --silent react-doctor >"$out/doctor.log" 2>&1 &
+p_doctor=$!
+rc=0
+wait "$p_fallow" || rc=1
+cat "$out/fallow.log"
+wait "$p_doctor" || rc=1
+cat "$out/doctor.log"
+exit "$rc"

@@ -6,10 +6,24 @@ export needs="npm"
 export deps="apps/dashboard"
 . "$(dirname "$0")/../lib.sh"
 cd apps/dashboard
-heavy npm run --silent typecheck
-heavy npm run --silent lint
-heavy npm run --silent test
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-heavy npx vite build --outDir "$out" --emptyOutDir >/dev/null
-node scripts/size.mjs "$out"
+heavy npm run --silent typecheck >"$out/typecheck.log" 2>&1 &
+p_tsc=$!
+heavy npm run --silent lint >"$out/lint.log" 2>&1 &
+p_lint=$!
+heavy npm run --silent test >"$out/test.log" 2>&1 &
+p_test=$!
+heavy npx vite build --outDir "$out/dist" --emptyOutDir >"$out/build.log" 2>&1 &
+p_build=$!
+rc=0
+for step in "typecheck:$p_tsc" "lint:$p_lint" "test:$p_test" "build:$p_build"; do
+  name_step=${step%%:*}
+  pid=${step##*:}
+  if ! wait "$pid"; then
+    cat "$out/$name_step.log"
+    rc=1
+  fi
+done
+[ "$rc" = 0 ] || exit "$rc"
+node scripts/size.mjs "$out/dist"

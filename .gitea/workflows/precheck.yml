@@ -31,7 +31,20 @@ jobs:
           git -C "$repo" cat-file -e "gitea/pr/$PR:scripts/check/merge-result.sh" || { echo "update your branch onto main: this branch predates the merge-result check" >&2; exit 1; }
           merged=$(git -C "$repo" show "gitea/pr/$PR:scripts/check/merge-result.sh" | bash -s -- "$repo" "gitea/$BASE" "gitea/pr/$PR")
           setup=$(git -C "$repo" show "$merged:scripts/runner/step-worktree.sh")
-          . /dev/stdin "gitea/$BASE" "$merged" . apps/dashboard apps/web <<<"$setup"
-          bash scripts/check/secret-scan.sh "gitea/$BASE"
-          GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" bash scripts/check/pr-shape.sh "$PR"
-          GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" bash scripts/check/pr-reviewed-head.sh "$PR"
+          . /dev/stdin "gitea/$BASE" "$merged" --no-deps <<<"$setup"
+          out=$(mktemp -d)
+          trap 'rm -rf "$out"' EXIT
+          bash scripts/check/secret-scan.sh "gitea/$BASE" >"$out/secret.log" 2>&1 &
+          p_secret=$!
+          GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" bash scripts/check/pr-shape.sh "$PR" >"$out/shape.log" 2>&1 &
+          p_shape=$!
+          GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" bash scripts/check/pr-reviewed-head.sh "$PR" >"$out/review.log" 2>&1 &
+          p_review=$!
+          rc=0
+          wait "$p_secret" || rc=1
+          cat "$out/secret.log"
+          wait "$p_shape" || rc=1
+          cat "$out/shape.log"
+          wait "$p_review" || rc=1
+          cat "$out/review.log"
+          exit "$rc"

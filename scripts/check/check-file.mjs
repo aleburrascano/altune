@@ -68,6 +68,7 @@ function withoutCommitted(now, before) {
 const errorsOf = (result) => result.messages.filter((m) => m.fatal || m.severity === ERROR);
 
 async function eslintFindings() {
+  process.env.ESLINT_WITHOUT_TYPES = '1';
   const eslintModule = load('eslint');
   if (!eslintModule) {
     return { missing: `eslint is not installed in ${shownPath(projectDir)}/node_modules` };

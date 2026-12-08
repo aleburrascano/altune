@@ -29,12 +29,26 @@ retry() {
   return 1
 }
 
+has_golangci() {
+  local ver
+  [ -x "$bin/golangci-lint" ] || return 1
+  ver=$("$bin/golangci-lint" --version 2>/dev/null || true)
+  grep -qF "${golangci_version#v}" <<<"$ver"
+}
+
+has_govulncheck() {
+  local ver
+  [ -x "$bin/govulncheck" ] || return 1
+  ver=$("$bin/govulncheck" -version 2>/dev/null || true)
+  grep -qF "govulncheck@${govulncheck_version}" <<<"$ver"
+}
+
 install_golangci() {
   curl -sSfL "https://raw.githubusercontent.com/golangci/golangci-lint/${golangci_version}/install.sh" | sh -s -- -b "$bin" "$golangci_version"
 }
 
-retry golangci-lint install_golangci
-retry govulncheck go install "golang.org/x/vuln/cmd/govulncheck@${govulncheck_version}"
+has_golangci || retry golangci-lint install_golangci
+has_govulncheck || retry govulncheck go install "golang.org/x/vuln/cmd/govulncheck@${govulncheck_version}"
 
 if [ -n "${GITHUB_PATH:-}" ]; then
   echo "$bin" >> "$GITHUB_PATH"
