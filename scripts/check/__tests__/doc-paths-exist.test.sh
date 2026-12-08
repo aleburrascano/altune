@@ -36,10 +36,10 @@ expect() {
 
 repo=$(new_repo clean)
 printf '%s\n' \
-  'Real: `apps/api/main.go`, `apps/api/main.go:3`, and `scripts/check/run.sh commit`.' \
-  'Folder: `apps/api/`. Plain names such as `main.go` are not checked.' \
+  "Real: \`apps/api/main.go\`, \`apps/api/main.go:3\`, and \`scripts/check/run.sh commit\`." \
+  "Folder: \`apps/api/\`. Plain names such as \`main.go\` are not checked." \
   'Link: [guide](docs/guide.md), [anchor](#top), [web](https://example.com/apps/x.go).' \
-  'Glob `apps/*/main.go`, placeholder `apps/<name>/main.go`, home `~/apps/x.sh`.' \
+  "Glob \`apps/*/main.go\`, placeholder \`apps/<name>/main.go\`, home \`~/apps/x.sh\`." \
   '```text' \
   'apps/gone/missing.go' \
   '```' >"$repo/README.md"
@@ -47,13 +47,13 @@ commit "$repo" "docs"
 expect 0 "a doc whose paths all exist, with skipped forms, passes" "$repo" "all exist in the tree"
 
 repo=$(new_repo backtick)
-printf '%s\n' 'ok `apps/api/main.go`' 'dead `apps/api/gone.go`' >"$repo/README.md"
+printf '%s\n' "ok \`apps/api/main.go\`" "dead \`apps/api/gone.go\`" >"$repo/README.md"
 commit "$repo" "docs"
 expect 1 "a backticked path that is not in the tree fails" "$repo" "README.md:2 names apps/api/gone.go"
 expect 1 "the failure names the fix" "$repo" "git log --follow --name-only -- <old path>"
 
 repo=$(new_repo directory)
-printf '%s\n' 'Gone: `scripts/gone/`.' >"$repo/README.md"
+printf '%s\n' "Gone: \`scripts/gone/\`." >"$repo/README.md"
 commit "$repo" "docs"
 expect 1 "a directory path that is not in the tree fails" "$repo" "names scripts/gone/"
 
@@ -69,13 +69,13 @@ expect 1 "a link resolves against its own folder, so a root path written as a li
 
 repo=$(new_repo untracked)
 printf '%s\n' 'package main' >"$repo/apps/api/untracked.go"
-printf '%s\n' 'Local only: `apps/api/untracked.go`.' >"$repo/README.md"
+printf '%s\n' "Local only: \`apps/api/untracked.go\`." >"$repo/README.md"
 git -C "$repo" add README.md
 git -C "$repo" -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m docs
 expect 1 "a path on disk but not tracked counts as missing" "$repo" "names apps/api/untracked.go"
 
 repo=$(new_repo untracked-doc)
-printf '%s\n' 'Dead `apps/api/gone.go`.' >"$repo/notes.md"
+printf '%s\n' "Dead \`apps/api/gone.go\`." >"$repo/notes.md"
 expect 0 "an untracked markdown file is not checked" "$repo" "all exist in the tree"
 
 [ "$failures" = 0 ] && echo "doc-paths-exist.test.sh: all cases pass"

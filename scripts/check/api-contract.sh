@@ -20,9 +20,9 @@ fi
 [ -f "$spec" ] || { echo "api-contract: $spec is missing" >&2; exit 2; }
 jq -e '.paths | type == "object" and length > 0' "$spec" >/dev/null 2>&1 || { echo "api-contract: $spec holds no paths, so there is nothing to check" >&2; exit 2; }
 
-operations='.paths | to_entries[] | .key as $path | .value | to_entries[]
-  | select(.key | IN("get", "put", "post", "delete", "patch", "head", "options", "trace"))
-  | {path: $path, method: (.key | ascii_upcase), op: .value}'
+operations=".paths | to_entries[] | .key as \$path | .value | to_entries[]
+  | select(.key | IN(\"get\", \"put\", \"post\", \"delete\", \"patch\", \"head\", \"options\", \"trace\"))
+  | {path: \$path, method: (.key | ascii_upcase), op: .value}"
 
 missing_503=$(jq -r "$operations | select(.op.responses | has(\"503\") | not) | \"\(.method) \(.path): declares no 503 response\"" "$spec") || exit 2
 unbounded=$(jq -r "$operations | .method as \$m | .path as \$p | .op.parameters[]?
