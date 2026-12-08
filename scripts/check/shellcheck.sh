@@ -58,7 +58,7 @@ if [ -n "$pass_dir" ]; then
   declare -A has_source=()
   while IFS= read -r -d '' sf; do
     [ -z "$sf" ] || has_source[$sf]=1
-  done < <(grep -ZlE '(^|[[:space:];&|])(\.|source)[[:space:]]' "${scripts[@]}" || true)
+  done < <(grep -ZlE '(^|[^[:alnum:]_])(\.|source)[[:space:]]' "${scripts[@]}" || true)
   mapfile -t raw_hashes < <(sha256sum "${scripts[@]}")
   for i in "${!scripts[@]}"; do
     f=${scripts[$i]}
@@ -67,7 +67,7 @@ if [ -n "$pass_dir" ]; then
     if [ -z "${has_source[$f]:-}" ]; then
       key=$h
     elif [[ $f == scripts/check/checks/* ]]; then
-      source_lines=$(grep -E '(^|[[:space:];&|])(\.|source)[[:space:]]' "$f" || true)
+      source_lines=$(grep -E '(^|[^[:alnum:]_])(\.|source)[[:space:]]' "$f" || true)
       if [ "$source_lines" = ". \"\$(dirname \"\$0\")/../lib.sh\"" ]; then
         key=${h}-${lib_hash}
       fi
