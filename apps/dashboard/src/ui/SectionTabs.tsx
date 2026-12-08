@@ -7,7 +7,13 @@ export interface TabSection {
   content: ReactNode;
 }
 
-export function SectionTabs({ label, sections }: { label: string; sections: [TabSection, ...TabSection[]] }) {
+export function SectionTabs({
+  label,
+  sections,
+}: {
+  label: string;
+  sections: [TabSection, ...TabSection[]];
+}) {
   return (
     <Tabs.Root defaultValue={sections[0].title} className="flex min-w-0 flex-col gap-3">
       <Tabs.List aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">

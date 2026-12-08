@@ -13,7 +13,11 @@ const iconButton = `inline-flex size-8 shrink-0 items-center justify-center bord
 
 function Brand({ isCollapsed = false }: { isCollapsed?: boolean }) {
   return (
-    <NavLink to={overviewPath} end className={`flex min-w-0 items-center gap-2 font-semibold text-fg ${focusRing}`}>
+    <NavLink
+      to={overviewPath}
+      end
+      className={`flex min-w-0 items-center gap-2 font-semibold text-fg ${focusRing}`}
+    >
       <span aria-hidden="true" className="text-lg text-accent">
         ◆
       </span>
@@ -48,18 +52,23 @@ function Account({
   );
 }
 
-function PaletteHint({ onOpen, isCollapsed = false }: { onOpen: () => void; isCollapsed?: boolean }) {
+function PaletteHint({
+  onOpen,
+  isCollapsed = false,
+}: {
+  onOpen: () => void;
+  isCollapsed?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onOpen}
+      aria-keyshortcuts="Control+K Meta+K"
       title={isCollapsed ? "Jump to a bucket (Ctrl/Cmd K)" : undefined}
       className={`flex min-w-0 items-center border-0 bg-transparent p-0 text-xs text-fg-faint hover:text-fg ${focusRing} ${isCollapsed ? "justify-center" : "justify-between gap-2"}`}
     >
       <span className={isCollapsed ? "sr-only" : "truncate"}>Jump to a bucket</span>
-      <kbd aria-hidden="true" className="border border-border px-1 py-0.5 font-mono text-2xs text-fg-dim">
-        ⌘K
-      </kbd>
+      <kbd className="border border-border px-1 py-0.5 font-mono text-2xs text-fg-dim">⌘K</kbd>
     </button>
   );
 }
@@ -129,7 +138,8 @@ export function Shell({
   const currentBucketId = bucketMatch?.params.id;
 
   const openPalette = useCallback(() => {
-    paletteOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    paletteOpenerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setIsPaletteOpen(true);
   }, []);
 
@@ -169,7 +179,9 @@ export function Shell({
       <aside
         className={`hidden min-h-0 shrink-0 flex-col gap-4 border-r border-border bg-bg-elev p-3 md:flex ${isCollapsed ? "md:w-16" : "md:w-60"}`}
       >
-        <div className={`flex min-w-0 items-center gap-2 ${isCollapsed ? "flex-col" : "justify-between"}`}>
+        <div
+          className={`flex min-w-0 items-center gap-2 ${isCollapsed ? "flex-col" : "justify-between"}`}
+        >
           <Brand isCollapsed={isCollapsed} />
           <button
             type="button"
@@ -183,7 +195,12 @@ export function Shell({
         </div>
         <Nav buckets={buckets} isCollapsed={isCollapsed} />
         <PaletteHint onOpen={openPalette} isCollapsed={isCollapsed} />
-        <Account status={status} email={user.email} onSignOut={onSignOut} isCollapsed={isCollapsed} />
+        <Account
+          status={status}
+          email={user.email}
+          onSignOut={onSignOut}
+          isCollapsed={isCollapsed}
+        />
       </aside>
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
       <CommandPalette

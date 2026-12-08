@@ -39,7 +39,10 @@ export function useConnectionTracker(now: () => number = Date.now) {
 
   useEffect(() => {
     if (conn !== "live") return;
-    const timer = setTimeout(() => dispatch({ kind: "silent", since: lastFrameAt }), STALL_AFTER_MS);
+    const timer = setTimeout(
+      () => dispatch({ kind: "silent", since: lastFrameAt }),
+      STALL_AFTER_MS,
+    );
     return () => clearTimeout(timer);
   }, [conn, lastFrameAt]);
 

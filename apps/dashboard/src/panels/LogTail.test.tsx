@@ -15,8 +15,8 @@ function makeRows(count: number, prefix = "row"): LogRow[] {
 
 function indexOf(rows: LogRow[], li: Element): number {
   const match = li.textContent?.match(/(?:row|next)-(\d+)/);
-  expect(match).not.toBeNull();
-  const found = rows.findIndex((row) => row.msg === match![0]);
+  if (match === null || match === undefined) throw new Error("the row has no row-N text");
+  const found = rows.findIndex((row) => row.msg === match[0]);
   expect(found).toBeGreaterThanOrEqual(0);
   return found;
 }
@@ -52,7 +52,8 @@ describe("LogTail row positioning", () => {
   it("repositions rows after a scroll, once the next frame runs", async () => {
     const rows = makeRows(200);
     const { container } = render(<LogTail rows={rows} empty="none" />);
-    const scroller = container.querySelector<HTMLDivElement>("div")!;
+    const scroller = container.querySelector<HTMLDivElement>("div");
+    if (scroller === null) throw new Error("LogTail rendered no scroller");
 
     scroller.scrollTop = 500;
     fireEvent.scroll(scroller);

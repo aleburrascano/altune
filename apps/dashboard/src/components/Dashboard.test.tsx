@@ -24,7 +24,15 @@ async function readStylesheet(): Promise<string> {
 const PHONE_GUTTER = 48;
 
 function bucket(id: string, title: string, severity: Severity, state: State = "live"): Snapshot {
-  return { id, title, state, severity, headline: "", updatedAt: new Date().toISOString(), data: {} };
+  return {
+    id,
+    title,
+    state,
+    severity,
+    headline: "",
+    updatedAt: new Date().toISOString(),
+    data: {},
+  };
 }
 
 const buckets = [
@@ -63,8 +71,13 @@ function withoutMinWrapped(value: string) {
 
 function fixedTrackWidths(value: string) {
   const outsideMinmax = withoutMinWrapped(value).replace(/minmax\(([^,()]*),[^()]*\)/g, " ");
-  const minmaxFloors = [...withoutMinWrapped(value).matchAll(/minmax\(([^,()]*),/g)].map((match) => match[1]);
-  return [...pxValues(outsideMinmax).map((px) => ({ px, isFixedTrack: true })), ...minmaxFloors.flatMap(pxValues).map((px) => ({ px, isFixedTrack: false }))];
+  const minmaxFloors = [...withoutMinWrapped(value).matchAll(/minmax\(([^,()]*),/g)].map(
+    (match) => match[1],
+  );
+  return [
+    ...pxValues(outsideMinmax).map((px) => ({ px, isFixedTrack: true })),
+    ...minmaxFloors.flatMap(pxValues).map((px) => ({ px, isFixedTrack: false })),
+  ];
 }
 
 function widthRulesTooWideForPhone(css: string) {
@@ -103,7 +116,9 @@ function classesFixedWiderThanPhone(root: HTMLElement) {
 
 beforeEach(() => {
   vi.mocked(fetchBuckets).mockReset();
-  vi.mocked(openStream).mockReset().mockReturnValue(new Promise<void>(() => {}));
+  vi.mocked(openStream)
+    .mockReset()
+    .mockReturnValue(new Promise<void>(() => {}));
 });
 
 describe("Dashboard load", () => {
@@ -131,7 +146,9 @@ describe("forbidden screen", () => {
     vi.mocked(fetchBuckets).mockRejectedValue(new ForbiddenError());
     const { onSignOut } = renderDashboard();
 
-    expect(await screen.findByText("This account is not the owner. Access denied.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("This account is not the owner. Access denied."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
@@ -170,10 +187,15 @@ describe("phone drawer", () => {
     await within(sideNav()).findByRole("link", { name: "Cost" });
 
     await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("link", { name: "Security" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("link", { name: "Security" }),
+    );
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(within(sideNav()).getByRole("link", { name: "Security" })).toHaveAttribute("aria-current", "page");
+    expect(within(sideNav()).getByRole("link", { name: "Security" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("closes the drawer from its own close button", async () => {
@@ -181,7 +203,9 @@ describe("phone drawer", () => {
     renderDashboard();
 
     await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close navigation" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Close navigation" }),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
@@ -195,14 +219,18 @@ describe("keyboard reach", () => {
     const reached = new Set<Element>();
     for (let step = 0; step < 40; step++) {
       await userEvent.tab();
-      if (document.activeElement && document.activeElement !== document.body) reached.add(document.activeElement);
+      if (document.activeElement && document.activeElement !== document.body)
+        reached.add(document.activeElement);
     }
 
     const navLinks = within(sideNav()).getAllByRole("link");
     for (const link of navLinks) expect(reached).toContain(link);
-    const shellControls = [...reached].filter((control) => !screen.getByRole("main").contains(control));
+    const shellControls = [...reached].filter(
+      (control) => !screen.getByRole("main").contains(control),
+    );
     expect(shellControls.length).toBeGreaterThan(navLinks.length);
-    for (const control of shellControls) expect(control.className).toMatch(/focus-visible:outline-accent/);
+    for (const control of shellControls)
+      expect(control.className).toMatch(/focus-visible:outline-accent/);
   });
 
   it("keeps collapsed nav items reachable by name", async () => {
@@ -213,7 +241,10 @@ describe("keyboard reach", () => {
     const toggle = screen.getByRole("button", { name: "Collapse navigation" });
     await userEvent.click(toggle);
 
-    expect(screen.getByRole("button", { name: "Expand navigation" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Expand navigation" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     expect(linkNames(sideNav())).toEqual(["▦Overview", "Cost", "Security", "Logs", "Usage"]);
   });
 });

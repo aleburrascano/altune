@@ -7,7 +7,11 @@ import { HealthStrip } from "./HealthStrip";
 
 const tokens: api.TokenProvider = { get: async () => "t", refresh: async () => "t" };
 
-function snap(id: string, severity: Snapshot["severity"], state: Snapshot["state"] = "live"): Snapshot {
+function snap(
+  id: string,
+  severity: Snapshot["severity"],
+  state: Snapshot["state"] = "live",
+): Snapshot {
   return { id, title: id, state, severity, headline: "", updatedAt: "", data: {} };
 }
 
@@ -76,7 +80,9 @@ describe("HealthStrip — the overview's health at a glance", () => {
   it("says nothing about the credential when it is healthy", async () => {
     stubFetch();
     vi.spyOn(api, "fetchHealth").mockResolvedValue(
-      health({ credential: { ok: true, consecutiveFailures: 0, persistFailed: false, passwordGrant: true } }),
+      health({
+        credential: { ok: true, consecutiveFailures: 0, persistFailed: false, passwordGrant: true },
+      }),
     );
 
     render(

@@ -1,0 +1,44 @@
+id: top-level-function-declarations-ts
+snapshots:
+  "const greet = function () { return 'hi'; };\n":
+    labels:
+    - source: greet = function () { return 'hi'; }
+      style: primary
+      start: 6
+      end: 42
+    - source: |
+        const greet = function () { return 'hi'; };
+      style: secondary
+      start: 0
+      end: 44
+    - source: const greet = function () { return 'hi'; };
+      style: secondary
+      start: 0
+      end: 43
+    - source: function () { return 'hi'; }
+      style: secondary
+      start: 14
+      end: 42
+  "export const greet = () => 'hi';\n":
+    labels:
+    - source: greet = () => 'hi'
+      style: primary
+      start: 13
+      end: 31
+    - source: |
+        export const greet = () => 'hi';
+      style: secondary
+      start: 0
+      end: 33
+    - source: export const greet = () => 'hi';
+      style: secondary
+      start: 0
+      end: 32
+    - source: const greet = () => 'hi';
+      style: secondary
+      start: 7
+      end: 32
+    - source: () => 'hi'
+      style: secondary
+      start: 21
+      end: 31

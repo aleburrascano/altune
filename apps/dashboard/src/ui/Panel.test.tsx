@@ -20,7 +20,11 @@ function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
 describe("Panel", () => {
   it("heads the body with its title, state badge and age, and names the bucket in the footer", () => {
     render(
-      <Panel title="Reliability" snapshot={snapshot()} actions={<button type="button">Refresh</button>}>
+      <Panel
+        title="Reliability"
+        snapshot={snapshot()}
+        actions={<button type="button">Refresh</button>}
+      >
         <p>body</p>
       </Panel>,
     );

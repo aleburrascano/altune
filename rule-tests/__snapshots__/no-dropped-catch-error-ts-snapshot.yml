@@ -1,0 +1,8 @@
+id: no-dropped-catch-error-ts
+snapshots:
+  "try { run(); } catch { fallback(); }\n":
+    labels:
+    - source: catch { fallback(); }
+      style: primary
+      start: 15
+      end: 36

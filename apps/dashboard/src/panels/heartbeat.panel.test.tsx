@@ -11,7 +11,10 @@ vi.mock("uplot", () => ({
   },
 }));
 
-const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+const tokens: TokenProvider = {
+  get: async () => "owner-token",
+  refresh: async () => "owner-token",
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -53,13 +56,17 @@ describe("HeartbeatPanel", () => {
 
   it("shows a source-down notice and dims the content while keeping the last-known ticks", () => {
     render(<HeartbeatPanel snapshot={snap("source_down", ticks)} range="1h" />);
-    expect(screen.getByText(/go-api unreachable — showing last-known activity/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/go-api unreachable — showing last-known activity/),
+    ).toBeInTheDocument();
     expect(screen.getByText("alive at 2026-01-01T00:00:05Z")).toBeInTheDocument();
   });
 
   it("shows a stale notice while keeping the last-known ticks", () => {
     render(<HeartbeatPanel snapshot={snap("stale", ticks)} range="1h" />);
-    expect(screen.getByText(/heartbeat is stale — showing last-known activity/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/heartbeat is stale — showing last-known activity/),
+    ).toBeInTheDocument();
   });
 
   it("draws the tick-gap chart once the series read resolves", async () => {

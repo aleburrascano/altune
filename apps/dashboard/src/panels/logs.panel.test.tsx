@@ -36,7 +36,15 @@ afterEach(() => {
 });
 
 function snap(state: State, data: Data): Snapshot<Data> {
-  return { id: "logs", title: "Logs", state, severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+  return {
+    id: "logs",
+    title: "Logs",
+    state,
+    severity: "ok",
+    headline: "",
+    updatedAt: new Date().toISOString(),
+    data,
+  };
 }
 
 const data: Data = {
@@ -91,14 +99,27 @@ describe("on the panel kit", () => {
   });
 
   function snap(state: State, data: Data): Snapshot<Data> {
-    return { id: "logs", title: "Logs", state, severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+    return {
+      id: "logs",
+      title: "Logs",
+      state,
+      severity: "ok",
+      headline: "",
+      updatedAt: new Date().toISOString(),
+      data,
+    };
   }
 
   const data: Data = {
     minLevel: "DEBUG",
     dropped: 3,
     records: [
-      { time: "2026-09-15T10:00:00Z", level: "INFO", msg: "server started", attrs: { port: "8080" } },
+      {
+        time: "2026-09-15T10:00:00Z",
+        level: "INFO",
+        msg: "server started",
+        attrs: { port: "8080" },
+      },
       { time: "2026-09-15T10:00:01Z", level: "WARN", msg: "slow query" },
       { time: "2026-09-15T10:00:02Z", level: "ERROR", msg: "boom" },
     ],
@@ -130,12 +151,15 @@ describe("on the panel kit", () => {
       expect(screen.getByText("no logs yet")).toBeInTheDocument();
     });
 
-    it.each<State>(["stale", "source_down"])("keeps showing the last-known tail on %s, behind a notice", (state) => {
-      render(<LogsPanel snapshot={snap(state, data)} range="1h" />);
-      expect(screen.getByText("server started")).toBeInTheDocument();
-      const notice = state === "stale" ? /stream stalled/ : /go-api unreachable/;
-      expect(screen.getByText(notice)).toBeInTheDocument();
-    });
+    it.each<State>(["stale", "source_down"])(
+      "keeps showing the last-known tail on %s, behind a notice",
+      (state) => {
+        render(<LogsPanel snapshot={snap(state, data)} range="1h" />);
+        expect(screen.getByText("server started")).toBeInTheDocument();
+        const notice = state === "stale" ? /stream stalled/ : /go-api unreachable/;
+        expect(screen.getByText(notice)).toBeInTheDocument();
+      },
+    );
 
     it("renders a per-level chart once fetchSeries reports named series", async () => {
       vi.mocked(fetchSeries).mockResolvedValue({
@@ -146,7 +170,10 @@ describe("on the panel kit", () => {
           warn: [{ at: "2026-09-15T10:00:00Z", v: 2 }],
         },
       });
-      const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+      const tokens: TokenProvider = {
+        get: async () => "owner-token",
+        refresh: async () => "owner-token",
+      };
 
       render(
         <TokensContext.Provider value={tokens}>
@@ -160,7 +187,10 @@ describe("on the panel kit", () => {
 
     it("shows no chart section when the bucket has no series yet", async () => {
       vi.mocked(fetchSeries).mockResolvedValue({ bucket: "logs", range: "1h", series: {} });
-      const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+      const tokens: TokenProvider = {
+        get: async () => "owner-token",
+        refresh: async () => "owner-token",
+      };
 
       render(
         <TokensContext.Provider value={tokens}>
@@ -177,13 +207,26 @@ describe("on the panel kit", () => {
 
 describe("filtering", () => {
   function snap<T>(id: string, data: T): Snapshot<T> {
-    return { id, title: id, state: "live", severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+    return {
+      id,
+      title: id,
+      state: "live",
+      severity: "ok",
+      headline: "",
+      updatedAt: new Date().toISOString(),
+      data,
+    };
   }
 
   const logs: Data = {
     minLevel: "DEBUG",
     records: [
-      { time: "2026-09-15T10:00:00Z", level: "INFO", msg: "server started", attrs: { port: "8080" } },
+      {
+        time: "2026-09-15T10:00:00Z",
+        level: "INFO",
+        msg: "server started",
+        attrs: { port: "8080" },
+      },
       { time: "2026-09-15T10:00:01Z", level: "WARN", msg: "slow query" },
       { time: "2026-09-15T10:00:02Z", level: "ERROR", msg: "boom", attrs: { user: "Alice" } },
     ],
@@ -224,7 +267,9 @@ describe("filtering", () => {
         level: "INFO",
         msg: `line ${i}`,
       }));
-      const { container } = render(<LogsPanel snapshot={snap("logs", { minLevel: "DEBUG", records })} range="1h" />);
+      const { container } = render(
+        <LogsPanel snapshot={snap("logs", { minLevel: "DEBUG", records })} range="1h" />,
+      );
       const rendered = container.querySelectorAll("li").length;
       expect(rendered).toBeGreaterThan(0);
       expect(rendered).toBeLessThan(60);

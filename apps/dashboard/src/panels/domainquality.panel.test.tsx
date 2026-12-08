@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import DomainQualityPanel, { type Data } from "./domainquality.panel";
 import type { Snapshot, State } from "../types";
+import { required } from "../test/required";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type uPlot from "uplot";
 import { BucketDetail } from "../components/BucketDetail";
@@ -78,13 +79,19 @@ const fullData: Data = {
   },
   discoStale: false,
   discoTrend: [
-    { at: new Date().toISOString(), kind: "discography", text: "top contamination 80% — <b>x</b> (8/10 suspects)" },
+    {
+      at: new Date().toISOString(),
+      kind: "discography",
+      text: "top contamination 80% — <b>x</b> (8/10 suspects)",
+    },
   ],
 };
 
 describe("DomainQualityPanel", () => {
   it.each<State>(["live", "stale", "source_down"])("renders the %s state cleanly", (state) => {
-    const { container } = render(<DomainQualityPanel snapshot={snap(state, fullData)} range="1h" />);
+    const { container } = render(
+      <DomainQualityPanel snapshot={snap(state, fullData)} range="1h" />,
+    );
     const label = state === "source_down" ? "SOURCE DOWN" : state.toUpperCase();
     expect(screen.getByText(label)).toBeInTheDocument();
     expect(container.querySelector(".panel-json")).toBeNull();
@@ -105,7 +112,11 @@ describe("DomainQualityPanel", () => {
   it("shows no-sample and em-dash markers when the served rate is absent", async () => {
     const noRate: Data = {
       ...fullData,
-      discography: { window_days: 30, group_by: "artist", cases: fullData.discography!.cases },
+      discography: {
+        window_days: 30,
+        group_by: "artist",
+        cases: required(fullData.discography, "discography").cases,
+      },
     };
     render(<DomainQualityPanel snapshot={snap("live", noRate)} range="1h" />);
     const hint = screen.getByRole("button", { name: "About suspect rate" });
@@ -116,10 +127,19 @@ describe("DomainQualityPanel", () => {
   it("renders the recent-window acquisition rate, not the lifetime ratio", async () => {
     const spiking: Data = {
       ...fullData,
-      acquisition: { in_flight: 0, succeeded: 990, failed: 10, rejected: 0, queue_depth: 0, queue_capacity: 16 },
+      acquisition: {
+        in_flight: 0,
+        succeeded: 990,
+        failed: 10,
+        rejected: 0,
+        queue_depth: 0,
+        queue_capacity: 16,
+      },
       acqWindow: { rate: 0.2, completed: 50 },
     };
-    const { container } = render(<DomainQualityPanel snapshot={snap("live", spiking)} range="1h" />);
+    const { container } = render(
+      <DomainQualityPanel snapshot={snap("live", spiking)} range="1h" />,
+    );
     expect(screen.getByText("20%")).toBeInTheDocument();
     expect(container.textContent).not.toContain("99%");
     const hint = screen.getByRole("button", { name: "About acquisition" });
@@ -141,7 +161,7 @@ describe("DomainQualityPanel", () => {
       ...fullData,
       evalStale: false,
       evalAgeStale: true,
-      eval: { ...fullData.eval!, last_run: sixDaysAgo },
+      eval: { ...required(fullData.eval, "eval"), last_run: sixDaysAgo },
     };
     render(<DomainQualityPanel snapshot={snap("live", aged)} range="1h" />);
     const hint = screen.getByRole("button", { name: "About eval score" });
@@ -185,7 +205,9 @@ describe("DomainQualityPanel", () => {
   });
 
   it("escapes watched-app artist names and trend text, never as markup", () => {
-    const { container } = render(<DomainQualityPanel snapshot={snap("live", fullData)} range="1h" />);
+    const { container } = render(
+      <DomainQualityPanel snapshot={snap("live", fullData)} range="1h" />,
+    );
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("b")).toBeNull();
     expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
@@ -211,7 +233,9 @@ describe("DomainQualityPanel", () => {
       discoStale: true,
       discoTrend: null,
     };
-    const { container } = render(<DomainQualityPanel snapshot={snap("source_down", empty)} range="1h" />);
+    const { container } = render(
+      <DomainQualityPanel snapshot={snap("source_down", empty)} range="1h" />,
+    );
     expect(container.textContent).toContain("—");
     expect(screen.getByText("no rateable discographies")).toBeInTheDocument();
   });
@@ -226,7 +250,10 @@ describe("on the panel kit", () => {
     vi.unstubAllGlobals();
   });
 
-  const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+  const tokens: TokenProvider = {
+    get: async () => "owner-token",
+    refresh: async () => "owner-token",
+  };
 
   const fullData: Data = {
     eval: {
@@ -278,8 +305,16 @@ describe("on the panel kit", () => {
     },
     discoStale: false,
     discoTrend: [
-      { at: "2026-09-21T10:00:00Z", kind: "discography", text: "top contamination 50% — Evil (5/10 suspects)" },
-      { at: "2026-09-22T10:00:00Z", kind: "discography", text: "top contamination 40% — Evil (4/10 suspects)" },
+      {
+        at: "2026-09-21T10:00:00Z",
+        kind: "discography",
+        text: "top contamination 50% — Evil (5/10 suspects)",
+      },
+      {
+        at: "2026-09-22T10:00:00Z",
+        kind: "discography",
+        text: "top contamination 40% — Evil (4/10 suspects)",
+      },
     ],
   };
 
@@ -300,7 +335,10 @@ describe("on the panel kit", () => {
       <TokensContext.Provider value={tokens}>
         <MemoryRouter initialEntries={["/bucket/domainquality"]}>
           <Routes>
-            <Route path="/bucket/:id" element={<BucketDetail snapshots={{ domainquality: snapshot }} />} />
+            <Route
+              path="/bucket/:id"
+              element={<BucketDetail snapshots={{ domainquality: snapshot }} />}
+            />
           </Routes>
         </MemoryRouter>
       </TokensContext.Provider>,
@@ -315,7 +353,11 @@ describe("on the panel kit", () => {
 
   describe("DomainQualityPanel kit rebuild", () => {
     it("renders the anchor metrics and the full discography trend for normal data", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       openDomainQuality(snap("live", fullData));
 
@@ -327,7 +369,11 @@ describe("on the panel kit", () => {
     });
 
     it("escapes watched-app artist names, never as markup", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       const { container } = openDomainQuality(snap("live", fullData));
       await screen.findByText("no history for this range yet");
@@ -358,7 +404,9 @@ describe("on the panel kit", () => {
       expect(trend).toHaveTextContent("Disco success rate");
       expect(trend).toHaveTextContent("Eval score");
       expect(trend).toHaveTextContent("Acquisition rate");
-      expect(String(fetchMock.mock.calls[0][0])).toMatch(/api\/buckets\/domainquality\/series\?range=1h$/);
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        /api\/buckets\/domainquality\/series\?range=1h$/,
+      );
       await waitFor(() => expect(plots).toHaveLength(1));
       expect(plots[0].data[1]).toEqual([0.5]);
       expect(plots[0].data[2]).toEqual([0.87]);
@@ -375,7 +423,11 @@ describe("on the panel kit", () => {
     });
 
     it("shows explicit no-data markers and no crash when every source is empty", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       const empty: Data = {
         eval: null,
@@ -396,28 +448,55 @@ describe("on the panel kit", () => {
     });
 
     it("shows a stale notice per independent source without blanking the panel", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
-      const partiallyStale: Data = { ...fullData, evalStale: true, acqStale: false, discoStale: false };
+      const partiallyStale: Data = {
+        ...fullData,
+        evalStale: true,
+        acqStale: false,
+        discoStale: false,
+      };
       openDomainQuality(snap("stale", partiallyStale));
 
-      expect(screen.getByText("a source read is stale — showing last-known values.")).toBeInTheDocument();
-      expect(screen.getByText("eval read is stale — showing last-known score.")).toBeInTheDocument();
-      expect(screen.queryByText("acquisition read is stale — showing last-known status.")).toBeNull();
-      expect(screen.queryByText("discography read is stale — showing last-known cases.")).toBeNull();
+      expect(
+        screen.getByText("a source read is stale — showing last-known values."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("eval read is stale — showing last-known score."),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("acquisition read is stale — showing last-known status."),
+      ).toBeNull();
+      expect(
+        screen.queryByText("discography read is stale — showing last-known cases."),
+      ).toBeNull();
     });
 
     it("keeps showing last-known values on source_down, never blank", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       openDomainQuality(snap("source_down", fullData));
 
-      expect(screen.getByText("go-api unreachable — showing last-known domain quality.")).toBeInTheDocument();
+      expect(
+        screen.getByText("go-api unreachable — showing last-known domain quality."),
+      ).toBeInTheDocument();
       expect(await screen.findByText("Clean Artist")).toBeInTheDocument();
     });
 
     it("keeps the served worst-first discography order in the table", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       openDomainQuality(snap("live", fullData));
       await screen.findByText("no history for this range yet");
@@ -428,7 +507,11 @@ describe("on the panel kit", () => {
     });
 
     it("shows the eval and acquisition facts as always-visible text, not only in the tooltip", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       openDomainQuality(snap("live", fullData));
 
@@ -437,7 +520,11 @@ describe("on the panel kit", () => {
     });
 
     it("shows the eval score as visibly stale, with the word 'stale' and a warn tone, when aged", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       const aged: Data = { ...fullData, evalAgeStale: true };
       openDomainQuality(snap("live", aged));
@@ -447,11 +534,21 @@ describe("on the panel kit", () => {
     });
 
     it("shows the eval meter's paused, disabled, and error facts", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       const meterTrouble: Data = {
         ...fullData,
-        eval: { ...fullData.eval!, state: "degraded", paused: true, enabled: false, error: "provider timeout" },
+        eval: {
+          ...required(fullData.eval, "eval"),
+          state: "degraded",
+          paused: true,
+          enabled: false,
+          error: "provider timeout",
+        },
       };
       const { container } = openDomainQuality(snap("live", meterTrouble));
       await screen.findByText("no history for this range yet");
@@ -466,7 +563,9 @@ describe("on the panel kit", () => {
       const fetchMock = vi
         .fn<typeof fetch>()
         .mockResolvedValueOnce(
-          new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), { status: 200 }),
+          new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
+            status: 200,
+          }),
         )
         .mockResolvedValue(new Response("series read failed", { status: 503 }));
       vi.stubGlobal("fetch", fetchMock);

@@ -29,7 +29,13 @@ function NavItem({
   );
 }
 
-export function Nav({ buckets, isCollapsed = false }: { buckets: Snapshot[]; isCollapsed?: boolean }) {
+export function Nav({
+  buckets,
+  isCollapsed = false,
+}: {
+  buckets: Snapshot[];
+  isCollapsed?: boolean;
+}) {
   return (
     <nav aria-label="Buckets" className="flex min-h-0 flex-1 flex-col">
       <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto p-0.5">
@@ -39,7 +45,10 @@ export function Nav({ buckets, isCollapsed = false }: { buckets: Snapshot[]; isC
           label="Overview"
           isCollapsed={isCollapsed}
           mark={
-            <span aria-hidden="true" className="inline-flex w-2 shrink-0 justify-center text-2xs text-fg-faint">
+            <span
+              aria-hidden="true"
+              className="inline-flex w-2 shrink-0 justify-center text-2xs text-fg-faint"
+            >
               ▦
             </span>
           }

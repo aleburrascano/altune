@@ -96,7 +96,9 @@ describe("CommandPalette", () => {
 
     await user.keyboard("{Escape}");
 
-    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Jump to a bucket" })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole("combobox", { name: "Jump to a bucket" })).not.toBeInTheDocument(),
+    );
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 

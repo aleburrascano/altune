@@ -1,5 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
-import { observeElementRect, useVirtualizer, type Rect, type Virtualizer } from "@tanstack/react-virtual";
+import {
+  observeElementRect,
+  useVirtualizer,
+  type Rect,
+  type Virtualizer,
+} from "@tanstack/react-virtual";
 import { focusRing } from "../ui/focusRing";
 
 export interface LogRow {
@@ -14,7 +19,9 @@ const ROW_HEIGHT = 24;
 const VIEWPORT_HEIGHT = 320;
 
 function observeRect(instance: Virtualizer<HTMLDivElement, Element>, cb: (rect: Rect) => void) {
-  return observeElementRect(instance, (rect) => cb(rect.height > 0 ? rect : { ...rect, height: VIEWPORT_HEIGHT }));
+  return observeElementRect(instance, (rect) =>
+    cb(rect.height > 0 ? rect : { ...rect, height: VIEWPORT_HEIGHT }),
+  );
 }
 
 export function LogTail({

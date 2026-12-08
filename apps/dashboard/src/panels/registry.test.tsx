@@ -24,7 +24,15 @@ describe("panel registry (additive on the frontend)", () => {
 });
 
 function snap<D>(id: string, state: State, data: D): Snapshot<D> {
-  return { id, title: id, state, severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+  return {
+    id,
+    title: id,
+    state,
+    severity: "ok",
+    headline: "",
+    updatedAt: new Date().toISOString(),
+    data,
+  };
 }
 
 describe("GenericPanel renders all three states and escapes data", () => {
@@ -53,7 +61,9 @@ describe("LiveActivityPanel", () => {
   };
 
   it.each<State>(["live", "stale", "source_down"])("renders the %s state", (state) => {
-    const { container } = render(<LiveActivityPanel snapshot={snap("liveactivity", state, data)} range="1h" />);
+    const { container } = render(
+      <LiveActivityPanel snapshot={snap("liveactivity", state, data)} range="1h" />,
+    );
     expect(container.querySelector("img")).toBeNull();
     expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
     expect(container.textContent).toContain("—");

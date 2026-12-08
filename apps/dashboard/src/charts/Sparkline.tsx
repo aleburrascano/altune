@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type uPlot from "uplot";
 import type { SeriesPoint } from "../types";
-import { FALLBACK_WIDTH, loadUPlot, resolveToken, toColumns, translucent, watchResize } from "./uplot";
+import {
+  FALLBACK_WIDTH,
+  loadUPlot,
+  resolveToken,
+  toColumns,
+  translucent,
+  watchResize,
+} from "./uplot";
 
 export type SparklineTone = "ok" | "warn" | "critical";
 
@@ -20,7 +27,11 @@ function toneToken(tone?: SparklineTone): string {
   return "--color-accent";
 }
 
-function sparklineOptions(tone: SparklineTone | undefined, height: number, width: number): uPlot.Options {
+function sparklineOptions(
+  tone: SparklineTone | undefined,
+  height: number,
+  width: number,
+): uPlot.Options {
   const stroke = resolveToken(toneToken(tone));
   return {
     width,
@@ -82,7 +93,9 @@ export function Sparkline(props: SparklineProps) {
 
   return (
     <div className="min-w-0" role="img" aria-label="trend">
-      {points.length === 0 && <span className="block w-full border-t border-dashed border-border" />}
+      {points.length === 0 && (
+        <span className="block w-full border-t border-dashed border-border" />
+      )}
       {chartFailed && <span className="sr-only">trend unavailable</span>}
       {points.length > 0 && !chartFailed && <div ref={host} className="w-full" />}
     </div>

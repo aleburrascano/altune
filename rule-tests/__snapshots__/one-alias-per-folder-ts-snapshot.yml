@@ -1,0 +1,14 @@
+id: one-alias-per-folder-ts
+snapshots:
+  "import { x } from '@/shared/auth';\n":
+    labels:
+    - source: "@/shared/auth"
+      style: primary
+      start: 19
+      end: 32
+  "import { y } from '@/features/library';\n":
+    labels:
+    - source: "@/features/library"
+      style: primary
+      start: 19
+      end: 37

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export name="go-api migration safety (squawk)"
 export tiers="push ci"
-export inputs="apps/api/migrations apps/api/.squawk.toml"
+export inputs="apps/api/migrations apps/api/.squawk.toml scripts/check/migration-truncate.sh"
 export needs="squawk"
 . "$(dirname "$0")/../lib.sh"
 mapfile -t files < <(
@@ -15,3 +15,4 @@ mapfile -t files < <(
 )
 [ "${#files[@]}" -gt 0 ] || exit 0
 squawk -c apps/api/.squawk.toml "${files[@]}"
+bash scripts/check/migration-truncate.sh "${files[@]}"

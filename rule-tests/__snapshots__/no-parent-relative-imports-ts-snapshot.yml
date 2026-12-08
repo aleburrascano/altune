@@ -1,0 +1,52 @@
+id: no-parent-relative-imports-ts
+snapshots:
+  "export { x } from '../../core';\n":
+    labels:
+    - source: ../../core
+      style: primary
+      start: 19
+      end: 29
+    - source: export { x } from '../../core';
+      style: secondary
+      start: 0
+      end: 31
+    - source: "'../../core'"
+      style: secondary
+      start: 18
+      end: 30
+  "import { x } from '../shared/auth';\n":
+    labels:
+    - source: ../shared/auth
+      style: primary
+      start: 19
+      end: 33
+    - source: import { x } from '../shared/auth';
+      style: secondary
+      start: 0
+      end: 35
+    - source: "'../shared/auth'"
+      style: secondary
+      start: 18
+      end: 34
+  "jest.mock('../shared/auth');\n":
+    labels:
+    - source: ../shared/auth
+      style: primary
+      start: 11
+      end: 25
+    - source: jest.mock
+      style: secondary
+      start: 0
+      end: 9
+    - source: jest.mock('../shared/auth')
+      style: secondary
+      start: 0
+      end: 27
+    - source: ('../shared/auth')
+      style: secondary
+      start: 9
+      end: 27
+    - source: "'../shared/auth'"
+      style: secondary
+      start: 10
+      end: 26

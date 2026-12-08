@@ -6,7 +6,11 @@ import { usePolledFetch } from "./usePolledFetch";
 
 export type SeriesMap = Record<string, SeriesPoint[]>;
 
-export type SeriesState = { status: "idle" | "ready" | "unavailable"; series: SeriesMap; refetchFailed: boolean };
+export type SeriesState = {
+  status: "idle" | "ready" | "unavailable";
+  series: SeriesMap;
+  refetchFailed: boolean;
+};
 
 const DEFAULT_POLL_MS = 30_000;
 
@@ -16,9 +20,14 @@ export function useSeries(id: string, range: Range, pollMs: number = DEFAULT_POL
   const tokens = useContext(TokensContext);
   const [state, setState] = useState<SeriesState>(IDLE);
 
-  const load = useCallback(() => fetchSeries(tokens!, id, range), [tokens, id, range]);
+  const load = useCallback(
+    () =>
+      tokens === null ? Promise.reject(new Error("no session")) : fetchSeries(tokens, id, range),
+    [tokens, id, range],
+  );
   const onResult = useCallback(
-    (res: SeriesResponse) => setState({ status: "ready", series: res.series, refetchFailed: false }),
+    (res: SeriesResponse) =>
+      setState({ status: "ready", series: res.series, refetchFailed: false }),
     [],
   );
   const onError = useCallback(

@@ -50,7 +50,10 @@ describe("DataTable", () => {
 
     expect(ascending).toEqual(["/v1/albums", "/v1/artists", "/v1/tracks", "/v1/search"]);
     expect(routeColumn()).toEqual(["/v1/tracks", "/v1/artists", "/v1/albums", "/v1/search"]);
-    expect(screen.getByRole("columnheader", { name: /p95/ })).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getByRole("columnheader", { name: /p95/ })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
   });
 
   it("sorts from the keyboard", async () => {
@@ -62,7 +65,10 @@ describe("DataTable", () => {
 
     expect(screen.getByRole("button", { name: /Route/ })).toHaveFocus();
     expect(routeColumn()).toEqual(["/v1/albums", "/v1/artists", "/v1/search", "/v1/tracks"]);
-    expect(screen.getByRole("columnheader", { name: /Route/ })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getByRole("columnheader", { name: /Route/ })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
   });
 
   it("shows the empty message instead of a bare header when there are no rows", () => {

@@ -44,24 +44,6 @@
         "formatter": {
           "quoteStyle": "double"
         }
-      },
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noArrayIndexKey": "off",
-            "noAssignInExpressions": "off",
-            "useIterableCallbackReturn": "off"
-          },
-          "a11y": {
-            "useSemanticElements": "off",
-            "noNoninteractiveElementToInteractiveRole": "off",
-            "useAriaPropsSupportedByRole": "off",
-            "noAriaHiddenOnFocusable": "off"
-          },
-          "correctness": {
-            "useExhaustiveDependencies": "warn"
-          }
-        }
       }
     }
   ]

@@ -1,3 +1,4 @@
+import { withKeys } from "../keys";
 import type { Signal } from "../types";
 import { Notice } from "./Notice";
 import { focusRing } from "./focusRing";
@@ -20,11 +21,12 @@ export function SignalList({
   onCorrId?: (id: string) => void;
 }) {
   if (signals.length === 0) return <Notice kind="empty">{empty}</Notice>;
+  const keyed = withKeys(signals, (s) => `${s.at}|${s.kind}|${s.corrId ?? ""}|${s.text}`);
   return (
     <ul className="m-0 flex list-none flex-col p-0">
-      {signals.map((signal, index) => (
+      {keyed.map(({ item: signal, key }) => (
         <li
-          key={`${signal.at}-${index}`}
+          key={key}
           className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-3 border-b border-border py-1.5 text-sm last:border-b-0"
         >
           <span className="font-mono text-xs text-accent">{signal.kind}</span>
@@ -43,7 +45,8 @@ export function SignalList({
 
 function CorrId({ id, onCorrId }: { id: string; onCorrId?: (id: string) => void }) {
   const label = `corr ${id}`;
-  if (!onCorrId) return <span className="col-start-2 font-mono text-2xs text-fg-faint">{label}</span>;
+  if (!onCorrId)
+    return <span className="col-start-2 font-mono text-2xs text-fg-faint">{label}</span>;
   return (
     <button
       type="button"

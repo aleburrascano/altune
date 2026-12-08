@@ -29,7 +29,15 @@ afterEach(() => {
 });
 
 function snap(state: State, data: Data): Snapshot<Data> {
-  return { id: "usage", title: "Usage", state, severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+  return {
+    id: "usage",
+    title: "Usage",
+    state,
+    severity: "ok",
+    headline: "",
+    updatedAt: new Date().toISOString(),
+    data,
+  };
 }
 
 const data: Data = {
@@ -67,7 +75,9 @@ describe("UsagePanel", () => {
   });
 
   it("renders an empty payload cleanly rather than crashing", () => {
-    render(<UsagePanel snapshot={snap("live", { searches: [], plays: [], timeline: [] })} range="1h" />);
+    render(
+      <UsagePanel snapshot={snap("live", { searches: [], plays: [], timeline: [] })} range="1h" />,
+    );
     expect(screen.getByText("no usage yet")).toBeInTheDocument();
     expect(screen.getByText("LIVE")).toBeInTheDocument();
   });
@@ -82,7 +92,10 @@ describe("detail chart", () => {
     vi.unstubAllGlobals();
   });
 
-  const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+  const tokens: TokenProvider = {
+    get: async () => "owner-token",
+    refresh: async () => "owner-token",
+  };
 
   const emptyData: Data = { searches: [], plays: [], timeline: [] };
 
@@ -156,7 +169,9 @@ describe("detail chart", () => {
     });
 
     it("shows a lossy notice when the rollup dropped keys, alongside the last-known data", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "usage", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "usage", range: "1h", series: {} }), { status: 200 }),
+      );
 
       openUsage(snapshot({ data: { ...snapshot().data, droppedKeys: 4 } }));
 
@@ -164,7 +179,9 @@ describe("detail chart", () => {
     });
 
     it("renders cleanly with no rollups and no history yet", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "usage", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "usage", range: "1h", series: {} }), { status: 200 }),
+      );
 
       openUsage(snapshot({ data: emptyData }));
 
@@ -175,7 +192,15 @@ describe("detail chart", () => {
 
 describe("filtering", () => {
   function snap<T>(id: string, data: T): Snapshot<T> {
-    return { id, title: id, state: "live", severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+    return {
+      id,
+      title: id,
+      state: "live",
+      severity: "ok",
+      headline: "",
+      updatedAt: new Date().toISOString(),
+      data,
+    };
   }
 
   beforeEach(() => {

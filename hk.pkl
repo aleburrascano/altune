@@ -14,7 +14,7 @@ hooks {
       }
       ["biome-dashboard-lint"] {
         glob = List("apps/dashboard/src/**/*")
-        check = "biome lint --diagnostic-level=error {{files}}"
+        check = "biome lint --error-on-warnings {{files}}"
       }
       ["squawk"] {
         glob = List("apps/api/migrations/*.sql")

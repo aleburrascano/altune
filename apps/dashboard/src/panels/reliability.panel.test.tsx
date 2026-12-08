@@ -84,7 +84,13 @@ describe("ReliabilityPanel", () => {
   });
 
   it("renders before any health is mirrored without crashing", () => {
-    const empty: Data = { reachability: "connecting", health: null, adminStale: false, history: [], poll: [] };
+    const empty: Data = {
+      reachability: "connecting",
+      health: null,
+      adminStale: false,
+      history: [],
+      poll: [],
+    };
     const { container } = render(<ReliabilityPanel snapshot={snap("stale", empty)} range="1h" />);
     expect(screen.getByText("STALE")).toBeInTheDocument();
     expect(screen.getByText(/no dependency health mirrored yet/)).toBeInTheDocument();
@@ -101,7 +107,10 @@ describe("detail charts", () => {
     vi.unstubAllGlobals();
   });
 
-  const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+  const tokens: TokenProvider = {
+    get: async () => "owner-token",
+    refresh: async () => "owner-token",
+  };
 
   const snapshot: Snapshot<Data> = {
     id: "reliability",
@@ -118,7 +127,10 @@ describe("detail charts", () => {
       <TokensContext.Provider value={tokens}>
         <MemoryRouter initialEntries={["/bucket/reliability"]}>
           <Routes>
-            <Route path="/bucket/:id" element={<BucketDetail snapshots={{ reliability: snapshot }} />} />
+            <Route
+              path="/bucket/:id"
+              element={<BucketDetail snapshots={{ reliability: snapshot }} />}
+            />
           </Routes>
         </MemoryRouter>
       </TokensContext.Provider>,
@@ -156,13 +168,19 @@ describe("detail charts", () => {
       const latency = screen.getByRole("figure", { name: "Latency" });
       expect(uptime).toHaveTextContent("down");
       expect(latency).toHaveTextContent("38 ms");
-      expect(String(fetchMock.mock.calls[0][0])).toMatch(/api\/buckets\/reliability\/series\?range=1h$/);
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        /api\/buckets\/reliability\/series\?range=1h$/,
+      );
       await waitFor(() => expect(plots).toHaveLength(2));
       expect(plots.map((p) => p.data[1])).toEqual([[1, 0], [38.4]]);
     });
 
     it("shows the empty notice on each chart when history holds no points yet", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "reliability", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "reliability", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       openReliability();
 
@@ -224,7 +242,12 @@ describe("on the panel kit", () => {
 
   describe("ReliabilityPanel rebuilt on the panel kit", () => {
     it("labels a degraded reachability with a warn tone instead of falling back to Unknown", () => {
-      render(<ReliabilityPanel snapshot={snap("live", { ...data, reachability: "degraded" })} range="1h" />);
+      render(
+        <ReliabilityPanel
+          snapshot={snap("live", { ...data, reachability: "degraded" })}
+          range="1h"
+        />,
+      );
 
       const value = screen.getByText("Degraded");
       expect(value).toBeInTheDocument();
@@ -248,7 +271,13 @@ describe("on the panel kit", () => {
     });
 
     it("shows the dependency table's own empty notice before any health is mirrored", () => {
-      const empty: Data = { reachability: "connecting", health: null, adminStale: false, history: [], poll: [] };
+      const empty: Data = {
+        reachability: "connecting",
+        health: null,
+        adminStale: false,
+        history: [],
+        poll: [],
+      };
       render(<ReliabilityPanel snapshot={snap("stale", empty)} range="1h" />);
 
       expect(screen.getByText("no dependency health mirrored yet")).toBeInTheDocument();

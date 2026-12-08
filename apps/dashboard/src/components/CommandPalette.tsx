@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import type { Snapshot } from "../types";
@@ -8,7 +8,10 @@ import { focusRing } from "../ui/focusRing";
 function matchesQuery(snapshot: Snapshot, query: string): boolean {
   const normalized = query.trim().toLowerCase();
   if (normalized === "") return true;
-  return snapshot.title.toLowerCase().includes(normalized) || snapshot.id.toLowerCase().includes(normalized);
+  return (
+    snapshot.title.toLowerCase().includes(normalized) ||
+    snapshot.id.toLowerCase().includes(normalized)
+  );
 }
 
 const optionClass = `flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left text-sm text-fg-dim hover:bg-bg-elev-2 hover:text-fg ${focusRing}`;
@@ -33,9 +36,10 @@ export function CommandPalette({
   const optionId = (id: string) => `${listboxId}-option-${id}`;
   const activeOption = matches[activeIndex];
 
-  useEffect(() => {
+  function changeQuery(next: string) {
+    setQuery(next);
     setActiveIndex(0);
-  }, [query]);
+  }
 
   function goToBucket(id: string) {
     navigate(bucketPath(id));
@@ -43,7 +47,7 @@ export function CommandPalette({
   }
 
   function handleOpenChange(nextOpen: boolean) {
-    if (!nextOpen) setQuery("");
+    if (!nextOpen) changeQuery("");
     onOpenChange(nextOpen);
   }
 
@@ -84,7 +88,7 @@ export function CommandPalette({
           </Dialog.Title>
           <input
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => changeQuery(event.target.value)}
             onKeyDown={handleInputKeyDown}
             placeholder="Jump to a bucket…"
             aria-label="Jump to a bucket"
@@ -94,9 +98,13 @@ export function CommandPalette({
             aria-activedescendant={activeOption ? optionId(activeOption.id) : undefined}
             className={`w-full border border-border bg-bg px-3 py-2 text-sm text-fg outline-none ${focusRing}`}
           />
-          <ul id={listboxId} className="m-0 mt-2 flex max-h-72 list-none flex-col gap-0.5 overflow-y-auto p-0" role="listbox">
+          <div
+            id={listboxId}
+            className="m-0 mt-2 flex max-h-72 flex-col gap-0.5 overflow-y-auto p-0"
+            role="listbox"
+          >
             {matches.map((s, index) => (
-              <li key={s.id}>
+              <div key={s.id} role="presentation">
                 <button
                   type="button"
                   id={optionId(s.id)}
@@ -108,12 +116,12 @@ export function CommandPalette({
                   <span aria-hidden="true" className={`dot dot-sev-${s.severity}`} />
                   <span className="truncate">{s.title}</span>
                 </button>
-              </li>
+              </div>
             ))}
             {matches.length === 0 ? (
-              <li className="px-2.5 py-1.5 text-sm text-fg-faint">No matching bucket</li>
+              <div className="px-2.5 py-1.5 text-sm text-fg-faint">No matching bucket</div>
             ) : null}
-          </ul>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

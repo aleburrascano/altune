@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import CostPanel, { type Data } from "./cost.panel";
 import { panelFor } from "./registry";
+import { required } from "../test/required";
 import type { Snapshot, State } from "../types";
 import userEvent from "@testing-library/user-event";
 import type uPlot from "uplot";
@@ -19,7 +20,15 @@ vi.mock("uplot", () => {
 });
 
 function snap(state: State, data: Data): Snapshot<Data> {
-  return { id: "cost", title: "Cost", state, severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+  return {
+    id: "cost",
+    title: "Cost",
+    state,
+    severity: "ok",
+    headline: "",
+    updatedAt: new Date().toISOString(),
+    data,
+  };
 }
 
 const data: Data = {
@@ -61,7 +70,12 @@ describe("CostPanel", () => {
   });
 
   it("shows both halves on source_down (never blank), with a notice", () => {
-    render(<CostPanel snapshot={snap("source_down", { ...data, spendStale: true, usageStale: true })} range="1h" />);
+    render(
+      <CostPanel
+        snapshot={snap("source_down", { ...data, spendStale: true, usageStale: true })}
+        range="1h"
+      />,
+    );
     expect(screen.getByText(/both sources unreachable/)).toBeInTheDocument();
     expect(screen.getByText("Infra spend (OCI)")).toBeInTheDocument();
     expect(screen.getByText("Provider API usage")).toBeInTheDocument();
@@ -70,7 +84,10 @@ describe("CostPanel", () => {
 
   it("degrades the two halves independently", () => {
     render(
-      <CostPanel snapshot={snap("stale", { ...data, spendStale: true, usageStale: false })} range="1h" />,
+      <CostPanel
+        snapshot={snap("stale", { ...data, spendStale: true, usageStale: false })}
+        range="1h"
+      />,
     );
     expect(screen.getAllByText("STALE").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("LIVE").length).toBeGreaterThanOrEqual(1);
@@ -103,7 +120,10 @@ describe("charts and spend table", () => {
     vi.unstubAllGlobals();
   });
 
-  const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+  const tokens: TokenProvider = {
+    get: async () => "owner-token",
+    refresh: async () => "owner-token",
+  };
 
   const data: Data = {
     spend: {
@@ -187,7 +207,10 @@ describe("charts and spend table", () => {
           JSON.stringify({
             bucket: "cost",
             range: "1h",
-            series: { spend_month_to_date: [{ at: "2026-09-01T12:00:00Z", v: 40 }], spend_daily: [] },
+            series: {
+              spend_month_to_date: [{ at: "2026-09-01T12:00:00Z", v: 40 }],
+              spend_daily: [],
+            },
           }),
           { status: 200 },
         ),
@@ -206,7 +229,9 @@ describe("charts and spend table", () => {
 
   describe("CostPanel spend table amount column", () => {
     function spendTable(): HTMLElement {
-      return screen.getByRole("button", { name: "Amount" }).closest("table")!;
+      const table = screen.getByRole("button", { name: "Amount" }).closest("table");
+      if (table === null) throw new Error("the Amount header is not inside a table");
+      return table;
     }
 
     function serviceColumn(): string[] {
@@ -220,7 +245,7 @@ describe("charts and spend table", () => {
       const spendData: Data = {
         ...data,
         spend: {
-          ...data.spend!,
+          ...required(data.spend, "data.spend"),
           lines: [
             { service: "COMPUTE", amount: 100 },
             { service: "STORAGE", amount: 5 },

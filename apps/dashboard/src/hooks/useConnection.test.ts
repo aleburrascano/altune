@@ -5,7 +5,11 @@ const liveAt = (at: number): Connection => ({ conn: "live", lastFrameAt: at });
 
 describe("nextConnection", () => {
   it("goes live on any frame, whatever the connection was before", () => {
-    const before: Connection[] = [initialConnection, { conn: "error", lastFrameAt: 1 }, { conn: "stalled", lastFrameAt: 1 }];
+    const before: Connection[] = [
+      initialConnection,
+      { conn: "error", lastFrameAt: 1 },
+      { conn: "stalled", lastFrameAt: 1 },
+    ];
 
     const after = before.map((current) => nextConnection(current, { kind: "frame", at: 50 }));
 
@@ -13,11 +17,17 @@ describe("nextConnection", () => {
   });
 
   it("goes to error on a failure and keeps the last frame time", () => {
-    expect(nextConnection(liveAt(40), { kind: "failed" })).toEqual({ conn: "error", lastFrameAt: 40 });
+    expect(nextConnection(liveAt(40), { kind: "failed" })).toEqual({
+      conn: "error",
+      lastFrameAt: 40,
+    });
   });
 
   it("stalls when the silence started at the latest frame", () => {
-    expect(nextConnection(liveAt(40), { kind: "silent", since: 40 })).toEqual({ conn: "stalled", lastFrameAt: 40 });
+    expect(nextConnection(liveAt(40), { kind: "silent", since: 40 })).toEqual({
+      conn: "stalled",
+      lastFrameAt: 40,
+    });
   });
 
   it("ignores a silence armed for an older frame that a newer frame already replaced", () => {

@@ -1,0 +1,30 @@
+id: no-test-code-in-app-ts
+snapshots:
+  "import { fake } from '@testing/fakes';\n":
+    labels:
+    - source: "@testing/fakes"
+      style: primary
+      start: 22
+      end: 36
+    - source: import { fake } from '@testing/fakes';
+      style: secondary
+      start: 0
+      end: 38
+    - source: "'@testing/fakes'"
+      style: secondary
+      start: 21
+      end: 37
+  "import { helper } from './__tests__/helper';\n":
+    labels:
+    - source: ./__tests__/helper
+      style: primary
+      start: 24
+      end: 42
+    - source: import { helper } from './__tests__/helper';
+      style: secondary
+      start: 0
+      end: 44
+    - source: "'./__tests__/helper'"
+      style: secondary
+      start: 23
+      end: 43

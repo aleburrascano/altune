@@ -43,7 +43,9 @@ const SEARCH_DEBOUNCE_MS = 200;
 function matches(rec: LogRecord, query: string, levels: string[]): boolean {
   if (!levels.includes(rec.level.toUpperCase())) return false;
   if (query === "") return true;
-  return [rec.msg, ...Object.values(rec.attrs ?? {})].some((text) => text.toLowerCase().includes(query));
+  return [rec.msg, ...Object.values(rec.attrs ?? {})].some((text) =>
+    text.toLowerCase().includes(query),
+  );
 }
 
 function parseLevels(raw: string): string[] {
@@ -62,7 +64,10 @@ function LogFilters({ records }: { records: LogRecord[] }) {
   const [rawLevels, setLevels] = useUrlParam("level");
   const query = useDebounced(rawQuery, SEARCH_DEBOUNCE_MS).trim().toLowerCase();
   const levels = parseLevels(rawLevels);
-  const rows = [...records].reverse().filter((r) => matches(r, query, levels)).map(toRow);
+  const rows = [...records]
+    .reverse()
+    .filter((r) => matches(r, query, levels))
+    .map(toRow);
   const filtered = query !== "" || levels.length < LEVELS.length;
   const onToggle = (level: string) => {
     const next = toggled(levels, level);
@@ -100,11 +105,16 @@ function levelLabel(name: string): string {
 function LevelsChart({ state }: { state: SeriesState }) {
   if (state.status === "idle") return null;
   if (state.status === "unavailable") {
-    return <Notice kind="stale">level history unavailable — chart returns once it can be read.</Notice>;
+    return (
+      <Notice kind="stale">level history unavailable — chart returns once it can be read.</Notice>
+    );
   }
   const entries = Object.entries(state.series);
   if (entries.length === 0) return null;
-  const items: BarSeriesItem[] = entries.map(([name, points]) => ({ name: levelLabel(name), points: points ?? [] }));
+  const items: BarSeriesItem[] = entries.map(([name, points]) => ({
+    name: levelLabel(name),
+    points: points ?? [],
+  }));
   const shapeKey = items.map((i) => i.name).join(",");
   return (
     <Section title="Levels over time">
@@ -137,7 +147,9 @@ export default function LogsPanel({ snapshot, range }: PanelProps<Data>) {
       </StatGrid>
 
       {down && <Notice kind="down">go-api unreachable — showing last-known logs.</Notice>}
-      {snapshot.state === "stale" && <Notice kind="stale">stream stalled — showing last-known logs.</Notice>}
+      {snapshot.state === "stale" && (
+        <Notice kind="stale">stream stalled — showing last-known logs.</Notice>
+      )}
       {dropped > 0 && <Notice kind="lossy">{droppedNotice(dropped)}</Notice>}
 
       <LevelsChart state={series} />

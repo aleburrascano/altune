@@ -7,7 +7,10 @@ import { TokensContext, type TokenProvider } from "../api";
 import type { Snapshot } from "../types";
 import type { Data } from "../panels/reliability.panel";
 
-const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+const tokens: TokenProvider = {
+  get: async () => "owner-token",
+  refresh: async () => "owner-token",
+};
 
 const snapshot: Snapshot<Data> = {
   id: "reliability",
@@ -20,9 +23,13 @@ const snapshot: Snapshot<Data> = {
 };
 
 function stubSeries() {
-  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-    new Response(JSON.stringify({ bucket: "reliability", range: "1h", series: {} }), { status: 200 }),
-  );
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(
+      new Response(JSON.stringify({ bucket: "reliability", range: "1h", series: {} }), {
+        status: 200,
+      }),
+    );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -32,7 +39,10 @@ function harness(initial: string) {
     <TokensContext.Provider value={tokens}>
       <MemoryRouter initialEntries={[initial]}>
         <Routes>
-          <Route path="/bucket/:id" element={<BucketDetail snapshots={{ reliability: snapshot }} />} />
+          <Route
+            path="/bucket/:id"
+            element={<BucketDetail snapshots={{ reliability: snapshot }} />}
+          />
         </Routes>
       </MemoryRouter>
     </TokensContext.Provider>,
@@ -58,7 +68,9 @@ describe("BucketDetail — full width with a range picker", () => {
     harness("/bucket/reliability?range=7d");
 
     await waitFor(() =>
-      expect(String(fetchMock.mock.calls[0][0])).toMatch(/api\/buckets\/reliability\/series\?range=7d$/),
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        /api\/buckets\/reliability\/series\?range=7d$/,
+      ),
     );
   });
 
@@ -67,7 +79,9 @@ describe("BucketDetail — full width with a range picker", () => {
     harness("/bucket/reliability?range=nonsense");
 
     await waitFor(() =>
-      expect(String(fetchMock.mock.calls[0][0])).toMatch(/api\/buckets\/reliability\/series\?range=1h$/),
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        /api\/buckets\/reliability\/series\?range=1h$/,
+      ),
     );
     expect(screen.getByRole("radio", { name: "1h" })).toHaveAttribute("aria-checked", "true");
   });
@@ -81,7 +95,9 @@ describe("BucketDetail — full width with a range picker", () => {
 
     expect(screen.getByRole("radio", { name: "24h" })).toHaveAttribute("aria-checked", "true");
     await waitFor(() =>
-      expect(String(fetchMock.mock.calls.at(-1)?.[0])).toMatch(/api\/buckets\/reliability\/series\?range=24h$/),
+      expect(String(fetchMock.mock.calls.at(-1)?.[0])).toMatch(
+        /api\/buckets\/reliability\/series\?range=24h$/,
+      ),
     );
   });
 
@@ -100,7 +116,9 @@ describe("BucketDetail — full width with a range picker", () => {
     await user.keyboard("{Enter}");
     expect(screen.getByRole("radio", { name: "24h" })).toHaveAttribute("aria-checked", "true");
     await waitFor(() =>
-      expect(String(fetchMock.mock.calls.at(-1)?.[0])).toMatch(/api\/buckets\/reliability\/series\?range=24h$/),
+      expect(String(fetchMock.mock.calls.at(-1)?.[0])).toMatch(
+        /api\/buckets\/reliability\/series\?range=24h$/,
+      ),
     );
   });
 

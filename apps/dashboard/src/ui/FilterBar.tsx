@@ -28,7 +28,8 @@ interface ToggleProps {
 
 export function ToggleChips({ label, options, active, onToggle }: ToggleProps) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1">
+    <fieldset className="m-0 flex min-w-0 gap-1 border-0 p-0">
+      <legend className="sr-only">{label}</legend>
       {options.map((option) => (
         <button
           key={option}
@@ -40,6 +41,6 @@ export function ToggleChips({ label, options, active, onToggle }: ToggleProps) {
           {option}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }

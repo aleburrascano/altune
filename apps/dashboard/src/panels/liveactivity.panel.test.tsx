@@ -27,7 +27,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+const tokens: TokenProvider = {
+  get: async () => "owner-token",
+  refresh: async () => "owner-token",
+};
 
 function snap(state: State, data: Data): Snapshot<Data> {
   return {
@@ -109,7 +112,9 @@ describe("LiveActivityPanel", () => {
 
     const chart = await screen.findByRole("figure", { name: "Events" });
     await waitFor(() => expect(chart).toHaveTextContent("4"));
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/api\/buckets\/liveactivity\/series\?range=1h$/);
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(
+      /api\/buckets\/liveactivity\/series\?range=1h$/,
+    );
     await waitFor(() => expect(plots).toHaveLength(1));
     expect(plots[0].data[1]).toEqual([4]);
   });

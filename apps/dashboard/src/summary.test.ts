@@ -3,7 +3,15 @@ import { summarize } from "./summary";
 import type { Snapshot, State } from "./types";
 
 function snap<D>(data: D, state: State = "live"): Snapshot<D> {
-  return { id: "x", title: "X", state, severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+  return {
+    id: "x",
+    title: "X",
+    state,
+    severity: "ok",
+    headline: "",
+    updatedAt: new Date().toISOString(),
+    data,
+  };
 }
 
 describe("summarize — a resilient one-line headline from any snapshot", () => {
@@ -45,7 +53,15 @@ describe("summarize — a resilient one-line headline from any snapshot", () => 
 
 describe("summarize — the bucket's own headline wins over shape inference", () => {
   function withHeadline(headline: string): Snapshot {
-    return { id: "x", title: "X", state: "live", severity: "ok", headline, updatedAt: "", data: { events: [1, 2, 3] } };
+    return {
+      id: "x",
+      title: "X",
+      state: "live",
+      severity: "ok",
+      headline,
+      updatedAt: "",
+      data: { events: [1, 2, 3] },
+    };
   }
 
   it("renders snapshot.headline verbatim when present, ignoring the payload shape", () => {
