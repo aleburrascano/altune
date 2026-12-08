@@ -168,13 +168,30 @@ go_vet() {
 }
 
 comment_check() {
-  printf '%s\0' "$@" | xargs -0 go -C "$go_api" run ./scripts/lintcomments --all 2>&1 | strip_root | grep -vE '^(comment violations: 0|exit status [0-9]+)$'
-  [ "${PIPESTATUS[1]}" = 0 ] || { echo "$comment_hint"; return 1; }
+  local bin='' rc=0
+  if [ -f "$root/scripts/check/go-tool.sh" ]; then
+    bin=$(CHECK_ROOT="$root" bash "$root/scripts/check/go-tool.sh" lintcomments 2>/dev/null || true)
+  fi
+  if [ -n "$bin" ] && [ -x "$bin" ]; then
+    printf '%s\0' "$@" | xargs -0 "$bin" --all 2>&1 | strip_root | grep -vE '^(comment violations: 0|exit status [0-9]+)$'
+    rc=${PIPESTATUS[1]}
+  else
+    printf '%s\0' "$@" | xargs -0 go -C "$go_api" run ./scripts/lintcomments --all 2>&1 | strip_root | grep -vE '^(comment violations: 0|exit status [0-9]+)$'
+    rc=${PIPESTATUS[1]}
+  fi
+  [ "$rc" = 0 ] || { echo "$comment_hint"; return 1; }
 }
 
 name_check() {
-  local out rc=0 patterns="$work/name-patterns"
-  out=$(go -C "$go_api" run ./scripts/lintnames HEAD 2>&1) || rc=$?
+  local out rc=0 patterns="$work/name-patterns" bin=''
+  if [ -f "$root/scripts/check/go-tool.sh" ]; then
+    bin=$(CHECK_ROOT="$root" bash "$root/scripts/check/go-tool.sh" lintnames 2>/dev/null || true)
+  fi
+  if [ -n "$bin" ] && [ -x "$bin" ]; then
+    out=$(cd "$go_api" && "$bin" HEAD 2>&1) || rc=$?
+  else
+    out=$(go -C "$go_api" run ./scripts/lintnames HEAD 2>&1) || rc=$?
+  fi
   if [ "$rc" -gt 1 ]; then
     printf '%s\n' "$out" | strip_root
     return 1

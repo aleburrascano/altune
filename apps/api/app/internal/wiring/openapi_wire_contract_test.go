@@ -27,6 +27,7 @@ func acquisitionRouter(t *testing.T) *chi.Mux {
 }
 
 func TestWire_OpenAPISpec(t *testing.T) {
+	t.Parallel()
 	r := acquisitionRouter(t)
 
 	spec := buildProductionSpec(t, r)
@@ -57,6 +58,7 @@ type specDocument struct {
 var pathParamPattern = regexp.MustCompile(`\{[^}]+\}`)
 
 func TestWire_EveryOperationTheSpecSaysNeedsAuthRefusesARequestWithNoToken(t *testing.T) {
+	t.Parallel()
 	r := acquisitionRouter(t)
 	var doc specDocument
 	if err := json.Unmarshal(buildProductionSpec(t, r), &doc); err != nil {
@@ -103,6 +105,7 @@ func collectRefs(node any, refs map[string]bool) {
 }
 
 func TestWire_EveryRefInTheSpecNamesASchemaTheSpecHolds(t *testing.T) {
+	t.Parallel()
 	var doc struct {
 		Components struct {
 			Schemas map[string]json.RawMessage `json:"schemas"`
@@ -242,6 +245,7 @@ func reportClosedSetFindings(t *testing.T, candidates map[string]bool) {
 }
 
 func TestWire_EveryClosedSetFieldTheSpecHoldsIsAnEnumOrNamedFreeText(t *testing.T) {
+	t.Parallel()
 	candidates := closedSetCandidates(t, buildProductionSpec(t, acquisitionRouter(t)))
 	if len(candidates) == 0 {
 		t.Fatal("no field named like a closed set, so this test checked nothing")

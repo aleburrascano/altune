@@ -4,6 +4,7 @@ export tiers="ci"
 export inputs="apps/api"
 export needs="go"
 . "$(dirname "$0")/../lib.sh"
+bin=$(bash scripts/check/go-tool.sh collabcheck)
 cd apps/api
 go_pin
-go run ./cmd/collabcheck ./...
+go vet -vettool="$bin" ./...

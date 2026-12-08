@@ -18,14 +18,28 @@ start() {
   pids+=($!)
 }
 
-start go-tools bash scripts/runner/go-tools.sh
-start shellcheck bash scripts/check/shellcheck-install.sh
-start swiftlint bash scripts/check/swiftlint-install.sh
-start root-deps bash -c 'corepack enable && pnpm install --frozen-lockfile'
-start client-deps npm ci --prefix apps/ios
-start dashboard-deps npm ci --prefix apps/dashboard
-start tokens-deps npm ci --prefix packages/design-tokens
-start web-deps npm ci --prefix apps/web
+reqs=
+if [ -n "${CHECK_SHARD:-}" ] && [ -f scripts/check/run.sh ]; then
+  reqs=$(bash scripts/check/run.sh ci --shard "$CHECK_SHARD" --list-requirements) || reqs=
+fi
+
+wants() {
+  [ -z "$reqs" ] && return 0
+  local item
+  for item in "$@"; do
+    grep -qxF "$item" <<<"$reqs" && return 0
+  done
+  return 1
+}
+
+wants needs:golangci-lint needs:govulncheck check:go-guardrail-tests && start go-tools bash scripts/runner/go-tools.sh
+wants check:shellcheck check:script-tests-check && start shellcheck bash scripts/check/shellcheck-install.sh
+wants check:swift-lint check:script-tests-check && start swiftlint bash scripts/check/swiftlint-install.sh
+wants deps:. && start root-deps bash -c 'corepack enable && pnpm install --frozen-lockfile'
+wants deps:apps/ios && start client-deps npm ci --prefix apps/ios --prefer-offline --no-audit --no-fund
+wants deps:apps/dashboard && start dashboard-deps npm ci --prefix apps/dashboard --prefer-offline --no-audit --no-fund
+wants deps:packages/design-tokens && start tokens-deps npm ci --prefix packages/design-tokens --prefer-offline --no-audit --no-fund
+wants deps:apps/web && start web-deps npm ci --prefix apps/web --prefer-offline --no-audit --no-fund
 
 failed=0
 for i in "${!names[@]}"; do

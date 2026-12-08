@@ -1,14 +1,14 @@
-./app/internal/wiring 165
-./library/internal/adapters/handler 83
 ./library/internal/adapters/persistence 51
+./app/internal/wiring 35
 ./download/internal/adapters/persistence 35
-./platform/auth/internal/adapters/tokenverify 31
 ./download/internal/service 26
 ./scripts/nocomments 26
+./library/internal/adapters/handler 22
 ./download/internal/adapters/ytdlp 16
 ./overseer/internal/adapters/goapi 14
 ./platform/eventstream/internal/adapters/handler 13
 ./shared/database 13
+./platform/auth/internal/adapters/tokenverify 12
 ./shared/logging 12
 ./download/internal/adapters/qualitycheck 11
 ./overseer/internal/adapters/history 9

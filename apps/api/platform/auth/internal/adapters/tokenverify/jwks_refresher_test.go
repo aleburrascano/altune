@@ -79,7 +79,7 @@ func TestJWKSRefresher_BackoffResetsToBaseAfterSuccess(t *testing.T) {
 		t.Fatalf("recovery: %v", err)
 	}
 	jwks.down.Store(true)
-	f.privateKey, f.keyID = generateRSAKey(t), "made-up"
+	f.privateKey, f.keyID = secondaryTestRSAKey(t), "made-up"
 	clock.advance(unknownKidGap)
 	_, _ = verifier.Verify(t.Context(), f.validToken(t))
 	jwks.hits.Store(0)

@@ -132,9 +132,26 @@ if [ -n "$related" ]; then
 else
   echo "go-test-shard: shard $i of $n, ${#pkgs[@]} of $(wc -l <<<"$all") packages"
 fi
-go test -race -shuffle=on -count=1 "${pkgs[@]}"
-
+prove=0
 if { [ -z "$related" ] || [ "${INTEGRATION:-}" = 1 ]; } && grep -qxF "$module${proof_package#.}" <<<"$packages"; then
+  prove=1
+fi
+
+if [ "$prove" = 1 ]; then
   echo "go-test-shard: proving the integration tests really ran"
-  go test -count=1 -v -run "$proof_test" "$proof_package" | grep -E "^--- PASS: $proof_test"
+  log=$(mktemp)
+  trap 'rm -f "$log"' EXIT
+  rc=0
+  go test -race -shuffle=on -count=1 -v "${pkgs[@]}" >"$log" 2>&1 || rc=$?
+  if [ "$rc" != 0 ]; then
+    cat "$log"
+    exit "$rc"
+  fi
+  grep -E '^(ok|\?)[[:space:]]|^--- PASS: '"$proof_test" "$log" || true
+  if ! grep -qE "^--- PASS: $proof_test" "$log"; then
+    echo "go-test-shard: $proof_test did not pass in $proof_package" >&2
+    exit 1
+  fi
+else
+  go test -race -shuffle=on -count=1 "${pkgs[@]}"
 fi

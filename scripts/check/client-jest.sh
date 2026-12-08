@@ -15,7 +15,10 @@ if [ -n "${JEST_SHARD:-}" ]; then
     *) echo "client-jest: JEST_SHARD '$JEST_SHARD' is not I/N, for example 2/4" >&2; exit 2 ;;
   esac
 fi
-npx jest --ci --testTimeout=30000 "${shard[@]}" --json --outputFile="$out/jest.json" || rc=$?
+extra=()
+[ -z "${JEST_MAX_WORKERS:-}" ] || extra+=("--maxWorkers=$JEST_MAX_WORKERS")
+[ -z "${JEST_CACHE_DIR:-}" ] || extra+=("--cacheDirectory" "$JEST_CACHE_DIR")
+npx jest --ci --testTimeout=30000 "${shard[@]}" "${extra[@]}" --json --outputFile="$out/jest.json" || rc=$?
 if [ ! -s "$out/jest.json" ]; then
   echo "::error::client-jest: jest wrote no report (exit $rc), so there is no list of test names" >&2
   exit "$((rc == 0 ? 1 : rc))"

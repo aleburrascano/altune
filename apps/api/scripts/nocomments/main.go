@@ -428,6 +428,9 @@ func collectTargets(ctx context.Context, root string) ([]target, error) {
 	if !info.IsDir() {
 		return collectFileTarget(root)
 	}
+	if targets, ok, err := gitTargets(ctx, root); ok || err != nil {
+		return targets, err
+	}
 	var targets []target
 	walkErr := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		return walkTarget(path, d, err, &targets)
@@ -436,6 +439,71 @@ func collectTargets(ctx context.Context, root string) ([]target, error) {
 		return nil, fmt.Errorf("walk dir: %w", walkErr)
 	}
 	return withoutIgnored(ctx, root, targets)
+}
+
+func gitTargets(ctx context.Context, root string) ([]target, bool, error) {
+	listed, ok := gitListedFiles(ctx, root)
+	if !ok {
+		return nil, false, nil
+	}
+	var targets []target
+	for _, rel := range listed {
+		t, keep, err := gitFileTarget(root, rel)
+		if err != nil {
+			return nil, true, err
+		}
+		if keep {
+			targets = append(targets, t)
+		}
+	}
+	return targets, true, nil
+}
+
+func gitListedFiles(ctx context.Context, root string) ([]string, bool) {
+	cmd := exec.CommandContext(ctx, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".")
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	if err := cmd.Run(); err != nil {
+		return nil, false
+	}
+	return strings.Split(out.String(), "\x00"), true
+}
+
+func gitFileTarget(root, rel string) (target, bool, error) {
+	if rel == "" || hasUnwantedSegment(rel) {
+		return target{}, false, nil
+	}
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	info, err := os.Lstat(full)
+	if errors.Is(err, os.ErrNotExist) {
+		return target{}, false, nil
+	}
+	if err != nil {
+		return target{}, false, fmt.Errorf("%s: %w", full, err)
+	}
+	if !info.Mode().IsRegular() {
+		return target{}, false, nil
+	}
+	k, matched, err := matchKind(full)
+	if err != nil {
+		return target{}, false, fmt.Errorf("%s: %w", full, err)
+	}
+	if !matched {
+		return target{}, false, nil
+	}
+	return target{display: full, read: full, kind: k}, true, nil
+}
+
+func hasUnwantedSegment(rel string) bool {
+	for _, seg := range strings.Split(filepath.ToSlash(rel), "/") {
+		switch seg {
+		case "node_modules", "vendor", ".git", "coverage":
+			return true
+		}
+	}
+	return false
 }
 
 func withoutIgnored(ctx context.Context, root string, targets []target) ([]target, error) {
@@ -553,16 +621,26 @@ func skipUnwanted(d fs.DirEntry) error {
 }
 
 func matchKind(path string) (kind, bool, error) {
+	for _, k := range kinds {
+		if k.match(path, nil) {
+			return k, true, nil
+		}
+	}
+	if !mightHaveShellShebang(path) {
+		return kind{}, false, nil
+	}
 	head, err := readHead(path)
 	if err != nil {
 		return kind{}, false, fmt.Errorf("read: %w", err)
 	}
-	for _, k := range kinds {
-		if k.match(path, head) {
-			return k, true, nil
-		}
+	if shellKind.match(path, head) {
+		return shellKind, true, nil
 	}
 	return kind{}, false, nil
+}
+
+func mightHaveShellShebang(path string) bool {
+	return filepath.Ext(path) == ""
 }
 
 const headSniffBytes = 512

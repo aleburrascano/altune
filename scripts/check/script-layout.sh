@@ -5,82 +5,192 @@ usage="usage: script-layout.sh   run inside a checkout: fails on a script folder
 root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "script-layout: not inside a git checkout, so no script was checked" >&2; exit 2; }
 cd "$root"
 
-script_paths='^(scripts/|apps/ios/scripts/|(apps/api|apps/api)/(scripts|deploy)/)'
-not_scripts='(^|/)(__tests__|node_modules|testdata)/|\.test\.[a-z]+$'
-test_extensions="sh mjs js"
-test_required_folders="scripts/check scripts/ops/uptime apps/ios/scripts"
-errors=0
+node --input-type=module - <<'NODE'
+import { execFileSync } from "node:child_process";
+import { existsSync, openSync, readFileSync, readSync, closeSync, statSync } from "node:fs";
+import { posix } from "node:path";
 
-fail() {
-  echo "script-layout: rule $1: $2"
-  errors=$((errors + 1))
+const SCRIPT_PATHS = /^(scripts\/|apps\/ios\/scripts\/|apps\/api\/(scripts|deploy)\/)/;
+const NOT_SCRIPTS = /(^|\/)(__tests__|node_modules|testdata)\/|\.test\.[a-z]+$/;
+const TEST_EXTENSIONS = ["sh", "mjs", "js"];
+const TEST_REQUIRED_FOLDERS = new Set(["scripts/check", "scripts/ops/uptime", "apps/ios/scripts"]);
+const MAX_CALLER_BYTES = 2 * 1024 * 1024;
+const NUL_SNIFF_BYTES = 8192;
+
+const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", maxBuffer: 64 << 20 })
+  .split("\0")
+  .filter(Boolean);
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-is_script() {
-  case $1 in
-    *.sh | *.mjs) return 0 ;;
-    *.*) return 1 ;;
-  esac
-  [ "$(head -c 2 "$1")" = '#!' ]
+function namedPattern(literal) {
+  return new RegExp(`(?<![A-Za-z0-9_.-])${escapeRegex(literal)}(?![A-Za-z0-9_-])`);
 }
 
-named() {
-  local literal=${1//./\\.}
-  printf '(?<![A-Za-z0-9_.-])%s(?![A-Za-z0-9_-])' "$literal"
+function isRegularFile(path) {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
-mapfile -t candidates< <(git ls-files | grep -E "$script_paths" | grep -vE "$not_scripts" || true)
-scripts=()
-for file in "${candidates[@]}"; do
-  [ -f "$file" ] && is_script "$file" && scripts+=("$file")
-done
+function startsWithShebang(path) {
+  let fd;
+  try {
+    fd = openSync(path, "r");
+    const buf = Buffer.alloc(2);
+    const n = readSync(fd, buf, 0, 2, 0);
+    return n === 2 && buf[0] === 0x23 && buf[1] === 0x21;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
 
-folders=()
-for file in "${scripts[@]}"; do
-  [ "$(dirname "$file")" = scripts ] || folders+=("$(dirname "$file")")
-done
-mapfile -t folders < <(printf '%s\n' "${folders[@]}" | sort -u)
+function isScript(file) {
+  if (/\.(sh|mjs)$/.test(file)) return true;
+  if (posix.basename(file).includes(".")) return false;
+  return startsWithShebang(file);
+}
 
-for folder in "${folders[@]}"; do
-  readme=$folder/README.md
-  if [ ! -f "$readme" ]; then
-    fail 1 "$folder holds scripts but has no README.md; line 1 must say what the folder owns"
-  elif [ -z "$(head -n 1 "$readme" | tr -d '[:space:]')" ]; then
-    fail 1 "$readme line 1 is empty; it must say what $folder owns"
-  fi
-done
+const scripts = [];
+for (const file of tracked) {
+  if (SCRIPT_PATHS.test(file) && !NOT_SCRIPTS.test(file) && isRegularFile(file) && isScript(file)) {
+    scripts.push(file);
+  }
+}
 
-while IFS= read -r loose; do
-  [ "$loose" = scripts/README.md ] || fail 2 "$loose sits loose at scripts/; move it into the folder named for its job"
-done < <(git ls-files | grep -E '^scripts/[^/]+$' || true)
+const folderSet = new Set();
+for (const file of scripts) {
+  const folder = posix.dirname(file);
+  if (folder !== "scripts") folderSet.add(folder);
+}
+const folders = [...folderSet].sort();
 
-for file in "${scripts[@]}"; do
-  folder=$(dirname "$file")
-  base=$(basename "$file")
-  name=${base%.*}
-  tested=0
-  for ext in $test_extensions; do
-    [ -f "$folder/__tests__/$name.test.$ext" ] && tested=1
-  done
-  if [ $tested = 0 ] && [[ " $test_required_folders " != *" $folder "* ]]; then
-    tested=1
-  fi
-  if [ $tested = 0 ] && [ -d "$folder/__tests__" ] && grep -qrP -e "$(named "$base")" "$folder/__tests__"; then
-    tested=1
-  fi
-  [ $tested = 1 ] || fail 3 "$file has no test: add $folder/__tests__/$name.test.sh, or name it in a test there that runs it"
+let errors = 0;
+function fail(rule, message) {
+  console.log(`script-layout: rule ${rule}: ${message}`);
+  errors += 1;
+}
 
-  called=0
-  [ "$folder" != scripts/check/checks ] || called=1
-  for needle in "$file" "$base"; do
-    [ $called = 0 ] || break
-    if git grep -qP -e "$(named "$needle")" -- . ":!$file" ":!$folder/README.md" ':!*/__tests__/*'; then
-      called=1
-      break
-    fi
-  done
-  [ $called = 1 ] || fail 4 "$file has no caller: a workflow, script, hook, skill or doc that runs it must name it, or delete it"
-done
+for (const folder of folders) {
+  const readme = `${folder}/README.md`;
+  if (!isRegularFile(readme)) {
+    fail(1, `${folder} holds scripts but has no README.md; line 1 must say what the folder owns`);
+  } else {
+    const firstLine = readFileSync(readme, "utf8").split(/\r?\n/, 1)[0] ?? "";
+    if (!firstLine.trim()) {
+      fail(1, `${readme} line 1 is empty; it must say what ${folder} owns`);
+    }
+  }
+}
 
-[ "$errors" = 0 ] || { echo "script-layout: $errors violation(s); the four rules hold at zero"; exit 1; }
-echo "script-layout: ${#scripts[@]} scripts in ${#folders[@]} folders, every folder has a README, none is loose, each has a test and a caller"
+for (const file of tracked) {
+  if (/^scripts\/[^/]+$/.test(file) && file !== "scripts/README.md") {
+    fail(2, `${file} sits loose at scripts/; move it into the folder named for its job`);
+  }
+}
+
+const testFilesByFolder = new Map();
+for (const file of tracked) {
+  const idx = file.indexOf("/__tests__/");
+  if (idx === -1) continue;
+  const folder = file.slice(0, idx);
+  if (!TEST_REQUIRED_FOLDERS.has(folder)) continue;
+  if (!testFilesByFolder.has(folder)) testFilesByFolder.set(folder, []);
+  testFilesByFolder.get(folder).push(file);
+}
+const testContentByFolder = new Map();
+function folderTestContents(folder) {
+  if (!testContentByFolder.has(folder)) {
+    const parts = [];
+    for (const f of testFilesByFolder.get(folder) ?? []) {
+      try {
+        parts.push(readFileSync(f, "utf8"));
+      } catch {}
+    }
+    testContentByFolder.set(folder, parts.join("\n"));
+  }
+  return testContentByFolder.get(folder);
+}
+
+const needCaller = [];
+const scriptInfo = new Map();
+for (const file of scripts) {
+  const folder = posix.dirname(file);
+  const base = posix.basename(file);
+  const dot = base.lastIndexOf(".");
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  let tested = false;
+  for (const ext of TEST_EXTENSIONS) {
+    if (existsSync(`${folder}/__tests__/${stem}.test.${ext}`)) tested = true;
+  }
+  if (!tested && !TEST_REQUIRED_FOLDERS.has(folder)) tested = true;
+  if (!tested && namedPattern(base).test(folderTestContents(folder))) tested = true;
+  if (!tested) {
+    fail(3, `${file} has no test: add ${folder}/__tests__/${stem}.test.sh, or name it in a test there that runs it`);
+  }
+  if (folder !== "scripts/check/checks") {
+    const info = { file, folder, base, readme: `${folder}/README.md`, called: false };
+    needCaller.push(info);
+    scriptInfo.set(file, info);
+  }
+}
+
+if (needCaller.length > 0) {
+  const byToken = new Map();
+  const addToken = (tok, info) => {
+    if (!byToken.has(tok)) byToken.set(tok, []);
+    byToken.get(tok).push(info);
+  };
+  for (const info of needCaller) {
+    addToken(info.file, info);
+    addToken(info.base, info);
+  }
+  const tokens = [...byToken.keys()].sort((a, b) => b.length - a.length);
+  const tokenRe = new RegExp(`(?<![A-Za-z0-9_.-])(?:${tokens.map(escapeRegex).join("|")})(?![A-Za-z0-9_-])`, "g");
+  let remaining = needCaller.length;
+  for (const candidate of tracked) {
+    if (remaining === 0) break;
+    if (candidate.includes("/__tests__/") || candidate.startsWith("__tests__/")) continue;
+    let st;
+    try {
+      st = statSync(candidate);
+    } catch {
+      continue;
+    }
+    if (!st.isFile() || st.size === 0 || st.size > MAX_CALLER_BYTES) continue;
+    const raw = readFileSync(candidate);
+    const probeLen = Math.min(raw.length, NUL_SNIFF_BYTES);
+    if (raw.subarray(0, probeLen).includes(0)) continue;
+    const text = raw.toString("utf8");
+    tokenRe.lastIndex = 0;
+    let m;
+    while ((m = tokenRe.exec(text)) !== null) {
+      const infos = byToken.get(m[0]);
+      if (!infos) continue;
+      for (const info of infos) {
+        if (info.called) continue;
+        if (candidate === info.file || candidate === info.readme) continue;
+        info.called = true;
+        remaining -= 1;
+      }
+    }
+  }
+  for (const info of needCaller) {
+    if (!info.called) {
+      fail(4, `${info.file} has no caller: a workflow, script, hook, skill or doc that runs it must name it, or delete it`);
+    }
+  }
+}
+
+if (errors > 0) {
+  console.log(`script-layout: ${errors} violation(s); the four rules hold at zero`);
+  process.exit(1);
+}
+console.log(`script-layout: ${scripts.length} scripts in ${folders.length} folders, every folder has a README, none is loose, each has a test and a caller`);
+NODE

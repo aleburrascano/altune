@@ -49,9 +49,14 @@ func main() {
 	for _, file := range files {
 		fmt.Printf("  %s\n", file.path)
 	}
+	addedByFile, err := addedLinesByFile(ctx, base)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
 	hits := 0
 	for _, file := range files {
-		fileHits, err := reportFile(ctx, base, file)
+		fileHits, err := reportFile(file, addedByFile[file.path])
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
@@ -93,42 +98,65 @@ func parseNameStatus(line string) changedFile {
 	return file
 }
 
-func diffOf(ctx context.Context, base string, file changedFile) (string, error) {
-	args := []string{"diff", "-M", "-U0", base, "--", file.path}
-	if file.from != "" {
-		args = append(args, file.from)
-	}
-	return git(ctx, args...)
-}
-
-func addedLines(ctx context.Context, base string, file changedFile) (map[int]bool, error) {
-	added := map[int]bool{}
-	diff, err := diffOf(ctx, base, file)
+func addedLinesByFile(ctx context.Context, base string) (map[string]map[int]bool, error) {
+	diff, err := git(ctx, "-c", "core.quotePath=false", "diff", "-M", "-U0", "--relative", "--diff-filter=ACMR", base, "--", ".")
 	if err != nil {
 		return nil, err
 	}
-	for _, line := range strings.Split(diff, "\n") {
-		match := hunkHeader.FindStringSubmatch(line)
-		if match == nil {
-			continue
-		}
-		start, _ := strconv.Atoi(match[1])
-		count := 1
-		if match[2] != "" {
-			count, _ = strconv.Atoi(match[2])
-		}
-		for n := start; n < start+count; n++ {
-			added[n] = true
-		}
-	}
-	return added, nil
+	return parseDiffAddedLines(diff), nil
 }
 
-func reportFile(ctx context.Context, base string, file changedFile) (int, error) {
-	added, err := addedLines(ctx, base, file)
-	if err != nil {
-		return 0, err
+func parseDiffAddedLines(diff string) map[string]map[int]bool {
+	byFile := map[string]map[int]bool{}
+	current := ""
+	for _, line := range strings.Split(diff, "\n") {
+		if strings.HasPrefix(line, "diff --git ") {
+			current = ""
+			continue
+		}
+		if path, ok := parseNonTestGoHeader(line); ok {
+			current = path
+			continue
+		}
+		if current != "" {
+			recordHunkLines(byFile, current, line)
+		}
 	}
+	return byFile
+}
+
+func parseNonTestGoHeader(line string) (string, bool) {
+	path, ok := strings.CutPrefix(line, "+++ b/")
+	if !ok {
+		return "", false
+	}
+	if strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
+		return path, true
+	}
+	return "", true
+}
+
+func recordHunkLines(byFile map[string]map[int]bool, path, line string) {
+	match := hunkHeader.FindStringSubmatch(line)
+	if match == nil {
+		return
+	}
+	start, _ := strconv.Atoi(match[1])
+	count := 1
+	if match[2] != "" {
+		count, _ = strconv.Atoi(match[2])
+	}
+	lines := byFile[path]
+	if lines == nil {
+		lines = map[int]bool{}
+		byFile[path] = lines
+	}
+	for n := start; n < start+count; n++ {
+		lines[n] = true
+	}
+}
+
+func reportFile(file changedFile, added map[int]bool) (int, error) {
 	if len(added) == 0 {
 		return 0, nil
 	}

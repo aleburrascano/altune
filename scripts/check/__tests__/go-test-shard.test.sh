@@ -35,7 +35,7 @@ case $1 in
   test)
     printf '%s\n' "$*" >>"$STUB_LOG"
     case " $* " in
-      *" -v "*) [ "${STUB_PROOF:-pass}" = pass ] && echo "--- PASS: TestPostgresSearchHistoryRepo (0.1s)"; exit 0 ;;
+      *" -v "*) [ "${STUB_PROOF:-pass}" = pass ] && echo "--- PASS: TestPostgresSearchHistoryRepo (0.1s)"; exit "${STUB_TEST_RC:-0}" ;;
     esac
     exit "${STUB_TEST_RC:-0}"
     ;;
@@ -85,6 +85,7 @@ all=$(for i in 1 2 3; do run --list "$i/3"; done | sort)
 t 0 "a green shard that owns the persistence package proves the integration tests ran" "proving the integration tests really ran" 2/3
 grep -qE "^test -race -shuffle=on -count=1 .*$persistence" "$work/go.log" || { echo "FAIL the race, shuffled, uncached run must include the owned package: $(cat "$work/go.log")"; fail=1; }
 [ "$(grep -c -- ' -v ' "$work/go.log")" = 1 ] || { echo "FAIL the proof runs once: $(cat "$work/go.log")"; fail=1; }
+[ "$(wc -l <"$work/go.log")" = 1 ] || { echo "FAIL the owning shard runs go test once, not twice: $(cat "$work/go.log")"; fail=1; }
 
 : >"$work/go.log"
 out=$(run 1/3)

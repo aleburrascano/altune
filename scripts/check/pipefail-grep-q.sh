@@ -9,17 +9,23 @@ else
   mapfile -t files < <(git ls-files -- '*.sh')
 fi
 
-status=0
+existing=()
 for f in "${files[@]}"; do
-  [ -f "$f" ] || continue
-  grep -qE '^[[:space:]]*set +-[a-zA-Z]*o +pipefail|^[[:space:]]*set +-o +pipefail' "$f" || continue
-  hits=$(grep -nE '(^|[^|])[|] *grep +-[a-zA-Z]*q' "$f")
-  [ -n "$hits" ] || continue
+  [ -f "$f" ] && existing+=("$f")
+done
+[ ${#existing[@]} -gt 0 ] || exit 0
+
+mapfile -t pipefail_files < <(grep -lE '^[[:space:]]*set +-[a-zA-Z]*o +pipefail|^[[:space:]]*set +-o +pipefail' "${existing[@]}" || true)
+[ ${#pipefail_files[@]} -gt 0 ] || exit 0
+
+status=0
+hits=$(grep -HnE '(^|[^|])[|] *grep +-[a-zA-Z]*q' "${pipefail_files[@]}" || true)
+if [ -n "$hits" ]; then
   while IFS= read -r hit; do
-    echo "pipefail-grep-q: $f:$hit"
+    echo "pipefail-grep-q: $hit"
   done <<<"$hits"
   status=1
-done
+fi
 
 if [ $status = 1 ]; then
   echo "pipefail-grep-q: grep -q exits at its first match and SIGPIPEs the writer, so a match reads as 141 under pipefail; use grep -q pattern <<<\"\$var\""

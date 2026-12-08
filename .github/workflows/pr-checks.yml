@@ -74,13 +74,10 @@ jobs:
       DATABASE_URL: postgres://altune:altune_dev@localhost:5432/altune?sslmode=disable
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: fetch main
-        run: git fetch origin main:refs/remotes/origin/main
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
       - name: psql client
         run: command -v psql > /dev/null || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
       - name: apply migrations
@@ -123,11 +120,21 @@ jobs:
           cache-dependency-path: apps/ios/package-lock.json
       - name: dependencies
         working-directory: apps/ios
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: jest cache (actions/cache 4.2.3, pinned)
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: apps/ios/.cache/jest
+          key: ${{ runner.os }}-jest-${{ matrix.shard }}-${{ hashFiles('apps/ios/package-lock.json', 'apps/ios/babel.config.js', 'apps/ios/jest.config.js') }}
+          restore-keys: |
+            ${{ runner.os }}-jest-${{ matrix.shard }}-
+            ${{ runner.os }}-jest-
       - name: jest, this shard's test files
         env:
           NODE_OPTIONS: --max-old-space-size=3072
           JEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          JEST_MAX_WORKERS: "100%"
+          JEST_CACHE_DIR: .cache/jest
         run: bash scripts/check/client-jest.sh "$RUNNER_TEMP/jest"
       - name: keep this shard's test names
         if: ${{ !cancelled() }}
@@ -184,7 +191,7 @@ jobs:
           cache-dependency-path: apps/ios/package-lock.json
       - name: dependencies
         working-directory: apps/ios
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
       - name: react-doctor
         working-directory: apps/ios
         run: npm run react-doctor
@@ -200,8 +207,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
+      - name: actionlint cache (actions/cache 4.2.3, pinned)
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ~/go/bin/actionlint
+          key: ${{ runner.os }}-actionlint-v1.7.7
       - name: install actionlint
-        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+        run: '[ -x "$(go env GOPATH)/bin/actionlint" ] || go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7'
       - name: actionlint
         run: bash scripts/check/workflow-lint.sh
 
@@ -234,12 +246,13 @@ jobs:
             apps/dashboard/package-lock.json
             packages/design-tokens/package-lock.json
             apps/web/package-lock.json
-      - name: tools and dependencies
-        run: bash scripts/runner/check-setup.sh
-      - name: passes of unchanged checks (actions/cache 4.2.3, pinned)
+      - name: passes and tool caches (actions/cache 4.2.3, pinned)
         uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
         with:
-          path: ${{ runner.temp }}/altune-check
+          path: |
+            ${{ runner.temp }}/altune-check
+            .cache/golangci-lint-*
+            ~/go/bin
           key: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-${{ github.sha }}
           restore-keys: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-
       - name: lint and Swift build caches (actions/cache 4.2.3, pinned)
@@ -250,6 +263,10 @@ jobs:
             apps/ios-swift/AltuneKit/.build
           key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios-swift/AltuneKit/Package.swift', 'apps/ios-swift/AltuneKit/Package.resolved') }}-${{ github.sha }}
           restore-keys: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios-swift/AltuneKit/Package.swift', 'apps/ios-swift/AltuneKit/Package.resolved') }}-
+      - name: tools and dependencies
+        env:
+          CHECK_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: bash scripts/runner/check-setup.sh
       - name: checks, the ci tier
         env:
           BEFORE: ${{ github.event.before }}
@@ -258,11 +275,14 @@ jobs:
           CHECK_BUDGET: enforce
           VULN_SCAN_TOOLS: ${{ runner.temp }}/altune-check/vuln-tools
         run: bash scripts/check/ci-precheck.sh
-      - name: keep the passes (actions/cache 4.2.3, pinned)
+      - name: keep the passes and tool caches (actions/cache 4.2.3, pinned)
         if: ${{ !cancelled() }}
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
         with:
-          path: ${{ runner.temp }}/altune-check
+          path: |
+            ${{ runner.temp }}/altune-check
+            .cache/golangci-lint-*
+            ~/go/bin
           key: check-passes-${{ matrix.shard }}of${{ strategy.job-total }}-${{ github.sha }}
       - name: keep the lint and Swift build caches, from main only so branches restore main's (actions/cache 4.2.3, pinned)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}

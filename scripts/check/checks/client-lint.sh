@@ -6,4 +6,4 @@ export needs="npx"
 export deps="apps/ios"
 . "$(dirname "$0")/../lib.sh"
 cd apps/ios
-heavy npm run --silent lint
+heavy npx eslint --concurrency auto .

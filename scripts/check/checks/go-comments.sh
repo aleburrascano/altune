@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 export name="go-api no comments, whole tree (lintcomments)"
 export tiers="push ci"
-export inputs="apps/api"
+export inputs="apps/api scripts/check/go-tool.sh"
 export needs="go"
 . "$(dirname "$0")/../lib.sh"
-cd apps/api
 go_pin
-go run ./scripts/lintcomments --all .
+bin=$(bash "$CHECK_ROOT/scripts/check/go-tool.sh" lintcomments)
+cd apps/api
+"$bin" --all .

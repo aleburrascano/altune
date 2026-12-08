@@ -7,6 +7,7 @@ pin=$PWD/shellcheck.pin
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 export SHELLCHECK_JOBS=1
+unset CHECK_CACHE_DIR
 
 failed() { echo "FAIL $1"; fail=1; }
 

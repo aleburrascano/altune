@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: go-tool.sh nocomments|gitleaks   prints the path of a built copy of the tool, building it first when the cached copy is missing or its source changed, so a check starts the binary instead of paying for go run's build and link every time; the cache is \$CHECK_BIN_DIR, else ~/.cache/altune-check/bin"
+usage="usage: go-tool.sh nocomments|gitleaks|collabcheck|lintnames|lintcomments   prints the path of a built copy of the tool, building it first when the cached copy is missing or its source changed, so a check starts the binary instead of paying for go run's build and link every time; the cache is \$CHECK_BIN_DIR, else ~/.cache/altune-check/bin"
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
 tool=$1
 root=${CHECK_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
@@ -19,6 +19,18 @@ case $tool in
   gitleaks)
     key=$({ go version; echo "$gitleaks"; } | sha256sum | cut -c1-16)
     build() { GOBIN=$1 go install "$gitleaks"; }
+    ;;
+  collabcheck)
+    key=$({ go version; cat "$module/go.mod" "$module/go.sum"; find "$module/cmd/collabcheck" "$module/shared/collabcheck" -name '*.go' ! -name '*_test.go' | sort | xargs cat; } | sha256sum | cut -c1-16)
+    build() { (cd "$module" && go build -o "$1/collabcheck" ./cmd/collabcheck); }
+    ;;
+  lintnames)
+    key=$({ go version; cat "$module/go.mod" "$module/go.sum"; find "$module/scripts/lintnames" -name '*.go' ! -name '*_test.go' | sort | xargs cat; } | sha256sum | cut -c1-16)
+    build() { (cd "$module" && go build -o "$1/lintnames" ./scripts/lintnames); }
+    ;;
+  lintcomments)
+    key=$({ go version; cat "$module/go.mod" "$module/go.sum"; find "$module/scripts/lintcomments" -name '*.go' ! -name '*_test.go' | sort | xargs cat; } | sha256sum | cut -c1-16)
+    build() { (cd "$module" && go build -o "$1/lintcomments" ./scripts/lintcomments); }
     ;;
   *)
     echo "$usage" >&2
