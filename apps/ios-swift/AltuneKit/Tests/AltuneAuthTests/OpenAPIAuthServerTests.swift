@@ -135,7 +135,7 @@ struct OpenAPIAuthServerTests {
         #expect(failure == .weakPassword(message: "server says no"))
     }
 
-    @Test("a status the spec does not list is still a refusal", arguments: [500, 503])
+    @Test("a status the spec does not list is still a refusal", arguments: [500, 502])
     func undocumentedStatus(status: Int) async {
         let transport = StubTransport(status: status, json: "{}")
 
