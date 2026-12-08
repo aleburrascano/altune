@@ -64,7 +64,7 @@ function parseFavorite(
     reportEmptyKey(`${at}.key`);
     return null;
   }
-  const kind = parseKnownOrFallback(r.kind, DISCOVERY_KINDS, null);
+  const kind = parseKnownOrFallback(asString(r.kind, `${at}.kind`), DISCOVERY_KINDS, null);
   if (kind === null) return null;
   return {
     ...asWireFavorite({

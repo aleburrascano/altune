@@ -116,7 +116,7 @@ function parseSearchResult(
   reportEmptyKey: EmptyKeyReporter,
 ): DiscoveryResult | null {
   const r = asRecord(value, at);
-  const kind = parseKnownOrFallback(r.kind, DISCOVERY_KINDS, null);
+  const kind = parseKnownOrFallback(asString(r.kind, `${at}.kind`), DISCOVERY_KINDS, null);
   if (kind === null) return null;
   const confidence = parseKnownOrFallback(r.confidence, DISCOVERY_CONFIDENCES, 'low');
   return parseDiscoveryResult(r, at, reportEmptyKey, kind, confidence);
@@ -141,7 +141,7 @@ function parseProvider(value: unknown, at: string): DiscoveryProviderInfo {
 
 function parseSection(value: unknown, at: string): ResultSection | null {
   const r = asRecord(value, at);
-  const kind = parseKnownOrFallback(r.kind, DISCOVERY_KINDS, null);
+  const kind = parseKnownOrFallback(asString(r.kind, `${at}.kind`), DISCOVERY_KINDS, null);
   if (kind === null) return null;
   return {
     ...asWireSection({ kind, has_more: asBoolean(r.has_more, `${at}.has_more`) }),
