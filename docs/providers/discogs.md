@@ -133,7 +133,7 @@ Anything here that feeds *order* needs a ranking review (the offline `discoverye
 
 ## 7. Current implementation state
 
-- `apps/api/search/internal/adapters/providers/discogs/discogs.go`: `DiscogsAdapter`:
+- `apps/api/search/internal/adapters/discogs/discogs.go`: `DiscogsAdapter`:
   `Resolve` / `ResolveByIdentity` (`ArtworkResolver`, artist images), `ResolveDiscogsArtist`
   (identity consensus via album-overlap), `FetchArtistReleases` (thin discography),
   `searchArtists` / `fetchArtistDetail` / `fetchArtistReleases`. A local limiter allows ~1 req/sec

@@ -54,7 +54,7 @@ func build(names AudioRefParts, tempPath string, segment func(string) string) st
 }
 
 func normalizePathComponent(s string) string {
-	normalized := sanitizePathComponent(music.NormalizeForIdentity(s))
+	normalized := sanitizePathComponent(music.NormalizeWords(s))
 	if normalized != "Unknown" || strings.TrimSpace(s) == "" {
 		return normalized
 	}

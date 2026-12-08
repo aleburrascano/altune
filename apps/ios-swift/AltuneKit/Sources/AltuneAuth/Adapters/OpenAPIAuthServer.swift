@@ -49,6 +49,8 @@ public struct OpenAPIAuthServer: AuthServer {
             throw Self.refusal(status: 401, body: { try response.body.json })
         case .forbidden(let response):
             throw Self.refusal(status: 403, body: { try response.body.json })
+        case .serviceUnavailable(let response):
+            throw Self.refusal(status: 503, body: { try response.body.json })
         case .undocumented(let status, _):
             throw Self.refusal(status: status, body: { nil })
         }
@@ -76,6 +78,8 @@ public struct OpenAPIAuthServer: AuthServer {
             throw Self.refusal(status: 400, body: { try response.body.json })
         case .tooManyRequests(let response):
             throw Self.refusal(status: 429, body: { try response.body.json })
+        case .serviceUnavailable(let response):
+            throw Self.refusal(status: 503, body: { try response.body.json })
         case .undocumented(let status, _):
             throw Self.refusal(status: status, body: { nil })
         }

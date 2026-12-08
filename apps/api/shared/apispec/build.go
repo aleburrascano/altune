@@ -91,8 +91,12 @@ func Build(router chi.Routes, authCodes ...apierror.Code) ([]byte, error) {
 		return nil, err
 	}
 	for i := range routes {
+		routes[i].op.codes = slices.Clone(routes[i].op.codes)
 		if !routes[i].op.public {
-			routes[i].op.codes = append(slices.Clone(routes[i].op.codes), authCodes...)
+			routes[i].op.codes = append(routes[i].op.codes, authCodes...)
+		}
+		if !declaresStatus(routes[i].op, http.StatusServiceUnavailable) {
+			routes[i].op.codes = append(routes[i].op.codes, apierror.CodeServiceUnavailable)
 		}
 	}
 	g := newGenerator()
@@ -128,6 +132,10 @@ func Build(router chi.Routes, authCodes ...apierror.Code) ([]byte, error) {
 		return nil, fmt.Errorf("marshal the document: %w", err)
 	}
 	return append(out, '\n'), nil
+}
+
+func declaresStatus(op operation, status int) bool {
+	return slices.ContainsFunc(op.responses, func(r response) bool { return r.status == status })
 }
 
 func collect(router chi.Routes) ([]route, error) {

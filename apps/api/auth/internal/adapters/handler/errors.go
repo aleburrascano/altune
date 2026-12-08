@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/auth/internal/domain"
+	"altune/api/shared/database"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
 	"encoding/json"
@@ -59,6 +60,13 @@ func writeJSON[T responseBody](w http.ResponseWriter, status int, body T) {
 
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var rejection *domain.RejectionError
+	if !errors.As(err, &rejection) && database.IsTransient(err) {
+		slog.ErrorContext(r.Context(), "auth request failed: dependency unavailable", logging.KeyPath, r.URL.Path, logging.KeyError, err)
+		writeJSON(w, http.StatusServiceUnavailable, errorBody{
+			Code: http.StatusServiceUnavailable, ErrorCode: domain.KindUnexpected, Message: "Service Unavailable",
+		})
+		return
+	}
 	if !errors.As(err, &rejection) {
 		slog.ErrorContext(r.Context(), "auth request failed", logging.KeyPath, r.URL.Path, logging.KeyError, err)
 		writeJSON(w, http.StatusInternalServerError, errorBody{

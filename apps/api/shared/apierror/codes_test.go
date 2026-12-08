@@ -56,6 +56,7 @@ func TestCatalog_ListsEveryCodeTheAPICanAnswerWith(t *testing.T) {
 		{"request.invalid_body", apierror.KindInvalid},
 		{"request.too_large", apierror.KindTooLarge},
 		{"request.timeout", apierror.KindTimeout},
+		{"service.unavailable", apierror.KindUnavailable},
 		{"auth.throttled", apierror.KindRateLimited},
 		{"auth.unavailable", apierror.KindUnavailable},
 		{"auth.token_invalid", apierror.KindUnauthenticated},

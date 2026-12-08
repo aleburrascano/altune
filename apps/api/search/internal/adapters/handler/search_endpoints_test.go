@@ -379,9 +379,21 @@ func TestHandleSuggest_Limit(t *testing.T) {
 		rec := discServe(t, router, http.MethodGet, "/discovery/suggest?q=x&limit=11", nil)
 
 		discAssertStatus(t, rec, http.StatusBadRequest)
-		if !strings.Contains(rec.Body.String(), "limit must be between 1 and 10") {
+		if !strings.Contains(rec.Body.String(), "limit must be between 0 and 10") {
 			t.Errorf("body = %s, want the allowed range named", rec.Body)
 		}
+		if vocab.capturedLimit != 0 {
+			t.Errorf("store limit = %d, want the store untouched", vocab.capturedLimit)
+		}
+	})
+
+	t.Run("a negative limit is a 400 and never reaches the store", func(t *testing.T) {
+		vocab := &fakeVocabStore{}
+		router := buildSuggestRouter(t, vocab)
+
+		rec := discServe(t, router, http.MethodGet, "/discovery/suggest?q=x&limit=-3", nil)
+
+		discAssertStatus(t, rec, http.StatusBadRequest)
 		if vocab.capturedLimit != 0 {
 			t.Errorf("store limit = %d, want the store untouched", vocab.capturedLimit)
 		}
@@ -394,7 +406,6 @@ func TestHandleSuggest_Limit(t *testing.T) {
 		}{
 			{"/discovery/suggest?q=x", 5},
 			{"/discovery/suggest?q=x&limit=0", 5},
-			{"/discovery/suggest?q=x&limit=-3", 5},
 			{"/discovery/suggest?q=x&limit=1", 1},
 			{"/discovery/suggest?q=x&limit=10", 10},
 		}
@@ -422,7 +433,7 @@ func TestHandleSuggest_Limit(t *testing.T) {
 	})
 
 	t.Run("store error returns 500", func(t *testing.T) {
-		router := buildSuggestRouter(t, &fakeVocabStore{err: context.DeadlineExceeded})
+		router := buildSuggestRouter(t, &fakeVocabStore{err: errStoreFailed})
 		rec := discServe(t, router, http.MethodGet, "/discovery/suggest?q=x", nil)
 		discAssertStatus(t, rec, http.StatusInternalServerError)
 	})
@@ -432,7 +443,7 @@ func TestHandleSuggest_StoreErrorDoesNotLogQueryText(t *testing.T) {
 	ring := logging.CaptureRing(t, "error")
 
 	const secret = "kendricksecretunreleasedcut"
-	router := buildSuggestRouter(t, &fakeVocabStore{err: context.DeadlineExceeded})
+	router := buildSuggestRouter(t, &fakeVocabStore{err: errStoreFailed})
 	rec := discServe(t, router, http.MethodGet, "/discovery/suggest?q="+secret, nil)
 	discAssertStatus(t, rec, http.StatusInternalServerError)
 
@@ -466,7 +477,8 @@ func TestHandleSearch_LimitBoundaries(t *testing.T) {
 		{"upper bound 50", "/discovery/search?q=x&limit=50", http.StatusOK},
 		{"51 exceeds domain cap", "/discovery/search?q=x&limit=51", http.StatusBadRequest},
 		{"zero defaults", "/discovery/search?q=x&limit=0", http.StatusOK},
-		{"negative defaults", "/discovery/search?q=x&limit=-1", http.StatusOK},
+		{"negative rejects", "/discovery/search?q=x&limit=-1", http.StatusBadRequest},
+		{"negative offset rejects", "/discovery/search?q=x&offset=-1", http.StatusBadRequest},
 		{"non-numeric rejects", "/discovery/search?q=x&limit=abc", http.StatusBadRequest},
 		{"overflow-huge exceeds cap", "/discovery/search?q=x&limit=99999999999999999999", http.StatusBadRequest},
 	}
@@ -570,8 +582,10 @@ func TestHandleSearchHistory_UTCTimestampFormat(t *testing.T) {
 	}
 }
 
+var errStoreFailed = errors.New("store failed")
+
 func TestHandleSearchHistory_RepoErrorReturns500(t *testing.T) {
-	historyRepo := &fakeSearchHistoryRepo{err: context.DeadlineExceeded}
+	historyRepo := &fakeSearchHistoryRepo{err: errStoreFailed}
 	router := buildDiscoveryRouter(t, nil, historyRepo, nil, nil)
 
 	rec := discServe(t, router, http.MethodGet, "/discovery/search-history", nil)
@@ -579,7 +593,7 @@ func TestHandleSearchHistory_RepoErrorReturns500(t *testing.T) {
 }
 
 func TestHandleClearSearchHistory_RepoErrorReturns500(t *testing.T) {
-	historyRepo := &fakeSearchHistoryRepo{err: context.DeadlineExceeded}
+	historyRepo := &fakeSearchHistoryRepo{err: errStoreFailed}
 	router := buildDiscoveryRouter(t, nil, historyRepo, nil, nil)
 
 	rec := discServe(t, router, http.MethodDelete, "/discovery/search-history", nil)
@@ -587,7 +601,7 @@ func TestHandleClearSearchHistory_RepoErrorReturns500(t *testing.T) {
 }
 
 func TestHandleRecordEvent_StoreErrorReturns500(t *testing.T) {
-	router := buildEventRouter(t, &recordingEventStore{err: context.DeadlineExceeded})
+	router := buildEventRouter(t, &recordingEventStore{err: errStoreFailed})
 
 	body := map[string]any{"type": "play"}
 	rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
@@ -970,7 +984,7 @@ func TestHandleSearchHistory_LimitDefaultsAndPassThrough(t *testing.T) {
 		{"absent limit uses default 10", "", 10},
 		{"explicit limit passes through", "?limit=7", 7},
 		{"limit at cap passes through", "?limit=100", 100},
-		{"non-positive limit falls back to default", "?limit=-5", 10},
+		{"zero limit falls back to default", "?limit=0", 10},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1750,7 +1764,7 @@ func TestHandleRecordEvent_AnOldBuildThatSendsAnalyticsOffIsStillRecorded(t *tes
 func TestHandleRecordEvent_ClientEventSkippedWhenStoreFails(t *testing.T) {
 	logger := &recordingLogger{}
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Event:        memory.NewRecordEvent(t, &recordingEventStore{err: context.DeadlineExceeded}),
+		Event:        memory.NewRecordEvent(t, &recordingEventStore{err: errStoreFailed}),
 		ClientEvents: telemetry.NewClientEvents(clock.Now, "k", logger),
 	}), clock.Now)
 	r := chi.NewRouter()

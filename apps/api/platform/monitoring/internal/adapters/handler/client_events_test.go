@@ -192,6 +192,8 @@ func TestClientEvents_AMalformedBodyIs400(t *testing.T) {
 		"unknown field":  `{"type":"screen_view","surprise":1}`,
 		"trailing data":  `{"type":"screen_view"} {}`,
 		"wrong typed id": `{"type":"screen_view","event_id":5}`,
+		"null body":      `null`,
+		"empty event id": `{"type":"screen_view","event_id":""}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if resp := postClientEvent(t, h, ids.NewUserId(ids.Real()), body); resp.Code != http.StatusBadRequest {

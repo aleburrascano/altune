@@ -53,14 +53,14 @@ func (c *SongCatalog) FindArtistID(ctx context.Context, artistName string, known
 		}
 		queries = append(queries, artistName+" "+title)
 	}
-	want := music.NormalizeForIdentity(artistName)
+	want := music.ArtistIdentityKey(artistName)
 	for _, q := range queries {
 		hits, err := c.searchHits(ctx, q)
 		if err != nil {
 			return 0, false, err
 		}
 		for _, hit := range hits {
-			if artist := hit.PrimaryArtist; artist.ID != 0 && music.NormalizeForIdentity(artist.Name) == want {
+			if artist := hit.PrimaryArtist; artist.ID != 0 && music.ArtistIdentityKey(artist.Name) == want {
 				return artist.ID, true, nil
 			}
 		}

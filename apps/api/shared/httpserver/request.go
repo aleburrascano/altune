@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"altune/api/shared/apierror"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,7 +14,10 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-var errTrailingData = errors.New("trailing data after JSON value")
+var (
+	errTrailingData = errors.New("trailing data after JSON value")
+	errNullBody     = errors.New("request body is JSON null, not an object")
+)
 
 const IdempotencyKeyHeader = "Idempotency-Key"
 
@@ -47,12 +51,20 @@ func DecodeJSONWithCode(w http.ResponseWriter, r *http.Request, dst any, invalid
 
 func decodeSingleValue(r *http.Request, dst any) error {
 	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
+	var raw json.RawMessage
+	if err := dec.Decode(&raw); err != nil {
 		return fmt.Errorf("decode request body: %w", err)
 	}
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
 		return errTrailingData
+	}
+	if string(raw) == "null" {
+		return errNullBody
+	}
+	typed := json.NewDecoder(bytes.NewReader(raw))
+	typed.DisallowUnknownFields()
+	if err := typed.Decode(dst); err != nil {
+		return fmt.Errorf("decode request body: %w", err)
 	}
 	return nil
 }
@@ -71,10 +83,11 @@ func QueryInt(w http.ResponseWriter, r *http.Request, name string, def, lo, hi i
 }
 
 func ParseQueryInt(r *http.Request, name string, def, lo, hi int, invalidCode apierror.Code) (int, error) {
-	raw := r.URL.Query().Get(name)
-	if raw == "" {
+	values, present := r.URL.Query()[name]
+	if !present {
 		return def, nil
 	}
+	raw := values[0]
 	value, err := strconv.Atoi(raw)
 	if err != nil {
 		return 0, apierror.NewError(invalidCode, name+" must be an integer")

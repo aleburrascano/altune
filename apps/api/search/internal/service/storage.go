@@ -48,7 +48,7 @@ func NewCachedStorage(cache ports.UnreleasedCache) (Storage, error) {
 }
 
 func (c cachedStorage) list(ctx context.Context, s *UnreleasedService, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, error) {
-	nameKey := music.NormalizeForIdentity(artistName)
+	nameKey := music.ArtistIdentityKey(artistName)
 	if songs, ok := c.cache.Get(ctx, provider, externalID, nameKey); ok {
 		return songs, nil
 	}
@@ -67,7 +67,7 @@ func (c cachedStorage) list(ctx context.Context, s *UnreleasedService, provider 
 }
 
 func (c cachedStorage) lookup(ctx context.Context, s *UnreleasedService, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) (Lookup, error) {
-	nameKey := music.NormalizeForIdentity(artistName)
+	nameKey := music.ArtistIdentityKey(artistName)
 	if songs, ok := c.cache.Get(ctx, provider, externalID, nameKey); ok {
 		return Lookup{Songs: songs}, nil
 	}
@@ -99,7 +99,7 @@ func (StoredStorage) list(ctx context.Context, s *UnreleasedService, provider do
 func (st StoredStorage) lookup(ctx context.Context, s *UnreleasedService, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) (Lookup, error) {
 	key := ports.UnreleasedArtistKey{Provider: provider, ExternalID: externalID}
 	songs, version, built := st.storedSongsOrNotBuilt(ctx, key, artistName, known)
-	jobKey := fmt.Sprintf("%s:%s:%s", provider, externalID, music.NormalizeForIdentity(artistName))
+	jobKey := fmt.Sprintf("%s:%s:%s", provider, externalID, music.ArtistIdentityKey(artistName))
 	if built && version >= CurrentBuildVersion {
 		return Lookup{Songs: nonNil(songs)}, nil
 	}

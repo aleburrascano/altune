@@ -20,7 +20,7 @@ func code(name string, kind Kind, title string) Code {
 
 func Catalog() []Code {
 	return []Code{
-		CodeInternal, CodeRequestInvalidID, CodeRequestInvalid, CodeRequestTooLarge, CodeRequestTimeout,
+		CodeInternal, CodeRequestInvalidID, CodeRequestInvalid, CodeRequestTooLarge, CodeRequestTimeout, CodeServiceUnavailable,
 		CodeAuthThrottled, CodeAuthUnavailable, CodeAuthTokenInvalid, CodeAuthTokenMissing, CodeAuthTokenMalformed,
 		CodeAuthTokenSignatureInvalid, CodeAuthTokenExpired, CodeAuthTokenRevoked, CodeAuthTokenClaimMissingEXP,
 		CodeAuthTokenClaimInvalidISS, CodeAuthTokenClaimInvalidAUD, CodeAuthTokenClaimInvalidSUB, CodeAuthTokenClaimInvalidIAT,
@@ -52,6 +52,8 @@ var (
 	CodeRequestInvalid   = code("request.invalid_body", KindInvalid, "Invalid request body")
 	CodeRequestTooLarge  = code("request.too_large", KindTooLarge, "Request body too large")
 	CodeRequestTimeout   = code("request.timeout", KindTimeout, "Request timed out")
+
+	CodeServiceUnavailable = code("service.unavailable", KindUnavailable, "Service temporarily unavailable")
 )
 
 var (

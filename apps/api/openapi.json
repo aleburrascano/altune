@@ -27,6 +27,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -87,6 +97,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -133,6 +153,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -194,6 +224,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -243,6 +283,16 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -316,6 +366,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -377,6 +437,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -406,6 +476,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -477,6 +557,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -537,6 +627,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       },
@@ -584,6 +684,16 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -731,7 +841,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -882,7 +993,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -1036,7 +1148,8 @@
                         "code": {
                           "enum": [
                             "observe.event_feed_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -1187,7 +1300,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -1341,7 +1455,8 @@
                         "code": {
                           "enum": [
                             "observe.stream_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -1492,7 +1607,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -1643,7 +1759,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -1681,6 +1798,7 @@
             "schema": {
               "default": 30,
               "maximum": 365,
+              "minimum": 1,
               "type": "integer"
             }
           }
@@ -1845,7 +1963,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -2069,7 +2188,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -2265,7 +2385,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -2320,8 +2441,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 250,
               "maximum": 250,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -2537,7 +2660,8 @@
                             "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
                             "search.provider_circuit_open",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -2610,8 +2734,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 50,
               "maximum": 100,
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -2811,7 +2937,8 @@
                             "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
                             "search.provider_circuit_open",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -2876,8 +3003,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 100,
               "maximum": 200,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -2894,8 +3023,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 5,
               "maximum": 50,
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -3095,7 +3226,8 @@
                             "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
                             "search.provider_circuit_open",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -3168,8 +3300,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 5,
               "maximum": 50,
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -3369,7 +3503,8 @@
                             "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
                             "search.provider_circuit_open",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -3641,7 +3776,8 @@
                             "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
                             "search.provider_circuit_open",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -3858,7 +3994,8 @@
                         "code": {
                           "enum": [
                             "enrichment_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -4041,7 +4178,8 @@
                         "code": {
                           "enum": [
                             "enrichment_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -4227,7 +4365,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -4415,7 +4554,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -4541,7 +4681,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -4760,7 +4901,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -4943,7 +5085,8 @@
                         "code": {
                           "enum": [
                             "enrichment_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -4974,8 +5117,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 20,
               "maximum": 50,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -4986,6 +5131,7 @@
             "schema": {
               "default": 0,
               "maximum": 200,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -5159,7 +5305,8 @@
                           "enum": [
                             "discovery.all_providers_failed",
                             "search.all_providers_failed",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -5280,7 +5427,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -5301,8 +5449,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 10,
               "maximum": 100,
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -5444,7 +5594,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -5626,7 +5777,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -5649,8 +5801,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 5,
               "maximum": 10,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -5802,7 +5956,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -5841,8 +5996,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "0 selects the default page size.",
               "default": 20,
               "maximum": 50,
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -6042,7 +6199,8 @@
                             "search.provider_rate_limited",
                             "discovery.provider_circuit_open",
                             "search.provider_circuit_open",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -6232,7 +6390,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -6359,7 +6518,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -6390,7 +6550,9 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Page size; 0 selects the default page size of 50.",
               "maximum": 2000,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -6399,6 +6561,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -6556,7 +6720,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -6579,7 +6744,9 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Page size; 0 selects the default page size of 50.",
               "maximum": 2000,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -6588,6 +6755,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -6745,7 +6914,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -6865,7 +7035,8 @@
                         "code": {
                           "enum": [
                             "playback.unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -6991,7 +7162,8 @@
                         "code": {
                           "enum": [
                             "playback.unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -7207,7 +7379,8 @@
                         "code": {
                           "enum": [
                             "playback.unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -7420,7 +7593,8 @@
                         "code": {
                           "enum": [
                             "playback.unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -7443,7 +7617,9 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Page size; 0 selects the default page size of 50.",
               "maximum": 2000,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -7452,6 +7628,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -7605,7 +7783,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -7807,7 +7986,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -7989,7 +8169,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -8176,7 +8357,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -8401,7 +8583,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -8630,7 +8813,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -8880,7 +9064,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -9113,7 +9298,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -9333,7 +9519,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -9523,7 +9710,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -9644,6 +9832,31 @@
                         "code": {
                           "enum": [
                             "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -9829,7 +10042,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -9868,7 +10082,9 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Page size; 0 selects the default page size of 50.",
               "maximum": 2000,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -9877,6 +10093,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -10034,7 +10252,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -10236,7 +10455,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -10259,6 +10479,9 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Accepted and ignored; the backfill pages by offset.",
+              "maximum": 2000,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -10267,6 +10490,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -10436,7 +10661,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -10459,6 +10685,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
               "type": "integer"
             }
           },
@@ -10620,7 +10848,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -10804,7 +11033,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -11013,7 +11243,8 @@
                             "library.temporarily_unavailable",
                             "catalog.audio_temporarily_unavailable",
                             "library.audio_temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -11203,7 +11434,8 @@
                             "library.temporarily_unavailable",
                             "catalog.audio_temporarily_unavailable",
                             "library.audio_temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -11418,7 +11650,8 @@
                             "download.shutting_down",
                             "acquisition.paused",
                             "download.paused",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -11633,7 +11866,8 @@
                             "download.shutting_down",
                             "acquisition.paused",
                             "download.paused",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -11822,7 +12056,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -12042,7 +12277,8 @@
                           "enum": [
                             "catalog.temporarily_unavailable",
                             "library.temporarily_unavailable",
-                            "auth.unavailable"
+                            "auth.unavailable",
+                            "service.unavailable"
                           ],
                           "type": "string"
                         }
@@ -12540,7 +12776,11 @@
             "type": "string"
           },
           "event_id": {
-            "type": "string"
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "payload": {
             "anyOf": [
@@ -13192,6 +13432,7 @@
           "request.invalid_body",
           "request.too_large",
           "request.timeout",
+          "service.unavailable",
           "auth.throttled",
           "auth.unavailable",
           "auth.token_invalid",
@@ -13832,6 +14073,10 @@
           },
           "search.rate_limited": {
             "const": "rate_limited",
+            "type": "string"
+          },
+          "service.unavailable": {
+            "const": "unavailable",
             "type": "string"
           }
         },
@@ -14848,6 +15093,7 @@
               "request.invalid_body",
               "request.too_large",
               "request.timeout",
+              "service.unavailable",
               "auth.throttled",
               "auth.unavailable",
               "auth.token_invalid",

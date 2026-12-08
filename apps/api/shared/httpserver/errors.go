@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"altune/api/shared/apierror"
+	"altune/api/shared/database"
 	"altune/api/shared/logging"
 	"context"
 	"encoding/json"
@@ -76,6 +77,9 @@ func problemFor(r *http.Request, err error) Problem {
 	}
 	if ranOutOfTime(r, err) {
 		return newProblem(r, apierror.CodeRequestTimeout, "")
+	}
+	if database.IsTransient(err) {
+		return newProblem(r, unavailableCodeOf(r.Context()), "")
 	}
 	return newProblem(r, apierror.CodeInternal, internalServerErrorDetail)
 }

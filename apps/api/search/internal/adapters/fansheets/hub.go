@@ -28,7 +28,7 @@ func parseHub(body []byte) (map[string]string, error) {
 }
 
 func hubEntry(c gridCell) (name, sheetID string, ok bool) {
-	name = music.NormalizeForIdentity(trimLeadingDecoration(c.FormattedValue))
+	name = music.ArtistIdentityKey(trimLeadingDecoration(c.FormattedValue))
 	if name == "" {
 		return "", "", false
 	}

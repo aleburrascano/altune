@@ -63,7 +63,7 @@ func (h *DiscoveryHandler) handleSearch(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	offset, ok := parseIntParam(w, r, "offset", 0)
+	offset, ok := httpserver.QueryInt(w, r, "offset", 0, 0, domain.MaxSearchOffset, apierror.CodeDiscoveryInvalidParam)
 	if !ok {
 		return
 	}

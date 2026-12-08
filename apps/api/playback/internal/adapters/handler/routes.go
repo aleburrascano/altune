@@ -62,6 +62,7 @@ func (rt Routes) LongLived(chi.Router) {}
 
 func (h *QueueHandler) Routes() chi.Router {
 	r := chi.NewRouter()
+	r.Use(httpserver.UnavailableAs(apierror.CodePlaybackUnavailable))
 	apispec.Put(r.With(h.limiter), "/queue-state", h.handleSave,
 		apispec.Body[saveQueueRequest](), apispec.Status(http.StatusNoContent), writeErrors())
 	apispec.Put(r.With(h.limiter), "/queue-state/position", h.handleSavePosition,

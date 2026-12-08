@@ -13,7 +13,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
 )
 
@@ -248,7 +247,7 @@ func (h *EventStreamHandler) writeLiveEvent(ctx context.Context, conn *sseConn, 
 }
 
 func (h *EventStreamHandler) resume(ctx context.Context, conn *sseConn, lastID string) (replayOutcome, error) {
-	id, err := strconv.ParseUint(lastID, 10, 64)
+	id, err := events.ParseEventID(lastID)
 	if err != nil {
 		return replayOutcome{}, conn.writeResync()
 	}

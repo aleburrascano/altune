@@ -77,7 +77,7 @@ func trackerKey(artistName, title string) string {
 func slug(s string) string {
 	var b strings.Builder
 	pendingDash := false
-	for _, r := range music.NormalizeForIdentity(s) {
+	for _, r := range music.NormalizeWords(s) {
 		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
 			pendingDash = true
 			continue

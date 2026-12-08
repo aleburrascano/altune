@@ -20,16 +20,16 @@ const (
 type libraryPageQuery struct {
 	Sort   string `query:"sort"`
 	Search string `query:"q"`
-	Limit  int    `query:"limit" maximum:"2000"`
-	Offset int    `query:"offset"`
+	Limit  int    `query:"limit" minimum:"0" maximum:"2000" description:"Page size; 0 selects the default page size of 50."`
+	Offset int    `query:"offset" minimum:"0" maximum:"2147483647"`
 }
 
 type albumsPageQuery struct {
 	Sort      string `query:"sort"`
 	Search    string `query:"q"`
 	ArtistKey string `query:"artist_key"`
-	Limit     int    `query:"limit" maximum:"2000"`
-	Offset    int    `query:"offset"`
+	Limit     int    `query:"limit" minimum:"0" maximum:"2000" description:"Page size; 0 selects the default page size of 50."`
+	Offset    int    `query:"offset" minimum:"0" maximum:"2147483647"`
 }
 
 type tracksPageQuery struct {
@@ -37,27 +37,27 @@ type tracksPageQuery struct {
 	Search    string `query:"q"`
 	AlbumKey  string `query:"album_key"`
 	ArtistKey string `query:"artist_key"`
-	Limit     int    `query:"limit" maximum:"2000"`
-	Offset    int    `query:"offset"`
+	Limit     int    `query:"limit" minimum:"0" maximum:"2000" description:"Page size; 0 selects the default page size of 50."`
+	Offset    int    `query:"offset" minimum:"0" maximum:"2147483647"`
 }
 
 type featuringQuery struct {
 	Name     string          `query:"name"`
 	MBID     domain.MBID     `query:"mbid"`
-	DeezerID domain.DeezerID `query:"deezer_id"`
+	DeezerID domain.DeezerID `query:"deezer_id" minimum:"1" maximum:"9007199254740991"`
 }
 
 type backfillQuery struct {
-	Limit  int `query:"limit"`
-	Offset int `query:"offset"`
+	Limit  int `query:"limit" minimum:"0" maximum:"2000" description:"Accepted and ignored; the backfill pages by offset."`
+	Offset int `query:"offset" minimum:"0" maximum:"2147483647"`
 }
 
 type rawTrackID string
 
 type playlistPageQuery struct {
 	Sort   PlaylistSortName `query:"sort"`
-	Limit  int              `query:"limit" maximum:"2000"`
-	Offset int              `query:"offset"`
+	Limit  int              `query:"limit" minimum:"0" maximum:"2000" description:"Page size; 0 selects the default page size of 50."`
+	Offset int              `query:"offset" minimum:"0" maximum:"2147483647"`
 }
 
 type resolveAudioURLsRequest struct {

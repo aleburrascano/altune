@@ -203,7 +203,7 @@ Built and on `main` (search + artwork + charts + content), thin projection only 
 **unconditionally wired** (no `cfg.HasDeezer()` gate, unlike MB/Discogs; the public API needs
 no key):
 
-- `apps/api/search/internal/adapters/providers/deezer/deezer.go` — `DeezerAdapter`: `Search` /
+- `apps/api/search/internal/adapters/deezer/deezer.go` — `DeezerAdapter`: `Search` /
   `SearchStructured` / `searchKind` (track/album/artist), `Resolve` (`ArtworkResolver`, 1000px `_xl`,
   placeholder-skipping), `GetAlbumTracks` / `GetArtistTopTracks` / `GetArtistAlbums`
   (`Album/ArtistContentProvider`), `FetchCharts` (`ChartProvider`). Maps
@@ -217,7 +217,7 @@ Detail-open enrichment (caps 7–8), mirroring the Discogs enricher. Paths are u
 
 - `domain/enrichment.go`: the `DeezerEnrichment` value object (+ `Empty`/`IsZero`).
 - `ports/enrichment.go`: `DeezerEnricher` (`ResolveID` + `Lookup`) + `DeezerEnrichmentCache`.
-- `adapters/providers/deezer/deezer_enrichment.go`: name-resolve via search, then `/track/{id}` (bpm round /
+- `adapters/deezer/deezer_enrichment.go`: name-resolve via search, then `/track/{id}` (bpm round /
   gain / explicit) or `/album/{id}` (label / genres dedup / upc / record_type) lookup. Response shapes
   from the live probe.
 - `adapters/cache/name_keyed_cache.go`: `NewRedisDeezerEnrichmentCache`, read-through, name-keyed
@@ -229,14 +229,14 @@ Detail-open enrichment (caps 7–8), mirroring the Discogs enricher. Paths are u
 - `app/build_consensus_providers.go`: `buildDetailEnrichers` wires it unconditionally (the
   public API needs no key).
 - Mobile: `apps/ios/src/shared/apiClient/adapters/enrichment.ts` (`getDeezerEnrichment` + `DeezerEnrichmentResponse`)
-  and `useDeezerEnrichment` in `apps/ios/src/features/search/core/useDetailEnrichments.ts`
+  and `useDeezerEnrichment` in `apps/ios/src/features/search/view/useDetailEnrichments.ts`
   (track/album-gated). The detail screen reads only its `featured_artists` today.
 
 Lyrics (cap 6), distinct from the public-API enrichment (the `pipe` GraphQL path):
 
 - `domain/enrichment.go`: the `DeezerLyrics` value object + `SyncedLyricLine` (+ `Empty`/`IsZero`).
 - `ports/enrichment.go`: `LyricsProvider` (`ResolveTrackID` + `Lookup`) + `LyricsCache`.
-- `adapters/providers/deezer/deezer_lyrics.go`: `DeezerLyricsAdapter`: delegates track-id resolution to the
+- `adapters/deezer/deezer_lyrics.go`: `DeezerLyricsAdapter`: delegates track-id resolution to the
   public-API `DeezerAdapter`, fetches lyrics via `pipe.deezer.com` `SynchronizedLyrics`, gated by the
   self-healing anonymous-JWT resolver (`deezerJWTResolver`, `401` re-bootstrap). A null
   `lyrics` / GraphQL error is a definitive miss (empty + nil); auth/network is a transient error.
@@ -247,8 +247,8 @@ Lyrics (cap 6), distinct from the public-API enrichment (the `pipe` GraphQL path
   `LyricsResponseDTO`.
 - `app/build_consensus_providers.go`: `buildDetailEnrichers` wires it unconditionally.
 - Mobile: `apps/ios/src/shared/apiClient/adapters/lyrics.ts` (`getLyrics` + `LyricsResponse`),
-  `apps/ios/src/features/playback/hooks/useLyrics.ts`, and
-  `apps/ios/src/features/playback/ui/LyricsSheet.tsx`, the player's lyrics sheet.
+  `apps/ios/src/features/playback/view/useLyrics.ts`, and
+  `apps/ios/src/features/playback/view/LyricsSheet.tsx`, the player's lyrics sheet.
 
 ## 8. Next steps
 

@@ -225,7 +225,7 @@ type discographyQualityResult struct {
 const eventStreamMedia = "text/event-stream"
 
 type discographyQualityQuery struct {
-	WindowDays int                      `query:"window_days" default:"30" maximum:"365"`
+	WindowDays int                      `query:"window_days" default:"30" minimum:"1" maximum:"365"`
 	By         ports.DiscographyGroupBy `query:"by"`
 }
 
@@ -254,7 +254,7 @@ func (clientEventPayload) JSONSchemaBytes() ([]byte, error) {
 
 type clientEventRequest struct {
 	Type             domain.ClientEventType     `json:"type"`
-	EventID          domain.ClientEventID       `json:"event_id"`
+	EventID          *domain.ClientEventID      `json:"event_id" minLength:"1"`
 	CorrelationID    domain.ClientCorrelationID `json:"correlation_id"`
 	ClientOccurredAt string                     `json:"client_occurred_at"`
 	Payload          clientEventPayload         `json:"payload"`

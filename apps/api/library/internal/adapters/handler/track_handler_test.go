@@ -67,8 +67,8 @@ func TestHandleListTracks(t *testing.T) {
 			wantLimit:    50,
 		},
 		{
-			name:         "invalid limit falls back to default",
-			query:        "?limit=-1",
+			name:         "a limit of zero falls back to default",
+			query:        "?limit=0",
 			seedCount:    1,
 			wantStatus:   http.StatusOK,
 			wantItemsLen: 1,

@@ -185,7 +185,7 @@ func withoutCatalogMatches(songs []domain.UnreleasedSong, catalogTitles []string
 func albumKeys(catalogTitles []string) map[string]struct{} {
 	keys := make(map[string]struct{}, len(catalogTitles))
 	for _, title := range catalogTitles {
-		keys[music.NormalizeForIdentity(title)] = struct{}{}
+		keys[music.ExactTitleIdentityKey(title)] = struct{}{}
 	}
 	return keys
 }
@@ -241,7 +241,7 @@ func isReleasedPerGenius(detail domain.GeniusSongDetail, catalogAlbums map[strin
 }
 
 func isCatalogAlbum(albumTitle string, catalogAlbums map[string]struct{}) bool {
-	key := music.NormalizeForIdentity(albumTitle)
+	key := music.ExactTitleIdentityKey(albumTitle)
 	if key == "" || strings.HasPrefix(key, "unreleased") {
 		return false
 	}
