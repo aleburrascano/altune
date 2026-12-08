@@ -5,24 +5,24 @@ hooks {
     steps {
       ["ast-grep"] {
         glob = List("**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.cjs")
-        check = "ast-grep scan {{files}}"
+        check = "bash scripts/check/mise-run.sh ast-grep scan {{files}}"
       }
       ["biome-format"] {
         glob = List("apps/web/src/**/*", "apps/ios/src/**/*", "apps/dashboard/src/**/*")
-        check = "biome format {{files}}"
-        fix = "biome format --write {{files}}"
+        check = "bash scripts/check/mise-run.sh biome format {{files}}"
+        fix = "bash scripts/check/mise-run.sh biome format --write {{files}}"
       }
       ["biome-dashboard-lint"] {
         glob = List("apps/dashboard/src/**/*")
-        check = "biome lint --error-on-warnings {{files}}"
+        check = "bash scripts/check/mise-run.sh biome lint --error-on-warnings {{files}}"
       }
       ["squawk"] {
         glob = List("apps/api/migrations/*.sql")
-        check = "squawk -c apps/api/.squawk.toml {{files}}"
+        check = "bash scripts/check/mise-run.sh squawk -c apps/api/.squawk.toml {{files}}"
       }
       ["shellcheck"] {
         glob = List("**/*.sh")
-        check = "shellcheck {{files}}"
+        check = "bash scripts/check/mise-run.sh shellcheck {{files}}"
       }
     }
   }

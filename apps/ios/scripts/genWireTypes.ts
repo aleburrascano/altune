@@ -1,12 +1,13 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import openapiTS, { astToString, type OpenAPI3 } from 'openapi-typescript';
-import { format, resolveConfig } from 'prettier';
 import ts from 'typescript';
 
 const SPEC_URL = new URL('../../api/openapi.json', import.meta.url);
 const OUTPUT_URL = new URL('../src/shared/apiClient/core/wire.generated.ts', import.meta.url);
 const OUTPUT_PATH = fileURLToPath(OUTPUT_URL);
+const MISE_RUN_PATH = fileURLToPath(new URL('../../../scripts/check/mise-run.sh', import.meta.url));
 const CODES_URL = new URL('../src/shared/failure/core/apiErrorCodes.generated.ts', import.meta.url);
 const CODES_PATH = fileURLToPath(CODES_URL);
 const PLAIN_KEY = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -320,8 +321,19 @@ async function generate(spec: OpenAPI3): Promise<string> {
   const ast = hoistRepeatedShapes(composeSupersets(lintCleanNodes(generated)));
   const printed = astToString(ast, { formatOptions: { removeComments: true } });
   const source = usesApiErrorCode(printed) ? `${API_ERROR_CODE_IMPORT}\n${printed}` : printed;
-  const options = await resolveConfig(OUTPUT_PATH);
-  return format(source, { ...options, parser: 'typescript' });
+  return formatWithBiome(source);
+}
+
+function formatWithBiome(source: string): string {
+  const res = spawnSync(
+    'bash',
+    [MISE_RUN_PATH, 'biome', 'format', `--stdin-file-path=${OUTPUT_PATH}`],
+    { input: source, encoding: 'utf8' },
+  );
+  if (res.status !== 0) {
+    throw new Error(`biome could not format the generated types: ${res.stderr || res.stdout}`);
+  }
+  return res.stdout;
 }
 
 function readCurrent(url: URL): string | null {

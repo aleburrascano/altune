@@ -1,8 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const MISE_MISSING = 3;
 const MAX_REPORTED_PER_FILE = 20;
 const ERROR = 2;
 
@@ -97,11 +99,14 @@ async function eslintFindings() {
 }
 
 function biomeCheck(file, source) {
-  const res = spawnSync('biome', ['format', `--stdin-file-path=${file}`], {
+  const miseRun = join(dirname(fileURLToPath(import.meta.url)), 'mise-run.sh');
+  const res = spawnSync('bash', [miseRun, 'biome', 'format', `--stdin-file-path=${file}`], {
     input: source,
     encoding: 'utf8',
   });
-  if (res.error?.code === 'ENOENT') return { missing: true };
+  if (res.error?.code === 'ENOENT' || res.status === MISE_MISSING) {
+    return { missing: true, detail: String(res.stderr || '').trim() };
+  }
   if (res.status !== 0) return { error: String(res.stderr || res.stdout).split('\n')[0] };
   return { formatted: res.stdout === source };
 }
@@ -113,7 +118,7 @@ async function prettierFindings() {
     const source = readFileSync(file, 'utf8');
     const current = biomeCheck(file, source);
     if (current.missing) {
-      return { missing: 'biome is not installed (run: mise install)' };
+      return { missing: current.detail || 'mise-run.sh could not run biome', hint: 'Run: mise install' };
     }
     if (current.error) {
       findings.push({ shown, text: `${shown}: Biome cannot parse it: ${current.error}` });
@@ -133,10 +138,10 @@ async function prettierFindings() {
   return { findings };
 }
 
-const { findings = [], missing } = await CHECKS[checkName]();
+const { findings = [], missing, hint } = await CHECKS[checkName]();
 
 if (missing) {
-  console.error(`${missing}. Run: bash scripts/runner/worktree-deps.sh ${shownPath(projectDir)}`);
+  console.error(`${missing}. ${hint ?? `Run: bash scripts/runner/worktree-deps.sh ${shownPath(projectDir)}`}`);
   process.exit(3);
 }
 if (findings.length > 0) {

@@ -23,13 +23,11 @@ const snapshot: Snapshot<Data> = {
 };
 
 function stubSeries() {
-  const fetchMock = vi
-    .fn<typeof fetch>()
-    .mockResolvedValue(
-      new Response(JSON.stringify({ bucket: "reliability", range: "1h", series: {} }), {
-        status: 200,
-      }),
-    );
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+    new Response(JSON.stringify({ bucket: "reliability", range: "1h", series: {} }), {
+      status: 200,
+    }),
+  );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }

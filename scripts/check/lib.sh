@@ -11,6 +11,10 @@ heavy() {
   fi
 }
 
+pinned() {
+  bash "$CHECK_ROOT/scripts/check/mise-run.sh" "$@"
+}
+
 go_pin() {
   local go_version
   go_version=$(awk '/^go /{print $2; exit}' "$CHECK_ROOT/apps/api/go.mod")

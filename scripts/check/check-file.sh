@@ -221,6 +221,8 @@ run_job() {
     comment_check) comment_check "$@" ;;
     name_check) name_check "$@" ;;
     js_check) js_check "$@" ;;
+    ast_grep_check) ast_grep_check "$@" ;;
+    biome_lint_check) biome_lint_check "$@" ;;
   esac
 }
 
@@ -292,13 +294,11 @@ if [ ${#go_files[@]} -gt 0 ]; then
 fi
 
 ast_grep_check() {
-  command -v ast-grep >/dev/null 2>&1 || { missing ast-grep "Run: mise install"; return 3; }
-  ast-grep scan -c "$root/sgconfig.yml" "$@"
+  bash "$root/scripts/check/mise-run.sh" ast-grep scan -c "$root/sgconfig.yml" "$@"
 }
 
 biome_lint_check() {
-  command -v biome >/dev/null 2>&1 || { missing biome "Run: mise install"; return 3; }
-  biome lint --diagnostic-level=error "$@"
+  bash "$root/scripts/check/mise-run.sh" biome lint --error-on-warnings "$@"
 }
 
 for project in "${!project_files[@]}"; do

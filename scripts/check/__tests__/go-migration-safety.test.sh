@@ -3,8 +3,6 @@ cd "$(dirname "$0")/.." || exit 1
 check=$PWD/checks/go-migration-safety.sh
 fail=0
 
-command -v squawk >/dev/null || { echo "go-migration-safety.test: squawk is not installed; run mise install" >&2; exit 1; }
-
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
 repo=$scratch/repo
 mig=apps/api/migrations
@@ -22,7 +20,8 @@ reset_repo() { git -C "$repo" reset -q --hard "$base" && git -C "$repo" clean -q
 
 git init -q "$repo" && git -C "$repo" config user.email t@t && git -C "$repo" config user.name t
 mkdir -p "$repo/$mig" "$repo/scripts/check"
-cp "$PWD/migration-truncate.sh" "$repo/scripts/check/"
+cp "$PWD/migration-truncate.sh" "$PWD/mise-run.sh" "$repo/scripts/check/"
+cp "$PWD/../../mise.toml" "$repo/mise.toml"
 printf 'excluded_rules = []\n' >"$repo/apps/api/.squawk.toml"
 printf "SET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '60s';\nCREATE TABLE IF NOT EXISTS a (id integer PRIMARY KEY, n integer);\nCREATE INDEX idx_a_n ON a (n);\n" >"$repo/$mig/001_old.sql"
 git -C "$repo" add -A && git -C "$repo" commit -qm base

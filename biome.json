@@ -7,8 +7,7 @@
       "apps/dashboard/**",
       "!**/node_modules/**",
       "!**/dist/**",
-      "!**/coverage/**",
-      "!**/src/generated/**"
+      "!**/coverage/**"
     ]
   },
   "css": {

@@ -10,7 +10,8 @@ trap 'rm -rf "$scratch"' EXIT
 clone=$scratch/repo
 git clone -q --shared "$root" "$clone" || exit 1
 mkdir -p "$clone/scripts/check" "$clone/scripts/runner"
-cp "$root/scripts/check/check-file.sh" "$root/scripts/check/check-file.mjs" "$clone/scripts/check/"
+cp "$root/scripts/check/check-file.sh" "$root/scripts/check/check-file.mjs" "$root/scripts/check/mise-run.sh" "$clone/scripts/check/"
+cp "$root/mise.toml" "$clone/mise.toml"
 cp "$root/scripts/runner/golangci-cache.sh" "$clone/scripts/runner/"
 ln -s "$root/apps/ios/node_modules" "$clone/apps/ios/node_modules"
 script=$clone/scripts/check/check-file.sh
@@ -88,6 +89,17 @@ commit "a formatted ts file"
 printf 'export const   messy = 2;\n' >>"$clean_file"
 run "$clean_file"; check 1 "unformatting a formatted file fails"
 expect_out "not Biome-formatted" "the biome format failure says so"
+
+printf '// says what the next line does\nexport const remarked = 1;\n' >"$ts_dir/zzCheckfileRemark.ts"
+run "$ts_dir/zzCheckfileRemark.ts"; check 1 "a new comment in a TS file fails the ast-grep rule"
+expect_out "Comments are banned" "the ast-grep failure says so"
+rm -f "$ts_dir/zzCheckfileRemark.ts"
+
+dash_file=$clone/apps/dashboard/src/zzCheckfileAny.ts
+printf 'export const anything: any = 1;\n' >"$dash_file"
+run "$dash_file"; check 1 "a lint finding in a dashboard file fails biome lint"
+expect_out "noExplicitAny" "the biome lint failure names the rule"
+rm -f "$dash_file"
 
 batch_a=$clone/apps/api/zzbatcha/a.go
 batch_b=$clone/apps/api/zzbatchb/b.go
