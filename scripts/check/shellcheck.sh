@@ -52,7 +52,6 @@ to_check=()
 if [ -n "$pass_dir" ]; then
   lib_hash=none
   [ ! -f "$root/scripts/check/lib.sh" ] || lib_hash=$(sha256sum "$root/scripts/check/lib.sh" | cut -d' ' -f1)
-  # shellcheck reads .shellcheckrc from a script's directory and its parents, so every tracked one is a result input
   config_hash=none
   mapfile -d '' -t config_files < <(git ls-files -z -- '.shellcheckrc' '**/.shellcheckrc')
   [ ${#config_files[@]} -eq 0 ] || config_hash=$(sha256sum "${config_files[@]}" | sha256sum | cut -d' ' -f1)
