@@ -106,11 +106,19 @@ out=$(cd "$wrong_repo" && SHELLCHECK_CACHE="$wrong_cache" PATH="$stub_dir:$PATH"
 { [ "$rc" = 3 ] && grep -qF "version 0.9.0" <<<"$out" && grep -qF "bash scripts/check/shellcheck-install.sh" <<<"$out"; } || failed "a shellcheck 0.9.0 where 0.11.0 is pinned: exit $rc, output: $out"
 
 cstubs=$work/cache-stubs
-for v in 0.11.0 0.11.1; do
-  mkdir -p "$cstubs/$v"
-  printf '#!/usr/bin/env bash\nif [ "$1" = --version ]; then echo "version: %s"; exit 0; fi\nprintf "%%s\\n" "$*" >>"$STUB_LOG"\nfor f in "$@"; do [ ! -f "$f" ] || ! grep -q FAILME "$f" || exit 1; done\n' "$v" >"$cstubs/$v/shellcheck"
-  chmod +x "$cstubs/$v/shellcheck"
-done
+mkdir -p "$cstubs/0.11.0"
+cat >"$cstubs/0.11.0/shellcheck" <<'CSTUB'
+#!/usr/bin/env bash
+if [ "$1" = --version ]; then
+  echo "version: $(basename "$(dirname "$0")")"
+  exit 0
+fi
+printf '%s\n' "$*" >>"$STUB_LOG"
+for f in "$@"; do [ ! -f "$f" ] || ! grep -q FAILME "$f" || exit 1; done
+CSTUB
+chmod +x "$cstubs/0.11.0/shellcheck"
+mkdir -p "$cstubs/0.11.1"
+cp -p "$cstubs/0.11.0/shellcheck" "$cstubs/0.11.1/shellcheck"
 crepo=$work/cache-repo
 ccache=$work/pass-cache
 clog=$work/cache.log
@@ -118,7 +126,10 @@ new_repo "$crepo"
 add "$crepo" scripts/a.sh '#!/usr/bin/env bash'
 printf '%s\n' 'x=1' >"$crepo/scripts/check/lib.sh"
 mkdir -p "$crepo/scripts/check/checks"
-printf '%s\n' '#!/usr/bin/env bash' '. "$(dirname "$0")/../lib.sh"' >"$crepo/scripts/check/checks/c.sh"
+cat >"$crepo/scripts/check/checks/c.sh" <<'CHECKSH'
+#!/usr/bin/env bash
+. "$(dirname "$0")/../lib.sh"
+CHECKSH
 git -C "$crepo" add -- .
 
 cached_run() {
