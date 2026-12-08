@@ -19,7 +19,7 @@ import type {
   UnreleasedTracksResponse,
 } from '@features/search/core/unreleasedTracks';
 
-type TracksPageParams = Present<WireQuery<'/v1/tracks', 'get'>, 'limit' | 'offset'>;
+type TracksPageParams = Omit<Present<WireQuery<'/v1/tracks', 'get'>, 'limit' | 'offset'>, 'sort'>;
 
 export interface DetailPort extends DiscoverySearchPort {
   getEnrichment: (params: EnrichmentLookup) => Promise<EnrichmentResponse>;
