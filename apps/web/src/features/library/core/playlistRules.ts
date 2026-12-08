@@ -3,7 +3,8 @@ import type { AddOutcome, CreatedPlaylist } from '@features/library/core/types';
 export const MAX_NAME_LENGTH = 100;
 
 export type NameCheck =
-  { readonly ok: true; readonly name: string } | { readonly ok: false; readonly problem: string };
+  | { readonly ok: true; readonly name: string }
+  | { readonly ok: false; readonly problem: string };
 
 export function checkName(raw: string, current: string | null): NameCheck {
   const name = raw.trim();

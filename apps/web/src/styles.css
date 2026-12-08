@@ -1,39 +1,39 @@
-@import 'tailwindcss';
-@import '@generated/tokens.css';
+@import "tailwindcss";
+@import "@generated/tokens.css";
 
 @font-face {
-  font-family: 'Inter_400Regular';
-  src: url('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf') format('truetype');
+  font-family: "Inter_400Regular";
+  src: url("@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf") format("truetype");
   font-weight: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Inter_500Medium';
-  src: url('@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf') format('truetype');
+  font-family: "Inter_500Medium";
+  src: url("@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf") format("truetype");
   font-weight: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Inter_600SemiBold';
-  src: url('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf') format('truetype');
+  font-family: "Inter_600SemiBold";
+  src: url("@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf") format("truetype");
   font-weight: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'PlusJakartaSans_600SemiBold';
-  src: url('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf')
-    format('truetype');
+  font-family: "PlusJakartaSans_600SemiBold";
+  src: url("@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf")
+    format("truetype");
   font-weight: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'PlusJakartaSans_700Bold';
-  src: url('@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf')
-    format('truetype');
+  font-family: "PlusJakartaSans_700Bold";
+  src: url("@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf")
+    format("truetype");
   font-weight: normal;
   font-display: swap;
 }
@@ -82,7 +82,7 @@ label {
   font: inherit;
 }
 
-.field[aria-invalid='true'] {
+.field[aria-invalid="true"] {
   border-color: var(--color-danger);
 }
 
@@ -138,7 +138,7 @@ label {
   text-decoration: none;
 }
 
-.nav-link[aria-current='page'] {
+.nav-link[aria-current="page"] {
   background-color: var(--color-accent-tint);
 }
 
@@ -254,7 +254,7 @@ label {
   cursor: pointer;
 }
 
-.chip[aria-pressed='true'] {
+.chip[aria-pressed="true"] {
   border-color: var(--color-accent);
   background-color: var(--color-accent-tint);
 }
@@ -282,7 +282,7 @@ label {
   cursor: pointer;
 }
 
-.suggestion[aria-selected='true'] {
+.suggestion[aria-selected="true"] {
   background-color: var(--color-accent-tint);
 }
 
@@ -351,7 +351,7 @@ label {
   min-width: 0;
 }
 
-.library-row input[type='checkbox'] {
+.library-row input[type="checkbox"] {
   width: var(--spacing-xl);
   height: var(--spacing-xl);
   accent-color: var(--color-accent);

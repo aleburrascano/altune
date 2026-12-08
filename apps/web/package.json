@@ -14,7 +14,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:rules": "node --test \"eslint/rules/__tests__/*.test.js\" eslint.config.test.js",
-    "format:check": "prettier --check .",
+    "format:check": "biome format src",
     "gen:wire": "node scripts/genWireTypes.ts",
     "gen:wire:check": "node scripts/genWireTypes.ts --check",
     "fallow:dead-code": "fallow dead-code --fail-on-issues",

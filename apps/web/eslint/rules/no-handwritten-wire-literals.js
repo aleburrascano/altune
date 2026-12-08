@@ -58,7 +58,7 @@ function isOverrideOfBuilder(node, builderNames) {
   return isBuilderCall(node.parent, builderNames) && node.parent.arguments.includes(node);
 }
 
-const FACTORY_HOME = /(^|[\\/])testing[\\/]factories\.ts$/;
+const FACTORY_HOME = /(^|[\\/])(testing|jest)[\\/]factories\.ts$/;
 
 export default {
   meta: {

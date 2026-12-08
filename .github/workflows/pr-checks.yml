@@ -263,6 +263,8 @@ jobs:
             apps/ios-swift/AltuneKit/.build
           key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios-swift/AltuneKit/Package.swift', 'apps/ios-swift/AltuneKit/Package.resolved') }}-${{ github.sha }}
           restore-keys: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios-swift/AltuneKit/Package.swift', 'apps/ios-swift/AltuneKit/Package.resolved') }}-
+      - name: pinned CLI tools (mise)
+        uses: jdx/mise-action@v2
       - name: tools and dependencies
         env:
           CHECK_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}

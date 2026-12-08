@@ -17,9 +17,10 @@ import type { DiscoveryKind, FavoriteKey } from '@shared/catalog';
 const asWireFavorite =
   conformsTo<Pick<components['schemas']['FavoriteDTO'], 'kind' | 'key' | 'title'>>();
 type FavoriteRequestWire = components['schemas']['FavoriteRequest'];
-const asWireFavoriteRequest = conformsTo<{
-  [K in keyof FavoriteRequestWire]: FavoriteRequestWire[K] | undefined;
-}>();
+const asWireFavoriteRequest =
+  conformsTo<{
+    [K in keyof FavoriteRequestWire]: FavoriteRequestWire[K] | undefined;
+  }>();
 
 export interface Favorite {
   kind: DiscoveryKind;

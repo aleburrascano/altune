@@ -13,10 +13,8 @@ import {
 import type { Theme } from '@shared/ui/core/theme/theme';
 import { useTheme } from '@shared/ui/view/theme/useTheme';
 
-export interface TextFieldProps extends Omit<
-  TextInputProps,
-  'style' | 'placeholderTextColor' | 'secureTextEntry'
-> {
+export interface TextFieldProps
+  extends Omit<TextInputProps, 'style' | 'placeholderTextColor' | 'secureTextEntry'> {
   secure?: boolean;
   surface?: 'surface1' | 'surface2';
   error?: boolean;

@@ -12,7 +12,9 @@ import { forgetPreviousUsersLocalData } from '@shared/auth/view/userLocalData';
 import { warn } from '@shared/log';
 
 export type SessionState =
-  { status: 'loading' } | { status: 'signed-in'; session: AuthSession } | { status: 'signed-out' };
+  | { status: 'loading' }
+  | { status: 'signed-in'; session: AuthSession }
+  | { status: 'signed-out' };
 
 function incomingUserId(incoming: AuthSession | null): string | undefined {
   const user: AuthUser | undefined = incoming?.user;

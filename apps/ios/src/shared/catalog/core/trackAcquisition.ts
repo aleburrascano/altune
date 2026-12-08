@@ -38,7 +38,9 @@ export function canRetry<S extends MaybeStatus>(status: S): status is S & 'faile
 }
 
 export type AcquisitionTransition =
-  Required<PendingAcquisition> | Required<ReadyAcquisition> | Required<FailedAcquisition>;
+  | Required<PendingAcquisition>
+  | Required<ReadyAcquisition>
+  | Required<FailedAcquisition>;
 
 type TrackStatusOf<T extends AcquisitionTransition> = T extends unknown
   ? {

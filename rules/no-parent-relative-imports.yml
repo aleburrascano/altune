@@ -1,0 +1,59 @@
+id: no-parent-relative-imports-ts
+language: typescript
+severity: error
+message: Import through @features/, @shared/, or @/, never a relative parent path (../).
+files:
+  - apps/web/src/**/*.ts
+  - apps/web/testing/**/*.ts
+  - apps/ios/src/**/*.ts
+  - apps/ios/__tests__/**/*.ts
+rule:
+  kind: string_fragment
+  regex: '^\.\.(/|$)'
+  inside:
+    kind: string
+    any:
+      - inside:
+          kind: import_statement
+          field: source
+      - inside:
+          kind: export_statement
+          field: source
+      - inside:
+          kind: arguments
+          inside:
+            kind: call_expression
+            has:
+              field: function
+              kind: member_expression
+              regex: '^jest\.(mock|doMock|requireActual|requireMock|unmock)$'
+---
+id: no-parent-relative-imports-tsx
+language: tsx
+severity: error
+message: Import through @features/, @shared/, or @/, never a relative parent path (../).
+files:
+  - apps/web/src/**/*.tsx
+  - apps/web/testing/**/*.tsx
+  - apps/ios/src/**/*.tsx
+  - apps/ios/__tests__/**/*.tsx
+rule:
+  kind: string_fragment
+  regex: '^\.\.(/|$)'
+  inside:
+    kind: string
+    any:
+      - inside:
+          kind: import_statement
+          field: source
+      - inside:
+          kind: export_statement
+          field: source
+      - inside:
+          kind: arguments
+          inside:
+            kind: call_expression
+            has:
+              field: function
+              kind: member_expression
+              regex: '^jest\.(mock|doMock|requireActual|requireMock|unmock)$'

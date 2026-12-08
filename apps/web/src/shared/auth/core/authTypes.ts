@@ -8,10 +8,8 @@ export interface AuthUser {
   readonly email?: string | undefined;
 }
 
-export interface AuthSession extends Pick<
-  TokenBody,
-  'access_token' | 'expires_in' | 'expires_at' | 'token_type'
-> {
+export interface AuthSession
+  extends Pick<TokenBody, 'access_token' | 'expires_in' | 'expires_at' | 'token_type'> {
   readonly user: AuthUser;
 }
 
@@ -39,12 +37,19 @@ export type AuthChangeEvent = 'INITIAL_SESSION' | 'SIGNED_IN' | 'SIGNED_OUT' | '
 export type AuthChangeListener = (event: AuthChangeEvent, session: AuthSession | null) => void;
 
 export type SignInFailureReason =
-  'invalid_credentials' | 'email_not_confirmed' | 'network' | 'too_many_attempts' | 'unknown';
+  | 'invalid_credentials'
+  | 'email_not_confirmed'
+  | 'network'
+  | 'too_many_attempts'
+  | 'unknown';
 
 export type TransientFailureReason = 'network' | 'too_many_attempts' | 'unknown';
 
 export type SignUpFailureReason =
-  TransientFailureReason | 'weak_password' | 'already_registered' | 'signup_disabled';
+  | TransientFailureReason
+  | 'weak_password'
+  | 'already_registered'
+  | 'signup_disabled';
 
 export type UpdatePasswordFailureReason = TransientFailureReason | 'weak_password';
 
@@ -76,10 +81,12 @@ export type SignUpReply =
   | { readonly ok: false; readonly reason: SignUpFailureReason };
 
 export type TransientReply =
-  { readonly ok: true } | { readonly ok: false; readonly reason: TransientFailureReason };
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: TransientFailureReason };
 
 export type PasswordUpdateReply =
-  { readonly ok: true } | { readonly ok: false; readonly reason: UpdatePasswordFailureReason };
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: UpdatePasswordFailureReason };
 
 export type LinkReply =
   | { readonly ok: true; readonly session: AuthSession }

@@ -18,7 +18,8 @@ interface BannerBase {
 }
 
 export type BannerProps =
-  (BannerBase & { tone?: 'info' }) | (BannerBase & { tone: 'danger'; surface: string });
+  | (BannerBase & { tone?: 'info' })
+  | (BannerBase & { tone: 'danger'; surface: string });
 
 const MAX_FAILURE_MESSAGE = 200;
 

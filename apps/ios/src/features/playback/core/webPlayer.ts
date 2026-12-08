@@ -44,7 +44,8 @@ export interface LoadOptions {
 }
 
 export type SourceOutcome =
-  { readonly url: string } | { readonly failure: RedactedPlaybackFailure };
+  | { readonly url: string }
+  | { readonly failure: RedactedPlaybackFailure };
 
 export const IDLE_PLAYBACK: WebPlayback = {
   track: null,

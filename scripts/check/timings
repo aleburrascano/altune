@@ -21,6 +21,7 @@ script-tests-ops-release 13
 go-ruleguard-selftest 12
 client-typecheck 10
 nocomments 8
-client-prettier 8
+client-prettier 2
+ast-grep 4
 go-names 4
 test-home-go-tree 3

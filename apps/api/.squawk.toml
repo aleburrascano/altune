@@ -1,0 +1,11 @@
+excluded_rules = [
+  "require-statement-timeout",
+  "require-lock-timeout",
+  "require-concurrent-index-creation",
+  "prefer-bigint-over-int",
+  "ban-drop-constraint",
+  "constraint-missing-not-valid",
+  "prefer-robust-stmts",
+  "prefer-identity",
+  "ban-drop-function",
+]

@@ -56,4 +56,4 @@ Line 1 says the job. A module README ends at 15 lines with a `## Must not` list 
 `app` has the shape of every module (Rules 1, 2, 7, 13 and 21): the door `app.go` with `New(Deps)`, which `cmd` calls, and `internal/`. Its layers are `wiring` (builds every module in order), `jobs`, `server`, `shutdown` and `adapters/<to>from<from>` (the bridges), with no domain, service or ports since app decides nothing. Enforced by `lintdoors --shape`: any other file or folder fails.
 
 ### Rule 24: shared holds three kinds of package
-Infrastructure, shared kernel and contracts. Line 1 of each `shared/<x>/README.md` opens with `Infrastructure:`, `Shared kernel:` or `Contracts:`. Enforced by `lintdoors --shape`.
+Infrastructure, shared kernel and contracts. A `shared/<x>/README.md` is optional for self-evident packages; when present, line 1 opens with `Infrastructure:`, `Shared kernel:` or `Contracts:`. Enforced by `lintdoors --shape`.

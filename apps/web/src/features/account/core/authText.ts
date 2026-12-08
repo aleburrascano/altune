@@ -6,7 +6,9 @@ import type {
 import { PASSWORD_REQUIREMENTS_HINT } from '@features/account/core/validation';
 
 export type AuthFailureReason =
-  SignInFailureReason | SignUpFailureReason | UpdatePasswordFailureReason;
+  | SignInFailureReason
+  | SignUpFailureReason
+  | UpdatePasswordFailureReason;
 
 export function authFailureText(reason: AuthFailureReason, generic: string): string {
   switch (reason) {

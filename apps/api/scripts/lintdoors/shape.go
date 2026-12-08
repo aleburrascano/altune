@@ -426,7 +426,10 @@ func (s *shapeScan) checkSharedKind(module string) {
 	path := filepath.Join(s.root, filepath.FromSlash(module), "README.md")
 	body, err := os.ReadFile(path)
 	if err != nil {
-		s.add(path, 0, sectionShared, "shared package %s has no README.md", module)
+		if os.IsNotExist(err) {
+			return
+		}
+		s.add(path, 0, sectionShared, "shared package %s README.md could not be read", module)
 		return
 	}
 	first, _, _ := strings.Cut(string(body), "\n")

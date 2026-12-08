@@ -1,0 +1,47 @@
+id: no-test-code-in-app-ts
+language: typescript
+severity: error
+message: App code must not import __tests__/ or @testing/. Import test fakes inside test files instead.
+files:
+  - apps/web/src/**/*.ts
+  - apps/ios/src/**/*.ts
+ignores:
+  - '**/__tests__/**'
+  - '**/testing/**'
+  - '**/*.test.ts'
+rule:
+  kind: string_fragment
+  regex: '(^|/)__tests__(/|$)|^@testing/'
+  inside:
+    kind: string
+    any:
+      - inside:
+          kind: import_statement
+          field: source
+      - inside:
+          kind: export_statement
+          field: source
+---
+id: no-test-code-in-app-tsx
+language: tsx
+severity: error
+message: App code must not import __tests__/ or @testing/. Import test fakes inside test files instead.
+files:
+  - apps/web/src/**/*.tsx
+  - apps/ios/src/**/*.tsx
+ignores:
+  - '**/__tests__/**'
+  - '**/testing/**'
+  - '**/*.test.tsx'
+rule:
+  kind: string_fragment
+  regex: '(^|/)__tests__(/|$)|^@testing/'
+  inside:
+    kind: string
+    any:
+      - inside:
+          kind: import_statement
+          field: source
+      - inside:
+          kind: export_statement
+          field: source

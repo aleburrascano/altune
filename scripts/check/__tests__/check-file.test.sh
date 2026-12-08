@@ -87,7 +87,7 @@ printf 'export const tidy = 1;\n' >"$clean_file"
 commit "a formatted ts file"
 printf 'export const   messy = 2;\n' >>"$clean_file"
 run "$clean_file"; check 1 "unformatting a formatted file fails"
-expect_out "not Prettier-formatted" "the prettier failure says so"
+expect_out "not Biome-formatted" "the biome format failure says so"
 
 batch_a=$clone/apps/api/zzbatcha/a.go
 batch_b=$clone/apps/api/zzbatchb/b.go

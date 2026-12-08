@@ -5,8 +5,9 @@ import type { PlaybackContextValue } from '@features/playback/ports/ports';
 import { statusFlagsOf } from '@features/playback/core/playerStatus';
 
 function useQueueTransportState() {
-  const { skipToNext, skipToPrevious, toggleShuffle, cycleRepeatMode } =
-    useQueuePlayback(usePlayback());
+  const { skipToNext, skipToPrevious, toggleShuffle, cycleRepeatMode } = useQueuePlayback(
+    usePlayback(),
+  );
   const shuffled = useQueueStore((s) => s.shuffled);
   const repeatMode = useQueueStore((s) => s.repeatMode);
   const hasNext = useQueueStore((s) => s.hasNext());

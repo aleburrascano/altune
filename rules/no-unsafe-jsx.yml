@@ -1,0 +1,29 @@
+id: no-dangerously-set-inner-html
+language: tsx
+severity: error
+message: dangerouslySetInnerHTML is banned. Render text through React.
+files:
+  - apps/web/src/**/*.tsx
+  - apps/dashboard/src/**/*.tsx
+  - apps/ios/src/**/*.tsx
+rule:
+  kind: jsx_attribute
+  has:
+    kind: property_identifier
+    regex: '^dangerouslySetInnerHTML$'
+---
+id: no-inline-style
+language: tsx
+severity: error
+message: Inline style={} is banned. Use Tailwind classes and design tokens.
+files:
+  - apps/web/src/**/*.tsx
+  - apps/dashboard/src/components/**/*.tsx
+  - apps/dashboard/src/ui/**/*.tsx
+  - apps/dashboard/src/charts/**/*.tsx
+  - apps/dashboard/src/panels/**/*.tsx
+rule:
+  kind: jsx_attribute
+  has:
+    kind: property_identifier
+    regex: '^style$'

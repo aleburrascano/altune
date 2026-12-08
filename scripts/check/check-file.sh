@@ -236,6 +236,8 @@ launch() {
 
 declare -A module_files=() project_files=()
 go_files=()
+js_files=()
+dashboard_files=()
 for rel in "${rels[@]}"; do
   case $rel in
     *.go)
@@ -245,6 +247,10 @@ for rel in "${rels[@]}"; do
       go_files+=("$rel")
       ;;
     *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs)
+      js_files+=("$rel")
+      case $rel in
+        apps/dashboard/src/*) dashboard_files+=("$rel") ;;
+      esac
       nearest_dir_with "$rel" eslint.config.js eslint.config.mjs eslint.config.cjs eslint.config.ts || continue
       project_files[$nearest]+="$rel"$'\n'
       ;;
@@ -285,12 +291,28 @@ if [ ${#go_files[@]} -gt 0 ]; then
   fi
 fi
 
+ast_grep_check() {
+  command -v ast-grep >/dev/null 2>&1 || { missing ast-grep "Run: mise install"; return 3; }
+  ast-grep scan -c "$root/sgconfig.yml" "$@"
+}
+
+biome_lint_check() {
+  command -v biome >/dev/null 2>&1 || { missing biome "Run: mise install"; return 3; }
+  biome lint --diagnostic-level=error "$@"
+}
+
 for project in "${!project_files[@]}"; do
   list="$work/js-${#names[@]}.txt"
   printf '%s' "${project_files[$project]}" >"$list"
   launch "eslint" "" "${project_files[$project]}" js_check eslint "$project" "$list"
-  launch "prettier" "" "${project_files[$project]}" js_check prettier "$project" "$list"
+  launch "biome format" "" "${project_files[$project]}" js_check prettier "$project" "$list"
 done
+if [ ${#js_files[@]} -gt 0 ] && [ -f "$root/sgconfig.yml" ]; then
+  launch "ast-grep" "" "$(printf '%s\n' "${js_files[@]}")" ast_grep_check "${js_files[@]}"
+fi
+if [ ${#dashboard_files[@]} -gt 0 ]; then
+  launch "biome lint" "" "$(printf '%s\n' "${dashboard_files[@]}")" biome_lint_check "${dashboard_files[@]}"
+fi
 
 failed=0
 missing_tool=0

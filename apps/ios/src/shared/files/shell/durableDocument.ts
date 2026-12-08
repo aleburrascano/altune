@@ -25,7 +25,9 @@ export function deleteDocument(dir: StoredDirectory, name: string): void {
 }
 
 export type ReadDocumentResult =
-  { status: 'absent' } | { status: 'unreadable' } | { status: 'read'; document: DocumentValue };
+  | { status: 'absent' }
+  | { status: 'unreadable' }
+  | { status: 'read'; document: DocumentValue };
 
 const UNREADABLE: ReadDocumentResult = { status: 'unreadable' };
 
@@ -120,7 +122,8 @@ function migrateDocument(document: DocumentValue, spec: SchemaSpec): MigrateResu
 }
 
 export type ReadEntriesResult =
-  { status: 'absent' | 'unreadable' } | { status: 'read'; entries: DocumentValue | undefined };
+  | { status: 'absent' | 'unreadable' }
+  | { status: 'read'; entries: DocumentValue | undefined };
 
 export function readVersionedEntries(
   tag: string,

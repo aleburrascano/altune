@@ -15,7 +15,13 @@ cd "$root"
 . "$root/scripts/check/shellcheck.pin"
 cache=${SHELLCHECK_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/altune/shellcheck}
 bin=$cache/$shellcheck_version/shellcheck
-install_hint="bash scripts/check/shellcheck-install.sh"
+if [ ! -x "$bin" ]; then
+  path_bin=$(command -v shellcheck || true)
+  if [ -n "$path_bin" ] && [ "$("$path_bin" --version 2>/dev/null | awk '/^version:/{print $2}')" = "$shellcheck_version" ]; then
+    bin=$path_bin
+  fi
+fi
+install_hint="mise install (or bash scripts/check/shellcheck-install.sh)"
 
 [ -x "$bin" ] \
   || { echo "shellcheck: shellcheck $shellcheck_version is not installed at $bin, so nothing was checked; install it with: $install_hint" >&2; exit 3; }

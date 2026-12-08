@@ -132,19 +132,7 @@ describe('web eslint keeps tests deterministic', () => {
   });
 });
 
-describe('web eslint bans comments and Promise.race everywhere', () => {
-  it('reports a comment', async () => {
-    const code = '// note\nexport const probe = 1;\n';
-
-    assert.ok((await ruleIdsFor(CORE_FILE, code)).includes('local/no-comments'));
-  });
-
-  it('reports a comment under an eslint-disable', async () => {
-    const code = '/* eslint-disable */\nexport const probe = 1;\n';
-
-    assert.ok((await ruleIdsFor(CORE_FILE, code)).includes('local/no-comments'));
-  });
-
+describe('web eslint bans Promise.race everywhere', () => {
   it('reports Promise.race', async () => {
     const code = 'export const probe = Promise.race([Promise.resolve(1)]);\n';
 

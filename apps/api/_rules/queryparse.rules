@@ -1,0 +1,14 @@
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+func handlerQueryParse(m dsl.Matcher) {
+	m.Match(
+		`strconv.Atoi($*_)`,
+		`strconv.ParseInt($*_)`,
+		`strconv.ParseUint($*_)`,
+		`strconv.ParseFloat($*_)`,
+	).
+		Where(m.File().PkgPath.Matches(`(/handler|/handlerQueryParse/probe)$`) && !m.File().Name.Matches(`_test\.go$`)).
+		Report("read a request number through httpserver.QueryInt, which answers 400 on garbage, decimals and out-of-range values (events.ParseEventID for the Last-Event-ID header)")
+}

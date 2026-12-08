@@ -8,7 +8,12 @@ import { useRecordEvent } from '@shared/telemetry';
 import { useReportedFailures } from '@features/search/view/DiscoveryProvider';
 
 export type QueryFailureSource =
-  'search' | 'unreleased_search' | 'suggest' | 'history' | 'record_history' | 'clear_history';
+  | 'search'
+  | 'unreleased_search'
+  | 'suggest'
+  | 'history'
+  | 'record_history'
+  | 'clear_history';
 
 interface SearchFailedPayload extends JsonObject {
   source: QueryFailureSource;

@@ -1,0 +1,110 @@
+id: no-comments-ts
+valid:
+  - |
+    const url = 'https://example.com';
+  - |
+    #!/usr/bin/env node
+    export const x = 1;
+invalid:
+  - |
+    // hello
+    export const x = 1;
+  - |
+    /* block */
+    export const x = 1;
+---
+id: no-dropped-catch-error-ts
+valid:
+  - |
+    try { run(); } catch (err) { report(err); }
+invalid:
+  - |
+    try { run(); } catch { fallback(); }
+---
+id: no-parent-relative-imports-ts
+valid:
+  - |
+    import { x } from '@shared/auth';
+  - |
+    import { y } from './local';
+invalid:
+  - |
+    import { x } from '../shared/auth';
+  - |
+    export { x } from '../../core';
+  - |
+    jest.mock('../shared/auth');
+---
+id: one-alias-per-folder-ts
+valid:
+  - |
+    import { x } from '@shared/auth';
+  - |
+    import { y } from '@features/library';
+invalid:
+  - |
+    import { x } from '@/shared/auth';
+  - |
+    import { y } from '@/features/library';
+---
+id: no-test-code-in-app-ts
+valid:
+  - |
+    import { x } from '@shared/auth';
+invalid:
+  - |
+    import { fake } from '@testing/fakes';
+  - |
+    import { helper } from './__tests__/helper';
+---
+id: top-level-function-declarations-ts
+valid:
+  - |
+    export function greet() { return 'hi'; }
+  - |
+    export function outer() { const inner = () => 1; return inner(); }
+invalid:
+  - |
+    export const greet = () => 'hi';
+  - |
+    const greet = function () { return 'hi'; };
+---
+id: no-dangerously-set-inner-html
+valid:
+  - |
+    export function View() { return <div>ok</div>; }
+invalid:
+  - |
+    export function View() { return <div dangerouslySetInnerHTML={{ __html: 'x' }} />; }
+---
+id: no-inline-style
+valid:
+  - |
+    export function View() { return <div className="p-4">ok</div>; }
+invalid:
+  - |
+    export function View() { return <div style={{ color: 'red' }}>bad</div>; }
+---
+id: no-banned-noun-ts
+valid:
+  - |
+    export const trackCount = 1;
+  - |
+    export const personGroup = 'ok';
+invalid:
+  - |
+    export const songCount = 1;
+  - |
+    export const favoriteSongs = [];
+  - |
+    export const label = 'Add song';
+---
+id: readonly-wire-properties
+valid:
+  - |
+    interface Track { readonly id: string; readonly [k: string]: unknown; }
+invalid:
+  - |
+    interface Track { id: string; }
+  - |
+    interface Lookup { [k: string]: unknown; }

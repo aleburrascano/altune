@@ -19,7 +19,10 @@ export type SignInFailureReason = Extract<
 >;
 
 export type SignUpFailureReason =
-  TransientAuthReason | 'weak_password' | 'already_registered' | 'signup_disabled';
+  | TransientAuthReason
+  | 'weak_password'
+  | 'already_registered'
+  | 'signup_disabled';
 
 export type UpdatePasswordFailureReason = TransientAuthReason | 'weak_password';
 

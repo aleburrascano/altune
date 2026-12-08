@@ -1,0 +1,53 @@
+id: top-level-function-declarations-ts
+language: typescript
+severity: error
+message: Write a top-level function as a declaration (`function name() {}`), not a `const` arrow/function expression.
+files:
+  - apps/web/src/**/*.ts
+  - apps/ios/src/**/*.ts
+ignores:
+  - '**/__tests__/**'
+  - '**/testing/**'
+rule:
+  kind: variable_declarator
+  has:
+    field: value
+    any:
+      - kind: arrow_function
+      - kind: function_expression
+  inside:
+    kind: lexical_declaration
+    any:
+      - inside:
+          kind: program
+      - inside:
+          kind: export_statement
+          inside:
+            kind: program
+---
+id: top-level-function-declarations-tsx
+language: tsx
+severity: error
+message: Write a top-level function as a declaration (`function name() {}`), not a `const` arrow/function expression.
+files:
+  - apps/web/src/**/*.tsx
+  - apps/ios/src/**/*.tsx
+ignores:
+  - '**/__tests__/**'
+  - '**/testing/**'
+rule:
+  kind: variable_declarator
+  has:
+    field: value
+    any:
+      - kind: arrow_function
+      - kind: function_expression
+  inside:
+    kind: lexical_declaration
+    any:
+      - inside:
+          kind: program
+      - inside:
+          kind: export_statement
+          inside:
+            kind: program

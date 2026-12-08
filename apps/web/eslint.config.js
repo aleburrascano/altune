@@ -4,20 +4,12 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 import house from './eslint/house.js';
-import noBannedNoun from './eslint/rules/no-banned-noun.js';
 import noBooleanFlagParameter from './eslint/rules/no-boolean-flag-parameter.js';
-import noComments from './eslint/rules/no-comments.js';
-import noDroppedCatchError from './eslint/rules/no-dropped-catch-error.js';
 import noHandwrittenWireLiterals from './eslint/rules/no-handwritten-wire-literals.js';
-import noParentRelativeImports from './eslint/rules/no-parent-relative-imports.js';
-import noTestCodeInApp from './eslint/rules/no-test-code-in-app.js';
 import noTypeAssertions from './eslint/rules/no-type-assertions.js';
-import oneAliasPerFolder from './eslint/rules/one-alias-per-folder.js';
 import oneHomePerEffect from './eslint/rules/one-home-per-effect.js';
 import readonlyArrayInputs from './eslint/rules/readonly-array-inputs.js';
-import readonlyProperties from './eslint/rules/readonly-properties.js';
 import testImportsThroughDoors from './eslint/rules/test-imports-through-doors.js';
-import topLevelFunctionDeclarations from './eslint/rules/top-level-function-declarations.js';
 
 const tsPlugin = tseslint.plugin;
 const tsParser = tseslint.parser;
@@ -346,20 +338,12 @@ const mechanicalStyleEnforcedEverywhere = [
 
 const localPlugin = {
   rules: {
-    'no-comments': noComments,
-    'no-banned-noun': noBannedNoun,
-    'one-alias-per-folder': oneAliasPerFolder,
-    'no-parent-relative-imports': noParentRelativeImports,
-    'top-level-function-declarations': topLevelFunctionDeclarations,
-    'no-test-code-in-app': noTestCodeInApp,
     'test-imports-through-doors': testImportsThroughDoors,
-    'no-dropped-catch-error': noDroppedCatchError,
     'one-home-per-effect': oneHomePerEffect,
     'no-type-assertions': noTypeAssertions,
     'no-boolean-flag-parameter': noBooleanFlagParameter,
     'no-handwritten-wire-literals': noHandwrittenWireLiterals,
     'readonly-array-inputs': readonlyArrayInputs,
-    'readonly-properties': readonlyProperties,
   },
 };
 
@@ -441,62 +425,9 @@ const arraysThatComeInAreReadonly = {
   rules: { 'local/readonly-array-inputs': 'error' },
 };
 
-const wireDataIsReadonly = {
-  files: ['src/generated/wire.generated.ts'],
-  plugins: { local: localPlugin },
-  languageOptions: { parser: tsParser },
-  rules: { 'local/readonly-properties': 'error' },
-};
-
-const noCommentsAnywhere = {
+const noInlineConfigAnywhere = {
   files: ['**/*.{ts,tsx,js,jsx,mjs,cjs}'],
   linterOptions: { noInlineConfig: true },
-  plugins: { local: localPlugin },
-  languageOptions: {
-    parser: tsParser,
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-  rules: { 'local/no-comments': 'error' },
-};
-
-const theNounIsTrackNeverSong = {
-  files: ['src/**/*.{ts,tsx}'],
-  ignores: TEST_FILES,
-  plugins: { local: localPlugin },
-  rules: { 'local/no-banned-noun': 'error' },
-};
-
-const oneAliasPerFolderRule = {
-  files: ['{src,testing}/**/*.{ts,tsx,js,mjs}'],
-  plugins: { local: localPlugin },
-  rules: { 'local/one-alias-per-folder': 'error' },
-};
-
-const noParentRelativeImportsRule = {
-  files: ['{src,testing}/**/*.{ts,tsx,js,mjs}'],
-  plugins: { local: localPlugin },
-  rules: { 'local/no-parent-relative-imports': 'error' },
-};
-
-const topLevelFunctionDeclarationsRule = {
-  files: ['src/**/*.{ts,tsx}'],
-  ignores: TEST_FILES,
-  plugins: { local: localPlugin },
-  rules: { 'local/top-level-function-declarations': 'error' },
-};
-
-const noTestCodeInAppRule = {
-  files: ['src/**/*.{ts,tsx,js,mjs}'],
-  ignores: [...TEST_FILES, 'src/**/*.test.{ts,tsx}'],
-  plugins: { local: localPlugin },
-  rules: { 'local/no-test-code-in-app': 'error' },
-};
-
-const noDroppedCatchErrorRule = {
-  files: ['src/**/*.{ts,tsx}'],
-  ignores: TEST_FILES,
-  plugins: { local: localPlugin },
-  rules: { 'local/no-dropped-catch-error': 'error' },
 };
 
 const EFFECT_HOMES = {
@@ -726,19 +657,12 @@ export default [
   typeScriptPluginRegisteredDirectly,
   ...mechanicalStyleEnforcedEverywhere,
   typedHelpersCheckedLikeSrc,
-  noCommentsAnywhere,
+  noInlineConfigAnywhere,
   noTypeAssertionsAnywhere,
   oneFormForObjectShapes,
   arraysThatComeInAreReadonly,
-  wireDataIsReadonly,
   noBooleanFlagParameters,
   noEmptyBlocks,
-  theNounIsTrackNeverSong,
-  oneAliasPerFolderRule,
-  noParentRelativeImportsRule,
-  topLevelFunctionDeclarationsRule,
-  noTestCodeInAppRule,
-  noDroppedCatchErrorRule,
   oneHomePerEffectRule,
   consoleNeverInTests,
   noModuleLevelState,

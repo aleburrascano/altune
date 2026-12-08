@@ -1,0 +1,29 @@
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+
+hooks {
+  ["check"] {
+    steps {
+      ["ast-grep"] {
+        glob = List("**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.cjs")
+        check = "ast-grep scan {{files}}"
+      }
+      ["biome-format"] {
+        glob = List("apps/web/src/**/*", "apps/ios/src/**/*", "apps/dashboard/src/**/*")
+        check = "biome format {{files}}"
+        fix = "biome format --write {{files}}"
+      }
+      ["biome-dashboard-lint"] {
+        glob = List("apps/dashboard/src/**/*")
+        check = "biome lint --diagnostic-level=error {{files}}"
+      }
+      ["squawk"] {
+        glob = List("apps/api/migrations/*.sql")
+        check = "bash -c 'for f in \"$@\"; do base=$(basename \"$f\"); [[ \"$base\" =~ ^0*(2[6-9]|[3-9][0-9]|[1-9][0-9]{2,})_ ]] || continue; [[ \"$base\" == *_contract_* ]] && continue; squawk -c apps/api/.squawk.toml \"$f\" || exit 1; done' -- {{files}}"
+      }
+      ["shellcheck"] {
+        glob = List("**/*.sh")
+        check = "shellcheck {{files}}"
+      }
+    }
+  }
+}
