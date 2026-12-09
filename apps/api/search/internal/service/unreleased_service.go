@@ -6,17 +6,12 @@ import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
-	"altune/api/shared/music"
-	"altune/api/shared/parallel"
-	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
-	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const CurrentBuildVersion = 8
@@ -32,19 +27,12 @@ type UnreleasedConfig struct {
 }
 
 type UnreleasedService struct {
-	genius   ports.GeniusSongCatalog
-	trackers ports.TrackerSongs
-	catalog  ports.ArtistCatalogTitles
-	storage  Storage
-	backend  Background
-	cfg      UnreleasedConfig
-	newTimer clock.TimerFunc
-	now      clock.Func
-
-	shutdown <-chan struct{}
-	jobs     *background.Tracker
-	mu       sync.Mutex
-	inflight map[string]*job
+	builder *songBuilder
+	runner  *jobRunner
+	storage Storage
+	backend Background
+	cfg     UnreleasedConfig
+	now     clock.Func
 }
 
 type NoUnreleasedCache struct{}
@@ -99,23 +87,18 @@ func NewUnreleasedService(genius ports.GeniusSongCatalog, catalog ports.ArtistCa
 		return nil, fmt.Errorf("%w: a Wait needs a timer", domain.ErrUnreleasedCollaboratorRequired)
 	}
 	return &UnreleasedService{
-		genius:   genius,
-		newTimer: w.Timer,
-		now:      w.Now,
-		trackers: w.Trackers,
-		catalog:  catalog,
-		storage:  w.Storage,
-		backend:  w.Backend,
-		cfg:      cfg,
-		shutdown: w.Shutdown,
-		jobs:     w.Jobs,
-		inflight: map[string]*job{},
+		builder: &songBuilder{genius: genius, trackers: w.Trackers, catalog: catalog, cfg: cfg},
+		runner:  newJobRunner(cfg, w),
+		now:     w.Now,
+		storage: w.Storage,
+		backend: w.Backend,
+		cfg:     cfg,
 	}, nil
 }
 
 func (s *UnreleasedService) Rebuild(ctx context.Context, key ports.UnreleasedArtistKey, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, error) {
 	startedAt := s.now()
-	songs, complete, err := s.build(ctx, key.Provider, key.ExternalID, strings.TrimSpace(artistName), known)
+	songs, complete, err := s.builder.build(ctx, key.Provider, key.ExternalID, strings.TrimSpace(artistName), known)
 	if err != nil {
 		return nil, err
 	}
@@ -138,113 +121,47 @@ func (s *UnreleasedService) cacheTTL(songs []domain.UnreleasedSong) time.Duratio
 	return s.cfg.TTL
 }
 
-func (s *UnreleasedService) build(ctx context.Context, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, bool, error) {
-	titles, err := s.catalog.CatalogTitles(ctx, provider, externalID, known)
-	catalogComplete := !errors.Is(err, domain.ErrPartialCatalog)
-	if err != nil && catalogComplete {
-		return nil, false, err
+func (s *UnreleasedService) Lookup(ctx context.Context, provider domain.Provider, externalID, artistName string, known map[domain.Provider]string) (Lookup, error) {
+	artistName = strings.TrimSpace(artistName)
+	if artistName == "" {
+		return Lookup{Songs: []domain.UnreleasedSong{}}, nil
 	}
-	combined, err := combineSources(s.geniusResult(ctx, artistName, titles), s.trackerResult(ctx, artistName, titles))
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, false, ctxErr
-	}
-	complete := catalogComplete && combined.complete
-	if err == nil {
-		logCoverage(ctx, provider, externalID, artistName, combined.songs, complete, combined.nonSongDropped)
-	}
-	return combined.songs, complete, err
+	return s.storage.lookup(ctx, s, provider, externalID, artistName, known)
 }
 
-func (s *UnreleasedService) unreleasedSongs(ctx context.Context, artistID int, catalogTitles []string) ([]domain.UnreleasedSong, bool, error) {
-	songs, err := s.genius.ArtistSongs(ctx, artistID, s.cfg.MaxPages)
-	if err != nil {
-		return nil, false, err
-	}
-	candidates := withoutCatalogMatches(withoutTranslations(songs), catalogTitles)
-	details, complete, err := s.lookUpDetails(ctx, candidates)
-	if err != nil {
-		return nil, false, err
-	}
-	return withoutReleasedEvidence(candidates, details, albumKeys(catalogTitles)), complete, nil
+type ArtistToRefresh struct {
+	Provider   domain.Provider
+	ExternalID string
+	Name       string
+	Known      map[domain.Provider]string
 }
 
-func withoutCatalogMatches(songs []domain.UnreleasedSong, catalogTitles []string) []domain.UnreleasedSong {
-	released := make(map[string]struct{}, len(catalogTitles))
-	for _, title := range catalogTitles {
-		released[titleKey(title)] = struct{}{}
+func (s *UnreleasedService) Warm(ctx context.Context, artists []ArtistToRefresh) {
+	s.backend.warm(ctx, s, artists)
+}
+
+func (s *UnreleasedService) RefreshDue(ctx context.Context, now time.Time, limit int) error {
+	due, err := s.backend.due(ctx, now, limit)
+	if err != nil {
+		return err
 	}
-	kept := make([]domain.UnreleasedSong, 0, len(songs))
-	for _, song := range songs {
-		if _, isReleased := released[titleKey(song.Title)]; !isReleased {
-			kept = append(kept, song)
+	for _, artist := range due[:min(len(due), max(limit, 0))] {
+		if _, err := s.Rebuild(ctx, artist.Key, artist.Name, artist.KnownIDs); err != nil {
+			slog.WarnContext(ctx, "unreleased.refresh_build_failed", "provider", artist.Key.Provider, "external_id", artist.Key.ExternalID, logging.KeyError, err)
 		}
 	}
-	return kept
+	return nil
 }
 
-func albumKeys(catalogTitles []string) map[string]struct{} {
-	keys := make(map[string]struct{}, len(catalogTitles))
-	for _, title := range catalogTitles {
-		keys[music.ExactTitleIdentityKey(title)] = struct{}{}
+const (
+	MinSearchRunes = 2
+	SearchLimit    = 20
+)
+
+func (s *UnreleasedService) Search(ctx context.Context, query string) ([]ports.UnreleasedHit, error) {
+	query = strings.TrimSpace(query)
+	if utf8.RuneCountInString(query) < MinSearchRunes {
+		return []ports.UnreleasedHit{}, nil
 	}
-	return keys
-}
-
-type lookedUpDetail struct {
-	detail domain.GeniusSongDetail
-	found  bool
-}
-
-func (s *UnreleasedService) lookUpDetails(ctx context.Context, songs []domain.UnreleasedSong) (details []lookedUpDetail, complete bool, err error) {
-	details = make([]lookedUpDetail, len(songs))
-	g := parallel.New("unreleased.detail_lookup_panic", max(s.cfg.DetailConcurrency, 1))
-	looked := max(min(len(songs), s.cfg.MaxDetails), 0)
-	for i := range looked {
-		g.Go(ctx, func() { details[i] = s.lookUpDetail(ctx, songs[i]) })
-	}
-	panicked := g.Wait()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, false, ctxErr
-	}
-	complete = panicked == nil && !slices.ContainsFunc(details[:looked], func(d lookedUpDetail) bool { return !d.found })
-	return details, complete, nil
-}
-
-func (s *UnreleasedService) lookUpDetail(ctx context.Context, song domain.UnreleasedSong) lookedUpDetail {
-	detail, err := s.genius.SongDetail(ctx, int(song.GeniusID))
-	if err != nil {
-		slog.WarnContext(ctx, "unreleased.media_lookup_failed", "genius_id", song.GeniusID, logging.KeyError, err)
-		return lookedUpDetail{}
-	}
-	return lookedUpDetail{detail: detail, found: true}
-}
-
-func withoutReleasedEvidence(songs []domain.UnreleasedSong, details []lookedUpDetail, catalogAlbums map[string]struct{}) []domain.UnreleasedSong {
-	kept := make([]domain.UnreleasedSong, 0, len(songs))
-	for i, song := range songs {
-		if details[i].found && isReleasedPerGenius(details[i].detail, catalogAlbums) {
-			continue
-		}
-		if details[i].found {
-			hasMedia := details[i].detail.HasMedia
-			song.HasMedia = &hasMedia
-			song.AudioLinks = details[i].detail.AudioLinks
-			song.CoverURL = cmp.Or(song.CoverURL, details[i].detail.AlbumCoverURL)
-		}
-		kept = append(kept, song)
-	}
-	return kept
-}
-
-func isReleasedPerGenius(detail domain.GeniusSongDetail, catalogAlbums map[string]struct{}) bool {
-	return detail.OnStreamingSite || isCatalogAlbum(detail.AlbumTitle, catalogAlbums)
-}
-
-func isCatalogAlbum(albumTitle string, catalogAlbums map[string]struct{}) bool {
-	key := music.ExactTitleIdentityKey(albumTitle)
-	if key == "" || strings.HasPrefix(key, "unreleased") {
-		return false
-	}
-	_, ok := catalogAlbums[key]
-	return ok
+	return s.backend.search(ctx, query)
 }

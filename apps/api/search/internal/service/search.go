@@ -12,33 +12,21 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 )
 
 type SearchService struct {
-	ids            ids.Source
-	providers      []ports.SearchProvider
 	circuitBreaker *CircuitBreaker
-	providerCache  ports.ProviderResultCache
-	awaitDeadline  deadlineTimer
-	timeouts       map[domain.Provider]time.Duration
-
-	artwork       ArtworkFill
-	ranking       *RankingExperiments
-	favorites     *FavoritesLifter
-	correctionSvc *CorrectionService
-	related       RelatedFinder
-	cache         *searchResultCache
-	history       *RecordSearchHistoryService
-	telemetry     *SearchTelemetry
-	vocab         *SpellingHintsIngestor
-
-	bg  *background.Tracker
-	now clock.Func
-
-	resolver *sharedResolver
+	resolver       *slateResolver
+	ranking        *RankingExperiments
+	favorites      *FavoritesLifter
+	related        RelatedFinder
+	cache          *searchResultCache
+	history        *RecordSearchHistoryService
+	telemetry      *SearchTelemetry
+	vocab          *SpellingHintsIngestor
+	now            clock.Func
 }
 
 type SearchOutput struct {
@@ -194,25 +182,35 @@ func assembleService(providers []ports.SearchProvider, circuitBreaker *CircuitBr
 	if err != nil {
 		return nil, fmt.Errorf("ranking experiments: %w", err)
 	}
+	cache := newSearchResultCache(c.ResultCache, c.HeldSlates)
 	return &SearchService{
-		providers:      providers,
 		circuitBreaker: circuitBreaker,
-		providerCache:  c.ProviderCache,
-		awaitDeadline:  cfg.awaitDeadline,
-		timeouts:       cfg.timeouts,
-		artwork:        c.Artwork,
-		ranking:        ranking,
-		favorites:      lifter,
-		correctionSvc:  correction,
-		related:        c.Related,
-		cache:          newSearchResultCache(c.ResultCache, c.HeldSlates),
-		history:        recorder,
-		telemetry:      newSearchTelemetry(c.Events, c.Activity, bg),
-		vocab:          ingestor,
-		bg:             bg,
-		now:            c.Now,
-		ids:            c.IDs,
-		resolver:       newSharedResolver(),
+		resolver: &slateResolver{
+			fan: &providerFanOut{
+				providers:      providers,
+				circuitBreaker: circuitBreaker,
+				providerCache:  c.ProviderCache,
+				awaitDeadline:  cfg.awaitDeadline,
+				timeouts:       cfg.timeouts,
+				bg:             bg,
+				now:            c.Now,
+			},
+			correction: correction,
+			artwork:    c.Artwork,
+			ranking:    ranking,
+			cache:      cache,
+			flights:    newSharedResolver(),
+			ids:        c.IDs,
+			now:        c.Now,
+		},
+		ranking:   ranking,
+		favorites: lifter,
+		related:   c.Related,
+		cache:     cache,
+		history:   recorder,
+		telemetry: newSearchTelemetry(c.Events, c.Activity, bg),
+		vocab:     ingestor,
+		now:       c.Now,
 	}, nil
 }
 
@@ -279,7 +277,7 @@ func (s *SearchService) execute(
 
 	slog.InfoContext(ctx, "search.v2.start", logging.SearchTextAttr(query.Raw))
 
-	resolution, searchId := s.slateForPage(ctx, query, searchQuery, queryNorm, continues)
+	resolution, searchId := s.resolver.slateForPage(ctx, query, searchQuery, queryNorm, continues)
 	run := searchRun{
 		searchId:  searchId.String(),
 		userId:    userId,
@@ -289,12 +287,12 @@ func (s *SearchService) execute(
 		startedAt: startedAt,
 	}
 	stages := resolution.stages
-	favoritesCtx, favoritesDone := s.timeStage(ctx, "favorites", &stages.favorites)
+	favoritesCtx, favoritesDone := timeStage(ctx, s.now, "favorites", &stages.favorites)
 	ranked := s.favorites.Lift(favoritesCtx, userId, resolution.ranked)
 	favoritesDone()
 
 	var relatedGroups []domain.RelatedGroup
-	relatedCtx, relatedDone := s.timeStage(ctx, "related", &stages.related)
+	relatedCtx, relatedDone := timeStage(ctx, s.now, "related", &stages.related)
 	if len(ranked) > 0 {
 		relatedGroups = s.related.Execute(relatedCtx, userId, ranked)
 	}
@@ -356,101 +354,6 @@ func (s *SearchService) execute(
 	}, nil
 }
 
-type rankedResolution struct {
-	ranked         []domain.SearchResult
-	statuses       []domain.ProviderSearchResponse
-	correctedQuery string
-	originalQuery  string
-	partial        bool
-	pending        bool
-	cached         bool
-	stages         stageTimings
-}
-
-func (r rankedResolution) isAuthoritative() bool {
-	return len(r.ranked) > 0 && !r.partial && !r.pending && r.correctedQuery == ""
-}
-
-func (s *SearchService) slateForPage(
-	ctx context.Context,
-	query *domain.SearchQuery,
-	searchQuery, queryNorm string,
-	continues ids.EntityId,
-) (rankedResolution, ids.EntityId) {
-	if held, ok := s.cache.heldSlate(ctx, continues, queryNorm, query.Kinds); ok {
-		return rankedResolution{ranked: held, cached: true}, continues
-	}
-	return s.resolveRanked(ctx, query, searchQuery, queryNorm), s.ids.NewEntityId()
-}
-
-func (s *SearchService) resolveRanked(
-	ctx context.Context,
-	query *domain.SearchQuery,
-	searchQuery, queryNorm string,
-) rankedResolution {
-	if ranked, cached := s.cache.get(ctx, queryNorm, query.Kinds); cached {
-		return rankedResolution{ranked: ranked, cached: true}
-	}
-	if queryNorm == "" {
-		return s.resolveCold(ctx, query, searchQuery, queryNorm)
-	}
-
-	resolved := s.resolver.resolve(ctx, s.cache.key(queryNorm, query.Kinds), func(flightCtx context.Context) (answer rankedResolution) {
-		answer = rankedResolution{partial: true}
-		defer background.RecoverContext(flightCtx, "search.v2.resolve_panic")
-		return s.resolveCold(flightCtx, query, searchQuery, queryNorm)
-	})
-	resolved.ranked = slices.Clone(resolved.ranked)
-	resolved.statuses = slices.Clone(resolved.statuses)
-	return resolved
-}
-
-func (s *SearchService) resolveCold(
-	ctx context.Context,
-	query *domain.SearchQuery,
-	searchQuery, queryNorm string,
-) rankedResolution {
-	var stages stageTimings
-	fanOutCtx, fanOutDone := s.timeStage(ctx, "fanout", &stages.fanOut)
-	perProvider, statuses := s.fanOut(fanOutCtx, searchQuery, query.Kinds)
-	fanOutDone()
-	resolution := rankedResolution{
-		ranked:   s.mergeRankEnrich(ctx, perProvider, queryNorm, &stages),
-		statuses: statuses,
-	}
-	if len(resolution.ranked) == 0 {
-		resolution = s.correctedResolution(ctx, query, statuses)
-	}
-	resolution.stages = stages
-
-	resolution.partial = anyProviderFailed(resolution.statuses)
-	resolution.pending = anyProviderPending(resolution.statuses)
-	if resolution.isAuthoritative() {
-		s.cache.set(ctx, queryNorm, query.Kinds, resolution.ranked)
-	}
-	return resolution
-}
-
-func (s *SearchService) correctedResolution(
-	ctx context.Context,
-	query *domain.SearchQuery,
-	fanOutStatuses []domain.ProviderSearchResponse,
-) rankedResolution {
-	if AllProvidersFailed(fanOutStatuses) {
-		return rankedResolution{statuses: fanOutStatuses}
-	}
-	correctedQuery, originalQuery, ranked, corrStatuses := s.tryCorrection(ctx, query)
-	if correctedQuery == "" {
-		return rankedResolution{ranked: ranked, statuses: fanOutStatuses}
-	}
-	return rankedResolution{
-		ranked:         ranked,
-		statuses:       mergedStatuses(fanOutStatuses, corrStatuses),
-		correctedQuery: correctedQuery,
-		originalQuery:  originalQuery,
-	}
-}
-
 type firstPage struct {
 	shown     []domain.SearchResult
 	organic   []domain.SearchResult
@@ -472,50 +375,6 @@ func (s *SearchService) recordFirstPageSideEffects(
 	s.vocab.Ingest(ctx, page.organic)
 }
 
-func (s *SearchService) mergeRankEnrich(
-	ctx context.Context,
-	perProvider [][]domain.SearchResult,
-	queryNorm string,
-	stages *stageTimings,
-) []domain.SearchResult {
-	_, rankDone := s.timeStage(ctx, "rank", &stages.rank)
-	ranked := RankPipelineWith(perProvider, queryNorm, s.ranking.RankOptions())
-
-	for i := range ranked {
-		ranked[i].Signature = domain.ResultSignature(ranked[i])
-	}
-	rankDone()
-
-	artworkCtx, artworkDone := s.timeStage(ctx, "artwork", &stages.artwork)
-	ranked = s.artwork.Fill(artworkCtx, ranked)
-	artworkDone()
-	return ranked
-}
-
-func (s *SearchService) RankVariantsForEval(
-	ctx context.Context,
-	query *domain.SearchQuery,
-) (withReshape, withoutReshape []domain.SearchResult) {
-	searchQuery := domain.SearchText(query.Raw)
-	queryNorm := music.NormalizeForMatch(searchQuery)
-	perProvider, _ := s.fanOutLive(ctx, searchQuery, query.Kinds)
-	return RankPipeline(perProvider, queryNorm), RankPipelineNoReshape(perProvider, queryNorm)
-}
-
-func (s *SearchService) InspectSearchWithStatuses(
-	ctx context.Context,
-	query *domain.SearchQuery,
-) ([]domain.SearchResult, []domain.ProviderSearchResponse) {
-	searchQuery := domain.SearchText(query.Raw)
-	queryNorm := music.NormalizeForMatch(searchQuery)
-	perProvider, statuses := s.fanOutLive(ctx, searchQuery, query.Kinds)
-	ranked := s.mergeRankEnrich(ctx, perProvider, queryNorm, &stageTimings{})
-	if query.Limit > 0 && len(ranked) > query.Limit {
-		ranked = ranked[:query.Limit]
-	}
-	return ranked, statuses
-}
-
 func pageOf(ranked []domain.SearchResult, offset, limit int) []domain.SearchResult {
 	if offset >= len(ranked) {
 		return nil
@@ -532,4 +391,18 @@ func (s *SearchService) RefreshBehavioralScores(ctx context.Context) error {
 		return fmt.Errorf("refresh behavioral scores: %w", err)
 	}
 	return nil
+}
+
+func (s *SearchService) RankVariantsForEval(
+	ctx context.Context,
+	query *domain.SearchQuery,
+) (withReshape, withoutReshape []domain.SearchResult) {
+	return s.resolver.rankVariants(ctx, query)
+}
+
+func (s *SearchService) InspectSearchWithStatuses(
+	ctx context.Context,
+	query *domain.SearchQuery,
+) ([]domain.SearchResult, []domain.ProviderSearchResponse) {
+	return s.resolver.inspect(ctx, query)
 }

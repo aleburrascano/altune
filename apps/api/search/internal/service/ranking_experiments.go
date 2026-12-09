@@ -4,6 +4,8 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/shared/background"
 	"altune/api/shared/random"
+	"context"
+	"fmt"
 	"slices"
 )
 
@@ -63,4 +65,11 @@ func (r *RankingExperiments) MaybeExplore(ranked []domain.SearchResult) ([]domai
 		out[i], out[j] = out[j], out[i]
 	}
 	return out, true
+}
+
+func (r *RankingExperiments) RefreshBehavioralScores(ctx context.Context) error {
+	if err := r.behavior.Refresh(ctx); err != nil {
+		return fmt.Errorf("refresh: %w", err)
+	}
+	return nil
 }

@@ -2,11 +2,9 @@ package service
 
 import (
 	"altune/api/search/internal/domain"
-	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"context"
 	"errors"
-	"log/slog"
 	"slices"
 )
 
@@ -24,38 +22,6 @@ type sourceResult struct {
 }
 
 func (r sourceResult) answered() bool { return r.used && r.err == nil }
-
-func (s *UnreleasedService) trackerResult(ctx context.Context, artistName string, catalogTitles []string) sourceResult {
-	songs, err := s.trackers.ArtistSongs(ctx, artistName)
-	if errors.Is(err, domain.ErrSourceNotConfigured) {
-		return sourceResult{complete: true}
-	}
-	if errors.Is(err, domain.ErrTrackerPartial) {
-		slog.WarnContext(ctx, "trackers.partial", logging.KeyError, err)
-		return sourceResult{songs: withoutReleasedVersions(songs, catalogTitles), used: true}
-	}
-	if err != nil {
-		slog.WarnContext(ctx, "trackers.fetch_failed", logging.KeyError, err)
-		return sourceResult{used: true, err: err}
-	}
-	return sourceResult{songs: withoutReleasedVersions(songs, catalogTitles), complete: true, used: true}
-}
-
-func (s *UnreleasedService) geniusResult(ctx context.Context, artistName string, catalogTitles []string) sourceResult {
-	artistID, found, err := s.genius.FindArtistID(ctx, artistName, catalogTitles)
-	if errors.Is(err, domain.ErrSourceNotConfigured) {
-		return sourceResult{}
-	}
-	if err != nil {
-		slog.WarnContext(ctx, "unreleased.genius_failed", logging.KeyError, err)
-		return sourceResult{used: true, err: err}
-	}
-	if !found {
-		return sourceResult{songs: []domain.UnreleasedSong{}, complete: true, used: true}
-	}
-	songs, complete, err := s.unreleasedSongs(ctx, artistID, catalogTitles)
-	return sourceResult{songs: songs, complete: complete, used: true, err: err}
-}
 
 type combinedSources struct {
 	songs          []domain.UnreleasedSong

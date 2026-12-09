@@ -104,29 +104,3 @@ func (s artistAlbumsSource) dispatch(ctx context.Context, fan *relatedFanOut, _ 
 		return s.provider.GetArtistAlbums(ctx, domain.CanonicalContentProvider, artistID)
 	})
 }
-
-func (f *relatedFanOut) fetchGuardedGroup(
-	ctx context.Context,
-	lookup relatedGroupLookup,
-	breaker *CircuitBreaker,
-	call func(ctx context.Context) ([]domain.SearchResult, error),
-) {
-	if f.serveMemoized(lookup) {
-		return
-	}
-	if !f.reserveProviderCall() {
-		return
-	}
-	f.fetchRelatedGroup(ctx, lookup, func(ctx context.Context) ([]domain.SearchResult, error) {
-		items, err := GuardedFetch(ctx, breaker, domain.CanonicalContentProvider, func() ([]domain.SearchResult, error) {
-			return call(ctx)
-		})
-		if IsPartialResult(err) {
-			return truncateRelated(items), nil
-		}
-		if err != nil {
-			return nil, fmt.Errorf("guarded fetch: %w", err)
-		}
-		return f.memoize(lookup, truncateRelated(items)), nil
-	})
-}

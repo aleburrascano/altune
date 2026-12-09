@@ -5,7 +5,6 @@ import (
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"context"
-	"fmt"
 	"log/slog"
 	"sync/atomic"
 	"time"
@@ -69,13 +68,6 @@ func (l *listeningScoring) Refresh(ctx context.Context) error {
 func (l *listeningScoring) Snapshot() map[string]float64 {
 	if p := l.scores.Load(); p != nil {
 		return *p
-	}
-	return nil
-}
-
-func (r *RankingExperiments) RefreshBehavioralScores(ctx context.Context) error {
-	if err := r.behavior.Refresh(ctx); err != nil {
-		return fmt.Errorf("refresh: %w", err)
 	}
 	return nil
 }

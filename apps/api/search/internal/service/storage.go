@@ -52,7 +52,7 @@ func (c cachedStorage) list(ctx context.Context, s *UnreleasedService, provider 
 	if songs, ok := c.cache.Get(ctx, provider, externalID, nameKey); ok {
 		return songs, nil
 	}
-	songs, complete, err := s.build(ctx, provider, externalID, artistName, known)
+	songs, complete, err := s.builder.build(ctx, provider, externalID, artistName, known)
 	if err != nil {
 		return nil, err
 	}
@@ -71,10 +71,10 @@ func (c cachedStorage) lookup(ctx context.Context, s *UnreleasedService, provide
 	if songs, ok := c.cache.Get(ctx, provider, externalID, nameKey); ok {
 		return Lookup{Songs: songs}, nil
 	}
-	j := s.joinJob(ctx, fmt.Sprintf("%s:%s:%s", provider, externalID, nameKey), func(jobCtx context.Context) ([]domain.UnreleasedSong, error) {
+	j := s.runner.joinJob(ctx, fmt.Sprintf("%s:%s:%s", provider, externalID, nameKey), func(jobCtx context.Context) ([]domain.UnreleasedSong, error) {
 		return s.List(jobCtx, provider, externalID, artistName, known)
 	})
-	return s.awaitJob(ctx, j)
+	return s.runner.awaitJob(ctx, j)
 }
 
 type StoredStorage struct{ store ports.UnreleasedStore }
@@ -103,13 +103,13 @@ func (st StoredStorage) lookup(ctx context.Context, s *UnreleasedService, provid
 	if built && version >= CurrentBuildVersion {
 		return Lookup{Songs: nonNil(songs)}, nil
 	}
-	j := s.joinJob(ctx, jobKey, func(jobCtx context.Context) ([]domain.UnreleasedSong, error) {
+	j := s.runner.joinJob(ctx, jobKey, func(jobCtx context.Context) ([]domain.UnreleasedSong, error) {
 		return s.Rebuild(jobCtx, key, artistName, known)
 	})
 	if built {
 		return Lookup{Songs: nonNil(songs)}, nil
 	}
-	return s.awaitJob(ctx, j)
+	return s.runner.awaitJob(ctx, j)
 }
 
 func (st StoredStorage) storedSongsOrNotBuilt(ctx context.Context, key ports.UnreleasedArtistKey, artistName string, known map[domain.Provider]string) ([]domain.UnreleasedSong, int, bool) {
@@ -128,7 +128,7 @@ func (st StoredStorage) warm(ctx context.Context, s *UnreleasedService, artists 
 	if len(artists) == 0 {
 		return
 	}
-	s.jobs.Track(func() { s.runWarm(ctx, st.store, artists) })
+	s.runner.warm(ctx, st.store, artists)
 }
 
 func (st StoredStorage) due(ctx context.Context, now time.Time, limit int) ([]ports.UnreleasedDueArtist, error) {

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
 	"context"
 	"time"
@@ -14,8 +15,8 @@ type stageTimings struct {
 	related   time.Duration
 }
 
-func (s *SearchService) timeStage(ctx context.Context, name string, into *time.Duration) (context.Context, func()) {
-	stageCtx, stage := telemetry.StartStage(ctx, s.now, "search."+name)
+func timeStage(ctx context.Context, now clock.Func, name string, into *time.Duration) (context.Context, func()) {
+	stageCtx, stage := telemetry.StartStage(ctx, now, "search."+name)
 	return stageCtx, func() { *into = stage.End(nil) }
 }
 
