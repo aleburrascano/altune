@@ -1,7 +1,13 @@
 import { useState, type ReactElement } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import {
+  FlatList,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native';
 
-import { SortControl, type SortOption, Text, spacing } from '@shared/ui';
+import { SortControl, type SortOption, Text, spacing, useTheme } from '@shared/ui';
 import { useTelemetry, type Telemetry } from '@shared/telemetry';
 import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
 import type { DetailHandoff, Navigator } from '@shared/navigation';
@@ -18,7 +24,11 @@ import {
   useUnreleasedTracks,
   type UnreleasedTracksState,
 } from '@features/search/view/useUnreleasedTracks';
-import { DETAIL_GUTTER } from '@features/search/view/detailStyles';
+import {
+  DETAIL_GUTTER,
+  RELATED_CARD_WIDTH,
+  cardColumnsFor,
+} from '@features/search/view/detailStyles';
 import { FilterChips, type ChipGroup } from '@features/search/view/DiscographySections';
 import { AlbumCardsSkeleton } from '@features/search/view/DetailSkeleton';
 import { SectionError } from '@features/search/view/Section';
@@ -134,8 +144,23 @@ function listProps(props: ListFrameProps) {
   };
 }
 
+const SIDE_GUTTERS = DETAIL_GUTTER + DETAIL_GUTTER;
+
+function gridProps(columns: number) {
+  return { numColumns: columns, columnWrapperStyle: columns > 1 ? styles.gridRow : undefined };
+}
+
 function UnreleasedList(props: ListFrameProps): ReactElement {
-  return <FlatList {...listProps(props)} />;
+  const [width, setWidth] = useState(useWindowDimensions().width);
+  const columns = cardColumnsFor(Math.max(0, width - SIDE_GUTTERS), RELATED_CARD_WIDTH);
+  function onLayout(event: LayoutChangeEvent): void {
+    setWidth(event.nativeEvent.layout.width);
+  }
+  return (
+    <View testID="detail-unreleased-all-measure" style={styles.screen} onLayout={onLayout}>
+      <FlatList key={`unreleased-all-${columns}`} {...gridProps(columns)} {...listProps(props)} />
+    </View>
+  );
 }
 
 function isWhat(value: string): value is UnreleasedWhat {
@@ -251,8 +276,9 @@ function UnreleasedAllBody({ artist, where: initialWhere }: BodyOwnProps): React
   const { tracks } = state;
   const { sort, where, what } = choice;
   const shown = unreleasedView(tracks, sort, where, what);
+  const canvas = useTheme().color.canvas;
   return (
-    <View style={styles.screen} testID="detail-unreleased-all">
+    <View style={[styles.screen, { backgroundColor: canvas }]} testID="detail-unreleased-all">
       <ScreenTitle />
       <BodyStates {...{ artist, state, choice, shown }} />
     </View>
@@ -294,4 +320,5 @@ const styles = StyleSheet.create({
   controls: { paddingHorizontal: DETAIL_GUTTER },
   note: { paddingVertical: spacing.md, textAlign: 'center' },
   row: { alignItems: 'flex-start' },
+  gridRow: { gap: spacing.md },
 });

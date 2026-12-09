@@ -40,6 +40,11 @@ export function gridColumnsFor(containerWidth: number): number {
   return clamp(fit, GRID_MIN_COLUMNS, GRID_MAX_COLUMNS);
 }
 
+export function cardColumnsFor(containerWidth: number, cardWidth: number): number {
+  const fit = Math.floor((containerWidth + GRID_GAP) / (cardWidth + GRID_GAP));
+  return Math.max(1, fit);
+}
+
 export function gridCellWidthFor(containerWidth: number, columns: number): number {
   const gaps = GRID_GAP * (columns - 1);
   return Math.max(1, Math.floor((containerWidth - gaps) / columns));
