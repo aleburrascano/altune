@@ -35,6 +35,18 @@ printf -- '-- DO $$ x $$;\nSELECT %s;\n' "'do it'" >"$scratch/quietdo.sql"
 run "$scratch/quietdo.sql"
 check 0 "DO in a comment or a string literal passes"
 
+printf 'CREATE OR REPLACE FUNCTION zz() RETURNS void AS $f$ BEGIN ALTER TABLE t DROP COLUMN c; DROP TABLE u; END $f$ LANGUAGE plpgsql;\nSELECT zz();\n' >"$scratch/fn.sql"
+run "$scratch/fn.sql"
+check 1 "DDL in a function body fails"
+
+printf 'CREATE FUNCTION zz() RETURNS void AS $$ BEGIN EXECUTE %s; END $$ LANGUAGE plpgsql;\n' "'select 1'" >"$scratch/exec.sql"
+run "$scratch/exec.sql"
+check 1 "dynamic SQL in a function body fails"
+
+printf 'CREATE OR REPLACE FUNCTION touch() RETURNS trigger AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END $$ LANGUAGE plpgsql;\n' >"$scratch/trigger.sql"
+run "$scratch/trigger.sql"
+check 0 "a plain trigger function passes"
+
 printf 'ALTER TABLE users ADD COLUMN nick text;\n' >"$scratch/clean.sql"
 run "$scratch/clean.sql"
 check 0 "a migration without TRUNCATE passes"

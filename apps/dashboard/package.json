@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "bash ../../scripts/check/mise-run.sh biome lint --error-on-warnings . && bash ../../scripts/check/mise-run.sh ast-grep scan -c ../../sgconfig.yml .",
+    "lint": "bash ../../scripts/check/mise-run.sh biome lint --error-on-warnings . && bash ../../scripts/check/ast-grep-tracked.sh .",
     "test": "vitest run",
     "size": "node scripts/size.mjs",
     "preview": "vite preview"
