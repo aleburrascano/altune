@@ -461,6 +461,7 @@ export interface paths {
         readonly query?: {
           readonly ids?: string;
           readonly name?: string;
+          readonly q?: string;
         };
         readonly path: SharedShape19;
       };

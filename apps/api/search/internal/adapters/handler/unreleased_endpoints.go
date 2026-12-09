@@ -164,11 +164,15 @@ func (h *DiscoveryHandler) handleArtistUnreleased(w http.ResponseWriter, r *http
 			if !ok {
 				return
 			}
+			query, ok := textParam(w, r, "q")
+			if !ok {
+				return
+			}
 			found, err := h.unreleasedSvc.Lookup(ctx, pn, externalID, name, knownIDsParam(r))
 			if err != nil {
 				failContentFetch(w, r, err, "get artist unreleased failed", provider, externalID)
 				return
 			}
-			h.writeUnreleased(w, r, name, found)
+			h.writeUnreleased(w, r, name, found.MatchingTitle(query))
 		})
 }

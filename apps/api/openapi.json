@@ -3579,6 +3579,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Keeps only the songs whose title contains this text, ignoring case, accents and punctuation. Empty means no filter.",
+              "maxLength": 200,
+              "type": "string"
+            }
           }
         ],
         "responses": {
