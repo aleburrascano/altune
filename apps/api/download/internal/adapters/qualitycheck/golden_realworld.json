@@ -43,6 +43,40 @@
       "candidates": [
         { "title": "Lucy Bedroque - SPEED DEMON (Instrumental)", "url": "https://soundcloud.com/maisonnnn/lucy-bedroque-speed-demon", "channel": "maisonnnn", "duration": 146 }
       ]
+    },
+    {
+      "id": "rw-freestyle-stevie-wonder-name-in-brackets",
+      "class": "RW",
+      "note": "prod: the catalog titles this leak Freestyle (Stevie Wonder Version 1) and every upload calls it Stevie Wonder. Matching dropped the brackets, compared freestyle and refused every upload on identity. The YouTube Music pin points at a terminated account. The track has no length, and no source says whether Version 1 is the 132s or the 184s cut, so every upload of Stevie Wonder by Lil Uzi Vert counts as correct",
+      "track": {
+        "title": "Freestyle (Stevie Wonder Version 1)", "artist": "Lil Uzi Vert", "album": "UNRELEASED",
+        "catalog_sources": [ { "provider": "youtube", "external_id": "WSdk2Wr0HLU" } ]
+      },
+      "sources": [
+        {
+          "name": "ytmusic",
+          "candidates": [
+            { "title": "", "url": "captured:ytmusic:1", "download_fails": true },
+            { "title": "", "url": "captured:ytmusic:2", "download_fails": true }
+          ]
+        },
+        {
+          "name": "ytdlp",
+          "candidates": [
+            { "title": "Lil Uzi Vert - Stevie Wonder (Leaked)", "url": "captured:ytdlp:1", "channel": "uzi leaks", "duration": 184, "view_count": 55791, "correct": true },
+            { "title": "[AI Remaster] Lil Uzi Vert - Stevie Wonder (But It’s Harder)", "url": "captured:ytdlp:2", "channel": "Astrokat", "duration": 185 },
+            { "title": "Lil Uzi Vert - Never Question God (New Snippet)", "url": "captured:ytdlp:3", "channel": "Rap Luxury", "duration": 58 },
+            { "title": "Stevie Wonder", "url": "captured:ytdlp:4", "channel": "Tasah - Topic", "duration": 184 },
+            { "title": "Lil Uzi Vert (Stevie Wonder)", "url": "captured:ytdlp:5", "channel": "Træpped Wœrld Music", "duration": 185, "correct": true },
+            { "title": "Lil Uzi Vert - Stevie Wonder [Sped Up Version]", "url": "captured:ytdlp:6", "duration": 220.354 },
+            { "title": "Lil Uzi Vert *Stevie Wonder [HQ Version]*", "url": "captured:ytdlp:7", "duration": 132.122, "correct": true },
+            { "title": "Lil Uzi Vert - Stevie Wonder HQ Version", "url": "captured:ytdlp:8", "duration": 132.122, "correct": true },
+            { "title": "Lil Uzi Vert - Stevie Wonder [HQ Version]", "url": "captured:ytdlp:10", "duration": 132.122, "correct": true },
+            { "title": "Red Wraith (Aimless) (prod. Brandon Finessin, Only1Shredder & ​demarcxx)", "url": "captured:ytdlp:9", "duration": 188.937 },
+            { "title": "Lil Uzi Vert - Stevie Wonder (CDQ)", "url": "captured:ytdlp:11", "channel": "uzi leaks", "duration": 184, "correct": true }
+          ]
+        }
+      ]
     }
   ]
 }
