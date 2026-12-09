@@ -105,6 +105,68 @@ new_repo "$wrong_repo"
 out=$(cd "$wrong_repo" && SHELLCHECK_CACHE="$wrong_cache" PATH="$stub_dir:$PATH" STUB_LOG="$log" bash scripts/check/shellcheck.sh 2>&1) && rc=0 || rc=$?
 { [ "$rc" = 3 ] && grep -qF "version 0.9.0" <<<"$out" && grep -qF "bash scripts/check/shellcheck-install.sh" <<<"$out"; } || failed "a shellcheck 0.9.0 where 0.11.0 is pinned: exit $rc, output: $out"
 
+cstubs=$work/cache-stubs
+mkdir -p "$cstubs/0.11.0"
+cat >"$cstubs/0.11.0/shellcheck" <<'CSTUB'
+#!/usr/bin/env bash
+if [ "$1" = --version ]; then
+  echo "version: $(basename "$(dirname "$0")")"
+  exit 0
+fi
+printf '%s\n' "$*" >>"$STUB_LOG"
+for f in "$@"; do [ ! -f "$f" ] || ! grep -q FAILME "$f" || exit 1; done
+CSTUB
+chmod +x "$cstubs/0.11.0/shellcheck"
+mkdir -p "$cstubs/0.11.1"
+cp -p "$cstubs/0.11.0/shellcheck" "$cstubs/0.11.1/shellcheck"
+crepo=$work/cache-repo
+ccache=$work/pass-cache
+clog=$work/cache.log
+new_repo "$crepo"
+add "$crepo" scripts/a.sh '#!/usr/bin/env bash'
+printf '%s\n' 'x=1' >"$crepo/scripts/check/lib.sh"
+mkdir -p "$crepo/scripts/check/checks"
+cat >"$crepo/scripts/check/checks/c.sh" <<'CHECKSH'
+#!/usr/bin/env bash
+. "$(dirname "$0")/../lib.sh"
+CHECKSH
+git -C "$crepo" add -- .
+
+cached_run() {
+  : >"$clog"
+  (cd "$crepo" && CHECK_CACHE_DIR="$ccache" SHELLCHECK_CACHE="$cstubs" STUB_LOG="$clog" bash scripts/check/shellcheck.sh >"$work/cache.out" 2>&1)
+}
+checked() { grep -qF "$1" "$clog"; }
+
+cached_run || failed "cache: first run: $(cat "$work/cache.out")"
+{ checked scripts/a.sh && checked checks/c.sh; } || failed "cache: the first run did not check every file: $(cat "$clog")"
+cached_run
+! checked scripts/a.sh || failed "cache: a file that passed was checked again"
+! checked checks/c.sh || failed "cache: a check that sources only lib.sh was checked again"
+printf '%s\n' 'echo edited' >>"$crepo/scripts/a.sh"
+cached_run
+{ checked scripts/a.sh && ! checked checks/c.sh; } || failed "cache: an edited file was not rechecked alone: $(cat "$clog")"
+printf '%s\n' 'y=2' >>"$crepo/scripts/check/lib.sh"
+cached_run
+{ checked checks/c.sh && ! checked scripts/a.sh; } || failed "cache: a changed lib.sh did not recheck the checks that source it: $(cat "$clog")"
+printf '%s\n' 'disable=SC2034' >"$crepo/.shellcheckrc"
+git -C "$crepo" add -- .shellcheckrc
+cached_run
+{ checked scripts/a.sh && checked checks/c.sh; } || failed "cache: a new .shellcheckrc did not recheck everything: $(cat "$clog")"
+cached_run
+! checked scripts/a.sh || failed "cache: a run after the config change was not cached"
+printf '%s\n' 'disable=SC2154' >"$crepo/.shellcheckrc"
+cached_run
+{ checked scripts/a.sh && checked checks/c.sh; } || failed "cache: a changed .shellcheckrc did not recheck everything: $(cat "$clog")"
+printf 'shellcheck_version=0.11.1\n' >"$crepo/scripts/check/shellcheck.pin"
+cached_run || failed "cache: a new pinned version: $(cat "$work/cache.out")"
+{ checked scripts/a.sh && checked checks/c.sh; } || failed "cache: a new pinned version did not recheck everything: $(cat "$clog")"
+printf '%s\n' '#!/usr/bin/env bash' '# FAILME' >"$crepo/scripts/bad.sh"
+git -C "$crepo" add -- scripts/bad.sh
+cached_run && failed "cache: a failing file passed"
+cached_run && failed "cache: a failing file passed on the second run"
+checked scripts/bad.sh || failed "cache: a file that failed was served from the cache"
+
 curl_stub=$work/curl-stub
 mkdir -p "$curl_stub"
 cat >"$curl_stub/curl" <<'CURL'
