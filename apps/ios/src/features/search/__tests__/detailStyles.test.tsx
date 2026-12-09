@@ -8,7 +8,7 @@ import { AlbumCardsSkeleton } from '@features/search/view/DetailSkeleton';
 import { DetailScaffold } from '@features/search/view/DetailScaffold';
 import { DiscographySections } from '@features/search/view/DiscographySections';
 import { RelatedTracksSection } from '@features/search/view/RelatedTracksSection';
-import { gridCellWidthFor } from '@features/search/view/detailStyles';
+import { cardColumnsFor, gridCellWidthFor } from '@features/search/view/detailStyles';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
 import {
   navigatorWrapper,
@@ -169,5 +169,23 @@ describe('gridCellWidthFor(): never returns a negative or zero card width', () =
     expect(gridCellWidthFor(NARROW_WIDTH, COLUMNS)).toBeGreaterThan(0);
     expect(gridCellWidthFor(0, COLUMNS)).toBeGreaterThan(0);
     expect(gridCellWidthFor(NARROWER_WIDTH, COLUMNS)).toBeGreaterThan(0);
+  });
+});
+
+describe('cardColumnsFor(): whole cards that fit with a gap between them', () => {
+  const CARD = 132;
+  const TWO_CARDS_AND_GAP = 276;
+  const TWO_COLUMNS = 2;
+
+  it('gives two columns when two cards and the gap fit exactly', () => {
+    expect(cardColumnsFor(TWO_CARDS_AND_GAP, CARD)).toBe(TWO_COLUMNS);
+  });
+
+  it('gives one column when the width is a pixel short of two', () => {
+    expect(cardColumnsFor(TWO_CARDS_AND_GAP - 1, CARD)).toBe(1);
+  });
+
+  it('never gives fewer than one column, even with no width', () => {
+    expect(cardColumnsFor(0, CARD)).toBe(1);
   });
 });

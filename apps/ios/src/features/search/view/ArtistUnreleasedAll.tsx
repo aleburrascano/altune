@@ -1,5 +1,11 @@
 import { useState, type ReactElement } from 'react';
-import { FlatList, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import {
+  FlatList,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native';
 
 import { SortControl, type SortOption, Text, spacing, useTheme } from '@shared/ui';
 import { useTelemetry, type Telemetry } from '@shared/telemetry';
@@ -145,7 +151,7 @@ function gridProps(columns: number) {
 }
 
 function UnreleasedList(props: ListFrameProps): ReactElement {
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState(useWindowDimensions().width);
   const columns = cardColumnsFor(Math.max(0, width - SIDE_GUTTERS), RELATED_CARD_WIDTH);
   function onLayout(event: LayoutChangeEvent): void {
     setWidth(event.nativeEvent.layout.width);
@@ -313,6 +319,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: DETAIL_GUTTER, gap: spacing.md },
   controls: { paddingHorizontal: DETAIL_GUTTER },
   note: { paddingVertical: spacing.md, textAlign: 'center' },
-  row: { alignItems: 'flex-start', width: RELATED_CARD_WIDTH },
+  row: { alignItems: 'flex-start' },
   gridRow: { gap: spacing.md },
 });

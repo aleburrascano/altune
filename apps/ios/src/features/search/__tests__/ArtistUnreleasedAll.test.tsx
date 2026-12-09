@@ -4,6 +4,7 @@ import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/download/testAcquisition';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
+import { darkTheme } from '@shared/ui';
 import { discoveryResultFactory } from '@testing/factories';
 
 import { httpDetailPort } from '@testing/testApi';
@@ -33,6 +34,7 @@ const OTHER_OFF_STREAMING_ID = 9103;
 const OTHER_ON_STREAMING_ID = 9104;
 const ROW_TEST_ID = /^detail-unreleased-\d+$/;
 const PHONE_WIDTH = 375;
+const NARROW_PHONE_WIDTH = 300;
 const PHONE_HEIGHT = 700;
 const PHONE_COLUMNS = 2;
 
@@ -124,6 +126,17 @@ function cardsInFirstRow(): number {
   return node ? node.children.length : 1;
 }
 
+async function renderCardsAtWidth(width: number): Promise<void> {
+  const items = Array.from({ length: TRACK_COUNT }, (_, i) => genius(GENIUS_ID_BASE + i, true));
+  __http.reply(UNRELEASED, { status: 200, json: { items } });
+  renderScreen();
+
+  await waitFor(() => expect(screen.getAllByTestId(ROW_TEST_ID).length).toBeGreaterThan(0));
+  fireEvent(screen.getByTestId('detail-unreleased-all-measure'), 'layout', {
+    nativeEvent: { layout: { width, height: PHONE_HEIGHT } },
+  });
+}
+
 describe('UnreleasedAllScreen', () => {
   it('gives the list every one of an artist with 25 tracks', async () => {
     const items = Array.from({ length: TRACK_COUNT }, (_, i) => genius(GENIUS_ID_BASE + i, true));
@@ -137,16 +150,15 @@ describe('UnreleasedAllScreen', () => {
   });
 
   it('lays the cards out in a grid that fits the screen width, not one per row', async () => {
-    const items = Array.from({ length: TRACK_COUNT }, (_, i) => genius(GENIUS_ID_BASE + i, true));
-    __http.reply(UNRELEASED, { status: 200, json: { items } });
-    renderScreen();
-
-    await waitFor(() => expect(screen.getAllByTestId(ROW_TEST_ID).length).toBeGreaterThan(0));
-    fireEvent(screen.getByTestId('detail-unreleased-all-measure'), 'layout', {
-      nativeEvent: { layout: { width: PHONE_WIDTH, height: PHONE_HEIGHT } },
-    });
+    await renderCardsAtWidth(PHONE_WIDTH);
 
     await waitFor(() => expect(cardsInFirstRow()).toBe(PHONE_COLUMNS));
+  });
+
+  it('puts one card per row when the screen is too narrow for two', async () => {
+    await renderCardsAtWidth(NARROW_PHONE_WIDTH);
+
+    await waitFor(() => expect(cardsInFirstRow()).toBe(1));
   });
 
   it('paints the screen with the theme canvas so the titles are readable', () => {
@@ -154,7 +166,7 @@ describe('UnreleasedAllScreen', () => {
     renderScreen();
 
     const style = flatStyle(propOf(screen.getByTestId('detail-unreleased-all'), 'style'));
-    expect(style.backgroundColor).toEqual(expect.any(String));
+    expect(style.backgroundColor).toBe(darkTheme.color.canvas);
   });
 
   it('shows the rail first chip group when no where param is given', async () => {
