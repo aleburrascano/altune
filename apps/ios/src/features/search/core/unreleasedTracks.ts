@@ -8,4 +8,5 @@ export interface UnreleasedTracksResponse {
 export interface UnreleasedTracksRequest {
   name: string;
   knownIds?: readonly DiscoverySource[];
+  query?: string;
 }

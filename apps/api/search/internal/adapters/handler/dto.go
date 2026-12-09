@@ -65,6 +65,7 @@ type artistAlbumsQuery struct {
 type artistUnreleasedQuery struct {
 	Name string       `query:"name"`
 	IDs  providerRefs `query:"ids"`
+	Q    string       `query:"q" maxLength:"200" description:"Keeps only the songs whose title contains this text, ignoring case, accents and punctuation. Empty means no filter."`
 }
 
 type enrichmentQuery struct {

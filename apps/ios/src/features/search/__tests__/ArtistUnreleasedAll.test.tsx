@@ -2,7 +2,8 @@ import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { flatStyle, propOf, styleOf } from '@testing/nodeProps';
 import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/download/testAcquisition';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { MAX_QUERY_LENGTH } from '@features/search/core/searchPaging';
 import type { DiscoveryResult } from '@shared/catalog';
 import { darkTheme, spacing } from '@shared/ui';
 import { discoveryResultFactory } from '@testing/factories';
@@ -24,7 +25,8 @@ import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 
 const { __http } = require('@testing/doubles/fetch.js');
 
-const UNRELEASED = 'GET /v1/discovery/artists/spotify/artist-1/unreleased';
+const UNRELEASED_PATH = '/v1/discovery/artists/spotify/artist-1/unreleased';
+const UNRELEASED = `GET ${UNRELEASED_PATH}`;
 const EVENTS = EVENT_ROUTES;
 const TRACK_COUNT = 25;
 const GENIUS_ID_BASE = 9000;
@@ -248,6 +250,120 @@ describe('UnreleasedAllScreen', () => {
       expect(await screen.findByText(`Full list entry ${PENDING_ID}`)).toBeTruthy();
       expect(screen.getByText('Still finding more')).toBeTruthy();
       expect(screen.queryByTestId('detail-discography-skeleton')).toBeNull();
+    });
+  });
+
+  describe('search box', () => {
+    const SEARCH_INPUT = 'detail-unreleased-all-search';
+    const DEBOUNCE_MS = 250;
+    const MATCH_ID = 9401;
+
+    interface SentRequest {
+      path: string;
+      query: string;
+    }
+
+    function queriesSent(): (string | null)[] {
+      return recordedRequests<SentRequest>()
+        .filter((request) => request.path === UNRELEASED_PATH)
+        .map((request) => new URLSearchParams(request.query).get('q'));
+    }
+
+    async function renderWithFullList() {
+      const items = Array.from({ length: TRACK_COUNT }, (_, i) => genius(GENIUS_ID_BASE + i, true));
+      __http.replyOnce(UNRELEASED, { status: 200, json: { items } });
+      renderScreen();
+      await screen.findByText(`Full list entry ${GENIUS_ID_BASE}`);
+    }
+
+    function type(text: string): void {
+      fireEvent.changeText(screen.getByTestId(SEARCH_INPUT), text);
+    }
+
+    it('sits above the controls and the grid', async () => {
+      await renderWithFullList();
+
+      expect(screen.getByTestId(SEARCH_INPUT)).toBeTruthy();
+      expect(screen.getByTestId('detail-unreleased-all-list')).toBeTruthy();
+    });
+
+    it('sends the typed text to the server once typing pauses, and shows the server answer', async () => {
+      await renderWithFullList();
+      __http.reply(UNRELEASED, { status: 200, json: { items: [genius(MATCH_ID, true)] } });
+      jest.useFakeTimers();
+      try {
+        type('  zz  ');
+        act(() => {
+          jest.advanceTimersByTime(DEBOUNCE_MS - 1);
+        });
+        expect(queriesSent()).toEqual([null]);
+        act(() => {
+          jest.advanceTimersByTime(1);
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+
+      expect(await screen.findByText(`Full list entry ${MATCH_ID}`)).toBeTruthy();
+      expect(queriesSent()).toEqual([null, 'zz']);
+      expect(screen.queryByText(`Full list entry ${GENIUS_ID_BASE}`)).toBeNull();
+    });
+
+    it('says no matches when the server finds none, and keeps the box', async () => {
+      await renderWithFullList();
+      __http.reply(UNRELEASED, { status: 200, json: { items: [] } });
+
+      type('nothing');
+
+      expect(await screen.findByTestId('detail-unreleased-all-no-matches')).toBeTruthy();
+      expect(screen.getByText('No matches for “nothing”')).toBeTruthy();
+      expect(screen.getByTestId(SEARCH_INPUT)).toBeTruthy();
+    });
+
+    it('brings the whole list back, with no new request, when the box is cleared', async () => {
+      await renderWithFullList();
+      __http.reply(UNRELEASED, { status: 200, json: { items: [] } });
+      type('nothing');
+      await screen.findByTestId('detail-unreleased-all-no-matches');
+      const sent = queriesSent().length;
+
+      type('');
+
+      expect(await screen.findByText(`Full list entry ${GENIUS_ID_BASE}`)).toBeTruthy();
+      expect(screen.queryByTestId('detail-unreleased-all-no-matches')).toBeNull();
+      expect(queriesSent()).toHaveLength(sent);
+    });
+
+    it('treats blank text as no search', async () => {
+      await renderWithFullList();
+
+      type('   ');
+      await waitFor(() => expect(screen.getByTestId(SEARCH_INPUT).props.value).toBe('   '));
+
+      expect(queriesSent()).toEqual([null]);
+      expect(screen.getByText(`Full list entry ${GENIUS_ID_BASE}`)).toBeTruthy();
+    });
+
+    it('caps the text at the length the server accepts', async () => {
+      await renderWithFullList();
+
+      expect(screen.getByTestId(SEARCH_INPUT).props.maxLength).toBe(MAX_QUERY_LENGTH);
+    });
+
+    it('keeps the grid while searching', async () => {
+      await renderWithFullList();
+      __http.reply(UNRELEASED, {
+        status: 200,
+        json: { items: Array.from({ length: 4 }, (_, i) => genius(MATCH_ID + i, true)) },
+      });
+
+      type('entry');
+      await screen.findByText(`Full list entry ${MATCH_ID}`);
+      fireEvent(screen.getByTestId('detail-unreleased-all-measure'), 'layout', {
+        nativeEvent: { layout: { width: PHONE_WIDTH, height: PHONE_HEIGHT } },
+      });
+
+      await waitFor(() => expect(cardsInFirstRow()).toBe(PHONE_COLUMNS));
     });
   });
 });

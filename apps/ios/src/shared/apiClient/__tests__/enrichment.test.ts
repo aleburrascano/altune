@@ -636,6 +636,19 @@ describe('getUnreleasedTracks', () => {
     expect(params.get('ids')).toBe('deezer:d1');
   });
 
+  it('sends the trimmed search text as q, and leaves q out when it is blank', async () => {
+    __http.reply(PATH, { status: 200, json: { items: [] } });
+
+    await getUnreleasedTracks('spotify', 'art-1', { name: 'X', query: '  café  ' });
+    expect(new URLSearchParams(__http.last().query).get('q')).toBe('café');
+
+    await getUnreleasedTracks('spotify', 'art-1', { name: 'X', query: '   ' });
+    expect(new URLSearchParams(__http.last().query).has('q')).toBe(false);
+
+    await getUnreleasedTracks('spotify', 'art-1', { name: 'X' });
+    expect(new URLSearchParams(__http.last().query).has('q')).toBe(false);
+  });
+
   it('omits ids when none are known, and accepts an abort signal', async () => {
     __http.reply(PATH, { status: 200, json: { items: [] } });
 
