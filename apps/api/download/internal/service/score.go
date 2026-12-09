@@ -4,6 +4,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/shared/music"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -65,7 +66,41 @@ func identityScore(trackTitle, trackArtist, candidateTitle string) float64 {
 	candidate := music.NormalizeForMatch(candidateTitle)
 	combined := music.TokenSortRatio(music.NormalizeForMatch(trackArtist+" "+trackTitle), candidate)
 	titleOnly := music.TokenSortRatio(music.NormalizeForMatch(trackTitle), candidate)
-	return math.Max(combined, titleOnly*titleOnlyPenalty)
+	best := math.Max(combined, titleOnly*titleOnlyPenalty)
+	for _, name := range bracketedNames(trackTitle) {
+		best = math.Max(best, music.TokenSortRatio(music.NormalizeForMatch(trackArtist+" "+name), candidate))
+	}
+	return best
+}
+
+var (
+	titleBracketRe  = regexp.MustCompile(`\(([^()]*)\)|\[([^\[\]]*)\]`)
+	versionNumberRe = regexp.MustCompile(`(?i)\b(?:v|ver|version)\s*\d{1,2}\b`)
+)
+
+const nameVersionLabel = "version"
+
+func bracketedNames(title string) []string {
+	var names []string
+	for _, group := range titleBracketRe.FindAllStringSubmatch(title, -1) {
+		if name := bracketedName(group[1] + group[2]); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func bracketedName(inner string) string {
+	tokens := music.TitleTokens(versionNumberRe.ReplaceAllString(music.StripFeatureCredits(inner), " "))
+	if _, rerecorded := music.StripRerecordingPhrases(tokens); rerecorded {
+		return ""
+	}
+	for _, phrase := range music.MatchVersionPhrases(tokens) {
+		if phrase.Label != "" && phrase.Label != nameVersionLabel {
+			return ""
+		}
+	}
+	return strings.Join(music.StripVersionPhrases(tokens), " ")
 }
 
 func metadataRank(c domain.AudioCandidate, uploader string, expectedLength float64, maxViews int64) float64 {

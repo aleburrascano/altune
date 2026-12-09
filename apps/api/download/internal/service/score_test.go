@@ -240,6 +240,54 @@ func TestRank_IdentityScoreRewardsArtistAndTitleAndDiscountsTitleOnly(t *testing
 	}
 }
 
+func TestRank_ANameInTheTitleBracketsCountsAsTheTitle(t *testing.T) {
+	track := song("Freestyle (Stevie Wonder Version 1)", "Lil Uzi Vert", 0)
+	named := downloadtest.Candidate(
+		"yt:stevie",
+		downloadtest.WithTitle("Lil Uzi Vert - Stevie Wonder (CDQ)"),
+		downloadtest.WithChannel("uzi leaks"),
+	)
+	other := downloadtest.Candidate(
+		"yt:other",
+		downloadtest.WithTitle("Lil Uzi Vert - Never Question God"),
+		downloadtest.WithChannel("Rap Luxury"),
+	)
+
+	ranked, refused := rank(track, named, other)
+
+	if len(ranked) != 1 || ranked[0].URL != "yt:stevie" {
+		t.Fatalf("ranked = %v, want only the upload named after the bracketed name", urls(ranked))
+	}
+	if len(refused) != 1 || refused[0].Candidate.URL != "yt:other" || refused[0].Stage != service.StageIdentity {
+		t.Fatalf("refused = %+v, want an identity refusal for the other track", refused)
+	}
+}
+
+func TestRank_ABracketThatQualifiesTheTitleIsNotTakenAsItsName(t *testing.T) {
+	tests := []struct {
+		name      string
+		title     string
+		candidate string
+	}{
+		{name: "a remix credit", title: "Bad Day (Drake Remix)", candidate: "Some Artist - Drake"},
+		{name: "a feature credit", title: "Bad Day (feat. Drake)", candidate: "Some Artist - Drake"},
+		{name: "a re-recording", title: "Bad Day (Taylor's Version)", candidate: "Some Artist - Taylors"},
+		{name: "a live recording", title: "Bad Day (Live at Wembley)", candidate: "Some Artist - Wembley"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := downloadtest.Candidate("yt:other", downloadtest.WithTitle(tt.candidate), downloadtest.WithChannel("someone"))
+
+			withBracket := number(t, evaluation(t, song(tt.title, "Some Artist", 0), c), "identity_score")
+			without := number(t, evaluation(t, song("Bad Day", "Some Artist", 0), c), "identity_score")
+
+			if withBracket != without {
+				t.Fatalf("identity_score = %v with the bracket, %v without: a bracket that qualifies the title must not name it", withBracket, without)
+			}
+		})
+	}
+}
+
 func TestRank_AnExactTitleWithoutTheArtistSitsOnTheIdentityGateAndPasses(t *testing.T) {
 	track := song("Song", "Someone With A Long Name", 200)
 	c := downloadtest.Candidate(
