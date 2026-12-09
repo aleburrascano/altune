@@ -1,0 +1,37 @@
+id: one-alias-per-folder-ts
+language: typescript
+severity: error
+message: Use @features/ or @shared/ directly instead of @/features/ or @/shared/.
+files:
+  - apps/web/src/**/*.ts
+  - apps/web/testing/**/*.ts
+  - apps/ios/src/**/*.ts
+  - apps/ios/jest/**/*.ts
+  - apps/ios/__tests__/**/*.ts
+rule:
+  kind: string_fragment
+  regex: '^@/(features|shared)/'
+---
+id: one-alias-per-folder-tsx
+language: tsx
+severity: error
+message: Use @features/ or @shared/ directly instead of @/features/ or @/shared/.
+files:
+  - apps/web/src/**/*.tsx
+  - apps/web/testing/**/*.tsx
+  - apps/ios/src/**/*.tsx
+  - apps/ios/jest/**/*.tsx
+  - apps/ios/__tests__/**/*.tsx
+rule:
+  kind: string_fragment
+  regex: '^@/(features|shared)/'
+---
+id: one-alias-per-folder-js
+language: javascript
+severity: error
+message: Use @features/ or @shared/ directly instead of @/features/ or @/shared/.
+files:
+  - apps/ios/jest/**/*.js
+rule:
+  kind: string_fragment
+  regex: '^@/(features|shared)/'

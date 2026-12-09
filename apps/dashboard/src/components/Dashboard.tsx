@@ -11,7 +11,12 @@ import {
 } from "../api";
 import { accessToken, refreshedToken } from "../auth";
 import { worstFirst } from "../lib/order";
-import { ConnectionContext, useConnection, useConnectionTracker, type Conn } from "../hooks/useConnection";
+import {
+  ConnectionContext,
+  useConnection,
+  useConnectionTracker,
+  type Conn,
+} from "../hooks/useConnection";
 import { Shell } from "./Shell";
 import { AppRoutes } from "./AppRoutes";
 
@@ -84,13 +89,17 @@ export function Dashboard({
         if (handleAuthError(err)) return;
         if (active) markFailed();
       }
-      openStream(tokens, {
-        onSnapshot: merge,
-        onError: (err) => {
-          if (handleAuthError(err)) return;
-          if (active) markFailed();
+      openStream(
+        tokens,
+        {
+          onSnapshot: merge,
+          onError: (err) => {
+            if (handleAuthError(err)) return;
+            if (active) markFailed();
+          },
         },
-      }, controller.signal);
+        controller.signal,
+      );
     })();
 
     function handleAuthError(err: unknown): boolean {
@@ -122,7 +131,9 @@ export function Dashboard({
             <span className="brand-name">Overseer</span>
           </div>
           <p className="login-error">This account is not the owner. Access denied.</p>
-          <button type="button" onClick={onSignOut}>Sign out</button>
+          <button type="button" onClick={onSignOut}>
+            Sign out
+          </button>
         </div>
       </div>
     );
@@ -131,7 +142,12 @@ export function Dashboard({
   return (
     <TokensContext.Provider value={tokens}>
       <ConnectionContext.Provider value={connection}>
-        <Shell buckets={ordered} status={<ConnectionPill />} user={{ email: ownerEmail }} onSignOut={onSignOut}>
+        <Shell
+          buckets={ordered}
+          status={<ConnectionPill />}
+          user={{ email: ownerEmail }}
+          onSignOut={onSignOut}
+        >
           <AppRoutes buckets={ordered} />
         </Shell>
       </ConnectionContext.Provider>

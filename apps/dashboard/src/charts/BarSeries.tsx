@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type uPlot from "uplot";
 import type { SeriesPoint } from "../types";
-import { FALLBACK_WIDTH, alignToTimestamps, gridAxes, loadUPlot, seriesColor, unionTimestamps, watchResize } from "./uplot";
+import {
+  FALLBACK_WIDTH,
+  alignToTimestamps,
+  gridAxes,
+  loadUPlot,
+  seriesColor,
+  unionTimestamps,
+  watchResize,
+} from "./uplot";
 
 export interface BarSeriesItem {
   name: string;
@@ -74,9 +82,16 @@ export function BarSeries(props: BarSeriesProps) {
     loadUPlot().then(
       (UPlot) => {
         if (disposed) return;
-        const options = barsOptions(UPlot, latestProps.current.series, stacked, el.clientWidth || FALLBACK_WIDTH);
+        const options = barsOptions(
+          UPlot,
+          latestProps.current.series,
+          stacked,
+          el.clientWidth || FALLBACK_WIDTH,
+        );
         const latestXs = unionTimestamps(latestProps.current.series);
-        const latestRaw = latestProps.current.series.map((s) => alignToTimestamps(s.points, latestXs));
+        const latestRaw = latestProps.current.series.map((s) =>
+          alignToTimestamps(s.points, latestXs),
+        );
         const latestColumns = stacked ? stackColumns(latestRaw) : latestRaw;
         plot = new UPlot(options, [latestXs, ...latestColumns] as uPlot.AlignedData, el);
         plotRef.current = plot;

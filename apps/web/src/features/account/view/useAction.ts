@@ -8,7 +8,8 @@ export type ActionState<Done> =
   | { readonly kind: 'done'; readonly done: Done };
 
 export type Attempt<Done> =
-  { readonly ok: true; readonly done: Done } | { readonly ok: false; readonly text: string };
+  | { readonly ok: true; readonly done: Done }
+  | { readonly ok: false; readonly text: string };
 
 interface ActionControl<Arg, Done> {
   state: ActionState<Done>;

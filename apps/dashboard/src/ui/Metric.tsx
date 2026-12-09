@@ -11,7 +11,9 @@ const VALUE_TONES: Record<Severity | "faint", string> = {
 };
 
 export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-4">{children}</div>;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-4">{children}</div>
+  );
 }
 
 export function Metric({
@@ -32,7 +34,9 @@ export function Metric({
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="flex items-baseline gap-1">
-        <span className={`truncate font-mono text-2xl font-semibold ${tone ? VALUE_TONES[tone] : "text-fg"}`}>
+        <span
+          className={`truncate font-mono text-2xl font-semibold ${tone ? VALUE_TONES[tone] : "text-fg"}`}
+        >
           {value}
         </span>
         {unit ? <span className="font-mono text-sm text-fg-dim">{unit}</span> : null}

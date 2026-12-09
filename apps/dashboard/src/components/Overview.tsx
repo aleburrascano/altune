@@ -9,18 +9,10 @@ import { Sparkline } from "../charts/Sparkline";
 import { HealthStrip } from "./HealthStrip";
 import type { Conn } from "../hooks/useConnection";
 
-export function Overview({
-  snapshots,
-  conn,
-}: {
-  snapshots: Snapshot[];
-  conn: Conn;
-}) {
+export function Overview({ snapshots, conn }: { snapshots: Snapshot[]; conn: Conn }) {
   if (snapshots.length === 0) {
     return (
-      <p className="empty">
-        {conn === "error" ? "Overseer API unavailable." : "Loading buckets…"}
-      </p>
+      <p className="empty">{conn === "error" ? "Overseer API unavailable." : "Loading buckets…"}</p>
     );
   }
 
@@ -47,7 +39,9 @@ export function Overview({
                 <span className="ov-title">{snap.title}</span>
                 <StateBadge state={snap.state} severity={snap.severity} />
                 {snap.reason ? (
-                  <span className="font-mono text-2xs text-fg-dim">{REASON_LABELS[snap.reason]}</span>
+                  <span className="font-mono text-2xs text-fg-dim">
+                    {REASON_LABELS[snap.reason]}
+                  </span>
                 ) : null}
               </div>
               <p className="ov-summary">{summary || "—"}</p>

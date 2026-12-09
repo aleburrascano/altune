@@ -48,7 +48,11 @@ function verdict(c: CheckView): Verdict {
 }
 
 const VERDICT_RANK: Record<Verdict, number> = { fail: 0, unreached: 1, pass: 2 };
-const VERDICT_LABEL: Record<Verdict, string> = { pass: "✓ pass", fail: "✕ fail", unreached: "– unreached" };
+const VERDICT_LABEL: Record<Verdict, string> = {
+  pass: "✓ pass",
+  fail: "✕ fail",
+  unreached: "– unreached",
+};
 
 interface FindingRow {
   check: string;
@@ -87,7 +91,11 @@ function dayKey(iso: string): string {
 function dayLabel(iso: string): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t) || t <= 0) return "Unknown date";
-  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return new Date(t).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 interface HistoryDay {
@@ -140,8 +148,12 @@ export default function SecurityPanel({ snapshot, range }: PanelProps<Data>) {
         <Notice kind="empty">no self-test run yet</Notice>
       ) : (
         <>
-          {down ? <Notice kind="down">go-api unreachable — showing last-known verdict.</Notice> : null}
-          {stale ? <Notice kind="stale">self-test stalled — showing last-known verdict.</Notice> : null}
+          {down ? (
+            <Notice kind="down">go-api unreachable — showing last-known verdict.</Notice>
+          ) : null}
+          {stale ? (
+            <Notice kind="stale">self-test stalled — showing last-known verdict.</Notice>
+          ) : null}
 
           <StatGrid>
             <Metric
@@ -155,14 +167,20 @@ export default function SecurityPanel({ snapshot, range }: PanelProps<Data>) {
 
           <Section title="Trend">
             {seriesState.status === "unavailable" ? (
-              <Notice kind="lossy">finding trend unavailable — chart returns once it can be read.</Notice>
+              <Notice kind="lossy">
+                finding trend unavailable — chart returns once it can be read.
+              </Notice>
             ) : (
               <MultiTimeSeries series={series} range={range} kind="line" />
             )}
           </Section>
 
           <Section title="Self-tests">
-            <DataTable columns={FINDING_COLUMNS} rows={findingRows(checks)} empty="no checks recorded" />
+            <DataTable
+              columns={FINDING_COLUMNS}
+              rows={findingRows(checks)}
+              empty="no checks recorded"
+            />
           </Section>
 
           {days.length === 0 ? (

@@ -1,0 +1,14 @@
+id: readonly-wire-properties
+snapshots:
+  "interface Lookup { [k: string]: unknown; }\n":
+    labels:
+    - source: "[k: string]: unknown"
+      style: primary
+      start: 19
+      end: 39
+  "interface Track { id: string; }\n":
+    labels:
+    - source: "id: string"
+      style: primary
+      start: 18
+      end: 28

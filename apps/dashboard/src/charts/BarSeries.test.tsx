@@ -5,7 +5,13 @@ import { BarSeries } from "./BarSeries";
 import type { SeriesPoint } from "../types";
 
 const plots = vi.hoisted(
-  () => [] as { opts: uPlot.Options; data: uPlot.AlignedData; updates: uPlot.AlignedData[]; destroyed: boolean }[],
+  () =>
+    [] as {
+      opts: uPlot.Options;
+      data: uPlot.AlignedData;
+      updates: uPlot.AlignedData[];
+      destroyed: boolean;
+    }[],
 );
 
 vi.mock("uplot", () => {

@@ -8,7 +8,15 @@ import { overviewPath } from "../routes";
 import type { Severity, Snapshot, State } from "../types";
 
 function snap<D>(id: string, title: string, state: State, data: D): Snapshot<D> {
-  return { id, title, state, severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+  return {
+    id,
+    title,
+    state,
+    severity: "ok",
+    headline: "",
+    updatedAt: new Date().toISOString(),
+    data,
+  };
 }
 
 const snapshots: Snapshot[] = [
@@ -195,7 +203,10 @@ describe("Overview tiles — sparklines", () => {
   it("dims a source_down tile instead of styling it like an error", () => {
     render(
       <MemoryRouter>
-        <Overview snapshots={[tileSnap("down", { state: "source_down", severity: "ok" })]} conn="live" />
+        <Overview
+          snapshots={[tileSnap("down", { state: "source_down", severity: "ok" })]}
+          conn="live"
+        />
       </MemoryRouter>,
     );
     expect(screen.getByLabelText("Open down").className).toContain("opacity-70");

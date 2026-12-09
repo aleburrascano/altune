@@ -18,7 +18,15 @@ vi.mock("uplot", () => ({
 }));
 
 function snap(state: State, data: Data): Snapshot<Data> {
-  return { id: "security", title: "Security", state, severity: "ok", headline: "", updatedAt: new Date().toISOString(), data };
+  return {
+    id: "security",
+    title: "Security",
+    state,
+    severity: "ok",
+    headline: "",
+    updatedAt: new Date().toISOString(),
+    data,
+  };
 }
 
 const XSS = "<img src=x onerror=alert(1)>";
@@ -29,9 +37,27 @@ const data: Data = {
   total: 4,
   lastRun: new Date().toISOString(),
   checks: [
-    { name: "unauth-v1", desc: "unauthenticated /v1 read is rejected", reached: true, passed: true, status: 401 },
-    { name: "observe-gate", desc: "unauthenticated /observe read is rejected", reached: true, passed: true, status: 403 },
-    { name: "rate-limit-burst", desc: "a burst is shed or rejected", reached: true, passed: true, status: 429 },
+    {
+      name: "unauth-v1",
+      desc: "unauthenticated /v1 read is rejected",
+      reached: true,
+      passed: true,
+      status: 401,
+    },
+    {
+      name: "observe-gate",
+      desc: "unauthenticated /observe read is rejected",
+      reached: true,
+      passed: true,
+      status: 403,
+    },
+    {
+      name: "rate-limit-burst",
+      desc: "a burst is shed or rejected",
+      reached: true,
+      passed: true,
+      status: 429,
+    },
     {
       name: "bad-input",
       desc: "a malformed read is rejected cleanly",
@@ -71,7 +97,14 @@ describe("SecurityPanel", () => {
   it("renders a no-run payload cleanly rather than crashing", () => {
     render(
       <SecurityPanel
-        snapshot={snap("live", { hasRun: false, passed: 0, total: 0, lastRun: "", checks: [], history: [] })}
+        snapshot={snap("live", {
+          hasRun: false,
+          passed: 0,
+          total: 0,
+          lastRun: "",
+          checks: [],
+          history: [],
+        })}
         range="1h"
       />,
     );
@@ -89,7 +122,10 @@ describe("on the panel kit", () => {
     vi.unstubAllGlobals();
   });
 
-  const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+  const tokens: TokenProvider = {
+    get: async () => "owner-token",
+    refresh: async () => "owner-token",
+  };
 
   const data: Data = {
     hasRun: true,
@@ -97,14 +133,45 @@ describe("on the panel kit", () => {
     total: 3,
     lastRun: "2026-09-23T12:00:00Z",
     checks: [
-      { name: "unauth-v1", desc: "unauthenticated /v1 read is rejected", reached: true, passed: true, status: 401 },
-      { name: "observe-gate", desc: "unauthenticated /observe read is rejected", reached: true, passed: true, status: 403 },
-      { name: "rate-limit-burst", desc: "a burst is shed or rejected", reached: false, passed: false, status: 0, error: "dial tcp: timeout" },
+      {
+        name: "unauth-v1",
+        desc: "unauthenticated /v1 read is rejected",
+        reached: true,
+        passed: true,
+        status: 401,
+      },
+      {
+        name: "observe-gate",
+        desc: "unauthenticated /observe read is rejected",
+        reached: true,
+        passed: true,
+        status: 403,
+      },
+      {
+        name: "rate-limit-burst",
+        desc: "a burst is shed or rejected",
+        reached: false,
+        passed: false,
+        status: 0,
+        error: "dial tcp: timeout",
+      },
     ],
     history: [
-      { at: new Date(2026, 8, 21, 10, 0).toISOString(), kind: "selftest", text: "security self-test 3/3 passed" },
-      { at: new Date(2026, 8, 22, 9, 0).toISOString(), kind: "selftest", text: "security self-test 2/3 passed" },
-      { at: new Date(2026, 8, 22, 18, 0).toISOString(), kind: "selftest", text: "security self-test 2/3 passed again" },
+      {
+        at: new Date(2026, 8, 21, 10, 0).toISOString(),
+        kind: "selftest",
+        text: "security self-test 3/3 passed",
+      },
+      {
+        at: new Date(2026, 8, 22, 9, 0).toISOString(),
+        kind: "selftest",
+        text: "security self-test 2/3 passed",
+      },
+      {
+        at: new Date(2026, 8, 22, 18, 0).toISOString(),
+        kind: "selftest",
+        text: "security self-test 2/3 passed again",
+      },
     ],
   };
 
@@ -157,7 +224,9 @@ describe("on the panel kit", () => {
       const trend = await screen.findByRole("figure", {}, { timeout: 10_000 });
       expect(trend).toHaveTextContent("Open findings");
       expect(trend).toHaveTextContent("Probe failures");
-      expect(String(fetchMock.mock.calls[0][0])).toMatch(/api\/buckets\/security\/series\?range=1h$/);
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        /api\/buckets\/security\/series\?range=1h$/,
+      );
       await waitFor(() => expect(plots).toHaveLength(1), { timeout: 10_000 });
       expect(plots[0].data[1]).toEqual([1]);
       expect(plots[0].data[2]).toEqual([2]);
@@ -173,7 +242,11 @@ describe("on the panel kit", () => {
     });
 
     it("lists open findings before passing checks in the self-tests table", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "security", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "security", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       openSecurity();
       await screen.findByText(/no history for this range yet/);
@@ -187,7 +260,11 @@ describe("on the panel kit", () => {
     });
 
     it("groups the run history into one section per day, newest day first", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "security", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "security", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       openSecurity();
       await screen.findByText(/no history for this range yet/);
@@ -213,7 +290,14 @@ describe("on the panel kit", () => {
                     snapshots={{
                       security: {
                         ...snapshot,
-                        data: { hasRun: false, passed: 0, total: 0, lastRun: "", checks: [], history: [] },
+                        data: {
+                          hasRun: false,
+                          passed: 0,
+                          total: 0,
+                          lastRun: "",
+                          checks: [],
+                          history: [],
+                        },
                       },
                     }}
                   />

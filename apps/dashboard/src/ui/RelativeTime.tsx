@@ -33,7 +33,11 @@ function TickingAge({ atMs, iso }: { atMs: number; iso: string }) {
   }, []);
 
   return (
-    <time dateTime={iso} title={new Date(atMs).toLocaleString()} className="font-mono text-xs text-fg-faint">
+    <time
+      dateTime={iso}
+      title={new Date(atMs).toLocaleString()}
+      className="font-mono text-xs text-fg-faint"
+    >
       {formatAge(atMs, nowMs)}
     </time>
   );

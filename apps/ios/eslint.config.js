@@ -419,21 +419,13 @@ const mechanicalStyleEnforcedEverywhere = [
 
 const localPlugin = {
   rules: {
-    'no-comments': require('./eslint/rules/no-comments'),
-    'no-banned-noun': require('./eslint/rules/no-banned-noun'),
-    'one-alias-per-folder': require('./eslint/rules/one-alias-per-folder'),
-    'no-parent-relative-imports': require('./eslint/rules/no-parent-relative-imports'),
-    'top-level-function-declarations': require('./eslint/rules/top-level-function-declarations'),
     'no-raw-style-numbers': require('./eslint/rules/no-raw-style-numbers'),
-    'no-test-code-in-app': require('./eslint/rules/no-test-code-in-app'),
     'test-imports-through-doors': require('./eslint/rules/test-imports-through-doors'),
-    'no-dropped-catch-error': require('./eslint/rules/no-dropped-catch-error'),
     'one-home-per-effect': require('./eslint/rules/one-home-per-effect'),
-    'no-type-assertions': require('./eslint/rules/no-type-assertions'),
-    'no-boolean-flag-parameter': require('./eslint/rules/no-boolean-flag-parameter'),
-    'no-handwritten-wire-literals': require('./eslint/rules/no-handwritten-wire-literals'),
-    'readonly-array-inputs': require('./eslint/rules/readonly-array-inputs'),
-    'readonly-properties': require('./eslint/rules/readonly-properties'),
+    'no-type-assertions': require('../web/eslint/rules/no-type-assertions.js').default,
+    'no-boolean-flag-parameter': require('../web/eslint/rules/no-boolean-flag-parameter.js').default,
+    'no-handwritten-wire-literals': require('../web/eslint/rules/no-handwritten-wire-literals.js').default,
+    'readonly-array-inputs': require('../web/eslint/rules/readonly-array-inputs.js').default,
   },
 };
 
@@ -519,49 +511,9 @@ const arraysThatComeInAreReadonly = {
   rules: { 'local/readonly-array-inputs': 'error' },
 };
 
-const wireDataIsReadonly = {
-  files: ['src/shared/catalog/core/**/*.ts', 'src/shared/apiClient/core/wire.generated.ts'],
-  ignores: TEST_FILES,
-  plugins: { local: localPlugin },
-  languageOptions: { parser: tsParser },
-  rules: { 'local/readonly-properties': 'error' },
-};
-
-const noCommentsAnywhere = {
+const noInlineConfigAnywhere = {
   files: ['**/*.{ts,tsx,js,jsx,mjs,cjs}'],
   linterOptions: { noInlineConfig: true },
-  plugins: { local: localPlugin },
-  languageOptions: {
-    parser: tsParser,
-    parserOptions: { ecmaFeatures: { jsx: true } },
-  },
-  rules: { 'local/no-comments': 'error' },
-};
-
-const theNounIsTrackNeverSong = {
-  files: ['src/**/*.{ts,tsx}'],
-  ignores: TEST_FILES,
-  plugins: { local: localPlugin },
-  rules: { 'local/no-banned-noun': 'error' },
-};
-
-const oneAliasPerFolder = {
-  files: ['{src,jest,__tests__}/**/*.{ts,tsx,js,mjs}'],
-  plugins: { local: localPlugin },
-  rules: { 'local/one-alias-per-folder': 'error' },
-};
-
-const noParentRelativeImports = {
-  files: ['{src,__tests__}/**/*.{ts,tsx,js,mjs}'],
-  plugins: { local: localPlugin },
-  rules: { 'local/no-parent-relative-imports': 'error' },
-};
-
-const topLevelFunctionDeclarations = {
-  files: ['src/**/*.{ts,tsx}'],
-  ignores: TEST_FILES,
-  plugins: { local: localPlugin },
-  rules: { 'local/top-level-function-declarations': 'error' },
 };
 
 const noRawStyleNumbers = {
@@ -574,20 +526,6 @@ const noRawStyleNumbers = {
   ],
   plugins: { local: localPlugin },
   rules: { 'local/no-raw-style-numbers': 'error' },
-};
-
-const noTestCodeInApp = {
-  files: ['src/**/*.{ts,tsx,js,mjs}'],
-  ignores: [...TEST_FILES, 'src/**/*.test.{ts,tsx}'],
-  plugins: { local: localPlugin },
-  rules: { 'local/no-test-code-in-app': 'error' },
-};
-
-const noDroppedCatchError = {
-  files: ['src/**/*.{ts,tsx}'],
-  ignores: TEST_FILES,
-  plugins: { local: localPlugin },
-  rules: { 'local/no-dropped-catch-error': 'error' },
 };
 
 const AUTH_API_FETCH_HOME = ['src/shared/auth/adapters/http/authClient.ts'];
@@ -895,20 +833,13 @@ module.exports = [
   ...styleRulesConfig.map(onlyWithinSrc),
   typedHelpersCheckedLikeSrc,
   importsResolveFromThisFolder,
-  noCommentsAnywhere,
+  noInlineConfigAnywhere,
   noTypeAssertionsAnywhere,
   oneFormForObjectShapes,
   arraysThatComeInAreReadonly,
-  wireDataIsReadonly,
   noBooleanFlagParameters,
   noEmptyBlocks,
-  theNounIsTrackNeverSong,
-  oneAliasPerFolder,
-  noParentRelativeImports,
-  topLevelFunctionDeclarations,
   noRawStyleNumbers,
-  noTestCodeInApp,
-  noDroppedCatchError,
   oneHomePerEffect,
   consoleNeverInTests,
   plainPartsImportOnlyPurePackages,

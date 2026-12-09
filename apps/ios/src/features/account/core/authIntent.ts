@@ -14,6 +14,9 @@ export interface AuthIntentFailure {
 }
 
 export type AuthIntentResult =
-  { kind: 'success' } | AuthIntentFailure | { kind: 'deduped' } | { kind: 'ignored' };
+  | { kind: 'success' }
+  | AuthIntentFailure
+  | { kind: 'deduped' }
+  | { kind: 'ignored' };
 
 export const RESET_PASSWORD_ROUTE_SEGMENT = 'reset-password';

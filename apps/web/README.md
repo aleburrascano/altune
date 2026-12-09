@@ -26,7 +26,7 @@ npm run dev
 | `npm run lint`             | eslint at zero warnings, with the client rules in `eslint.config.js`   |
 | `npm test`                 | vitest and Testing Library                                             |
 | `npm run test:rules`       | the tests of the lint rules and of `eslint.config.js`                  |
-| `npm run format:check`     | prettier                                                               |
+| `npm run format:check`     | biome format                                                           |
 | `npm run fallow:dead-code` | dead code                                                              |
 | `npm run fallow:rules`     | module and part boundaries, duplication                                |
 | `npm run gen:wire`         | rewrite `src/generated/wire.generated.ts` from `apps/api/openapi.json` |

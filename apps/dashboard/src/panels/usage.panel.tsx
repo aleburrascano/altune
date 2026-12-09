@@ -77,7 +77,11 @@ function UsageTables({ searches, plays }: { searches: Count[]; plays: Count[] })
 function UsageActivity({ state, range }: { state: SeriesState; range: Range }) {
   if (state.status === "idle") return null;
   if (state.status === "unavailable") {
-    return <Notice kind="empty">usage history unavailable — the chart returns once it can be read.</Notice>;
+    return (
+      <Notice kind="empty">
+        usage history unavailable — the chart returns once it can be read.
+      </Notice>
+    );
   }
   return (
     <MultiTimeSeries
@@ -95,7 +99,8 @@ function droppedKeysNotice(droppedKeys: number) {
   const noun = droppedKeys === 1 ? "key" : "keys";
   return (
     <Notice kind="lossy">
-      {droppedKeys} low-count search/play {noun} dropped from the rollup to stay bounded — the window is lossy.
+      {droppedKeys} low-count search/play {noun} dropped from the rollup to stay bounded — the
+      window is lossy.
     </Notice>
   );
 }

@@ -1,4 +1,3 @@
-
 export type State = "live" | "stale" | "source_down";
 
 export type Reason = "auth" | "throttled" | "degraded" | "down" | "connecting";

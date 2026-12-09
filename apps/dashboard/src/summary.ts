@@ -25,8 +25,10 @@ function fromObject(obj: Record<string, unknown>): string {
   if (best !== null) return `${best.len} ${humanize(best.key)}`;
 
   for (const [key, value] of Object.entries(obj)) {
-    if (typeof value === "number" || typeof value === "boolean") return `${humanize(key)}: ${value}`;
-    if (typeof value === "string" && value.trim() !== "") return `${humanize(key)}: ${truncate(value.trim())}`;
+    if (typeof value === "number" || typeof value === "boolean")
+      return `${humanize(key)}: ${value}`;
+    if (typeof value === "string" && value.trim() !== "")
+      return `${humanize(key)}: ${truncate(value.trim())}`;
   }
   return "";
 }

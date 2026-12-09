@@ -31,12 +31,20 @@ export default function HeartbeatPanel({ snapshot, range }: PanelProps<Data>) {
       </StatGrid>
 
       {down && <Notice kind="down">go-api unreachable — showing last-known activity.</Notice>}
-      {!down && stale && <Notice kind="stale">heartbeat is stale — showing last-known activity.</Notice>}
+      {!down && stale && (
+        <Notice kind="stale">heartbeat is stale — showing last-known activity.</Notice>
+      )}
 
-      <div className={down || stale ? "flex min-w-0 flex-col gap-4 opacity-55" : "flex min-w-0 flex-col gap-4"}>
+      <div
+        className={
+          down || stale ? "flex min-w-0 flex-col gap-4 opacity-55" : "flex min-w-0 flex-col gap-4"
+        }
+      >
         <Section title="Tick gap">
           {gap.status === "idle" ? null : gap.status === "unavailable" ? (
-            <Notice kind="empty">tick-gap history unavailable — chart returns once it can be read.</Notice>
+            <Notice kind="empty">
+              tick-gap history unavailable — chart returns once it can be read.
+            </Notice>
           ) : (
             <TimeSeries
               title="Tick gap"

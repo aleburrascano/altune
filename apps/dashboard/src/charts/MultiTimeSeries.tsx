@@ -87,12 +87,22 @@ export function MultiTimeSeries(props: MultiTimeSeriesProps) {
     if (!el || !hasPoints) return;
     let plot: uPlot | undefined;
     let disposed = false;
-    const options = multiChartOptions(latestProps.current.series, kind, height, el.clientWidth || FALLBACK_WIDTH, setHovered);
+    const options = multiChartOptions(
+      latestProps.current.series,
+      kind,
+      height,
+      el.clientWidth || FALLBACK_WIDTH,
+      setHovered,
+    );
     loadUPlot().then(
       (UPlot) => {
         if (disposed) return;
         const latestXs = unionTimestamps(latestProps.current.series);
-        plot = new UPlot(options, [latestXs, ...toMultiColumns(latestProps.current.series, latestXs)] as uPlot.AlignedData, el);
+        plot = new UPlot(
+          options,
+          [latestXs, ...toMultiColumns(latestProps.current.series, latestXs)] as uPlot.AlignedData,
+          el,
+        );
         plotRef.current = plot;
       },
       () => {

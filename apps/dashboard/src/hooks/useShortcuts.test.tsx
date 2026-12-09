@@ -31,7 +31,9 @@ describe("useShortcuts", () => {
     const nextBucket = vi.fn();
     const previousBucket = vi.fn();
     const user = userEvent.setup();
-    render(<Harness openPalette={vi.fn()} nextBucket={nextBucket} previousBucket={previousBucket} />);
+    render(
+      <Harness openPalette={vi.fn()} nextBucket={nextBucket} previousBucket={previousBucket} />,
+    );
 
     await user.keyboard("j");
     await user.keyboard("k");
@@ -44,7 +46,9 @@ describe("useShortcuts", () => {
     const nextBucket = vi.fn();
     const previousBucket = vi.fn();
     const user = userEvent.setup();
-    render(<Harness openPalette={vi.fn()} nextBucket={nextBucket} previousBucket={previousBucket} />);
+    render(
+      <Harness openPalette={vi.fn()} nextBucket={nextBucket} previousBucket={previousBucket} />,
+    );
 
     await user.click(screen.getByLabelText("somewhere else"));
     await user.keyboard("jk");

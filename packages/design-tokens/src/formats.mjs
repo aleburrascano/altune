@@ -116,8 +116,8 @@ export function cssFormat({ dictionary }) {
   );
   const blocks = [
     [':root {', '  color-scheme: light dark;', ...themedLines, ...plain, '}'],
-    [":root[data-theme='light'] {", '  color-scheme: light;', '}'],
-    [":root[data-theme='dark'] {", '  color-scheme: dark;', '}'],
+    [':root[data-theme="light"] {', '  color-scheme: light;', '}'],
+    [':root[data-theme="dark"] {', '  color-scheme: dark;', '}'],
   ];
   return `${blocks.map((block) => block.join('\n')).join('\n\n')}\n`;
 }

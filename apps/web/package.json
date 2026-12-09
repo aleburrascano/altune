@@ -14,21 +14,11 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:rules": "node --test \"eslint/rules/__tests__/*.test.js\" eslint.config.test.js",
-    "format:check": "prettier --check .",
+    "format:check": "bash ../../scripts/check/mise-run.sh biome format .",
     "gen:wire": "node scripts/genWireTypes.ts",
     "gen:wire:check": "node scripts/genWireTypes.ts --check",
     "fallow:dead-code": "fallow dead-code --fail-on-issues",
     "fallow:rules": "fallow dead-code -c fallow/modules.json --boundary-violations && fallow dead-code -c fallow/parts.json --boundary-violations && fallow dupes --threshold 0.0001"
-  },
-  "prettier": {
-    "printWidth": 100,
-    "tabWidth": 2,
-    "useTabs": false,
-    "semi": true,
-    "singleQuote": true,
-    "trailingComma": "all",
-    "arrowParens": "always",
-    "endOfLine": "lf"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -55,7 +45,6 @@
     "globals": "^15.9.0",
     "jsdom": "^25.0.0",
     "openapi-typescript": "7.13.0",
-    "prettier": "^3.9.6",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.5.4",
     "typescript-eslint": "^8.62.0",

@@ -1,0 +1,38 @@
+id: no-parent-relative-imports-tsx
+snapshots:
+  "const View = lazy(() => import('../View'));\n":
+    labels:
+    - source: ../View
+      style: primary
+      start: 32
+      end: 39
+    - source: import
+      style: secondary
+      start: 24
+      end: 30
+    - source: import('../View')
+      style: secondary
+      start: 24
+      end: 41
+    - source: ('../View')
+      style: secondary
+      start: 30
+      end: 41
+    - source: "'../View'"
+      style: secondary
+      start: 31
+      end: 40
+  "import { x } from '../shared/auth';\nexport function View() { return <div>ok</div>; }\n":
+    labels:
+    - source: ../shared/auth
+      style: primary
+      start: 19
+      end: 33
+    - source: import { x } from '../shared/auth';
+      style: secondary
+      start: 0
+      end: 35
+    - source: "'../shared/auth'"
+      style: secondary
+      start: 18
+      end: 34

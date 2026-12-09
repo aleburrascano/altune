@@ -10,7 +10,10 @@ export function useHealth(pollMs: number = DEFAULT_POLL_MS): OverseerHealth | nu
   const tokens = useContext(TokensContext);
   const [health, setHealth] = useState<OverseerHealth | null>(null);
 
-  const load = useCallback(() => fetchHealth(tokens!), [tokens]);
+  const load = useCallback(
+    () => (tokens === null ? Promise.reject(new Error("no session")) : fetchHealth(tokens)),
+    [tokens],
+  );
   const onResult = useCallback((h: OverseerHealth) => setHealth(h), []);
   const onError = useCallback(() => undefined, []);
 

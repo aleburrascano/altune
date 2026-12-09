@@ -26,13 +26,17 @@ describe("StatGrid and Metric", () => {
 
   it("describes its help button with the hint once keyboard focus opens the tooltip", async () => {
     const user = userEvent.setup();
-    render(<Metric label="p95" value={120} unit="ms" hint="95th percentile latency over the window" />);
+    render(
+      <Metric label="p95" value={120} unit="ms" hint="95th percentile latency over the window" />,
+    );
 
     await user.tab();
 
     const help = screen.getByRole("button", { name: "About p95" });
     expect(help).toHaveFocus();
-    await waitFor(() => expect(help).toHaveAccessibleDescription("95th percentile latency over the window"));
+    await waitFor(() =>
+      expect(help).toHaveAccessibleDescription("95th percentile latency over the window"),
+    );
   });
 });
 

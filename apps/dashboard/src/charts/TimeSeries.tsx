@@ -2,7 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import type uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import type { SeriesPoint } from "../types";
-import { FALLBACK_WIDTH, formatTime, gridAxes, loadUPlot, resolveToken, toColumns, translucent, watchResize } from "./uplot";
+import {
+  FALLBACK_WIDTH,
+  formatTime,
+  gridAxes,
+  loadUPlot,
+  resolveToken,
+  toColumns,
+  translucent,
+  watchResize,
+} from "./uplot";
 
 export { toColumns } from "./uplot";
 
@@ -54,7 +63,7 @@ export function TimeSeries(props: TimeSeriesProps) {
   latestProps.current = props;
   const [hovered, setHovered] = useState<number | null>(null);
   const [chartFailed, setChartFailed] = useState(false);
-  const { points, kind, colorToken, title } = props;
+  const { points, kind, colorToken } = props;
   const [rangeLow, rangeHigh] = props.valueRange ?? [];
   const hasPoints = points.length > 0;
 
@@ -63,8 +72,13 @@ export function TimeSeries(props: TimeSeriesProps) {
     if (!el || !hasPoints) return;
     let plot: uPlot | undefined;
     let disposed = false;
-    const options = chartOptions(latestProps.current, el.clientWidth || FALLBACK_WIDTH, setHovered, (v) =>
-      latestProps.current.formatValue(v),
+    const valueRange: [number, number] | undefined =
+      rangeLow === undefined || rangeHigh === undefined ? undefined : [rangeLow, rangeHigh];
+    const options = chartOptions(
+      { ...latestProps.current, kind, colorToken, valueRange },
+      el.clientWidth || FALLBACK_WIDTH,
+      setHovered,
+      (v) => latestProps.current.formatValue(v),
     );
     loadUPlot().then(
       (UPlot) => {
@@ -76,7 +90,8 @@ export function TimeSeries(props: TimeSeriesProps) {
         if (!disposed) setChartFailed(true);
       },
     );
-    const fit = () => plot?.setSize({ width: el.clientWidth || FALLBACK_WIDTH, height: CHART_HEIGHT });
+    const fit = () =>
+      plot?.setSize({ width: el.clientWidth || FALLBACK_WIDTH, height: CHART_HEIGHT });
     const stopWatching = watchResize(el, fit);
     return () => {
       disposed = true;
@@ -84,7 +99,7 @@ export function TimeSeries(props: TimeSeriesProps) {
       plot?.destroy();
       plotRef.current = undefined;
     };
-  }, [hasPoints, kind, colorToken, title, rangeLow, rangeHigh]);
+  }, [hasPoints, kind, colorToken, rangeLow, rangeHigh]);
 
   useEffect(() => {
     plotRef.current?.setData(toColumns(points));
@@ -104,9 +119,7 @@ export function TimeSeries(props: TimeSeriesProps) {
       </figcaption>
       {points.length === 0 && <p className="empty">no history for this range yet</p>}
       {chartFailed && <p className="empty">chart could not load</p>}
-      {points.length > 0 && !chartFailed && (
-        <div ref={host} className="w-full min-w-0" />
-      )}
+      {points.length > 0 && !chartFailed && <div ref={host} className="w-full min-w-0" />}
     </figure>
   );
 }

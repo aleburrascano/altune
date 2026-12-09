@@ -1,6 +1,15 @@
 import type { PanelProps, State } from "../types";
 import { useSeries, type SeriesState } from "../hooks/useSeries";
-import { Panel, Section, StatGrid, Metric, DataTable, Notice, RelativeTime, type Column } from "../ui";
+import {
+  Panel,
+  Section,
+  StatGrid,
+  Metric,
+  DataTable,
+  Notice,
+  RelativeTime,
+  type Column,
+} from "../ui";
 import { StateBadge } from "./StateBadge";
 import { TimeSeries } from "../charts/TimeSeries";
 import { BarSeries, type BarSeriesItem } from "../charts/BarSeries";
@@ -94,13 +103,7 @@ const PROVIDER_COLUMNS: Column<ProviderRow>[] = [
   { key: "total", label: "Total", align: "right", sortable: true },
 ];
 
-function CostCharts({
-  state,
-  spendCurrency,
-}: {
-  state: SeriesState;
-  spendCurrency: string;
-}) {
+function CostCharts({ state, spendCurrency }: { state: SeriesState; spendCurrency: string }) {
   if (state.status !== "ready") return null;
   const spendTrend = state.series[SERIES_SPEND_MONTH_TO_DATE] ?? [];
   const dailySpend = state.series[SERIES_SPEND_DAILY] ?? [];
@@ -123,7 +126,13 @@ function CostCharts({
   );
 }
 
-function ProviderCallsChart({ state, providerNames }: { state: SeriesState; providerNames: string[] }) {
+function ProviderCallsChart({
+  state,
+  providerNames,
+}: {
+  state: SeriesState;
+  providerNames: string[];
+}) {
   if (state.status !== "ready" || providerNames.length === 0) return null;
   const series: BarSeriesItem[] = providerNames.map((name) => ({
     name,
@@ -158,7 +167,10 @@ export default function CostPanel({ snapshot, range }: PanelProps<Data>) {
   return (
     <Panel title={snapshot.title} snapshot={snapshot}>
       <StatGrid>
-        <Metric value={spend ? formatMoney(spend.amount, spend.currency) : "—"} label="infra spend" />
+        <Metric
+          value={spend ? formatMoney(spend.amount, spend.currency) : "—"}
+          label="infra spend"
+        />
         <Metric value={callTotal} label="provider calls" />
         <Metric value={providers.length} label="providers" />
       </StatGrid>

@@ -39,7 +39,10 @@ describe("useSeries", () => {
 
   it("keeps ready data when a later poll fails", async () => {
     vi.useFakeTimers();
-    const spy = vi.spyOn(api, "fetchSeries").mockResolvedValueOnce(response(1)).mockRejectedValue(new Error("x"));
+    const spy = vi
+      .spyOn(api, "fetchSeries")
+      .mockResolvedValueOnce(response(1))
+      .mockRejectedValue(new Error("x"));
     const { result } = renderHook(() => useSeries("b", "1h", 100), { wrapper });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);

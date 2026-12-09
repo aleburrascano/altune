@@ -12,7 +12,11 @@ const NOTICE_TONES: Record<NoticeKind, string> = {
 
 export function Notice({ kind, children }: { kind: NoticeKind; children: ReactNode }) {
   return (
-    <p role="status" data-kind={kind} className={`m-0 rounded-md border px-3 py-2 text-sm ${NOTICE_TONES[kind]}`}>
+    <p
+      role="status"
+      data-kind={kind}
+      className={`m-0 rounded-md border px-3 py-2 text-sm ${NOTICE_TONES[kind]}`}
+    >
       {children}
     </p>
   );

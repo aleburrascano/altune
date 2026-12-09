@@ -1,0 +1,12 @@
+id: no-dangerously-set-inner-html
+snapshots:
+  "export function View() { return <div dangerouslySetInnerHTML={{ __html: 'x' }} />; }\n":
+    labels:
+    - source: "dangerouslySetInnerHTML={{ __html: 'x' }}"
+      style: primary
+      start: 37
+      end: 78
+    - source: dangerouslySetInnerHTML
+      style: secondary
+      start: 37
+      end: 60

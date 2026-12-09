@@ -10,7 +10,12 @@ function trimmedMessage(message: string): string {
 }
 
 export type RetryEntryPoint =
-  'library_row' | 'detail' | 'album_row' | 'artist_row' | 'playlist' | 'featuring';
+  | 'library_row'
+  | 'detail'
+  | 'album_row'
+  | 'artist_row'
+  | 'playlist'
+  | 'featuring';
 
 export type RetrySkipReason = 'already_running' | 'unsafe_id' | 'signed_out';
 

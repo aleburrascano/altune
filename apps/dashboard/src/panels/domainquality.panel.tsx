@@ -150,7 +150,9 @@ function discoRows(cases: DiscographyCase[]): DiscoRow[] {
 function DomainQualityTrend({ state, range }: { state: SeriesState; range: Range }) {
   if (state.status === "idle") return null;
   if (state.status === "unavailable") {
-    return <Notice kind="lossy">trend history unavailable — chart returns once it can be read.</Notice>;
+    return (
+      <Notice kind="lossy">trend history unavailable — chart returns once it can be read.</Notice>
+    );
   }
   const series: MultiSeries[] = [
     { name: "Disco success rate", points: state.series.disco_success_rate ?? [] },
@@ -195,7 +197,10 @@ export default function DomainQualityPanel({ snapshot, range }: PanelProps<Data>
       : acqWindow != null
         ? `${acqWindow.completed} recent · q ${acq.queue_depth}/${acq.queue_capacity}`
         : `no recent completions · q ${acq.queue_depth}/${acq.queue_capacity}`;
-  const suspectHint = disco != null ? `${sampleAge(disco.last_sample_at)} · by ${disco.group_by} · ${disco.window_days}d` : sampleAge(undefined);
+  const suspectHint =
+    disco != null
+      ? `${sampleAge(disco.last_sample_at)} · by ${disco.group_by} · ${disco.window_days}d`
+      : sampleAge(undefined);
 
   const evalMeterLine = evalMeter?.state ? (
     <span className="block">
@@ -221,7 +226,9 @@ export default function DomainQualityPanel({ snapshot, range }: PanelProps<Data>
       {snapshot.state === "source_down" && (
         <Notice kind="down">go-api unreachable — showing last-known domain quality.</Notice>
       )}
-      {snapshot.state === "stale" && <Notice kind="stale">a source read is stale — showing last-known values.</Notice>}
+      {snapshot.state === "stale" && (
+        <Notice kind="stale">a source read is stale — showing last-known values.</Notice>
+      )}
 
       <StatGrid>
         <Metric
@@ -247,14 +254,24 @@ export default function DomainQualityPanel({ snapshot, range }: PanelProps<Data>
         />
       </StatGrid>
 
-      {data.evalStale && <Notice kind="stale">eval read is stale — showing last-known score.</Notice>}
-      {data.acqStale && <Notice kind="stale">acquisition read is stale — showing last-known status.</Notice>}
-      {data.discoStale && <Notice kind="stale">discography read is stale — showing last-known cases.</Notice>}
+      {data.evalStale && (
+        <Notice kind="stale">eval read is stale — showing last-known score.</Notice>
+      )}
+      {data.acqStale && (
+        <Notice kind="stale">acquisition read is stale — showing last-known status.</Notice>
+      )}
+      {data.discoStale && (
+        <Notice kind="stale">discography read is stale — showing last-known cases.</Notice>
+      )}
 
       <DomainQualityTrend state={series} range={range} />
 
       <Section title="Discography · worst first">
-        <DataTable columns={DISCO_COLUMNS} rows={discoRows(cases.slice(0, 8))} empty="no rateable discographies" />
+        <DataTable
+          columns={DISCO_COLUMNS}
+          rows={discoRows(cases.slice(0, 8))}
+          empty="no rateable discographies"
+        />
       </Section>
 
       <Section title="Discography trend">

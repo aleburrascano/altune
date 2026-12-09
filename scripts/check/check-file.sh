@@ -3,7 +3,7 @@ set -uo pipefail
 
 usage="usage: bash scripts/check/check-file.sh <path>...
        bash scripts/check/check-file.sh --files-from <list-file>   one path per line, for lists too long for argv
-Runs this repo's fast checks on changed files, each tool once over all the files it applies to (one golangci-lint per Go module, one lintnames, one lintcomments, one eslint and one prettier per JS project).
+Runs this repo's fast checks on changed files, each tool once over all the files it applies to (one golangci-lint per Go module, one lintnames, one lintcomments, one eslint and one biome format per JS project).
 Exit 0: clean, or nothing to check for these files (no output).
 Exit 1: a file fails a check (findings on stderr, naming the files).
 Exit 2: usage error, a missing file, or a file outside this checkout.
@@ -221,6 +221,8 @@ run_job() {
     comment_check) comment_check "$@" ;;
     name_check) name_check "$@" ;;
     js_check) js_check "$@" ;;
+    ast_grep_check) ast_grep_check "$@" ;;
+    biome_lint_check) biome_lint_check "$@" ;;
   esac
 }
 
@@ -236,6 +238,8 @@ launch() {
 
 declare -A module_files=() project_files=()
 go_files=()
+js_files=()
+dashboard_files=()
 for rel in "${rels[@]}"; do
   case $rel in
     *.go)
@@ -245,6 +249,10 @@ for rel in "${rels[@]}"; do
       go_files+=("$rel")
       ;;
     *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs)
+      js_files+=("$rel")
+      case $rel in
+        apps/dashboard/src/*) dashboard_files+=("$rel") ;;
+      esac
       nearest_dir_with "$rel" eslint.config.js eslint.config.mjs eslint.config.cjs eslint.config.ts || continue
       project_files[$nearest]+="$rel"$'\n'
       ;;
@@ -285,12 +293,26 @@ if [ ${#go_files[@]} -gt 0 ]; then
   fi
 fi
 
+ast_grep_check() {
+  bash "$root/scripts/check/mise-run.sh" ast-grep scan -c "$root/sgconfig.yml" "$@"
+}
+
+biome_lint_check() {
+  bash "$root/scripts/check/mise-run.sh" biome lint --error-on-warnings "$@"
+}
+
 for project in "${!project_files[@]}"; do
   list="$work/js-${#names[@]}.txt"
   printf '%s' "${project_files[$project]}" >"$list"
   launch "eslint" "" "${project_files[$project]}" js_check eslint "$project" "$list"
-  launch "prettier" "" "${project_files[$project]}" js_check prettier "$project" "$list"
+  launch "biome format" "" "${project_files[$project]}" js_check prettier "$project" "$list"
 done
+if [ ${#js_files[@]} -gt 0 ] && [ -f "$root/sgconfig.yml" ]; then
+  launch "ast-grep" "" "$(printf '%s\n' "${js_files[@]}")" ast_grep_check "${js_files[@]}"
+fi
+if [ ${#dashboard_files[@]} -gt 0 ]; then
+  launch "biome lint" "" "$(printf '%s\n' "${dashboard_files[@]}")" biome_lint_check "${dashboard_files[@]}"
+fi
 
 failed=0
 missing_tool=0

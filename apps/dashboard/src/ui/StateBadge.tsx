@@ -26,7 +26,15 @@ const SEVERITY_DOTS: Record<Severity, string> = {
   critical: "bg-critical",
 };
 
-export function StateBadge({ state, severity, reason }: { state: State; severity: Severity; reason?: Reason }) {
+export function StateBadge({
+  state,
+  severity,
+  reason,
+}: {
+  state: State;
+  severity: Severity;
+  reason?: Reason;
+}) {
   return (
     <span
       data-severity={severity}

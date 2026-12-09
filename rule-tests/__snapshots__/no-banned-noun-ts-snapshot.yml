@@ -1,0 +1,20 @@
+id: no-banned-noun-ts
+snapshots:
+  "export const favoriteSongs = [];\n":
+    labels:
+    - source: favoriteSongs
+      style: primary
+      start: 13
+      end: 26
+  "export const label = 'Add song';\n":
+    labels:
+    - source: Add song
+      style: primary
+      start: 22
+      end: 30
+  "export const songCount = 1;\n":
+    labels:
+    - source: songCount
+      style: primary
+      start: 13
+      end: 22

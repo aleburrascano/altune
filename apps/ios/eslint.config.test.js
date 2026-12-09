@@ -27,11 +27,6 @@ async function lintExisting(instance, code, options) {
   return results;
 }
 
-async function noCommentsErrors(filePath, code) {
-  const [result] = await lintExisting(eslint, code, { filePath });
-  return result.messages.filter((m) => m.ruleId === 'local/no-comments' && m.severity === 2);
-}
-
 describe('mobile eslint resolves path aliases whatever folder runs it', () => {
   it('finds @shared and @testing imports when the linting process starts at the repo root, as the edit hook does', () => {
     const { execFileSync } = require('node:child_process');
@@ -49,35 +44,6 @@ describe('mobile eslint resolves path aliases whatever folder runs it', () => {
       encoding: 'utf8',
     });
     assert.deepStrictEqual(JSON.parse(out), []);
-  });
-});
-
-describe('mobile eslint config bans comments in every file', () => {
-  for (const file of [
-    '__tests__/rootLayout.integration.test.tsx',
-    'jest/setup-env.js',
-    'scripts/castCensus.mjs',
-    'src/features/library/__tests__/gridColumns.test.ts',
-  ]) {
-    it(`reports one error for a comment in ${file}`, async () => {
-      assert.strictEqual((await noCommentsErrors(file, 'export const a = 1;\n// x\n')).length, 1);
-    });
-  }
-
-  it('reports nothing for a string that only looks like a comment', async () => {
-    const errors = await noCommentsErrors(
-      'src/shared/failure/core/errors.ts',
-      "export const u = 'https://x.dev';\n",
-    );
-    assert.strictEqual(errors.length, 0);
-  });
-
-  it('still reports a comment under a whole-file eslint-disable', async () => {
-    const errors = await noCommentsErrors(
-      'src/shared/failure/core/errors.ts',
-      '/* eslint-disable */\nexport const a = 1;\n',
-    );
-    assert.strictEqual(errors.length, 1);
   });
 });
 
@@ -393,71 +359,6 @@ describe('browser globals', () => {
       r.messages.filter((m) => m.ruleId === 'no-restricted-globals'),
     );
     assert.strictEqual(offenders.length, 0);
-  });
-});
-
-describe('mobile eslint config bans relative parent imports', () => {
-  async function parentImportErrors(filePath, code) {
-    const [result] = await lintExisting(eslint, code, { filePath });
-    return result.messages.filter(
-      (m) => m.ruleId === 'local/no-parent-relative-imports' && m.severity === 2,
-    );
-  }
-
-  for (const file of [
-    'src/shared/failure/core/errors.ts',
-    'src/features/library/__tests__/gridColumns.test.ts',
-    '__tests__/rootLayout.integration.test.tsx',
-  ]) {
-    it(`reports a relative parent import in ${file}`, async () => {
-      assert.strictEqual(
-        (await parentImportErrors(file, "import x from '../y';\nexport const a = x;\n")).length,
-        1,
-      );
-    });
-
-    it(`reports jest.mock of a relative parent path in ${file}`, async () => {
-      assert.strictEqual((await parentImportErrors(file, "jest.mock('../y');\n")).length, 1);
-    });
-  }
-
-  it('allows an alias and a sibling import', async () => {
-    const code =
-      "import a from '@shared/failure/errors';\nimport b from './b';\nexport const c = [a, b];\n";
-    assert.strictEqual(
-      (await parentImportErrors('src/shared/failure/core/describeError.ts', code)).length,
-      0,
-    );
-  });
-});
-
-describe('mobile eslint config makes top-level functions declarations', () => {
-  async function arrowConstErrors(filePath, code) {
-    const [result] = await lintExisting(eslint, code, { filePath });
-    return result.messages.filter(
-      (m) => m.ruleId === 'local/top-level-function-declarations' && m.severity === 2,
-    );
-  }
-
-  it('reports a top-level arrow const in src', async () => {
-    const errors = await arrowConstErrors(
-      'src/shared/failure/core/errors.ts',
-      'export const f = () => 1;\n',
-    );
-    assert.strictEqual(errors.length, 1);
-  });
-
-  it('allows a nested arrow const inside a declaration', async () => {
-    const code = 'export function f() {\n  const g = () => 1;\n  return g();\n}\n';
-    assert.strictEqual(
-      (await arrowConstErrors('src/shared/failure/core/errors.ts', code)).length,
-      0,
-    );
-  });
-
-  it('ignores test files', async () => {
-    const file = 'src/features/library/__tests__/gridColumns.test.ts';
-    assert.strictEqual((await arrowConstErrors(file, 'export const f = () => 1;\n')).length, 0);
   });
 });
 

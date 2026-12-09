@@ -15,7 +15,8 @@ export type RetryRefusal =
   | 'unknown';
 
 export type RetryOutcome =
-  { readonly kind: 'started' } | { readonly kind: 'refused'; readonly refusal: RetryRefusal };
+  | { readonly kind: 'started' }
+  | { readonly kind: 'refused'; readonly refusal: RetryRefusal };
 
 const CODE_REFUSALS: Readonly<Record<string, RetryRefusal>> = {
   'acquisition.job_in_flight': 'already-running',

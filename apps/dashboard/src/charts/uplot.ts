@@ -70,7 +70,9 @@ export function toColumns(points: SeriesPoint[]): uPlot.AlignedData {
   return [points.map((p) => Date.parse(p.at) / 1000), points.map((p) => p.v)];
 }
 
-export function gridAxes(values?: (u: uPlot, vals: number[]) => (string | null)[]): [uPlot.Axis, uPlot.Axis] {
+export function gridAxes(
+  values?: (u: uPlot, vals: number[]) => (string | null)[],
+): [uPlot.Axis, uPlot.Axis] {
   const grid = { stroke: resolveToken("--color-border"), width: 1 };
   const axisColor = resolveToken("--color-fg-faint");
   return [

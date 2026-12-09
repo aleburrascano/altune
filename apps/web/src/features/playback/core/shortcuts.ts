@@ -1,5 +1,12 @@
 export type PlayerCommand =
-  'toggle' | 'next' | 'previous' | 'back' | 'forward' | 'shuffle' | 'repeat' | 'queue';
+  | 'toggle'
+  | 'next'
+  | 'previous'
+  | 'back'
+  | 'forward'
+  | 'shuffle'
+  | 'repeat'
+  | 'queue';
 
 export type KeyTarget = 'editable' | 'control' | 'other';
 

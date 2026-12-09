@@ -1,0 +1,33 @@
+id: no-dropped-catch-error-ts
+language: typescript
+severity: error
+message: A catch block must bind and use the caught error (log with warn(), report it, or rethrow it). Dropping it hides the failure.
+files:
+  - apps/web/src/**/*.ts
+  - apps/ios/src/**/*.ts
+ignores:
+  - '**/__tests__/**'
+  - '**/testing/**'
+rule:
+  kind: catch_clause
+  not:
+    has:
+      field: parameter
+      pattern: $_
+---
+id: no-dropped-catch-error-tsx
+language: tsx
+severity: error
+message: A catch block must bind and use the caught error (log with warn(), report it, or rethrow it). Dropping it hides the failure.
+files:
+  - apps/web/src/**/*.tsx
+  - apps/ios/src/**/*.tsx
+ignores:
+  - '**/__tests__/**'
+  - '**/testing/**'
+rule:
+  kind: catch_clause
+  not:
+    has:
+      field: parameter
+      pattern: $_

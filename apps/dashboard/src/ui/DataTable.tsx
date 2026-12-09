@@ -29,7 +29,8 @@ function isMissing(value: CellValue): value is null | undefined {
 }
 
 export function compareCells(left: CellValue, right: CellValue): number {
-  if (isMissing(left) || isMissing(right)) return Number(isMissing(left)) - Number(isMissing(right));
+  if (isMissing(left) || isMissing(right))
+    return Number(isMissing(left)) - Number(isMissing(right));
   if (typeof left === "number" && typeof right === "number") return left - right;
   return String(left).localeCompare(String(right), undefined, { numeric: true });
 }
@@ -100,7 +101,10 @@ export function DataTable<T extends TableRow<T>>({
         </thead>
         <tbody>
           {sortedRowIndexes(rows, order).map((rowIndex) => (
-            <tr key={rowIndex} className="border-b border-border last:border-b-0 hover:bg-bg-elev-2">
+            <tr
+              key={rowIndex}
+              className="border-b border-border last:border-b-0 hover:bg-bg-elev-2"
+            >
               {columns.map((column) => {
                 const value = rows[rowIndex][column.key];
                 const row = rows[rowIndex];

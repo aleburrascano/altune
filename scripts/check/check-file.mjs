@@ -1,8 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const MISE_MISSING = 3;
 const MAX_REPORTED_PER_FILE = 20;
 const ERROR = 2;
 
@@ -96,39 +98,50 @@ async function eslintFindings() {
   return { findings };
 }
 
-async function prettierFindings() {
-  const prettier = load('prettier');
-  if (!prettier) {
-    return { missing: `prettier is not installed in ${shownPath(projectDir)}/node_modules` };
+function biomeCheck(file, source) {
+  const miseRun = join(dirname(fileURLToPath(import.meta.url)), 'mise-run.sh');
+  const res = spawnSync('bash', [miseRun, 'biome', 'format', `--stdin-file-path=${file}`], {
+    input: source,
+    encoding: 'utf8',
+  });
+  if (res.error?.code === 'ENOENT' || res.status === MISE_MISSING) {
+    return { missing: true, detail: String(res.stderr || '').trim() };
   }
+  if (res.status !== 0) return { error: String(res.stderr || res.stdout).split('\n')[0] };
+  return { formatted: res.stdout === source };
+}
+
+async function prettierFindings() {
   const findings = [];
   for (const file of files) {
     const shown = shownPath(file);
-    const info = await prettier.getFileInfo(file, { ignorePath: join(projectDir, '.prettierignore') });
-    const config = await prettier.resolveConfig(file);
-    if (info.ignored || !info.inferredParser || config === null) continue;
-    const options = { ...config, filepath: file };
-    const formatted = (source) => prettier.check(source, options).catch(() => false);
-    try {
-      if (await prettier.check(readFileSync(file, 'utf8'), options)) continue;
-    } catch (error) {
-      findings.push({ shown, text: `${shown}: Prettier cannot parse it: ${String(error.message).split('\n')[0]}` });
+    const source = readFileSync(file, 'utf8');
+    const current = biomeCheck(file, source);
+    if (current.missing) {
+      return { missing: current.detail || 'mise-run.sh could not run biome', hint: 'Run: mise install' };
+    }
+    if (current.error) {
+      findings.push({ shown, text: `${shown}: Biome cannot parse it: ${current.error}` });
       continue;
     }
+    if (current.formatted) continue;
     const before = committedSource(file);
-    if (before !== null && !(await formatted(before))) continue;
+    if (before !== null) {
+      const prev = biomeCheck(file, before);
+      if (prev.formatted === false) continue;
+    }
     findings.push({
       shown,
-      text: `${shown}: not Prettier-formatted. Fix: (cd ${shownPath(projectDir)} && npx prettier --write ${relative(projectDir, file)})`,
+      text: `${shown}: not Biome-formatted. Fix: biome format --write ${shown}`,
     });
   }
   return { findings };
 }
 
-const { findings = [], missing } = await CHECKS[checkName]();
+const { findings = [], missing, hint } = await CHECKS[checkName]();
 
 if (missing) {
-  console.error(`${missing}. Run: bash scripts/runner/worktree-deps.sh ${shownPath(projectDir)}`);
+  console.error(`${missing}. ${hint ?? `Run: bash scripts/runner/worktree-deps.sh ${shownPath(projectDir)}`}`);
   process.exit(3);
 }
 if (findings.length > 0) {

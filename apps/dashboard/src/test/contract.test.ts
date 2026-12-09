@@ -69,7 +69,8 @@ describe("contract: Go wire JSON pinned against web/src/types.ts", () => {
   it("Snapshot covers every field the Go fixture (with reason and spark) carries", () => {
     assertKeys(snapshotShape, snapshotFixture, "Snapshot keys");
     const snapshot = snapshotFixture as Snapshot;
-    const { id, title, state, severity, headline, reason, updatedAt, data, spark }: Snapshot = snapshot;
+    const { id, title, state, severity, headline, reason, updatedAt, data, spark }: Snapshot =
+      snapshot;
 
     expect(id).toBe("reliability");
     expect(title).toBe("Reliability");
@@ -118,11 +119,17 @@ describe("contract: Go wire JSON pinned against web/src/types.ts", () => {
     expect(lastCycle).toBe("2026-09-01T12:00:00Z");
     expect(bucketsOk).toBe(8);
     expect(bucketsFailed).toBe(1);
-    expect(credential).toBeDefined();
+    if (credential === undefined) throw new Error("credential missing from the health payload");
 
-    assertKeys(credentialHealthShape, credential!, "CredentialHealth keys");
-    const { ok, lastRefresh, consecutiveFailures, persistFailed, passwordGrant, lastError }: CredentialHealth =
-      credential!;
+    assertKeys(credentialHealthShape, credential, "CredentialHealth keys");
+    const {
+      ok,
+      lastRefresh,
+      consecutiveFailures,
+      persistFailed,
+      passwordGrant,
+      lastError,
+    }: CredentialHealth = credential;
     expect(ok).toBe(true);
     expect(lastRefresh).toBe("2026-09-01T12:00:00Z");
     expect(consecutiveFailures).toBe(0);

@@ -5,7 +5,13 @@ import { MultiTimeSeries } from "./MultiTimeSeries";
 import type { SeriesPoint } from "../types";
 
 const plots = vi.hoisted(
-  () => [] as { opts: uPlot.Options; data: uPlot.AlignedData; updates: uPlot.AlignedData[]; destroyed: boolean }[],
+  () =>
+    [] as {
+      opts: uPlot.Options;
+      data: uPlot.AlignedData;
+      updates: uPlot.AlignedData[];
+      destroyed: boolean;
+    }[],
 );
 
 vi.mock("uplot", () => ({
@@ -127,6 +133,8 @@ describe("MultiTimeSeries across polls", () => {
     expect(plots).toHaveLength(1);
     expect(plots[0].destroyed).toBe(false);
     expect(plots[0].updates.at(-1)?.[2]).toEqual([30, 45, 61]);
-    expect(screen.getByRole("figure", { name: "Uptime, Latency" })).toHaveTextContent("Latency 61 ms");
+    expect(screen.getByRole("figure", { name: "Uptime, Latency" })).toHaveTextContent(
+      "Latency 61 ms",
+    );
   });
 });

@@ -1,3 +1,4 @@
+import { withKeys } from "../keys";
 import type { SeriesPoint } from "../types";
 import { formatAt } from "./uplot";
 
@@ -19,10 +20,10 @@ export function UptimeStrip(props: UptimeStripProps) {
   }
 
   return (
-    <div aria-label="uptime strip" className="flex h-6 min-w-0 items-end gap-0.5">
-      {points.map((p, i) => (
+    <div role="img" aria-label="uptime strip" className="flex h-6 min-w-0 items-end gap-0.5">
+      {withKeys(points, (p) => p.at).map(({ item: p, key }) => (
         <span
-          key={`${p.at}-${i}`}
+          key={key}
           title={`${p.v >= 1 ? "up" : p.v > 0 ? "degraded" : "down"} · ${formatAt(p.at)}`}
           className={`flex-1 rounded-sm ${barClasses(p.v)}`}
         />

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export name="dashboard typecheck, lint, test and bundle budget"
 export tiers="push ci"
-export inputs="apps/dashboard"
+export inputs="apps/dashboard biome.json sgconfig.yml rules mise.toml scripts/check/mise-run.sh"
 export needs="npm"
 export deps="apps/dashboard"
 . "$(dirname "$0")/../lib.sh"

@@ -3,7 +3,16 @@ import { useCorrLink } from "../hooks/useCorrLink";
 import { useSeries, type SeriesState } from "../hooks/useSeries";
 import { TimeSeries } from "../charts/TimeSeries";
 import { UptimeStrip } from "../charts/UptimeStrip";
-import { Panel, Section, StatGrid, Metric, DataTable, SignalList, Notice, type Column } from "../ui";
+import {
+  Panel,
+  Section,
+  StatGrid,
+  Metric,
+  DataTable,
+  SignalList,
+  Notice,
+  type Column,
+} from "../ui";
 
 interface HealthDetail {
   db_latency_ms: number;
@@ -49,8 +58,18 @@ const DEP_COLUMNS: Column<Dep>[] = [
 function deps(h: OperatorHealth): Dep[] {
   return [
     { name: "Database", status: h.db, latencyMs: h.detail.db_latency_ms, error: h.detail.db_error },
-    { name: "Redis", status: h.redis, latencyMs: h.detail.redis_latency_ms, error: h.detail.redis_error },
-    { name: "Auth", status: h.auth, latencyMs: h.detail.auth_latency_ms, error: h.detail.auth_error },
+    {
+      name: "Redis",
+      status: h.redis,
+      latencyMs: h.detail.redis_latency_ms,
+      error: h.detail.redis_error,
+    },
+    {
+      name: "Auth",
+      status: h.auth,
+      latencyMs: h.detail.auth_latency_ms,
+      error: h.detail.auth_error,
+    },
   ];
 }
 
@@ -88,7 +107,11 @@ function formatLatency(v: number): string {
 function ReliabilityCharts({ state }: { state: SeriesState }) {
   if (state.status === "idle") return null;
   if (state.status === "unavailable") {
-    return <Notice kind="down">reachability history unavailable — charts return once it can be read.</Notice>;
+    return (
+      <Notice kind="down">
+        reachability history unavailable — charts return once it can be read.
+      </Notice>
+    );
   }
   return (
     <div className="flex min-w-0 flex-col gap-3 md:flex-row">
@@ -131,7 +154,10 @@ export default function ReliabilityPanel({ snapshot, range }: PanelProps<Data>) 
     <Panel title={snapshot.title} snapshot={snapshot}>
       <StatGrid>
         <Metric label="go-api reachability" value={reach.label} tone={reach.tone} />
-        <Metric label={`uptime · ${poll.length} probes`} value={uptime === null ? "—" : `${uptime}%`} />
+        <Metric
+          label={`uptime · ${poll.length} probes`}
+          value={uptime === null ? "—" : `${uptime}%`}
+        />
         {health && <Metric label="goroutines" value={health.goroutines} />}
         {health && <Metric label="heap" value={health.heap_mb} unit="MB" />}
       </StatGrid>
@@ -144,7 +170,9 @@ export default function ReliabilityPanel({ snapshot, range }: PanelProps<Data>) 
 
       {down && <Notice kind="down">go-api unreachable — showing last-known health.</Notice>}
       {!down && data.adminStale && (
-        <Notice kind="stale">admin health read is stale — showing last-known dependency health.</Notice>
+        <Notice kind="stale">
+          admin health read is stale — showing last-known dependency health.
+        </Notice>
       )}
 
       <Section title="Dependencies">

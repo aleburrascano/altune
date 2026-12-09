@@ -38,7 +38,9 @@ export function HealthStrip({ snapshots }: { snapshots: Snapshot[] }) {
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-elev p-4">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <span className={`font-mono text-sm font-semibold uppercase tracking-wider ${SEVERITY_TEXT[worst]}`}>
+        <span
+          className={`font-mono text-sm font-semibold uppercase tracking-wider ${SEVERITY_TEXT[worst]}`}
+        >
           {SEVERITY_LABEL[worst]}
         </span>
         <span className="text-xs text-fg-dim">{countSeverity(snapshots, "critical")} critical</span>

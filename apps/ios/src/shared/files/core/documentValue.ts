@@ -1,5 +1,10 @@
 export type DocumentValue =
-  string | number | boolean | null | DocumentValue[] | { [key: string]: DocumentValue };
+  | string
+  | number
+  | boolean
+  | null
+  | DocumentValue[]
+  | { [key: string]: DocumentValue };
 
 export function documentValueOf(raw: unknown): DocumentValue {
   if (raw === null || typeof raw === 'string' || typeof raw === 'number') return raw;

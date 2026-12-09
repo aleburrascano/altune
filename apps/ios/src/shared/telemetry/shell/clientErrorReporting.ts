@@ -11,7 +11,12 @@ const DEDUPE_STACK_HEAD_LENGTH = 200;
 const MAX_TRACKED_ERRORS = 50;
 
 type ClientErrorSource =
-  'uncaught' | 'unhandled_rejection' | 'boundary' | 'query' | 'mutation' | 'playback';
+  | 'uncaught'
+  | 'unhandled_rejection'
+  | 'boundary'
+  | 'query'
+  | 'mutation'
+  | 'playback';
 
 export type ChainUncaughtErrors = (onError: (error: unknown) => void) => void;
 

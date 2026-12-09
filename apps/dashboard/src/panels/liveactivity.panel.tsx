@@ -2,7 +2,16 @@ import type { PanelProps } from "../types";
 import { useCorrLink } from "../hooks/useCorrLink";
 import { useSeries } from "../hooks/useSeries";
 import { TimeSeries } from "../charts/TimeSeries";
-import { Metric, Notice, Panel, REASON_LABELS, Section, SignalList, StatGrid, type Signal } from "../ui";
+import {
+  Metric,
+  Notice,
+  Panel,
+  REASON_LABELS,
+  Section,
+  SignalList,
+  StatGrid,
+  type Signal,
+} from "../ui";
 
 export interface Data {
   events: Signal[];
@@ -30,10 +39,13 @@ export default function LiveActivityPanel({ snapshot, range }: PanelProps<Data>)
       )}
       {snapshot.state === "stale" && (
         <Notice kind="stale">
-          {snapshot.reason ? REASON_LABELS[snapshot.reason] : "stale"} — showing last-known activity.
+          {snapshot.reason ? REASON_LABELS[snapshot.reason] : "stale"} — showing last-known
+          activity.
         </Notice>
       )}
-      {dropped > 0 && <Notice kind="lossy">{dropped} event(s) dropped — this feed is lossy.</Notice>}
+      {dropped > 0 && (
+        <Notice kind="lossy">{dropped} event(s) dropped — this feed is lossy.</Notice>
+      )}
 
       <StatGrid>
         <Metric label="events" value={events.length} />
@@ -42,7 +54,9 @@ export default function LiveActivityPanel({ snapshot, range }: PanelProps<Data>)
 
       <Section title="Event volume">
         {series.status === "unavailable" ? (
-          <Notice kind="down">event history unavailable — chart returns once it can be read.</Notice>
+          <Notice kind="down">
+            event history unavailable — chart returns once it can be read.
+          </Notice>
         ) : (
           <TimeSeries
             title="Events"

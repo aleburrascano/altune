@@ -2,7 +2,12 @@ import type { WireComponents } from '@shared/apiClient';
 import type { LifecyclePhase } from '@features/download/core/acquisitionLifecycle';
 
 export type AcquisitionPhase =
-  'finding' | 'downloading' | 'finishing' | 'done' | 'failed' | 'working';
+  | 'finding'
+  | 'downloading'
+  | 'finishing'
+  | 'done'
+  | 'failed'
+  | 'working';
 
 const STAGE_TO_PHASE: Record<WireComponents['schemas']['AcquisitionStage'], AcquisitionPhase> = {
   search: 'finding',

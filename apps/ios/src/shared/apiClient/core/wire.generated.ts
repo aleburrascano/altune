@@ -227,7 +227,9 @@ export interface paths {
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
               readonly code?:
-                'observe.event_feed_unavailable' | 'auth.unavailable' | 'service.unavailable';
+                | 'observe.event_feed_unavailable'
+                | 'auth.unavailable'
+                | 'service.unavailable';
             };
           };
         };
@@ -269,7 +271,9 @@ export interface paths {
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
               readonly code?:
-                'observe.stream_unavailable' | 'auth.unavailable' | 'service.unavailable';
+                | 'observe.stream_unavailable'
+                | 'auth.unavailable'
+                | 'service.unavailable';
             };
           };
         };
@@ -1090,7 +1094,8 @@ export interface paths {
           readonly content: {
             readonly 'application/problem+json': components['schemas']['Problem'] & {
               readonly code?:
-                'catalog.track_already_in_playlist' | 'library.track_already_in_playlist';
+                | 'catalog.track_already_in_playlist'
+                | 'library.track_already_in_playlist';
             };
           };
         };
@@ -1542,7 +1547,13 @@ export interface components {
       readonly track_id: string;
     };
     readonly AcquisitionJobState:
-      'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'retrying' | 'kept';
+      | 'queued'
+      | 'running'
+      | 'succeeded'
+      | 'failed'
+      | 'cancelled'
+      | 'retrying'
+      | 'kept';
     readonly AcquisitionStage: 'search' | 'select' | 'download' | 'tag' | 'store' | 'update_track';
     readonly AcquisitionStatusDTO: {
       readonly failed: number;
@@ -2249,7 +2260,12 @@ export interface components {
       readonly status: components['schemas']['ProviderStatusName'];
     };
     readonly ProviderStatusName:
-      'ok' | 'timeout' | 'error' | 'rate_limited' | 'circuit_open' | 'pending';
+      | 'ok'
+      | 'timeout'
+      | 'error'
+      | 'rate_limited'
+      | 'circuit_open'
+      | 'pending';
     readonly QueueSourceDTO:
       | components['schemas']['QueueSourceLibraryDTO']
       | components['schemas']['QueueSourcePlaylistDTO']
@@ -2758,7 +2774,9 @@ interface SharedShape17 {
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
       readonly code?:
-        'catalog.audio_rate_limited' | 'library.audio_rate_limited' | 'auth.throttled';
+        | 'catalog.audio_rate_limited'
+        | 'library.audio_rate_limited'
+        | 'auth.throttled';
     };
   };
 }
@@ -2980,7 +2998,9 @@ interface SharedShape40 {
   readonly content: {
     readonly 'application/problem+json': components['schemas']['Problem'] & {
       readonly code?:
-        'catalog.write_rate_limited' | 'library.write_rate_limited' | 'auth.throttled';
+        | 'catalog.write_rate_limited'
+        | 'library.write_rate_limited'
+        | 'auth.throttled';
     };
   };
 }

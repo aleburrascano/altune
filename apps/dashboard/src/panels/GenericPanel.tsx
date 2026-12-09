@@ -1,3 +1,4 @@
+import { withKeys } from "../keys";
 import type { PanelProps } from "../types";
 import { Panel } from "../ui";
 
@@ -43,7 +44,8 @@ function ScalarValue({ text }: { text: string }) {
 function ObjectValue({ fields, depth }: { fields: Record<string, unknown>; depth: number }) {
   const keys = Object.keys(fields);
   if (keys.length === 0) return <ScalarValue text="empty object" />;
-  if (depth >= MAX_DEPTH) return <ScalarValue text={`${keys.length} field${keys.length === 1 ? "" : "s"}`} />;
+  if (depth >= MAX_DEPTH)
+    return <ScalarValue text={`${keys.length} field${keys.length === 1 ? "" : "s"}`} />;
   const shown = keys.slice(0, MAX_OBJECT_KEYS);
   const rest = keys.length - shown.length;
   return (
@@ -62,7 +64,10 @@ function ObjectValue({ fields, depth }: { fields: Record<string, unknown>; depth
 }
 
 function summarizedArray(items: unknown[]): string {
-  const preview = items.slice(0, MAX_ARRAY_PREVIEW).map((item) => String(item)).join(", ");
+  const preview = items
+    .slice(0, MAX_ARRAY_PREVIEW)
+    .map((item) => String(item))
+    .join(", ");
   const rest = items.length - MAX_ARRAY_PREVIEW;
   return rest > 0 ? `${preview}, …+${rest} more (${items.length})` : `${preview} (${items.length})`;
 }
@@ -77,8 +82,8 @@ function ArrayValue({ items, depth }: { items: unknown[]; depth: number }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="font-mono text-xs text-fg-faint">{items.length} items</span>
-      {shown.map((item, index) => (
-        <div key={index} className="min-w-0 border-l border-border pl-3">
+      {withKeys(shown, (item) => JSON.stringify(item)).map(({ item, key }) => (
+        <div key={key} className="min-w-0 border-l border-border pl-3">
           <KeyValueView value={item} depth={depth + 1} />
         </div>
       ))}

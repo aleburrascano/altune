@@ -1,0 +1,8 @@
+id: no-banned-noun-tsx
+snapshots:
+  "export function View() { return <p>Add song</p>; }\n":
+    labels:
+    - source: Add song
+      style: primary
+      start: 35
+      end: 43

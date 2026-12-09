@@ -1,0 +1,12 @@
+id: no-inline-style
+snapshots:
+  "export function View() { return <div style={{ color: 'red' }}>bad</div>; }\n":
+    labels:
+    - source: "style={{ color: 'red' }}"
+      style: primary
+      start: 37
+      end: 61
+    - source: style
+      style: secondary
+      start: 37
+      end: 42

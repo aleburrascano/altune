@@ -4,7 +4,16 @@ import { useSeries, type SeriesState } from "../hooks/useSeries";
 import { MultiTimeSeries } from "../charts/MultiTimeSeries";
 import { TimeSeries } from "../charts/TimeSeries";
 import { Sparkline, type SparklineTone } from "../charts/Sparkline";
-import { DataTable, Metric, Notice, Panel, Section, SignalList, StatGrid, type Column } from "../ui";
+import {
+  DataTable,
+  Metric,
+  Notice,
+  Panel,
+  Section,
+  SignalList,
+  StatGrid,
+  type Column,
+} from "../ui";
 
 interface Percentile {
   ms: number;
@@ -87,7 +96,11 @@ function formatRps(v: number): string {
 
 function SeriesCharts({ state, range }: { state: SeriesState; range: Range }) {
   if (state.status === "unavailable") {
-    return <Notice kind="down">latency and throughput history unavailable — charts return once it can be read.</Notice>;
+    return (
+      <Notice kind="down">
+        latency and throughput history unavailable — charts return once it can be read.
+      </Notice>
+    );
   }
   const series = state.status === "ready" ? state.series : {};
   return (
@@ -111,7 +124,11 @@ function SeriesCharts({ state, range }: { state: SeriesState; range: Range }) {
   );
 }
 
-const SEVERITY_TEXT: Record<Severity, string> = { ok: "text-ok", warn: "text-warn", critical: "text-critical" };
+const SEVERITY_TEXT: Record<Severity, string> = {
+  ok: "text-ok",
+  warn: "text-warn",
+  critical: "text-critical",
+};
 
 function severityTextClass(severity: Severity): string {
   return SEVERITY_TEXT[severity];
@@ -155,6 +172,12 @@ function RouteTable({
   const byRoute = new Map(routes.map((r) => [r.route, r]));
   const rows = routes.map(routeRow);
 
+  function statFor(route: string): RouteStat {
+    const stat = byRoute.get(route);
+    if (stat === undefined) throw new Error(`no stat for route ${route}`);
+    return stat;
+  }
+
   const columns: Column<RouteRow>[] = [
     {
       key: "route",
@@ -178,7 +201,7 @@ function RouteTable({
       label: "p50",
       align: "right",
       sortable: true,
-      render: (_value, row) => formatMs(byRoute.get(row.route)!.p50),
+      render: (_value, row) => formatMs(statFor(row.route).p50),
     },
     {
       key: "p95",
@@ -186,8 +209,12 @@ function RouteTable({
       align: "right",
       sortable: true,
       render: (_value, row) => {
-        const stat = byRoute.get(row.route)!;
-        return <span className={severityTextClass(severityForMs(stat.p95.ms))}>{formatMs(stat.p95)}</span>;
+        const stat = statFor(row.route);
+        return (
+          <span className={severityTextClass(severityForMs(stat.p95.ms))}>
+            {formatMs(stat.p95)}
+          </span>
+        );
       },
     },
     {
@@ -196,8 +223,12 @@ function RouteTable({
       align: "right",
       sortable: true,
       render: (_value, row) => {
-        const stat = byRoute.get(row.route)!;
-        return <span className={severityTextClass(severityForMs(stat.p99.ms))}>{formatMs(stat.p99)}</span>;
+        const stat = statFor(row.route);
+        return (
+          <span className={severityTextClass(severityForMs(stat.p99.ms))}>
+            {formatMs(stat.p99)}
+          </span>
+        );
       },
     },
     {
@@ -206,8 +237,10 @@ function RouteTable({
       align: "right",
       sortable: true,
       render: (_value, row) => {
-        const stat = byRoute.get(row.route)!;
-        const tone = isProvisionalRate(stat) ? "text-fg-faint" : severityTextClass(severityForRate(stat));
+        const stat = statFor(row.route);
+        const tone = isProvisionalRate(stat)
+          ? "text-fg-faint"
+          : severityTextClass(severityForRate(stat));
         return (
           <span className={tone} title={errorRateHint(stat)}>
             {formatErrorRate(stat)}
@@ -220,7 +253,7 @@ function RouteTable({
       label: "p95 trend",
       align: "right",
       render: (_value, row) => {
-        const stat = byRoute.get(row.route)!;
+        const stat = statFor(row.route);
         return (
           <div className="w-24">
             <Sparkline
@@ -258,10 +291,14 @@ export default function BackendPerfPanel({ snapshot, range }: PanelProps<Data>) 
 
   return (
     <Panel title={snapshot.title} snapshot={snapshot}>
-      <p className="m-0 text-2xs uppercase tracking-wider text-fg-faint">latency and traffic reflect the recent window</p>
+      <p className="m-0 text-2xs uppercase tracking-wider text-fg-faint">
+        latency and traffic reflect the recent window
+      </p>
 
       {down && <Notice kind="down">go-api unreachable — showing last-known latency.</Notice>}
-      {!down && stale && <Notice kind="stale">latency read is stale — showing last-known values.</Notice>}
+      {!down && stale && (
+        <Notice kind="stale">latency read is stale — showing last-known values.</Notice>
+      )}
 
       <StatGrid>
         <Metric label="routes" value={routes.length} />

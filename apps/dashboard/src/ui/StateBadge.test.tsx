@@ -27,12 +27,15 @@ describe("StateBadge", () => {
     expect(screen.getByText(label)).toBeInTheDocument();
   });
 
-  it.each<Severity>(["ok", "warn", "critical"])("announces and colors the %s severity", (severity) => {
-    const { container } = render(<StateBadge state="live" severity={severity} />);
+  it.each<Severity>(["ok", "warn", "critical"])(
+    "announces and colors the %s severity",
+    (severity) => {
+      const { container } = render(<StateBadge state="live" severity={severity} />);
 
-    expect(screen.getByText(`severity ${severity}`)).toHaveClass("sr-only");
-    expect(container.firstElementChild).toHaveClass(`text-${severity}`);
-  });
+      expect(screen.getByText(`severity ${severity}`)).toHaveClass("sr-only");
+      expect(container.firstElementChild).toHaveClass(`text-${severity}`);
+    },
+  );
 
   it("shows no reason text when the envelope carries none", () => {
     const { container } = render(<StateBadge state="live" severity="ok" />);

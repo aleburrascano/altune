@@ -44,7 +44,13 @@ function signalFrom(bucket: Snapshot, entry: Record<string, unknown>): Correlate
   };
 }
 
-function collect(bucket: Snapshot, value: unknown, corrId: string, depth: number, found: CorrelatedSignal[]): void {
+function collect(
+  bucket: Snapshot,
+  value: unknown,
+  corrId: string,
+  depth: number,
+  found: CorrelatedSignal[],
+): void {
   if (depth > MAX_DEPTH || value == null) return;
   if (Array.isArray(value)) {
     for (const item of value) collect(bucket, item, corrId, depth + 1, found);

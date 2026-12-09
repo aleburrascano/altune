@@ -24,10 +24,12 @@ let total = 0;
 for (const ref of refs) {
   const bytes = gzipSync(readFileSync(join(distDir, ref))).length;
   total += bytes;
-  process.stdout.write(`${(bytes / 1024).toFixed(1).padStart(8)} KB  ${ref}` + "\n");
+  process.stdout.write(`${(bytes / 1024).toFixed(1).padStart(8)} KB  ${ref}\n`);
 }
 
-process.stdout.write(`total gzipped JS: ${(total / 1024).toFixed(1)} KB (budget ${(budget / 1024).toFixed(1)} KB)` + "\n");
+process.stdout.write(
+  `total gzipped JS: ${(total / 1024).toFixed(1)} KB (budget ${(budget / 1024).toFixed(1)} KB)\n`,
+);
 if (total > budget) {
   process.stderr.write("size: over budget" + "\n");
   process.exit(1);

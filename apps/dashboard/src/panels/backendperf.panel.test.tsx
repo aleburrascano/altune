@@ -48,7 +48,13 @@ const data: Data = {
       p99: { ms: 9, overflow: false },
     },
   ],
-  throughput: [{ at: new Date().toISOString(), kind: "throughput", text: "12.5 req/s (150 in window across 2 route(s))" }],
+  throughput: [
+    {
+      at: new Date().toISOString(),
+      kind: "throughput",
+      text: "12.5 req/s (150 in window across 2 route(s))",
+    },
+  ],
 };
 
 describe("BackendPerfPanel", () => {
@@ -84,9 +90,7 @@ describe("BackendPerfPanel", () => {
 
   it("marks a 5xx rate from a near-idle window as provisional", () => {
     const idle: Data = {
-      routes: [
-        { ...data.routes[1], route: "/v1/rare", count: 1, error_rate: 1, error_samples: 1 },
-      ],
+      routes: [{ ...data.routes[1], route: "/v1/rare", count: 1, error_rate: 1, error_samples: 1 }],
       throughput: [],
     };
 
@@ -113,7 +117,9 @@ describe("BackendPerfPanel", () => {
   });
 
   it("renders an empty state without crashing when there is no latency yet", () => {
-    render(<BackendPerfPanel snapshot={snap("stale", { routes: [], throughput: [] })} range="1h" />);
+    render(
+      <BackendPerfPanel snapshot={snap("stale", { routes: [], throughput: [] })} range="1h" />,
+    );
     expect(screen.getByText("no route latency yet")).toBeInTheDocument();
   });
 
@@ -135,7 +141,10 @@ describe("charts", () => {
     vi.unstubAllGlobals();
   });
 
-  const tokens: TokenProvider = { get: async () => "owner-token", refresh: async () => "owner-token" };
+  const tokens: TokenProvider = {
+    get: async () => "owner-token",
+    refresh: async () => "owner-token",
+  };
 
   const data: Data = {
     routes: [
@@ -149,7 +158,13 @@ describe("charts", () => {
         p99: { ms: 150, overflow: false },
       },
     ],
-    throughput: [{ at: new Date().toISOString(), kind: "throughput", text: "5.0 req/s (200 in window across 1 route(s))" }],
+    throughput: [
+      {
+        at: new Date().toISOString(),
+        kind: "throughput",
+        text: "5.0 req/s (200 in window across 1 route(s))",
+      },
+    ],
   };
 
   function snap(data: Data): Snapshot<Data> {
@@ -203,12 +218,18 @@ describe("charts", () => {
       const throughputChart = screen.getByRole("figure", { name: "Throughput" });
       await waitFor(() => expect(latency).toHaveTextContent("90 ms"));
       expect(throughputChart).toHaveTextContent("5.5 req/s");
-      expect(String(fetchMock.mock.calls[0][0])).toMatch(/api\/buckets\/backendperf\/series\?range=1h$/);
+      expect(String(fetchMock.mock.calls[0][0])).toMatch(
+        /api\/buckets\/backendperf\/series\?range=1h$/,
+      );
       await waitFor(() => expect(plots.length).toBeGreaterThan(0));
     });
 
     it("shows the empty notice on each chart when the series carries no history yet", async () => {
-      stubSeries(new Response(JSON.stringify({ bucket: "backendperf", range: "1h", series: {} }), { status: 200 }));
+      stubSeries(
+        new Response(JSON.stringify({ bucket: "backendperf", range: "1h", series: {} }), {
+          status: 200,
+        }),
+      );
 
       openPanel();
 
@@ -221,7 +242,9 @@ describe("charts", () => {
 
       openPanel();
 
-      expect(await screen.findByText(/latency and throughput history unavailable/)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/latency and throughput history unavailable/),
+      ).toBeInTheDocument();
       expect(screen.getByText("LIVE")).toBeInTheDocument();
       expect(screen.getByText("/v1/tracks")).toBeInTheDocument();
     });

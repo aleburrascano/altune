@@ -35,7 +35,14 @@ describe("CorrView", () => {
       ],
     });
     const logs = snapshot("logs", "Logs", {
-      records: [{ time: "2024-01-01T00:02:00Z", level: "ERROR", msg: "boom", attrs: { corr_id: "abc-123" } }],
+      records: [
+        {
+          time: "2024-01-01T00:02:00Z",
+          level: "ERROR",
+          msg: "boom",
+          attrs: { corr_id: "abc-123" },
+        },
+      ],
     });
     const unrelated = snapshot("cost", "Cost", {
       history: [{ at: "2024-01-01T00:01:00Z", kind: "probe", text: "noise", corrId: "other-id" }],
@@ -48,7 +55,10 @@ describe("CorrView", () => {
     expect(rows[0]).toHaveTextContent("down");
     expect(rows[1]).toHaveTextContent("boom");
     expect(rows[2]).toHaveTextContent("up");
-    expect(screen.getAllByRole("link", { name: "Reliability" })[0]).toHaveAttribute("href", "/bucket/reliability");
+    expect(screen.getAllByRole("link", { name: "Reliability" })[0]).toHaveAttribute(
+      "href",
+      "/bucket/reliability",
+    );
     expect(screen.queryByText("noise")).not.toBeInTheDocument();
   });
 

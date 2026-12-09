@@ -35,13 +35,20 @@ export function App() {
   }, []);
 
   if (boot.phase === "loading") {
-    return <div className="login-screen"><p className="empty">Loading…</p></div>;
+    return (
+      <div className="login-screen">
+        <p className="empty">Loading…</p>
+      </div>
+    );
   }
   if (boot.phase === "error") {
     return (
       <div className="login-screen">
         <div className="login-card">
-          <div className="brand"><span className="brand-mark">◆</span><span className="brand-name">Overseer</span></div>
+          <div className="brand">
+            <span className="brand-mark">◆</span>
+            <span className="brand-name">Overseer</span>
+          </div>
           <p className="login-error">Configuration unavailable: {boot.message}</p>
         </div>
       </div>

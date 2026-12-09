@@ -33,7 +33,8 @@ export function AppRoutes({ buckets }: { buckets: Snapshot[] }) {
         {isStalled ? (
           <div id={stalledNoticeId}>
             <Notice kind="stale">
-              Live updates stalled. Showing data last received at <LastFrameTime atMs={stalledSince} />.
+              Live updates stalled. Showing data last received at{" "}
+              <LastFrameTime atMs={stalledSince} />.
             </Notice>
           </div>
         ) : null}
@@ -42,7 +43,10 @@ export function AppRoutes({ buckets }: { buckets: Snapshot[] }) {
           className={`transition-opacity motion-reduce:transition-none ${isStalled ? "opacity-50" : "opacity-100"}`}
         >
           <Routes>
-            <Route path={overviewPath} element={<Overview snapshots={buckets} conn={connection.conn} />} />
+            <Route
+              path={overviewPath}
+              element={<Overview snapshots={buckets} conn={connection.conn} />}
+            />
             <Route path="/bucket/:id" element={<BucketDetail snapshots={byId} />} />
             <Route path="/corr/:id" element={<CorrView buckets={buckets} />} />
             <Route path="*" element={<Navigate to={overviewPath} replace />} />

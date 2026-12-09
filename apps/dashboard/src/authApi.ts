@@ -19,7 +19,10 @@ type AuthEvent = "SIGNED_IN" | "SIGNED_OUT" | "TOKEN_REFRESHED";
 type AuthListener = (event: AuthEvent, session: AuthSession | null) => void;
 
 export interface AuthApi {
-  signInWithPassword(credentials: { email: string; password: string }): Promise<{ error: AuthFailure | null }>;
+  signInWithPassword(credentials: {
+    email: string;
+    password: string;
+  }): Promise<{ error: AuthFailure | null }>;
   getSession(): Promise<{ data: { session: AuthSession | null } }>;
   refreshSession(): Promise<{ data: { session: AuthSession | null }; error: AuthFailure | null }>;
   onAuthStateChange(listener: AuthListener): { unsubscribe(): void };
@@ -58,12 +61,12 @@ function readSession(value: unknown, nowMs: () => number): AuthSession | null {
   if (!isRecord(value)) return null;
   const access = text(value, "access_token");
   const refresh = text(value, "refresh_token");
-  const user = readUser(value["user"]);
+  const user = readUser(value.user);
   if (access === undefined || refresh === undefined || user === null) return null;
-  const lifetime = typeof value["expires_in"] === "number" ? value["expires_in"] : 0;
+  const lifetime = typeof value.expires_in === "number" ? value.expires_in : 0;
   const expiresAt =
-    typeof value["expires_at"] === "number"
-      ? value["expires_at"]
+    typeof value.expires_at === "number"
+      ? value.expires_at
       : Math.floor(nowMs() / MS_PER_SECOND) + lifetime;
   return { access_token: access, refresh_token: refresh, expires_at: expiresAt, user };
 }
@@ -71,7 +74,9 @@ function readSession(value: unknown, nowMs: () => number): AuthSession | null {
 async function failureOf(response: Response): Promise<AuthFailure> {
   try {
     const body: unknown = await response.json();
-    const message = isRecord(body) ? (text(body, "msg") ?? text(body, "error_description")) : undefined;
+    const message = isRecord(body)
+      ? (text(body, "msg") ?? text(body, "error_description"))
+      : undefined;
     return { message: message ?? `sign-in refused (HTTP ${response.status})` };
   } catch {
     return { message: `sign-in refused (HTTP ${response.status})` };
@@ -80,10 +85,13 @@ async function failureOf(response: Response): Promise<AuthFailure> {
 
 export function createAuthApi(parts: AuthApiParts): AuthApi {
   const listeners = new Set<AuthListener>();
-  let refreshing: Promise<{ data: { session: AuthSession | null }; error: AuthFailure | null }> | null = null;
+  let refreshing: Promise<{
+    data: { session: AuthSession | null };
+    error: AuthFailure | null;
+  }> | null = null;
 
   function announce(event: AuthEvent, session: AuthSession | null): void {
-    listeners.forEach((listener) => listener(event, session));
+    for (const listener of listeners) listener(event, session);
   }
 
   function stored(): AuthSession | null {
@@ -110,9 +118,14 @@ export function createAuthApi(parts: AuthApiParts): AuthApi {
     announce("SIGNED_OUT", null);
   }
 
-  async function post(path: string, query: string, body: object, token?: string): Promise<Response> {
+  async function post(
+    path: string,
+    query: string,
+    body: object,
+    token?: string,
+  ): Promise<Response> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (token !== undefined) headers["Authorization"] = `Bearer ${token}`;
+    if (token !== undefined) headers.Authorization = `Bearer ${token}`;
     return parts.fetch(`${parts.url}/auth/v1${path}${query}`, {
       method: "POST",
       headers,
@@ -122,17 +135,23 @@ export function createAuthApi(parts: AuthApiParts): AuthApi {
 
   async function exchange(refreshToken: string) {
     try {
-      const response = await post("/token", "?grant_type=refresh_token", { refresh_token: refreshToken });
+      const response = await post("/token", "?grant_type=refresh_token", {
+        refresh_token: refreshToken,
+      });
       if (!response.ok) {
         if (refusedForGood(response.status)) drop();
         return { data: { session: null }, error: await failureOf(response) };
       }
       const session = readSession(await response.json(), parts.nowMs);
-      if (session === null) return { data: { session: null }, error: { message: "unreadable reply" } };
+      if (session === null)
+        return { data: { session: null }, error: { message: "unreadable reply" } };
       keep(session, "TOKEN_REFRESHED");
       return { data: { session }, error: null };
     } catch {
-      return { data: { session: null }, error: { message: "the auth server could not be reached" } };
+      return {
+        data: { session: null },
+        error: { message: "the auth server could not be reached" },
+      };
     }
   }
 
