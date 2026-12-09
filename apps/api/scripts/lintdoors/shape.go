@@ -425,10 +425,10 @@ func (s *shapeScan) checkReadme(dir, name string) {
 func (s *shapeScan) checkSharedKind(module string) {
 	path := filepath.Join(s.root, filepath.FromSlash(module), "README.md")
 	body, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return
+	}
 	if err != nil {
-		if os.IsNotExist(err) {
-			return
-		}
 		s.add(path, 0, sectionShared, "shared package %s README.md could not be read", module)
 		return
 	}
