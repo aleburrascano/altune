@@ -43,6 +43,22 @@ printf 'CREATE FUNCTION zz() RETURNS void AS $$ BEGIN EXECUTE %s; END $$ LANGUAG
 run "$scratch/exec.sql"
 check 1 "dynamic SQL in a function body fails"
 
+printf 'CREATE FUNCTION zz() RETURNS void AS $$ BEGIN CREATE TABLE big (id int PRIMARY KEY); END $$ LANGUAGE plpgsql;\n' >"$scratch/create.sql"
+run "$scratch/create.sql"
+check 1 "CREATE TABLE in a function body fails"
+
+printf 'CREATE FUNCTION zz() RETURNS void AS $$ BEGIN LOCK TABLE t IN ACCESS EXCLUSIVE MODE; GRANT ALL ON t TO u; END $$ LANGUAGE plpgsql;\n' >"$scratch/lock.sql"
+run "$scratch/lock.sql"
+check 1 "LOCK and GRANT in a function body fail"
+
+printf 'CREATE OR REPLACE FUNCTION zz() RETURNS void AS %s LANGUAGE plpgsql;\n' "'BEGIN ALTER TABLE t DROP COLUMN c; END'" >"$scratch/quoted.sql"
+run "$scratch/quoted.sql"
+check 1 "a single-quoted function body fails"
+
+printf 'CREATE FUNCTION zz() RETURNS void AS E%s LANGUAGE plpgsql;\n' "'BEGIN DROP TABLE u; END'" >"$scratch/estring.sql"
+run "$scratch/estring.sql"
+check 1 "an E-string function body fails"
+
 printf 'CREATE OR REPLACE FUNCTION touch() RETURNS trigger AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END $$ LANGUAGE plpgsql;\n' >"$scratch/trigger.sql"
 run "$scratch/trigger.sql"
 check 0 "a plain trigger function passes"

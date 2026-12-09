@@ -13,7 +13,7 @@ mapfile -d '' -t tracked <"$list"
 files=()
 for file in "${tracked[@]}"; do
   case "$file" in
-    *.ts | *.tsx | *.js | *.mjs | *.cjs) files+=("$file") ;;
+    *.ts | *.tsx | *.js | *.mjs | *.cjs) [ -f "$file" ] && files+=("$file") ;;
   esac
 done
 [ "${#files[@]}" -gt 0 ] || { echo "ast-grep-tracked: no tracked source files under: $*" >&2; exit 1; }
