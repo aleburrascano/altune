@@ -35,7 +35,7 @@ printf -- '-- DO $$ x $$;\nSELECT %s;\n' "'do it'" >"$scratch/quietdo.sql"
 run "$scratch/quietdo.sql"
 check 0 "DO in a comment or a string literal passes"
 
-printf 'CREATE OR REPLACE FUNCTION zz() RETURNS void AS $f$ BEGIN ALTER TABLE t DROP COLUMN c; DROP TABLE u; END $f$ LANGUAGE plpgsql;\nSELECT zz();\n' >"$scratch/fn.sql"
+printf 'CREATE OR REPLACE FUNCTION zz() RETURNS void AS $$ BEGIN ALTER TABLE t DROP COLUMN c; DROP TABLE u; END $$ LANGUAGE plpgsql;\nSELECT zz();\n' >"$scratch/fn.sql"
 run "$scratch/fn.sql"
 check 1 "DDL in a function body fails"
 
