@@ -52,8 +52,6 @@ Dynamic: the client draws its own screens, so the API carries no layout field (`
 | Field | Why |
 | ----- | --- |
 
-Device-only work, which no backend module owns: `offline` (pinned downloads on the device), `settings` (device preferences) and `account` (the sign-in screens and the stored session).
-
 Data is parsed once, where it enters. A track, playlist, favorite or user id is a branded type (`TrackId`, `PlaylistId`, `FavoriteKey`, `UserId`) made only by `parseTrackId`, `asTrackId` and their siblings in `@shared/catalog`, and the wire decoders in `@shared/apiClient` (`asRecord`, `asStringArray`, `textOrNull`) turn a response into typed values or throw a `ContractError`. Past that door nothing is cast: `apps/web/eslint/rules/no-type-assertions.js` fails every `as` except `as const` and a brand's own constructor, in tests too. A test builds a typed fixture, or reaches a partial one through `@testing/typedDoubles` (`partialOf`, `fakeOf`, `instanceOrFail`). `node apps/ios/scripts/castCensus.mjs` counts the casts and the raw-string ids left in signatures; `--list` names each site.
 
 Call a collaborator, not its parts: keep `deps.foreground` in a field and call `this.foreground.isActive()`, never `this.deps.foreground.isActive()`. Reading plain data (`props.theme.color`) is exempt.
