@@ -7,6 +7,8 @@ base=$1
 dir=${2:-apps/api/migrations}
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "migrations-append-only: $base is not a commit" >&2; exit 2; }
 
+changes=$(git -c core.quotePath=false diff --name-status -M "$base" -- "$dir/*.sql") || { echo "migrations-append-only: git diff failed" >&2; exit 1; }
+
 status=0
 while IFS=$'\t' read -r kind first second; do
   case "$kind" in
@@ -16,5 +18,5 @@ while IFS=$'\t' read -r kind first second; do
     R*) echo "migrations-append-only: $first was renamed to $second: applied migrations are history; write a new migration"; status=1 ;;
     *) echo "migrations-append-only: $first has change type $kind: applied migrations are history; write a new migration"; status=1 ;;
   esac
-done < <(git -c core.quotePath=false diff --name-status -M "$base" -- "$dir/*.sql")
+done <<<"$changes"
 exit "$status"

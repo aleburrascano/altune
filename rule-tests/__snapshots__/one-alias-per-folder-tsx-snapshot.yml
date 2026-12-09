@@ -1,0 +1,8 @@
+id: one-alias-per-folder-tsx
+snapshots:
+  "import { x } from '@/shared/auth';\nexport function View() { return <div>ok</div>; }\n":
+    labels:
+    - source: "@/shared/auth"
+      style: primary
+      start: 19
+      end: 32

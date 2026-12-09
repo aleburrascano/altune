@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
-script=$PWD/migration-truncate.sh
+script=$PWD/migration-banned.sh
 fail=0
 
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
@@ -22,6 +22,18 @@ check 1 "a lowercase TRUNCATE after another statement fails"
 printf -- '-- TRUNCATE users;\n/* TRUNCATE users; */\nINSERT INTO t VALUES (%s);\n' "'TRUNCATE x; y'" >"$scratch/quiet.sql"
 run "$scratch/quiet.sql"
 check 0 "TRUNCATE in a comment or a string literal passes"
+
+printf 'DO $$ BEGIN DROP TABLE b; END $$;\n' >"$scratch/do.sql"
+run "$scratch/do.sql"
+check 1 "a DO block fails"
+
+printf 'select 1;\n  do language plpgsql $$ BEGIN NULL; END $$;\n' >"$scratch/lowerdo.sql"
+run "$scratch/lowerdo.sql"
+check 1 "a lowercase DO block after another statement fails"
+
+printf -- '-- DO $$ x $$;\nSELECT %s;\n' "'do it'" >"$scratch/quietdo.sql"
+run "$scratch/quietdo.sql"
+check 0 "DO in a comment or a string literal passes"
 
 printf 'ALTER TABLE users ADD COLUMN nick text;\n' >"$scratch/clean.sql"
 run "$scratch/clean.sql"

@@ -1,0 +1,16 @@
+id: no-test-code-in-app-tsx
+snapshots:
+  "import { fake } from '@testing/fakes';\nexport function View() { return <div>ok</div>; }\n":
+    labels:
+    - source: "@testing/fakes"
+      style: primary
+      start: 22
+      end: 36
+    - source: import { fake } from '@testing/fakes';
+      style: secondary
+      start: 0
+      end: 38
+    - source: "'@testing/fakes'"
+      style: secondary
+      start: 21
+      end: 37

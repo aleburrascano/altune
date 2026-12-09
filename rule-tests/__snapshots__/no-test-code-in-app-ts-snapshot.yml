@@ -1,5 +1,49 @@
 id: no-test-code-in-app-ts
 snapshots:
+  "const fake = () => import('@testing/fakes');\n":
+    labels:
+    - source: "@testing/fakes"
+      style: primary
+      start: 27
+      end: 41
+    - source: import
+      style: secondary
+      start: 19
+      end: 25
+    - source: import('@testing/fakes')
+      style: secondary
+      start: 19
+      end: 43
+    - source: ('@testing/fakes')
+      style: secondary
+      start: 25
+      end: 43
+    - source: "'@testing/fakes'"
+      style: secondary
+      start: 26
+      end: 42
+  "const fake = require('@testing/fakes');\n":
+    labels:
+    - source: "@testing/fakes"
+      style: primary
+      start: 22
+      end: 36
+    - source: require
+      style: secondary
+      start: 13
+      end: 20
+    - source: require('@testing/fakes')
+      style: secondary
+      start: 13
+      end: 38
+    - source: ('@testing/fakes')
+      style: secondary
+      start: 20
+      end: 38
+    - source: "'@testing/fakes'"
+      style: secondary
+      start: 21
+      end: 37
   "import { fake } from '@testing/fakes';\n":
     labels:
     - source: "@testing/fakes"

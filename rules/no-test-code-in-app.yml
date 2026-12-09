@@ -21,6 +21,13 @@ rule:
       - inside:
           kind: export_statement
           field: source
+      - inside:
+          kind: arguments
+          inside:
+            kind: call_expression
+            has:
+              field: function
+              regex: '^(import|require)$'
 ---
 id: no-test-code-in-app-tsx
 language: tsx
@@ -45,3 +52,10 @@ rule:
       - inside:
           kind: export_statement
           field: source
+      - inside:
+          kind: arguments
+          inside:
+            kind: call_expression
+            has:
+              field: function
+              regex: '^(import|require)$'

@@ -25,6 +25,13 @@ rule:
             kind: call_expression
             has:
               field: function
+              regex: '^(import|require)$'
+      - inside:
+          kind: arguments
+          inside:
+            kind: call_expression
+            has:
+              field: function
               kind: member_expression
               regex: '^jest\.(mock|doMock|requireActual|requireMock|unmock)$'
 ---
@@ -49,6 +56,13 @@ rule:
       - inside:
           kind: export_statement
           field: source
+      - inside:
+          kind: arguments
+          inside:
+            kind: call_expression
+            has:
+              field: function
+              regex: '^(import|require)$'
       - inside:
           kind: arguments
           inside:

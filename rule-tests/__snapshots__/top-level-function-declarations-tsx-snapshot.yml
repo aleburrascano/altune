@@ -1,0 +1,25 @@
+id: top-level-function-declarations-tsx
+snapshots:
+  "export const View = () => <div>bad</div>;\n":
+    labels:
+    - source: View = () => <div>bad</div>
+      style: primary
+      start: 13
+      end: 40
+    - source: |
+        export const View = () => <div>bad</div>;
+      style: secondary
+      start: 0
+      end: 42
+    - source: export const View = () => <div>bad</div>;
+      style: secondary
+      start: 0
+      end: 41
+    - source: const View = () => <div>bad</div>;
+      style: secondary
+      start: 7
+      end: 41
+    - source: () => <div>bad</div>
+      style: secondary
+      start: 20
+      end: 40

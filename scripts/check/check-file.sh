@@ -3,7 +3,7 @@ set -uo pipefail
 
 usage="usage: bash scripts/check/check-file.sh <path>...
        bash scripts/check/check-file.sh --files-from <list-file>   one path per line, for lists too long for argv
-Runs this repo's fast checks on changed files, each tool once over all the files it applies to (one golangci-lint per Go module, one lintnames, one lintcomments, one eslint and one prettier per JS project).
+Runs this repo's fast checks on changed files, each tool once over all the files it applies to (one golangci-lint per Go module, one lintnames, one lintcomments, one eslint and one biome format per JS project).
 Exit 0: clean, or nothing to check for these files (no output).
 Exit 1: a file fails a check (findings on stderr, naming the files).
 Exit 2: usage error, a missing file, or a file outside this checkout.

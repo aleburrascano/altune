@@ -25,3 +25,13 @@ files:
 rule:
   kind: string_fragment
   regex: '^@/(features|shared)/'
+---
+id: one-alias-per-folder-js
+language: javascript
+severity: error
+message: Use @features/ or @shared/ directly instead of @/features/ or @/shared/.
+files:
+  - apps/ios/jest/**/*.js
+rule:
+  kind: string_fragment
+  regex: '^@/(features|shared)/'

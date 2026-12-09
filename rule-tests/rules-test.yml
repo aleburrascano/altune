@@ -34,6 +34,84 @@ invalid:
     export { x } from '../../core';
   - |
     jest.mock('../shared/auth');
+  - |
+    const lazy = () => import('../other');
+  - |
+    const dep = require('../third');
+---
+id: no-parent-relative-imports-tsx
+valid:
+  - |
+    import { y } from './local';
+    export function View() { return <div>ok</div>; }
+invalid:
+  - |
+    import { x } from '../shared/auth';
+    export function View() { return <div>ok</div>; }
+  - |
+    const View = lazy(() => import('../View'));
+---
+id: no-comments-tsx
+valid:
+  - |
+    export function View() { return <a href="https://example.com">ok</a>; }
+invalid:
+  - |
+    // hello
+    export function View() { return <div>ok</div>; }
+---
+id: no-comments-js
+valid:
+  - |
+    module.exports = { url: 'https://example.com' };
+invalid:
+  - |
+    // hello
+    module.exports = {};
+---
+id: one-alias-per-folder-js
+valid:
+  - |
+    const auth = require('@shared/auth');
+invalid:
+  - |
+    const auth = require('@/shared/auth');
+---
+id: one-alias-per-folder-tsx
+valid:
+  - |
+    import { x } from '@shared/auth';
+    export function View() { return <div>ok</div>; }
+invalid:
+  - |
+    import { x } from '@/shared/auth';
+    export function View() { return <div>ok</div>; }
+---
+id: no-test-code-in-app-tsx
+valid:
+  - |
+    import { x } from '@shared/auth';
+    export function View() { return <div>ok</div>; }
+invalid:
+  - |
+    import { fake } from '@testing/fakes';
+    export function View() { return <div>ok</div>; }
+---
+id: top-level-function-declarations-tsx
+valid:
+  - |
+    export function View() { return <div>ok</div>; }
+invalid:
+  - |
+    export const View = () => <div>bad</div>;
+---
+id: no-banned-noun-tsx
+valid:
+  - |
+    export function View() { return <p>Add track</p>; }
+invalid:
+  - |
+    export function View() { return <p>Add song</p>; }
 ---
 id: one-alias-per-folder-ts
 valid:
@@ -56,6 +134,10 @@ invalid:
     import { fake } from '@testing/fakes';
   - |
     import { helper } from './__tests__/helper';
+  - |
+    const fake = () => import('@testing/fakes');
+  - |
+    const fake = require('@testing/fakes');
 ---
 id: top-level-function-declarations-ts
 valid:

@@ -1,5 +1,49 @@
 id: no-parent-relative-imports-ts
 snapshots:
+  "const dep = require('../third');\n":
+    labels:
+    - source: ../third
+      style: primary
+      start: 21
+      end: 29
+    - source: require
+      style: secondary
+      start: 12
+      end: 19
+    - source: require('../third')
+      style: secondary
+      start: 12
+      end: 31
+    - source: ('../third')
+      style: secondary
+      start: 19
+      end: 31
+    - source: "'../third'"
+      style: secondary
+      start: 20
+      end: 30
+  "const lazy = () => import('../other');\n":
+    labels:
+    - source: ../other
+      style: primary
+      start: 27
+      end: 35
+    - source: import
+      style: secondary
+      start: 19
+      end: 25
+    - source: import('../other')
+      style: secondary
+      start: 19
+      end: 37
+    - source: ('../other')
+      style: secondary
+      start: 25
+      end: 37
+    - source: "'../other'"
+      style: secondary
+      start: 26
+      end: 36
   "export { x } from '../../core';\n":
     labels:
     - source: ../../core
