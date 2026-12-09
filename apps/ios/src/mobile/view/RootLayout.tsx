@@ -7,7 +7,12 @@ import {
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Asset } from 'expo-asset';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider as NavigationThemeProvider,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -247,6 +252,14 @@ export default function RootLayout() {
   );
 }
 
+const NAVIGATION_THEMES = {
+  dark: { ...DarkTheme, colors: { ...DarkTheme.colors, background: themes.dark.color.canvas } },
+  light: {
+    ...DefaultTheme,
+    colors: { ...DefaultTheme.colors, background: themes.light.color.canvas },
+  },
+};
+
 function ThemedRoot() {
   const isWideWeb = useWideWebLayout();
   const [queryClient] = useState(() => createQueryClient({ random: systemRandom }, telemetry));
@@ -293,42 +306,44 @@ function ThemedRoot() {
           >
             <TapFeedbackProvider feedback={tapFeedback}>
               <ThemeProvider>
-                <SafeAreaProvider>
-                  <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-                  <SystemNavigationBar scheme={scheme} />
-                  <AuthDeepLinkBridge links={nativeLinkEvents} intents={authIntents} />
-                  <StagingBanner authUrl={publicEnv(process.env.EXPO_PUBLIC_AUTH_URL)} />
-                  <AuthGate>
-                    <ServerEventsBridge api={apiClient} auth={appAuth.auth} />
-                    <ScreenViewsBridge />
-                    <PlayerProviders>
-                      <SleepTimerBridge />
-                      <ConnectedOfflineReconcile />
-                      <PlaybackShortcuts />
-                      <ScreenBoundary>
-                        <AppChrome isWideWeb={isWideWeb}>
-                          <Stack
-                            screenOptions={{
-                              headerShown: false,
-                              contentStyle: { backgroundColor: activeTheme.color.canvas },
-                            }}
-                          >
-                            <Stack.Screen name="(tabs)" />
-                            <Stack.Screen name="(auth)" />
-                            <Stack.Screen
-                              name="player"
-                              options={
-                                isWideWeb
-                                  ? WIDE_PLAYER_SCREEN_OPTIONS
-                                  : NARROW_PLAYER_SCREEN_OPTIONS
-                              }
-                            />
-                          </Stack>
-                        </AppChrome>
-                      </ScreenBoundary>
-                    </PlayerProviders>
-                  </AuthGate>
-                </SafeAreaProvider>
+                <NavigationThemeProvider value={NAVIGATION_THEMES[scheme]}>
+                  <SafeAreaProvider>
+                    <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+                    <SystemNavigationBar scheme={scheme} />
+                    <AuthDeepLinkBridge links={nativeLinkEvents} intents={authIntents} />
+                    <StagingBanner authUrl={publicEnv(process.env.EXPO_PUBLIC_AUTH_URL)} />
+                    <AuthGate>
+                      <ServerEventsBridge api={apiClient} auth={appAuth.auth} />
+                      <ScreenViewsBridge />
+                      <PlayerProviders>
+                        <SleepTimerBridge />
+                        <ConnectedOfflineReconcile />
+                        <PlaybackShortcuts />
+                        <ScreenBoundary>
+                          <AppChrome isWideWeb={isWideWeb}>
+                            <Stack
+                              screenOptions={{
+                                headerShown: false,
+                                contentStyle: { backgroundColor: activeTheme.color.canvas },
+                              }}
+                            >
+                              <Stack.Screen name="(tabs)" />
+                              <Stack.Screen name="(auth)" />
+                              <Stack.Screen
+                                name="player"
+                                options={
+                                  isWideWeb
+                                    ? WIDE_PLAYER_SCREEN_OPTIONS
+                                    : NARROW_PLAYER_SCREEN_OPTIONS
+                                }
+                              />
+                            </Stack>
+                          </AppChrome>
+                        </ScreenBoundary>
+                      </PlayerProviders>
+                    </AuthGate>
+                  </SafeAreaProvider>
+                </NavigationThemeProvider>
               </ThemeProvider>
             </TapFeedbackProvider>
           </FeaturePorts>
