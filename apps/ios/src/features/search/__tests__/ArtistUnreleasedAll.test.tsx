@@ -4,7 +4,7 @@ import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/download/testAcquisition';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
-import { darkTheme } from '@shared/ui';
+import { darkTheme, spacing } from '@shared/ui';
 import { discoveryResultFactory } from '@testing/factories';
 
 import { httpDetailPort } from '@testing/testApi';
@@ -119,11 +119,15 @@ beforeEach(async () => {
   await signInTestUser();
 });
 
-function cardsInFirstRow(): number {
+function firstCardRow() {
   const [first] = screen.getAllByTestId(ROW_TEST_ID);
   let node = first?.parent ?? null;
   while (node && styleOf(node).flexDirection !== 'row') node = node.parent;
-  return node ? node.children.length : 1;
+  return node;
+}
+
+function cardsInFirstRow(): number {
+  return firstCardRow()?.children.length ?? 1;
 }
 
 async function renderCardsAtWidth(width: number): Promise<void> {
@@ -153,6 +157,14 @@ describe('UnreleasedAllScreen', () => {
     await renderCardsAtWidth(PHONE_WIDTH);
 
     await waitFor(() => expect(cardsInFirstRow()).toBe(PHONE_COLUMNS));
+  });
+
+  it('spaces the cards in a row by the standard gap', async () => {
+    await renderCardsAtWidth(PHONE_WIDTH);
+
+    await waitFor(() => expect(cardsInFirstRow()).toBe(PHONE_COLUMNS));
+    const row = firstCardRow();
+    expect(row ? styleOf(row).gap : undefined).toBe(spacing.md);
   });
 
   it('puts one card per row when the screen is too narrow for two', async () => {
