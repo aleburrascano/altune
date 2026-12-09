@@ -68,6 +68,11 @@ describe('detailKeys — literal shape', () => {
       'unreleased-tracks',
       'deezer:1,spotify:2',
     ]);
+    expect(detailKeys.unreleasedTracks('deezer:1', 'ken')).toEqual([
+      'unreleased-tracks',
+      'deezer:1',
+      'ken',
+    ]);
   });
 });
 

@@ -391,11 +391,14 @@ function parseUnreleasedTrack(value: unknown, at: string): UnreleasedTrack {
 export interface UnreleasedTracksRequest {
   name: string;
   knownIds?: readonly DiscoverySource[];
+  query?: string;
 }
 
-function unreleasedParams({ name, knownIds }: UnreleasedTracksRequest): URLSearchParams {
+function unreleasedParams({ name, knownIds, query }: UnreleasedTracksRequest): URLSearchParams {
   const params = new URLSearchParams({ name });
   setIdsParam(params, knownIds);
+  const q = query?.trim() ?? '';
+  if (q !== '') params.set('q', q);
   return params;
 }
 

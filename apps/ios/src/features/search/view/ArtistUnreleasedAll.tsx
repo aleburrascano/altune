@@ -7,7 +7,8 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 
-import { SortControl, type SortOption, Text, spacing, useTheme } from '@shared/ui';
+import { SearchBar, SortControl, type SortOption, Text, spacing, useTheme } from '@shared/ui';
+import { useDebouncedValue } from '@shared/concurrency';
 import { useTelemetry, type Telemetry } from '@shared/telemetry';
 import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
 import type { DetailHandoff, Navigator } from '@shared/navigation';
@@ -18,6 +19,7 @@ import {
   type UnreleasedWhat,
   type UnreleasedWhere,
 } from '@features/search/core/unreleasedView';
+import { MAX_QUERY_LENGTH } from '@features/search/core/searchPaging';
 import { DetailHandoffProvider } from '@features/search/view/useDetailHandoff';
 import { DetailNavigatorProvider } from '@features/search/view/DetailNavigatorProvider';
 import {
@@ -54,6 +56,7 @@ interface BodyProps {
   state: UnreleasedTracksState;
   choice: ViewChoice;
   shown: readonly UnreleasedTrack[];
+  query: string;
 }
 interface ScreenProps {
   handoff: DetailHandoff;
@@ -65,6 +68,9 @@ type BodyOwnProps = ArtistProps & { where?: string | undefined };
 const INITIAL_ROWS_RENDERED = 12;
 const PENDING_NOTE = 'Still finding more';
 const EMPTY_NOTE = 'No playable tracks for this artist';
+const SEARCH_DEBOUNCE_MS = 250;
+const SEARCH_PLACEHOLDER = 'Search these tracks';
+const NO_MATCHES_NOTE = 'No matches';
 const FAILED_MESSAGE = "Couldn't load unreleased tracks";
 const CHIP_IDS = { action: 'search.detail.unreleased.filter', isActionPerChip: true };
 const SORT_IDS = { action: 'search.detail.unreleased.sort.open', testID: 'detail-unreleased-sort' };
@@ -102,7 +108,10 @@ function rowRenderer(artist: DiscoveryResult) {
 interface ListState {
   isPending: boolean;
 }
-type ListFrameProps = ListProps & ListState;
+interface QueryProps {
+  query: string;
+}
+type ListFrameProps = ListProps & ListState & QueryProps;
 
 interface NoteProps {
   testID: string;
@@ -121,13 +130,17 @@ function StillFinding(): ReactElement {
   return <Note testID="detail-unreleased-all-pending" text={PENDING_NOTE} />;
 }
 
-function EmptyNote(): ReactElement {
+function EmptyNote({ query }: QueryProps): ReactElement {
+  if (query !== '') {
+    const text = `${NO_MATCHES_NOTE} for “${query}”`;
+    return <Note testID="detail-unreleased-all-no-matches" text={text} />;
+  }
   return <Note testID="detail-unreleased-all-empty" text={EMPTY_NOTE} />;
 }
 
-function listExtras({ isPending }: ListState) {
+function listExtras({ isPending, query }: ListFrameProps) {
   return {
-    ListEmptyComponent: isPending ? null : <EmptyNote />,
+    ListEmptyComponent: isPending ? null : <EmptyNote query={query} />,
     ListFooterComponent: isPending ? <StillFinding /> : null,
     contentContainerStyle: styles.content,
   };
@@ -270,27 +283,56 @@ function UnreleasedFailed({ onRetry }: RetryProps): ReactElement {
   return <SectionError {...error} />;
 }
 
-function UnreleasedAllBody({ artist, where: initialWhere }: BodyOwnProps): ReactElement {
-  const state = useUnreleasedTracks(artist);
-  const choice = useViewChoice(state.tracks, initialWhere);
-  const { tracks } = state;
-  const { sort, where, what } = choice;
-  const shown = unreleasedView(tracks, sort, where, what);
-  const canvas = useTheme().color.canvas;
+function keepTyping(): void {}
+
+interface SearchBoxProps {
+  value: string;
+  onChange: (text: string) => void;
+}
+
+function SearchBox({ value, onChange }: SearchBoxProps): ReactElement {
+  const theme = useTheme();
   return (
-    <View style={[styles.screen, { backgroundColor: canvas }]} testID="detail-unreleased-all">
-      <ScreenTitle />
-      <BodyStates {...{ artist, state, choice, shown }} />
+    <View style={styles.search}>
+      <SearchBar
+        value={value}
+        onChangeText={onChange}
+        onSubmitEditing={keepTyping}
+        onClear={() => {
+          onChange('');
+        }}
+        placeholder={SEARCH_PLACEHOLDER}
+        maxLength={MAX_QUERY_LENGTH}
+        testID="detail-unreleased-all-search"
+        theme={theme}
+      />
     </View>
   );
 }
 
-function LoadedBody({ artist, state, choice, shown }: BodyProps): ReactElement {
+function UnreleasedAllBody({ artist, where: initialWhere }: BodyOwnProps): ReactElement {
+  const [typed, setTyped] = useState('');
+  const query = useDebouncedValue(typed.trim(), SEARCH_DEBOUNCE_MS);
+  const full = useUnreleasedTracks(artist);
+  const state = useUnreleasedTracks(artist, query);
+  const choice = useViewChoice(full.tracks, initialWhere);
+  const shown = unreleasedView(state.tracks, choice.sort, choice.where, choice.what);
+  const canvas = useTheme().color.canvas;
+  return (
+    <View style={[styles.screen, { backgroundColor: canvas }]} testID="detail-unreleased-all">
+      <ScreenTitle />
+      <SearchBox value={typed} onChange={setTyped} />
+      <BodyStates {...{ artist, state, choice, shown, query }} />
+    </View>
+  );
+}
+
+function LoadedBody({ artist, state, choice, shown, query }: BodyProps): ReactElement {
   const controls = { tracks: state.tracks, shownCount: shown.length, choice };
   return (
     <>
       <ViewControls {...controls} />
-      <UnreleasedList artist={artist} tracks={shown} isPending={state.isPending} />
+      <UnreleasedList artist={artist} tracks={shown} isPending={state.isPending} query={query} />
     </>
   );
 }
@@ -318,6 +360,7 @@ const styles = StyleSheet.create({
   title: { paddingHorizontal: DETAIL_GUTTER, paddingVertical: spacing.md },
   content: { paddingHorizontal: DETAIL_GUTTER, gap: spacing.md },
   controls: { paddingHorizontal: DETAIL_GUTTER },
+  search: { paddingHorizontal: DETAIL_GUTTER, paddingBottom: spacing.md },
   note: { paddingVertical: spacing.md, textAlign: 'center' },
   row: { alignItems: 'flex-start' },
   gridRow: { gap: spacing.md },

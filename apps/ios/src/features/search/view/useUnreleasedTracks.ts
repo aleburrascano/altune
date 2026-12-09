@@ -51,9 +51,10 @@ function fetchUnreleased(
   port: DetailPort,
   artist: DiscoveryResult,
   seed: DiscoverySource,
+  query: string,
   signal: AbortSignal,
 ) {
-  const request = { name: artist.title, knownIds: artist.sources };
+  const request = { name: artist.title, knownIds: artist.sources, query };
   return port.getUnreleasedTracks(seed.provider, seed.external_id, request, signal);
 }
 
@@ -64,14 +65,14 @@ const UNRELEASED_POLLING = {
   notifyOnChangeProps: REFRESH_ON_EVERY_POLL,
 };
 
-function unreleasedQueryOptions(artist: DiscoveryResult, port: DetailPort) {
+function unreleasedQueryOptions(artist: DiscoveryResult, port: DetailPort, query: string) {
   const [seed] = artist.sources;
   return {
-    queryKey: detailKeys.unreleasedTracks(sourceIdList(artist.sources)),
+    queryKey: detailKeys.unreleasedTracks(sourceIdList(artist.sources), query),
     queryFn:
       seed === undefined
         ? skipToken
-        : ({ signal }: QueryFunctionContext) => fetchUnreleased(port, artist, seed, signal),
+        : ({ signal }: QueryFunctionContext) => fetchUnreleased(port, artist, seed, query, signal),
     ...UNRELEASED_POLLING,
   } as const;
 }
@@ -112,9 +113,9 @@ function useFailure(
   return { isFailed: isError || isBudgetSpent(state), retry: useRetry(options) };
 }
 
-export function useUnreleasedTracks(artist: DiscoveryResult): UnreleasedTracksState {
+export function useUnreleasedTracks(artist: DiscoveryResult, query = ''): UnreleasedTracksState {
   const port = useDetailPort();
-  const options = unreleasedQueryOptions(artist, port);
+  const options = unreleasedQueryOptions(artist, port, query);
   const { data: unreleased, isLoading, isError, dataUpdatedAt } = useQuery(options);
   const queryClient = useQueryClient();
   const state = queryStateAsOf(queryClient, options.queryKey, dataUpdatedAt);
