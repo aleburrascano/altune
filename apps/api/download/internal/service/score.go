@@ -80,7 +80,17 @@ var (
 
 const nameVersionLabel = "version"
 
+var placeholderTitleWords = map[string]bool{
+	"freestyle": true, "untitled": true, "unknown": true, "unreleased": true,
+	"leak": true, "leaked": true, "snippet": true, "demo": true, "id": true,
+}
+
+var creditWords = map[string]bool{"with": true, "w": true, "prod": true, "produced": true}
+
 func bracketedNames(title string) []string {
+	if !isPlaceholderTitle(music.NormalizeForMatch(title)) {
+		return nil
+	}
 	var names []string
 	for _, group := range titleBracketRe.FindAllStringSubmatch(title, -1) {
 		if name := bracketedName(group[1] + group[2]); name != "" {
@@ -90,8 +100,28 @@ func bracketedNames(title string) []string {
 	return names
 }
 
+func isPlaceholderTitle(normalized string) bool {
+	words := strings.Fields(normalized)
+	if len(words) == 0 || !slices.ContainsFunc(words, func(w string) bool { return placeholderTitleWords[w] }) {
+		return false
+	}
+	for _, word := range words {
+		if !placeholderTitleWords[word] && !isNumber(word) {
+			return false
+		}
+	}
+	return true
+}
+
+func isNumber(word string) bool {
+	return strings.Trim(word, "0123456789") == ""
+}
+
 func bracketedName(inner string) string {
 	tokens := music.TitleTokens(versionNumberRe.ReplaceAllString(music.StripFeatureCredits(inner), " "))
+	if len(tokens) == 0 || creditWords[tokens[0]] || isPlaceholderTitle(strings.Join(tokens, " ")) {
+		return ""
+	}
 	if _, rerecorded := music.StripRerecordingPhrases(tokens); rerecorded {
 		return ""
 	}

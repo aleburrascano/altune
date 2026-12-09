@@ -263,28 +263,51 @@ func TestRank_ANameInTheTitleBracketsCountsAsTheTitle(t *testing.T) {
 	}
 }
 
-func TestRank_ABracketThatQualifiesTheTitleIsNotTakenAsItsName(t *testing.T) {
+func TestRank_ABracketThatDoesNotNameTheTrackLeavesTheIdentityScoreAlone(t *testing.T) {
 	tests := []struct {
 		name      string
 		title     string
+		bare      string
 		candidate string
 	}{
-		{name: "a remix credit", title: "Bad Day (Drake Remix)", candidate: "Some Artist - Drake"},
-		{name: "a feature credit", title: "Bad Day (feat. Drake)", candidate: "Some Artist - Drake"},
-		{name: "a re-recording", title: "Bad Day (Taylor's Version)", candidate: "Some Artist - Taylors"},
-		{name: "a live recording", title: "Bad Day (Live at Wembley)", candidate: "Some Artist - Wembley"},
+		{name: "a remix credit", title: "Bad Day (Drake Remix)", bare: "Bad Day", candidate: "Some Artist - Drake"},
+		{name: "a feature credit", title: "Bad Day (feat. Drake)", bare: "Bad Day", candidate: "Some Artist - Drake"},
+		{name: "a re-recording", title: "Bad Day (Taylor's Version)", bare: "Bad Day", candidate: "Some Artist - Taylors"},
+		{name: "a live recording", title: "Bad Day (Live at Wembley)", bare: "Bad Day", candidate: "Some Artist - Wembley"},
+		{name: "an intro", title: "Bad Day (Intro)", bare: "Bad Day", candidate: "Some Artist - Intro"},
+		{name: "an interlude", title: "Bad Day (Interlude)", bare: "Bad Day", candidate: "Some Artist - Interlude"},
+		{name: "a part number", title: "Bad Day (Part 2)", bare: "Bad Day", candidate: "Some Artist - Part 2"},
+		{name: "a clean edit", title: "Bad Day (Clean)", bare: "Bad Day", candidate: "Some Artist - Clean"},
+		{name: "an explicit edit", title: "Bad Day (Explicit)", bare: "Bad Day", candidate: "Some Artist - Explicit"},
+		{name: "a diss", title: "Bad Day (Drake Diss)", bare: "Bad Day", candidate: "Some Artist - Drake Diss"},
+		{name: "a with credit", title: "Bad Day (with Drake)", bare: "Bad Day", candidate: "Some Artist - Drake"},
+		{name: "a producer credit", title: "Bad Day (prod. Metro Boomin)", bare: "Bad Day", candidate: "Some Artist x Metro Boomin - Type Shit"},
+		{name: "a placeholder with a producer credit", title: "Freestyle (prod. Metro Boomin)", bare: "Freestyle", candidate: "Some Artist x Metro Boomin - Type Shit"},
+		{name: "a placeholder with a with credit", title: "Untitled (with Drake)", bare: "Untitled", candidate: "Some Artist - Drake"},
+		{name: "a placeholder naming a placeholder", title: "Untitled (Freestyle)", bare: "Untitled", candidate: "Some Artist - Freestyle"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := downloadtest.Candidate("yt:other", downloadtest.WithTitle(tt.candidate), downloadtest.WithChannel("someone"))
 
 			withBracket := number(t, evaluation(t, song(tt.title, "Some Artist", 0), c), "identity_score")
-			without := number(t, evaluation(t, song("Bad Day", "Some Artist", 0), c), "identity_score")
+			without := number(t, evaluation(t, song(tt.bare, "Some Artist", 0), c), "identity_score")
 
 			if withBracket != without {
-				t.Fatalf("identity_score = %v with the bracket, %v without: a bracket that qualifies the title must not name it", withBracket, without)
+				t.Fatalf("identity_score = %v with the bracket, %v without: this bracket does not name the track", withBracket, without)
 			}
 		})
+	}
+}
+
+func TestRank_AnUploadNamedAfterADescriptiveBracketIsRefused(t *testing.T) {
+	track := song("Song (Intro)", "Drake", 0)
+	wrong := downloadtest.Candidate("yt:wrong", downloadtest.WithTitle("Drake - Intro"), downloadtest.WithChannel("someone"))
+
+	ranked, refused := rank(track, wrong)
+
+	if len(ranked) != 0 || len(refused) != 1 || refused[0].Stage != service.StageIdentity {
+		t.Fatalf("ranked = %v refused = %+v, want an identity refusal: (Intro) describes the track, it is not its name", urls(ranked), refused)
 	}
 }
 
