@@ -7,7 +7,6 @@ failures=0
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
-# A scratch tree with one case file, packages/test-cases/play/queue.json, and no tests.
 new_tree() {
   local root=$work/$1
   mkdir -p "$root/packages/test-cases/play" "$root/apps/web/src/__tests__" "$root/apps/ios/AltuneKit/Tests/PlayTests"

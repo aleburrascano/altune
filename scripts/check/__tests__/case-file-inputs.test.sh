@@ -7,8 +7,6 @@ failures=0
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
-# The tests of these checks read packages/test-cases, so changing a case file must make the
-# runner rerun them instead of serving a cached pass (the cache key is the tree hash of each input).
 readers="swift-build web-test shared-cases"
 
 repo=$work/repo

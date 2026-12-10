@@ -45,8 +45,6 @@ const isWebTest = (path) => /(^|\/)__tests__\//.test(path) || /\.test\.tsx?$/.te
 const webSources = walk(join(root, "apps/web"), (path) => /\.tsx?$/.test(path) && isWebTest(path.slice(root.length + 1)));
 const swiftSources = walk(join(root, "apps/ios/AltuneKit/Tests"), (path) => path.endsWith(".swift"));
 
-// Blanks out comments and leaves string literals alone, so a case name inside a comment can
-// never look like a loader call.
 function withoutComments(source, nestedBlocks) {
   let out = "";
   let i = 0;
@@ -87,8 +85,6 @@ function withoutComments(source, nestedBlocks) {
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// A loader call has the literal as its first argument, optionally after the folder as its own
-// literal (web `loadCases('account', 'x.json')`), or labelled `at:` (Swift `decode(T.self, at: "x")`).
 function loaderPattern(path, quote) {
   const folder = posix.dirname(path);
   const file = posix.basename(path);
