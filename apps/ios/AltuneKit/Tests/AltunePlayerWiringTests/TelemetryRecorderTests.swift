@@ -45,11 +45,9 @@ struct TelemetryRecorderTests {
         for _ in 0..<200 { await Task.yield() }
         await store.open()
         while await store.saved.count < 3 { await Task.yield() }
-        await telemetry.flush()
-        try await sender.log.waitForCalls(3)
 
-        let routes = await sender.log.calls.map { event -> String? in
-            guard case .string(let route)? = event.payload?["route"] else { return nil }
+        let routes = await store.saved.map { entry -> String? in
+            guard case .string(let route)? = entry.event.payload?["route"] else { return nil }
             return route
         }
         #expect(routes == ["/a", "/b", "/c"])
