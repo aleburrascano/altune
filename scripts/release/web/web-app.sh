@@ -21,6 +21,6 @@ case "${APP:-expo}" in
     ;;
   *)
     echo "::error::APP must be expo or web, got '${APP}'" >&2
-    return 1 2>/dev/null || exit 1
+    return 1
     ;;
 esac
