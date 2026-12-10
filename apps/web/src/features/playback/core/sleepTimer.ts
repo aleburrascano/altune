@@ -25,10 +25,6 @@ export function nextCheckMs(endsAt: number, now: number): number {
   return ((remaining - 1) % MS_PER_MINUTE) + 1;
 }
 
-export function sleepValueLabel(minutes: number | null): string {
-  return minutes === null ? 'Off' : `${String(minutes)} min left`;
-}
-
 export function sleepSubtitle(minutes: number | null): string | null {
   return minutes === null ? null : `Pausing in ${String(minutes)} min`;
 }
