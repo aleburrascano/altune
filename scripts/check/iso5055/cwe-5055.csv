@@ -1,0 +1,198 @@
+cwe_id,name,measure,languages
+119,Improper Restriction of Operations within the Bounds of a Memory Buffer,reliability,none
+120,Buffer Copy without Checking Size of Input,reliability,none
+123,Write-what-where Condition,reliability,none
+125,Out-of-bounds Read,reliability,none
+130,Improper Handling of Length Parameter Inconsistency,reliability,none
+131,Incorrect Calculation of Buffer Size,reliability,none
+170,Improper Null Termination,reliability,none
+194,Unexpected Sign Extension,reliability,none
+195,Signed to Unsigned Conversion Error,reliability,none
+196,Unsigned to Signed Conversion Error,reliability,none
+197,Numeric Truncation Error,reliability,go
+248,Uncaught Exception,reliability,go;ts;swift
+252,Unchecked Return Value,reliability,go;ts;swift
+366,Race Condition within a Thread,reliability,go;swift
+369,Divide By Zero,reliability,go;swift
+390,Detection of Error Condition Without Action,reliability,go;ts;swift
+392,Missing Report of Error Condition,reliability,go;ts;swift
+394,Unexpected Status Code or Return Value,reliability,go;ts;swift
+401,Missing Release of Memory after Effective Lifetime,reliability,swift
+404,Improper Resource Shutdown or Release,reliability,go;ts;swift
+415,Double Free,reliability,none
+416,Use After Free,reliability,none
+424,Improper Protection of Alternate Path,reliability,go;ts;swift
+456,Missing Initialization of a Variable,reliability,ts
+457,Use of Uninitialized Variable,reliability,ts
+459,Incomplete Cleanup,reliability,go;ts;swift
+476,NULL Pointer Dereference,reliability,go;ts;swift
+480,Use of Incorrect Operator,reliability,go;ts;swift
+484,Omitted Break Statement in Switch,reliability,ts
+543,Use of Singleton Pattern Without Synchronization in a Multithreaded Context,reliability,go;swift
+562,Return of Stack Variable Address,reliability,none
+567,Unsynchronized Access to Shared Data in a Multithreaded Context,reliability,go;swift
+595,Comparison of Object References Instead of Object Contents,reliability,none
+597,Use of Wrong Operator in String Comparison,reliability,none
+662,Improper Synchronization,reliability,go;swift
+665,Improper Initialization,reliability,go;ts;swift
+667,Improper Locking,reliability,go;swift
+672,Operation on a Resource after Expiration or Release,reliability,go;ts;swift
+681,Incorrect Conversion between Numeric Types,reliability,go
+682,Incorrect Calculation,reliability,go;ts;swift
+703,Improper Check or Handling of Exceptional Conditions,reliability,go;ts;swift
+704,Incorrect Type Conversion or Cast,reliability,go;ts;swift
+758,"Reliance on Undefined, Unspecified, or Implementation-Defined Behavior",reliability,go;ts;swift
+764,Multiple Locks of a Critical Resource,reliability,go;swift
+772,Missing Release of Resource after Effective Lifetime,reliability,go;ts;swift
+775,Missing Release of File Descriptor or Handle after Effective Lifetime,reliability,go;ts;swift
+786,Access of Memory Location Before Start of Buffer,reliability,none
+787,Out-of-bounds Write,reliability,none
+788,Access of Memory Location After End of Buffer,reliability,none
+805,Buffer Access with Incorrect Length Value,reliability,none
+820,Missing Synchronization,reliability,go;swift
+821,Incorrect Synchronization,reliability,go;swift
+822,Untrusted Pointer Dereference,reliability,none
+823,Use of Out-of-range Pointer Offset,reliability,none
+824,Access of Uninitialized Pointer,reliability,none
+825,Expired Pointer Dereference,reliability,none
+833,Deadlock,reliability,go;swift
+835,Loop with Unreachable Exit Condition,reliability,go;ts;swift
+908,Use of Uninitialized Resource,reliability,ts
+1045,Parent Class with a Virtual Destructor and a Child Class without a Virtual Destructor,reliability,none
+1051,Initialization with Hard-Coded Network Resource Configuration Data,reliability,go;ts;swift
+1058,Invokable Control Element in Multi-Thread Context with non-Final Static Storable or Member Element,reliability,go;swift
+1066,Missing Serialization Control Element,reliability,none
+1070,Serializable Data Element Containing non-Serializable Item Elements,reliability,none
+1077,Floating Point Comparison with Incorrect Operator,reliability,go;ts;swift
+1079,Parent Class without Virtual Destructor Method,reliability,none
+1082,Class Instance Self Destruction Control Element,reliability,none
+1083,Data Access from Outside Expected Data Manager Component,reliability,go
+1087,Class with Virtual Method without a Virtual Destructor,reliability,none
+1088,Synchronous Access of Remote Resource without Timeout,reliability,go;ts;swift
+1096,Singleton Class Instance Creation without Proper Locking or Synchronization,reliability,go;swift
+1097,Persistent Storable Data Element without Associated Comparison Control Element,reliability,none
+1098,Data Element containing Pointer Item without Proper Copy Control Element,reliability,none
+407,Inefficient Algorithmic Complexity,maintainability,go;ts;swift
+478,Missing Default Case in Multiple Condition Expression,maintainability,go;ts;swift
+480,Use of Incorrect Operator,maintainability,go;ts;swift
+484,Omitted Break Statement in Switch,maintainability,ts
+561,Dead Code,maintainability,go;ts;swift
+570,Expression is Always False,maintainability,go;ts;swift
+571,Expression is Always True,maintainability,go;ts;swift
+783,Operator Precedence Logic Error,maintainability,go;ts;swift
+1041,Use of Redundant Code,maintainability,go;ts;swift
+1045,Parent Class with a Virtual Destructor and a Child Class without a Virtual Destructor,maintainability,none
+1047,Modules with Circular Dependencies,maintainability,ts;swift
+1048,Invokable Control Element with Large Number of Outward Calls,maintainability,go;ts;swift
+1051,Initialization with Hard-Coded Network Resource Configuration Data,maintainability,go;ts;swift
+1052,Excessive Use of Hard-Coded Literals in Initialization,maintainability,go;ts;swift
+1054,Invocation of a Control Element at an Unnecessarily Deep Horizontal Layer,maintainability,go;ts;swift
+1055,Multiple Inheritance from Concrete Classes,maintainability,none
+1062,Parent Class with References to Child Class,maintainability,ts;swift
+1064,Invokable Control Element with Signature Containing an Excessive Number of Parameters,maintainability,go;ts;swift
+1074,Class with Excessively Deep Inheritance,maintainability,ts;swift
+1075,Unconditional Control Flow Transfer outside of Switch Block,maintainability,go;ts;swift
+1079,Parent Class without Virtual Destructor Method,maintainability,none
+1080,Source Code File with Excessive Number of Lines of Code,maintainability,go;ts;swift
+1084,Invokable Control Element with Excessive File or Data Access Operations,maintainability,go;ts;swift
+1085,Invokable Control Element with Excessive Volume of Commented-out Code,maintainability,go;ts;swift
+1086,Class with Excessive Number of Child Classes,maintainability,ts;swift
+1087,Class with Virtual Method without a Virtual Destructor,maintainability,none
+1090,Method Containing Access of a Member Element from Another Class,maintainability,go;ts;swift
+1095,Loop Condition Value Update within the Loop,maintainability,go;ts;swift
+22,Improper Limitation of a Pathname to a Restricted Directory,security,go;ts;swift
+23,Relative Path Traversal,security,go;ts;swift
+36,Absolute Path Traversal,security,go;ts;swift
+77,Improper Neutralization of Special Elements used in a Command,security,go
+78,Improper Neutralization of Special Elements used in an OS Command,security,go
+79,Improper Neutralization of Input During Web Page Generation,security,go;ts
+88,Improper Neutralization of Argument Delimiters in a Command,security,go
+89,Improper Neutralization of Special Elements used in an SQL Command,security,go
+90,Improper Neutralization of Special Elements used in an LDAP Query,security,none
+91,XML Injection,security,none
+99,Improper Control of Resource Identifiers,security,go;ts;swift
+119,Improper Restriction of Operations within the Bounds of a Memory Buffer,security,none
+120,Buffer Copy without Checking Size of Input,security,none
+123,Write-what-where Condition,security,none
+125,Out-of-bounds Read,security,none
+129,Improper Validation of Array Index,security,go;swift
+130,Improper Handling of Length Parameter Inconsistency,security,none
+131,Incorrect Calculation of Buffer Size,security,none
+134,Use of Externally-Controlled Format String,security,go;swift
+194,Unexpected Sign Extension,security,none
+195,Signed to Unsigned Conversion Error,security,none
+196,Unsigned to Signed Conversion Error,security,none
+197,Numeric Truncation Error,security,go
+252,Unchecked Return Value,security,go;ts;swift
+259,Use of Hard-coded Password,security,go;ts;swift
+321,Use of Hard-coded Cryptographic Key,security,go;ts;swift
+366,Race Condition within a Thread,security,go;swift
+369,Divide By Zero,security,go;swift
+401,Missing Release of Memory after Effective Lifetime,security,swift
+404,Improper Resource Shutdown or Release,security,go;ts;swift
+415,Double Free,security,none
+416,Use After Free,security,none
+424,Improper Protection of Alternate Path,security,go;ts;swift
+434,Unrestricted Upload of File with Dangerous Type,security,go;ts
+456,Missing Initialization of a Variable,security,ts
+457,Use of Uninitialized Variable,security,ts
+477,Use of Obsolete Function,security,go;ts;swift
+480,Use of Incorrect Operator,security,go;ts;swift
+502,Deserialization of Untrusted Data,security,go;swift
+543,Use of Singleton Pattern Without Synchronization in a Multithreaded Context,security,go;swift
+564,Use of Hibernate with HQL/SQL Query String Containing External Input,security,none
+567,Unsynchronized Access to Shared Data in a Multithreaded Context,security,go;swift
+570,Expression is Always False,security,go;ts;swift
+571,Expression is Always True,security,go;ts;swift
+606,Unchecked Input for Loop Condition,security,go;ts;swift
+611,Improper Restriction of XML External Entity Reference,security,none
+624,Executable Regular Expression Error,security,ts;swift
+643,Improper Neutralization of Data within XPath Expressions,security,none
+652,Improper Neutralization of Data within XQuery Expressions,security,none
+662,Improper Synchronization,security,go;swift
+665,Improper Initialization,security,go;ts;swift
+667,Improper Locking,security,go;swift
+672,Operation on a Resource after Expiration or Release,security,go;ts;swift
+681,Incorrect Conversion between Numeric Types,security,go
+682,Incorrect Calculation,security,go;ts;swift
+732,Incorrect Permission Assignment for Critical Resource,security,go;swift
+764,Multiple Locks of a Critical Resource,security,go;swift
+772,Missing Release of Resource after Effective Lifetime,security,go;ts;swift
+775,Missing Release of File Descriptor or Handle after Effective Lifetime,security,go;ts;swift
+778,Insufficient Logging,security,go;ts;swift
+783,Operator Precedence Logic Error,security,go;ts;swift
+786,Access of Memory Location Before Start of Buffer,security,none
+787,Out-of-bounds Write,security,none
+788,Access of Memory Location After End of Buffer,security,none
+789,Memory Allocation with Excessive Size Value,security,go;ts;swift
+798,Use of Hard-coded Credentials,security,go;ts;swift
+805,Buffer Access with Incorrect Length Value,security,none
+820,Missing Synchronization,security,go;swift
+821,Incorrect Synchronization,security,go;swift
+822,Untrusted Pointer Dereference,security,none
+823,Use of Out-of-range Pointer Offset,security,none
+824,Access of Uninitialized Pointer,security,none
+825,Expired Pointer Dereference,security,none
+833,Deadlock,security,go;swift
+835,Loop with Unreachable Exit Condition,security,go;ts;swift
+917,Improper Neutralization of Special Elements used in an Expression Language Statement,security,none
+1058,Invokable Control Element in Multi-Thread Context with non-Final Static Storable or Member Element,security,go;swift
+1096,Singleton Class Instance Creation without Proper Locking or Synchronization,security,go;swift
+401,Missing Release of Memory after Effective Lifetime,performance_efficiency,swift
+404,Improper Resource Shutdown or Release,performance_efficiency,go;ts;swift
+424,Improper Protection of Alternate Path,performance_efficiency,go;ts;swift
+772,Missing Release of Resource after Effective Lifetime,performance_efficiency,go;ts;swift
+775,Missing Release of File Descriptor or Handle after Effective Lifetime,performance_efficiency,go;ts;swift
+1042,Static Member Data Element outside of a Singleton Class Element,performance_efficiency,none
+1043,Data Element Aggregating an Excessively Large Number of Non-Primitive Elements,performance_efficiency,go;ts;swift
+1046,Creation of Immutable Text Using String Concatenation,performance_efficiency,go;ts;swift
+1049,Excessive Data Query Operations in a Large Data Table,performance_efficiency,go
+1050,Excessive Platform Resource Consumption within a Loop,performance_efficiency,go;ts;swift
+1057,Data Access Operations Outside of Expected Data Manager Component,performance_efficiency,go
+1060,Excessive Number of Inefficient Server-Side Data Accesses,performance_efficiency,go
+1067,Excessive Execution of Sequential Searches of Data Resource,performance_efficiency,go
+1072,Data Resource Access without Use of Connection Pooling,performance_efficiency,go
+1073,Non-SQL Invokable Control Element with Excessive Number of Data Resource Accesses,performance_efficiency,go
+1089,Large Data Table with Excessive Number of Indices,performance_efficiency,go
+1091,Use of Object without Invoking Destructor Method,performance_efficiency,none
+1094,Excessive Index Range Scan for a Data Resource,performance_efficiency,go

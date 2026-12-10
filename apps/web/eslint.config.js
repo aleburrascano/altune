@@ -425,6 +425,21 @@ const arraysThatComeInAreReadonly = {
   rules: { 'local/readonly-array-inputs': 'error' },
 };
 
+const iso5055Weaknesses = {
+  name: 'iso5055Weaknesses',
+  files: ['**/*.{ts,tsx,js,mjs,cjs}'],
+  ignores: ['src/generated/**'],
+  rules: {
+    eqeqeq: ['error', 'always', { null: 'ignore' }],
+    'max-lines': ['error', { max: 1000, skipBlankLines: true, skipComments: true }],
+    'max-params': ['error', 5],
+    'no-constant-binary-expression': 'error',
+    'no-fallthrough': 'error',
+    'no-self-compare': 'error',
+    'no-unreachable': 'error',
+  },
+};
+
 const noInlineConfigAnywhere = {
   files: ['**/*.{ts,tsx,js,jsx,mjs,cjs}'],
   linterOptions: { noInlineConfig: true },
@@ -658,6 +673,7 @@ export default [
   ...mechanicalStyleEnforcedEverywhere,
   typedHelpersCheckedLikeSrc,
   noInlineConfigAnywhere,
+  iso5055Weaknesses,
   noTypeAssertionsAnywhere,
   oneFormForObjectShapes,
   arraysThatComeInAreReadonly,

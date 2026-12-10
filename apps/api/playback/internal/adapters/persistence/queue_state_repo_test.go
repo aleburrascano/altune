@@ -651,12 +651,15 @@ func (q *positionQuerier) QueryRow(_ context.Context, sql string, args ...any) p
 type boolsRow [2]bool
 
 func (r boolsRow) Scan(dest ...any) error {
-	for i, d := range dest {
-		p, ok := d.(*bool)
-		if !ok || p == nil || i >= len(r) {
+	if len(dest) != len(r) {
+		return errors.New("boolsRow scans exactly two *bool destinations")
+	}
+	for i, value := range r {
+		p, ok := dest[i].(*bool)
+		if !ok || p == nil {
 			return errors.New("boolsRow scans exactly two *bool destinations")
 		}
-		*p = r[i]
+		*p = value
 	}
 	return nil
 }

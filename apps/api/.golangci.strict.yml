@@ -48,8 +48,23 @@ linters:
     - wrapcheck
     - gocognit
     - nestif
+    - gosec
+    - sqlclosecheck
 
   settings:
+    gosec:
+      includes:
+        - G104
+        - G107
+        - G111
+        - G201
+        - G202
+        - G203
+        - G305
+        - G602
+        - G701
+        - G705
+        - G709
     gocognit:
       min-complexity: 15
     nestif:
@@ -234,6 +249,8 @@ linters:
           msg: run a transaction through database.InTx (shared/database), which rolls back on error and on panic, and in a test take one from dbtest.TxOn; read shared/database/README.md
         - pattern: ^pgx\.(BeginTxFunc|BeginFunc)$
           msg: run a transaction through database.InTx (shared/database), the one home for transactions; read shared/database/README.md
+        - pattern: ^pgx\.Connect(Config)?$
+          msg: take connections from the pool shared/database builds, since one connection per use skips pooling; read shared/database/README.md
         - pattern: ^expvar\.(NewInt|NewFloat|NewString|NewMap|Publish)$
           msg: count through the telemetry.Registry that app creates and passes in (shared/telemetry), the one metrics home
     revive:
@@ -243,6 +260,10 @@ linters:
         - name: superfluous-else
         - name: deep-exit
         - name: flag-parameter
+        - name: empty-block
+        - name: datarace
+        - name: unreachable-code
+        - name: constant-logical-expr
     gocritic:
       enabled-tags:
         - diagnostic
@@ -319,6 +340,10 @@ linters:
         linters:
           - forbidigo
         text: 'use of `[^`]*\.Begin(Tx)?`'
+      - path: ^shared/dbtest/
+        linters:
+          - forbidigo
+        text: 'use of `[^`]*pgx\.Connect`'
       - path: (cmd/api/main\.go|/qualitycheck/|/librarytest/)
         linters:
           - dupl
