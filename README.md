@@ -26,7 +26,7 @@ cd apps/expo && npm start
 ```
 .
 ├── apps/expo/           # Expo app; vertical slices under src/features/
-├── apps/ios/            # native SwiftUI app (see apps/ios/README.md), checked on Linux and on the Mac simulator
+├── apps/ios/            # native SwiftUI app (see apps/ios/README.md), checked on Linux and on a CI iOS simulator
 ├── apps/dashboard/      # overseer web UI (Vite and React), built into the overseer binary
 ├── apps/api/            # Go API, features at apps/api/<feature>; hexagonal, deploy/ holds everything Docker; overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
 ├── docs/                # durable docs: features and provider notes (see docs/README.md)

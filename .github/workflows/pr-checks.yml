@@ -213,7 +213,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Xcode version, for the cache key
@@ -232,7 +232,7 @@ jobs:
             ios-simulator-${{ steps.xcode.outputs.version }}-
       - name: build and test the app on an iOS simulator
         run: bash scripts/check/xcodebuild-ios.sh
-      - name: keep the screen captures of the UI tests (actions/upload-artifact 4.6.2, pinned)
+      - name: keep the screen captures of the UI tests
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4.6.2
         with:
@@ -240,6 +240,16 @@ jobs:
           path: apps/ios/DerivedData/Results/screens
           if-no-files-found: warn
           retention-days: 14
+      - name: keep the result bundles and logs of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ios-failure
+          path: |
+            apps/ios/DerivedData/Results/*.xcresult
+            apps/ios/DerivedData/*.log
+          if-no-files-found: warn
+          retention-days: 7
 
   workflow-lint:
     runs-on: ubuntu-latest
