@@ -1,4 +1,6 @@
 import AltuneSearch
+import AltuneSearchTesting
+import AltuneTestSupport
 import Foundation
 import Testing
 
@@ -15,7 +17,7 @@ struct TopMatchTests {
 
         let target = await model.find("Daft Punk")
 
-        #expect(target == DetailTarget(hit: first))
+        #expect(target == DetailTarget(hit: first, searchID: "search-1"))
         #expect(model.failure == nil)
         #expect(!model.isSearching)
         let searches = await rig.search.log.calls.filter(\.isSearch)
@@ -25,7 +27,7 @@ struct TopMatchTests {
             ])
     }
 
-    @Test("no hit says so and opens nothing")
+    @Test("no hit says so as the web does, which is not a failure, and opens nothing")
     func nothingFound() async {
         await rig.search.onSearch { _ in Fixture.page([]) }
         let model = rig.feature.makeTopMatch()
@@ -33,7 +35,43 @@ struct TopMatchTests {
         let target = await model.find("Nobody")
 
         #expect(target == nil)
-        #expect(model.failure == "Nothing came up for Nobody.")
+        #expect(model.missing == "Nothing found for Nobody.")
+        #expect(model.failure == nil)
+    }
+
+    @Test("leaving the page while the search runs opens nothing")
+    func cancelledSearchOpensNothing() async throws {
+        let gate = Gate()
+        await rig.search.onSearch { _ in
+            await gate.pass()
+            return Fixture.page([Fixture.track("t1")])
+        }
+        let model = rig.feature.makeTopMatch()
+        var opened: [DetailTarget] = []
+
+        model.explore("Daft Punk") { opened.append($0) }
+        try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
+        model.cancel()
+        await gate.open()
+        for _ in 0..<200 { await Task.yield() }
+
+        #expect(opened.isEmpty)
+        #expect(!model.isSearching)
+        #expect(model.missing == nil)
+        #expect(model.failure == nil)
+    }
+
+    @Test("a search that is not cancelled opens the match")
+    func exploreOpensTheMatch() async throws {
+        let first = Fixture.track("t1")
+        await rig.search.onSearch { _ in Fixture.page([first]) }
+        let model = rig.feature.makeTopMatch()
+        var opened: [DetailTarget] = []
+
+        model.explore("Daft Punk") { opened.append($0) }
+        for _ in 0..<200 where opened.isEmpty { await Task.yield() }
+
+        #expect(opened == [DetailTarget(hit: first, searchID: "search-1")])
     }
 
     @Test("a failed search says why and can be tried again")
@@ -48,7 +86,7 @@ struct TopMatchTests {
         await rig.search.onSearch { _ in Fixture.page([hit]) }
         let retried = await model.find("Ann")
 
-        #expect(retried == DetailTarget(hit: hit))
+        #expect(retried == DetailTarget(hit: hit, searchID: "search-1"))
         #expect(model.failure == nil)
     }
 }

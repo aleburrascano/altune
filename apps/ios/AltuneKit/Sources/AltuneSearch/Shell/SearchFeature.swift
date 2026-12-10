@@ -39,12 +39,14 @@ public struct SearchFeature: Sendable {
     }
 
     @MainActor
-    func makeRowActions() -> RowActions {
-        RowActions(
+    func makeRowActions(searchID: String? = nil) -> RowActions {
+        let actions = RowActions(
             favorites: servers.favorites,
             library: servers.library,
             playback: playback
         )
+        actions.originID = { searchID }
+        return actions
     }
 
     @MainActor

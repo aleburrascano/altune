@@ -29,6 +29,7 @@ public final class SearchModel {
         recent = RecentSearchesModel(search: feature.servers.search)
         rows = feature.makeRowActions()
         rows.onLibraryChange = { [weak self] in await self?.results?.refresh() }
+        rows.originID = { [weak self] in self?.results?.firstPage?.searchID }
     }
 
     public var typed: String {

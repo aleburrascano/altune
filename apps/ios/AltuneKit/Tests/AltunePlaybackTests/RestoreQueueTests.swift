@@ -102,6 +102,32 @@ struct RestoreQueueTests {
         #expect(rig.engine.loads.count == 1)
     }
 
+    @Test("the saved position goes to the engine in the load, and play before ready never moves it")
+    func savedPositionHeldUntilReady() async {
+        let rig = Rig()
+        let saved = saved(currentTrack: Rig.track("b"))
+        await rig.queueState.onLoad { .success(saved) }
+        await rig.queueState.onLibraryTracks { Self.library(["a", "b", "c"]) }
+        let player = rig.player()
+
+        player.start()
+        await eventually { player.snapshot.queue.count == 3 }
+        await eventually { rig.engine.loads.count == 1 }
+        player.resume()
+        await settle()
+
+        #expect(rig.engine.loads.map(\.startMs) == [12_000])
+        let before = rig.engine.calls.count
+        #expect(rig.engine.calls.last == .play)
+        #expect(!rig.engine.calls.contains { if case .seek = $0 { true } else { false } })
+        #expect(player.snapshot.positionMs == 12_000)
+
+        rig.engine.emit(.state(.ready))
+        rig.engine.emit(.time(positionMs: 12_400))
+        #expect(player.snapshot.positionMs == 12_400)
+        #expect(rig.engine.calls.count == before)
+    }
+
     @Test("nothing saved leaves the player empty, and start twice asks once")
     func nothingSaved() async throws {
         let rig = Rig()

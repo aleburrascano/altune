@@ -15,7 +15,7 @@ public final class TrackDetailModel {
     init(target: DetailTarget, feature: SearchFeature) {
         let detail = feature.servers.detail
         let source = target.source
-        rows = feature.makeRowActions()
+        rows = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, search: feature.servers.search)
         related = Loader { () async throws(RequestFailure) -> HitList in
             try await detail.relatedTracks(of: source)
@@ -85,7 +85,7 @@ public final class AlbumDetailModel {
 
     init(target: DetailTarget, feature: SearchFeature) {
         detail = feature.servers.detail
-        rows = feature.makeRowActions()
+        rows = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, search: feature.servers.search)
         poll = AcquisitionPoll(clock: feature.clock)
         enrichment = EnrichmentModel(detail: feature.servers.detail)

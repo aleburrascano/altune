@@ -29,7 +29,7 @@ public final class UnreleasedListModel {
         detail = feature.servers.detail
         clock = feature.clock
         source = target.source
-        actions = feature.makeRowActions()
+        actions = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, search: feature.servers.search)
         actions.onLibraryChange = { [weak self] in await self?.retry() }
     }

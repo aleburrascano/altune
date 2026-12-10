@@ -18,7 +18,7 @@ public final class ArtistDetailModel {
         let source = target.source
         self.detail = detail
         self.source = source
-        rows = feature.makeRowActions()
+        rows = feature.makeRowActions(searchID: target.searchID)
         resolution = HitResolution(target: target, search: feature.servers.search)
         content = Loader { () async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
