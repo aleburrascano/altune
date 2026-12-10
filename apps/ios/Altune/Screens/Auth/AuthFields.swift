@@ -125,21 +125,21 @@ struct AuthBanner: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: 0) {
-            Rectangle()
-                .fill(tone == .danger ? palette.danger : palette.accent)
-                .frame(width: 3)
-            Text(text)
-                .textStyle(.body)
-                .foregroundStyle(palette.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(Tokens.Spacing.md)
-            Spacer(minLength: 0)
-        }
-        .background(palette.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.md))
-        .accessibilityElement(children: .combine)
-        .onAppear { AccessibilityNotification.Announcement(text).post() }
+        Text(text)
+            .textStyle(.body)
+            .foregroundStyle(palette.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Tokens.Spacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.surface)
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(tone == .danger ? palette.danger : palette.accent)
+                    .frame(width: 3)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.md))
+            .accessibilityElement(children: .combine)
+            .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
 }
 
