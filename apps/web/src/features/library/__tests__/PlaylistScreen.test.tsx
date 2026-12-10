@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkFailure } from '@shared/failure';
 import type { PlaylistDetail } from '@features/library';
+import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import {
   playlistDetailOf,
@@ -39,6 +40,13 @@ function rowOf(title: string): HTMLElement {
 }
 
 describe('the playlist page', () => {
+  it('a11y: the playlist page has no axe violations', async () => {
+    renderLibrary(portsWith({ playlists: { detail: () => Promise.resolve(morning()) } }), PATH);
+    await screen.findByRole('heading', { name: 'Morning' });
+
+    await expectAccessible();
+  });
+
   it('shows the name, the size and the tracks in the order the server sent, and plays from one', async () => {
     const playback = recordingLibraryPlayback(PLAYER_NOTICE);
     const reply = deferred<PlaylistDetail>();

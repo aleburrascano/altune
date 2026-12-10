@@ -36,8 +36,8 @@
       "accentText": { "$value": { "colorSpace": "srgb", "components": [0.17647058823529413, 0.3568627450980392, 1], "alpha": 1, "hex": "#2D5BFF" } },
       "onAccent": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "alpha": 1, "hex": "#FFFFFF" } },
       "warning": { "$value": { "colorSpace": "srgb", "components": [0.7803921568627451, 0.4980392156862745, 0.07058823529411765], "alpha": 1, "hex": "#C77F12" } },
-      "danger": { "$value": { "colorSpace": "srgb", "components": [0.8392156862745098, 0.2, 0.22745098039215686], "alpha": 1, "hex": "#D6333A" } },
-      "success": { "$value": { "colorSpace": "srgb", "components": [0.12156862745098039, 0.7215686274509804, 0.45098039215686275], "alpha": 1, "hex": "#1FB873" } },
+      "danger": { "$value": { "colorSpace": "srgb", "components": [0.8, 0.1843137254901961, 0.21176470588235294], "alpha": 1, "hex": "#CC2F36" } },
+      "success": { "$value": { "colorSpace": "srgb", "components": [0.047058823529411764, 0.47843137254901963, 0.29411764705882354], "alpha": 1, "hex": "#0C7A4B" } },
       "heroGradientStart": { "$value": { "colorSpace": "srgb", "components": [0.17647058823529413, 0.3568627450980392, 1], "alpha": 1, "hex": "#2D5BFF" } },
       "heroGradientEnd": { "$value": { "colorSpace": "srgb", "components": [0.3568627450980392, 0.5098039215686274, 1], "alpha": 1, "hex": "#5B82FF" } }
     }

@@ -9,6 +9,7 @@
     "eslint/rules/**/*.js"
   ],
   "ignorePatterns": ["**/*.test.{ts,tsx}", "**/__tests__/**", "testing/**"],
+  "ignoreDependencies": ["axe-core"],
   "rules": {
     "unused-files": "error",
     "unused-exports": "error",

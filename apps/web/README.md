@@ -24,13 +24,16 @@ npm run dev
 | -------------------------- | ---------------------------------------------------------------------- |
 | `npm run typecheck`        | `tsc --noEmit`                                                         |
 | `npm run lint`             | eslint at zero warnings, with the client rules in `eslint.config.js`   |
-| `npm test`                 | vitest and Testing Library                                             |
+| `npm test`                 | vitest and Testing Library, except the tests titled `a11y: ...`        |
+| `npm run test:a11y`        | axe-core over every screen, and the token contrast pairs               |
 | `npm run test:rules`       | the tests of the lint rules and of `eslint.config.js`                  |
 | `npm run format:check`     | biome format                                                           |
 | `npm run fallow:dead-code` | dead code                                                              |
 | `npm run fallow:rules`     | module and part boundaries, duplication                                |
 | `npm run gen:wire`         | rewrite `src/generated/wire.generated.ts` from `apps/api/openapi.json` |
 | `npm run build`            | typecheck, then the production bundle in `dist/`                       |
+
+Accessibility: axe-core at zero violations against WCAG 2.2 AA (tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`; no disabled rule or baseline), in the `web accessibility (axe-core, WCAG 2.2 AA)` check (`npm run test:a11y`, the tests titled `a11y: ...`, each in its screen's own test file through `expectAccessible` in `testing/axe.ts`) over every screen (jsdom applies no stylesheet, so both theme runs see the same markup); native (iOS SwiftUI, Expo native) needs a manual pass. Gaps: jsdom has no layout, so axe's `color-contrast` and `target-size` (WCAG 2.5.8, the only `wcag22aa` rule) cannot judge anything there and only a real browser or a manual pass covers them; `testing/__tests__/contrast.test.ts` stands in for text contrast by holding every text token pair `src/styles.css` draws at 4.5:1 in both themes, and non-text contrast (1.4.11: input borders, focus outline), gradients and overlays are not checked; the Expo web export in `apps/ios` is not covered.
 
 `scripts/check/run.sh push` runs all of them (the `web-*` checks), and CI runs the same checks. `gen:wire:check` fails when the generated types are stale against the spec.
 

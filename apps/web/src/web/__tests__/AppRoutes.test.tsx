@@ -10,6 +10,7 @@ import { PlayerProvider } from '@features/playback';
 import { SearchProvider } from '@features/search';
 import type { AuthSession, CurrentSession } from '@shared/auth';
 import { AppRoutes } from '@/web/view/AppRoutes';
+import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
@@ -56,6 +57,34 @@ function renderAt(path: string, fake: FakeAuthSource) {
 }
 
 describe('AppRoutes', () => {
+  it('a11y: the splash while the session loads has no axe violations', async () => {
+    renderAt('/', fakeAuthSource({ session: deferred<CurrentSession>().promise }));
+    await screen.findByText('Loading…');
+
+    await expectAccessible();
+  });
+
+  it('a11y: the signed-out sign-in route has no axe violations', async () => {
+    renderAt('/sign-in', fakeAuthSource({ session: signedOutRead() }));
+    await screen.findByRole('heading', { name: 'Sign in' });
+
+    await expectAccessible();
+  });
+
+  it('a11y: the shell with Home has no axe violations', async () => {
+    renderAt('/', fakeAuthSource({ session: signedInRead() }));
+    await screen.findByRole('heading', { name: 'Home' });
+
+    await expectAccessible();
+  });
+
+  it('a11y: the not-found page has no axe violations', async () => {
+    renderAt('/nowhere', fakeAuthSource({ session: signedInRead() }));
+    await screen.findByRole('heading', { name: 'Page not found' });
+
+    await expectAccessible();
+  });
+
   it('shows that it is loading until the session is known, and nothing else', () => {
     const read = deferred<CurrentSession>();
 

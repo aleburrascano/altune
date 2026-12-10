@@ -6,6 +6,7 @@ import { ResetPasswordScreen } from '@features/account';
 import { RECOVERY_ENTRY } from '@features/account/core/paths';
 import { AuthProvider } from '@shared/auth';
 import type { PasswordUpdateReply, UpdatePasswordFailureReason } from '@shared/auth';
+import { expectAccessible } from '@testing/axe';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 
@@ -33,6 +34,13 @@ async function fillAndSubmit(user: ReturnType<typeof renderReset>) {
 }
 
 describe('ResetPasswordScreen', () => {
+  it('a11y: the reset-password form has no axe violations', async () => {
+    renderReset(fakeAuthSource());
+    await screen.findByRole('heading', { name: 'Choose a new password' });
+
+    await expectAccessible();
+  });
+
   it.each([[], null, {}, { recovery: false }, 'recovery'])(
     'refuses to show the form when the page was not reached from a reset link (state %j)',
     (state) => {

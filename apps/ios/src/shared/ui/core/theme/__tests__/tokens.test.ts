@@ -52,8 +52,8 @@ describe('the generated tokens keep the values the app had before they were gene
       accentText: '#2D5BFF',
       onAccent: '#FFFFFF',
       warning: '#C77F12',
-      danger: '#D6333A',
-      success: '#1FB873',
+      danger: '#CC2F36',
+      success: '#0C7A4B',
       heroGradient: ['#2D5BFF', '#5B82FF'],
     });
   });

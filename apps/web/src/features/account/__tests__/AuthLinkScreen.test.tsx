@@ -6,6 +6,7 @@ import { AuthLinkScreen } from '@features/account';
 import type { LinkKind } from '@features/account/core/authLink';
 import { AuthProvider } from '@shared/auth';
 import type { LinkReply } from '@shared/auth';
+import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
@@ -33,6 +34,29 @@ function renderLink(fake: FakeAuthSource, kind: LinkKind, entry: string) {
 }
 
 describe('AuthLinkScreen', () => {
+  it('a11y: the pending link page has no axe violations', async () => {
+    const reply = deferred<LinkReply>();
+    renderLink(
+      fakeAuthSource({ exchange: () => reply.promise }),
+      'recovery',
+      '/link?code=fixture-code',
+    );
+    await screen.findByText('Checking your reset link…');
+
+    await expectAccessible();
+  });
+
+  it('a11y: the failed link page has no axe violations', async () => {
+    renderLink(
+      fakeAuthSource({ exchange: () => Promise.resolve({ ok: false, reason: 'unknown' }) }),
+      'recovery',
+      '/link?code=spent',
+    );
+    await screen.findByRole('heading', { name: "This link didn't work" });
+
+    await expectAccessible();
+  });
+
   it('shows that it is working while the link is spent', () => {
     const reply = deferred<LinkReply>();
     renderLink(

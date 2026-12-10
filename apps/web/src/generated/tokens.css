@@ -14,8 +14,8 @@
   --color-accent-text: light-dark(#2d5bff, #6b8fff);
   --color-on-accent: light-dark(#ffffff, #ffffff);
   --color-warning: light-dark(#c77f12, #f5b544);
-  --color-danger: light-dark(#d6333a, #ff5a5f);
-  --color-success: light-dark(#1fb873, #3dd68c);
+  --color-danger: light-dark(#cc2f36, #ff5a5f);
+  --color-success: light-dark(#0c7a4b, #3dd68c);
   --color-hero-gradient-start: light-dark(#2d5bff, #2d5bff);
   --color-hero-gradient-end: light-dark(#5b82ff, #5b82ff);
   --spacing-none: 0px;

@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SignUpScreen } from '@features/account';
 import type { SignUpFailureReason, SignUpReply } from '@shared/auth';
+import { expectAccessible } from '@testing/axe';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { renderAccount } from '@features/account/__tests__/renderAccount';
 
@@ -20,6 +21,13 @@ async function fill(user: Typist, password = STRONG, confirm = STRONG) {
 }
 
 describe('SignUpScreen', () => {
+  it('a11y: the sign-up screen has no axe violations', async () => {
+    renderAccount(fakeAuthSource(), <SignUpScreen />);
+    await screen.findByRole('heading', { name: 'Create your account' });
+
+    await expectAccessible();
+  });
+
   it('offers labelled fields, the password rules, Google and a way back to sign in', () => {
     renderAccount(fakeAuthSource(), <SignUpScreen />);
 

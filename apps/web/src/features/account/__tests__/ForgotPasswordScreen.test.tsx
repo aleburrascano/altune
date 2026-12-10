@@ -2,12 +2,20 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ForgotPasswordScreen } from '@features/account';
 import type { TransientFailureReason, TransientReply } from '@shared/auth';
+import { expectAccessible } from '@testing/axe';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { renderAccount } from '@features/account/__tests__/renderAccount';
 
 const EMAIL = 'ada@example.com';
 
 describe('ForgotPasswordScreen', () => {
+  it('a11y: the forgot-password screen has no axe violations', async () => {
+    renderAccount(fakeAuthSource(), <ForgotPasswordScreen />);
+    await screen.findByRole('heading', { name: 'Reset your password' });
+
+    await expectAccessible();
+  });
+
   it('asks for an email and offers a way back to sign in', () => {
     renderAccount(fakeAuthSource(), <ForgotPasswordScreen />);
 

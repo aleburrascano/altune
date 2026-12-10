@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { SignInScreen } from '@features/account';
 import { AuthProvider } from '@shared/auth';
 import type { SignInFailureReason, SignInReply } from '@shared/auth';
+import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
@@ -49,6 +50,13 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>): Promise<
 }
 
 describe('SignInScreen', () => {
+  it('a11y: the sign-in screen has no axe violations', async () => {
+    renderScreen(fakeAuthSource());
+    await screen.findByRole('heading', { name: 'Sign in' });
+
+    await expectAccessible();
+  });
+
   it('offers a labelled email field, a labelled password field and a sign-in button', () => {
     renderScreen(fakeAuthSource());
 

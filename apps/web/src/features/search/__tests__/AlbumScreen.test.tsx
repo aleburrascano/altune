@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Hit, HitSource, LibraryTrackPage } from '@features/search';
+import { expectAccessible } from '@testing/axe';
 import { hitListOf, hitOf, libraryPageOf, recordingPlayback } from '@testing/searchFakes';
 import {
   PLAYER_NOTICE,
@@ -56,6 +57,16 @@ function libraryPage(): LibraryTrackPage {
 }
 
 describe('AlbumScreen', () => {
+  it('a11y: the album page has no axe violations', async () => {
+    const ports = portsResolving(ALBUM, {
+      detail: { albumTracks: () => Promise.resolve(hitListOf([OWNED_TRACK, OTHER_TRACK])) },
+    });
+    renderDetail(PATH, ports);
+    await screen.findByText('Closing');
+
+    await expectAccessible();
+  });
+
   it('shows the album with the library count the server sent', async () => {
     renderDetail(PATH, portsResolving(ALBUM));
 

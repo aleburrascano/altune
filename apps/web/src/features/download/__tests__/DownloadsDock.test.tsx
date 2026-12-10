@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { DownloadsDock, DownloadsProvider, createDownloadsService } from '@features/download';
 import type { AcquisitionPort } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
+import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import type { WireFrame } from '@testing/downloadFakes';
@@ -15,6 +16,8 @@ import {
   acquisitionStartedFrameFactory,
 } from '@testing/factories';
 import { flushPromises } from '@testing/flushPromises';
+
+const DOCK_BAR = /Downloading|failed/;
 
 interface RetryPort {
   readonly port: AcquisitionPort;
@@ -77,6 +80,22 @@ function isRetryButton(name: string): boolean {
 }
 
 describe('DownloadsDock', () => {
+  it('a11y: the dock with an in-flight and a failed download has no axe violations', async () => {
+    const { receive, user } = setup();
+    await receive(
+      acquisitionStartedFrameFactory.build(),
+      acquisitionStartedFrameFactory.build({
+        id: 'evt-6',
+        data: { track_id: 'track-2', title: 'Second Wind', artist: 'Ada Artist' },
+      }),
+      acquisitionFailedFrameFactory.build(),
+    );
+    await user.click(await screen.findByRole('button', { name: DOCK_BAR }));
+    await screen.findByRole('dialog', { name: 'Downloads' });
+
+    await expectAccessible();
+  });
+
   it('shows nothing while there are no downloads, and opens the stream', async () => {
     const { wire } = setup();
     await act(flushPromises);

@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { FavoriteEntry, HitList, SavedTrack } from '@features/search';
+import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { hitListOf, hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
@@ -23,6 +24,20 @@ function relatedOf(list: HitList) {
 }
 
 describe('TrackScreen', () => {
+  it('a11y: the track page has no axe violations', async () => {
+    renderDetail(PATH, portsResolving(hitOf({ album: 'Dawn', year: 2021, durationSeconds: 215 })));
+    await screen.findByRole('heading', { name: 'First Light' });
+
+    await expectAccessible();
+  });
+
+  it('a11y: the not-found track page has no axe violations', async () => {
+    renderDetail('/track/deezer/999?q=first+light', portsResolving(UNOWNED));
+    await screen.findByRole('heading', { name: "We couldn't find that" });
+
+    await expectAccessible();
+  });
+
   it('shows it is loading, then the track with its facts and library state', async () => {
     const hit = hitOf({ album: 'Dawn', year: 2021, durationSeconds: 215, genre: 'Pop' });
     renderDetail(PATH, portsResolving(hit));

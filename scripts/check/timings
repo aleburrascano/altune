@@ -24,6 +24,7 @@ shellcheck 16
 web-lint 16
 web-script-tests 16
 go-ruleguard-selftest 11
+web-a11y 10
 web-typecheck 8
 go-durations 5
 script-tests-ops-release 5
