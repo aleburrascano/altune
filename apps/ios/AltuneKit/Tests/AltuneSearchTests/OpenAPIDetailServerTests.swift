@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneShared
 import Foundation
 import Testing
 
@@ -144,13 +145,13 @@ struct OpenAPIDetailServerTests {
     @Test(
         "a detail call that is refused is a failure of the kind the status says",
         arguments: [
-            (404, SearchFailure.refused(.notFound)), (500, .refused(.server)), (504, .timedOut),
+            (404, RequestFailure.refused(.notFound)), (500, .refused(.server)), (504, .timedOut),
         ]
     )
-    func detailRefusals(status: Int, failure: SearchFailure) async {
+    func detailRefusals(status: Int, failure: RequestFailure) async {
         let transport = StubTransport(status: status, json: "{}")
 
-        let result = await #expect(throws: SearchFailure.self) {
+        let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).detail.artistContent(of: source)
         }
 
@@ -203,7 +204,7 @@ struct OpenAPIDetailServerTests {
     func favouriteRefused() async {
         let transport = StubTransport(status: 409, json: "{}")
 
-        let result = await #expect(throws: SearchFailure.self) {
+        let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).favorites.add(
                 FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
         }
@@ -244,15 +245,15 @@ struct OpenAPIDetailServerTests {
     @Test(
         "a save that is refused says why",
         arguments: [
-            (429, SearchFailure.refused(.rateLimited)),
+            (429, RequestFailure.refused(.rateLimited)),
             (413, .refused(.rejected)),
             (503, .refused(.server)),
         ]
     )
-    func addTrackRefused(status: Int, failure: SearchFailure) async {
+    func addTrackRefused(status: Int, failure: RequestFailure) async {
         let transport = StubTransport(status: status, json: "{}")
 
-        let result = await #expect(throws: SearchFailure.self) {
+        let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).library.addTrack(
                 NewTrack(hit: Hit(kind: .track, title: "x")))
         }
@@ -275,7 +276,7 @@ struct OpenAPIDetailServerTests {
     func retryConflict() async {
         let transport = StubTransport(status: 409, json: "{}")
 
-        let result = await #expect(throws: SearchFailure.self) {
+        let result = await #expect(throws: RequestFailure.self) {
             try await servers(transport).library.retryDownload(trackID: "u1")
         }
 

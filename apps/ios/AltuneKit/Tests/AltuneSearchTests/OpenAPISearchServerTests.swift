@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneShared
 import Foundation
 import Testing
 
@@ -268,7 +269,7 @@ extension OpenAPISearchServerTests {
     @Test(
         "a status the server refuses with becomes the failure a screen can word",
         arguments: [
-            (400, SearchFailure.refused(.rejected)),
+            (400, RequestFailure.refused(.rejected)),
             (401, .refused(.unauthorized)),
             (403, .refused(.unauthorized)),
             (404, .refused(.notFound)),
@@ -281,14 +282,14 @@ extension OpenAPISearchServerTests {
             (504, .timedOut),
         ]
     )
-    func refusals(status: Int, failure: SearchFailure) async {
+    func refusals(status: Int, failure: RequestFailure) async {
         let transport = StubTransport(
             status: status,
             json:
                 "{\"type\":\"about:blank\",\"title\":\"no\",\"status\":\(status),\"code\":\"brand.new_code\"}"
         )
 
-        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
         #expect(result == failure)
     }
@@ -297,7 +298,7 @@ extension OpenAPISearchServerTests {
     func refusalWithoutBody() async {
         let transport = StubTransport(status: 503, json: "")
 
-        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
         #expect(result == .refused(.server))
     }
@@ -306,7 +307,7 @@ extension OpenAPISearchServerTests {
     func refusalWithResultsBody() async {
         let transport = StubTransport(status: 500, json: Json.page([Json.hit()]))
 
-        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
         #expect(result == .refused(.server))
     }
@@ -314,17 +315,17 @@ extension OpenAPISearchServerTests {
     @Test(
         "a connection that fails is worded by what went wrong",
         arguments: [
-            (URLError(.timedOut), SearchFailure.timedOut),
+            (URLError(.timedOut), RequestFailure.timedOut),
             (URLError(.notConnectedToInternet), .offline),
             (URLError(.networkConnectionLost), .offline),
             (URLError(.cannotFindHost), .offline),
             (URLError(.cancelled), .cancelled),
         ]
     )
-    func transportFailures(error: URLError, failure: SearchFailure) async {
+    func transportFailures(error: URLError, failure: RequestFailure) async {
         let transport = StubTransport(failing: error)
 
-        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
         #expect(result == failure)
     }
@@ -333,7 +334,7 @@ extension OpenAPISearchServerTests {
     func taskCancelled() async {
         let transport = StubTransport(failing: CancellationError())
 
-        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
         #expect(result == .cancelled)
     }
@@ -351,7 +352,7 @@ extension OpenAPISearchServerTests {
     func unreadable(json: String) async {
         let transport = StubTransport(json: json)
 
-        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
         #expect(result == .unreadableReply)
     }
@@ -360,7 +361,7 @@ extension OpenAPISearchServerTests {
     func successWithoutBody() async {
         let transport = StubTransport(status: 200, json: "")
 
-        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+        let result = await #expect(throws: RequestFailure.self) { try await firstPage(transport) }
 
         #expect(result == .unreadableReply)
     }

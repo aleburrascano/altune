@@ -226,6 +226,12 @@ func buildOperation(g *generator, rt route) (operationObject, error) {
 		return obj, err
 	}
 	obj.Parameters = append(obj.Parameters, params...)
+	if op.idempotencyMax > 0 {
+		var s jsonschema.Schema
+		s.AddType(jsonschema.String)
+		s.WithMinLength(1).WithMaxLength(op.idempotencyMax)
+		obj.Parameters = append(obj.Parameters, parameter{Name: httpserver.IdempotencyKeyHeader, In: "header", Schema: s})
+	}
 	if op.body == nil && !op.noBody && slices.Contains(writeMethods, op.method) {
 		return obj, errors.New("declares no request body, so add Body or NoBody")
 	}

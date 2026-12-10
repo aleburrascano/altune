@@ -27,6 +27,7 @@ type operation struct {
 	codes     []apierror.Code
 	public    bool
 	noBody    bool
+	idempotencyMax int64
 }
 
 type response struct {
@@ -45,6 +46,10 @@ func Body[T any]() Option {
 
 func Query[T any]() Option {
 	return func(o *operation) { o.query = reflect.TypeFor[T]() }
+}
+
+func IdempotencyKey(maxLength int) Option {
+	return func(o *operation) { o.idempotencyMax = int64(maxLength) }
 }
 
 func Returns[T any](status int) Option {

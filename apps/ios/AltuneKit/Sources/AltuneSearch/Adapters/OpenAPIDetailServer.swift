@@ -1,4 +1,5 @@
 import AltuneAPI
+import AltuneShared
 
 struct OpenAPIDetailServer: DetailServer {
     static let artistAlbumsLimit = 50
@@ -10,7 +11,7 @@ struct OpenAPIDetailServer: DetailServer {
     func albumTracks(
         of source: HitSource,
         hint: AlbumHint
-    ) async throws(SearchFailure) -> HitList {
+    ) async throws(RequestFailure) -> HitList {
         let input = Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input(
             path: .init(provider: source.provider, externalId: source.externalID),
             query: .init(artist: hint.artist, title: hint.title)
@@ -21,7 +22,7 @@ struct OpenAPIDetailServer: DetailServer {
         return WireMapping.hitList(wire)
     }
 
-    func relatedTracks(of source: HitSource) async throws(SearchFailure) -> HitList {
+    func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
         let input = Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input(
             path: .init(provider: source.provider, externalId: source.externalID)
         )
@@ -31,7 +32,7 @@ struct OpenAPIDetailServer: DetailServer {
         return WireMapping.hitList(wire)
     }
 
-    func artistContent(of source: HitSource) async throws(SearchFailure) -> ArtistContent {
+    func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
         let input = Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input(
             path: .init(provider: source.provider, externalId: source.externalID),
             query: .init(albumsLimit: Self.artistAlbumsLimit, tracksLimit: Self.artistTracksLimit)
@@ -48,7 +49,7 @@ struct OpenAPIDetailServer: DetailServer {
     func artistUnreleased(
         of source: HitSource,
         artistName: String
-    ) async throws(SearchFailure) -> UnreleasedList {
+    ) async throws(RequestFailure) -> UnreleasedList {
         let input = Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input(
             path: .init(provider: source.provider, externalId: source.externalID),
             query: .init(name: artistName)
@@ -63,7 +64,7 @@ struct OpenAPIDetailServer: DetailServer {
         )
     }
 
-    func libraryTracks(_ filter: LibraryFilter) async throws(SearchFailure) -> LibraryTrackPage {
+    func libraryTracks(_ filter: LibraryFilter) async throws(RequestFailure) -> LibraryTrackPage {
         var query = Operations.GetV1Tracks.Input.Query(limit: Self.libraryTrackLimit)
         switch filter {
         case .album(let identityKey):

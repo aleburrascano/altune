@@ -1,4 +1,3 @@
-import AltuneAPI
 import AltuneShared
 import Foundation
 import OpenAPIRuntime
@@ -7,10 +6,11 @@ import OpenAPIRuntime
     import FoundationNetworking
 #endif
 
-extension SearchFailure {
+extension RequestFailure {
     private static let gatewayTimeoutStatus = 504
 
-    init(from error: any Error) {
+    /// What a call through the generated client threw, in words a screen can show.
+    public init(from error: any Error) {
         if error is CancellationError {
             self = .cancelled
             return
@@ -22,7 +22,7 @@ extension SearchFailure {
         }
     }
 
-    private static func failure(of cause: any Error) -> SearchFailure {
+    private static func failure(of cause: any Error) -> RequestFailure {
         switch cause {
         case is CancellationError:
             return .cancelled

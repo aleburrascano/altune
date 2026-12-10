@@ -169,6 +169,30 @@ func TestBuild_RecordsMethodPathStatusAndParameters(t *testing.T) {
 	}
 }
 
+func TestBuild_DeclaresTheIdempotencyKeyHeaderOfARouteThatReadsIt(t *testing.T) {
+	r := v1(t, func(r chi.Router) {
+		apispec.Post(r, "/paints", noop, apispec.Body[paintInput](), apispec.IdempotencyKey(200),
+			apispec.Returns[paint](http.StatusCreated))
+		apispec.Post(r, "/inks", noop, apispec.Body[paintInput](), apispec.Returns[paint](http.StatusCreated))
+	})
+
+	doc := build(t, r)
+
+	params := at(t, doc, "paths", "/v1/paints", "post", "parameters").([]any)
+	if len(params) != 1 {
+		t.Fatalf("parameters = %v, want only the header", params)
+	}
+	header := params[0].(map[string]any)
+	schema := header["schema"].(map[string]any)
+	if header["in"] != "header" || header["name"] != "Idempotency-Key" || header["required"] != false ||
+		schema["type"] != "string" || schema["minLength"] != float64(1) || schema["maxLength"] != float64(200) {
+		t.Errorf("header = %v, want an optional string header of 1 to 200 characters", header)
+	}
+	if _, ok := at(t, doc, "paths", "/v1/inks", "post").(map[string]any)["parameters"]; ok {
+		t.Error("a route that reads no key declares a header")
+	}
+}
+
 func TestBuild_DescribesTheShapeTheDTOSends(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
 		apispec.Get(r, "/paints", noop, apispec.Returns[paint](http.StatusOK))

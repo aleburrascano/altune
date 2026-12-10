@@ -10,7 +10,10 @@ let package = Package(
         .library(name: "AltuneAuthTesting", targets: ["AltuneAuthTesting"]),
         .library(name: "AltuneNetworking", targets: ["AltuneNetworking"]),
         .library(name: "AltuneSearch", targets: ["AltuneSearch"]),
+        .library(name: "AltuneSearchTesting", targets: ["AltuneSearchTesting"]),
         .library(name: "AltuneLibrary", targets: ["AltuneLibrary"]),
+        .library(name: "AltuneLibraryTesting", targets: ["AltuneLibraryTesting"]),
+        .library(name: "AltuneTestSupport", targets: ["AltuneTestSupport"]),
         .library(name: "AltuneDownload", targets: ["AltuneDownload"]),
         .library(name: "AltunePlayback", targets: ["AltunePlayback"]),
         .library(name: "AltuneTelemetry", targets: ["AltuneTelemetry"]),
@@ -80,6 +83,18 @@ let package = Package(
             exclude: ["README.md"]
         ),
         .target(
+            name: "AltuneTestSupport",
+            dependencies: ["AltuneAuthTesting"]
+        ),
+        .target(
+            name: "AltuneSearchTesting",
+            dependencies: ["AltuneSearch", "AltuneShared", "AltuneTestSupport"]
+        ),
+        .target(
+            name: "AltuneLibraryTesting",
+            dependencies: ["AltuneLibrary", "AltuneShared", "AltuneTestSupport"]
+        ),
+        .target(
             name: "AltuneDownload",
             dependencies: ["AltuneShared"],
             exclude: ["README.md"]
@@ -139,6 +154,8 @@ let package = Package(
             dependencies: [
                 "AltuneAPI",
                 "AltuneSearch",
+                "AltuneSearchTesting",
+                "AltuneTestSupport",
                 "AltuneAuthTesting",
                 "AltuneShared",
                 "AltuneTestCases",
@@ -151,6 +168,8 @@ let package = Package(
             dependencies: [
                 "AltuneAPI",
                 "AltuneLibrary",
+                "AltuneLibraryTesting",
+                "AltuneTestSupport",
                 "AltuneAuthTesting",
                 "AltuneShared",
                 "AltuneTestCases",

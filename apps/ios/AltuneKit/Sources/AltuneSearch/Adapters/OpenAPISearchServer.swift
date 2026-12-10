@@ -1,13 +1,14 @@
 import AltuneAPI
+import AltuneShared
 
 struct SearchAPI: Sendable {
     let client: any APIProtocol
 
-    func call<Value>(_ operation: () async throws -> Value) async throws(SearchFailure) -> Value {
+    func call<Value>(_ operation: () async throws -> Value) async throws(RequestFailure) -> Value {
         do {
             return try await operation()
         } catch {
-            throw SearchFailure(from: error)
+            throw RequestFailure(from: error)
         }
     }
 }
@@ -18,7 +19,7 @@ struct OpenAPISearchServer: SearchServer {
 
     let api: SearchAPI
 
-    func search(_ request: SearchRequest) async throws(SearchFailure) -> SearchPage {
+    func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage {
         let kinds = request.kinds.map(\.rawValue).joined(separator: ",")
         let query = Operations.GetV1DiscoverySearch.Input.Query(
             kinds: kinds.isEmpty ? nil : kinds,
@@ -34,7 +35,7 @@ struct OpenAPISearchServer: SearchServer {
         return WireMapping.page(wire)
     }
 
-    func suggest(_ query: String) async throws(SearchFailure) -> [Suggestion] {
+    func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion] {
         let input = Operations.GetV1DiscoverySuggest.Input(
             query: .init(limit: Self.suggestionLimit, q: query)
         )
@@ -46,7 +47,7 @@ struct OpenAPISearchServer: SearchServer {
         }
     }
 
-    func history() async throws(SearchFailure) -> [HistoryEntry] {
+    func history() async throws(RequestFailure) -> [HistoryEntry] {
         let input = Operations.GetV1DiscoverySearchHistory.Input(
             query: .init(limit: Self.historyLimit)
         )
@@ -56,7 +57,7 @@ struct OpenAPISearchServer: SearchServer {
         return wire.items.map { HistoryEntry(query: $0.query, executedAt: $0.executedAt) }
     }
 
-    func record(query: String) async throws(SearchFailure) {
+    func record(query: String) async throws(RequestFailure) {
         let input = Operations.PostV1DiscoverySearchHistory.Input(
             body: .json(.init(query: query))
         )
@@ -65,13 +66,13 @@ struct OpenAPISearchServer: SearchServer {
         }
     }
 
-    func clearHistory() async throws(SearchFailure) {
+    func clearHistory() async throws(RequestFailure) {
         _ = try await api.call {
             try await api.client.deleteV1DiscoverySearchHistory(.init()).noContent
         }
     }
 
-    func unreleased(matching query: String) async throws(SearchFailure) -> [UnreleasedHit] {
+    func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit] {
         let input = Operations.GetV1DiscoveryUnreleasedSearch.Input(query: .init(q: query))
         let wire = try await api.call {
             try await api.client.getV1DiscoveryUnreleasedSearch(input).ok.body.json
@@ -83,19 +84,19 @@ struct OpenAPISearchServer: SearchServer {
 struct OpenAPIFavoritesServer: FavoritesServer {
     let api: SearchAPI
 
-    func list() async throws(SearchFailure) -> [FavoriteEntry] {
+    func list() async throws(RequestFailure) -> [FavoriteEntry] {
         let wire = try await api.call {
             try await api.client.getV1DiscoveryFavorites(.init()).ok.body.json
         }
         return wire.items.map(WireMapping.favorite).filter { !$0.key.isEmpty }
     }
 
-    func add(_ ref: FavoriteRef) async throws(SearchFailure) {
+    func add(_ ref: FavoriteRef) async throws(RequestFailure) {
         let input = Operations.PutV1DiscoveryFavorites.Input(body: .json(Self.body(ref)))
         _ = try await api.call { try await api.client.putV1DiscoveryFavorites(input).ok }
     }
 
-    func remove(_ ref: FavoriteRef) async throws(SearchFailure) {
+    func remove(_ ref: FavoriteRef) async throws(RequestFailure) {
         let input = Operations.DeleteV1DiscoveryFavorites.Input(body: .json(Self.body(ref)))
         _ = try await api.call { try await api.client.deleteV1DiscoveryFavorites(input).noContent }
     }
@@ -113,7 +114,7 @@ struct OpenAPIFavoritesServer: FavoritesServer {
 struct OpenAPILibraryServer: LibraryServer {
     let api: SearchAPI
 
-    func addTrack(_ track: NewTrack) async throws(SearchFailure) -> SavedTrack {
+    func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack {
         let input = Operations.PostV1Tracks.Input(body: .json(Self.body(track)))
         let wire = try await api.call {
             let output = try await api.client.postV1Tracks(input)
@@ -127,7 +128,7 @@ struct OpenAPILibraryServer: LibraryServer {
         return SavedTrack(id: wire.id, status: WireMapping.status(wire.acquisitionStatus))
     }
 
-    func retryDownload(trackID: String) async throws(SearchFailure) {
+    func retryDownload(trackID: String) async throws(RequestFailure) {
         let input = Operations.PostV1TracksTrackIdRetry.Input(path: .init(trackId: trackID))
         _ = try await api.call { try await api.client.postV1TracksTrackIdRetry(input).accepted }
     }

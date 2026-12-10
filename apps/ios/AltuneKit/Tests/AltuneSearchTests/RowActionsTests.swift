@@ -1,4 +1,7 @@
 import AltuneSearch
+import AltuneSearchTesting
+import AltuneShared
+import AltuneTestSupport
 import Foundation
 import Testing
 
@@ -56,7 +59,7 @@ struct RowActionsTests {
         "each way a save can fail has its own words",
         arguments: [
             (
-                SearchFailure.timedOut,
+                RequestFailure.timedOut,
                 "Couldn't save. The server took too long to answer. Try again."
             ),
             (.offline, "Couldn't save. You seem to be offline. Try again."),
@@ -71,7 +74,7 @@ struct RowActionsTests {
             ),
         ]
     )
-    func saveFailureWords(failure: SearchFailure, text: String) async {
+    func saveFailureWords(failure: RequestFailure, text: String) async {
         let rows = rig.rowActions()
         await rig.library.fail(with: failure)
 

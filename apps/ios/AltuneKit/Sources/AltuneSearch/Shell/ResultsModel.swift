@@ -1,3 +1,4 @@
+import AltuneShared
 import Observation
 
 @MainActor
@@ -23,7 +24,7 @@ public final class ResultsModel {
         self.query = query
         self.search = search
         self.poll = poll
-        unreleased = Loader { [search] () async throws(SearchFailure) -> [UnreleasedHit] in
+        unreleased = Loader { [search] () async throws(RequestFailure) -> [UnreleasedHit] in
             try await search.unreleased(matching: query)
         }
     }
@@ -78,7 +79,7 @@ public final class ResultsModel {
     public func loadMore() async {
         guard morePages != .loading, let next = NextPage.after(loadedPages) else { return }
         morePages = .loading
-        do throws(SearchFailure) {
+        do throws(RequestFailure) {
             let page = try await search.search(next.request(query: query))
             pages = .loaded(loadedPages + [page])
             morePages = .idle
@@ -118,7 +119,7 @@ public final class ResultsModel {
     }
 
     private func loadFirstPage() async {
-        do throws(SearchFailure) {
+        do throws(RequestFailure) {
             pages = .loaded([try await search.search(NextPage.firstRequest(query: query))])
             followAcquisitions()
         } catch .cancelled {

@@ -1,3 +1,5 @@
+import AltuneShared
+
 public struct SearchRequest: Equatable, Sendable {
     public let query: String
     public let offset: Int
@@ -31,35 +33,35 @@ public struct AlbumHint: Equatable, Sendable {
 }
 
 public protocol SearchServer: Sendable {
-    func search(_ request: SearchRequest) async throws(SearchFailure) -> SearchPage
-    func suggest(_ query: String) async throws(SearchFailure) -> [Suggestion]
-    func history() async throws(SearchFailure) -> [HistoryEntry]
-    func record(query: String) async throws(SearchFailure)
-    func clearHistory() async throws(SearchFailure)
-    func unreleased(matching query: String) async throws(SearchFailure) -> [UnreleasedHit]
+    func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage
+    func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion]
+    func history() async throws(RequestFailure) -> [HistoryEntry]
+    func record(query: String) async throws(RequestFailure)
+    func clearHistory() async throws(RequestFailure)
+    func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit]
 }
 
 public protocol DetailServer: Sendable {
     func albumTracks(
         of source: HitSource,
         hint: AlbumHint
-    ) async throws(SearchFailure) -> HitList
-    func relatedTracks(of source: HitSource) async throws(SearchFailure) -> HitList
-    func artistContent(of source: HitSource) async throws(SearchFailure) -> ArtistContent
+    ) async throws(RequestFailure) -> HitList
+    func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList
+    func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent
     func artistUnreleased(
         of source: HitSource,
         artistName: String
-    ) async throws(SearchFailure) -> UnreleasedList
-    func libraryTracks(_ filter: LibraryFilter) async throws(SearchFailure) -> LibraryTrackPage
+    ) async throws(RequestFailure) -> UnreleasedList
+    func libraryTracks(_ filter: LibraryFilter) async throws(RequestFailure) -> LibraryTrackPage
 }
 
 public protocol FavoritesServer: Sendable {
-    func list() async throws(SearchFailure) -> [FavoriteEntry]
-    func add(_ ref: FavoriteRef) async throws(SearchFailure)
-    func remove(_ ref: FavoriteRef) async throws(SearchFailure)
+    func list() async throws(RequestFailure) -> [FavoriteEntry]
+    func add(_ ref: FavoriteRef) async throws(RequestFailure)
+    func remove(_ ref: FavoriteRef) async throws(RequestFailure)
 }
 
 public protocol LibraryServer: Sendable {
-    func addTrack(_ track: NewTrack) async throws(SearchFailure) -> SavedTrack
-    func retryDownload(trackID: String) async throws(SearchFailure)
+    func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack
+    func retryDownload(trackID: String) async throws(RequestFailure)
 }

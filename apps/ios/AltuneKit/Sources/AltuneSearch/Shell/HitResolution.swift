@@ -1,3 +1,4 @@
+import AltuneShared
 import Observation
 
 @MainActor
@@ -42,7 +43,7 @@ public final class HitResolution {
             limit: Self.lookupLimit,
             kinds: [target.kind.hitKind]
         )
-        do throws(SearchFailure) {
+        do throws(RequestFailure) {
             let page = try await search.search(request)
             if let found = page.results.first(where: target.matches) {
                 phase = .ready(found)

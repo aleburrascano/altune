@@ -7,9 +7,9 @@ import Observation
 public final class Loader<Value: Sendable> {
     public private(set) var state: Load<Value> = .loading
 
-    @ObservationIgnored private let fetch: @Sendable () async throws(SearchFailure) -> Value
+    @ObservationIgnored private let fetch: @Sendable () async throws(RequestFailure) -> Value
 
-    public init(_ fetch: @escaping @Sendable () async throws(SearchFailure) -> Value) {
+    public init(_ fetch: @escaping @Sendable () async throws(RequestFailure) -> Value) {
         self.fetch = fetch
     }
 
@@ -29,7 +29,7 @@ public final class Loader<Value: Sendable> {
 
     public func refresh() async {
         guard state.value != nil else { return await load() }
-        do throws(SearchFailure) {
+        do throws(RequestFailure) {
             state = .loaded(try await fetch())
         } catch {
             return
@@ -37,7 +37,7 @@ public final class Loader<Value: Sendable> {
     }
 
     private func fetchIntoState() async {
-        do throws(SearchFailure) {
+        do throws(RequestFailure) {
             state = .loaded(try await fetch())
         } catch .cancelled {
             state = .loading

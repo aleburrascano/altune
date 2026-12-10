@@ -1,3 +1,4 @@
+import AltuneShared
 import Observation
 
 @MainActor
@@ -14,7 +15,7 @@ public final class RecentSearchesModel {
     }
 
     public func load() async {
-        do throws(SearchFailure) {
+        do throws(RequestFailure) {
             entries = .loaded(try await search.history())
         } catch .cancelled {
             return
@@ -38,7 +39,7 @@ public final class RecentSearchesModel {
         isClearing = true
         clearFailure = nil
         entries = .loaded([])
-        do throws(SearchFailure) {
+        do throws(RequestFailure) {
             try await search.clearHistory()
         } catch {
             entries = .loaded(before)

@@ -15,7 +15,7 @@ public final class TrackDetailModel {
         let source = target.source
         rows = feature.makeRowActions()
         resolution = HitResolution(target: target, search: feature.servers.search)
-        related = Loader { () async throws(SearchFailure) -> HitList in
+        related = Loader { () async throws(RequestFailure) -> HitList in
             try await detail.relatedTracks(of: source)
         }
         poll = AcquisitionPoll(clock: feature.clock)
@@ -122,7 +122,7 @@ public final class AlbumDetailModel {
         let hint = AlbumHint(title: hit.title, artist: hit.subtitle)
         let loader =
             tracks
-            ?? Loader { () async throws(SearchFailure) -> HitList in
+            ?? Loader { () async throws(RequestFailure) -> HitList in
                 try await detail.albumTracks(of: source, hint: hint)
             }
         tracks = loader
@@ -137,7 +137,7 @@ public final class AlbumDetailModel {
         detail: any DetailServer
     ) -> Loader<LibraryTrackPage>? {
         guard let identityKey else { return nil }
-        return Loader { () async throws(SearchFailure) -> LibraryTrackPage in
+        return Loader { () async throws(RequestFailure) -> LibraryTrackPage in
             try await detail.libraryTracks(.album(identityKey: identityKey))
         }
     }

@@ -260,21 +260,4 @@ struct CoreTests {
         #expect(row.line == "Daft Punk · Discovery")
         #expect(row.status == "1:05 · Download failed")
     }
-
-    @Test(
-        "every kind of failure has words that say what to do next",
-        arguments: [
-            SearchFailure.offline, .timedOut, .unreadableReply, .cancelled,
-            .refused(.unauthorized), .refused(.notFound), .refused(.timeout),
-            .refused(.rateLimited), .refused(.conflict), .refused(.server),
-            .refused(.rejected), .refused(.unknown),
-        ]
-    )
-    func failureWords(failure: SearchFailure) {
-        let text = failure.message(whileTrying: "search")
-
-        #expect(text.hasPrefix("Couldn't search. "))
-        #expect(text.hasSuffix(" Try again."))
-        #expect(!text.contains("500"))
-    }
 }
