@@ -1,6 +1,6 @@
 `AltuneSearch` owns how a query becomes the suggestions, recent searches and sectioned results a person sees, and what the track, album and artist pages show and let them do: favourite, save to the library, retry a failed download and ask the player to play.
 
-It is the Swift port of `apps/web/src/features/search` (which ported `apps/ios/src/features/search`), with the same server calls. The app target holds the screens; they take plain values and closures from the models here.
+It is the Swift port of `apps/web/src/features/search` (which ported `apps/expo/src/features/search`), with the same server calls. The app target holds the screens; they take plain values and closures from the models here.
 
 - `Core/`: plain values and functions (`Hit`, `SearchQuery`, `SaveState`, `NextPage`, `ResultRowValue`, `SearchFailure`). Imports only `AltuneShared` and Foundation.
 - `Ports/`: what the models need from outside, named for the need: `SearchServer`, `DetailServer`, `FavoritesServer`, `LibraryServer` and `PlaybackPort`. `PlayerComingSoon` is the playback port until the player exists.
