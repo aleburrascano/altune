@@ -1,4 +1,5 @@
 import AltuneNetworking
+import AltunePlayback
 import AltunePlayerWiring
 import AltuneShared
 import AltuneTelemetry
@@ -11,6 +12,8 @@ import OSLog
 @MainActor
 final class AppTelemetry {
     private let telemetry: Telemetry?
+    /// Who is signed in changes the outbox; the changes must happen in the order they came.
+    private let ownerChanges = SerialWork()
     let recorder: TelemetryRecorder
 
     private init(telemetry: Telemetry?) {
@@ -51,7 +54,7 @@ final class AppTelemetry {
     func apply(_ effects: [SessionEffect]) {
         guard let telemetry else { return }
         let steps = effects
-        Task {
+        ownerChanges.enqueue {
             for step in steps {
                 switch step {
                 case .setOwner(let userID): await telemetry.setOwner(userID)
@@ -76,11 +79,14 @@ final class AppTelemetry {
     /// The scene is going to the background: the send runs inside a background-task assertion, so
     /// it can finish after the app is no longer in front. Each send gives up after
     /// `AuthTransport.telemetryTimeoutSeconds`, and the assertion ends when iOS says time is up.
-    func flushBeforeSuspending() {
-        guard let telemetry else { return }
-        let assertion = BackgroundAssertion(name: "altune.telemetry.flush")
+    /// `alongside` runs inside the same assertion (the saved queue), so neither is cut short.
+    func flushBeforeSuspending(alongside: @escaping @MainActor () async -> Void) {
+        let telemetry = telemetry
+        let assertion = BackgroundAssertion(name: "altune.background.flush")
         let task = Task {
-            await telemetry.flush()
+            async let saved: Void = alongside()
+            await telemetry?.flush()
+            await saved
             assertion.end()
         }
         assertion.begin { task.cancel() }

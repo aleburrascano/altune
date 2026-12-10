@@ -39,8 +39,8 @@ final class SessionCoordinator {
 
     /// The scene left the front: the queue position is saved and telemetry is sent.
     func sceneEnteredBackground() {
-        player.flush()
-        telemetry.flushBeforeSuspending()
+        let player = player
+        telemetry.flushBeforeSuspending { await player.flushAndWait() }
     }
 
     func sceneBecameActive() {

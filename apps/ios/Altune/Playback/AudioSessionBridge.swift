@@ -1,6 +1,7 @@
 import AVFoundation
 import AltunePlayback
 import Foundation
+import OSLog
 
 /// The audio session for playback: it activates it, and turns its interruption and route-change
 /// notifications into the engine events the player understands. It reads only raw numbers out
@@ -8,6 +9,7 @@ import Foundation
 @MainActor
 final class AudioSessionBridge {
     private let session = AVAudioSession.sharedInstance()
+    private let log = Logger(subsystem: "com.altune.app.native", category: "audio-session")
     private let onEvent: @MainActor (EngineEvent) -> Void
 
     init(onEvent: @escaping @MainActor (EngineEvent) -> Void) {
@@ -16,14 +18,22 @@ final class AudioSessionBridge {
     }
 
     /// Takes the audio session for playback. When it cannot, the engine's own failure event says
-    /// that the sound did not start, and the next play asks again.
+    /// that the sound did not start, the next play asks again, and the log says why.
     func activate() {
-        try? session.setCategory(.playback, mode: .default)
-        try? session.setActive(true)
+        do {
+            try session.setCategory(.playback, mode: .default)
+            try session.setActive(true)
+        } catch {
+            log.warning("audio session not activated: \(error.localizedDescription)")
+        }
     }
 
     func deactivate() {
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        do {
+            try session.setActive(false, options: .notifyOthersOnDeactivation)
+        } catch {
+            log.warning("audio session not released: \(error.localizedDescription)")
+        }
     }
 
     private func observe() {

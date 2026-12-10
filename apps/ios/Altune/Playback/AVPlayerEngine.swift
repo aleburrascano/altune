@@ -28,6 +28,8 @@ final class AVPlayerEngine: PlayerEngine {
     private var failedGeneration = -1
     private var position = 0
     private var seeking = false
+    /// The position to start from, held until the item is ready to be moved.
+    private var pendingStartMs: Int?
     private var wantsPlay = false
     private var rate = 1.0
 
@@ -54,9 +56,11 @@ final class AVPlayerEngine: PlayerEngine {
         self.item = item
         observe(item, generation: generation)
         player.replaceCurrentItem(with: item)
-        if source.startMs > 0 { move(toMs: source.startMs) }
         player.defaultRate = Float(rate)
-        if source.autoplay {
+        if source.startMs > 0 {
+            // A saved position is applied once the item can be moved; play follows it.
+            pendingStartMs = source.startMs
+        } else if source.autoplay {
             session?.activate()
             player.play()
         }
@@ -65,6 +69,7 @@ final class AVPlayerEngine: PlayerEngine {
     func play() {
         guard item != nil else { return }
         wantsPlay = true
+        guard pendingStartMs == nil else { return }
         session?.activate()
         player.play()
     }
@@ -78,6 +83,13 @@ final class AVPlayerEngine: PlayerEngine {
     func seek(toMs positionMs: Int) {
         guard item != nil else { return }
         position = positionMs
+        if pendingStartMs != nil {
+            pendingStartMs = nil
+            if wantsPlay {
+                session?.activate()
+                player.play()
+            }
+        }
         move(toMs: positionMs)
     }
 
@@ -168,6 +180,7 @@ final class AVPlayerEngine: PlayerEngine {
         itemObservations.removeAll()
         item = nil
         seeking = false
+        pendingStartMs = nil
     }
 
     // MARK: What happened
@@ -185,6 +198,14 @@ final class AVPlayerEngine: PlayerEngine {
         guard generation == self.generation else { return }
         switch status {
         case .readyToPlay:
+            if let start = pendingStartMs {
+                pendingStartMs = nil
+                move(toMs: start)
+                if wantsPlay {
+                    session?.activate()
+                    player.play()
+                }
+            }
             listener?(.state(.ready))
             if let seconds = item?.duration.seconds {
                 durationChanged(seconds: seconds, generation: generation)

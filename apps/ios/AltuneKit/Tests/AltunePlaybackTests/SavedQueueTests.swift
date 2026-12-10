@@ -84,6 +84,19 @@ struct SavedQueueTests {
         #expect(sent.last?.repeatMode == .all)
     }
 
+    @Test("flushing and waiting returns only after the server has the queue")
+    func flushAndWait() async {
+        let rig = Rig()
+        let player = rig.player()
+        await rig.play(player, ["a"])
+        rig.engine.emit(.state(.playing))
+        rig.engine.emit(.time(positionMs: 9_000))
+
+        await player.flushAndWait()
+
+        #expect(await saves(rig).last?.positionMs == 9_000)
+    }
+
     @Test("playing saves the position again every 30 seconds")
     func positionTicks() async throws {
         let rig = Rig()

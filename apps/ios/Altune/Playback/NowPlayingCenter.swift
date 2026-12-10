@@ -43,6 +43,10 @@ final class NowPlayingCenter {
     // MARK: Screen
 
     private func refresh(_ snapshot: PlayerSnapshot) {
+        let commands = MPRemoteCommandCenter.shared()
+        let skips = snapshot.current?.isPreview == false
+        commands.nextTrackCommand.isEnabled = skips && snapshot.hasNext
+        commands.previousTrackCommand.isEnabled = skips && snapshot.canGoPrevious
         guard let next = NowPlayingSnapshot(snapshot) else {
             clear()
             return

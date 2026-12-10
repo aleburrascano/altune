@@ -103,6 +103,12 @@ public final class PlayerController {
         saver.flush()
     }
 
+    /// Saves the queue now and returns once the server has it, so a caller holding a
+    /// background-task assertion knows when it may let go.
+    public func flushAndWait() async {
+        await saver.flushAndWait()
+    }
+
     // MARK: Queue
 
     public func playTracks(_ tracks: [QueueTrack], startIndex: Int) {
