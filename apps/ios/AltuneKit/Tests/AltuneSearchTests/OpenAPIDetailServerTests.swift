@@ -1,0 +1,284 @@
+import AltuneSearch
+import Foundation
+import Testing
+
+@Suite(.timeLimit(.minutes(1)))
+struct OpenAPIDetailServerTests {
+    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
+    private let source = HitSource(provider: "deezer", externalID: "9")
+
+    private func servers(_ transport: StubTransport) -> SearchServers {
+        LiveSearch.servers(
+            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: "tok-1"))
+    }
+
+    @Test("album tracks are asked for by source, with the album's title and artist")
+    func albumTracks() async throws {
+        let transport = StubTransport(json: Json.content(items: [Json.hit(id: "1")]))
+
+        let list = try await servers(transport).detail.albumTracks(
+            of: source, hint: AlbumHint(title: "Discovery", artist: "Daft Punk"))
+
+        #expect(list.items.count == 1)
+        #expect(list.outcome == .answered)
+        let sent = try #require(transport.requests.first)
+        #expect(sent.path == "/v1/discovery/albums/deezer/9/tracks")
+        #expect(sent.query == ["title": "Discovery", "artist": "Daft Punk"])
+    }
+
+    @Test("an album with no artist sends only its title")
+    func albumTracksWithoutArtist() async throws {
+        let transport = StubTransport(json: Json.content(items: []))
+
+        _ = try await servers(transport).detail.albumTracks(
+            of: source, hint: AlbumHint(title: "Discovery", artist: nil))
+
+        #expect(transport.requests.first?.query == ["title": "Discovery"])
+    }
+
+    @Test("an id with a slash or space stays one path segment")
+    func pathEncoding() async throws {
+        let transport = StubTransport(json: Json.content(items: []))
+
+        _ = try await servers(transport).detail.relatedTracks(
+            of: HitSource(provider: "deezer", externalID: "a/b c"))
+
+        #expect(transport.requests.first?.path == "/v1/discovery/tracks/deezer/a%2Fb%20c/related")
+    }
+
+    @Test(
+        "a source that is pending or failed is told apart from an empty one",
+        arguments: [
+            ("ok", ProviderOutcome.answered),
+            ("pending", .pending),
+            ("timeout", .failed),
+            ("error", .failed),
+            ("rate_limited", .failed),
+            ("circuit_open", .failed),
+            ("something_new", .failed),
+        ]
+    )
+    func outcomes(status: String, outcome: ProviderOutcome) async throws {
+        let transport = StubTransport(json: Json.content(status: status, items: []))
+
+        let list = try await servers(transport).detail.relatedTracks(of: source)
+
+        #expect(list.outcome == outcome)
+        #expect(list.items.isEmpty)
+    }
+
+    @Test("artist content is two lists from one call, with the sizes the web page asks for")
+    func artistContent() async throws {
+        let transport = StubTransport(
+            json: """
+                {"top_tracks":\(Json.content(items: [Json.hit(id: "1")])),
+                 "albums":\(Json.content(status: "pending", items: []))}
+                """)
+
+        let content = try await servers(transport).detail.artistContent(of: source)
+
+        #expect(content.topTracks.items.count == 1)
+        #expect(content.albums.outcome == .pending)
+        let sent = try #require(transport.requests.first)
+        #expect(sent.path == "/v1/discovery/artists/deezer/9/content")
+        #expect(sent.query == ["albums_limit": "50", "tracks_limit": "10"])
+    }
+
+    @Test("an artist's unreleased hits say whether more are still coming")
+    func artistUnreleased() async throws {
+        let transport = StubTransport(
+            json: "{\"items\":[\(Json.unreleased())],\"pending\":true}")
+
+        let list = try await servers(transport).detail.artistUnreleased(
+            of: source, artistName: "Daft Punk")
+
+        #expect(list.isPending)
+        #expect(list.items.map(\.identityKey) == ["leak-1"])
+        let sent = try #require(transport.requests.first)
+        #expect(sent.path == "/v1/discovery/artists/deezer/9/unreleased")
+        #expect(sent.query == ["name": "Daft Punk"])
+    }
+
+    @Test("the library tracks of an album are filtered by its identity key")
+    func libraryByAlbum() async throws {
+        let transport = StubTransport(
+            json: """
+                {"items":[\(Json.track())],"total":1,"limit":100,"offset":0,"has_more":false}
+                """)
+
+        let page = try await servers(transport).detail.libraryTracks(.album(identityKey: "key-a"))
+
+        let sent = try #require(transport.requests.first)
+        #expect(sent.path == "/v1/tracks")
+        #expect(sent.query == ["album_key": "key-a", "limit": "100"])
+        #expect(page.total == 1)
+        #expect(page.items.first?.durationSeconds == 245)
+        #expect(page.items.first?.status == .ready)
+    }
+
+    @Test("the library tracks of an artist are filtered by its identity key")
+    func libraryByArtist() async throws {
+        let transport = StubTransport(
+            json: "{\"items\":[],\"total\":0,\"limit\":100,\"offset\":0,\"has_more\":false}")
+
+        let page = try await servers(transport).detail.libraryTracks(.artist(identityKey: "key-r"))
+
+        #expect(transport.requests.first?.query == ["artist_key": "key-r", "limit": "100"])
+        #expect(page == LibraryTrackPage(items: [], total: 0, hasMore: false))
+    }
+
+    @Test("a library track with a status the app does not know reads as downloading")
+    func libraryUnknownStatus() async throws {
+        let transport = StubTransport(
+            json: """
+                {"items":[\(Json.track(status: "quarantined"))],"total":1,"limit":100,"offset":0,
+                 "has_more":false}
+                """)
+
+        let page = try await servers(transport).detail.libraryTracks(.album(identityKey: "k"))
+
+        #expect(page.items.first?.status == .pending)
+        #expect(page.items.first.map(LibraryRowValue.init)?.status == "4:05 · Downloading…")
+    }
+
+    @Test(
+        "a detail call that is refused is a failure of the kind the status says",
+        arguments: [
+            (404, SearchFailure.refused(.notFound)), (500, .refused(.server)), (504, .timedOut),
+        ]
+    )
+    func detailRefusals(status: Int, failure: SearchFailure) async {
+        let transport = StubTransport(status: status, json: "{}")
+
+        let result = await #expect(throws: SearchFailure.self) {
+            try await servers(transport).detail.artistContent(of: source)
+        }
+
+        #expect(result == failure)
+    }
+
+    @Test("favourites are listed, and an entry with no key is left out")
+    func favouritesList() async throws {
+        let transport = StubTransport(
+            json: """
+                {"items":[{"kind":"track","key":"fav-1","title":"Song","subtitle":"Daft Punk"},
+                 {"kind":"podcast","key":"fav-2","title":"Show"},
+                 {"kind":"album","key":"","title":"No key"}],"total":3}
+                """)
+
+        let entries = try await servers(transport).favorites.list()
+
+        #expect(entries.map(\.key) == ["fav-1", "fav-2"])
+        #expect(entries.map(\.kind) == [.track, .other])
+    }
+
+    @Test("adding and removing a favourite send the same body")
+    func favouritesChange() async throws {
+        let transport = StubTransport { sent in
+            sent.method == "PUT"
+                ? .json(200, "{\"kind\":\"track\",\"key\":\"fav-1\",\"title\":\"Song\"}")
+                : .json(204, "")
+        }
+        let ref = FavoriteRef(
+            kind: .track, title: "Song", subtitle: nil,
+            imageURL: URL(string: "https://img.altune.test/1.jpg"))
+
+        try await servers(transport).favorites.add(ref)
+        try await servers(transport).favorites.remove(ref)
+
+        let sent = transport.requests
+        #expect(sent.map(\.method) == ["PUT", "DELETE"])
+        #expect(sent.map(\.path) == ["/v1/discovery/favorites", "/v1/discovery/favorites"])
+        let body = try #require(
+            try JSONSerialization.jsonObject(with: Data(sent[0].body.utf8)) as? [String: String])
+        #expect(
+            body == [
+                "kind": "track", "title": "Song", "subtitle": "",
+                "image_url": "https://img.altune.test/1.jpg",
+            ])
+        #expect(sent[0].body == sent[1].body)
+    }
+
+    @Test("a favourite the server refuses is a failure")
+    func favouriteRefused() async {
+        let transport = StubTransport(status: 409, json: "{}")
+
+        let result = await #expect(throws: SearchFailure.self) {
+            try await servers(transport).favorites.add(
+                FavoriteRef(kind: .track, title: "Song", subtitle: nil, imageURL: nil))
+        }
+
+        #expect(result == .refused(.conflict))
+    }
+
+    @Test(
+        "a saved track is posted with every field and read back with its status",
+        arguments: [200, 201]
+    )
+    func addTrack(status: Int) async throws {
+        let transport = StubTransport(status: status, json: Json.track(status: "pending", id: "u7"))
+        let hit = Hit(
+            kind: .track, title: "One More Time", subtitle: "Daft Punk",
+            sources: [HitSource(provider: "deezer", externalID: "9")],
+            year: 2000, durationSeconds: 320, album: "Discovery", isrc: "FR1",
+            featuredArtists: ["Romanthony"])
+
+        let saved = try await servers(transport).library.addTrack(NewTrack(hit: hit))
+
+        #expect(saved == SavedTrack(id: "u7", status: .pending))
+        let sent = try #require(transport.requests.first)
+        #expect(sent.method == "POST")
+        #expect(sent.path == "/v1/tracks")
+        let body = try #require(
+            try JSONSerialization.jsonObject(with: Data(sent.body.utf8)) as? [String: Any])
+        #expect(body["title"] as? String == "One More Time")
+        #expect(body["artist"] as? String == "Daft Punk")
+        #expect(body["duration_seconds"] as? Int == 320)
+        #expect(body["isrc"] as? String == "FR1")
+        let sources = try #require(body["sources"] as? [[String: String]])
+        #expect(sources == [["provider": "deezer", "external_id": "9"]])
+        let featured = try #require(body["featured_artists"] as? [[String: String]])
+        #expect(featured == [["name": "Romanthony"]])
+    }
+
+    @Test(
+        "a save that is refused says why",
+        arguments: [
+            (429, SearchFailure.refused(.rateLimited)),
+            (413, .refused(.rejected)),
+            (503, .refused(.server)),
+        ]
+    )
+    func addTrackRefused(status: Int, failure: SearchFailure) async {
+        let transport = StubTransport(status: status, json: "{}")
+
+        let result = await #expect(throws: SearchFailure.self) {
+            try await servers(transport).library.addTrack(
+                NewTrack(hit: Hit(kind: .track, title: "x")))
+        }
+
+        #expect(result == failure)
+    }
+
+    @Test("a retry posts to the track's own address")
+    func retryDownload() async throws {
+        let transport = StubTransport(status: 202, json: "")
+
+        try await servers(transport).library.retryDownload(trackID: "a b")
+
+        let sent = try #require(transport.requests.first)
+        #expect(sent.method == "POST")
+        #expect(sent.path == "/v1/tracks/a%20b/retry")
+    }
+
+    @Test("a retry the server will not take says that it is not allowed right now")
+    func retryConflict() async {
+        let transport = StubTransport(status: 409, json: "{}")
+
+        let result = await #expect(throws: SearchFailure.self) {
+            try await servers(transport).library.retryDownload(trackID: "u1")
+        }
+
+        #expect(result == .refused(.conflict))
+    }
+}

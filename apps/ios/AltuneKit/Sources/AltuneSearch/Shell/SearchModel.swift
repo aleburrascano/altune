@@ -1,0 +1,150 @@
+import AltuneShared
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class SearchModel {
+    public static let searchDebounceSeconds: TimeInterval = 0.3
+    public static let suggestionDebounceSeconds: TimeInterval = 0.12
+
+    public private(set) var text = ""
+    public private(set) var committed = ""
+    public private(set) var results: ResultsModel?
+    public let recent: RecentSearchesModel
+    public let rows: RowActions
+
+    @ObservationIgnored private let search: any SearchServer
+    @ObservationIgnored private let clock: any WallClock
+    @ObservationIgnored private let poll: AcquisitionPoll
+    @ObservationIgnored private var commitTask: Task<Void, Never>?
+    @ObservationIgnored private var suggestionTask: Task<Void, Never>?
+    @ObservationIgnored private var resultsTask: Task<Void, Never>?
+    private var fetchedSuggestions: [Suggestion] = []
+
+    init(feature: SearchFeature) {
+        search = feature.servers.search
+        clock = feature.clock
+        poll = AcquisitionPoll(clock: feature.clock)
+        recent = RecentSearchesModel(search: feature.servers.search)
+        rows = feature.makeRowActions()
+        rows.onLibraryChange = { [weak self] in await self?.results?.refresh() }
+    }
+
+    public var typed: String {
+        SearchQuery.committable(text)
+    }
+
+    public var hint: String? {
+        typed.isEmpty || SearchQuery.isSearchable(typed) ? nil : SearchQuery.tooShortHint
+    }
+
+    public var suggestions: [Suggestion] {
+        SearchQuery.isSearchable(typed) && typed != committed ? fetchedSuggestions : []
+    }
+
+    public func appear() async {
+        results?.resumePolling()
+        async let history: Void = recent.load()
+        async let favorites: Void = rows.loadFavorites()
+        _ = await (history, favorites)
+    }
+
+    public func disappear() {
+        results?.stopPolling()
+    }
+
+    public func edit(_ newText: String) {
+        text = newText
+        scheduleCommit()
+        scheduleSuggestions()
+    }
+
+    public func submit(_ raw: String) async {
+        let query = SearchQuery.committable(raw)
+        guard SearchQuery.isSearchable(query) else { return }
+        commit(query)
+        await recent.record(query)
+        await resultsTask?.value
+    }
+
+    public func searchInstead(for query: String) async {
+        commit(SearchQuery.committable(query))
+        await resultsTask?.value
+    }
+
+    public func clear() {
+        commit("")
+    }
+
+    /// Waits for the suggestion request only. `settled()` also waits for the search pause, which
+    /// ends later than the suggestion pause, so a caller that has only let the suggestion pause
+    /// pass would wait for it forever.
+    public func suggestionsSettled() async {
+        await suggestionTask?.value
+    }
+
+    public func settled() async {
+        await commitTask?.value
+        await suggestionTask?.value
+        await resultsTask?.value
+    }
+
+    private func commit(_ query: String) {
+        commitTask?.cancel()
+        suggestionTask?.cancel()
+        resultsTask?.cancel()
+        results?.stopPolling()
+        text = query
+        committed = query
+        fetchedSuggestions = []
+        guard SearchQuery.isSearchable(query) else {
+            results = nil
+            resultsTask = nil
+            return
+        }
+        let model = ResultsModel(query: query, search: search, poll: poll)
+        results = model
+        resultsTask = Task { await model.start() }
+    }
+
+    private func scheduleCommit() {
+        commitTask?.cancel()
+        commitTask = Task { [weak self, clock] in
+            guard await Self.pause(clock, Self.searchDebounceSeconds) else { return }
+            self?.commitTypedText()
+        }
+    }
+
+    private func commitTypedText() {
+        let wanted = typed
+        guard wanted != committed, wanted.isEmpty || SearchQuery.isSearchable(wanted) else {
+            return
+        }
+        let keepText = text
+        commit(wanted)
+        text = keepText
+    }
+
+    private func scheduleSuggestions() {
+        suggestionTask?.cancel()
+        suggestionTask = nil
+        let query = typed
+        guard SearchQuery.isSearchable(query) else {
+            fetchedSuggestions = []
+            return
+        }
+        suggestionTask = Task { [weak self, search, clock] in
+            guard await Self.pause(clock, Self.suggestionDebounceSeconds) else { return }
+            let found = (try? await search.suggest(query)) ?? []
+            guard !Task.isCancelled else { return }
+            self?.fetchedSuggestions = found
+        }
+    }
+
+    private static func pause(_ clock: any WallClock, _ seconds: TimeInterval) async -> Bool {
+        let deadline = clock.now().addingTimeInterval(seconds)
+        guard (try? await clock.sleep(until: deadline)) != nil else { return false }
+        return !Task.isCancelled
+    }
+}

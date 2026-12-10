@@ -1,0 +1,60 @@
+public enum DetailKind: String, Equatable, Hashable, Sendable {
+    case track
+    case album
+    case artist
+
+    public var hitKind: HitKind {
+        switch self {
+        case .track:
+            return .track
+        case .album:
+            return .album
+        case .artist:
+            return .artist
+        }
+    }
+
+    public var singularTitle: String {
+        hitKind.singularTitle
+    }
+}
+
+public struct DetailTarget: Equatable, Hashable, Sendable {
+    public let kind: DetailKind
+    public let source: HitSource
+    public let query: String
+
+    public init(kind: DetailKind, source: HitSource, query: String) {
+        self.kind = kind
+        self.source = source
+        self.query = query
+    }
+
+    public init?(hit: Hit) {
+        let kind: DetailKind
+        switch hit.kind {
+        case .track:
+            kind = .track
+        case .album:
+            kind = .album
+        case .artist:
+            kind = .artist
+        case .other:
+            return nil
+        }
+        guard let source = hit.sources.first(where: { !$0.externalID.isEmpty }) else {
+            return nil
+        }
+        let recovery = hit.subtitle.map { "\(hit.title) \($0)" } ?? hit.title
+        self.init(kind: kind, source: source, query: SearchQuery.committable(recovery))
+    }
+
+    public var isResolvable: Bool {
+        !source.provider.isEmpty && !source.externalID.isEmpty
+            && SearchQuery.isSearchable(query)
+    }
+
+    public func matches(_ hit: Hit) -> Bool {
+        hit.kind == kind.hitKind && hit.sources.contains(source)
+    }
+}

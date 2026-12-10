@@ -1,0 +1,41 @@
+import AltuneAPI
+import AltuneShared
+import Foundation
+import OpenAPIRuntime
+
+public enum LiveSearch {
+    public static func servers(
+        serverURL: URL,
+        transport: any ClientTransport,
+        tokens: any AccessTokenSource
+    ) -> SearchServers {
+        let client = Client(
+            serverURL: serverURL,
+            transport: transport,
+            middlewares: [
+                AccessTokenMiddleware(tokens: tokens),
+                RefusalMiddleware(),
+                EnumFallbackMiddleware(rulesByOperation: EnumRules.byOperation),
+            ]
+        )
+        let api = SearchAPI(client: client)
+        return SearchServers(
+            search: OpenAPISearchServer(api: api),
+            detail: OpenAPIDetailServer(api: api),
+            favorites: OpenAPIFavoritesServer(api: api),
+            library: OpenAPILibraryServer(api: api)
+        )
+    }
+
+    public static func feature(
+        serverURL: URL,
+        transport: any ClientTransport,
+        tokens: any AccessTokenSource,
+        clock: any WallClock
+    ) -> SearchFeature {
+        SearchFeature(
+            servers: servers(serverURL: serverURL, transport: transport, tokens: tokens),
+            clock: clock
+        )
+    }
+}

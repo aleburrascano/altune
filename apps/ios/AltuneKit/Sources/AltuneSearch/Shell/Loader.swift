@@ -1,0 +1,84 @@
+import AltuneShared
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class Loader<Value: Sendable> {
+    public private(set) var state: Load<Value> = .loading
+
+    @ObservationIgnored private let fetch: @Sendable () async throws(SearchFailure) -> Value
+
+    public init(_ fetch: @escaping @Sendable () async throws(SearchFailure) -> Value) {
+        self.fetch = fetch
+    }
+
+    public var value: Value? {
+        state.value
+    }
+
+    public func loadIfNeeded() async {
+        guard state.value == nil else { return }
+        await load()
+    }
+
+    public func load() async {
+        state = .loading
+        await fetchIntoState()
+    }
+
+    public func refresh() async {
+        guard state.value != nil else { return await load() }
+        do throws(SearchFailure) {
+            state = .loaded(try await fetch())
+        } catch {
+            return
+        }
+    }
+
+    private func fetchIntoState() async {
+        do throws(SearchFailure) {
+            state = .loaded(try await fetch())
+        } catch .cancelled {
+            state = .loading
+        } catch {
+            state = .failed(error)
+        }
+    }
+}
+
+@MainActor
+final class AcquisitionPoll {
+    static let interval: TimeInterval = 5
+
+    private let clock: any WallClock
+    private var task: Task<Void, Never>?
+
+    init(clock: any WallClock) {
+        self.clock = clock
+    }
+
+    func start(
+        while isAcquiring: @escaping @MainActor @Sendable () -> Bool,
+        refresh: @escaping @MainActor @Sendable () async -> Void
+    ) {
+        guard task == nil, isAcquiring() else { return }
+        task = Task { [weak self, clock] in
+            while !Task.isCancelled, isAcquiring() {
+                let deadline = clock.now().addingTimeInterval(Self.interval)
+                guard (try? await clock.sleep(until: deadline)) != nil else { return }
+                await refresh()
+            }
+            if !Task.isCancelled { self?.task = nil }
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+
+    func finished() async {
+        await task?.value
+    }
+}
