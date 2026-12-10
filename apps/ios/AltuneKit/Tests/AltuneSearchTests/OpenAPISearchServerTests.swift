@@ -37,7 +37,8 @@ struct OpenAPISearchServerTests {
 
         _ = try await firstPage(
             transport,
-            SearchRequest(query: "daft", offset: 20, limit: 20, searchID: "s1", kinds: [.track, .album])
+            SearchRequest(
+                query: "daft", offset: 20, limit: 20, searchID: "s1", kinds: [.track, .album])
         )
 
         let sent = try #require(transport.requests.first)
@@ -190,6 +191,9 @@ struct OpenAPISearchServerTests {
         #expect(page.results.first?.kind == .album)
     }
 
+}
+
+extension OpenAPISearchServerTests {
     @Test("an unknown suggestion kind reads as a plain search")
     func suggestions() async throws {
         let transport = StubTransport(
@@ -214,7 +218,8 @@ struct OpenAPISearchServerTests {
             case "GET":
                 return .json(
                     200,
-                    "{\"items\":[{\"query\":\"daft\",\"query_norm\":\"daft\",\"executed_at\":\"2026-12-01\"}],\"total\":1}"
+                    "{\"items\":[{\"query\":\"daft\",\"query_norm\":\"daft\","
+                        + "\"executed_at\":\"2026-12-01\"}],\"total\":1}"
                 )
             default:
                 return .json(204, "")
@@ -279,7 +284,8 @@ struct OpenAPISearchServerTests {
     func refusals(status: Int, failure: SearchFailure) async {
         let transport = StubTransport(
             status: status,
-            json: "{\"type\":\"about:blank\",\"title\":\"no\",\"status\":\(status),\"code\":\"brand.new_code\"}"
+            json:
+                "{\"type\":\"about:blank\",\"title\":\"no\",\"status\":\(status),\"code\":\"brand.new_code\"}"
         )
 
         let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }

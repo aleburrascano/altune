@@ -66,10 +66,16 @@ struct ResultsModelTests {
     @Test(
         "a search the server cannot answer is an error that says why",
         arguments: [
-            (SearchFailure.refused(.server), "Couldn't search. The server had a problem. Try again."),
+            (
+                SearchFailure.refused(.server),
+                "Couldn't search. The server had a problem. Try again."
+            ),
             (.timedOut, "Couldn't search. The server took too long to answer. Try again."),
             (.offline, "Couldn't search. You seem to be offline. Try again."),
-            (.refused(.rateLimited), "Couldn't search. Too many requests. Wait a moment. Try again."),
+            (
+                .refused(.rateLimited),
+                "Couldn't search. Too many requests. Wait a moment. Try again."
+            ),
             (.refused(.rejected), "Couldn't search. Something went wrong. Try again."),
         ]
     )
@@ -127,7 +133,8 @@ struct ResultsModelTests {
 
         #expect(model?.hits.count == 1)
         #expect(
-            model?.morePages == .failed("Couldn't load more results. The server had a problem. Try again."))
+            model?.morePages
+                == .failed("Couldn't load more results. The server had a problem. Try again."))
         await rig.search.onSearch { $0.offset == 0 ? first : second }
         await model?.loadMore()
         #expect(model?.hits.count == 2)
@@ -163,7 +170,9 @@ struct ResultsModelTests {
         #expect(model?.hasMorePages == false)
     }
 
-    @Test("a result of a kind the app does not show is kept as a plain hit, and kinds filter on the device")
+    @Test(
+        "a result of a kind the app does not show is kept as a plain hit, and kinds filter on the device"
+    )
     func filtersByKind() async {
         let other = Hit(kind: .other, title: "A playlist")
         await rig.search.onSearch { _ in
@@ -177,6 +186,9 @@ struct ResultsModelTests {
         #expect(model?.hits.count == 4)
     }
 
+}
+
+extension ResultsModelTests {
     @Test("the unreleased hits are asked for the same query and shown beside the results")
     func unreleased() async {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
@@ -272,7 +284,9 @@ struct ResultsModelTests {
 
     @Test("results with nothing downloading are not looked at again")
     func noPollWhenNothingIsDownloading() async {
-        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1", owned: Fixture.owned(.ready))]) }
+        await rig.search.onSearch { _ in
+            Fixture.page([Fixture.track("t1", owned: Fixture.owned(.ready))])
+        }
 
         _ = await results()
 

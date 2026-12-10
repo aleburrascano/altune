@@ -62,7 +62,7 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
             method: request.method.rawValue,
             path: target?.percentEncodedPath ?? "",
             query: query,
-            body: String(decoding: data, as: UTF8.self),
+            body: String(bytes: data, encoding: .utf8) ?? "",
             authorization: request.headerFields[.authorization]
         )
         lock.withLock { sent.append(record) }
@@ -130,13 +130,17 @@ enum Json {
     }
 
     static func unreleased(identity: String = "leak-1", artist: Bool = false) -> String {
-        """
-        {"genius_id":null,"title":"Leak","cover_url":null,"genius_url":null,
-         "release_date":"2027-01-01","has_media":null,"quality":null,"quality_rank":0,
-         "tracker_key":null,"off_streaming":true,"audio_links":[],"extras":{},
-         "best_version_title":"Leak","identity_key":"\(identity)",
-         "open_url":"https://open.test/leak","open_host":"open.test",
-         "versions":[{"title":"v1","extras":{}},{"title":"v2","extras":{}}]\(artist ? ",\"artist\":{\"provider\":\"genius\",\"external_id\":\"7\",\"name\":\"Daft Punk\"}" : "")}
-        """
+        let artistField =
+            artist
+            ? ",\"artist\":{\"provider\":\"genius\",\"external_id\":\"7\",\"name\":\"Daft Punk\"}"
+            : ""
+        return """
+            {"genius_id":null,"title":"Leak","cover_url":null,"genius_url":null,
+             "release_date":"2027-01-01","has_media":null,"quality":null,"quality_rank":0,
+             "tracker_key":null,"off_streaming":true,"audio_links":[],"extras":{},
+             "best_version_title":"Leak","identity_key":"\(identity)",
+             "open_url":"https://open.test/leak","open_host":"open.test",
+             "versions":[{"title":"v1","extras":{}},{"title":"v2","extras":{}}]\(artistField)}
+            """
     }
 }

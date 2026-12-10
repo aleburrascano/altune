@@ -75,7 +75,8 @@ struct DetailModelTests {
         let model = rig.feature.makeTrackDetail(try target(wanted))
         await model.load()
         #expect(
-            model.resolution.phase == .failed("Couldn't load. The server had a problem. Try again."))
+            model.resolution.phase == .failed("Couldn't load. The server had a problem. Try again.")
+        )
         #expect(model.related.state == .loading)
 
         await answer(with: [wanted])
@@ -126,7 +127,7 @@ struct DetailModelTests {
     @Test(
         "a source that has nothing yet, or failed, is said apart from an empty list",
         arguments: [
-            (ProviderOutcome.ok, ListView.empty),
+            (ProviderOutcome.answered, ListView.empty),
             (.pending, .pending),
             (.failed, .failed),
         ]
@@ -176,6 +177,9 @@ struct DetailModelTests {
         model.stopPolling()
     }
 
+}
+
+extension DetailModelTests {
     @Test("an album page loads its tracks with the album's title and artist")
     func albumTracks() async throws {
         let album = Fixture.album("a1", ownedCount: 1, trackCount: 10)
@@ -292,10 +296,12 @@ struct DetailModelTests {
         await rig.detail.set(albumTracks: .success(HitList(items: ready)))
 
         rig.clock.advance(by: 5)
-        try await rig.detail.log.waitForCalls(2, matching: {
-            if case .albumTracks = $0 { return true }
-            return false
-        })
+        try await rig.detail.log.waitForCalls(
+            2,
+            matching: {
+                if case .albumTracks = $0 { return true }
+                return false
+            })
         await model.waitForPollingToEnd()
 
         #expect(model.tracksView == .items(ready))
@@ -334,7 +340,9 @@ struct DetailModelTests {
         #expect(model.resolution.hit == artist)
     }
 
-    @Test("an artist page lists the library tracks by the artist's identity key and the unreleased hits")
+    @Test(
+        "an artist page lists the library tracks by the artist's identity key and the unreleased hits"
+    )
     func artistLibraryAndUnreleased() async throws {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])

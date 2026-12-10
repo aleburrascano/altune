@@ -55,11 +55,20 @@ struct RowActionsTests {
     @Test(
         "each way a save can fail has its own words",
         arguments: [
-            (SearchFailure.timedOut, "Couldn't save. The server took too long to answer. Try again."),
+            (
+                SearchFailure.timedOut,
+                "Couldn't save. The server took too long to answer. Try again."
+            ),
             (.offline, "Couldn't save. You seem to be offline. Try again."),
-            (.refused(.unauthorized), "Couldn't save. Your session has ended. Sign in again. Try again."),
+            (
+                .refused(.unauthorized),
+                "Couldn't save. Your session has ended. Sign in again. Try again."
+            ),
             (.refused(.rateLimited), "Couldn't save. Too many requests. Wait a moment. Try again."),
-            (.unreadableReply, "Couldn't save. Altune sent a reply this app can't read. Try again."),
+            (
+                .unreadableReply,
+                "Couldn't save. Altune sent a reply this app can't read. Try again."
+            ),
         ]
     )
     func saveFailureWords(failure: SearchFailure, text: String) async {
@@ -176,7 +185,8 @@ struct RowActionsTests {
 
         await rows.toggleFavorite(Fixture.track("t1"))
 
-        #expect(rows.failure == "Couldn't favourite. The server took too long to answer. Try again.")
+        #expect(
+            rows.failure == "Couldn't favourite. The server took too long to answer. Try again.")
         let changed = await rig.favorites.log.calls.contains {
             if case .list = $0 { return false }
             return true

@@ -40,7 +40,10 @@ struct CoreTests {
     @Test(
         "an album or artist shows the server's owned count, with the track count when known",
         arguments: [
-            (Fixture.album("a1", ownedCount: 3, trackCount: 12), "3 of 12 in your library" as String?),
+            (
+                Fixture.album("a1", ownedCount: 3, trackCount: 12),
+                "3 of 12 in your library" as String?
+            ),
             (Fixture.album("a1", ownedCount: 3), "3 in your library"),
             (Fixture.album("a1", ownedCount: 0, trackCount: 12), nil),
             (Fixture.album("a1"), nil),
@@ -67,7 +70,10 @@ struct CoreTests {
             (Fixture.album("a1"), "Album · Daft Punk · 2001"),
             (Fixture.artist("r1"), "Artist"),
             (Hit(kind: .other, title: "x", subtitle: "y"), "Result · y"),
-            (Hit(kind: .track, title: "x", subtitle: "A", featuredArtists: ["B", "C"]), "Track · A feat. B, C"),
+            (
+                Hit(kind: .track, title: "x", subtitle: "A", featuredArtists: ["B", "C"]),
+                "Track · A feat. B, C"
+            ),
             (Hit(kind: .track, title: "x"), "Track"),
         ]
     )
@@ -77,7 +83,9 @@ struct CoreTests {
 
     @Test(
         "durations read minutes and seconds",
-        arguments: [(0, "0:00"), (5, "0:05"), (60, "1:00"), (245, "4:05"), (3599, "59:59"), (-3, "0:00")]
+        arguments: [
+            (0, "0:00"), (5, "0:05"), (60, "1:00"), (245, "4:05"), (3599, "59:59"), (-3, "0:00"),
+        ]
     )
     func duration(seconds: Int, text: String) {
         #expect(Format.duration(seconds: seconds) == text)
@@ -113,7 +121,8 @@ struct CoreTests {
         #expect(DetailTarget(hit: Hit(kind: .track, title: "x")) == nil)
         #expect(
             DetailTarget(
-                hit: Hit(kind: .track, title: "x", sources: [HitSource(provider: "a", externalID: "")]))
+                hit: Hit(
+                    kind: .track, title: "x", sources: [HitSource(provider: "a", externalID: "")]))
                 == nil)
         #expect(
             DetailTarget(hit: Hit(kind: .other, title: "x", sources: [Fixture.source("1")])) == nil)
@@ -190,8 +199,10 @@ struct CoreTests {
 
     @Test("a section offers see all when it has more or more than five")
     func seeAll() {
-        let five = HitSection(kind: .track, hasMore: false, items: (1...5).map { Fixture.track("\($0)") })
-        let six = HitSection(kind: .track, hasMore: false, items: (1...6).map { Fixture.track("\($0)") })
+        let five = HitSection(
+            kind: .track, hasMore: false, items: (1...5).map { Fixture.track("\($0)") })
+        let six = HitSection(
+            kind: .track, hasMore: false, items: (1...6).map { Fixture.track("\($0)") })
         let more = HitSection(kind: .album, hasMore: true, items: [Fixture.album("a1")])
         let other = HitSection(kind: .other, hasMore: true, items: [Hit(kind: .other, title: "x")])
 
@@ -217,10 +228,12 @@ struct CoreTests {
     func correction() {
         #expect(Correction(page: nil) == nil)
         #expect(Correction(page: SearchPage(query: "a", correctedQuery: "x")) == nil)
-        #expect(Correction(page: SearchPage(query: "a", correctedQuery: "", originalQuery: "y")) == nil)
         #expect(
-            Correction(page: SearchPage(query: "a", correctedQuery: "x", originalQuery: "y"))
-                == Correction(page: SearchPage(query: "a", correctedQuery: "x", originalQuery: "y")))
+            Correction(page: SearchPage(query: "a", correctedQuery: "", originalQuery: "y")) == nil)
+        let corrected = SearchPage(query: "a", correctedQuery: "x", originalQuery: "y")
+        let correction = Correction(page: corrected)
+        #expect(correction?.corrected == "x")
+        #expect(correction?.original == "y")
     }
 
     @Test("an unreleased row says what is known and links only to a web address")

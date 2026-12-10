@@ -20,7 +20,7 @@ struct OpenAPIDetailServerTests {
             of: source, hint: AlbumHint(title: "Discovery", artist: "Daft Punk"))
 
         #expect(list.items.count == 1)
-        #expect(list.outcome == .ok)
+        #expect(list.outcome == .answered)
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/albums/deezer/9/tracks")
         #expect(sent.query == ["title": "Discovery", "artist": "Daft Punk"])
@@ -49,7 +49,7 @@ struct OpenAPIDetailServerTests {
     @Test(
         "a source that is pending or failed is told apart from an empty one",
         arguments: [
-            ("ok", ProviderOutcome.ok),
+            ("ok", ProviderOutcome.answered),
             ("pending", .pending),
             ("timeout", .failed),
             ("error", .failed),
@@ -143,7 +143,9 @@ struct OpenAPIDetailServerTests {
 
     @Test(
         "a detail call that is refused is a failure of the kind the status says",
-        arguments: [(404, SearchFailure.refused(.notFound)), (500, .refused(.server)), (504, .timedOut)]
+        arguments: [
+            (404, SearchFailure.refused(.notFound)), (500, .refused(.server)), (504, .timedOut),
+        ]
     )
     func detailRefusals(status: Int, failure: SearchFailure) async {
         let transport = StubTransport(status: status, json: "{}")
@@ -251,7 +253,8 @@ struct OpenAPIDetailServerTests {
         let transport = StubTransport(status: status, json: "{}")
 
         let result = await #expect(throws: SearchFailure.self) {
-            try await servers(transport).library.addTrack(NewTrack(hit: Hit(kind: .track, title: "x")))
+            try await servers(transport).library.addTrack(
+                NewTrack(hit: Hit(kind: .track, title: "x")))
         }
 
         #expect(result == failure)

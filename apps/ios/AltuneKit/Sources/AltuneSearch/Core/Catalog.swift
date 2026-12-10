@@ -59,7 +59,7 @@ public struct FavoriteRef: Equatable, Sendable {
 }
 
 public enum ProviderOutcome: Equatable, Sendable {
-    case ok
+    case answered
     case pending
     case failed
 }
@@ -68,7 +68,7 @@ public struct HitList: Equatable, Sendable {
     public let items: [Hit]
     public let outcome: ProviderOutcome
 
-    public init(items: [Hit], outcome: ProviderOutcome = .ok) {
+    public init(items: [Hit], outcome: ProviderOutcome = .answered) {
         self.items = items
         self.outcome = outcome
     }

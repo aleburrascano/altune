@@ -47,7 +47,7 @@ extension Load where Value == HitList {
                 return .pending
             case .failed:
                 return .failed
-            case .ok:
+            case .answered:
                 return .empty
             }
         }

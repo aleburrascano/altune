@@ -45,7 +45,8 @@ struct SearchQueryTests {
     func wordCapBoundary() {
         let words = (1...32).map { "w\($0)" }
 
-        #expect(SearchQuery.committable(words.joined(separator: " ")) == words.joined(separator: " "))
+        #expect(
+            SearchQuery.committable(words.joined(separator: " ")) == words.joined(separator: " "))
     }
 
     @Test("a query keeps its first 200 characters")

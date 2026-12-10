@@ -160,7 +160,7 @@ enum WireMapping {
     private static func outcome(_ wire: Wire.ProviderStatusName) -> ProviderOutcome {
         switch wire {
         case .ok:
-            return .ok
+            return .answered
         case .pending:
             return .pending
         case .timeout, .error, .rateLimited, .circuitOpen:

@@ -123,7 +123,7 @@ struct SearchModelTests {
         #expect(model.suggestions.isEmpty)
     }
 
-    @Test("submitting searches,records the search and shows it in the recent searches")
+    @Test("submitting searches, records the search and shows it in the recent searches")
     func submitRecords() async {
         let model = rig.searchModel()
         await answer(with: [Fixture.track("t1")])
@@ -134,7 +134,9 @@ struct SearchModelTests {
         #expect(model.text == "daft punk")
         #expect(model.committed == "daft punk")
         #expect(await rig.search.log.calls.contains(.record("daft punk")))
-        #expect(model.recent.entries == .loaded([HistoryEntry(query: "daft punk", executedAt: "2026-12-01")]))
+        #expect(
+            model.recent.entries
+                == .loaded([HistoryEntry(query: "daft punk", executedAt: "2026-12-01")]))
         #expect(model.results?.view == .results)
     }
 
@@ -167,7 +169,7 @@ struct SearchModelTests {
         await model.searchInstead(for: "dafft")
 
         #expect(model.committed == "dafft")
-        #expect(await rig.search.log.calls.filter { $0 == .record("dafft") }.isEmpty)
+        #expect(await !rig.search.log.calls.contains(.record("dafft")))
     }
 
     @Test("clearing empties the box and the results")
@@ -235,7 +237,8 @@ struct SearchModelTests {
         await rig.search.onHistory { [HistoryEntry(query: "daft punk", executedAt: "now")] }
         await model.recent.reload()
 
-        #expect(model.recent.entries == .loaded([HistoryEntry(query: "daft punk", executedAt: "now")]))
+        #expect(
+            model.recent.entries == .loaded([HistoryEntry(query: "daft punk", executedAt: "now")]))
     }
 
     @Test("clearing the history empties the list at once and asks the server")

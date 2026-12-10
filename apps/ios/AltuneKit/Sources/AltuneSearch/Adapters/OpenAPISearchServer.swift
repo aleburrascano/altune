@@ -38,7 +38,9 @@ struct OpenAPISearchServer: SearchServer {
         let input = Operations.GetV1DiscoverySuggest.Input(
             query: .init(limit: Self.suggestionLimit, q: query)
         )
-        let wire = try await api.call { try await api.client.getV1DiscoverySuggest(input).ok.body.json }
+        let wire = try await api.call {
+            try await api.client.getV1DiscoverySuggest(input).ok.body.json
+        }
         return wire.suggestions.map {
             Suggestion(text: $0.text, kind: WireMapping.suggestionKind($0.kind))
         }

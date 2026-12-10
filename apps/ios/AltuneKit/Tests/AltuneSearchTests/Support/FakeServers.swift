@@ -22,8 +22,9 @@ actor FakeSearchServer: SearchServer {
     private var recordReply: @Sendable (String) async -> Result<Void, SearchFailure> =
         { _ in .success(()) }
     private var clearReply: @Sendable () async -> Result<Void, SearchFailure> = { .success(()) }
-    private var unreleasedReply: @Sendable (String) async -> Result<[UnreleasedHit], SearchFailure> =
-        { _ in .success([]) }
+    private var unreleasedReply:
+        @Sendable (String) async -> Result<[UnreleasedHit], SearchFailure> =
+            { _ in .success([]) }
 
     func onSearch(
         _ reply: @escaping @Sendable (SearchRequest) async -> Result<SearchPage, SearchFailure>

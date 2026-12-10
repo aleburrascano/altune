@@ -17,7 +17,7 @@ The generated enums are closed, so one value the app does not know would fail th
 
 - a result kind the app does not know (or `playlist`) becomes a plain row with no link;
 - a source whose provider the app does not know is dropped, so a hit with no other source is a plain row too;
-- an unknown acquisition status on a library track reads "Downloading…" (the shared rule says pending, so the page keeps looking);
+- an unknown acquisition status on a library track reads "Downloading…" (the shared rule says pending, so the page looks again every 5 seconds for as long as it is open, and stops when the person leaves it);
 - an unknown suggestion kind reads "Search".
 
 ## Failures

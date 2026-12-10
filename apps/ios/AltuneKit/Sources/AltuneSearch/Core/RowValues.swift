@@ -97,7 +97,8 @@ extension Hit {
         if let album { facts.append(FactValue(label: "Album", value: album)) }
         if let year { facts.append(FactValue(label: "Year", value: String(year))) }
         if let durationSeconds {
-            facts.append(FactValue(label: "Length", value: Format.duration(seconds: durationSeconds)))
+            facts.append(
+                FactValue(label: "Length", value: Format.duration(seconds: durationSeconds)))
         }
         if let genre { facts.append(FactValue(label: "Genre", value: genre)) }
         if !featuredArtists.isEmpty {
