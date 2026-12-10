@@ -52,10 +52,7 @@ function openLink(track: UnreleasedTrack): void {
   });
 }
 
-function toUnreleasedRow(
-  track: UnreleasedTrack,
-  artist: DiscoveryResult,
-): UnreleasedRowModel {
+function toUnreleasedRow(track: UnreleasedTrack, artist: DiscoveryResult): UnreleasedRowModel {
   return {
     key: track.key,
     title: track.title,

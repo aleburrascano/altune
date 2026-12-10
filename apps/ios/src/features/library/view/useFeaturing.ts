@@ -12,13 +12,13 @@ import type { FeaturingDetailRoute } from '@features/library/core/libraryRoutes'
 
 const DIGITS = /^[0-9]+$/;
 
-export function parseDeezerIdParam(raw: string | undefined): number | null {
+function parseDeezerIdParam(raw: string | undefined): number | null {
   if (raw === undefined || !DIGITS.test(raw)) return null;
   const id = Number(raw);
   return Number.isSafeInteger(id) ? id : null;
 }
 
-export function parseStringParam(raw: string | readonly string[] | undefined): string | null {
+function parseStringParam(raw: string | readonly string[] | undefined): string | null {
   const first = typeof raw === 'object' ? raw[0] : raw;
   return first === undefined || first.length === 0 ? null : first;
 }

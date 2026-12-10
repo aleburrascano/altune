@@ -62,7 +62,7 @@ export interface AlbumCardModel {
   onPress: () => void;
 }
 
-export function toAlbumCard(
+function toAlbumCard(
   album: DiscoveryResult,
   index: number,
   onAlbumPress: (album: DiscoveryResult) => void,

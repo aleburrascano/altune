@@ -1,6 +1,9 @@
 import type { DiscoveryResult, ResultSection } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
-import { toSectionModel, type ResultSectionModel } from '@features/search/core/discoverResults';
+import {
+  toDiscoverResultsModel,
+  type ResultSectionModel,
+} from '@features/search/core/discoverResults';
 import {
   toResultRowModel,
   type ResultRowModel,
@@ -35,5 +38,7 @@ export function sectionFixture(
   section: ResultSection,
   onTap: ResultTap = ignoreTap,
 ): ResultSectionModel {
-  return toSectionModel(section, onTap);
+  const [model] = toDiscoverResultsModel({ results: [], sections: [section] }, onTap).sections;
+  if (model === undefined) throw new Error('the section did not map');
+  return model;
 }

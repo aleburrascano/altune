@@ -24,7 +24,7 @@ type SearchShown = Pick<DiscoverySearchResponse, 'results'> &
 
 const TOP_RESULT_POSITION = 0;
 
-export function toSectionModel(section: ResultSection, onTap: ResultTap): ResultSectionModel {
+function toSectionModel(section: ResultSection, onTap: ResultTap): ResultSectionModel {
   return {
     kind: section.kind,
     items: toResultRowModels(section.items, onTap),

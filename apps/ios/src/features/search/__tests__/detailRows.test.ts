@@ -1,4 +1,4 @@
-import { toAlbumCard, toAlbumCards, toTrackRow } from '@features/search/core/detailRows';
+import { toAlbumCards, toTrackRow } from '@features/search/core/detailRows';
 import { resultFixture } from '@features/search/__tests__/fixtures';
 
 const INDEX = 2;
@@ -37,7 +37,7 @@ describe('toTrackRow()', () => {
   });
 });
 
-describe('toAlbumCard()', () => {
+describe('toAlbumCards()', () => {
   it('reads the record type and track count and routes the press to the album', () => {
     const album = resultFixture({
       kind: 'album',
@@ -46,12 +46,12 @@ describe('toAlbumCard()', () => {
     });
     const onAlbumPress = jest.fn();
 
-    const card = toAlbumCard(album, 0, onAlbumPress);
-    card.onPress();
+    const [card] = toAlbumCards([album], onAlbumPress);
+    card?.onPress();
 
-    expect(card.key).toBe('Rumours-ext-1');
-    expect(card.recordType).toBe('album');
-    expect(card.trackCount).toBe(TRACK_COUNT);
+    expect(card?.key).toBe('Rumours-ext-1');
+    expect(card?.recordType).toBe('album');
+    expect(card?.trackCount).toBe(TRACK_COUNT);
     expect(onAlbumPress).toHaveBeenCalledWith(album);
   });
 
