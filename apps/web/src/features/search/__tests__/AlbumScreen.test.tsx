@@ -1,7 +1,9 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { Hit, HitSource, LibraryTrackPage } from '@features/search';
+import type { Hit, HitSource, LibraryTrackPage, SavedTrack, SearchPorts } from '@features/search';
 import { expectAccessible } from '@testing/axe';
+import { deferred } from '@testing/fakeAuthSource';
+import type { NewTrack } from '@features/search/core/newTrack';
 import { hitListOf, hitOf, libraryPageOf, recordingPlayback } from '@testing/searchFakes';
 import {
   PLAYER_NOTICE,
@@ -13,6 +15,7 @@ const PATH = '/album/deezer/100?q=dawn+ada+artist';
 const OWNED_TRACKS = 3;
 const ALBUM_TRACKS = 10;
 const LIBRARY_TOTAL = 2;
+const TWO_TRACKS = 2;
 const ALBUM: Hit = hitOf({
   kind: 'album',
   title: 'Dawn',
@@ -218,5 +221,113 @@ describe('AlbumScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('2 tracks in your library')).toBeVisible();
+  });
+
+  describe('save all', () => {
+    const SAVE_ALL = 'Save 2 tracks to your library';
+    const FIRST = hitOf({ title: 'Opening', identityKey: 'k1' });
+    const SECOND = hitOf({
+      title: 'Closing',
+      identityKey: 'k2',
+      sources: [{ provider: 'deezer', externalId: '12' }],
+    });
+
+    function withTracks(addTrack: SearchPorts['library']['addTrack']) {
+      return portsResolving(ALBUM, {
+        detail: {
+          albumTracks: () => Promise.resolve(hitListOf([FIRST, SECOND, OWNED_TRACK])),
+        },
+        library: { addTrack },
+      });
+    }
+
+    it('saves every track the server says is not in the library, with the album as fallback', async () => {
+      const saved: NewTrack[] = [];
+      const user = renderDetail(
+        PATH,
+        withTracks((track) => {
+          saved.push(track);
+          return Promise.resolve({ id: `id-${track.title}`, status: 'pending' });
+        }),
+      );
+
+      await user.click(await screen.findByRole('button', { name: SAVE_ALL }));
+
+      expect(await screen.findByText('Saved 2 to your library.')).toBeVisible();
+      expect(saved.map((track) => [track.title, track.album])).toEqual([
+        ['Opening', 'Dawn'],
+        ['Closing', 'Dawn'],
+      ]);
+    });
+
+    it('says how many failed, keeps the button, and can be retried', async () => {
+      let attempts = 0;
+      const user = renderDetail(
+        PATH,
+        withTracks((track) => {
+          attempts += 1;
+          return track.title === 'Closing'
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve({ id: 'id-1', status: 'pending' });
+        }),
+      );
+
+      await user.click(await screen.findByRole('button', { name: SAVE_ALL }));
+
+      expect(
+        await screen.findByText('Saved 1, but 1 could not be saved. Try again.'),
+      ).toBeVisible();
+      expect(screen.getByRole('button', { name: SAVE_ALL })).toBeEnabled();
+      expect(attempts).toBe(TWO_TRACKS);
+    });
+
+    it('is disabled while saving, so a second press cannot send twice', async () => {
+      const gate = deferred<SavedTrack>();
+      let calls = 0;
+      const user = renderDetail(
+        PATH,
+        withTracks(() => {
+          calls += 1;
+          return gate.promise;
+        }),
+      );
+
+      await user.click(await screen.findByRole('button', { name: SAVE_ALL }));
+
+      expect(screen.getByRole('button', { name: SAVE_ALL })).toBeDisabled();
+      expect(calls).toBe(TWO_TRACKS);
+      gate.resolve({ id: 'x', status: 'pending' });
+      await screen.findByText('Saved 2 to your library.');
+    });
+
+    it('is not offered when every track is already in the library', async () => {
+      renderDetail(
+        PATH,
+        portsResolving(ALBUM, {
+          detail: { albumTracks: () => Promise.resolve(hitListOf([OWNED_TRACK])) },
+        }),
+      );
+      await screen.findByText('Opening');
+
+      expect(screen.queryByRole('button', { name: SAVE_ALL })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Save 1 track to your library' }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('shows the MusicBrainz year when it differs, and the Deezer collaborators', async () => {
+    renderDetail(
+      PATH,
+      portsResolving(ALBUM, {
+        detail: {
+          musicBrainz: () => Promise.resolve({ year: 2019 }),
+          deezer: () => Promise.resolve({ featuredArtists: ['Bo Guest'] }),
+        },
+      }),
+    );
+
+    expect(await screen.findByText('Released 2019')).toBeVisible();
+    expect(screen.getByText('Album · Ada Artist feat. Bo Guest')).toBeVisible();
   });
 });

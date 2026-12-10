@@ -3,6 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ActionMessages, formatDuration } from '@shared/ui';
 import { hitLine } from '@features/search/core/display';
+import { guestsOf, releasedYear } from '@features/search/core/enrichment';
+import type { Enrichment } from '@features/search/core/enrichment';
+import { useEnrichment } from '@features/search/view/useEnrichment';
+import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
 import { featuringPath } from '@features/search/core/routes';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { saveStateOf } from '@features/search/core/owned';
@@ -56,16 +60,18 @@ function FeaturedLinks({ names }: FeaturedLinksProps) {
   );
 }
 
-function factsOf(hit: Hit): readonly Fact[] {
+function factsOf(hit: Hit, enrichment: Enrichment): readonly Fact[] {
   const facts: Fact[] = [];
+  const year = releasedYear(hit, enrichment);
+  const guests = guestsOf(hit, enrichment);
   if (hit.album !== null) facts.push({ label: 'Album', value: hit.album });
-  if (hit.year !== null) facts.push({ label: 'Year', value: String(hit.year) });
+  if (year !== null) facts.push({ label: 'Year', value: String(year) });
   if (hit.durationSeconds !== null) {
     facts.push({ label: 'Length', value: formatDuration(hit.durationSeconds) });
   }
   if (hit.genre !== null) facts.push({ label: 'Genre', value: hit.genre });
-  if (hit.featuredArtists.length > 0) {
-    facts.push({ label: 'Featuring', value: <FeaturedLinks names={hit.featuredArtists} /> });
+  if (guests.length > 0) {
+    facts.push({ label: 'Featuring', value: <FeaturedLinks names={guests} /> });
   }
   return facts;
 }
@@ -80,12 +86,14 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
   const { detail } = useSearchPorts();
   const { actions, failure, notice } = useRowActions();
   const related = useQuery(relatedTracksOptions(detail, source));
-  const facts = factsOf(hit);
+  const enrichment = useEnrichment(hit);
+  const wrongAlbum = useWrongAlbum(hit);
+  const facts = factsOf(hit, enrichment);
   return (
     <div className="grid gap-6">
       <DetailHeader
         title={hit.title}
-        line={hitLine(hit)}
+        line={hitLine(hit, guestsOf(hit, enrichment))}
         imageUrl={hit.imageUrl}
         shape="square"
         backTo={backTo}
@@ -93,6 +101,23 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
         <HitControls hit={hit} actions={actions} />
         <ActionMessages failure={failure} notice={notice} />
         <p role="status">{ownershipText(saveStateOf(hit))}</p>
+        {hit.album !== null && (
+          <div className="hit-controls">
+            <button
+              type="button"
+              className="button"
+              disabled={wrongAlbum.state !== 'idle'}
+              onClick={wrongAlbum.report}
+            >
+              {wrongAlbum.state === 'reported' ? 'Thanks, noted' : 'Wrong album?'}
+            </button>
+          </div>
+        )}
+        {wrongAlbum.failure !== null && (
+          <p role="alert" className="alert">
+            {wrongAlbum.failure}
+          </p>
+        )}
       </DetailHeader>
       {facts.length > 0 && (
         <dl className="facts">
@@ -121,7 +146,14 @@ export function TrackScreen() {
   const detail = useDetailHit('track');
   return (
     <DetailGate detail={detail}>
-      {(hit, source, backTo) => <TrackBody hit={hit} source={source} backTo={backTo} />}
+      {(hit, source, backTo) => (
+        <TrackBody
+          key={`${source.provider}:${source.externalId}`}
+          hit={hit}
+          source={source}
+          backTo={backTo}
+        />
+      )}
     </DetailGate>
   );
 }

@@ -8,13 +8,15 @@ import {
   parseSuggestions,
 } from '@features/search/adapters/http/hitDecode';
 import {
+  parseDeezer,
+  parseMusicBrainz,
   parseArtistContent,
   parseLibraryTrackPage,
   parseSavedTrack,
   parseUnreleasedList,
   parseUnreleasedSearch,
 } from '@features/search/adapters/http/entityDecode';
-import type { FavoriteRef } from '@features/search/core/hit';
+import type { FavoriteRef, WrongAlbumReport } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
 import type {
   DetailPort,
@@ -73,8 +75,54 @@ export function createHttpSearchPort(client: ApiClient): SearchPort {
   };
 }
 
-export function createHttpDetailPort(client: ApiClient): DetailPort {
+export interface EventClock {
+  readonly now: () => number;
+}
+
+function wrongAlbumBody(
+  report: WrongAlbumReport,
+  clock: EventClock,
+): Schemas['DiscoveryEventRequest'] {
   return {
+    type: 'wrong_album',
+    event_id: report.eventId,
+    client_occurred_at: new Date(clock.now()).toISOString(),
+    payload: {
+      kind: report.kind,
+      title: report.title,
+      subtitle: report.subtitle,
+      album: report.album,
+      ...(report.resultSignature === null ? null : { result_signature: report.resultSignature }),
+    },
+  };
+}
+
+export function createHttpDetailPort(client: ApiClient, clock: EventClock): DetailPort {
+  return {
+    musicBrainz: async (lookup, signal) =>
+      parseMusicBrainz(
+        await client.get(
+          `${DISCOVERY}/enrichment`,
+          {
+            kind: lookup.kind,
+            title: lookup.title,
+            subtitle: lookup.subtitle ?? undefined,
+            mbid: lookup.mbid ?? undefined,
+          },
+          signal,
+        ),
+      ),
+    deezer: async (lookup, signal) =>
+      parseDeezer(
+        await client.get(
+          `${DISCOVERY}/enrichment/deezer`,
+          { kind: lookup.kind, title: lookup.title, subtitle: lookup.subtitle ?? undefined },
+          signal,
+        ),
+      ),
+    reportWrongAlbum: async (report) => {
+      await client.send('POST', `${DISCOVERY}/events`, wrongAlbumBody(report, clock));
+    },
     albumTracks: async (source, hint, signal) =>
       parseHitList(
         await client.get(
@@ -101,11 +149,11 @@ export function createHttpDetailPort(client: ApiClient): DetailPort {
           signal,
         ),
       ),
-    artistUnreleased: async (source, artistName, signal) =>
+    artistUnreleased: async (source, artistName, q, signal) =>
       parseUnreleasedList(
         await client.get(
           `${entityPath('artists', source.provider, source.externalId)}/unreleased`,
-          { name: artistName },
+          { name: artistName, q: q === '' ? undefined : q },
           signal,
         ),
       ),

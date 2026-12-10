@@ -37,14 +37,21 @@ function LocationProbe() {
   return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
 
-export function renderLibrary(ports: LibraryPorts, path = LIBRARY_PATH) {
+export function renderLibrary(
+  ports: LibraryPorts,
+  path = LIBRARY_PATH,
+  cameFrom: string | null = null,
+) {
   const queries = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
     <QueryClientProvider client={queries}>
       <LibraryProvider ports={ports}>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter
+          initialEntries={cameFrom === null ? [path] : [cameFrom, path]}
+          initialIndex={cameFrom === null ? 0 : 1}
+        >
           <Routes>
             <Route
               path={LIBRARY_PATH}
@@ -55,7 +62,16 @@ export function renderLibrary(ports: LibraryPorts, path = LIBRARY_PATH) {
                 </>
               }
             />
-            <Route path={LIBRARY_ROUTE_PATTERNS.featuring} element={<FeaturingScreen />} />
+            <Route
+              path={LIBRARY_ROUTE_PATTERNS.featuring}
+              element={
+                <FeaturingScreen
+                  explore={(name) => (
+                    <button type="button">{`Open the top match for ${name}`}</button>
+                  )}
+                />
+              }
+            />
             <Route path={LIBRARY_ROUTE_PATTERNS.album} element={<AlbumLibraryScreen />} />
             <Route path={LIBRARY_ROUTE_PATTERNS.artist} element={<ArtistLibraryScreen />} />
             <Route

@@ -30,6 +30,7 @@ export function hitOf(overrides: Partial<Hit> = {}): Hit {
     ownedTrackId: null,
     ownedStatus: null,
     ownedCount: null,
+    resultSignature: null,
     ...overrides,
   };
 }
@@ -97,6 +98,9 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
       artistContent: () => Promise.resolve({ topTracks: hitListOf([]), albums: hitListOf([]) }),
       artistUnreleased: () => Promise.resolve({ items: [], pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),
+      musicBrainz: () => Promise.resolve({ year: null }),
+      deezer: () => Promise.resolve({ featuredArtists: [] }),
+      reportWrongAlbum: () => Promise.resolve(),
     },
     favorites: {
       list: () => Promise.resolve([]),

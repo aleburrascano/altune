@@ -362,7 +362,12 @@ describe('the unreleased tracks', () => {
     artistName: 'Ada Artist',
     coverUrl: null,
     releaseDate: '2026-12-24',
-    versionCount: 3,
+    quality: null,
+    versions: [
+      { title: 'Demo', label: 'Early demo', quality: 'Low' },
+      { title: 'Mix', label: null, quality: null },
+      { title: 'Final', label: null, quality: null },
+    ],
     openUrl: 'https://genius.example/lost-demo',
     openHost: 'genius.example',
     offStreaming: true,

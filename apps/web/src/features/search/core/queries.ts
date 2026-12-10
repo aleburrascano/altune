@@ -1,10 +1,12 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { HitKind, HitList, HitSource, SearchPage } from '@features/search/core/hit';
 import { anyAcquiring } from '@features/search/core/owned';
-import { sameSource } from '@features/search/core/routes';
+import { detailPath, sameSource } from '@features/search/core/routes';
+import { pendingPollInterval } from '@features/search/core/unreleased';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
 import type {
   DetailPort,
+  EnrichmentLookup,
   EntityHint,
   FavoritesPort,
   LibraryFilter,
@@ -17,7 +19,9 @@ const SUGGESTION_STALE_MS = 60_000;
 const RESULTS_STALE_MS = 30_000;
 const DETAIL_STALE_MS = 300_000;
 const ACQUISITION_POLL_MS = 5_000;
+const ENRICHMENT_STALE_MS = 86_400_000;
 const NO_KINDS: readonly HitKind[] = [];
+const TOP_MATCH_KINDS: readonly HitKind[] = ['artist', 'track'];
 const SINGLE_RESOLVE_LIMIT = 20;
 
 export const searchKeys = {
@@ -57,6 +61,15 @@ export const searchKeys = {
     'artist-content',
     source.provider,
     source.externalId,
+  ],
+  topMatch: (name: string) => ['search', 'top-match', name],
+  enrichment: (provider: 'musicbrainz' | 'deezer', lookup: EnrichmentLookup) => [
+    'search',
+    'detail',
+    'enrichment',
+    provider,
+    lookup.kind,
+    lookup.mbid ?? `${lookup.title}|${lookup.subtitle ?? ''}`,
   ],
   artistUnreleased: (source: HitSource) => [
     'search',
@@ -193,12 +206,51 @@ export function artistContentOptions(port: DetailPort, source: HitSource) {
   });
 }
 
-export function artistUnreleasedOptions(port: DetailPort, source: HitSource, artistName: string) {
+export function artistUnreleasedOptions(
+  port: DetailPort,
+  source: HitSource,
+  artistName: string,
+  q: string,
+) {
   return queryOptions({
-    queryKey: searchKeys.artistUnreleased(source),
-    queryFn: ({ signal }) => port.artistUnreleased(source, artistName, signal),
+    queryKey: [...searchKeys.artistUnreleased(source), q],
+    queryFn: ({ signal }) => port.artistUnreleased(source, artistName, q, signal),
     staleTime: DETAIL_STALE_MS,
     retry: false,
+    refetchInterval: (query) => pendingPollInterval(query.state.data, query.state.dataUpdateCount),
+  });
+}
+
+export function enrichmentOptions(port: DetailPort, lookup: EnrichmentLookup) {
+  return {
+    musicBrainz: queryOptions({
+      queryKey: searchKeys.enrichment('musicbrainz', lookup),
+      queryFn: ({ signal }) => port.musicBrainz(lookup, signal),
+      staleTime: ENRICHMENT_STALE_MS,
+      retry: false,
+    }),
+    deezer: queryOptions({
+      queryKey: searchKeys.enrichment('deezer', lookup),
+      queryFn: ({ signal }) => port.deezer(lookup, signal),
+      staleTime: ENRICHMENT_STALE_MS,
+      retry: false,
+    }),
+  };
+}
+
+export function topMatchOptions(port: SearchPort, name: string) {
+  return queryOptions({
+    queryKey: searchKeys.topMatch(name),
+    queryFn: async ({ signal }) => {
+      const page = await port.search(
+        { q: name, offset: 0, limit: 1, searchId: null, kinds: TOP_MATCH_KINDS },
+        signal,
+      );
+      const [first] = page.results;
+      return first === undefined ? null : detailPath(first);
+    },
+    enabled: false,
+    staleTime: DETAIL_STALE_MS,
   });
 }
 

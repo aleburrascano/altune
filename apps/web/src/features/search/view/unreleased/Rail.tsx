@@ -1,43 +1,23 @@
 import { useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import type { HitSource } from '@features/search/core/hit';
-import type { UnreleasedHit } from '@features/search/core/hit';
 import { artistUnreleasedOptions } from '@features/search/core/queries';
+import { artistUnreleasedPath } from '@features/search/core/routes';
+import { RAIL_CAP } from '@features/search/core/unreleased';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-
-interface UnreleasedRowProps {
-  item: UnreleasedHit;
-}
-
-function UnreleasedRow({ item }: UnreleasedRowProps) {
-  return (
-    <li className="library-row">
-      <div className="result-main">
-        <span className="result-title">{item.title}</span>
-        <span className="muted result-line">
-          {item.releaseDate ?? 'Release date not known'}
-          {item.versionCount > 1 && ` · ${String(item.versionCount)} versions`}
-          {item.offStreaming && ' · Not on streaming services'}
-        </span>
-      </div>
-      {item.openUrl !== null && (
-        <a href={item.openUrl} target="_blank" rel="noopener noreferrer" className="result-line">
-          Open on {item.openHost ?? 'the web'}
-        </a>
-      )}
-    </li>
-  );
-}
+import { UnreleasedList } from '@features/search/view/unreleased/List';
 
 interface ArtistUnreleasedProps {
   source: HitSource;
   artistName: string;
+  artistPath: string | null;
 }
 
-export function ArtistUnreleased({ source, artistName }: ArtistUnreleasedProps) {
+export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnreleasedProps) {
   const { detail } = useSearchPorts();
   const headingId = useId();
-  const unreleased = useQuery(artistUnreleasedOptions(detail, source, artistName));
+  const unreleased = useQuery(artistUnreleasedOptions(detail, source, artistName, ''));
   if (unreleased.isError) {
     return (
       <p role="status" className="muted">
@@ -59,16 +39,16 @@ export function ArtistUnreleased({ source, artistName }: ArtistUnreleasedProps) 
       </p>
     ) : null;
   }
+  const { items } = unreleased.data;
   return (
     <section aria-labelledby={headingId} className="grid gap-2">
       <h2 id={headingId} className="section-title">
         Unreleased
       </h2>
-      <ul className="result-list">
-        {unreleased.data.items.map((item) => (
-          <UnreleasedRow key={item.identityKey} item={item} />
-        ))}
-      </ul>
+      {artistPath !== null && (
+        <Link to={artistUnreleasedPath(artistPath)}>{`See all (${String(items.length)})`}</Link>
+      )}
+      <UnreleasedList hits={items.slice(0, RAIL_CAP)} />
     </section>
   );
 }

@@ -86,6 +86,7 @@ function parseHit(value: unknown, at: string): Hit {
     ownedTrackId: textOrNull(extras['owned_track_id'], `${extraAt}.owned_track_id`),
     ownedStatus: ownedStatusOf(extras, extraAt),
     ownedCount: numberOrNull(extras['owned_count'], `${extraAt}.owned_count`),
+    resultSignature: textOrNull(fields['result_signature'], `${at}.result_signature`),
   };
 }
 

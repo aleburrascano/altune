@@ -44,13 +44,16 @@ function withFeaturing(artist: string, guests: readonly string[]): string {
   return guests.length === 0 ? artist : `${artist} feat. ${guests.join(', ')}`;
 }
 
-export function hitLine(hit: Hit): string {
+const NO_GUESTS: readonly string[] = [];
+
+export function hitLine(
+  hit: Hit,
+  guests: readonly string[] = hit.kind === 'track' ? hit.featuredArtists : NO_GUESTS,
+): string {
   const parts: string[] = [kindLabel(hit.kind)];
   if (hit.kind === 'artist') return parts.join(' · ');
   if (hit.subtitle !== null && hit.subtitle !== '') {
-    parts.push(
-      hit.kind === 'track' ? withFeaturing(hit.subtitle, hit.featuredArtists) : hit.subtitle,
-    );
+    parts.push(withFeaturing(hit.subtitle, guests));
   }
   if (hit.kind === 'album' && hit.year !== null) parts.push(String(hit.year));
   return parts.join(' · ');

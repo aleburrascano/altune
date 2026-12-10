@@ -178,7 +178,8 @@ describe('ArtistScreen', () => {
                   artistName: null,
                   coverUrl: null,
                   releaseDate: '2027-01-01',
-                  versionCount: 2,
+                  quality: null,
+                  versions: [],
                   openUrl: 'https://genius.example.com/lost-demo',
                   openHost: 'genius.example.com',
                   offStreaming: true,
@@ -192,8 +193,8 @@ describe('ArtistScreen', () => {
 
     expect(await screen.findByRole('heading', { name: 'Unreleased' })).toBeVisible();
     expect(screen.getByText('Lost Demo')).toBeVisible();
-    const link = screen.getByRole('link', { name: 'Open on genius.example.com' });
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    const link = screen.getByRole('link', { name: 'Open Lost Demo on genius.example.com' });
+    expect(link).toHaveAttribute('rel', 'noreferrer noopener');
     expect(link).toHaveAttribute('target', '_blank');
   });
 

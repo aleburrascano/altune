@@ -15,6 +15,7 @@ import {
 import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import type { ScriptedReply } from '@testing/scriptedFetch';
 
+const CLOCK_MS = 1000;
 const STATUS_OK = 200;
 const STATUS_CREATED = 201;
 const BASE = 'https://api.example.com';
@@ -31,6 +32,10 @@ function wired(replies: readonly ScriptedReply[]) {
     { fetch: script.fetch, accessToken: () => Promise.resolve('tok') },
   );
   return { script, client };
+}
+
+function detailPort(client: ReturnType<typeof wired>['client']) {
+  return createHttpDetailPort(client, { now: () => CLOCK_MS });
 }
 
 describe('the search port over HTTP', () => {
@@ -163,7 +168,7 @@ describe('the detail port over HTTP', () => {
       jsonReply(STATUS_OK, { items: [track], total: 1, has_more: false, limit: 100, offset: 0 }),
     ]);
 
-    const page = await createHttpDetailPort(client).libraryTracks({
+    const page = await detailPort(client).libraryTracks({
       by: 'album',
       identityKey: 'album-key',
     });
@@ -177,7 +182,7 @@ describe('the detail port over HTTP', () => {
       jsonReply(STATUS_OK, { items: [], total: 0, has_more: false, limit: 100, offset: 0 }),
     ]);
 
-    await createHttpDetailPort(client).libraryTracks({ by: 'artist', identityKey: 'artist-key' });
+    await detailPort(client).libraryTracks({ by: 'artist', identityKey: 'artist-key' });
 
     expect(script.requests[0]?.url).toContain('artist_key=artist-key');
   });
@@ -185,7 +190,7 @@ describe('the detail port over HTTP', () => {
   it('encodes the ids in the path and maps a provider that is still working', async () => {
     const { script, client } = wired([jsonReply(STATUS_OK, { items: [], status: 'pending' })]);
 
-    const list = await createHttpDetailPort(client).albumTracks(SOURCE, {
+    const list = await detailPort(client).albumTracks(SOURCE, {
       title: 'Dawn',
       artist: null,
     });
@@ -199,9 +204,90 @@ describe('the detail port over HTTP', () => {
   it('maps any other provider status, even a new one, to failed', async () => {
     const { client } = wired([jsonReply(STATUS_OK, { items: [], status: 'brand_new' })]);
 
-    const list = await createHttpDetailPort(client).relatedTracks(SOURCE);
+    const list = await detailPort(client).relatedTracks(SOURCE);
 
     expect(list.outcome).toBe('failed');
+  });
+
+  it('asks the artist unreleased list for a filter only when there is one, and reads versions', async () => {
+    const item = {
+      identity_key: 'u-1',
+      title: 'Lost Demo',
+      quality: 'high',
+      off_streaming: false,
+      versions: [{ title: 'Demo', label: 'Early demo', quality: 'low' }, { title: 'Final' }],
+    };
+    const { script, client } = wired([
+      jsonReply(STATUS_OK, { items: [item], pending: false }),
+      jsonReply(STATUS_OK, { items: [], pending: true }),
+    ]);
+
+    const filtered = await detailPort(client).artistUnreleased(SOURCE, 'Ada', 'lost');
+    await detailPort(client).artistUnreleased(SOURCE, 'Ada', '');
+
+    expect(script.requests[0]?.url).toBe(
+      `${BASE}/v1/discovery/artists/deezer/a%2F1/unreleased?name=Ada&q=lost`,
+    );
+    expect(script.requests[1]?.url).toBe(
+      `${BASE}/v1/discovery/artists/deezer/a%2F1/unreleased?name=Ada`,
+    );
+    expect(filtered.items[0]).toMatchObject({
+      quality: 'high',
+      versions: [
+        { title: 'Demo', label: 'Early demo', quality: 'low' },
+        { title: 'Final', label: null, quality: null },
+      ],
+    });
+  });
+
+  it('reads the year and the featured artists only when the enrichment has content', async () => {
+    const { script, client } = wired([
+      jsonReply(STATUS_OK, { has_content: true, year: 2019 }),
+      jsonReply(STATUS_OK, { has_content: false, year: 2019 }),
+      jsonReply(STATUS_OK, {
+        has_content: true,
+        featured_artists: [{ name: 'Bo', role: 'featured' }],
+      }),
+    ]);
+    const port = detailPort(client);
+    const lookup = { kind: 'track', title: 'Dawn', subtitle: 'Ada', mbid: 'mb-1' } as const;
+
+    expect(await port.musicBrainz(lookup)).toEqual({ year: 2019 });
+    expect(await port.musicBrainz(lookup)).toEqual({ year: null });
+    expect(await port.deezer(lookup)).toEqual({ featuredArtists: ['Bo'] });
+    expect(script.requests[0]?.url).toBe(
+      `${BASE}/v1/discovery/enrichment?kind=track&title=Dawn&subtitle=Ada&mbid=mb-1`,
+    );
+    expect(script.requests[2]?.url).toBe(
+      `${BASE}/v1/discovery/enrichment/deezer?kind=track&title=Dawn&subtitle=Ada`,
+    );
+  });
+
+  it('sends a wrong-album report as an event with an id and a time', async () => {
+    const { script, client } = wired([emptyReply()]);
+
+    await detailPort(client).reportWrongAlbum({
+      eventId: 'event-1',
+      kind: 'track',
+      title: 'Dawn',
+      subtitle: 'Ada',
+      album: 'Wrong One',
+      resultSignature: 'sig-1',
+    });
+
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/events`);
+    expect(script.requests[0]?.body).toEqual({
+      type: 'wrong_album',
+      event_id: 'event-1',
+      client_occurred_at: '1970-01-01T00:00:01.000Z',
+      payload: {
+        kind: 'track',
+        title: 'Dawn',
+        subtitle: 'Ada',
+        album: 'Wrong One',
+        result_signature: 'sig-1',
+      },
+    });
   });
 });
 
