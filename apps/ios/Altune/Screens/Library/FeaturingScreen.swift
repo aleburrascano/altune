@@ -2,8 +2,6 @@ import AltuneLibrary
 import AltuneShared
 import SwiftUI
 
-/// The tracks of the library an artist is featured on. When there are none, it offers a search of
-/// the name, if the screen it was opened from can search.
 struct FeaturingScreen: View {
     let explore: ((String) -> Void)?
 

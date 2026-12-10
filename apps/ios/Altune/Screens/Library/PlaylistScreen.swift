@@ -2,7 +2,6 @@ import AltuneLibrary
 import AltuneShared
 import SwiftUI
 
-/// One playlist: its tracks, and rename, add tracks, remove a track and delete.
 struct PlaylistScreen: View {
     let feature: LibraryFeature
 

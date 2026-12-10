@@ -1,7 +1,6 @@
 import AltuneLibrary
 import SwiftUI
 
-/// The search box, the four tabs and the sort of the Library screen.
 struct LibraryControls: View {
     let model: LibraryModel
     @Binding var text: String

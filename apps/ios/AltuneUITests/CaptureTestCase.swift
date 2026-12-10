@@ -1,7 +1,5 @@
 import XCTest
 
-/// What every screen-capture test shares: launching the app on its fixtures in light or dark,
-/// waiting for a screen by its accessibility identifier, and attaching a screenshot.
 @MainActor
 class CaptureTestCase: XCTestCase {
     static let fixtureVariable = "ALTUNE_UI_FIXTURE"

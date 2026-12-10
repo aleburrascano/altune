@@ -1,7 +1,6 @@
 import AltuneLibrary
 import SwiftUI
 
-/// The library tracks of one album or artist.
 struct GroupTracksScreen: View {
     let target: GroupTarget
     let isArtist: Bool

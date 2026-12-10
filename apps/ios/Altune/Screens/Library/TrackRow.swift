@@ -1,8 +1,6 @@
 import AltuneLibrary
 import SwiftUI
 
-/// One library track: its cover, name, line and state, a tap that plays it (or chooses it while
-/// choosing), and a menu of what else can be done with it.
 struct TrackRow<MenuItems: View>: View {
     static var artworkSize: CGFloat { 56 }
 
@@ -96,8 +94,6 @@ struct TrackRow<MenuItems: View>: View {
     }
 }
 
-/// What a track's menu offers. The last item takes the track out (of the library or of a
-/// playlist); the screen asks first.
 struct TrackMenuItems: View {
     struct Removal {
         let title: String

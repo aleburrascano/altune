@@ -46,10 +46,7 @@ struct CoreTests {
         #expect(!PlaylistRules.checkName(String(repeating: "\u{1F3B5}", count: 26)).isValid)
         #expect(!PlaylistRules.checkName(String(repeating: "\u{65E5}", count: 34)).isValid)
         #expect(
-            PlaylistRules.checkName(fiftyOneAccented)
-                == .problem(
-                    "Use up to 100 letters. "
-                        + "Accented, non-Latin and emoji characters count as 2 to 4 each."))
+            PlaylistRules.checkName(fiftyOneAccented) == .problem(PlaylistRules.tooLongMessage))
     }
 
     @Test("what an add did is said in words")

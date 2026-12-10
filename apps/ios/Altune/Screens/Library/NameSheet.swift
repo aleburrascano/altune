@@ -1,8 +1,6 @@
 import AltuneLibrary
 import SwiftUI
 
-/// Asks for a playlist's name, to make one or to rename one. `onSubmit` returns what went wrong,
-/// or nil when it worked; on a failure the sheet stays open with what was typed.
 struct NameSheet: View {
     let title: String
     let initial: String
@@ -36,6 +34,7 @@ struct NameSheet: View {
 
     private var hint: String? {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            name != initial,
             case .problem(let problem) = check
         else { return nil }
         return problem

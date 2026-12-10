@@ -51,7 +51,7 @@ public final class FeaturingModel {
     }
 
     public func loadIfNeeded() async {
-        guard state.value == nil else { return }
+        guard state.value == nil else { return startPolling() }
         await load()
     }
 

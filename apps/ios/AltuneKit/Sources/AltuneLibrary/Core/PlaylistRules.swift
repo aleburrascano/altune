@@ -37,13 +37,15 @@ public enum PlaylistRules {
     /// `apps/api/library/internal/domain/playlist.go`), not its characters.
     public static let maximumNameBytes = 100
 
+    public static let tooLongMessage =
+        "Use a shorter name, up to \(maximumNameBytes) bytes. "
+        + "Plain letters count as 1; accented, non-Latin and emoji characters count as 2 to 4."
+
     public static func checkName(_ raw: String, current: String? = nil) -> NameCheck {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty { return .problem("Give the playlist a name.") }
         if name.utf8.count > maximumNameBytes {
-            return .problem(
-                "Use up to \(maximumNameBytes) letters. "
-                    + "Accented, non-Latin and emoji characters count as 2 to 4 each.")
+            return .problem(tooLongMessage)
         }
         if name == current { return .problem("That is already its name.") }
         return .valid(name)

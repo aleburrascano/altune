@@ -1,8 +1,6 @@
 import AltuneLibrary
 import SwiftUI
 
-/// Picks the playlist some tracks go into, or makes a new one for them. `onFinished` gets what
-/// to tell the person once it is done; a failure stays in the sheet so they can try again.
 struct AddToPlaylistSheet: View {
     let playlists: PlaylistsModel
     let trackIDs: [String]

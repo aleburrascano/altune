@@ -1,7 +1,6 @@
 import AltuneLibrary
 import SwiftUI
 
-/// Picks tracks from the library to put in one playlist. The choice survives a new search.
 struct AddTracksSheet: View {
     let feature: LibraryFeature
     let page: PlaylistDetailModel

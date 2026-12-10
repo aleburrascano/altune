@@ -1,8 +1,6 @@
 import AltuneLibrary
 import Foundation
 
-/// The album or artist a Library page lists tracks for. `identityKey` is what the server is asked
-/// with; the rest is what the page shows while it loads.
 struct GroupTarget: Hashable {
     let identityKey: String
     let title: String

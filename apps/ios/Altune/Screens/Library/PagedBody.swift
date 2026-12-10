@@ -2,8 +2,6 @@ import AltuneLibrary
 import AltuneShared
 import SwiftUI
 
-/// What a paged list shows in each state: loading, a worded failure with a retry, nothing, or
-/// the rows with the next page loading as the end comes into view.
 struct PagedBody<Item: Identifiable & Equatable & Sendable, Content: View>: View
 where Item.ID: Sendable {
     let list: PagedList<Item>

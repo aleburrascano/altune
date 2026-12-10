@@ -1,8 +1,6 @@
 import AltuneLibrary
 import SwiftUI
 
-/// What can be done with the tracks chosen: add them to a playlist or the queue, or delete them
-/// (after asking). A delete that only partly worked keeps the failed ones chosen and says why.
 struct SelectionBar: View {
     let tracks: TrackListModel
     let playlists: PlaylistsModel

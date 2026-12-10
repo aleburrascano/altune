@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A titled card of rows, as the Expo settings screen groups them.
 struct SettingsCard<Content: View>: View {
     let label: String?
     @ViewBuilder let content: Content

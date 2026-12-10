@@ -102,6 +102,24 @@ struct PlaybackAndPollingTests {
         #expect(rig.clock.pendingDeadlines.isEmpty)
     }
 
+    @Test("coming back to a featuring page looks again at a track still downloading")
+    func featuringResumesOnReturn() async throws {
+        await rig.library.onFeaturing { _ in
+            .success(FeaturingList(items: [Fixture.track("t1", status: .pending)], total: 1))
+        }
+        let model = rig.feature.makeFeaturing(FeaturedArtist(name: "Ann"))
+        await model.load()
+        try await rig.clock.waitForSleepers(1)
+        model.stopPolling()
+        #expect(rig.clock.pendingDeadlines.isEmpty)
+
+        await model.loadIfNeeded()
+        try await rig.clock.waitForSleepers(1)
+        model.stopPolling()
+
+        #expect(rig.clock.pendingDeadlines.isEmpty)
+    }
+
     @Test("play, shuffle and queue pass only the tracks that are ready")
     func readyOnly() {
         let player = RecordingLibraryPlayback()

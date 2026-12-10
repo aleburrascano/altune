@@ -1,8 +1,6 @@
 import AltuneLibrary
 import SwiftUI
 
-/// The library tracks of one list: rows that play on a tap, choose while choosing, and open a
-/// menu. Deleting asks first. What an add did is handed to `onNotice` for the screen to show.
 struct TrackListView: View {
     let tracks: TrackListModel
     let playlists: PlaylistsModel

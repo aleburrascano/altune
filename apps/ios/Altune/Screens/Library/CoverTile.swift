@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// A square cover (or a round avatar) that fills the width its grid column gives it, with a name
-/// and a line under it. The caller wraps it in the link or button that opens the page.
 struct CoverTile: View {
     let url: URL?
     let placeholderImage: String
