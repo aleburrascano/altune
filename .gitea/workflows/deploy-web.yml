@@ -58,7 +58,6 @@ jobs:
           SHA: ${{ github.sha }}
         run: bash "$WT/scripts/release/web/deploy-web-smoke.sh"
 
-      # Prod stays on Expo until the cutover: with app=web the run ends after the staging smoke.
       - name: build prod
         if: env.APP == 'expo'
         id: prod_build

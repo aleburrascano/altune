@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Builds APP (expo by default, or web), then runs the CSP check and packs the release.
 set -euo pipefail
 . "$WT/scripts/release/web/web-app.sh"
 cd "$WT/$WEB_APP_DIR"
