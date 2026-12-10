@@ -16,6 +16,7 @@ The numbers (cap on pinned bytes 8 GiB, free-space reserve 512 MiB, three tries,
 - A pin is `queued`, `downloading`, `ready` (with its file, the server's audio version and its size) or `failed`. A failed pin is pinned again by pinning it.
 - A try asks the url book for a signed url, downloads to `<id>.<ext>.tmp`, and renames it only when the file is whole. A failure a later try can cure (no network, timeout, a server error, an expired link) is tried again after half of `2 s * 2^(n-1)` plus a random share of the other half, up to three tries in all; an expired link is forgotten first so a fresh one is asked for.
 - A file recorded at one audio version is not played once the server names another (`localURL(for:expectedVersion:)`, and `repinIfPinned` when the server says the audio was replaced).
+- The player does not pass a version to `localURL(for:)` yet, so playback does not check staleness; the app calls `repinIfPinned` when the server's `audio_replaced` event arrives (as Expo does).
 - The app opens the pins again with `reconcile()`: files with no pin and half files are removed, a pin with no file is dropped, a whole file makes its pin ready, and what was waiting is queued again.
 
 ## The player

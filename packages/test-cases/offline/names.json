@@ -20,6 +20,7 @@
     { "name": "an extension that is too long falls back", "trackId": "t1", "url": "https://h/t1.abcdefghi", "expect": "t1.mp3" },
     { "name": "an eight letter extension is kept", "trackId": "t1", "url": "https://h/t1.abcdefgh", "expect": "t1.abcdefgh" },
     { "name": "an extension with symbols falls back", "trackId": "t1", "url": "https://h/t1.m%2F", "expect": "t1.mp3" },
+    { "name": "a tmp extension would look like a half file, so it falls back", "trackId": "t1", "url": "https://h/t1.tmp", "expect": "t1.mp3" },
     { "name": "a trailing dot falls back", "trackId": "t1", "url": "https://h/t1.", "expect": "t1.mp3" },
     { "name": "case is kept", "trackId": "t1", "url": "https://h/t1.M4A", "expect": "t1.M4A" },
     { "name": "an unsafe id has no name", "trackId": "../t1", "url": "https://h/t1.m4a", "expect": null }

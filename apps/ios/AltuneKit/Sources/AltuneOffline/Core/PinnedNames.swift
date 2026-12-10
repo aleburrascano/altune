@@ -25,7 +25,8 @@ public enum PinnedNames {
         name.hasSuffix(unfinishedSuffix)
     }
 
-    /// The track a finished file belongs to; nil for anything else (a `.tmp` file, a stray).
+    /// The track a finished file belongs to; nil for anything else (a stray, or a name
+    /// with more than one dot such as a half file `id.m4a.tmp`).
     public static func trackID(ofFile name: String) -> String? {
         let parts = name.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 2, !parts[1].isEmpty else { return nil }
@@ -47,6 +48,7 @@ public enum PinnedNames {
         let plain =
             (1...maxExtensionLength).contains(candidate.utf8.count)
             && candidate.utf8.allSatisfy(isAlphanumeric)
+            && ".\(candidate)" != unfinishedSuffix
         return plain ? String(candidate) : defaultExtension
     }
 
