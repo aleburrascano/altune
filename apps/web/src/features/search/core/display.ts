@@ -40,7 +40,7 @@ export function suggestionLabel(kind: SuggestionKind): string {
   }
 }
 
-export function withFeaturing(artist: string, guests: readonly string[]): string {
+function withFeaturing(artist: string, guests: readonly string[]): string {
   return guests.length === 0 ? artist : `${artist} feat. ${guests.join(', ')}`;
 }
 

@@ -10,6 +10,12 @@ export const SEARCH_ROUTE_PATTERNS = {
 
 export const QUERY_PARAM = 'q';
 
+const FEATURING_PATH = '/library/featuring';
+
+export function featuringPath(name: string): string {
+  return `${FEATURING_PATH}?${new URLSearchParams({ name }).toString()}`;
+}
+
 export type DetailKind = 'track' | 'album' | 'artist';
 
 function detailKindOf(kind: HitKind): DetailKind | null {

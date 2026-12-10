@@ -33,7 +33,7 @@ function signedInRead(): Promise<CurrentSession> {
   return Promise.resolve({ session: SESSION, error: null });
 }
 
-function renderAt(path: string, fake: FakeAuthSource) {
+function renderAt(path: string, fake: FakeAuthSource, searchPorts = fakeSearchPorts()) {
   render(
     <AuthProvider source={fake.source}>
       <QueryClientProvider
@@ -42,7 +42,7 @@ function renderAt(path: string, fake: FakeAuthSource) {
         <ShellProviders>
           <PlayerProvider player={fakePlayer()} lyrics={fakeLyricsPort()}>
             <LibraryProvider ports={fakeLibraryPorts()}>
-              <SearchProvider ports={fakeSearchPorts()} playlistSheet={AddToPlaylistSheet}>
+              <SearchProvider ports={searchPorts} playlistSheet={AddToPlaylistSheet}>
                 <MemoryRouter initialEntries={[path]}>
                   <AppRoutes />
                 </MemoryRouter>
@@ -73,7 +73,7 @@ describe('AppRoutes', () => {
 
   it('a11y: the shell with Home has no axe violations', async () => {
     renderAt('/', fakeAuthSource({ session: signedInRead() }));
-    await screen.findByRole('heading', { name: 'Home' });
+    await screen.findByRole('heading', { name: 'Discover' });
 
     await expectAccessible();
   });
@@ -104,14 +104,49 @@ describe('AppRoutes', () => {
     },
   );
 
-  it('shows a signed-in person the shell with their email, a sign-out button and an empty home', async () => {
+  it('shows a signed-in person the shell with their email, a sign-out button and the Discover landing', async () => {
     renderAt('/', fakeAuthSource({ session: signedInRead() }));
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
     expect(screen.getByRole('banner')).toHaveTextContent('Altune');
     expect(screen.getByRole('banner')).toHaveTextContent('ada@example.com');
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
-    expect(screen.getByRole('main')).toHaveTextContent('Nothing here yet');
+    expect(screen.getByRole('main')).not.toHaveTextContent('Nothing here yet');
+    expect(screen.getByRole('combobox')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Recent searches' })).toBeInTheDocument();
+  });
+
+  it('shows saved recent searches on the landing and opens the results for a typed search', async () => {
+    const recorded: string[] = [];
+    const ports = fakeSearchPorts();
+    const user = renderAt('/', fakeAuthSource({ session: signedInRead() }), {
+      ...ports,
+      search: {
+        ...ports.search,
+        listHistory: () =>
+          Promise.resolve([{ query: 'daft punk', executedAt: '2026-12-01T10:00:00Z' }]),
+        recordHistory: (query) => {
+          recorded.push(query);
+          return Promise.resolve();
+        },
+      },
+    });
+
+    expect(await screen.findByRole('button', { name: 'daft punk' })).toBeInTheDocument();
+    await user.type(screen.getByRole('combobox'), 'radiohead{Enter}');
+
+    expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveValue('radiohead');
+    expect(recorded).toEqual(['radiohead']);
+  });
+
+  it('asks for two characters instead of searching a one-letter query', async () => {
+    const user = renderAt('/', fakeAuthSource({ session: signedInRead() }));
+
+    await user.type(await screen.findByRole('combobox'), 'a{Enter}');
+
+    expect(screen.getByText('Type at least 2 characters to search.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Discover' })).toBeInTheDocument();
   });
 
   it('reaches search from the main navigation, and keeps a signed-out person away from it', async () => {
@@ -171,7 +206,7 @@ describe('AppRoutes', () => {
   it('takes a signed-in person away from the sign-in screen', async () => {
     renderAt('/sign-in', fakeAuthSource({ session: signedInRead() }));
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 
@@ -197,7 +232,7 @@ describe('AppRoutes', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
   });
 
   it('moves back to the sign-in screen when the person signs out', async () => {
@@ -230,7 +265,7 @@ describe('AppRoutes account pages', () => {
   it.each(['/sign-up', '/forgot-password'])('sends a signed-in person at %s home', async (path) => {
     renderAt(path, fakeAuthSource({ session: signedInRead() }));
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
   });
 
   it('sends a signed-out person at the reset page to sign in', async () => {

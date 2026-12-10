@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { ActionMessages, formatDuration } from '@shared/ui';
-import { hitLine, withFeaturing } from '@features/search/core/display';
+import { hitLine } from '@features/search/core/display';
+import { featuringPath } from '@features/search/core/routes';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { saveStateOf } from '@features/search/core/owned';
 import type { SaveState } from '@features/search/core/owned';
@@ -31,7 +34,26 @@ function ownershipText(state: SaveState): string {
 
 interface Fact {
   readonly label: string;
-  readonly value: string;
+  readonly value: ReactNode;
+}
+
+interface FeaturedLinksProps {
+  names: readonly string[];
+}
+
+function FeaturedLinks({ names }: FeaturedLinksProps) {
+  return (
+    <span>
+      {names.map((name, index) => (
+        <span key={`${String(index)}:${name}`}>
+          {index > 0 && ', '}
+          <Link to={featuringPath(name)} aria-label={`Tracks featuring ${name}`}>
+            {name}
+          </Link>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function factsOf(hit: Hit): readonly Fact[] {
@@ -43,7 +65,7 @@ function factsOf(hit: Hit): readonly Fact[] {
   }
   if (hit.genre !== null) facts.push({ label: 'Genre', value: hit.genre });
   if (hit.featuredArtists.length > 0) {
-    facts.push({ label: 'Featuring', value: withFeaturing('', hit.featuredArtists).trim() });
+    facts.push({ label: 'Featuring', value: <FeaturedLinks names={hit.featuredArtists} /> });
   }
   return facts;
 }

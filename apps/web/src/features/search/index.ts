@@ -1,3 +1,4 @@
+export { DiscoverLanding } from '@features/search/view/DiscoverLanding';
 export { SearchScreen } from '@features/search/view/SearchScreen';
 export { TrackScreen } from '@features/search/view/TrackScreen';
 export { AlbumScreen } from '@features/search/view/AlbumScreen';

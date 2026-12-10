@@ -5,6 +5,7 @@ import { LIBRARY_PATH } from '@features/library';
 import { PlayerBar } from '@features/playback';
 import { SEARCH_PATH } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
+import { StagingBanner } from '@/web/view/StagingBanner';
 
 interface AppFrameProps {
   email: string | undefined;
@@ -13,6 +14,7 @@ interface AppFrameProps {
 export function AppFrame({ email }: AppFrameProps) {
   return (
     <>
+      <StagingBanner hostname={window.location.hostname} />
       <header className="frame-header flex flex-wrap items-center justify-between gap-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-lg">Altune</span>
