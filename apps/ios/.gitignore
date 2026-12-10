@@ -26,3 +26,4 @@ yarn-error.*
 dist-ota/
 
 .stryker-tmp*/
+*.tsbuildinfo

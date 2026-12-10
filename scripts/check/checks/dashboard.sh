@@ -5,10 +5,12 @@ export inputs="apps/dashboard biome.json sgconfig.yml rules mise.toml scripts/ch
 export needs="npm"
 export deps="apps/dashboard"
 . "$(dirname "$0")/../lib.sh"
+cache_dir=${CHECK_CACHE_DIR:-${HOME:-/tmp}/.cache/altune-check}
+mkdir -p "$cache_dir"
 cd apps/dashboard
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-heavy npm run --silent typecheck >"$out/typecheck.log" 2>&1 &
+heavy npx tsc --noEmit --incremental --tsBuildInfoFile "$cache_dir/tsc-dashboard.tsbuildinfo" >"$out/typecheck.log" 2>&1 &
 p_tsc=$!
 heavy npm run --silent lint >"$out/lint.log" 2>&1 &
 p_lint=$!

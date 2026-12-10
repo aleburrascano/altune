@@ -1,6 +1,7 @@
 package main
 
 import (
+	"altune/api/shared/parallel"
 	"bytes"
 	"context"
 	"errors"
@@ -11,9 +12,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 type target struct {
@@ -177,24 +180,54 @@ func runCheck(ctx context.Context, args []string, stdout io.Writer) int {
 		_, _ = fmt.Fprintf(stdout, "%v\n", err)
 		return 2
 	}
-	violations, ok := reportTargets(targets, stdout)
+	violations, ok := reportTargets(ctx, targets, stdout)
 	if !ok {
 		return 2
 	}
 	return violationExit(stdout, violations)
 }
 
-func reportTargets(targets []target, stdout io.Writer) (int, bool) {
+type targetReport struct {
+	lines []int
+	err   error
+}
+
+func reportTargets(ctx context.Context, targets []target, stdout io.Writer) (int, bool) {
+	if len(targets) == 0 {
+		return 0, true
+	}
+	reports := make([]targetReport, len(targets))
+	workerCount := max(min(runtime.NumCPU(), len(targets)), 1)
+	var cursor atomic.Int64
+	fanout := parallel.New("nocomments.scan", workerCount)
+	for range workerCount {
+		fanout.Go(ctx, func() {
+			for {
+				index := int(cursor.Add(1) - 1)
+				if index >= len(targets) {
+					return
+				}
+				reports[index] = scanTarget(targets[index])
+			}
+		})
+	}
+	if err := fanout.Wait(); err != nil {
+		_, _ = fmt.Fprintf(stdout, "scan targets: %v\n", err)
+		return 0, false
+	}
 	violations := 0
 	ok := true
-	for _, t := range targets {
-		n, err := reportTarget(t, stdout)
-		if err != nil {
-			_, _ = fmt.Fprintf(stdout, "%s: %v\n", t.display, err)
+	for index, t := range targets {
+		report := reports[index]
+		if report.err != nil {
+			_, _ = fmt.Fprintf(stdout, "%s: %v\n", t.display, report.err)
 			ok = false
 			continue
 		}
-		violations += n
+		for _, line := range report.lines {
+			_, _ = fmt.Fprintf(stdout, "%s:%d\n", t.display, line)
+			violations++
+		}
 	}
 	return violations, ok
 }
@@ -208,23 +241,35 @@ func violationExit(stdout io.Writer, violations int) int {
 }
 
 func reportTarget(t target, stdout io.Writer) (int, error) {
+	report := scanTarget(t)
+	if report.err != nil {
+		return 0, report.err
+	}
+	for _, line := range report.lines {
+		_, _ = fmt.Fprintf(stdout, "%s:%d\n", t.display, line)
+	}
+	return len(report.lines), nil
+}
+
+func scanTarget(t target) targetReport {
 	src, err := os.ReadFile(t.read)
 	if err != nil {
-		return 0, fmt.Errorf("read file: %w", err)
+		return targetReport{err: fmt.Errorf("read file: %w", err)}
 	}
 	lines, err := reportedLines(t.kind, src)
 	if err != nil {
-		return 0, err
+		return targetReport{err: err}
 	}
-	hits := 0
+	if t.added == nil {
+		return targetReport{lines: lines}
+	}
+	filtered := make([]int, 0, len(lines))
 	for _, line := range lines {
-		if t.added != nil && !t.added[line] {
-			continue
+		if t.added[line] {
+			filtered = append(filtered, line)
 		}
-		_, _ = fmt.Fprintf(stdout, "%s:%d\n", t.display, line)
-		hits++
 	}
-	return hits, nil
+	return targetReport{lines: filtered}
 }
 
 func reportedLines(k kind, src []byte) ([]int, error) {
@@ -276,7 +321,7 @@ func runDiff(ctx context.Context, args []string, stdout io.Writer) int {
 		_, _ = fmt.Fprintf(stdout, "%v\n", err)
 		return 2
 	}
-	violations, ok := reportTargets(targets, stdout)
+	violations, ok := reportTargets(ctx, targets, stdout)
 	if !ok {
 		return 2
 	}

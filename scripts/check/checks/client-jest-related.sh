@@ -8,5 +8,7 @@ export base_key="1"
 . "$(dirname "$0")/../lib.sh"
 mapfile -t src < <(changed_files apps/ios | grep -E '^apps/ios/src/.*\.(ts|tsx)$' | sed 's#^apps/ios/##')
 [ ${#src[@]} -gt 0 ] || { echo "no client source changed since base"; exit 0; }
+cache_dir=${CHECK_CACHE_DIR:-${HOME:-/tmp}/.cache/altune-check}
+mkdir -p "$cache_dir"
 cd apps/ios
-heavy npx jest --ci --passWithNoTests --forceExit --watchman=false --testTimeout=30000 --findRelatedTests "${src[@]}"
+heavy npx jest --ci --passWithNoTests --forceExit --watchman=false --testTimeout=30000 --cacheDirectory "$cache_dir/jest-ios" --findRelatedTests "${src[@]}"

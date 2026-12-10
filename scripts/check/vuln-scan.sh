@@ -6,6 +6,7 @@ case "$mode" in all | --osv | --govuln) ;; *) echo "$usage" >&2; exit 2 ;; esac
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 govulncheck_version=v1.8.0
 osv_version=v2.7.1
+self=$(readlink -f "$0")
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 failed=0
@@ -61,6 +62,24 @@ scan_lockfiles() {
     *) echo "vuln-scan: osv-scanner could not run (exit $rc), so the lockfiles were not checked" >&2; broken=1 ;;
   esac
 }
+
+if [ "$mode" = all ]; then
+  out=$(mktemp -d)
+  trap 'rm -rf "$out"' EXIT
+  bash "$self" --govuln >"$out/govuln.log" 2>&1 &
+  p_govuln=$!
+  bash "$self" --osv >"$out/osv.log" 2>&1 &
+  p_osv=$!
+  rc_govuln=0
+  rc_osv=0
+  wait "$p_govuln" || rc_govuln=$?
+  cat "$out/govuln.log"
+  wait "$p_osv" || rc_osv=$?
+  cat "$out/osv.log"
+  [ "$rc_govuln" != 2 ] && [ "$rc_osv" != 2 ] || exit 2
+  [ "$rc_govuln" = 0 ] && [ "$rc_osv" = 0 ] || exit 1
+  exit 0
+fi
 
 [ "$mode" = --osv ] || scan_modules
 [ "$mode" = --govuln ] || scan_lockfiles

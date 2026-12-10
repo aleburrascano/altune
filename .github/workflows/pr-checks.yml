@@ -192,12 +192,21 @@ jobs:
       - name: dependencies
         working-directory: apps/ios
         run: npm ci --prefer-offline --no-audit --no-fund
-      - name: react-doctor
+      - name: react-doctor and fallow
         working-directory: apps/ios
-        run: npm run react-doctor
-      - name: dead code and duplication (fallow)
-        working-directory: apps/ios
-        run: npm run fallow
+        run: |
+          out=$(mktemp -d)
+          trap 'rm -rf "$out"' EXIT
+          npm run react-doctor >"$out/doctor.log" 2>&1 &
+          p_doctor=$!
+          npm run fallow >"$out/fallow.log" 2>&1 &
+          p_fallow=$!
+          rc=0
+          wait "$p_doctor" || rc=1
+          cat "$out/doctor.log"
+          wait "$p_fallow" || rc=1
+          cat "$out/fallow.log"
+          exit "$rc"
 
   workflow-lint:
     runs-on: ubuntu-latest
