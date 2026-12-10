@@ -264,7 +264,9 @@ describe('UnreleasedScreen', () => {
   });
 
   it('starts the polling over when Check again is pressed after the poll budget', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
     try {
       let asked = 0;
       renderDetail(

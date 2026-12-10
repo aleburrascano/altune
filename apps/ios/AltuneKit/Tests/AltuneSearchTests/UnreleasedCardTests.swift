@@ -1,0 +1,119 @@
+import AltuneSearch
+import AltuneTestCases
+import Foundation
+import Testing
+
+private struct CaseFile: Decodable {
+    let state: [StateRow]
+    let asResult: [ResultRow]
+}
+
+private struct StateTrack: Decodable {
+    let audioLinks: Int
+    let openUrl: String?
+    let geniusUrl: String?
+    let ownedTrackId: String?
+    let ownedStatus: String?
+}
+
+private struct StateRow: Decodable {
+    let name: String
+    let track: StateTrack
+    let artistName: String?
+    let expect: String
+}
+
+private struct ResultTrack: Decodable {
+    let title: String
+    let bestVersionTitle: String?
+    let identityKey: String
+    let coverUrl: String?
+}
+
+private struct ResultExpect: Decodable {
+    let kind: String
+    let title: String
+    let subtitle: String?
+    let album: String
+    let identityKey: String
+    let imageUrl: String?
+    let confidence: String
+}
+
+private struct ResultRow: Decodable {
+    let name: String
+    let track: ResultTrack
+    let artistName: String?
+    let expect: ResultExpect
+}
+
+/// The unreleased card rules, read from the file the web tests run.
+@Suite(.timeLimit(.minutes(1)))
+struct UnreleasedCardTests {
+    private static func status(_ text: String?) throws -> OwnedStatus? {
+        switch text {
+        case nil: return nil
+        case "pending": return .pending
+        case "ready": return .ready
+        case "failed": return .failed
+        case "unknown": return .unknown
+        default: throw TestCases.Failure.invalidPath("status \(text ?? "")")
+        }
+    }
+
+    private static func state(_ text: String) throws -> UnreleasedCardState {
+        let found: UnreleasedCardState? =
+            [
+                "play": .play, "add": .add, "saving": .saving, "failed": .failed,
+                "unknown": .unknown, "open": .open, "genius": .genius, "disabled": .disabled,
+            ][text]
+        return try #require(found, "unknown card state \(text)")
+    }
+
+    @Test("every shared card state reads the same")
+    func states() throws {
+        let file = try TestCases.decode(CaseFile.self, at: "search/unreleased-card.json")
+        #expect(!file.state.isEmpty)
+        for row in file.state {
+            let spec = row.track
+            let ownership = try Self.status(spec.ownedStatus).flatMap { status in
+                spec.ownedTrackId.map { Ownership(trackID: $0, status: status) }
+            }
+            let track = UnreleasedHit(
+                identityKey: "u", title: "t",
+                openURL: spec.openUrl.flatMap(URL.init(string:)),
+                geniusURL: spec.geniusUrl.flatMap(URL.init(string:)),
+                audioLinks: (0..<spec.audioLinks).map {
+                    HitSource(provider: "youtube", externalID: "v\($0)")
+                },
+                ownership: ownership)
+
+            let state = UnreleasedCard.state(for: track, artistName: row.artistName)
+
+            #expect(state == (try Self.state(row.expect)), "\(row.name)")
+        }
+    }
+
+    @Test("every shared saved result reads the same")
+    func results() throws {
+        let file = try TestCases.decode(CaseFile.self, at: "search/unreleased-card.json")
+        #expect(!file.asResult.isEmpty)
+        for row in file.asResult {
+            let track = UnreleasedHit(
+                identityKey: row.track.identityKey, title: row.track.title,
+                coverURL: row.track.coverUrl.flatMap(URL.init(string:)),
+                bestVersionTitle: row.track.bestVersionTitle)
+
+            let hit = UnreleasedCard.asHit(track, artistName: row.artistName)
+
+            #expect(hit.kind == .track, "\(row.name)")
+            #expect(row.expect.kind == "track", "\(row.name)")
+            #expect(hit.title == row.expect.title, "\(row.name)")
+            #expect(hit.subtitle == row.expect.subtitle, "\(row.name)")
+            #expect(hit.album == row.expect.album, "\(row.name)")
+            #expect(hit.identityKey == row.expect.identityKey, "\(row.name)")
+            #expect(hit.imageURL?.absoluteString == row.expect.imageUrl, "\(row.name)")
+            #expect(hit.confidence?.rawValue == row.expect.confidence, "\(row.name)")
+        }
+    }
+}

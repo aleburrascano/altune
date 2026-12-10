@@ -116,26 +116,28 @@ function run(test: QueueCase): CaseOutcome | QueueStep {
 }
 
 const SAVED_QUEUE_FILE = 'saved-queue.json';
-const FILES = readdirSync(CASES_DIRECTORY).filter(
-  (file) => file.endsWith('.json') && file !== SAVED_QUEUE_FILE,
-);
+const QUEUE_CASES: Readonly<Record<string, QueueCase[]>> = {
+  'insert.json': casesIn('insert.json'),
+  'navigation.json': casesIn('navigation.json'),
+  'remove.json': casesIn('remove.json'),
+  'reorder.json': casesIn('reorder.json'),
+  'shuffle.json': casesIn('shuffle.json'),
+};
 
 describe('the shared playback queue cases', () => {
-  it('finds the five queue case files, and the saved queue file beside them', () => {
-    expect(FILES.sort()).toEqual([
-      'insert.json',
-      'navigation.json',
-      'remove.json',
-      'reorder.json',
-      'shuffle.json',
-    ]);
+  it('run every queue case file in the folder, and the saved queue file sits beside them', () => {
+    const inFolder = readdirSync(CASES_DIRECTORY).filter(
+      (file) => file.endsWith('.json') && file !== SAVED_QUEUE_FILE,
+    );
+
+    expect(Object.keys(QUEUE_CASES).sort()).toEqual(inFolder.sort());
     expect(readdirSync(CASES_DIRECTORY).filter((file) => file === SAVED_QUEUE_FILE)).toEqual([
       SAVED_QUEUE_FILE,
     ]);
   });
 
-  describe.each(FILES)('%s', (file) => {
-    it.each(casesIn(file).map((test) => [test.name, test] as const))('%s', (_name, test) => {
+  describe.each(Object.entries(QUEUE_CASES))('%s', (_file, cases) => {
+    it.each(cases.map((test) => [test.name, test] as const))('%s', (_name, test) => {
       const outcome = run(test);
 
       expect(outcome.state).toEqual(test.expected);

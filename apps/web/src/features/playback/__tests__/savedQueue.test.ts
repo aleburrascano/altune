@@ -9,7 +9,6 @@ import { namedPlaybackRows } from '@features/playback/__tests__/sharedCases';
 import type { CaseRow } from '@features/playback/__tests__/sharedCases';
 
 const REPEAT_MODES: readonly RepeatMode[] = ['off', 'all', 'one'];
-const FILE = 'saved-queue.json';
 const MAX_SAVED_IDS = 10_000;
 
 function keysOf(value: unknown, at: string): string[] {
@@ -83,7 +82,7 @@ function restoredExpectation(value: unknown) {
 }
 
 function rows(key: string): (readonly [string, CaseRow])[] {
-  return namedPlaybackRows(FILE, key);
+  return namedPlaybackRows('saved-queue.json', key);
 }
 
 describe('the shared saved queue cases', () => {

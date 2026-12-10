@@ -14,6 +14,12 @@ public enum OwnedStatus: Equatable, Sendable {
     case unknown
 }
 
+public enum Confidence: String, Equatable, Sendable {
+    case low
+    case medium
+    case high
+}
+
 public struct HitSource: Equatable, Hashable, Sendable {
     public let provider: String
     public let externalID: String
@@ -56,6 +62,7 @@ public struct Hit: Equatable, Sendable {
     public let ownership: Ownership?
     public let ownedCount: Int?
     public let resultSignature: String?
+    public let confidence: Confidence?
 
     public init(
         kind: HitKind,
@@ -78,8 +85,10 @@ public struct Hit: Equatable, Sendable {
         trackCount: Int? = nil,
         ownership: Ownership? = nil,
         ownedCount: Int? = nil,
-        resultSignature: String? = nil
+        resultSignature: String? = nil,
+        confidence: Confidence? = nil
     ) {
+        self.confidence = confidence
         self.kind = kind
         self.title = title
         self.subtitle = subtitle
