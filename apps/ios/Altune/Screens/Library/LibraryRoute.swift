@@ -26,4 +26,12 @@ enum LibraryRoute: Hashable {
     case playlist(String)
     case album(GroupTarget)
     case artist(GroupTarget)
+
+    var telemetryRoute: String {
+        switch self {
+        case .playlist: "/library/playlists/:playlistId"
+        case .album: "/library/albums/:identityKey"
+        case .artist: "/library/artists/:identityKey"
+        }
+    }
 }

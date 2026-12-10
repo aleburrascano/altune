@@ -30,6 +30,10 @@ struct LibraryDestination: View {
     let playlists: PlaylistsModel
 
     var body: some View {
+        destination.screenView(route.telemetryRoute)
+    }
+
+    @ViewBuilder private var destination: some View {
         switch route {
         case .playlist(let id):
             PlaylistScreen(id: id, feature: feature, playlists: playlists)

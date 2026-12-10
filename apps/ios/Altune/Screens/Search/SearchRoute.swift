@@ -15,6 +15,7 @@ enum SearchRoute: Hashable {
         case .album: "/album/:provider/:externalId"
         case .artist: "/artist/:provider/:externalId"
         case .unreleased: "/artist/:provider/:externalId/unreleased"
+        case .featuring: "/library/featuring"
         }
     }
 
