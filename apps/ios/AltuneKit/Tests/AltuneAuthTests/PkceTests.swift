@@ -1,4 +1,5 @@
 import AltuneAuth
+import AltuneAuthTesting
 import Testing
 
 @Suite(.timeLimit(.minutes(1)))
@@ -22,20 +23,29 @@ struct PkceTests {
         ]
     )
     func challenge(verifier: String, expected: String) {
-        #expect(PkcePair.challenge(for: verifier) == expected)
+        #expect(PkcePair.challenge(for: verifier, hashing: Fixtures.sha256) == expected)
+    }
+
+    @Test("the Linux test double keeps the contract the app's CryptoKit adapter keeps")
+    func doubleKeepsContract() throws {
+        try Sha256DigestContract.verify(Fixtures.sha256)
     }
 
     @Test("a new pair has a 64-character hex verifier that its challenge matches")
     func freshPair() {
-        let pair = PkcePair.make()
+        let pair = PkcePair.make(hashing: Fixtures.sha256)
 
         #expect(pair.verifier.count == 64)
         #expect(pair.verifier.allSatisfy { $0.isHexDigit && !$0.isUppercase })
-        #expect(pair.challenge == PkcePair.challenge(for: pair.verifier))
+        #expect(
+            pair.challenge == PkcePair.challenge(for: pair.verifier, hashing: Fixtures.sha256))
     }
 
     @Test("two pairs differ")
     func pairsDiffer() {
-        #expect(PkcePair.make().verifier != PkcePair.make().verifier)
+        let first = PkcePair.make(hashing: Fixtures.sha256)
+        let second = PkcePair.make(hashing: Fixtures.sha256)
+
+        #expect(first.verifier != second.verifier)
     }
 }

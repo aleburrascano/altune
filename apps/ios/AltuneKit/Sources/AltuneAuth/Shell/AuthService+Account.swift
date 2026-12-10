@@ -79,7 +79,7 @@ extension AuthService {
     }
 
     private func startChallenge() async throws(AuthFailure) -> PkcePair {
-        let pair = PkcePair.make()
+        let pair = PkcePair.make(hashing: sha256)
         do {
             try await verifiers.save(pair.verifier)
         } catch {

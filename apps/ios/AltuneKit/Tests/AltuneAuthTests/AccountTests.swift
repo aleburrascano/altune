@@ -31,7 +31,7 @@ struct AccountTests {
         #expect(call.password == "Pw1!")
         #expect(call.redirectTo == "altune://auth/confirm")
         let verifier = try #require(await rig.verifiers.verifier)
-        #expect(call.challenge == PkcePair.challenge(for: verifier))
+        #expect(call.challenge == PkcePair.challenge(for: verifier, hashing: Fixtures.sha256))
     }
 
     @Test("a sign-up that signs straight in keeps the session, arms renewal and announces it")
@@ -103,7 +103,7 @@ struct AccountTests {
         #expect(call.email == "u1@altune.test")
         #expect(call.redirectTo == "altune://auth/recovery")
         let verifier = try #require(await rig.verifiers.verifier)
-        #expect(call.challenge == PkcePair.challenge(for: verifier))
+        #expect(call.challenge == PkcePair.challenge(for: verifier, hashing: Fixtures.sha256))
     }
 
     @Test("a refused password reset is worded for it, and a rate limit says to wait")
@@ -165,6 +165,8 @@ struct AccountTests {
 
         let message = failure?.userMessage(for: .updatePassword)
         #expect(message?.contains("Choose a stronger password.") == true)
+        #expect(weak.userMessage == message)
+        #expect(weak.userMessage.contains("server words") == false)
         #expect(await rig.server.signOutOthersTokens.isEmpty)
     }
 
@@ -192,7 +194,8 @@ struct AccountTests {
         let verifier = try #require(await rig.verifiers.verifier)
         #expect(query["provider"] == "google")
         #expect(query["redirect_to"] == "altune://auth/callback")
-        #expect(query["code_challenge"] == PkcePair.challenge(for: verifier))
+        let challenge = PkcePair.challenge(for: verifier, hashing: Fixtures.sha256)
+        #expect(query["code_challenge"] == challenge)
         #expect(query["code_challenge_method"] == "S256")
     }
 
@@ -203,7 +206,9 @@ struct AccountTests {
             server: server,
             store: InMemorySessionStore(),
             clock: ManualWallClock(start: Fixtures.start),
-            linkHost: AuthLinkHost(scheme: "altunebeta")
+            verifiers: InMemoryVerifierStore(),
+            linkHost: AuthLinkHost(scheme: "altunebeta"),
+            digest: Fixtures.sha256
         )
         await server.replyToRecovery(with: .success(()))
 

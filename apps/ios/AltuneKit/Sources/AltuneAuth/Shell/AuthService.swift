@@ -5,6 +5,7 @@ public actor AuthService {
     let server: any AuthServer
     let verifiers: any VerifierStore
     let linkHost: AuthLinkHost
+    let sha256: any Sha256Digest
     private let store: any SessionStore
     private let clock: any WallClock
     private var renewalInFlight: Task<SessionRead, Never>?
@@ -16,14 +17,16 @@ public actor AuthService {
         server: any AuthServer,
         store: any SessionStore,
         clock: any WallClock,
-        verifiers: any VerifierStore = MemoryVerifierStore(),
-        linkHost: AuthLinkHost = .altune
+        verifiers: any VerifierStore,
+        linkHost: AuthLinkHost,
+        digest: any Sha256Digest
     ) {
         self.server = server
         self.store = store
         self.clock = clock
         self.verifiers = verifiers
         self.linkHost = linkHost
+        self.sha256 = digest
     }
 
     public func events() -> AsyncStream<AuthEvent> {

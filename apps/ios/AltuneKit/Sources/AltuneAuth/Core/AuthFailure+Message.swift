@@ -19,25 +19,26 @@ extension AuthFailure {
     private static let fallbackMessage =
         "Altune refused the request. Check your details and try again."
 
+    private static let weakPasswordMessage =
+        "Choose a stronger password. \(AccountFormText.passwordRequirementsHint)"
+
+    /// Always our words: nothing the server said reaches the person.
     public var userMessage: String {
-        message(fallback: Self.fallbackMessage, weakPassword: nil)
+        message(fallback: Self.fallbackMessage)
     }
 
     /// The words for a failure of `action`: the same as `userMessage`, except that a refusal
-    /// with no words of its own, and a weak password, are worded for the action.
+    /// with no words of its own is worded for the action.
     public func userMessage(for action: AccountAction) -> String {
-        message(
-            fallback: action.failureMessage,
-            weakPassword: "Choose a stronger password. \(AccountFormText.passwordRequirementsHint)"
-        )
+        message(fallback: action.failureMessage)
     }
 
-    private func message(fallback: String, weakPassword: String?) -> String {
+    private func message(fallback: String) -> String {
         switch self {
         case .refused(let status, let code, _):
             return Self.refusalMessage(status: status, code: code, fallback: fallback)
-        case .weakPassword(let message):
-            return weakPassword ?? message
+        case .weakPassword:
+            return Self.weakPasswordMessage
         case .unreachable:
             return "Can't reach Altune. Check your connection and try again."
         case .unreadableReply:

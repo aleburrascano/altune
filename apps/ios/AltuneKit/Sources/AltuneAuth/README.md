@@ -11,7 +11,7 @@ It also ports the account flows of `apps/expo/src/features/account` and `apps/we
 
 - `SignUpDraft`, `RecoveryDraft` and `NewPasswordDraft` check only the shape of the email and that the two password fields agree. The password rules are the server's: a weak password comes back as `AuthFailure.weakPassword`.
 - `AuthLinkHost.intent(of:)` reads an incoming `altune://auth/...` URL into a `LinkIntent`, and `LinkCompleter.complete` spends it. A credential is spent once: a second delivery shares the first one's outcome, and one that did not land can be opened again. An email link is refused while someone is signed in; a Google code may replace the session.
-- `PkcePair` makes the verifier and its S256 challenge (the SHA-256 is in `Core/Sha256.swift`, since CryptoKit is not on Linux). `VerifierStore` keeps the verifier between the request and the link; the default `MemoryVerifierStore` forgets it on relaunch, so the app passes a durable one: an email link can arrive hours later.
+- `PkcePair` makes the verifier and its S256 challenge (the SHA-256 is the `Sha256Digest` port: the app hashes with `CryptoKitSha256`, and `AuthService` has an initializer without `digest` only where CryptoKit exists; Linux tests inject `HandWrittenSha256` from `AltuneAuthTesting`, and both run `Sha256DigestContract`). `VerifierStore` keeps the verifier between the request and the link; the default `MemoryVerifierStore` forgets it on relaunch, so the app passes a durable one: an email link can arrive hours later.
 - `AuthFailure.userMessage(for:)` words a failure for the action. Nothing a link or the server says is shown: only its error code picks one of our words.
 - There is no client attempt lockout: the server answers 429.
 

@@ -1,5 +1,15 @@
-/// SHA-256 (FIPS 180-4). PKCE needs it, and CryptoKit is not on Linux, where this package is tested.
-enum Sha256 {
+import AltuneAuth
+
+/// SHA-256 (FIPS 180-4) for tests on Linux, where CryptoKit is not available. It is a test
+/// double, not production crypto: the app hashes with `CryptoKitSha256`, and both must pass
+/// `Sha256DigestContract`.
+public struct HandWrittenSha256: Sha256Digest {
+    public init() {}
+
+    public func digest(_ bytes: [UInt8]) -> [UInt8] {
+        Self.hash(bytes)
+    }
+
     private static let blockSize = 64
     private static let lengthOffset = 56
 
@@ -22,7 +32,7 @@ enum Sha256 {
         0x90be_fffa, 0xa450_6ceb, 0xbef9_a3f7, 0xc671_78f2,
     ]
 
-    static func digest(_ message: [UInt8]) -> [UInt8] {
+    private static func hash(_ message: [UInt8]) -> [UInt8] {
         var state = initialState
         let bytes = padded(message)
         for start in stride(from: 0, to: bytes.count, by: blockSize) {
