@@ -77,6 +77,10 @@ repo=$work/repo
 new_repo "$repo"
 
 run_script "$repo"
+expect 1 "a run with no screen captures fails"
+expect_out "attached no screen captures"
+
+STUB_SCREENS="Home-light.png Home-dark.png manifest.json" run_script "$repo"
 expect 0 "build and test pass"
 expect_out "the Altune app builds and its tests pass"
 expect_log "build -project $swift_app_dir/Altune.xcodeproj -scheme Altune -destination id=DDDDDDDD-0000-0000-0000-000000000004"
@@ -86,10 +90,6 @@ expect_log "CODE_SIGN_IDENTITY=-"
 [ "$(grep -c -E '^(build|test) ' "$work/log")" = 2 ] || failed "exactly one build and one test run: $(cat "$work/log")"
 expect_log "-resultBundlePath"
 expect_log "xcresulttool export attachments"
-expect_out "attached no screen captures"
-
-STUB_SCREENS="Home-light.png Home-dark.png manifest.json" run_script "$repo"
-expect 0 "attachments are exported"
 expect_out "exported 2 screen captures"
 
 STUB_XCRESULT_FAIL=1 run_script "$repo"
