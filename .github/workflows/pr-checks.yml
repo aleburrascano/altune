@@ -213,8 +213,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: pinned CLI tools (jdx/mise-action 5.2.10, pinned)
-        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+      - name: actionlint cache (actions/cache 4.2.3, pinned)
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ~/go/bin/actionlint
+          key: ${{ runner.os }}-actionlint-v1.7.7
+      - name: install actionlint
+        run: '[ -x "$(go env GOPATH)/bin/actionlint" ] || go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7'
       - name: actionlint
         run: bash scripts/check/workflow-lint.sh
 

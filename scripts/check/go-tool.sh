@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: go-tool.sh nocomments|gitleaks|deadcode|collabcheck|lintnames|lintcomments|lintdoors|lintdurations|lintsleeps|lintarch|genoverseertypes   prints the path of a built copy of the tool, building it first when the cached copy is missing or its source changed, so a check starts the binary instead of paying for go run's build and link every time; the cache is \$CHECK_BIN_DIR, else ~/.cache/altune-check/bin"
+usage="usage: go-tool.sh nocomments|gitleaks|collabcheck|lintnames|lintcomments|lintdoors|lintdurations|lintsleeps|lintarch|genoverseertypes   prints the path of a built copy of the tool, building it first when the cached copy is missing or its source changed, so a check starts the binary instead of paying for go run's build and link every time; the cache is \$CHECK_BIN_DIR, else ~/.cache/altune-check/bin"
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
 tool=$1
 root=${CHECK_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 module=$root/apps/api
 gitleaks=github.com/zricethezav/gitleaks/v8@v8.30.1
-deadcode=golang.org/x/tools/cmd/deadcode@v0.53.0
 dir=${CHECK_BIN_DIR:-${CHECK_CACHE_DIR:-${HOME:-/nonexistent}/.cache/altune-check}/bin}
 mkdir -p "$dir" || { echo "go-tool: cannot create $dir" >&2; exit 2; }
 go_version=$(awk '/^go /{print $2; exit}' "$module/go.mod")
@@ -32,10 +31,6 @@ case $tool in
   gitleaks)
     key=$({ go version; echo "$gitleaks"; } | sha256sum | cut -c1-16)
     build() { GOBIN=$1 go install "$gitleaks"; }
-    ;;
-  deadcode)
-    key=$({ go version; echo "$deadcode"; } | sha256sum | cut -c1-16)
-    build() { GOBIN=$1 go install "$deadcode"; }
     ;;
   collabcheck)
     key=$(source_key "$module/cmd/collabcheck" "$module/shared/collabcheck")

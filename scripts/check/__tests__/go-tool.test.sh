@@ -63,11 +63,6 @@ leaks=$(run gitleaks) || { echo "FAIL gitleaks must build and print a path: $lea
 grep -qF "install github.com/zricethezav/gitleaks/v8@v8.30.1" "$work/go.log" || { echo "FAIL gitleaks must be installed at its pinned version: $(cat "$work/go.log")"; fail=1; }
 
 : >"$work/go.log"
-dead=$(run deadcode) || { echo "FAIL deadcode must build and print a path: $dead"; fail=1; }
-[ -x "$dead" ] || { echo "FAIL the deadcode path is not an executable: $dead"; fail=1; }
-grep -qF "install golang.org/x/tools/cmd/deadcode@v0.53.0" "$work/go.log" || { echo "FAIL deadcode must be installed at its pinned version: $(cat "$work/go.log")"; fail=1; }
-
-: >"$work/go.log"
 doors=$(run lintdoors) || { echo "FAIL lintdoors must build and print a path: $doors"; fail=1; }
 [ -x "$doors" ] || { echo "FAIL the lintdoors path is not an executable: $doors"; fail=1; }
 [ "$(run lintdoors)" = "$doors" ] || { echo "FAIL lintdoors second call must reuse cached binary"; fail=1; }
