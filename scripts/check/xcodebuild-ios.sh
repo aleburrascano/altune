@@ -72,8 +72,7 @@ shard_filters() {
   [ "$shard" = 1 ] && echo "-only-testing:$unit_target"
   while IFS= read -r t; do
     [ -n "$t" ] || continue
-    # shard 1 holds AltuneTests, so the UI tests are dealt out starting at shard 2
-    owner=$(( (i + 1) % shards + 1 ))
+    owner=$(( i % shards + 1 ))
     if [ "$shard" != "$shards" ] && [ "$owner" = "$shard" ]; then echo "-only-testing:$ui_target/$t"; fi
     if [ "$shard" = "$shards" ] && [ "$owner" != "$shard" ]; then echo "-skip-testing:$ui_target/$t"; fi
     i=$((i + 1))

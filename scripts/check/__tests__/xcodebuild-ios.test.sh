@@ -150,8 +150,6 @@ expect_log "xcresulttool export attachments"
 expect_out "log line 300"
 grep -qF "log line 100" <<<"$OUT" && failed "only the end of the log is printed"
 
-# Shards: the UI tests, in file order (MoreTests D E, then ScreenCaptureTests A B C), are dealt out from
-# shard 2 (D, B), 3 (E, C), 1 (A); shard 1 also holds all of AltuneTests, shard 3 also takes the unnamed rest.
 shard_filters() {
   STUB_SCREENS="x.png" run_script "$repo" --shard "$1"
   expect 0 "shard $1 passes"
@@ -159,24 +157,23 @@ shard_filters() {
 }
 ui=AltuneUITests/ScreenCaptureTests more=AltuneUITests/MoreTests
 got=$(shard_filters 1/3)
-[ "$got" = "-only-testing:AltuneTests -only-testing:$ui/testA " ] || failed "shard 1/3 runs AltuneTests and testA, got: $got"
+[ "$got" = "-only-testing:AltuneTests -only-testing:$more/testD -only-testing:$ui/testB " ] || failed "shard 1/3 runs AltuneTests, testD and testB, got: $got"
 got=$(shard_filters 2/3)
-[ "$got" = "-only-testing:$more/testD -only-testing:$ui/testB " ] || failed "shard 2/3 runs testD and testB, got: $got"
+[ "$got" = "-only-testing:$more/testE -only-testing:$ui/testC " ] || failed "shard 2/3 runs testE and testC, got: $got"
 got=$(shard_filters 3/3)
-want="-skip-testing:$more/testD -skip-testing:$ui/testA -skip-testing:$ui/testB -only-testing:AltuneUITests "
+want="-skip-testing:$more/testD -skip-testing:$more/testE -skip-testing:$ui/testB -skip-testing:$ui/testC -only-testing:AltuneUITests "
 [ "$got" = "$want" ] || failed "shard 3/3 takes every UI test the others do not name, got: $got"
 STUB_SCREENS="x.png" run_script "$repo" --shard 3/3
 expect_out "exported 1 screen captures to $repo/$swift_app_dir/DerivedData/Results/screens/shard-3-of-3"
 
-# A unit-only shard needs no captures.
-STUB_SCREENS="" run_script "$repo" --shard 1/6
-expect 0 "a shard with no UI tests passes without captures"
 STUB_SCREENS="" run_script "$repo" --shard 3/4
 expect 1 "a shard with UI tests and no captures fails"
 expect_out "attached no screen captures"
 
 noui=$work/noui
 new_repo "$noui"
+STUB_SCREENS="" run_script "$noui" --shard 1/3
+expect 0 "a shard with no UI tests passes without captures"
 STUB_SCREENS="x.png" run_script "$noui" --shard 2/3
 expect 1 "a shard with nothing to run fails instead of running every test"
 expect_out "has no tests to run"
