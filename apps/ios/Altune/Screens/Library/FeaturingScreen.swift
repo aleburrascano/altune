@@ -48,6 +48,9 @@ struct FeaturingScreen: View {
         .task { await model.loadIfNeeded() }
         .refreshable { await model.refresh() }
         .reloadsOnLibraryChange { await model.refresh() }
+        .onChange(of: topMatch.match) { _, target in
+            if let target { onOpen(target) }
+        }
         .onDisappear {
             model.stopPolling()
             topMatch.cancel()
@@ -137,7 +140,7 @@ struct FeaturingScreen: View {
     }
 
     private func explore() {
-        topMatch.explore(model.artist.name, open: onOpen)
+        topMatch.explore(model.artist.name)
     }
 
     private func row(_ track: LibraryEntry, among tracks: [LibraryEntry]) -> some View {

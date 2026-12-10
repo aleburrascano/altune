@@ -12,6 +12,8 @@ public final class TopMatchModel {
     public private(set) var failure: String?
     /// Said, as on the web, when the search found nothing. It is not a failure.
     public private(set) var missing: String?
+    /// The page the last `explore` found, for the screen to open.
+    public private(set) var match: DetailTarget?
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -20,13 +22,17 @@ public final class TopMatchModel {
         self.search = search
     }
 
-    /// Searches for `name` and hands the page found to `open`, unless `cancel()` came first.
-    public func explore(_ name: String, open: @escaping @MainActor (DetailTarget) -> Void) {
+    /// Searches for `name` and sets `match` to the page found, unless `cancel()` came first.
+    public func explore(_ name: String) {
         guard task == nil else { return }
+        match = nil
         task = Task { [weak self] in
             guard let self else { return }
-            if let target = await find(name), !Task.isCancelled { open(target) }
-            if !Task.isCancelled { task = nil }
+            let target = await find(name)
+            if !Task.isCancelled {
+                match = target
+                task = nil
+            }
         }
     }
 

@@ -47,15 +47,14 @@ struct TopMatchTests {
             return Fixture.page([Fixture.track("t1")])
         }
         let model = rig.feature.makeTopMatch()
-        var opened: [DetailTarget] = []
 
-        model.explore("Daft Punk") { opened.append($0) }
+        model.explore("Daft Punk")
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
         model.cancel()
         await gate.open()
         for _ in 0..<200 { await Task.yield() }
 
-        #expect(opened.isEmpty)
+        #expect(model.match == nil)
         #expect(!model.isSearching)
         #expect(model.missing == nil)
         #expect(model.failure == nil)
@@ -66,12 +65,11 @@ struct TopMatchTests {
         let first = Fixture.track("t1")
         await rig.search.onSearch { _ in Fixture.page([first]) }
         let model = rig.feature.makeTopMatch()
-        var opened: [DetailTarget] = []
 
-        model.explore("Daft Punk") { opened.append($0) }
-        for _ in 0..<200 where opened.isEmpty { await Task.yield() }
+        model.explore("Daft Punk")
+        for _ in 0..<200 where model.match == nil { await Task.yield() }
 
-        #expect(opened == [DetailTarget(hit: first, searchID: "search-1")])
+        #expect(model.match == DetailTarget(hit: first, searchID: "search-1"))
     }
 
     @Test("a failed search says why and can be tried again")
