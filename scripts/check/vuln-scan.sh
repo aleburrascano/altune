@@ -6,6 +6,7 @@ case "$mode" in all | --osv | --govuln) ;; *) echo "$usage" >&2; exit 2 ;; esac
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 govulncheck_version=v1.8.0
 osv_version=v2.7.1
+self=$(readlink -f "$0")
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 failed=0
@@ -65,9 +66,9 @@ scan_lockfiles() {
 if [ "$mode" = all ]; then
   out=$(mktemp -d)
   trap 'rm -rf "$out"' EXIT
-  bash "$0" --govuln >"$out/govuln.log" 2>&1 &
+  bash "$self" --govuln >"$out/govuln.log" 2>&1 &
   p_govuln=$!
-  bash "$0" --osv >"$out/osv.log" 2>&1 &
+  bash "$self" --osv >"$out/osv.log" 2>&1 &
   p_osv=$!
   rc_govuln=0
   rc_osv=0

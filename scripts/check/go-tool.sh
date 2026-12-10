@@ -16,6 +16,7 @@ source_key() {
   for d in "$@"; do
     [ -d "$d" ] && dirs+=("$d")
   done
+  [ ${#dirs[@]} -gt 0 ] || { echo "go-tool: none of the source directories for $tool exist, so nothing was checked" >&2; exit 2; }
   { go version; cat "$module/go.mod" "$module/go.sum"; find "${dirs[@]}" -name '*.go' ! -name '*_test.go' | sort | xargs cat; } | sha256sum | cut -c1-16
 }
 
