@@ -3,6 +3,7 @@ import XCTest
 @MainActor
 final class ScreenCaptureTests: XCTestCase {
     private static let fixtureVariable = "ALTUNE_UI_FIXTURE"
+    private static let appearanceVariable = "ALTUNE_UI_APPEARANCE"
     private static let appearances = ["Light", "Dark"]
     private static let tabTitles = ["Discover", "Library", "Settings"]
     private static let waitSeconds: TimeInterval = 15
@@ -46,7 +47,7 @@ final class ScreenCaptureTests: XCTestCase {
     private func launch(fixture: String, appearance: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment[Self.fixtureVariable] = fixture
-        app.launchArguments += ["-AppleInterfaceStyle", appearance]
+        app.launchEnvironment[Self.appearanceVariable] = appearance.lowercased()
         app.launch()
         return app
     }

@@ -2,6 +2,7 @@ import AltuneAuth
 import AltuneNetworking
 import AltuneShared
 import Foundation
+import SwiftUI
 
 enum LaunchMode: Equatable {
     case live
@@ -26,6 +27,20 @@ enum AppComposition {
                 "\(fixtureVariable) is \(other); it must be \(signedInFixture) or \(signedOutFixture)"
             )
         }
+    }
+
+    static let appearanceVariable = "ALTUNE_UI_APPEARANCE"
+
+    static func colorScheme(environment: [String: String]) -> ColorScheme? {
+        #if DEBUG
+            switch environment[appearanceVariable] {
+            case "light": return .light
+            case "dark": return .dark
+            default: return nil
+            }
+        #else
+            return nil
+        #endif
     }
 
     @MainActor

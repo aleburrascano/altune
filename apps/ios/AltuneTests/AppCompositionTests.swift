@@ -18,6 +18,16 @@ struct AppCompositionTests {
         #expect(AppComposition.launchMode(environment: signedOut) == .fixture(signedIn: false))
     }
 
+    @Test("the appearance variable forces light or dark, and nothing else does")
+    func appearance() {
+        let key = AppComposition.appearanceVariable
+
+        #expect(AppComposition.colorScheme(environment: [key: "dark"]) == .dark)
+        #expect(AppComposition.colorScheme(environment: [key: "light"]) == .light)
+        #expect(AppComposition.colorScheme(environment: [key: "sepia"]) == nil)
+        #expect(AppComposition.colorScheme(environment: [:]) == nil)
+    }
+
     @Test("the signed-in fixture restores the fixture listener without any network")
     func signedInFixtureRestores() async {
         let model = AppComposition.makeAuthModel(

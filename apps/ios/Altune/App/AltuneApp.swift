@@ -9,6 +9,9 @@ struct AltuneApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: authModel)
+                .preferredColorScheme(
+                    AppComposition.colorScheme(environment: ProcessInfo.processInfo.environment)
+                )
                 .themed()
                 .task { await authModel.start() }
         }
