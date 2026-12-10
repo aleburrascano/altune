@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HistoryEntry, Suggestion } from '@features/search';
 import { deferred } from '@testing/fakeAuthSource';
@@ -7,6 +7,8 @@ import { portsWith, renderSearch, scriptedSearch } from '@features/search/__test
 
 const DEBOUNCE_MS = 300;
 const HALF_DEBOUNCE_MS = 150;
+const PAST_DEBOUNCE_MS = 600;
+const SUGGEST_DEBOUNCE_MS = 120;
 const THREE_KEYS = 'abc';
 const SECOND_ATTEMPT = 2;
 const BAND_OPTION = /first light band/;
@@ -31,6 +33,24 @@ async function expectLocation(path: string): Promise<void> {
   await waitFor(() => {
     expect(screen.getByTestId('location').textContent).toBe(path);
   });
+}
+
+function location(): string | null {
+  return screen.getByTestId('location').textContent;
+}
+
+function typeText(text: string): void {
+  fireEvent.focus(searchInput());
+  fireEvent.change(searchInput(), { target: { value: text } });
+}
+
+function press(key: string): void {
+  fireEvent.keyDown(searchInput(), { key });
+}
+
+async function settleSuggestions(): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(SUGGEST_DEBOUNCE_MS));
+  await act(() => vi.advanceTimersByTimeAsync(1));
 }
 
 describe('the search box', () => {
@@ -98,9 +118,10 @@ describe('the search box', () => {
   });
 
   it('offers suggestions, and picking one searches it and records it', async () => {
+    vi.useFakeTimers();
     const script = scriptedSearch([pageOf({ results: [hitOf()] })]);
     const recorded: string[] = [];
-    const user = renderSearch(
+    renderSearch(
       portsWith({
         search: script.search,
         suggest: () => Promise.resolve(SUGGESTIONS),
@@ -111,37 +132,63 @@ describe('the search box', () => {
       }),
     );
 
-    await user.type(searchInput(), 'first');
-    await user.click(await screen.findByRole('option', { name: BAND_OPTION }));
+    typeText('first');
+    await settleSuggestions();
+    fireEvent.click(screen.getByRole('option', { name: BAND_OPTION }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
 
-    await expectLocation('/search?q=first+light+band');
+    expect(location()).toBe('/search?q=first+light+band');
     expect(recorded).toEqual(['first light band']);
     expect(searchInput()).toHaveValue('first light band');
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
-  it('moves through suggestions with the arrow keys, picks with Enter and closes with Escape', async () => {
-    const user = renderSearch(
+  it('keeps a picked suggestion when the debounce of the text typed before it settles after the pick', async () => {
+    vi.useFakeTimers();
+    renderSearch(
       portsWith({
         suggest: () => Promise.resolve(SUGGESTIONS),
         searchUnreleased: () => Promise.resolve([]),
       }),
     );
-    await user.type(searchInput(), 'first');
-    await screen.findByRole('listbox');
+
+    typeText('first');
+    await settleSuggestions();
+    const option = screen.getByRole('option', { name: BAND_OPTION });
+    vi.advanceTimersByTime(DEBOUNCE_MS - SUGGEST_DEBOUNCE_MS - 1);
+    fireEvent.click(option);
+    await act(() => vi.advanceTimersByTimeAsync(PAST_DEBOUNCE_MS));
+
+    expect(location()).toBe('/search?q=first+light+band');
+  });
+
+  it('moves through suggestions with the arrow keys, picks with Enter and closes with Escape', async () => {
+    vi.useFakeTimers();
+    renderSearch(
+      portsWith({
+        suggest: () => Promise.resolve(SUGGESTIONS),
+        searchUnreleased: () => Promise.resolve([]),
+      }),
+    );
+    typeText('first');
+    await settleSuggestions();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
     expect(searchInput()).toHaveAttribute('aria-expanded', 'true');
 
-    await user.keyboard('{ArrowDown}{ArrowDown}');
+    press('ArrowDown');
+    press('ArrowDown');
     const second = screen.getByRole('option', { name: BAND_OPTION });
     expect(second).toHaveAttribute('aria-selected', 'true');
     expect(searchInput()).toHaveAttribute('aria-activedescendant', second.id);
 
-    await user.keyboard('{Escape}');
+    press('Escape');
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(searchInput()).toHaveAttribute('aria-expanded', 'false');
 
-    await user.keyboard('{ArrowDown}{ArrowUp}{Enter}');
-    await expectLocation('/search?q=first+light+band');
+    press('ArrowDown');
+    press('ArrowUp');
+    press('Enter');
+    expect(location()).toBe('/search?q=first+light+band');
   });
 
   it('clears the box and goes back to the recent searches', async () => {

@@ -45,6 +45,7 @@ export function SearchScreen() {
 
   useEffect(() => {
     if (handled.current === debounced) return;
+    if (debounced !== text) return;
     handled.current = debounced;
     const wanted = committableQuery(debounced);
     if (wanted === committed) return;
@@ -54,7 +55,7 @@ export function SearchScreen() {
         { replace: true },
       );
     }
-  }, [debounced, committed, setParams]);
+  }, [debounced, text, committed, setParams]);
 
   function submit(raw: string): void {
     const query = committableQuery(raw);
