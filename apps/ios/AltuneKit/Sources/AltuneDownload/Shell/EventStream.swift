@@ -51,12 +51,14 @@ public final class EventStream {
         self.warn = warn
     }
 
-    public func start() {
+    /// Opens the stream. A fresh start forgets the last frame seen; `resuming` keeps it, so the
+    /// server replays what was missed while the stream was stopped.
+    public func start(resuming: Bool = false) {
         guard stopped else { return }
         stopped = false
         generation += 1
         attempt = 0
-        lastEventID = ""
+        if !resuming { lastEventID = "" }
         live = false
         onState(.connecting)
         connect()

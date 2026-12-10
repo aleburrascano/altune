@@ -57,6 +57,22 @@ public final class DownloadsService {
         stream.start()
     }
 
+    /// The app left the foreground: the connection and the refresh timer stop, the bar and the
+    /// position in the stream stay.
+    public func pause() {
+        stream?.stop()
+        cancelRefresh?()
+        cancelRefresh = nil
+    }
+
+    /// The app is back: the stream reopens from the last frame seen, and the library is
+    /// refreshed once because it may have changed while away. Does nothing before `connect`.
+    public func resume() {
+        guard let stream else { return }
+        stream.start(resuming: true)
+        refreshLibrary()
+    }
+
     public func disconnect() {
         stream?.stop()
         stream = nil

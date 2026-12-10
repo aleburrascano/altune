@@ -61,10 +61,12 @@ private struct DownloadRow: View {
                         .textStyle(.bodyStrong)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
-                    Text(verbatim: entry.artist ?? "")
-                        .textStyle(.caption)
-                        .foregroundStyle(palette.textSecondary)
-                        .lineLimit(1)
+                    if let artist = entry.artist {
+                        Text(verbatim: artist)
+                            .textStyle(.caption)
+                            .foregroundStyle(palette.textSecondary)
+                            .lineLimit(1)
+                    }
                     Text(verbatim: entry.phase.label)
                         .textStyle(.caption)
                         .foregroundStyle(phaseColor)

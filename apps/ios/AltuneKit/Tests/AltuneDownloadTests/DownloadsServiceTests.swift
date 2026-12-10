@@ -58,6 +58,35 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
+    @Test("pausing keeps the bar, and resuming reopens from the last frame and refreshes once")
+    func pauseAndResume() async {
+        await connected()
+        opener.push(
+            frame(
+                "track_acquisition_started", #"{"track_id":"t1","title":"First Light"}"#,
+                id: "7"))
+        await eventually { phase == .finding }
+        clock.advance(300)
+
+        service.pause()
+        #expect(phase == .finding)
+        service.resume()
+        await eventually { opener.streams.count == 2 }
+
+        #expect(opener.requests.map(\.lastEventID) == ["", "7"])
+        #expect(phase == .finding)
+        #expect(libraryRefreshes.values.count == 1)
+        clock.advance(300)
+        #expect(libraryRefreshes.values.count == 2)
+        service.disconnect()
+    }
+
+    @Test("resuming before any connect opens nothing")
+    func resumeWithoutConnect() {
+        service.resume()
+        #expect(opener.requests.isEmpty)
+    }
+
     @Test("a burst of frames shares one library refresh")
     func refreshIsShared() async {
         await connected()

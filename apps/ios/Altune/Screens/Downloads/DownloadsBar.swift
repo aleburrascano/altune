@@ -95,7 +95,6 @@ private struct DownloadsBarButton: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(spoken). Tap to open the downloads list.")
         .accessibilityIdentifier("downloads-bar")
-        .onChange(of: spoken) { _, text in AccessibilityNotification.Announcement(text).post() }
     }
 }
 
