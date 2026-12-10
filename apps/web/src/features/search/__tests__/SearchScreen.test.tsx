@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HistoryEntry, Suggestion } from '@features/search';
+import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
@@ -56,6 +57,31 @@ async function settleSuggestions(): Promise<void> {
 describe('the search box', () => {
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('a11y: the search results have no axe violations', async () => {
+    const album = hitOf({
+      kind: 'album',
+      title: 'Dawn',
+      subtitle: 'Ada Artist',
+      identityKey: 'album-key-1',
+      sources: [{ provider: 'deezer', externalId: '200' }],
+      trackCount: 3,
+      year: 1999,
+    });
+    const artist = hitOf({
+      kind: 'artist',
+      title: 'Ada Artist',
+      subtitle: null,
+      identityKey: 'artist-key-1',
+      sources: [{ provider: 'deezer', externalId: '300' }],
+    });
+    const script = scriptedSearch([pageOf({ results: [hitOf(), album, artist], total: 3 })]);
+    renderSearch(portsWith({ search: script.search }), '/search?q=first+light');
+    await screen.findByRole('link', { name: 'First Light' });
+    await screen.findByRole('link', { name: 'Dawn' });
+
+    await expectAccessible();
   });
 
   it('commits one search after the person stops typing, and records nothing', async () => {

@@ -10,6 +10,7 @@ import {
 } from '@shared/devicePrefs';
 import { SettingsProvider, SettingsScreen } from '@features/settings';
 import type { BackfillPage, SettingsPort } from '@features/settings';
+import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { MapStorage } from '@testing/mapStorage';
 
@@ -91,6 +92,13 @@ function renderSettings(patch: PortPatch = noPatch, held: MapStorage = new MapSt
 }
 
 describe('the settings screen', () => {
+  it('a11y: the settings screen has no axe violations', async () => {
+    renderSettings();
+    await screen.findByRole('heading', { name: 'Settings' });
+
+    await expectAccessible();
+  });
+
   it('shows the account email and the sign-out button it was handed', () => {
     renderSettings();
 

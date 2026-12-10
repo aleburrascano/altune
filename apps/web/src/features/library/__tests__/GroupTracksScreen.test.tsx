@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@shared/failure';
 import type { TrackRequest } from '@features/library/ports/libraryPorts';
+import { expectAccessible } from '@testing/axe';
 import { trackOf, trackPageOf } from '@testing/libraryFakes';
 import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
 
@@ -15,6 +16,26 @@ function recordingTracks(asked: TrackRequest[]) {
 }
 
 describe('the library page of an album', () => {
+  it('a11y: the album library page has no axe violations', async () => {
+    renderLibrary(
+      portsWith({ library: { tracks: recordingTracks([]) } }),
+      '/library/albums/alb-1?title=Dawn&by=Ada+Artist',
+    );
+    await screen.findByText('First Light');
+
+    await expectAccessible();
+  });
+
+  it('a11y: the artist library page has no axe violations', async () => {
+    renderLibrary(
+      portsWith({ library: { tracks: recordingTracks([]) } }),
+      '/library/artists/art-1?title=Ada+Artist',
+    );
+    await screen.findByText('First Light');
+
+    await expectAccessible();
+  });
+
   it('asks the server for the tracks of the album key in the path, with no client filtering', async () => {
     const asked: TrackRequest[] = [];
     renderLibrary(

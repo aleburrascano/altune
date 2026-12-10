@@ -56,8 +56,8 @@ const USED_TEXT_PAIRS = [
   ...TEXT_ON_FILL,
 ];
 
-describe('design token text colours meet the WCAG AA contrast ratio', () => {
-  it('reads both themes for every colour token', () => {
+describe('a11y: design token text colours meet the WCAG AA contrast ratio', () => {
+  it('a11y: reads both themes for every colour token', () => {
     expect(tokens.size).toBeGreaterThan(0);
     for (const token of tokens.values()) {
       expect(token.light).not.toBe('');
@@ -65,16 +65,16 @@ describe('design token text colours meet the WCAG AA contrast ratio', () => {
     }
   });
 
-  it('measures a colour against itself as 1:1', () => {
+  it('a11y: measures a colour against itself as 1:1', () => {
     expect(ratioOf('canvas', 'canvas', 'light')).toBeCloseTo(SAME_COLOUR_RATIO, REPORT_DECIMALS);
   });
 
-  it('can fail: a minimum above any possible ratio reports every pair in both themes', () => {
+  it('a11y: can fail, reporting every pair in both themes when the minimum is above any ratio', () => {
     const reported = textPairsBelow(ABOVE_ANY_RATIO, USED_TEXT_PAIRS);
     expect(reported).toHaveLength(USED_TEXT_PAIRS.length * THEMES.length);
   });
 
-  it('has no text pair that styles.css draws under 4.5:1 in either theme', () => {
+  it('a11y: has no text pair that styles.css draws under 4.5:1 in either theme', () => {
     expect(textPairsBelow(TEXT_MIN_RATIO, USED_TEXT_PAIRS)).toEqual([]);
   });
 });

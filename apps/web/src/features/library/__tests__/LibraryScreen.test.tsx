@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkFailure } from '@shared/failure';
 import type { PageRequest, TrackRequest } from '@features/library/ports/libraryPorts';
+import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import {
   albumOf,
@@ -33,6 +35,56 @@ function locationText(): string | null {
 }
 
 describe('the library playlists', () => {
+  it('a11y: the playlists section has no axe violations', async () => {
+    renderLibrary(
+      portsWith({
+        playlists: { list: () => Promise.resolve({ items: [playlistOf()], total: 1 }) },
+      }),
+    );
+    await screen.findByRole('link', { name: 'Morning' });
+
+    await expectAccessible();
+  });
+
+  it('a11y: the tracks section with ready, pending and failed tracks has no axe violations', async () => {
+    renderLibrary(
+      portsWith({
+        library: {
+          tracks: () =>
+            Promise.resolve(
+              trackPageOf([
+                trackOf(),
+                trackOf({ id: 'track-2', title: 'Second Wind', status: 'pending' }),
+                trackOf({ id: 'track-3', title: 'Third Rail', status: 'failed' }),
+              ]),
+            ),
+        },
+      }),
+      '/library?view=tracks',
+    );
+    await screen.findByText('Third Rail');
+
+    await expectAccessible();
+  });
+
+  it('a11y: the albums and artists sections have no axe violations', async () => {
+    renderLibrary(
+      portsWith({
+        library: {
+          albums: () => Promise.resolve({ items: [albumOf()], total: 1 }),
+          artists: () => Promise.resolve({ items: [artistOf()], total: 1 }),
+        },
+      }),
+      '/library?view=albums',
+    );
+    await screen.findByRole('link', { name: 'Dawn' });
+    await expectAccessible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Artists' }));
+    await screen.findByRole('link', { name: 'Ada Artist' });
+    await expectAccessible();
+  });
+
   it('shows a loading state, then the playlists as links, most recent first', async () => {
     const reply = deferred<{ items: ReturnType<typeof playlistOf>[]; total: number }>();
     const asked: string[] = [];

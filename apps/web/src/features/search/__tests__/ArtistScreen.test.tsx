@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ArtistContent, Hit, UnreleasedList } from '@features/search';
+import { expectAccessible } from '@testing/axe';
 import { hitListOf, hitOf, libraryPageOf } from '@testing/searchFakes';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 
@@ -32,6 +33,16 @@ function unreleased(overrides: Partial<UnreleasedList> = {}): UnreleasedList {
 }
 
 describe('ArtistScreen', () => {
+  it('a11y: the artist page has no axe violations', async () => {
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, { detail: { artistContent: () => Promise.resolve(content()) } }),
+    );
+    await screen.findByRole('link', { name: 'First Light' });
+
+    await expectAccessible();
+  });
+
   it('shows the artist with the library count the server sent', async () => {
     renderDetail(PATH, portsResolving(ARTIST));
 

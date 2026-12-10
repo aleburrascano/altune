@@ -7,6 +7,7 @@ import { PlayerBar } from '@features/playback/view/PlayerBar';
 import { PlayerProvider } from '@features/playback/view/PlayerProvider';
 import { trackOf } from '@features/playback/__tests__/playerHarness';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { expectAccessible } from '@testing/axe';
 import { IDLE_SNAPSHOT, fakePlayer } from '@testing/fakePlayer';
 
 const PLAYING: PlayerSnapshot = {
@@ -70,6 +71,13 @@ function renderBar(player: Player, shortcuts: ShortcutsPreference = 'on') {
 }
 
 describe('the mini player', () => {
+  it('a11y: the player bar with a current track has no axe violations', async () => {
+    renderBar(fakePlayer(PLAYING));
+    await screen.findByRole('region', { name: 'Player' });
+
+    await expectAccessible();
+  });
+
   it('shows nothing until something is queued', () => {
     renderBar(fakePlayer());
 
