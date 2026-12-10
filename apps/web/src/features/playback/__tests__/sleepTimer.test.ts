@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { fieldsOf, numberOf } from '@shared/apiClient';
+import {
+  SLEEP_MINUTES as OFFERED_SLEEP_MINUTES,
+  minutesLeft,
+  nextCheckMs,
+  sleepSubtitle,
+} from '@features/playback/core/sleepTimer';
 import { harnessOf, trackOf } from '@features/playback/__tests__/playerHarness';
 import type { Harness } from '@features/playback/__tests__/playerHarness';
+import { load, namedRows, numbers } from '@features/playback/__tests__/sharedCases';
 import { flushPromises } from '@testing/flushPromises';
+
+const NOW = 1_000_000;
 
 const MINUTE_MS = 60_000;
 const SLEEP_MINUTES = 15;
-const FAST = 1.5;
-const NOT_OFFERED = 9;
-const QUIET = 0.4;
-const TOO_LOUD = 7;
-const TOO_QUIET = -1;
 const FIRST_STRETCH_MINUTES = 5;
 const SECOND_STRETCH_MINUTES = 10;
 const LEFT_AFTER_RESTART = SLEEP_MINUTES - SECOND_STRETCH_MINUTES;
@@ -23,53 +28,28 @@ async function playing(): Promise<Harness> {
   return harness;
 }
 
-describe('playback speed', () => {
-  it('starts at normal speed and passes a chosen speed to the audio', () => {
-    const harness = harnessOf();
-    expect(harness.player.getSnapshot().rate).toBe(1);
+describe('the shared sleep timer cases', () => {
+  it('offers the same sleep lengths as every client', () => {
+    const options = fieldsOf(load('sleep-timer.json')['options'], 'options');
 
-    harness.player.setRate(FAST);
-
-    expect(harness.player.getSnapshot().rate).toBe(FAST);
-    expect(harness.engine.rates).toEqual([FAST]);
+    expect(OFFERED_SLEEP_MINUTES).toEqual(numbers(options['sleepMinutes'], 'sleepMinutes'));
   });
 
-  it('ignores a speed the player does not offer', () => {
-    const harness = harnessOf();
+  it.each(namedRows('sleep-timer.json', 'minutesLeft'))('minutes left: %s', (_name, row) => {
+    const remaining = numberOf(row['remainingMs'], 'remainingMs');
 
-    harness.player.setRate(NOT_OFFERED);
-    harness.player.setRate(Number.NaN);
-
-    expect(harness.player.getSnapshot().rate).toBe(1);
-    expect(harness.engine.rates).toEqual([]);
+    expect(minutesLeft(NOW + remaining, NOW)).toBe(numberOf(row['expect'], 'expect'));
   });
-});
 
-describe('volume', () => {
-  it('passes the volume to the audio and keeps it between 0 and 1', () => {
-    const harness = harnessOf();
+  it.each(namedRows('sleep-timer.json', 'nextCheckMs'))('next check: %s', (_name, row) => {
+    const remaining = numberOf(row['remainingMs'], 'remainingMs');
 
-    harness.player.setVolume(QUIET);
-    harness.player.setVolume(TOO_LOUD);
-    harness.player.setVolume(TOO_QUIET);
-    harness.player.setVolume(Number.NaN);
-
-    expect(harness.engine.volumes).toEqual([QUIET, 1, 0, 0]);
-    expect(harness.player.getSnapshot().volume).toBe(0);
+    expect(nextCheckMs(NOW + remaining, NOW)).toBe(numberOf(row['expect'], 'expect'));
   });
-});
 
-describe('signing out', () => {
-  it('puts speed and volume back to normal and full for the next person', () => {
-    const harness = harnessOf();
-    harness.player.setRate(FAST);
-    harness.player.setVolume(QUIET);
-
-    harness.player.reset();
-
-    expect(harness.player.getSnapshot()).toMatchObject({ rate: 1, volume: 1 });
-    expect(harness.engine.rates.at(-1)).toBe(1);
-    expect(harness.engine.volumes.at(-1)).toBe(1);
+  it('says how much is left', () => {
+    expect(sleepSubtitle(SLEEP_MINUTES)).toBe('Pausing in 15 min');
+    expect(sleepSubtitle(null)).toBeNull();
   });
 });
 

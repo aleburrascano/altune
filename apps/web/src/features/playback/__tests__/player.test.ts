@@ -7,6 +7,11 @@ const SETTLE_MS = 6000;
 const SEEK_TARGET_MS = 42_000;
 const LAST_INDEX = 3;
 const SOURCES_AFTER_ONE_RETRY = 2;
+const FAST = 1.5;
+const NOT_OFFERED = 9;
+const QUIET = 0.4;
+const TOO_LOUD = 7;
+const TOO_QUIET = -1;
 
 async function settle(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
@@ -301,5 +306,53 @@ describe('saving and restoring the queue', () => {
 
     expect(harness.player.getSnapshot()).toMatchObject({ current: null, phase: 'idle', queue: [] });
     expect(harness.cached.size).toBe(0);
+  });
+
+  it('puts speed and volume back to normal and full for the next person', () => {
+    const harness = harnessOf();
+    harness.player.setRate(FAST);
+    harness.player.setVolume(QUIET);
+
+    harness.player.reset();
+
+    expect(harness.player.getSnapshot()).toMatchObject({ rate: 1, volume: 1 });
+    expect(harness.engine.rates.at(-1)).toBe(1);
+    expect(harness.engine.volumes.at(-1)).toBe(1);
+  });
+});
+
+describe('playback speed', () => {
+  it('starts at normal speed and passes a chosen speed to the audio', () => {
+    const harness = harnessOf();
+    expect(harness.player.getSnapshot().rate).toBe(1);
+
+    harness.player.setRate(FAST);
+
+    expect(harness.player.getSnapshot().rate).toBe(FAST);
+    expect(harness.engine.rates).toEqual([FAST]);
+  });
+
+  it('ignores a speed the player does not offer', () => {
+    const harness = harnessOf();
+
+    harness.player.setRate(NOT_OFFERED);
+    harness.player.setRate(Number.NaN);
+
+    expect(harness.player.getSnapshot().rate).toBe(1);
+    expect(harness.engine.rates).toEqual([]);
+  });
+});
+
+describe('volume', () => {
+  it('passes the volume to the audio and keeps it between 0 and 1', () => {
+    const harness = harnessOf();
+
+    harness.player.setVolume(QUIET);
+    harness.player.setVolume(TOO_LOUD);
+    harness.player.setVolume(TOO_QUIET);
+    harness.player.setVolume(Number.NaN);
+
+    expect(harness.engine.volumes).toEqual([QUIET, 1, 0, 0]);
+    expect(harness.player.getSnapshot().volume).toBe(0);
   });
 });
