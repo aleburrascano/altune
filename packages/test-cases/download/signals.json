@@ -1,0 +1,192 @@
+{
+  "cases": [
+    {
+      "name": "a start becomes a lifecycle start with the title and artist, and refreshes the library",
+      "frame": { "id": "1", "event": "track_acquisition_started", "data": { "track_id": "track-1", "title": "First Light", "artist": "Ada Artist" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "started", "trackId": "track-1", "meta": { "title": "First Light", "artist": "Ada Artist" } },
+        "libraryChanged": true
+      }
+    },
+    {
+      "name": "an empty or non-text title and artist count as unknown",
+      "frame": { "id": "1", "event": "track_acquisition_started", "data": { "track_id": "track-1", "title": "", "artist": 7 } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "started", "trackId": "track-1", "meta": { "title": null, "artist": null } },
+        "libraryChanged": true
+      }
+    },
+    {
+      "name": "progress at the search stage is finding and does not refresh the library",
+      "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "search" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finding", "meta": { "title": null, "artist": null } },
+        "libraryChanged": false
+      }
+    },
+    {
+      "name": "progress at the select stage is finding",
+      "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "select" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finding", "meta": { "title": null, "artist": null } },
+        "libraryChanged": false
+      }
+    },
+    {
+      "name": "progress at the download stage is downloading and carries the title",
+      "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "download", "title": "First Light" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "downloading", "meta": { "title": "First Light", "artist": null } },
+        "libraryChanged": false
+      }
+    },
+    {
+      "name": "progress at the tag stage is finishing",
+      "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "tag" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finishing", "meta": { "title": null, "artist": null } },
+        "libraryChanged": false
+      }
+    },
+    {
+      "name": "progress at the store stage is finishing",
+      "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "store" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finishing", "meta": { "title": null, "artist": null } },
+        "libraryChanged": false
+      }
+    },
+    {
+      "name": "progress at the update_track stage is finishing",
+      "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "update_track" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "progressed", "trackId": "track-1", "phase": "finishing", "meta": { "title": null, "artist": null } },
+        "libraryChanged": false
+      }
+    },
+    {
+      "name": "progress at a stage it does not know is ignored, quietly",
+      "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1", "stage": "transcode" } },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": false }
+    },
+    {
+      "name": "progress with no stage is ignored, quietly",
+      "frame": { "id": "2", "event": "track_acquisition_progress", "data": { "track_id": "track-1" } },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": false }
+    },
+    {
+      "name": "a completion becomes a completed event and refreshes the library",
+      "frame": { "id": "3", "event": "track_acquisition_completed", "data": { "track_id": "track-1" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "completed", "trackId": "track-1" },
+        "libraryChanged": true
+      }
+    },
+    {
+      "name": "a failure becomes a failed event and refreshes the library",
+      "frame": { "id": "3", "event": "track_acquisition_failed", "data": { "track_id": "track-1", "reason": "no_match" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "failed", "trackId": "track-1" },
+        "libraryChanged": true
+      }
+    },
+    {
+      "name": "a replace failure becomes a replaceFailed event",
+      "frame": { "id": "3", "event": "track_replace_failed", "data": { "track_id": "track-1" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "replaceFailed", "trackId": "track-1" },
+        "libraryChanged": true
+      }
+    },
+    {
+      "name": "a deleted track becomes a deleted event",
+      "frame": { "id": "3", "event": "track_deleted", "data": { "track_id": "track-1" } },
+      "expect": {
+        "recognised": true,
+        "lifecycle": { "type": "deleted", "trackId": "track-1" },
+        "libraryChanged": true
+      }
+    },
+    {
+      "name": "an acquisition frame with no track id is ignored, quietly",
+      "frame": { "id": "4", "event": "track_acquisition_started", "data": { "title": "x" } },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": false }
+    },
+    {
+      "name": "an acquisition frame with an empty track id is ignored, quietly",
+      "frame": { "id": "4", "event": "track_acquisition_completed", "data": { "track_id": "" } },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": false }
+    },
+    {
+      "name": "a resync only refreshes the library",
+      "frame": { "id": "5", "event": "resync", "data": {} },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "a track added to the library only refreshes the library, even with a track id",
+      "frame": { "id": "5", "event": "track_added_to_library", "data": { "track_id": "track-1" } },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "a track added to a playlist only refreshes the library",
+      "frame": { "id": "5", "event": "track_added_to_playlist", "data": { "track_id": "track-1" } },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "several tracks added to a playlist only refresh the library",
+      "frame": { "id": "5", "event": "tracks_added_to_playlist", "data": {} },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "a track removed from a playlist only refreshes the library",
+      "frame": { "id": "5", "event": "track_removed_from_playlist", "data": {} },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "several tracks removed from a playlist only refresh the library",
+      "frame": { "id": "5", "event": "tracks_removed_from_playlist", "data": {} },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "a playlist created only refreshes the library",
+      "frame": { "id": "5", "event": "playlist_created", "data": {} },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "a playlist deleted only refreshes the library",
+      "frame": { "id": "5", "event": "playlist_deleted", "data": {} },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "a playlist renamed only refreshes the library",
+      "frame": { "id": "5", "event": "playlist_renamed", "data": {} },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "a playlist reordered only refreshes the library",
+      "frame": { "id": "5", "event": "playlist_reordered", "data": {} },
+      "expect": { "recognised": true, "lifecycle": null, "libraryChanged": true }
+    },
+    {
+      "name": "an event type that is new is not recognised, with or without a track id",
+      "frame": { "id": "9", "event": "track_teleported", "data": { "track_id": "track-1" } },
+      "expect": { "recognised": false, "lifecycle": null, "libraryChanged": false }
+    },
+    {
+      "name": "an event type that is new and carries nothing is not recognised",
+      "frame": { "id": "9", "event": "message", "data": {} },
+      "expect": { "recognised": false, "lifecycle": null, "libraryChanged": false }
+    }
+  ]
+}

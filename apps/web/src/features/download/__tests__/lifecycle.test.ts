@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
 import type { LifecycleEvent, LifecycleState } from '@features/download/core/lifecycle';
+import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
+import {
+  eventOf,
+  generatedEvents,
+  namedCases,
+  stateOf,
+} from '@features/download/__tests__/sharedCases';
+import type { Fields } from '@features/download/__tests__/sharedCases';
 
 const STATUS_LIMIT = 256;
 const NO_META = { title: null, artist: null };
@@ -19,6 +27,54 @@ function stateWith(
 function apply(state: LifecycleState, event: LifecycleEvent): LifecycleState {
   return nextLifecycle(state, event)?.state ?? state;
 }
+
+interface Run {
+  readonly state: LifecycleState;
+  readonly commands: readonly unknown[] | null;
+}
+
+function runAll(state: LifecycleState, events: readonly LifecycleEvent[]): Run {
+  return events.reduce<Run>(
+    (run, event) => {
+      const step = nextLifecycle(run.state, event);
+      return step === null
+        ? { state: run.state, commands: null }
+        : { state: step.state, commands: step.commands };
+    },
+    { state, commands: [] },
+  );
+}
+
+function eventsOf(test: Fields): LifecycleEvent[] {
+  if (test['generate'] !== undefined) return generatedEvents(test['generate'], 'generate');
+  return listOf(test['events'], 'events', eventOf);
+}
+
+describe('nextLifecycle: the cases shared with the Swift app', () => {
+  it.each(namedCases('lifecycle.json'))('%s', (_name, test) => {
+    const initial = test['state'] === undefined ? EMPTY_LIFECYCLE : stateOf(test['state'], 'state');
+    const run = runAll(initial, eventsOf(test));
+    const expected = fieldsOf(test['expect'], 'expect');
+
+    if (expected['dropped'] === true) {
+      expect(run.commands).toBeNull();
+      return;
+    }
+    if (expected['state'] !== undefined) {
+      expect(run.state).toEqual(expected['state']);
+      expect(run.commands).toEqual(expected['commands']);
+    }
+    if (expected['statusCount'] !== undefined) {
+      expect(Object.keys(run.state.statuses)).toHaveLength(
+        numberOf(expected['statusCount'], 'statusCount'),
+      );
+      expect(run.state.statuses).toMatchObject(fieldsOf(expected['statusesInclude'], 'include'));
+      listOf(expected['statusesAbsent'], 'absent', textOf).forEach((id) => {
+        expect(run.state.statuses[id]).toBeUndefined();
+      });
+    }
+  });
+});
 
 describe('nextLifecycle: stale events are dropped', () => {
   it.each<[string, LifecycleState, LifecycleEvent]>([

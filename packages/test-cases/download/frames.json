@@ -1,0 +1,263 @@
+{
+  "cases": [
+    {
+      "name": "one frame is read with its id, event and data",
+      "buffer": "",
+      "chunk": "id: evt-1\nevent: track_acquisition_started\ndata: {\"track_id\":\"track-1\",\"title\":\"First Light\"}\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [
+          {
+            "kind": "frame",
+            "frame": { "id": "evt-1", "event": "track_acquisition_started", "data": { "track_id": "track-1", "title": "First Light" } }
+          }
+        ],
+        "remainder": "",
+        "lastEventId": "evt-1"
+      }
+    },
+    {
+      "name": "a frame cut in the middle is held back as the remainder",
+      "buffer": "",
+      "chunk": "id: evt-2\nevent: x\n",
+      "lastEventId": "",
+      "expect": { "blocks": [], "remainder": "id: evt-2\nevent: x\n", "lastEventId": "" }
+    },
+    {
+      "name": "the rest of a held back frame completes it",
+      "buffer": "id: evt-2\nevent: x\n",
+      "chunk": "data: {\"a\":1}\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "evt-2", "event": "x", "data": { "a": 1 } } }],
+        "remainder": "",
+        "lastEventId": "evt-2"
+      }
+    },
+    {
+      "name": "a blank line that arrives alone ends the frame",
+      "buffer": "id: evt-3\nevent: x\ndata: {\"a\":1}\n",
+      "chunk": "\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "evt-3", "event": "x", "data": { "a": 1 } } }],
+        "remainder": "",
+        "lastEventId": "evt-3"
+      }
+    },
+    {
+      "name": "several frames in one chunk keep the last id",
+      "buffer": "",
+      "chunk": "id: a\nevent: x\ndata: {\"n\":1}\n\nid: b\nevent: y\ndata: {\"n\":2}\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [
+          { "kind": "frame", "frame": { "id": "a", "event": "x", "data": { "n": 1 } } },
+          { "kind": "frame", "frame": { "id": "b", "event": "y", "data": { "n": 2 } } }
+        ],
+        "remainder": "",
+        "lastEventId": "b"
+      }
+    },
+    {
+      "name": "a frame with no id keeps the previous id",
+      "buffer": "",
+      "chunk": "event: resync\ndata: {}\n\n",
+      "lastEventId": "old",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "", "event": "resync", "data": {} } }],
+        "remainder": "",
+        "lastEventId": "old"
+      }
+    },
+    {
+      "name": "a frame with no id after one with an id keeps that id",
+      "buffer": "",
+      "chunk": "id: a\nevent: x\ndata: {}\n\nevent: y\ndata: {}\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [
+          { "kind": "frame", "frame": { "id": "a", "event": "x", "data": {} } },
+          { "kind": "frame", "frame": { "id": "", "event": "y", "data": {} } }
+        ],
+        "remainder": "",
+        "lastEventId": "a"
+      }
+    },
+    {
+      "name": "the last id line of a frame wins",
+      "buffer": "",
+      "chunk": "id: 1\nid: 2\nevent: x\ndata: {}\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "2", "event": "x", "data": {} } }],
+        "remainder": "",
+        "lastEventId": "2"
+      }
+    },
+    {
+      "name": "CRLF line ends are accepted and several data lines are joined with a newline",
+      "buffer": "",
+      "chunk": "event: x\r\ndata: {\"a\":\r\ndata: 1}\r\n\r\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "", "event": "x", "data": { "a": 1 } } }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "bare CR line ends are accepted",
+      "buffer": "",
+      "chunk": "event: x\rdata: {\"a\":2}\r\r",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "", "event": "x", "data": { "a": 2 } } }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "comment and heartbeat blocks that carry no data are skipped",
+      "buffer": "",
+      "chunk": ": heartbeat\n\nretry: 3000\n\n",
+      "lastEventId": "",
+      "expect": { "blocks": [], "remainder": "", "lastEventId": "" }
+    },
+    {
+      "name": "a leading blank line is skipped",
+      "buffer": "",
+      "chunk": "\n\nevent: x\ndata: {}\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "", "event": "x", "data": {} } }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "a partial frame after a whole one stays as the remainder",
+      "buffer": "",
+      "chunk": "event: x\ndata: {}\n\nevent: y\ndata: {",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "", "event": "x", "data": {} } }],
+        "remainder": "event: y\ndata: {",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "the event name is message when the frame names none",
+      "buffer": "",
+      "chunk": "data: {\"a\":1}\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "", "event": "message", "data": { "a": 1 } } }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "a field value after a colon with no space is read whole",
+      "buffer": "",
+      "chunk": "id:5\nevent:x\ndata:{\"a\":1}\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "5", "event": "x", "data": { "a": 1 } } }],
+        "remainder": "",
+        "lastEventId": "5"
+      }
+    },
+    {
+      "name": "unicode text in the payload is kept",
+      "buffer": "",
+      "chunk": "event: x\ndata: {\"title\":\"Café ☕ 日本\"}\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "frame", "frame": { "id": "", "event": "x", "data": { "title": "Café ☕ 日本" } } }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "a payload that is not JSON is malformed, with its length",
+      "buffer": "",
+      "chunk": "id: 7\nevent: x\ndata: not json\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "malformed", "id": "7", "event": "x", "length": 8 }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "a payload that is a list is malformed",
+      "buffer": "",
+      "chunk": "id: 7\nevent: x\ndata: [1,2]\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "malformed", "id": "7", "event": "x", "length": 5 }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "a payload that is a string is malformed",
+      "buffer": "",
+      "chunk": "id: 7\nevent: x\ndata: \"text\"\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "malformed", "id": "7", "event": "x", "length": 6 }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "a payload that is null is malformed",
+      "buffer": "",
+      "chunk": "id: 7\nevent: x\ndata: null\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "malformed", "id": "7", "event": "x", "length": 4 }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "a data line with no colon is an empty, malformed payload",
+      "buffer": "",
+      "chunk": "data\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "malformed", "id": "", "event": "message", "length": 0 }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "the length of a malformed payload counts UTF-16 units",
+      "buffer": "",
+      "chunk": "event: x\ndata: {broken😀\n\n",
+      "lastEventId": "",
+      "expect": {
+        "blocks": [{ "kind": "malformed", "id": "", "event": "x", "length": 9 }],
+        "remainder": "",
+        "lastEventId": ""
+      }
+    },
+    {
+      "name": "a malformed frame does not stop the next one, and its id is not remembered",
+      "buffer": "",
+      "chunk": "id: 2\ndata: {broken\n\nid: 3\nevent: x\ndata: {\"ok\":true}\n\n",
+      "lastEventId": "1",
+      "expect": {
+        "blocks": [
+          { "kind": "malformed", "id": "2", "event": "message", "length": 7 },
+          { "kind": "frame", "frame": { "id": "3", "event": "x", "data": { "ok": true } } }
+        ],
+        "remainder": "",
+        "lastEventId": "3"
+      }
+    }
+  ]
+}

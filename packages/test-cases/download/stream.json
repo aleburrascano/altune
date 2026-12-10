@@ -1,0 +1,24 @@
+{
+  "reconnectDelay": [
+    { "name": "the first attempt waits one second", "attempt": 0, "minimumMs": 0, "random": 0, "expectMs": 1000 },
+    { "name": "the second attempt waits twice as long", "attempt": 1, "minimumMs": 0, "random": 0, "expectMs": 2000 },
+    { "name": "the third attempt waits four seconds", "attempt": 2, "minimumMs": 0, "random": 0, "expectMs": 4000 },
+    { "name": "the wait stops growing at thirty seconds", "attempt": 5, "minimumMs": 0, "random": 0, "expectMs": 30000 },
+    { "name": "a very high attempt still waits thirty seconds", "attempt": 40, "minimumMs": 0, "random": 0, "expectMs": 30000 },
+    { "name": "full jitter adds a quarter of the wait", "attempt": 0, "minimumMs": 0, "random": 1, "expectMs": 1250 },
+    { "name": "half jitter adds an eighth of the wait", "attempt": 3, "minimumMs": 0, "random": 0.5, "expectMs": 9000 },
+    { "name": "a longer server minimum wins", "attempt": 0, "minimumMs": 10000, "random": 0, "expectMs": 10000 },
+    { "name": "a shorter server minimum does not shorten the wait", "attempt": 0, "minimumMs": 500, "random": 0, "expectMs": 1000 }
+  ],
+  "retryAfter": [
+    { "name": "no header means no minimum", "header": null, "nowMs": 0, "expectMs": 0 },
+    { "name": "whole seconds", "header": "10", "nowMs": 0, "expectMs": 10000 },
+    { "name": "seconds with spaces around them", "header": " 7 ", "nowMs": 0, "expectMs": 7000 },
+    { "name": "zero seconds", "header": "0", "nowMs": 0, "expectMs": 0 },
+    { "name": "seconds are capped at five minutes", "header": "9999", "nowMs": 0, "expectMs": 300000 },
+    { "name": "an HTTP date counts from now", "header": "Wed, 21 Oct 2015 07:28:30 GMT", "nowMs": 1445412480000, "expectMs": 30000 },
+    { "name": "an HTTP date in the past is no minimum", "header": "Wed, 21 Oct 2015 07:27:00 GMT", "nowMs": 1445412480000, "expectMs": 0 },
+    { "name": "an HTTP date far ahead is capped at five minutes", "header": "Thu, 22 Oct 2015 07:28:00 GMT", "nowMs": 1445412480000, "expectMs": 300000 },
+    { "name": "text that is neither is no minimum", "header": "soon", "nowMs": 0, "expectMs": 0 }
+  ]
+}

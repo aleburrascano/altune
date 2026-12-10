@@ -1,0 +1,21 @@
+Plain JSON cases for how a download is followed. They are the one source of the rules: the web tests (`apps/web/src/features/download/__tests__/frames.test.ts`, `lifecycle.test.ts`, `signals.test.ts` and `stream.test.ts`, loading through `sharedCases.ts`) and the Swift tests (`AltuneDownloadTests/SharedCasesTests.swift`) load them from here by path. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees. Write the expected values by hand from the rule, never from the output of the code under test.
+
+## `frames.json`
+
+`{ "cases": [...] }`, each `{ name, buffer, chunk, lastEventId, expect: { blocks, remainder, lastEventId } }`. Parse `chunk` after `buffer` with the last event id given. A block is `{ kind: "frame", frame: { id, event, data } }` or `{ kind: "malformed", id, event, length }` (`length` counts UTF-16 units of the joined data lines). `remainder` is what is held back for the next chunk.
+
+## `lifecycle.json`
+
+`{ cases }`, each `{ name, state?, events | generate, expect }`. `state` is `{ entries, statuses }` (empty when absent). Apply `events` in order; `generate` is `{ type, prefix, count }` and makes `count` events of that type for tracks `prefix0` upward. `expect` holds one of:
+
+- `{ dropped: true }`: the last event is stale and changes nothing;
+- `{ state, commands }`: the state after the last event, and the timer commands it returned (`start` with `timer` and `ms`, `clear`, `clearAll`);
+- `{ statusCount, statusesInclude, statusesAbsent }`: only for the bound on remembered statuses.
+
+## `signals.json`
+
+`{ cases }`, each `{ name, frame, expect: { recognised, lifecycle, libraryChanged } }`: what one frame means. `lifecycle` is a lifecycle event or `null`.
+
+## `stream.json`
+
+`reconnectDelay` rows `{ attempt, minimumMs, random, expectMs }` and `retryAfter` rows `{ header, nowMs, expectMs }`. The silence limit (60 s) and the reconnect fallback are in the Swift and web shell tests, which run on a manual clock.
