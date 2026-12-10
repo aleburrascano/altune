@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { failureKindOf } from '@shared/failure';
 import { failureText } from '@shared/ui';
@@ -12,9 +13,11 @@ export interface WrongAlbumControl {
 
 export function useWrongAlbum(hit: Hit): WrongAlbumControl {
   const { detail } = useSearchPorts();
+  const [eventId] = useState(() => crypto.randomUUID());
   const mutation = useMutation({
     mutationFn: () =>
       detail.reportWrongAlbum({
+        eventId,
         kind: hit.kind,
         title: hit.title,
         subtitle: hit.subtitle,

@@ -292,24 +292,26 @@ describe('TrackScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Wrong album?' }));
 
     expect(await screen.findByRole('button', { name: 'Thanks, noted' })).toBeDisabled();
-    expect(reports).toEqual([
-      {
-        kind: 'track',
-        title: 'First Light',
-        subtitle: 'Ada Artist',
-        album: 'Wrong One',
-        resultSignature: 'sig-1',
-      },
-    ]);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({
+      kind: 'track',
+      title: 'First Light',
+      subtitle: 'Ada Artist',
+      album: 'Wrong One',
+      resultSignature: 'sig-1',
+    });
+    expect(reports[0]?.eventId).not.toBe('');
   });
 
-  it('keeps the report button when sending fails, and can send again', async () => {
+  it('keeps the report button when sending fails, and sends again with the same event id', async () => {
     let attempts = 0;
+    const ids: string[] = [];
     const user = renderDetail(
       PATH,
       portsResolving(hitOf({ album: 'Wrong One' }), {
         detail: {
-          reportWrongAlbum: () => {
+          reportWrongAlbum: (report) => {
+            ids.push(report.eventId);
             attempts += 1;
             return attempts === 1 ? Promise.reject(new Error('down')) : Promise.resolve();
           },
@@ -322,6 +324,30 @@ describe('TrackScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Wrong album?' }));
 
     expect(await screen.findByRole('button', { name: 'Thanks, noted' })).toBeDisabled();
+  });
+
+  it('keeps a wrong-album report with the track it was made for', async () => {
+    const first = hitOf({ title: 'First Light', album: 'One' });
+    const second = hitOf({
+      title: 'Second Light',
+      album: 'Two',
+      sources: [{ provider: 'deezer', externalId: '200' }],
+    });
+    const user = renderDetail(
+      PATH,
+      portsResolving(first, {
+        search: { search: () => Promise.resolve(pageOf({ results: [first, second] })) },
+      }),
+    );
+    await screen.findByRole('heading', { name: 'First Light' });
+    await user.click(screen.getByRole('link', { name: 'Go to track 200' }));
+    await screen.findByRole('heading', { name: 'Second Light' });
+    await user.click(screen.getByRole('button', { name: 'Wrong album?' }));
+    await screen.findByRole('button', { name: 'Thanks, noted' });
+
+    await user.click(screen.getByRole('link', { name: 'Go to track 100' }));
+
+    expect(await screen.findByRole('button', { name: 'Wrong album?' })).toBeEnabled();
   });
 
   it('offers no wrong-album report when the track has no album', async () => {

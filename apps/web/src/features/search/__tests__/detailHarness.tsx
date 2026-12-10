@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   AlbumScreen,
   ArtistScreen,
@@ -55,6 +55,10 @@ export function renderDetail(path: string, ports: SearchPorts) {
     <QueryClientProvider client={client}>
       <SearchProvider ports={ports} playlistSheet={FakePlaylistSheet}>
         <MemoryRouter initialEntries={[path]}>
+          <nav aria-label="test navigation">
+            <Link to="/track/deezer/100?q=first+light">Go to track 100</Link>
+            <Link to="/track/deezer/200?q=first+light">Go to track 200</Link>
+          </nav>
           <Routes>
             <Route path={SEARCH_PATH} element={<p>search page</p>} />
             <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />

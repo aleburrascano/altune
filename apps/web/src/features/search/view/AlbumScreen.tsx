@@ -101,7 +101,14 @@ export function AlbumScreen() {
   const detail = useDetailHit('album');
   return (
     <DetailGate detail={detail}>
-      {(hit, source, backTo) => <AlbumBody hit={hit} source={source} backTo={backTo} />}
+      {(hit, source, backTo) => (
+        <AlbumBody
+          key={`${source.provider}:${source.externalId}`}
+          hit={hit}
+          source={source}
+          backTo={backTo}
+        />
+      )}
     </DetailGate>
   );
 }

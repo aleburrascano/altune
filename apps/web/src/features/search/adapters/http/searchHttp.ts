@@ -77,7 +77,6 @@ export function createHttpSearchPort(client: ApiClient): SearchPort {
 
 export interface EventClock {
   readonly now: () => number;
-  readonly newId: () => string;
 }
 
 function wrongAlbumBody(
@@ -86,7 +85,7 @@ function wrongAlbumBody(
 ): Schemas['DiscoveryEventRequest'] {
   return {
     type: 'wrong_album',
-    event_id: clock.newId(),
+    event_id: report.eventId,
     client_occurred_at: new Date(clock.now()).toISOString(),
     payload: {
       kind: report.kind,

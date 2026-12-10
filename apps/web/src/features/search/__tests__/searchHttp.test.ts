@@ -35,7 +35,7 @@ function wired(replies: readonly ScriptedReply[]) {
 }
 
 function detailPort(client: ReturnType<typeof wired>['client']) {
-  return createHttpDetailPort(client, { now: () => CLOCK_MS, newId: () => 'event-1' });
+  return createHttpDetailPort(client, { now: () => CLOCK_MS });
 }
 
 describe('the search port over HTTP', () => {
@@ -267,6 +267,7 @@ describe('the detail port over HTTP', () => {
     const { script, client } = wired([emptyReply()]);
 
     await detailPort(client).reportWrongAlbum({
+      eventId: 'event-1',
       kind: 'track',
       title: 'Dawn',
       subtitle: 'Ada',

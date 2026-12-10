@@ -18,6 +18,7 @@ export function albumTrack(track: Hit, album: Hit): NewTrack {
     ...track,
     album: track.album ?? album.title,
     imageUrl: track.imageUrl ?? album.imageUrl,
+    year: track.year ?? album.year,
   });
 }
 

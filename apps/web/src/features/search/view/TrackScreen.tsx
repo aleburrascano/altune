@@ -146,7 +146,14 @@ export function TrackScreen() {
   const detail = useDetailHit('track');
   return (
     <DetailGate detail={detail}>
-      {(hit, source, backTo) => <TrackBody hit={hit} source={source} backTo={backTo} />}
+      {(hit, source, backTo) => (
+        <TrackBody
+          key={`${source.provider}:${source.externalId}`}
+          hit={hit}
+          source={source}
+          backTo={backTo}
+        />
+      )}
     </DetailGate>
   );
 }

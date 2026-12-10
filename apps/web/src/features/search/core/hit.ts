@@ -124,6 +124,7 @@ export interface DeezerEnrichment {
 }
 
 export interface WrongAlbumReport {
+  readonly eventId: string;
   readonly kind: HitKind;
   readonly title: string;
   readonly subtitle: string | null;

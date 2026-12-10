@@ -13,7 +13,7 @@ import { createSearchPlayback } from '@/web/wiring/playbackPorts';
 export function createSearchPorts(client: ApiClient, player: Player): SearchPorts {
   return {
     search: createHttpSearchPort(client),
-    detail: createHttpDetailPort(client, { now: wallNow, newId: () => crypto.randomUUID() }),
+    detail: createHttpDetailPort(client, { now: wallNow }),
     favorites: createHttpFavoritesPort(client),
     library: createHttpLibraryPort(client),
     playback: createSearchPlayback(player),
