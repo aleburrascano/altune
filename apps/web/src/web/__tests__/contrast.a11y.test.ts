@@ -5,6 +5,7 @@ import type { Theme } from '@testing/contrast';
 const THEMES: readonly Theme[] = ['light', 'dark'];
 const TEXT_MIN_RATIO = 4.5;
 const SAME_COLOUR_RATIO = 1;
+const ABOVE_ANY_RATIO = 22;
 const REPORT_DECIMALS = 2;
 const SURFACES = ['canvas', 'surface1', 'surface2'] as const;
 
@@ -68,9 +69,9 @@ describe('design token text colours meet the WCAG AA contrast ratio', () => {
     expect(ratioOf('canvas', 'canvas', 'light')).toBeCloseTo(SAME_COLOUR_RATIO, REPORT_DECIMALS);
   });
 
-  it('can fail: the tertiary text colour is not an AA text colour on the canvas', () => {
-    const weak = [{ text: 'text-tertiary', fill: 'canvas' }];
-    expect(textPairsBelow(TEXT_MIN_RATIO, weak).length).toBeGreaterThan(0);
+  it('can fail: a minimum above any possible ratio reports every pair in both themes', () => {
+    const reported = textPairsBelow(ABOVE_ANY_RATIO, USED_TEXT_PAIRS);
+    expect(reported).toHaveLength(USED_TEXT_PAIRS.length * THEMES.length);
   });
 
   it('has no text pair that styles.css draws under 4.5:1 in either theme', () => {

@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@shared/auth';
-import type { AuthSession } from '@shared/auth';
+import type { AuthSession, LinkReply } from '@shared/auth';
+import type { FakeAuthSourceScript } from '@testing/fakeAuthSource';
 import {
   DevicePrefsProvider,
   createDevicePrefs,
@@ -21,7 +22,7 @@ import type { SettingsPorts } from '@features/settings';
 import { AppRoutes } from '@/web/view/AppRoutes';
 import { axeFindings, describeFindings } from '@testing/axe';
 import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
-import { fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
+import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
 import { IDLE_SNAPSHOT, fakePlayer } from '@testing/fakePlayer';
 import {
   albumOf,
@@ -156,9 +157,18 @@ function entryOf(path: string) {
   };
 }
 
-function renderApp(path: string, signedIn: boolean, theme: (typeof THEMES)[number]): void {
+function linkScript(screenCase: Screen): FakeAuthSourceScript {
+  const failed: LinkReply = { ok: false, reason: 'unknown' };
+  const link =
+    screenCase.role === 'status' ? deferred<LinkReply>().promise : Promise.resolve(failed);
+  return { exchange: () => link, verify: () => link };
+}
+
+function renderApp(screenCase: Screen, theme: (typeof THEMES)[number]): void {
+  const { path, signedIn } = screenCase;
   const fake = fakeAuthSource({
     session: signedIn ? Promise.resolve({ session: SESSION, error: null }) : signedOutRead(),
+    ...linkScript(screenCase),
   });
   const prefs = createDevicePrefs({
     storage: createLocalPrefsStorage(() => new MapStorage()),
@@ -209,7 +219,10 @@ interface Screen {
   readonly path: string;
   readonly signedIn: boolean;
   readonly ready: string;
+  readonly role?: 'status';
 }
+
+const LINK_FAILED = "This link didn't work";
 
 const SCREENS: readonly Screen[] = [
   { name: 'sign in', path: '/sign-in', signedIn: false, ready: 'Sign in' },
@@ -252,13 +265,39 @@ const SCREENS: readonly Screen[] = [
   { name: 'playlist', path: '/library/playlists/playlist-1', signedIn: true, ready: 'Morning' },
   { name: 'settings', path: '/settings', signedIn: true, ready: 'Settings' },
   { name: 'not found', path: '/nowhere', signedIn: true, ready: 'Page not found' },
+  { name: 'oauth link failed', path: '/auth/callback', signedIn: false, ready: LINK_FAILED },
+  { name: 'confirm link failed', path: '/auth/confirm', signedIn: false, ready: LINK_FAILED },
+  { name: 'recovery link failed', path: '/auth/recovery', signedIn: false, ready: LINK_FAILED },
+  {
+    name: 'oauth link pending',
+    path: '/auth/callback?code=fixture-code',
+    signedIn: false,
+    ready: 'Signing you in…',
+    role: 'status',
+  },
+  {
+    name: 'confirm link pending',
+    path: '/auth/confirm?code=fixture-code',
+    signedIn: false,
+    ready: 'Confirming your email…',
+    role: 'status',
+  },
+  {
+    name: 'recovery link pending',
+    path: '/auth/recovery?code=fixture-code',
+    signedIn: false,
+    ready: 'Checking your reset link…',
+    role: 'status',
+  },
 ];
 
 describe('every screen has no axe violations (WCAG 2.2 AA tags)', () => {
   for (const theme of THEMES) {
     it.each(SCREENS)(`$name in the ${theme} theme`, async (screenCase) => {
-      renderApp(screenCase.path, screenCase.signedIn, theme);
-      await screen.findByRole('heading', { name: screenCase.ready });
+      renderApp(screenCase, theme);
+      if (screenCase.role === 'status') {
+        expect(await screen.findByText(screenCase.ready)).toHaveAttribute('role', 'status');
+      } else await screen.findByRole('heading', { name: screenCase.ready });
 
       const findings = await axeFindings(axe, document.body);
 

@@ -15,7 +15,6 @@ interface Rgb {
 
 const COLOR_TOKEN_LINE = /^\s*--color-([\w-]+):\s*light-dark\((.+),\s*(.+)\);$/gm;
 const HEX_COLOR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
-const RGBA_COLOR = /^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/;
 const HEX_RADIX = 16;
 const CHANNEL_MAX = 255;
 const LINEAR_KNEE = 0.03928;
@@ -49,22 +48,6 @@ function parseOpaque(value: string): Rgb | null {
   };
 }
 
-function over(foreground: string, background: Rgb): Rgb | null {
-  const opaque = parseOpaque(foreground);
-  if (opaque !== null) return opaque;
-  const rgba = RGBA_COLOR.exec(foreground);
-  if (rgba === null) return null;
-  const alpha = Number(rgba[4]);
-  function mix(top: string | undefined, below: number): number {
-    return Number(top) * alpha + below * (1 - alpha);
-  }
-  return {
-    red: mix(rgba[1], background.red),
-    green: mix(rgba[2], background.green),
-    blue: mix(rgba[3], background.blue),
-  };
-}
-
 function linear(channel: number): number {
   const unit = channel / CHANNEL_MAX;
   return unit <= LINEAR_KNEE ? unit / LINEAR_SLOPE : ((unit + GAMMA_OFFSET) / GAMMA_SCALE) ** GAMMA;
@@ -81,8 +64,8 @@ function luminance(color: Rgb): number {
 export function contrastRatio(foreground: string, background: string): number {
   const base = parseOpaque(background);
   if (base === null) throw new Error(`background ${background} is not an opaque hex colour`);
-  const top = over(foreground, base);
-  if (top === null) throw new Error(`foreground ${foreground} is not a hex or rgba colour`);
+  const top = parseOpaque(foreground);
+  if (top === null) throw new Error(`foreground ${foreground} is not an opaque hex colour`);
   const [lighter = 0, darker = 0] = [luminance(top), luminance(base)].sort((a, b) => b - a);
   return (lighter + FLARE) / (darker + FLARE);
 }
