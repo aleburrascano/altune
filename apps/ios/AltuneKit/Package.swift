@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "AltuneTestSupport", targets: ["AltuneTestSupport"]),
         .library(name: "AltuneDownload", targets: ["AltuneDownload"]),
         .library(name: "AltunePlayback", targets: ["AltunePlayback"]),
+        .library(name: "AltunePlaybackTesting", targets: ["AltunePlaybackTesting"]),
         .library(name: "AltuneTelemetry", targets: ["AltuneTelemetry"]),
         .library(name: "AltuneOffline", targets: ["AltuneOffline"]),
     ],
@@ -101,8 +102,16 @@ let package = Package(
         ),
         .target(
             name: "AltunePlayback",
-            dependencies: ["AltuneShared"],
+            dependencies: [
+                "AltuneAPI",
+                "AltuneShared",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+            ],
             exclude: ["README.md"]
+        ),
+        .target(
+            name: "AltunePlaybackTesting",
+            dependencies: ["AltunePlayback", "AltuneShared", "AltuneTestSupport"]
         ),
         .target(
             name: "AltuneTelemetry",
@@ -183,7 +192,17 @@ let package = Package(
         ),
         .testTarget(
             name: "AltunePlaybackTests",
-            dependencies: ["AltunePlayback", "AltuneShared", "AltuneTestCases"]
+            dependencies: [
+                "AltuneAPI",
+                "AltunePlayback",
+                "AltunePlaybackTesting",
+                "AltuneTestSupport",
+                "AltuneAuthTesting",
+                "AltuneShared",
+                "AltuneTestCases",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+            ]
         ),
         .testTarget(
             name: "AltuneTelemetryTests",

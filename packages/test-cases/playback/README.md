@@ -2,13 +2,21 @@ Plain JSON cases for the play queue rules. These files are the one source of the
 
 ## Files
 
-`shuffle.json`, `navigation.json`, `reorder.json`, `remove.json` and `insert.json`. Each is `{ "cases": [...] }`, and a case is:
+`shuffle.json`, `navigation.json`, `reorder.json`, `remove.json` and `insert.json` (and `saved-queue.json`, below). Each is `{ "cases": [...] }`, and a case is:
 
 ```
 { "name": "...", "state": {...}, "op": "skipNext", "args": {...}, "expect": { "state": {...}, "play": "c" } }
 ```
 
 Run `op` on `state` with `args`. The result must equal `expect.state` exactly. A step op (`advance`, `skipNext`, `skipPrevious`, `jump`) also returns the key to play, or `null` when nothing plays, and `expect.play` holds it. Other ops have no `play`.
+
+## Saved queue
+
+`saved-queue.json` is not a queue-op file (the queue test skips it); `savedQueue.test.ts` on the web and the Swift `SavedQueueCasesTests` run it. It has two lists.
+
+`toSave` (`state`, `entries`, `positionMs`, `expect`): the queue as `PUT /v1/playback/queue-state` is sent. `entries` maps each key to the track's library id, or to `null` for a preview, which has no id; a key missing from `entries` is treated like a preview. Previews and unknown keys are left out of both orders, and `currentIndex` counts only the saved tracks before the playing one (`0` when the playing track is not saved). A negative position saves as `0`. `expect` is `null` when no saved track is left. (More than 10 000 ids also saves nothing; each client tests that on its own, as 10 001 keys do not belong in a JSON file.) The source is always `null`.
+
+`restored` (`saved`, `available`, `expect`): the queue rebuilt from what the server kept, limited to the ids in `available`. `expect` is `null` when none is left. Otherwise `state` has the kept ids in order, and `positionMs` is the saved position when the playing track survived and `0` when it did not. `current` is the occurrence (by rank) of the saved playing key, or the saved index held inside the kept queue when that track is gone. The list order is trusted only when `shuffled` is true and it holds exactly the kept ids; otherwise `natural` equals `order` and `shuffled` is `false`.
 
 ## Player extras
 

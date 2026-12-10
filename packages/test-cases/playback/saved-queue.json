@@ -1,0 +1,147 @@
+{
+  "toSave": [
+    {
+      "name": "a plain queue saves its ids, both orders, the current index and the position",
+      "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 1, "repeat": "off", "shuffled": false },
+      "entries": { "a": "a", "b": "b", "c": "c" },
+      "positionMs": 4500,
+      "expect": { "trackIds": ["a", "b", "c"], "naturalOrder": ["a", "b", "c"], "currentIndex": 1, "positionMs": 4500, "shuffled": false, "repeat": "off" }
+    },
+    {
+      "name": "a shuffled queue saves the play order and the list order, and its flags",
+      "state": { "order": ["c", "a", "b"], "natural": ["a", "b", "c"], "current": 0, "repeat": "all", "shuffled": true },
+      "entries": { "a": "a", "b": "b", "c": "c" },
+      "positionMs": 0,
+      "expect": { "trackIds": ["c", "a", "b"], "naturalOrder": ["a", "b", "c"], "currentIndex": 0, "positionMs": 0, "shuffled": true, "repeat": "all" }
+    },
+    {
+      "name": "repeat one is saved as it is",
+      "state": { "order": ["a"], "natural": ["a"], "current": 0, "repeat": "one", "shuffled": false },
+      "entries": { "a": "a" },
+      "positionMs": 10,
+      "expect": { "trackIds": ["a"], "naturalOrder": ["a"], "currentIndex": 0, "positionMs": 10, "shuffled": false, "repeat": "one" }
+    },
+    {
+      "name": "a preview has no id, so it is left out and the index counts only library tracks before the current one",
+      "state": { "order": ["a", "p", "b", "c"], "natural": ["a", "p", "b", "c"], "current": 2, "repeat": "off", "shuffled": false },
+      "entries": { "a": "a", "p": null, "b": "b", "c": "c" },
+      "positionMs": 1000,
+      "expect": { "trackIds": ["a", "b", "c"], "naturalOrder": ["a", "b", "c"], "currentIndex": 1, "positionMs": 1000, "shuffled": false, "repeat": "off" }
+    },
+    {
+      "name": "when the playing track is a preview the saved index is 0",
+      "state": { "order": ["a", "p", "b"], "natural": ["a", "p", "b"], "current": 1, "repeat": "off", "shuffled": false },
+      "entries": { "a": "a", "p": null, "b": "b" },
+      "positionMs": 2000,
+      "expect": { "trackIds": ["a", "b"], "naturalOrder": ["a", "b"], "currentIndex": 0, "positionMs": 2000, "shuffled": false, "repeat": "off" }
+    },
+    {
+      "name": "a key the entries do not know is left out like a preview",
+      "state": { "order": ["a", "x", "b"], "natural": ["a", "x", "b"], "current": 2, "repeat": "off", "shuffled": false },
+      "entries": { "a": "a", "b": "b" },
+      "positionMs": 0,
+      "expect": { "trackIds": ["a", "b"], "naturalOrder": ["a", "b"], "currentIndex": 1, "positionMs": 0, "shuffled": false, "repeat": "off" }
+    },
+    {
+      "name": "a queue of only previews saves nothing",
+      "state": { "order": ["p", "q"], "natural": ["p", "q"], "current": 0, "repeat": "off", "shuffled": false },
+      "entries": { "p": null, "q": null },
+      "positionMs": 0,
+      "expect": null
+    },
+    {
+      "name": "an empty queue saves nothing",
+      "state": { "order": [], "natural": [], "current": -1, "repeat": "off", "shuffled": false },
+      "entries": {},
+      "positionMs": 0,
+      "expect": null
+    },
+    {
+      "name": "a negative position is saved as 0",
+      "state": { "order": ["a"], "natural": ["a"], "current": 0, "repeat": "off", "shuffled": false },
+      "entries": { "a": "a" },
+      "positionMs": -50,
+      "expect": { "trackIds": ["a"], "naturalOrder": ["a"], "currentIndex": 0, "positionMs": 0, "shuffled": false, "repeat": "off" }
+    }
+  ],
+  "restored": [
+    {
+      "name": "everything still there comes back as it was saved",
+      "saved": { "trackIds": ["a", "b", "c"], "naturalOrder": ["a", "b", "c"], "currentIndex": 1, "positionMs": 7000, "shuffled": false, "repeat": "off" },
+      "available": ["a", "b", "c"],
+      "expect": { "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 1, "repeat": "off", "shuffled": false }, "positionMs": 7000 }
+    },
+    {
+      "name": "a shuffled queue keeps its list order and flags",
+      "saved": { "trackIds": ["c", "a", "b"], "naturalOrder": ["a", "b", "c"], "currentIndex": 0, "positionMs": 100, "shuffled": true, "repeat": "all" },
+      "available": ["a", "b", "c"],
+      "expect": { "state": { "order": ["c", "a", "b"], "natural": ["a", "b", "c"], "current": 0, "repeat": "all", "shuffled": true }, "positionMs": 100 }
+    },
+    {
+      "name": "a track that is gone is dropped and the index follows the playing track",
+      "saved": { "trackIds": ["a", "b", "c"], "naturalOrder": ["a", "b", "c"], "currentIndex": 2, "positionMs": 9000, "shuffled": false, "repeat": "off" },
+      "available": ["a", "c"],
+      "expect": { "state": { "order": ["a", "c"], "natural": ["a", "c"], "current": 1, "repeat": "off", "shuffled": false }, "positionMs": 9000 }
+    },
+    {
+      "name": "when the playing track is gone the position is dropped and the index stays inside the queue",
+      "saved": { "trackIds": ["a", "b", "c"], "naturalOrder": ["a", "b", "c"], "currentIndex": 1, "positionMs": 5000, "shuffled": false, "repeat": "off" },
+      "available": ["a", "c"],
+      "expect": { "state": { "order": ["a", "c"], "natural": ["a", "c"], "current": 1, "repeat": "off", "shuffled": false }, "positionMs": 0 }
+    },
+    {
+      "name": "a shuffled queue loses a gone track from both orders and stays shuffled",
+      "saved": { "trackIds": ["c", "a", "b"], "naturalOrder": ["a", "b", "c"], "currentIndex": 1, "positionMs": 2500, "shuffled": true, "repeat": "one" },
+      "available": ["a", "c"],
+      "expect": { "state": { "order": ["c", "a"], "natural": ["a", "c"], "current": 1, "repeat": "one", "shuffled": true }, "positionMs": 2500 }
+    },
+    {
+      "name": "a list order that does not hold the same tracks as the play order is not trusted, so the queue comes back unshuffled",
+      "saved": { "trackIds": ["c", "a", "b"], "naturalOrder": ["a", "b", "d"], "currentIndex": 0, "positionMs": 1000, "shuffled": true, "repeat": "off" },
+      "available": ["a", "b", "c", "d"],
+      "expect": { "state": { "order": ["c", "a", "b"], "natural": ["c", "a", "b"], "current": 0, "repeat": "off", "shuffled": false }, "positionMs": 1000 }
+    },
+    {
+      "name": "an unshuffled queue ignores a list order that differs",
+      "saved": { "trackIds": ["a", "b", "c"], "naturalOrder": ["c", "b", "a"], "currentIndex": 0, "positionMs": 300, "shuffled": false, "repeat": "off" },
+      "available": ["a", "b", "c"],
+      "expect": { "state": { "order": ["a", "b", "c"], "natural": ["a", "b", "c"], "current": 0, "repeat": "off", "shuffled": false }, "positionMs": 300 }
+    },
+    {
+      "name": "a repeated track keeps the occurrence that was playing",
+      "saved": { "trackIds": ["a", "b", "a"], "naturalOrder": ["a", "b", "a"], "currentIndex": 2, "positionMs": 3000, "shuffled": false, "repeat": "off" },
+      "available": ["a", "b"],
+      "expect": { "state": { "order": ["a", "b", "a"], "natural": ["a", "b", "a"], "current": 2, "repeat": "off", "shuffled": false }, "positionMs": 3000 }
+    },
+    {
+      "name": "when a repeated track's other copies are gone the playing occurrence is the one that is left",
+      "saved": { "trackIds": ["a", "b", "a"], "naturalOrder": ["a", "b", "a"], "currentIndex": 2, "positionMs": 3000, "shuffled": false, "repeat": "off" },
+      "available": ["a"],
+      "expect": { "state": { "order": ["a", "a"], "natural": ["a", "a"], "current": 1, "repeat": "off", "shuffled": false }, "positionMs": 3000 }
+    },
+    {
+      "name": "an index past the end is held at the last track and the position is dropped",
+      "saved": { "trackIds": ["a", "b"], "naturalOrder": ["a", "b"], "currentIndex": 5, "positionMs": 800, "shuffled": false, "repeat": "off" },
+      "available": ["a", "b"],
+      "expect": { "state": { "order": ["a", "b"], "natural": ["a", "b"], "current": 1, "repeat": "off", "shuffled": false }, "positionMs": 0 }
+    },
+    {
+      "name": "a negative index is held at the first track and the position is dropped",
+      "saved": { "trackIds": ["a", "b"], "naturalOrder": ["a", "b"], "currentIndex": -1, "positionMs": 800, "shuffled": false, "repeat": "off" },
+      "available": ["a", "b"],
+      "expect": { "state": { "order": ["a", "b"], "natural": ["a", "b"], "current": 0, "repeat": "off", "shuffled": false }, "positionMs": 0 }
+    },
+    {
+      "name": "no saved track left restores nothing",
+      "saved": { "trackIds": ["a", "b"], "naturalOrder": ["a", "b"], "currentIndex": 0, "positionMs": 100, "shuffled": false, "repeat": "off" },
+      "available": ["x"],
+      "expect": null
+    },
+    {
+      "name": "an empty library restores nothing",
+      "saved": { "trackIds": ["a"], "naturalOrder": ["a"], "currentIndex": 0, "positionMs": 100, "shuffled": false, "repeat": "off" },
+      "available": [],
+      "expect": null
+    }
+  ]
+}
