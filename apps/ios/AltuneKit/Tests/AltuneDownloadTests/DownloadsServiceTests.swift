@@ -1,0 +1,199 @@
+import AltuneDownload
+import Foundation
+import Testing
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct DownloadsServiceTests {
+    private let opener = FakeOpener()
+    private let clock = ManualScheduler()
+    private let acquisition = FakeAcquisition()
+    private let libraryRefreshes = Recorder<Int>()
+    private let replaced = Recorder<String>()
+    private let service: DownloadsService
+
+    init() {
+        let libraryRefreshes = libraryRefreshes
+        let replaced = replaced
+        service = DownloadsService(
+            DownloadsService.Dependencies(
+                stream: EventStream.Dependencies(
+                    opener: opener, scheduler: clock, random: { 0 },
+                    now: { Date(timeIntervalSince1970: 0) }),
+                acquisition: acquisition,
+                onLibraryChanged: { libraryRefreshes.add(1) },
+                onAudioReplaced: { replaced.add($0) }
+            )
+        )
+    }
+
+    private func frame(_ event: String, _ json: String, id: String = "1") -> String {
+        frameText(id: id, event: event, json: json)
+    }
+
+    private func connected() async {
+        service.connect()
+        await eventually { opener.streams.count == 1 }
+    }
+
+    private var phase: Phase? {
+        service.store.state.lifecycle.entries["t1"]?.phase
+    }
+
+    @Test("a start frame shows the track on the bar and one library refresh follows")
+    func startShows() async {
+        await connected()
+        opener.push(
+            frame("track_acquisition_started", #"{"track_id":"t1","title":"First Light"}"#))
+        await eventually { phase == .finding }
+
+        #expect(service.store.state.lifecycle.entries["t1"]?.title == "First Light")
+        #expect(service.store.state.stream == .live)
+        #expect(libraryRefreshes.values.isEmpty)
+        clock.advance(300)
+        #expect(libraryRefreshes.values.count == 1)
+        service.disconnect()
+    }
+
+    @Test("a burst of frames shares one library refresh")
+    func refreshIsShared() async {
+        await connected()
+        opener.push(frame("resync", "{}", id: "1") + frame("playlist_created", "{}", id: "2"))
+        await eventually { clock.pending == 2 }
+        clock.advance(300)
+
+        #expect(libraryRefreshes.values.count == 1)
+        service.disconnect()
+    }
+
+    @Test("a completed frame tells the app the audio was replaced")
+    func audioReplaced() async {
+        await connected()
+        opener.push(frame("track_acquisition_completed", #"{"track_id":"t1"}"#))
+        await eventually { replaced.values == ["t1"] }
+
+        #expect(phase == .finishing)
+        service.disconnect()
+    }
+
+    @Test("a finished track lingers as done, then leaves the bar")
+    func lingers() async {
+        await connected()
+        opener.push(frame("track_acquisition_started", #"{"track_id":"t1"}"#))
+        await eventually { phase == .finding }
+        opener.push(frame("track_acquisition_completed", #"{"track_id":"t1"}"#, id: "2"))
+        await eventually { phase == .finishing }
+
+        clock.advance(500)
+        #expect(phase == .done)
+        clock.advance(1_200)
+        #expect(phase == nil)
+        #expect(service.store.state.lifecycle.statuses["t1"] == .ready)
+        service.disconnect()
+    }
+
+    @Test("a failed track stays for four seconds")
+    func failureLingers() async {
+        await connected()
+        opener.push(frame("track_acquisition_failed", #"{"track_id":"t1"}"#))
+        await eventually { phase == .failed }
+
+        clock.advance(3_999)
+        #expect(phase == .failed)
+        clock.advance(1)
+        #expect(phase == nil)
+        service.disconnect()
+    }
+
+    @Test("a frame it does not know changes nothing")
+    func unknownFrame() async {
+        await connected()
+        opener.push(frame("track_teleported", #"{"track_id":"t1"}"#))
+        opener.push(frame("track_acquisition_started", #"{"track_id":"t2"}"#, id: "2"))
+        await eventually { service.store.state.lifecycle.entries["t2"] != nil }
+
+        #expect(phase == nil)
+        service.disconnect()
+    }
+
+    @Test("a retry the server accepts restarts the entry and refreshes the library")
+    func retryStarted() async {
+        await connected()
+        opener.push(frame("track_acquisition_failed", #"{"track_id":"t1"}"#))
+        await eventually { phase == .failed }
+
+        let outcome = Task { await service.retry(trackID: "t1") }
+        await eventually { acquisition.isWaiting }
+        acquisition.answer(.started)
+
+        #expect(await outcome.value == .started)
+        #expect(phase == .finding)
+        #expect(service.store.state.lifecycle.statuses["t1"] == .pending)
+        clock.advance(300)
+        #expect(libraryRefreshes.values.count == 1)
+        service.disconnect()
+    }
+
+    @Test("a retry the server refuses keeps the failed entry for another hold")
+    func retryRefused() async {
+        await connected()
+        opener.push(frame("track_acquisition_failed", #"{"track_id":"t1"}"#))
+        await eventually { phase == .failed }
+        clock.advance(3_000)
+
+        let outcome = Task { await service.retry(trackID: "t1") }
+        await eventually { acquisition.isWaiting }
+        acquisition.answer(.refused(.coolingDown))
+
+        #expect(await outcome.value == .refused(.coolingDown))
+        clock.advance(3_999)
+        #expect(phase == .failed)
+        // Only the failure frame refreshed the library; a refused retry adds none.
+        #expect(libraryRefreshes.values.count == 1)
+        service.disconnect()
+    }
+
+    @Test("two retries of one track in a row send one request and share its answer")
+    func retryOnce() async {
+        await connected()
+        let first = Task { await service.retry(trackID: "t1") }
+        await eventually { acquisition.isWaiting }
+        let second = Task { await service.retry(trackID: "t1") }
+        for _ in 0..<20 { await Task.yield() }
+        acquisition.answer(.started)
+
+        #expect(await first.value == .started)
+        #expect(await second.value == .started)
+        #expect(acquisition.calls == ["t1"])
+        service.disconnect()
+    }
+
+    @Test("disconnecting clears the bar, every timer and the stream")
+    func disconnect() async {
+        await connected()
+        opener.push(frame("track_acquisition_failed", #"{"track_id":"t1"}"#))
+        await eventually { phase == .failed }
+
+        service.disconnect()
+
+        #expect(service.store.state == DownloadsStore(scheduler: clock).state)
+        #expect(clock.pending == 0)
+        opener.push(frame("track_acquisition_started", #"{"track_id":"t1"}"#, id: "2"))
+        for _ in 0..<50 { await Task.yield() }
+        #expect(phase == nil)
+    }
+
+    @Test("an answer that arrives after disconnecting changes nothing")
+    func lateRetryAnswer() async {
+        await connected()
+        let outcome = Task { await service.retry(trackID: "t1") }
+        await eventually { acquisition.isWaiting }
+
+        service.disconnect()
+        acquisition.answer(.started)
+
+        #expect(await outcome.value == .started)
+        #expect(phase == nil)
+        #expect(clock.pending == 0)
+    }
+}

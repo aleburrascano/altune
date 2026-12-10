@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { parseChunk } from '@features/download/core/frames';
 import { acquisitionStartedFrameFactory, resyncFrameFactory } from '@testing/factories';
 import { sseText } from '@testing/downloadFakes';
+import { fieldsOf, textOf } from '@shared/apiClient';
+import { namedCases } from '@features/download/__tests__/sharedCases';
+
+describe('parseChunk: the cases shared with the Swift app', () => {
+  it.each(namedCases('frames.json'))('%s', (_name, test) => {
+    const parsed = parseChunk(
+      textOf(test['buffer'], 'buffer'),
+      textOf(test['chunk'], 'chunk'),
+      textOf(test['lastEventId'], 'lastEventId'),
+    );
+
+    expect(parsed).toEqual(fieldsOf(test['expect'], 'expect'));
+  });
+});
 
 describe('parseChunk', () => {
   it('reads one frame with its id, event and data', () => {
