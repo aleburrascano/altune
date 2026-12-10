@@ -101,7 +101,7 @@ private struct UnreleasedRail: View {
                 }
                 .accessibilityIdentifier("unreleased-see-all")
                 ForEach(model.unreleasedRail) { row in
-                    UnreleasedRowView(row: row)
+                    UnreleasedRowView(row: row, actions: model.rows)
                 }
             }
         }

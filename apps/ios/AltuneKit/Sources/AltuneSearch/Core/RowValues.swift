@@ -40,10 +40,17 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
     public let openURL: URL?
     public let openLabel: String?
     public let versions: [VersionRowValue]
+    /// What the card's main action is (`UnreleasedCard`), and the result it acts on.
+    public let card: UnreleasedCardState
+    public let saveHit: Hit
+    public let geniusURL: URL?
 
     public static let minimumGroupedVersions = 2
 
     public init(_ hit: UnreleasedHit) {
+        card = UnreleasedCard.state(for: hit, artistName: hit.artistName)
+        saveHit = UnreleasedCard.asHit(hit, artistName: hit.artistName)
+        geniusURL = hit.geniusURL
         id = hit.identityKey
         title = hit.title
         details = [

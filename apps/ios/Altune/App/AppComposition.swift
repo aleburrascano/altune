@@ -104,7 +104,7 @@ enum AppComposition {
             linkHost: AppConfig.authLinkHost
         )
         let invalidator = LibraryInvalidator()
-        let authModel = AuthModel(service: service)
+        let authModel = AuthModel(service: service, clock: clock)
         let telemetry = AppTelemetry.live(baseURL: baseURL, tokens: service)
         let monotonic = SystemMonotonicClock()
         let playback = PlaybackFeature(
@@ -120,6 +120,7 @@ enum AppComposition {
             newSeed: { UInt32.random(in: .min ... .max) }
         )
         let player = playback.makePlayer(engine: AVPlayerEngine())
+        PlayerTelemetry.bindListenSignals(player: player, recorder: telemetry.recorder)
         PlayerTelemetry.bindFailures(player: player) { facts in
             Task { @MainActor in telemetry.reportClientError(facts, source: .playback) }
         }

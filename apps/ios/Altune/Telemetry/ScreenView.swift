@@ -1,4 +1,5 @@
 import AltunePlayerWiring
+import AltuneSearch
 import SwiftUI
 
 private struct TelemetryRecorderKey: EnvironmentKey {
@@ -10,6 +11,18 @@ extension EnvironmentValues {
     var telemetry: TelemetryRecorder {
         get { self[TelemetryRecorderKey.self] }
         set { self[TelemetryRecorderKey.self] = newValue }
+    }
+}
+
+private struct ResultTappedKey: EnvironmentKey {
+    static let defaultValue: @MainActor @Sendable (Hit) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    /// Called when a search result is opened; the results screen sets it, since it knows the list.
+    var resultTapped: @MainActor @Sendable (Hit) -> Void {
+        get { self[ResultTappedKey.self] }
+        set { self[ResultTappedKey.self] = newValue }
     }
 }
 

@@ -9,6 +9,7 @@ struct ResultRowView: View {
     var savesDisabled = false
 
     @Environment(\.palette) private var palette
+    @Environment(\.resultTapped) private var resultTapped
 
     var body: some View {
         HStack(spacing: 0) {
@@ -22,6 +23,7 @@ struct ResultRowView: View {
         if let target = row.detail {
             NavigationLink(value: SearchRoute(target)) { label }
                 .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture().onEnded { resultTapped(row.hit) })
                 .accessibilityIdentifier("hit-\(row.hit.kind.rawValue)-\(row.title)")
         } else {
             label

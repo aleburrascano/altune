@@ -1,4 +1,5 @@
 import AltuneAuth
+import AltuneShared
 import Foundation
 import Observation
 
@@ -21,7 +22,14 @@ final class AuthModel {
     private(set) var phase = Phase.restoring
     private(set) var submission = Submission.idle
     private(set) var signOutMessage: String?
-    private(set) var recoveryPending = false
+    private(set) var recoveryPending = false {
+        didSet {
+            guard recoveryPending != oldValue else { return }
+            recoveryWindow = recoveryPending ? RecoveryWindow(openedBy: clock) : nil
+        }
+    }
+    /// The five minutes a reset link stays usable after it opened (`RecoveryWindow`).
+    private(set) var recoveryWindow: RecoveryWindow?
     private(set) var linkFailure: String?
     private(set) var passwordNotice: String?
     var draft = SignInDraft()
@@ -30,12 +38,15 @@ final class AuthModel {
     private let links: LinkCompleter
     private let linkHost: AuthLinkHost
     private let authenticator: any WebAuthenticator
+    let clock: any WallClock
 
     init(
         service: AuthService,
         linkHost: AuthLinkHost = AppConfig.authLinkHost,
-        authenticator: any WebAuthenticator = SystemWebAuthenticator()
+        authenticator: any WebAuthenticator = SystemWebAuthenticator(),
+        clock: any WallClock = SystemWallClock()
     ) {
+        self.clock = clock
         self.service = service
         self.links = LinkCompleter(auth: service)
         self.linkHost = linkHost

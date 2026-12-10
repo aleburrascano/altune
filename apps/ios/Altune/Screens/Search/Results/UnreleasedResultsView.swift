@@ -3,6 +3,7 @@ import SwiftUI
 
 struct UnreleasedResultsView: View {
     let model: ResultsModel
+    let actions: RowActions
     let isPreview: Bool
 
     @Environment(\.palette) private var palette
@@ -49,7 +50,7 @@ struct UnreleasedResultsView: View {
     private func rows(_ hits: [UnreleasedHit]) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             ForEach(hits.map(UnreleasedRowValue.init)) { row in
-                UnreleasedRowView(row: row)
+                UnreleasedRowView(row: row, actions: actions)
             }
         }
     }

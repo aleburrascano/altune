@@ -21,7 +21,7 @@ struct AllResultsView: View {
                     SectionBlock(section: section, actions: actions, onSeeAll: { model.select($0) })
                 }
             }
-            UnreleasedResultsView(model: model, isPreview: true)
+            UnreleasedResultsView(model: model, actions: actions, isPreview: true)
         }
     }
 }

@@ -91,6 +91,51 @@ struct WiringTests {
         #expect(heard.events.first?.payload == want)
     }
 
+    @Test("listening past the threshold sends a play event with the track and its signature")
+    func listenPlay() async {
+        let rig = Rig()
+        let player = rig.player()
+        let heard = EventBox()
+        PlayerTelemetry.bindListenSignals(
+            player: player, recorder: TelemetryRecorder { heard.add($0) })
+
+        _ = SearchPlayback(player: player).play(.library(tracks: [playTrack("a", signature: "s")]))
+        await rig.settle()
+        rig.engine.emit(.duration(200_000))
+        rig.engine.emit(.state(.playing))
+        rig.engine.emit(.time(positionMs: 1_000))
+        rig.engine.emit(.time(positionMs: 31_000))
+
+        #expect(heard.events.map(\.type) == [.play])
+        let payload = heard.events.first?.payload
+        #expect(payload?["track_id"] == .string("a"))
+        #expect(payload?["source_kind"] == .string("library"))
+        #expect(payload?["result_signature"] == .string("s"))
+    }
+
+    @Test("moving to the next track early sends a skip for the one left, with its dwell")
+    func listenSkip() async {
+        let rig = Rig()
+        let player = rig.player()
+        let heard = EventBox()
+        PlayerTelemetry.bindListenSignals(
+            player: player, recorder: TelemetryRecorder { heard.add($0) })
+
+        _ = SearchPlayback(player: player).play(
+            .library(tracks: [playTrack("a"), playTrack("b")]))
+        await rig.settle()
+        rig.engine.emit(.duration(200_000))
+        rig.engine.emit(.state(.playing))
+        rig.engine.emit(.time(positionMs: 1_000))
+        rig.engine.emit(.time(positionMs: 10_000))
+        player.skipNext()
+        await rig.settle()
+
+        #expect(heard.events.map(\.type) == [.skip])
+        #expect(heard.events.first?.payload?["track_id"] == .string("a"))
+        #expect(heard.events.first?.payload?["dwell_ms"] == .number(10_000))
+    }
+
     @Test("a playback failure is reported once, and again only for a new one")
     func failures() async {
         let rig = Rig()

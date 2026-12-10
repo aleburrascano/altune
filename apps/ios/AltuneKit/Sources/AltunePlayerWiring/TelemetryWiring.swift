@@ -50,10 +50,68 @@ public struct TelemetryPlayStartSink: PlayStartSink {
     }
 }
 
-/// The player's own events for telemetry: why playback failed. (The listen events `play`,
-/// `skip` and `completed` are bound here once the shared state machine lands in
-/// `AltuneTelemetry`.)
+/// The player's own events for telemetry: what was listened to, and why playback failed.
 public enum PlayerTelemetry {
+    private static let remembered = 8
+
+    /// Sends `play`, `skip` and `completed` as the person listens. The rules are
+    /// `ListenSignals` in `AltuneTelemetry`; this feeds it the player's snapshots and names
+    /// the track in each event.
+    @MainActor
+    public static func bindListenSignals(player: PlayerController, recorder: TelemetryRecorder) {
+        var state = ListenState.idle
+        var recent: [QueueTrack] = []
+        player.observe { snapshot in
+            if let current = snapshot.current, !recent.contains(where: { $0.key == current.key }) {
+                recent.append(current)
+                if recent.count > remembered { recent.removeFirst() }
+            }
+            let step = ListenSignals.next(state, listenSnapshot(snapshot))
+            state = step.state
+            for signal in step.signals {
+                guard let track = recent.first(where: { $0.key == signal.track.key }) else {
+                    continue
+                }
+                recorder.record(event(for: signal, track: track))
+            }
+        }
+    }
+
+    static func listenSnapshot(_ snapshot: PlayerSnapshot) -> ListenSnapshot {
+        ListenSnapshot(
+            track: snapshot.current.map {
+                ListenTrack(key: $0.key, durationSeconds: $0.durationSeconds.map { Int($0) })
+            },
+            phase: phase(snapshot.phase),
+            positionMs: snapshot.positionMs,
+            durationMs: snapshot.durationMs)
+    }
+
+    private static func phase(_ phase: PlayerPhase) -> ListenPhase {
+        switch phase {
+        case .idle: .idle
+        case .loading: .loading
+        case .playing: .playing
+        case .paused: .paused
+        case .ended: .ended
+        case .failed: .failed
+        }
+    }
+
+    static func event(for signal: ListenSignal, track: QueueTrack) -> ClientEvent {
+        DiscoveryEvents.listen(
+            signal.type,
+            track: ListenedTrack(
+                title: track.title,
+                artist: track.artist,
+                sourceKind: track.trackID == nil ? .preview : .library,
+                trackID: track.trackID,
+                surface: nil,
+                resultSignature: track.resultSignature,
+                searchID: track.searchID),
+            dwellMs: signal.dwellMs.map(Double.init))
+    }
+
     /// Reports each new playback failure once, as a `client_error` from the `playback` source.
     @MainActor
     public static func bindFailures(
