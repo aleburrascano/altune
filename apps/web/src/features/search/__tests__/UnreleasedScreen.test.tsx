@@ -10,6 +10,7 @@ import { portsResolving, renderDetail } from '@features/search/__tests__/detailH
 const POLL_MS = 10_000;
 const TWO_POLLS_MS = 20_000;
 const SPENT_AFTER_MS = 240_000;
+const JUST_UNDER_BUDGET_MS = 170_000;
 const GENIUS_LINK_NAME = /Open Lost Demo on Genius/;
 const SAVE_BUTTON_NAME = /Save Lost Demo/;
 const PATH = '/artist/deezer/100/unreleased?q=ada+artist';
@@ -261,6 +262,41 @@ describe('UnreleasedScreen', () => {
 
     expect(await screen.findByRole('alert')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save Lost Demo to your library' })).toBeEnabled();
+  });
+
+  it('says it is taking longer only once the poll budget is spent', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    try {
+      renderDetail(
+        PATH,
+        portsResolving(ARTIST, {
+          detail: {
+            artistUnreleased: () => Promise.resolve(listOf([demo()], true)),
+          },
+        }),
+      );
+      await flushPromises();
+      for (let elapsed = 0; elapsed < JUST_UNDER_BUDGET_MS; elapsed += POLL_MS) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(POLL_MS);
+        });
+      }
+
+      expect(screen.getByText('Still finding more…')).toBeVisible();
+      expect(screen.queryByText('This is taking longer than usual.')).not.toBeInTheDocument();
+
+      for (let elapsed = JUST_UNDER_BUDGET_MS; elapsed < SPENT_AFTER_MS; elapsed += POLL_MS) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(POLL_MS);
+        });
+      }
+
+      expect(screen.getByText('This is taking longer than usual.')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('starts the polling over when Check again is pressed after the poll budget', async () => {

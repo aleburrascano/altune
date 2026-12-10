@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@shared/failure';
 import { isTrackGone } from '@features/library/core/errors';
 import {
-  MAX_NAME_LENGTH,
+  MAX_NAME_BYTES,
   addedText,
   checkName,
   createdText,
@@ -12,6 +12,8 @@ import { playlistOf } from '@testing/libraryFakes';
 const NOT_FOUND = 404;
 const SERVER_ERROR = 500;
 const ADDED_THREE = 3;
+const BYTES_PER_ACCENTED_LETTER = 2;
+const ACCENTED_CHARS_AT_LIMIT = MAX_NAME_BYTES / BYTES_PER_ACCENTED_LETTER;
 
 describe('a playlist name', () => {
   it('trims it and accepts it', () => {
@@ -23,12 +25,35 @@ describe('a playlist name', () => {
       ok: false,
       problem: 'Give the playlist a name.',
     });
-    expect(checkName('x'.repeat(MAX_NAME_LENGTH + 1), null)).toMatchObject({ ok: false });
-    expect(checkName('x'.repeat(MAX_NAME_LENGTH), null)).toMatchObject({ ok: true });
+    expect(checkName('x'.repeat(MAX_NAME_BYTES + 1), null)).toMatchObject({ ok: false });
     expect(checkName(' Morning ', 'Morning')).toMatchObject({
       ok: false,
       problem: 'That is already its name.',
     });
+  });
+
+  it('accepts an ASCII name of exactly the byte limit', () => {
+    expect(checkName('x'.repeat(MAX_NAME_BYTES), null)).toEqual({
+      ok: true,
+      name: 'x'.repeat(MAX_NAME_BYTES),
+    });
+  });
+
+  it('refuses a non-ASCII name that is under the character limit but over the byte limit', () => {
+    const name = 'é'.repeat(ACCENTED_CHARS_AT_LIMIT + 1);
+
+    expect(name.length).toBeLessThanOrEqual(MAX_NAME_BYTES);
+    expect(checkName(name, null)).toEqual({
+      ok: false,
+      problem:
+        'Use a shorter name, up to 100 bytes. Plain letters count as 1; accented, non-Latin and emoji characters count as 2 to 4.',
+    });
+  });
+
+  it('accepts a non-ASCII name of exactly the byte limit', () => {
+    const name = 'é'.repeat(ACCENTED_CHARS_AT_LIMIT);
+
+    expect(checkName(name, null)).toEqual({ ok: true, name });
   });
 });
 
