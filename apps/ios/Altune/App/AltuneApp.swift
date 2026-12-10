@@ -17,6 +17,8 @@ struct AltuneApp: App {
                     AppComposition.colorScheme(environment: ProcessInfo.processInfo.environment)
                 )
                 .themed()
+                .environment(\.downloads, services.downloads)
+                .environment(\.libraryInvalidator, services.libraryInvalidator)
                 .task {
                     await services.authModel.start(
                         opening: AppComposition.launchLink(

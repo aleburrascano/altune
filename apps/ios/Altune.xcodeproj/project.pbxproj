@@ -15,6 +15,8 @@
 		AC000000000000000000003B /* AltuneAuthTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC000000000000000000003C /* AltuneAuthTesting */; };
 		AC000000000000000000003D /* AltuneSearch in Frameworks */ = {isa = PBXBuildFile; productRef = AC000000000000000000003F /* AltuneSearch */; };
 		AC000000000000000000003E /* AltuneSearchTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000040 /* AltuneSearchTesting */; };
+		AC0000000000000000000051 /* AltuneDownload in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000053 /* AltuneDownload */; };
+		AC0000000000000000000052 /* AltuneDownloadTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000054 /* AltuneDownloadTesting */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -70,6 +72,8 @@
 				AC000000000000000000003B /* AltuneAuthTesting in Frameworks */,
 				AC000000000000000000003D /* AltuneSearch in Frameworks */,
 				AC000000000000000000003E /* AltuneSearchTesting in Frameworks */,
+				AC0000000000000000000051 /* AltuneDownload in Frameworks */,
+				AC0000000000000000000052 /* AltuneDownloadTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -147,6 +151,8 @@
 				AC000000000000000000003C /* AltuneAuthTesting */,
 				AC000000000000000000003F /* AltuneSearch */,
 				AC0000000000000000000040 /* AltuneSearchTesting */,
+				AC0000000000000000000053 /* AltuneDownload */,
+				AC0000000000000000000054 /* AltuneDownloadTesting */,
 			);
 			productName = Altune;
 			productReference = AC0000000000000000000007 /* Altune.app */;
@@ -566,6 +572,14 @@
 		AC0000000000000000000040 /* AltuneSearchTesting */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AltuneSearchTesting;
+		};
+		AC0000000000000000000053 /* AltuneDownload */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltuneDownload;
+		};
+		AC0000000000000000000054 /* AltuneDownloadTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltuneDownloadTesting;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

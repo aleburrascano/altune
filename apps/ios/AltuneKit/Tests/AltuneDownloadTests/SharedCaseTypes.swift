@@ -180,6 +180,20 @@ struct LifecycleCase: Decodable {
     let expect: Expect
 }
 
+struct BarCase: Decodable {
+    struct Expect: Decodable {
+        let phase: String
+        let activeIndex: Int
+        let count: Int
+        let heading: String
+        let label: String
+    }
+
+    let name: String
+    let entries: [EntryShape]
+    let expect: Expect
+}
+
 struct SignalCase: Decodable {
     struct Expect: Decodable {
         let recognised: Bool

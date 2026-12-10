@@ -58,6 +58,11 @@ function entryOf(value: unknown, at: string): DownloadEntry {
   };
 }
 
+export function barEntryOf(value: unknown, at: string): DownloadEntry {
+  const fields = fieldsOf(value, at);
+  return entryOf({ ...fields, artist: null }, at);
+}
+
 export function stateOf(value: unknown, at: string): LifecycleState {
   const fields = fieldsOf(value, at);
   const entries = fieldsOf(fields['entries'], `${at}.entries`);

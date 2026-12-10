@@ -2,14 +2,16 @@
 
 It is the Swift port of `apps/web/src/features/download`, and the same rules as `apps/expo/src/features/download` and the acquisition part of `shared/events`. The app target holds the screens; they read `DownloadsService.store.state` and call `retry`.
 
-- `Core/`: plain values and functions. `FrameParser` reads the `text/event-stream` format a chunk at a time. `Lifecycle.next` is the one table that decides which events are stale, how a finished entry lingers (500 ms finishing, 1.2 s done, 4 s failed) and what sign-out clears. `Signals.of` says what a frame means: a lifecycle event, a library refresh, and the track whose audio was replaced. `StreamTiming` holds the reconnect backoff, the `Retry-After` reading and the 60 s silence limit. `RetryRefusal` has the words for each refusal. Imports only `AltuneShared` and Foundation.
+- `Core/`: plain values and functions. `FrameParser` reads the `text/event-stream` format a chunk at a time. `Lifecycle.next` is the one table that decides which events are stale, how a finished entry lingers (500 ms finishing, 1.2 s done, 4 s failed) and what sign-out clears. `Signals.of` says what a frame means: a lifecycle event, a library refresh, and the track whose audio was replaced. `BarDisplay` is what the live bar says (aggregate phase, heading, label, filled segment) for `LifecycleState.items`, which keeps the order tracks first appeared in. `StreamTiming` holds the reconnect backoff, the `Retry-After` reading and the 60 s silence limit. `RetryRefusal` has the words for each refusal. Imports only `AltuneShared` and Foundation.
 - `Ports/`: `StreamOpener` (open `GET /v1/events`), `AcquisitionPort` (retry) and `Scheduler` (a delayed call on the main actor).
 - `Shell/`: `EventStream` reconnects with backoff and `Last-Event-ID`, honours `Retry-After` and drops a connection that is silent for 60 s. `DownloadsStore` applies lifecycle events and runs the timers the table asks for. `DownloadsService` joins them: library refreshes (one per burst, 300 ms after the first frame), the audio-replaced callback, and one retry per track at a time.
 - `Adapters/`: `URLSessionStreamOpener` (`URLSession.bytes`; Apple platforms only, because swift-corelibs-foundation on Linux has no `AsyncBytes`, so the tests there use a fake opener), `URLSessionAcquisition` (reads the problem `code` of a refusal, which the generated client's refusal middleware drops) and `SystemScheduler`.
 
+`AltuneDownloadTesting` (a separate target, like `AltuneLibraryTesting`) holds `FrozenScheduler`, `SilentStreamOpener`, `ScriptedAcquisition` and `DownloadFixtures`, which put a service in one bar state for the app's screen captures.
+
 ## Shared cases
 
-`packages/test-cases/download/` (`frames.json`, `lifecycle.json`, `signals.json`, `stream.json`) is the one source of the frame, lifecycle, signal and timing rules. The web tests (`features/download/__tests__/frames.test.ts`, `lifecycle.test.ts`, `signals.test.ts` and `stream.test.ts`, loading through `sharedCases.ts`) and `AltuneDownloadTests/SharedCasesTests.swift` run the same files. `audioReplacedTrackID` is Swift's own: the web has no audio cache.
+`packages/test-cases/download/` (`bar-display.json`, `frames.json`, `lifecycle.json`, `signals.json`, `stream.json`) is the one source of the bar, frame, lifecycle, signal and timing rules. The web tests (`features/download/__tests__/barDisplay.test.ts`, `frames.test.ts`, `lifecycle.test.ts`, `signals.test.ts` and `stream.test.ts`, loading through `sharedCases.ts`; `barDisplay.test.ts` also fails when a case file has no test) and `AltuneDownloadTests/SharedCasesTests.swift` run the same files. `audioReplacedTrackID` is Swift's own: the web has no audio cache.
 
 ## Must not
 
