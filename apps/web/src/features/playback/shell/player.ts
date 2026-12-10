@@ -20,7 +20,9 @@ import {
   unshuffleQueue,
 } from '@features/playback/core/queue';
 import type { QueueState, QueueStep } from '@features/playback/core/queue';
+import { NORMAL_RATE, isRate } from '@features/playback/core/rate';
 import { queueToSave, restoredQueue } from '@features/playback/core/savedQueue';
+import { FULL_VOLUME, toVolume } from '@features/playback/core/volume';
 import type { QueueTrack } from '@features/playback/core/track';
 import type {
   AudioEngine,
@@ -34,6 +36,7 @@ import type {
   PlayerProbes,
   QueueStatePort,
   TelemetryPort,
+  Timers,
 } from '@features/playback/ports/playbackPorts';
 import type {
   PlayFailure,
@@ -44,6 +47,7 @@ import type {
 import { createFastStart } from '@features/playback/shell/fastStart';
 import { createPlayStartTracker } from '@features/playback/shell/playStartTracker';
 import { createQueueSaver } from '@features/playback/shell/queueSaver';
+import { createSleepTimer } from '@features/playback/shell/sleepTimer';
 import { createUrlBook } from '@features/playback/shell/urlBook';
 
 export interface PlayerDeps {
@@ -55,6 +59,7 @@ export interface PlayerDeps {
   readonly connection: ConnectionWarmer;
   readonly clock: PlayerClock;
   readonly probes: PlayerProbes;
+  readonly timers: Timers;
 }
 
 interface LoadedSource {
@@ -125,6 +130,18 @@ export function createPlayer(deps: PlayerDeps): Player {
   let restoring = false;
   let started = false;
   let lastPositionSaveAt = 0;
+  let rate = NORMAL_RATE;
+  let volume = FULL_VOLUME;
+  const sleep = createSleepTimer({
+    now: clock.now,
+    timers: deps.timers,
+    onChange: () => {
+      publish();
+    },
+    onElapsed: () => {
+      pauseNow();
+    },
+  });
   let snapshot: PlayerSnapshot = buildSnapshot();
 
   const saver = createQueueSaver({
@@ -144,6 +161,9 @@ export function createPlayer(deps: PlayerDeps): Player {
       repeat: queue.repeat,
       shuffled: queue.shuffled,
       failure,
+      rate,
+      volume,
+      sleepMinutesLeft: sleep.minutesLeft(),
     };
   }
 
@@ -589,6 +609,23 @@ export function createPlayer(deps: PlayerDeps): Player {
     retry: () => {
       if (currentTrack() !== null) startMeasured('play', positionMs);
     },
+    setRate: (next) => {
+      if (!isRate(next)) return;
+      rate = next;
+      engine.setRate(rate);
+      publish();
+    },
+    setVolume: (next) => {
+      volume = toVolume(next);
+      engine.setVolume(volume);
+      publish();
+    },
+    startSleep: (minutes) => {
+      sleep.start(minutes);
+    },
+    cancelSleep: () => {
+      sleep.cancel();
+    },
     warm: (trackIds) => {
       book.warm(trackIds.slice(0, MAX_WARMED_TRACKS));
     },
@@ -603,6 +640,11 @@ export function createPlayer(deps: PlayerDeps): Player {
     reset: () => {
       takeOver();
       started = false;
+      sleep.cancel();
+      rate = NORMAL_RATE;
+      volume = FULL_VOLUME;
+      engine.setRate(rate);
+      engine.setVolume(volume);
       fastStart.cancel();
       saver.dispose();
       tracker.reset();

@@ -12,6 +12,7 @@ import type {
   QueueToSave,
   SavedQueue,
   TelemetryPort,
+  Timers,
 } from '@features/playback/ports/playbackPorts';
 import { createPlayer } from '@features/playback/shell/player';
 import type { Player } from '@features/playback/ports/player';
@@ -20,9 +21,53 @@ const HOUR_MS = 3_600_000;
 const START = 1_000_000;
 const SEED = 7;
 
+interface Scheduled {
+  readonly at: number;
+  readonly run: () => void;
+  cancelled: boolean;
+}
+
+export interface FakeTimers extends Timers {
+  advance(ms: number): void;
+}
+
+interface FakeClock {
+  at: number;
+}
+
+function timersOf(clock: FakeClock): FakeTimers {
+  const scheduled: Scheduled[] = [];
+  function nextDue(limit: number): Scheduled | undefined {
+    return scheduled
+      .filter((entry) => !entry.cancelled && entry.at <= limit)
+      .sort((a, b) => a.at - b.at)[0];
+  }
+  return {
+    after: (delayMs, run) => {
+      const entry: Scheduled = { at: clock.at + delayMs, run, cancelled: false };
+      scheduled.push(entry);
+      return () => {
+        entry.cancelled = true;
+      };
+    },
+    advance: (ms) => {
+      const limit = clock.at + ms;
+      for (let due = nextDue(limit); due !== undefined; due = nextDue(limit)) {
+        due.cancelled = true;
+        clock.at = due.at;
+        due.run();
+      }
+      clock.at = limit;
+    },
+  };
+}
+
 export interface FakeEngine extends AudioEngine {
   readonly loaded: string[];
   readonly seeks: number[];
+  readonly rates: number[];
+  readonly volumes: number[];
+  readonly pauses: number[];
   emit(event: EngineEvent): void;
 }
 
@@ -36,6 +81,7 @@ export interface Harness {
   readonly cached: Set<string>;
   readonly filled: string[];
   readonly clock: { at: number };
+  readonly timers: FakeTimers;
   readonly restore: { from: SavedQueue | null };
 }
 
@@ -56,11 +102,23 @@ function engineOf(): FakeEngine {
   const listeners = new Set<(event: EngineEvent) => void>();
   const loaded: string[] = [];
   const seeks: number[] = [];
+  const rates: number[] = [];
+  const volumes: number[] = [];
+  const pauses: number[] = [];
   let position = 0;
   let sourced = false;
   return {
     loaded,
     seeks,
+    rates,
+    volumes,
+    pauses,
+    setRate: (rate) => {
+      rates.push(rate);
+    },
+    setVolume: (volume) => {
+      volumes.push(volume);
+    },
     emit: (event) => {
       if (event.type === 'time') position = event.positionMs;
       for (const listener of [...listeners]) listener(event);
@@ -70,7 +128,9 @@ function engineOf(): FakeEngine {
       sourced = true;
     },
     play: () => Promise.resolve(),
-    pause: () => undefined,
+    pause: () => {
+      pauses.push(position);
+    },
     seek: (target) => {
       seeks.push(target);
       position = target;
@@ -99,6 +159,7 @@ export function harnessOf(): Harness {
   const filled: string[] = [];
   const clock = { at: START };
   const restore: Harness['restore'] = { from: null };
+  const timers = timersOf(clock);
   const urls: AudioUrlsPort = {
     resolve: (ids) => {
       resolved.push(ids);
@@ -152,8 +213,10 @@ export function harnessOf(): Harness {
     cached,
     filled,
     clock,
+    timers,
     restore,
     player: createPlayer({
+      timers,
       engine,
       store,
       urls,

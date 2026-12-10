@@ -74,13 +74,21 @@ function bindActions(session: MediaSessionLike, player: Player): void {
   });
 }
 
+function positionKey(snapshot: PlayerSnapshot): string {
+  const second = Math.floor(snapshot.positionMs / MS_PER_SECOND);
+  return `${snapshot.current?.key ?? ''}|${String(snapshot.durationMs)}|${String(snapshot.rate)}|${String(second)}|${snapshot.phase}`;
+}
+
 function syncPosition(session: MediaSessionLike, snapshot: PlayerSnapshot): void {
-  if (snapshot.durationMs <= 0) return;
   try {
+    if (snapshot.current === null || snapshot.durationMs <= 0) {
+      session.setPositionState();
+      return;
+    }
     session.setPositionState({
       duration: snapshot.durationMs / MS_PER_SECOND,
       position: Math.min(snapshot.positionMs, snapshot.durationMs) / MS_PER_SECOND,
-      playbackRate: 1,
+      playbackRate: snapshot.rate,
     });
   } catch (error) {
     warn('[playback] the media session rejected a position', error);
@@ -94,6 +102,7 @@ export function bindMediaSession(
 ): () => void {
   bindActions(session, player);
   let shownKey: string | null = null;
+  let shownPosition = '';
   function sync(): void {
     const snapshot = player.getSnapshot();
     const init = metadataInit(snapshot);
@@ -103,6 +112,9 @@ export function bindMediaSession(
       session.metadata = init === null ? null : metadata.create(init);
     }
     session.playbackState = stateOf(snapshot);
+    const position = positionKey(snapshot);
+    if (position === shownPosition) return;
+    shownPosition = position;
     syncPosition(session, snapshot);
   }
   sync();

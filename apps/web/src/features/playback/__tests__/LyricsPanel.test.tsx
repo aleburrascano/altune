@@ -1,0 +1,111 @@
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { PLAYING, openLyrics, recording } from '@features/playback/__tests__/nowPlayingHarness';
+import type { Lyrics, LyricsPort } from '@features/playback';
+import { expectAccessible } from '@testing/axe';
+import { NO_LYRICS, fakeLyricsPort } from '@testing/fakePlayer';
+
+const SYNCED: Lyrics = {
+  plain: 'one\ntwo\nthree',
+  syncedLines: [
+    { line: 'one', milliseconds: 1000 },
+    { line: 'two', milliseconds: 4000 },
+    { line: '', milliseconds: 9000 },
+  ],
+  writers: ['Ada Writer', 'Bo Writer'],
+  copyright: '(c) Example Music',
+};
+
+const PLAIN: Lyrics = { ...NO_LYRICS, plain: '  la la la\nlo lo  ' };
+const LYRIC_LINE_NAME = /^(one|two|Instrumental)$/;
+const PLAIN_LYRIC_TEXT = /la la la/;
+const DURING_SECOND_LINE_MS = 4500;
+
+describe('lyrics', () => {
+  it('a11y: the synced lyrics have no axe violations', async () => {
+    await openLyrics(recording(PLAYING).player, fakeLyricsPort(SYNCED));
+    await screen.findByRole('list', { name: 'Lyrics' });
+
+    await expectAccessible();
+  });
+
+  it('shows the synced lines, marks the one being sung and the credits', async () => {
+    await openLyrics(
+      recording({ ...PLAYING, positionMs: DURING_SECOND_LINE_MS }).player,
+      fakeLyricsPort(SYNCED),
+    );
+
+    const lines = await screen.findAllByRole('button', { name: LYRIC_LINE_NAME });
+    expect(lines.map((line) => line.getAttribute('aria-current'))).toEqual([null, 'true', null]);
+    expect(within(lines[2] ?? document.body).getByText('♪')).toBeVisible();
+    expect(screen.getByText('Written by Ada Writer, Bo Writer')).toBeVisible();
+    expect(screen.getByText('(c) Example Music')).toBeVisible();
+  });
+
+  it('seeks to a line when it is pressed', async () => {
+    const { player, calls } = recording(PLAYING);
+    const user = await openLyrics(player, fakeLyricsPort(SYNCED));
+
+    await user.click(await screen.findByRole('button', { name: 'two' }));
+
+    expect(calls).toEqual(['seek 4000']);
+  });
+
+  it('shows plain lyrics when there are no synced lines', async () => {
+    await openLyrics(recording(PLAYING).player, fakeLyricsPort(PLAIN));
+
+    expect(await screen.findByText(PLAIN_LYRIC_TEXT)).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Lyrics' })).not.toBeInTheDocument();
+  });
+
+  it('says so when the track has no lyrics', async () => {
+    await openLyrics(recording(PLAYING).player, fakeLyricsPort());
+
+    expect(await screen.findByText('No lyrics for this track.')).toBeVisible();
+  });
+
+  it('shows a loading state while the lyrics are on their way', async () => {
+    const never: LyricsPort = { get: () => new Promise(() => undefined) };
+    await openLyrics(recording(PLAYING).player, never);
+
+    expect(await screen.findByRole('status', { name: 'Loading lyrics' })).toBeVisible();
+  });
+
+  it('says it could not load them and tries again on request', async () => {
+    let attempts = 0;
+    const flaky: LyricsPort = {
+      get: () => {
+        attempts += 1;
+        return attempts === 1 ? Promise.reject(new Error('down')) : Promise.resolve(SYNCED);
+      },
+    };
+    const user = await openLyrics(recording(PLAYING).player, flaky);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load lyrics.");
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('button', { name: 'one' })).toBeVisible();
+  });
+
+  it('asks for the lyrics of the track that is playing', async () => {
+    const asked: string[] = [];
+    const port: LyricsPort = {
+      get: (request) => {
+        asked.push(`${request.title} / ${request.artist}`);
+        return Promise.resolve(NO_LYRICS);
+      },
+    };
+    await openLyrics(recording(PLAYING).player, port);
+
+    await screen.findByText('No lyrics for this track.');
+    expect(asked).toEqual(['Title a / Ada Artist']);
+  });
+
+  it('goes back to the player', async () => {
+    const user = await openLyrics(recording(PLAYING).player, fakeLyricsPort(SYNCED));
+
+    await user.click(screen.getByRole('button', { name: 'Back to player' }));
+
+    expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeVisible();
+  });
+});

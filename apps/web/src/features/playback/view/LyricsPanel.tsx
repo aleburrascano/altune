@@ -1,0 +1,114 @@
+import { useEffect, useRef } from 'react';
+import {
+  SKELETON_LINE_COUNT,
+  activeLineIndex,
+  lineLabel,
+  lineText,
+  lyricsView,
+} from '@features/playback/core/lyrics';
+import type { Lyrics } from '@features/playback/core/lyrics';
+import type { PlayerSnapshot } from '@features/playback/ports/player';
+import type { QueueTrack } from '@features/playback/core/track';
+import { useLyrics } from '@features/playback/view/useLyrics';
+
+interface LyricsPanelProps {
+  track: QueueTrack;
+  positionMs: PlayerSnapshot['positionMs'];
+  onSeek: (positionMs: number) => void;
+  onBack: () => void;
+}
+
+const SKELETON_LINES = Array.from({ length: SKELETON_LINE_COUNT }, (_, line) => line);
+
+interface SyncedLyricsProps {
+  lyrics: Lyrics;
+  positionMs: number;
+  onSeek: (positionMs: number) => void;
+}
+
+function SyncedLyrics({ lyrics, positionMs, onSeek }: SyncedLyricsProps) {
+  const active = activeLineIndex(lyrics.syncedLines, positionMs);
+  const activeRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: 'center' });
+  }, [active]);
+  return (
+    <ol className="lyrics-synced" aria-label="Lyrics">
+      {lyrics.syncedLines.map((line, index) => (
+        <li
+          key={`${String(line.milliseconds)}-${String(index)}`}
+          ref={index === active ? activeRef : undefined}
+        >
+          <button
+            type="button"
+            className={index === active ? 'lyrics-line lyrics-line-active' : 'lyrics-line'}
+            aria-current={index === active ? 'true' : undefined}
+            aria-label={lineLabel(line)}
+            title="Seek to this line"
+            onClick={() => {
+              onSeek(line.milliseconds);
+            }}
+          >
+            {lineText(line)}
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+interface CreditsProps {
+  lyrics: Lyrics;
+}
+
+function Credits({ lyrics }: CreditsProps) {
+  if (lyrics.writers.length === 0 && lyrics.copyright.length === 0) return null;
+  return (
+    <div className="lyrics-credits muted">
+      {lyrics.writers.length > 0 && <p>Written by {lyrics.writers.join(', ')}</p>}
+      {lyrics.copyright.length > 0 && <p>{lyrics.copyright}</p>}
+    </div>
+  );
+}
+
+export function LyricsPanel({ track, positionMs, onSeek, onBack }: LyricsPanelProps) {
+  const { state, retry } = useLyrics({ title: track.title, artist: track.artist });
+  const view = lyricsView(state);
+  const { lyrics } = state;
+  return (
+    <>
+      <div className="player-now">
+        <div className="result-main">
+          <span className="result-title">{track.title}</span>
+          <span className="muted result-line">{track.artist}</span>
+        </div>
+      </div>
+      {view === 'loading' && (
+        <div role="status" aria-label="Loading lyrics" className="lyrics-loading">
+          {SKELETON_LINES.map((line) => (
+            <span key={line} className="lyrics-skeleton" />
+          ))}
+        </div>
+      )}
+      {view === 'error' && (
+        <div role="alert" className="notice">
+          <p className="alert">Couldn&apos;t load lyrics.</p>
+          <button type="button" className="button" onClick={retry}>
+            Try again
+          </button>
+        </div>
+      )}
+      {view === 'unavailable' && <p className="muted">No lyrics for this track.</p>}
+      {view === 'synced' && lyrics !== null && (
+        <SyncedLyrics lyrics={lyrics} positionMs={positionMs} onSeek={onSeek} />
+      )}
+      {view === 'plain' && lyrics !== null && <p className="lyrics-plain">{lyrics.plain.trim()}</p>}
+      {(view === 'synced' || view === 'plain') && lyrics !== null && <Credits lyrics={lyrics} />}
+      <div className="dialog-actions">
+        <button type="button" className="button" onClick={onBack}>
+          Back to player
+        </button>
+      </div>
+    </>
+  );
+}

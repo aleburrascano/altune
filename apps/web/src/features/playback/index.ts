@@ -2,8 +2,10 @@ export { createHtmlAudioEngine } from '@features/playback/adapters/audio/htmlAud
 export { createPreconnectWarmer } from '@features/playback/adapters/browser/connectionWarmer';
 export { bindMediaSession } from '@features/playback/adapters/browser/mediaSession';
 export type { MediaSessionLike } from '@features/playback/adapters/browser/mediaSession';
+export { createBrowserTimers } from '@features/playback/adapters/browser/timers';
 export {
   createHttpAudioUrlsPort,
+  createHttpLyricsPort,
   createHttpQueueStatePort,
   createHttpTelemetryPort,
 } from '@features/playback/adapters/http/playbackHttp';
@@ -13,6 +15,8 @@ export type {
   AudioCacheStorage,
   ObjectUrls,
 } from '@features/playback/adapters/storage/audioStore';
+export type { Lyrics } from '@features/playback/core/lyrics';
+export type { LyricsPort } from '@features/playback/ports/playbackPorts';
 export { libraryQueueTrack, previewQueueTrack } from '@features/playback/core/track';
 export type { LibraryTrackInput, QueueTrack } from '@features/playback/core/track';
 export type { Player, PlayerPhase, PlayerSnapshot } from '@features/playback/ports/player';

@@ -1,4 +1,5 @@
 import type { AudioUrl } from '@features/playback/core/audioUrls';
+import type { Lyrics, LyricsRequest } from '@features/playback/core/lyrics';
 import type { RepeatMode } from '@features/playback/core/queue';
 import type { QueueTrack } from '@features/playback/core/track';
 
@@ -85,7 +86,17 @@ export interface EngineSource {
   readonly autoplay: boolean;
 }
 
+export interface LyricsPort {
+  get(request: LyricsRequest, signal?: AbortSignal): Promise<Lyrics>;
+}
+
+export interface Timers {
+  after(delayMs: number, run: () => void): () => void;
+}
+
 export interface AudioEngine {
+  setRate(rate: number): void;
+  setVolume(volume: number): void;
   load(source: EngineSource): void;
   play(): Promise<void>;
   pause(): void;

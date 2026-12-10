@@ -8,7 +8,7 @@ import { PlayerProvider } from '@features/playback/view/PlayerProvider';
 import { trackOf } from '@features/playback/__tests__/playerHarness';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
 import { expectAccessible } from '@testing/axe';
-import { IDLE_SNAPSHOT, fakePlayer } from '@testing/fakePlayer';
+import { IDLE_SNAPSHOT, fakeLyricsPort, fakePlayer } from '@testing/fakePlayer';
 
 const PLAYING: PlayerSnapshot = {
   ...IDLE_SNAPSHOT,
@@ -61,7 +61,7 @@ function renderBar(player: Player, shortcuts: ShortcutsPreference = 'on') {
   });
   render(
     <DevicePrefsProvider store={prefs}>
-      <PlayerProvider player={player}>
+      <PlayerProvider player={player} lyrics={fakeLyricsPort()}>
         <input aria-label="Search box" />
         <PlayerBar />
       </PlayerProvider>

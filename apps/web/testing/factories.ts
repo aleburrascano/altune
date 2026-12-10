@@ -144,6 +144,21 @@ export const audioUrlFactory = Factory.define<Schemas['AudioURLDTO']>(() => ({
   version: 'v1',
 }));
 
+export const syncedLineFactory = Factory.define<Schemas['SyncedLineDTO']>(() => ({
+  duration: 2000,
+  line: 'first line',
+  milliseconds: 1000,
+  timecode: '00:01.00',
+}));
+
+export const lyricsFactory = Factory.define<Schemas['LyricsResponseDTO']>(() => ({
+  copyright: '',
+  degraded: false,
+  plain: '',
+  synced_lines: [],
+  writers: [],
+}));
+
 export const resolveAudioUrlsFactory = Factory.define<Schemas['ResolveAudioURLsResponse']>(() => ({
   prefetch_enabled: true,
   urls: [],

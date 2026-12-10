@@ -18,4 +18,16 @@ The web port of the Expo player. The queue is a plain model over string keys (`c
 - Fetch a presigned storage url from script. Only the audio element reads it.
 - Keep another user's audio: sign out clears the queue, the url book and the cache bucket.
 - Compare the JSON cases by hand. Change a queue rule by changing the case first, in `packages/test-cases/playback/`.
-- Not built: gapless playback, a volume control, an offline pin, queue buttons on search rows.
+- Not built: gapless playback, an offline pin, queue buttons on search rows.
+
+## Player extras
+
+The now-playing dialog carries the Expo player's extras, in memory only (like Expo, nothing is saved across a reload):
+
+- Lyrics: `GET /v1/discovery/lyrics` through `LyricsPort`, cached a day by react-query. Synced lines follow the position and seek when pressed; plain text, credits, loading, empty and error (with a retry) states. The line rules are `core/lyrics.ts`.
+- Playback speed (0.75 to 2) is set on the audio element and as its default, so it survives the next track. The Media Session position state reports it.
+- Sleep timer (15, 30, 45, 60 minutes): `shell/sleepTimer.ts` over a `Timers` port; it wakes whenever the minutes left change, then pauses and turns itself off. Sign out clears it.
+- Volume is the audio element's volume, 0 to 1. Sign out puts speed and volume back to 1x and full, as it clears the sleep timer.
+- The Media Session reports metadata with artwork, playback state, position, duration and speed (at most once a second), clears them when nothing is queued, and answers play, pause, previous, next and seek.
+
+The speed list, sleep lengths, active-line rule, lyrics view choice and minutes-left rules are the JSON cases in `packages/test-cases/playback/extras/`, read by `__tests__/lyrics.test.ts`, `rate.test.ts` and `sleepTimer.test.ts`.
