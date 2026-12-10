@@ -3,6 +3,8 @@ import { albumTrack, saveAllText, saveBounded, unsavedTracks } from '@features/s
 import type { NewTrack } from '@features/search/core/newTrack';
 import { hitOf } from '@testing/searchFakes';
 
+const ALBUM_YEAR = 2020;
+const TRACK_YEAR = 2018;
 const MANY = 9;
 const LIMIT = 4;
 
@@ -13,6 +15,13 @@ describe('save all', () => {
     const album = hitOf({ kind: 'album', title: 'Not a track' });
 
     expect(unsavedTracks([owned, free, album]).map((hit) => hit.title)).toEqual(['Free']);
+  });
+
+  it('falls back to the album year for a track without one', () => {
+    const album = hitOf({ kind: 'album', year: ALBUM_YEAR });
+
+    expect(albumTrack(hitOf({ year: null }), album).year).toBe(ALBUM_YEAR);
+    expect(albumTrack(hitOf({ year: TRACK_YEAR }), album).year).toBe(TRACK_YEAR);
   });
 
   it('falls back to the album for a missing album name and cover', () => {

@@ -324,6 +324,8 @@ describe('TrackScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Wrong album?' }));
 
     expect(await screen.findByRole('button', { name: 'Thanks, noted' })).toBeDisabled();
+    expect(ids).toHaveLength(TWO_ATTEMPTS);
+    expect(ids[0]).toBe(ids[1]);
   });
 
   it('keeps a wrong-album report with the track it was made for', async () => {
