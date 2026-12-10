@@ -1,6 +1,10 @@
+import AltuneAuth
 import Foundation
 
 enum AppConfig {
+    static let authLinkScheme = "altune-native"
+    static let authLinkHost = AuthLinkHost(scheme: authLinkScheme)
+
     static let apiBaseURLVariable = "ALTUNE_API_URL"
 
     static let productionAPIBaseURL: URL = {

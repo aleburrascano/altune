@@ -17,7 +17,13 @@ struct AltuneApp: App {
                     AppComposition.colorScheme(environment: ProcessInfo.processInfo.environment)
                 )
                 .themed()
-                .task { await services.authModel.start() }
+                .task {
+                    await services.authModel.start(
+                        opening: AppComposition.launchLink(
+                            environment: ProcessInfo.processInfo.environment)
+                    )
+                }
+                .onOpenURL { url in Task { await services.authModel.handle(url: url) } }
         }
     }
 }

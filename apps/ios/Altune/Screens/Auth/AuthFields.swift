@@ -1,0 +1,190 @@
+import SwiftUI
+import UIKit
+
+enum AuthField: Hashable {
+    case email
+    case password
+    case confirm
+}
+
+struct AuthTextField: View {
+    enum Kind {
+        case email
+        case password
+        case newPassword
+    }
+
+    let placeholder: String
+    @Binding var text: String
+    let kind: Kind
+    let field: AuthField
+    var focus: FocusState<AuthField?>.Binding
+    var hasError = false
+    var isDisabled = false
+    var contentType: UITextContentType?
+    var submitLabel = SubmitLabel.next
+    let onReturn: () -> Void
+
+    @Environment(\.palette) private var palette
+    @State private var revealed = false
+
+    private var isSecure: Bool {
+        kind != .email
+    }
+
+    private var borderColor: Color {
+        if hasError { return palette.danger }
+        return focus.wrappedValue == field ? palette.accent : palette.border
+    }
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.sm) {
+            input
+                .textStyle(.body)
+                .foregroundStyle(palette.textPrimary)
+                .focused(focus, equals: field)
+                .submitLabel(submitLabel)
+                .onSubmit(onReturn)
+                .textContentType(resolvedContentType)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if isSecure { revealButton }
+        }
+        .padding(.horizontal, Tokens.Spacing.md)
+        .frame(minHeight: Tokens.Size.minInteractiveHeight)
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: Tokens.Radius.md))
+        .overlay(
+            RoundedRectangle(cornerRadius: Tokens.Radius.md).stroke(borderColor)
+        )
+        .disabled(isDisabled)
+    }
+
+    private var resolvedContentType: UITextContentType? {
+        #if DEBUG
+            let environment = ProcessInfo.processInfo.environment
+            if AppComposition.launchMode(environment: environment) != .live { return nil }
+        #endif
+        return contentType ?? defaultContentType
+    }
+
+    private var defaultContentType: UITextContentType {
+        switch kind {
+        case .email: return .emailAddress
+        case .password: return .password
+        case .newPassword: return .newPassword
+        }
+    }
+
+    private var prompt: Text {
+        Text(placeholder).foregroundStyle(palette.textSecondary)
+    }
+
+    @ViewBuilder private var input: some View {
+        if isSecure && !revealed {
+            SecureField(placeholder, text: $text, prompt: prompt)
+        } else {
+            TextField(placeholder, text: $text, prompt: prompt)
+                .keyboardType(kind == .email ? .emailAddress : .default)
+        }
+    }
+
+    private var revealButton: some View {
+        Button {
+            revealed.toggle()
+        } label: {
+            Image(systemName: revealed ? "eye.slash" : "eye")
+                .foregroundStyle(palette.textSecondary)
+                .frame(minWidth: Tokens.Size.touchTarget, minHeight: Tokens.Size.touchTarget)
+        }
+        .accessibilityLabel(revealed ? "Hide password" : "Show password")
+    }
+}
+
+struct FieldError: View {
+    let text: String
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Text(text)
+            .textStyle(.label)
+            .foregroundStyle(palette.danger)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct AuthBanner: View {
+    enum Tone {
+        case danger
+        case info
+    }
+
+    let tone: Tone
+    let text: String
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(tone == .danger ? palette.danger : palette.accent)
+                .frame(width: 3)
+            Text(text)
+                .textStyle(.body)
+                .foregroundStyle(palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(Tokens.Spacing.md)
+            Spacer(minLength: 0)
+        }
+        .background(palette.surface)
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.md))
+        .accessibilityElement(children: .combine)
+        .onAppear { AccessibilityNotification.Announcement(text).post() }
+    }
+}
+
+struct AuthPrimaryButton: View {
+    let title: String
+    var isLoading = false
+    var isEnabled = true
+    let action: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Tokens.Spacing.sm) {
+                if isLoading { ProgressView().tint(palette.onAccent) }
+                Text(title)
+            }
+            .textStyle(.bodyStrong)
+            .foregroundStyle(palette.onAccent)
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.minInteractiveHeight)
+            .background(palette.accent, in: RoundedRectangle(cornerRadius: Tokens.Radius.md))
+        }
+        .disabled(!isEnabled || isLoading)
+        .opacity(isEnabled && !isLoading ? 1 : Tokens.Opacity.disabled)
+    }
+}
+
+struct AuthLinkRow: View {
+    var question: String?
+    let action: String
+    let onTap: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: Tokens.Spacing._2xs) {
+                if let question {
+                    Text(question).foregroundStyle(palette.textSecondary)
+                }
+                Text(action).foregroundStyle(palette.accentText)
+            }
+            .textStyle(.label)
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.touchTarget)
+        }
+        .accessibilityLabel([question, action].compactMap { $0 }.joined(separator: " "))
+    }
+}

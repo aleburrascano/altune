@@ -10,6 +10,27 @@ struct RootView: View {
         ZStack {
             palette.canvas.ignoresSafeArea()
             content
+                .accessibilityHidden(model.linkFailure != nil)
+            if let message = model.linkFailure {
+                LinkFailureView(
+                    message: message,
+                    actionTitle: model.phase == .signedOut ? "Back to sign in" : "Continue",
+                    onBack: model.dismissLinkFailure
+                )
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) { passwordNotice }
+    }
+
+    @ViewBuilder private var passwordNotice: some View {
+        if let notice = model.passwordNotice {
+            VStack(alignment: .trailing, spacing: Tokens.Spacing.xs) {
+                AuthBanner(tone: .info, text: notice)
+                Button("Dismiss", action: model.dismissPasswordNotice)
+                    .textStyle(.label)
+                    .frame(minHeight: Tokens.Size.touchTarget)
+            }
+            .padding(.horizontal, Tokens.Spacing.lg)
         }
     }
 
@@ -20,18 +41,18 @@ struct RootView: View {
                 .textStyle(.body)
                 .foregroundStyle(palette.textSecondary)
         case .signedOut:
-            SignInView(
-                draft: $model.draft,
-                submission: model.submission,
-                onSubmit: { Task { await model.signIn() } }
-            )
+            SignedOutFlow(model: model)
         case .signedIn(let user):
-            SignedInShell(
-                email: user.email,
-                signOutMessage: model.signOutMessage,
-                search: search,
-                onSignOut: { Task { await model.signOut() } }
-            )
+            if model.recoveryPending {
+                SetNewPasswordFlow(model: model)
+            } else {
+                SignedInShell(
+                    email: user.email,
+                    signOutMessage: model.signOutMessage,
+                    search: search,
+                    onSignOut: { Task { await model.signOut() } }
+                )
+            }
         case .unavailable(let message):
             EmptyStateView(
                 systemImage: "wifi.exclamationmark",

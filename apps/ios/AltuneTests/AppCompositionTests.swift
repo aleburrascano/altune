@@ -28,6 +28,16 @@ struct AppCompositionTests {
         #expect(AppComposition.colorScheme(environment: [:]) == nil)
     }
 
+    @Test("a launch link comes only from the Debug variable")
+    func launchLink() {
+        let key = AppComposition.launchLinkVariable
+
+        #expect(
+            AppComposition.launchLink(environment: [key: "altune-native://auth/recovery"])?
+                .scheme == "altune-native")
+        #expect(AppComposition.launchLink(environment: [:]) == nil)
+    }
+
     @Test("the signed-in fixture restores the fixture listener without any network")
     func signedInFixtureRestores() async {
         let model = AppComposition.makeAuthModel(

@@ -35,6 +35,14 @@ public actor FakeAuthServer: AuthServer {
 
     public init() {}
 
+    public init(acceptingAccountRequestsWith session: Session) {
+        signUpReply = .success(.awaitingConfirmation)
+        recoveryReply = .success(())
+        updateReply = .success(())
+        exchangeReply = .success(session)
+        verifyReply = .success(session)
+    }
+
     public func replyToSignIn(with reply: Result<Session, AuthFailure>) {
         signInReply = reply
     }
