@@ -124,8 +124,8 @@ expect_log "xcresulttool export attachments"
 expect_out "exported 2 screen captures"
 expect_out "to $repo/$swift_app_dir/DerivedData/Results/screens/shard-1-of-1"
 expect_log "simctl bootstatus DDDDDDDD-0000-0000-0000-000000000004 -b"
-[ "$(grep -n -E '^(simctl|build-for-testing|test-without-building) ' "$work/log" | cut -d: -f2 | cut -d' ' -f1 | grep -v build-for-testing | tr '\n' ' ')" = "simctl test-without-building " ] \
-  || failed "the simulator is ready before the test starts: $(cat "$work/log")"
+[ "$(grep -n -E '^(simctl|build-for-testing|test-without-building) ' "$work/log" | cut -d: -f2 | cut -d' ' -f1 | tr '\n' ' ')" = "build-for-testing simctl test-without-building " ] \
+  || failed "the simulator is warmed after the build and before the test: $(cat "$work/log")"
 
 STUB_BOOT_FAIL=1 STUB_SCREENS="a.png" run_script "$repo"
 expect 1 "a simulator that never boots fails the run"

@@ -70,7 +70,7 @@ CI builds and tests the app on an iOS simulator on a GitHub-hosted `macos-26` ru
 bash scripts/check/xcodebuild-ios.sh
 ```
 
-It runs `xcodebuild build-for-testing` and `xcodebuild test-without-building` of the `Altune` scheme on the newest iPhone simulator, ad-hoc signed (no certificate or team; the simulator Keychain refuses an unsigned app with error -34018) and with package plugins allowed, and exits 1 with the end of the log on any failure. The simulator boots while the build runs, and the tests start only once `simctl bootstatus` says it is ready. Each phase prints its seconds.
+It runs `xcodebuild build-for-testing` and `xcodebuild test-without-building` of the `Altune` scheme on the newest iPhone simulator, ad-hoc signed (no certificate or team; the simulator Keychain refuses an unsigned app with error -34018) and with package plugins allowed, and exits 1 with the end of the log on any failure. The simulator boots after the build (booting during it made the build 2 to 5 times slower on the 3-core runner), and the tests start only once `simctl bootstatus` says it is ready. Each phase prints its seconds.
 
 `--shard K/N` runs one of N parts that together cover every test: shard 1 runs all of `AltuneTests`, and the `AltuneUITests` methods (found by scanning the Swift sources, so a new screen test joins a shard with no list to edit) are dealt out one by one starting at shard 2. The last shard also runs every UI test that no other shard names, so a test the scan misses still runs. CI uses 3 shards, the most macOS jobs one PR may hold (the repo's limit is 5 concurrent macOS jobs). Raise the shard count in the `ios-simulator` matrix only with that limit in mind.
 
