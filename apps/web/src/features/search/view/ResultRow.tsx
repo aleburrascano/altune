@@ -6,7 +6,7 @@ import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/hit/Controls';
 import type { RowActions } from '@features/search/view/useRowActions';
-import type { ResultTap } from '@features/search/view/useSearchTelemetry';
+import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 
 interface ResultRowProps {
   hit: Hit;

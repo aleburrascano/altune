@@ -5,7 +5,7 @@ import { failureText } from '@shared/ui';
 import type { HistoryEntry } from '@features/search/core/hit';
 import { historyOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { useReportQueryFailure } from '@features/search/view/useSearchTelemetry';
+import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 
 const NO_ENTRIES: readonly HistoryEntry[] = [];
 

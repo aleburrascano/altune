@@ -10,7 +10,7 @@ import {
 } from '@features/search/core/unreleased';
 import { usePlayback } from '@features/search/view/usePlayback';
 import { useSaveTrack } from '@features/search/view/useSaveTrack';
-import { useSearchId } from '@features/search/view/useSearchId';
+import { useOriginId } from '@features/search/view/useOriginId';
 import type { SaveControl } from '@features/search/view/useSaveTrack';
 import type { PlaybackControl } from '@features/search/view/usePlayback';
 import { VersionsSheet } from '@features/search/view/unreleased/VersionsSheet';
@@ -116,7 +116,7 @@ interface UnreleasedListProps {
 }
 
 export function UnreleasedList({ hits, artistName }: UnreleasedListProps) {
-  const saving = useSaveTrack(useSearchId());
+  const saving = useSaveTrack(useOriginId());
   const playback = usePlayback();
   return (
     <>

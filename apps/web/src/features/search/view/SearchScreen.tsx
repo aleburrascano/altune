@@ -11,7 +11,7 @@ import { SearchBox } from '@features/search/view/QueryBox';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useDebouncedValue } from '@shared/ui';
 import { useSearchHistory } from '@features/search/view/useQueryHistory';
-import { useReportQueryFailure } from '@features/search/view/useSearchTelemetry';
+import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SUGGEST_DEBOUNCE_MS = 120;

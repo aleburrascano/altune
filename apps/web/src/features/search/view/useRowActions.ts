@@ -5,7 +5,7 @@ import { useFavorites } from '@features/search/view/useFavorites';
 import { usePlayback } from '@features/search/view/usePlayback';
 import { useOpenPlaylistSheet } from '@features/search/view/SearchProvider';
 import { useSaveTrack } from '@features/search/view/useSaveTrack';
-import { useSearchId } from '@features/search/view/useSearchId';
+import { useOriginId } from '@features/search/view/useOriginId';
 
 export interface RowActions {
   canAddToPlaylist(hit: Hit): boolean;
@@ -37,7 +37,7 @@ function originOf(hit: Hit, origins: PlayOrigins): PlayOrigin {
 
 export function useRowActions(searchId: string | null = null): RowActionsControl {
   const favorites = useFavorites();
-  const fromAddress = useSearchId();
+  const fromAddress = useOriginId();
   const origins = { searchId: searchId ?? fromAddress };
   const saving = useSaveTrack(origins.searchId);
   const playback = usePlayback();

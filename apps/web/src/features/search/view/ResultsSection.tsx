@@ -31,8 +31,8 @@ import {
   useReportDegradedSearch,
   useReportQueryFailure,
   useResultTap,
-} from '@features/search/view/useSearchTelemetry';
-import type { ResultTap } from '@features/search/view/useSearchTelemetry';
+} from '@features/search/view/useDiscoverySignals';
+import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import { useRowActions } from '@features/search/view/useRowActions';
 import type { RowActions } from '@features/search/view/useRowActions';
 

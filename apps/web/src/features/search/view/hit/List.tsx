@@ -2,7 +2,7 @@ import type { Hit } from '@features/search/core/hit';
 import { hitKey } from '@features/search/core/display';
 import { ResultRow } from '@features/search/view/ResultRow';
 import type { RowActions } from '@features/search/view/useRowActions';
-import type { ResultTap } from '@features/search/view/useSearchTelemetry';
+import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 
 interface HitListProps {
   hits: readonly Hit[];
