@@ -39,6 +39,6 @@ describe('mount', () => {
 
     mount(containerInDocument(), ORIGIN, { storage: memoryStorage(), fetch: wire.fetch });
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
   });
 });

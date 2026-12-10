@@ -52,6 +52,17 @@ describe('TrackScreen', () => {
     expect(document.title).toBe('First Light · Altune');
   });
 
+  it('links each featured artist to the featuring page', async () => {
+    renderDetail(PATH, portsResolving(hitOf({ featuredArtists: ['Bo Guest', 'Cy & Co'] })));
+
+    const first = await screen.findByRole('link', { name: 'Tracks featuring Bo Guest' });
+    expect(first).toHaveAttribute('href', '/library/featuring?name=Bo+Guest');
+    expect(screen.getByRole('link', { name: 'Tracks featuring Cy & Co' })).toHaveAttribute(
+      'href',
+      '/library/featuring?name=Cy+%26+Co',
+    );
+  });
+
   it('says it cannot find the track when the page has no search to repeat', async () => {
     renderDetail('/track/deezer/100', portsResolving(UNOWNED));
 
