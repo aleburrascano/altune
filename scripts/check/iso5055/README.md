@@ -8,6 +8,8 @@ Tools read: golangci-lint (`apps/api/.golangci.strict.yml`), ESLint (`apps/web/e
 
 A `ts` row counts as covered by the apps it is configured for: ESLint rules cover `apps/web`, Biome rules `apps/dashboard`, ast-grep rules the three TypeScript apps; the TypeScript in `apps/ios/src` gets only ast-grep. `secret-scan` (CWE-259, CWE-321, CWE-798) scans every commit as it comes in against main, not the files already in the tree.
 
+The check reads each config as text, so it proves a rule is set to error and not switched off by the usual routes (revive `disabled`, gosec `excludes`, a catch-all golangci exclusion, a Biome override, a second ESLint setting); it does not resolve file scope (an ESLint `files` or `ignores` narrowing, a gosec `severity` or `confidence` filter, `nosec` settings). Those stay review items, and the tools' own zero-violation runs are the other half of the proof.
+
 Applicability is decided by what the repo writes: Go, Swift and TypeScript are memory safe, the clients hold no SQL or XML, and nothing here uses inheritance hierarchies from C++ or Java, so those rows are `none`. A CWE counts as mapped only when every language it applies to has an enabled rule.
 
 ## Coverage

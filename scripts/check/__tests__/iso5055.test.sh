@@ -126,6 +126,14 @@ repo=$(new_repo biome-override)
 printf '%s\n' '{"linter":{"rules":{"preset":"recommended","suspicious":{"noDoubleEquals":"error"}}},"overrides":[{"includes":["**"],"linter":{"rules":{"suspicious":{"noDoubleEquals":"off"}}}}]}' >"$repo/biome.json"
 expect 1 "a biome override that switches a mapped rule off fails" "$repo" "suspicious/noDoubleEquals"
 
+repo=$(new_repo biome-group-override)
+printf '%s\n' '{"linter":{"rules":{"preset":"recommended","suspicious":{"noDoubleEquals":"error"}}},"overrides":[{"includes":["**"],"linter":{"rules":{"suspicious":"off"}}}]}' >"$repo/biome.json"
+expect 1 "a biome override that switches the whole group off fails" "$repo" "suspicious/noDoubleEquals"
+
+repo=$(new_repo catch-all-exclusion)
+printf '%s\n' '  exclusions:' '    rules:' '      - path: .*' '        linters:' '          - errcheck' >>"$repo/apps/api/.golangci.strict.yml"
+expect 1 "an exclusion whose path matches everything fails" "$repo" "golangci errcheck"
+
 repo=$(new_repo eslint-warn)
 printf '%s\n' "export default [{ rules: { 'no-empty': 'error' } }, { rules: { 'no-empty': 'warn' } }];" >"$repo/apps/web/eslint.config.js"
 expect 1 "an eslint rule that is also set to warn fails" "$repo" "no-empty"

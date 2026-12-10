@@ -143,7 +143,8 @@ function silencedEverywhere(text, linter) {
   return entries.some((lines) => {
     const body = lines.join("\n");
     const names = new RegExp(`(^|\\s)(- )?${escapeRegex(linter)}\\s*$|linters:\\s*\\[[^\\]]*\\b${escapeRegex(linter)}\\b`, "m").test(body);
-    return names && !/^\s+(- )?(path|path-except|text|source):/m.test(body);
+    const scoped = [...body.matchAll(/^\s+(?:- )?(?:path|path-except|text|source):\s*['"]?([^\n'"]*)['"]?\s*$/gm)].some((match) => !/^(\.\*|\.\+|\.|\^|\$)?$/.test(match[1].trim()));
+    return names && !scoped;
   });
 }
 
@@ -200,7 +201,7 @@ function biomeOn(rule, text) {
     const value = linter?.rules?.[group]?.[name];
     return typeof value === "object" && value !== null ? value.level : value;
   };
-  const switchedOff = (config.overrides ?? []).some((entry) => entry.linter?.enabled === false || levelIn(entry.linter) === "off");
+  const switchedOff = (config.overrides ?? []).some((entry) => entry.linter?.enabled === false || entry.linter?.rules?.[group] === "off" || levelIn(entry.linter) === "off");
   const level = levelIn(config.linter);
   return !switchedOff && typeof level === "string" && level !== "off";
 }
