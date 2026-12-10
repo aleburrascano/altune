@@ -1,8 +1,14 @@
 import AltuneAuth
 import AltuneNetworking
+import AltuneSearch
 import AltuneShared
 import Foundation
 import SwiftUI
+
+struct AppServices {
+    let authModel: AuthModel
+    let search: SearchFeature
+}
 
 enum LaunchMode: Equatable {
     case live
@@ -45,23 +51,36 @@ enum AppComposition {
 
     @MainActor
     static func makeAuthModel(environment: [String: String]) -> AuthModel {
-        #if DEBUG
-            if case .fixture(let signedIn) = launchMode(environment: environment) {
-                return FixtureAuth.makeModel(signedIn: signedIn)
-            }
-        #endif
-        return makeLiveAuthModel(environment: environment)
+        makeServices(environment: environment).authModel
     }
 
     @MainActor
-    private static func makeLiveAuthModel(environment: [String: String]) -> AuthModel {
+    static func makeServices(environment: [String: String]) -> AppServices {
+        #if DEBUG
+            if case .fixture(let signedIn) = launchMode(environment: environment) {
+                return AppServices(
+                    authModel: FixtureAuth.makeModel(signedIn: signedIn),
+                    search: FixtureSearch.makeFeature()
+                )
+            }
+        #endif
+        return makeLiveServices(environment: environment)
+    }
+
+    @MainActor
+    private static func makeLiveServices(environment: [String: String]) -> AppServices {
         let baseURL = AppConfig.apiBaseURL(environment: environment)
-        let server = OpenAPIAuthServer(serverURL: baseURL, transport: AuthTransport.makeTransport())
+        let transport = AuthTransport.makeTransport()
+        let clock = SystemWallClock()
         let service = AuthService(
-            server: server,
+            server: OpenAPIAuthServer(serverURL: baseURL, transport: transport),
             store: KeychainSessionStore(),
-            clock: SystemWallClock()
+            clock: clock
         )
-        return AuthModel(service: service)
+        return AppServices(
+            authModel: AuthModel(service: service),
+            search: LiveSearch.feature(
+                serverURL: baseURL, transport: transport, tokens: service, clock: clock)
+        )
     }
 }

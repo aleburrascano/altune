@@ -36,6 +36,18 @@ struct TextStyle {
         letterSpacing: 0,
         relativeTo: .subheadline
     )
+    static let caption = TextStyle(
+        fontFamily: Tokens.TextStyle.Caption.fontFamily,
+        fontSize: Tokens.TextStyle.Caption.fontSize,
+        letterSpacing: 0,
+        relativeTo: .caption
+    )
+    static let overline = TextStyle(
+        fontFamily: Tokens.TextStyle.Overline.fontFamily,
+        fontSize: Tokens.TextStyle.Overline.fontSize,
+        letterSpacing: Tokens.TextStyle.Overline.letterSpacing,
+        relativeTo: .caption2
+    )
 }
 
 extension View {

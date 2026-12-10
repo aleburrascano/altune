@@ -34,6 +34,15 @@ public final class ArtistDetailModel {
         content.state.map(\.albums).listView
     }
 
+    public var unreleasedRail: [UnreleasedRowValue] {
+        (unreleased?.value?.items ?? []).prefix(UnreleasedQuery.railLimit).map(
+            UnreleasedRowValue.init)
+    }
+
+    public var unreleasedTotal: Int {
+        unreleased?.value?.items.count ?? 0
+    }
+
     public func load() async {
         async let favorites: Void = rows.loadFavorites()
         async let artist: Void = content.loadIfNeeded()
@@ -57,7 +66,7 @@ public final class ArtistDetailModel {
         unreleased =
             unreleased
             ?? Loader { () async throws(RequestFailure) -> UnreleasedList in
-                try await detail.artistUnreleased(of: source, artistName: name)
+                try await detail.artistUnreleased(of: source, artistName: name, matching: "")
             }
         if library == nil, let identityKey = hit.identityKey {
             library = Loader { () async throws(RequestFailure) -> LibraryTrackPage in

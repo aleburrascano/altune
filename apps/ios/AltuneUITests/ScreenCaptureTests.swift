@@ -7,6 +7,7 @@ final class ScreenCaptureTests: XCTestCase {
     private static let appearances = ["Light", "Dark"]
     private static let tabTitles = ["Discover", "Library", "Settings"]
     private static let waitSeconds: TimeInterval = 15
+    private static let maximumSwipes = 5
 
     override func setUp() {
         continueAfterFailure = false
@@ -42,6 +43,70 @@ final class ScreenCaptureTests: XCTestCase {
             }
             app.terminate()
         }
+    }
+
+    func testCapturesTheSearchScreens() {
+        for appearance in Self.appearances {
+            let app = launch(fixture: "signed-in", appearance: appearance)
+
+            tap("recent-daft punk", in: app, appearance: appearance)
+            wait(for: "hit-album-Discovery", in: app, appearance: appearance)
+            capture("search-results", appearance: appearance)
+
+            tap("versions-Lost Tape", in: app, appearance: appearance, scrollingIfNeeded: true)
+            wait(for: "versions-close", in: app, appearance: appearance)
+            capture("search-versions", appearance: appearance)
+            tap("versions-close", in: app, appearance: appearance)
+
+            tap("hit-album-Discovery", in: app, appearance: appearance)
+            wait(for: "save-all", in: app, appearance: appearance)
+            capture("search-album", appearance: appearance)
+            goBack(app)
+
+            tap("hit-track-Get Lucky", in: app, appearance: appearance, scrollingIfNeeded: true)
+            wait(for: "wrong-album", in: app, appearance: appearance)
+            capture("search-track", appearance: appearance)
+            goBack(app)
+
+            tap("hit-artist-Daft Punk", in: app, appearance: appearance)
+            tap("unreleased-see-all", in: app, appearance: appearance, scrollingIfNeeded: true)
+            wait(for: "versions-Lost Tape", in: app, appearance: appearance)
+            capture("search-unreleased", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    private func wait(for identifier: String, in app: XCUIApplication, appearance: String) {
+        XCTAssertTrue(
+            element(identifier, in: app).waitForExistence(timeout: Self.waitSeconds),
+            "\(identifier) did not appear in \(appearance)"
+        )
+    }
+
+    private func tap(
+        _ identifier: String,
+        in app: XCUIApplication,
+        appearance: String,
+        scrollingIfNeeded: Bool = false
+    ) {
+        wait(for: identifier, in: app, appearance: appearance)
+        let target = element(identifier, in: app)
+        if scrollingIfNeeded {
+            var swipes = 0
+            while !target.isHittable && swipes < Self.maximumSwipes {
+                app.swipeUp()
+                swipes += 1
+            }
+        }
+        target.tap()
+    }
+
+    private func goBack(_ app: XCUIApplication) {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
     }
 
     private func launch(fixture: String, appearance: String) -> XCUIApplication {

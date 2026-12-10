@@ -1,0 +1,60 @@
+import AltuneSearch
+import SwiftUI
+
+struct LibraryTracksSection: View {
+    let loader: Loader<LibraryTrackPage>?
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if let loader {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+                SectionTitle("In your library")
+                switch loader.state {
+                case .loading:
+                    LoadingRow(label: "Loading…")
+                case .failed(let failure):
+                    ErrorNotice(
+                        message: failure.message(whileTrying: "load"),
+                        onRetry: { Task { await loader.load() } }
+                    )
+                case .loaded(let page):
+                    loaded(page)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func loaded(_ page: LibraryTrackPage) -> some View {
+        if page.items.isEmpty {
+            MutedText("Nothing from here is in your library yet.")
+        } else {
+            Text("\(Format.count(page.total, noun: "track")) in your library")
+                .textStyle(.label)
+                .foregroundStyle(palette.textSecondary)
+            ForEach(page.items.map(LibraryRowValue.init)) { row in
+                libraryRow(row)
+            }
+        }
+    }
+
+    private func libraryRow(_ row: LibraryRowValue) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing._2xs) {
+            Text(row.title)
+                .textStyle(.bodyStrong)
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(1)
+            Text(row.line)
+                .textStyle(.label)
+                .foregroundStyle(palette.textSecondary)
+                .lineLimit(1)
+            Text(row.status)
+                .textStyle(.caption)
+                .foregroundStyle(palette.textSecondary)
+        }
+        .frame(
+            maxWidth: .infinity, minHeight: Tokens.Size.minInteractiveHeight, alignment: .leading
+        )
+        .accessibilityElement(children: .combine)
+    }
+}

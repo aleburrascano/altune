@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct AltuneApp: App {
-    @State private var authModel = AppComposition.makeAuthModel(
+    @State private var services = AppComposition.makeServices(
         environment: ProcessInfo.processInfo.environment
     )
 
@@ -12,12 +12,12 @@ struct AltuneApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(model: authModel)
+            RootView(model: services.authModel, search: services.search)
                 .preferredColorScheme(
                     AppComposition.colorScheme(environment: ProcessInfo.processInfo.environment)
                 )
                 .themed()
-                .task { await authModel.start() }
+                .task { await services.authModel.start() }
         }
     }
 }

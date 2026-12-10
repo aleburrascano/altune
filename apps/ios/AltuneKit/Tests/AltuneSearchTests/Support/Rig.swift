@@ -5,6 +5,7 @@ import Foundation
 
 struct Rig {
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
+    static let eventID = "event-1"
 
     let search = FakeSearchServer()
     let detail = FakeDetailServer()
@@ -22,7 +23,8 @@ struct Rig {
                 library: library
             ),
             playback: playback,
-            clock: clock
+            clock: clock,
+            makeEventID: { Self.eventID }
         )
     }
 

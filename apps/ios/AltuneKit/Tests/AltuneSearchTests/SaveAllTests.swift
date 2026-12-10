@@ -1,0 +1,142 @@
+import AltuneSearch
+import AltuneSearchTesting
+import AltuneShared
+import AltuneTestSupport
+import Foundation
+import Testing
+
+@Suite(.timeLimit(.minutes(1)))
+struct SaveAllCoreTests {
+    @Test("only a track the server does not list as owned in any state is left to save")
+    func unsaved() {
+        let tracks = [
+            Fixture.track("t1"),
+            Fixture.track("t2", owned: Fixture.owned(.ready)),
+            Fixture.track("t3", owned: Fixture.owned(.pending)),
+            Fixture.track("t4", owned: Fixture.owned(.failed)),
+            Fixture.track("t5", owned: Fixture.owned(.unknown)),
+            Fixture.album("a1"),
+        ]
+
+        #expect(SaveAll.unsaved(tracks).map(\.title) == ["Song t1"])
+    }
+
+    @Test("a track saved from an album takes the album's name, cover and year when it has none")
+    func newTrackFromAlbum() {
+        let album = Hit(
+            kind: .album, title: "Discovery", imageURL: URL(string: "https://img.test/a.jpg"),
+            year: 2001)
+        let bare = Hit(kind: .track, title: "Aerodynamic", subtitle: "Daft Punk")
+        let own = Hit(
+            kind: .track, title: "Digital Love", subtitle: "Daft Punk",
+            imageURL: URL(string: "https://img.test/t.jpg"), year: 2002, album: "Single")
+
+        let filled = SaveAll.newTrack(bare, from: album)
+        let kept = SaveAll.newTrack(own, from: album)
+
+        #expect(filled.album == "Discovery")
+        #expect(filled.artworkURL == URL(string: "https://img.test/a.jpg"))
+        #expect(filled.year == 2001)
+        #expect(filled.artist == "Daft Punk")
+        #expect(kept.album == "Single")
+        #expect(kept.artworkURL == URL(string: "https://img.test/t.jpg"))
+        #expect(kept.year == 2002)
+    }
+
+    @Test("the outcome says how many saved and how many failed")
+    func text() {
+        #expect(SaveAllOutcome(saved: 3, failed: 0).text == "Saved 3 to your library.")
+        #expect(
+            SaveAllOutcome(saved: 2, failed: 1).text
+                == "Saved 2, but 1 could not be saved. Try again.")
+    }
+}
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct AlbumSaverTests {
+    let rig = Rig()
+    let album = Fixture.album("a1")
+
+    private func page(_ tracks: [Hit]) async throws -> AlbumDetailModel {
+        await rig.search.onSearch { [album] _ in Fixture.page([album]) }
+        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
+        await model.load()
+        return model
+    }
+
+    private func added() async -> [NewTrack] {
+        await rig.library.log.calls.compactMap {
+            if case .add(let track) = $0 { return track }
+            return nil
+        }
+    }
+
+    private func albumCalls() async -> Int {
+        await rig.detail.log.calls.filter {
+            if case .albumTracks = $0 { return true }
+            return false
+        }.count
+    }
+
+    @Test("save all saves the tracks that are not owned, four at a time, and says how many")
+    func savesBounded() async throws {
+        let tracks = (1...6).map { Fixture.track("t\($0)") }
+        let owned = Fixture.track("t9", owned: Fixture.owned(.ready, id: "u9"))
+        let model = try await page(tracks + [owned])
+        #expect(model.unsavedTracks.count == 6)
+        let gate = Gate()
+        await rig.library.hold(behind: gate)
+
+        let saving = Task { await model.saveAll() }
+        try await rig.library.log.waitForCalls(SaveAll.maximumInFlight)
+        #expect(model.saver.isSaving)
+        await model.saveAll()
+        #expect(await added().count == SaveAll.maximumInFlight)
+        await gate.open()
+        await saving.value
+
+        #expect(await added().count == 6)
+        #expect(await rig.library.concurrency.highest == SaveAll.maximumInFlight)
+        #expect(Set(await added().map(\.title)) == Set(tracks.map(\.title)))
+        #expect(model.saver.message == "Saved 6 to your library.")
+        #expect(!model.saver.isSaving)
+    }
+
+    @Test("the album's tracks are read again once saving ends")
+    func refreshesAfterwards() async throws {
+        let model = try await page([Fixture.track("t1")])
+        #expect(await albumCalls() == 1)
+
+        await model.saveAll()
+
+        #expect(await albumCalls() == 2)
+    }
+
+    @Test("a track that fails is counted, and save all can be pressed again")
+    func partialFailure() async throws {
+        let tracks = (1...3).map { Fixture.track("t\($0)") }
+        let model = try await page(tracks)
+        await rig.library.failAdding(titles: ["Song t2"])
+
+        await model.saveAll()
+
+        #expect(model.saver.message == "Saved 2, but 1 could not be saved. Try again.")
+        await rig.library.failAdding(titles: [])
+        await model.saveAll()
+        #expect(model.saver.message == "Saved 3 to your library.")
+        #expect(await added().count == 6)
+    }
+
+    @Test("with nothing to save, save all sends nothing and says nothing")
+    func nothingToSave() async throws {
+        let model = try await page([Fixture.track("t1", owned: Fixture.owned(.ready))])
+
+        await model.saveAll()
+
+        #expect(await added().isEmpty)
+        #expect(model.saver.message == nil)
+        #expect(await albumCalls() == 1)
+    }
+}

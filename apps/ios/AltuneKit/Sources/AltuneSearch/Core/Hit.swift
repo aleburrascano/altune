@@ -55,6 +55,7 @@ public struct Hit: Equatable, Sendable {
     public let trackCount: Int?
     public let ownership: Ownership?
     public let ownedCount: Int?
+    public let resultSignature: String?
 
     public init(
         kind: HitKind,
@@ -76,7 +77,8 @@ public struct Hit: Equatable, Sendable {
         featuredArtists: [String] = [],
         trackCount: Int? = nil,
         ownership: Ownership? = nil,
-        ownedCount: Int? = nil
+        ownedCount: Int? = nil,
+        resultSignature: String? = nil
     ) {
         self.kind = kind
         self.title = title
@@ -98,6 +100,7 @@ public struct Hit: Equatable, Sendable {
         self.trackCount = trackCount
         self.ownership = ownership
         self.ownedCount = ownedCount
+        self.resultSignature = resultSignature
     }
 }
 

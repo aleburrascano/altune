@@ -9,16 +9,14 @@ public enum LiveSearch {
         transport: any ClientTransport,
         tokens: any AccessTokenSource
     ) -> SearchServers {
-        let client = Client(
-            serverURL: serverURL,
-            transport: transport,
-            middlewares: [
-                AccessTokenMiddleware(tokens: tokens),
-                RefusalMiddleware(),
-                EnumFallbackMiddleware(rulesByOperation: EnumRules.byOperation),
-            ]
+        let middlewares: [any ClientMiddleware] = [
+            AccessTokenMiddleware(tokens: tokens),
+            RefusalMiddleware(),
+            EnumFallbackMiddleware(rulesByOperation: EnumRules.byOperation),
+        ]
+        let api = SearchAPI(
+            client: Client(serverURL: serverURL, transport: transport, middlewares: middlewares)
         )
-        let api = SearchAPI(client: client)
         return SearchServers(
             search: OpenAPISearchServer(api: api),
             detail: OpenAPIDetailServer(api: api),

@@ -111,8 +111,11 @@ public actor FakeDetailServer: DetailServer {
         case albumTracks(HitSource, AlbumHint)
         case related(HitSource)
         case artistContent(HitSource)
-        case artistUnreleased(HitSource, String)
+        case artistUnreleased(HitSource, String, matching: String)
         case library(LibraryFilter)
+        case releaseYear(EnrichmentLookup)
+        case guestArtists(EnrichmentLookup)
+        case wrongAlbum(WrongAlbumReport)
     }
 
     public let log = CallLog<Call>()
@@ -128,8 +131,35 @@ public actor FakeDetailServer: DetailServer {
     public var libraryReply: Result<LibraryTrackPage, RequestFailure> = .success(
         LibraryTrackPage(items: [], total: 0, hasMore: false)
     )
+    public var releaseYearReply: Result<Int?, RequestFailure> = .success(nil)
+    public var guestArtistsReply: Result<[String], RequestFailure> = .success([])
+    public var wrongAlbumReply: Result<Void, RequestFailure> = .success(())
+
+    private var unreleasedByQuery: (@Sendable (String) -> Result<UnreleasedList, RequestFailure>)?
+    private var wrongAlbumGate: Gate?
+    private var unreleasedGate: (query: String, gate: Gate)?
 
     public init() {}
+
+    public func set(releaseYear reply: Result<Int?, RequestFailure>) { releaseYearReply = reply }
+
+    public func set(guestArtists reply: Result<[String], RequestFailure>) {
+        guestArtistsReply = reply
+    }
+
+    public func set(wrongAlbum reply: Result<Void, RequestFailure>) { wrongAlbumReply = reply }
+
+    public func holdWrongAlbum(behind gate: Gate) { wrongAlbumGate = gate }
+
+    public func holdUnreleased(matching query: String, behind gate: Gate) {
+        unreleasedGate = (query, gate)
+    }
+
+    public func onUnreleased(
+        _ reply: @escaping @Sendable (String) -> Result<UnreleasedList, RequestFailure>
+    ) {
+        unreleasedByQuery = reply
+    }
 
     public func set(albumTracks reply: Result<HitList, RequestFailure>) {
         albumTracksReply = reply
@@ -167,10 +197,28 @@ public actor FakeDetailServer: DetailServer {
 
     public func artistUnreleased(
         of source: HitSource,
-        artistName: String
+        artistName: String,
+        matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
-        await log.record(.artistUnreleased(source, artistName))
-        return try unreleasedReply.get()
+        await log.record(.artistUnreleased(source, artistName, matching: query))
+        if let held = unreleasedGate, held.query == query { await held.gate.pass() }
+        return try (unreleasedByQuery?(query) ?? unreleasedReply).get()
+    }
+
+    public func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
+        await log.record(.releaseYear(lookup))
+        return try releaseYearReply.get()
+    }
+
+    public func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String] {
+        await log.record(.guestArtists(lookup))
+        return try guestArtistsReply.get()
+    }
+
+    public func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure) {
+        await log.record(.wrongAlbum(report))
+        await wrongAlbumGate?.pass()
+        try wrongAlbumReply.get()
     }
 
     public func libraryTracks(
@@ -238,19 +286,25 @@ public actor FakeLibraryServer: LibraryServer {
     }
 
     public let log = CallLog<Call>()
+    public let concurrency = Concurrency()
 
     private var failure: RequestFailure?
+    private var failingTitles: Set<String> = []
     private var gate: Gate?
 
     public init() {}
 
     public func fail(with failure: RequestFailure?) { self.failure = failure }
+    public func failAdding(titles: Set<String>) { failingTitles = titles }
     public func hold(behind gate: Gate) { self.gate = gate }
 
     public func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack {
+        await concurrency.enter()
         await log.record(.add(track))
         await gate?.pass()
+        await concurrency.leave()
         if let failure { throw failure }
+        if failingTitles.contains(track.title) { throw .refused(.server) }
         return SavedTrack(id: "saved-1", status: .pending)
     }
 

@@ -1,0 +1,219 @@
+import AltuneSearch
+import AltuneSearchTesting
+import AltuneShared
+import AltuneTestSupport
+import Foundation
+import Testing
+
+@Suite(.timeLimit(.minutes(1)))
+struct EnrichmentCoreTests {
+    @Test("the year is MusicBrainz's when it has one, else the result's")
+    func year() {
+        let hit = Hit(kind: .track, title: "x", year: 2001)
+
+        #expect(Enrichment(releaseYear: 1999, deezerGuests: []).year(of: hit) == 1999)
+        #expect(Enrichment.none.year(of: hit) == 2001)
+        #expect(Enrichment.none.year(of: Hit(kind: .track, title: "x")) == nil)
+    }
+
+    @Test("the guests are the result's own, else Deezer's")
+    func guests() {
+        let own = Hit(kind: .track, title: "x", featuredArtists: ["Own"])
+        let bare = Hit(kind: .track, title: "x")
+        let deezer = Enrichment(releaseYear: nil, deezerGuests: ["Pharrell", "Nile"])
+
+        #expect(deezer.guests(of: own) == ["Own"])
+        #expect(deezer.guests(of: bare) == ["Pharrell", "Nile"])
+        #expect(Enrichment.none.guests(of: bare).isEmpty)
+    }
+
+    @Test("a track page's facts and line use what the enrichment added")
+    func facts() {
+        let hit = Hit(
+            kind: .track, title: "Get Lucky", subtitle: "Daft Punk", year: 2013,
+            durationSeconds: 369, album: "RAM", genre: "Disco")
+        let enrichment = Enrichment(releaseYear: 2014, deezerGuests: ["Pharrell"])
+
+        let facts = hit.facts(enrichment: enrichment).map { "\($0.label): \($0.value)" }
+
+        #expect(
+            facts == [
+                "Album: RAM", "Year: 2014", "Length: 6:09", "Genre: Disco", "Featuring: Pharrell",
+            ])
+        #expect(hit.line(enrichment: enrichment) == "Track · Daft Punk feat. Pharrell")
+        #expect(hit.facts.map(\.label) == ["Album", "Year", "Length", "Genre"])
+    }
+
+    @Test("only a track or an album with a title can be looked up")
+    func lookup() {
+        #expect(EnrichmentLookup(hit: Hit(kind: .artist, title: "Daft Punk")) == nil)
+        #expect(EnrichmentLookup(hit: Hit(kind: .other, title: "x")) == nil)
+        #expect(EnrichmentLookup(hit: Hit(kind: .track, title: "  ")) == nil)
+        let album = Hit(kind: .album, title: "RAM", subtitle: "Daft Punk", mbid: "mb-1")
+        #expect(
+            EnrichmentLookup(hit: album)
+                == EnrichmentLookup(kind: .album, title: "RAM", subtitle: "Daft Punk", mbid: "mb-1")
+        )
+    }
+}
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct EnrichmentModelTests {
+    let rig = Rig()
+
+    private func trackPage(_ hit: Hit) async throws -> TrackDetailModel {
+        await rig.search.onSearch { _ in Fixture.page([hit]) }
+        return rig.feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
+    }
+
+    @Test("a track page asks MusicBrainz for the year and Deezer for the guests, once")
+    func asksOnce() async throws {
+        let hit = Fixture.track("t1")
+        await rig.detail.set(releaseYear: .success(2004))
+        await rig.detail.set(guestArtists: .success(["Pharrell"]))
+        let model = try await trackPage(hit)
+
+        await model.load()
+        await model.load()
+
+        #expect(
+            model.enrichment.enrichment == Enrichment(releaseYear: 2004, deezerGuests: ["Pharrell"])
+        )
+        let lookup = EnrichmentLookup(
+            kind: .track, title: "Song t1", subtitle: "Daft Punk", mbid: nil)
+        let calls = await rig.detail.log.calls
+        #expect(calls.filter { $0 == .releaseYear(lookup) }.count == 1)
+        #expect(calls.filter { $0 == .guestArtists(lookup) }.count == 1)
+    }
+
+    @Test("an enrichment that fails is ignored and the page still loads")
+    func failsQuietly() async throws {
+        let hit = Fixture.track("t1")
+        let related = [Fixture.track("t7")]
+        await rig.detail.set(releaseYear: .failure(.refused(.server)))
+        await rig.detail.set(guestArtists: .failure(.timedOut))
+        await rig.detail.set(related: .success(HitList(items: related)))
+        let model = try await trackPage(hit)
+
+        await model.load()
+
+        #expect(model.enrichment.enrichment == .none)
+        #expect(model.resolution.hit == hit)
+        #expect(model.relatedView == .items(related))
+    }
+
+    @Test("an album page asks as an album, and an artist page does not ask")
+    func albumAndArtist() async throws {
+        let album = Fixture.album("a1")
+        await rig.search.onSearch { _ in Fixture.page([album]) }
+        let albumModel = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
+
+        await albumModel.load()
+
+        let calls = await rig.detail.log.calls
+        #expect(
+            calls.contains(
+                .releaseYear(
+                    EnrichmentLookup(
+                        kind: .album, title: "Album a1", subtitle: "Daft Punk", mbid: nil))))
+
+        let artist = Fixture.artist("r1")
+        await rig.search.onSearch { _ in Fixture.page([artist]) }
+        let artistModel = rig.feature.makeArtistDetail(try #require(DetailTarget(hit: artist)))
+        await artistModel.load()
+        let asked = await rig.detail.log.calls.filter(\.isEnrichment)
+        #expect(asked.count == 2)
+    }
+}
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct WrongAlbumModelTests {
+    let rig = Rig()
+
+    private func page() async throws -> (TrackDetailModel, Hit) {
+        let hit = Fixture.track("t1")
+        await rig.search.onSearch { _ in Fixture.page([hit]) }
+        let model = rig.feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
+        await model.load()
+        return (model, try #require(model.resolution.hit))
+    }
+
+    private func reports() async -> [WrongAlbumReport] {
+        await rig.detail.log.calls.compactMap {
+            if case .wrongAlbum(let report) = $0 { return report }
+            return nil
+        }
+    }
+
+    @Test("the report is one event with the page's id, sent once, and not while it is sending")
+    func sendsOnce() async throws {
+        let (model, hit) = try await page()
+        let gate = Gate()
+        await rig.detail.holdWrongAlbum(behind: gate)
+
+        let sending = Task { await model.wrongAlbum.report(hit) }
+        try await rig.detail.log.waitForCalls(1, matching: { $0.isWrongAlbum })
+        #expect(model.wrongAlbum.state == .sending)
+        await model.wrongAlbum.report(hit)
+        await gate.open()
+        await sending.value
+        await model.wrongAlbum.report(hit)
+
+        #expect(model.wrongAlbum.state == .reported)
+        #expect(model.wrongAlbum.failure == nil)
+        let sent = await reports()
+        #expect(sent.count == 1)
+        #expect(sent.first?.eventID == Rig.eventID)
+        #expect(sent.first?.occurredAt == Rig.start)
+        #expect(sent.first?.album == "Discovery")
+        #expect(sent.first?.kind == .track)
+    }
+
+    @Test("a report that fails says why, can be sent again, and keeps its id")
+    func retries() async throws {
+        let (model, hit) = try await page()
+        await rig.detail.set(wrongAlbum: .failure(.offline))
+
+        await model.wrongAlbum.report(hit)
+
+        #expect(model.wrongAlbum.state == .idle)
+        #expect(
+            model.wrongAlbum.failure == "Couldn't send that. You seem to be offline. Try again.")
+
+        await rig.detail.set(wrongAlbum: .success(()))
+        await model.wrongAlbum.report(hit)
+
+        #expect(model.wrongAlbum.state == .reported)
+        #expect(model.wrongAlbum.failure == nil)
+        #expect(await reports().map(\.eventID) == [Rig.eventID, Rig.eventID])
+    }
+
+    @Test("a report the person left shows no error")
+    func cancelled() async throws {
+        let (model, hit) = try await page()
+        await rig.detail.set(wrongAlbum: .failure(.cancelled))
+
+        await model.wrongAlbum.report(hit)
+
+        #expect(model.wrongAlbum.state == .idle)
+        #expect(model.wrongAlbum.failure == nil)
+    }
+}
+
+extension FakeDetailServer.Call {
+    fileprivate var isWrongAlbum: Bool {
+        if case .wrongAlbum = self { return true }
+        return false
+    }
+
+    fileprivate var isEnrichment: Bool {
+        switch self {
+        case .releaseYear, .guestArtists:
+            return true
+        default:
+            return false
+        }
+    }
+}

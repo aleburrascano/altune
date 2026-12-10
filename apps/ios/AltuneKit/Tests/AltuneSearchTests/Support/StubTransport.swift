@@ -129,6 +129,23 @@ enum Json {
         """
     }
 
+    static func musicBrainz(year: Int, hasContent: Bool = true) -> String {
+        """
+        {"mbid":"mb-1","genres":[],"year":\(year),"rating":0,"rating_votes":0,"primary_type":"",
+         "secondary_types":[],"external_ids":null,"artwork_url":"","has_content":\(hasContent),
+         "degraded":false}
+        """
+    }
+
+    static func deezer(guests: [String], hasContent: Bool = true) -> String {
+        let names = guests.map { "{\"name\":\"\($0)\",\"role\":\"featured\"}" }.joined(
+            separator: ",")
+        return """
+            {"bpm":0,"gain":0,"explicit":false,"label":"","genres":[],"upc":"","record_type":"",
+             "featured_artists":[\(names)],"has_content":\(hasContent),"degraded":false}
+            """
+    }
+
     static func unreleased(identity: String = "leak-1", artist: Bool = false) -> String {
         let artistField =
             artist
@@ -136,11 +153,12 @@ enum Json {
             : ""
         return """
             {"genius_id":null,"title":"Leak","cover_url":null,"genius_url":null,
-             "release_date":"2027-01-01","has_media":null,"quality":null,"quality_rank":0,
+             "release_date":"2027-01-01","has_media":null,"quality":"Lossless","quality_rank":0,
              "tracker_key":null,"off_streaming":true,"audio_links":[],"extras":{},
              "best_version_title":"Leak","identity_key":"\(identity)",
              "open_url":"https://open.test/leak","open_host":"open.test",
-             "versions":[{"title":"v1","extras":{}},{"title":"v2","extras":{}}]\(artistField)}
+             "versions":[{"title":"v1","extras":{}},
+                         {"title":"v2","label":"Snippet","quality":"Low","extras":{}}]\(artistField)}
             """
     }
 }

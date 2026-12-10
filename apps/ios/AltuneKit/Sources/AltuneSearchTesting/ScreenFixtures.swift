@@ -1,0 +1,192 @@
+import AltuneSearch
+import AltuneShared
+import Foundation
+
+/// A small catalogue the app's UI tests and screen captures run on, answered by plain servers so
+/// no backend and no async set-up is needed. It has one artist, two albums, tracks that are
+/// not saved, downloading, failed and ready, and two unreleased tracks, one with versions.
+public enum ScreenFixtures {
+    public static let query = "daft punk"
+    public static let artistName = "Daft Punk"
+    public static let albumTitle = "Discovery"
+    public static let trackTitle = "Get Lucky"
+    public static let unreleasedTitle = "Lost Tape"
+    public static let recentQueries = ["daft punk", "discovery", "get lucky"]
+
+    public static func servers() -> SearchServers {
+        SearchServers(
+            search: CannedSearchServer(),
+            detail: CannedDetailServer(),
+            favorites: CannedFavoritesServer(),
+            library: CannedLibraryServer()
+        )
+    }
+
+    static let artist = Hit(
+        kind: .artist, title: artistName, identityKey: "id-artist", favoriteKey: "fav-artist",
+        sources: [source("artist")], ownedCount: 2)
+
+    static let albums = [
+        album("discovery", title: albumTitle, year: 2001, trackCount: 14, owned: 2),
+        album("ram", title: "Random Access Memories", year: 2013, trackCount: 13, owned: nil),
+    ]
+
+    static let tracks = [
+        track("lucky", title: trackTitle, owned: Ownership(trackID: "u1", status: .ready)),
+        track("onemore", title: "One More Time", owned: Ownership(trackID: "u2", status: .pending)),
+        track("digital", title: "Digital Love", owned: nil),
+        track("harder", title: "Harder, Better, Faster, Stronger", owned: nil),
+    ]
+
+    static let unreleased = [
+        UnreleasedHit(
+            identityKey: "leak-1", title: unreleasedTitle, artistName: artistName,
+            releaseDate: "2027-03-01", quality: "Lossless",
+            versions: [
+                UnreleasedVersion(title: "Lost Tape", label: "Original", quality: "Lossless"),
+                UnreleasedVersion(title: "Lost Tape (snippet)", label: "Snippet", quality: "Low"),
+                UnreleasedVersion(title: "Lost Tape (demo)", quality: "Medium"),
+            ],
+            openURL: URL(string: "https://example.com/lost-tape"), openHost: "example.com",
+            offStreaming: true),
+        UnreleasedHit(
+            identityKey: "leak-2", title: "Studio Sketch", artistName: artistName,
+            releaseDate: nil, versions: [UnreleasedVersion(title: "Studio Sketch")]),
+    ]
+
+    static func source(_ id: String) -> HitSource {
+        HitSource(provider: "deezer", externalID: id)
+    }
+
+    private static func album(
+        _ id: String, title: String, year: Int, trackCount: Int, owned: Int?
+    ) -> Hit {
+        Hit(
+            kind: .album, title: title, subtitle: artistName, identityKey: "id-\(id)",
+            favoriteKey: "fav-\(id)", sources: [source(id)], year: year, trackCount: trackCount,
+            ownedCount: owned)
+    }
+
+    private static func track(_ id: String, title: String, owned: Ownership?) -> Hit {
+        Hit(
+            kind: .track, title: title, subtitle: artistName, identityKey: "id-\(id)",
+            favoriteKey: "fav-\(id)", sources: [source(id)], year: 2013, durationSeconds: 248,
+            album: id == "lucky" ? "Random Access Memories" : albumTitle,
+            featuredArtists: id == "lucky" ? ["Pharrell Williams", "Nile Rodgers"] : [],
+            ownership: owned, resultSignature: "sig-\(id)")
+    }
+}
+
+struct CannedSearchServer: SearchServer {
+    func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage {
+        let everything = ScreenFixtures.albums + ScreenFixtures.tracks + [ScreenFixtures.artist]
+        let wanted =
+            request.kinds.isEmpty
+            ? everything : everything.filter { request.kinds.contains($0.kind) }
+        return SearchPage(
+            query: request.query,
+            topResult: request.kinds.isEmpty ? ScreenFixtures.artist : nil,
+            sections: request.kinds.isEmpty ? Self.sections : [],
+            results: wanted)
+    }
+
+    func suggest(_ query: String) async throws(RequestFailure) -> [Suggestion] {
+        [
+            Suggestion(text: "daft punk", kind: .artist),
+            Suggestion(text: "daft punk discovery", kind: .album),
+            Suggestion(text: "daft punk get lucky", kind: .track),
+        ]
+    }
+
+    func history() async throws(RequestFailure) -> [HistoryEntry] {
+        ScreenFixtures.recentQueries.map { HistoryEntry(query: $0, executedAt: "2026-12-01") }
+    }
+
+    func record(query: String) async throws(RequestFailure) {}
+
+    func clearHistory() async throws(RequestFailure) {}
+
+    func unreleased(matching query: String) async throws(RequestFailure) -> [UnreleasedHit] {
+        ScreenFixtures.unreleased
+    }
+
+    private static let sections = [
+        HitSection(kind: .album, hasMore: false, items: ScreenFixtures.albums),
+        HitSection(kind: .track, hasMore: true, items: ScreenFixtures.tracks),
+        HitSection(kind: .artist, hasMore: false, items: [ScreenFixtures.artist]),
+    ]
+}
+
+struct CannedDetailServer: DetailServer {
+    func albumTracks(
+        of source: HitSource,
+        hint: AlbumHint
+    ) async throws(RequestFailure) -> HitList {
+        HitList(items: ScreenFixtures.tracks)
+    }
+
+    func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
+        HitList(items: Array(ScreenFixtures.tracks.dropFirst()))
+    }
+
+    func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
+        ArtistContent(
+            topTracks: HitList(items: ScreenFixtures.tracks),
+            albums: HitList(items: ScreenFixtures.albums))
+    }
+
+    func artistUnreleased(
+        of source: HitSource,
+        artistName: String,
+        matching query: String
+    ) async throws(RequestFailure) -> UnreleasedList {
+        let kept = ScreenFixtures.unreleased.filter {
+            query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)
+        }
+        return UnreleasedList(items: kept, isPending: false)
+    }
+
+    func libraryTracks(_ filter: LibraryFilter) async throws(RequestFailure) -> LibraryTrackPage {
+        let items = [
+            LibraryTrack(
+                id: "u1", title: ScreenFixtures.trackTitle, artist: ScreenFixtures.artistName,
+                album: "Random Access Memories", durationSeconds: 248, status: .ready),
+            LibraryTrack(
+                id: "u2", title: "One More Time", artist: ScreenFixtures.artistName,
+                album: ScreenFixtures.albumTitle, durationSeconds: 320, status: .pending),
+        ]
+        return LibraryTrackPage(items: items, total: items.count, hasMore: false)
+    }
+
+    func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
+        2013
+    }
+
+    func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String] {
+        []
+    }
+
+    func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure) {}
+}
+
+struct CannedFavoritesServer: FavoritesServer {
+    func list() async throws(RequestFailure) -> [FavoriteEntry] {
+        [
+            FavoriteEntry(
+                key: "fav-lucky", kind: .track, title: ScreenFixtures.trackTitle,
+                subtitle: ScreenFixtures.artistName, imageURL: nil)
+        ]
+    }
+
+    func add(_ ref: FavoriteRef) async throws(RequestFailure) {}
+
+    func remove(_ ref: FavoriteRef) async throws(RequestFailure) {}
+}
+
+struct CannedLibraryServer: LibraryServer {
+    func addTrack(_ track: NewTrack) async throws(RequestFailure) -> SavedTrack {
+        SavedTrack(id: "saved", status: .pending)
+    }
+
+    func retryDownload(trackID: String) async throws(RequestFailure) {}
+}

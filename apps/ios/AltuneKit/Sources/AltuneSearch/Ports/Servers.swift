@@ -50,9 +50,13 @@ public protocol DetailServer: Sendable {
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent
     func artistUnreleased(
         of source: HitSource,
-        artistName: String
+        artistName: String,
+        matching query: String
     ) async throws(RequestFailure) -> UnreleasedList
     func libraryTracks(_ filter: LibraryFilter) async throws(RequestFailure) -> LibraryTrackPage
+    func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int?
+    func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String]
+    func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure)
 }
 
 public protocol FavoritesServer: Sendable {

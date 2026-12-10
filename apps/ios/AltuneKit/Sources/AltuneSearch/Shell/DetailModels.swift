@@ -7,6 +7,8 @@ public final class TrackDetailModel {
     public let rows: RowActions
     public let resolution: HitResolution
     public let related: Loader<HitList>
+    public let enrichment: EnrichmentModel
+    public let wrongAlbum: WrongAlbumModel
 
     @ObservationIgnored private let poll: AcquisitionPoll
 
@@ -18,6 +20,9 @@ public final class TrackDetailModel {
         related = Loader { () async throws(RequestFailure) -> HitList in
             try await detail.relatedTracks(of: source)
         }
+        enrichment = EnrichmentModel(detail: detail)
+        wrongAlbum = WrongAlbumModel(
+            detail: detail, clock: feature.clock, eventID: feature.makeEventID())
         poll = AcquisitionPoll(clock: feature.clock)
         rows.onLibraryChange = { [weak self] in await self?.refresh() }
     }
@@ -29,7 +34,11 @@ public final class TrackDetailModel {
     public func load() async {
         async let favorites: Void = rows.loadFavorites()
         await resolution.loadIfNeeded()
-        if resolution.hit != nil { await related.loadIfNeeded() }
+        if let hit = resolution.hit {
+            async let extras: Void = enrichment.load(for: hit)
+            await related.loadIfNeeded()
+            await extras
+        }
         await favorites
         followAcquisitions()
     }
@@ -68,6 +77,8 @@ public final class AlbumDetailModel {
     public let resolution: HitResolution
     public private(set) var tracks: Loader<HitList>?
     public private(set) var library: Loader<LibraryTrackPage>?
+    public let enrichment: EnrichmentModel
+    public let saver: AlbumSaver
 
     @ObservationIgnored private let detail: any DetailServer
     @ObservationIgnored private let poll: AcquisitionPoll
@@ -77,7 +88,19 @@ public final class AlbumDetailModel {
         rows = feature.makeRowActions()
         resolution = HitResolution(target: target, search: feature.servers.search)
         poll = AcquisitionPoll(clock: feature.clock)
+        enrichment = EnrichmentModel(detail: feature.servers.detail)
+        saver = AlbumSaver(library: feature.servers.library)
         rows.onLibraryChange = { [weak self] in await self?.refresh() }
+        saver.onFinished = { [weak self] in await self?.refresh() }
+    }
+
+    public var unsavedTracks: [Hit] {
+        SaveAll.unsaved(tracks?.value?.items ?? [])
+    }
+
+    public func saveAll() async {
+        guard let album = resolution.hit else { return }
+        await saver.saveAll(tracks?.value?.items ?? [], from: album)
     }
 
     public var playable: [PlayTrack] {
@@ -129,7 +152,8 @@ public final class AlbumDetailModel {
         library = library ?? Self.libraryLoader(identityKey: hit.identityKey, detail: detail)
         async let list: Void = loader.loadIfNeeded()
         async let owned: Void = library?.loadIfNeeded() ?? ()
-        _ = await (list, owned)
+        async let extras: Void = enrichment.load(for: hit)
+        _ = await (list, owned, extras)
     }
 
     private static func libraryLoader(

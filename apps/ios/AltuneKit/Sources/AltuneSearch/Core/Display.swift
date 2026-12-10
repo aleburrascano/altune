@@ -61,12 +61,14 @@ extension SuggestionKind {
 
 extension Hit {
     public var line: String {
+        line(guests: featuredArtists)
+    }
+
+    public func line(guests: [String]) -> String {
         var parts = [kind.singularTitle]
         if kind == .artist { return parts.joined(separator: " · ") }
         if let subtitle, !subtitle.isEmpty {
-            parts.append(
-                kind == .track ? Format.featuring(subtitle, guests: featuredArtists) : subtitle
-            )
+            parts.append(kind == .track ? Format.featuring(subtitle, guests: guests) : subtitle)
         }
         if kind == .album, let year { parts.append(String(year)) }
         return parts.joined(separator: " · ")

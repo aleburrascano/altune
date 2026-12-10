@@ -91,13 +91,29 @@ struct OpenAPIDetailServerTests {
             json: "{\"items\":[\(Json.unreleased())],\"pending\":true}")
 
         let list = try await servers(transport).detail.artistUnreleased(
-            of: source, artistName: "Daft Punk")
+            of: source, artistName: "Daft Punk", matching: "")
 
         #expect(list.isPending)
         #expect(list.items.map(\.identityKey) == ["leak-1"])
+        #expect(list.items.first?.quality == "Lossless")
+        #expect(
+            list.items.first?.versions == [
+                UnreleasedVersion(title: "v1"),
+                UnreleasedVersion(title: "v2", label: "Snippet", quality: "Low"),
+            ])
         let sent = try #require(transport.requests.first)
         #expect(sent.path == "/v1/discovery/artists/deezer/9/unreleased")
         #expect(sent.query == ["name": "Daft Punk"])
+    }
+
+    @Test("a search inside an artist's unreleased hits sends the server's q")
+    func artistUnreleasedQuery() async throws {
+        let transport = StubTransport(json: "{\"items\":[],\"pending\":false}")
+
+        _ = try await servers(transport).detail.artistUnreleased(
+            of: source, artistName: "Daft Punk", matching: "leak")
+
+        #expect(transport.requests.first?.query == ["name": "Daft Punk", "q": "leak"])
     }
 
     @Test("the library tracks of an album are filtered by its identity key")

@@ -1,0 +1,128 @@
+import AltuneSearch
+import SwiftUI
+
+struct DetailHeader<Controls: View>: View {
+    private static var artworkSize: CGFloat { 200 }
+
+    let title: String
+    let line: String
+    let imageURL: URL?
+    var isRound = false
+    @ViewBuilder let controls: Controls
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.md) {
+            Artwork(url: imageURL, size: Self.artworkSize, isRound: isRound)
+                .shadow(
+                    color: Tokens.Shadow.Cover.color,
+                    radius: Tokens.Shadow.Cover.blur / 2,
+                    x: Tokens.Shadow.Cover.offsetX,
+                    y: Tokens.Shadow.Cover.offsetY
+                )
+                .padding(.bottom, Tokens.Spacing.sm)
+            Text(title)
+                .textStyle(.displayL)
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(line)
+                .textStyle(.body)
+                .foregroundStyle(palette.textSecondary)
+                .multilineTextAlignment(.center)
+            controls
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct DetailGate<Content: View>: View {
+    let resolution: HitResolution
+    let onRetry: () -> Void
+    let content: (Hit) -> Content
+
+    init(
+        resolution: HitResolution,
+        onRetry: @escaping () -> Void,
+        @ViewBuilder content: @escaping (Hit) -> Content
+    ) {
+        self.resolution = resolution
+        self.onRetry = onRetry
+        self.content = content
+    }
+
+    var body: some View {
+        switch resolution.phase {
+        case .loading:
+            LoadingRow(label: "Loading…")
+        case .failed(let message):
+            ErrorNotice(message: message, onRetry: onRetry)
+        case .missing:
+            EmptyStateView(
+                systemImage: "questionmark.circle",
+                title: "We couldn't find that",
+                message: "It is no longer in the results. Go back and search for it again."
+            )
+        case .ready(let hit):
+            content(hit)
+        }
+    }
+}
+
+struct HitListSection: View {
+    let title: String
+    let view: ListView
+    let emptyText: String
+    let actions: RowActions
+    var savesDisabled = false
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+            SectionTitle(title)
+            switch view {
+            case .loading:
+                LoadingRow(label: "Loading…")
+            case .error(let message):
+                ErrorNotice(message: message, onRetry: onRetry)
+            case .pending:
+                VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+                    MutedText("Still loading, check back in a moment.")
+                    Button("Check again", action: onRetry)
+                        .buttonStyle(PillButtonStyle(kind: .secondary))
+                }
+            case .failed:
+                ErrorNotice(
+                    message: "Couldn't load this from its source right now. Try again.",
+                    onRetry: onRetry
+                )
+            case .empty:
+                MutedText(emptyText)
+            case .items(let hits):
+                HitRows(hits: hits, actions: actions, savesDisabled: savesDisabled)
+            }
+        }
+    }
+}
+
+struct DetailPage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Tokens.Spacing._2xl) {
+                content
+            }
+            .padding(.horizontal, Tokens.Spacing.lg)
+            .padding(.vertical, Tokens.Spacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(palette.canvas)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbarBackground(palette.canvas, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
