@@ -67,9 +67,10 @@ function UnreleasedBody({ hit, source }: BodyProps) {
         <Loaded
           found={list.data}
           q={q}
+          artistName={hit.title}
           spent={pollBudgetSpent(list.data, updates)}
           onCheckAgain={() => {
-            void list.refetch();
+            void client.resetQueries({ queryKey: options.queryKey, exact: true });
           }}
         />
       )}
@@ -80,11 +81,12 @@ function UnreleasedBody({ hit, source }: BodyProps) {
 interface LoadedProps {
   found: UnreleasedData;
   q: string;
+  artistName: string;
   spent: boolean;
   onCheckAgain: () => void;
 }
 
-function Loaded({ found, q, spent, onCheckAgain }: LoadedProps) {
+function Loaded({ found, q, artistName, spent, onCheckAgain }: LoadedProps) {
   const { items, pending } = found;
   return (
     <>
@@ -96,7 +98,7 @@ function Loaded({ found, q, spent, onCheckAgain }: LoadedProps) {
           {q === '' ? 'No playable tracks for this artist.' : `No matches for “${q}”.`}
         </p>
       )}
-      <UnreleasedList hits={items} />
+      <UnreleasedList hits={items} artistName={artistName} />
       {pending && !spent && (
         <p role="status" className="muted">
           Still finding more…

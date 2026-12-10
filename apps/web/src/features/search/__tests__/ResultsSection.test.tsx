@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { FavoriteEntry, SavedTrack } from '@features/search';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
-import { hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
+import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
 import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
 
 const PATH = '/search?q=first+light';
@@ -356,13 +356,9 @@ describe('what a person can do with a result', () => {
 });
 
 describe('the unreleased tracks', () => {
-  const unreleased = {
-    identityKey: 'u-1',
-    title: 'Lost Demo',
+  const unreleased = unreleasedHitOf({
     artistName: 'Ada Artist',
-    coverUrl: null,
     releaseDate: '2026-12-24',
-    quality: null,
     versions: [
       { title: 'Demo', label: 'Early demo', quality: 'Low' },
       { title: 'Mix', label: null, quality: null },
@@ -371,7 +367,7 @@ describe('the unreleased tracks', () => {
     openUrl: 'https://genius.example/lost-demo',
     openHost: 'genius.example',
     offStreaming: true,
-  };
+  });
 
   it('lists them with a link that opens safely in a new tab, only when there is a link', async () => {
     const noLink = {

@@ -22,6 +22,20 @@ Event bodies use the wire keys of `apps/api/openapi.json` (`DiscoveryEventReques
 - `payload`: `{ source, appVersion, error: { message, stack?, correlationId? }, expect }`: the payload of a `client_error` event (message cut at 500, stack at 4000, with a marker).
 - `dedupe`: `{ steps: [{ atMs, source, message, stack? }], untilMs, expect }`. Errors with the same source, message and first 200 stack characters inside 60 s are reported once; the repeats are counted and reported with `suppressed_repeats` when the window ends. `expect` lists what was queued and the time it was queued.
 
+`client-errors.json` also has `facts`: `{ error: { kind: "api" | "plain", status?, message, correlationId? }, expectCorrelationId }`. A refused API call carries the correlation id the server stamped on its reply (null when it had none); any other error carries none.
+
+## `discovery-events.json`
+
+The events a client builds from what the person did, with Expo's payload keys. A key with no value is left out, never sent as null, except the ones a row shows as null.
+
+- `resultClicked`: `{ searchId, tapped, rowPosition, ranked, expect }`. `position` is the tapped result's index in `ranked` (the whole result list), else `rowPosition`.
+- `rank`: `{ tapped, ranked, expect }`. The same kind and source (a non-empty external id) wins, else the same non-empty `resultSignature`, else -1.
+- `libraryAdd`, `wrongAlbum`, `searchFailed` (`null` for a cancelled call), `searchDegraded` (only providers whose status is not `ok`) and `listen` (`play`, `skip`, `completed`; `dwell_ms` is rounded).
+
+## `listen-signals.json`
+
+`threshold` (`durationMs`, `expectMs`: a listen counts at 30 seconds or half of a shorter track) and `sequences`: `{ steps, expect }` where each step is the player's `{ track, phase, positionMs, durationMs }` (`track` null when the queue is empty) and `expect` lists `{ at, type, track, dwellMs }`. `play` fires once per track when the position first reaches the threshold, ignoring the position the track was opened at. Leaving a track (another one starts) after listening is `skip`, or `completed` within 2 seconds of its end. A track that ends is `completed` once. An emptied queue sends nothing.
+
 ## `events.json`
 
 - `discoveryTypes`, `operationalTypes` and `paths`: which route each type takes.

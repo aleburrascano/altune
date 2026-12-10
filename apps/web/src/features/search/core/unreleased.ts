@@ -1,5 +1,8 @@
-import type { UnreleasedHit, UnreleasedList } from '@features/search/core/hit';
+import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search/core/hit';
+import { saveStateOf } from '@features/search/core/owned';
+import type { SaveState } from '@features/search/core/owned';
 
+const UNRELEASED_ALBUM = 'UNRELEASED';
 const MIN_GROUPED_VERSIONS = 2;
 export const RAIL_CAP = 20;
 const PENDING_POLL_MS = 10_000;
@@ -19,6 +22,62 @@ export function pendingPollInterval(
 
 export function pollBudgetSpent(list: UnreleasedList | undefined, updates: number): boolean {
   return list?.pending === true && updates > MAX_PENDING_POLLS;
+}
+
+export type UnreleasedSaveState = Exclude<SaveState, 'ready'>;
+
+export type UnreleasedCardState = UnreleasedSaveState | 'play' | 'open' | 'genius' | 'disabled';
+
+export function isSaveCardState(state: UnreleasedCardState): state is UnreleasedSaveState {
+  return state === 'add' || state === 'saving' || state === 'failed' || state === 'unknown';
+}
+
+export function unreleasedAsHit(hit: UnreleasedHit, artistName: string | null): Hit {
+  return {
+    kind: 'track',
+    title: hit.bestVersionTitle ?? hit.title,
+    subtitle: artistName,
+    imageUrl: hit.coverUrl,
+    identityKey: hit.identityKey,
+    favoriteKey: '',
+    sources: hit.audioLinks,
+    year: null,
+    durationSeconds: null,
+    explicit: null,
+    album: UNRELEASED_ALBUM,
+    isrc: null,
+    genre: null,
+    mbid: null,
+    trackNumber: null,
+    previewUrl: null,
+    featuredArtists: [],
+    trackCount: null,
+    ownedTrackId: hit.ownedTrackId,
+    ownedStatus: hit.ownedStatus,
+    ownedCount: null,
+    resultSignature: null,
+    confidence: 'medium',
+  };
+}
+
+function fallbackState(hit: UnreleasedHit): UnreleasedCardState {
+  if (hit.openUrl !== null) return 'open';
+  return hit.geniusUrl === null ? 'disabled' : 'genius';
+}
+
+function saveCardState(track: Hit): UnreleasedCardState {
+  const state = saveStateOf(track);
+  return state === 'ready' ? 'play' : state;
+}
+
+export function unreleasedCardState(
+  hit: UnreleasedHit,
+  artistName: string | null,
+): UnreleasedCardState {
+  const track = unreleasedAsHit(hit, artistName);
+  if (hit.ownedStatus === 'ready' && hit.ownedTrackId !== null) return 'play';
+  if (hit.audioLinks.length === 0) return fallbackState(hit);
+  return artistName === null || artistName === '' ? 'disabled' : saveCardState(track);
 }
 
 export function detailLine(hit: UnreleasedHit): string {

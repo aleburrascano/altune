@@ -268,6 +268,7 @@ describe('the detail port over HTTP', () => {
 
     await detailPort(client).reportWrongAlbum({
       eventId: 'event-1',
+      searchId: 's-1',
       kind: 'track',
       title: 'Dawn',
       subtitle: 'Ada',
@@ -280,6 +281,7 @@ describe('the detail port over HTTP', () => {
       type: 'wrong_album',
       event_id: 'event-1',
       client_occurred_at: '1970-01-01T00:00:01.000Z',
+      search_id: 's-1',
       payload: {
         kind: 'track',
         title: 'Dawn',
@@ -287,6 +289,27 @@ describe('the detail port over HTTP', () => {
         album: 'Wrong One',
         result_signature: 'sig-1',
       },
+    });
+  });
+
+  it('leaves search_id out of a wrong-album report from a page that did not come from a search', async () => {
+    const { script, client } = wired([emptyReply()]);
+
+    await detailPort(client).reportWrongAlbum({
+      eventId: 'event-2',
+      searchId: null,
+      kind: 'track',
+      title: 'Dawn',
+      subtitle: null,
+      album: null,
+      resultSignature: null,
+    });
+
+    expect(script.requests[0]?.body).toEqual({
+      type: 'wrong_album',
+      event_id: 'event-2',
+      client_occurred_at: '1970-01-01T00:00:01.000Z',
+      payload: { kind: 'track', title: 'Dawn', subtitle: null, album: null },
     });
   });
 });

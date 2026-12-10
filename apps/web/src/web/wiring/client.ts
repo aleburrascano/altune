@@ -12,8 +12,7 @@ import {
 } from '@shared/telemetry';
 import type { Telemetry } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
-
-const APP_VERSION = 'web';
+import { APP_VERSION } from '@/web/wiring/buildVersion';
 
 export async function accessTokenOf(source: AuthSource): Promise<string | null> {
   const { session } = await source.getSession();

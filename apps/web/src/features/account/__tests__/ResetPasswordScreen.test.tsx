@@ -1,19 +1,21 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ResetPasswordScreen } from '@features/account';
-import { RECOVERY_ENTRY } from '@features/account/core/paths';
+import { recoveryEntryAt } from '@features/account/core/recoveryWindow';
+import { wallNow } from '@shared/timing';
 import { AuthProvider } from '@shared/auth';
 import type { PasswordUpdateReply, UpdatePasswordFailureReason } from '@shared/auth';
 import { expectAccessible } from '@testing/axe';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 
+const RECOVERY_WINDOW_MS = 300_000;
 const STRONG = 'New-password-2';
 const TWO_CALLS = 2;
 
-function renderReset(fake: FakeAuthSource, state: unknown = RECOVERY_ENTRY) {
+function renderReset(fake: FakeAuthSource, state: unknown = recoveryEntryAt(wallNow())) {
   render(
     <AuthProvider source={fake.source}>
       <MemoryRouter initialEntries={[{ pathname: '/reset-password', state }]}>
@@ -54,6 +56,33 @@ describe('ResetPasswordScreen', () => {
       );
     },
   );
+
+  it('refuses a reset link opened more than five minutes ago', () => {
+    renderReset(fakeAuthSource(), recoveryEntryAt(wallNow() - RECOVERY_WINDOW_MS));
+
+    expect(screen.getByRole('heading', { name: "This link isn't valid" })).toBeInTheDocument();
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+  });
+
+  it('closes the form when the five minutes run out while it is open', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      renderReset(fakeAuthSource());
+      expect(screen.getByLabelText('New password')).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(RECOVERY_WINDOW_MS - 1);
+      });
+      expect(screen.getByLabelText('New password')).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByRole('heading', { name: "This link isn't valid" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('asks for the password twice, with the rules, before it calls the server', async () => {
     const fake = fakeAuthSource();

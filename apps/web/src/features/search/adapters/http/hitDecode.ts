@@ -21,6 +21,7 @@ import type {
   OwnedStatus,
   ProviderOutcome,
   SearchPage,
+  SearchProviderOutcome,
   Suggestion,
   SuggestionKind,
 } from '@features/search/core/hit';
@@ -47,12 +48,12 @@ function parseFeaturedName(value: unknown, at: string): string {
   return textOf(fieldsOf(value, at)['name'], `${at}.name`);
 }
 
-function ownedStatusOf(extras: Fields, at: string): OwnedStatus | null {
+export function ownedStatusOf(extras: Fields, at: string): OwnedStatus | null {
   if (textOrNull(extras['owned_track_id'], `${at}.owned_track_id`) === null) return null;
   return oneOf(extras['owned_acquisition_status'], OWNED_STATUSES, 'unknown');
 }
 
-function optionalFields(value: unknown, at: string): Fields {
+export function optionalFields(value: unknown, at: string): Fields {
   return value === undefined || value === null ? NO_FIELDS : fieldsOf(value, at);
 }
 
@@ -104,11 +105,20 @@ function parseTopResult(value: unknown, at: string): Hit | null {
   return value === undefined || value === null ? null : parseHit(value, at);
 }
 
+function parseProviderOutcome(value: unknown, at: string): SearchProviderOutcome {
+  const fields = fieldsOf(value, at);
+  return {
+    provider: textOf(fields['provider'], `${at}.provider`),
+    status: textOf(fields['status'], `${at}.status`),
+  };
+}
+
 export function parseSearchPage(value: unknown): SearchPage {
   const at = 'search';
   const fields = fieldsOf(value, at);
   const results = listOrNone(fields['results'], `${at}.results`, parseHit);
   return {
+    providers: listOrNone(fields['providers'], `${at}.providers`, parseProviderOutcome),
     query: textOf(fields['query'], `${at}.query`),
     offset: numberOrNull(fields['offset'], `${at}.offset`) ?? 0,
     hasMore: flagOrNull(fields['has_more'], `${at}.has_more`) ?? false,

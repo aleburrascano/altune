@@ -1,4 +1,5 @@
 import { ApiError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
+import { correlationIdOfReply } from '@shared/apiClient';
 import type { AccessToken, ApiFetch } from '@shared/apiClient';
 import { startDeadline } from '@shared/timing';
 import { eventPath } from '@shared/telemetry/core/events';
@@ -30,7 +31,10 @@ export function createHttpEventSender(parts: EventSenderParts): EventSender {
           },
           body: JSON.stringify(event),
         });
-        if (!response.ok) throw new ApiError(response.status, response.statusText, undefined);
+        if (!response.ok) {
+          const id = correlationIdOfReply(response);
+          throw new ApiError(response.status, response.statusText, undefined, id);
+        }
       } catch (cause) {
         if (cause instanceof ApiError) throw cause;
         throw new NetworkFailure(

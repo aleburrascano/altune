@@ -5,7 +5,7 @@ import { installWindowErrorReporting } from '@shared/telemetry';
 import { appAuthParts, createAuthClient } from '@shared/auth';
 import type { AuthClientParts } from '@shared/auth';
 import { createDevicePrefs, createLocalPrefsStorage, createThemeRoot } from '@shared/devicePrefs';
-import { createHttpLyricsPort } from '@features/playback';
+import { bindListenSignals, createHttpLyricsPort } from '@features/playback';
 import { createSettingsPorts } from '@/web/wiring/settingsPorts';
 import { createAppDownloads } from '@/web/wiring/downloadPorts';
 import { createLibraryPorts } from '@/web/wiring/libraryPorts';
@@ -36,6 +36,7 @@ export function mount(
   });
   const client = createClient(origin, source, parts.fetch);
   const player = createAppPlayer(origin, client, source, parts.fetch, window);
+  bindListenSignals(player, telemetry);
   source.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
       telemetry.signOut();

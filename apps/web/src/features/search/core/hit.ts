@@ -39,7 +39,13 @@ export interface HitSection {
   readonly items: readonly Hit[];
 }
 
+export interface SearchProviderOutcome {
+  readonly provider: string;
+  readonly status: string;
+}
+
 export interface SearchPage {
+  readonly providers: readonly SearchProviderOutcome[];
   readonly query: string;
   readonly offset: number;
   readonly hasMore: boolean;
@@ -109,6 +115,12 @@ export interface UnreleasedHit {
   readonly openUrl: string | null;
   readonly openHost: string | null;
   readonly offStreaming: boolean;
+  readonly geniusUrl: string | null;
+  readonly hasMedia: boolean | null;
+  readonly bestVersionTitle: string | null;
+  readonly audioLinks: readonly HitSource[];
+  readonly ownedTrackId: string | null;
+  readonly ownedStatus: OwnedStatus | null;
 }
 
 export interface UnreleasedList {
@@ -126,6 +138,7 @@ export interface DeezerEnrichment {
 
 export interface WrongAlbumReport {
   readonly eventId: string;
+  readonly searchId: string | null;
   readonly kind: HitKind;
   readonly title: string;
   readonly subtitle: string | null;

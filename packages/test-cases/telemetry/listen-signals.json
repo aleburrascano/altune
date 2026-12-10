@@ -1,0 +1,127 @@
+{
+  "threshold": [
+    { "name": "an unknown length counts after 30 seconds", "durationMs": 0, "expectMs": 30000 },
+    { "name": "a long track counts after 30 seconds", "durationMs": 100000, "expectMs": 30000 },
+    { "name": "a short track counts after half of it", "durationMs": 40000, "expectMs": 20000 },
+    { "name": "a track of exactly one minute counts after 30 seconds", "durationMs": 60000, "expectMs": 30000 }
+  ],
+  "sequences": [
+    {
+      "name": "crossing the threshold sends one play and no more",
+      "steps": [
+        { "track": "a", "phase": "loading", "positionMs": 0, "durationMs": 200000 },
+        { "track": "a", "phase": "playing", "positionMs": 1000, "durationMs": 200000 },
+        { "track": "a", "phase": "playing", "positionMs": 29999, "durationMs": 200000 },
+        { "track": "a", "phase": "playing", "positionMs": 30000, "durationMs": 200000 },
+        { "track": "a", "phase": "playing", "positionMs": 31000, "durationMs": 200000 }
+      ],
+      "expect": [{ "at": 3, "type": "play", "track": "a", "dwellMs": null }]
+    },
+    {
+      "name": "on a short track the play comes at half",
+      "steps": [
+        { "track": "a", "phase": "loading", "positionMs": 0, "durationMs": 40000 },
+        { "track": "a", "phase": "playing", "positionMs": 19999, "durationMs": 40000 },
+        { "track": "a", "phase": "playing", "positionMs": 20000, "durationMs": 40000 }
+      ],
+      "expect": [{ "at": 2, "type": "play", "track": "a", "dwellMs": null }]
+    },
+    {
+      "name": "moving on early is a skip with the time listened",
+      "steps": [
+        { "track": "a", "phase": "loading", "positionMs": 0, "durationMs": 200000 },
+        { "track": "a", "phase": "playing", "positionMs": 10000, "durationMs": 200000 },
+        { "track": "b", "phase": "loading", "positionMs": 0, "durationMs": 180000 }
+      ],
+      "expect": [{ "at": 2, "type": "skip", "track": "a", "dwellMs": 10000 }]
+    },
+    {
+      "name": "moving on within two seconds of the end is a completion",
+      "steps": [
+        { "track": "a", "phase": "loading", "positionMs": 0, "durationMs": 100000 },
+        { "track": "a", "phase": "playing", "positionMs": 98000, "durationMs": 100000 },
+        { "track": "b", "phase": "loading", "positionMs": 0, "durationMs": 180000 }
+      ],
+      "expect": [
+        { "at": 1, "type": "play", "track": "a", "dwellMs": null },
+        { "at": 2, "type": "completed", "track": "a", "dwellMs": 98000 }
+      ]
+    },
+    {
+      "name": "moving on just over two seconds from the end is still a skip",
+      "steps": [
+        { "track": "a", "phase": "loading", "positionMs": 0, "durationMs": 100000 },
+        { "track": "a", "phase": "playing", "positionMs": 97999, "durationMs": 100000 },
+        { "track": "b", "phase": "loading", "positionMs": 0, "durationMs": 180000 }
+      ],
+      "expect": [
+        { "at": 1, "type": "play", "track": "a", "dwellMs": null },
+        { "at": 2, "type": "skip", "track": "a", "dwellMs": 97999 }
+      ]
+    },
+    {
+      "name": "a track that was never listened to leaves nothing behind",
+      "steps": [
+        { "track": "a", "phase": "loading", "positionMs": 0, "durationMs": 200000 },
+        { "track": "b", "phase": "loading", "positionMs": 0, "durationMs": 180000 }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the last track ending is a completion once, and the next track does not repeat it",
+      "steps": [
+        { "track": "a", "phase": "loading", "positionMs": 0, "durationMs": 100000 },
+        { "track": "a", "phase": "playing", "positionMs": 99000, "durationMs": 100000 },
+        { "track": "a", "phase": "ended", "positionMs": 100000, "durationMs": 100000 },
+        { "track": "a", "phase": "ended", "positionMs": 100000, "durationMs": 100000 },
+        { "track": "b", "phase": "loading", "positionMs": 0, "durationMs": 180000 }
+      ],
+      "expect": [
+        { "at": 1, "type": "play", "track": "a", "dwellMs": null },
+        { "at": 2, "type": "completed", "track": "a", "dwellMs": 100000 }
+      ]
+    },
+    {
+      "name": "an ending with no time listened has no dwell",
+      "steps": [
+        { "track": "a", "phase": "ended", "positionMs": 0, "durationMs": 100000 },
+        { "track": "a", "phase": "ended", "positionMs": 0, "durationMs": 100000 }
+      ],
+      "expect": [{ "at": 1, "type": "completed", "track": "a", "dwellMs": null }]
+    },
+    {
+      "name": "the position a track was resumed at does not count as listening",
+      "steps": [
+        { "track": "a", "phase": "paused", "positionMs": 45000, "durationMs": 200000 },
+        { "track": "a", "phase": "playing", "positionMs": 45000, "durationMs": 200000 },
+        { "track": "a", "phase": "playing", "positionMs": 46000, "durationMs": 200000 }
+      ],
+      "expect": [{ "at": 2, "type": "play", "track": "a", "dwellMs": null }]
+    },
+    {
+      "name": "playing a finished track again counts again",
+      "steps": [
+        { "track": "a", "phase": "loading", "positionMs": 0, "durationMs": 100000 },
+        { "track": "a", "phase": "playing", "positionMs": 99000, "durationMs": 100000 },
+        { "track": "a", "phase": "ended", "positionMs": 100000, "durationMs": 100000 },
+        { "track": "a", "phase": "playing", "positionMs": 0, "durationMs": 100000 },
+        { "track": "a", "phase": "playing", "positionMs": 35000, "durationMs": 100000 }
+      ],
+      "expect": [
+        { "at": 1, "type": "play", "track": "a", "dwellMs": null },
+        { "at": 2, "type": "completed", "track": "a", "dwellMs": 100000 },
+        { "at": 4, "type": "play", "track": "a", "dwellMs": null }
+      ]
+    },
+    {
+      "name": "clearing the queue sends nothing",
+      "steps": [
+        { "track": "a", "phase": "loading", "positionMs": 0, "durationMs": 200000 },
+        { "track": "a", "phase": "playing", "positionMs": 10000, "durationMs": 200000 },
+        { "track": null, "phase": "idle", "positionMs": 0, "durationMs": 0 },
+        { "track": "b", "phase": "loading", "positionMs": 0, "durationMs": 180000 }
+      ],
+      "expect": []
+    }
+  ]
+}

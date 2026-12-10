@@ -3,6 +3,7 @@ import {
   DEDUPE_WINDOW_MS,
   MAX_TRACKED_ERRORS,
   clientErrorPayload,
+  factsOf,
   isReported,
   kindOfError,
 } from '@shared/telemetry/core/clientErrors';
@@ -22,6 +23,7 @@ import {
   resolveRepeats,
   resolvedAt,
   textAt,
+  textOrNullAt,
 } from '@shared/telemetry/__tests__/sharedCases';
 import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
 
@@ -88,6 +90,23 @@ describe('the client_error payload: the cases shared with the Swift app', () => 
       textAt(row, 'appVersion'),
     );
     expect(payload).toEqual(resolveRepeats(row['expect']));
+  });
+});
+
+describe('the correlation id of an error: the cases shared with the Swift app', () => {
+  it.each(namedCases('client-errors.json', 'facts'))('%s', (_name, row) => {
+    const spec = fieldsAt(row, 'error');
+    const message = textAt(spec, 'message');
+    const error =
+      textAt(spec, 'kind') === 'api'
+        ? new ApiError(
+            numberAt(spec, 'status'),
+            message,
+            undefined,
+            spec['correlationId'] === undefined ? undefined : textAt(spec, 'correlationId'),
+          )
+        : new Error(message);
+    expect(factsOf(error).correlationId ?? null).toBe(textOrNullAt(row, 'expectCorrelationId'));
   });
 });
 

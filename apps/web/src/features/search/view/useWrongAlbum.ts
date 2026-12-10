@@ -4,6 +4,7 @@ import { failureKindOf } from '@shared/failure';
 import { failureText } from '@shared/ui';
 import type { Hit } from '@features/search/core/hit';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useSearchId } from '@features/search/view/useSearchId';
 
 export interface WrongAlbumControl {
   state: 'idle' | 'sending' | 'reported';
@@ -14,10 +15,12 @@ export interface WrongAlbumControl {
 export function useWrongAlbum(hit: Hit): WrongAlbumControl {
   const { detail } = useSearchPorts();
   const [eventId] = useState(() => crypto.randomUUID());
+  const searchId = useSearchId();
   const mutation = useMutation({
     mutationFn: () =>
       detail.reportWrongAlbum({
         eventId,
+        searchId,
         kind: hit.kind,
         title: hit.title,
         subtitle: hit.subtitle,

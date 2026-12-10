@@ -36,11 +36,15 @@ function recoveryQuery(hit: Hit): string {
   return hit.subtitle === null ? hit.title : `${hit.title} ${hit.subtitle}`;
 }
 
-export function detailPath(hit: Hit): string | null {
+export const SEARCH_ID_PARAM = 'sid';
+
+export function detailPath(hit: Hit, searchId: string | null = null): string | null {
   const kind = detailKindOf(hit.kind);
   const source = sourceOf(hit);
   if (kind === null || source === null) return null;
-  const query = new URLSearchParams({ [QUERY_PARAM]: recoveryQuery(hit) }).toString();
+  const params = new URLSearchParams({ [QUERY_PARAM]: recoveryQuery(hit) });
+  if (searchId !== null && searchId !== '') params.set(SEARCH_ID_PARAM, searchId);
+  const query = params.toString();
   const provider = encodeURIComponent(source.provider);
   return `/${kind}/${provider}/${encodeURIComponent(source.externalId)}?${query}`;
 }

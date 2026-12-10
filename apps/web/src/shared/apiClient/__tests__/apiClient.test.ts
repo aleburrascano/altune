@@ -78,6 +78,23 @@ describe('createApiClient', () => {
     expect(failureKindOf(failure)).toBe('rejected');
   });
 
+  it('carries the correlation id of a refused reply, whether or not its body is readable', async () => {
+    const stamped = { headers: { 'X-Correlation-ID': 'c0ffee01' } };
+    const { client } = clientOver([
+      new Response(JSON.stringify({ detail: 'nope' }), { status: STATUS_BAD_REQUEST, ...stamped }),
+      new Response('oops', { status: STATUS_SERVER_ERROR, ...stamped }),
+      textReply(STATUS_SERVER_ERROR, 'oops'),
+    ]);
+
+    const readable = await client.get('/v1/x', {}).catch((error: unknown) => error);
+    const unreadable = await client.get('/v1/x', {}).catch((error: unknown) => error);
+    const unstamped = await client.get('/v1/x', {}).catch((error: unknown) => error);
+
+    expect(readable).toMatchObject({ correlationId: 'c0ffee01' });
+    expect(unreadable).toMatchObject({ correlationId: 'c0ffee01' });
+    expect(unstamped).toMatchObject({ correlationId: undefined });
+  });
+
   it('classifies an unreadable error body by its status', async () => {
     const { client } = clientOver([textReply(STATUS_SERVER_ERROR, 'oops')]);
 

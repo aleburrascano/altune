@@ -12,6 +12,21 @@ export { createOutboxStorage } from '@shared/telemetry/adapters/storage/outboxSt
 export type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
 export type { ClientEvent } from '@shared/telemetry/core/events';
 export {
+  libraryAddEvent,
+  listenEvent,
+  resultClickedEvent,
+  searchDegradedEvent,
+  searchFailedEvent,
+  wrongAlbumPayload,
+} from '@shared/telemetry/core/discoveryEvents';
+export type {
+  ListenSignalType,
+  ListenedTrack,
+  ProviderOutcome,
+  QueryFailureSource,
+  RankedResult,
+} from '@shared/telemetry/core/discoveryEvents';
+export {
   VISIBLE_FROM,
   impressionEvent,
   isVisible,

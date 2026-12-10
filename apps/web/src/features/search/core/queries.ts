@@ -217,6 +217,7 @@ export function artistUnreleasedOptions(
     queryFn: ({ signal }) => port.artistUnreleased(source, artistName, q, signal),
     staleTime: DETAIL_STALE_MS,
     retry: false,
+    notifyOnChangeProps: ['data', 'dataUpdatedAt', 'isLoading', 'error', 'isError'],
     refetchInterval: (query) => pendingPollInterval(query.state.data, query.state.dataUpdateCount),
   });
 }

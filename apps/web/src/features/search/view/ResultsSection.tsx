@@ -27,6 +27,12 @@ import { HitList } from '@features/search/view/hit/List';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
 import { useImpressions } from '@features/search/view/useImpressions';
+import {
+  useReportDegradedSearch,
+  useReportQueryFailure,
+  useResultTap,
+} from '@features/search/view/useSearchTelemetry';
+import type { ResultTap } from '@features/search/view/useSearchTelemetry';
 import { useRowActions } from '@features/search/view/useRowActions';
 import type { RowActions } from '@features/search/view/useRowActions';
 
@@ -36,10 +42,11 @@ const UNRELEASED_UNAVAILABLE = "Unreleased tracks aren't available right now.";
 interface SectionBlockProps {
   section: HitSection;
   actions: RowActions;
+  tap: ResultTap;
   onSeeAll: (filter: ResultsFilter) => void;
 }
 
-function SectionBlock({ section, actions, onSeeAll }: SectionBlockProps) {
+function SectionBlock({ section, actions, tap, onSeeAll }: SectionBlockProps) {
   const filter = filterOfKind(section.kind);
   const title = kindPlural(section.kind);
   return (
@@ -59,7 +66,7 @@ function SectionBlock({ section, actions, onSeeAll }: SectionBlockProps) {
           </button>
         )}
       </div>
-      <HitList hits={section.items.slice(0, SECTION_PREVIEW_COUNT)} actions={actions} />
+      <HitList hits={section.items.slice(0, SECTION_PREVIEW_COUNT)} actions={actions} tap={tap} />
     </section>
   );
 }
@@ -73,13 +80,14 @@ interface UnreleasedBlockProps {
 function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
   const { search } = useSearchPorts();
   const unreleased = useQuery(unreleasedSearchOptions(search, query));
+  useReportQueryFailure(unreleased.error, 'unreleased_search');
   if (unreleased.isError) return <p className="muted">{UNRELEASED_UNAVAILABLE}</p>;
   if (unreleased.isPending) return <Loading label="Looking for unreleased tracks…" />;
   const hits = unreleased.data;
   if (hits.length === 0) {
     return preview === 'full' ? <p className="muted">No unreleased tracks found.</p> : null;
   }
-  if (preview === 'full') return <UnreleasedList hits={hits} />;
+  if (preview === 'full') return <UnreleasedList hits={hits} artistName={null} />;
   return (
     <section aria-label="Unreleased" className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -97,7 +105,7 @@ function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
           </button>
         )}
       </div>
-      <UnreleasedList hits={hits.slice(0, UNRELEASED_PREVIEW_COUNT)} />
+      <UnreleasedList hits={hits.slice(0, UNRELEASED_PREVIEW_COUNT)} artistName={null} />
     </section>
   );
 }
@@ -119,17 +127,20 @@ interface ResultsSectionProps {
 export function ResultsSection({ query }: ResultsSectionProps) {
   const { search } = useSearchPorts();
   const results = useInfiniteQuery(searchResultsOptions(search, query));
-  const { actions, failure, notice } = useRowActions();
   const [filter, setFilter] = useState<ResultsFilter>('all');
   const pages = results.data?.pages ?? NO_PAGES;
   const first = pages[0];
+  const { actions, failure, notice } = useRowActions(first?.searchId ?? null);
   const impressions = useImpressions(first);
+  const tap = useResultTap(first);
   const view = viewOf({
     query,
     pending: results.isPending,
     failed: results.isError,
     pages: results.data?.pages,
   });
+  useReportQueryFailure(results.error, 'search');
+  useReportDegradedSearch(view === 'results' || view === 'empty' ? first : undefined);
   const all = resultsOf(pages);
   const correction = correctionOf(first);
   const kind = filter === 'all' || filter === 'unreleased' ? null : filter;
@@ -174,17 +185,18 @@ export function ResultsSection({ query }: ResultsSectionProps) {
           {first?.topResult != null && (
             <section aria-label="Top result" className="grid gap-2">
               <h2 className="section-title">Top result</h2>
-              <HitList hits={[first.topResult]} actions={actions} />
+              <HitList hits={[first.topResult]} actions={actions} tap={tap} />
             </section>
           )}
           {first !== undefined && first.sections.length === 0 && first.topResult === null && (
-            <HitList hits={first.results} actions={actions} />
+            <HitList hits={first.results} actions={actions} tap={tap} />
           )}
           {first?.sections.map((section) => (
             <SectionBlock
               key={section.kind}
               section={section}
               actions={actions}
+              tap={tap}
               onSeeAll={setFilter}
             />
           ))}
@@ -196,7 +208,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
           {ofKind(all, kind).length === 0 ? (
             <p className="muted">{`No ${kindPlural(kind).toLowerCase()} found.`}</p>
           ) : (
-            <HitList hits={ofKind(all, kind)} actions={actions} />
+            <HitList hits={ofKind(all, kind)} actions={actions} tap={tap} />
           )}
           {results.isFetchNextPageError && (
             <p role="alert" className="alert">

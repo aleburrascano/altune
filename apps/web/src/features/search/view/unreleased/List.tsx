@@ -1,14 +1,75 @@
 import { useState } from 'react';
 import type { UnreleasedHit } from '@features/search/core/hit';
-import { detailLine, hasManyVersions } from '@features/search/core/unreleased';
+import { playableOf, saveActionable, saveLabel, saveText } from '@features/search/core/owned';
+import {
+  detailLine,
+  hasManyVersions,
+  isSaveCardState,
+  unreleasedAsHit,
+  unreleasedCardState,
+} from '@features/search/core/unreleased';
+import { usePlayback } from '@features/search/view/usePlayback';
+import { useSaveTrack } from '@features/search/view/useSaveTrack';
+import { useSearchId } from '@features/search/view/useSearchId';
+import type { SaveControl } from '@features/search/view/useSaveTrack';
+import type { PlaybackControl } from '@features/search/view/usePlayback';
 import { VersionsSheet } from '@features/search/view/unreleased/VersionsSheet';
 import { Thumb, countLabel } from '@shared/ui';
 
 interface UnreleasedCardProps {
   hit: UnreleasedHit;
+  artistName: string | null;
+  saving: SaveControl;
+  playback: PlaybackControl;
 }
 
-function UnreleasedCard({ hit }: UnreleasedCardProps) {
+function CardAction({ hit, artistName, saving, playback }: UnreleasedCardProps) {
+  const state = unreleasedCardState(hit, artistName);
+  const track = unreleasedAsHit(hit, artistName);
+  if (state === 'play') {
+    const playable = playableOf(track);
+    if (playable === null) return null;
+    return (
+      <button
+        type="button"
+        className="button button-primary"
+        aria-label={`Play ${track.title}`}
+        onClick={() => {
+          playback.play({ kind: 'library', tracks: [playable] });
+        }}
+      >
+        Play
+      </button>
+    );
+  }
+  if (state === 'genius' && hit.geniusUrl !== null) {
+    return (
+      <a href={hit.geniusUrl} target="_blank" rel="noreferrer noopener" className="result-line">
+        {`Open ${hit.title} on Genius`}
+        {hit.hasMedia === false && <span className="muted"> · no audio found</span>}
+      </a>
+    );
+  }
+  if (!isSaveCardState(state)) return null;
+  const busy = saving.isBusy(track);
+  const shown = busy ? 'saving' : state;
+  return (
+    <button
+      type="button"
+      className="button button-primary"
+      aria-label={saveLabel(shown, track.title)}
+      disabled={busy || !saveActionable(state)}
+      onClick={() => {
+        saving.save(track);
+      }}
+    >
+      {saveText(shown)}
+    </button>
+  );
+}
+
+function UnreleasedCard(props: UnreleasedCardProps) {
+  const { hit } = props;
   const [showVersions, setShowVersions] = useState(false);
   return (
     <li className="result-row unreleased-row">
@@ -34,6 +95,9 @@ function UnreleasedCard({ hit }: UnreleasedCardProps) {
           </button>
         )}
       </div>
+      <div className="hit-controls">
+        <CardAction {...props} />
+      </div>
       {showVersions && (
         <VersionsSheet
           hit={hit}
@@ -48,14 +112,27 @@ function UnreleasedCard({ hit }: UnreleasedCardProps) {
 
 interface UnreleasedListProps {
   hits: readonly UnreleasedHit[];
+  artistName: string | null;
 }
 
-export function UnreleasedList({ hits }: UnreleasedListProps) {
+export function UnreleasedList({ hits, artistName }: UnreleasedListProps) {
+  const saving = useSaveTrack(useSearchId());
+  const playback = usePlayback();
   return (
-    <ul className="result-list">
-      {hits.map((hit) => (
-        <UnreleasedCard key={hit.identityKey} hit={hit} />
-      ))}
-    </ul>
+    <>
+      <ul className="result-list">
+        {hits.map((hit) => (
+          <UnreleasedCard
+            key={hit.identityKey}
+            hit={hit}
+            artistName={hit.artistName ?? artistName}
+            saving={saving}
+            playback={playback}
+          />
+        ))}
+      </ul>
+      {saving.failure !== null && <p role="alert">{saving.failure}</p>}
+      {playback.notice !== null && <p role="status">{playback.notice}</p>}
+    </>
   );
 }

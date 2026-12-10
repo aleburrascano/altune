@@ -6,14 +6,17 @@ import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/hit/Controls';
 import type { RowActions } from '@features/search/view/useRowActions';
+import type { ResultTap } from '@features/search/view/useSearchTelemetry';
 
 interface ResultRowProps {
   hit: Hit;
   actions: RowActions;
+  position: number;
+  tap?: ResultTap;
 }
 
-export function ResultRow({ hit, actions }: ResultRowProps) {
-  const path = detailPath(hit);
+export function ResultRow({ hit, actions, position, tap }: ResultRowProps) {
+  const path = detailPath(hit, tap?.searchId ?? null);
   const owned = libraryCountText(hit);
   return (
     <li className="result-row">
@@ -22,7 +25,13 @@ export function ResultRow({ hit, actions }: ResultRowProps) {
         {path === null ? (
           <span className="result-title">{hit.title}</span>
         ) : (
-          <Link to={path} className="result-title">
+          <Link
+            to={path}
+            className="result-title"
+            onClick={() => {
+              tap?.onTap(hit, position);
+            }}
+          >
             {hit.title}
           </Link>
         )}
