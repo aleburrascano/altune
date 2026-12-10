@@ -1,0 +1,39 @@
+{
+  "safeIds": [
+    { "id": "abc", "safe": true },
+    { "id": "0b9f3c1e-7d2a-4c55-9e0a-1f4d6a8b2c33", "safe": true },
+    { "id": "a_b-C9", "safe": true },
+    { "idRepeat": { "unit": "a", "count": 128 }, "safe": true },
+    { "idRepeat": { "unit": "a", "count": 129 }, "safe": false },
+    { "id": "", "safe": false },
+    { "id": "a.b", "safe": false },
+    { "id": "a/b", "safe": false },
+    { "id": "..", "safe": false },
+    { "id": "../x", "safe": false },
+    { "id": "a b", "safe": false },
+    { "id": "café", "safe": false }
+  ],
+  "fileNames": [
+    { "name": "extension from the path", "trackId": "t1", "url": "https://h/p/t1.m4a?sig=abc", "expect": "t1.m4a" },
+    { "name": "a dot in the query is not an extension", "trackId": "t1", "url": "https://h/p/t1?x=.ogg", "expect": "t1.mp3" },
+    { "name": "a dot in a folder is not an extension", "trackId": "t1", "url": "https://h/a.b/t1", "expect": "t1.mp3" },
+    { "name": "an extension that is too long falls back", "trackId": "t1", "url": "https://h/t1.abcdefghi", "expect": "t1.mp3" },
+    { "name": "an eight letter extension is kept", "trackId": "t1", "url": "https://h/t1.abcdefgh", "expect": "t1.abcdefgh" },
+    { "name": "an extension with symbols falls back", "trackId": "t1", "url": "https://h/t1.m%2F", "expect": "t1.mp3" },
+    { "name": "a trailing dot falls back", "trackId": "t1", "url": "https://h/t1.", "expect": "t1.mp3" },
+    { "name": "case is kept", "trackId": "t1", "url": "https://h/t1.M4A", "expect": "t1.M4A" },
+    { "name": "an unsafe id has no name", "trackId": "../t1", "url": "https://h/t1.m4a", "expect": null }
+  ],
+  "trackIdOfFile": [
+    { "file": "t1.m4a", "expect": "t1" },
+    { "file": "t1.m4a.tmp", "expect": null },
+    { "file": "t1", "expect": null },
+    { "file": ".mp3", "expect": null },
+    { "file": "t1.", "expect": null },
+    { "file": "a/b.mp3", "expect": null }
+  ],
+  "unfinished": [
+    { "file": "t1.m4a.tmp", "unfinished": true },
+    { "file": "t1.m4a", "unfinished": false }
+  ]
+}

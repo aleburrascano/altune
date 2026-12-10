@@ -1,0 +1,49 @@
+{
+  "baseMs": 2000,
+  "delays": [
+    { "name": "first retry, no jitter", "retry": 1, "random": 0, "expectMs": 1000 },
+    { "name": "first retry, mid jitter", "retry": 1, "random": 0.5, "expectMs": 1500 },
+    { "name": "first retry, full jitter", "retry": 1, "random": 1, "expectMs": 2000 },
+    { "name": "first retry, 0.3", "retry": 1, "random": 0.3, "expectMs": 1300 },
+    { "name": "second retry doubles, no jitter", "retry": 2, "random": 0, "expectMs": 2000 },
+    { "name": "second retry doubles, full jitter", "retry": 2, "random": 1, "expectMs": 4000 },
+    { "name": "third retry, no jitter", "retry": 3, "random": 0, "expectMs": 4000 },
+    { "name": "third retry, quarter jitter", "retry": 3, "random": 0.25, "expectMs": 5000 },
+    { "name": "third retry, full jitter", "retry": 3, "random": 1, "expectMs": 8000 },
+    { "name": "random above one counts as one", "retry": 1, "random": 2, "expectMs": 2000 },
+    { "name": "random below zero counts as zero", "retry": 1, "random": -1, "expectMs": 1000 },
+    { "name": "the exponent stops growing at 30", "retry": 40, "random": 0, "expectMs": 1073741824000 }
+  ],
+  "requestFailures": [
+    { "failure": "offline", "class": "network", "retryable": true },
+    { "failure": "timedOut", "class": "timedOut", "retryable": true },
+    { "failure": "cancelled", "class": "cancelled", "retryable": false },
+    { "failure": "unreadableReply", "class": "rejected", "retryable": false },
+    { "failure": "refused:timeout", "class": "timedOut", "retryable": true },
+    { "failure": "refused:rateLimited", "class": "server", "retryable": true },
+    { "failure": "refused:server", "class": "server", "retryable": true },
+    { "failure": "refused:notFound", "class": "notFound", "retryable": false },
+    { "failure": "refused:unauthorized", "class": "signedOut", "retryable": false },
+    { "failure": "refused:conflict", "class": "rejected", "retryable": false },
+    { "failure": "refused:rejected", "class": "rejected", "retryable": false },
+    { "failure": "refused:unknown", "class": "rejected", "retryable": false }
+  ],
+  "downloadFailures": [
+    { "failure": "transport", "class": "network", "retryable": true },
+    { "failure": "timedOut", "class": "timedOut", "retryable": true },
+    { "failure": "cancelled", "class": "cancelled", "retryable": false },
+    { "failure": "diskFull", "class": "disk", "retryable": false },
+    { "failure": "ioFailure", "class": "disk", "retryable": false },
+    { "failure": "status:401", "class": "expiredLink", "retryable": true },
+    { "failure": "status:403", "class": "expiredLink", "retryable": true },
+    { "failure": "status:404", "class": "notFound", "retryable": false },
+    { "failure": "status:410", "class": "notFound", "retryable": false },
+    { "failure": "status:408", "class": "timedOut", "retryable": true },
+    { "failure": "status:429", "class": "server", "retryable": true },
+    { "failure": "status:500", "class": "server", "retryable": true },
+    { "failure": "status:503", "class": "server", "retryable": true },
+    { "failure": "status:400", "class": "rejected", "retryable": false },
+    { "failure": "status:418", "class": "rejected", "retryable": false },
+    { "failure": "status:301", "class": "rejected", "retryable": false }
+  ]
+}

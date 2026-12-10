@@ -6,6 +6,8 @@ struct LoadedSource {
     let trackID: String?
     let expiresAt: Date?
     var retried: Bool
+    /// True when the audio is a file kept on the device (`LocalAudioSource`).
+    var isLocal = false
 }
 
 /// The working state of `PlayerController`. `PlayerSnapshot` is what the screens see of it.

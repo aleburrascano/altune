@@ -22,6 +22,7 @@ public final class PlayerController {
     @ObservationIgnored let clock: any MonotonicClock
     @ObservationIgnored let newSeed: @Sendable () -> UInt32
     @ObservationIgnored let book: AudioURLBook
+    @ObservationIgnored let localAudio: (any LocalAudioSource)?
     @ObservationIgnored let recovery: AudioRecovery
     @ObservationIgnored let tracker: PlayStartTracker
     @ObservationIgnored let saver: QueueSaver
@@ -38,6 +39,7 @@ public final class PlayerController {
         newSeed = feature.newSeed
         book = AudioURLBook(
             server: feature.servers.urls, clock: feature.wallClock, timers: feature.timers)
+        localAudio = feature.localAudio
         recovery = AudioRecovery(server: feature.servers.recovery, clock: feature.clock)
         tracker = PlayStartTracker(
             sink: feature.servers.playStarts, clock: feature.clock, timers: feature.timers,
