@@ -1,7 +1,9 @@
+import AltuneShared
+
 public enum SearchView: Equatable, Sendable {
     case idle
     case loading
-    case error(SearchFailure)
+    case error(RequestFailure)
     case empty
     case results
 

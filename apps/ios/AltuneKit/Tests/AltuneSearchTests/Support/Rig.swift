@@ -1,5 +1,6 @@
 import AltuneAuthTesting
 import AltuneSearch
+import AltuneSearchTesting
 import Foundation
 
 struct Rig {

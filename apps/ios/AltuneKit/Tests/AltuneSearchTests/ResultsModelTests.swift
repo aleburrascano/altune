@@ -1,4 +1,7 @@
 import AltuneSearch
+import AltuneSearchTesting
+import AltuneShared
+import AltuneTestSupport
 import Foundation
 import Testing
 
@@ -67,7 +70,7 @@ struct ResultsModelTests {
         "a search the server cannot answer is an error that says why",
         arguments: [
             (
-                SearchFailure.refused(.server),
+                RequestFailure.refused(.server),
                 "Couldn't search. The server had a problem. Try again."
             ),
             (.timedOut, "Couldn't search. The server took too long to answer. Try again."),
@@ -79,7 +82,7 @@ struct ResultsModelTests {
             (.refused(.rejected), "Couldn't search. Something went wrong. Try again."),
         ]
     )
-    func failure(failure: SearchFailure, text: String) async {
+    func failure(failure: RequestFailure, text: String) async {
         await rig.search.onSearch { _ in .failure(failure) }
 
         let model = await results()

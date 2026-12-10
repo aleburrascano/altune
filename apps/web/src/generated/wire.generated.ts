@@ -982,6 +982,11 @@ export interface paths {
       };
     };
     readonly post: {
+      readonly parameters: {
+        readonly header?: {
+          readonly 'Idempotency-Key'?: string;
+        };
+      };
       readonly requestBody: {
         readonly content: {
           readonly 'application/json': components['schemas']['CreatePlaylistRequest'];

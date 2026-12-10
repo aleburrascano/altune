@@ -1,8 +1,10 @@
 import AltuneAuthTesting
 import Foundation
 
-actor CallLog<Call: Sendable & Equatable> {
-    static var timeout: Duration { .seconds(5) }
+/// Records what a fake was asked and lets a test wait for the Nth call. A wait gives up after
+/// five seconds and fails the test instead of hanging.
+public actor CallLog<Call: Sendable & Equatable> {
+    public static var timeout: Duration { .seconds(5) }
 
     private struct Waiter {
         let count: Int
@@ -10,10 +12,12 @@ actor CallLog<Call: Sendable & Equatable> {
         let continuation: CheckedContinuation<Void, any Error>
     }
 
-    private(set) var calls: [Call] = []
+    public private(set) var calls: [Call] = []
     private var waiters: [UUID: Waiter] = [:]
 
-    func record(_ call: Call) {
+    public init() {}
+
+    public func record(_ call: Call) {
         calls.append(call)
         let ready = waiters.filter { satisfied($0.value) }
         for (id, waiter) in ready {
@@ -22,7 +26,7 @@ actor CallLog<Call: Sendable & Equatable> {
         }
     }
 
-    func waitForCalls(
+    public func waitForCalls(
         _ count: Int,
         matching: @escaping @Sendable (Call) -> Bool = { _ in true }
     ) async throws {
@@ -45,7 +49,7 @@ actor CallLog<Call: Sendable & Equatable> {
         }
     }
 
-    func count(matching: @Sendable (Call) -> Bool) -> Int {
+    public func count(matching: @Sendable (Call) -> Bool) -> Int {
         calls.filter(matching).count
     }
 
@@ -61,16 +65,19 @@ actor CallLog<Call: Sendable & Equatable> {
     }
 }
 
-actor Gate {
+/// Holds every caller of `pass()` until a test calls `open()`.
+public actor Gate {
     private var isOpen = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
-    func pass() async {
+    public init() {}
+
+    public func pass() async {
         guard !isOpen else { return }
         await withCheckedContinuation { waiting.append($0) }
     }
 
-    func open() {
+    public func open() {
         isOpen = true
         let held = waiting
         waiting = []
@@ -78,18 +85,4 @@ actor Gate {
             continuation.resume()
         }
     }
-}
-
-extension FakeSearchServer.Call {
-    var isSearch: Bool {
-        if case .search = self { return true }
-        return false
-    }
-
-    var isSuggest: Bool {
-        if case .suggest = self { return true }
-        return false
-    }
-
-    var isHistory: Bool { self == .history }
 }

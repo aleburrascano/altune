@@ -1,3 +1,5 @@
+import AltuneShared
+
 public struct NextPage: Equatable, Sendable {
     public let offset: Int
     public let searchID: String?

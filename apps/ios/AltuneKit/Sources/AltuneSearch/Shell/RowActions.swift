@@ -1,3 +1,4 @@
+import AltuneShared
 import Foundation
 import Observation
 
@@ -89,7 +90,7 @@ public final class RowActions {
         }
         let adding = !isFavorite(hit)
         apply(hit, adding: adding)
-        do throws(SearchFailure) {
+        do throws(RequestFailure) {
             let ref = FavoriteRef(
                 kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL)
             if adding { try await favorites.add(ref) } else { try await favorites.remove(ref) }
@@ -106,7 +107,7 @@ public final class RowActions {
         busySaves.insert(key)
         saveFailure = nil
         let retrying = hit.saveState == .failed
-        do throws(SearchFailure) {
+        do throws(RequestFailure) {
             if retrying, let ownership = hit.ownership {
                 try await library.retryDownload(trackID: ownership.trackID)
             } else {
@@ -132,8 +133,8 @@ public final class RowActions {
         notice = playback.play(.library(tracks: tracks)).notice
     }
 
-    private func fetchFavorites() async -> SearchFailure? {
-        do throws(SearchFailure) {
+    private func fetchFavorites() async -> RequestFailure? {
+        do throws(RequestFailure) {
             favoriteEntries = try await favorites.list()
             return nil
         } catch {
@@ -155,7 +156,7 @@ public final class RowActions {
         favoriteEntries = entries
     }
 
-    private static func message(_ failure: SearchFailure, action: String) -> String? {
+    private static func message(_ failure: RequestFailure, action: String) -> String? {
         failure == .cancelled ? nil : failure.message(whileTrying: action)
     }
 

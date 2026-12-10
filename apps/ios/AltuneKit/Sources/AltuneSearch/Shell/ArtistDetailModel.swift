@@ -20,7 +20,7 @@ public final class ArtistDetailModel {
         self.source = source
         rows = feature.makeRowActions()
         resolution = HitResolution(target: target, search: feature.servers.search)
-        content = Loader { () async throws(SearchFailure) -> ArtistContent in
+        content = Loader { () async throws(RequestFailure) -> ArtistContent in
             try await detail.artistContent(of: source)
         }
         rows.onLibraryChange = { [weak self] in await self?.refresh() }
@@ -56,11 +56,11 @@ public final class ArtistDetailModel {
         let name = hit.title
         unreleased =
             unreleased
-            ?? Loader { () async throws(SearchFailure) -> UnreleasedList in
+            ?? Loader { () async throws(RequestFailure) -> UnreleasedList in
                 try await detail.artistUnreleased(of: source, artistName: name)
             }
         if library == nil, let identityKey = hit.identityKey {
-            library = Loader { () async throws(SearchFailure) -> LibraryTrackPage in
+            library = Loader { () async throws(RequestFailure) -> LibraryTrackPage in
                 try await detail.libraryTracks(.artist(identityKey: identityKey))
             }
         }

@@ -1,6 +1,4 @@
-import AltuneShared
-
-public enum SearchFailure: Error, Equatable, Sendable {
+public enum RequestFailure: Error, Equatable, Sendable {
     case offline
     case timedOut
     case refused(FailureKind)
@@ -8,9 +6,19 @@ public enum SearchFailure: Error, Equatable, Sendable {
     case cancelled
 }
 
-extension SearchFailure {
+extension RequestFailure {
+    /// True when the server says the thing is already gone, which a delete treats as done.
+    public var isGone: Bool {
+        self == .refused(.notFound)
+    }
+
     public func message(whileTrying action: String) -> String {
-        "Couldn't \(action). \(reason) Try again."
+        "Couldn't \(action). \(advice)"
+    }
+
+    /// Why it failed and what to do next, for a sentence that already says what was tried.
+    public var advice: String {
+        "\(reason) Try again."
     }
 
     private var reason: String {
@@ -51,7 +59,7 @@ extension SearchFailure {
 public enum Load<Value: Sendable>: Sendable {
     case loading
     case loaded(Value)
-    case failed(SearchFailure)
+    case failed(RequestFailure)
 }
 
 extension Load: Equatable where Value: Equatable {}

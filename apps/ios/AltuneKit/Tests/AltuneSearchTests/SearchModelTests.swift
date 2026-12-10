@@ -1,4 +1,6 @@
 import AltuneSearch
+import AltuneSearchTesting
+import AltuneTestSupport
 import Foundation
 import Testing
 

@@ -2,7 +2,7 @@
 
 It is the Swift port of `apps/web/src/features/search` (which ported `apps/expo/src/features/search`), with the same server calls. The app target holds the screens; they take plain values and closures from the models here.
 
-- `Core/`: plain values and functions (`Hit`, `SearchQuery`, `SaveState`, `NextPage`, `ResultRowValue`, `SearchFailure`). Imports only `AltuneShared` and Foundation.
+- `Core/`: plain values and functions (`Hit`, `SearchQuery`, `SaveState`, `NextPage`, `ResultRowValue`). Imports only `AltuneShared` and Foundation.
 - `Ports/`: what the models need from outside, named for the need: `SearchServer`, `DetailServer`, `FavoritesServer`, `LibraryServer` and `PlaybackPort`. `PlayerComingSoon` is the playback port until the player exists.
 - `Shell/`: the observable models. `SearchModel` owns the text, the committed query, the suggestions and the recent searches, and makes one `ResultsModel` per committed query. `TrackDetailModel`, `AlbumDetailModel` and `ArtistDetailModel` each resolve their hit again with one kind-filtered search of the recovery query, as the web pages do. `RowActions` owns save, retry, favourite and play, and builds the row values.
 - `Adapters/`: the only part that knows the generated client. `LiveSearch.servers` builds the four servers on one client.
@@ -22,7 +22,7 @@ The generated enums are closed, so one value the app does not know would fail th
 
 ## Failures
 
-A reply that is not a success becomes a `SearchFailure` in the transport (`RefusalMiddleware`), so no screen reads a status. `SearchFailure.message(whileTrying:)` words each one and says what to do next. A call that the person left (cancelled) shows nothing.
+A reply that is not a success becomes a `RequestFailure` (from `AltuneShared`) in the transport (`RefusalMiddleware`), so no screen reads a status. `RequestFailure.message(whileTrying:)` words each one and says what to do next. A call that the person left (cancelled) shows nothing.
 
 ## Must not
 

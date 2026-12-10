@@ -282,6 +282,7 @@ func (h *PlaylistHandler) Routes() chi.Router {
 	r.Group(func(r chi.Router) {
 		r.Use(h.writeLimiter)
 		apispec.Post(r, "/", h.handleCreate, apispec.Body[CreatePlaylistRequest](),
+			apispec.IdempotencyKey(domain.MaxIdempotencyKeyLength),
 			apispec.Returns[PlaylistResponse](http.StatusCreated), apispec.Returns[PlaylistResponse](http.StatusOK),
 			bodyErrors(apierror.CodeCatalogTooManyPlaylists, apierror.CodeCatalogWriteRateLimited))
 		apispec.Post(r, "/{playlistId}/tracks", h.handleAddTrack, apispec.Body[AddTrackToPlaylistRequest](),
