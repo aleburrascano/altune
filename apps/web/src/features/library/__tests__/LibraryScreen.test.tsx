@@ -23,6 +23,7 @@ const PLAYER_NOTICE = 'Player coming soon';
 const NO_PLAYLISTS = /No playlists yet/;
 const NO_TRACKS = /No tracks yet/;
 const PLAY_BUTTON = /Play/;
+const PARTIAL_LOAD = /so only 1 track loaded so far will play/;
 
 function rowOf(title: string): HTMLElement {
   const row = screen.getByText(title).closest('li');
@@ -594,6 +595,239 @@ describe('deleting a track', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText(NO_TRACKS)).toBeInTheDocument();
+  });
+});
+
+describe('playing the whole library', () => {
+  const TRACKS = '/library?view=tracks';
+
+  function pagedPorts(playback: ReturnType<typeof recordingLibraryPlayback>, failSecond = false) {
+    return portsWith({
+      playback: playback.port,
+      library: {
+        tracks: (request) => {
+          if (request.offset === 0) {
+            return Promise.resolve(
+              trackPageOf([trackOf({ id: 'a', title: 'One' })], { hasMore: true, total: 3 }),
+            );
+          }
+          return failSecond
+            ? Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined))
+            : Promise.resolve(
+                trackPageOf(
+                  [
+                    trackOf({ id: 'b', title: 'Two', status: 'pending' }),
+                    trackOf({ id: 'c', title: 'Three' }),
+                  ],
+                  { offset: 1, total: 3 },
+                ),
+              );
+        },
+      },
+    });
+  }
+
+  it('loads every page, then plays the ready tracks from the top', async () => {
+    const playback = recordingLibraryPlayback(null);
+    const user = renderLibrary(pagedPorts(playback), TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Play all' }));
+
+    await waitFor(() => {
+      expect(playback.requests).toHaveLength(1);
+    });
+    expect(playback.requests[0]?.tracks.map((track) => track.trackId)).toEqual(['a', 'c']);
+  });
+
+  it('shuffles the whole library through the shuffle port', async () => {
+    const playback = recordingLibraryPlayback(null);
+    const user = renderLibrary(pagedPorts(playback), TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Shuffle' }));
+
+    await waitFor(() => {
+      expect(playback.shuffles).toHaveLength(1);
+    });
+    expect(playback.shuffles[0]?.tracks.map((track) => track.trackId)).toEqual(['a', 'c']);
+    expect(playback.requests).toEqual([]);
+  });
+
+  it('plays what loaded and says so when a later page fails', async () => {
+    const playback = recordingLibraryPlayback(null);
+    const user = renderLibrary(pagedPorts(playback, true), TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Play all' }));
+
+    expect(await screen.findByText(PARTIAL_LOAD)).toBeInTheDocument();
+    expect(playback.requests[0]?.tracks.map((track) => track.trackId)).toEqual(['a']);
+  });
+
+  it('offers neither when there are no tracks', async () => {
+    renderLibrary(portsWith({}), TRACKS);
+    await screen.findByText(NO_TRACKS);
+
+    expect(screen.queryByRole('button', { name: 'Play all' })).not.toBeInTheDocument();
+  });
+});
+
+describe('selecting several tracks', () => {
+  const TRACKS = '/library?view=tracks';
+
+  function listing(
+    deleteTrack: (id: string) => Promise<void>,
+    playback = recordingLibraryPlayback(null),
+  ) {
+    const gone = new Set<string>();
+    return {
+      playback,
+      ports: portsWith({
+        playback: playback.port,
+        library: {
+          tracks: () =>
+            Promise.resolve(
+              trackPageOf(
+                [
+                  trackOf({ id: 'a', title: 'One' }),
+                  trackOf({ id: 'b', title: 'Two', status: 'pending' }),
+                  trackOf({ id: 'c', title: 'Three' }),
+                ].filter((track) => !gone.has(track.id)),
+              ),
+            ),
+          deleteTrack: async (id) => {
+            await deleteTrack(id);
+            gone.add(id);
+          },
+        },
+      }),
+    };
+  }
+
+  it('a11y: the selection bar has no axe violations', async () => {
+    const user = renderLibrary(listing(() => Promise.resolve()).ports, TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select One' }));
+
+    await expectAccessible();
+  });
+
+  it('counts the picks, selects all, and clears on cancel', async () => {
+    const user = renderLibrary(listing(() => Promise.resolve()).ports, TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Select One' }));
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(screen.getByText('3 selected')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Deselect all' }));
+    expect(screen.getByText('0 selected')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play all' })).toBeInTheDocument();
+  });
+
+  it('queues only the ready picks at the end', async () => {
+    const { ports, playback } = listing(() => Promise.resolve());
+    const user = renderLibrary(ports, TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('button', { name: 'Select all' }));
+
+    await user.click(screen.getByRole('button', { name: 'Add to queue' }));
+
+    expect(playback.queued.map((request) => [request.where, request.track.trackId])).toEqual([
+      ['last', 'a'],
+      ['last', 'c'],
+    ]);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('asks first, and deletes nothing when the person cancels', async () => {
+    const deleted: string[] = [];
+    const { ports } = listing((id) => {
+      deleted.push(id);
+      return Promise.resolve();
+    });
+    const user = renderLibrary(ports, TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select One' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Two' }));
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete tracks' });
+    expect(dialog).toHaveTextContent('Delete 2 tracks from your library?');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(deleted).toEqual([]);
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+  });
+
+  it('deletes every pick once confirmed, leaves selection, and the tracks leave the list', async () => {
+    const deleted: string[] = [];
+    const { ports } = listing((id) => {
+      deleted.push(id);
+      return Promise.resolve();
+    });
+    const user = renderLibrary(ports, TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select One' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Three' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('One')).not.toBeInTheDocument();
+    });
+    expect(deleted).toEqual(expect.arrayContaining(['a', 'c']));
+    expect(deleted).not.toContain('b');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Select Two' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the dialog, says how many failed, and retries only those', async () => {
+    const attempts: string[] = [];
+    let broken = true;
+    const { ports } = listing((id) => {
+      attempts.push(id);
+      return id === 'c' && broken
+        ? Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined))
+        : Promise.resolve();
+    });
+    const user = renderLibrary(ports, TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select One' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Three' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      "Couldn't delete 1 of the tracks. The server had a problem. Try again.",
+    );
+    broken = false;
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(attempts).toEqual(['a', 'c', 'c']);
+  });
+
+  it('counts a track that is already gone as deleted', async () => {
+    const { ports } = listing(() =>
+      Promise.reject(new ApiError(NOT_FOUND, 'gone', 'library.track_not_found')),
+    );
+    const user = renderLibrary(ports, TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select One' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

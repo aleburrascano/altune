@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { LibrarySort } from '@features/library/core/libraryView';
-import type { LibraryTrack, TrackPage } from '@features/library/core/types';
+import { featuringKey } from '@features/library/core/featuring';
+import type { FeaturedArtist, LibraryTrack, TrackPage } from '@features/library/core/types';
 import type {
   LibraryPort,
   PageRequest,
@@ -23,6 +24,7 @@ export const libraryKeys = {
   ],
   albums: (q: string, sort: LibrarySort) => ['library', 'albums', q, sort],
   artists: (q: string, sort: LibrarySort) => ['library', 'artists', q, sort],
+  featuring: (key: string) => ['library', 'featuring', key],
   playlists: (sort: 'recent' | 'az') => ['library', 'playlists', 'list', sort],
   sheetPlaylists: ['library', 'playlists', 'sheet'],
   playlist: (playlistId: string) => ['library', 'playlists', 'detail', playlistId],
@@ -83,6 +85,17 @@ export function tracksOptions(
         ? { offset: last.offset + last.items.length }
         : undefined,
     refetchInterval: (query) => pollWhileDownloading(query.state.data?.pages),
+  });
+}
+
+export function featuringOptions(port: LibraryPort, artist: FeaturedArtist) {
+  return queryOptions({
+    queryKey: libraryKeys.featuring(featuringKey(artist)),
+    queryFn: ({ signal }) => port.featuring(artist, signal),
+    refetchInterval: (query) =>
+      query.state.data !== undefined && anyDownloading(query.state.data)
+        ? ACQUISITION_POLL_MS
+        : false,
   });
 }
 

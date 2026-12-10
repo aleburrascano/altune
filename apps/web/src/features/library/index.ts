@@ -1,5 +1,6 @@
 export { LibraryScreen } from '@features/library/view/LibraryScreen';
 export { AlbumLibraryScreen, ArtistLibraryScreen } from '@features/library/view/GroupTracksScreen';
+export { FeaturingScreen } from '@features/library/view/FeaturingScreen';
 export { PlaylistScreen } from '@features/library/view/PlaylistScreen';
 export { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
 export type { AddToPlaylistSheetProps } from '@features/library/view/AddToPlaylistSheet';
@@ -14,6 +15,7 @@ export type {
   AddOutcome,
   AlbumGroup,
   ArtistGroup,
+  FeaturedArtist,
   GroupPage,
   LibraryTrack,
   Playlist,
@@ -25,5 +27,7 @@ export type {
   LibraryPort,
   LibraryPorts,
   PlaybackPort,
+  PlayOutcome,
+  PlayRequest,
   PlaylistsPort,
 } from '@features/library/ports/libraryPorts';

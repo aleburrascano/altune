@@ -92,6 +92,10 @@ export const listTracksResponseFactory = Factory.define<Schemas['ListTracksRespo
   total: 0,
 }));
 
+export const listFeaturingResponseFactory = Factory.define<Schemas['ListFeaturingResponse']>(
+  () => ({ items: [], total: 0 }),
+);
+
 export const backfillFeaturedResponseFactory = Factory.define<Schemas['BackfillFeaturedResponse']>(
   () => ({
     failed: 0,

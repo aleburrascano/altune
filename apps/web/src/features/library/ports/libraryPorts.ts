@@ -3,7 +3,9 @@ import type {
   AddOutcome,
   AlbumGroup,
   ArtistGroup,
+  FeaturedArtist,
   GroupPage,
+  LibraryTrack,
   PlayTrack,
   Playlist,
   QueueRequest,
@@ -32,6 +34,7 @@ export interface LibraryPort {
   tracks(request: TrackRequest, signal?: AbortSignal): Promise<TrackPage>;
   albums(request: PageRequest, signal?: AbortSignal): Promise<GroupPage<AlbumGroup>>;
   artists(request: PageRequest, signal?: AbortSignal): Promise<GroupPage<ArtistGroup>>;
+  featuring(artist: FeaturedArtist, signal?: AbortSignal): Promise<readonly LibraryTrack[]>;
   deleteTrack(trackId: string): Promise<void>;
   retryDownload(trackId: string): Promise<void>;
 }
@@ -64,6 +67,7 @@ export interface PlayOutcome {
 
 export interface PlaybackPort {
   play(request: PlayRequest): PlayOutcome;
+  shuffle(request: PlayRequest): PlayOutcome;
   queue(request: QueueRequest): PlayOutcome;
   warm(trackIds: readonly string[]): void;
 }

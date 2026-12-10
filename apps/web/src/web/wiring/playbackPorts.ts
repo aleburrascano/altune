@@ -1,16 +1,27 @@
 import { libraryQueueTrack, previewQueueTrack } from '@features/playback';
 import type { Player } from '@features/playback';
-import type { PlaybackPort as LibraryPlayback } from '@features/library';
+import type { PlaybackPort as LibraryPlayback, PlayOutcome, PlayRequest } from '@features/library';
 import type { PlaybackPort as SearchPlayback } from '@features/search';
 
 const NOTHING_TO_PLAY = 'There is nothing to play yet.';
 
-export function createLibraryPlayback(player: Player): LibraryPlayback {
+function playLibrary(player: Player, request: PlayRequest, startIndex: number): PlayOutcome {
+  if (request.tracks.length === 0) return { started: false, notice: NOTHING_TO_PLAY };
+  player.playTracks(request.tracks.map(libraryQueueTrack), startIndex);
+  return { started: true, notice: null };
+}
+
+export function createLibraryPlayback(
+  player: Player,
+  random: () => number = Math.random,
+): LibraryPlayback {
   return {
-    play: (request) => {
-      if (request.tracks.length === 0) return { started: false, notice: NOTHING_TO_PLAY };
-      player.playTracks(request.tracks.map(libraryQueueTrack), 0);
-      return { started: true, notice: null };
+    play: (request) => playLibrary(player, request, 0),
+    shuffle: (request) => {
+      const start = Math.floor(random() * request.tracks.length);
+      const outcome = playLibrary(player, request, start);
+      if (outcome.started) player.toggleShuffle();
+      return outcome;
     },
     queue: ({ where, track }) => {
       const queued = [libraryQueueTrack(track)];

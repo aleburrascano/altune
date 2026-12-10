@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AlbumLibraryScreen,
   ArtistLibraryScreen,
+  FeaturingScreen,
   LIBRARY_PATH,
   LIBRARY_ROUTE_PATTERNS,
   LibraryProvider,
@@ -54,6 +55,7 @@ export function renderLibrary(ports: LibraryPorts, path = LIBRARY_PATH) {
                 </>
               }
             />
+            <Route path={LIBRARY_ROUTE_PATTERNS.featuring} element={<FeaturingScreen />} />
             <Route path={LIBRARY_ROUTE_PATTERNS.album} element={<AlbumLibraryScreen />} />
             <Route path={LIBRARY_ROUTE_PATTERNS.artist} element={<ArtistLibraryScreen />} />
             <Route
