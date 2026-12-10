@@ -1,4 +1,4 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/download/testAcquisition';
 import { Linking } from 'react-native';
 import { mockOf, parseJson, pushedHref, requestWhere } from '@testing/typedDoubles';
@@ -8,13 +8,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { asTrackId, type DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory, trackResponseFactory } from '@testing/factories';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
-import { readDetailHandoff } from '@testing/testServices';
+import { readDetailHandoff } from '@testing/test/services';
 
-import { httpDetailPort } from '@testing/testApi';
-import { DetailNavigatorProvider } from '@features/search/view/DetailNavigatorProvider';
-import { DetailProvider } from '@features/search/view/DetailProvider';
-import { ArtistUnreleased } from '@features/search/view/ArtistUnreleased';
-import { DetailSubjectProvider } from '@features/search/view/useDetailEntity';
+import { httpDetailPort } from '@testing/test/api';
+import { DetailNavigatorProvider } from '@features/search/view/detail/NavigatorProvider';
+import { DetailProvider } from '@features/search/view/detail/Provider';
+import { ArtistUnreleased } from '@features/search/view/artist/Unreleased';
+import { DetailSubjectProvider } from '@features/search/view/detail/useEntity';
 import {
   recordingNavigator,
   type RecordingNavigator,

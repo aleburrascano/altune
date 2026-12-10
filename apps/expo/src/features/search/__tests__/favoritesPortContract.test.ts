@@ -2,8 +2,8 @@ import type { Favorite, FavoriteRef } from '@features/search/core/favorites';
 import { installFetch, parseJson, presentOrFail } from '@testing/typedDoubles';
 import { asFavoriteKey } from '@shared/catalog';
 import { signInTestUser } from '@testing/signInTestUser';
-import { httpFavoritesPort } from '@testing/testApi';
-import { createMemoryFavoritesPort } from '@testing/fakes/search/inMemoryFavoritesPort';
+import { httpFavoritesPort } from '@testing/test/api';
+import { createMemoryFavoritesPort } from '@testing/fakes/search/inMemory/favoritesPort';
 import type { FavoritesPort } from '@features/search/ports/ports';
 
 const { __http, fakeFetch } = require('@testing/doubles/fetch.js');

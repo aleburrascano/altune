@@ -22,8 +22,8 @@ const imageAssetsAsMetroGivesThem = { '\\.png$': '<rootDir>/jest/doubles/imageAs
 const houseModuleNameMapper = {
   ...tsconfigAliases,
   '^expo/virtual/env$': '<rootDir>/jest/expo-virtual-env.js',
-  '^react-native-safe-area-context$': '<rootDir>/jest/doubles/react-native-safe-area-context.js',
-  '^react-native-reanimated$': '<rootDir>/jest/doubles/react-native-reanimated.js',
+  '^react-native-safe-area-context$': '<rootDir>/jest/doubles/reactNative/safe-area-context.js',
+  '^react-native-reanimated$': '<rootDir>/jest/doubles/reactNative/reanimated.js',
   '^react-native-gesture-handler/ReanimatedSwipeable$':
     '<rootDir>/jest/doubles/reanimated-swipeable.js',
 };

@@ -4,7 +4,7 @@ import {
   queuedEntry,
   readyEntry,
   type PinnedEntry,
-} from '@features/offline/core/pinnedEntry';
+} from '@features/offline/core/pinned/entry';
 import { createPinnedIndex } from '@features/offline/adapters/storage/pinnedIndex';
 import { deviceFileStore, type StoredDirectory } from '@shared/files';
 import {

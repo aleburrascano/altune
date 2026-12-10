@@ -3,13 +3,13 @@ import { parseJson, recordedRequests } from '@testing/typedDoubles';
 
 import { createElement, type ReactElement, type ReactNode } from 'react';
 
-import { DetailHandoffProvider } from '@features/search/view/useDetailHandoff';
+import { DetailHandoffProvider } from '@features/search/view/detail/useHandoff';
 import { useReportWrongAlbum } from '@features/search/view/useReportWrongAlbum';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/queryHarness';
 import { flushPromises } from '@testing/flushPromises';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');

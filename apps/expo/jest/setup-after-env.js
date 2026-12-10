@@ -37,14 +37,14 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
   });
 }
 
-require('./testServices');
+require('./test/services');
 
 function resetLogger() {
   require('./fakes/log/inMemoryLogger').restoreConsole();
 }
 
 function resetAppStateSource() {
-  require('./testServices').resetTestAppState();
+  require('./test/services').resetTestAppState();
 }
 
 function fireFakeTimersBeforeStopping() {
@@ -54,7 +54,7 @@ function fireFakeTimersBeforeStopping() {
 async function stopTelemetryWork() {
   fireFakeTimersBeforeStopping();
   __http.abortHanging();
-  await require('./testServices').stopTestTelemetry();
+  await require('./test/services').stopTestTelemetry();
 }
 
 afterEach(stopTelemetryWork);
@@ -63,12 +63,12 @@ afterAll(stopTelemetryWork);
 
 beforeEach(() => {
   resetLogger();
-  require('./testServices').restoreTestSessionLookup();
+  require('./test/services').restoreTestSessionLookup();
   resetAppStateSource();
   require('expo-file-system').__fs.reset();
   require('expo-secure-store').__secureStore.reset();
   require('expo-crypto').__crypto.reset();
   require('react-native-track-player').__player.reset();
   __http.reset();
-  require('./testServices').resetTestTelemetry();
+  require('./test/services').resetTestTelemetry();
 });

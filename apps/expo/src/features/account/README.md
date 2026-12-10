@@ -7,5 +7,5 @@
 - Keep the attempt lockout, the recovery unlock or the sign-in health as module-level state: sign-out must clear them, so the next account never inherits the previous one's lockout or unlock window.
 - Say the credentials are wrong for any other failure than `invalid_credentials`: a network or rate-limit failure worded as a wrong password sends the person to reset a password that is fine.
 - Answer an intent kind it has no branch for with a refusal: `completeAuthIntent` ends its switch with `unhandled`, so a new kind fails loudly in tests instead of being exchanged as OAuth.
-- Offer sign-out without its confirm step: it ends the session, and a mis-tap cannot be undone. `buildSignOutAction` builds the row and its confirm together, and `mobile` hands it to the settings screen through `settingsToAccount`.
+- Offer sign-out without its confirm step: it ends the session, and a mis-tap cannot be undone. `buildSignOutAction` builds the row and its confirm together, and `mobile` hands it to the settings screen through `accountFromSettings`.
 - Show a failed sign-out as done: the row says it failed and stays usable, so the person can retry.

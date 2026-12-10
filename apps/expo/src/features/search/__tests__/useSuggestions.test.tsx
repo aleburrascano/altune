@@ -10,7 +10,7 @@ import {
   useSuggestionVisibility,
 } from '@features/search/view/useSuggestions';
 import { TestDiscovery, memorySearchState } from '@features/search/__tests__/fakes';
-import { httpDiscoverPort } from '@testing/testApi';
+import { httpDiscoverPort } from '@testing/test/api';
 import { signInTestUser } from '@testing/signInTestUser';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';

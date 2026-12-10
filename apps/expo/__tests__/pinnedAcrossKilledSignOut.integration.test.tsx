@@ -66,7 +66,7 @@ describe('pinned downloads across a killed sign-out', () => {
     const { createSessionExpiry } = require('@shared/auth');
     const { systemRandom } = require('@shared/id');
     const { monotonicNow } = require('@shared/timing');
-    const { testDevice } = require('@testing/testDevice');
+    const { testDevice } = require('@testing/test/device');
     const client = createApiClient({
       baseUrl: 'http://127.0.0.1:8000',
       fetch: fakeFetch,
@@ -77,7 +77,7 @@ describe('pinned downloads across a killed sign-out', () => {
     });
     const { createAppTelemetry } = require('@shared/telemetry');
     const { memoryOutboxStore } = require('@testing/fakes/telemetry/memoryOutbox');
-    const { sendTestTelemetry } = require('@testing/testApi');
+    const { sendTestTelemetry } = require('@testing/test/api');
     const telemetry = createAppTelemetry({
       store: memoryOutboxStore(),
       send: sendTestTelemetry,

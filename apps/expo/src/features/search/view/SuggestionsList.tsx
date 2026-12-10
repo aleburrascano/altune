@@ -12,7 +12,7 @@ import {
   touchTarget,
   zLayer,
 } from '@shared/ui';
-import type { SuggestionRow } from '@features/search/core/searchLists';
+import type { SuggestionRow } from '@features/search/core/listRows';
 
 interface SuggestionsListProps {
   suggestions: readonly SuggestionRow[];

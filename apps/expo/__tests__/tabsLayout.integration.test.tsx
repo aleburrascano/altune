@@ -1,4 +1,4 @@
-import { TestPlaybackProvider } from '@testing/fakes/playback/TestPlaybackProvider';
+import { TestPlaybackProvider } from '@testing/fakes/playback/PlaybackProvider';
 import { QueueProvider } from '@features/playback';
 import { testQueue } from '@testing/fakes/playback/testQueue';
 import type { usePlayback as usePlaybackHook } from '@features/playback';
@@ -9,7 +9,7 @@ import { act, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import { makeIdlePlayback } from '@testing/factories';
 import { setWindowWidth } from '@testing/setWindowWidth';
-import { replaceTestSessionLookup, TestServices } from '@testing/testServices';
+import { replaceTestSessionLookup, TestServices } from '@testing/test/services';
 import { asTrackId } from '@shared/catalog';
 import TabsLayout from '@/app/(tabs)/_layout';
 import DiscoverLayout from '@/app/(tabs)/discover/_layout';

@@ -1,11 +1,11 @@
 import type { ComponentProps, ReactElement } from 'react';
 
 import type { DiscoveryResult, FeaturedArtist } from '@shared/catalog';
-import { AlbumDetailBody as AlbumDetailBodyView } from '@features/search/view/AlbumDetailBody';
-import { ArtistDetailBody as ArtistDetailBodyView } from '@features/search/view/ArtistDetailBody';
-import { RelatedTracksSection as RelatedTracksSectionView } from '@features/search/view/RelatedTracksSection';
-import { TrackDetailBody as TrackDetailBodyView } from '@features/search/view/TrackDetailBody';
-import { DetailSubjectProvider } from '@features/search/view/useDetailEntity';
+import { AlbumDetailBody as AlbumDetailBodyView } from '@features/search/view/album/DetailBody';
+import { ArtistDetailBody as ArtistDetailBodyView } from '@features/search/view/artist/DetailBody';
+import { RelatedTracksSection as RelatedTracksSectionView } from '@features/search/view/related/TracksSection';
+import { TrackDetailBody as TrackDetailBodyView } from '@features/search/view/track/DetailBody';
+import { DetailSubjectProvider } from '@features/search/view/detail/useEntity';
 
 interface Subject {
   picked: DiscoveryResult;

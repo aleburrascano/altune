@@ -1,5 +1,5 @@
 import { ENDPOINT_LIMITS } from '@shared/apiClient';
-import { testApis } from '@testing/testApi';
+import { testApis } from '@testing/test/api';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { queryParameterSchema } from '@testing/wireSpec';
 

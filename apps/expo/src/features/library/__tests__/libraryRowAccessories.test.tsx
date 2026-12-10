@@ -1,7 +1,7 @@
 import { ArrowDownCircle, CircleAlert, CircleCheck } from 'lucide-react-native';
 import { render } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { LibraryRowPinnedIcon } from '@features/library/view/LibraryRowAccessories';
+import { LibraryRowPinnedIcon } from '@features/library/view/library/row/Accessories';
 import { PINNED_GLYPH } from '@features/library/view/pinnedGlyphs';
 const ID = asTrackId('track-1');
 

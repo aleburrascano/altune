@@ -1,5 +1,5 @@
 export { createTrackCache } from '@shared/events/shell/trackCachePatch';
-export type { TrackCache, TrackCachePlacement } from '@shared/events/core/trackCacheApi';
+export type { TrackCache, TrackCachePlacement } from '@shared/events/core/track/cacheApi';
 export { TrackCacheProvider, useTrackCache } from '@shared/events/view/TrackCacheProvider';
 export {
   TRACK_CACHE_FAMILIES,
@@ -7,8 +7,8 @@ export {
   RESIZE_POLICY,
   TRACK_CACHE_FAMILY_LIST,
   TRACK_SHAPES,
-} from '@shared/events/core/trackCacheShapes';
-export type { TrackCacheShape } from '@shared/events/core/trackCacheShapes';
+} from '@shared/events/core/track/cacheShapes';
+export type { TrackCacheShape } from '@shared/events/core/track/cacheShapes';
 export { writeFamily } from '@shared/events/shell/writeFamily';
 export { sendScreenView, startAppServerEvents } from '@shared/events/shell/appServerEvents';
 export { useScreenViews } from '@shared/events/view/useScreenViews';

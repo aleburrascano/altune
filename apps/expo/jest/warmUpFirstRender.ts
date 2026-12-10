@@ -2,11 +2,11 @@ import { cleanupAsync } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
 import { __http } from '@testing/doubles/fetch.js';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
-import { sendTestTelemetry } from '@testing/testApi';
+import { sendTestTelemetry } from '@testing/test/api';
 import { testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
-import { replaceTestTelemetry, stopTestTelemetry, testLifecycle } from '@testing/testServices';
+import { replaceTestTelemetry, stopTestTelemetry, testLifecycle } from '@testing/test/services';
 import { createAppTelemetry } from '@shared/telemetry';
-import { testDevice } from '@testing/testDevice';
+import { testDevice } from '@testing/test/device';
 
 const WARM_UP_TIMEOUT_MS = 30000;
 

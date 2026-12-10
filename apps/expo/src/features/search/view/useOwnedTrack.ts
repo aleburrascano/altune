@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { TrackId, TrackStatus } from '@shared/catalog';
 import type { DetailAcquisition } from '@features/search/core/acquisitionSlot';
-import { useDetailAcquisition } from '@features/search/view/DetailProvider';
+import { useDetailAcquisition } from '@features/search/view/detail/Provider';
 
 import { ownedFromTrackInfo, ownedTrack, type OwnedTrack } from '@features/search/core/ownedTrack';
 import type { TrackExtras } from '@features/search/core/trackExtras';

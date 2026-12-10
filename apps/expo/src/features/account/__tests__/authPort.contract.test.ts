@@ -1,5 +1,5 @@
 import { createMemoryAuthPort } from '@features/account/__tests__/fakes';
-import { httpAuthPort } from '@testing/testApi';
+import { httpAuthPort } from '@testing/test/api';
 import { type AuthPort } from '@features/account/ports/ports';
 import { installFetch, parseJson } from '@testing/typedDoubles';
 

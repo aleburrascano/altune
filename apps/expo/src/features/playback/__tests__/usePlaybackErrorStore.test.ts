@@ -17,7 +17,7 @@ import {
   reportLoadFailure as reportLoadFailureOn,
   reportPlaybackError as reportPlaybackErrorOn,
 } from '@features/playback/core/playbackErrorStore';
-import { usePlaybackErrorFor } from '@features/playback/view/usePlaybackErrorFor';
+import { usePlaybackErrorFor } from '@features/playback/view/useErrorFor';
 import {
   resetPlaybackHealth,
   flushPlaybackHealth,

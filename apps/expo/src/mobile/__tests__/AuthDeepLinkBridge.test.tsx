@@ -5,7 +5,7 @@ import { AuthDeepLinkBridge } from '@/mobile/wiring/AuthDeepLinkBridge';
 import { flushPromises } from '@testing/flushPromises';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { recordDialogs } from '@testing/recordDialogs';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 
 const COLD_START_LINK = 'altune://auth/callback?code=spent-once';
 const RERENDERS = 3;

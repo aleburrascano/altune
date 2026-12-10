@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react-native';
 
 import { makeIdlePlayback } from '@testing/factories';
 import { withNativePlayback } from '@features/playback/__tests__/fakes';
-import { useQueuePlayback } from '@features/playback/view/usePlayerQueue';
+import { useQueuePlayback } from '@features/playback/view/queue/usePlayerQueue';
 
 const POSITION_TICK_MS = 500;
 

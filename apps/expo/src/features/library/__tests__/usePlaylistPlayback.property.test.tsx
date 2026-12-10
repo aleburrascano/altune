@@ -14,9 +14,9 @@ import {
   trackResponseFactory,
 } from '@testing/factories';
 import { useQueuePlayback, testQueue } from '@testing/fakes/playback/testQueue';
-import { TestQueueProvider } from '@testing/fakes/playback/TestQueueProvider';
+import { TestQueueProvider } from '@testing/fakes/playback/QueueProvider';
 
-import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';
+import { usePlaylistPlayback } from '@features/library/view/playlist/usePlayback';
 
 const INITIAL_STATE = testQueue.getState();
 const PLAYLIST_ID = asPlaylistId('pl1');

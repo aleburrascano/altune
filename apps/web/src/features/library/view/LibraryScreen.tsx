@@ -15,7 +15,7 @@ import {
   ArtistsSection,
   PlaylistsSection,
 } from '@features/library/view/GroupSections';
-import { LibraryControls } from '@features/library/view/LibraryControls';
+import { LibraryControls } from '@features/library/view/Controls';
 import { NameDialog } from '@features/library/view/NameDialog';
 import { TracksSection } from '@features/library/view/TracksSection';
 import { useCreatePlaylist } from '@features/library/view/usePlaylistMutations';

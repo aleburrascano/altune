@@ -9,11 +9,11 @@ if (!fs.existsSync(SLICE_DIR)) {
 const SLICE_FILES = [
   'adapters/http/playlistsHttp.ts',
   'ports/playlistsPorts.ts',
-  'view/AddToPlaylistSheet.tsx',
+  'view/add/Sheet.tsx',
   'view/CreatePlaylistModal.tsx',
-  'view/PlaylistsProvider.tsx',
-  'view/playlistMutations.ts',
-  'view/usePlaylistMutations.ts',
+  'view/playlists/Provider.tsx',
+  'view/playlist/mutations.ts',
+  'view/playlist/useMutations.ts',
   'view/useSingleFlightAction.ts',
 ];
 const TS_SOURCE_FILE = /\.tsx?$/;
@@ -103,7 +103,7 @@ describe('sanity: this suite is actually scanning the real slice', () => {
 
 describe('rule 1 — every membership write is a batch, never a singular-track hook', () => {
   const mutationsSource = fs.readFileSync(
-    path.join(SLICE_DIR, 'view', 'playlistMutations.ts'),
+    path.join(SLICE_DIR, 'view', 'playlist', 'mutations.ts'),
     'utf8',
   );
   const hookNames = exportedFunctionNames(mutationsSource);
@@ -305,17 +305,17 @@ describe('rule 5 — the barrel is the public surface', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the deep-import detector fires on @features/library/view/usePlaylistMutations and a relative equivalent, not on the bare barrel specifier', () => {
+  it('the deep-import detector fires on @features/library/view/playlist/useMutations and a relative equivalent, not on the bare barrel specifier', () => {
     expect(
       deepImportViolations(
-        "import { useCreatePlaylist } from '@features/library/view/usePlaylistMutations';",
+        "import { useCreatePlaylist } from '@features/library/view/playlist/useMutations';",
       ),
-    ).toEqual(['@features/library/view/usePlaylistMutations']);
+    ).toEqual(['@features/library/view/playlist/useMutations']);
     expect(
       deepImportViolations(
-        "import { useCreatePlaylist } from '../../../features/library/view/usePlaylistMutations';",
+        "import { useCreatePlaylist } from '../../../features/library/view/playlist/useMutations';",
       ),
-    ).toEqual(['../../../features/library/view/usePlaylistMutations']);
+    ).toEqual(['../../../features/library/view/playlist/useMutations']);
     expect(deepImportViolations("import { AddToPlaylistSheet } from '@features/library';")).toEqual(
       [],
     );

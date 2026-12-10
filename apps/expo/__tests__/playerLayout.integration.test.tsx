@@ -1,4 +1,4 @@
-import { TestPlaybackProvider } from '@testing/fakes/playback/TestPlaybackProvider';
+import { TestPlaybackProvider } from '@testing/fakes/playback/PlaybackProvider';
 import { QueueProvider } from '@features/playback';
 import { testQueue } from '@testing/fakes/playback/testQueue';
 import type { usePlayback as usePlaybackHook } from '@features/playback';

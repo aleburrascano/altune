@@ -4,10 +4,10 @@ import { recordedRequests } from '@testing/typedDoubles';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
-import { httpDetailPort } from '@testing/testApi';
-import { useDetailEnrichments } from '@features/search/view/useDetailEnrichments';
+import { httpDetailPort } from '@testing/test/api';
+import { useDetailEnrichments } from '@features/search/view/detail/useEnrichments';
 import type { DetailPort } from '@features/search/ports/detailPorts';
-import type { DetailWarning } from '@testing/fakes/search/inMemoryDetailPort';
+import type { DetailWarning } from '@testing/fakes/search/inMemory/detailPort';
 import {
   createPortWrapper,
   createTestQueryClient,

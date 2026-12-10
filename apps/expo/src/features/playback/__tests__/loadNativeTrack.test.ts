@@ -25,7 +25,7 @@ import {
   type LoadNativeTrackOptions,
 } from '@features/playback/adapters/native/loadNativeTrack';
 import { reorderUpcomingNative as reorderUpcomingNativeOn } from '@features/playback/adapters/native/rebuildNativeTail';
-import type { Fence } from '@features/playback/adapters/native/nativeQueueLock';
+import type { Fence } from '@features/playback/adapters/native/queue/lock';
 import type { NativeSession } from '@features/playback/adapters/native/nativeSession';
 import { toNativeTrack } from '@features/playback/adapters/native/nativeTrack';
 import { NATIVE_QUEUE_WINDOW } from '@features/playback/core/presignWindow';
@@ -38,8 +38,8 @@ import {
   type MemoryPlaybackSeed,
   testStores,
 } from '@features/playback/__tests__/fakes';
-import { createTestPlaybackHttp } from '@testing/testApi';
-import { testTelemetry } from '@testing/testServices';
+import { createTestPlaybackHttp } from '@testing/test/api';
+import { testTelemetry } from '@testing/test/services';
 import {
   libraryTrack,
   previewTrack,

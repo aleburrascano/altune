@@ -6,7 +6,7 @@ import { altuneWidgetBridge } from '@features/playback/adapters/native/altuneWid
 import { asPlaylistId, asTrackId, asUserId, type PlaybackTrack } from '@shared/catalog';
 import { fakeSubscription, listenerFor, trackPlayerDouble } from '@testing/fakes/trackPlayerDouble';
 import { fieldOf, mockMember } from '@testing/typedDoubles';
-import { notifyIdentityChange, runSignOutCleanups, testLifecycle } from '@testing/testServices';
+import { notifyIdentityChange, runSignOutCleanups, testLifecycle } from '@testing/test/services';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';
 import { testQueue } from '@testing/fakes/playback/testQueue';

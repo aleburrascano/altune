@@ -1,6 +1,6 @@
 import { createContext, use, type ReactNode } from 'react';
 
-import type { TrackCache } from '@shared/events/core/trackCacheApi';
+import type { TrackCache } from '@shared/events/core/track/cacheApi';
 
 const TrackCacheContext = createContext<TrackCache | null>(null);
 

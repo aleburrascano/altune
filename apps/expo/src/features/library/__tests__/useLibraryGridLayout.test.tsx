@@ -3,12 +3,12 @@ import type { ReactTestInstance } from 'react-test-renderer';
 import { Platform } from 'react-native';
 import { asPlaylistId } from '@shared/catalog';
 import { playlistResponseFactory } from '@testing/factories';
-import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
+import type { AlbumGroup, ArtistGroup } from '@features/library/core/library/groups';
 import type { PlaylistResponse } from '@shared/catalog';
-import type { ListRefresh } from '@features/library/core/libraryView';
-import { toAlbumTile, toArtistTile, toPlaylistTile } from '@features/library/core/libraryRows';
+import type { ListRefresh } from '@features/library/core/library/view';
+import { toAlbumTile, toArtistTile, toPlaylistTile } from '@features/library/core/library/rows';
 import { AlbumsGrid, ArtistsGrid } from '@features/library/view/GroupGrids';
-import { PlaylistsGrid } from '@features/library/view/PlaylistsGrid';
+import { PlaylistsGrid } from '@features/library/view/playlists/Grid';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@features/library/__tests__/setWindowWidth';
 

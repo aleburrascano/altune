@@ -18,11 +18,11 @@ import {
   isPreviewTrack,
   libraryTrackId,
 } from '@features/playback/core/playerStatus';
-import { PlayerOptionsSheets } from '@features/playback/view/PlayerOptionsSheets';
+import { PlayerOptionsSheets } from '@features/playback/view/OptionsSheets';
 import { Scrubber } from '@features/playback/view/Scrubber';
 import { VolumeSlider } from '@features/playback/view/VolumeSlider';
 import { TransportControls } from '@features/playback/view/TransportControls';
-import { usePlaybackTransport } from '@features/playback/view/usePlaybackTransport';
+import { usePlaybackTransport } from '@features/playback/view/useTransport';
 import { usePlayerNavigation } from '@features/playback/view/PlayerProvider';
 import type { PlayerNavigation } from '@features/playback/ports/ports';
 

@@ -4,7 +4,7 @@ import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 
 import type { PlaybackTrack } from '@shared/catalog';
 
-import { usePlaybackPosition } from '@features/playback/view/usePlaybackPosition';
+import { usePlaybackPosition } from '@features/playback/view/usePosition';
 import {
   driveAppState,
   type AppStateDriver,

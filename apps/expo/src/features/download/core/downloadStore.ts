@@ -4,7 +4,7 @@ import {
   nextLifecycle,
   phaseRank,
   type LifecyclePhase,
-} from '@features/download/core/acquisitionLifecycle';
+} from '@features/download/core/acquisition/lifecycle';
 import type { TrackId } from '@shared/catalog';
 import type { OnSignOut } from '@features/download/core/trackStatusStore';
 

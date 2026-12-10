@@ -1,9 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { httpDetailPort } from '@testing/testApi';
+import { httpDetailPort } from '@testing/test/api';
 import { useAlbumDiscovery, useArtistDiscovery } from '@features/search/view/useEntityDiscovery';
 import type { DetailPort } from '@features/search/ports/detailPorts';
-import type { DetailWarning } from '@testing/fakes/search/inMemoryDetailPort';
+import type { DetailWarning } from '@testing/fakes/search/inMemory/detailPort';
 import {
   createPortWrapper,
   createTestQueryClient,

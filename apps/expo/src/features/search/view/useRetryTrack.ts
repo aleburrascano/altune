@@ -8,7 +8,7 @@ import type {
 } from '@features/search/core/acquisitionSlot';
 import { failedStatus } from '@features/search/core/failedStatus';
 import type { DetailPort } from '@features/search/ports/detailPorts';
-import { useDetailAcquisition, useDetailPort } from '@features/search/view/DetailProvider';
+import { useDetailAcquisition, useDetailPort } from '@features/search/view/detail/Provider';
 
 export type RetryTrack = RetryRun;
 

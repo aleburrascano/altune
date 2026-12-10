@@ -4,9 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { Banner, Button, Text, TextField, spacing, AuthHeroLayout } from '@shared/ui';
 import { useResetPassword } from '@features/account/view/useResetPassword';
 import { isValidEmail } from '@features/account/core/validation';
-import { AuthErrorBanner } from '@features/account/view/AuthErrorBanner';
+import { AuthErrorBanner } from '@features/account/view/auth/ErrorBanner';
 import { BackToSignInLink } from '@features/account/view/BackToSignInLink';
-import { FieldError } from '@features/account/view/AuthFields';
+import { FieldError } from '@features/account/view/auth/Fields';
 const GENERIC_ERROR = "Couldn't send the reset email. Please try again.";
 const SENT_COPY =
   "If an account exists for that email, we've sent a reset link. Check your email and follow it to choose a new password.";

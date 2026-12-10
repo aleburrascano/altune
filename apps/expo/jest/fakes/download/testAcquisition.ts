@@ -1,6 +1,6 @@
 import { createAcquisition, type AcquisitionPort } from '@features/download';
-import { httpAcquisitionPort } from '@testing/testApi';
-import { testLifecycle, testTelemetry } from '@testing/testServices';
+import { httpAcquisitionPort } from '@testing/test/api';
+import { testLifecycle, testTelemetry } from '@testing/test/services';
 import { detailAcquisition } from '@/mobile/bridges/searchToDownload';
 import { acquisitionEffects } from '@/mobile/bridges/eventsToDownload';
 import { libraryAcquisition } from '@/mobile/bridges/libraryToDownload';

@@ -9,7 +9,7 @@ import {
   ignoringNativeRejection,
 } from '@features/playback/adapters/native/createNativePlaybackActions';
 import type { NativeSession } from '@features/playback/adapters/native/nativeSession';
-import { createQueueSaver } from '@features/playback/adapters/native/queueSaver';
+import { createQueueSaver } from '@features/playback/adapters/native/queue/saver';
 import { restoreSavedQueue } from '@features/playback/adapters/native/restoreSavedQueue';
 import type { NativePlayback } from '@features/playback/ports/ports';
 

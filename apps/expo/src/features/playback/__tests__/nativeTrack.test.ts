@@ -6,8 +6,8 @@ import {
   activeNativeTrackId,
   toNativeTrack as toNativeTrackIn,
 } from '@features/playback/adapters/native/nativeTrack';
-import { createTestPlaybackHttp, TEST_API_BASE } from '@testing/testApi';
-import { testAppAuth, testLifecycle, testTelemetry } from '@testing/testServices';
+import { createTestPlaybackHttp, TEST_API_BASE } from '@testing/test/api';
+import { testAppAuth, testLifecycle, testTelemetry } from '@testing/test/services';
 import {
   createNativeSession,
   type NativeSession,

@@ -1,6 +1,6 @@
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { fieldOf, parseJson, partialOf, recordedRequests } from '@testing/typedDoubles';
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testLibraryAcquisition, testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClientProvider, type InfiniteData } from '@tanstack/react-query';
@@ -14,7 +14,7 @@ import {
 import { testOffline, libraryPinned } from '@testing/fakes/offline/testOffline';
 import { TRACK_CACHE_FAMILIES } from '@shared/events';
 import type { ReactNode } from 'react';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import { useDeleteTracks, useDeleteTrack } from '@features/library/view/useDeleteTracks';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import {

@@ -12,8 +12,8 @@ import {
   createMemoryPlaybackPort,
   testStores,
 } from '@features/playback/__tests__/fakes';
-import { repairActiveToStreaming as repairActiveToStreamingOn } from '@features/playback/adapters/native/nativeTrackSwap';
-import { reportingQueueFailure as reportingQueueFailureOn } from '@features/playback/adapters/native/queueFailureReport';
+import { repairActiveToStreaming as repairActiveToStreamingOn } from '@features/playback/adapters/native/trackSwap';
+import { reportingQueueFailure as reportingQueueFailureOn } from '@features/playback/adapters/native/queue/failureReport';
 import type { NativeSession } from '@features/playback/adapters/native/nativeSession';
 import { redactPlaybackErrorMessage, warnPlayback } from '@features/playback/core/errors';
 import { libraryTrack } from '@features/playback/__tests__/fixtures';

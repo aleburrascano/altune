@@ -6,7 +6,7 @@ import { fireEvent, render as renderBare, screen } from '@testing-library/react-
 import { darkTheme } from '@shared/ui';
 
 import { CorrectionBanner } from '@features/search/view/CorrectionBanner';
-import { DiscoverRow } from '@features/search/view/DiscoverRow';
+import { DiscoverRow } from '@features/search/view/discover/Row';
 import { rowFixture } from '@features/search/__tests__/fixtures';
 import { idlePlayback } from '@testing/queryHarness';
 

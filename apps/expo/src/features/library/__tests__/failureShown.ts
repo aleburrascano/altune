@@ -1,6 +1,6 @@
 import { createShowFailure, platformDialogs } from '@shared/ui';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 const { __http } = require('@testing/doubles/fetch.js');
 

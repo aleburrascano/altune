@@ -1,7 +1,7 @@
-export { DetailScreen } from '@features/search/view/DetailScreen';
-export { UnreleasedAllScreen } from '@features/search/view/ArtistUnreleasedAll';
-export { UnreleasedSearchHits } from '@features/search/view/UnreleasedSearchHits';
-export { DetailPlaybackProvider, DetailProvider } from '@features/search/view/DetailProvider';
+export { DetailScreen } from '@features/search/view/detail/Screen';
+export { UnreleasedAllScreen } from '@features/search/view/artist/AllUnreleased';
+export { UnreleasedSearchHits } from '@features/search/view/unreleased/SearchHits';
+export { DetailPlaybackProvider, DetailProvider } from '@features/search/view/detail/Provider';
 export { createHttpDetailPort } from '@features/search/adapters/http/detailHttp';
 export type { DetailPort } from '@features/search/ports/detailPorts';
 export type {
@@ -9,7 +9,7 @@ export type {
   RetryOptions as DetailRetryOptions,
   RetryRun as DetailRetryRun,
 } from '@features/search/core/acquisitionSlot';
-export { DiscoverScreen } from '@features/search/view/DiscoverScreen';
+export { DiscoverScreen } from '@features/search/view/discover/Screen';
 export {
   DiscoveryPlaybackProvider,
   DiscoveryProvider,

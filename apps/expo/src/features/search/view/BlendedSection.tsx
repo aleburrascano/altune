@@ -11,10 +11,10 @@ import {
   Tappable,
   touchTarget,
 } from '@shared/ui';
-import { DiscoverRow } from '@features/search/view/DiscoverRow';
+import { DiscoverRow } from '@features/search/view/discover/Row';
 import { ResultsList, type ResultsCommonProps } from '@features/search/view/ResultsList';
 import { SectionLabel } from '@features/search/view/SectionLabel';
-import { SectionGrid, useGridColumns } from '@features/search/view/SectionGrid';
+import { SectionGrid, useGridColumns } from '@features/search/view/Grid';
 import { TopResultCard } from '@features/search/view/TopResultCard';
 import { kindLabel } from '@features/search/core/resultDisplay';
 import type { ResultRowModel } from '@features/search/core/resultRow';

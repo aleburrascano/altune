@@ -1,5 +1,5 @@
-import { TEST_API_BASE, httpAuthPort } from '@testing/testApi';
-import { testDevice, testTelemetry } from '@testing/testServices';
+import { TEST_API_BASE, httpAuthPort } from '@testing/test/api';
+import { testDevice, testTelemetry } from '@testing/test/services';
 import { createAuthApiMock } from '@features/account/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';

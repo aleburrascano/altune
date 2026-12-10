@@ -13,7 +13,7 @@ import {
   currentQueueTrack,
   queueTrackAt,
   syncQueueIndex,
-} from '@features/playback/adapters/native/queuePlan';
+} from '@features/playback/adapters/native/queue/plan';
 import { primeSignedInUser } from '@shared/auth';
 import { wallNow } from '@shared/timing';
 import {
@@ -27,7 +27,7 @@ import { createWidgetSnapshotPublisher } from '@features/playback/adapters/nativ
 import type { AudioReplacements, WidgetBridge } from '@features/playback/ports/ports';
 import type { NativeSession } from '@features/playback/adapters/native/nativeSession';
 import { activeNativeTrackId } from '@features/playback/adapters/native/nativeTrack';
-import { repairActiveToStreaming } from '@features/playback/adapters/native/nativeTrackSwap';
+import { repairActiveToStreaming } from '@features/playback/adapters/native/trackSwap';
 import {
   classifyNativePlaybackError,
   redactedPlaybackFailure,
@@ -46,7 +46,7 @@ import { progressSecondsToMs } from '@features/playback/core/time';
 import {
   reportingQueueFailure,
   reportQueueFailure,
-} from '@features/playback/adapters/native/queueFailureReport';
+} from '@features/playback/adapters/native/queue/failureReport';
 import { warn } from '@shared/log';
 
 export async function resetPlaybackForSignOut(

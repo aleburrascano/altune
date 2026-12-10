@@ -4,7 +4,7 @@ import type { Telemetry } from '@shared/telemetry';
 
 import { offlineDownloadsSupported } from '@features/offline/core/offlineSupport';
 import type { Offline, OfflinePort } from '@features/offline/ports/ports';
-import type { PinBatchResult, PinnedState, PinnedStore } from '@features/offline/core/pinnedState';
+import type { PinBatchResult, PinnedState, PinnedStore } from '@features/offline/core/pinned/state';
 import { runDownloadQueue, type PinnedStorage } from '@features/offline/shell/pinnedDownloadWorker';
 import {
   createPinnedFiles,
@@ -16,7 +16,7 @@ import {
   changedEntryIds,
   queuedEntry,
   readyEntry,
-} from '@features/offline/core/pinnedEntry';
+} from '@features/offline/core/pinned/entry';
 import {
   createPinnedIndex,
   type PinnedIndex,

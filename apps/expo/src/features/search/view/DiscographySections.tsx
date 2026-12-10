@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { AlbumCardModel } from '@features/search/core/detailRows';
 import { Tappable, Text, radius, spacing, useTheme } from '@shared/ui';
 import { useDiscographyFilter } from '@features/search/view/useDiscographyFilter';
-import { AlbumRail } from '@features/search/view/AlbumRail';
+import { AlbumRail } from '@features/search/view/album/Rail';
 import { sharedStyles } from '@features/search/view/detailStyles';
 
 interface DiscographySectionsProps {

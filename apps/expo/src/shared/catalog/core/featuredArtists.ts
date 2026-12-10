@@ -1,4 +1,4 @@
-import type { FeaturedArtist } from '@shared/catalog/core/trackResponse';
+import type { FeaturedArtist } from '@shared/catalog/core/track/response';
 
 export function featuredArtistsFromExtras(raw: unknown): FeaturedArtist[] {
   if (!Array.isArray(raw)) return [];

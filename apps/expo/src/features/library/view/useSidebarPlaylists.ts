@@ -1,5 +1,5 @@
-import { toPlaylistTile, type PlaylistTileData } from '@features/library/core/libraryRows';
-import { usePlaylistActions } from '@features/library/view/usePlaylistActions';
+import { toPlaylistTile, type PlaylistTileData } from '@features/library/core/library/rows';
+import { usePlaylistActions } from '@features/library/view/playlist/useActions';
 
 interface SidebarPlaylistsState {
   playlists: readonly PlaylistTileData[];

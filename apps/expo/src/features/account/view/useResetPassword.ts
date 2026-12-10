@@ -5,7 +5,7 @@ import {
   useAttemptLockout,
   useAuthPort,
   useSignInAuth,
-} from '@features/account/view/SignInProvider';
+} from '@features/account/view/signIn/Provider';
 import {
   type AuthApiErrorLike,
   authApiErrorDetail,
@@ -13,7 +13,7 @@ import {
 } from '@features/account/core/errors';
 import type { AuthPort } from '@features/account/ports/ports';
 import { authRedirectUrl, type AuthLinkHost } from '@features/account/core/authRedirect';
-import { useAuthLinkHost } from '@features/account/view/useAuthLinkHost';
+import { useAuthLinkHost } from '@features/account/view/auth/useLinkHost';
 
 import { useAsyncAuthAction } from '@features/account/view/useAsyncAuthAction';
 

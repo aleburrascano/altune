@@ -5,10 +5,10 @@ import { asTrackId } from '@shared/catalog';
 import { freshLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import type { LibraryAcquisition } from '@features/library';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
-import { toTrackRow, type TrackRowData } from '@features/library/core/libraryRows';
+import { toTrackRow, type TrackRowData } from '@features/library/core/library/rows';
 import { trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
-import { LibraryRowFailure } from '@features/library/view/LibraryRowFailure';
+import { LibraryRowFailure } from '@features/library/view/library/row/Failure';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 

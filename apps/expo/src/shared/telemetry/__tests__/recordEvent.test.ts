@@ -5,8 +5,8 @@ import { parseJson, partialOf } from '@testing/typedDoubles';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { createAppTelemetry, type DiscoveryEvent } from '@shared/telemetry';
-import { sendTestTelemetry } from '@testing/testApi';
-import { testDevice, testLifecycle, testTelemetry } from '@testing/testServices';
+import { sendTestTelemetry } from '@testing/test/api';
+import { testDevice, testLifecycle, testTelemetry } from '@testing/test/services';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 const { __http } = require('@testing/doubles/fetch.js');

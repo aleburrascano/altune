@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Text, Tappable } from '@shared/ui';
-import type { LateralNavHandle } from '@features/search/view/useDetailNavigation';
+import type { LateralNavHandle } from '@features/search/view/detail/useNavigation';
 
 import { sharedStyles } from '@features/search/view/detailStyles';
 

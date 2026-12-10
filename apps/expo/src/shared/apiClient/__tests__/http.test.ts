@@ -1,5 +1,5 @@
 import { NetworkError } from '@shared/apiClient';
-import { TEST_API_BASE, testApiClient } from '@testing/testApi';
+import { TEST_API_BASE, testApiClient } from '@testing/test/api';
 import { installSessionLookup } from '@shared/apiClient/__tests__/sessionLookup';
 
 const { __http } = require('@testing/doubles/fetch.js');

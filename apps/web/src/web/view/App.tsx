@@ -15,7 +15,7 @@ import { SearchProvider } from '@features/search';
 import type { SearchPorts } from '@features/search';
 import { SettingsProvider } from '@features/settings';
 import type { SettingsPorts } from '@features/settings';
-import { AppRoutes } from '@/web/view/AppRoutes';
+import { AppRoutes } from '@/web/view/Routes';
 
 interface AppProps {
   source: AuthSource;

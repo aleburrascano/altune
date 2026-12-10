@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import type { PlaylistTileData } from '@features/library/core/libraryRows';
+import type { PlaylistTileData } from '@features/library/core/library/rows';
 import type { Navigator } from '@shared/navigation';
 import {
   asyncView,

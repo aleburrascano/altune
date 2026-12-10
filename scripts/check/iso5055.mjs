@@ -12,6 +12,7 @@ if (args.length > 1 || (args.length === 1 && args[0] !== "--report")) {
 }
 
 const DIR = "scripts/check/iso5055";
+const AST_GREP_RULES = "tools/ast-grep/rules";
 const MEASURES = ["reliability", "maintainability", "security", "performance_efficiency"];
 const LANGUAGES = ["go", "ts", "swift"];
 const TOOLS = ["golangci", "eslint", "biome", "swiftlint", "ast-grep", "repo-check"];
@@ -243,10 +244,10 @@ function swiftlintOn(rule, text) {
 }
 
 function astGrepOn(rule) {
-  if (!/^ruleDirs:\s*\n(\s+- .*\n)*\s+- rules\s*$/m.test(read("sgconfig.yml"))) return false;
-  return readdirSync("rules")
+  if (!new RegExp(`^ruleDirs:\\s*\\n(\\s+- .*\\n)*\\s+- ${escapeRegex(AST_GREP_RULES)}\\s*$`, "m").test(read("sgconfig.yml"))) return false;
+  return readdirSync(AST_GREP_RULES)
     .filter((file) => file.endsWith(".yml"))
-    .flatMap((file) => read(`rules/${file}`).split(/^---\s*$/m))
+    .flatMap((file) => read(`${AST_GREP_RULES}/${file}`).split(/^---\s*$/m))
     .some((doc) => new RegExp(`^id: ${escapeRegex(rule)}\\s*$`, "m").test(doc) && /^severity: error\s*$/m.test(doc));
 }
 

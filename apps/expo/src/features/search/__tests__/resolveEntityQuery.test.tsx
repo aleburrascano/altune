@@ -4,7 +4,7 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import type { DetailPort } from '@features/search/ports/detailPorts';
 import { resolveEntityQuery } from '@features/search/core/resolveEntityQuery';
-import { createMemoryDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
+import { createMemoryDetailPort } from '@testing/fakes/search/inMemory/detailPort';
 import { createTestQueryClient, createWrapper } from '@testing/queryHarness';
 
 function artist(title: string): DiscoveryResult {

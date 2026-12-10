@@ -3,10 +3,10 @@ import type { ListRenderItemInfo } from 'react-native';
 import { StyleSheet, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Text, PRESSED_STYLE, radius, spacing, useTheme, Tappable } from '@shared/ui';
-import type { AlbumTileData, ArtistTileData } from '@features/library/core/libraryRows';
-import { LibraryGrid } from '@features/library/view/LibraryGrid';
-import { useLibraryGridLayout, GRID_GAP } from '@features/library/view/useLibraryGridLayout';
-import type { ListPaging, ListRefresh } from '@features/library/core/libraryView';
+import type { AlbumTileData, ArtistTileData } from '@features/library/core/library/rows';
+import { LibraryGrid } from '@features/library/view/library/Grid';
+import { useLibraryGridLayout, GRID_GAP } from '@features/library/view/library/useGridLayout';
+import type { ListPaging, ListRefresh } from '@features/library/core/library/view';
 
 interface AlbumsGridProps {
   albums: readonly AlbumTileData[];

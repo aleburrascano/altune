@@ -11,7 +11,7 @@ import {
 } from '@testing/factories';
 import { ArtistDetailBody } from '@features/search/__tests__/detailBodies';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
-import { readDetailHandoff } from '@testing/testServices';
+import { readDetailHandoff } from '@testing/test/services';
 import {
   createRecordingPorts,
   createTestQueryClient,

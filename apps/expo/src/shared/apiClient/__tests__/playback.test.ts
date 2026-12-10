@@ -1,5 +1,5 @@
 import { ApiError, NetworkError } from '@shared/apiClient';
-import { testApis } from '@testing/testApi';
+import { testApis } from '@testing/test/api';
 import type { QueueStateResponse, SaveQueueStateRequest } from '@shared/apiClient';
 import { partialOf, pick } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';

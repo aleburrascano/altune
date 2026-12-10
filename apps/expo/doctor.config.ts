@@ -1,7 +1,7 @@
 const pagingLoopsAwaitInOrder = {
   files: [
     'src/features/search/view/useLibraryMatches.ts',
-    'src/features/library/view/useLibraryTracks.ts',
+    'src/features/library/view/library/useTracks.ts',
     'src/shared/apiClient/adapters/tracks.ts',
   ],
   rules: ['react-doctor/async-await-in-loop'],
@@ -38,8 +38,8 @@ const moduleDoorsWaitForCallersToMoveOffInternals = {
 
 const failureShownIsAnImpressionLogSyncedInEffect = {
   files: [
-    'src/features/search/view/TrackStatusBanners.tsx',
-    'src/features/library/view/LibraryRowFailure.tsx',
+    'src/features/search/view/track/StatusBanners.tsx',
+    'src/features/library/view/library/row/Failure.tsx',
     'src/shared/ui/view/primitives/Banner.tsx',
     'src/features/search/view/useReportQueryFailure.ts',
   ],
@@ -72,7 +72,7 @@ const closeGuardsClearOnlyOnceTheParentHasClosedTheSurface = {
 };
 
 const remainingPlaylistsLoadFollowsLoadedPages = {
-  files: ['src/features/library/view/usePlaylistsView.ts'],
+  files: ['src/features/library/view/playlists/useView.ts'],
   rules: ['react-doctor/no-event-handler'],
 };
 
@@ -87,12 +87,12 @@ const screenReaderAnnouncementSyncsAnExternalSystem = {
 };
 
 const relatedRailIsCappedAtTwentyTracks = {
-  files: ['src/features/search/view/RelatedTracksSection.tsx'],
+  files: ['src/features/search/view/related/TracksSection.tsx'],
   rules: ['react-doctor/rn-no-scrollview-mapped-list'],
 };
 
 const libraryChipsRailIsTheFixedChipsConstant = {
-  files: ['src/features/library/view/LibraryChips.tsx'],
+  files: ['src/features/library/view/library/Chips.tsx'],
   rules: ['react-doctor/rn-no-scrollview-mapped-list'],
 };
 

@@ -5,7 +5,7 @@ import { libraryKeys, STALE } from '@shared/query';
 import type { Present, WireQuery } from '@shared/wire';
 import type { LibraryAlbum } from '@features/search/core/content';
 import type { DetailPort } from '@features/search/ports/detailPorts';
-import { useDetailPort } from '@features/search/view/DetailProvider';
+import { useDetailPort } from '@features/search/view/detail/Provider';
 import { DETAIL_LIST_CAP } from '@features/search/core/contentStatus';
 
 const LOOKUP_LIMIT = 200;

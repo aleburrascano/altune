@@ -8,7 +8,7 @@ import {
   SettingsRow,
   SettingsSegment,
   type SettingsSegmentOption,
-} from '@features/settings/view/SettingsCard';
+} from '@features/settings/view/settings/Card';
 
 export function AppearanceCard(): ReactElement {
   const scheme = useThemePreference((s) => s.scheme);

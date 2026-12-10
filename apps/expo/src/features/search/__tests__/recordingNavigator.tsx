@@ -1,6 +1,6 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { Navigator } from '@shared/navigation';
-import { DetailNavigatorProvider } from '@features/search/view/DetailNavigatorProvider';
+import { DetailNavigatorProvider } from '@features/search/view/detail/NavigatorProvider';
 import { createPlaybackWrapper } from '@testing/queryHarness';
 
 interface WrapperProps {

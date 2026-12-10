@@ -1,4 +1,4 @@
-import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
+import type { AlbumGroup, ArtistGroup } from '@features/library/core/library/groups';
 import type {
   DiscoveryResult,
   DiscoverySearchResponse,

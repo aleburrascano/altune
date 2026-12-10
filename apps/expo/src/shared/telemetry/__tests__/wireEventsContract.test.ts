@@ -3,7 +3,7 @@ import * as path from 'path';
 
 import type { WireComponents } from '@shared/wire';
 import type { ClientEventType } from '@shared/telemetry';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 import { signInTestUser } from '@testing/signInTestUser';
 import { schemaEnum, schemaPropertyTypes } from '@testing/wireSpec';
 import { EVENT_ROUTES } from '@testing/eventRoutes';

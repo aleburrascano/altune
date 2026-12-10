@@ -1,10 +1,10 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import type { ReactElement, ReactNode } from 'react';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
-import { httpLibraryPort } from '@testing/testApi';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { httpLibraryPort } from '@testing/test/api';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import type { LibraryAcquisition, LibraryOfflineSlot } from '@features/library';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';

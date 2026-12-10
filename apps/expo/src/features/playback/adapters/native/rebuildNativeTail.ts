@@ -1,6 +1,6 @@
 import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 
-import type { Fence } from '@features/playback/adapters/native/nativeQueueLock';
+import type { Fence } from '@features/playback/adapters/native/queue/lock';
 import type {
   NativeSession,
   RequestedTail,

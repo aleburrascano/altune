@@ -3,8 +3,8 @@ import { deviceFileStore } from '@shared/files';
 import { systemRandom } from '@shared/id';
 import { monotonicNow } from '@shared/timing';
 import { createOffline } from '@features/offline';
-import { httpOfflinePort } from '@testing/testApi';
-import { testLifecycle, testTelemetry } from '@testing/testServices';
+import { httpOfflinePort } from '@testing/test/api';
+import { testLifecycle, testTelemetry } from '@testing/test/services';
 
 export const testOffline = createOffline({
   port: httpOfflinePort,

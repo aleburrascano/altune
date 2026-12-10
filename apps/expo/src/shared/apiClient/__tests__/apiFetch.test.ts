@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { createApiClient, ApiError, NetworkError } from '@shared/apiClient';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
-import { TEST_API_BASE, steppingRandom } from '@testing/testApi';
+import { TEST_API_BASE, steppingRandom } from '@testing/test/api';
 import {
   clearSessionExpired,
   getSessionExpired,
@@ -10,7 +10,7 @@ import {
   testApiAuth,
   testDevice,
   testExpiry,
-} from '@testing/testServices';
+} from '@testing/test/services';
 import {
   installSessionLookup,
   type SessionLookup,

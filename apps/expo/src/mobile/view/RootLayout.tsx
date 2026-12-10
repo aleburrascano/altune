@@ -94,7 +94,7 @@ import { PlaybackPorts } from '@/mobile/wiring/PlaybackPorts';
 import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
 import { playerAudioReplacements } from '@/mobile/bridges/playbackToDownload';
 import { playerPinnedAudio } from '@/mobile/bridges/playbackToOffline';
-import { playerQueue } from '@/mobile/bridges/playbackQueue';
+import { playerQueue } from '@/mobile/bridges/queuePlayback';
 import { createApis } from '@/mobile/wiring/apis';
 import { createRootAuth } from '@/mobile/wiring/rootAuth';
 import { createAppApiClient } from '@/mobile/wiring/appApiClient';

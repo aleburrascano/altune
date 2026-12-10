@@ -14,7 +14,7 @@ import {
   isUnfinishedUri,
   trackIdOfUri,
   unfinishedName,
-} from '@features/offline/core/pinnedNames';
+} from '@features/offline/core/pinned/names';
 
 const PINNED_SUBDIR = 'offline-audio';
 

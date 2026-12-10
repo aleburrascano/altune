@@ -3,8 +3,8 @@ import { recordedRequests } from '@testing/typedDoubles';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { signInTestUser } from '@testing/signInTestUser';
-import { useLibraryAlbums, useLibraryArtists } from '@features/library/view/useLibraryGroups';
-import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
+import { useLibraryAlbums, useLibraryArtists } from '@features/library/view/library/useGroups';
+import { useLibraryTracks } from '@features/library/view/library/useTracks';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 const { __http } = require('@testing/doubles/fetch.js');
 

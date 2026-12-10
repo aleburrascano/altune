@@ -7,7 +7,7 @@ import {
   retryFailureOutcome,
   type AcquisitionTelemetryRecorder,
   type RetryEntryPoint,
-} from '@features/download/core/acquisitionTelemetry';
+} from '@features/download/core/acquisition/telemetry';
 import { asAcquisitionFailure, type AcquisitionFailure } from '@features/download/core/errors';
 import type { AcquisitionPort } from '@features/download/ports/ports';
 

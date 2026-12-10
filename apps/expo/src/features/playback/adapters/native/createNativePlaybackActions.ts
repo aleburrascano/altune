@@ -22,7 +22,7 @@ import { clearPlaybackError, reportLoadFailure } from '@features/playback/core/p
 import {
   isIndexOutOfBounds,
   reportingQueueFailure,
-} from '@features/playback/adapters/native/queueFailureReport';
+} from '@features/playback/adapters/native/queue/failureReport';
 import { redactedPlaybackFailure, warnPlayback } from '@features/playback/core/errors';
 import { warn } from '@shared/log';
 

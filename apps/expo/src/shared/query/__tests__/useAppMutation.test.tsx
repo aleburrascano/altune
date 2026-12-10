@@ -11,7 +11,7 @@ import {
   testLifecycle,
   testTelemetry,
   TestServices,
-} from '@testing/testServices';
+} from '@testing/test/services';
 import { signInTestUser } from '@testing/signInTestUser';
 import { parseJson } from '@testing/typedDoubles';
 

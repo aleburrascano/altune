@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { PlaylistsProvider, usePlaylistsPort } from '@features/library/view/PlaylistsProvider';
+import { PlaylistsProvider, usePlaylistsPort } from '@features/library/view/playlists/Provider';
 import { createMemoryPlaylistsPort } from '@testing/fakes/library/inMemoryPlaylistsPort';
 interface WrapperProps {
   children: ReactNode;

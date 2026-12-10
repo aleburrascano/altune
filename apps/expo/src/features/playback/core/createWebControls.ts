@@ -7,14 +7,14 @@ import {
   playAudio,
   represignAndResume,
   stopPlayer,
-} from '@features/playback/core/webLoad';
+} from '@features/playback/core/web/load';
 import { msToSeconds, secondsToMs } from '@features/playback/core/time';
 import {
   isSourceStale,
   type LoadOptions,
   type WebAudioPlayer,
-} from '@features/playback/core/webPlayer';
-import { prefetchNextTrack } from '@features/playback/core/webPresign';
+} from '@features/playback/core/web/player';
+import { prefetchNextTrack } from '@features/playback/core/web/presign';
 
 function resumeAudio(player: WebAudioPlayer): void {
   if (player.audio.src === '') return;

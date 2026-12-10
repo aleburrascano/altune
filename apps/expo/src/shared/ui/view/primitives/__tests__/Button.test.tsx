@@ -3,7 +3,7 @@ import { asTrackId } from '@shared/catalog';
 import type { ReactElement } from 'react';
 import { fireEvent, render as renderPlain, screen, waitFor } from '@testing-library/react-native';
 
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import { Button, Chip, IconButton } from '@shared/ui';

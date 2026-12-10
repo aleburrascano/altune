@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { createAppTelemetry, type ClientEvent, type Telemetry } from '@shared/telemetry';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
-import { testAppState, testDevice, testLifecycle, TestServices } from '@testing/testServices';
+import { testAppState, testDevice, testLifecycle, TestServices } from '@testing/test/services';
 import { Tappable } from '@shared/ui';
 import type { ReactElement } from 'react';
 

@@ -4,7 +4,7 @@ import type { QueueToSave } from '@features/playback/core/savedQueue';
 import { ContractError } from '@shared/failure';
 
 import { createMemoryPlaybackPort } from '@features/playback/__tests__/fakes';
-import { createTestPlaybackHttp } from '@testing/testApi';
+import { createTestPlaybackHttp } from '@testing/test/api';
 import type { PlaybackPort } from '@features/playback/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 

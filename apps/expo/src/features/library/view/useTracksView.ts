@@ -9,7 +9,7 @@ import {
 import { createElement, useRef, useState } from 'react';
 import type { MenuAnchor } from '@shared/ui';
 import { libraryFailureAlert, type ShowFailure } from '@features/library/core/errors';
-import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
+import { useLibraryTracks } from '@features/library/view/library/useTracks';
 import type { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
 import type { Selection } from '@features/library/view/useSelection';
 import {
@@ -17,10 +17,10 @@ import {
   type ListRefresh,
   TRACK_SORT_OPTIONS,
   type SortKey,
-} from '@features/library/core/libraryView';
-import { type ActiveView } from '@features/library/view/LibraryListParts';
+} from '@features/library/core/library/view';
+import { type ActiveView } from '@features/library/view/library/ListParts';
 import { TracksList } from '@features/library/view/TracksList';
-import { forTrack, useTrackRows } from '@features/library/view/useTrackRows';
+import { forTrack, useTrackRows } from '@features/library/view/track/useRows';
 
 interface TracksViewDeps {
   query: string;

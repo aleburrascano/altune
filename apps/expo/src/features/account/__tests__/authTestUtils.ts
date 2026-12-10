@@ -7,14 +7,14 @@ import {
   testDevice,
   testTelemetry,
   TestServices,
-} from '@testing/testServices';
+} from '@testing/test/services';
 
 import { appLinkHost } from '@features/account/core/authRedirect';
 import { createAttemptLockoutStore } from '@features/account/core/attemptLockoutStore';
 import { createRecoveryUnlockStore } from '@features/account/core/recoveryUnlockStore';
 import { createSignInHealth } from '@features/account/core/signInHealth';
 import { createAuthIntents } from '@features/account/shell/completeAuthIntent';
-import { SignInProvider } from '@features/account/view/SignInProvider';
+import { SignInProvider } from '@features/account/view/signIn/Provider';
 import type {
   AuthBrowser,
   AuthIntents,

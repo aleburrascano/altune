@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { asTrackId } from '@shared/catalog';
 import { makeIdlePlayback } from '@testing/factories';
 import { TestDiscovery } from '@features/search/__tests__/fakes';
-import { DiscoverScreen } from '@features/search/view/DiscoverScreen';
+import { DiscoverScreen } from '@features/search/view/discover/Screen';
 import type { DiscoverPort } from '@features/search/ports/ports';
 import { discoverEnv } from '@features/search/__tests__/discoverEnv';
 

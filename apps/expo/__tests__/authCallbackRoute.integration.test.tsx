@@ -8,7 +8,7 @@ import { createAppAuth, type AppAuth } from '@shared/auth';
 import { authClientOver } from '@testing/fakeAuthClient';
 
 import { useNavigator } from '@shared/navigation';
-import { onSignOut, TestServices } from '@testing/testServices';
+import { onSignOut, TestServices } from '@testing/test/services';
 import {
   AuthGate,
   createAttemptLockoutStore,
@@ -20,7 +20,7 @@ import {
   useAuthLinkHost,
 } from '@features/account';
 import { useShowFailure } from '@shared/ui';
-import { httpAuthPort } from '@testing/testApi';
+import { httpAuthPort } from '@testing/test/api';
 import IndexScreen from '@/app/index';
 import AuthCallbackRoute from '@/app/auth/callback';
 import AuthConfirmRoute from '@/app/auth/confirm';

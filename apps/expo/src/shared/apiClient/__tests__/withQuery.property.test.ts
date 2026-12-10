@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 
 import { ENDPOINT_LIMITS, type LibrarySort } from '@shared/apiClient';
-import { testApis } from '@testing/testApi';
+import { testApis } from '@testing/test/api';
 import type { DiscoveryKind, DiscoverySearchResponse } from '@shared/catalog';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { discoverySearchResponseFactory } from '@testing/factories';

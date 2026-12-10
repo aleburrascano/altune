@@ -8,7 +8,7 @@ import {
   type OwnedPlaybackContext,
 } from '@features/search/view/useOwnedPlayback';
 import { useSaveTrack, type SaveTrack } from '@features/search/view/useSaveTrack';
-import { createMemoryDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
+import { createMemoryDetailPort } from '@testing/fakes/search/inMemory/detailPort';
 import { createPortWrapper, createTestQueryClient, signInTestUser } from '@testing/queryHarness';
 
 const mockRetryAcquisition = jest.fn<Promise<void>, [unknown]>();

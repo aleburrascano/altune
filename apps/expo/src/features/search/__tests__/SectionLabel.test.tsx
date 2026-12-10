@@ -5,7 +5,7 @@ import { render as renderBare, screen } from '@testing-library/react-native';
 
 import { darkTheme, spacing } from '@shared/ui';
 import { BlendedSection } from '@features/search/view/BlendedSection';
-import { DiscoverBody } from '@features/search/view/DiscoverBody';
+import { DiscoverBody } from '@features/search/view/discover/Body';
 import { TopResultCard } from '@features/search/view/TopResultCard';
 import { resultFixture, rowFixture, sectionFixture } from '@features/search/__tests__/fixtures';
 import type { ResultsCommonProps } from '@features/search/view/ResultsList';

@@ -1,6 +1,6 @@
 import { fakeOf, fieldOf } from '@testing/typedDoubles';
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,9 +14,9 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import { asTrackId, type TrackResponse } from '@shared/catalog';
-import type { ActiveView } from '@features/library/view/LibraryListParts';
+import type { ActiveView } from '@features/library/view/library/ListParts';
 import type { LibraryPort } from '@features/library/ports/ports';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import { useSelection } from '@features/library/view/useSelection';
 import { useTracksView } from '@features/library/view/useTracksView';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';

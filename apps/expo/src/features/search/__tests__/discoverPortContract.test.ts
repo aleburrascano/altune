@@ -6,13 +6,13 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
 
 import { signInTestUser } from '@testing/signInTestUser';
-import { httpDiscoverPort } from '@testing/testApi';
+import { httpDiscoverPort } from '@testing/test/api';
 import { useAutocompleteSuggestions } from '@features/search/view/useSuggestions';
-import { useDiscoverSearch } from '@features/search/view/useDiscoverSearch';
+import { useDiscoverSearch } from '@features/search/view/discover/useSearch';
 import { useSearchHistory } from '@features/search/view/useSearchHistory';
 import { useDiscoverPort } from '@features/search/view/DiscoveryProvider';
 import { TestDiscovery } from '@features/search/__tests__/fakes';
-import { createMemoryDiscoverPort } from '@testing/fakes/search/inMemoryDiscoverPort';
+import { createMemoryDiscoverPort } from '@testing/fakes/search/inMemory/discoverPort';
 import { resultFixture } from '@features/search/__tests__/fixtures';
 import { discoverySearchResponseFactory } from '@testing/factories';
 import type { DiscoverPort } from '@features/search/ports/ports';

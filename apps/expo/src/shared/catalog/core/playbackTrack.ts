@@ -1,6 +1,6 @@
 import type { TrackId } from '@shared/catalog/core/ids';
-import { isReady } from '@shared/catalog/core/trackAcquisition';
-import type { FeaturedArtist, TrackResponse } from '@shared/catalog/core/trackResponse';
+import { isReady } from '@shared/catalog/core/track/acquisition';
+import type { FeaturedArtist, TrackResponse } from '@shared/catalog/core/track/response';
 
 export type PlaybackSource =
   | { readonly kind: 'library'; readonly trackId: TrackId }

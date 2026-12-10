@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { fakeOf, recordedRequests } from '@testing/typedDoubles';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useEffect, type ReactElement } from 'react';
@@ -11,9 +11,9 @@ import {
   useTrackSelection,
   type TrackSelectionController,
   type TrackSelectionOptions,
-} from '@features/library/view/useTrackSelection';
-import { TrackSelectionOverlay } from '@features/library/view/TrackSelectionOverlay';
-import { useTrackSelectionOverlay } from '@features/library/view/useTrackSelectionOverlay';
+} from '@features/library/view/track/useSelection';
+import { TrackSelectionOverlay } from '@features/library/view/track/Overlay';
+import { useTrackSelectionOverlay } from '@features/library/view/track/useOverlay';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');

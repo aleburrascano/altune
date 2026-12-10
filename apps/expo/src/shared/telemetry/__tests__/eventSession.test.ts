@@ -5,10 +5,10 @@ import {
   testDevice,
   testLifecycle,
   testTelemetry,
-} from '@testing/testServices';
+} from '@testing/test/services';
 import * as telemetryDoor from '@shared/telemetry';
 import { createAppTelemetry } from '@shared/telemetry';
-import { sendTestTelemetry } from '@testing/testApi';
+import { sendTestTelemetry } from '@testing/test/api';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { driveAppState, testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 

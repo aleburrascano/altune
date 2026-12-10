@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 
 import { WIDE_LAYOUT_MIN_WIDTH } from '@shared/ui';
 
-import { toVolume } from '@features/playback/core/playbackVolume';
+import { toVolume } from '@features/playback/core/volume';
 import { VolumeSlider } from '@features/playback/view/VolumeSlider';
 
 const WithPlayer = playerContext();

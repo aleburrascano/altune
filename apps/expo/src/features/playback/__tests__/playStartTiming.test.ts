@@ -1,7 +1,7 @@
 import { State } from 'react-native-track-player';
 
 import { signInTestUser } from '@testing/signInTestUser';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 import { parseJson } from '@testing/typedDoubles';
 
 import {

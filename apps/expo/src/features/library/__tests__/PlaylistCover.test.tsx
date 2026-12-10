@@ -3,7 +3,7 @@ import { render } from '@testing-library/react-native';
 
 import { radius } from '@shared/ui';
 
-import { PlaylistCover } from '@features/library/view/PlaylistCover';
+import { PlaylistCover } from '@features/library/view/playlist/Cover';
 
 const SPLIT_COVER_COUNT = 2;
 

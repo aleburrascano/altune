@@ -5,15 +5,15 @@ import { asPlaylistId, type PlaylistResponse } from '@shared/catalog';
 import { playlistResponseFactory } from '@testing/factories';
 import { parseJson } from '@testing/typedDoubles';
 import { playlistKeys } from '@shared/query';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { signInTestUser } from '@testing/signInTestUser';
 
-import { usePlaylistRename } from '@features/library/view/usePlaylistRename';
+import { usePlaylistRename } from '@features/library/view/playlist/useRename';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { PlaylistsProvider, libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 

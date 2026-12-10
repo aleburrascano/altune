@@ -1,4 +1,4 @@
-import { testApis } from '@testing/testApi';
+import { testApis } from '@testing/test/api';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';

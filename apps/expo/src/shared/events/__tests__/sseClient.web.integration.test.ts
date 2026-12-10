@@ -1,6 +1,6 @@
 import { SSEClient, type StreamRequest } from '@shared/events/shell/sseClient';
-import { testApiClient } from '@testing/testApi';
-import { testExpiry, testTelemetry } from '@testing/testServices';
+import { testApiClient } from '@testing/test/api';
+import { testExpiry, testTelemetry } from '@testing/test/services';
 
 const BAD_GATEWAY = 502;
 

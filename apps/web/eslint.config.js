@@ -4,9 +4,9 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 import house from './eslint/house.js';
-import noBooleanFlagParameter from './eslint/rules/no-boolean-flag-parameter.js';
-import noHandwrittenWireLiterals from './eslint/rules/no-handwritten-wire-literals.js';
-import noTypeAssertions from './eslint/rules/no-type-assertions.js';
+import noBooleanFlagParameter from './eslint/rules/boolean-flag-parameter.js';
+import noHandwrittenWireLiterals from './eslint/rules/handwritten-wire-literals.js';
+import noTypeAssertions from './eslint/rules/type-assertions.js';
 import oneHomePerEffect from './eslint/rules/one-home-per-effect.js';
 import readonlyArrayInputs from './eslint/rules/readonly-array-inputs.js';
 import testImportsThroughDoors from './eslint/rules/test-imports-through-doors.js';
@@ -447,7 +447,7 @@ const noInlineConfigAnywhere = {
 
 const EFFECT_HOMES = {
   clock: ['src/shared/timing/core/wallClock.ts'],
-  http: ['src/shared/auth/adapters/http/authClient.ts'],
+  http: ['src/shared/auth/adapters/http/client.ts'],
   console: ['src/shared/log/shell/log.ts'],
   secureStore: [],
   webStorage: [

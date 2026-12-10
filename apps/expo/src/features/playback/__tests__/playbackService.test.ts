@@ -6,7 +6,7 @@ import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { fieldOf, parseJson, unvalidatedTrackId } from '@testing/typedDoubles';
 
 import { asTrackId, asUserId, type TrackId, trackKey, type PlaybackTrack } from '@shared/catalog';
-import { notifyIdentityChange } from '@testing/testServices';
+import { notifyIdentityChange } from '@testing/test/services';
 
 import { redactPlaybackErrorMessage } from '@features/playback/core/errors';
 import {
@@ -21,7 +21,7 @@ import {
   createMemoryPlaybackPort,
   testStores,
 } from '@features/playback/__tests__/fakes';
-import { createTestPlaybackHttp } from '@testing/testApi';
+import { createTestPlaybackHttp } from '@testing/test/api';
 import { prefetchNext as prefetchNextOn } from '@features/playback/adapters/native/audioPrefetch';
 import type { NativeSession } from '@features/playback/adapters/native/nativeSession';
 import type { QueueStoreAccess } from '@features/playback/core/queueTypes';

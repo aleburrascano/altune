@@ -1,7 +1,7 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
-import { OAuthButtons } from '@features/account/view/OAuthButtons';
+import { OAuthButtons } from '@features/account/view/oauth/Buttons';
 import { stateOf } from '@testing/nodeProps';
 import {
   authPortWrapper,

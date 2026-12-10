@@ -4,7 +4,7 @@ import { renderHook, act, waitFor } from '@testing-library/react-native';
 
 import { useRecordEvent } from '@shared/telemetry';
 import { signInTestUser } from '@testing/signInTestUser';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 
 import type { DiscoveryEvent } from '@shared/telemetry';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';

@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 import { ApiError, NetworkError } from '@shared/failure/core/errors';
 import { systemRandom } from '@shared/id';
 import { createQueryClient } from '@shared/query/shell/createQueryClient';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 
 const FIRST_TRY_PLUS_FIVE_RETRIES = 6;
 const REQUESTS_FOR_A_TRANSIENT_FAILURE = FIRST_TRY_PLUS_FIVE_RETRIES;

@@ -17,7 +17,7 @@ import type { NativeSession } from '@features/playback/adapters/native/nativeSes
 import {
   swapUpcomingToLocal,
   type SwapOutcome,
-} from '@features/playback/adapters/native/nativeTrackSwap';
+} from '@features/playback/adapters/native/trackSwap';
 import { warnPlayback } from '@features/playback/core/errors';
 import {
   recordPrefetchOutcome,

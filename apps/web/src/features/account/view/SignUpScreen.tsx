@@ -7,8 +7,8 @@ import {
   emailProblem,
   newPasswordProblems,
 } from '@features/account/core/validation';
-import { AuthForm } from '@features/account/view/AuthForm';
-import { AuthPage } from '@features/account/view/AuthPage';
+import { AuthForm } from '@features/account/view/auth/Form';
+import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
 import { OAuthButtons } from '@features/account/view/OAuthButtons';
 import { failureTextOf, useAction } from '@features/account/view/useAction';

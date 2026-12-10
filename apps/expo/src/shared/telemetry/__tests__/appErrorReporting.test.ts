@@ -1,6 +1,6 @@
 import { installAppErrorReporting } from '@shared/telemetry';
 import { partialOf } from '@testing/typedDoubles';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 
 type Handler = (error: unknown, isFatal?: boolean) => void;
 

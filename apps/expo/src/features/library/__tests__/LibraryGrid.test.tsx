@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { styleOf } from '@testing/nodeProps';
 import type { ReactTestInstance } from 'react-test-renderer';
-import type { AlbumGroup } from '@features/library/core/libraryGroups';
-import type { ListRefresh } from '@features/library/core/libraryView';
-import { toAlbumTile, toArtistTile, toPlaylistTile } from '@features/library/core/libraryRows';
+import type { AlbumGroup } from '@features/library/core/library/groups';
+import type { ListRefresh } from '@features/library/core/library/view';
+import { toAlbumTile, toArtistTile, toPlaylistTile } from '@features/library/core/library/rows';
 import { AlbumsGrid, ArtistsGrid } from '@features/library/view/GroupGrids';
-import { PlaylistsGrid } from '@features/library/view/PlaylistsGrid';
+import { PlaylistsGrid } from '@features/library/view/playlists/Grid';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { playlistResponseFactory } from '@testing/factories';
 import { WINDOW_WIDTH, setWindowWidth } from '@features/library/__tests__/setWindowWidth';

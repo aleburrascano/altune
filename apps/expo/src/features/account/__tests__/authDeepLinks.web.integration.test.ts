@@ -8,7 +8,7 @@ import {
   intents,
   testLinkHost,
 } from '@features/account/__tests__/authTestUtils';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 import { flushPromises } from '@testing/flushPromises';
 
 const WEB_CALLBACK_PATH = '/auth/callback?code=web-code';

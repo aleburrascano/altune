@@ -16,7 +16,7 @@ import type {
   ArtistsPage,
   LibraryQuery,
   LibrarySort,
-} from '@features/library/core/libraryGroups';
+} from '@features/library/core/library/groups';
 
 interface TracksPageParams {
   limit: number;

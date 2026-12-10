@@ -30,7 +30,7 @@ async function ruleIdsFor(filePath, code) {
 describe('web eslint keeps screens away from the network layer', () => {
   it('reports an adapter import from view/', async () => {
     const code =
-      "import { createAuthApi } from '@shared/auth/adapters/http/authApi';\nexport { createAuthApi };\n";
+      "import { createAuthApi } from '@shared/auth/adapters/http/api/create';\nexport { createAuthApi };\n";
 
     assert.ok((await ruleIdsFor(VIEW_FILE, code)).includes('no-restricted-imports'));
   });

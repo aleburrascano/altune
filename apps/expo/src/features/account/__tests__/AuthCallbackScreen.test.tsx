@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { Platform, Text } from 'react-native';
 
-import { AuthCallbackScreen } from '@features/account/view/AuthCallbackScreen';
+import { AuthCallbackScreen } from '@features/account/view/auth/CallbackScreen';
 import { createAuthApiMock } from '@features/account/__tests__/authTestUtils';
 const ROUTES = {
   index: () => <Text>home-screen</Text>,

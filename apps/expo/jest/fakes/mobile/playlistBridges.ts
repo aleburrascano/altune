@@ -6,8 +6,8 @@ import {
   type PlaylistsPort,
 } from '@features/library';
 import { apiClientPlaylistsPort } from '@testing/apiClientPorts';
-import { testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
-import { libraryPlaylists as bridgeLibraryPlaylists } from '@/mobile/bridges/libraryPlaylists';
+import { testLifecycle, testTelemetry, TestServices } from '@testing/test/services';
+import { libraryPlaylists as bridgeLibraryPlaylists } from '@/mobile/bridges/playlistLibrary';
 
 export { detailPlaylistSheet } from '@/mobile/bridges/searchToLibrary';
 

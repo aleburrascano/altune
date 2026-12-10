@@ -2,13 +2,13 @@ import { testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
-import { runSignOutCleanups } from '@testing/testServices';
+import { runSignOutCleanups } from '@testing/test/services';
 
 import { useRetryTrack } from '@features/search/view/useRetryTrack';
 import {
   createMemoryDetailPort,
   type RecordingDetailPort,
-} from '@testing/fakes/search/inMemoryDetailPort';
+} from '@testing/fakes/search/inMemory/detailPort';
 import { createPortWrapper, createTestQueryClient, signInTestUser } from '@testing/queryHarness';
 import { isEventPath } from '@testing/eventRoutes';
 

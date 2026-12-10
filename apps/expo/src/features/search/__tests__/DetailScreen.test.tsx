@@ -2,9 +2,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory, discoverySearchResponseFactory } from '@testing/factories';
 import type { Navigator } from '@shared/navigation';
-import { runSignOutCleanups } from '@testing/testServices';
+import { runSignOutCleanups } from '@testing/test/services';
 
-import { DetailScreen } from '@features/search/view/DetailScreen';
+import { DetailScreen } from '@features/search/view/detail/Screen';
 import {
   createRecordingPorts,
   createTestQueryClient,

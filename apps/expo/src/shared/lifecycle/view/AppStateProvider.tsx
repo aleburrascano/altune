@@ -1,6 +1,6 @@
 import { createContext, use, type ReactNode } from 'react';
 
-import type { AppStateHub } from '@shared/lifecycle/view/appState';
+import type { AppStateHub } from '@shared/lifecycle/view/hub';
 
 const AppStateContext = createContext<AppStateHub | null>(null);
 

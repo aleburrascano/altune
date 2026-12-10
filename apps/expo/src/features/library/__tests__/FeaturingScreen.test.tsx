@@ -1,5 +1,5 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
-import { readDetailHandoff, TestServices } from '@testing/testServices';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
+import { readDetailHandoff, TestServices } from '@testing/test/services';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -13,8 +13,8 @@ import { ApiError, NetworkError } from '@shared/failure';
 import { warn } from '@shared/log';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
-import { FeaturingScreen } from '@features/library/view/FeaturingScreen';
+import { LibraryProvider } from '@features/library/view/library/Provider';
+import { FeaturingScreen } from '@features/library/view/featuring/Screen';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { partialOf, pushedHref } from '@testing/typedDoubles';
 import {

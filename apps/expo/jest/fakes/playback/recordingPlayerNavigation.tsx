@@ -7,8 +7,8 @@ import {
   createTrackPlayerPlayback,
   type PlayerNavigation,
 } from '@features/playback';
-import { createTestPlaybackHttp } from '@testing/testApi';
-import { testAppAuth, testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
+import { createTestPlaybackHttp } from '@testing/test/api';
+import { testAppAuth, testLifecycle, testTelemetry, TestServices } from '@testing/test/services';
 import { testPlayerQueue, testQueue } from '@testing/fakes/playback/testQueue';
 
 type NavigationStep = 'player' | 'lyrics' | 'queue' | 'close';

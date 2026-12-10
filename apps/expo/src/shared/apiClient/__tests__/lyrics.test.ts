@@ -1,5 +1,5 @@
 import type { LyricsResponse } from '@shared/apiClient';
-import { testApis } from '@testing/testApi';
+import { testApis } from '@testing/test/api';
 import { ContractError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';

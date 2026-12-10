@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react-native';
 import { fileSystemDouble } from '@testing/fakes/files/expoFileSystemDouble';
 
-import type { PinnedEntry } from '@features/offline/core/pinnedEntry';
+import type { PinnedEntry } from '@features/offline/core/pinned/entry';
 import { OfflineReconcileBridge } from '@features/offline/view/OfflineReconcileBridge';
 import { createTestOffline } from '@features/offline/__tests__/fakes';
 import { asTrackId, type TrackId } from '@shared/catalog';

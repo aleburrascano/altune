@@ -7,9 +7,9 @@ import {
   type AppForeground,
   type ServerEventsClientFactory,
 } from '@shared/events/shell/startServerEvents';
-import { onSignOut, runSignOutCleanups, testTrackCache } from '@testing/testServices';
+import { onSignOut, runSignOutCleanups, testTrackCache } from '@testing/test/services';
 import { playlistKeys } from '@shared/query';
-import { testApiClient } from '@testing/testApi';
+import { testApiClient } from '@testing/test/api';
 
 const EVENTS_ENDPOINT = /\/v1\/events$/;
 const TWICE = 2;

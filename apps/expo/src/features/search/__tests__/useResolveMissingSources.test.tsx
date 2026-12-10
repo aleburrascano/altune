@@ -4,9 +4,9 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 
 import { useResolveMissingSources } from '@features/search/view/useResolveMissingSources';
-import { createMemoryDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
+import { createMemoryDetailPort } from '@testing/fakes/search/inMemory/detailPort';
 import type { DetailPort } from '@features/search/ports/detailPorts';
-import type { DetailWarning, RecordingDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
+import type { DetailWarning, RecordingDetailPort } from '@testing/fakes/search/inMemory/detailPort';
 import { createPortWrapper, createTestQueryClient } from '@testing/queryHarness';
 
 function track(overrides: Partial<DiscoveryResult> = {}): DiscoveryResult {

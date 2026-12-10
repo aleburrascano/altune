@@ -11,10 +11,10 @@ import {
 } from '@testing/factories';
 import type { SaveInput } from '@features/search/core/saveTrack';
 import { discoveryKeys, libraryKeys } from '@shared/query';
-import { runSignOutCleanups } from '@testing/testServices';
+import { runSignOutCleanups } from '@testing/test/services';
 import { useSaveTrack, useTrackSave } from '@features/search/view/useSaveTrack';
 import { ownedTrack } from '@features/search/core/ownedTrack';
-import { createMemoryDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
+import { createMemoryDetailPort } from '@testing/fakes/search/inMemory/detailPort';
 import type { DetailPort } from '@features/search/ports/detailPorts';
 import { createPortWrapper, createTestQueryClient, signInTestUser } from '@testing/queryHarness';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';

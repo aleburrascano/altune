@@ -1,4 +1,4 @@
-export { ThemeProvider } from '@shared/ui/view/theme/ThemeProvider';
+export { ThemeProvider } from '@shared/ui/view/theme/Provider';
 export { useTheme } from '@shared/ui/view/theme/useTheme';
 export { themes } from '@shared/ui/core/theme/theme';
 export {

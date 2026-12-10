@@ -1,5 +1,5 @@
 import type { ClearHistoryMutation } from '@features/settings/ports/ports';
-import type { SettingsAccount } from '@features/settings/view/SettingsScreen';
+import type { SettingsAccount } from '@features/settings/view/settings/Screen';
 
 export function idleClearHistory(): ReturnType<ClearHistoryMutation> {
   return {

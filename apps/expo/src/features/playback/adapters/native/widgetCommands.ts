@@ -8,7 +8,7 @@ import {
 } from '@modules/altune-widget';
 import type { NativeSession } from '@features/playback/adapters/native/nativeSession';
 import { reorderUpcomingNative } from '@features/playback/adapters/native/rebuildNativeTail';
-import { reportingQueueFailure } from '@features/playback/adapters/native/queueFailureReport';
+import { reportingQueueFailure } from '@features/playback/adapters/native/queue/failureReport';
 import { primeSignedInUser } from '@shared/auth';
 import { trackKey, type TrackKey } from '@shared/catalog';
 import type {

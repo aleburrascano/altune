@@ -1,4 +1,4 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -8,7 +8,7 @@ import type { Navigator } from '@shared/navigation';
 import { styleOf } from '@testing/nodeProps';
 import { asPlaylistId, type PlaylistDetailResponse } from '@shared/catalog';
 import { Sidebar, darkTheme } from '@shared/ui';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import { SidebarPlaylists } from '@features/library/view/SidebarPlaylists';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import type { LibraryPort } from '@features/library/ports/ports';

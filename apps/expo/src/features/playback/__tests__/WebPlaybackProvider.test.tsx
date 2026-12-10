@@ -6,7 +6,7 @@ import { type ResolvedAudioUrl, ApiError } from '@shared/apiClient';
 import { asTrackId, type PlaybackTrack, type TrackId } from '@shared/catalog';
 import { orderedQueueTracks } from '@features/playback/core/queueTypes';
 import { usePlayback } from '@features/playback/view/usePlayback';
-import { runSignOutCleanups } from '@testing/testServices';
+import { runSignOutCleanups } from '@testing/test/services';
 import { appLoadedAt } from '@shared/timing';
 
 import { signInTestUser } from '@testing/signInTestUser';
@@ -20,8 +20,8 @@ import {
   createMemoryPlaybackPort,
 } from '@features/playback/__tests__/fakes';
 import { WebPlaybackProvider } from '@features/playback/view/WebPlaybackProvider';
-import { resolveSource } from '@features/playback/core/webPresign';
-import { toVolume } from '@features/playback/core/playbackVolume';
+import { resolveSource } from '@features/playback/core/web/presign';
+import { toVolume } from '@features/playback/core/volume';
 import { libraryTrack, previewTrack } from '@features/playback/__tests__/fixtures';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';

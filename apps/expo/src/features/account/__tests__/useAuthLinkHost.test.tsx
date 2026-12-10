@@ -1,8 +1,8 @@
 import type { PropsWithChildren } from 'react';
 import { renderHook } from '@testing-library/react-native';
 
-import { useAuthLinkHost } from '@features/account/view/useAuthLinkHost';
-import { TestServices } from '@testing/testServices';
+import { useAuthLinkHost } from '@features/account/view/auth/useLinkHost';
+import { TestServices } from '@testing/test/services';
 
 describe('useAuthLinkHost', () => {
   it('builds the link host from the device the provider was given', () => {

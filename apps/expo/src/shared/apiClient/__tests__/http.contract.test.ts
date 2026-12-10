@@ -1,6 +1,6 @@
 import type { WireComponents } from '@shared/wire';
-import { testApiClient } from '@testing/testApi';
-import { clearSessionExpired, getSessionExpired } from '@testing/testServices';
+import { testApiClient } from '@testing/test/api';
+import { clearSessionExpired, getSessionExpired } from '@testing/test/services';
 import {
   installSessionLookup,
   type SessionLookup,

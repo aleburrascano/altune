@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { Text, spacing, useTheme } from '@shared/ui';
-import { WIDE_TRACK_COLUMNS } from '@features/library/view/libraryRowStyle';
+import { WIDE_TRACK_COLUMNS } from '@features/library/view/library/row/style';
 
 const styles = StyleSheet.create({
   row: {

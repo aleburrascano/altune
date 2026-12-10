@@ -3,7 +3,7 @@ import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 
-import { runSignOutCleanups, TestServices } from '@testing/testServices';
+import { runSignOutCleanups, TestServices } from '@testing/test/services';
 import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
 import { signInTestUser } from '@testing/signInTestUser';

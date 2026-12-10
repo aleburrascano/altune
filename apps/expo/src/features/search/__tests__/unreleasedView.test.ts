@@ -1,6 +1,6 @@
 import type { UnreleasedAudioLink, UnreleasedTrack } from '@shared/catalog';
 import { partialOf } from '@testing/typedDoubles';
-import { unreleasedView } from '@features/search/core/unreleasedView';
+import { unreleasedView } from '@features/search/core/viewFilter';
 
 function track(key: string, over: Partial<UnreleasedTrack> = {}): UnreleasedTrack {
   return {

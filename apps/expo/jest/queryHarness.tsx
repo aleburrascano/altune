@@ -6,12 +6,12 @@ import type { AcquisitionPort } from '@features/download';
 import { testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { makeIdlePlayback } from '@testing/factories';
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testQueue } from '@testing/fakes/playback/testQueue';
 import { detailAcquisition } from '@/mobile/bridges/searchToDownload';
 
 import { DetailProvider, type DetailPort } from '@features/search';
-import { recordWarnings, type RecordingDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
+import { recordWarnings, type RecordingDetailPort } from '@testing/fakes/search/inMemory/detailPort';
 import { createSearchStateStore } from '@features/search';
 import {
   FeaturePorts,
@@ -19,7 +19,7 @@ import {
   type FeaturePortSet,
 } from '@testing/fakes/mobile/featurePorts';
 import { testOffline } from '@testing/fakes/offline/testOffline';
-import { testLifecycle, TestServices } from '@testing/testServices';
+import { testLifecycle, TestServices } from '@testing/test/services';
 import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 
 function deliverInsideAct(callback: () => void): void {

@@ -8,11 +8,11 @@ import {
   DETAIL_LIST_CAP,
   type ContentFailure,
 } from '@features/search/core/contentStatus';
-import { fetchTallyingOutcome } from '@features/search/core/detailHealth';
+import { fetchTallyingOutcome } from '@features/search/core/fetchHealth';
 import { resolveEntityQuery } from '@features/search/core/resolveEntityQuery';
 import { realPhotoUrl } from '@features/search/core/artistPhoto';
 import type { DetailPort } from '@features/search/ports/detailPorts';
-import { useDetailPort } from '@features/search/view/DetailProvider';
+import { useDetailPort } from '@features/search/view/detail/Provider';
 import { useContentFetchRetry } from '@features/search/view/useContentFetchRetry';
 
 type ReadQueryFields<T> = Pick<

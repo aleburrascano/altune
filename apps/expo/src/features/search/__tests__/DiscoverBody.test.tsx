@@ -5,7 +5,7 @@ import { Dimensions, Platform } from 'react-native';
 import { propOf } from '@testing/nodeProps';
 import { act, fireEvent, render as renderBare, screen } from '@testing-library/react-native';
 
-import { DiscoverBody } from '@features/search/view/DiscoverBody';
+import { DiscoverBody } from '@features/search/view/discover/Body';
 import { resultFixture } from '@features/search/__tests__/fixtures';
 import type { DiscoverView } from '@features/search/core/discoverView';
 import { toDiscoverResultsModel } from '@features/search/core/discoverResults';

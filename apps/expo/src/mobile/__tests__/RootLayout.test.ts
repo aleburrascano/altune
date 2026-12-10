@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import { lastRequest } from '@testing/typedDoubles';
-import { testApiAuth, testDevice, testExpiry } from '@testing/testServices';
+import { testApiAuth, testDevice, testExpiry } from '@testing/test/services';
 import { createEnvDevice } from '@/mobile/wiring/appDevice';
 import { createRootAuth } from '@/mobile/wiring/rootAuth';
 import { createAppApiClient } from '@/mobile/wiring/appApiClient';

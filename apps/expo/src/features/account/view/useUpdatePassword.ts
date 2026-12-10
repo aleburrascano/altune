@@ -7,7 +7,7 @@ import {
   thrownErrorDetail,
   type UpdatePasswordFailureReason,
 } from '@features/account/core/errors';
-import { useAuthPort, useSignInAuth } from '@features/account/view/SignInProvider';
+import { useAuthPort, useSignInAuth } from '@features/account/view/signIn/Provider';
 
 import { useAsyncAuthAction } from '@features/account/view/useAsyncAuthAction';
 

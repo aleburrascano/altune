@@ -3,7 +3,7 @@ import { act } from '@testing-library/react-native';
 
 import { createAppAuth, type AppAuth } from '@shared/auth';
 import { authClientOver } from '@testing/fakeAuthClient';
-import { routeTestApiThrough } from '@testing/testServices';
+import { routeTestApiThrough } from '@testing/test/services';
 
 type AuthListener = (event: AuthChangeEvent, session: Session | null) => void;
 export type SignOutOutcome = () => { error: { message: string; status: number } | null };

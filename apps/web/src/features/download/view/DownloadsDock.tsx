@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { deriveBarDisplay } from '@features/download/core/barDisplay';
-import { DownloadsBar } from '@features/download/view/DownloadsBar';
+import { DownloadsBar } from '@features/download/view/ProgressBar';
 import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
-import { DownloadsSheet } from '@features/download/view/DownloadsSheet';
+import { DownloadsSheet } from '@features/download/view/ListSheet';
 
 export function DownloadsDock() {
   const service = useDownloadsService();

@@ -9,7 +9,7 @@ import { ShellProviders } from '@testing/shellProviders';
 import { PlayerProvider } from '@features/playback';
 import { SearchProvider } from '@features/search';
 import type { AuthSession, CurrentSession } from '@shared/auth';
-import { AppRoutes } from '@/web/view/AppRoutes';
+import { AppRoutes } from '@/web/view/Routes';
 import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';

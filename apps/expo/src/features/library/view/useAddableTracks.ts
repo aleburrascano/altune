@@ -1,9 +1,9 @@
 import type { TrackId, TrackResponse } from '@shared/catalog';
-import { useLibrarySearch } from '@features/library/view/useLibrarySearch';
-import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
+import { useLibrarySearch } from '@features/library/view/library/useSearch';
+import { useLibraryTracks } from '@features/library/view/library/useTracks';
 import { useSelection, type Selection } from '@features/library/view/useSelection';
-import { useTrackRows } from '@features/library/view/useTrackRows';
-import type { TrackRowData } from '@features/library/core/libraryRows';
+import { useTrackRows } from '@features/library/view/track/useRows';
+import type { TrackRowData } from '@features/library/core/library/rows';
 
 export type SearchApi = ReturnType<typeof useLibrarySearch>;
 type TracksQuery = ReturnType<typeof useLibraryTracks>;

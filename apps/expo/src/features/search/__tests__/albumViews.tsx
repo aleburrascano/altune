@@ -2,7 +2,7 @@ import type { ComponentProps, ReactElement } from 'react';
 
 import type { DiscoveryResult } from '@shared/catalog';
 import { toAlbumCards } from '@features/search/core/detailRows';
-import { AlbumRail as AlbumRailView } from '@features/search/view/AlbumRail';
+import { AlbumRail as AlbumRailView } from '@features/search/view/album/Rail';
 import { DiscographySections as DiscographySectionsView } from '@features/search/view/DiscographySections';
 
 interface PressesAlbum {

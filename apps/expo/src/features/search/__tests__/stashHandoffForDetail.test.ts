@@ -1,4 +1,4 @@
-import { readDetailHandoff, runSignOutCleanups, testDetailHandoffs } from '@testing/testServices';
+import { readDetailHandoff, runSignOutCleanups, testDetailHandoffs } from '@testing/test/services';
 
 import { stashHandoffForDetail } from '@features/search/core/stashHandoffForDetail';
 import { resultFixture } from '@features/search/__tests__/fixtures';

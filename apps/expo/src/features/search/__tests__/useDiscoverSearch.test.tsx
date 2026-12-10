@@ -1,5 +1,5 @@
 import React from 'react';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { installFetch, instanceOrFail, parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
@@ -13,9 +13,9 @@ import {
   SEARCH_PAGE_SIZE,
 } from '@features/search/core/searchPaging';
 import { useDebouncedSearch } from '@features/search/view/useDebouncedSearch';
-import { useDiscoverSearch } from '@features/search/view/useDiscoverSearch';
+import { useDiscoverSearch } from '@features/search/view/discover/useSearch';
 import { TestDiscovery, memorySearchState } from '@features/search/__tests__/fakes';
-import { httpDiscoverPort } from '@testing/testApi';
+import { httpDiscoverPort } from '@testing/test/api';
 import { resultFixture } from '@features/search/__tests__/fixtures';
 import { discoverySearchResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';

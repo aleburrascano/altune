@@ -6,7 +6,7 @@ import {
   runSignOutCleanups,
   testDevice,
   testLifecycle,
-} from '@testing/testServices';
+} from '@testing/test/services';
 import { signInTestUser } from '@testing/signInTestUser';
 import { parseJson } from '@testing/typedDoubles';
 
@@ -23,7 +23,7 @@ import {
   type Telemetry,
   type TelemetryClock,
 } from '@shared/telemetry';
-import { sendTestTelemetry } from '@testing/testApi';
+import { sendTestTelemetry } from '@testing/test/api';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import {

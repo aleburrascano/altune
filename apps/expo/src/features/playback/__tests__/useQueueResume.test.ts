@@ -28,10 +28,10 @@ import {
   toSavedQueue,
   toWireQueue,
 } from '@features/playback/adapters/http/mapping';
-import { runSignOutCleanups } from '@testing/testServices';
+import { runSignOutCleanups } from '@testing/test/services';
 import { ApiError, NetworkError } from '@shared/failure';
 
-import { useQueueResume } from '@features/playback/view/useQueueResume';
+import { useQueueResume } from '@features/playback/view/queue/useResume';
 import {
   loadNativeQueue as loadNativeQueueOn,
   type LoadNativeTrackOptions,

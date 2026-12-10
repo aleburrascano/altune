@@ -1,6 +1,6 @@
 import { libraryKeys, playlistKeys } from '@shared/query';
 
-import { TRACK_CACHE_FAMILIES } from '@shared/events/core/trackCacheShapes';
+import { TRACK_CACHE_FAMILIES } from '@shared/events/core/track/cacheShapes';
 import type { ServerEventType } from '@shared/events/core/serverEventTypes';
 
 type QueryKeys = readonly (readonly string[])[];

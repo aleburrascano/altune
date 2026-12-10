@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { SignInScreen } from '@features/account/view/SignInScreen';
+import { SignInScreen } from '@features/account/view/signIn/Screen';
 import { propOf, stateOf } from '@testing/nodeProps';
 import {
   authPortWrapper,

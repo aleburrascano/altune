@@ -1,1 +1,1 @@
-module.exports = require('../jest/doubles/expo-file-system.js');
+module.exports = require('../jest/doubles/expo/file-system.js');

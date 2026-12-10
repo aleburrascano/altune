@@ -2,7 +2,7 @@ import type { PropsWithChildren } from 'react';
 import { renderHook } from '@testing-library/react-native';
 
 import { DeviceProvider, useDevice } from '@shared/device';
-import { testDevice } from '@testing/testServices';
+import { testDevice } from '@testing/test/services';
 
 describe('useDevice', () => {
   it('returns the device the provider was given', () => {

@@ -5,7 +5,7 @@ import type {
   AlbumsPage,
   ArtistGroup,
   ArtistsPage,
-} from '@features/library/core/libraryGroups';
+} from '@features/library/core/library/groups';
 
 type Schemas = WireComponents['schemas'];
 type WireAlbumGroup = Schemas['AlbumGroupDTO'];

@@ -29,7 +29,7 @@ import {
   createTestSession,
   type MemoryPlaybackSeed,
 } from '@features/playback/__tests__/fakes';
-import { createTestPlaybackHttp } from '@testing/testApi';
+import { createTestPlaybackHttp } from '@testing/test/api';
 import {
   libraryTrack,
   libraryTrackWithId,

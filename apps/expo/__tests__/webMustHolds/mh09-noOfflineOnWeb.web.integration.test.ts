@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import { transientRetryOptions } from '@testing/transientRetryOptions';
 import { createSessionLifecycle } from '@shared/session';
-import { applyServerEvent, TestServices } from '@testing/testServices';
+import { applyServerEvent, TestServices } from '@testing/test/services';
 import { OfflineReconcileBridge } from '@features/offline';
 import { readPinnedOwner } from '@testing/fakes/offline/pinnedOwner';
 import { testAcquisition } from '@testing/fakes/download/testAcquisition';
@@ -13,7 +13,7 @@ import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { eventEffects } from '@/mobile/bridges/eventsToOffline';
 import { testQueue } from '@testing/fakes/playback/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
-import { httpFeaturePorts } from '@testing/testApi';
+import { httpFeaturePorts } from '@testing/test/api';
 import { SettingsScreenWithAccount } from '@testing/fakes/mobile/SettingsScreenWithAccount';
 import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 

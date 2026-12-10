@@ -8,7 +8,7 @@ import {
 import { playlistDetailResponseFactory, trackResponseFactory } from '@testing/factories';
 
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
-import { usePlaylistPlayback } from '@features/library/view/usePlaylistPlayback';
+import { usePlaylistPlayback } from '@features/library/view/playlist/usePlayback';
 
 const PLAYLIST_ID = asPlaylistId('pl1');
 

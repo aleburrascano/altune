@@ -9,7 +9,7 @@ import {
   type DangerZoneAction,
   type DangerZoneActionKey,
 } from '@features/settings/core/dangerZoneActions';
-import { SettingsCard, SettingsRow } from '@features/settings/view/SettingsCard';
+import { SettingsCard, SettingsRow } from '@features/settings/view/settings/Card';
 
 function taggedIcon(Icon: LucideIcon, testID: string): ComponentType<LucideProps> {
   function Tagged(props: LucideProps): ReactElement {

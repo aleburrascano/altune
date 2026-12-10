@@ -6,7 +6,7 @@ import {
 } from '@shared/telemetry';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { flushPromises } from '@testing/flushPromises';
-import { testAppState, testDevice, testLifecycle } from '@testing/testServices';
+import { testAppState, testDevice, testLifecycle } from '@testing/test/services';
 
 interface Gate {
   promise: Promise<void>;

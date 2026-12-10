@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { useSignUp } from '@features/account/view/useSignUp';
+import { useSignUp } from '@features/account/view/signUp/useSubmit';
 import {
   authPortWrapper,
   createAuthApiMock,

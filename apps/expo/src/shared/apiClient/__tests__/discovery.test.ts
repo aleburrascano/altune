@@ -1,5 +1,5 @@
 import { ApiError } from '@shared/apiClient';
-import { TEST_API_BASE, testApis } from '@testing/testApi';
+import { TEST_API_BASE, testApis } from '@testing/test/api';
 import type { DiscoveryKind, DiscoveryResult, DiscoverySearchResponse } from '@shared/catalog';
 import { ContractError } from '@shared/failure';
 import { expectAbortsInFlight } from '@shared/apiClient/__tests__/abortInFlight';

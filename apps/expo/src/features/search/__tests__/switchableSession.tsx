@@ -5,7 +5,7 @@ import { renderHook, waitFor } from '@testing-library/react-native';
 
 import { useSession } from '@shared/auth';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { rawUser } from '@testing/typedDoubles';
 
 const USER_A = rawUser({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });

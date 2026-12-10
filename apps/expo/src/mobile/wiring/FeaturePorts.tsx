@@ -12,11 +12,11 @@ import { useSessionLifecycle } from '@shared/session';
 import { useShowFailure } from '@shared/ui';
 
 import { detailPlaylistSheet } from '@/mobile/bridges/searchToLibrary';
-import { discoveryClearHistory } from '@/mobile/bridges/searchClearHistory';
+import { discoveryClearHistory } from '@/mobile/bridges/historySearch';
 import { detailAcquisition } from '@/mobile/bridges/searchToDownload';
 import { libraryAcquisition } from '@/mobile/bridges/libraryToDownload';
 import { libraryOffline } from '@/mobile/bridges/libraryToOffline';
-import { libraryPlaylists } from '@/mobile/bridges/libraryPlaylists';
+import { libraryPlaylists } from '@/mobile/bridges/playlistLibrary';
 import { settingsDownloads } from '@/mobile/bridges/settingsToOffline';
 import { settingsClearHistory } from '@/mobile/bridges/settingsToSearch';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';

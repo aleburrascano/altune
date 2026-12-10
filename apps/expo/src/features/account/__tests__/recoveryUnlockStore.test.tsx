@@ -4,7 +4,7 @@ import React from 'react';
 import type { AuthChangeEvent, Session } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { useSession, useSignOut } from '@shared/auth';
 import { asUserId, type UserId } from '@shared/catalog';
 import { useRecoveryUnlocked } from '@features/account/view/useRecoveryUnlocked';

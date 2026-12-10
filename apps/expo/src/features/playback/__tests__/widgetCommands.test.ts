@@ -11,7 +11,7 @@ import type { NativeSession } from '@features/playback/adapters/native/nativeSes
 import { createMemoryPlaybackPort, createTestSession } from '@features/playback/__tests__/fakes';
 import { asTrackId, asUserId, trackKey, type PlaybackTrack } from '@shared/catalog';
 import { orderedQueueTracks, type QueueStoreAccess } from '@features/playback/core/queueTypes';
-import { notifyIdentityChange, testTelemetry } from '@testing/testServices';
+import { notifyIdentityChange, testTelemetry } from '@testing/test/services';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { flushPromises } from '@testing/flushPromises';

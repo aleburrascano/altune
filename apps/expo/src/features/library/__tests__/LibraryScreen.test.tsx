@@ -1,5 +1,5 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
-import { TestServices } from '@testing/testServices';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
+import { TestServices } from '@testing/test/services';
 import { libraryAcquisitionOn } from '@testing/fakes/download/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,8 +11,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { ApiError } from '@shared/failure';
 import { libraryKeys } from '@shared/query';
 
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
-import { LibraryScreen } from '@features/library/view/LibraryScreen';
+import { LibraryProvider } from '@features/library/view/library/Provider';
+import { LibraryScreen } from '@features/library/view/library/Screen';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { playlist, track } from '@features/library/__tests__/trackMutationFixtures';
 import { idlePlayback } from '@testing/queryHarness';
