@@ -1,0 +1,73 @@
+{
+  "visibleFrom": 0.5,
+  "visible": [
+    { "name": "a row fully in view counts", "ratio": 1, "expect": true },
+    { "name": "a row half in view counts", "ratio": 0.5, "expect": true },
+    { "name": "a row just under half in view does not", "ratio": 0.49, "expect": false },
+    { "name": "a row out of view does not", "ratio": 0, "expect": false }
+  ],
+  "rows": [
+    {
+      "name": "each result becomes a row with its position, first provider and confidence",
+      "results": [
+        { "result_signature": "sig-a", "sources": [{ "provider": "deezer" }, { "provider": "itunes" }], "confidence": "high" },
+        { "result_signature": "sig-b", "sources": [{ "provider": "itunes" }], "confidence": "low" }
+      ],
+      "expect": [
+        { "result_signature": "sig-a", "position": 0, "provider": "deezer", "confidence": "high" },
+        { "result_signature": "sig-b", "position": 1, "provider": "itunes", "confidence": "low" }
+      ]
+    },
+    {
+      "name": "a result without sources has a null provider and one without a signature has an empty one",
+      "results": [{ "sources": [], "confidence": "medium" }],
+      "expect": [{ "result_signature": "", "position": 0, "provider": null, "confidence": "medium" }]
+    },
+    {
+      "name": "no results make no rows",
+      "results": [],
+      "expect": []
+    }
+  ],
+  "emit": [
+    {
+      "name": "the first time a result is in view the impression is sent",
+      "searchId": "s-1", "emittedFor": null, "resultCount": 3, "visibleCount": 1, "expect": true
+    },
+    {
+      "name": "nothing in view yet sends nothing",
+      "searchId": "s-1", "emittedFor": null, "resultCount": 3, "visibleCount": 0, "expect": false
+    },
+    {
+      "name": "the same search is never sent twice",
+      "searchId": "s-1", "emittedFor": "s-1", "resultCount": 3, "visibleCount": 2, "expect": false
+    },
+    {
+      "name": "a new search is sent again",
+      "searchId": "s-2", "emittedFor": "s-1", "resultCount": 3, "visibleCount": 2, "expect": true
+    },
+    {
+      "name": "a reply without a search id sends nothing",
+      "searchId": null, "emittedFor": null, "resultCount": 3, "visibleCount": 2, "expect": false
+    },
+    {
+      "name": "an empty search id sends nothing",
+      "searchId": "", "emittedFor": null, "resultCount": 3, "visibleCount": 2, "expect": false
+    },
+    {
+      "name": "a search with no results sends nothing",
+      "searchId": "s-3", "emittedFor": null, "resultCount": 0, "visibleCount": 1, "expect": false
+    }
+  ],
+  "event": [
+    {
+      "name": "the impression is a results_shown event for the search with all its rows",
+      "searchId": "s-1",
+      "results": [{ "result_signature": "sig-a", "sources": [{ "provider": "deezer" }], "confidence": "high" }],
+      "expect": {
+        "type": "results_shown", "search_id": "s-1",
+        "payload": { "results": [{ "result_signature": "sig-a", "position": 0, "provider": "deezer", "confidence": "high" }] }
+      }
+    }
+  ]
+}

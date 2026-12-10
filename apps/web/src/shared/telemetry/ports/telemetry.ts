@@ -1,0 +1,51 @@
+import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
+import type { ClientEvent, WireEvent } from '@shared/telemetry/core/events';
+import type { OutboxEntry } from '@shared/telemetry/core/outbox';
+
+export interface TelemetryClock {
+  now(): number;
+  random(): number;
+  newId(): string;
+}
+
+export interface Scheduler {
+  after(ms: number, run: () => void): () => void;
+}
+
+export interface EventSender {
+  send(event: WireEvent): Promise<void>;
+}
+
+export interface OutboxStore {
+  load(): OutboxEntry[];
+  save(entries: readonly OutboxEntry[]): void;
+}
+
+export interface PageLifecycle {
+  onHidden(listener: () => void): () => void;
+  onVisible(listener: () => void): () => void;
+}
+
+export interface TelemetryLog {
+  warn(message: string, ...details: readonly unknown[]): void;
+}
+
+export interface Telemetry {
+  readonly record: (event: ClientEvent) => void;
+  readonly recordScreenView: (route: string) => void;
+  readonly reportClientError: (error: unknown, source: ClientErrorSource) => void;
+  readonly setOwner: (userId: string | null) => void;
+  readonly signOut: () => void;
+  readonly flush: () => Promise<void>;
+  readonly dispose: () => void;
+}
+
+export interface TelemetryDeps {
+  readonly clock: TelemetryClock;
+  readonly scheduler: Scheduler;
+  readonly sender: EventSender;
+  readonly store: OutboxStore;
+  readonly lifecycle: PageLifecycle;
+  readonly log: TelemetryLog;
+  readonly appVersion: string;
+}

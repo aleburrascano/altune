@@ -15,9 +15,13 @@ import { SearchProvider } from '@features/search';
 import type { SearchPorts } from '@features/search';
 import { SettingsProvider } from '@features/settings';
 import type { SettingsPorts } from '@features/settings';
+import { TelemetryProvider } from '@shared/telemetry';
+import type { Telemetry } from '@shared/telemetry';
+import { ErrorBoundary } from '@/web/view/ErrorBoundary';
 import { AppRoutes } from '@/web/view/Routes';
 
 interface AppProps {
+  telemetry: Telemetry;
   source: AuthSource;
   queries: QueryClient;
   player: Player;
@@ -30,6 +34,7 @@ interface AppProps {
 }
 
 export function App({
+  telemetry,
   source,
   queries,
   player,
@@ -41,24 +46,28 @@ export function App({
   prefs,
 }: AppProps) {
   return (
-    <AuthProvider source={source}>
-      <QueryClientProvider client={queries}>
-        <DevicePrefsProvider store={prefs}>
-          <PlayerProvider player={player} lyrics={lyrics}>
-            <DownloadsProvider service={downloads}>
-              <LibraryProvider ports={libraryPorts}>
-                <SearchProvider ports={searchPorts} playlistSheet={AddToPlaylistSheet}>
-                  <SettingsProvider ports={settingsPorts}>
-                    <BrowserRouter>
-                      <AppRoutes />
-                    </BrowserRouter>
-                  </SettingsProvider>
-                </SearchProvider>
-              </LibraryProvider>
-            </DownloadsProvider>
-          </PlayerProvider>
-        </DevicePrefsProvider>
-      </QueryClientProvider>
-    </AuthProvider>
+    <TelemetryProvider telemetry={telemetry}>
+      <AuthProvider source={source}>
+        <QueryClientProvider client={queries}>
+          <DevicePrefsProvider store={prefs}>
+            <PlayerProvider player={player} lyrics={lyrics}>
+              <DownloadsProvider service={downloads}>
+                <LibraryProvider ports={libraryPorts}>
+                  <SearchProvider ports={searchPorts} playlistSheet={AddToPlaylistSheet}>
+                    <SettingsProvider ports={settingsPorts}>
+                      <BrowserRouter>
+                        <ErrorBoundary>
+                          <AppRoutes />
+                        </ErrorBoundary>
+                      </BrowserRouter>
+                    </SettingsProvider>
+                  </SearchProvider>
+                </LibraryProvider>
+              </DownloadsProvider>
+            </PlayerProvider>
+          </DevicePrefsProvider>
+        </QueryClientProvider>
+      </AuthProvider>
+    </TelemetryProvider>
   );
 }

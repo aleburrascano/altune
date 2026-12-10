@@ -1,0 +1,34 @@
+{
+  "backoff": [
+    { "name": "the first failed pass waits one to two seconds (lowest)", "failedPasses": 1, "random": 0, "expectMs": 1000 },
+    { "name": "the first failed pass waits one to two seconds (highest)", "failedPasses": 1, "random": 1, "expectMs": 2000 },
+    { "name": "the first failed pass at half jitter", "failedPasses": 1, "random": 0.5, "expectMs": 1500 },
+    { "name": "the second doubles the ceiling", "failedPasses": 2, "random": 0, "expectMs": 2000 },
+    { "name": "the second at full jitter", "failedPasses": 2, "random": 1, "expectMs": 4000 },
+    { "name": "the third", "failedPasses": 3, "random": 0, "expectMs": 4000 },
+    { "name": "the fifth", "failedPasses": 5, "random": 1, "expectMs": 32000 },
+    { "name": "the eighth is still under the cap", "failedPasses": 8, "random": 1, "expectMs": 256000 },
+    { "name": "the ninth reaches the five minute cap (lowest)", "failedPasses": 9, "random": 0, "expectMs": 150000 },
+    { "name": "the ninth reaches the five minute cap (highest)", "failedPasses": 9, "random": 1, "expectMs": 300000 },
+    { "name": "a very high count stays at the cap", "failedPasses": 500, "random": 1, "expectMs": 300000 },
+    { "name": "zero or negative counts act as the first", "failedPasses": 0, "random": 0, "expectMs": 1000 }
+  ],
+  "outcome": [
+    { "name": "a refused request is dropped, the server will not take it", "error": { "kind": "api", "status": 400 }, "expect": "dropped" },
+    { "name": "413 is dropped", "error": { "kind": "api", "status": 413 }, "expect": "dropped" },
+    { "name": "404 is dropped", "error": { "kind": "api", "status": 404 }, "expect": "dropped" },
+    { "name": "499 is dropped", "error": { "kind": "api", "status": 499 }, "expect": "dropped" },
+    { "name": "401 is kept, the session may come back", "error": { "kind": "api", "status": 401 }, "expect": "retry" },
+    { "name": "408 is kept", "error": { "kind": "api", "status": 408 }, "expect": "retry" },
+    { "name": "429 is kept", "error": { "kind": "api", "status": 429 }, "expect": "retry" },
+    { "name": "500 is kept", "error": { "kind": "api", "status": 500 }, "expect": "retry" },
+    { "name": "503 is kept", "error": { "kind": "api", "status": 503 }, "expect": "retry" },
+    { "name": "no connection stops the pass", "error": { "kind": "network" }, "expect": "offline" },
+    { "name": "any other failure is kept for a retry", "error": { "kind": "other" }, "expect": "retry" }
+  ],
+  "gate": [
+    { "name": "nothing is waiting", "retryAtMs": 0, "nowMs": 5000, "expectFlushNow": true },
+    { "name": "the wait is over", "retryAtMs": 5000, "nowMs": 5000, "expectFlushNow": true },
+    { "name": "still waiting", "retryAtMs": 5001, "nowMs": 5000, "expectFlushNow": false }
+  ]
+}

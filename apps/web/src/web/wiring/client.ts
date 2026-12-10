@@ -1,6 +1,19 @@
 import { createApiClient } from '@shared/apiClient';
 import type { ApiClient, ApiFetch } from '@shared/apiClient';
 import type { AuthSource } from '@shared/auth';
+import { createLocalPrefsStorage } from '@shared/devicePrefs';
+import { warn } from '@shared/log';
+import {
+  createBrowserScheduler,
+  createHttpEventSender,
+  createOutboxStorage,
+  createPageLifecycle,
+  createTelemetry,
+} from '@shared/telemetry';
+import type { Telemetry } from '@shared/telemetry';
+import { wallNow } from '@shared/timing';
+
+const APP_VERSION = 'web';
 
 export async function accessTokenOf(source: AuthSource): Promise<string | null> {
   const { session } = await source.getSession();
@@ -9,4 +22,22 @@ export async function accessTokenOf(source: AuthSource): Promise<string | null> 
 
 export function createClient(origin: string, source: AuthSource, fetch: ApiFetch): ApiClient {
   return createApiClient({ baseUrl: origin }, { fetch, accessToken: () => accessTokenOf(source) });
+}
+
+export function createClientTelemetry(
+  origin: string,
+  source: AuthSource,
+  fetch: ApiFetch,
+  page: Pick<Window, 'addEventListener' | 'removeEventListener' | 'document'>,
+): Telemetry {
+  const log = { warn };
+  return createTelemetry({
+    clock: { now: wallNow, random: () => Math.random(), newId: () => crypto.randomUUID() },
+    scheduler: createBrowserScheduler(),
+    sender: createHttpEventSender({ origin, fetch, accessToken: () => accessTokenOf(source) }),
+    store: createOutboxStorage(createLocalPrefsStorage(), log),
+    lifecycle: createPageLifecycle({ document: page.document, window: page }),
+    log,
+    appVersion: APP_VERSION,
+  });
 }

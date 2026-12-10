@@ -1,0 +1,70 @@
+{
+  "discoveryTypes": ["results_shown", "result_clicked", "play", "skip", "completed", "library_add", "wrong_album", "search_failed", "search_degraded"],
+  "operationalTypes": ["playback_health", "search_detail_health", "download_ui", "client_error", "user_action", "failure_shown", "sse_reconnect", "outbox_flush_failed", "download_failed", "screen_view", "play_start"],
+  "paths": { "discovery": "/v1/discovery/events", "operational": "/v1/telemetry/events" },
+  "wire": [
+    {
+      "name": "a discovery event keeps its search id and gets the session id in its payload",
+      "event": { "type": "results_shown", "search_id": "s-1", "payload": { "results": [] } },
+      "sessionId": "sess-1", "eventId": "e-1", "occurredAt": "2026-12-10T08:00:00.000Z", "owner": "u-1",
+      "expect": {
+        "type": "results_shown", "search_id": "s-1", "payload": { "results": [], "session_id": "sess-1" },
+        "event_id": "e-1", "client_occurred_at": "2026-12-10T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "an event without a payload gets one holding the session id",
+      "event": { "type": "screen_view" },
+      "sessionId": "sess-1", "eventId": "e-2", "occurredAt": "2026-12-10T08:00:01.000Z", "owner": null,
+      "expect": {
+        "type": "screen_view", "payload": { "session_id": "sess-1" },
+        "event_id": "e-2", "client_occurred_at": "2026-12-10T08:00:01.000Z"
+      }
+    },
+    {
+      "name": "an operational event moves the correlation id from its payload to the top level",
+      "event": { "type": "client_error", "payload": { "message": "x", "correlation_id": "corr-1" } },
+      "sessionId": "sess-1", "eventId": "e-3", "occurredAt": "2026-12-10T08:00:02.000Z", "owner": "u-1",
+      "expect": {
+        "type": "client_error", "correlation_id": "corr-1", "payload": { "message": "x", "session_id": "sess-1" },
+        "event_id": "e-3", "client_occurred_at": "2026-12-10T08:00:02.000Z"
+      }
+    },
+    {
+      "name": "a top-level correlation id wins and the payload one is still removed",
+      "event": { "type": "client_error", "correlation_id": "top", "payload": { "correlation_id": "inner" } },
+      "sessionId": "sess-1", "eventId": "e-4", "occurredAt": "2026-12-10T08:00:03.000Z", "owner": null,
+      "expect": {
+        "type": "client_error", "correlation_id": "top", "payload": { "session_id": "sess-1" },
+        "event_id": "e-4", "client_occurred_at": "2026-12-10T08:00:03.000Z"
+      }
+    },
+    {
+      "name": "an empty correlation id in the payload is left alone",
+      "event": { "type": "client_error", "payload": { "correlation_id": "" } },
+      "sessionId": "sess-1", "eventId": "e-5", "occurredAt": "2026-12-10T08:00:04.000Z", "owner": null,
+      "expect": {
+        "type": "client_error", "payload": { "correlation_id": "", "session_id": "sess-1" },
+        "event_id": "e-5", "client_occurred_at": "2026-12-10T08:00:04.000Z"
+      }
+    },
+    {
+      "name": "a discovery event never has its payload correlation id lifted",
+      "event": { "type": "result_clicked", "search_id": "s-2", "payload": { "correlation_id": "corr-2" } },
+      "sessionId": "sess-1", "eventId": "e-6", "occurredAt": "2026-12-10T08:00:05.000Z", "owner": null,
+      "expect": {
+        "type": "result_clicked", "search_id": "s-2", "payload": { "correlation_id": "corr-2", "session_id": "sess-1" },
+        "event_id": "e-6", "client_occurred_at": "2026-12-10T08:00:05.000Z"
+      }
+    }
+  ],
+  "screenView": [
+    { "name": "a screen view carries the route", "route": "/search", "expect": { "type": "screen_view", "payload": { "route": "/search" } } },
+    { "name": "a route with parameters is sent as its pattern", "route": "/track/:provider/:externalId", "expect": { "type": "screen_view", "payload": { "route": "/track/:provider/:externalId" } } }
+  ],
+  "session": [
+    { "name": "activity just inside the limit keeps the session", "lastActivityMs": 0, "nowMs": 1800000, "expectRotates": false },
+    { "name": "activity after more than thirty minutes starts a new session", "lastActivityMs": 0, "nowMs": 1800001, "expectRotates": true },
+    { "name": "a clock that went backwards keeps the session", "lastActivityMs": 5000, "nowMs": 1000, "expectRotates": false }
+  ]
+}

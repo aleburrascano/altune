@@ -1,0 +1,123 @@
+{
+  "limits": { "maxEntries": 50, "maxDiagnosticEntries": 20, "batchSize": 5, "flushDelayMs": 1000 },
+  "cap": [
+    {
+      "name": "an outbox under the cap keeps everything",
+      "max": 4, "maxDiagnostic": 2,
+      "entries": [{ "id": "a", "type": "screen_view" }, { "id": "b", "type": "results_shown" }],
+      "expectKept": ["a", "b"]
+    },
+    {
+      "name": "label events over the cap drop the oldest",
+      "max": 4, "maxDiagnostic": 2,
+      "entries": [
+        { "id": "l1", "type": "results_shown" }, { "id": "l2", "type": "results_shown" },
+        { "id": "l3", "type": "results_shown" }, { "id": "l4", "type": "results_shown" },
+        { "id": "l5", "type": "results_shown" }, { "id": "l6", "type": "results_shown" }
+      ],
+      "expectKept": ["l3", "l4", "l5", "l6"]
+    },
+    {
+      "name": "client errors are held to their own smaller cap",
+      "max": 10, "maxDiagnostic": 2,
+      "entries": [
+        { "id": "d1", "type": "client_error" }, { "id": "d2", "type": "client_error" },
+        { "id": "d3", "type": "client_error" }
+      ],
+      "expectKept": ["d2", "d3"]
+    },
+    {
+      "name": "download_ui counts as a diagnostic event",
+      "max": 10, "maxDiagnostic": 1,
+      "entries": [{ "id": "d1", "type": "download_ui" }, { "id": "d2", "type": "client_error" }],
+      "expectKept": ["d2"]
+    },
+    {
+      "name": "diagnostics give room to label events when the outbox is nearly full",
+      "max": 4, "maxDiagnostic": 2,
+      "entries": [
+        { "id": "l1", "type": "results_shown" }, { "id": "l2", "type": "results_shown" },
+        { "id": "l3", "type": "results_shown" }, { "id": "d1", "type": "client_error" },
+        { "id": "d2", "type": "client_error" }
+      ],
+      "expectKept": ["l1", "l2", "l3", "d2"]
+    },
+    {
+      "name": "a full set of label events leaves no room for a diagnostic",
+      "max": 4, "maxDiagnostic": 2,
+      "entries": [
+        { "id": "l1", "type": "results_shown" }, { "id": "l2", "type": "result_clicked" },
+        { "id": "l3", "type": "screen_view" }, { "id": "l4", "type": "play" },
+        { "id": "d1", "type": "client_error" }
+      ],
+      "expectKept": ["l1", "l2", "l3", "l4"]
+    },
+    {
+      "name": "the kept entries stay in their original order",
+      "max": 3, "maxDiagnostic": 1,
+      "entries": [
+        { "id": "d1", "type": "client_error" }, { "id": "l1", "type": "screen_view" },
+        { "id": "d2", "type": "client_error" }, { "id": "l2", "type": "screen_view" }
+      ],
+      "expectKept": ["l1", "d2", "l2"]
+    }
+  ],
+  "dedupe": [
+    {
+      "name": "entries with different ids are all kept in order",
+      "entries": [{ "id": "a", "type": "screen_view" }, { "id": "b", "type": "screen_view" }],
+      "expect": [{ "id": "a", "type": "screen_view" }, { "id": "b", "type": "screen_view" }]
+    },
+    {
+      "name": "a later entry with the same id replaces the earlier one in the earlier place",
+      "entries": [
+        { "id": "a", "type": "screen_view" }, { "id": "b", "type": "screen_view" },
+        { "id": "a", "type": "client_error" }
+      ],
+      "expect": [{ "id": "a", "type": "client_error" }, { "id": "b", "type": "screen_view" }]
+    }
+  ],
+  "batch": [
+    {
+      "name": "a short queue is one batch",
+      "size": 5, "queue": ["a", "b", "c"], "attempted": [],
+      "expect": ["a", "b", "c"]
+    },
+    {
+      "name": "a long queue is cut at the batch size, oldest first",
+      "size": 3, "queue": ["a", "b", "c", "d", "e"], "attempted": [],
+      "expect": ["a", "b", "c"]
+    },
+    {
+      "name": "entries already tried in this pass are skipped",
+      "size": 3, "queue": ["a", "b", "c", "d", "e"], "attempted": ["a", "b", "c"],
+      "expect": ["d", "e"]
+    },
+    {
+      "name": "an empty queue is no batch",
+      "size": 3, "queue": [], "attempted": [],
+      "expect": []
+    },
+    {
+      "name": "everything already tried is no batch",
+      "size": 3, "queue": ["a", "b"], "attempted": ["a", "b"],
+      "expect": []
+    }
+  ],
+  "owner": [
+    {
+      "name": "only the signed-in user's entries are sent",
+      "owner": "u1",
+      "entries": [{ "id": "a", "owner": "u1" }, { "id": "b", "owner": "u2" }, { "id": "c", "owner": null }],
+      "expectSendable": ["a"],
+      "expectKeptAfterSwitch": ["a"]
+    },
+    {
+      "name": "before anyone is known only entries without an owner are sent, and none are dropped",
+      "owner": null,
+      "entries": [{ "id": "a", "owner": "u1" }, { "id": "c", "owner": null }],
+      "expectSendable": ["c"],
+      "expectKeptAfterSwitch": ["a", "c"]
+    }
+  ]
+}

@@ -31,6 +31,7 @@ export function hitOf(overrides: Partial<Hit> = {}): Hit {
     ownedStatus: null,
     ownedCount: null,
     resultSignature: null,
+    confidence: null,
     ...overrides,
   };
 }

@@ -1,0 +1,125 @@
+{
+  "limits": { "maxMessage": 500, "maxStack": 4000, "dedupeWindowMs": 60000, "dedupeStackHead": 200, "maxTracked": 50 },
+  "reported": [
+    { "name": "an uncaught error is reported", "source": "uncaught", "kind": "failure", "expect": true },
+    { "name": "an unhandled rejection is reported", "source": "unhandled_rejection", "kind": "failure", "expect": true },
+    { "name": "a screen boundary catch is reported", "source": "boundary", "kind": "failure", "expect": true },
+    { "name": "a failed query is reported", "source": "query", "kind": "failure", "expect": true },
+    { "name": "a failed mutation is reported", "source": "mutation", "kind": "failure", "expect": true },
+    { "name": "a playback failure is reported", "source": "playback", "kind": "failure", "expect": true },
+    { "name": "a cancelled query is not an error", "source": "query", "kind": "cancelled", "expect": false },
+    { "name": "a cancelled mutation is not an error", "source": "mutation", "kind": "cancelled", "expect": false },
+    { "name": "a query that ended with the session is not an error", "source": "query", "kind": "session_ended", "expect": false },
+    { "name": "a mutation that ended with the session is not an error", "source": "mutation", "kind": "session_ended", "expect": false },
+    { "name": "a cancel that is thrown out of a screen is still reported", "source": "boundary", "kind": "cancelled", "expect": true },
+    { "name": "a cancel that reaches the global handler is still reported", "source": "uncaught", "kind": "cancelled", "expect": true }
+  ],
+  "payload": [
+    {
+      "name": "an error with a message and a stack",
+      "source": "uncaught", "appVersion": "1.2.3",
+      "error": { "message": "boom", "stack": "Error: boom\n    at a (a.js:1:1)" },
+      "expect": { "source": "uncaught", "message": "boom", "app_version": "1.2.3", "stack": "Error: boom\n    at a (a.js:1:1)" }
+    },
+    {
+      "name": "a thrown value that is not an error has a message and no stack",
+      "source": "unhandled_rejection", "appVersion": "1.2.3",
+      "error": { "message": "just text" },
+      "expect": { "source": "unhandled_rejection", "message": "just text", "app_version": "1.2.3" }
+    },
+    {
+      "name": "a server correlation id travels in the payload",
+      "source": "mutation", "appVersion": "web",
+      "error": { "message": "refused", "correlationId": "corr-9" },
+      "expect": { "source": "mutation", "message": "refused", "app_version": "web", "correlation_id": "corr-9" }
+    },
+    {
+      "name": "a long message is cut at 500 characters and marked",
+      "source": "query", "appVersion": "1",
+      "error": { "message": { "repeat": "m", "count": 600 } },
+      "expect": { "source": "query", "message": { "repeat": "m", "count": 500, "suffix": "…" }, "app_version": "1" }
+    },
+    {
+      "name": "a message of exactly 500 characters is not cut",
+      "source": "query", "appVersion": "1",
+      "error": { "message": { "repeat": "m", "count": 500 } },
+      "expect": { "source": "query", "message": { "repeat": "m", "count": 500 }, "app_version": "1" }
+    },
+    {
+      "name": "a long stack is cut at 4000 characters and marked",
+      "source": "boundary", "appVersion": "1",
+      "error": { "message": "x", "stack": { "repeat": "s", "count": 5000 } },
+      "expect": { "source": "boundary", "message": "x", "app_version": "1", "stack": { "repeat": "s", "count": 4000, "suffix": "…" } }
+    }
+  ],
+  "dedupe": [
+    {
+      "name": "one error is reported once, with no repeat count",
+      "steps": [{ "atMs": 0, "source": "uncaught", "message": "boom" }],
+      "untilMs": 120000,
+      "expect": [{ "atMs": 0, "source": "uncaught", "message": "boom" }]
+    },
+    {
+      "name": "repeats inside the window are counted and reported once the window ends",
+      "steps": [
+        { "atMs": 0, "source": "uncaught", "message": "boom" },
+        { "atMs": 1000, "source": "uncaught", "message": "boom" },
+        { "atMs": 2000, "source": "uncaught", "message": "boom" }
+      ],
+      "untilMs": 120000,
+      "expect": [
+        { "atMs": 0, "source": "uncaught", "message": "boom" },
+        { "atMs": 60000, "source": "uncaught", "message": "boom", "suppressed_repeats": 2 }
+      ]
+    },
+    {
+      "name": "the same error after the window is reported again",
+      "steps": [
+        { "atMs": 0, "source": "uncaught", "message": "boom" },
+        { "atMs": 60000, "source": "uncaught", "message": "boom" }
+      ],
+      "untilMs": 200000,
+      "expect": [
+        { "atMs": 0, "source": "uncaught", "message": "boom" },
+        { "atMs": 60000, "source": "uncaught", "message": "boom" }
+      ]
+    },
+    {
+      "name": "a different message is a different error",
+      "steps": [
+        { "atMs": 0, "source": "uncaught", "message": "boom" },
+        { "atMs": 10, "source": "uncaught", "message": "bang" }
+      ],
+      "untilMs": 1000,
+      "expect": [
+        { "atMs": 0, "source": "uncaught", "message": "boom" },
+        { "atMs": 10, "source": "uncaught", "message": "bang" }
+      ]
+    },
+    {
+      "name": "the same message from another source is a different error",
+      "steps": [
+        { "atMs": 0, "source": "query", "message": "boom" },
+        { "atMs": 10, "source": "mutation", "message": "boom" }
+      ],
+      "untilMs": 1000,
+      "expect": [
+        { "atMs": 0, "source": "query", "message": "boom" },
+        { "atMs": 10, "source": "mutation", "message": "boom" }
+      ]
+    },
+    {
+      "name": "errors are told apart by the first 200 characters of the stack",
+      "steps": [
+        { "atMs": 0, "source": "uncaught", "message": "boom", "stack": { "repeat": "a", "count": 200 } },
+        { "atMs": 10, "source": "uncaught", "message": "boom", "stack": { "repeat": "a", "count": 199, "suffix": "b" } },
+        { "atMs": 20, "source": "uncaught", "message": "boom", "stack": { "repeat": "a", "count": 200, "suffix": "tail" } }
+      ],
+      "untilMs": 1000,
+      "expect": [
+        { "atMs": 0, "source": "uncaught", "message": "boom", "stack": { "repeat": "a", "count": 200 } },
+        { "atMs": 10, "source": "uncaught", "message": "boom", "stack": { "repeat": "a", "count": 199, "suffix": "b" } }
+      ]
+    }
+  ]
+}

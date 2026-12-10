@@ -1,0 +1,19 @@
+`telemetry` owns which events and errors the web app reports, and how they survive a slow or lost connection.
+
+The web port of `apps/expo/src/shared/telemetry`. Discovery events (`results_shown` and the rest of the search types) go to `POST /v1/discovery/events`; every other type (`screen_view`, `client_error`, ...) goes to `POST /v1/telemetry/events` (`core/events.ts`, `eventPath`). Payload keys are Expo's: `session_id` in every payload, `correlation_id` lifted to the top level of an operational event, `suppressed_repeats` on a repeated client error. The server owns what it does with them; the client never decides what an event means.
+
+Every event goes through one bounded outbox (`shell/outbox.ts`), which the page keeps in `localStorage` through `createOutboxStorage`, so a reload or a closed tab loses nothing. It holds at most 50 events (at most 20 of them `client_error` or `download_ui`, which give way to the others), sends them in batches of 5 sent together (the server takes one event per request), waits a second after the first event so a burst leaves together, and flushes at once when the page is hidden or comes back online. The send uses `keepalive`, so a request started as the page hides can finish. A refused event (a 4xx other than 401, 408 and 429) is dropped; no connection stops the pass; anything else stays queued and the next pass waits 1 to 2 seconds, doubling to at most 5 minutes (`core/retry.ts`). An event belongs to the signed-in user who made it (`setOwner`), and sign-out clears the outbox and starts a new session.
+
+`shell/clientErrors.ts` reports `uncaught`, `unhandled_rejection`, `boundary`, `query`, `mutation` and `playback` errors with the message cut to 500 characters and the stack to 4000. The same error (source, message and the first 200 stack characters) inside a minute is sent once and counted. A cancelled query, or one that ended with the session, is not an error.
+
+`core/impressions.ts` holds the search impression rules: a result counts as seen when half of it is in view, one `results_shown` per search id, carrying a row (`result_signature`, `position`, `provider`, `confidence`) for every result. `useTelemetry()` reads the instance from `TelemetryProvider`, and records nothing when there is none.
+
+Held to `packages/test-cases/telemetry/*.json` (`__tests__/sharedCases.ts` loads them), which the Swift app runs too; change a rule there first.
+
+## Must not
+
+- Send from a screen: a view calls `useTelemetry()` and records; the outbox sends.
+- Put an address with ids or the search text in a `screen_view`: send the route pattern.
+- Block or throw into the page when telemetry fails: a failed send is logged and queued.
+- Hold state at module level: it belongs to one `createTelemetry` instance.
+- Keep a token in the outbox: the sender asks for it when it sends.

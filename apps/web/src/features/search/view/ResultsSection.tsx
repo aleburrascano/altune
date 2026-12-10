@@ -26,6 +26,7 @@ import { FilterChips } from '@features/search/view/FilterChips';
 import { HitList } from '@features/search/view/hit/List';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
+import { useImpressions } from '@features/search/view/useImpressions';
 import { useRowActions } from '@features/search/view/useRowActions';
 import type { RowActions } from '@features/search/view/useRowActions';
 
@@ -122,6 +123,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
   const [filter, setFilter] = useState<ResultsFilter>('all');
   const pages = results.data?.pages ?? NO_PAGES;
   const first = pages[0];
+  const impressions = useImpressions(first);
   const view = viewOf({
     query,
     pending: results.isPending,
@@ -144,7 +146,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
   }
 
   return (
-    <div className="grid gap-4">
+    <div ref={impressions} className="grid gap-4">
       <p aria-live="polite" className="sr-only">
         {announcement(view, all.length, completenessOf(first))}
       </p>

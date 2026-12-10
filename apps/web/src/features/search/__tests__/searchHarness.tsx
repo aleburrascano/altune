@@ -1,4 +1,7 @@
 import { render } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { TelemetryProvider } from '@shared/telemetry';
+import type { Telemetry } from '@shared/telemetry';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -46,7 +49,18 @@ function LocationProbe() {
   return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
 
-export function renderSearch(ports: SearchPorts, path = '/search') {
+interface WrapperProps {
+  children: ReactNode;
+}
+
+function wrapperOf(telemetry: Telemetry | undefined) {
+  return function Wrapper({ children }: WrapperProps) {
+    if (telemetry === undefined) return children;
+    return <TelemetryProvider telemetry={telemetry}>{children}</TelemetryProvider>;
+  };
+}
+
+export function renderSearch(ports: SearchPorts, path = '/search', telemetry?: Telemetry) {
   const queries = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -69,6 +83,7 @@ export function renderSearch(ports: SearchPorts, path = '/search') {
         </MemoryRouter>
       </SearchProvider>
     </QueryClientProvider>,
+    { wrapper: wrapperOf(telemetry) },
   );
   return userEvent.setup();
 }

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { installWindowErrorReporting } from '@shared/telemetry';
 import { appAuthParts, createAuthClient } from '@shared/auth';
 import type { AuthClientParts } from '@shared/auth';
 import { createDevicePrefs, createLocalPrefsStorage, createThemeRoot } from '@shared/devicePrefs';
@@ -8,7 +9,7 @@ import { createHttpLyricsPort } from '@features/playback';
 import { createSettingsPorts } from '@/web/wiring/settingsPorts';
 import { createAppDownloads } from '@/web/wiring/downloadPorts';
 import { createLibraryPorts } from '@/web/wiring/libraryPorts';
-import { createClient } from '@/web/wiring/client';
+import { createClient, createClientTelemetry } from '@/web/wiring/client';
 import { createAppPlayer } from '@/web/wiring/playerParts';
 import { createSearchPorts } from '@/web/wiring/searchPorts';
 import { App } from '@/web/view/App';
@@ -19,20 +20,37 @@ export function mount(
   parts: AuthClientParts = appAuthParts(),
 ): void {
   const source = createAuthClient({ origin }, parts);
-  const queries = new QueryClient();
+  const telemetry = createClientTelemetry(origin, source, parts.fetch, window);
+  installWindowErrorReporting(window, telemetry.reportClientError);
+  const queries = new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error) => {
+        telemetry.reportClientError(error, 'query');
+      },
+    }),
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        telemetry.reportClientError(error, 'mutation');
+      },
+    }),
+  });
   const client = createClient(origin, source, parts.fetch);
   const player = createAppPlayer(origin, client, source, parts.fetch, window);
   source.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
+      telemetry.signOut();
+      telemetry.setOwner(null);
       queries.clear();
       player.reset();
-    } else if (event !== 'TOKEN_REFRESHED' && session !== null) {
-      player.start();
+    } else if (session !== null) {
+      telemetry.setOwner(session.user.id);
+      if (event !== 'TOKEN_REFRESHED') player.start();
     }
   });
   createRoot(container).render(
     <StrictMode>
       <App
+        telemetry={telemetry}
         source={source}
         queries={queries}
         player={player}

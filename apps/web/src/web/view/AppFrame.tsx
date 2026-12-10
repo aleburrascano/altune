@@ -6,12 +6,14 @@ import { PlayerBar } from '@features/playback';
 import { SEARCH_PATH } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
 import { StagingBanner } from '@/web/view/StagingBanner';
+import { useScreenViews } from '@/web/view/useScreenViews';
 
 interface AppFrameProps {
   email: string | undefined;
 }
 
 export function AppFrame({ email }: AppFrameProps) {
+  useScreenViews();
   return (
     <>
       <StagingBanner hostname={window.location.hostname} />
