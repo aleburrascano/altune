@@ -13,5 +13,10 @@
                 newKey: { UUID().uuidString }
             )
         }
+
+        @MainActor
+        static func makeAppearance() -> AppearanceModel {
+            AppearanceModel(store: MemoryAppearanceStore())
+        }
     }
 #endif

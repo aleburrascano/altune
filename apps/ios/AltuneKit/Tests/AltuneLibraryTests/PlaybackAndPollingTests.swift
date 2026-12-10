@@ -102,6 +102,55 @@ struct PlaybackAndPollingTests {
         #expect(rig.clock.pendingDeadlines.isEmpty)
     }
 
+    @Test("a playlist page looks again while a track downloads, and after a retry")
+    func playlistPollsAfterRetry() async throws {
+        let counter = Counter()
+        await rig.playlists.onDetail { _ in
+            let call = await counter.next()
+            let status: AcquisitionStatus = call == 1 ? .failed : call == 2 ? .pending : .ready
+            return .success(
+                PlaylistDetail(
+                    playlist: Fixture.playlist("p"),
+                    totalDurationSeconds: 60,
+                    tracks: [Fixture.track("t1", status: status)]))
+        }
+        let model = rig.feature.makePlaylistDetail(
+            id: "p", playlists: rig.feature.makePlaylistsModel())
+        await model.load()
+        #expect(rig.clock.pendingDeadlines.isEmpty)
+
+        await model.actions.retry(Fixture.track("t1", status: .failed))
+        try await rig.clock.waitForSleepers(1)
+        #expect(model.tracks.map(\.status) == [.pending])
+
+        rig.clock.advance(by: 5)
+        await model.waitForPollingToEnd()
+
+        #expect(model.tracks.map(\.status) == [.ready])
+        #expect(rig.clock.pendingDeadlines.isEmpty)
+    }
+
+    @Test("a read that was cancelled does not start the looking again")
+    func cancelledReadDoesNotPoll() async {
+        await rig.library.onFeaturing { _ in
+            .success(FeaturingList(items: [Fixture.track("t1", status: .pending)], total: 1))
+        }
+        let model = rig.feature.makeFeaturing(FeaturedArtist(name: "Ann"))
+        await model.load()
+        model.stopPolling()
+        #expect(rig.clock.pendingDeadlines.isEmpty)
+
+        let cancelled = Task { @MainActor in
+            while !Task.isCancelled { await Task.yield() }
+            model.startPolling()
+        }
+        cancelled.cancel()
+        await cancelled.value
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(rig.clock.pendingDeadlines.isEmpty)
+    }
+
     @Test("coming back to a featuring page looks again at a track still downloading")
     func featuringResumesOnReturn() async throws {
         await rig.library.onFeaturing { _ in

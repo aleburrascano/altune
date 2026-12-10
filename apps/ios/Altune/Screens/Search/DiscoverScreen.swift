@@ -21,14 +21,10 @@ struct DiscoverTab: View {
                 .shellChrome()
                 .navigationDestination(for: SearchRoute.self) { route in
                     SearchDestination(
-                        route: route, feature: feature, library: library, onSearchFor: searchFor)
+                        route: route, feature: feature, library: library,
+                        onOpen: { path.append(SearchRoute($0)) })
                 }
         }
-    }
-
-    private func searchFor(_ name: String) {
-        path.removeAll()
-        Task { await model.searchInstead(for: name) }
     }
 }
 

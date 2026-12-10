@@ -15,6 +15,7 @@ struct AppServices {
     let downloads: DownloadsService
     let libraryInvalidator: LibraryInvalidator
     let library: LibraryFeature
+    let appearance: AppearanceModel
     let player: PlayerController
     let lyrics: LyricsModel
     let presentation: PlayerPresentation
@@ -82,6 +83,7 @@ enum AppComposition {
                         environment: environment, invalidator: invalidator),
                     libraryInvalidator: invalidator,
                     library: FixtureLibrary.makeFeature(),
+                    appearance: FixtureLibrary.makeAppearance(),
                     player: player,
                     lyrics: lyrics,
                     presentation: PlayerPresentation(),
@@ -137,6 +139,7 @@ enum AppComposition {
             libraryInvalidator: invalidator,
             library: LiveLibrary.feature(
                 serverURL: baseURL, transport: transport, tokens: service, clock: clock),
+            appearance: AppearanceModel(store: UserDefaultsAppearanceStore(defaults: .standard)),
             player: player,
             lyrics: playback.makeLyricsModel(),
             presentation: PlayerPresentation(),

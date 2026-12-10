@@ -6,7 +6,7 @@ struct SearchDestination: View {
     let route: SearchRoute
     let feature: SearchFeature
     let library: LibraryFeature
-    let onSearchFor: (String) -> Void
+    let onOpen: (DetailTarget) -> Void
 
     var body: some View {
         destination.screenView(route.telemetryRoute)
@@ -23,7 +23,7 @@ struct SearchDestination: View {
         case .unreleased(let target):
             UnreleasedScreen(target: target, feature: feature)
         case .featuring(let artist):
-            FeaturingScreen(artist: artist, feature: library, explore: onSearchFor)
+            FeaturingScreen(artist: artist, feature: library, search: feature, onOpen: onOpen)
         }
     }
 }

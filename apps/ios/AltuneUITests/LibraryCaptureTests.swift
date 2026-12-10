@@ -102,6 +102,7 @@ final class LibraryCaptureTests: CaptureTestCase {
         for appearance in Self.appearances {
             let app = launch(fixture: "signed-in", appearance: appearance)
             openTab("Settings", in: app, appearance: appearance)
+            wait(for: "settings-theme", in: app, appearance: appearance)
             wait(for: "settings-backfill", in: app, appearance: appearance)
             wait(for: "app-version", in: app, appearance: appearance)
             capture("settings", appearance: appearance)
