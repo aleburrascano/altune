@@ -120,7 +120,7 @@ Lyrics availability is **per-track and region-dependent**: *Hello* → 44 synced
 
 ### 1. Name search (track/album/artist) — ✅ BUILT
 `Search` / `SearchStructured` over `/search/{kind}` with `order=RANKING`, mapping the thin fields +
-`isrc`, `rank`, `nb_fan`, `duration`, `preview_url` into `extras`. Code: `deezer.go`. **Gap:** search
+`isrc`, `rank`, `nb_fan`, `duration`, `preview_url` into `extras`. Code: `adapter.go`. **Gap:** search
 does not return `bpm`, `gain`, contributors, `upc`, `label`, or lyrics — those need the detail lookups
 (caps 6–8).
 
@@ -203,7 +203,7 @@ Built and on `main` (search + artwork + charts + content), thin projection only 
 **unconditionally wired** (no `cfg.HasDeezer()` gate, unlike MB/Discogs; the public API needs
 no key):
 
-- `apps/api/search/internal/adapters/deezer/deezer.go` — `DeezerAdapter`: `Search` /
+- `apps/api/search/internal/adapters/deezer/adapter.go` — `DeezerAdapter`: `Search` /
   `SearchStructured` / `searchKind` (track/album/artist), `Resolve` (`ArtworkResolver`, 1000px `_xl`,
   placeholder-skipping), `GetAlbumTracks` / `GetArtistTopTracks` / `GetArtistAlbums`
   (`Album/ArtistContentProvider`), `FetchCharts` (`ChartProvider`). Maps

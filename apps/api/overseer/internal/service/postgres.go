@@ -134,3 +134,5 @@ type postgresNullReader struct{}
 func (postgresNullReader) AdminPgHealth(context.Context) (domain.PostgresHealth, error) {
 	return domain.PostgresHealth{}, &domain.SourceDownError{Op: "GET /observe/postgres", Err: errPostgresUnconfigured}
 }
+
+func (PostgresData) IsBucketData() {}

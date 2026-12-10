@@ -20,7 +20,17 @@ import (
 
 const defaultProviderTimeout = 1500 * time.Millisecond
 
-func (s *SearchService) fanOut(
+type providerFanOut struct {
+	providers      []ports.SearchProvider
+	circuitBreaker *CircuitBreaker
+	providerCache  ports.ProviderResultCache
+	awaitDeadline  deadlineTimer
+	timeouts       map[domain.Provider]time.Duration
+	bg             *background.Tracker
+	now            clock.Func
+}
+
+func (s *providerFanOut) fanOut(
 	ctx context.Context,
 	searchQuery string,
 	kinds domain.ResultKindSet,
@@ -28,7 +38,7 @@ func (s *SearchService) fanOut(
 	return s.fanOutVia(ctx, searchQuery, kinds, newProviderAnswers(s.providerCache, searchQuery, kinds))
 }
 
-func (s *SearchService) fanOutLive(
+func (s *providerFanOut) fanOutLive(
 	ctx context.Context,
 	searchQuery string,
 	kinds domain.ResultKindSet,
@@ -83,7 +93,7 @@ func (r *fanOutRun) answered() [][]domain.SearchResult {
 	return perProvider
 }
 
-func (s *SearchService) fanOutVia(
+func (s *providerFanOut) fanOutVia(
 	ctx context.Context,
 	searchQuery string,
 	kinds domain.ResultKindSet,
@@ -107,7 +117,7 @@ type fanOutRequest struct {
 	answers providerAnswers
 }
 
-func (s *SearchService) startProviderCall(ctx, callCtx context.Context, run *fanOutRun, slot int, provider ports.SearchProvider, req fanOutRequest) {
+func (s *providerFanOut) startProviderCall(ctx, callCtx context.Context, run *fanOutRun, slot int, provider ports.SearchProvider, req fanOutRequest) {
 	if cached, hit := req.answers.get(ctx, provider.Name()); hit {
 		run.results[slot], run.statuses[slot] = cached, cachedStatus(provider.Name(), cached)
 		return
@@ -122,7 +132,7 @@ func (s *SearchService) startProviderCall(ctx, callCtx context.Context, run *fan
 	s.bg.Track(func() { s.callProvider(callCtx, run, slot, call, provider, req) })
 }
 
-func (s *SearchService) callProvider(ctx context.Context, run *fanOutRun, slot int, call BreakerCall, provider ports.SearchProvider, req fanOutRequest) {
+func (s *providerFanOut) callProvider(ctx context.Context, run *fanOutRun, slot int, call BreakerCall, provider ports.SearchProvider, req fanOutRequest) {
 	defer run.callDone()
 	callCtx, stage := telemetry.StartStage(ctx, s.now, "search.provider", attribute.String("provider", provider.Name().String()))
 	res, status := s.searchProviderGuarded(callCtx, call, provider, req.query, req.kinds)
@@ -134,7 +144,7 @@ func (s *SearchService) callProvider(ctx context.Context, run *fanOutRun, slot i
 	run.arrivals <- providerArrival{slot: slot, results: res, status: status}
 }
 
-func (s *SearchService) collectArrivals(run *fanOutRun) {
+func (s *providerFanOut) collectArrivals(run *fanOutRun) {
 	deadline, stopTimer := s.awaitDeadline()
 	defer stopTimer()
 	pastDeadline := false
@@ -175,7 +185,7 @@ func anyAnswer(results [][]domain.SearchResult, statuses []domain.ProviderSearch
 	return false
 }
 
-func (s *SearchService) searchProvider(
+func (s *providerFanOut) searchProvider(
 	ctx context.Context,
 	call BreakerCall,
 	p ports.SearchProvider,
@@ -226,7 +236,7 @@ func (s *SearchService) searchProvider(
 	}
 }
 
-func (s *SearchService) searchProviderGuarded(
+func (s *providerFanOut) searchProviderGuarded(
 	ctx context.Context,
 	call BreakerCall,
 	p ports.SearchProvider,

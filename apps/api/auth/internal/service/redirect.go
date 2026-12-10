@@ -36,14 +36,19 @@ func compileAllowList(patterns []string) ([]*regexp.Regexp, error) {
 	return compiled, nil
 }
 
-func (s *Service) RedirectTarget(requested string) string {
+type Redirects struct {
+	Deps
+	allow []*regexp.Regexp
+}
+
+func (s *Redirects) RedirectTarget(requested string) string {
 	if s.redirectAllowed(requested) {
 		return requested
 	}
 	return s.Settings.SiteURL
 }
 
-func (s *Service) redirectAllowed(requested string) bool {
+func (s *Redirects) redirectAllowed(requested string) bool {
 	if requested == "" || strings.ContainsAny(requested, "\\\r\n\t ") {
 		return false
 	}

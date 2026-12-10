@@ -2,10 +2,6 @@ package config
 
 type capabilities struct{ cfg *Config }
 
-func (c *Config) Capabilities() capabilities {
-	return capabilities{cfg: c}
-}
-
 func (k capabilities) HasOCIS3() bool {
 	c := k.cfg
 	return c.OCIS3Endpoint != "" && c.OCIS3AccessKey != "" && c.OCIS3SecretKey != "" && c.OCIS3Bucket != ""

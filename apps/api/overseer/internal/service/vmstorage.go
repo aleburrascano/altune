@@ -273,3 +273,5 @@ func vmDumpAgeText(r domain.VMStorageReading) string {
 func hoursText(age time.Duration) string {
 	return fmt.Sprintf("%dh", int64(age/time.Hour))
 }
+
+func (VMStorageData) IsBucketData() {}

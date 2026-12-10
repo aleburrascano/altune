@@ -3,6 +3,7 @@ package handler
 import (
 	"altune/api/platform/monitoring/internal/domain"
 	"altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
@@ -13,6 +14,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
 const (
@@ -162,4 +165,13 @@ func parseClientTime(raw string) time.Time {
 		return time.Time{}
 	}
 	return t
+}
+
+func (h *ClientEventHandler) Routes() chi.Router {
+	r := chi.NewRouter()
+	apispec.Post(r.With(h.limiter, httpserver.MaxBodySize(maxClientEventBodyBytes)), "/events", h.handleRecord,
+		apispec.Body[clientEventRequest](), apispec.Status(http.StatusNoContent),
+		apispec.Errors(apierror.CodeInternal, apierror.CodeDiscoveryRateLimited, apierror.CodeDiscoveryInvalidBody,
+			apierror.CodeRequestTooLarge, apierror.CodeDiscoveryInvalidEventType, apierror.CodeDiscoveryInvalidEvent))
+	return r
 }

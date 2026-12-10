@@ -31,11 +31,8 @@ The owner of a table is the module whose `adapters/persistence/*_repo.go` writes
 ### Rule 14: modules meet only in app's adapters
 A module imports only itself and `shared` (`platform/outbound` is open to all). `app` and `cmd` import any door, a shared package imports no module, and outside a module only its door and `<module>test` are importable. A bridge `app/internal/adapters/<to>from<from>` serves the ports of `<to>` from `<from>`, translates types only, and passes a shared type whole. Enforced by `lintdoors`.
 
-### Rule 15: context is never stored in a struct
-Enforced by `containedctx` in `.golangci.strict.yml`.
-
-### Rule 16: an error is wrapped once, where it crosses a door
-Enforced by `wrapcheck` in `.golangci.strict.yml`.
+### Rules 15 and 16: context and errors
+A context is never stored in a struct (`containedctx`); an error is wrapped once, where it crosses a door (`wrapcheck`). Both run from `.golangci.strict.yml`.
 
 ### Rule 18: no package-level mutable state
 No package-level `var` that non-test code changes, and none holding a `sync` or `atomic` type, in every package of the module outside `testdata`, test support included. A token source, counter set or cache is built once in the composition root and passed in; a test builds its own. Enforced by `lintdoors --shape`, which misses a change through a method call.
@@ -57,3 +54,6 @@ Line 1 says the job. A module README ends at 15 lines with a `## Must not` list 
 
 ### Rule 24: shared holds three kinds of package
 Infrastructure, shared kernel and contracts. A `shared/<x>/README.md` is optional for self-evident packages; when present, line 1 opens with `Infrastructure:`, `Shared kernel:` or `Contracts:`. Enforced by `lintdoors --shape`.
+
+### File layout
+(1) A method lives in the file that declares its receiver type; a type whose methods do different jobs is split into two types, never spread over files (`lintlayout`). (2) A new file means a new reason to change, never a short function wanting a home. (3) Three or more non-test files in a folder sharing a name prefix (the text before the first `_`) are a sub-module: give them a package where the module rules allow one, or merge them, or name each file for what it does; a prefix equal to the folder name is a stutter, so drop it (`lintlayout`). (4) Test files mirror source files: `x_test.go` tests `x.go`. Enforced by `lintlayout` for 1 and 3; 2 and 4 are review.

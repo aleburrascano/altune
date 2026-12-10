@@ -1,13 +1,23 @@
 package handler
 
 import (
+	"altune/api/search/internal/service"
 	apierror "altune/api/shared/apierror"
+	"altune/api/shared/apispec"
+	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"fmt"
 	"net/http"
 	"regexp"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
+
+type authFailureHandler struct {
+	eventSvc *service.RecordEventService
+	now      clock.Func
+}
 
 const (
 	maxAuthFailureBodyBytes = 512
@@ -35,7 +45,7 @@ func validAuthFailure(req authFailureRequest) bool {
 	return authFailureAppVersion.MatchString(*req.AppVersion)
 }
 
-func (h *DiscoveryHandler) handleAuthFailure(w http.ResponseWriter, r *http.Request) {
+func (h *authFailureHandler) handleAuthFailure(w http.ResponseWriter, r *http.Request) {
 	var req authFailureRequest
 	if !httpserver.DecodeJSONWithCode(w, r, &req, apierror.CodeAuthFailureInvalidBody) {
 		return
@@ -52,4 +62,10 @@ func (h *DiscoveryHandler) handleAuthFailure(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *authFailureHandler) mount(r chi.Router, limit RequestLimit) {
+	apispec.Post(r.With(newClientRateLimiter(limit, h.now), httpserver.MaxBodySize(maxAuthFailureBodyBytes)),
+		"/public/auth-failures", h.handleAuthFailure, apispec.Body[authFailureRequest](), apispec.Status(http.StatusNoContent), apispec.Public(),
+		apispec.Errors(apierror.CodeInternal, apierror.CodeAuthFailureInvalidBody, apierror.CodeRequestTooLarge, apierror.CodeDiscoveryRateLimited))
 }

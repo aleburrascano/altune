@@ -3,14 +3,21 @@ package wiring
 import (
 	"altune/api/app/internal/server"
 	"altune/api/auth"
+	"altune/api/platform/monitoring"
 	"altune/api/shared/clock"
+	"altune/api/shared/config"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
+	"altune/api/shared/random"
+	"altune/api/shared/telemetry"
 	"context"
 	"fmt"
 	"net/http"
 
+	platformauth "altune/api/platform/auth"
+
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -18,7 +25,13 @@ const (
 	authPoolMaxConns = 5
 )
 
-func (a *Module) withAuth(ctx context.Context, api http.Handler, transport http.RoundTripper) (http.Handler, error) {
+type authWiring struct {
+	infra
+	probes   *monitoring.Probes
+	authPool *pgxpool.Pool
+}
+
+func (a *authWiring) withAuth(ctx context.Context, api http.Handler, transport http.RoundTripper) (http.Handler, error) {
 	if !a.cfg.Auth.Enabled {
 		return api, nil
 	}
@@ -42,8 +55,34 @@ func (a *Module) withAuth(ctx context.Context, api http.Handler, transport http.
 	return root, nil
 }
 
-func (a *Module) closeAuthPool() {
+func (a *authWiring) closeAuthPool() {
 	if a.authPool != nil {
 		a.authPool.Close()
 	}
+}
+
+func newAuthVerifier(ctx context.Context, cfg *config.Config, metrics *telemetry.Registry) (*platformauth.JWTVerifier, error) {
+	r0, err := platformauth.New(ctx, platformauth.Deps{
+		JWKSURL:  cfg.AuthJWKSURL,
+		AuthURL:  cfg.AuthURL,
+		Audience: cfg.AuthJWTAud,
+		Now:      clock.Now,
+		Jitter:   random.Real,
+		Metrics:  platformauth.NewAuthMetrics(metrics),
+		Revoker:  platformauth.NoopTokenRevoker(),
+		Schedule: platformauth.DefaultJWKSSchedule(),
+	})
+	if err != nil {
+		return r0, fmt.Errorf("call failed: %w", err)
+	}
+	return r0, nil
+}
+
+func (a *authWiring) connectAuth(ctx context.Context) (platformauth.TokenVerifier, error) {
+	verifier, err := newAuthVerifier(ctx, a.cfg, a.metrics)
+	if err != nil {
+		return nil, fmt.Errorf("auth: %w", err)
+	}
+	a.probes.Auth = verifier.CheckHealth
+	return verifier, nil
 }

@@ -14,11 +14,16 @@ import (
 	"time"
 )
 
-func (a *Module) startSimpleJob(ctx context.Context, name jobs.Name, interval time.Duration, run func(context.Context) error, startedAttrs ...any) {
+type jobStarter struct {
+	infra
+	clientEvents monitoring.ClientEventStore
+}
+
+func (a *jobStarter) startSimpleJob(ctx context.Context, name jobs.Name, interval time.Duration, run func(context.Context) error, startedAttrs ...any) {
 	a.jobs.StartTicker(ctx, name, interval, jobs.WarnOnFailure(name, run), startedAttrs...)
 }
 
-func (a *Module) startCatalogJobs(ctx context.Context, cat catalogWiring, playbackModule *playback.Module, disc *search.Module) {
+func (a *jobStarter) startCatalogJobs(ctx context.Context, cat catalogWiring, playbackModule *playback.Module, disc *search.Module) {
 	a.startOrphanedAudioReconcile(ctx, cat.orphanedAudio, cat.audioStore)
 	a.startDeletedIdentityErasure(ctx, playbackModule, disc)
 	a.startSourceCanary(ctx, cat.download)
@@ -29,7 +34,7 @@ func (a *Module) startCatalogJobs(ctx context.Context, cat catalogWiring, playba
 
 const orphanedAudioReconcileInterval = 10 * time.Minute
 
-func (a *Module) startOrphanedAudioReconcile(ctx context.Context, queue library.OrphanedAudioQueue, audioStore library.AudioStore) {
+func (a *jobStarter) startOrphanedAudioReconcile(ctx context.Context, queue library.OrphanedAudioQueue, audioStore library.AudioStore) {
 	if audioStore == nil {
 		return
 	}
@@ -45,7 +50,7 @@ func (a *Module) startOrphanedAudioReconcile(ctx context.Context, queue library.
 
 const deletedIdentityErasureInterval = time.Hour
 
-func (a *Module) startDeletedIdentityErasure(ctx context.Context, module *playback.Module, disc *search.Module) {
+func (a *jobStarter) startDeletedIdentityErasure(ctx context.Context, module *playback.Module, disc *search.Module) {
 	a.startSimpleJob(ctx, jobs.DeletedUserDataErasure, deletedIdentityErasureInterval, func(ctx context.Context) error {
 		_, queueErr := module.EraseDeletedUserData(ctx)
 		return errors.Join(queueErr, disc.EraseDeletedUserData(ctx), monitoring.EraseClientEventsOfDeletedIdentities(ctx, a.clientEvents))
@@ -54,7 +59,7 @@ func (a *Module) startDeletedIdentityErasure(ctx context.Context, module *playba
 
 const discographyPruneInterval = 24 * time.Hour
 
-func (a *Module) startDiscographyPrune(ctx context.Context, disc *search.Module) {
+func (a *jobStarter) startDiscographyPrune(ctx context.Context, disc *search.Module) {
 	clientPrune := monitoring.PruneClientEvents(a.clientEvents, clock.Now)
 	a.jobs.StartTicker(ctx, jobs.DiscographyEventPrune, discographyPruneInterval,
 		func(ctx context.Context) error { return errors.Join(disc.PruneEvents(ctx), clientPrune(ctx)) },
@@ -63,12 +68,12 @@ func (a *Module) startDiscographyPrune(ctx context.Context, disc *search.Module)
 
 const acquisitionPruneInterval = 24 * time.Hour
 
-func (a *Module) startAcquisitionPrune(ctx context.Context, module *download.Module) {
+func (a *jobStarter) startAcquisitionPrune(ctx context.Context, module *download.Module) {
 	a.jobs.StartTicker(ctx, jobs.AcquisitionPrune, acquisitionPruneInterval,
 		module.PruneAcquisitionRows, "interval", acquisitionPruneInterval.String())
 }
 
-func (a *Module) startVocabularyRefresh(ctx context.Context, vocabStore search.SpellingHintsStore, charts []search.ChartProvider) {
+func (a *jobStarter) startVocabularyRefresh(ctx context.Context, vocabStore search.SpellingHintsStore, charts []search.ChartProvider) {
 	if vocabStore == nil || len(charts) == 0 {
 		return
 	}
@@ -84,7 +89,7 @@ func (a *Module) startVocabularyRefresh(ctx context.Context, vocabStore search.S
 
 const unreleasedRefreshInterval = 30 * time.Minute
 
-func (a *Module) startUnreleasedRefresh(ctx context.Context, disc *search.Module) {
+func (a *jobStarter) startUnreleasedRefresh(ctx context.Context, disc *search.Module) {
 	if !disc.HasUnreleasedRefresh() {
 		return
 	}
@@ -93,7 +98,7 @@ func (a *Module) startUnreleasedRefresh(ctx context.Context, disc *search.Module
 
 const sourceCanaryInterval = time.Hour
 
-func (a *Module) startSourceCanary(ctx context.Context, module *download.Module) {
+func (a *jobStarter) startSourceCanary(ctx context.Context, module *download.Module) {
 	if !module.HasSourceChecks() {
 		return
 	}
@@ -101,7 +106,7 @@ func (a *Module) startSourceCanary(ctx context.Context, module *download.Module)
 		"interval", sourceCanaryInterval.String())
 }
 
-func (a *Module) startAcquisitionRequeue(ctx context.Context, module *download.Module) {
+func (a *jobStarter) startAcquisitionRequeue(ctx context.Context, module *download.Module) {
 	requeue, interval := module.RequeueUnqueued()
 	if requeue == nil {
 		return
@@ -110,11 +115,21 @@ func (a *Module) startAcquisitionRequeue(ctx context.Context, module *download.M
 		"interval", interval.String())
 }
 
-func (a *Module) startAcquisitionUpgrade(ctx context.Context, module *download.Module) {
+func (a *jobStarter) startAcquisitionUpgrade(ctx context.Context, module *download.Module) {
 	plan, interval := module.Upgrade()
 	if plan == nil {
 		return
 	}
 	a.jobs.StartTicker(ctx, jobs.AcquisitionUpgrade, interval, plan,
 		"interval", interval.String())
+}
+
+func (a *jobStarter) startDiscoveryBackgroundJobs(ctx context.Context, disc *search.Module) {
+	a.startUnreleasedRefresh(ctx, disc)
+	if a.cfg.BehavioralRankingEnabled {
+		a.jobs.EveryInstance(ctx, jobs.BehavioralRankingRefresh, behavioralRankingRefreshInterval,
+			jobs.WarnOnFailure(jobs.BehavioralRankingRefresh, disc.Search.RefreshBehavioralScores))
+	}
+	a.startDiscographyPrune(ctx, disc)
+	a.startVocabularyRefresh(ctx, disc.SpellingHints, disc.Charts)
 }

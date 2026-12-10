@@ -74,7 +74,7 @@ MBID and returns the group's chosen front cover, resolving to a `/release/{relea
 ### 1. Name search (artist/track/album) — ✅ BUILT
 `Search` / `SearchStructured` over `artist`/`recording`/`release-group`, `inc=isrcs` on tracks. Maps
 only the thin fields (mbid, title, subtitle, isrc, disambiguation, type, area, tags). Code:
-`musicbrainz.go`. **Gap:** search does **not** return curated genres or relationships — those need a
+`adapter.go`. **Gap:** search does **not** return curated genres or relationships — those need a
 lookup (capability 3).
 
 ### 2. Identity resolution + album anchor — ✅ BUILT
@@ -151,7 +151,7 @@ the cap-4 bridge + cap-5 `MBIDIndex`).
 
 Built and on `main` (search + identity/consensus), thin projection only:
 
-- `apps/api/search/internal/adapters/musicbrainz/musicbrainz.go` — `Search`,
+- `apps/api/search/internal/adapters/musicbrainz/adapter.go` — `Search`,
   `SearchStructured`, `searchKind` (artist/recording/release-group, `inc=isrcs` on track),
   `ResolveArtistIdentity`, `fetchReleaseGroups`, `ListArtistDiscography`. Maps
   `mbid` into `extras` on every result — the seed the artwork chain already depends on.

@@ -11,40 +11,11 @@ import (
 	"sync"
 )
 
-var _ ports.ArtistCatalogTitles = (*GetArtistContentService)(nil)
-
 const (
 	catalogTitlesTrackLimit       = 50
 	catalogTitlesAlbumLimit       = 200
 	catalogAlbumTracksConcurrency = 8
 )
-
-func (s *GetArtistContentService) CatalogTitles(ctx context.Context, provider domain.Provider, externalID string, known map[domain.Provider]string) ([]string, error) {
-	tracks, err := s.GetTopTracks(ctx, provider, externalID, known, catalogTitlesTrackLimit)
-	if err != nil {
-		return nil, err
-	}
-	albums, err := s.GetAlbums(ctx, provider, externalID, known, catalogTitlesAlbumLimit)
-	if err != nil {
-		return nil, err
-	}
-	var items []domain.SearchResult
-	for _, resp := range []*ContentFetchResponse{tracks, albums} {
-		if resp != nil {
-			items = append(items, resp.Items...)
-		}
-	}
-	albumTracks, tracklistsComplete := s.albumTracklistTitles(ctx, albumsOf(albums))
-	titles := make([]string, 0, len(items)+len(albumTracks))
-	for _, item := range items {
-		titles = append(titles, item.Title)
-	}
-	titles = append(titles, albumTracks...)
-	if !tracklistsComplete || isPartial(tracks) || isPartial(albums) {
-		return titles, domain.ErrPartialCatalog
-	}
-	return titles, nil
-}
 
 func isPartial(resp *ContentFetchResponse) bool {
 	return resp != nil && resp.Partial
@@ -77,7 +48,11 @@ func (t *tracklistTitles) markIncomplete() {
 	t.complete = false
 }
 
-func (s *GetArtistContentService) albumTracklistTitles(ctx context.Context, albums []domain.SearchResult) (titles []string, complete bool) {
+type tracklistLister struct {
+	providers map[domain.Provider]ports.AlbumContentProvider
+}
+
+func (s tracklistLister) albumTracklistTitles(ctx context.Context, albums []domain.SearchResult) (titles []string, complete bool) {
 	collected := &tracklistTitles{complete: true}
 	g := parallel.New("artist_content.tracklist_panic", catalogAlbumTracksConcurrency)
 	for _, album := range albums {
@@ -102,12 +77,12 @@ func fetchTracklist(ctx context.Context, source domain.ProviderLink, lister port
 	into.add(tracks)
 }
 
-func (s *GetArtistContentService) tracklistSource(album domain.SearchResult) (domain.ProviderLink, ports.AlbumContentProvider, bool) {
+func (s tracklistLister) tracklistSource(album domain.SearchResult) (domain.ProviderLink, ports.AlbumContentProvider, bool) {
 	for _, source := range album.Sources {
 		if source.ExternalID == "" {
 			continue
 		}
-		if lister, ok := s.tracklists[source.Provider]; ok {
+		if lister, ok := s.providers[source.Provider]; ok {
 			return source, lister, true
 		}
 	}

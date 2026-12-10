@@ -252,3 +252,5 @@ func (nullClient) AdminHealth(context.Context) (domain.OperatorHealth, error) {
 func (nullClient) Health(context.Context) (domain.Health, error) {
 	return domain.Health{}, &domain.SourceDownError{Op: "GET /health", Err: errReliabilityUnconfigured}
 }
+
+func (ReliabilityData) IsBucketData() {}

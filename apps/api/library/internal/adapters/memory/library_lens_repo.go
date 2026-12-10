@@ -2,38 +2,10 @@ package memory
 
 import (
 	"altune/api/library/internal/domain"
-	sharedids "altune/api/shared/ids"
 	"cmp"
-	"context"
-	"slices"
 	"strings"
 	"time"
 )
-
-func (r *TrackRepo) ListFilteredForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]*domain.Track, int, error) {
-	if r.ErrOnList != nil {
-		return nil, 0, r.ErrOnList
-	}
-	needle := strings.ToLower(query.Search)
-	matched := r.userTracks(userId, func(t *domain.Track) bool {
-		searched := containsFold(t.Title(), needle) || containsFold(t.Artist(), needle) || containsFold(t.Album(), needle)
-		return searched && query.MatchesIdentity(t.Album(), derefText(t.AlbumArtist()), t.Artist())
-	})
-	slices.SortFunc(matched, trackOrder(query.Sort))
-	start := min(query.Offset, len(matched))
-	end := max(start, min(start+query.Limit, len(matched)))
-	return matched[start:end], len(matched), nil
-}
-
-func (r *TrackRepo) userTracks(userId sharedids.UserId, keep func(*domain.Track) bool) []*domain.Track {
-	var out []*domain.Track
-	for _, t := range r.Tracks {
-		if t.UserId() == userId && keep(t) {
-			out = append(out, t)
-		}
-	}
-	return out
-}
 
 func derefText(text *string) string {
 	if text == nil {
@@ -124,32 +96,6 @@ func pageGroups[G any](groups []G, query domain.LibraryQuery) []G {
 	return groups
 }
 
-func (r *TrackRepo) ListAlbumsForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]domain.AlbumGroup, error) {
-	r.LastAlbumsQuery = query
-	if r.ErrOnList != nil {
-		return nil, r.ErrOnList
-	}
-	needle := strings.ToLower(query.Search)
-	tracks := r.userTracks(userId, func(t *domain.Track) bool {
-		return t.Album() != "" &&
-			(containsFold(t.Album(), needle) || containsFold(t.Artist(), needle) || containsFold(albumArtistOrNil(t), needle)) &&
-			query.MatchesAlbumOwner(albumArtistOrNil(t), t.Artist())
-	})
-	groups := groupTracks(tracks, func(t *domain.Track) (string, string, string) {
-		artist := albumArtist(t)
-		return strings.ToLower(t.Album()) + "|||" + strings.ToLower(artist), t.Album(), artist
-	})
-	slices.SortFunc(groups, albumGroupOrder(query.Sort))
-	out := make([]domain.AlbumGroup, 0, len(groups))
-	for _, g := range pageGroups(groups, query) {
-		out = append(out, domain.AlbumGroup{
-			Key: g.key, Album: g.album, Artist: g.artist, ArtworkURL: g.artwork, Year: g.year,
-			TrackCount: g.count, MostRecentAddedAt: g.latest,
-		})
-	}
-	return out, nil
-}
-
 func albumGroupOrder(sort domain.LibrarySort) func(a, b *lensGroup) int {
 	return func(a, b *lensGroup) int {
 		primary := b.latest.Compare(a.latest)
@@ -176,26 +122,6 @@ func albumArtistOrNil(t *domain.Track) string {
 		return *t.AlbumArtist()
 	}
 	return ""
-}
-
-func (r *TrackRepo) ListArtistsForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]domain.ArtistGroup, error) {
-	r.LastArtistsQuery = query
-	if r.ErrOnList != nil {
-		return nil, r.ErrOnList
-	}
-	needle := strings.ToLower(query.Search)
-	tracks := r.userTracks(userId, func(t *domain.Track) bool { return containsFold(t.Artist(), needle) })
-	groups := groupTracks(tracks, func(t *domain.Track) (string, string, string) {
-		return strings.ToLower(t.Artist()), "", t.Artist()
-	})
-	slices.SortFunc(groups, artistGroupOrder(query.Sort))
-	out := make([]domain.ArtistGroup, 0, len(groups))
-	for _, g := range pageGroups(groups, query) {
-		out = append(out, domain.ArtistGroup{
-			Key: g.key, Artist: g.artist, ArtworkURL: g.artwork, TrackCount: g.count, MostRecentAddedAt: g.latest,
-		})
-	}
-	return out, nil
 }
 
 func artistGroupOrder(sort domain.LibrarySort) func(a, b *lensGroup) int {

@@ -2,10 +2,6 @@ package handler
 
 import (
 	"altune/api/platform/monitoring/internal/ports"
-	"altune/api/shared/apierror"
-	"altune/api/shared/httpserver"
-	"context"
-	"net/http"
 	"time"
 )
 
@@ -23,35 +19,6 @@ func emptyDiscographyQualityResponse(windowDays int, groupBy ports.DiscographyGr
 		GroupBy:    string(groupBy),
 		Cases:      []discographyCaseDTO{},
 	}
-}
-
-func (h *Handler) serveDiscographyQuality(w http.ResponseWriter, r *http.Request) {
-	windowDays, ok := httpserver.QueryInt(w, r, "window_days", defaultQualityWindowDays, 1, maxQualityWindowDays, apierror.CodeObserveInvalidWindowDays)
-	if !ok {
-		return
-	}
-	groupBy, err := groupByFromQuery(r.URL.Query().Get("by"))
-	if err != nil {
-		httpserver.HandleServiceError(w, r, err)
-		return
-	}
-	resp := emptyDiscographyQualityResponse(windowDays, groupBy)
-	if h.deps.Discography == nil {
-		httpserver.WriteJSON(w, http.StatusOK, resp)
-		return
-	}
-	since := h.now.UTC().AddDate(0, 0, -windowDays)
-	queryCtx, cancel := context.WithTimeout(r.Context(), defaultQualityTimeout)
-	defer cancel()
-	result, err := queryDiscographyQuality(queryCtx, h.deps.Discography, since, groupBy, qualityLatestN)
-	if err != nil {
-		httpserver.HandleServiceError(w, r, err)
-		return
-	}
-	resp.Cases = result.cases
-	resp.SuspectRate = result.suspectRate
-	resp.LastSampleAt = result.lastSample
-	httpserver.WriteJSON(w, http.StatusOK, resp)
 }
 
 func groupByFromQuery(raw string) (ports.DiscographyGroupBy, error) {

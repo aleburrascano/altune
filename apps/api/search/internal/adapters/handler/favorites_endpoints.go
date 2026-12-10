@@ -2,14 +2,23 @@ package handler
 
 import (
 	"altune/api/search/internal/domain"
+	"altune/api/search/internal/service"
 	apierror "altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
 	"net/http"
+
+	"github.com/go-chi/chi/v5"
 )
 
-func (h *DiscoveryHandler) handleListFavorites(w http.ResponseWriter, r *http.Request) {
+type favoritesHandler struct {
+	favoritesSvc *service.FavoritesService
+	limiter      func(http.Handler) http.Handler
+}
+
+func (h *favoritesHandler) handleListFavorites(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
 	favorites, err := h.favoritesSvc.List(r.Context(), userId)
@@ -31,7 +40,7 @@ func (h *DiscoveryHandler) handleListFavorites(w http.ResponseWriter, r *http.Re
 	httpserver.WriteJSON(w, http.StatusOK, FavoritesResponse(httpserver.NewList(items)))
 }
 
-func (h *DiscoveryHandler) handleAddFavorite(w http.ResponseWriter, r *http.Request) {
+func (h *favoritesHandler) handleAddFavorite(w http.ResponseWriter, r *http.Request) {
 	userId, kind, req, ok := decodeFavorite(w, r)
 	if !ok {
 		return
@@ -57,7 +66,7 @@ func (h *DiscoveryHandler) handleAddFavorite(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-func (h *DiscoveryHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.Request) {
+func (h *favoritesHandler) handleRemoveFavorite(w http.ResponseWriter, r *http.Request) {
 	userId, kind, req, ok := decodeFavorite(w, r)
 	if !ok {
 		return
@@ -88,4 +97,16 @@ func decodeFavorite(w http.ResponseWriter, r *http.Request) (ids.UserId, domain.
 		return userId, kind, req, false
 	}
 	return userId, kind, req, true
+}
+
+func (h *favoritesHandler) mount(r chi.Router) {
+	apispec.Get(r.With(h.limiter), "/favorites", h.handleListFavorites,
+		apispec.Returns[FavoritesResponse](http.StatusOK), discoveryErrors())
+	apispec.Put(r.With(h.limiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleAddFavorite,
+		apispec.Body[FavoriteRequest](), apispec.Returns[FavoriteDTO](http.StatusOK),
+		bodyErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite,
+			apierror.CodeDiscoveryFavoritesFull))
+	apispec.Delete(r.With(h.limiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleRemoveFavorite,
+		apispec.Body[FavoriteRequest](), apispec.Status(http.StatusNoContent),
+		bodyErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite))
 }

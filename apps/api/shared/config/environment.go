@@ -4,10 +4,6 @@ import "strings"
 
 type environment struct{ cfg *Config }
 
-func (c *Config) Environment() environment {
-	return environment{cfg: c}
-}
-
 func (e environment) normalizedEnv() string {
 	return strings.ToLower(strings.TrimSpace(e.cfg.Env))
 }

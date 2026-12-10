@@ -18,24 +18,30 @@ const (
 	sparkRefresh = time.Minute
 )
 
-func (h *Handler) spark(ctx context.Context, b domain.Bucket, id domain.BucketID) []domain.SparkPoint {
+type sparkSource struct {
+	cache   *SparkCache
+	history History
+	now     clock.Func
+}
+
+func (h *sparkSource) spark(ctx context.Context, b domain.Bucket, id domain.BucketID) []domain.SparkPoint {
 	var spark []domain.SparkPoint
 	_ = background.SafeRun(ctx, "overseer.shell.spark_panic", func() { spark = h.loadSpark(ctx, b, id) }, "bucket", id)
 	return spark
 }
 
-func (h *Handler) loadSpark(ctx context.Context, b domain.Bucket, id domain.BucketID) []domain.SparkPoint {
+func (h *sparkSource) loadSpark(ctx context.Context, b domain.Bucket, id domain.BucketID) []domain.SparkPoint {
 	name := b.KeySeries()
 	if name == "" {
 		return nil
 	}
-	return h.sparkCache.Load(ctx, string(id), func() ([]domain.SparkPoint, error) {
+	return h.cache.Load(ctx, string(id), func() ([]domain.SparkPoint, error) {
 		return h.readSpark(ctx, string(id), name)
 	})
 }
 
-func (h *Handler) readSpark(ctx context.Context, id, name string) ([]domain.SparkPoint, error) {
-	to := h.deps.Now().UTC()
+func (h *sparkSource) readSpark(ctx context.Context, id, name string) ([]domain.SparkPoint, error) {
+	to := h.now().UTC()
 	points, err := h.queryTail(ctx, id, name, to.Add(-sparkWindow), to)
 	if err != nil {
 		return nil, err
@@ -47,8 +53,8 @@ func (h *Handler) readSpark(ctx context.Context, id, name string) ([]domain.Spar
 	return spark, nil
 }
 
-func (h *Handler) queryTail(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Point, error) {
-	points, err := h.deps.History.Tail(ctx, bucket, series, from, to, sparkPoints)
+func (h *sparkSource) queryTail(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Point, error) {
+	points, err := h.history.Tail(ctx, bucket, series, from, to, sparkPoints)
 	if err != nil {
 		return nil, fmt.Errorf("handler spark tail: %w", err)
 	}

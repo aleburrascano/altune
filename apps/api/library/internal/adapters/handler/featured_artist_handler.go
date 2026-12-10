@@ -4,10 +4,13 @@ import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/service"
 	"altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
 	"fmt"
 	"net/http"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type FeaturedArtistHandler struct {
@@ -87,4 +90,13 @@ func parseDeezerID(r *http.Request) (domain.DeezerID, error) {
 		return 0, fmt.Errorf("parse deezer_id: %w", err)
 	}
 	return domain.DeezerID(id), nil
+}
+
+func (h *FeaturedArtistHandler) Routes(r chi.Router) {
+	apispec.Get(r, "/featuring", h.handleListFeaturing, apispec.Query[featuringQuery](),
+		apispec.Returns[ListFeaturingResponse](http.StatusOK),
+		readErrors(apierror.CodeCatalogFeaturedArtistKeyRequired, apierror.CodeCatalogInvalidDeezerID))
+	apispec.Post(r, "/featured-backfill", h.handleBackfillFeatured, apispec.NoBody(), apispec.Query[backfillQuery](),
+		apispec.Returns[BackfillFeaturedResponse](http.StatusOK),
+		readErrors(apierror.CodeCatalogBackfillInProgress, apierror.CodeCatalogBackfillCoolingDown))
 }

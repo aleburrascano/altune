@@ -355,3 +355,5 @@ type backendPerfNullReader struct{}
 func (backendPerfNullReader) AdminMetricsLive(context.Context) (domain.LiveMetrics, error) {
 	return domain.LiveMetrics{}, &domain.SourceDownError{Op: "GET /observe/metrics/live", Err: errBackendPerfUnconfigured}
 }
+
+func (BackendPerfData) IsBucketData() {}

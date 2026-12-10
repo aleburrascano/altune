@@ -6,10 +6,14 @@ import (
 	sharedids "altune/api/shared/ids"
 	"context"
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 )
 
 type TrackRepo struct {
+	*FeaturedArtistRepo
+
 	Tracks map[string]*domain.Track
 
 	claimable  map[string]bool
@@ -50,11 +54,13 @@ func NewCappedTrackRepo(libraryCap int) *TrackRepo {
 	if libraryCap < 1 {
 		panic("memory: NewCappedTrackRepo requires a positive cap")
 	}
-	return &TrackRepo{
+	repo := &TrackRepo{
 		Tracks:     make(map[string]*domain.Track),
 		claimable:  make(map[string]bool),
 		libraryCap: libraryCap,
 	}
+	repo.FeaturedArtistRepo = &FeaturedArtistRepo{store: repo}
+	return repo
 }
 
 func (r *TrackRepo) Add(_ context.Context, track *domain.Track) (*domain.Track, bool, error) {
@@ -237,4 +243,75 @@ func (r *TrackRepo) Delete(_ context.Context, id domain.TrackId, userId sharedid
 
 func (r *TrackRepo) Seed(track *domain.Track) {
 	r.Tracks[track.ID().String()] = track
+}
+
+func (r *TrackRepo) ListFilteredForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]*domain.Track, int, error) {
+	if r.ErrOnList != nil {
+		return nil, 0, r.ErrOnList
+	}
+	needle := strings.ToLower(query.Search)
+	matched := r.userTracks(userId, func(t *domain.Track) bool {
+		searched := containsFold(t.Title(), needle) || containsFold(t.Artist(), needle) || containsFold(t.Album(), needle)
+		return searched && query.MatchesIdentity(t.Album(), derefText(t.AlbumArtist()), t.Artist())
+	})
+	slices.SortFunc(matched, trackOrder(query.Sort))
+	start := min(query.Offset, len(matched))
+	end := max(start, min(start+query.Limit, len(matched)))
+	return matched[start:end], len(matched), nil
+}
+
+func (r *TrackRepo) userTracks(userId sharedids.UserId, keep func(*domain.Track) bool) []*domain.Track {
+	var out []*domain.Track
+	for _, t := range r.Tracks {
+		if t.UserId() == userId && keep(t) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func (r *TrackRepo) ListAlbumsForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]domain.AlbumGroup, error) {
+	r.LastAlbumsQuery = query
+	if r.ErrOnList != nil {
+		return nil, r.ErrOnList
+	}
+	needle := strings.ToLower(query.Search)
+	tracks := r.userTracks(userId, func(t *domain.Track) bool {
+		return t.Album() != "" &&
+			(containsFold(t.Album(), needle) || containsFold(t.Artist(), needle) || containsFold(albumArtistOrNil(t), needle)) &&
+			query.MatchesAlbumOwner(albumArtistOrNil(t), t.Artist())
+	})
+	groups := groupTracks(tracks, func(t *domain.Track) (string, string, string) {
+		artist := albumArtist(t)
+		return strings.ToLower(t.Album()) + "|||" + strings.ToLower(artist), t.Album(), artist
+	})
+	slices.SortFunc(groups, albumGroupOrder(query.Sort))
+	out := make([]domain.AlbumGroup, 0, len(groups))
+	for _, g := range pageGroups(groups, query) {
+		out = append(out, domain.AlbumGroup{
+			Key: g.key, Album: g.album, Artist: g.artist, ArtworkURL: g.artwork, Year: g.year,
+			TrackCount: g.count, MostRecentAddedAt: g.latest,
+		})
+	}
+	return out, nil
+}
+
+func (r *TrackRepo) ListArtistsForUser(_ context.Context, userId sharedids.UserId, query domain.LibraryQuery) ([]domain.ArtistGroup, error) {
+	r.LastArtistsQuery = query
+	if r.ErrOnList != nil {
+		return nil, r.ErrOnList
+	}
+	needle := strings.ToLower(query.Search)
+	tracks := r.userTracks(userId, func(t *domain.Track) bool { return containsFold(t.Artist(), needle) })
+	groups := groupTracks(tracks, func(t *domain.Track) (string, string, string) {
+		return strings.ToLower(t.Artist()), "", t.Artist()
+	})
+	slices.SortFunc(groups, artistGroupOrder(query.Sort))
+	out := make([]domain.ArtistGroup, 0, len(groups))
+	for _, g := range pageGroups(groups, query) {
+		out = append(out, domain.ArtistGroup{
+			Key: g.key, Artist: g.artist, ArtworkURL: g.artwork, TrackCount: g.count, MostRecentAddedAt: g.latest,
+		})
+	}
+	return out, nil
 }

@@ -40,12 +40,17 @@ type Deps struct {
 }
 
 type Handler struct {
-	deps       Deps
-	sparkCache *SparkCache
+	deps           Deps
+	seriesEndpoint *seriesEndpoint
+	sparkSource    *sparkSource
 }
 
 func New(deps Deps) *Handler {
-	return &Handler{deps: deps, sparkCache: NewSparkCache(deps.Now)}
+	return &Handler{
+		deps:           deps,
+		seriesEndpoint: &seriesEndpoint{registry: deps.Registry, history: deps.History, now: deps.Now},
+		sparkSource:    &sparkSource{cache: NewSparkCache(deps.Now), history: deps.History, now: deps.Now},
+	}
 }
 
 func (h *Handler) Router() http.Handler {
@@ -55,7 +60,7 @@ func (h *Handler) Router() http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(OwnerOnly(h.deps.Verifier, h.deps.OwnerUserID))
 		r.Get("/api/buckets", h.handleBuckets)
-		r.Get("/api/buckets/{id}/series", h.handleSeries)
+		r.Get("/api/buckets/{id}/series", h.seriesEndpoint.handleSeries)
 		r.Get("/api/stream", h.handleStream)
 		r.Get("/api/health", h.handleOwnerHealth)
 	})
@@ -140,7 +145,7 @@ func (h *Handler) snapshots(ctx context.Context) []domain.Snapshot {
 	out := make([]domain.Snapshot, 0, len(buckets))
 	for _, b := range buckets {
 		snap := safeSnapshot(ctx, b)
-		snap.Spark = h.spark(ctx, b, snap.ID)
+		snap.Spark = h.sparkSource.spark(ctx, b, snap.ID)
 		out = append(out, snap)
 	}
 	return out

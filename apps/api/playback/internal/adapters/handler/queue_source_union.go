@@ -12,6 +12,26 @@ var _ apispec.Union = queueSourceDTO{}
 
 var errEmptyQueueSource = errors.New("queue source holds no variant")
 
+func newQueueSourceDTO(source domain.QueueSource) *queueSourceDTO {
+	switch source.Kind {
+	case domain.SourceKindLibrary:
+		return &queueSourceDTO{library: &queueSourceLibraryDTO{Kind: domain.SourceKindLibrary}}
+	case domain.SourceKindPlaylist:
+		return &queueSourceDTO{playlist: &queueSourcePlaylistDTO{
+			Kind: domain.SourceKindPlaylist, PlaylistId: source.PlaylistId, Name: source.Name,
+		}}
+	case domain.SourceKindSearch:
+		return &queueSourceDTO{search: &queueSourceSearchDTO{Kind: domain.SourceKindSearch, Query: source.Query}}
+	}
+	return nil
+}
+
+type queueSourceDTO struct {
+	library  *queueSourceLibraryDTO
+	playlist *queueSourcePlaylistDTO
+	search   *queueSourceSearchDTO
+}
+
 func (queueSourceDTO) UnionTag() string { return "kind" }
 
 func (queueSourceDTO) JSONSchemaOneOf() []any {
@@ -35,18 +55,4 @@ func (s queueSourceDTO) MarshalJSON() ([]byte, error) {
 		return nil, fmt.Errorf("encode queue source: %w", err)
 	}
 	return out, nil
-}
-
-func newQueueSourceDTO(source domain.QueueSource) *queueSourceDTO {
-	switch source.Kind {
-	case domain.SourceKindLibrary:
-		return &queueSourceDTO{library: &queueSourceLibraryDTO{Kind: domain.SourceKindLibrary}}
-	case domain.SourceKindPlaylist:
-		return &queueSourceDTO{playlist: &queueSourcePlaylistDTO{
-			Kind: domain.SourceKindPlaylist, PlaylistId: source.PlaylistId, Name: source.Name,
-		}}
-	case domain.SourceKindSearch:
-		return &queueSourceDTO{search: &queueSourceSearchDTO{Kind: domain.SourceKindSearch, Query: source.Query}}
-	}
-	return nil
 }

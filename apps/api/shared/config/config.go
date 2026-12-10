@@ -237,3 +237,11 @@ func (c Config) LogValue() slog.Value {
 		slog.String("audio_key_prefix", c.AudioKeyPrefix),
 	)
 }
+
+func (c *Config) Capabilities() capabilities {
+	return capabilities{cfg: c}
+}
+
+func (c *Config) Environment() environment {
+	return environment{cfg: c}
+}

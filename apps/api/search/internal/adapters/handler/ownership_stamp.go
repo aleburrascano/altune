@@ -1,28 +1,13 @@
 package handler
 
 import (
-	"altune/api/search/internal/domain"
 	"altune/api/search/internal/service"
-	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
-	"altune/api/shared/requestuser"
 	"context"
-	"fmt"
-	"net/http"
 )
 
-func (h *DiscoveryHandler) writeContentFetch(
-	w http.ResponseWriter,
-	r *http.Request,
-	resp *service.ContentFetchResponse,
-) {
-	if failure := contentFetchFailure(resp); failure != nil {
-		httpserver.HandleServiceError(w, r, fmt.Errorf("%s content: %w", resp.ProviderName, failure))
-		return
-	}
-	dto := contentFetchToDTO(resp)
-	h.stampOwnership(r.Context(), requestuser.UserID(r), ownableItems(dto.Items))
-	httpserver.WriteJSON(w, http.StatusOK, dto)
+type ownershipStamp struct {
+	stamper OwnershipStamper
 }
 
 type OwnershipStamper interface {
@@ -38,14 +23,6 @@ func (NoOwnership) EnrichAlbumTracks(context.Context, ids.UserId, []service.Owna
 	done := make(chan struct{})
 	close(done)
 	return done
-}
-
-func (h *DiscoveryHandler) AttachOwnership(stamper OwnershipStamper) error {
-	if stamper == nil {
-		return domain.ErrOwnershipRequired
-	}
-	h.ownership = stamper
-	return nil
 }
 
 type ownable struct {
@@ -67,13 +44,13 @@ func sealAll(targets []ownable) {
 	}
 }
 
-func (h *DiscoveryHandler) stampOwnership(ctx context.Context, userId ids.UserId, targets []ownable) {
-	h.ownership.StampOwnership(ctx, userId, serviceItems(targets))
+func (h *ownershipStamp) stampOwnership(ctx context.Context, userId ids.UserId, targets []ownable) {
+	h.stamper.StampOwnership(ctx, userId, serviceItems(targets))
 	sealAll(targets)
 }
 
-func (h *DiscoveryHandler) enrichAlbumOwnership(ctx context.Context, userId ids.UserId, targets []ownable) {
-	_ = h.ownership.EnrichAlbumTracks(ctx, userId, serviceItems(targets))
+func (h *ownershipStamp) enrichAlbumOwnership(ctx context.Context, userId ids.UserId, targets []ownable) {
+	_ = h.stamper.EnrichAlbumTracks(ctx, userId, serviceItems(targets))
 	sealAll(targets)
 }
 

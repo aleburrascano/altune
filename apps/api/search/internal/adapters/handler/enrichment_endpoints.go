@@ -3,13 +3,21 @@ package handler
 import (
 	"altune/api/search/internal/domain"
 	apierror "altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/go-chi/chi/v5"
 )
+
+type enrichmentHandler struct {
+	enrichSvc Enricher
+	enrichers DetailEnrichers
+}
 
 type Enricher interface {
 	Execute(ctx context.Context, kind domain.ResultKind, title, subtitle, mbid string) (domain.MusicBrainzEnrichment, error)
@@ -89,7 +97,7 @@ func requireTitle(w http.ResponseWriter, r *http.Request, title string) bool {
 	return true
 }
 
-func (h *DiscoveryHandler) handleEnrichment(w http.ResponseWriter, r *http.Request) {
+func (h *enrichmentHandler) handleEnrichment(w http.ResponseWriter, r *http.Request) {
 	kind, ok := parseKindParam(w, r)
 	if !ok {
 		return
@@ -183,7 +191,7 @@ func serveNamedEnrichment[E, D any](
 		fmt.Sprintf("%s enrichment of %s %q", source, kind, title))
 }
 
-func (h *DiscoveryHandler) handleDeezerEnrichment(w http.ResponseWriter, r *http.Request) {
+func (h *enrichmentHandler) handleDeezerEnrichment(w http.ResponseWriter, r *http.Request) {
 	serveNamedEnrichment(w, r, h.enrichers.Deezer.Execute, deezerEnrichmentToDTO,
 		func(d *DeezerEnrichmentResponseDTO, v bool) { d.Degraded = v },
 		domain.ProviderDeezer.String())
@@ -203,7 +211,7 @@ func deezerEnrichmentToDTO(e domain.DeezerEnrichment) DeezerEnrichmentResponseDT
 	}
 }
 
-func (h *DiscoveryHandler) handleLyrics(w http.ResponseWriter, r *http.Request) {
+func (h *enrichmentHandler) handleLyrics(w http.ResponseWriter, r *http.Request) {
 	title, subtitle, ok := titleAndSubtitle(w, r)
 	if !ok {
 		return
@@ -238,4 +246,16 @@ func lyricsToDTO(l domain.DeezerLyrics) LyricsResponseDTO {
 		Writers:     nonNilStrings(l.Writers),
 		Copyright:   l.Copyright,
 	}
+}
+
+func (h *enrichmentHandler) mount(r chi.Router) {
+	apispec.Get(r, "/enrichment", h.handleEnrichment, apispec.Query[enrichmentQuery](),
+		apispec.Returns[EnrichmentResponseDTO](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
+	apispec.Get(r, "/enrichment/deezer", h.handleDeezerEnrichment, apispec.Query[namedEnrichmentQuery](),
+		apispec.Returns[DeezerEnrichmentResponseDTO](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
+	apispec.Get(r, "/lyrics", h.handleLyrics, apispec.Query[namedEnrichmentQuery](),
+		apispec.Returns[LyricsResponseDTO](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
 }

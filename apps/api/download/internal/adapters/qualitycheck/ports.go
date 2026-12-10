@@ -319,24 +319,6 @@ func (p *casePorts) Delete(_ context.Context, audioRef string) error {
 	return nil
 }
 
-func (c Candidate) chromaprintResults(trackArtist string) []domain.AcoustIDResult {
-	if len(c.AcoustIDResults) > 0 {
-		return c.portResults()
-	}
-	recordings := make([]domain.LinkedRecording, 0, len(c.RecordingMBIDs))
-	for _, mbid := range c.RecordingMBIDs {
-		recordings = append(recordings, domain.LinkedRecording{MBID: mbid, Title: c.Title, Artists: []string{trackArtist}, Duration: music.KnownTrackLength(c.Duration)})
-	}
-	return []domain.AcoustIDResult{{ID: c.AcoustID, Score: 1, Recordings: recordings}}
-}
-
-func (c Candidate) watch(videoID string) ytmsearch.Watch {
-	if c.Observed != nil && c.Observed.Watch != nil {
-		return c.Observed.Watch.watch()
-	}
-	return ytmsearch.Watch{VideoID: videoID, Title: c.Title, Artists: c.Artists, Explicit: c.Explicit, Type: watchTypeOf(domain.CandidateKind(c.Kind))}
-}
-
 func watchTypeOf(kind domain.CandidateKind) ytmsearch.VideoType {
 	switch kind {
 	case domain.KindArtTrack:

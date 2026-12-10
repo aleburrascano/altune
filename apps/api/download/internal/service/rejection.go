@@ -14,22 +14,6 @@ import (
 
 const priorRejectionWindow = 30 * 24 * time.Hour
 
-func (ac *AcquisitionContext) recordRejection(url, title string, source domain.SourceName, stage RejectionStage, reason string) {
-	ac.appendRejection(RejectionEntry{URL: url, Title: title, Source: source, Stage: stage, Reason: reason})
-}
-
-func (ac *AcquisitionContext) recordUnmeasuredRejection(url, title string, source domain.SourceName, stage RejectionStage, reason string) {
-	ac.appendRejection(RejectionEntry{URL: url, Title: title, Source: source, Stage: stage, Reason: reason, Unmeasured: true})
-}
-
-func (ac *AcquisitionContext) appendRejection(r RejectionEntry) {
-	ac.Rejections = append(ac.Rejections, r)
-}
-
-func (ac *AcquisitionContext) rejectionBasis() domain.RejectionBasis {
-	return domain.RejectionBasis{ExpectedSeconds: ac.ExpectedLength().Seconds(), ReferenceMBID: ac.Identity.MBID}
-}
-
 type rejectionMemoryDeps struct {
 	Store ports.RejectionStore
 	Now   clock.Func

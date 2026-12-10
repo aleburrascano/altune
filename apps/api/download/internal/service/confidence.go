@@ -2,10 +2,6 @@ package service
 
 import (
 	"altune/api/download/internal/domain"
-	"altune/api/shared/logging"
-	"altune/api/shared/music"
-	"context"
-	"log/slog"
 	"math"
 )
 
@@ -78,41 +74,6 @@ func durationBonus(delta *float64, trackSeconds float64) float64 {
 	}
 }
 
-func (ac *AcquisitionContext) buildEvidence(candidate domain.AudioCandidate, verified verificationResult) domain.AcquisitionEvidence {
-	_, qualifiers := UnrequestedQualifiers(ac.Track.Title, ac.Track.Artist, candidate.Title)
-	var delta *float64
-	if d, known := ac.durationDelta(candidate, verified.probed); known {
-		delta = &d
-	}
-	return domain.AcquisitionEvidence{
-		Verdict:              string(verified.verdict.Kind),
-		AcoustIDScore:        verified.verdict.Score,
-		DurationDeltaSeconds: delta,
-		Channel:              UploaderOf(ac.Track.Artist, candidate),
-		Qualifiers:           qualifiers,
-		Resolved:             candidate.IsResolved(),
-		SourceTitle:          candidate.Title,
-	}
-}
-
-func (ac *AcquisitionContext) durationDelta(candidate domain.AudioCandidate, probed music.TrackLength) (float64, bool) {
-	expected := ac.ExpectedLength()
-	if !probed.Known() || !expected.Known() {
-		return 0, false
-	}
-	return probed.Seconds() - expected.Seconds(), true
-}
-
-func (ac *AcquisitionContext) adopt(ctx context.Context, evidence domain.AcquisitionEvidence, confidence float64) {
-	ac.Evidence = evidence
-	ac.Confidence = confidence
-	slog.InfoContext(ctx, "acquisition.confidence",
-		logging.KeyTrackID, ac.Track.ID,
-		"confidence", ac.Confidence,
-		"evidence", evidence,
-	)
-}
-
 func SourceKindOf(c domain.AudioCandidate, channelClass string) domain.SourceKind {
 	switch c.Kind {
 	case domain.KindArtTrack:
@@ -159,34 +120,4 @@ func FingerprintOf(verdict VerdictKind) domain.FingerprintResult {
 		return domain.FingerprintSilent
 	}
 	return domain.FingerprintSilent
-}
-
-func (ac *AcquisitionContext) CollectEvidence() domain.AcquisitionEvidence {
-	evidence := ac.Evidence
-	_, evidence.ISRCSource = ac.provenISRC()
-	if ac.Selected != nil {
-		evidence.SourceKind = SourceKindOf(*ac.Selected, evidence.Channel)
-	}
-	evidence.PipelineGeneration = domain.PipelineGeneration
-	evidence.SourceFormatID = ac.SourceFormat.ID
-	evidence.SourceKbps = ac.SourceFormat.Kbps
-	evidence.Grade = ac.gradeFor(evidence.SourceKind)
-	return evidence
-}
-
-func (ac *AcquisitionContext) gradeFor(kind domain.SourceKind) domain.Grade {
-	if ac.Verdict.Judged.Grade != "" {
-		return ac.Verdict.Judged.Grade
-	}
-	return domain.GradeOf(FingerprintOf(ac.Verdict.Kind), ac.Provenance(), kind)
-}
-
-func (ac *AcquisitionContext) provenISRC() (string, domain.ProofSource) {
-	return ProveISRC(ProofFacts{
-		CatalogISRC: ac.Track.ISRC,
-		CatalogMBID: ac.Track.CatalogMBID,
-		Identity:    ac.Identity,
-		HardVerdict: ac.Verdict.Kind == VerdictHard,
-		Surviving:   ac.Verdict.Surviving,
-	})
 }

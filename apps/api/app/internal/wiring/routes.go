@@ -8,6 +8,7 @@ import (
 	"altune/api/playback"
 	"altune/api/search"
 	"altune/api/shared/clock"
+	"altune/api/shared/events"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/telemetry"
 	"fmt"
@@ -22,7 +23,14 @@ const (
 	apiRequestTimeout = 50 * time.Second
 )
 
-func (a *Module) mountRoutes(
+type routing struct {
+	infra
+	eventBus      *events.InProcessBus
+	lifecycleDone <-chan struct{}
+	observeWiring *observeWiring
+}
+
+func (a *routing) mountRoutes(
 	verifier auth.TokenVerifier,
 	cat catalogWiring,
 	playbackRoutes playback.Routes,
@@ -34,7 +42,7 @@ func (a *Module) mountRoutes(
 		return nil, err
 	}
 	discoveryRoutes := discovery.Routes()
-	events, err := eventstream.New(eventstream.Deps{
+	stream, err := eventstream.New(eventstream.Deps{
 		Now:           clock.Now,
 		NewTicker:     clock.NewTicker,
 		Bus:           a.eventBus,
@@ -48,7 +56,7 @@ func (a *Module) mountRoutes(
 
 	requireAuth := authMiddleware(verifier, a.metrics)
 
-	r.Method(http.MethodGet, "/health", monitoring.NewHealthEndpoint(a.dependencyHealth, buildCommit, clock.Now))
+	r.Method(http.MethodGet, "/health", monitoring.NewHealthEndpoint(a.observeWiring.dependencyHealth, buildCommit, clock.Now))
 	server.MountV1(r, apiRequestTimeout, server.V1Routes{
 		Bounded: func(r chi.Router) {
 			discovery.PublicRoutes(r)
@@ -70,14 +78,14 @@ func (a *Module) mountRoutes(
 			downloadRoutes.LongLived(r)
 			playbackRoutes.LongLived(r)
 			discoveryRoutes.LongLived(r)
-			events.LongLived(r)
+			stream.LongLived(r)
 		},
 	})
 
 	return r, nil
 }
 
-func (a *Module) newRouter(writeTimeout time.Duration) (*chi.Mux, error) {
+func (a *routing) newRouter(writeTimeout time.Duration) (*chi.Mux, error) {
 	spelling, err := httpserver.NewCodeSpelling(telemetry.AppVersionHeader, a.cfg.CurrentErrorCodesMinAppVersion)
 	if err != nil {
 		return nil, fmt.Errorf("CURRENT_ERROR_CODES_MIN_APP_VERSION: %w", err)

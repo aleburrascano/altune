@@ -76,3 +76,5 @@ func summarySignal(res suiteResult) domain.Signal {
 		Text: fmt.Sprintf("security self-test %d/%d passed", res.passed(), res.total()),
 	}
 }
+
+func (SecurityData) IsBucketData() {}

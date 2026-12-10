@@ -222,3 +222,5 @@ func (n *logsNullSource) Health() (domain.Status, error) { return domain.StatusD
 func (n *logsNullSource) Drain() []domain.LogRecord { return nil }
 
 func (n *logsNullSource) Dropped() int { return 0 }
+
+func (LogsData) IsBucketData() {}

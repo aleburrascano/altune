@@ -100,3 +100,5 @@ func ticksHeadline(ticks int) string {
 	}
 	return fmt.Sprintf("%d ticks", ticks)
 }
+
+func (HeartbeatData) IsBucketData() {}

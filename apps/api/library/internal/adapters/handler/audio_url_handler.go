@@ -3,6 +3,8 @@ package handler
 import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/service"
+	"altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
@@ -12,6 +14,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
 const maxAudioURLBatch = 200
@@ -92,4 +96,10 @@ func (h *AudioURLHandler) HandleResolve(w http.ResponseWriter, r *http.Request) 
 	)
 	w.Header().Set("Cache-Control", httpserver.CacheControlPrivateNoStore)
 	httpserver.WriteJSON(w, http.StatusOK, resolveAudioURLsResponse{URLs: urls, PrefetchEnabled: h.prefetchEnabled})
+}
+
+func (h *AudioURLHandler) Routes(r chi.Router) {
+	apispec.Post(r.With(h.limiter), "/audio-urls", h.HandleResolve, apispec.Body[resolveAudioURLsRequest](),
+		apispec.Returns[resolveAudioURLsResponse](http.StatusOK),
+		bodyErrors(apierror.CodeCatalogAudioRateLimited, apierror.CodeCatalogBatchTooLarge, apierror.CodeCatalogInvalidTrackID))
 }

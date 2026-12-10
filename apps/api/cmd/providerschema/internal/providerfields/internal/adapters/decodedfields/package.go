@@ -194,3 +194,19 @@ func stringLiteral(expr ast.Expr) (string, bool) {
 	value, err := strconv.Unquote(lit.Value)
 	return value, err == nil
 }
+
+func (p *goPackage) decodeStruct(typeName string) (*declaredStruct, map[string]string, error) {
+	name, args := splitTypeArgs(typeName)
+	declared, ok := p.structs[name]
+	if !ok || declared.declarations > 1 {
+		return nil, nil, fmt.Errorf("no single struct %s", name)
+	}
+	if len(declared.typeParams) != len(args) {
+		return nil, nil, fmt.Errorf("%s takes type arguments %v, got %v", name, declared.typeParams, args)
+	}
+	typeArgs := map[string]string{}
+	for i, param := range declared.typeParams {
+		typeArgs[param] = args[i]
+	}
+	return declared, typeArgs, nil
+}

@@ -4,6 +4,7 @@ import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/ports"
 	"altune/api/library/internal/service"
+	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
@@ -15,6 +16,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
 const audioWriteIdleTimeout = 30 * time.Second
@@ -155,4 +158,19 @@ func (h *StreamHandler) HandleRecover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
+}
+
+func (h *StreamHandler) Routes(r chi.Router) {
+	h.StreamRoute(r)
+	h.RecoverRoute(r)
+}
+
+func (h *StreamHandler) StreamRoute(r chi.Router) {
+	apispec.Stream(r.With(h.limiter), "/tracks/{trackId}/audio", h.HandleStreamAudio, audioMedia,
+		apispec.Status(http.StatusPartialContent), audioErrors())
+}
+
+func (h *StreamHandler) RecoverRoute(r chi.Router) {
+	apispec.Post(r.With(h.limiter), "/tracks/{trackId}/audio/recover", h.HandleRecover,
+		apispec.NoBody(), apispec.Status(http.StatusAccepted), audioErrors())
 }

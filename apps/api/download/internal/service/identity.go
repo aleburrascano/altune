@@ -11,10 +11,6 @@ import (
 	"log/slog"
 )
 
-func (s *pipeline) resolveIdentity(ctx context.Context, ac *AcquisitionContext) {
-	ResolveIdentity(ctx, s.recordings, ac)
-}
-
 func ResolveIdentity(ctx context.Context, recordings ports.RecordingResolver, ac *AcquisitionContext) {
 	identity, err := recordings.Resolve(ctx, ac.Track.RecordingIdentity())
 	if err != nil {

@@ -25,6 +25,7 @@ type TrackStore interface {
 }
 
 type LibraryTracks struct {
+	Rules
 	store  TrackStore
 	now    clock.Func
 	source ids.Source

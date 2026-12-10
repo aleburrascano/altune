@@ -39,7 +39,12 @@ DELETE FROM signals WHERE seq IN (
 	LIMIT -1 OFFSET ?
 )`
 
-func (d *Disk) LoadSignals(ctx context.Context, bucket domain.BucketID, ring string, limit int) ([]domain.Signal, error) {
+type Signals struct {
+	db         *sql.DB
+	writeWatch *writeWatch
+}
+
+func (d *Signals) LoadSignals(ctx context.Context, bucket domain.BucketID, ring string, limit int) ([]domain.Signal, error) {
 	rows, err := d.db.QueryContext(ctx, loadSignalsSQL, bucket, ring, max(limit, 0))
 	if err != nil {
 		return nil, fmt.Errorf("history load signals: %w", err)
@@ -61,14 +66,14 @@ func scanSignal(rows *sql.Rows) (domain.Signal, error) {
 	return s, nil
 }
 
-func (d *Disk) AppendSignals(ctx context.Context, bucket domain.BucketID, ring string, capacity int, fresh []domain.Signal) {
+func (d *Signals) AppendSignals(ctx context.Context, bucket domain.BucketID, ring string, capacity int, fresh []domain.Signal) {
 	if len(fresh) == 0 {
 		return
 	}
-	d.noteWrite(ctx, string(bucket), ring, d.appendSignals(ctx, string(bucket), ring, capacity, fresh))
+	d.writeWatch.noteWrite(ctx, string(bucket), ring, d.appendSignals(ctx, string(bucket), ring, capacity, fresh))
 }
 
-func (d *Disk) appendSignals(ctx context.Context, bucket, ring string, capacity int, fresh []domain.Signal) error {
+func (d *Signals) appendSignals(ctx context.Context, bucket, ring string, capacity int, fresh []domain.Signal) error {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	tx, err := d.db.BeginTx(ctx, nil)

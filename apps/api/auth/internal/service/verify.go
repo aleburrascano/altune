@@ -8,17 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
-
-	"golang.org/x/crypto/bcrypt"
 )
-
-func (s *Service) hashPassword(password string) (string, error) {
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return "", fmt.Errorf("auth: hash password: %w", err)
-	}
-	return string(hash), nil
-}
 
 type VerifyInput struct {
 	Type       string
@@ -42,7 +32,14 @@ func kindsFor(verifyType string) ([]domain.OneTimeKind, error) {
 	return nil, rejectValidation("Unsupported verification type")
 }
 
-func (s *Service) consume(ctx context.Context, tx ports.Tx, hash domain.TokenHash, verifyType string) (domain.User, domain.OneTimeKind, error) {
+type Verification struct {
+	Deps
+	redirects *Redirects
+	sessions  *Sessions
+	account   *Account
+}
+
+func (s *Verification) consume(ctx context.Context, tx ports.Tx, hash domain.TokenHash, verifyType string) (domain.User, domain.OneTimeKind, error) {
 	kinds, err := kindsFor(verifyType)
 	if err != nil {
 		return domain.User{}, "", err
@@ -54,7 +51,7 @@ func (s *Service) consume(ctx context.Context, tx ports.Tx, hash domain.TokenHas
 	if err != nil {
 		return domain.User{}, "", fmt.Errorf("find one-time token: %w", err)
 	}
-	user, err := s.loadUser(ctx, tx, token.UserID)
+	user, err := s.sessions.loadUser(ctx, tx, token.UserID)
 	if err != nil {
 		return domain.User{}, "", err
 	}
@@ -69,7 +66,7 @@ func (s *Service) consume(ctx context.Context, tx ports.Tx, hash domain.TokenHas
 		return domain.User{}, "", domain.Reject(domain.KindOTPExpired, linkInvalid)
 	}
 	if token.Kind == domain.OneTimeConfirmation {
-		user, err = s.confirm(ctx, tx, user)
+		user, err = s.account.confirm(ctx, tx, user)
 		return user, token.Kind, err
 	}
 	user, err = s.recovered(ctx, tx, user)
@@ -92,7 +89,7 @@ func findOneTime(ctx context.Context, tx ports.Tx, kinds []domain.OneTimeKind, h
 	return domain.OneTimeToken{}, domain.ErrNotFound
 }
 
-func (s *Service) recovered(ctx context.Context, tx ports.Tx, user domain.User) (domain.User, error) {
+func (s *Verification) recovered(ctx context.Context, tx ports.Tx, user domain.User) (domain.User, error) {
 	user.RecoveryToken = ""
 	if err := tx.Users().Save(ctx, user); err != nil {
 		return user, fmt.Errorf("clear recovery token: %w", err)
@@ -104,10 +101,10 @@ func (s *Service) recovered(ctx context.Context, tx ports.Tx, user domain.User) 
 		return user, nil
 	}
 	user.PasswordHash = ""
-	return s.confirm(ctx, tx, user)
+	return s.account.confirm(ctx, tx, user)
 }
 
-func (s *Service) VerifyToken(ctx context.Context, in VerifyInput, c Client) (TokenGrant, error) {
+func (s *Verification) VerifyToken(ctx context.Context, in VerifyInput, c Client) (TokenGrant, error) {
 	hash, err := s.verifyHash(in)
 	if err != nil {
 		return TokenGrant{}, err
@@ -118,7 +115,7 @@ func (s *Service) VerifyToken(ctx context.Context, in VerifyInput, c Client) (To
 		if err != nil {
 			return err
 		}
-		grant, err = s.issue(ctx, tx, user, domain.MethodOTP, c)
+		grant, err = s.sessions.issue(ctx, tx, user, domain.MethodOTP, c)
 		return err
 	})
 	if err != nil {
@@ -127,7 +124,7 @@ func (s *Service) VerifyToken(ctx context.Context, in VerifyInput, c Client) (To
 	return grant, nil
 }
 
-func (s *Service) verifyHash(in VerifyInput) (domain.TokenHash, error) {
+func (s *Verification) verifyHash(in VerifyInput) (domain.TokenHash, error) {
 	if in.Type == "" {
 		return "", rejectValidation("Verify requires a verification type")
 	}
@@ -155,8 +152,8 @@ type VerifyRedirect struct {
 	URL string
 }
 
-func (s *Service) VerifyLink(ctx context.Context, in VerifyInput, c Client) (VerifyRedirect, error) {
-	target := s.RedirectTarget(in.RedirectTo)
+func (s *Verification) VerifyLink(ctx context.Context, in VerifyInput, c Client) (VerifyRedirect, error) {
+	target := s.redirects.RedirectTarget(in.RedirectTo)
 	if in.Type == "" || in.Token == "" {
 		return VerifyRedirect{}, rejectValidation("Verify requires a token and a verification type")
 	}
@@ -198,18 +195,18 @@ type linkOutcome struct {
 	verifyType string
 }
 
-func (s *Service) linkOutcome(ctx context.Context, tx ports.Tx, o linkOutcome, c Client) (string, error) {
+func (s *Verification) linkOutcome(ctx context.Context, tx ports.Tx, o linkOutcome, c Client) (string, error) {
 	if o.flow == flowPKCE {
 		return s.pkceOutcome(ctx, tx, o)
 	}
-	grant, err := s.issue(ctx, tx, o.user, domain.MethodOTP, c)
+	grant, err := s.sessions.issue(ctx, tx, o.user, domain.MethodOTP, c)
 	if err != nil {
 		return "", err
 	}
 	return fragmentURL(o.target, grantParams(grant, o.verifyType)), nil
 }
 
-func (s *Service) pkceOutcome(ctx context.Context, tx ports.Tx, o linkOutcome) (string, error) {
+func (s *Verification) pkceOutcome(ctx context.Context, tx ports.Tx, o linkOutcome) (string, error) {
 	flowKind := domain.FlowRecovery
 	if o.kind == domain.OneTimeConfirmation {
 		flowKind = domain.FlowSignup

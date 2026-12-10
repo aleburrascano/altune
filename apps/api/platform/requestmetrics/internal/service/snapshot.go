@@ -27,15 +27,6 @@ type Snapshot struct {
 	Routes map[string]RouteLatency
 }
 
-func (reg *Registry) Snapshot() Snapshot {
-	routes := map[string]RouteLatency{}
-	reg.routes.Range(func(key, value any) bool {
-		routes[key.(string)] = readRoute(value.(*routeHist))
-		return true
-	})
-	return Snapshot{Routes: routes}
-}
-
 func readRoute(h *routeHist) RouteLatency {
 	latency := h.latency.Snapshot()
 	buckets := make([]BucketCount, len(latency.Buckets))

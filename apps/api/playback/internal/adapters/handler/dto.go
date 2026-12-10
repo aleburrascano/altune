@@ -74,12 +74,6 @@ type queueSourceSearchDTO struct {
 	Query string `json:"query,omitempty"`
 }
 
-type queueSourceDTO struct {
-	library  *queueSourceLibraryDTO
-	playlist *queueSourcePlaylistDTO
-	search   *queueSourceSearchDTO
-}
-
 type queueStateResponse struct {
 	TrackIds                []domain.TrackID      `json:"track_ids"`
 	CurrentIdx              int                   `json:"current_index"`

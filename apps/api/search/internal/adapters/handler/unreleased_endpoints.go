@@ -4,12 +4,21 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
+	apierror "altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/music"
 	"altune/api/shared/requestuser"
 	"context"
 	"net/http"
+
+	"github.com/go-chi/chi/v5"
 )
+
+type unreleasedHandler struct {
+	unreleasedSvc UnreleasedReader
+	ownership     *ownershipStamp
+}
 
 func unreleasedSearchToDTO(hits []ports.UnreleasedHit) UnreleasedSearchResponseDTO {
 	items := make([]UnreleasedSearchItemDTO, len(hits))
@@ -22,7 +31,7 @@ func unreleasedSearchToDTO(hits []ports.UnreleasedHit) UnreleasedSearchResponseD
 	return UnreleasedSearchResponseDTO{Items: items}
 }
 
-func (h *DiscoveryHandler) handleUnreleasedSearch(w http.ResponseWriter, r *http.Request) {
+func (h *unreleasedHandler) handleUnreleasedSearch(w http.ResponseWriter, r *http.Request) {
 	query, ok := textParam(w, r, "q")
 	if !ok {
 		return
@@ -33,7 +42,7 @@ func (h *DiscoveryHandler) handleUnreleasedSearch(w http.ResponseWriter, r *http
 		return
 	}
 	dto := unreleasedSearchToDTO(hits)
-	h.stampOwnership(r.Context(), requestuser.UserID(r), searchOwnableItems(dto.Items))
+	h.ownership.stampOwnership(r.Context(), requestuser.UserID(r), searchOwnableItems(dto.Items))
 	httpserver.WriteJSON(w, http.StatusOK, dto)
 }
 
@@ -137,9 +146,9 @@ func ownableSongItems(artistName string, item *UnreleasedItemDTO) []ownable {
 	return out
 }
 
-func (h *DiscoveryHandler) writeUnreleased(w http.ResponseWriter, r *http.Request, artistName string, found service.Lookup) {
+func (h *unreleasedHandler) writeUnreleased(w http.ResponseWriter, r *http.Request, artistName string, found service.Lookup) {
 	dto := unreleasedToDTO(found, artistName)
-	h.stampOwnership(r.Context(), requestuser.UserID(r), unreleasedOwnableItems(artistName, dto.Items))
+	h.ownership.stampOwnership(r.Context(), requestuser.UserID(r), unreleasedOwnableItems(artistName, dto.Items))
 	httpserver.WriteJSON(w, http.StatusOK, dto)
 }
 
@@ -157,7 +166,7 @@ func nonEmpty(s string) *string {
 	return &s
 }
 
-func (h *DiscoveryHandler) handleArtistUnreleased(w http.ResponseWriter, r *http.Request) {
+func (h *unreleasedHandler) handleArtistUnreleased(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
 		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			name, ok := textParam(w, r, "name")
@@ -175,4 +184,11 @@ func (h *DiscoveryHandler) handleArtistUnreleased(w http.ResponseWriter, r *http
 			}
 			h.writeUnreleased(w, r, name, found.MatchingTitle(query))
 		})
+}
+
+func (h *unreleasedHandler) mount(r chi.Router) {
+	apispec.Get(r, "/artists/{provider}/{externalId}/unreleased", h.handleArtistUnreleased, apispec.Query[artistUnreleasedQuery](),
+		apispec.Returns[UnreleasedResponseDTO](http.StatusOK), contentErrors())
+	apispec.Get(r, "/unreleased/search", h.handleUnreleasedSearch, apispec.Query[textQuery](),
+		apispec.Returns[UnreleasedSearchResponseDTO](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
 }

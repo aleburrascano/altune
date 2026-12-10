@@ -24,20 +24,22 @@ func isTypedFile(segs []string) bool {
 	return len(segs) == 4 && segs[0] == "internal" && segs[1] == "adapters" && segs[2] == "handler" && segs[3] == "dto.go"
 }
 
-func (s *shapeScan) checkTyped(path string, fset *token.FileSet, f *ast.File) {
+type reporter func(path string, line int, section, format string, a ...any)
+
+func checkTyped(report reporter, path string, fset *token.FileSet, f *ast.File) {
 	bounds := typeParamBounds(f)
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.Ident:
 			if x.Name == "any" && !bounds[x] {
-				s.add(path, fset.Position(x.Pos()).Line, sectionTyped, "any carries no type; name the type this value has, so the wire and the domain say what it holds")
+				report(path, fset.Position(x.Pos()).Line, sectionTyped, "any carries no type; name the type this value has, so the wire and the domain say what it holds")
 			}
 		case *ast.InterfaceType:
 			if len(x.Methods.List) == 0 && !bounds[x] {
-				s.add(path, fset.Position(x.Pos()).Line, sectionTyped, "interface{} carries no type; name the type this value has, so the wire and the domain say what it holds")
+				report(path, fset.Position(x.Pos()).Line, sectionTyped, "interface{} carries no type; name the type this value has, so the wire and the domain say what it holds")
 			}
 		case *ast.StructType:
-			s.checkIDFields(path, fset, x)
+			checkIDFields(report, path, fset, x)
 		}
 		return true
 	})
@@ -65,7 +67,7 @@ func typeParamBounds(f *ast.File) map[ast.Node]bool {
 	return bounds
 }
 
-func (s *shapeScan) checkIDFields(path string, fset *token.FileSet, st *ast.StructType) {
+func checkIDFields(report reporter, path string, fset *token.FileSet, st *ast.StructType) {
 	for _, field := range st.Fields.List {
 		base := bareType(field.Type)
 		if base == "" {
@@ -73,7 +75,7 @@ func (s *shapeScan) checkIDFields(path string, fset *token.FileSet, st *ast.Stru
 		}
 		for _, name := range field.Names {
 			if isIDName(name.Name) {
-				s.add(path, fset.Position(name.Pos()).Line, sectionTyped, "field %s is an id held as a bare %s; give it a named type, so one kind of id cannot stand in for another", name.Name, base)
+				report(path, fset.Position(name.Pos()).Line, sectionTyped, "field %s is an id held as a bare %s; give it a named type, so one kind of id cannot stand in for another", name.Name, base)
 			}
 		}
 	}

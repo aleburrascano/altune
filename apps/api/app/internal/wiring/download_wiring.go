@@ -16,7 +16,11 @@ import (
 	"time"
 )
 
-func (a *Module) wireDownload(
+type downloadWiring struct {
+	infra
+}
+
+func (a *downloadWiring) wireDownload(
 	ctx context.Context,
 	transport http.RoundTripper,
 	tap *monitoring.EventTap,

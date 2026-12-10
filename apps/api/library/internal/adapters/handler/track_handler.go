@@ -3,6 +3,8 @@ package handler
 import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/service"
+	"altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
@@ -10,6 +12,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type TrackHandler struct {
@@ -223,4 +227,21 @@ func (h *TrackHandler) handleDeleteTrack(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *TrackHandler) Routes() chi.Router {
+	r := chi.NewRouter()
+	apispec.Get(r, "/", h.handleListTracks, apispec.Query[tracksPageQuery](),
+		apispec.Returns[ListTracksResponse](http.StatusOK), readErrors())
+	apispec.Post(r.With(h.writeLimiter), "/", h.handleCreateTrack, apispec.Body[CreateTrackRequest](),
+		apispec.Returns[TrackResponse](http.StatusCreated), apispec.Returns[TrackResponse](http.StatusOK),
+		bodyErrors(apierror.CodeCatalogLibraryFull, apierror.CodeCatalogWriteRateLimited))
+	apispec.Get(r, "/{trackId}/status", h.handleGetTrackStatus,
+		apispec.Returns[TrackStatusResponse](http.StatusOK), trackErrors())
+	apispec.Patch(r, "/{trackId}/track-number", h.handleSetTrackNumber, apispec.Body[SetTrackNumberRequest](),
+		apispec.Status(http.StatusNoContent), trackErrors(apierror.CodeRequestInvalid, apierror.CodeRequestTooLarge, apierror.CodeCatalogValidation))
+	apispec.Delete(r, "/{trackId}", h.handleDeleteTrack, apispec.Status(http.StatusNoContent),
+		trackErrors(apierror.CodeCatalogAudioOrphaned))
+	h.featuredArtist.Routes(r)
+	return r
 }

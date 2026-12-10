@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -173,4 +174,18 @@ func firstOccurrences(in []string) []string {
 		}
 	}
 	return out
+}
+
+func (soundCloud *soundCloudSession) ytdlpSearch(ctx context.Context, query string) (json.RawMessage, error) {
+	ctx, cancel := context.WithTimeout(ctx, soundCloudYtdlpTimeout)
+	defer cancel()
+	out, err := soundCloud.ytdlp(ctx, []string{"--dump-json", "--flat-playlist", "--no-download", "scsearch5:" + query})
+	if err != nil {
+		return nil, fmt.Errorf("yt-dlp soundcloud search: %w", err)
+	}
+	first, _, _ := bytes.Cut(bytes.TrimSpace(out), []byte("\n"))
+	if len(first) == 0 {
+		return nil, fmt.Errorf("yt-dlp soundcloud search %q: no results", query)
+	}
+	return first, nil
 }

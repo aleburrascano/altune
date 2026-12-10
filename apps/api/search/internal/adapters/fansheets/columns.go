@@ -1,7 +1,10 @@
 package fansheets
 
 import (
+	"altune/api/search/internal/domain"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -211,4 +214,63 @@ func share(part, whole int) float64 {
 		return 0
 	}
 	return float64(part) / float64(whole)
+}
+
+func (c columns) parseReleasedRow(row gridRow) (trackerRow, bool) {
+	if streamingAnswer(row.cell(c.portion).FormattedValue) != "no" {
+		return trackerRow{}, false
+	}
+	title := trimLeadingDecoration(firstLine(row.cell(c.name).FormattedValue))
+	links := c.audioLinks(row, releasedLink)
+	if title == "" || len(links) == 0 {
+		return trackerRow{}, false
+	}
+	return trackerRow{title: title, links: links, offStreaming: true}, true
+}
+
+func (c columns) parseRow(row gridRow) (trackerRow, bool) {
+	portion, portionQuality := splitPortion(row.cell(c.portion).FormattedValue)
+	if !isWholeSong(portion) {
+		return trackerRow{}, false
+	}
+	title := trimLeadingDecoration(firstLine(row.cell(c.name).FormattedValue))
+	links := c.audioLinks(row, audioLink)
+	if title == "" {
+		return trackerRow{}, false
+	}
+	var openURL, openHost string
+	if len(links) == 0 {
+		openURL, openHost = c.firstHTTPSLink(row)
+	}
+	if len(links) == 0 && openURL == "" {
+		return trackerRow{}, false
+	}
+	quality := strings.TrimSpace(row.cell(c.quality).FormattedValue)
+	if c.quality < 0 {
+		quality = portionQuality
+	}
+	return trackerRow{title: title, quality: quality, links: links, openURL: openURL, openHost: openHost}, true
+}
+
+func (c columns) firstHTTPSLink(row gridRow) (rawURL, host string) {
+	for _, col := range c.links {
+		for _, raw := range row.cell(col).links() {
+			if u, err := url.Parse(raw); err == nil && u.Scheme == "https" && u.Hostname() != "" {
+				return raw, u.Hostname()
+			}
+		}
+	}
+	return "", ""
+}
+
+func (c columns) audioLinks(row gridRow, read linkReader) []domain.AudioLink {
+	var links []domain.AudioLink
+	for _, col := range c.links {
+		for _, raw := range row.cell(col).links() {
+			if link, ok := read(raw); ok && !slices.Contains(links, link) {
+				links = append(links, link)
+			}
+		}
+	}
+	return links
 }

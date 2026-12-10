@@ -189,7 +189,7 @@ func (s *shapeScan) checkModule(module string) error {
 	}
 	s.checkFileMap(filepath.Join(dir, "internal"))
 	s.checkReadme(dir, name)
-	if err := s.checkProviderHome(dir); err != nil {
+	if err := checkProviderHome(s.add, dir); err != nil {
 		return err
 	}
 	return s.checkSources(dir)
@@ -612,7 +612,7 @@ func (s *shapeScan) checkSources(dir string) error {
 		segs := strings.Split(filepath.ToSlash(rel), "/")
 		s.checkFile(p, segs, fset, f, apierrorPath)
 		if isTypedFile(segs) {
-			s.checkTyped(p, fset, f)
+			checkTyped(s.add, p, fset, f)
 		}
 		return nil
 	})

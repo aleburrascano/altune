@@ -124,3 +124,5 @@ type liveActivityNullSource = NullEventSource
 func liveActivityNewNullSource() *liveActivityNullSource {
 	return NewNullEventSource(errLiveActivitySourceDown)
 }
+
+func (LiveActivityData) IsBucketData() {}

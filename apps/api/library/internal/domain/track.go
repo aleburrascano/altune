@@ -4,10 +4,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -20,6 +17,8 @@ var ParseTrackId = ids.ParseTrackId
 func TrackIdFromUUID(id [16]byte) TrackId { return ids.TrackIdFromUUID(id) }
 
 type Track struct {
+	audioState
+
 	id              TrackId
 	userId          ids.UserId
 	title           string
@@ -28,7 +27,6 @@ type Track struct {
 	duration        music.TrackLength
 	addedAt         time.Time
 	artworkURL      *string
-	downloadStatus  DownloadStatus
 	dedupKey        string
 	idempotencyKey  *string
 	year            *int
@@ -36,16 +34,7 @@ type Track struct {
 	trackNumber     *int
 	albumArtist     *string
 	isrc            *string
-	audioRef        *string
-	audioVersion    string
-	failureReason   *string
 	featuredArtists []FeaturedArtist
-
-	downloadProvenance *string
-	audioSourceURL     *string
-
-	confidenceScore *float64
-	evidenceJSON    json.RawMessage
 
 	catalogDuration     music.TrackLength
 	catalogMBID         *MBID
@@ -53,11 +42,7 @@ type Track struct {
 	catalogSources      []CatalogSource
 	audioLengthMismatch bool
 
-	acquisitionStartedAt *time.Time
-
 	version int
-
-	acquisitionFence int
 
 	relabelled bool
 }
@@ -122,22 +107,21 @@ func NewTrack(in NewTrackInput, wallClock clock.Func, source ids.Source) (*Track
 	}
 	now := wallClock().UTC()
 	track := &Track{
-		id:                   source.NewTrackId(),
-		userId:               in.UserId,
-		title:                title,
-		artist:               artist,
-		album:                resolved,
-		addedAt:              now,
-		downloadStatus:       AcquisitionPending,
-		acquisitionStartedAt: &now,
-		dedupKey:             computeDedupKey(title, artist, resolved),
-		artworkURL:           in.ArtworkURL,
-		year:                 optionalInt(in.Year),
-		genre:                in.Genre,
-		trackNumber:          optionalInt(in.TrackNumber),
-		isrc:                 in.ISRC,
-		featuredArtists:      in.FeaturedArtists,
-		idempotencyKey:       in.IdempotencyKey,
+		id:              source.NewTrackId(),
+		userId:          in.UserId,
+		title:           title,
+		artist:          artist,
+		album:           resolved,
+		addedAt:         now,
+		audioState:      audioState{downloadStatus: AcquisitionPending, acquisitionStartedAt: &now},
+		dedupKey:        computeDedupKey(title, artist, resolved),
+		artworkURL:      in.ArtworkURL,
+		year:            optionalInt(in.Year),
+		genre:           in.Genre,
+		trackNumber:     optionalInt(in.TrackNumber),
+		isrc:            in.ISRC,
+		featuredArtists: in.FeaturedArtists,
+		idempotencyKey:  in.IdempotencyKey,
 	}
 	if in.AlbumArtist != nil {
 		track.SetAlbumArtist(*in.AlbumArtist)
@@ -224,88 +208,6 @@ const (
 	ProvenanceCorroborated = music.ProvenanceCorroborated
 	ProvenanceBestEffort   = music.ProvenanceBestEffort
 )
-
-func (t *Track) MarkReady(audioRef string, source ids.Source) error {
-	if audioRef == "" {
-		return errors.New("audio_ref required for ready status")
-	}
-	if source == nil {
-		return ErrIDSourceRequired
-	}
-	if t.downloadStatus == AcquisitionReady && t.audioRef != nil && *t.audioRef != audioRef {
-		return illegalTransition(EventMarkReady.String(), t.downloadStatus)
-	}
-	next, err := Transition(t.downloadStatus, EventMarkReady)
-	if err != nil {
-		return err
-	}
-	t.setReadyAudio(next, audioRef, source)
-	return nil
-}
-
-func (t *Track) ReplaceAudio(audioRef string, source ids.Source) error {
-	if audioRef == "" {
-		return errors.New("audio_ref required for ready status")
-	}
-	if source == nil {
-		return ErrIDSourceRequired
-	}
-	next, err := Transition(t.downloadStatus, EventReplaceAudio)
-	if err != nil {
-		return err
-	}
-	if !t.IsStreamable() {
-		return illegalTransition(EventReplaceAudio.String(), t.downloadStatus)
-	}
-	t.setReadyAudio(next, audioRef, source)
-	return nil
-}
-
-func (t *Track) setReadyAudio(next DownloadStatus, audioRef string, source ids.Source) {
-	t.downloadStatus = next
-	t.audioRef = &audioRef
-	t.audioVersion = source.NewString()
-	t.failureReason = nil
-	t.acquisitionStartedAt = nil
-}
-
-func (t *Track) SetAudioSource(url string) {
-	if url == "" {
-		return
-	}
-	t.audioSourceURL = &url
-}
-
-func (t *Track) SetDownloadProvenance(p DownloadProvenance) {
-	if !p.Valid() {
-		return
-	}
-	value := string(p)
-	t.downloadProvenance = &value
-}
-
-func (t *Track) SetAcquisitionConfidence(confidence float64, evidence json.RawMessage) error {
-	if math.IsNaN(confidence) || confidence < 0 || confidence > 1 {
-		return fmt.Errorf("acquisition confidence must be within [0, 1], got %v", confidence)
-	}
-	if len(evidence) > 0 && !json.Valid(evidence) {
-		return errors.New("acquisition evidence must be valid JSON")
-	}
-	t.confidenceScore = &confidence
-	t.evidenceJSON = evidence
-	return nil
-}
-
-func (t *Track) AcquisitionConfidence() float64 {
-	if t.confidenceScore == nil {
-		return 0
-	}
-	return *t.confidenceScore
-}
-
-func (t *Track) AcquisitionEvidence() json.RawMessage {
-	return slices.Clone(t.evidenceJSON)
-}
 
 func OptionalTrackLength(seconds *float64) (music.TrackLength, error) {
 	if seconds == nil {
@@ -449,52 +351,101 @@ func (t *Track) Relabelled() bool {
 	return t.relabelled
 }
 
-func (t *Track) MarkFailed(reason string) error {
-	if reason == "" {
-		return errors.New("failure_reason required for failed status")
-	}
-	next, err := Transition(t.downloadStatus, EventMarkFailed)
-	if err != nil {
-		return err
-	}
-	t.downloadStatus = next
-	t.failureReason = &reason
-	t.audioRef = nil
-	t.acquisitionStartedAt = nil
-	return nil
-}
-
-func (t *Track) FailAcquisition(reason string) error {
-	if _, err := Transition(t.downloadStatus, EventFailPending); err != nil {
-		return err
-	}
-	return t.MarkFailed(reason)
-}
-
-func (t *Track) RevertToPending(wallClock clock.Func) error {
-	if wallClock == nil {
-		return ErrTrackTimestampClockRequired
-	}
-	next, err := Transition(t.downloadStatus, EventRevertToPending)
-	if err != nil {
-		return err
-	}
-	now := wallClock().UTC()
-	t.downloadStatus = next
-	t.audioRef = nil
-	t.failureReason = nil
-	t.acquisitionStartedAt = &now
-	return nil
-}
-
-func (t *Track) IsStreamable() bool {
-	return t.downloadStatus == AcquisitionReady && t.audioRef != nil
-}
-
 func TotalDurationSeconds(tracks []*Track) float64 {
 	total := 0.0
 	for _, t := range tracks {
 		total += t.duration.Seconds()
 	}
 	return total
+}
+
+func clonePtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+func (t *Track) ID() TrackId { return t.id }
+
+func (t *Track) UserId() ids.UserId { return t.userId }
+
+func (t *Track) Title() string { return t.title }
+
+func (t *Track) Artist() string { return t.artist }
+
+func (t *Track) Album() string { return t.album }
+
+func (t *Track) Duration() music.TrackLength { return t.duration }
+
+func (t *Track) AddedAt() time.Time { return t.addedAt }
+
+func (t *Track) ArtworkURL() *string { return clonePtr(t.artworkURL) }
+
+func (t *Track) DedupKey() string { return t.dedupKey }
+
+func (t *Track) IdempotencyKey() *string { return clonePtr(t.idempotencyKey) }
+
+func (t *Track) Year() *int { return clonePtr(t.year) }
+
+func (t *Track) Genre() *string { return clonePtr(t.genre) }
+
+func (t *Track) TrackNumber() *int { return clonePtr(t.trackNumber) }
+
+func (t *Track) AlbumArtist() *string { return clonePtr(t.albumArtist) }
+
+func (t *Track) ISRC() *string { return clonePtr(t.isrc) }
+
+func (t *Track) FeaturedArtists() []FeaturedArtist { return slices.Clone(t.featuredArtists) }
+
+func (t *Track) CatalogDuration() music.TrackLength { return t.catalogDuration }
+
+func (t *Track) CatalogMBID() *MBID { return clonePtr(t.catalogMBID) }
+
+func (t *Track) CatalogExplicit() *bool { return clonePtr(t.catalogExplicit) }
+
+func (t *Track) CatalogSources() []CatalogSource { return slices.Clone(t.catalogSources) }
+
+func (t *Track) AudioLengthMismatch() bool { return t.audioLengthMismatch }
+
+func (t *Track) Version() int { return t.version }
+
+func (t *Track) RecordVersion(version int) { t.version = version }
+
+func (t *Track) Snapshot() TrackSnapshot {
+	return TrackSnapshot{
+		ID:                   t.id,
+		UserId:               t.userId,
+		Title:                t.title,
+		Artist:               t.artist,
+		Album:                t.album,
+		Duration:             t.duration,
+		AddedAt:              t.addedAt,
+		ArtworkURL:           t.ArtworkURL(),
+		DownloadStatus:       t.downloadStatus,
+		DedupKey:             t.dedupKey,
+		IdempotencyKey:       t.IdempotencyKey(),
+		Year:                 t.Year(),
+		Genre:                t.Genre(),
+		TrackNumber:          t.TrackNumber(),
+		AlbumArtist:          t.AlbumArtist(),
+		ISRC:                 t.ISRC(),
+		AudioRef:             t.AudioRef(),
+		AudioVersion:         t.audioVersion,
+		FailureReason:        t.FailureReason(),
+		FeaturedArtists:      t.FeaturedArtists(),
+		DownloadProvenance:   t.DownloadProvenance(),
+		AudioSourceURL:       t.AudioSourceURL(),
+		ConfidenceScore:      t.ConfidenceScore(),
+		EvidenceJSON:         t.EvidenceJSON(),
+		CatalogDuration:      t.catalogDuration,
+		CatalogMBID:          t.CatalogMBID(),
+		CatalogExplicit:      t.CatalogExplicit(),
+		CatalogSources:       t.CatalogSources(),
+		AudioLengthMismatch:  t.audioLengthMismatch,
+		AcquisitionStartedAt: t.AcquisitionStartedAt(),
+		Version:              t.version,
+		AcquisitionFence:     t.acquisitionFence,
+	}
 }

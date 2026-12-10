@@ -22,7 +22,12 @@ type catalogWiring struct {
 	download          *download.Module
 }
 
-func (a *Module) wireCatalog(
+type libraryWiring struct {
+	infra
+	downloadWiring *downloadWiring
+}
+
+func (a *libraryWiring) wireCatalog(
 	ctx context.Context,
 	transport http.RoundTripper,
 	tap *monitoring.EventTap,
@@ -34,7 +39,7 @@ func (a *Module) wireCatalog(
 	}
 	dbMetrics := library.NewDBCallMetrics(a.metrics)
 	trackRepo := library.NewPostgresTrackRepository(a.pool, dbMetrics)
-	downloads, err := a.wireDownload(ctx, transport, tap, disc, backend.AudioStore, trackRepo, dbMetrics)
+	downloads, err := a.downloadWiring.wireDownload(ctx, transport, tap, disc, backend.AudioStore, trackRepo, dbMetrics)
 	if err != nil {
 		return catalogWiring{}, err
 	}
@@ -56,7 +61,7 @@ func (a *Module) wireCatalog(
 	}, nil
 }
 
-func (a *Module) wireLibrary(
+func (a *libraryWiring) wireLibrary(
 	tap *monitoring.EventTap,
 	disc *search.Module,
 	scheduler library.AcquisitionScheduler,

@@ -175,3 +175,5 @@ func usageToSignal(ev domain.Event, clk clock.Func) domain.Signal {
 type usageNullSource = NullEventSource
 
 func usageNewNullSource() *usageNullSource { return NewNullEventSource(errUsageSourceDown) }
+
+func (UsageData) IsBucketData() {}

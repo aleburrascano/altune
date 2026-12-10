@@ -31,10 +31,10 @@ type ResolverPorts struct {
 }
 
 type MusicBrainzResolver struct {
-	search      ports.RecordingSearch
-	isrc        ports.ISRCLookup
-	lookup      ports.RecordingLookup
-	rerecording ports.RerecordingLookup
+	search ports.RecordingSearch
+	isrc   ports.ISRCLookup
+	lookup ports.RecordingLookup
+	rerecordingFinder
 }
 
 func NewMusicBrainzResolver(p ResolverPorts) (*MusicBrainzResolver, error) {
@@ -52,7 +52,7 @@ func NewMusicBrainzResolver(p ResolverPorts) (*MusicBrainzResolver, error) {
 			return nil, fmt.Errorf("%w: Ports.%s", ErrMissingResolverPort, port.name)
 		}
 	}
-	return &MusicBrainzResolver{search: p.Search, isrc: p.ISRC, lookup: p.Recording, rerecording: p.Rerecording}, nil
+	return &MusicBrainzResolver{search: p.Search, isrc: p.ISRC, lookup: p.Recording, rerecordingFinder: rerecordingFinder{rerecording: p.Rerecording}}, nil
 }
 
 func MustNewMusicBrainzResolver(p ResolverPorts) *MusicBrainzResolver {
