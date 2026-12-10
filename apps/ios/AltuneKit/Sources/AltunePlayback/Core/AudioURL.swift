@@ -8,11 +8,7 @@ public struct AudioURL: Equatable, Sendable {
     /// The server's version of the audio file, when it said one. A pinned download records it.
     public let version: String?
 
-    public init(trackID: String, url: URL, expiresAt: Date) {
-        self.init(trackID: trackID, url: url, expiresAt: expiresAt, version: nil)
-    }
-
-    public init(trackID: String, url: URL, expiresAt: Date, version: String?) {
+    public init(trackID: String, url: URL, expiresAt: Date, version: String? = nil) {
         self.trackID = trackID
         self.url = url
         self.expiresAt = expiresAt
