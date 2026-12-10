@@ -9,6 +9,7 @@ final class ScreenCaptureTests: XCTestCase {
     private static let tabTitles = ["Discover", "Library", "Settings"]
     private static let waitSeconds: TimeInterval = 15
     private static let maximumSwipes = 5
+    private static let maximumBannerHeight: CGFloat = 200
     private static let signInTagline = "Welcome back."
     private static let signUpTagline = "Every track you own, in one place."
     private static let recoveryLink =
@@ -64,6 +65,13 @@ final class ScreenCaptureTests: XCTestCase {
             app.textFields["Email"].typeText("listener@altune.test\n")
 
             expect(app.staticTexts["Check your email"], "the reset-sent notice", appearance)
+            let banner = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH %@", "If an account exists"))
+                .firstMatch
+            expect(banner, "the reset-sent banner", appearance)
+            XCTAssertLessThan(
+                banner.frame.height, Self.maximumBannerHeight,
+                "the banner must be as tall as its text, not as tall as the screen")
             capture("forgot-password-sent", appearance: appearance)
             app.terminate()
         }
