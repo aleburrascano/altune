@@ -7,3 +7,46 @@ filter:
   paths:
     - /auth/v1/token
     - /auth/v1/logout
+    - /auth/v1/signup
+    - /auth/v1/recover
+    - /auth/v1/user
+    - /auth/v1/verify
+    - /v1/audio-urls
+    - /v1/discovery/albums/{provider}/{externalId}/tracks
+    - /v1/discovery/artists/{provider}/{externalId}/albums
+    - /v1/discovery/artists/{provider}/{externalId}/content
+    - /v1/discovery/artists/{provider}/{externalId}/top-tracks
+    - /v1/discovery/artists/{provider}/{externalId}/unreleased
+    - /v1/discovery/enrichment
+    - /v1/discovery/enrichment/deezer
+    - /v1/discovery/events
+    - /v1/discovery/favorites
+    - /v1/discovery/lyrics
+    - /v1/discovery/search
+    - /v1/discovery/search-history
+    - /v1/discovery/suggest
+    - /v1/discovery/tracks/{provider}/{externalId}/related
+    - /v1/discovery/unreleased/search
+    - /v1/events
+    - /v1/library/albums
+    - /v1/library/artists
+    - /v1/playback/queue-state
+    - /v1/playback/queue-state/position
+    - /v1/playlists
+    - /v1/playlists/{playlistId}
+    - /v1/playlists/{playlistId}/tracks
+    - /v1/playlists/{playlistId}/tracks/batch
+    - /v1/playlists/{playlistId}/tracks/reorder
+    - /v1/playlists/{playlistId}/tracks/{trackId}
+    - /v1/public/auth-failures
+    - /v1/telemetry/events
+    - /v1/tracks
+    - /v1/tracks/featured-backfill
+    - /v1/tracks/featuring
+    - /v1/tracks/{trackId}
+    - /v1/tracks/{trackId}/audio
+    - /v1/tracks/{trackId}/audio/recover
+    - /v1/tracks/{trackId}/reacquire
+    - /v1/tracks/{trackId}/retry
+    - /v1/tracks/{trackId}/status
+    - /v1/tracks/{trackId}/track-number
