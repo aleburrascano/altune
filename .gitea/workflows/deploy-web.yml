@@ -2,6 +2,12 @@ name: deploy-web
 
 on:
   workflow_dispatch:
+    inputs:
+      app:
+        description: "Web client to build. web reaches staging only, until the cutover."
+        type: choice
+        options: [expo, web]
+        default: expo
 
 concurrency:
   group: deploy-web
@@ -22,6 +28,8 @@ jobs:
   deploy:
     runs-on: host
     timeout-minutes: 90
+    env:
+      APP: ${{ github.event.inputs.app || 'expo' }}
     steps:
       - name: checkout
         run: |
@@ -29,7 +37,9 @@ jobs:
           git -C "$REPO" show "${{ github.sha }}:scripts/runner/checkout.sh" | bash -s "${{ github.sha }}"
 
       - name: install dependencies
-        run: bash "$WT/scripts/runner/node-deps.sh" apps/expo
+        run: |
+          . "$WT/scripts/release/web/web-app.sh"
+          bash "$WT/scripts/runner/node-deps.sh" "$WEB_APP_DIR"
 
       - name: build staging
         id: staging_build
@@ -49,6 +59,7 @@ jobs:
         run: bash "$WT/scripts/release/web/deploy-web-smoke.sh"
 
       - name: build prod
+        if: env.APP == 'expo'
         id: prod_build
         env:
           EXPO_PUBLIC_BUILD_COMMIT: ${{ github.sha }}
@@ -56,6 +67,7 @@ jobs:
         run: bash "$WT/scripts/release/web/web-build.sh"
 
       - name: record the live prod release
+        if: env.APP == 'expo'
         id: previous
         run: |
           prev=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" 'readlink ~/altune-web/prod/current || true')
@@ -63,9 +75,11 @@ jobs:
           echo "prod serves ${prev##*/}"
 
       - name: release prod
+        if: env.APP == 'expo'
         run: bash "$WT/scripts/release/web/web-ship.sh" prod ${{ github.sha }}
 
       - name: smoke prod
+        if: env.APP == 'expo'
         id: smoke_prod
         env:
           HOSTS: ${{ env.PROD_HOSTS }}
@@ -74,9 +88,10 @@ jobs:
         run: bash "$WT/scripts/release/web/deploy-web-smoke.sh"
 
       - name: roll back prod
-        if: failure() && steps.previous.outputs.sha != '' && steps.previous.outputs.sha != github.sha
+        if: failure() && env.APP == 'expo' && steps.previous.outputs.sha != '' && steps.previous.outputs.sha != github.sha
         run: |
           set -euo pipefail
+          . "$WT/scripts/release/web/web-app.sh"
           prev=${{ steps.previous.outputs.sha }}
           incoming="altune-web-incoming/$prev-rollback"
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" "mkdir -p ~/$incoming"
@@ -86,7 +101,7 @@ jobs:
           live=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" 'readlink ~/altune-web/prod/current')
           [ "${live##*/}" = "$prev" ] || { echo "::error::rollback left prod on ${live##*/}, not $prev"; exit 1; }
           entry=$(ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" \
-            "grep -oE '_expo/static/js/web/entry-[0-9a-f]+\\.js' ~/altune-web/prod/current/index.html | head -1")
+            "grep -oE '$WEB_ANY_ENTRY_ERE' ~/altune-web/prod/current/index.html | head -1")
           [ -n "$entry" ] || { echo "::error::rolled-back release $prev has no entry bundle in index.html"; exit 1; }
           HOSTS=$PROD_HOSTS ENTRY=$entry SHA=$prev bash "$WT/scripts/release/web/deploy-web-smoke.sh"
           echo "::warning::prod smoke failed for ${{ github.sha }}; prod is rolled back to $prev and its smoke passed"

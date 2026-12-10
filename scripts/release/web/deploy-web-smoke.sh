@@ -42,6 +42,16 @@ check_web_host() {
     *) fail "$host" "connect-src does not allow 'self', so the app cannot reach its API here: ${connect_src:-<missing>}" ;;
   esac
   grep -qF "$ENTRY" index.html || fail "$host" "GET / does not serve the release built from $SHA ($ENTRY)"
+  for route in /library/playlists/x /auth/callback; do
+    status=$(fetch -o route.html -w '%{http_code}' "$base$route") || fail "$host" "GET $route could not connect"
+    [ "$status" = 200 ] || fail "$host" "GET $route answered $status, expected 200 with the app shell"
+    grep -qi '<html' route.html || fail "$host" "GET $route is not HTML: $(head -c 200 route.html)"
+    if [ "${APP:-expo}" = web ]; then
+      cmp -s index.html route.html || fail "$host" "GET $route is not the same index.html as GET /: $(head -c 200 route.html)"
+    else
+      grep -qF "$ENTRY" route.html || fail "$host" "GET $route does not load the release's entry bundle ($ENTRY)"
+    fi
+  done
   status=$(fetch -o tracks.json -w '%{http_code}' "$base/v1/tracks") || fail "$host" "GET /v1/tracks could not connect"
   { [ "$status" = 401 ] && jq -e '.status == 401 and has("code")' tracks.json >/dev/null 2>&1; } ||
     fail "$host" "GET /v1/tracks answered $status, expected go-api's 401 JSON: $(head -c 200 tracks.json)"
@@ -49,7 +59,7 @@ check_web_host() {
   jq -e '.status == "ok"' health.json >/dev/null 2>&1 || fail "$host" "/health is not go-api's JSON: $(head -c 200 health.json)"
   overseer=$(fetch -o /dev/null -w '%{http_code}' "$base/overseer/") || fail "$host" "GET /overseer/ could not connect"
   [ "$overseer" = 200 ] || fail "$host" "/overseer/ answered $overseer, expected 200"
-  echo "$host serves $ENTRY with a strict CSP that allows 'self'; /v1/tracks, /health and /overseer/ route"
+  echo "$host serves $ENTRY with a strict CSP that allows 'self'; client routes get index.html; /v1/tracks, /health and /overseer/ route"
 }
 
 for host in $HOSTS; do
