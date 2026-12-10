@@ -22,6 +22,7 @@ const EVENTS = EVENT_ROUTES;
 const SILENT_MS = 1200;
 const GIVE_UP_MS = 60_000;
 
+const FAKE_NOW_MS = 1_767_225_600_000;
 const LAUNCH_AGE_MS = 4000;
 const POSITION_STEP_MS = 100;
 const POLL_MS = 250;
@@ -77,6 +78,8 @@ async function waitMs(ms: number): Promise<void> {
 
 beforeEach(async () => {
   await signInTestUser();
+  jest.useFakeTimers();
+  jest.setSystemTime(FAKE_NOW_MS);
   __http.reply(EVENTS, { status: 202 });
   renewing = false;
   reads = 0;
@@ -87,7 +90,6 @@ beforeEach(async () => {
     readPositionMs: () => Promise.resolve(stalled ? 0 : (reads += 1) * POSITION_STEP_MS),
   });
   resetPlaybackHealth();
-  jest.useFakeTimers();
 });
 
 afterEach(() => {
