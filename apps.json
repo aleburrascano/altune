@@ -285,6 +285,33 @@
       "downloadURL": "https://github.com/aleburrascano/altune/releases/download/v2.2.6/Altune.ipa",
       "size": 19751662,
       "minOSVersion": "15.1"
+    },
+    {
+      "name": "Altune Beta",
+      "bundleIdentifier": "com.altune.app.native",
+      "developerName": "Alessandro Burrascano",
+      "subtitle": "The native SwiftUI app, in testing.",
+      "localizedDescription": "Altune is a self-hosted music manager: discover music across providers, build your own library, and stream audio you own.",
+      "iconURL": "https://raw.githubusercontent.com/aleburrascano/altune/main/apps/mobile/assets/icon.png",
+      "tintColor": "0B0B0F",
+      "category": "music",
+      "screenshotURLs": [],
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "2026-12-10",
+          "localizedDescription": "Altune Beta v0.1.0",
+          "downloadURL": "https://github.com/aleburrascano/altune/releases/download/ios-beta-v0.1.0/AltuneBeta.ipa",
+          "size": 2274548,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "version": "0.1.0",
+      "versionDate": "2026-12-10",
+      "versionDescription": "Altune Beta v0.1.0",
+      "downloadURL": "https://github.com/aleburrascano/altune/releases/download/ios-beta-v0.1.0/AltuneBeta.ipa",
+      "size": 2274548,
+      "minOSVersion": "17.0"
     }
   ]
 }
