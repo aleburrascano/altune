@@ -31,7 +31,8 @@ export function namedCases(file: string, key = 'cases'): (readonly [string, Fiel
 
 function choice<T extends string>(value: unknown, allowed: readonly T[], at: string): T {
   const found = allowed.find((candidate) => candidate === value);
-  if (found === undefined) throw new Error(`${at}: ${String(value)} is not one of ${allowed.join(', ')}`);
+  if (found === undefined)
+    throw new Error(`${at}: ${String(value)} is not one of ${allowed.join(', ')}`);
   return found;
 }
 
