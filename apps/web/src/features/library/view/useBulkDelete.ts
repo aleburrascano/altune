@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { failureKindOf } from '@shared/failure';
 import type { FailureKind } from '@shared/failure';
 import { failureText } from '@shared/ui';
+import { BULK_DELETE_CONCURRENCY, settleBounded } from '@features/library/core/bounded';
 import { libraryKeys } from '@features/library/core/queries';
 import type { LibraryTrack } from '@features/library/core/types';
 import type { Selection } from '@features/library/view/useSelection';
@@ -24,7 +25,9 @@ export function useBulkDelete(selection: Selection, onDone: () => void): BulkDel
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: async (tracks: readonly LibraryTrack[]): Promise<Failed | null> => {
-      const results = await Promise.allSettled(tracks.map((track) => danger.run(track)));
+      const results = await settleBounded(tracks, BULK_DELETE_CONCURRENCY, (track) =>
+        danger.run(track),
+      );
       const failed = tracks.filter((_, at) => results[at]?.status === 'rejected');
       const first = results.find((outcome) => outcome.status === 'rejected');
       return first === undefined ? null : { tracks: failed, kind: failureKindOf(first.reason) };
