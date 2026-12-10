@@ -1,1 +1,1 @@
-mocked-internals covered by eslint no-restricted-properties in apps/ios, and by `testpackage` in apps/api (overseer included) (tests pass fakes in, never patch)
+mocked-internals covered by eslint no-restricted-properties in apps/expo, and by `testpackage` in apps/api (overseer included) (tests pass fakes in, never patch)

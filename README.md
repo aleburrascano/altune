@@ -4,7 +4,7 @@ Self-hosted music manager: discover music across providers, build a library you 
 
 ## Stack
 
-- **Mobile:** Expo (React Native + TypeScript) — [`apps/ios/`](apps/ios/)
+- **Mobile:** Expo (React Native + TypeScript) — [`apps/expo/`](apps/expo/)
 - **API:** Go, hexagonal modular monolith — [`apps/api/`](apps/api/)
 - **Data:** our own Postgres 17 (`altune-pg`, on the VM) + Redis; sign-in is go-api's own `auth` module (`/auth/v1`)
 - **Prod:** single OCI VM, Caddy in front, blue-green deploys from `main`
@@ -18,14 +18,15 @@ cd apps/api
 cp .env.example .env.development   # fill the blanks; every other setting has a default in config.go
 go build -o ./tmp/api.exe ./cmd/api && ./tmp/api.exe
 
-cd apps/ios && npm start
+cd apps/expo && npm start
 ```
 
 ## Layout
 
 ```
 .
-├── apps/ios/            # Expo app; vertical slices under src/features/
+├── apps/expo/           # Expo app; vertical slices under src/features/
+├── apps/ios/            # native SwiftUI app (see apps/ios/README.md), checked on Linux and on the Mac simulator
 ├── apps/dashboard/      # overseer web UI (Vite and React), built into the overseer binary
 ├── apps/api/            # Go API, features at apps/api/<feature>; hexagonal, deploy/ holds everything Docker; overseer is the read-only ops dashboard over /observe/*, cmd/overseer its binary
 ├── docs/                # durable docs: features and provider notes (see docs/README.md)
@@ -34,7 +35,7 @@ cd apps/ios && npm start
 └── .github/workflows/   # the iOS release only (needs a macOS runner); GitHub is otherwise a read mirror of main
 ```
 
-**`apps/ios/` and `apps/api/` are comment-free.** If code needs explaining, it gets renamed or split — durable rationale goes in `docs/`.
+**`apps/expo/` and `apps/api/` are comment-free.** If code needs explaining, it gets renamed or split — durable rationale goes in `docs/`.
 
 ## Conventions
 

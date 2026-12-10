@@ -1,5 +1,0 @@
-`wire` owns the types of every request and response the server declares, written from `apps/api/openapi.json` and nowhere else.
-
-`core/wire.generated.ts` is written by `npm run gen:wire` in `apps/ios/`; never edit it by hand. The check runner fails when it is stale. The door exports the generated tables, and a module that needs a server shape names it as `WireSchemas['TrackDTO']`, or derives its own type from one (`Omit<...>` plus a brand, never a second list of snake_case properties). `apps/ios/eslint.config.js` fails a property signature with a snake_case name outside the generated declarations, and fails a view component (`view/*.tsx`) that imports this module: a component takes plain props, and a hook or a `core/` function maps the server type to them.
-
-A response enum may grow. A decoder reads an enum value through `parseKnownOrFallback` in `@shared/apiClient`, so a value this client does not know renders its fallback, and each enum the client reads has a test titled `unknown <EnumName>`.

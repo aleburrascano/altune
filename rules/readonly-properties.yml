@@ -4,8 +4,8 @@ severity: error
 message: Wire and catalog data is read, never edited in place. Mark every property and index signature `readonly`.
 files:
   - apps/web/src/generated/wire.generated.ts
-  - apps/ios/src/shared/catalog/core/**/*.ts
-  - apps/ios/src/shared/wire/core/wire.generated.ts
+  - apps/expo/src/shared/catalog/core/**/*.ts
+  - apps/expo/src/shared/wire/core/wire.generated.ts
 ignores:
   - '**/__tests__/**'
 rule:

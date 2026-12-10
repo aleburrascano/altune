@@ -4,7 +4,7 @@ severity: error
 message: The word 'song'/'songs' is banned; the domain noun is Track.
 files:
   - apps/web/src/**/*.ts
-  - apps/ios/src/**/*.ts
+  - apps/expo/src/**/*.ts
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -22,7 +22,7 @@ severity: error
 message: The word 'song'/'songs' is banned; the domain noun is Track.
 files:
   - apps/web/src/**/*.tsx
-  - apps/ios/src/**/*.tsx
+  - apps/expo/src/**/*.tsx
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'

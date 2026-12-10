@@ -5,7 +5,7 @@ usage="usage: jest-test-names.sh JEST_JSON OUT   writes one line per test from a
 report=$1
 out=$2
 [ -s "$report" ] || { echo "::error::jest-test-names: $report is missing or empty, so there are no test names to list" >&2; exit 2; }
-names=$(jq -r '[.testResults[] | .name as $file | .assertionResults[] | "\($file | sub("^.*/apps/ios/"; "")) :: \(.fullName)"] | sort | .[]' "$report") ||
+names=$(jq -r '[.testResults[] | .name as $file | .assertionResults[] | "\($file | sub("^.*/apps/expo/"; "")) :: \(.fullName)"] | sort | .[]' "$report") ||
   { echo "::error::jest-test-names: $report is not a jest --json report" >&2; exit 2; }
 [ -n "$names" ] || { echo "::error::jest-test-names: $report lists no tests, so a list written from it would hide that nothing ran" >&2; exit 1; }
 printf '%s\n' "$names" >"$out"

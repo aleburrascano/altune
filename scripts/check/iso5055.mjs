@@ -19,7 +19,7 @@ const CONFIG = {
   golangci: "apps/api/.golangci.strict.yml",
   eslint: "apps/web/eslint.config.js",
   biome: "biome.json",
-  swiftlint: "apps/ios-swift/.swiftlint.yml",
+  swiftlint: "apps/ios/.swiftlint.yml",
 };
 const problems = [];
 

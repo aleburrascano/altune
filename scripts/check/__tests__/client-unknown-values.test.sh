@@ -96,7 +96,7 @@ run "$scratch/missing.json" "$src"
 check 2 "a missing spec is an error"
 
 repo=$(cd .. && pwd)
-if [ -d "$repo/apps/ios/src" ]; then
+if [ -d "$repo/apps/expo/src" ]; then
   OUT=$(cd "$repo" && bash "$script" 2>&1); CODE=$?
   check 0 "every enum the real client decodes has an unknown-value test"
 fi

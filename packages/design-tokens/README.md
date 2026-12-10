@@ -23,7 +23,7 @@ All three are committed and are never edited by hand.
 
 | Output                                                      | For                                                                                          |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `apps/ios/src/shared/ui/core/theme/tokens.generated.ts`     | The Expo app. `tokens.ts` re-exports it under the names the app already imports.             |
+| `apps/expo/src/shared/ui/core/theme/tokens.generated.ts`     | The Expo app. `tokens.ts` re-exports it under the names the app already imports.             |
 | `apps/web/src/generated/tokens.css`                         | The web app. Custom properties on `:root`, each color once as `light-dark(light, dark)`: the page follows the system scheme (`color-scheme: light dark`) unless `data-theme="light"` or `data-theme="dark"` forces one. |
 | `packages/design-tokens/generated/swift/Tokens.swift`       | The future Swift app. `Tokens.Color.Dark.canvas`, `Tokens.Spacing._2xs` (a name that starts with a digit gets a leading underscore). Not yet compiled by any build. |
 

@@ -4,7 +4,7 @@ severity: error
 message: Comments are banned; say it in a name, a type, or a test.
 files:
   - apps/web/**/*.ts
-  - apps/ios/**/*.ts
+  - apps/expo/**/*.ts
   - apps/dashboard/**/*.ts
   - packages/**/*.ts
 ignores:
@@ -22,7 +22,7 @@ severity: error
 message: Comments are banned; say it in a name, a type, or a test.
 files:
   - apps/web/**/*.tsx
-  - apps/ios/**/*.tsx
+  - apps/expo/**/*.tsx
   - apps/dashboard/**/*.tsx
   - packages/**/*.tsx
 ignores:
@@ -40,7 +40,7 @@ severity: error
 message: Comments are banned; say it in a name, a type, or a test.
 files:
   - apps/web/**/*.{js,mjs,cjs}
-  - apps/ios/**/*.{js,mjs,cjs}
+  - apps/expo/**/*.{js,mjs,cjs}
   - apps/dashboard/**/*.{js,mjs,cjs}
   - packages/**/*.{js,mjs,cjs}
 ignores:

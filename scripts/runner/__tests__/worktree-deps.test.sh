@@ -209,43 +209,43 @@ grep -q "Node 22 (.nvmrc) not found" "$wt/err.log" || { echo "FAIL the fallback 
 unset STUB_NODE_MAJOR STUB_NPM_CI_EXIT
 rm -rf "$HOME/.nvm"
 
-mkdir -p "$wt/sub/dir" "$wt/apps/ios" "$wt/apps/dashboard" "$wt/apps/web" "$main/apps/ios/node_modules" "$main/apps/dashboard/node_modules" "$main/apps/web/node_modules"
+mkdir -p "$wt/sub/dir" "$wt/apps/expo" "$wt/apps/dashboard" "$wt/apps/web" "$main/apps/expo/node_modules" "$main/apps/dashboard/node_modules" "$main/apps/web/node_modules"
 : >"$wt/apps/web/package-lock.json"; : >"$main/apps/web/package-lock.json"; : >"$main/apps/web/node_modules/.complete"
-: >"$wt/apps/ios/package-lock.json"; : >"$main/apps/ios/package-lock.json"
+: >"$wt/apps/expo/package-lock.json"; : >"$main/apps/expo/package-lock.json"
 : >"$wt/apps/dashboard/package-lock.json"; : >"$main/apps/dashboard/package-lock.json"
-: >"$main/apps/ios/node_modules/.complete"; : >"$main/apps/dashboard/node_modules/.complete"
+: >"$main/apps/expo/node_modules/.complete"; : >"$main/apps/dashboard/node_modules/.complete"
 rm -rf "$wt/node_modules"
 mkdir -p "$wt/node_modules" && : >"$wt/node_modules/.complete"
 OUT=$(cd "$wt/sub/dir" && bash "$wd" 2>"$wt/err.log"); CODE=$?
 check 0 "runs from a subdirectory of the worktree"
-[ -L "$wt/apps/ios/node_modules" ] || { echo "FAIL apps/ios node_modules should be linked from a subdirectory run"; fail=1; }
+[ -L "$wt/apps/expo/node_modules" ] || { echo "FAIL apps/expo node_modules should be linked from a subdirectory run"; fail=1; }
 [ -L "$wt/apps/dashboard/node_modules" ] || { echo "FAIL the default set should link apps/dashboard too"; fail=1; }
 [ -L "$wt/apps/web/node_modules" ] || { echo "FAIL the default set should link apps/web too"; fail=1; }
 [ -e "$wt/sub/dir/node_modules" ] && { echo "FAIL nothing should be linked into the current directory"; fail=1; }
 
-rm -rf "$wt/apps/ios/node_modules"
-STUB_RACE_LINK="$main/apps/ios/node_modules" run apps/ios
+rm -rf "$wt/apps/expo/node_modules"
+STUB_RACE_LINK="$main/apps/expo/node_modules" run apps/expo
 check 0 "a borrowed link made by a concurrent run between rm and ln is replaced"
-{ [ -e "$main/apps/ios/node_modules/node_modules" ] || [ -L "$main/apps/ios/node_modules/node_modules" ]; } \
+{ [ -e "$main/apps/expo/node_modules/node_modules" ] || [ -L "$main/apps/expo/node_modules/node_modules" ]; } \
   && { echo "FAIL linking over an existing link must not create node_modules/node_modules in the main checkout"; fail=1; }
-[ "$(readlink "$wt/apps/ios/node_modules")" = "$main/apps/ios/node_modules" ] \
-  || { echo "FAIL apps/ios node_modules should still point at the main checkout"; fail=1; }
-/bin/rm -rf "$main/apps/ios/node_modules/node_modules"
+[ "$(readlink "$wt/apps/expo/node_modules")" = "$main/apps/expo/node_modules" ] \
+  || { echo "FAIL apps/expo node_modules should still point at the main checkout"; fail=1; }
+/bin/rm -rf "$main/apps/expo/node_modules/node_modules"
 
-OUT=$(cd "$main" && bash "$wd" apps/ios 2>"$wt/err.log"); CODE=$?
+OUT=$(cd "$main" && bash "$wd" apps/expo 2>"$wt/err.log"); CODE=$?
 check 0 "a run in the main checkout keeps a complete node_modules"
-if ! { [ -d "$main/apps/ios/node_modules" ] && [ ! -L "$main/apps/ios/node_modules" ]; }; then
+if ! { [ -d "$main/apps/expo/node_modules" ] && [ ! -L "$main/apps/expo/node_modules" ]; }; then
   echo "FAIL the main checkout must keep its own node_modules, never a link to itself"; fail=1
 fi
-rm -f "$main/apps/ios/node_modules/.complete"
+rm -f "$main/apps/expo/node_modules/.complete"
 export STUB_NPM_CI_EXIT=0
-OUT=$(cd "$main" && bash "$wd" apps/ios 2>"$wt/err.log"); CODE=$?
+OUT=$(cd "$main" && bash "$wd" apps/expo 2>"$wt/err.log"); CODE=$?
 check 0 "an incomplete node_modules in the main checkout is reinstalled, not borrowed from itself"
-if ! { [ ! -L "$main/apps/ios/node_modules" ] && [ -f "$main/apps/ios/node_modules/.complete" ]; }; then
+if ! { [ ! -L "$main/apps/expo/node_modules" ] && [ -f "$main/apps/expo/node_modules/.complete" ]; }; then
   echo "FAIL the main checkout should npm ci, not link to itself"; fail=1
 fi
 unset STUB_NPM_CI_EXIT
-rm -rf "$wt/sub" "$wt/apps/ios" "$wt/services" "$main/apps/ios" "$main/services"
+rm -rf "$wt/sub" "$wt/apps/expo" "$wt/services" "$main/apps/expo" "$main/services"
 
 [ $fail = 0 ] && echo "worktree-deps.test.sh: all cases pass"
 exit $fail

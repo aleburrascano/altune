@@ -8,7 +8,7 @@ hooks {
         check = "bash scripts/check/mise-run.sh ast-grep scan {{files}}"
       }
       ["biome-format"] {
-        glob = List("apps/web/src/**/*", "apps/ios/src/**/*", "apps/dashboard/src/**/*")
+        glob = List("apps/web/src/**/*", "apps/expo/src/**/*", "apps/dashboard/src/**/*")
         check = "bash scripts/check/mise-run.sh biome format {{files}}"
         fix = "bash scripts/check/mise-run.sh biome format --write {{files}}"
       }

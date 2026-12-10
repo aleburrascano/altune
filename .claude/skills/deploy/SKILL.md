@@ -178,4 +178,4 @@ It moves an old `~/altune/cookies.txt` into the folder. The VM user (uid 1001) i
 ## VM tools
 
 - `scripts/ops/duckdns` (from the repo root, `~/altune`): A and TXT records for `*.duckdns.org`, which serve the whole VM, not go-api; `scripts/ops/duckdns help` lists commands. New subdomains are made on the duckdns.org site.
-- Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `apps/api`, or `bash apps/ios/deploy/__tests__/<script>.test.sh` for the web and OTA releases.
+- Script self-tests: `bash deploy/__tests__/<script>.test.sh` or `bash deploy/ops/__tests__/<script>.test.sh` from `apps/api`, or `bash apps/expo/deploy/__tests__/<script>.test.sh` for the web and OTA releases.

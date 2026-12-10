@@ -2,8 +2,8 @@
 set -uo pipefail
 
 SPEC=apps/api/openapi.json
-CLIENT_SRC=apps/ios/src
-README=apps/ios/src/shared/wire/README.md
+CLIENT_SRC=apps/expo/src
+README=apps/expo/src/shared/wire/README.md
 
 usage() {
   echo "usage: client-unknown-values.sh [openapi.json [client-src-dir]]" >&2

@@ -31,8 +31,8 @@ step() {
   ' _ "$@" >"$work/out" 2>&1
 }
 
-if step -- origin-main main . apps/ios; then
-  grep -q "^in=$work/scratch/ci-wf\.[^ ]* deps=. apps/ios$" "$work/out" || { echo "FAIL good ref: wrong place or deps"; sed 's/^/    /' "$work/out"; fail=1; }
+if step -- origin-main main . apps/expo; then
+  grep -q "^in=$work/scratch/ci-wf\.[^ ]* deps=. apps/expo$" "$work/out" || { echo "FAIL good ref: wrong place or deps"; sed 's/^/    /' "$work/out"; fail=1; }
 else
   echo "FAIL good ref: exited non-zero"; sed 's/^/    /' "$work/out"; fail=1
 fi
@@ -49,7 +49,7 @@ fi
 grep -q "ran on" "$work/out" && { echo "FAIL missing ref: the step carried on"; fail=1; }
 [ -z "$(ls -A "$work/scratch")" ] || { echo "FAIL missing ref: left behind $(ls -A "$work/scratch")"; fail=1; }
 
-if step DEPS_FAIL=1 -- main main . apps/ios; then echo "FAIL deps that do not install: exited zero"; fail=1; fi
+if step DEPS_FAIL=1 -- main main . apps/expo; then echo "FAIL deps that do not install: exited zero"; fail=1; fi
 grep -q "^in=" "$work/out" && { echo "FAIL deps that do not install: the step carried on"; fail=1; }
 grep -q "npm ci failed" "$work/out" || { echo "FAIL deps that do not install: does not say why"; fail=1; }
 [ -z "$(ls -A "$work/scratch")" ] || { echo "FAIL deps that do not install: left behind $(ls -A "$work/scratch")"; fail=1; }

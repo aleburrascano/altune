@@ -29,7 +29,7 @@ jobs:
           git -C "$REPO" show "${{ github.sha }}:scripts/runner/checkout.sh" | bash -s "${{ github.sha }}"
 
       - name: install dependencies
-        run: bash "$WT/scripts/runner/node-deps.sh" apps/ios
+        run: bash "$WT/scripts/runner/node-deps.sh" apps/expo
 
       - name: build and sign the ios update
         id: build

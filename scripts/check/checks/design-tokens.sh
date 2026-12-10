@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export name="design token outputs match packages/design-tokens/tokens (build --check) and the package tests pass"
 export tiers="push ci"
-export inputs="packages/design-tokens apps/ios/src/shared/ui/core/theme apps/web/src/generated"
+export inputs="packages/design-tokens apps/expo/src/shared/ui/core/theme apps/web/src/generated"
 export needs="node"
 export deps="packages/design-tokens"
 . "$(dirname "$0")/../lib.sh"

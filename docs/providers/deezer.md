@@ -228,8 +228,8 @@ Detail-open enrichment (caps 7–8), mirroring the Discogs enricher. Paths are u
   + DTO, set through `WithDetailEnrichers`.
 - `app/build_consensus_providers.go`: `buildDetailEnrichers` wires it unconditionally (the
   public API needs no key).
-- Mobile: `apps/ios/src/shared/apiClient/adapters/enrichment.ts` (`getDeezerEnrichment` + `DeezerEnrichmentResponse`)
-  and `useDeezerEnrichment` in `apps/ios/src/features/search/view/useDetailEnrichments.ts`
+- Mobile: `apps/expo/src/shared/apiClient/adapters/enrichment.ts` (`getDeezerEnrichment` + `DeezerEnrichmentResponse`)
+  and `useDeezerEnrichment` in `apps/expo/src/features/search/view/useDetailEnrichments.ts`
   (track/album-gated). The detail screen reads only its `featured_artists` today.
 
 Lyrics (cap 6), distinct from the public-API enrichment (the `pipe` GraphQL path):
@@ -246,9 +246,9 @@ Lyrics (cap 6), distinct from the public-API enrichment (the `pipe` GraphQL path
 - `adapters/handler/enrichment_endpoints.go`: `GET /discovery/lyrics?title=&subtitle=` +
   `LyricsResponseDTO`.
 - `app/build_consensus_providers.go`: `buildDetailEnrichers` wires it unconditionally.
-- Mobile: `apps/ios/src/shared/apiClient/adapters/lyrics.ts` (`getLyrics` + `LyricsResponse`),
-  `apps/ios/src/features/playback/view/useLyrics.ts`, and
-  `apps/ios/src/features/playback/view/LyricsSheet.tsx`, the player's lyrics sheet.
+- Mobile: `apps/expo/src/shared/apiClient/adapters/lyrics.ts` (`getLyrics` + `LyricsResponse`),
+  `apps/expo/src/features/playback/view/useLyrics.ts`, and
+  `apps/expo/src/features/playback/view/LyricsSheet.tsx`, the player's lyrics sheet.
 
 ## 8. Next steps
 

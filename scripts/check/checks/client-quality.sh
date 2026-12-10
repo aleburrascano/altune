@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 export name="mobile fallow and react-doctor (CI's mobile-quality job runs these)"
 export tiers="push"
-export inputs="apps/ios"
+export inputs="apps/expo"
 export needs="npm"
-export deps="apps/ios"
+export deps="apps/expo"
 . "$(dirname "$0")/../lib.sh"
-cd apps/ios
+cd apps/expo
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 npm run --silent fallow >"$out/fallow.log" 2>&1 &

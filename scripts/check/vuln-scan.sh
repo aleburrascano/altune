@@ -49,7 +49,7 @@ scan_lockfiles() {
     "$bin" scan source \
       --lockfile apps/api/go.mod \
       --lockfile pnpm-lock.yaml \
-      --lockfile apps/ios/package-lock.json \
+      --lockfile apps/expo/package-lock.json \
       --lockfile apps/dashboard/package-lock.json \
       --lockfile packages/design-tokens/package-lock.json \
       --lockfile apps/web/package-lock.json || rc=$?

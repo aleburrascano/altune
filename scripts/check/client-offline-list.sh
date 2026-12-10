@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-README=apps/ios/src/README.md
-TESTS_DIR=apps/ios/src
+README=apps/expo/src/README.md
+TESTS_DIR=apps/expo/src
 
 usage() {
   echo "usage: client-offline-list.sh [readme [tests-dir]]" >&2

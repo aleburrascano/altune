@@ -67,7 +67,7 @@ check 2 "a backend with no door files is an error, not a pass"
 expect_out "no module with a door file"
 
 repo=$(cd .. && pwd)
-if [ -d "$repo/apps/ios/src/features" ]; then
+if [ -d "$repo/apps/expo/src/features" ]; then
   OUT=$(cd "$repo" && bash "$script" 2>&1); CODE=$?
   check 0 "the real client features match the real backend modules"
 fi
