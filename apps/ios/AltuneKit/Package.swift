@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "AltuneLibraryTesting", targets: ["AltuneLibraryTesting"]),
         .library(name: "AltuneTestSupport", targets: ["AltuneTestSupport"]),
         .library(name: "AltuneDownload", targets: ["AltuneDownload"]),
+        .library(name: "AltuneDownloadTesting", targets: ["AltuneDownloadTesting"]),
         .library(name: "AltunePlayback", targets: ["AltunePlayback"]),
         .library(name: "AltunePlaybackTesting", targets: ["AltunePlaybackTesting"]),
         .library(name: "AltuneTelemetry", targets: ["AltuneTelemetry"]),
@@ -100,6 +101,10 @@ let package = Package(
             name: "AltuneDownload",
             dependencies: ["AltuneShared"],
             exclude: ["README.md"]
+        ),
+        .target(
+            name: "AltuneDownloadTesting",
+            dependencies: ["AltuneDownload"]
         ),
         .target(
             name: "AltunePlayback",
@@ -193,7 +198,9 @@ let package = Package(
         ),
         .testTarget(
             name: "AltuneDownloadTests",
-            dependencies: ["AltuneDownload", "AltuneShared", "AltuneTestCases"]
+            dependencies: [
+                "AltuneDownload", "AltuneDownloadTesting", "AltuneShared", "AltuneTestCases",
+            ]
         ),
         .testTarget(
             name: "AltunePlaybackTests",

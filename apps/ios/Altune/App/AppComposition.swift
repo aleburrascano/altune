@@ -1,4 +1,5 @@
 import AltuneAuth
+import AltuneDownload
 import AltuneNetworking
 import AltuneSearch
 import AltuneShared
@@ -8,6 +9,8 @@ import SwiftUI
 struct AppServices {
     let authModel: AuthModel
     let search: SearchFeature
+    let downloads: DownloadsService
+    let libraryInvalidator: LibraryInvalidator
 }
 
 enum LaunchMode: Equatable {
@@ -58,9 +61,13 @@ enum AppComposition {
     static func makeServices(environment: [String: String]) -> AppServices {
         #if DEBUG
             if case .fixture(let signedIn) = launchMode(environment: environment) {
+                let invalidator = LibraryInvalidator()
                 return AppServices(
                     authModel: FixtureAuth.makeModel(signedIn: signedIn),
-                    search: FixtureSearch.makeFeature()
+                    search: FixtureSearch.makeFeature(),
+                    downloads: FixtureDownloads.makeService(
+                        environment: environment, invalidator: invalidator),
+                    libraryInvalidator: invalidator
                 )
             }
         #endif
@@ -79,10 +86,14 @@ enum AppComposition {
             verifiers: KeychainVerifierStore(),
             linkHost: AppConfig.authLinkHost
         )
+        let invalidator = LibraryInvalidator()
         return AppServices(
             authModel: AuthModel(service: service),
             search: LiveSearch.feature(
-                serverURL: baseURL, transport: transport, tokens: service, clock: clock)
+                serverURL: baseURL, transport: transport, tokens: service, clock: clock),
+            downloads: DownloadsComposition.live(
+                baseURL: baseURL, tokens: service, invalidator: invalidator),
+            libraryInvalidator: invalidator
         )
     }
 

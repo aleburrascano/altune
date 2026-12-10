@@ -18,6 +18,7 @@ struct SignedInShell: View {
                     .tag(tab)
             }
         }
+        .downloadsSession()
     }
 
     @ViewBuilder private func screen(for tab: AppTab) -> some View {

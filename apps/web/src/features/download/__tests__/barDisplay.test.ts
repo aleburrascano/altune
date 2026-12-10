@@ -1,6 +1,33 @@
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { deriveBarDisplay } from '@features/download/core/barDisplay';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
+import { fieldsOf, listOf } from '@shared/apiClient';
+import { barEntryOf, namedCases } from '@features/download/__tests__/sharedCases';
+
+describe('the shared download case files', () => {
+  it('are exactly the ones a web test loads, so a new file fails until a test runs it', () => {
+    const directory = resolve(process.cwd(), '../../packages/test-cases/download');
+    const files = readdirSync(directory).filter((file) => file.endsWith('.json'));
+
+    expect(files.sort()).toEqual([
+      'bar-display.json',
+      'frames.json',
+      'lifecycle.json',
+      'signals.json',
+      'stream.json',
+    ]);
+  });
+});
+
+describe('deriveBarDisplay: the cases shared with the Swift app', () => {
+  it.each(namedCases('bar-display.json'))('%s', (_name, test) => {
+    const items = listOf(test['entries'], 'entries', barEntryOf);
+
+    expect(deriveBarDisplay(items)).toEqual(fieldsOf(test['expect'], 'expect'));
+  });
+});
 
 function entry(
   trackId: string,

@@ -5,12 +5,12 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct SharedCasesTests {
-    @Test("the download case directory holds the four case files")
+    @Test("the download case directory holds the five case files")
     func files() throws {
         #expect(
             try TestCases.jsonPaths(in: "download") == [
-                "download/frames.json", "download/lifecycle.json", "download/signals.json",
-                "download/stream.json",
+                "download/bar-display.json", "download/frames.json", "download/lifecycle.json",
+                "download/signals.json", "download/stream.json",
             ])
     }
 

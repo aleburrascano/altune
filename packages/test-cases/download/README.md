@@ -16,6 +16,10 @@ Plain JSON cases for how a download is followed. They are the one source of the 
 
 `{ cases }`, each `{ name, frame, expect: { recognised, lifecycle, libraryChanged } }`: what one frame means. `lifecycle` is a lifecycle event or `null`.
 
+## `bar-display.json`
+
+`{ cases }`, each `{ name, entries, expect }`. `entries` is the live entries in order, each `{ trackId, phase, title }` (no artist). `expect` is `{ phase, activeIndex, count, heading, label }`: the aggregate phase of the bar, the filled segment (3 when everything settled), the number of running tracks (all of them when everything settled), the heading and the phase label.
+
 ## `stream.json`
 
 `reconnectDelay` rows `{ attempt, minimumMs, random, expectMs }` and `retryAfter` rows `{ header, nowMs, expectMs }`. The silence limit (60 s) and the reconnect fallback are in the Swift and web shell tests, which run on a manual clock.

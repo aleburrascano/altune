@@ -39,6 +39,7 @@ public final class DownloadsService {
     private var cancelRefresh: (@MainActor () -> Void)?
     private var retrying: [String: Task<RetryOutcome, Never>] = [:]
     private var session = 0
+    private var isPaused = false
 
     public init(_ deps: Dependencies) {
         self.deps = deps
@@ -57,9 +58,31 @@ public final class DownloadsService {
         stream.start()
     }
 
+    /// The app left the foreground: the connection and the refresh timer stop, the bar and the
+    /// position in the stream stay.
+    public func pause() {
+        guard let stream, !isPaused else { return }
+        stream.stop()
+        isPaused = true
+        cancelRefresh?()
+        cancelRefresh = nil
+    }
+
+    /// The app is back. After a pause the stream reopens from the last frame seen and the
+    /// library is refreshed once, because it may have changed while away. With no stream yet
+    /// (the shell appeared in the background) it connects fresh. Otherwise it does nothing.
+    public func resume() {
+        guard stream != nil else { return connect() }
+        guard isPaused else { return }
+        isPaused = false
+        stream?.start(resuming: true)
+        refreshLibrary()
+    }
+
     public func disconnect() {
         stream?.stop()
         stream = nil
+        isPaused = false
         cancelRefresh?()
         cancelRefresh = nil
         for running in retrying.values { running.cancel() }

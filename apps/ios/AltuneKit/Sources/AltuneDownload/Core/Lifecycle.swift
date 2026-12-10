@@ -69,6 +69,7 @@ public struct LifecycleState: Sendable, Equatable {
     public private(set) var entries: [String: DownloadEntry]
     public private(set) var statuses: [String: TrackStatus]
     private var statusOrder: [String]
+    private var entryOrder: [String]
 
     public init(
         entries: [String: DownloadEntry] = [:],
@@ -77,6 +78,12 @@ public struct LifecycleState: Sendable, Equatable {
         self.entries = entries
         self.statuses = statuses
         self.statusOrder = statuses.keys.sorted()
+        self.entryOrder = entries.keys.sorted()
+    }
+
+    /// The entries in the order they first appeared, which is the order the list shows.
+    public var items: [DownloadEntry] {
+        entryOrder.compactMap { entries[$0] }
     }
 
     /// Two states are equal when they show the same entries and statuses; the order in which
@@ -90,6 +97,11 @@ public struct LifecycleState: Sendable, Equatable {
     }
 
     fileprivate mutating func setEntry(_ entry: DownloadEntry?, for trackID: String) {
+        if entry == nil {
+            entryOrder.removeAll { $0 == trackID }
+        } else if entries[trackID] == nil {
+            entryOrder.append(trackID)
+        }
         entries[trackID] = entry
     }
 

@@ -1,0 +1,52 @@
+{
+  "cases": [
+    {
+      "name": "names the single track that is downloading",
+      "entries": [{ "trackId": "a", "phase": "downloading", "title": "Midnight City" }],
+      "expect": { "phase": "downloading", "activeIndex": 1, "count": 1, "heading": "Downloading \"Midnight City\"", "label": "Downloading…" }
+    },
+    {
+      "name": "falls back to a generic name while the title is not known",
+      "entries": [{ "trackId": "a", "phase": "finding", "title": null }],
+      "expect": { "phase": "finding", "activeIndex": 0, "count": 1, "heading": "Downloading \"track\"", "label": "Finding source…" }
+    },
+    {
+      "name": "counts only running tracks and shows the least advanced phase",
+      "entries": [
+        { "trackId": "a", "phase": "finishing", "title": "Song" },
+        { "trackId": "b", "phase": "finding", "title": "Song" },
+        { "trackId": "c", "phase": "done", "title": "Song" }
+      ],
+      "expect": { "phase": "finding", "activeIndex": 0, "count": 2, "heading": "Downloading 2 tracks", "label": "Finding source…" }
+    },
+    {
+      "name": "says how many failed while others still run",
+      "entries": [
+        { "trackId": "a", "phase": "failed", "title": "Song" },
+        { "trackId": "b", "phase": "downloading", "title": "Song" }
+      ],
+      "expect": { "phase": "downloading", "activeIndex": 1, "count": 1, "heading": "Downloading \"Song\", 1 failed", "label": "Downloading…" }
+    },
+    {
+      "name": "reads Done when everything finished, with every segment filled",
+      "entries": [
+        { "trackId": "a", "phase": "done", "title": "Song" },
+        { "trackId": "b", "phase": "done", "title": "Song" }
+      ],
+      "expect": { "phase": "done", "activeIndex": 3, "count": 2, "heading": "Done", "label": "Done" }
+    },
+    {
+      "name": "reads Done with the failures counted when a settled batch had one",
+      "entries": [
+        { "trackId": "a", "phase": "done", "title": "Song" },
+        { "trackId": "b", "phase": "failed", "title": "Song" }
+      ],
+      "expect": { "phase": "failed", "activeIndex": 3, "count": 2, "heading": "Done, 1 failed", "label": "Failed" }
+    },
+    {
+      "name": "reads only the failure when every track failed",
+      "entries": [{ "trackId": "a", "phase": "failed", "title": "Song" }],
+      "expect": { "phase": "failed", "activeIndex": 3, "count": 1, "heading": "1 failed", "label": "Failed" }
+    }
+  ]
+}
