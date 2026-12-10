@@ -1,5 +1,6 @@
 import { ApiError, ContractError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
 import { startDeadline } from '@shared/timing';
+import { correlationIdOfReply } from '@shared/apiClient/adapters/http/correlation';
 import { fieldsOf, textOrNull } from '@shared/apiClient/core/decode';
 import type {
   AccessToken,
@@ -44,13 +45,15 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 async function problemOf(response: Response): Promise<ApiError> {
+  const correlationId = correlationIdOfReply(response);
   try {
     const fields = fieldsOf(await readJson(response), 'problem');
     const detail = textOrNull(fields['detail'], 'detail') ?? response.statusText;
-    return new ApiError(response.status, detail, textOrNull(fields['code'], 'code') ?? undefined);
+    const code = textOrNull(fields['code'], 'code') ?? undefined;
+    return new ApiError(response.status, detail, code, correlationId);
   } catch (cause) {
     if (cause instanceof ApiError) throw cause;
-    return new ApiError(response.status, response.statusText, undefined);
+    return new ApiError(response.status, response.statusText, undefined, correlationId);
   }
 }
 

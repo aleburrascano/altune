@@ -5,6 +5,7 @@ export {
   ApiError,
   ContractError,
   NetworkFailure,
+  correlationIdOf,
   failureKindOf,
   isAbort,
 } from '@shared/failure/core/failures';

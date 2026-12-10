@@ -52,6 +52,23 @@
       "expect": { "source": "boundary", "message": "x", "app_version": "1", "stack": { "repeat": "s", "count": 4000, "suffix": "…" } }
     }
   ],
+  "facts": [
+    {
+      "name": "a refused API call carries the id the server stamped on its reply",
+      "error": { "kind": "api", "status": 500, "message": "Server Error", "correlationId": "c0ffee01" },
+      "expectCorrelationId": "c0ffee01"
+    },
+    {
+      "name": "a refused API call whose reply had no id carries none",
+      "error": { "kind": "api", "status": 502, "message": "Bad Gateway" },
+      "expectCorrelationId": null
+    },
+    {
+      "name": "any other error carries none",
+      "error": { "kind": "plain", "message": "boom" },
+      "expectCorrelationId": null
+    }
+  ],
   "dedupe": [
     {
       "name": "one error is reported once, with no repeat count",

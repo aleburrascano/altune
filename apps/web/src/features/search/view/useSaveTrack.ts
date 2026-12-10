@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
+import { libraryAddEvent, useTelemetry } from '@shared/telemetry';
 import type { Hit } from '@features/search/core/hit';
 import { toNewTrack } from '@features/search/core/newTrack';
 import { saveStateOf } from '@features/search/core/owned';
@@ -21,18 +22,33 @@ function saveKeyOf(hit: Hit): string {
   return hit.identityKey ?? hit.favoriteKey;
 }
 
-export function useSaveTrack(): SaveControl {
+function isRetry(hit: Hit): boolean {
+  return saveStateOf(hit) === 'failed' && hit.ownedTrackId !== null;
+}
+
+export function useSaveTrack(searchId: string | null): SaveControl {
   const { library } = useSearchPorts();
   const client = useQueryClient();
+  const telemetry = useTelemetry();
   const [busy, setBusy] = useState(NO_KEYS);
 
   const mutation = useMutation({
     mutationFn: async (hit: Hit) => {
-      if (saveStateOf(hit) === 'failed' && hit.ownedTrackId !== null) {
+      if (isRetry(hit) && hit.ownedTrackId !== null) {
         await library.retryDownload(hit.ownedTrackId);
         return;
       }
-      await library.addTrack(toNewTrack(hit));
+      const track = toNewTrack(hit);
+      await library.addTrack(track);
+      telemetry.record(
+        libraryAddEvent(searchId, {
+          title: track.title,
+          artist: track.artist,
+          album: track.album,
+          year: track.year,
+          resultSignature: hit.resultSignature,
+        }),
+      );
     },
     onMutate: (hit) => {
       setBusy((keys) => [...keys, saveKeyOf(hit)]);

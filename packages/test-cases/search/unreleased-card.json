@@ -1,0 +1,100 @@
+{
+  "state": [
+    {
+      "name": "a track the library already has and can play shows play",
+      "track": { "audioLinks": 1, "openUrl": null, "geniusUrl": null, "ownedTrackId": "t1", "ownedStatus": "ready" },
+      "artistName": "Ada Artist",
+      "expect": "play"
+    },
+    {
+      "name": "owned and ready plays even when no audio link is left",
+      "track": { "audioLinks": 0, "openUrl": "https://a.example/x", "geniusUrl": null, "ownedTrackId": "t1", "ownedStatus": "ready" },
+      "artistName": "Ada Artist",
+      "expect": "play"
+    },
+    {
+      "name": "an audio link and an artist can be saved",
+      "track": { "audioLinks": 2, "openUrl": null, "geniusUrl": null, "ownedTrackId": null, "ownedStatus": null },
+      "artistName": "Ada Artist",
+      "expect": "add"
+    },
+    {
+      "name": "a download in progress shows saving",
+      "track": { "audioLinks": 1, "openUrl": null, "geniusUrl": null, "ownedTrackId": "t1", "ownedStatus": "pending" },
+      "artistName": "Ada Artist",
+      "expect": "saving"
+    },
+    {
+      "name": "a failed download offers a retry",
+      "track": { "audioLinks": 1, "openUrl": null, "geniusUrl": null, "ownedTrackId": "t1", "ownedStatus": "failed" },
+      "artistName": "Ada Artist",
+      "expect": "failed"
+    },
+    {
+      "name": "an unknown status reads as in the library",
+      "track": { "audioLinks": 1, "openUrl": null, "geniusUrl": null, "ownedTrackId": "t1", "ownedStatus": "unknown" },
+      "artistName": "Ada Artist",
+      "expect": "unknown"
+    },
+    {
+      "name": "an audio link with no artist name cannot be saved and does not fall back to a link",
+      "track": { "audioLinks": 1, "openUrl": "https://a.example/x", "geniusUrl": null, "ownedTrackId": null, "ownedStatus": null },
+      "artistName": null,
+      "expect": "disabled"
+    },
+    {
+      "name": "an empty artist name counts as none",
+      "track": { "audioLinks": 1, "openUrl": null, "geniusUrl": null, "ownedTrackId": null, "ownedStatus": null },
+      "artistName": "",
+      "expect": "disabled"
+    },
+    {
+      "name": "no audio and an open link opens that link, before Genius",
+      "track": { "audioLinks": 0, "openUrl": "https://a.example/x", "geniusUrl": "https://genius.example/x", "ownedTrackId": null, "ownedStatus": null },
+      "artistName": "Ada Artist",
+      "expect": "open"
+    },
+    {
+      "name": "no audio and only a Genius page opens Genius",
+      "track": { "audioLinks": 0, "openUrl": null, "geniusUrl": "https://genius.example/x", "ownedTrackId": null, "ownedStatus": null },
+      "artistName": "Ada Artist",
+      "expect": "genius"
+    },
+    {
+      "name": "nothing to do is disabled",
+      "track": { "audioLinks": 0, "openUrl": null, "geniusUrl": null, "ownedTrackId": null, "ownedStatus": null },
+      "artistName": "Ada Artist",
+      "expect": "disabled"
+    }
+  ],
+  "asResult": [
+    {
+      "name": "the best version's title is what gets saved, under the artist, in the UNRELEASED album",
+      "track": { "title": "Lost Demo", "bestVersionTitle": "Lost Demo (Final)", "identityKey": "u-1", "coverUrl": "https://img.example/c.jpg" },
+      "artistName": "Ada Artist",
+      "expect": {
+        "kind": "track",
+        "title": "Lost Demo (Final)",
+        "subtitle": "Ada Artist",
+        "album": "UNRELEASED",
+        "identityKey": "u-1",
+        "imageUrl": "https://img.example/c.jpg",
+        "confidence": "medium"
+      }
+    },
+    {
+      "name": "with no best version the track's own title is saved",
+      "track": { "title": "Lost Demo", "bestVersionTitle": null, "identityKey": "u-2", "coverUrl": null },
+      "artistName": "Ada Artist",
+      "expect": {
+        "kind": "track",
+        "title": "Lost Demo",
+        "subtitle": "Ada Artist",
+        "album": "UNRELEASED",
+        "identityKey": "u-2",
+        "imageUrl": null,
+        "confidence": "medium"
+      }
+    }
+  ]
+}

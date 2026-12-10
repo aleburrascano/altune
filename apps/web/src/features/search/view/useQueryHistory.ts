@@ -5,6 +5,7 @@ import { failureText } from '@shared/ui';
 import type { HistoryEntry } from '@features/search/core/hit';
 import { historyOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 
 const NO_ENTRIES: readonly HistoryEntry[] = [];
 
@@ -47,6 +48,10 @@ export function useSearchHistory(): SearchHistoryControl {
     },
     onSettled: () => client.invalidateQueries({ queryKey: searchKeys.history }),
   });
+
+  useReportQueryFailure(list.error, 'history');
+  useReportQueryFailure(record.error, 'record_history');
+  useReportQueryFailure(clear.error, 'clear_history');
 
   return {
     items: list.data ?? NO_ENTRIES,

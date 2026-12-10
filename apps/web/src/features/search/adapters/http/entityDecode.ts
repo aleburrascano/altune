@@ -1,6 +1,7 @@
 import {
   fieldsOf,
   flagOf,
+  flagOrNull,
   listOf,
   listOrNone,
   numberOf,
@@ -11,6 +12,7 @@ import {
 } from '@shared/apiClient';
 import type {
   ArtistContent,
+  HitSource,
   LibraryTrack,
   LibraryTrackPage,
   OwnedStatus,
@@ -21,7 +23,11 @@ import type {
   DeezerEnrichment,
   MusicBrainzEnrichment,
 } from '@features/search/core/hit';
-import { parseHitList } from '@features/search/adapters/http/hitDecode';
+import {
+  optionalFields,
+  ownedStatusOf,
+  parseHitList,
+} from '@features/search/adapters/http/hitDecode';
 import { webUrlOrNull } from '@shared/ui';
 
 const NO_NAMES: readonly string[] = [];
@@ -45,9 +51,35 @@ function artistNameOf(value: unknown, at: string): string | null {
   return textOf(fieldsOf(value, at)['name'], `${at}.name`);
 }
 
+const AUDIO_PROVIDER = /^[a-z][a-z0-9]{1,31}$/;
+
+function parseAudioLinks(value: unknown, at: string): readonly HitSource[] {
+  if (!Array.isArray(value)) return [];
+  const links: HitSource[] = [];
+  value.forEach((item: unknown, index) => {
+    if (typeof item !== 'object' || item === null) return;
+    const fields = fieldsOf(item, `${at}[${String(index)}]`);
+    const provider = fields['provider'];
+    const externalId = fields['external_id'];
+    const url = fields['url'];
+    if (typeof provider !== 'string' || !AUDIO_PROVIDER.test(provider)) return;
+    if (typeof externalId !== 'string' || externalId === '') return;
+    if (typeof url !== 'string' || url === '') return;
+    links.push({ provider, externalId });
+  });
+  return links;
+}
+
 function parseUnreleasedHit(value: unknown, at: string): UnreleasedHit {
   const fields = fieldsOf(value, at);
+  const extras = optionalFields(fields['extras'], `${at}.extras`);
   return {
+    geniusUrl: webUrlOrNull(textOrNull(fields['genius_url'], `${at}.genius_url`)),
+    hasMedia: flagOrNull(fields['has_media'], `${at}.has_media`),
+    bestVersionTitle: textOrNull(fields['best_version_title'], `${at}.best_version_title`),
+    audioLinks: parseAudioLinks(fields['audio_links'], `${at}.audio_links`),
+    ownedTrackId: textOrNull(extras['owned_track_id'], `${at}.extras.owned_track_id`),
+    ownedStatus: ownedStatusOf(extras, `${at}.extras`),
     identityKey: textOf(fields['identity_key'], `${at}.identity_key`),
     title: textOf(fields['title'], `${at}.title`),
     artistName: artistNameOf(fields['artist'], `${at}.artist`),

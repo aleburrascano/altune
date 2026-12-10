@@ -20,6 +20,7 @@ export type { LyricsPort } from '@features/playback/ports/playbackPorts';
 export { libraryQueueTrack, previewQueueTrack } from '@features/playback/core/track';
 export type { LibraryTrackInput, QueueTrack } from '@features/playback/core/track';
 export type { Player, PlayerPhase, PlayerSnapshot } from '@features/playback/ports/player';
+export { bindListenSignals } from '@features/playback/shell/listenSignals';
 export { createPlayer } from '@features/playback/shell/player';
 export { PlayerBar } from '@features/playback/view/PlayerBar';
 export { PlayerProvider } from '@features/playback/view/PlayerProvider';

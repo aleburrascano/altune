@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ArtistContent, Hit, UnreleasedList } from '@features/search';
 import { expectAccessible } from '@testing/axe';
-import { hitListOf, hitOf, libraryPageOf } from '@testing/searchFakes';
+import { hitListOf, hitOf, libraryPageOf, unreleasedHitOf } from '@testing/searchFakes';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 
 const PATH = '/artist/deezer/100?q=ada+artist';
@@ -172,18 +172,12 @@ describe('ArtistScreen', () => {
           Promise.resolve(
             unreleased({
               items: [
-                {
-                  identityKey: 'u-1',
-                  title: 'Lost Demo',
-                  artistName: null,
-                  coverUrl: null,
+                unreleasedHitOf({
                   releaseDate: '2027-01-01',
-                  quality: null,
-                  versions: [],
                   openUrl: 'https://genius.example.com/lost-demo',
                   openHost: 'genius.example.com',
                   offStreaming: true,
-                },
+                }),
               ],
             }),
           ),

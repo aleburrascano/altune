@@ -11,6 +11,7 @@ import { tokenBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 
+const RESET_PAGE_OPENED_NOW = /\/reset-password\|\{"recovery":true,"openedAt":\d+\}/;
 const LANDED: LinkReply = { ok: true, session: tokenBodyFactory.build() };
 
 function Where() {
@@ -73,9 +74,7 @@ describe('AuthLinkScreen', () => {
 
     renderLink(fake, 'recovery', '/link?token_hash=h1&type=recovery');
 
-    expect(await screen.findByTestId('where')).toHaveTextContent(
-      '/reset-password|{"recovery":true}',
-    );
+    expect(await screen.findByTestId('where')).toHaveTextContent(RESET_PAGE_OPENED_NOW);
     expect(fake.verifies).toEqual([{ type: 'recovery', tokenHash: 'h1' }]);
   });
 
@@ -84,9 +83,7 @@ describe('AuthLinkScreen', () => {
 
     renderLink(fake, 'recovery', '/link?code=rc1');
 
-    expect(await screen.findByTestId('where')).toHaveTextContent(
-      '/reset-password|{"recovery":true}',
-    );
+    expect(await screen.findByTestId('where')).toHaveTextContent(RESET_PAGE_OPENED_NOW);
     expect(fake.exchanges).toEqual(['rc1']);
     expect(fake.verifies).toHaveLength(0);
   });

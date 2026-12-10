@@ -11,6 +11,7 @@ import { SearchBox } from '@features/search/view/QueryBox';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useDebouncedValue } from '@shared/ui';
 import { useSearchHistory } from '@features/search/view/useQueryHistory';
+import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SUGGEST_DEBOUNCE_MS = 120;
@@ -29,6 +30,7 @@ export function SearchScreen() {
   const history = useSearchHistory();
   const suggestionText = useDebouncedValue(text, SUGGEST_DEBOUNCE_MS);
   const suggestions = useQuery(suggestionsOptions(search, committableQuery(suggestionText)));
+  useReportQueryFailure(suggestions.error, 'suggest');
 
   useEffect(() => {
     setText((current) => (committableQuery(current) === committed ? current : committed));

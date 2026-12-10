@@ -1,31 +1,30 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search';
+import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
-import { hitOf } from '@testing/searchFakes';
+import { flushPromises } from '@testing/flushPromises';
+import { hitOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
 import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 
+const POLL_MS = 10_000;
+const TWO_POLLS_MS = 20_000;
+const SPENT_AFTER_MS = 240_000;
+const GENIUS_LINK_NAME = /Open Lost Demo on Genius/;
+const SAVE_BUTTON_NAME = /Save Lost Demo/;
 const PATH = '/artist/deezer/100/unreleased?q=ada+artist';
 const NONE: readonly UnreleasedHit[] = [];
 const ARTIST: Hit = hitOf({ kind: 'artist', title: 'Ada Artist', subtitle: null });
 
 function demo(overrides: Partial<UnreleasedHit> = {}): UnreleasedHit {
-  return {
-    identityKey: 'u-1',
-    title: 'Lost Demo',
-    artistName: null,
-    coverUrl: null,
-    releaseDate: null,
+  return unreleasedHitOf({
     quality: 'Studio',
     versions: [
       { title: 'Demo', label: 'Early demo', quality: 'Low' },
       { title: 'Final', label: null, quality: null },
     ],
-    openUrl: null,
-    openHost: null,
-    offStreaming: false,
     ...overrides,
-  };
+  });
 }
 
 function listOf(items: readonly UnreleasedHit[], pending = false): UnreleasedList {
@@ -144,6 +143,160 @@ describe('UnreleasedScreen', () => {
     expect(within(sheet).getByText('Final')).toBeVisible();
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('saves a track that has audio under the artist, in the UNRELEASED album', async () => {
+    const saved: NewTrack[] = [];
+    const user = renderDetail(
+      PATH,
+      portsResolving(ARTIST, {
+        detail: {
+          artistUnreleased: () =>
+            Promise.resolve(
+              listOf([
+                demo({
+                  bestVersionTitle: 'Lost Demo (Final)',
+                  audioLinks: [{ provider: 'youtube', externalId: 'abc' }],
+                }),
+              ]),
+            ),
+        },
+        library: {
+          addTrack: (track) => {
+            saved.push(track);
+            return Promise.resolve({ id: 't-1', status: 'pending' });
+          },
+        },
+      }),
+    );
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Save Lost Demo (Final) to your library' }),
+    );
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      title: 'Lost Demo (Final)',
+      artist: 'Ada Artist',
+      album: 'UNRELEASED',
+      sources: [{ provider: 'youtube', externalId: 'abc' }],
+    });
+  });
+
+  it('plays a track the library already has', async () => {
+    const playback = recordingPlayback(null);
+    const user = renderDetail(
+      PATH,
+      portsResolving(ARTIST, {
+        detail: {
+          artistUnreleased: () =>
+            Promise.resolve(
+              listOf([
+                demo({
+                  audioLinks: [{ provider: 'youtube', externalId: 'abc' }],
+                  ownedTrackId: 'owned-9',
+                  ownedStatus: 'ready',
+                }),
+              ]),
+            ),
+        },
+        playback: playback.port,
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Play Lost Demo' }));
+
+    expect(playback.requests).toEqual([
+      {
+        kind: 'library',
+        tracks: [
+          {
+            trackId: 'owned-9',
+            title: 'Lost Demo',
+            artist: 'Ada Artist',
+            artworkUrl: null,
+            durationSeconds: null,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('opens Genius for a track with no audio and no other link, and says when it has no audio', async () => {
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, {
+        detail: {
+          artistUnreleased: () =>
+            Promise.resolve(
+              listOf([demo({ geniusUrl: 'https://genius.example/lost-demo', hasMedia: false })]),
+            ),
+        },
+      }),
+    );
+
+    const link = await screen.findByRole('link', { name: GENIUS_LINK_NAME });
+
+    expect(link).toHaveAttribute('href', 'https://genius.example/lost-demo');
+    expect(link).toHaveAttribute('rel', 'noreferrer noopener');
+    expect(link).toHaveTextContent('no audio found');
+    expect(screen.queryByRole('button', { name: SAVE_BUTTON_NAME })).not.toBeInTheDocument();
+  });
+
+  it('says what went wrong and keeps the button when a save fails', async () => {
+    const user = renderDetail(
+      PATH,
+      portsResolving(ARTIST, {
+        detail: {
+          artistUnreleased: () =>
+            Promise.resolve(
+              listOf([demo({ audioLinks: [{ provider: 'youtube', externalId: 'abc' }] })]),
+            ),
+        },
+        library: { addTrack: () => Promise.reject(new Error('down')) },
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Save Lost Demo to your library' }));
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save Lost Demo to your library' })).toBeEnabled();
+  });
+
+  it('starts the polling over when Check again is pressed after the poll budget', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      let asked = 0;
+      renderDetail(
+        PATH,
+        portsResolving(ARTIST, {
+          detail: {
+            artistUnreleased: () => {
+              asked += 1;
+              return Promise.resolve(listOf([demo()], true));
+            },
+          },
+        }),
+      );
+      await flushPromises();
+      for (let elapsed = 0; elapsed <= SPENT_AFTER_MS; elapsed += POLL_MS) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(POLL_MS);
+        });
+      }
+      const check = screen.getByRole('button', { name: 'Check again' });
+      const askedBefore = asked;
+
+      await act(async () => {
+        check.click();
+        await vi.advanceTimersByTimeAsync(TWO_POLLS_MS);
+      });
+
+      expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+      expect(asked).toBeGreaterThan(askedBefore + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows no versions button for a track with one version', async () => {

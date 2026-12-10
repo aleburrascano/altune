@@ -1,4 +1,5 @@
 import type { ApiClient } from '@shared/apiClient';
+import { wrongAlbumPayload } from '@shared/telemetry';
 import type { components } from '@generated/wire.generated';
 import {
   parseFavorites,
@@ -87,13 +88,8 @@ function wrongAlbumBody(
     type: 'wrong_album',
     event_id: report.eventId,
     client_occurred_at: new Date(clock.now()).toISOString(),
-    payload: {
-      kind: report.kind,
-      title: report.title,
-      subtitle: report.subtitle,
-      album: report.album,
-      ...(report.resultSignature === null ? null : { result_signature: report.resultSignature }),
-    },
+    ...(report.searchId === null ? null : { search_id: report.searchId }),
+    payload: wrongAlbumPayload(report),
   };
 }
 

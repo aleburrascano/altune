@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { linkFailureText, linkIntentOf } from '@features/account/core/authLink';
 import type { LinkFailure, LinkKind } from '@features/account/core/authLink';
-import { ACCOUNT_PATH, RECOVERY_ENTRY } from '@features/account/core/paths';
+import { ACCOUNT_PATH } from '@features/account/core/paths';
+import { recoveryEntryAt } from '@features/account/core/recoveryWindow';
+import { wallNow } from '@shared/timing';
 import { createLinkCompleter } from '@features/account/core/linkCompleter';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { useAuthSource } from '@shared/auth';
@@ -32,7 +34,10 @@ export function AuthLinkScreen({ kind }: AuthLinkScreenProps) {
       if (!current) return;
       if (outcome !== 'landed') setFailed(outcome);
       else if (kind === 'recovery') {
-        void navigate(ACCOUNT_PATH.resetPassword, { replace: true, state: RECOVERY_ENTRY });
+        void navigate(ACCOUNT_PATH.resetPassword, {
+          replace: true,
+          state: recoveryEntryAt(wallNow()),
+        });
       } else void navigate('/', { replace: true });
     });
     return () => {

@@ -48,7 +48,7 @@ export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnrel
       {artistPath !== null && (
         <Link to={artistUnreleasedPath(artistPath)}>{`See all (${String(items.length)})`}</Link>
       )}
-      <UnreleasedList hits={items.slice(0, RAIL_CAP)} />
+      <UnreleasedList hits={items.slice(0, RAIL_CAP)} artistName={artistName} />
     </section>
   );
 }

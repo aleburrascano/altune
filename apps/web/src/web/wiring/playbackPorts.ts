@@ -39,7 +39,7 @@ export function createSearchPlayback(player: Player): SearchPlayback {
   return {
     play: (request) => {
       if (request.kind === 'preview') {
-        player.playTracks([previewQueueTrack(request.url, request.title)], 0);
+        player.playTracks([previewQueueTrack(request.url, request.title, request)], 0);
         return { started: true, notice: null };
       }
       if (request.tracks.length === 0) return { started: false, notice: NOTHING_TO_PLAY };

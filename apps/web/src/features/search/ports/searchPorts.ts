@@ -78,7 +78,12 @@ export interface LibraryPort {
   retryDownload(trackId: string): Promise<void>;
 }
 
-export interface PlayTrack {
+export interface PlayOrigin {
+  readonly searchId?: string;
+  readonly resultSignature?: string;
+}
+
+export interface PlayTrack extends PlayOrigin {
   readonly trackId: string;
   readonly title: string;
   readonly artist: string | null;
@@ -86,9 +91,15 @@ export interface PlayTrack {
   readonly durationSeconds: number | null;
 }
 
+export interface PreviewRequest extends PlayOrigin {
+  readonly kind: 'preview';
+  readonly url: string;
+  readonly title: string;
+}
+
 export type PlayRequest =
   | { readonly kind: 'library'; readonly tracks: readonly PlayTrack[] }
-  | { readonly kind: 'preview'; readonly url: string; readonly title: string };
+  | PreviewRequest;
 
 export interface PlayOutcome {
   readonly started: boolean;

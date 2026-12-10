@@ -303,6 +303,25 @@ describe('TrackScreen', () => {
     expect(reports[0]?.eventId).not.toBe('');
   });
 
+  it('sends the search id the page was opened from with the wrong-album report', async () => {
+    const reports: WrongAlbumReport[] = [];
+    const user = renderDetail(
+      `${PATH}&sid=search-9`,
+      portsResolving(hitOf({ album: 'Wrong One' }), {
+        detail: {
+          reportWrongAlbum: (report) => {
+            reports.push(report);
+            return Promise.resolve();
+          },
+        },
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Wrong album?' }));
+
+    expect(reports[0]).toMatchObject({ searchId: 'search-9' });
+  });
+
   it('keeps the report button when sending fails, and sends again with the same event id', async () => {
     let attempts = 0;
     const ids: string[] = [];

@@ -49,7 +49,7 @@ function Body({
       return (
         <ul className="result-list">
           {view.items.map((hit, index) => (
-            <ResultRow key={hitKey(hit, index)} hit={hit} actions={actions} />
+            <ResultRow key={hitKey(hit, index)} hit={hit} actions={actions} position={index} />
           ))}
         </ul>
       );

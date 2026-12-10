@@ -1,3 +1,8 @@
+export interface TrackOrigin {
+  readonly searchId?: string;
+  readonly resultSignature?: string;
+}
+
 export interface QueueTrack {
   readonly key: string;
   readonly trackId: string | null;
@@ -6,9 +11,11 @@ export interface QueueTrack {
   readonly artworkUrl: string | null;
   readonly durationSeconds: number | null;
   readonly previewUrl: string | null;
+  readonly searchId: string | null;
+  readonly resultSignature: string | null;
 }
 
-export interface LibraryTrackInput {
+export interface LibraryTrackInput extends TrackOrigin {
   readonly trackId: string;
   readonly title: string;
   readonly artist: string | null;
@@ -28,10 +35,16 @@ export function libraryQueueTrack(input: LibraryTrackInput): QueueTrack {
     artworkUrl: input.artworkUrl,
     durationSeconds: input.durationSeconds,
     previewUrl: null,
+    searchId: input.searchId ?? null,
+    resultSignature: input.resultSignature ?? null,
   };
 }
 
-export function previewQueueTrack(url: string, title: string): QueueTrack {
+export function previewQueueTrack(
+  url: string,
+  title: string,
+  origin: TrackOrigin = {},
+): QueueTrack {
   return {
     key: `${PREVIEW_PREFIX}${url}`,
     trackId: null,
@@ -40,5 +53,7 @@ export function previewQueueTrack(url: string, title: string): QueueTrack {
     artworkUrl: null,
     durationSeconds: null,
     previewUrl: url,
+    searchId: origin.searchId ?? null,
+    resultSignature: origin.resultSignature ?? null,
   };
 }

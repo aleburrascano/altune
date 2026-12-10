@@ -1,4 +1,5 @@
 export { createApiClient } from '@shared/apiClient/adapters/http/apiClient';
+export { correlationIdOfReply } from '@shared/apiClient/adapters/http/correlation';
 export type { ApiClientConfig, ApiClientParts } from '@shared/apiClient/adapters/http/apiClient';
 export {
   flagOf,

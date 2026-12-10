@@ -1,0 +1,10 @@
+{
+  "remaining": [
+    { "name": "just opened", "openedAtMs": 1000000, "nowMs": 1000000, "expectMs": 300000, "expectOpen": true },
+    { "name": "part way through", "openedAtMs": 1000000, "nowMs": 1120000, "expectMs": 180000, "expectOpen": true },
+    { "name": "one millisecond before the end", "openedAtMs": 1000000, "nowMs": 1299999, "expectMs": 1, "expectOpen": true },
+    { "name": "exactly five minutes is closed", "openedAtMs": 1000000, "nowMs": 1300000, "expectMs": 0, "expectOpen": false },
+    { "name": "long after the end", "openedAtMs": 1000000, "nowMs": 9000000, "expectMs": 0, "expectOpen": false },
+    { "name": "a clock that moved back before the link opened is closed", "openedAtMs": 1000000, "nowMs": 999999, "expectMs": 0, "expectOpen": false }
+  ]
+}

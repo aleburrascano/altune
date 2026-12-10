@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { gitHeadOrUndefined, resolveBuildSha } from '#scripts/buildSha';
 import { proxyTo } from '#scripts/devProxy';
 
 function fromHere(path: string): string {
@@ -19,6 +20,7 @@ export default defineConfig(({ mode }) => {
   const apiUrl = loadEnv(mode, process.cwd(), 'ALTUNE_').ALTUNE_API_URL;
   const proxy = proxyTo(apiUrl);
   return {
+    define: { __BUILD_SHA__: JSON.stringify(resolveBuildSha(process.env, gitHeadOrUndefined)) },
     plugins: mode === 'test' ? [react()] : [react(), tailwindcss()],
     resolve: {
       alias: {

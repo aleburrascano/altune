@@ -1,0 +1,199 @@
+{
+  "resultClicked": [
+    {
+      "name": "a tap carries what was tapped, its signature and its place in the whole result list",
+      "searchId": "s-1",
+      "tapped": { "kind": "track", "title": "First Light", "subtitle": "Ada Artist", "confidence": "high", "provider": "deezer", "externalId": "100", "resultSignature": "sig-a" },
+      "rowPosition": 0,
+      "ranked": [
+        { "kind": "artist", "provider": "deezer", "externalId": "9", "resultSignature": "sig-z" },
+        { "kind": "track", "provider": "deezer", "externalId": "100", "resultSignature": "sig-a" }
+      ],
+      "expect": {
+        "type": "result_clicked",
+        "search_id": "s-1",
+        "payload": { "kind": "track", "title": "First Light", "subtitle": "Ada Artist", "confidence": "high", "provider": "deezer", "result_signature": "sig-a", "position": 1 }
+      }
+    },
+    {
+      "name": "a tap on a result with no signature and no subtitle sends nulls and no signature",
+      "searchId": "s-1",
+      "tapped": { "kind": "album", "title": "Night", "subtitle": null, "confidence": null, "provider": null, "externalId": null, "resultSignature": null },
+      "rowPosition": 3,
+      "ranked": [],
+      "expect": {
+        "type": "result_clicked",
+        "search_id": "s-1",
+        "payload": { "kind": "album", "title": "Night", "subtitle": null, "confidence": null, "provider": null, "position": 3 }
+      }
+    },
+    {
+      "name": "a result that cannot be found in the list keeps the position of its row",
+      "searchId": null,
+      "tapped": { "kind": "track", "title": "Gone", "subtitle": "Ada Artist", "confidence": "low", "provider": "deezer", "externalId": "5", "resultSignature": "sig-q" },
+      "rowPosition": 2,
+      "ranked": [{ "kind": "track", "provider": "deezer", "externalId": "6", "resultSignature": "sig-r" }],
+      "expect": {
+        "type": "result_clicked",
+        "payload": { "kind": "track", "title": "Gone", "subtitle": "Ada Artist", "confidence": "low", "provider": "deezer", "result_signature": "sig-q", "position": 2 }
+      }
+    }
+  ],
+  "rank": [
+    {
+      "name": "the same kind and source wins, even when it comes after a result with the same signature",
+      "tapped": { "kind": "track", "provider": "deezer", "externalId": "100", "resultSignature": "sig-a" },
+      "ranked": [
+        { "kind": "track", "provider": "spotify", "externalId": "1", "resultSignature": "sig-a" },
+        { "kind": "track", "provider": "deezer", "externalId": "100", "resultSignature": "sig-b" }
+      ],
+      "expect": 1
+    },
+    {
+      "name": "the same external id under another kind is not the same result",
+      "tapped": { "kind": "album", "provider": "deezer", "externalId": "100", "resultSignature": null },
+      "ranked": [{ "kind": "track", "provider": "deezer", "externalId": "100", "resultSignature": null }],
+      "expect": -1
+    },
+    {
+      "name": "with no matching source the signature finds it",
+      "tapped": { "kind": "track", "provider": "deezer", "externalId": "100", "resultSignature": "sig-a" },
+      "ranked": [
+        { "kind": "track", "provider": "deezer", "externalId": "7", "resultSignature": "sig-x" },
+        { "kind": "track", "provider": "qobuz", "externalId": "8", "resultSignature": "sig-a" }
+      ],
+      "expect": 1
+    },
+    {
+      "name": "an empty external id and an empty signature never match",
+      "tapped": { "kind": "track", "provider": "deezer", "externalId": "", "resultSignature": "" },
+      "ranked": [{ "kind": "track", "provider": "deezer", "externalId": "", "resultSignature": "" }],
+      "expect": -1
+    }
+  ],
+  "libraryAdd": [
+    {
+      "name": "a save carries the track as it was sent and the signature of the result it came from",
+      "searchId": "s-1",
+      "added": { "title": "First Light", "artist": "Ada Artist", "album": "Dawn", "year": 2024, "resultSignature": "sig-a" },
+      "expect": {
+        "type": "library_add",
+        "search_id": "s-1",
+        "payload": { "title": "First Light", "artist": "Ada Artist", "album": "Dawn", "year": 2024, "result_signature": "sig-a" }
+      }
+    },
+    {
+      "name": "a save from no search sends no search id, and no signature when there is none",
+      "searchId": null,
+      "added": { "title": "First Light", "artist": "Ada Artist", "album": null, "year": null, "resultSignature": null },
+      "expect": {
+        "type": "library_add",
+        "payload": { "title": "First Light", "artist": "Ada Artist", "album": null, "year": null }
+      }
+    }
+  ],
+  "wrongAlbum": [
+    {
+      "name": "the report carries the track as shown and its signature",
+      "report": { "kind": "track", "title": "First Light", "subtitle": "Ada Artist", "album": "Dawn", "resultSignature": "sig-a" },
+      "expect": { "kind": "track", "title": "First Light", "subtitle": "Ada Artist", "album": "Dawn", "result_signature": "sig-a" }
+    },
+    {
+      "name": "with no album and no signature they are null and left out",
+      "report": { "kind": "track", "title": "First Light", "subtitle": null, "album": null, "resultSignature": null },
+      "expect": { "kind": "track", "title": "First Light", "subtitle": null, "album": null }
+    }
+  ],
+  "searchFailed": [
+    {
+      "name": "a refused call carries its source, status and correlation id",
+      "source": "search",
+      "error": { "kind": "api", "status": 503, "correlationId": "c0ffee01" },
+      "expect": { "type": "search_failed", "payload": { "source": "search", "status": 503, "correlationId": "c0ffee01" } }
+    },
+    {
+      "name": "a refused call with no correlation id carries none",
+      "source": "suggest",
+      "error": { "kind": "api", "status": 400 },
+      "expect": { "type": "search_failed", "payload": { "source": "suggest", "status": 400 } }
+    },
+    {
+      "name": "an error that is not an API refusal carries only its source",
+      "source": "history",
+      "error": { "kind": "plain" },
+      "expect": { "type": "search_failed", "payload": { "source": "history" } }
+    },
+    {
+      "name": "a cancelled call is not reported",
+      "source": "search",
+      "error": { "kind": "cancelled" },
+      "expect": null
+    }
+  ],
+  "searchDegraded": [
+    {
+      "name": "only the providers that did not answer well are listed",
+      "searchId": "s-1",
+      "resultCount": 7,
+      "providers": [
+        { "provider": "deezer", "status": "ok" },
+        { "provider": "qobuz", "status": "timeout" },
+        { "provider": "spotify", "status": "error" }
+      ],
+      "expect": {
+        "type": "search_degraded",
+        "search_id": "s-1",
+        "payload": {
+          "result_count": 7,
+          "degraded_providers": [
+            { "provider": "qobuz", "status": "timeout" },
+            { "provider": "spotify", "status": "error" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a search with no id sends none",
+      "searchId": null,
+      "resultCount": 0,
+      "providers": [{ "provider": "deezer", "status": "timeout" }],
+      "expect": {
+        "type": "search_degraded",
+        "payload": { "result_count": 0, "degraded_providers": [{ "provider": "deezer", "status": "timeout" }] }
+      }
+    }
+  ],
+  "listen": [
+    {
+      "name": "a play of a library track from a search",
+      "type": "play",
+      "track": { "title": "First Light", "artist": "Ada Artist", "sourceKind": "library", "trackId": "t-1", "surface": null, "resultSignature": "sig-a", "searchId": "s-1" },
+      "dwellMs": null,
+      "expect": {
+        "type": "play",
+        "search_id": "s-1",
+        "payload": { "title": "First Light", "artist": "Ada Artist", "source_kind": "library", "track_id": "t-1", "surface": null, "result_signature": "sig-a" }
+      }
+    },
+    {
+      "name": "a skip carries the whole milliseconds listened",
+      "type": "skip",
+      "track": { "title": "First Light", "artist": "Ada Artist", "sourceKind": "library", "trackId": "t-1", "surface": "library", "resultSignature": null, "searchId": null },
+      "dwellMs": 12345.6,
+      "expect": {
+        "type": "skip",
+        "payload": { "title": "First Light", "artist": "Ada Artist", "source_kind": "library", "track_id": "t-1", "surface": "library", "dwell_ms": 12346 }
+      }
+    },
+    {
+      "name": "a preview has no track id",
+      "type": "completed",
+      "track": { "title": "Clip", "artist": "Preview", "sourceKind": "preview", "trackId": null, "surface": null, "resultSignature": null, "searchId": null },
+      "dwellMs": 30000,
+      "expect": {
+        "type": "completed",
+        "payload": { "title": "Clip", "artist": "Preview", "source_kind": "preview", "track_id": null, "surface": null, "dwell_ms": 30000 }
+      }
+    }
+  ]
+}

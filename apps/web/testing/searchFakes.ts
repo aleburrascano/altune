@@ -5,6 +5,7 @@ import type {
   PlaybackPort,
   SearchPage,
   SearchPorts,
+  UnreleasedHit,
 } from '@features/search';
 
 export function hitOf(overrides: Partial<Hit> = {}): Hit {
@@ -36,8 +37,31 @@ export function hitOf(overrides: Partial<Hit> = {}): Hit {
   };
 }
 
+export function unreleasedHitOf(overrides: Partial<UnreleasedHit> = {}): UnreleasedHit {
+  return {
+    identityKey: 'u-1',
+    title: 'Lost Demo',
+    artistName: null,
+    coverUrl: null,
+    releaseDate: null,
+    quality: null,
+    versions: [],
+    openUrl: null,
+    openHost: null,
+    offStreaming: false,
+    geniusUrl: null,
+    hasMedia: null,
+    bestVersionTitle: null,
+    audioLinks: [],
+    ownedTrackId: null,
+    ownedStatus: null,
+    ...overrides,
+  };
+}
+
 export function pageOf(overrides: Partial<SearchPage> = {}): SearchPage {
   return {
+    providers: [],
     query: 'first light',
     offset: 0,
     hasMore: false,

@@ -1,4 +1,4 @@
-import { ApiError, HTTP_UNAUTHORIZED, isAbort } from '@shared/failure';
+import { ApiError, HTTP_UNAUTHORIZED, correlationIdOf, isAbort } from '@shared/failure';
 import type { EventPayload } from '@shared/telemetry/core/events';
 
 const MAX_MESSAGE_LENGTH = 500;
@@ -42,7 +42,9 @@ export function isReported(source: ClientErrorSource, kind: ErrorKind): boolean 
 }
 
 export function factsOf(error: unknown): ErrorFacts {
-  if (error instanceof Error) return { message: error.message, stack: error.stack };
+  if (error instanceof Error) {
+    return { message: error.message, stack: error.stack, correlationId: correlationIdOf(error) };
+  }
   return { message: String(error) };
 }
 

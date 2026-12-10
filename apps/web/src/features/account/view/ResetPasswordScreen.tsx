@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { authFailureText } from '@features/account/core/authText';
-import { ACCOUNT_PATH, isRecoveryEntry } from '@features/account/core/paths';
+import { ACCOUNT_PATH } from '@features/account/core/paths';
+import { useRecoveryOpen } from '@features/account/view/useRecoveryOpen';
 import { PASSWORD_REQUIREMENTS_HINT, newPasswordProblems } from '@features/account/core/validation';
 import { revokeOtherSessions } from '@features/account/core/revokeOthers';
 import { AuthForm } from '@features/account/view/auth/Form';
@@ -105,5 +106,6 @@ function ChooseNewPassword() {
 
 export function ResetPasswordScreen() {
   const location = useLocation();
-  return isRecoveryEntry(location.state) ? <ChooseNewPassword /> : <InvalidRecoveryLinkNotice />;
+  const open = useRecoveryOpen(location.state);
+  return open ? <ChooseNewPassword /> : <InvalidRecoveryLinkNotice />;
 }
