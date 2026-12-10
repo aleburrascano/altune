@@ -88,6 +88,18 @@ func TestMethodsOfOtherPackagesFunctionsAndTestFilesAreNotFlagged(t *testing.T) 
 	}
 }
 
+func TestTypeDeclaredInBuildTaggedSiblingFilesAcceptsMethodsInEither(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "lock_linux.go", "//go:build linux\n\npackage p\n\ntype lock struct{}\n\nfunc (l lock) Take() {}\n")
+	writeFile(t, dir, "lock_other.go", "//go:build !linux\n\npackage p\n\ntype lock struct{}\n\nfunc (l lock) Take() {}\n")
+
+	code, out, _ := lint(t, dir)
+
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0; output:\n%s", code, out)
+	}
+}
+
 func TestSameTypeNameInAnotherFolderIsNotTheReceiverType(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "a/store.go", "package a\n\ntype Store struct{}\n")

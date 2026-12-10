@@ -97,7 +97,7 @@ return identical bytes. The master is **≥3000px** for modern catalog.
 ### 1. Name search (track/album/artist) — ✅ BUILT
 `Search` over `/search?entity={song|album|musicArtist}&limit=15`, mapping the thin fields + 30s
 `previewUrl` (track), `trackTimeMillis`→`duration`, and `primaryGenreName`→`genre` into `extras`.
-Code: `itunes.go`. **Gap:** search does not return `copyright`, `trackNumber`, `contentAdvisory`,
+Code: `adapter.go`. **Gap:** search does not return `copyright`, `trackNumber`, `contentAdvisory`,
 or the high-res artwork master — those that matter are either covered elsewhere or fetched by the
 artwork resolver (cap 2). Competes in ranking like any search kind → an eval gate guards any
 *new* search behavior (none added here; the artwork change is off the ranking path).
@@ -188,7 +188,7 @@ becomes worth the membership + key-management cost. **Out of scope for the keyle
 Built and on `main`, **unconditionally wired** (no config gate — the public API needs no key,
 like Deezer):
 
-- `apps/api/search/internal/adapters/itunes/itunes.go` — `ITunesAdapter`: `Search`
+- `apps/api/search/internal/adapters/itunes/adapter.go` — `ITunesAdapter`: `Search`
   (track/album/artist via `/search`), `Resolve` (`ArtworkResolver`, **now 1500px hero** via
   `iTunesHeroArtworkSize`; search-list thumbnails at `iTunesListArtworkSize` = 600), `LookupAlbum`
   (album-contamination consensus → verdict + `artistId`), `upscaleArtwork` (the

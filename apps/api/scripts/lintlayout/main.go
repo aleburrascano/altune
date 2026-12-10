@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -129,7 +130,7 @@ func scanDir(dir string) ([]violation, error) {
 
 func methodViolations(dir string, files []string) ([]violation, error) {
 	fset := token.NewFileSet()
-	typeFile := map[string]string{}
+	typeFile := map[string][]string{}
 	parsed := make([]*ast.File, 0, len(files))
 	for _, name := range files {
 		file, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.SkipObjectResolution)
@@ -148,7 +149,7 @@ func methodViolations(dir string, files []string) ([]violation, error) {
 	return found, nil
 }
 
-func misplacedMethods(fset *token.FileSet, file *ast.File, path, name string, typeFile map[string]string) []violation {
+func misplacedMethods(fset *token.FileSet, file *ast.File, path, name string, typeFile map[string][]string) []violation {
 	var found []violation
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -156,10 +157,11 @@ func misplacedMethods(fset *token.FileSet, file *ast.File, path, name string, ty
 			continue
 		}
 		recv := receiverTypeName(fn.Recv.List[0].Type)
-		home, declared := typeFile[recv]
-		if !declared || home == name {
+		homes := typeFile[recv]
+		if len(homes) == 0 || slices.Contains(homes, name) {
 			continue
 		}
+		home := strings.Join(homes, " or ")
 		found = append(found, violation{
 			path:    path,
 			line:    fset.Position(fn.Pos()).Line,
@@ -169,14 +171,14 @@ func misplacedMethods(fset *token.FileSet, file *ast.File, path, name string, ty
 	return found
 }
 
-func collectTypes(decl ast.Decl, file string, typeFile map[string]string) {
+func collectTypes(decl ast.Decl, file string, typeFile map[string][]string) {
 	gen, ok := decl.(*ast.GenDecl)
 	if !ok || gen.Tok != token.TYPE {
 		return
 	}
 	for _, spec := range gen.Specs {
 		if typeSpec, ok := spec.(*ast.TypeSpec); ok {
-			typeFile[typeSpec.Name.Name] = file
+			typeFile[typeSpec.Name.Name] = append(typeFile[typeSpec.Name.Name], file)
 		}
 	}
 }
