@@ -68,6 +68,30 @@ new_repo() {
   git -C "$dir" init -q
 }
 
+add_ui_tests() {
+  local ui=$1/$swift_app_dir/AltuneUITests
+  mkdir -p "$ui"
+  cat >"$ui/ScreenCaptureTests.swift" <<'SWIFT'
+import XCTest
+
+@MainActor
+final class ScreenCaptureTests: XCTestCase {
+    func testA() {}
+    func testB() {}
+    func testC() {}
+    private func helper() {}
+}
+SWIFT
+  cat >"$ui/MoreTests.swift" <<'SWIFT'
+import XCTest
+
+final class MoreTests: XCTestCase {
+    func testD() {}
+    func testE() {}
+}
+SWIFT
+}
+
 OUT=""; CODE=0
 run_script() {
   local dir=$1; shift
@@ -80,6 +104,7 @@ expect_log() { grep -qF -- "$1" "$work/log" || failed "the log should hold '$1':
 
 repo=$work/repo
 new_repo "$repo"
+add_ui_tests "$repo"
 
 run_script "$repo"
 expect 1 "a run with no screen captures fails"
@@ -88,40 +113,79 @@ expect_out "attached no screen captures"
 STUB_SCREENS="Home-light.png Home-dark.png manifest.json" run_script "$repo"
 expect 0 "build and test pass"
 expect_out "the Altune app builds and its tests pass"
-expect_log "build -project $swift_app_dir/Altune.xcodeproj -scheme Altune -destination id=DDDDDDDD-0000-0000-0000-000000000004"
-expect_log "test -project $swift_app_dir/Altune.xcodeproj"
+expect_log "build-for-testing -project $swift_app_dir/Altune.xcodeproj -scheme Altune -destination id=DDDDDDDD-0000-0000-0000-000000000004"
+expect_log "test-without-building -project $swift_app_dir/Altune.xcodeproj"
 expect_log "-skipPackagePluginValidation"
 expect_log "CODE_SIGN_IDENTITY=-"
-[ "$(grep -c -E '^(build|test) ' "$work/log")" = 2 ] || failed "exactly one build and one test run: $(cat "$work/log")"
+[ "$(grep -c -E '^(build-for-testing|test-without-building) ' "$work/log")" = 2 ] || failed "exactly one build and one test run: $(cat "$work/log")"
+grep -qE -- '-(only|skip)-testing' "$work/log" && failed "an unsharded run runs every test, with no filter: $(cat "$work/log")"
 expect_log "-resultBundlePath"
 expect_log "xcresulttool export attachments"
 expect_out "exported 2 screen captures"
+expect_out "to $repo/$swift_app_dir/DerivedData/Results/screens/shard-1-of-1"
 expect_log "simctl bootstatus DDDDDDDD-0000-0000-0000-000000000004 -b"
-[ "$(grep -n -E '^(simctl|build|test) ' "$work/log" | cut -d: -f2 | cut -d' ' -f1 | tr '\n' ' ')" = "build simctl test " ] \
+[ "$(grep -n -E '^(simctl|build-for-testing|test-without-building) ' "$work/log" | cut -d: -f2 | cut -d' ' -f1 | tr '\n' ' ')" = "build-for-testing simctl test-without-building " ] \
   || failed "the simulator is warmed after the build and before the test: $(cat "$work/log")"
 
 STUB_BOOT_FAIL=1 STUB_SCREENS="a.png" run_script "$repo"
 expect 1 "a simulator that never boots fails the run"
 expect_out "the simulator did not finish booting"
 expect_out "the device never booted"
-grep -q "^test " "$work/log" && failed "tests must not run on a simulator that is not ready"
+grep -q "^test-without-building " "$work/log" && failed "tests must not run on a simulator that is not ready"
 
 STUB_XCRESULT_FAIL=1 run_script "$repo"
 expect 1 "a failing export fails the run"
 expect_out "exporting the screen captures FAILED"
 
-STUB_FAIL='build' run_script "$repo"
+STUB_FAIL='build-for-testing' run_script "$repo"
 expect 1 "a failing build fails the run"
-expect_out "xcodebuild build FAILED"
+expect_out "xcodebuild build-for-testing FAILED"
 expect_out "error: something broke"
-grep -q "^test " "$work/log" && failed "tests must not run after a failed build"
+grep -q "^test-without-building " "$work/log" && failed "tests must not run after a failed build"
 
-STUB_FAIL='test' run_script "$repo"
+STUB_FAIL='test-without-building' run_script "$repo"
 expect 1 "a failing test run fails the run"
-expect_out "xcodebuild test FAILED"
+expect_out "xcodebuild test-without-building FAILED"
 expect_log "xcresulttool export attachments"
 expect_out "log line 300"
 grep -qF "log line 100" <<<"$OUT" && failed "only the end of the log is printed"
+
+shard_filters() {
+  STUB_SCREENS="x.png" run_script "$repo" --shard "$1"
+  expect 0 "shard $1 passes"
+  grep '^test-without-building ' "$work/log" | tr ' ' '\n' | grep -E '^-(only|skip)-testing:' | tr '\n' ' '
+}
+ui=AltuneUITests/ScreenCaptureTests more=AltuneUITests/MoreTests
+got=$(shard_filters 1/3)
+[ "$got" = "-only-testing:AltuneTests -only-testing:$more/testD -only-testing:$ui/testB " ] || failed "shard 1/3 runs AltuneTests, testD and testB, got: $got"
+got=$(shard_filters 2/3)
+[ "$got" = "-only-testing:$more/testE -only-testing:$ui/testC " ] || failed "shard 2/3 runs testE and testC, got: $got"
+got=$(shard_filters 3/3)
+want="-skip-testing:$more/testD -skip-testing:$more/testE -skip-testing:$ui/testB -skip-testing:$ui/testC -only-testing:AltuneUITests "
+[ "$got" = "$want" ] || failed "shard 3/3 takes every UI test the others do not name, got: $got"
+STUB_SCREENS="x.png" run_script "$repo" --shard 3/3
+expect_out "exported 1 screen captures to $repo/$swift_app_dir/DerivedData/Results/screens/shard-3-of-3"
+
+STUB_SCREENS="" run_script "$repo" --shard 3/4
+expect 1 "a shard with UI tests and no captures fails"
+expect_out "attached no screen captures"
+
+noui=$work/noui
+new_repo "$noui"
+STUB_SCREENS="" run_script "$noui" --shard 1/3
+expect 0 "a shard with no UI tests passes without captures"
+STUB_SCREENS="x.png" run_script "$noui" --shard 2/3
+expect 1 "a shard with nothing to run fails instead of running every test"
+expect_out "has no tests to run"
+[ ! -s "$work/log" ] || failed "nothing is built for an empty shard: $(cat "$work/log")"
+
+for bad in "0/3" "4/3" "a/b" "1-3" "1/0"; do
+  run_script "$repo" --shard "$bad"
+  expect 2 "--shard $bad is refused"
+  expect_out "usage:"
+done
+run_script "$repo" --shard
+expect 2 "--shard without a value is refused"
 
 printf '%s\n' '== Devices ==' '-- iOS 27.0 --' >"$work/none"
 STUB_DEVICES="$work/none" run_script "$repo"
