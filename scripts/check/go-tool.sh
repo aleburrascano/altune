@@ -1,36 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: go-tool.sh nocomments|gitleaks|collabcheck|lintnames|lintcomments   prints the path of a built copy of the tool, building it first when the cached copy is missing or its source changed, so a check starts the binary instead of paying for go run's build and link every time; the cache is \$CHECK_BIN_DIR, else ~/.cache/altune-check/bin"
+usage="usage: go-tool.sh nocomments|gitleaks|deadcode|collabcheck|lintnames|lintcomments|lintdoors|lintdurations|lintsleeps|lintarch|genoverseertypes   prints the path of a built copy of the tool, building it first when the cached copy is missing or its source changed, so a check starts the binary instead of paying for go run's build and link every time; the cache is \$CHECK_BIN_DIR, else ~/.cache/altune-check/bin"
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
 tool=$1
 root=${CHECK_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 module=$root/apps/api
 gitleaks=github.com/zricethezav/gitleaks/v8@v8.30.1
+deadcode=golang.org/x/tools/cmd/deadcode@v0.53.0
 dir=${CHECK_BIN_DIR:-${CHECK_CACHE_DIR:-${HOME:-/nonexistent}/.cache/altune-check}/bin}
 mkdir -p "$dir" || { echo "go-tool: cannot create $dir" >&2; exit 2; }
 go_version=$(awk '/^go /{print $2; exit}' "$module/go.mod")
 export GOTOOLCHAIN="go$go_version"
 
+source_key() {
+  local dirs=() d
+  for d in "$@"; do
+    [ -d "$d" ] && dirs+=("$d")
+  done
+  { go version; cat "$module/go.mod" "$module/go.sum"; find "${dirs[@]}" -name '*.go' ! -name '*_test.go' | sort | xargs cat; } | sha256sum | cut -c1-16
+}
+
 case $tool in
   nocomments)
-    key=$({ go version; cat "$module/go.mod" "$module/go.sum"; find "$module/scripts/nocomments" -name '*.go' ! -name '*_test.go' | sort | xargs cat; } | sha256sum | cut -c1-16)
+    key=$(source_key "$module/scripts/nocomments" "$module/shared/parallel" "$module/shared/background" "$module/shared/clock" "$module/shared/ids" "$module/shared/logging" "$module/shared/redact")
     build() { (cd "$module" && go build -o "$1/nocomments" ./scripts/nocomments); }
+    ;;
+  lintnames | lintcomments | lintdoors | lintdurations | lintsleeps | lintarch | genoverseertypes)
+    key=$(source_key "$module/scripts/$tool")
+    build() { (cd "$module" && go build -o "$1/$tool" "./scripts/$tool"); }
     ;;
   gitleaks)
     key=$({ go version; echo "$gitleaks"; } | sha256sum | cut -c1-16)
     build() { GOBIN=$1 go install "$gitleaks"; }
     ;;
+  deadcode)
+    key=$({ go version; echo "$deadcode"; } | sha256sum | cut -c1-16)
+    build() { GOBIN=$1 go install "$deadcode"; }
+    ;;
   collabcheck)
-    key=$({ go version; cat "$module/go.mod" "$module/go.sum"; find "$module/cmd/collabcheck" "$module/shared/collabcheck" -name '*.go' ! -name '*_test.go' | sort | xargs cat; } | sha256sum | cut -c1-16)
+    key=$(source_key "$module/cmd/collabcheck" "$module/shared/collabcheck")
     build() { (cd "$module" && go build -o "$1/collabcheck" ./cmd/collabcheck); }
-    ;;
-  lintnames)
-    key=$({ go version; cat "$module/go.mod" "$module/go.sum"; find "$module/scripts/lintnames" -name '*.go' ! -name '*_test.go' | sort | xargs cat; } | sha256sum | cut -c1-16)
-    build() { (cd "$module" && go build -o "$1/lintnames" ./scripts/lintnames); }
-    ;;
-  lintcomments)
-    key=$({ go version; cat "$module/go.mod" "$module/go.sum"; find "$module/scripts/lintcomments" -name '*.go' ! -name '*_test.go' | sort | xargs cat; } | sha256sum | cut -c1-16)
-    build() { (cd "$module" && go build -o "$1/lintcomments" ./scripts/lintcomments); }
     ;;
   *)
     echo "$usage" >&2

@@ -8,14 +8,14 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "tsc": "tsc --noEmit",
+    "tsc": "tsc --noEmit --incremental",
     "gen:wire": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/genWireTypes.ts",
     "gen:wire:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/genWireTypes.ts --check",
-    "lint": "eslint .",
+    "lint": "eslint --concurrency auto .",
     "lint:areas": "node scripts/lint-by-area.mjs",
     "test": "jest",
     "fallow": "fallow dead-code --fail-on-issues",
-    "fallow:rules": "fallow dead-code -c fallow/modules.json --boundary-violations && fallow dead-code -c fallow/parts.json --boundary-violations && fallow dupes --threshold 0.0001",
+    "fallow:rules": "bash -c 'fallow dead-code -c fallow/modules.json --boundary-violations & p1=$!; fallow dead-code -c fallow/parts.json --boundary-violations & p2=$!; fallow dupes --threshold 0.0001 & p3=$!; rc=0; wait $p1 || rc=1; wait $p2 || rc=1; wait $p3 || rc=1; exit $rc'",
     "react-doctor": "react-doctor --scope full --yes --no-score --blocking warning --verbose"
   },
   "dependencies": {

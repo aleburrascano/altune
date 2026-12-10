@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
-    "lint": "bash ../../scripts/check/mise-run.sh biome lint --error-on-warnings . && bash ../../scripts/check/ast-grep-tracked.sh .",
+    "build": "tsc --noEmit --incremental && vite build",
+    "typecheck": "tsc --noEmit --incremental",
+    "lint": "bash -c 'bash ../../scripts/check/mise-run.sh biome lint --error-on-warnings . & p1=$!; bash ../../scripts/check/ast-grep-tracked.sh . & p2=$!; rc=0; wait $p1 || rc=1; wait $p2 || rc=1; exit $rc'",
     "test": "vitest run",
     "size": "node scripts/size.mjs",
     "preview": "vite preview"

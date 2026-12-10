@@ -7,11 +7,12 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 repo=$work/repo
-mkdir -p "$repo/apps/api/scripts/nocomments" "$work/bin"
+mkdir -p "$repo/apps/api/scripts/nocomments" "$repo/apps/api/scripts/lintdoors" "$work/bin"
 git init -qb main "$repo"
 printf 'module example.com/api\n\ngo 1.25.0\n' >"$repo/apps/api/go.mod"
 printf 'sum\n' >"$repo/apps/api/go.sum"
 printf 'package main\n' >"$repo/apps/api/scripts/nocomments/main.go"
+printf 'package main\n' >"$repo/apps/api/scripts/lintdoors/main.go"
 
 cat >"$work/bin/go" <<'SH'
 #!/usr/bin/env bash
@@ -24,8 +25,13 @@ case $1 in
     chmod +x "$3"
     ;;
   install)
-    printf '#!/bin/sh\n' >"$GOBIN/gitleaks"
-    chmod +x "$GOBIN/gitleaks"
+    [ "${STUB_BUILD_RC:-0}" = 0 ] || exit "$STUB_BUILD_RC"
+    case $2 in
+      *gitleaks*) name=gitleaks ;;
+      *) name=$(basename "${2%@*}") ;;
+    esac
+    printf '#!/bin/sh\n' >"$GOBIN/$name"
+    chmod +x "$GOBIN/$name"
     ;;
 esac
 SH
@@ -55,6 +61,17 @@ fourth=$(run nocomments)
 leaks=$(run gitleaks) || { echo "FAIL gitleaks must build and print a path: $leaks"; fail=1; }
 [ -x "$leaks" ] || { echo "FAIL the gitleaks path is not an executable: $leaks"; fail=1; }
 grep -qF "install github.com/zricethezav/gitleaks/v8@v8.30.1" "$work/go.log" || { echo "FAIL gitleaks must be installed at its pinned version: $(cat "$work/go.log")"; fail=1; }
+
+: >"$work/go.log"
+dead=$(run deadcode) || { echo "FAIL deadcode must build and print a path: $dead"; fail=1; }
+[ -x "$dead" ] || { echo "FAIL the deadcode path is not an executable: $dead"; fail=1; }
+grep -qF "install golang.org/x/tools/cmd/deadcode@v0.53.0" "$work/go.log" || { echo "FAIL deadcode must be installed at its pinned version: $(cat "$work/go.log")"; fail=1; }
+
+: >"$work/go.log"
+doors=$(run lintdoors) || { echo "FAIL lintdoors must build and print a path: $doors"; fail=1; }
+[ -x "$doors" ] || { echo "FAIL the lintdoors path is not an executable: $doors"; fail=1; }
+[ "$(run lintdoors)" = "$doors" ] || { echo "FAIL lintdoors second call must reuse cached binary"; fail=1; }
+[ "$(builds)" = 1 ] || { echo "FAIL lintdoors must build once: $(cat "$work/go.log")"; fail=1; }
 
 printf 'package main\n\nfunc broken() {}\n' >"$repo/apps/api/scripts/nocomments/main.go"
 out=$(STUB_BUILD_RC=1 run nocomments) && rc=0 || rc=$?

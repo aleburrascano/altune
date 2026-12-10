@@ -192,28 +192,29 @@ jobs:
       - name: dependencies
         working-directory: apps/ios
         run: npm ci --prefer-offline --no-audit --no-fund
-      - name: react-doctor
+      - name: react-doctor and fallow
         working-directory: apps/ios
-        run: npm run react-doctor
-      - name: dead code and duplication (fallow)
-        working-directory: apps/ios
-        run: npm run fallow
+        run: |
+          out=$(mktemp -d)
+          trap 'rm -rf "$out"' EXIT
+          npm run react-doctor >"$out/doctor.log" 2>&1 &
+          p_doctor=$!
+          npm run fallow >"$out/fallow.log" 2>&1 &
+          p_fallow=$!
+          rc=0
+          wait "$p_doctor" || rc=1
+          cat "$out/doctor.log"
+          wait "$p_fallow" || rc=1
+          cat "$out/fallow.log"
+          exit "$rc"
 
   workflow-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: apps/api/go.mod
-      - name: actionlint cache (actions/cache 4.2.3, pinned)
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
-        with:
-          path: ~/go/bin/actionlint
-          key: ${{ runner.os }}-actionlint-v1.7.7
-      - name: install actionlint
-        run: '[ -x "$(go env GOPATH)/bin/actionlint" ] || go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7'
+      - name: pinned CLI tools (jdx/mise-action 5.2.10, pinned)
+        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a
       - name: actionlint
         run: bash scripts/check/workflow-lint.sh
 

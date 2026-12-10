@@ -8,10 +8,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit --incremental && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit --incremental",
+    "lint": "eslint --concurrency auto . --max-warnings 0",
     "test": "vitest run -t \"^(?!.*a11y)\"",
     "test:a11y": "vitest run -t a11y",
     "test:rules": "node --test \"eslint/rules/__tests__/*.test.js\" eslint.config.test.js",
@@ -19,7 +19,7 @@
     "gen:wire": "node scripts/genWireTypes.ts",
     "gen:wire:check": "node scripts/genWireTypes.ts --check",
     "fallow:dead-code": "fallow dead-code --fail-on-issues",
-    "fallow:rules": "fallow dead-code -c fallow/modules.json --boundary-violations && fallow dead-code -c fallow/parts.json --boundary-violations && fallow dupes --threshold 0.0001"
+    "fallow:rules": "bash -c 'fallow dead-code -c fallow/modules.json --boundary-violations & p1=$!; fallow dead-code -c fallow/parts.json --boundary-violations & p2=$!; fallow dupes --threshold 0.0001 & p3=$!; rc=0; wait $p1 || rc=1; wait $p2 || rc=1; wait $p3 || rc=1; exit $rc'"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

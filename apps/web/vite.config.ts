@@ -9,11 +9,17 @@ function fromHere(path: string): string {
   return fileURLToPath(new URL(path, import.meta.url));
 }
 
+const DOM_UNIT_TESTS = [
+  'src/shared/auth/__tests__/authStorage.test.ts',
+  'src/shared/devicePrefs/__tests__/themeRoot.test.ts',
+  'testing/__tests__/axe.test.ts',
+];
+
 export default defineConfig(({ mode }) => {
   const apiUrl = loadEnv(mode, process.cwd(), 'ALTUNE_').ALTUNE_API_URL;
   const proxy = proxyTo(apiUrl);
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: mode === 'test' ? [react()] : [react(), tailwindcss()],
     resolve: {
       alias: {
         '@features': fromHere('./src/features'),
@@ -25,9 +31,28 @@ export default defineConfig(({ mode }) => {
     },
     server: { proxy },
     test: {
-      environment: 'jsdom',
-      setupFiles: ['./testing/setup.ts'],
-      include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'testing/**/*.test.ts'],
+      pool: 'threads',
+      isolate: false,
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'unit',
+            environment: 'node',
+            include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'testing/**/*.test.ts'],
+            exclude: DOM_UNIT_TESTS,
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: 'dom',
+            environment: 'jsdom',
+            setupFiles: ['./testing/setup.ts'],
+            include: ['src/**/*.test.tsx', ...DOM_UNIT_TESTS],
+          },
+        },
+      ],
     },
   };
 });

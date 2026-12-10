@@ -98,25 +98,44 @@ async function eslintFindings() {
   return { findings };
 }
 
-function biomeCheck(file, source) {
-  const miseRun = join(dirname(fileURLToPath(import.meta.url)), 'mise-run.sh');
-  const res = spawnSync('bash', [miseRun, 'biome', 'format', `--stdin-file-path=${file}`], {
+const MISE_RUN = join(dirname(fileURLToPath(import.meta.url)), 'mise-run.sh');
+
+function resolveBiome() {
+  const res = spawnSync('bash', [MISE_RUN, 'which', 'biome'], { encoding: 'utf8' });
+  if (res.error?.code === 'ENOENT' || res.status === MISE_MISSING) {
+    return { missing: true, detail: String(res.stderr || '').trim() };
+  }
+  const bin = String(res.stdout || '').trim();
+  if (res.status !== 0 || !bin) {
+    return { missing: true, detail: String(res.stderr || '').trim() };
+  }
+  return { bin };
+}
+
+function biomeFormatCheck(bin, file, source) {
+  const res = spawnSync(bin, ['format', `--stdin-file-path=${file}`], {
     input: source,
     encoding: 'utf8',
   });
-  if (res.error?.code === 'ENOENT' || res.status === MISE_MISSING) {
-    return { missing: true, detail: String(res.stderr || '').trim() };
+  if (res.error?.code === 'ENOENT') {
+    return { missing: true, detail: res.error.message };
   }
   if (res.status !== 0) return { error: String(res.stderr || res.stdout).split('\n')[0] };
   return { formatted: res.stdout === source };
 }
 
 async function prettierFindings() {
+  const resolved = resolveBiome();
+  if (resolved.missing) {
+    return { missing: resolved.detail || 'mise-run.sh could not run biome', hint: 'Run: mise install' };
+  }
+  const batch = spawnSync(resolved.bin, ['format', ...files], { encoding: 'utf8' });
+  if (batch.status === 0) return { findings: [] };
   const findings = [];
   for (const file of files) {
     const shown = shownPath(file);
     const source = readFileSync(file, 'utf8');
-    const current = biomeCheck(file, source);
+    const current = biomeFormatCheck(resolved.bin, file, source);
     if (current.missing) {
       return { missing: current.detail || 'mise-run.sh could not run biome', hint: 'Run: mise install' };
     }
@@ -127,7 +146,7 @@ async function prettierFindings() {
     if (current.formatted) continue;
     const before = committedSource(file);
     if (before !== null) {
-      const prev = biomeCheck(file, before);
+      const prev = biomeFormatCheck(resolved.bin, file, before);
       if (prev.formatted === false) continue;
     }
     findings.push({

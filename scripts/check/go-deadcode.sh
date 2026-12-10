@@ -2,12 +2,14 @@
 set -euo pipefail
 usage="usage: go-deadcode.sh   from any directory; fails when deadcode -test ./... over apps/api reports any function no main or test reaches"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
-module=$(cd "$(dirname "$0")/../../apps/api" >/dev/null 2>&1 && pwd) || { echo "go-deadcode: apps/api was not found beside $(dirname "$0")/../.., so nothing was checked" >&2; exit 2; }
+here=$(CDPATH='' cd -- "$(dirname "$0")" >/dev/null 2>&1 && pwd)
+module=$(CDPATH='' cd -- "$here/../../apps/api" >/dev/null 2>&1 && pwd) || { echo "go-deadcode: apps/api was not found beside $here/../.., so nothing was checked" >&2; exit 2; }
 [ -f "$module/go.mod" ] || { echo "go-deadcode: $module/go.mod is missing, so nothing was checked" >&2; exit 2; }
+root=$(CDPATH='' cd -- "$here/../.." >/dev/null 2>&1 && pwd)
+bin=${DEADCODE_BIN:-$(CHECK_ROOT="$root" bash "$here/go-tool.sh" deadcode)} || { echo "go-deadcode: could not get deadcode, so nothing was checked" >&2; exit 2; }
 cd "$module"
-deadcode=golang.org/x/tools/cmd/deadcode@v0.53.0
-if ! found=$(go run "$deadcode" -test ./...); then
-  echo "go-deadcode: go run $deadcode failed, so nothing was checked" >&2
+if ! found=$("$bin" -test ./...); then
+  echo "go-deadcode: deadcode failed, so nothing was checked" >&2
   exit 2
 fi
 if [ -n "$found" ]; then

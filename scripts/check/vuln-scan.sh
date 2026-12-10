@@ -62,6 +62,24 @@ scan_lockfiles() {
   esac
 }
 
+if [ "$mode" = all ]; then
+  out=$(mktemp -d)
+  trap 'rm -rf "$out"' EXIT
+  bash "$0" --govuln >"$out/govuln.log" 2>&1 &
+  p_govuln=$!
+  bash "$0" --osv >"$out/osv.log" 2>&1 &
+  p_osv=$!
+  rc_govuln=0
+  rc_osv=0
+  wait "$p_govuln" || rc_govuln=$?
+  cat "$out/govuln.log"
+  wait "$p_osv" || rc_osv=$?
+  cat "$out/osv.log"
+  [ "$rc_govuln" != 2 ] && [ "$rc_osv" != 2 ] || exit 2
+  [ "$rc_govuln" = 0 ] && [ "$rc_osv" = 0 ] || exit 1
+  exit 0
+fi
+
 [ "$mode" = --osv ] || scan_modules
 [ "$mode" = --govuln ] || scan_lockfiles
 [ "$broken" = 0 ] || exit 2

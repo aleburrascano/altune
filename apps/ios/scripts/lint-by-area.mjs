@@ -71,7 +71,7 @@ async function main(argv) {
     console.error(USAGE);
     return 2;
   }
-  const eslint = new ESLint({ cwd: CLIENT_ROOT });
+  const eslint = new ESLint({ cwd: CLIENT_ROOT, concurrency: 'auto' });
   const paths = argv.length > 0 ? argv.map((path) => resolve(path)) : [CLIENT_ROOT];
   const results = await eslint.lintFiles(paths);
   if (results.length > 0 && results.every(isIgnoredFile)) {
