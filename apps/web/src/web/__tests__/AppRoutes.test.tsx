@@ -15,7 +15,7 @@ import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { fakeLibraryPorts } from '@testing/libraryFakes';
-import { fakePlayer } from '@testing/fakePlayer';
+import { fakeLyricsPort, fakePlayer } from '@testing/fakePlayer';
 import { fakeSearchPorts } from '@testing/searchFakes';
 
 const ONE_HOUR_S = 3600;
@@ -40,7 +40,7 @@ function renderAt(path: string, fake: FakeAuthSource) {
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
         <ShellProviders>
-          <PlayerProvider player={fakePlayer()}>
+          <PlayerProvider player={fakePlayer()} lyrics={fakeLyricsPort()}>
             <LibraryProvider ports={fakeLibraryPorts()}>
               <SearchProvider ports={fakeSearchPorts()} playlistSheet={AddToPlaylistSheet}>
                 <MemoryRouter initialEntries={[path]}>

@@ -53,6 +53,13 @@ export function createHtmlAudioEngine(audio: HTMLAudioElement): AudioEngine {
   for (const [name, forward] of forwarded) audio.addEventListener(name, forward);
 
   return {
+    setRate: (rate) => {
+      audio.defaultPlaybackRate = rate;
+      audio.playbackRate = rate;
+    },
+    setVolume: (volume) => {
+      audio.volume = volume;
+    },
     load: ({ url, startMs }) => {
       audio.src = url;
       if (startMs > 0) audio.currentTime = startMs / MS_PER_SECOND;

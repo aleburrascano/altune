@@ -13,6 +13,7 @@ import {
 import { ContractError } from '@shared/failure';
 import { webUrlOrNull } from '@shared/ui';
 import type { AudioUrl } from '@features/playback/core/audioUrls';
+import type { Lyrics, SyncedLine } from '@features/playback/core/lyrics';
 import type { RepeatMode } from '@features/playback/core/queue';
 import { libraryQueueTrack } from '@features/playback/core/track';
 import type { QueueTrack } from '@features/playback/core/track';
@@ -102,6 +103,24 @@ function currentTrackOf(value: unknown): QueueTrack | null {
   if (value === null || value === undefined) return null;
   if (!isPlayable(value)) return null;
   return trackOf(value, 'queue-state.current_track');
+}
+
+function syncedLineOf(value: unknown, at: string): SyncedLine {
+  const fields = fieldsOf(value, at);
+  return {
+    line: textOf(fields['line'], `${at}.line`),
+    milliseconds: numberOf(fields['milliseconds'], `${at}.milliseconds`),
+  };
+}
+
+export function parseLyrics(value: unknown): Lyrics {
+  const fields = fieldsOf(value, 'lyrics');
+  return {
+    plain: textOf(fields['plain'], 'lyrics.plain'),
+    syncedLines: listOrNone(fields['synced_lines'], 'lyrics.synced_lines', syncedLineOf),
+    writers: listOrNone(fields['writers'], 'lyrics.writers', textOf),
+    copyright: textOf(fields['copyright'], 'lyrics.copyright'),
+  };
 }
 
 function idsOf(value: unknown, at: string): readonly string[] {

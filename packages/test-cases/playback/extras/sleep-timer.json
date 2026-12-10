@@ -1,0 +1,19 @@
+{
+  "options": { "rates": [0.75, 1, 1.25, 1.5, 1.75, 2], "sleepMinutes": [15, 30, 45, 60] },
+  "minutesLeft": [
+    { "name": "a full 15 minutes", "remainingMs": 900000, "expect": 15 },
+    { "name": "a partial minute counts as a whole one", "remainingMs": 61000, "expect": 2 },
+    { "name": "exactly one minute", "remainingMs": 60000, "expect": 1 },
+    { "name": "one millisecond", "remainingMs": 1, "expect": 1 },
+    { "name": "now", "remainingMs": 0, "expect": 0 },
+    { "name": "past the deadline", "remainingMs": -5000, "expect": 0 }
+  ],
+  "nextCheckMs": [
+    { "name": "at a minute boundary, wait a whole minute", "remainingMs": 900000, "expect": 60000 },
+    { "name": "just inside a minute, wait for the boundary", "remainingMs": 899001, "expect": 59001 },
+    { "name": "less than a minute left, wait for the end", "remainingMs": 2500, "expect": 2500 },
+    { "name": "one millisecond left", "remainingMs": 1, "expect": 1 },
+    { "name": "elapsed", "remainingMs": 0, "expect": 0 },
+    { "name": "past the deadline", "remainingMs": -10, "expect": 0 }
+  ]
+}

@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { appAuthParts, createAuthClient } from '@shared/auth';
 import type { AuthClientParts } from '@shared/auth';
 import { createDevicePrefs, createLocalPrefsStorage, createThemeRoot } from '@shared/devicePrefs';
+import { createHttpLyricsPort } from '@features/playback';
 import { createSettingsPorts } from '@/web/wiring/settingsPorts';
 import { createAppDownloads } from '@/web/wiring/downloadPorts';
 import { createLibraryPorts } from '@/web/wiring/libraryPorts';
@@ -35,6 +36,7 @@ export function mount(
         source={source}
         queries={queries}
         player={player}
+        lyrics={createHttpLyricsPort(client)}
         downloads={createAppDownloads(origin, client, source, parts.fetch, queries)}
         searchPorts={createSearchPorts(client, player)}
         libraryPorts={createLibraryPorts(client, player)}

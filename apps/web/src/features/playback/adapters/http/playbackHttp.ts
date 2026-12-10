@@ -3,11 +3,13 @@ import {
   joinPages,
   parseAudioUrls,
   parseLibraryPage,
+  parseLyrics,
   parseQueueState,
 } from '@features/playback/adapters/http/playbackDecode';
 import type { LibraryPage } from '@features/playback/adapters/http/playbackDecode';
 import type {
   AudioUrlsPort,
+  LyricsPort,
   QueueStatePort,
   QueueToSave,
   SavedSource,
@@ -47,6 +49,23 @@ export function createHttpAudioUrlsPort(client: ApiClient): AudioUrlsPort {
   return {
     resolve: async (trackIds) =>
       parseAudioUrls(await client.send('POST', '/v1/audio-urls', { track_ids: trackIds })),
+  };
+}
+
+export function createHttpLyricsPort(client: ApiClient): LyricsPort {
+  return {
+    get: async (request, signal) =>
+      parseLyrics(
+        await client.get(
+          '/v1/discovery/lyrics',
+          {
+            kind: 'track',
+            title: request.title,
+            subtitle: request.artist.length > 0 ? request.artist : undefined,
+          },
+          signal,
+        ),
+      ),
   };
 }
 

@@ -17,6 +17,9 @@ export interface PlayerSnapshot {
   readonly repeat: RepeatMode;
   readonly shuffled: boolean;
   readonly failure: PlayFailure | null;
+  readonly rate: number;
+  readonly volume: number;
+  readonly sleepMinutesLeft: number | null;
 }
 
 export interface Player {
@@ -37,6 +40,10 @@ export interface Player {
   toggleShuffle: () => void;
   cycleRepeat: () => void;
   retry: () => void;
+  setRate: (rate: number) => void;
+  setVolume: (volume: number) => void;
+  startSleep: (minutes: number) => void;
+  cancelSleep: () => void;
   warm: (trackIds: readonly string[]) => void;
   start: () => void;
   flush: () => void;

@@ -10,7 +10,7 @@ import type { DownloadsService } from '@features/download';
 import { AddToPlaylistSheet, LibraryProvider } from '@features/library';
 import type { LibraryPorts } from '@features/library';
 import { PlayerProvider } from '@features/playback';
-import type { Player } from '@features/playback';
+import type { LyricsPort, Player } from '@features/playback';
 import { SearchProvider } from '@features/search';
 import type { SearchPorts } from '@features/search';
 import { SettingsProvider } from '@features/settings';
@@ -21,6 +21,7 @@ interface AppProps {
   source: AuthSource;
   queries: QueryClient;
   player: Player;
+  lyrics: LyricsPort;
   downloads: DownloadsService;
   searchPorts: SearchPorts;
   libraryPorts: LibraryPorts;
@@ -32,6 +33,7 @@ export function App({
   source,
   queries,
   player,
+  lyrics,
   downloads,
   searchPorts,
   libraryPorts,
@@ -42,7 +44,7 @@ export function App({
     <AuthProvider source={source}>
       <QueryClientProvider client={queries}>
         <DevicePrefsProvider store={prefs}>
-          <PlayerProvider player={player}>
+          <PlayerProvider player={player} lyrics={lyrics}>
             <DownloadsProvider service={downloads}>
               <LibraryProvider ports={libraryPorts}>
                 <SearchProvider ports={searchPorts} playlistSheet={AddToPlaylistSheet}>

@@ -1,0 +1,19 @@
+{
+  "activeLine": [
+    { "name": "no lines", "lines": [], "positionMs": 5000, "expect": -1 },
+    { "name": "before the first line", "lines": [1000, 4000], "positionMs": 999, "expect": -1 },
+    { "name": "exactly on a line", "lines": [1000, 4000], "positionMs": 1000, "expect": 0 },
+    { "name": "between two lines", "lines": [1000, 4000, 9000], "positionMs": 5000, "expect": 1 },
+    { "name": "after the last line", "lines": [1000, 4000], "positionMs": 600000, "expect": 1 },
+    { "name": "a line at zero", "lines": [0, 3000], "positionMs": 0, "expect": 0 },
+    { "name": "position is not a number", "lines": [1000], "positionMs": null, "expect": -1 }
+  ],
+  "view": [
+    { "name": "loading wins", "loading": true, "failed": true, "synced": 3, "plain": "la", "expect": "loading" },
+    { "name": "error", "loading": false, "failed": true, "synced": 3, "plain": "la", "expect": "error" },
+    { "name": "synced lines beat plain text", "loading": false, "failed": false, "synced": 2, "plain": "la", "expect": "synced" },
+    { "name": "plain text", "loading": false, "failed": false, "synced": 0, "plain": "la la", "expect": "plain" },
+    { "name": "blank plain text is nothing", "loading": false, "failed": false, "synced": 0, "plain": "  \n ", "expect": "unavailable" },
+    { "name": "nothing at all", "loading": false, "failed": false, "synced": 0, "plain": "", "expect": "unavailable" }
+  ]
+}

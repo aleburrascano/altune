@@ -1,4 +1,12 @@
-import type { Player, PlayerSnapshot } from '@features/playback';
+import type { Lyrics, LyricsPort, Player, PlayerSnapshot } from '@features/playback';
+
+export const NO_LYRICS: Lyrics = { plain: '', syncedLines: [], writers: [], copyright: '' };
+
+export function fakeLyricsPort(result: Lyrics | Error = NO_LYRICS): LyricsPort {
+  return {
+    get: () => (result instanceof Error ? Promise.reject(result) : Promise.resolve(result)),
+  };
+}
 
 export const IDLE_SNAPSHOT: PlayerSnapshot = {
   current: null,
@@ -10,6 +18,9 @@ export const IDLE_SNAPSHOT: PlayerSnapshot = {
   repeat: 'off',
   shuffled: false,
   failure: null,
+  rate: 1,
+  volume: 1,
+  sleepMinutesLeft: null,
 };
 
 function nothing(): void {
@@ -35,6 +46,10 @@ export function fakePlayer(snapshot: PlayerSnapshot = IDLE_SNAPSHOT): Player {
     toggleShuffle: nothing,
     cycleRepeat: nothing,
     retry: nothing,
+    setRate: nothing,
+    setVolume: nothing,
+    startSleep: nothing,
+    cancelSleep: nothing,
     warm: nothing,
     start: nothing,
     flush: nothing,

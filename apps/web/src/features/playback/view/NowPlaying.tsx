@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import type { ShortcutsPreference } from '@shared/devicePrefs';
 import { Dialog, Thumb } from '@shared/ui';
 import { failureMessage, repeatLabel } from '@features/playback/core/display';
 import { SHORTCUT_HELP } from '@features/playback/core/shortcuts';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { LyricsPanel } from '@features/playback/view/LyricsPanel';
+import { PlayerOptions } from '@features/playback/view/PlayerOptions';
+import type { PlayerOptionsActions } from '@features/playback/view/PlayerOptions';
 import { QueueList } from '@features/playback/view/QueueList';
 import type { QueueActions } from '@features/playback/view/QueueList';
 import { Scrubber } from '@features/playback/view/Scrubber';
@@ -11,6 +15,7 @@ import type { TransportActions } from '@features/playback/view/TransportButtons'
 
 type NowPlayingActions = TransportActions &
   QueueActions &
+  PlayerOptionsActions &
   Pick<Player, 'seek' | 'toggleShuffle' | 'cycleRepeat' | 'retry'>;
 
 interface NowPlayingProps {
@@ -22,7 +27,22 @@ interface NowPlayingProps {
 
 export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlayingProps) {
   const { current, failure } = snapshot;
+  const [showLyrics, setShowLyrics] = useState(false);
   if (current === null) return null;
+  if (showLyrics) {
+    return (
+      <Dialog title="Lyrics" onClose={onClose}>
+        <LyricsPanel
+          track={current}
+          positionMs={snapshot.positionMs}
+          onSeek={actions.seek}
+          onBack={() => {
+            setShowLyrics(false);
+          }}
+        />
+      </Dialog>
+    );
+  }
   return (
     <Dialog title="Now playing" onClose={onClose}>
       <div className="player-now">
@@ -67,7 +87,17 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
         >
           {repeatLabel(snapshot.repeat)}
         </button>
+        <button
+          type="button"
+          className="chip"
+          onClick={() => {
+            setShowLyrics(true);
+          }}
+        >
+          Lyrics
+        </button>
       </div>
+      <PlayerOptions snapshot={snapshot} actions={actions} />
       <h3 className="section-title">Up next</h3>
       <QueueList snapshot={snapshot} actions={actions} />
       <details>

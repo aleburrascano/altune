@@ -5,6 +5,7 @@ import { wallNow } from '@shared/timing';
 import {
   bindMediaSession,
   createAudioStore,
+  createBrowserTimers,
   createHtmlAudioEngine,
   createHttpAudioUrlsPort,
   createHttpQueueStatePort,
@@ -74,6 +75,7 @@ export function createAppPlayer(
     connection: createPreconnectWarmer(scope.document.head),
     clock: { now: wallNow, newSeed: () => seedOf(scope) },
     probes: { launchedAt: wallNow(), isSessionRenewing: () => false },
+    timers: createBrowserTimers(),
   });
   if ('mediaSession' in scope.navigator) {
     bindMediaSession(

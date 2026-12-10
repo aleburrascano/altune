@@ -10,6 +10,10 @@ Plain JSON cases for the play queue rules. These files are the one source of the
 
 Run `op` on `state` with `args`. The result must equal `expect.state` exactly. A step op (`advance`, `skipNext`, `skipPrevious`, `jump`) also returns the key to play, or `null` when nothing plays, and `expect.play` holds it. Other ops have no `play`.
 
+## Player extras
+
+`extras/lyrics.json` and `extras/sleep-timer.json` are not queue cases (the queue test reads only the files above). `lyrics.json` holds `activeLine` (the line being sung for a position; a `null` position is not a number) and `view` (which lyrics view shows). `sleep-timer.json` holds the speeds and sleep lengths every client offers (`options`), `minutesLeft` (a partial minute counts as a whole one, never below 0) and `nextCheckMs` (how long until the minutes left next change, or until the end when that is sooner). The web client's `__tests__/playerExtrasCases.test.ts` runs them.
+
 ## State
 
 | Field      | Meaning                                                                                |
