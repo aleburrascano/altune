@@ -24,7 +24,7 @@ npm run dev
 | -------------------------- | ---------------------------------------------------------------------- |
 | `npm run typecheck`        | `tsc --noEmit`                                                         |
 | `npm run lint`             | eslint at zero warnings, with the client rules in `eslint.config.js`   |
-| `npm test`                 | vitest and Testing Library                                             |
+| `npm test`                 | vitest and Testing Library, except the tests titled `a11y: ...`        |
 | `npm run test:a11y`        | axe-core over every screen, and the token contrast pairs               |
 | `npm run test:rules`       | the tests of the lint rules and of `eslint.config.js`                  |
 | `npm run format:check`     | biome format                                                           |
