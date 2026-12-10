@@ -205,7 +205,9 @@ expect 2 "a missing data file is a usage error, not a pass" "$repo" "cannot read
 repo=$(new_repo usage)
 code=0
 out=$(cd "$repo" && node "$script" --bogus 2>&1) || code=$?
-[ "$code" = 2 ] && grep -qF "usage: iso5055.mjs" <<<"$out" || fail "an unknown flag exits 2 with the usage: $code $out"
+if [ "$code" != 2 ] || ! grep -qF "usage: iso5055.mjs" <<<"$out"; then
+  fail "an unknown flag exits 2 with the usage: $code $out"
+fi
 
 [ "$failures" = 0 ] && echo "iso5055.test.sh: all cases pass"
 exit "$failures"
