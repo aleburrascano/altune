@@ -18,7 +18,7 @@ struct AllResultsView: View {
                     HitRows(hits: page.results, actions: actions)
                 }
                 ForEach(Array(page.sections.enumerated()), id: \.offset) { _, section in
-                    SectionBlock(section: section, actions: actions, onSeeAll: model.select)
+                    SectionBlock(section: section, actions: actions, onSeeAll: { model.select($0) })
                 }
             }
             UnreleasedResultsView(model: model, isPreview: true)

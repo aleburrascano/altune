@@ -58,7 +58,7 @@ final class ScreenCaptureTests: XCTestCase {
             capture("search-versions", appearance: appearance)
             tap("versions-close", in: app, appearance: appearance)
 
-            tap("hit-album-Discovery", in: app, appearance: appearance)
+            tap("hit-album-Discovery", in: app, appearance: appearance, scrollingIfNeeded: true)
             wait(for: "save-all", in: app, appearance: appearance)
             capture("search-album", appearance: appearance)
             goBack(app)
@@ -68,7 +68,7 @@ final class ScreenCaptureTests: XCTestCase {
             capture("search-track", appearance: appearance)
             goBack(app)
 
-            tap("hit-artist-Daft Punk", in: app, appearance: appearance)
+            tap("hit-artist-Daft Punk", in: app, appearance: appearance, scrollingIfNeeded: true)
             tap("unreleased-see-all", in: app, appearance: appearance, scrollingIfNeeded: true)
             wait(for: "versions-Lost Tape", in: app, appearance: appearance)
             capture("search-unreleased", appearance: appearance)

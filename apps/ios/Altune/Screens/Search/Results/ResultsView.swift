@@ -46,7 +46,7 @@ struct ResultsView: View {
             if model.firstPage?.isPartial == true {
                 MutedText("Some results may be missing. A music source did not answer in time.")
             }
-            FilterChips(filters: chips, selected: model.filter, onSelect: model.select)
+            FilterChips(filters: chips, selected: model.filter, onSelect: { model.select($0) })
             ActionMessages(failure: actions.failure, notice: actions.notice)
             switch model.filter {
             case .all:
