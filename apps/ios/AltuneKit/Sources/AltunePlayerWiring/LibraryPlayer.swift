@@ -15,9 +15,16 @@ extension QueueTrack {
 
 public struct LibraryPlayer: LibraryPlayback {
     private let player: PlayerController
+    private let randomStart: @Sendable (Int) -> Int
 
-    public init(player: PlayerController) {
+    /// `randomStart` picks the first track of a shuffle from a list of the given length, because the
+    /// queue keeps the current track first and shuffles only the rest.
+    public init(
+        player: PlayerController,
+        randomStart: @escaping @Sendable (Int) -> Int = { Int.random(in: 0..<$0) }
+    ) {
         self.player = player
+        self.randomStart = randomStart
     }
 
     public func play(_ track: LibraryEntry, in tracks: [LibraryEntry]) -> String? {
@@ -37,7 +44,9 @@ public struct LibraryPlayer: LibraryPlayback {
 
     public func shuffle(_ tracks: [LibraryEntry]) -> String? {
         MainActor.assumeIsolated {
-            player.playTracks(tracks.map(QueueTrack.init), startIndex: 0)
+            guard !tracks.isEmpty else { return nil }
+            let start = min(max(randomStart(tracks.count), 0), tracks.count - 1)
+            player.playTracks(tracks.map(QueueTrack.init), startIndex: start)
             if !player.snapshot.shuffled { player.toggleShuffle() }
             return nil
         }

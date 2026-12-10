@@ -80,6 +80,19 @@ struct LibraryPlayerTests {
         #expect(Set(player.snapshot.queue.map(\.key)) == ["a", "b", "c", "d"])
     }
 
+    @Test("shuffle starts from the track the random source picks, not always the first")
+    func shuffleStartsAtTheRandomPick() async {
+        let rig = Rig()
+        let player = rig.player()
+        let list = [entry("a"), entry("b"), entry("c"), entry("d")]
+
+        _ = LibraryPlayer(player: player, randomStart: { _ in 2 }).shuffle(list)
+        await rig.settle()
+
+        #expect(player.snapshot.queue.first?.key == "c")
+        #expect(player.snapshot.shuffled)
+    }
+
     @Test("add to queue appends after what is queued and says so")
     func addsToTheQueue() async {
         let rig = Rig()
