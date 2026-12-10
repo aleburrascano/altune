@@ -82,7 +82,7 @@ enum AppComposition {
                     downloads: FixtureDownloads.makeService(
                         environment: environment, invalidator: invalidator),
                     libraryInvalidator: invalidator,
-                    library: FixtureLibrary.makeFeature(),
+                    library: FixtureLibrary.makeFeature(playback: LibraryPlayer(player: player)),
                     appearance: FixtureLibrary.makeAppearance(),
                     player: player,
                     lyrics: lyrics,
@@ -138,7 +138,8 @@ enum AppComposition {
                 baseURL: baseURL, tokens: service, invalidator: invalidator),
             libraryInvalidator: invalidator,
             library: LiveLibrary.feature(
-                serverURL: baseURL, transport: transport, tokens: service, clock: clock),
+                serverURL: baseURL, transport: transport, tokens: service, clock: clock,
+                playback: LibraryPlayer(player: player)),
             appearance: AppearanceModel(store: UserDefaultsAppearanceStore(defaults: .standard)),
             player: player,
             lyrics: playback.makeLyricsModel(),

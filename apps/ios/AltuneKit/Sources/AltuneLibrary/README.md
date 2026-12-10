@@ -21,7 +21,7 @@ A playlist name is limited to 100 bytes of UTF-8, not 100 characters: the server
 
 ## Playing
 
-The screens ask the player through `LibraryPlayback` (play a track among its list, play all, shuffle, add to queue). `PlaybackActions` hands it only the tracks that are ready, reads every page of a list before play all or shuffle (so "all" is all; when a page fails it uses what loaded and says so), and keeps the notice the player returns. `LibraryFeature` takes the player, and `NoLibraryPlayback` is the default: it starts nothing and says "The player is coming soon.". The player replaces it in the composition root.
+The screens ask the player through `LibraryPlayback` (play a track among its list, play all, shuffle, add to queue). `PlaybackActions` hands it only the tracks that are ready, reads every page of a list before play all or shuffle (so "all" is all; when a page fails it uses what loaded and says so), and keeps the notice the player returns. `LibraryFeature` takes the player, and `NoLibraryPlayback` is the default: it starts nothing and says "The player is coming soon.". `LibraryPlayer` in `AltunePlayerWiring` is the player's answer (play from a track, play all, shuffle, add to queue) and is passed to `LiveLibrary.feature(playback:)` in the composition root.
 
 ## Bulk delete
 
