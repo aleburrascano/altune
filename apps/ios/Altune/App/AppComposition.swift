@@ -1,5 +1,6 @@
 import AltuneAuth
 import AltuneDownload
+import AltuneLibrary
 import AltuneNetworking
 import AltunePlayback
 import AltunePlayerWiring
@@ -13,6 +14,7 @@ struct AppServices {
     let search: SearchFeature
     let downloads: DownloadsService
     let libraryInvalidator: LibraryInvalidator
+    let library: LibraryFeature
     let player: PlayerController
     let lyrics: LyricsModel
     let presentation: PlayerPresentation
@@ -79,6 +81,7 @@ enum AppComposition {
                     downloads: FixtureDownloads.makeService(
                         environment: environment, invalidator: invalidator),
                     libraryInvalidator: invalidator,
+                    library: FixtureLibrary.makeFeature(),
                     player: player,
                     lyrics: lyrics,
                     presentation: PlayerPresentation(),
@@ -132,6 +135,8 @@ enum AppComposition {
             downloads: DownloadsComposition.live(
                 baseURL: baseURL, tokens: service, invalidator: invalidator),
             libraryInvalidator: invalidator,
+            library: LiveLibrary.feature(
+                serverURL: baseURL, transport: transport, tokens: service, clock: clock),
             player: player,
             lyrics: playback.makeLyricsModel(),
             presentation: PlayerPresentation(),

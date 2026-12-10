@@ -1,6 +1,11 @@
 public enum NameCheck: Equatable, Sendable {
     case valid(String)
     case problem(String)
+
+    public var isValid: Bool {
+        if case .valid = self { return true }
+        return false
+    }
 }
 
 /// A playlist just made, and what happened to the tracks that were to go in it. `outcome` is nil
@@ -28,13 +33,19 @@ public struct CreatedPlaylist: Equatable, Sendable {
 }
 
 public enum PlaylistRules {
-    public static let maximumNameLength = 100
+    /// The server counts the bytes of the UTF-8 name (`validatePlaylistName` in
+    /// `apps/api/library/internal/domain/playlist.go`), not its characters.
+    public static let maximumNameBytes = 100
+
+    public static let tooLongMessage =
+        "Use a shorter name, up to \(maximumNameBytes) bytes. "
+        + "Plain letters count as 1; accented, non-Latin and emoji characters count as 2 to 4."
 
     public static func checkName(_ raw: String, current: String? = nil) -> NameCheck {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty { return .problem("Give the playlist a name.") }
-        if name.count > maximumNameLength {
-            return .problem("Use \(maximumNameLength) characters or fewer.")
+        if name.utf8.count > maximumNameBytes {
+            return .problem(tooLongMessage)
         }
         if name == current { return .problem("That is already its name.") }
         return .valid(name)

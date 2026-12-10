@@ -8,6 +8,25 @@ public enum MaintenanceState: Equatable, Sendable {
     case failed(String)
 }
 
+extension MaintenanceState {
+    public var isRunning: Bool {
+        self == .running
+    }
+
+    /// What happened, once it has: the summary or the failure.
+    public var message: String? {
+        switch self {
+        case .idle, .running: return nil
+        case .done(let text), .failed(let text): return text
+        }
+    }
+
+    public var isFailure: Bool {
+        if case .failed = self { return true }
+        return false
+    }
+}
+
 /// The two Settings actions that change data on the server. Clearing the history cannot be
 /// undone, so the screen asks first; this model only runs it.
 @MainActor

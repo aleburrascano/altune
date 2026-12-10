@@ -1,13 +1,279 @@
+import AltuneLibrary
 import SwiftUI
 
-struct LibraryScreen: View {
+struct LibraryTab: View {
+    let feature: LibraryFeature
+
+    @State private var model: LibraryModel
+    @State private var path: [LibraryRoute] = []
+
+    init(feature: LibraryFeature) {
+        self.feature = feature
+        _model = State(initialValue: feature.makeLibraryModel())
+    }
+
     var body: some View {
-        ScreenScaffold(title: "Library") {
-            EmptyStateView(
-                systemImage: "books.vertical",
-                title: "Your library is empty",
-                message: "Tracks, albums and playlists you add will be listed here."
+        NavigationStack(path: $path) {
+            LibraryScreen(model: model, onOpen: { path.append($0) })
+                .shellChrome()
+                .navigationDestination(for: LibraryRoute.self) { route in
+                    LibraryDestination(
+                        route: route, feature: feature, playlists: model.playlistsModel)
+                }
+        }
+    }
+}
+
+struct LibraryDestination: View {
+    let route: LibraryRoute
+    let feature: LibraryFeature
+    let playlists: PlaylistsModel
+
+    var body: some View {
+        destination.screenView(route.telemetryRoute)
+    }
+
+    @ViewBuilder private var destination: some View {
+        switch route {
+        case .playlist(let id):
+            PlaylistScreen(id: id, feature: feature, playlists: playlists)
+        case .album(let target):
+            GroupTracksScreen(
+                target: target, scope: .album(identityKey: target.identityKey), isArtist: false,
+                feature: feature, playlists: playlists)
+        case .artist(let target):
+            GroupTracksScreen(
+                target: target, scope: .artist(identityKey: target.identityKey), isArtist: true,
+                feature: feature, playlists: playlists)
+        }
+    }
+}
+
+struct LibraryScreen: View {
+    let model: LibraryModel
+    let onOpen: (LibraryRoute) -> Void
+
+    @State private var text = ""
+    @State private var notice: String?
+    @State private var isCreating = false
+
+    @Environment(\.palette) private var palette
+
+    private static var debounce: Duration { .milliseconds(300) }
+
+    private var listIdentity: String {
+        "\(model.chip.rawValue)-\(model.sort.rawValue)-\(model.query)"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
+                    LibraryControls(model: model, text: $text)
+                    messages
+                    content
+                }
+                .padding(.top, Tokens.Spacing.sm)
+                .padding(.bottom, Tokens.Spacing._3xl)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
+            .refreshable { await model.refresh() }
+        }
+        .padding(.horizontal, Tokens.Spacing.lg)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(palette.canvas)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let tracks = model.tracks, tracks.selection.isSelecting {
+                SelectionBar(
+                    tracks: tracks, playlists: model.playlistsModel, onNotice: { notice = $0 })
+            }
+        }
+        .task(id: listIdentity) { await model.loadIfNeeded() }
+        .task(id: text) { await search() }
+        .reloadsOnLibraryChange { await model.refresh() }
+        .onDisappear { model.stopPolling() }
+        .sheet(isPresented: $isCreating) {
+            NameSheet(title: "New playlist", initial: "", submitLabel: "Create") { name in
+                await create(named: name)
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: Tokens.Spacing.md) {
+            Text("Library")
+                .textStyle(.displayL)
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Button {
+                isCreating = true
+            } label: {
+                Label("New playlist", systemImage: "plus")
+            }
+            .buttonStyle(PillButtonStyle(kind: .primary))
+            .accessibilityIdentifier("new-playlist")
+        }
+        .padding(.top, Tokens.Spacing.sm)
+    }
+
+    @ViewBuilder private var messages: some View {
+        if let tracks = model.tracks {
+            ActionMessages(
+                failure: tracks.actions.failure, notice: notice ?? tracks.playback.notice)
+        } else if let notice {
+            ActionMessages(failure: nil, notice: notice)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.chip {
+        case .playlists:
+            if let list = model.playlists {
+                PlaylistsGrid(list: list)
+            }
+        case .tracks:
+            if let tracks = model.tracks {
+                trackSection(tracks)
+            }
+        case .albums:
+            if let list = model.albums {
+                AlbumsGrid(list: list, isSearching: !model.query.isEmpty)
+            }
+        case .artists:
+            if let list = model.artists {
+                ArtistsGrid(list: list, isSearching: !model.query.isEmpty)
+            }
+        }
+    }
+
+    @ViewBuilder private func trackSection(_ tracks: TrackListModel) -> some View {
+        if !tracks.list.items.isEmpty {
+            PlayControls(
+                isLoading: tracks.playback.isLoadingAll,
+                onPlayAll: { Task { await tracks.playAll() } },
+                onShuffle: { Task { await tracks.shuffle() } }
             )
+        }
+        TrackListView(
+            tracks: tracks,
+            playlists: model.playlistsModel,
+            emptyText: model.query.isEmpty
+                ? "No tracks yet. Search for music and save it." : "No tracks match.",
+            onNotice: { notice = $0 }
+        )
+    }
+
+    private func search() async {
+        try? await Task.sleep(for: Self.debounce)
+        guard !Task.isCancelled else { return }
+        model.setQuery(text)
+    }
+
+    private func create(named name: String) async -> String? {
+        let outcome = await model.playlistsModel.create(name: name)
+        guard case .done(let created) = outcome else { return outcome.failureText }
+        onOpen(.playlist(created.playlist.id))
+        return nil
+    }
+}
+
+struct PlaylistsGrid: View {
+    let list: PagedList<Playlist>
+
+    var body: some View {
+        PagedBody(
+            list: list,
+            action: "load your playlists",
+            emptyText: "No playlists yet. Make one with New playlist."
+        ) { items in
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 140), spacing: Tokens.Spacing.md)],
+                spacing: Tokens.Spacing.lg
+            ) {
+                ForEach(items) { playlist in
+                    NavigationLink(value: LibraryRoute.playlist(playlist.id)) {
+                        CoverTile(
+                            url: playlist.artworkURLs.first,
+                            placeholderImage: "music.note.list",
+                            title: playlist.name,
+                            line: LibraryDisplay.line(playlist)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("playlist-\(playlist.name)")
+                }
+            }
+        }
+    }
+}
+
+struct AlbumsGrid: View {
+    let list: PagedList<AlbumGroup>
+    let isSearching: Bool
+
+    var body: some View {
+        PagedBody(
+            list: list,
+            action: "load your albums",
+            emptyText: isSearching ? "No albums match." : "No albums yet. Save an album to see it."
+        ) { items in
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 140), spacing: Tokens.Spacing.md)],
+                spacing: Tokens.Spacing.lg
+            ) {
+                ForEach(items) { album in
+                    NavigationLink(value: LibraryRoute.album(GroupTarget(album))) {
+                        CoverTile(
+                            url: album.artworkURL,
+                            placeholderImage: "music.note",
+                            title: album.album,
+                            line: albumLine(album)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("album-\(album.album)")
+                }
+            }
+        }
+    }
+
+    private func albumLine(_ album: AlbumGroup) -> String {
+        album.year.map { "\(album.artist) \u{00B7} \($0)" } ?? album.artist
+    }
+}
+
+struct ArtistsGrid: View {
+    let list: PagedList<ArtistGroup>
+    let isSearching: Bool
+
+    var body: some View {
+        PagedBody(
+            list: list,
+            action: "load your artists",
+            emptyText: isSearching
+                ? "No artists match." : "No artists yet. Save a track to see its artist."
+        ) { items in
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 100), spacing: Tokens.Spacing.md)],
+                spacing: Tokens.Spacing.lg
+            ) {
+                ForEach(items) { artist in
+                    NavigationLink(value: LibraryRoute.artist(GroupTarget(artist))) {
+                        CoverTile(
+                            url: artist.artworkURL,
+                            placeholderImage: "person.fill",
+                            title: artist.artist,
+                            line: nil,
+                            isRound: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("artist-\(artist.artist)")
+                }
+            }
         }
     }
 }

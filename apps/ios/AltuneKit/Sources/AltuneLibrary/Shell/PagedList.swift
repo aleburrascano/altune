@@ -81,6 +81,17 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
         }
     }
 
+    /// Reads every page still to come. False when a page failed, so what is shown is only part.
+    public func loadAll() async -> Bool {
+        if state.value == nil { await load() }
+        while state.value != nil, hasMore {
+            let before = items.count
+            await loadMore()
+            if moreFailure != nil || items.count == before { break }
+        }
+        return state.value != nil && !hasMore
+    }
+
     /// Reads the pages already shown again, quietly. A failure leaves the list as it was.
     public func refresh() async {
         guard case .loaded(let shown) = state else { return await load() }

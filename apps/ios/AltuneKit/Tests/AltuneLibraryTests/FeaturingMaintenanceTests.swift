@@ -86,6 +86,17 @@ struct FeaturingMaintenanceTests {
         #expect(text.hasPrefix("Couldn't finish updating featured artists."))
     }
 
+    @Test("a state says whether it runs, what it reports and whether that is a failure")
+    func stateWords() {
+        #expect(MaintenanceState.idle.message == nil && !MaintenanceState.idle.isRunning)
+        #expect(MaintenanceState.running.isRunning && MaintenanceState.running.message == nil)
+        #expect(MaintenanceState.done("Fine.").message == "Fine.")
+        #expect(!MaintenanceState.done("Fine.").isFailure)
+        #expect(
+            MaintenanceState.failed("Bad.").message == "Bad."
+                && MaintenanceState.failed("Bad.").isFailure)
+    }
+
     @Test("a failed backfill says so and can be run again")
     func backfillFails() async {
         await rig.maintenance.onBackfill { _ in .failure(.refused(.server)) }

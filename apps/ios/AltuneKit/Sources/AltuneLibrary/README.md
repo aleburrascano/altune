@@ -4,7 +4,7 @@ It is the Swift port of `apps/web/src/features/library` and `apps/web/src/featur
 
 - `Core/`: plain values and functions (`LibraryEntry`, `LibraryChip`, `LibrarySort`, `PlaylistRules`, `LibraryDisplay`). Imports only `AltuneShared` and Foundation.
 - `Ports/`: what the models need from outside: `LibraryContentServer`, `PlaylistsServer` and `MaintenanceServer`.
-- `Shell/`: the observable models, all made by `LibraryFeature`. `LibraryModel` owns the tab, sort and search and makes one list for the tab that shows. `PagedList` appends pages by offset. `TrackListModel` is the tracks list and polls while a track downloads. `TrackSelection` is multi-select and bulk delete, `TrackActions` is delete and retry for one track, `PlaylistsModel` and `PlaylistDetailModel` are the playlists, `FeaturingModel` is the featuring list and `MaintenanceModel` is backfill and clear history.
+- `Shell/`: the observable models, all made by `LibraryFeature`. `LibraryModel` owns the tab, sort and search and makes one list for the tab that shows. `PagedList` appends pages by offset. `TrackListModel` is the tracks list of one scope (all, an album or an artist) with its `TrackSelection` (multi-select and bulk delete), `TrackActions` (delete and retry for one track) and `PlaybackActions`; it polls while a track downloads, and looks again after a retry. `PlaylistsModel` and `PlaylistDetailModel` are the playlists (the page's changes go through `PlaylistsModel`, so one runs at a time), `FeaturingModel` is the featuring list (it polls too) and `MaintenanceModel` is backfill and clear history.
 - `Adapters/`: the only part that knows the generated client. `LiveLibrary.servers` builds the three servers on one client.
 
 ## The server owns the rules
@@ -16,6 +16,12 @@ The order of every list is the `sort` the server was asked for (`recent`, `az`, 
 - Adding and removing are one batch call each (`POST .../tracks/batch`, `DELETE .../tracks`), so the count the server returns stays right.
 - A create always sends an `Idempotency-Key`. `PlaylistsModel` keeps the key of a create that has not succeeded, so the same name sent again after a lost answer makes no second playlist; a different name gets a new key, and a success retires the key. The OpenAPI spec declares the header on `POST /v1/playlists`, so the generated client sends it.
 - One playlist change runs at a time; a second one sends nothing and says `busy`.
+
+A playlist name is limited to 100 bytes of UTF-8, not 100 characters: the server counts bytes (`validatePlaylistName` in `apps/api/library/internal/domain/playlist.go`), so `PlaylistRules.checkName` does too, and says that accented, non-Latin and emoji characters count as 2 to 4 each.
+
+## Playing
+
+The screens ask the player through `LibraryPlayback` (play a track among its list, play all, shuffle, add to queue). `PlaybackActions` hands it only the tracks that are ready, reads every page of a list before play all or shuffle (so "all" is all; when a page fails it uses what loaded and says so), and keeps the notice the player returns. `LibraryFeature` takes the player, and `NoLibraryPlayback` is the default: it starts nothing and says "The player is coming soon.". The player replaces it in the composition root.
 
 ## Bulk delete
 
@@ -40,6 +46,6 @@ A reply that is not a success becomes a `RequestFailure` from `AltuneShared`, th
 
 ## Not ported yet
 
-Play-all and shuffle, offline pinning and the player (they need `AltunePlayback` and `AltuneOffline`), reorder (the endpoint exists; the Expo app never calls it) and favourites (the Expo library does not list them).
+Playing (the hooks are there, the player is not: `AltunePlayback` and the player screens), offline pinning (`AltuneOffline`), reorder (the endpoint exists; the Expo app never calls it) and favourites (the Expo library does not list them).
 
 The fakes for the screen tests are in `AltuneLibraryTesting` (with `CallLog` and `Gate` from `AltuneTestSupport`).
