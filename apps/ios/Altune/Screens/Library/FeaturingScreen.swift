@@ -39,6 +39,7 @@ struct FeaturingScreen: View {
         }
         .task { await model.loadIfNeeded() }
         .refreshable { await model.refresh() }
+        .reloadsOnLibraryChange { await model.refresh() }
         .onDisappear { model.stopPolling() }
         .confirmationDialog(
             "Delete \(removing?.title ?? "this track")?",

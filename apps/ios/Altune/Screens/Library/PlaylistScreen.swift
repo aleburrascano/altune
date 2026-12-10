@@ -33,6 +33,7 @@ struct PlaylistScreen: View {
         }
         .task { await page.loadIfNeeded() }
         .refreshable { await page.refresh() }
+        .reloadsOnLibraryChange { await page.refresh() }
         .sheet(isPresented: $isRenaming) {
             NameSheet(
                 title: "Rename playlist", initial: page.playlist?.name ?? "",

@@ -52,6 +52,7 @@ struct GroupTracksScreen: View {
         }
         .task { await tracks.loadIfNeeded() }
         .refreshable { await tracks.refresh() }
+        .reloadsOnLibraryChange { await tracks.refresh() }
         .onDisappear { tracks.stopPolling() }
     }
 }

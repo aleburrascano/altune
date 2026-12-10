@@ -88,6 +88,7 @@ struct LibraryScreen: View {
         }
         .task(id: listIdentity) { await model.loadIfNeeded() }
         .task(id: text) { await search() }
+        .reloadsOnLibraryChange { await model.refresh() }
         .onDisappear { model.stopPolling() }
         .sheet(isPresented: $isCreating) {
             NameSheet(title: "New playlist", initial: "", submitLabel: "Create") { name in
