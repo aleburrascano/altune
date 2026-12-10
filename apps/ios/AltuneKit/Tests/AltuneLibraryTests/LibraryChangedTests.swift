@@ -9,6 +9,20 @@ import Testing
 struct LibraryChangedTests {
     let rig = Rig()
 
+    @Test("a screen reloads only when the generation moved after it first looked")
+    func watchSeesOnlyRealChanges() {
+        var watch = ChangeWatch()
+        let answers = [0, 0, 1, 1, 3].map { watch.hasChanged(to: $0) }
+        #expect(answers == [false, false, true, false, true])
+    }
+
+    @Test("a screen that first appears after earlier changes does not reload at once")
+    func lateScreenDoesNotReload() {
+        var watch = ChangeWatch()
+        let answers = [4, 4].map { watch.hasChanged(to: $0) }
+        #expect(answers == [false, false])
+    }
+
     @Test("a library change makes the list read again, and a failed read keeps its rows")
     func libraryTracksFollowTheServer() async throws {
         await rig.library.onTracks { _, _ in .success(Fixture.page([Fixture.track("t1")])) }
