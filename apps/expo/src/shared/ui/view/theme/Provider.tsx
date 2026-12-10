@@ -1,10 +1,8 @@
-import { createContext } from 'react';
 import type { ReactNode } from 'react';
 
-import { darkTheme, themes, type ColorScheme, type Theme } from '@shared/ui/core/theme/theme';
+import { themes, type ColorScheme } from '@shared/ui/core/theme/theme';
+import { ThemeContext } from '@shared/ui/view/theme/context';
 import { useThemePreference } from '@shared/ui/view/theme/PreferenceProvider';
-
-export const ThemeContext = createContext<Theme>(darkTheme);
 
 interface ThemeProviderProps {
   scheme?: ColorScheme;
