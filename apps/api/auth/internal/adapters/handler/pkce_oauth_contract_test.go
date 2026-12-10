@@ -3,6 +3,8 @@ package handler_test
 import (
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -212,6 +214,56 @@ func TestRedirectAllowList_ForeignTargetsFallBackToTheSite(t *testing.T) {
 			}
 			if want != siteURL && base != want {
 				t.Errorf("%q redirected to %q, want %q", requested, base, want)
+			}
+		})
+	}
+}
+
+func deployAllowList(t *testing.T, envFile string) []string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "deploy", "auth", envFile))
+	if err != nil {
+		t.Fatalf("read %s: %v", envFile, err)
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if value, ok := strings.CutPrefix(line, "AUTH_REDIRECT_ALLOW_LIST="); ok {
+			return strings.Split(value, ",")
+		}
+	}
+	t.Fatalf("%s has no AUTH_REDIRECT_ALLOW_LIST line", envFile)
+	return nil
+}
+
+func redirectedBase(t *testing.T, h *harness, requested string) string {
+	t.Helper()
+	_, state := authorizeRedirect(t, h, requested)
+	cb := h.call(http.MethodGet, "/callback?state="+state+"&code=provider-code", nil)
+	got, err := url.Parse(cb.header.Get("Location"))
+	if err != nil {
+		t.Fatalf("location: %v", err)
+	}
+	return got.Scheme + "://" + got.Host + got.Path
+}
+
+var nativeLinks = []string{"altune-native://auth/callback", "altune-native://auth/confirm", "altune-native://auth/recovery"}
+
+func TestRedirectAllowList_NativeAppLinksNeedTheirOwnScheme(t *testing.T) {
+	expoOnly := newHarness(t, options{google: true, allowList: []string{"altune://**"}})
+	for _, link := range nativeLinks {
+		if got := redirectedBase(t, expoOnly, link); got != siteURL {
+			t.Errorf("a list with only the Expo scheme sent %q to %q", link, got)
+		}
+	}
+}
+
+func TestRedirectAllowList_DeployExamplesAdmitTheNativeAppLinks(t *testing.T) {
+	for _, envFile := range []string{"prod.env.example", "staging.env.example"} {
+		t.Run(envFile, func(t *testing.T) {
+			h := newHarness(t, options{google: true, allowList: deployAllowList(t, envFile)})
+			for _, link := range nativeLinks {
+				if got := redirectedBase(t, h, link); got != link {
+					t.Errorf("%s sent %q to %q", envFile, link, got)
+				}
 			}
 		})
 	}

@@ -75,12 +75,24 @@ enum AppComposition {
         let service = AuthService(
             server: OpenAPIAuthServer(serverURL: baseURL, transport: transport),
             store: KeychainSessionStore(),
-            clock: clock
+            clock: clock,
+            verifiers: KeychainVerifierStore(),
+            linkHost: AppConfig.authLinkHost
         )
         return AppServices(
             authModel: AuthModel(service: service),
             search: LiveSearch.feature(
                 serverURL: baseURL, transport: transport, tokens: service, clock: clock)
         )
+    }
+
+    static let launchLinkVariable = "ALTUNE_UI_OPEN_URL"
+
+    static func launchLink(environment: [String: String]) -> URL? {
+        #if DEBUG
+            return environment[launchLinkVariable].flatMap { URL(string: $0) }
+        #else
+            return nil
+        #endif
     }
 }

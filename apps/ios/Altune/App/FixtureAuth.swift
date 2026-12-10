@@ -12,8 +12,14 @@
         static func makeModel(signedIn: Bool) -> AuthModel {
             let clock = SystemWallClock()
             let store = InMemorySessionStore(holding: signedIn ? session(now: clock.now()) : nil)
-            let service = AuthService(server: FakeAuthServer(), store: store, clock: clock)
-            return AuthModel(service: service)
+            let service = AuthService(
+                server: FakeAuthServer(acceptingAccountRequestsWith: session(now: clock.now())),
+                store: store,
+                clock: clock,
+                verifiers: InMemoryVerifierStore(),
+                linkHost: AppConfig.authLinkHost
+            )
+            return AuthModel(service: service, authenticator: ScriptedWebAuthenticator())
         }
 
         private static func session(now: Date) -> Session {

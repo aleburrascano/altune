@@ -4,10 +4,16 @@ import XCTest
 final class ScreenCaptureTests: XCTestCase {
     private static let fixtureVariable = "ALTUNE_UI_FIXTURE"
     private static let appearanceVariable = "ALTUNE_UI_APPEARANCE"
+    private static let openURLVariable = "ALTUNE_UI_OPEN_URL"
     private static let appearances = ["Light", "Dark"]
     private static let tabTitles = ["Discover", "Library", "Settings"]
     private static let waitSeconds: TimeInterval = 15
     private static let maximumSwipes = 5
+    private static let signInTagline = "Welcome back."
+    private static let signUpTagline = "Every track you own, in one place."
+    private static let recoveryLink =
+        "altune-native://auth/recovery?token_hash=fixture-hash&type=recovery"
+    private static let expiredLink = "altune-native://auth/recovery?error_code=otp_expired"
 
     override func setUp() {
         continueAfterFailure = false
@@ -16,11 +22,69 @@ final class ScreenCaptureTests: XCTestCase {
     func testCapturesTheSignInScreen() {
         for appearance in Self.appearances {
             let app = launch(fixture: "signed-out", appearance: appearance)
-            XCTAssertTrue(
-                app.staticTexts["Sign in to Altune"].waitForExistence(timeout: Self.waitSeconds),
-                "the sign-in screen did not appear in \(appearance)"
-            )
+            expect(app.staticTexts[Self.signInTagline], "the sign-in screen", appearance)
             capture("sign-in", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    func testCapturesSignUpAndItsConfirmationNotice() {
+        for appearance in Self.appearances {
+            let app = launch(fixture: "signed-out", appearance: appearance)
+            expect(app.staticTexts[Self.signInTagline], "the sign-in screen", appearance)
+            app.buttons["No account? Sign up"].firstMatch.tap()
+            expect(app.staticTexts[Self.signUpTagline], "the sign-up screen", appearance)
+            capture("sign-up", appearance: appearance)
+
+            app.textFields["Email"].tap()
+            app.textFields["Email"].typeText("new@altune.test")
+            app.buttons["Show password"].firstMatch.tap()
+            app.buttons["Show password"].firstMatch.tap()
+            type("Passw0rd!x", into: app.textFields["Password"])
+            type("Passw0rd!x", into: app.textFields["Confirm password"])
+            app.textFields["Confirm password"].typeText("\n")
+
+            expect(app.staticTexts["Check your email"], "the confirmation notice", appearance)
+            capture("sign-up-check-email", appearance: appearance)
+            app.buttons["Back to sign in"].firstMatch.tap()
+            expect(app.staticTexts[Self.signInTagline], "the sign-in screen again", appearance)
+            app.terminate()
+        }
+    }
+
+    func testCapturesForgotPasswordAndItsSentNotice() {
+        for appearance in Self.appearances {
+            let app = launch(fixture: "signed-out", appearance: appearance)
+            expect(app.staticTexts[Self.signInTagline], "the sign-in screen", appearance)
+            app.buttons["Forgot password?"].tap()
+            expect(app.staticTexts["Reset your password"], "the forgot screen", appearance)
+            capture("forgot-password", appearance: appearance)
+
+            app.textFields["Email"].tap()
+            app.textFields["Email"].typeText("listener@altune.test\n")
+
+            expect(app.staticTexts["Check your email"], "the reset-sent notice", appearance)
+            capture("forgot-password-sent", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    func testCapturesTheNewPasswordScreenOpenedByARecoveryLink() {
+        for appearance in Self.appearances {
+            let app = launch(
+                fixture: "signed-out", appearance: appearance, openURL: Self.recoveryLink)
+            expect(app.staticTexts["Choose a new password"], "the new-password screen", appearance)
+            capture("set-new-password", appearance: appearance)
+            app.terminate()
+        }
+    }
+
+    func testCapturesTheNoticeForALinkThatIsNotValid() {
+        for appearance in Self.appearances {
+            let app = launch(
+                fixture: "signed-out", appearance: appearance, openURL: Self.expiredLink)
+            expect(app.staticTexts["This link isn't valid"], "the invalid-link notice", appearance)
+            capture("invalid-link", appearance: appearance)
             app.terminate()
         }
     }
@@ -109,10 +173,29 @@ final class ScreenCaptureTests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
     }
 
-    private func launch(fixture: String, appearance: String) -> XCUIApplication {
+    private func type(_ text: String, into field: XCUIElement) {
+        XCTAssertTrue(field.waitForExistence(timeout: Self.waitSeconds), "no field to type into")
+        field.tap()
+        field.typeText(text)
+        XCTAssertEqual(field.value as? String, text, "the field did not keep what was typed")
+    }
+
+    private func expect(_ element: XCUIElement, _ what: String, _ appearance: String) {
+        XCTAssertTrue(
+            element.waitForExistence(timeout: Self.waitSeconds),
+            "\(what) did not appear in \(appearance)"
+        )
+    }
+
+    private func launch(
+        fixture: String,
+        appearance: String,
+        openURL: String? = nil
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment[Self.fixtureVariable] = fixture
         app.launchEnvironment[Self.appearanceVariable] = appearance.lowercased()
+        if let openURL { app.launchEnvironment[Self.openURLVariable] = openURL }
         app.launch()
         return app
     }

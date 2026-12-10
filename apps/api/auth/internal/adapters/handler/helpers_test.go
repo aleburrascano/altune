@@ -44,6 +44,14 @@ type options struct {
 	signUpBurst int
 	pool        persistence.Database
 	start       time.Time
+	allowList   []string
+}
+
+func allowListOf(o options) []string {
+	if o.allowList != nil {
+		return o.allowList
+	}
+	return []string{"altune://**", siteURL + "/auth/**"}
 }
 
 type harness struct {
@@ -126,7 +134,7 @@ func newHarness(t *testing.T, o options) *harness {
 	settings := auth.Settings{
 		Service: auth.ServiceConfig{
 			Issuer: issuerURL, Audience: "authenticated", AccessTTL: time.Hour, DefaultRole: "authenticated",
-			SiteURL: siteURL, ExternalURL: siteURL, RedirectAllowList: []string{"altune://**", siteURL + "/auth/**"},
+			SiteURL: siteURL, ExternalURL: siteURL, RedirectAllowList: allowListOf(o),
 			SignupEnabled: o.signup, Autoconfirm: o.autoconfirm, OTPTTL: time.Hour, EmailMinInterval: time.Minute,
 			FlowLifetime: 5 * time.Minute, RefreshReuse: 10 * time.Second, SessionInactivity: 2160 * time.Hour, PasswordMinLength: 8,
 			PasswordRequired: []string{"abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789"},
