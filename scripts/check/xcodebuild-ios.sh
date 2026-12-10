@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: xcodebuild-ios.sh   run on the Mac from the repo root: xcodebuild build, then xcodebuild test, of the Altune scheme on the newest iOS simulator that has an iPhone, ad-hoc signed (no certificate or team; the simulator Keychain needs the entitlements an ad-hoc signature carries) and with package plugins allowed; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
+usage="usage: xcodebuild-ios.sh   run from the repo root on a Mac (the GitHub macos-26 runner, or a developer Mac): xcodebuild build, then xcodebuild test, of the Altune scheme on the newest iOS simulator that has an iPhone, ad-hoc signed (no certificate or team; the simulator Keychain needs the entitlements an ad-hoc signature carries) and with package plugins allowed; the test run's .xcresult attachments (UI test screen captures) are exported to DerivedData/Results/screens even when the tests fail, and no captures (no UI test target yet) is said, not an error; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." >/dev/null 2>&1 && git rev-parse --show-toplevel 2>/dev/null) \
@@ -13,6 +13,7 @@ project=$swift_app_dir/Altune.xcodeproj
 scheme=Altune
 derived=$root/$swift_app_dir/DerivedData
 log_tail_lines=120
+results=$derived/Results
 
 command -v xcodebuild >/dev/null 2>&1 \
   || { echo "xcodebuild-ios: xcodebuild is not installed on this runner, so the iOS app was not built" >&2; exit 1; }
@@ -32,7 +33,8 @@ udid=$(newest_iphone_udid)
 [ -n "$udid" ] \
   || { echo "xcodebuild-ios: no iPhone simulator is available on this runner (xcrun simctl list devices available), so the iOS app was not built" >&2; exit 1; }
 
-mkdir -p "$derived"
+rm -rf "$results"
+mkdir -p "$derived" "$results"
 echo "xcodebuild-ios: $(xcodebuild -version | tr '\n' ' ')on simulator $udid"
 
 run_action() {
@@ -43,6 +45,7 @@ run_action() {
     -scheme "$scheme" \
     -destination "id=$udid" \
     -derivedDataPath "$derived" \
+    -resultBundlePath "$results/$action.xcresult" \
     -skipPackagePluginValidation \
     -skipMacroValidation \
     CODE_SIGN_IDENTITY=- \
@@ -56,6 +59,27 @@ run_action() {
   return 1
 }
 
-run_action build
-run_action test
+export_screens() {
+  local bundle=$results/test.xcresult out=$results/screens
+  [ -d "$bundle" ] || { echo "xcodebuild-ios: no test result bundle, so there are no screen captures"; return 0; }
+  mkdir -p "$out"
+  if ! xcrun xcresulttool export attachments --path "$bundle" --output-path "$out" >"$results/export.log" 2>&1; then
+    echo "xcodebuild-ios: exporting the screen captures FAILED:" >&2
+    tail -n "$log_tail_lines" "$results/export.log" >&2
+    return 1
+  fi
+  local count
+  count=$(find "$out" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.heic' \) | wc -l | tr -d ' ')
+  if [ "$count" = 0 ]; then
+    echo "xcodebuild-ios: the tests attached no screen captures (no UI test target yet), so $out holds none"
+  else
+    echo "xcodebuild-ios: exported $count screen captures to $out"
+  fi
+}
+
+rc=0
+run_action build || exit 1
+run_action test || rc=1
+export_screens || rc=1
+[ "$rc" = 0 ] || exit 1
 echo "xcodebuild-ios: the Altune app builds and its tests pass on simulator $udid"

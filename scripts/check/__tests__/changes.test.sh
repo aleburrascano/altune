@@ -30,29 +30,50 @@ expect() {
 }
 
 change apps/api/main.go
-expect "a go-api change flags only the backend" $'backend=true\nmobile=false\noverseer=false' "$base"
+expect "a go-api change flags only the backend" $'backend=true\nmobile=false\noverseer=false\nios=false' "$base"
 
 change apps/expo/src/app.ts
-expect "a client change adds the mobile job" $'backend=true\nmobile=true\noverseer=false' "$base"
+expect "a client change adds the mobile job" $'backend=true\nmobile=true\noverseer=false\nios=false' "$base"
 
 change apps/dashboard/src/x.tsx
-expect "a dashboard change adds the overseer job" $'backend=true\nmobile=true\noverseer=true' "$base"
+expect "a dashboard change adds the overseer job" $'backend=true\nmobile=true\noverseer=true\nios=false' "$base"
 
-expect "no base ref runs every job" $'backend=true\nmobile=true\noverseer=true'
+change apps/ios/Altune/App/AltuneApp.swift
+expect "a Swift app change adds the ios job" $'backend=true\nmobile=true\noverseer=true\nios=true' "$base"
 
-expect "an unknown base ref runs every job" $'backend=true\nmobile=true\noverseer=true' no-such-ref
+expect "no base ref runs every job" $'backend=true\nmobile=true\noverseer=true\nios=true'
 
-[ "$(tail -n 3 "$work/output")" = $'backend=true\nmobile=true\noverseer=true' ] || fail "the flags are appended to GITHUB_OUTPUT"
+expect "an unknown base ref runs every job" $'backend=true\nmobile=true\noverseer=true\nios=true' no-such-ref
+
+[ "$(tail -n 4 "$work/output")" = $'backend=true\nmobile=true\noverseer=true\nios=true' ] || fail "the flags are appended to GITHUB_OUTPUT"
 
 repo=$work/docs-only
 git init -qb main "$repo"
 g commit -q --allow-empty -m base
 base=$(g rev-parse HEAD)
 change docs/readme.md
-expect "a docs change runs no job" $'backend=false\nmobile=false\noverseer=false' "$base"
+expect "a docs change runs no job" $'backend=false\nmobile=false\noverseer=false\nios=false' "$base"
 
 change scripts/runner/node-deps.sh
-expect "a runner script the jobs use runs them all" $'backend=true\nmobile=true\noverseer=true' "$base"
+expect "a runner script the jobs use runs them all but ios" $'backend=true\nmobile=true\noverseer=true\nios=false' "$base"
+
+for path in packages/design-tokens/src/tokens.ts apps/api/openapi.json scripts/check/xcodebuild-ios.sh scripts/check/swift-app.pin; do
+  repo=$work/ios-$(tr '/.' '__' <<<"$path")
+  git init -qb main "$repo"
+  g commit -q --allow-empty -m base
+  base=$(g rev-parse HEAD)
+  change "$path"
+  out=$(flags "$base")
+  grep -qx 'ios=true' <<<"$out" || fail "$path flags ios: $(tr '\n' ' ' <<<"$out")"
+done
+
+repo=$work/web-only
+git init -qb main "$repo"
+g commit -q --allow-empty -m base
+base=$(g rev-parse HEAD)
+change apps/web/src/main.tsx
+out=$(flags "$base")
+grep -qx 'ios=false' <<<"$out" || fail "a web-only change leaves ios off: $(tr '\n' ' ' <<<"$out")"
 
 [ "$failures" = 0 ] || { echo "changes tests: $failures failed"; exit 1; }
 echo "changes tests ok"

@@ -29,6 +29,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       mobile: ${{ steps.filter.outputs.mobile }}
       overseer: ${{ steps.filter.outputs.overseer }}
+      ios: ${{ steps.filter.outputs.ios }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -208,6 +209,38 @@ jobs:
           cat "$out/fallow.log"
           exit "$rc"
 
+  ios-simulator:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version, for the cache key
+        id: xcode
+        run: xcodebuild -version | awk 'NR == 1 { v = $2 } NR == 2 { b = $3 } END { print "version=" v "-" b }' | tee -a "$GITHUB_OUTPUT"
+      - name: SwiftPM and DerivedData caches (actions/cache 4.2.3, pinned)
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            apps/ios/DerivedData/Build
+            apps/ios/DerivedData/SourcePackages
+            apps/ios/DerivedData/ModuleCache.noindex
+          key: ios-simulator-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/AltuneKit/Package.resolved', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/Altune.xcodeproj/project.pbxproj') }}
+          restore-keys: |
+            ios-simulator-${{ steps.xcode.outputs.version }}-
+      - name: build and test the app on an iOS simulator
+        run: bash scripts/check/xcodebuild-ios.sh
+      - name: keep the screen captures of the UI tests (actions/upload-artifact 4.6.2, pinned)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ios-screens
+          path: apps/ios/DerivedData/Results/screens
+          if-no-files-found: warn
+          retention-days: 14
+
   workflow-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -305,7 +338,7 @@ jobs:
           key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved') }}-${{ github.sha }}
 
   pr-checks:
-    needs: [changes, backend-tests, mobile-tests, mobile-quality, workflow-lint, precheck]
+    needs: [changes, backend-tests, mobile-tests, mobile-quality, ios-simulator, workflow-lint, precheck]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
