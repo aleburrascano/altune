@@ -12787,7 +12787,10 @@
       },
       "ClientEventPayload": {
         "additionalProperties": true,
-        "type": "object"
+        "type": [
+          "object",
+          "null"
+        ]
       },
       "ClientEventRequest": {
         "properties": {
@@ -12805,14 +12808,7 @@
             ]
           },
           "payload": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ClientEventPayload"
-              }
-            ]
+            "$ref": "#/components/schemas/ClientEventPayload"
           },
           "query_norm": {
             "type": "string"

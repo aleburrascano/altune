@@ -16,6 +16,7 @@
   "outcome": [
     { "name": "a refused request is dropped, the server will not take it", "error": { "kind": "api", "status": 400 }, "expect": "dropped" },
     { "name": "413 is dropped", "error": { "kind": "api", "status": 413 }, "expect": "dropped" },
+    { "name": "403 is dropped", "error": { "kind": "api", "status": 403 }, "expect": "dropped" },
     { "name": "404 is dropped", "error": { "kind": "api", "status": 404 }, "expect": "dropped" },
     { "name": "499 is dropped", "error": { "kind": "api", "status": 499 }, "expect": "dropped" },
     { "name": "401 is kept, the session may come back", "error": { "kind": "api", "status": 401 }, "expect": "retry" },
@@ -23,6 +24,7 @@
     { "name": "429 is kept", "error": { "kind": "api", "status": 429 }, "expect": "retry" },
     { "name": "500 is kept", "error": { "kind": "api", "status": 500 }, "expect": "retry" },
     { "name": "503 is kept", "error": { "kind": "api", "status": 503 }, "expect": "retry" },
+    { "name": "504 is kept, it is not a lost connection", "error": { "kind": "api", "status": 504 }, "expect": "retry" },
     { "name": "no connection stops the pass", "error": { "kind": "network" }, "expect": "offline" },
     { "name": "any other failure is kept for a retry", "error": { "kind": "other" }, "expect": "retry" }
   ],

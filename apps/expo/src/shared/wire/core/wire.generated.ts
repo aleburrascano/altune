@@ -1656,12 +1656,12 @@ export interface components {
       readonly external_id?: string;
       readonly provider?: string;
     };
-    readonly ClientEventPayload: Record<string, unknown>;
+    readonly ClientEventPayload: Record<string, unknown> | null;
     readonly ClientEventRequest: {
       readonly client_occurred_at?: string;
       readonly correlation_id?: string;
       readonly event_id?: null | string;
-      readonly payload?: null | components['schemas']['ClientEventPayload'];
+      readonly payload?: components['schemas']['ClientEventPayload'];
       readonly query_norm?: string;
       readonly search_id?: string;
       readonly type?: components['schemas']['ClientEventType'];

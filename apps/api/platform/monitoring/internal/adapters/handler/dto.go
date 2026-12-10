@@ -249,7 +249,7 @@ type ignoredID string
 type clientEventPayload domain.Payload
 
 func (clientEventPayload) JSONSchemaBytes() ([]byte, error) {
-	return []byte(`{"type":"object","additionalProperties":true}`), nil
+	return []byte(`{"type":["object","null"],"additionalProperties":true}`), nil
 }
 
 type clientEventRequest struct {
