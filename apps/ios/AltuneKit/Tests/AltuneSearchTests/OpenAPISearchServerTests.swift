@@ -1,0 +1,361 @@
+import AltuneSearch
+import Foundation
+import Testing
+
+@Suite(.timeLimit(.minutes(1)))
+struct OpenAPISearchServerTests {
+    private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")
+
+    private func servers(_ transport: StubTransport, token: String? = "tok-1") -> SearchServers {
+        LiveSearch.servers(
+            serverURL: baseURL, transport: transport, tokens: FixedTokens(token: token))
+    }
+
+    private func firstPage(
+        _ transport: StubTransport,
+        _ request: SearchRequest = SearchRequest(query: "daft", limit: 20)
+    ) async throws -> SearchPage {
+        try await servers(transport).search.search(request)
+    }
+
+    @Test("a search sends the query, the page size and no history flag, with the token")
+    func searchRequest() async throws {
+        let transport = StubTransport(json: Json.page([]))
+
+        _ = try await firstPage(transport)
+
+        let sent = try #require(transport.requests.first)
+        #expect(sent.method == "GET")
+        #expect(sent.path == "/v1/discovery/search")
+        #expect(sent.query == ["q": "daft", "limit": "20", "save_history": "false"])
+        #expect(sent.authorization == "Bearer tok-1")
+    }
+
+    @Test("a later page sends its offset, search id and kinds")
+    func searchLaterPage() async throws {
+        let transport = StubTransport(json: Json.page([]))
+
+        _ = try await firstPage(
+            transport,
+            SearchRequest(query: "daft", offset: 20, limit: 20, searchID: "s1", kinds: [.track, .album])
+        )
+
+        let sent = try #require(transport.requests.first)
+        #expect(sent.query["offset"] == "20")
+        #expect(sent.query["search_id"] == "s1")
+        #expect(sent.query["kinds"] == "track,album")
+    }
+
+    @Test("a query with spaces and symbols reaches the server whole")
+    func queryEncoding() async throws {
+        let transport = StubTransport(json: Json.page([]))
+
+        _ = try await firstPage(transport, SearchRequest(query: "mötley crüe & co", limit: 20))
+
+        #expect(transport.requests.first?.query["q"] == "mötley crüe & co")
+    }
+
+    @Test("without a token the request goes out without one and the server decides")
+    func noToken() async throws {
+        let transport = StubTransport(json: Json.page([]))
+
+        _ = try await servers(transport, token: nil).search.search(
+            SearchRequest(query: "daft", limit: 20))
+
+        #expect(transport.requests.first?.authorization == nil)
+    }
+
+    @Test("a result carries what the server said about ownership, and nothing else")
+    func ownership() async throws {
+        let owned = Json.hit(
+            id: "1",
+            extras: """
+                "owned_track_id":"u1","owned_acquisition_status":"ready","duration":245,
+                "year":2001,"album":"Discovery","track_number":3,"explicit":false,
+                "featured_artists":[{"name":"Romanthony","role":"featured"}],
+                "preview_url":"https://preview.altune.test/1.mp3"
+                """)
+        let plain = Json.hit(id: "2")
+        let album = Json.hit(kind: "album", id: "3", extras: "\"owned_count\":4,\"track_count\":14")
+        let transport = StubTransport(json: Json.page([owned, plain, album]))
+
+        let page = try await firstPage(transport)
+
+        let hits = page.results
+        #expect(hits[0].ownership == Ownership(trackID: "u1", status: .ready))
+        #expect(hits[0].durationSeconds == 245)
+        #expect(hits[0].featuredArtists == ["Romanthony"])
+        #expect(hits[0].previewURL == URL(string: "https://preview.altune.test/1.mp3"))
+        #expect(hits[0].identityKey == "identity-1")
+        #expect(hits[0].sources == [HitSource(provider: "deezer", externalID: "1")])
+        #expect(hits[1].ownership == nil)
+        #expect(hits[2].ownedCount == 4)
+        #expect(hits[2].libraryCountText == "4 of 14 in your library")
+    }
+
+    @Test("the server's sections, top result and order are kept as sent")
+    func sections() async throws {
+        let tracks = [Json.hit(id: "1"), Json.hit(id: "2")]
+        let albums = [Json.hit(kind: "album", id: "3")]
+        let transport = StubTransport(
+            json: Json.page(
+                tracks + albums,
+                sections: [
+                    Json.section(kind: "album", items: albums, hasMore: true),
+                    Json.section(kind: "track", items: tracks),
+                ],
+                top: Json.hit(kind: "album", id: "3")))
+
+        let page = try await firstPage(transport)
+
+        #expect(page.sections.map(\.kind) == [.album, .track])
+        #expect(page.sections.map(\.hasMore) == [true, false])
+        #expect(page.topResult?.kind == .album)
+        #expect(page.results.map(\.title).count == 3)
+    }
+
+    @Test("a result kind the app does not know is a plain row with no detail page")
+    func unknownKind() async throws {
+        let transport = StubTransport(
+            json: Json.page([
+                Json.hit(kind: "podcast", id: "1"),
+                Json.hit(kind: "playlist", id: "2"),
+                Json.hit(kind: "unknown", id: "3"),
+            ]))
+
+        let page = try await firstPage(transport)
+
+        #expect(page.results.map(\.kind) == [.other, .other, .other])
+        #expect(page.results.compactMap { DetailTarget(hit: $0) }.isEmpty)
+    }
+
+    @Test("a section of a kind the app does not know becomes more results")
+    func unknownSectionKind() async throws {
+        let item = Json.hit(kind: "podcast", id: "1")
+        let transport = StubTransport(
+            json: Json.page([item], sections: [Json.section(kind: "podcast", items: [item])]))
+
+        let page = try await firstPage(transport)
+
+        #expect(page.sections.map(\.kind) == [.other])
+        #expect(page.sections.first?.kind.pluralTitle == "More results")
+    }
+
+    @Test("a source from a provider the app does not know is dropped, and the hit is a plain row")
+    func unknownProvider() async throws {
+        let transport = StubTransport(json: Json.page([Json.hit(provider: "napster2", id: "1")]))
+
+        let page = try await firstPage(transport)
+
+        #expect(page.results.first?.sources == [])
+        #expect(page.results.compactMap { DetailTarget(hit: $0) }.isEmpty)
+    }
+
+    @Test("an owned hit with a status the app does not know reads as in the library")
+    func unknownAcquisitionStatus() async throws {
+        let extras = "\"owned_track_id\":\"u1\",\"owned_acquisition_status\":\"archived\""
+        let transport = StubTransport(json: Json.page([Json.hit(extras: extras)]))
+
+        let page = try await firstPage(transport)
+
+        let hit = try #require(page.results.first)
+        #expect(hit.ownership == Ownership(trackID: "u1", status: .unknown))
+        #expect(hit.saveState == .unknown)
+        #expect(hit.saveState.text == "In library")
+        #expect(!hit.saveState.isActionable)
+    }
+
+    @Test("a value the app does not know in a field it never shows does not fail the reply")
+    func unknownValuesElsewhere() async throws {
+        let extras = """
+            "artwork_path":"holographic","record_type":"mixtape","resolution_tier":"vibes",
+            "source":"cloud","featured_artists":[{"name":"X","role":"remixer"}]
+            """
+        let item = Json.hit(extras: extras).replacingOccurrences(
+            of: "\"confidence\":\"high\"", with: "\"confidence\":\"certain\"")
+        let transport = StubTransport(json: Json.page([item]))
+
+        let page = try await firstPage(transport)
+
+        #expect(page.results.count == 1)
+        #expect(page.results.first?.featuredArtists == ["X"])
+    }
+
+    @Test("the reply is left alone when every value is known")
+    func knownValuesAreUntouched() async throws {
+        let transport = StubTransport(json: Json.page([Json.hit(kind: "album", id: "1")]))
+
+        let page = try await firstPage(transport)
+
+        #expect(page.results.first?.kind == .album)
+    }
+
+    @Test("an unknown suggestion kind reads as a plain search")
+    func suggestions() async throws {
+        let transport = StubTransport(
+            json: """
+                {"suggestions":[{"text":"daft punk","kind":"artist","popularity":9},
+                 {"text":"daft club","kind":"event","popularity":1}]}
+                """)
+
+        let found = try await servers(transport).search.suggest("daf")
+
+        #expect(found.map(\.kind) == [.artist, .query])
+        #expect(found.map(\.kind.label) == ["Artist", "Search"])
+        let sent = try #require(transport.requests.first)
+        #expect(sent.path == "/v1/discovery/suggest")
+        #expect(sent.query == ["q": "daf", "limit": "8"])
+    }
+
+    @Test("the recent searches are read, recorded and cleared")
+    func history() async throws {
+        let transport = StubTransport { sent in
+            switch sent.method {
+            case "GET":
+                return .json(
+                    200,
+                    "{\"items\":[{\"query\":\"daft\",\"query_norm\":\"daft\",\"executed_at\":\"2026-12-01\"}],\"total\":1}"
+                )
+            default:
+                return .json(204, "")
+            }
+        }
+        let server = servers(transport).search
+
+        let entries = try await server.history()
+        try await server.record(query: "daft punk")
+        try await server.clearHistory()
+
+        #expect(entries == [HistoryEntry(query: "daft", executedAt: "2026-12-01")])
+        let sent = transport.requests
+        #expect(sent.map(\.method) == ["GET", "POST", "DELETE"])
+        #expect(sent.map(\.path) == Array(repeating: "/v1/discovery/search-history", count: 3))
+        #expect(sent[0].query == ["limit": "20"])
+        let sentBody = try JSONSerialization.jsonObject(with: Data(sent[1].body.utf8))
+        #expect(sentBody as? [String: String] == ["query": "daft punk"])
+    }
+
+    @Test("unreleased hits come with their artist, versions and link")
+    func unreleased() async throws {
+        let transport = StubTransport(
+            json: "{\"items\":[\(Json.unreleased(artist: true))]}")
+
+        let hits = try await servers(transport).search.unreleased(matching: "daft")
+
+        #expect(hits.first?.artistName == "Daft Punk")
+        #expect(hits.first?.versionCount == 2)
+        #expect(hits.first?.openURL == URL(string: "https://open.test/leak"))
+        #expect(hits.first?.offStreaming == true)
+        #expect(transport.requests.first?.query == ["q": "daft"])
+    }
+
+    @Test("a link that is not a web address is dropped")
+    func unreleasedLinkIsWebOnly() async throws {
+        let item = Json.unreleased(artist: true).replacingOccurrences(
+            of: "https://open.test/leak", with: "javascript:alert(1)")
+        let transport = StubTransport(json: "{\"items\":[\(item)]}")
+
+        let hits = try await servers(transport).search.unreleased(matching: "daft")
+
+        #expect(hits.first?.openURL == nil)
+    }
+
+    @Test(
+        "a status the server refuses with becomes the failure a screen can word",
+        arguments: [
+            (400, SearchFailure.refused(.rejected)),
+            (401, .refused(.unauthorized)),
+            (403, .refused(.unauthorized)),
+            (404, .refused(.notFound)),
+            (408, .refused(.timeout)),
+            (409, .refused(.conflict)),
+            (429, .refused(.rateLimited)),
+            (500, .refused(.server)),
+            (502, .refused(.server)),
+            (503, .refused(.server)),
+            (504, .timedOut),
+        ]
+    )
+    func refusals(status: Int, failure: SearchFailure) async {
+        let transport = StubTransport(
+            status: status,
+            json: "{\"type\":\"about:blank\",\"title\":\"no\",\"status\":\(status),\"code\":\"brand.new_code\"}"
+        )
+
+        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+
+        #expect(result == failure)
+    }
+
+    @Test("a refusal with no body is still a refusal")
+    func refusalWithoutBody() async {
+        let transport = StubTransport(status: 503, json: "")
+
+        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+
+        #expect(result == .refused(.server))
+    }
+
+    @Test("a refusal is never mistaken for a success, even when its body looks like one")
+    func refusalWithResultsBody() async {
+        let transport = StubTransport(status: 500, json: Json.page([Json.hit()]))
+
+        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+
+        #expect(result == .refused(.server))
+    }
+
+    @Test(
+        "a connection that fails is worded by what went wrong",
+        arguments: [
+            (URLError(.timedOut), SearchFailure.timedOut),
+            (URLError(.notConnectedToInternet), .offline),
+            (URLError(.networkConnectionLost), .offline),
+            (URLError(.cannotFindHost), .offline),
+            (URLError(.cancelled), .cancelled),
+        ]
+    )
+    func transportFailures(error: URLError, failure: SearchFailure) async {
+        let transport = StubTransport(failing: error)
+
+        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+
+        #expect(result == failure)
+    }
+
+    @Test("a cancelled task is a cancelled search, not a failure to show")
+    func taskCancelled() async {
+        let transport = StubTransport(failing: CancellationError())
+
+        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+
+        #expect(result == .cancelled)
+    }
+
+    @Test(
+        "a reply the app cannot read is said to be unreadable, not empty",
+        arguments: [
+            "not json",
+            "{}",
+            "[]",
+            "{\"query\":\"daft\"}",
+            "{\"results\":\"nope\"}",
+        ]
+    )
+    func unreadable(json: String) async {
+        let transport = StubTransport(json: json)
+
+        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+
+        #expect(result == .unreadableReply)
+    }
+
+    @Test("a success with no body is unreadable")
+    func successWithoutBody() async {
+        let transport = StubTransport(status: 200, json: "")
+
+        let result = await #expect(throws: SearchFailure.self) { try await firstPage(transport) }
+
+        #expect(result == .unreadableReply)
+    }
+}

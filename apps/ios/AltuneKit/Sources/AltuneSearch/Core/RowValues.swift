@@ -1,0 +1,109 @@
+import Foundation
+
+public struct ResultRowValue: Equatable, Sendable, Identifiable {
+    public struct Play: Equatable, Sendable {
+        public let text: String
+        public let label: String
+    }
+
+    public struct Save: Equatable, Sendable {
+        public let text: String
+        public let label: String
+        public let isEnabled: Bool
+    }
+
+    public struct Favorite: Equatable, Sendable {
+        public let text: String
+        public let label: String
+        public let isOn: Bool
+        public let isEnabled: Bool
+    }
+
+    public let id: String
+    public let hit: Hit
+    public let title: String
+    public let line: String
+    public let imageURL: URL?
+    public let isRound: Bool
+    public let libraryNote: String?
+    public let detail: DetailTarget?
+    public let play: Play?
+    public let save: Save?
+    public let favorite: Favorite
+}
+
+public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let title: String
+    public let details: String
+    public let coverURL: URL?
+    public let openURL: URL?
+    public let openLabel: String?
+
+    public init(_ hit: UnreleasedHit) {
+        id = hit.identityKey
+        title = hit.title
+        details = [
+            hit.artistName,
+            hit.releaseDate ?? "Release date not known",
+            hit.versionCount > 1 ? Format.count(hit.versionCount, noun: "version") : nil,
+            hit.offStreaming ? "Not on streaming services" : nil,
+        ]
+        .compactMap { $0 }
+        .filter { !$0.isEmpty }
+        .joined(separator: " · ")
+        coverURL = hit.coverURL
+        openURL = hit.openURL
+        openLabel = hit.openURL == nil ? nil : "Open \(hit.title) on \(hit.openHost ?? "the web")"
+    }
+}
+
+public struct LibraryRowValue: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let title: String
+    public let line: String
+    public let status: String
+
+    public init(_ track: LibraryTrack) {
+        id = track.id
+        title = track.title
+        line = [track.artist, track.album].compactMap { $0 }.joined(separator: " · ")
+        let length = track.durationSeconds.map { "\(Format.duration(seconds: $0)) · " } ?? ""
+        status = length + Self.statusText(track.status)
+    }
+
+    private static func statusText(_ status: OwnedStatus) -> String {
+        switch status {
+        case .pending:
+            return "Downloading…"
+        case .failed:
+            return "Download failed"
+        case .ready, .unknown:
+            return "In library"
+        }
+    }
+}
+
+public struct FactValue: Equatable, Sendable, Identifiable {
+    public let label: String
+    public let value: String
+
+    public var id: String { label }
+}
+
+extension Hit {
+    public var facts: [FactValue] {
+        var facts: [FactValue] = []
+        if let album { facts.append(FactValue(label: "Album", value: album)) }
+        if let year { facts.append(FactValue(label: "Year", value: String(year))) }
+        if let durationSeconds {
+            facts.append(FactValue(label: "Length", value: Format.duration(seconds: durationSeconds)))
+        }
+        if let genre { facts.append(FactValue(label: "Genre", value: genre)) }
+        if !featuredArtists.isEmpty {
+            facts.append(
+                FactValue(label: "Featuring", value: featuredArtists.joined(separator: ", ")))
+        }
+        return facts
+    }
+}

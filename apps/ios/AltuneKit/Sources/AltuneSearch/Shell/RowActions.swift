@@ -1,0 +1,165 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class RowActions {
+    @ObservationIgnored public var onLibraryChange: (@MainActor @Sendable () async -> Void)?
+
+    public private(set) var saveFailure: String?
+    public private(set) var favoriteFailure: String?
+    public private(set) var notice: String?
+
+    @ObservationIgnored private let favorites: any FavoritesServer
+    @ObservationIgnored private let library: any LibraryServer
+    @ObservationIgnored private let playback: any PlaybackPort
+    private var favoriteEntries: [FavoriteEntry]?
+    private var busyFavorites: Set<String> = []
+    private var busySaves: Set<String> = []
+
+    public init(
+        favorites: any FavoritesServer,
+        library: any LibraryServer,
+        playback: any PlaybackPort
+    ) {
+        self.favorites = favorites
+        self.library = library
+        self.playback = playback
+    }
+
+    public var failure: String? {
+        saveFailure ?? favoriteFailure
+    }
+
+    public func row(for hit: Hit, at index: Int) -> ResultRowValue {
+        let state = isSaving(hit) ? SaveState.saving : hit.saveState
+        let isOn = isFavorite(hit)
+        let owned = hit.playableTrack != nil
+        return ResultRowValue(
+            id: hit.listID(at: index),
+            hit: hit,
+            title: hit.title,
+            line: hit.lineWithDuration,
+            imageURL: hit.imageURL,
+            isRound: hit.kind == .artist,
+            libraryNote: hit.libraryCountText,
+            detail: DetailTarget(hit: hit),
+            play: hit.canPlay
+                ? ResultRowValue.Play(
+                    text: owned ? "Play" : "Preview",
+                    label: owned ? "Play \(hit.title)" : "Play a preview of \(hit.title)")
+                : nil,
+            save: hit.kind == .track
+                ? ResultRowValue.Save(
+                    text: state.text,
+                    label: state.label(for: hit.title),
+                    isEnabled: state.isActionable)
+                : nil,
+            favorite: ResultRowValue.Favorite(
+                text: isOn ? "Favourited" : "Favourite",
+                label: isOn
+                    ? "Remove \(hit.title) from favourites" : "Add \(hit.title) to favourites",
+                isOn: isOn,
+                isEnabled: !hit.favoriteKey.isEmpty && !busyFavorites.contains(hit.favoriteKey))
+        )
+    }
+
+    public func isFavorite(_ hit: Hit) -> Bool {
+        guard !hit.favoriteKey.isEmpty, let favoriteEntries else { return false }
+        return favoriteEntries.contains { $0.key == hit.favoriteKey }
+    }
+
+    public func isSaving(_ hit: Hit) -> Bool {
+        busySaves.contains(Self.saveKey(hit))
+    }
+
+    public func loadFavorites() async {
+        _ = await fetchFavorites()
+    }
+
+    public func toggleFavorite(_ hit: Hit) async {
+        let key = hit.favoriteKey
+        guard !key.isEmpty, !busyFavorites.contains(key) else { return }
+        busyFavorites.insert(key)
+        favoriteFailure = nil
+        defer { busyFavorites.remove(key) }
+        if favoriteEntries == nil, let failure = await fetchFavorites() {
+            favoriteFailure = Self.message(failure, action: "favourite")
+            return
+        }
+        let adding = !isFavorite(hit)
+        apply(hit, adding: adding)
+        do throws(SearchFailure) {
+            let ref = FavoriteRef(
+                kind: hit.kind, title: hit.title, subtitle: hit.subtitle, imageURL: hit.imageURL)
+            if adding { try await favorites.add(ref) } else { try await favorites.remove(ref) }
+        } catch {
+            apply(hit, adding: !adding)
+            favoriteFailure = Self.message(error, action: "favourite")
+        }
+        _ = await fetchFavorites()
+    }
+
+    public func save(_ hit: Hit) async {
+        let key = Self.saveKey(hit)
+        guard hit.saveState.isActionable, !busySaves.contains(key) else { return }
+        busySaves.insert(key)
+        saveFailure = nil
+        let retrying = hit.saveState == .failed
+        do throws(SearchFailure) {
+            if retrying, let ownership = hit.ownership {
+                try await library.retryDownload(trackID: ownership.trackID)
+            } else {
+                _ = try await library.addTrack(NewTrack(hit: hit))
+            }
+        } catch {
+            saveFailure = Self.message(error, action: retrying ? "retry" : "save")
+        }
+        busySaves.remove(key)
+        await onLibraryChange?()
+    }
+
+    public func play(_ hit: Hit) {
+        if let track = hit.playableTrack {
+            notice = playback.play(.library(tracks: [track])).notice
+        } else if let url = hit.previewURL {
+            notice = playback.play(.preview(url: url, title: hit.title)).notice
+        }
+    }
+
+    public func play(_ tracks: [PlayTrack]) {
+        guard !tracks.isEmpty else { return }
+        notice = playback.play(.library(tracks: tracks)).notice
+    }
+
+    private func fetchFavorites() async -> SearchFailure? {
+        do throws(SearchFailure) {
+            favoriteEntries = try await favorites.list()
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    private func apply(_ hit: Hit, adding: Bool) {
+        var entries = (favoriteEntries ?? []).filter { $0.key != hit.favoriteKey }
+        if adding {
+            entries.append(
+                FavoriteEntry(
+                    key: hit.favoriteKey,
+                    kind: hit.kind,
+                    title: hit.title,
+                    subtitle: hit.subtitle,
+                    imageURL: hit.imageURL))
+        }
+        favoriteEntries = entries
+    }
+
+    private static func message(_ failure: SearchFailure, action: String) -> String? {
+        failure == .cancelled ? nil : failure.message(whileTrying: action)
+    }
+
+    private static func saveKey(_ hit: Hit) -> String {
+        hit.identityKey ?? hit.favoriteKey
+    }
+}

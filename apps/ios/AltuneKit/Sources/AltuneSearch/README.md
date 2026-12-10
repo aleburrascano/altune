@@ -1,1 +1,38 @@
-`AltuneSearch` will own search, suggestions, recent searches, favorites and the album, artist and track detail views, ported from the web search feature. It is a placeholder until its PR lands the body.
+`AltuneSearch` owns how a query becomes the suggestions, recent searches and sectioned results a person sees, and what the track, album and artist pages show and let them do: favourite, save to the library, retry a failed download and ask the player to play.
+
+It is the Swift port of `apps/web/src/features/search` (which ported `apps/ios/src/features/search`), with the same server calls. The app target holds the screens; they take plain values and closures from the models here.
+
+- `Core/`: plain values and functions (`Hit`, `SearchQuery`, `SaveState`, `NextPage`, `ResultRowValue`, `SearchFailure`). Imports only `AltuneShared` and Foundation.
+- `Ports/`: what the models need from outside, named for the need: `SearchServer`, `DetailServer`, `FavoritesServer`, `LibraryServer` and `PlaybackPort`. `PlayerComingSoon` is the playback port until the player exists.
+- `Shell/`: the observable models. `SearchModel` owns the text, the committed query, the suggestions and the recent searches, and makes one `ResultsModel` per committed query. `TrackDetailModel`, `AlbumDetailModel` and `ArtistDetailModel` each resolve their hit again with one kind-filtered search of the recovery query, as the web pages do. `RowActions` owns save, retry, favourite and play, and builds the row values.
+- `Adapters/`: the only part that knows the generated client. `LiveSearch.servers` builds the four servers on one client.
+
+## Ownership comes from the server
+
+A track is in the library when the server sent `owned_track_id`; an album or artist shows the server's `owned_count`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to the hit's `identity_key`. Nothing compares names.
+
+## Unknown values from the server
+
+The generated enums are closed, so one value the app does not know would fail the whole reply. `EnumFallbackMiddleware` (in `AltuneAPI`) therefore replaces an unknown value of each enum field with a fallback before the client decodes it, using the shared rules in `AltuneAPI/EnumRules.swift`. `AltuneAPITests/SpecCoverageTests` fails when the spec has an enum field on a reply the client decodes that has no rule. The fallbacks:
+
+- a result kind the app does not know (or `playlist`) becomes a plain row with no link;
+- a source whose provider the app does not know is dropped, so a hit with no other source is a plain row too;
+- an unknown acquisition status on a library track reads "Downloading…" (the shared rule says pending, so the page keeps looking);
+- an unknown suggestion kind reads "Search".
+
+## Failures
+
+A reply that is not a success becomes a `SearchFailure` in the transport (`RefusalMiddleware`), so no screen reads a status. `SearchFailure.message(whileTrying:)` words each one and says what to do next. A call that the person left (cancelled) shows nothing.
+
+## Must not
+
+- Import SwiftUI or any UI or device framework.
+- Decide who owns what, sort or filter by text. Sections, order and the top result are the server's; the only client filter is by result kind.
+- Record a search in the recent searches unless the person submitted it or picked a suggestion or a recent search.
+- Send a query the server rejects: `SearchQuery` owns the minimum length and the word and character caps, and every commit and every detail lookup goes through it.
+- Let a save, retry or favourite send twice: `RowActions` ignores a second call for a key while the first is in flight, and a failure keeps the page as it was.
+- Read the clock or sleep other than through `WallClock`.
+
+## Not ported yet
+
+Enrichment panels, the featuring pages, save-all for an album, the full unreleased list and its versions sheet, "add to playlist" (it belongs to `library`), impressions and health telemetry, and the Expo search state that survives a restart.
