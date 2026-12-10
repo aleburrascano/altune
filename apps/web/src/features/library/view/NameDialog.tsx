@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Dialog } from '@shared/ui';
-import { MAX_NAME_LENGTH, checkName } from '@features/library/core/playlistRules';
+import { MAX_NAME_BYTES, checkName } from '@features/library/core/playlistRules';
 
 interface NameDialogProps {
   title: string;
@@ -48,7 +48,7 @@ export function NameDialog({
             id={`${ids}-name`}
             type="text"
             className="field"
-            maxLength={MAX_NAME_LENGTH}
+            maxLength={MAX_NAME_BYTES}
             value={text}
             aria-invalid={message !== null}
             aria-describedby={message === null ? undefined : `${ids}-problem`}

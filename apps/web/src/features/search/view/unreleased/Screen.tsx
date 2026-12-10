@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useCallback, useId, useState, useSyncExternalStore } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { failureKindOf } from '@shared/failure';
 import { Loading, RetryNotice, countLabel, failureText, useDebouncedValue } from '@shared/ui';
@@ -15,6 +16,15 @@ import { UnreleasedList } from '@features/search/view/unreleased/List';
 
 const SEARCH_DEBOUNCE_MS = 250;
 
+function usePollUpdates(queryKey: QueryKey): number {
+  const cache = useQueryClient().getQueryCache();
+  const subscribe = useCallback((onChange: () => void) => cache.subscribe(onChange), [cache]);
+  return useSyncExternalStore(
+    subscribe,
+    () => cache.find({ queryKey, exact: true })?.state.dataUpdateCount ?? 0,
+  );
+}
+
 interface BodyProps {
   hit: Hit;
   source: HitSource;
@@ -28,7 +38,7 @@ function UnreleasedBody({ hit, source }: BodyProps) {
   const client = useQueryClient();
   const options = artistUnreleasedOptions(detail, source, hit.title, q);
   const list = useQuery({ ...options, placeholderData: keepPreviousData });
-  const updates = client.getQueryState(options.queryKey)?.dataUpdateCount ?? 0;
+  const updates = usePollUpdates(options.queryKey);
   const artistPath = detailPath(hit);
   return (
     <section aria-labelledby="unreleased-title" className="grid gap-4">
