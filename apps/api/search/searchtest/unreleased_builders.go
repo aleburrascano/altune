@@ -22,7 +22,7 @@ func UnreleasedWiring(t memory.TB, cache ports.UnreleasedCache, parts ...Unrelea
 		Storage:  storage,
 		Backend:  service.NoBackground{},
 		Shutdown: t.Context().Done(),
-		Jobs:     &background.Tracker{},
+		Jobs:     memory.NewTracker(t),
 		Timer:    clock.NewTimer,
 		Now:      clock.Now,
 	}
