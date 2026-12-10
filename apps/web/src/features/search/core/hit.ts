@@ -30,6 +30,7 @@ export interface Hit {
   readonly ownedStatus: OwnedStatus | null;
   readonly ownedCount: number | null;
   readonly resultSignature: string | null;
+  readonly confidence: string | null;
 }
 
 export interface HitSection {
