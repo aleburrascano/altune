@@ -40,7 +40,8 @@ struct TextStyle {
 
 extension View {
     func textStyle(_ style: TextStyle) -> some View {
-        font(.custom(style.fontFamily, size: style.fontSize, relativeTo: style.relativeTo))
+        let name = FontRegistry.postScriptName(forFamily: style.fontFamily)
+        return font(.custom(name, size: style.fontSize, relativeTo: style.relativeTo))
             .tracking(style.letterSpacing)
     }
 }

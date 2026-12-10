@@ -6,6 +6,10 @@ struct AltuneApp: App {
         environment: ProcessInfo.processInfo.environment
     )
 
+    init() {
+        FontRegistry.registerBundledFonts()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView(model: authModel)
