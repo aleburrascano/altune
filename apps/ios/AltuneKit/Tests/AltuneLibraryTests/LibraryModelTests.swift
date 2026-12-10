@@ -184,7 +184,6 @@ struct LibraryModelTests {
         try await rig.library.log.waitForCalls(2)
         try await rig.clock.waitForSleepers(1)
         list.stopPolling()
-        await list.waitForPollingToEnd()
 
         #expect(list.list.items == [Fixture.track("t1", status: .pending)])
         #expect(rig.clock.pendingDeadlines.isEmpty)

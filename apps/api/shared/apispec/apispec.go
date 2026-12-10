@@ -18,15 +18,15 @@ type Union interface {
 type Option func(*operation)
 
 type operation struct {
-	method    string
-	media     string
-	body      reflect.Type
-	query     reflect.Type
-	events    reflect.Type
-	responses []response
-	codes     []apierror.Code
-	public    bool
-	noBody    bool
+	method         string
+	media          string
+	body           reflect.Type
+	query          reflect.Type
+	events         reflect.Type
+	responses      []response
+	codes          []apierror.Code
+	public         bool
+	noBody         bool
 	idempotencyMax int64
 }
 
