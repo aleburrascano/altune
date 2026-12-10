@@ -35,18 +35,6 @@ func inferReleasedColumns(rows []gridRow) (columns, int, bool) {
 
 func playableLinks(s columnStats) int { return s.links + s.videos }
 
-func (c columns) parseReleasedRow(row gridRow) (trackerRow, bool) {
-	if streamingAnswer(row.cell(c.portion).FormattedValue) != "no" {
-		return trackerRow{}, false
-	}
-	title := trimLeadingDecoration(firstLine(row.cell(c.name).FormattedValue))
-	links := c.audioLinks(row, releasedLink)
-	if title == "" || len(links) == 0 {
-		return trackerRow{}, false
-	}
-	return trackerRow{title: title, links: links, offStreaming: true}, true
-}
-
 func pickStreaming(stats []columnStats) int {
 	best, bestHits := -1, 0
 	for i, s := range stats {

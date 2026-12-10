@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/service"
 	apierror "altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/background"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/parallel"
@@ -12,7 +13,16 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+
+	"github.com/go-chi/chi/v5"
 )
+
+type contentHandler struct {
+	albumSvc   *service.GetAlbumTracksService
+	artistSvc  *service.GetArtistContentService
+	relatedSvc *service.GetRelatedTracksService
+	ownership  *ownershipStamp
+}
 
 func contentFetchToDTO(resp *service.ContentFetchResponse) ContentFetchResponseDTO {
 	items := make([]SearchResultDTO, len(resp.Items))
@@ -91,7 +101,7 @@ const (
 	artistContentAlbumsMax     = 200
 )
 
-func (h *DiscoveryHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Request) {
+func (h *contentHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
 		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", maxAlbumTracks, maxAlbumTracks)
@@ -130,12 +140,12 @@ func (h *DiscoveryHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Requ
 				return
 			}
 			dto := contentFetchToDTO(resp)
-			h.enrichAlbumOwnership(ctx, requestuser.UserID(r), albumTrackItems(albumTitle, dto.Items))
+			h.ownership.enrichAlbumOwnership(ctx, requestuser.UserID(r), albumTrackItems(albumTitle, dto.Items))
 			httpserver.WriteJSON(w, http.StatusOK, dto)
 		})
 }
 
-func (h *DiscoveryHandler) handleArtistTopTracks(w http.ResponseWriter, r *http.Request) {
+func (h *contentHandler) handleArtistTopTracks(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
 		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", topTracksDefaultLimit, topTracksMaxLimit)
@@ -154,7 +164,7 @@ func (h *DiscoveryHandler) handleArtistTopTracks(w http.ResponseWriter, r *http.
 		})
 }
 
-func (h *DiscoveryHandler) handleArtistAlbums(w http.ResponseWriter, r *http.Request) {
+func (h *contentHandler) handleArtistAlbums(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
 		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", artistAlbumsDefaultLimit, artistAlbumsMaxLimit)
@@ -173,7 +183,7 @@ func (h *DiscoveryHandler) handleArtistAlbums(w http.ResponseWriter, r *http.Req
 		})
 }
 
-func (h *DiscoveryHandler) handleRelatedTracks(w http.ResponseWriter, r *http.Request) {
+func (h *contentHandler) handleRelatedTracks(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
 		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			limit, ok := parseLimit(w, r, "limit", relatedTracksDefaultLimit, relatedTracksMaxLimit)
@@ -202,7 +212,7 @@ func artistContentFailure(tracks, albums *service.ContentFetchResponse) *apierro
 	return tracksFailure
 }
 
-func (h *DiscoveryHandler) fetchTopTracksAndAlbums(
+func (h *contentHandler) fetchTopTracksAndAlbums(
 	ctx context.Context, pn domain.Provider, externalID string, known map[domain.Provider]string, tracksLimit, albumsLimit int,
 ) (tracksResp, albumsResp *service.ContentFetchResponse, tracksErr, albumsErr error) {
 	g := parallel.New("artist_content.fetch", 2)
@@ -229,7 +239,7 @@ func fetchContentPart(
 	return resp, err
 }
 
-func (h *DiscoveryHandler) handleArtistContent(w http.ResponseWriter, r *http.Request) {
+func (h *contentHandler) handleArtistContent(w http.ResponseWriter, r *http.Request) {
 	withProvider(w, r,
 		func(ctx context.Context, pn domain.Provider, provider, externalID string) {
 			known := knownIDsParam(r)
@@ -257,7 +267,31 @@ func (h *DiscoveryHandler) handleArtistContent(w http.ResponseWriter, r *http.Re
 				TopTracks: contentFetchToDTO(tracksResp),
 				Albums:    contentFetchToDTO(albumsResp),
 			}
-			h.stampOwnership(ctx, requestuser.UserID(r), ownableItems(dto.TopTracks.Items))
+			h.ownership.stampOwnership(ctx, requestuser.UserID(r), ownableItems(dto.TopTracks.Items))
 			httpserver.WriteJSON(w, http.StatusOK, dto)
 		})
+}
+
+func (h *contentHandler) writeContentFetch(
+	w http.ResponseWriter,
+	r *http.Request,
+	resp *service.ContentFetchResponse,
+) {
+	if failure := contentFetchFailure(resp); failure != nil {
+		httpserver.HandleServiceError(w, r, fmt.Errorf("%s content: %w", resp.ProviderName, failure))
+		return
+	}
+	dto := contentFetchToDTO(resp)
+	h.ownership.stampOwnership(r.Context(), requestuser.UserID(r), ownableItems(dto.Items))
+	httpserver.WriteJSON(w, http.StatusOK, dto)
+}
+
+func (h *contentHandler) mount(r chi.Router) {
+	tracks := apispec.Returns[ContentFetchResponseDTO](http.StatusOK)
+	apispec.Get(r, "/albums/{provider}/{externalId}/tracks", h.handleAlbumTracks, apispec.Query[albumTracksQuery](), tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/content", h.handleArtistContent, apispec.Query[artistContentQuery](),
+		apispec.Returns[ArtistContentResponseDTO](http.StatusOK), contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks, apispec.Query[topTracksQuery](), tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/albums", h.handleArtistAlbums, apispec.Query[artistAlbumsQuery](), tracks, contentErrors())
+	apispec.Get(r, "/tracks/{provider}/{externalId}/related", h.handleRelatedTracks, apispec.Query[relatedTracksQuery](), tracks, contentErrors())
 }

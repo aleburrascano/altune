@@ -136,3 +136,36 @@ func WithResolutionTier(t domain.ResolutionTierStamp) ResultOption {
 func WithExtras(extras domain.Extras) ResultOption {
 	return func(r *domain.SearchResult) { r.Extras = extras }
 }
+
+func AlbumTitles(items []domain.SearchResult) []string {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		out = append(out, it.Title)
+	}
+	return out
+}
+
+func TrackFrom(provider domain.Provider, id, title, artist string) domain.SearchResult {
+	return domain.SearchResult{
+		Kind:     domain.ResultKindTrack,
+		Title:    title,
+		Subtitle: artist,
+		Sources:  []domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(id)}},
+	}
+}
+
+func AlbumFrom(provider domain.Provider, id, title string, opts ...ResultOption) domain.SearchResult {
+	return With(domain.SearchResult{
+		Kind:     domain.ResultKindAlbum,
+		Title:    title,
+		Subtitle: "Che",
+		Sources:  []domain.ProviderLink{{Provider: provider, ExternalID: domain.ProviderExternalID(id)}},
+	}, opts...)
+}
+
+func AlbumSearchResult(artist, deezerID string) domain.SearchResult {
+	return domain.SearchResult{
+		Kind: domain.ResultKindAlbum, Title: "Empty Clip", Subtitle: artist,
+		Sources: []domain.ProviderLink{{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(deezerID)}},
+	}
+}

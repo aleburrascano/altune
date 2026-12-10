@@ -10,32 +10,21 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type DiscoveryHandler struct {
-	now             clock.Func
-	searchSvc       *service.SearchService
-	historySvc      *service.ListSearchHistoryService
-	recordHistory   *service.RecordSearchHistoryService
-	clearHistorySvc *service.ClearSearchHistoryService
-	albumSvc        *service.GetAlbumTracksService
-	artistSvc       *service.GetArtistContentService
-	relatedSvc      *service.GetRelatedTracksService
-	unreleasedSvc   UnreleasedReader
-	enrichSvc       Enricher
-	suggestSvc      *service.SuggestService
-	eventSvc        *service.RecordEventService
-	favoritesSvc    *service.FavoritesService
-	clientEvents    ClientEventSink
-	enrichers       DetailEnrichers
-	ownership       OwnershipStamper
-
-	searchLimiter    func(http.Handler) http.Handler
-	suggestLimiter   func(http.Handler) http.Handler
-	eventLimiter     func(http.Handler) http.Handler
-	contentLimiter   func(http.Handler) http.Handler
-	favoritesLimiter func(http.Handler) http.Handler
-	historyLimiter   func(http.Handler) http.Handler
+	now            clock.Func
+	contentLimiter func(http.Handler) http.Handler
+	ownership      *ownershipStamp
+	search         *searchHandler
+	events         *eventHandler
+	authFailure    *authFailureHandler
+	favorites      *favoritesHandler
+	content        *contentHandler
+	unreleased     *unreleasedHandler
+	enrichment     *enrichmentHandler
 }
 
 type DetailEnrichers struct {
@@ -135,29 +124,69 @@ func NewDiscoveryHandler(svcs DiscoveryServices, now clock.Func) (*DiscoveryHand
 	if names := svcs.missing(); len(names) > 0 {
 		return nil, fmt.Errorf("%w: missing %s", domain.ErrHandlerServiceRequired, strings.Join(names, ", "))
 	}
+	ownership := &ownershipStamp{stamper: svcs.Ownership}
 	h := &DiscoveryHandler{
-		now:              now,
-		searchLimiter:    newUserRateLimiter(svcs.RateLimits.Search, now),
-		suggestLimiter:   newUserRateLimiter(svcs.RateLimits.Suggest, now),
-		eventLimiter:     newUserRateLimiter(svcs.RateLimits.Events, now),
-		contentLimiter:   newUserRateLimiter(svcs.RateLimits.Content, now),
-		favoritesLimiter: newUserRateLimiter(svcs.RateLimits.Favorites, now),
-		historyLimiter:   newUserRateLimiter(svcs.RateLimits.History, now),
-		searchSvc:        svcs.Search,
-		historySvc:       svcs.History,
-		recordHistory:    svcs.RecordHistory,
-		clearHistorySvc:  svcs.ClearHistory,
-		albumSvc:         svcs.Album,
-		artistSvc:        svcs.Artist,
-		relatedSvc:       svcs.Related,
-		enrichSvc:        svcs.Enrich,
-		suggestSvc:       svcs.Suggest,
-		eventSvc:         svcs.Event,
-		favoritesSvc:     svcs.Favorites,
-		unreleasedSvc:    svcs.Unreleased,
-		enrichers:        svcs.Enrichers,
-		ownership:        svcs.Ownership,
-		clientEvents:     svcs.ClientEvents,
+		now:            now,
+		contentLimiter: newUserRateLimiter(svcs.RateLimits.Content, now),
+		ownership:      ownership,
+		search: &searchHandler{
+			searchSvc:       svcs.Search,
+			suggestSvc:      svcs.Suggest,
+			historySvc:      svcs.History,
+			recordHistory:   svcs.RecordHistory,
+			clearHistorySvc: svcs.ClearHistory,
+			unreleasedSvc:   svcs.Unreleased,
+			ownership:       ownership,
+			searchLimiter:   newUserRateLimiter(svcs.RateLimits.Search, now),
+			suggestLimiter:  newUserRateLimiter(svcs.RateLimits.Suggest, now),
+			historyLimiter:  newUserRateLimiter(svcs.RateLimits.History, now),
+		},
+		events: &eventHandler{
+			eventSvc:     svcs.Event,
+			clientEvents: svcs.ClientEvents,
+			limiter:      newUserRateLimiter(svcs.RateLimits.Events, now),
+		},
+		authFailure: &authFailureHandler{eventSvc: svcs.Event, now: now},
+		favorites: &favoritesHandler{
+			favoritesSvc: svcs.Favorites,
+			limiter:      newUserRateLimiter(svcs.RateLimits.Favorites, now),
+		},
+		content: &contentHandler{
+			albumSvc:   svcs.Album,
+			artistSvc:  svcs.Artist,
+			relatedSvc: svcs.Related,
+			ownership:  ownership,
+		},
+		unreleased: &unreleasedHandler{unreleasedSvc: svcs.Unreleased, ownership: ownership},
+		enrichment: &enrichmentHandler{enrichSvc: svcs.Enrich, enrichers: svcs.Enrichers},
 	}
 	return h, nil
+}
+
+func (h *DiscoveryHandler) AttachOwnership(stamper OwnershipStamper) error {
+	if stamper == nil {
+		return domain.ErrOwnershipRequired
+	}
+	h.ownership.stamper = stamper
+	return nil
+}
+
+func (h *DiscoveryHandler) Routes() chi.Router {
+	r := chi.NewRouter()
+	h.search.mount(r)
+	h.events.mount(r)
+	h.favorites.mount(r)
+	r.Group(h.contentRoutes)
+	return r
+}
+
+func (h *DiscoveryHandler) contentRoutes(r chi.Router) {
+	r.Use(h.contentLimiter)
+	h.content.mount(r)
+	h.unreleased.mount(r)
+	h.enrichment.mount(r)
+}
+
+func (h *DiscoveryHandler) PublicRoutes(r chi.Router, limit RequestLimit) {
+	h.authFailure.mount(r, limit)
 }

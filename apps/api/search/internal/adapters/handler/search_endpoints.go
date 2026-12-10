@@ -4,20 +4,33 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/service"
 	apierror "altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
-	"altune/api/shared/telemetry"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
-	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
-func (h *DiscoveryHandler) handleSuggest(w http.ResponseWriter, r *http.Request) {
+type searchHandler struct {
+	searchSvc       *service.SearchService
+	suggestSvc      *service.SuggestService
+	historySvc      *service.ListSearchHistoryService
+	recordHistory   *service.RecordSearchHistoryService
+	clearHistorySvc *service.ClearSearchHistoryService
+	unreleasedSvc   UnreleasedReader
+	ownership       *ownershipStamp
+	searchLimiter   func(http.Handler) http.Handler
+	suggestLimiter  func(http.Handler) http.Handler
+	historyLimiter  func(http.Handler) http.Handler
+}
+
+func (h *searchHandler) handleSuggest(w http.ResponseWriter, r *http.Request) {
 	q, ok := textParam(w, r, "q")
 	if !ok {
 		return
@@ -49,7 +62,7 @@ func (h *DiscoveryHandler) handleSuggest(w http.ResponseWriter, r *http.Request)
 	httpserver.WriteJSON(w, http.StatusOK, SuggestResponse{Suggestions: dtos})
 }
 
-func (h *DiscoveryHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
+func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
 	q := r.URL.Query().Get("q")
@@ -98,7 +111,7 @@ func (h *DiscoveryHandler) handleSearch(w http.ResponseWriter, r *http.Request) 
 
 	results := searchResultsToDTOs(result.Results)
 	topResult, sections := blendedSlateToDTOs(result.Slate)
-	h.stampOwnership(r.Context(), userId, ownershipTargets(results, topResult, sections))
+	h.ownership.stampOwnership(r.Context(), userId, ownershipTargets(results, topResult, sections))
 
 	if !anyProviderAnswered(result.ProviderStatuses) {
 		httpserver.HandleServiceError(w, r, errAllProvidersFailed)
@@ -135,7 +148,7 @@ const (
 	historyMaxLimit     = 100
 )
 
-func (h *DiscoveryHandler) warmUnreleased(ctx context.Context, results []domain.SearchResult) {
+func (h *searchHandler) warmUnreleased(ctx context.Context, results []domain.SearchResult) {
 	var artists []service.ArtistToRefresh
 	for _, res := range results {
 		if res.Kind != domain.ResultKindArtist || len(res.Sources) == 0 {
@@ -154,7 +167,7 @@ func (h *DiscoveryHandler) warmUnreleased(ctx context.Context, results []domain.
 	h.unreleasedSvc.Warm(ctx, artists)
 }
 
-func (h *DiscoveryHandler) handleSearchHistory(w http.ResponseWriter, r *http.Request) {
+func (h *searchHandler) handleSearchHistory(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
 	limit, ok := parseLimit(w, r, "limit", historyDefaultLimit, historyMaxLimit)
@@ -179,7 +192,7 @@ func (h *DiscoveryHandler) handleSearchHistory(w http.ResponseWriter, r *http.Re
 	httpserver.WriteJSON(w, http.StatusOK, SearchHistoryResponse(httpserver.NewList(items)))
 }
 
-func (h *DiscoveryHandler) handleRecordSearchHistory(w http.ResponseWriter, r *http.Request) {
+func (h *searchHandler) handleRecordSearchHistory(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
 	var req RecordSearchHistoryRequest
@@ -194,7 +207,7 @@ func (h *DiscoveryHandler) handleRecordSearchHistory(w http.ResponseWriter, r *h
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *DiscoveryHandler) handleClearSearchHistory(w http.ResponseWriter, r *http.Request) {
+func (h *searchHandler) handleClearSearchHistory(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
 	if err := h.clearHistorySvc.Execute(r.Context(), userId); err != nil {
@@ -205,69 +218,6 @@ func (h *DiscoveryHandler) handleClearSearchHistory(w http.ResponseWriter, r *ht
 	}
 
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func (h *DiscoveryHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request) {
-	userId := requestuser.UserID(r)
-
-	var req DiscoveryEventRequest
-	if !httpserver.DecodeJSONWithCode(w, r, &req, apierror.CodeDiscoveryInvalidBody) {
-		return
-	}
-
-	eventType := domain.ParseInteractionType(string(req.Type))
-	if eventType == domain.InteractionTypeUnknown {
-		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type"))
-		return
-	}
-
-	input := service.RecordEventInput{
-		Type:             eventType,
-		SearchId:         req.SearchID,
-		EventId:          req.EventID,
-		CorrelationId:    boundedCorrelationID(req.CorrelationID),
-		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
-		Payload:          telemetry.CurrentPayload(req.Payload),
-	}
-	if err := h.eventSvc.Execute(r.Context(), userId, input); err != nil {
-		handleError(w, r, err)
-		return
-	}
-
-	h.emitClientEvent(r, eventType, userId, req)
-	w.WriteHeader(http.StatusNoContent)
-}
-
-const maxCorrelationIDLength = 64
-
-func clientPayload(payload domain.EventPayload) map[string]any {
-	out := make(map[string]any, len(payload))
-	for key, raw := range payload {
-		var value any
-		if err := json.Unmarshal(raw, &value); err == nil {
-			out[key] = value
-		}
-	}
-	return out
-}
-
-func boundedCorrelationID(raw domain.CorrelationID) domain.CorrelationID {
-	if len(raw) > maxCorrelationIDLength {
-		return ""
-	}
-	return raw
-}
-
-func (h *DiscoveryHandler) emitClientEvent(r *http.Request, eventType domain.InteractionType, userId ids.UserId, req DiscoveryEventRequest) {
-	h.clientEvents.Emit(r.Context(), telemetry.ClientEvent{
-		Type:          eventType.String(),
-		EventID:       string(req.EventID),
-		CorrelationID: string(boundedCorrelationID(req.CorrelationID)),
-		AppVersion:    r.Header.Get(telemetry.AppVersionHeader),
-		Platform:      r.Header.Get(telemetry.PlatformHeader),
-		UserID:        userId.String(),
-		Payload:       clientPayload(domain.EventPayload(req.Payload)),
-	})
 }
 
 func anyProviderAnswered(statuses []domain.ProviderSearchResponse) bool {
@@ -309,14 +259,6 @@ func parseKinds(csv string) (domain.ResultKindSet, error) {
 	return kinds, nil
 }
 
-func parseClientTime(raw string) time.Time {
-	t, err := time.Parse(time.RFC3339, raw)
-	if err != nil {
-		return time.Time{}
-	}
-	return t
-}
-
 func parseKindTokens(csv string) (domain.ResultKindSet, []string) {
 	kinds := make(domain.ResultKindSet)
 	var invalid []string
@@ -333,4 +275,21 @@ func parseKindTokens(csv string) (domain.ResultKindSet, []string) {
 		kinds[k] = true
 	}
 	return kinds, invalid
+}
+
+func (h *searchHandler) mount(r chi.Router) {
+	apispec.Get(r.With(h.searchLimiter), "/search", h.handleSearch, apispec.Query[searchQuery](),
+		apispec.Returns[DiscoverySearchResponse](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidKind,
+			apierror.CodeDiscoveryAllProvidersFailed))
+	apispec.Get(r.With(h.suggestLimiter), "/suggest", h.handleSuggest, apispec.Query[suggestQuery](),
+		apispec.Returns[SuggestResponse](http.StatusOK),
+		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam))
+	apispec.Get(r.With(h.historyLimiter), "/search-history", h.handleSearchHistory, apispec.Query[searchHistoryQuery](),
+		apispec.Returns[SearchHistoryResponse](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
+	apispec.Post(r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)), "/search-history", h.handleRecordSearchHistory,
+		apispec.Body[RecordSearchHistoryRequest](), apispec.Status(http.StatusNoContent),
+		bodyErrors(apierror.CodeDiscoveryInvalidParam))
+	apispec.Delete(r.With(h.historyLimiter), "/search-history", h.handleClearSearchHistory,
+		apispec.Status(http.StatusNoContent), discoveryErrors())
 }
