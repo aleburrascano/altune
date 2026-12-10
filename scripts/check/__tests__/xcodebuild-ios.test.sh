@@ -16,6 +16,11 @@ cat >"$stubs/xcodebuild" <<'STUB'
 #!/usr/bin/env bash
 if [ "$1" = -version ]; then printf 'Xcode 27.2\nBuild version 1\n'; exit 0; fi
 printf '%s\n' "$*" >>"$STUB_LOG"
+prev=""
+for arg in "$@"; do
+  [ "$prev" = -resultBundlePath ] && mkdir -p "$arg"
+  prev=$arg
+done
 if [ "$1" = "$STUB_FAIL" ]; then
   for n in $(seq 1 300); do echo "log line $n"; done
   echo "error: something broke"
@@ -25,6 +30,14 @@ echo "ok"
 STUB
 cat >"$stubs/xcrun" <<'STUB'
 #!/usr/bin/env bash
+if [ "$1" = xcresulttool ]; then
+  printf '%s\n' "xcresulttool $*" >>"$STUB_LOG"
+  [ "${STUB_XCRESULT_FAIL:-}" = 1 ] && { echo "xcresulttool: broken bundle"; exit 1; }
+  out=""
+  for arg in "$@"; do [ "$prev" = --output-path ] && out=$arg; prev=$arg; done
+  for name in $STUB_SCREENS; do : >"$out/$name"; done
+  exit 0
+fi
 cat "$STUB_DEVICES"
 STUB
 chmod +x "$stubs/xcodebuild" "$stubs/xcrun"
@@ -70,7 +83,18 @@ expect_log "build -project $swift_app_dir/Altune.xcodeproj -scheme Altune -desti
 expect_log "test -project $swift_app_dir/Altune.xcodeproj"
 expect_log "-skipPackagePluginValidation"
 expect_log "CODE_SIGN_IDENTITY=-"
-[ "$(grep -c . "$work/log")" = 2 ] || failed "exactly one build and one test run: $(cat "$work/log")"
+[ "$(grep -c -E '^(build|test) ' "$work/log")" = 2 ] || failed "exactly one build and one test run: $(cat "$work/log")"
+expect_log "-resultBundlePath"
+expect_log "xcresulttool export attachments"
+expect_out "attached no screen captures"
+
+STUB_SCREENS="Home-light.png Home-dark.png manifest.json" run_script "$repo"
+expect 0 "attachments are exported"
+expect_out "exported 2 screen captures"
+
+STUB_XCRESULT_FAIL=1 run_script "$repo"
+expect 1 "a failing export fails the run"
+expect_out "exporting the screen captures FAILED"
 
 STUB_FAIL='build' run_script "$repo"
 expect 1 "a failing build fails the run"
@@ -81,6 +105,7 @@ grep -q "^test " "$work/log" && failed "tests must not run after a failed build"
 STUB_FAIL='test' run_script "$repo"
 expect 1 "a failing test run fails the run"
 expect_out "xcodebuild test FAILED"
+expect_log "xcresulttool export attachments"
 expect_out "log line 300"
 grep -qF "log line 100" <<<"$OUT" && failed "only the end of the log is printed"
 

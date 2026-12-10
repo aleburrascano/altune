@@ -77,7 +77,7 @@ export const JUDGES = [
   { name: "the ci tier", ci: /ci-precheck\.sh|check\/run\.sh ci/, tier: CI_TIER },
 ];
 
-export const SETUP_SCRIPTS = ["changes.sh", "check-setup.sh", "jest-test-names-merge.sh", "test-backend-migrate.sh"];
+export const SETUP_SCRIPTS = ["changes.sh", "check-setup.sh", "jest-test-names-merge.sh", "test-backend-migrate.sh", "xcodebuild-ios.sh"];
 
 function localChecks(root) {
   const dir = join(root, CHECKS);
