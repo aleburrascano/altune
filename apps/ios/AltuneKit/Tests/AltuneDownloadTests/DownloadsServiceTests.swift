@@ -10,11 +10,13 @@ struct DownloadsServiceTests {
     private let acquisition = FakeAcquisition()
     private let libraryRefreshes = Recorder<Int>()
     private let replaced = Recorder<String>()
+    private let warnings = Recorder<String>()
     private let service: DownloadsService
 
     init() {
         let libraryRefreshes = libraryRefreshes
         let replaced = replaced
+        let warnings = warnings
         service = DownloadsService(
             DownloadsService.Dependencies(
                 stream: EventStream.Dependencies(
@@ -22,7 +24,8 @@ struct DownloadsServiceTests {
                     now: { Date(timeIntervalSince1970: 0) }),
                 acquisition: acquisition,
                 onLibraryChanged: { libraryRefreshes.add(1) },
-                onAudioReplaced: { replaced.add($0) }
+                onAudioReplaced: { replaced.add($0) },
+                warn: { warnings.add($0) }
             )
         )
     }
@@ -113,6 +116,14 @@ struct DownloadsServiceTests {
         await eventually { service.store.state.lifecycle.entries["t2"] != nil }
 
         #expect(phase == nil)
+        service.disconnect()
+    }
+
+    @Test("an unknown frame is logged")
+    func unknownFrameLogged() async {
+        await connected()
+        opener.push(frame("track_teleported", "{}"))
+        await eventually { warnings.values.contains { $0.contains("track_teleported") } }
         service.disconnect()
     }
 

@@ -4,7 +4,7 @@ The web port of `apps/expo/src/features/download` and of the acquisition part of
 
 Retry is `POST /v1/tracks/{trackId}/retry`, as in Expo: it restarts a failed track. `/reacquire` is not used because it replaces the audio of a track that already has some and answers 409 `reacquire_not_ready` for a failed one. Each documented refusal (409 in flight or not failed, 429 cooldown or throttled, 503 paused, shutting down or unavailable, 404, no answer) has its own words in `core/retry.ts`.
 
-The frame parser, the lifecycle table, the frame-to-signal table and the reconnect arithmetic are held to `packages/test-cases/download/*.json` (`__tests__/sharedCases.test.ts`), which the Swift app runs too; change a rule there first.
+The frame parser, the lifecycle table, the frame-to-signal table and the reconnect arithmetic are held to `packages/test-cases/download/*.json` (the `frames`, `lifecycle`, `signals` and `stream` tests, loading through `__tests__/sharedCases.ts`), which the Swift app runs too; change a rule there first.
 
 A frame the module does not know is ignored and logged; a progress stage it does not know is ignored; library queries are refreshed through the `onLibraryChanged` callback that `src/web` fills, never by importing `library`.
 

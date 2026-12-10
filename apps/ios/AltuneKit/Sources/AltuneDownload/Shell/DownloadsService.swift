@@ -11,13 +11,17 @@ public final class DownloadsService {
         public let acquisition: any AcquisitionPort
         public let onLibraryChanged: @MainActor @Sendable () -> Void
         public let onAudioReplaced: @MainActor @Sendable (String) -> Void
+        /// Where the stream's refusals, silences and unreadable or unknown frames are logged.
+        public let warn: @MainActor @Sendable (String) -> Void
 
         public init(
             stream: EventStream.Dependencies,
             acquisition: any AcquisitionPort,
             onLibraryChanged: @escaping @MainActor @Sendable () -> Void,
-            onAudioReplaced: @escaping @MainActor @Sendable (String) -> Void
+            onAudioReplaced: @escaping @MainActor @Sendable (String) -> Void,
+            warn: @escaping @MainActor @Sendable (String) -> Void = { _ in }
         ) {
+            self.warn = warn
             self.stream = stream
             self.acquisition = acquisition
             self.onLibraryChanged = onLibraryChanged
@@ -34,6 +38,7 @@ public final class DownloadsService {
     private var stream: EventStream?
     private var cancelRefresh: (@MainActor () -> Void)?
     private var retrying: [String: Task<RetryOutcome, Never>] = [:]
+    private var session = 0
 
     public init(_ deps: Dependencies) {
         self.deps = deps
@@ -45,7 +50,8 @@ public final class DownloadsService {
         let stream = EventStream(
             deps.stream,
             onFrame: { [weak self] in self?.handle($0) },
-            onState: { [weak self] in self?.store.setStream($0) }
+            onState: { [weak self] in self?.store.setStream($0) },
+            warn: deps.warn
         )
         self.stream = stream
         stream.start()
@@ -58,6 +64,7 @@ public final class DownloadsService {
         cancelRefresh = nil
         for running in retrying.values { running.cancel() }
         retrying.removeAll()
+        session += 1
         store.reset()
     }
 
@@ -67,10 +74,12 @@ public final class DownloadsService {
         if let running = retrying[trackID] { return await running.value }
         let acquisition = deps.acquisition
         let task = Task { await acquisition.retry(trackID: trackID) }
+        let mine = session
         retrying[trackID] = task
         let outcome = await task.value
-        // `disconnect` clears the table: the account is gone, so the answer changes nothing.
-        guard retrying.removeValue(forKey: trackID) != nil else { return outcome }
+        // `disconnect` ends the session: the account is gone, so the answer changes nothing.
+        guard mine == session else { return outcome }
+        retrying[trackID] = nil
         switch outcome {
         case .started:
             store.send(.retried(trackID: trackID))
@@ -83,6 +92,7 @@ public final class DownloadsService {
 
     private func handle(_ frame: ServerFrame) {
         let signal = Signals.of(frame)
+        if !signal.recognised { deps.warn("ignored an unknown \(frame.event) frame") }
         if let lifecycle = signal.lifecycle { store.send(lifecycle) }
         if let trackID = signal.audioReplacedTrackID { deps.onAudioReplaced(trackID) }
         if signal.libraryChanged { refreshLibrary() }

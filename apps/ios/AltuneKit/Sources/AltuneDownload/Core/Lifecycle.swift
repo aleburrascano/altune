@@ -62,7 +62,7 @@ public struct LifecycleStep: Equatable, Sendable {
 
 /// The tracks on the live bar and the last status of each track. `statuses` remembers at most
 /// `statusLimit` tracks, the newest.
-public struct LifecycleState: Equatable, Sendable {
+public struct LifecycleState: Sendable, Equatable {
     public static let empty = LifecycleState()
     public static let statusLimit = 256
 
@@ -77,6 +77,12 @@ public struct LifecycleState: Equatable, Sendable {
         self.entries = entries
         self.statuses = statuses
         self.statusOrder = statuses.keys.sorted()
+    }
+
+    /// Two states are equal when they show the same entries and statuses; the order in which
+    /// statuses are forgotten is not part of what they say.
+    public static func == (left: Self, right: Self) -> Bool {
+        left.entries == right.entries && left.statuses == right.statuses
     }
 
     public var hasRunning: Bool {

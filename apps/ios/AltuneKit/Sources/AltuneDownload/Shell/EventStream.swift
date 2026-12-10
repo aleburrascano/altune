@@ -30,6 +30,9 @@ public final class EventStream {
     private let warn: @MainActor (String) -> Void
 
     private var stopped = true
+    /// Counts `start` calls, so a connection left over from before a `stop` cannot reconnect
+    /// the stream that was started after it.
+    private var generation = 0
     private var attempt = 0
     private var lastEventID = ""
     private var live = false
@@ -51,6 +54,7 @@ public final class EventStream {
     public func start() {
         guard stopped else { return }
         stopped = false
+        generation += 1
         attempt = 0
         lastEventID = ""
         live = false
@@ -89,6 +93,7 @@ public final class EventStream {
     }
 
     private func runOnce() async {
+        let mine = generation
         var minimum = 0.0
         armSilence()
         do {
@@ -102,6 +107,7 @@ public final class EventStream {
         } catch {
             if !stopped && !Task.isCancelled { warn("the event stream failed: \(error)") }
         }
+        guard mine == generation else { return }
         reconnect(after: minimum)
     }
 

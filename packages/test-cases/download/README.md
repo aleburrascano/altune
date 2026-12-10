@@ -1,4 +1,4 @@
-Plain JSON cases for how a download is followed. They are the one source of the rules: the web tests (`apps/web/src/features/download/__tests__/sharedCases.test.ts`) and the Swift tests (`AltuneDownloadTests/SharedCasesTests.swift`) load them from here by path. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees. Write the expected values by hand from the rule, never from the output of the code under test.
+Plain JSON cases for how a download is followed. They are the one source of the rules: the web tests (`apps/web/src/features/download/__tests__/frames.test.ts`, `lifecycle.test.ts`, `signals.test.ts` and `stream.test.ts`, loading through `sharedCases.ts`) and the Swift tests (`AltuneDownloadTests/SharedCasesTests.swift`) load them from here by path. Nothing copies them. A rule changes here first, and each platform's test then fails until its code agrees. Write the expected values by hand from the rule, never from the output of the code under test.
 
 ## `frames.json`
 

@@ -164,6 +164,21 @@ struct EventStreamTests {
         stream.stop()
     }
 
+    @Test("starting again right after a stop opens one connection, not two")
+    func restart() async {
+        stream.start()
+        await eventually { opener.streams.count == 1 }
+
+        stream.stop()
+        stream.start()
+        await eventually { opener.streams.count == 2 }
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(opener.requests.count == 2)
+        #expect(clock.pending == 1)
+        stream.stop()
+    }
+
     @Test("stopping ends the connection and leaves no timer behind")
     func stops() async {
         stream.start()
