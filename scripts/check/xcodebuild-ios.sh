@@ -43,7 +43,6 @@ newest_iphone_udid() {
   '
 }
 
-# One "Class/testMethod" per line for every XCTest method under AltuneUITests, in a fixed order.
 list_ui_tests() {
   local dir=$root/$swift_app_dir/$ui_target
   [ -d "$dir" ] || return 0
@@ -65,7 +64,6 @@ list_ui_tests() {
   done
 }
 
-# One xcodebuild test filter per line for this shard; nothing when the run is not split.
 shard_filters() {
   [ "$shards" -gt 1 ] || return 0
   local i=0 owner t
@@ -143,7 +141,6 @@ export_screens() {
   fi
 }
 
-# Boots the simulator if it is shut down and returns once it is ready to run tests.
 warm_simulator() {
   local log=$derived/boot.log started=$SECONDS
   echo "xcodebuild-ios: booting simulator $udid and waiting until it is ready"
