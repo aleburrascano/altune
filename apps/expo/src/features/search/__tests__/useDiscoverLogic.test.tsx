@@ -3,10 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 
 import { ApiError, NetworkError } from '@shared/failure';
-import { runSignOutCleanups, TestServices } from '@testing/testServices';
-import { useDiscoverLogic } from '@features/search/view/useDiscoverLogic';
+import { runSignOutCleanups, TestServices } from '@testing/test/services';
+import { useDiscoverLogic } from '@features/search/view/discover/useLogic';
 import { MAX_QUERY_LENGTH, SEARCH_PAGE_SIZE } from '@features/search/core/searchPaging';
-import { DiscoverBody } from '@features/search/view/DiscoverBody';
+import { DiscoverBody } from '@features/search/view/discover/Body';
 import { TestDiscovery, memorySearchState } from '@features/search/__tests__/fakes';
 import { resultFixture } from '@features/search/__tests__/fixtures';
 import { discoverySearchResponseFactory } from '@testing/factories';

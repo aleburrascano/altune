@@ -2,9 +2,9 @@ import { renderHook } from '@testing-library/react-native';
 import { asPlaylistId } from '@shared/catalog';
 import type { PlaylistResponse } from '@shared/catalog';
 import { createMemoryNavigator } from '@testing/fakes/navigation/inMemoryNavigator';
-import { libraryNavigation } from '@features/library/view/libraryNavigation';
+import { libraryNavigation } from '@features/library/view/library/navigation';
 import { playlistResponseFactory } from '@testing/factories';
-import { testDetailHandoffs } from '@testing/testServices';
+import { testDetailHandoffs } from '@testing/test/services';
 
 function playlist(id: string): PlaylistResponse {
   return playlistResponseFactory.build({

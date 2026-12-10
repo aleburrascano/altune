@@ -7,8 +7,8 @@ import { useAppMutation, useOptimisticMutation } from '@shared/query';
 import { createMemoryPlaylistsPort } from '@testing/fakes/library/inMemoryPlaylistsPort';
 import { signInTestUser } from '@testing/signInTestUser';
 import { createShowFailure, platformDialogs } from '@shared/ui';
-import { testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
-import { libraryPlaylists } from '@/mobile/bridges/libraryPlaylists';
+import { testLifecycle, testTelemetry, TestServices } from '@testing/test/services';
+import { libraryPlaylists } from '@/mobile/bridges/playlistLibrary';
 
 const showFailure = createShowFailure({ telemetry: testTelemetry, dialogs: platformDialogs });
 

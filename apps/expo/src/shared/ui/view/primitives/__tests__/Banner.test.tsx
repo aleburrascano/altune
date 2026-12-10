@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { render as renderPlain, waitFor } from '@testing-library/react-native';
 
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 
 import { signInTestUser } from '@testing/signInTestUser';
 import { Banner } from '@shared/ui';

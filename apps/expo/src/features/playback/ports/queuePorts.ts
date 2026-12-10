@@ -1,5 +1,5 @@
 import type { PlaybackTrack } from '@shared/catalog';
-import type { QueueSource } from '@features/playback/core/queueState';
+import type { QueueSource } from '@features/playback/core/queue/state';
 
 export type { QueueTransport } from '@shared/catalog';
 

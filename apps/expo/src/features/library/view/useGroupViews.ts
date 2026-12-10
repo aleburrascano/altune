@@ -1,15 +1,15 @@
 import { createElement } from 'react';
-import { findByKey, toAlbumTile, toArtistTile } from '@features/library/core/libraryRows';
-import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
-import { useLibraryAlbums, useLibraryArtists } from '@features/library/view/useLibraryGroups';
+import { findByKey, toAlbumTile, toArtistTile } from '@features/library/core/library/rows';
+import type { AlbumGroup, ArtistGroup } from '@features/library/core/library/groups';
+import { useLibraryAlbums, useLibraryArtists } from '@features/library/view/library/useGroups';
 import {
   type ListPaging,
   type ListRefresh,
   ALBUM_SORT_OPTIONS,
   type SortKey,
   ARTIST_SORT_OPTIONS,
-} from '@features/library/core/libraryView';
-import { type ActiveView } from '@features/library/view/LibraryListParts';
+} from '@features/library/core/library/view';
+import { type ActiveView } from '@features/library/view/library/ListParts';
 import { AlbumsGrid, ArtistsGrid } from '@features/library/view/GroupGrids';
 
 interface AlbumsViewDeps {

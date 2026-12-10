@@ -1,5 +1,5 @@
 import type { PlaylistId, TrackId } from '@shared/catalog/core/ids';
-import type { TrackResponse } from '@shared/catalog/core/trackResponse';
+import type { TrackResponse } from '@shared/catalog/core/track/response';
 import type { Override, WireSchemas } from '@shared/wire';
 
 export type PlaylistResponse = Override<WireSchemas['PlaylistResponse'], 'id', PlaylistId>;

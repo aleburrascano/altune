@@ -6,7 +6,7 @@ import type { Telemetry } from '@shared/telemetry';
 
 import type { PinnedFiles } from '@features/offline/adapters/storage/pinnedFiles';
 import type { PinnedIndex } from '@features/offline/adapters/storage/pinnedIndex';
-import { unsignedUrl } from '@features/offline/core/pinnedNames';
+import { unsignedUrl } from '@features/offline/core/pinned/names';
 import type { OfflinePort, ResolvedAudio } from '@features/offline/ports/ports';
 import {
   type PinnedEntry,
@@ -15,7 +15,7 @@ import {
   readyEntry,
   changeOf,
   type EntriesChange,
-} from '@features/offline/core/pinnedEntry';
+} from '@features/offline/core/pinned/entry';
 import { warn } from '@shared/log';
 
 interface QueueState {

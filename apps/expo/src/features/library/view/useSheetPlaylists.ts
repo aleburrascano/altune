@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { playlistKeys, STALE } from '@shared/query';
-import { toPlaylistTile, type PlaylistTileData } from '@features/library/core/libraryRows';
-import { usePlaylistsPort } from '@features/library/view/PlaylistsProvider';
+import { toPlaylistTile, type PlaylistTileData } from '@features/library/core/library/rows';
+import { usePlaylistsPort } from '@features/library/view/playlists/Provider';
 
 const SHEET_PLAYLIST_CAP = 2000;
 const NO_PLAYLISTS: readonly PlaylistTileData[] = [];

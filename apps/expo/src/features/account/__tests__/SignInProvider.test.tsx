@@ -1,8 +1,8 @@
 import { renderHook } from '@testing-library/react-native';
-import { testAppAuth, testTelemetry } from '@testing/testServices';
+import { testAppAuth, testTelemetry } from '@testing/test/services';
 import type { ReactNode } from 'react';
 
-import { SignInProvider, useAuthPort } from '@features/account/view/SignInProvider';
+import { SignInProvider, useAuthPort } from '@features/account/view/signIn/Provider';
 import type { AuthBrowser, AuthPort } from '@features/account/ports/ports';
 import { authApiReasons } from '@features/account/adapters/http/authErrors';
 import { intents, recovery } from '@features/account/__tests__/authTestUtils';

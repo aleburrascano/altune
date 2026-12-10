@@ -1,7 +1,7 @@
 import { createContext, use } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
-import type { Acquisition } from '@features/download/core/acquisition';
+import type { Acquisition } from '@features/download/core/acquisition/create';
 
 const AcquisitionContext = createContext<Acquisition | null>(null);
 

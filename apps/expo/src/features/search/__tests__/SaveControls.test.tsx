@@ -14,13 +14,13 @@ import {
 import type { OwnedTrack } from '@features/search/core/ownedTrack';
 import { SaveAllPill, TrackSaveControl, TrackSavePill } from '@features/search/view/SaveControls';
 import { createAppTelemetry } from '@shared/telemetry';
-import { sendTestTelemetry } from '@testing/testApi';
+import { sendTestTelemetry } from '@testing/test/api';
 import {
   replaceTestTelemetry,
   testDevice,
   testLifecycle,
   testTelemetry,
-} from '@testing/testServices';
+} from '@testing/test/services';
 import { testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
 import { signInAsA } from '@features/search/__tests__/switchableSession';

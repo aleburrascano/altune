@@ -2,7 +2,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
 import type { WireSchemas } from '@shared/wire';
 
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';

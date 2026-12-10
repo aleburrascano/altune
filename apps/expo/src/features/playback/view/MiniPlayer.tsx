@@ -1,4 +1,4 @@
-import { useQueuePlayback, useQueueStore } from '@features/playback/view/usePlayerQueue';
+import { useQueuePlayback, useQueueStore } from '@features/playback/view/queue/usePlayerQueue';
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react-native';

@@ -8,7 +8,7 @@ import {
   trackResponseFactory,
 } from '@testing/factories';
 
-import { useAlbumDetailState } from '@features/search/view/useAlbumDetailState';
+import { useAlbumDetailState } from '@features/search/view/album/useDetailState';
 import { createTestQueryClient, signInTestUser } from '@testing/queryHarness';
 import { playbackWithNavigator } from '@features/search/__tests__/recordingNavigator';
 import { EVENT_ROUTES } from '@testing/eventRoutes';

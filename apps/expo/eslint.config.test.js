@@ -223,7 +223,7 @@ describe('mobile eslint without type info (commit stage)', () => {
 describe('mobile eslint config fails every unsafe use of any under src', () => {
   for (const file of [
     'src/shared/failure/core/errors.ts',
-    'src/features/library/view/LibraryScreen.tsx',
+    'src/features/library/view/library/Screen.tsx',
     'src/features/library/__tests__/gridColumns.test.ts',
     'src/mobile/__tests__/RootLayout.test.ts',
   ]) {
@@ -389,7 +389,7 @@ describe('mobile eslint config keeps raw style numbers out of StyleSheet.create'
     const code =
       "import { StyleSheet } from 'react-native';\nexport const styles = StyleSheet.create({ a: { width: 44 } });\n";
     assert.strictEqual(
-      (await rawStyleErrors('src/shared/ui/view/theme/ThemeProvider.tsx', code)).length,
+      (await rawStyleErrors('src/shared/ui/view/theme/Provider.tsx', code)).length,
       0,
     );
   });
@@ -826,7 +826,7 @@ describe('mobile eslint config lints jest/ like src and keeps wire literals out 
 });
 
 describe('mobile eslint config asks the acquisition predicate, not the raw status', () => {
-  const PATH = 'src/features/library/view/useTrackMenu.ts';
+  const PATH = 'src/features/library/view/track/useMenu.ts';
   const rawStatusErrors = async (code, filePath = PATH) => {
     const [result] = await lintExisting(eslint, code, { filePath });
     return result.messages.filter(

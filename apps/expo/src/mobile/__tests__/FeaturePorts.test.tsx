@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { detailHref, readDetailHandoff, TestServices } from '@testing/testServices';
+import { detailHref, readDetailHandoff, TestServices } from '@testing/test/services';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 
@@ -15,12 +15,12 @@ import {
   playlistDetailResponseFactory,
   trackResponseFactory,
 } from '@testing/factories';
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { createMemoryAcquisitionPort } from '@testing/fakes/download/inMemoryAcquisitionPort';
 import { DetailScreen, DiscoverScreen, createSearchStateStore } from '@features/search';
-import { createMemoryDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
-import { createMemoryDiscoverPort } from '@testing/fakes/search/inMemoryDiscoverPort';
-import { createMemoryFavoritesPort } from '@testing/fakes/search/inMemoryFavoritesPort';
+import { createMemoryDetailPort } from '@testing/fakes/search/inMemory/detailPort';
+import { createMemoryDiscoverPort } from '@testing/fakes/search/inMemory/discoverPort';
+import { createMemoryFavoritesPort } from '@testing/fakes/search/inMemory/favoritesPort';
 import { asPlaylistId, asTrackId, type DiscoveryResult } from '@shared/catalog';
 import { createFocusControl, type Navigator } from '@shared/navigation';
 import { createMemoryPlaylistsPort } from '@testing/fakes/library/inMemoryPlaylistsPort';
@@ -36,7 +36,7 @@ import { createPlaybackWrapper, idlePlayback } from '@testing/queryHarness';
 import { testQueue } from '@testing/fakes/playback/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import type { FeaturePortSet } from '@/mobile/wiring/httpFeaturePorts';
-import { httpFeaturePorts } from '@testing/testApi';
+import { httpFeaturePorts } from '@testing/test/api';
 
 const navigator: Navigator = {
   push: jest.fn(),

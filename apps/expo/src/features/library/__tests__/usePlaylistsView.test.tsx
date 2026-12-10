@@ -1,14 +1,14 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { asPlaylistId, type PlaylistDetailResponse } from '@shared/catalog';
 import { playlistDetailResponseFactory } from '@testing/factories';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import { GROUP_PAGE_SIZE } from '@features/library/core/listPaging';
-import { usePlaylistActions } from '@features/library/view/usePlaylistActions';
-import { usePlaylistsView } from '@features/library/view/usePlaylistsView';
+import { usePlaylistActions } from '@features/library/view/playlist/useActions';
+import { usePlaylistsView } from '@features/library/view/playlists/useView';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { SortControl } from '@shared/ui';

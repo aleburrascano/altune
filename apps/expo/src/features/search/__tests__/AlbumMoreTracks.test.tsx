@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { styleOf } from '@testing/nodeProps';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
-import { AlbumMoreTracks } from '@features/search/view/AlbumMoreTracks';
+import { AlbumMoreTracks } from '@features/search/view/album/MoreTracks';
 import { toTrackRow, type TrackRowModel } from '@features/search/core/detailRows';
 
 function track(title: string): DiscoveryResult {

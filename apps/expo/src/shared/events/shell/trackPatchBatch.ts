@@ -1,5 +1,5 @@
 import type { TrackId, TrackResponse } from '@shared/catalog';
-import type { TrackPatch } from '@shared/events/core/trackCacheApi';
+import type { TrackPatch } from '@shared/events/core/track/cacheApi';
 import type {
   CacheChange,
   CachedQueries,
@@ -14,7 +14,7 @@ import {
   type MapItems,
   type TrackCacheFamily,
   type TrackCacheValue,
-} from '@shared/events/core/trackCacheShapes';
+} from '@shared/events/core/track/cacheShapes';
 import { writeFamily } from '@shared/events/shell/writeFamily';
 
 export function withPatch(track: TrackResponse, patch: TrackPatch | undefined): TrackResponse {

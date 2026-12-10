@@ -1,12 +1,12 @@
 import { Platform } from 'react-native';
 
 import { CORRELATION_HEADER, ApiError, NetworkError } from '@shared/apiClient';
-import { TEST_API_BASE, testApis } from '@testing/testApi';
+import { TEST_API_BASE, testApis } from '@testing/test/api';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 import { asTrackId } from '@shared/catalog';
 import { instanceOrFail, unvalidatedTrackId } from '@testing/typedDoubles';
 import { ContractError } from '@shared/failure';
-import { clearSessionExpired, getSessionExpired, runSignOutCleanups } from '@testing/testServices';
+import { clearSessionExpired, getSessionExpired, runSignOutCleanups } from '@testing/test/services';
 import {
   installSessionLookup,
   type SessionLookup,

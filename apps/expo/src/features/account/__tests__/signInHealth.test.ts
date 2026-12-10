@@ -1,6 +1,6 @@
 import { parseAuthLink } from '@features/account/core/parseAuthLink';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
-import { useSignIn } from '@features/account/view/useSignIn';
+import { useSignIn } from '@features/account/view/signIn/useSubmit';
 import {
   completeAuthIntent,
   createAuthPortMock,

@@ -2,10 +2,10 @@ import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { useAppMutation } from '@shared/query';
-import { httpSearchHistoryPort } from '@testing/testApi';
+import { httpSearchHistoryPort } from '@testing/test/api';
 import { makeWrapper } from '@testing/makeWrapper';
 import { signInTestUser } from '@testing/signInTestUser';
-import { testLifecycle } from '@testing/testServices';
+import { testLifecycle } from '@testing/test/services';
 import { settingsClearHistory } from '@/mobile/bridges/settingsToSearch';
 
 const { __http } = require('@testing/doubles/fetch.js');

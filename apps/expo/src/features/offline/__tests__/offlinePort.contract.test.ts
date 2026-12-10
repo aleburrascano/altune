@@ -1,4 +1,4 @@
-import { httpOfflinePort } from '@testing/testApi';
+import { httpOfflinePort } from '@testing/test/api';
 import { installFetch, parseJson } from '@testing/typedDoubles';
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';

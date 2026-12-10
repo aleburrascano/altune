@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react-native';
 
-import { useOAuth } from '@features/account/view/useOAuth';
+import { useOAuth } from '@features/account/view/oauth/useStart';
 import {
   authPortWrapper,
   createAuthBrowserMock,

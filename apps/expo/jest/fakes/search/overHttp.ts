@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { clearSearchHistoryMutation } from '@features/search';
-import { httpSearchHistoryPort } from '@testing/testApi';
+import { httpSearchHistoryPort } from '@testing/test/api';
 import type { ClearHistoryMutation } from '@features/search';
-import { testLifecycle } from '@testing/testServices';
+import { testLifecycle } from '@testing/test/services';
 
 export function discoverClearHistoryOverHttp(queryClient: QueryClient): ClearHistoryMutation {
   return (retryOptions) =>

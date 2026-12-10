@@ -1,1 +1,1 @@
-module.exports = require('../jest/doubles/react-native-track-player.js');
+module.exports = require('../jest/doubles/reactNative/track-player.js');

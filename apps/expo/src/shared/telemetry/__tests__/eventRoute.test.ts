@@ -1,5 +1,5 @@
 import { lastRequest, parseJson, partialOf } from '@testing/typedDoubles';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 import type { DiscoveryEventType } from '@shared/telemetry';
 import type { WireSchemas } from '@shared/wire';
 import { EVENT_ROUTES } from '@testing/eventRoutes';

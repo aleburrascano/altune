@@ -13,11 +13,11 @@ import type {
   LibraryAlbumsPage,
   LibraryAlbumsQuery,
 } from '@features/search/core/content';
-import type { DetailHealth } from '@features/search/core/detailHealth';
+import type { DetailHealth } from '@features/search/core/fetchHealth';
 import type {
   UnreleasedTracksRequest,
   UnreleasedTracksResponse,
-} from '@features/search/core/unreleasedTracks';
+} from '@features/search/core/tracksRequest';
 
 type TracksPageParams = Omit<Present<WireQuery<'/v1/tracks', 'get'>, 'limit' | 'offset'>, 'sort'>;
 

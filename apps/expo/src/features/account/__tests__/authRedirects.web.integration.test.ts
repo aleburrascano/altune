@@ -1,7 +1,7 @@
 import { authRedirectUrl } from '@features/account/core/authRedirect';
 import { parseAuthLink } from '@features/account/core/parseAuthLink';
 import { useResetPassword } from '@features/account/view/useResetPassword';
-import { useSignUp } from '@features/account/view/useSignUp';
+import { useSignUp } from '@features/account/view/signUp/useSubmit';
 import {
   createAuthApiMock,
   runAsyncAuthHook,

@@ -15,7 +15,7 @@ import type {
   EnrichmentResponse,
   LibraryAlbumsPage,
 } from '@features/search/core/content';
-import type { UnreleasedTracksResponse } from '@features/search/core/unreleasedTracks';
+import type { UnreleasedTracksResponse } from '@features/search/core/tracksRequest';
 
 export function toContentFetch(wire: WireContentFetch): ContentFetchResponse {
   return { items: wire.items, provider_name: wire.provider_name, status: wire.status };

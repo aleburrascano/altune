@@ -14,8 +14,8 @@ import {
   planSavedTrackWhileRehydrating,
   type QueuePlan,
   type RungOutcome,
-} from '@features/playback/core/queueResume';
-import { applyQueuePlan, queueGeneration } from '@features/playback/adapters/native/queuePlan';
+} from '@features/playback/core/queue/resume';
+import { applyQueuePlan, queueGeneration } from '@features/playback/adapters/native/queue/plan';
 import {
   recordQueueRestoreFailure,
   recordQueueStateRejected,

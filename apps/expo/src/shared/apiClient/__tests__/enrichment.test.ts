@@ -1,6 +1,6 @@
 import type { ContentFetchResponse } from '@shared/apiClient';
 import type { Override, WireSchemas } from '@shared/wire';
-import { testApis } from '@testing/testApi';
+import { testApis } from '@testing/test/api';
 import { signedInWith } from '@shared/apiClient/__tests__/sessionLookup';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { discoveryResultFactory } from '@testing/factories';

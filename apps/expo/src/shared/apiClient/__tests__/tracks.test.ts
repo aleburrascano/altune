@@ -1,5 +1,5 @@
 import { parseTrackResponse, parseTrackResponseLenient } from '@shared/apiClient';
-import { testApis } from '@testing/testApi';
+import { testApis } from '@testing/test/api';
 import { cryptoDouble } from '@testing/fakes/cryptoDouble';
 import {
   instanceOrFail,

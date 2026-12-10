@@ -1,5 +1,5 @@
 import { asTrackId } from '@shared/catalog';
-import { createTestPlaybackHttp } from '@testing/testApi';
+import { createTestPlaybackHttp } from '@testing/test/api';
 
 const TRACK = asTrackId('t1');
 

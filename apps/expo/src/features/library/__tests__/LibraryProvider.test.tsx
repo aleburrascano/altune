@@ -1,9 +1,9 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { LibraryProvider, useLibraryPort } from '@features/library/view/LibraryProvider';
+import { LibraryProvider, useLibraryPort } from '@features/library/view/library/Provider';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';

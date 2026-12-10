@@ -3,7 +3,7 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { useTelemetry, type Telemetry } from '@shared/telemetry';
 
 import { trackExtras } from '@features/search/core/trackExtras';
-import { useDetailHandoff } from '@features/search/view/useDetailHandoff';
+import { useDetailHandoff } from '@features/search/view/detail/useHandoff';
 
 function wrongAlbumPayload(track: DiscoveryResult) {
   return {

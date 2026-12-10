@@ -44,3 +44,7 @@ The token colours use CSS `light-dark()`, which needs Chrome 123, Firefox 120 or
 ## Where things are
 
 `src/README.md` has the module shape and the rules; each module's own `README.md` says what it owns and what it must not do. Sign-in and the session are in `src/shared/auth` and `src/features/account`.
+
+## File layout
+
+(1) A class's methods live in the class body, in the file that declares the class; TypeScript has no other place for them, so no check exists (classes are rare here and nothing assigns to a `.prototype`). (2) A new file means a new reason to change, never a short function wanting a home. (3) Three or more source files in a folder sharing a name prefix (the first camelCase word of the name, up to the first `.` or `-`, case ignored and a leading `use` dropped; platform variants of one file count once, test files not at all) are a sub-module: give them a folder and name each file for what it does, or rename them by job; a prefix equal to the folder name is a stutter, so drop it. (4) Test files mirror source files: `x.test.ts` tests `x.ts`. `scripts/check/ts-layout.mjs` enforces 3 at zero over `apps/web`, `apps/expo`, `apps/dashboard` and `packages`; 1 is held by the language, 2 and 4 are review. The same four rules are in the README of each client and in the Go form in `apps/api/README.md`.

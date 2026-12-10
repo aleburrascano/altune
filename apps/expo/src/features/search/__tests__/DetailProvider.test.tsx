@@ -1,10 +1,10 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testDetailAcquisition } from '@testing/fakes/download/testAcquisition';
 import { renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { DetailProvider, useDetailPort } from '@features/search/view/DetailProvider';
-import { createMemoryDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
+import { DetailProvider, useDetailPort } from '@features/search/view/detail/Provider';
+import { createMemoryDetailPort } from '@testing/fakes/search/inMemory/detailPort';
 import { detailPlaylistSheet } from '@testing/fakes/mobile/playlistBridges';
 interface WrapperProps {
   children: ReactNode;

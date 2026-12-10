@@ -7,7 +7,7 @@ import { useResultTap } from '@features/search/view/useResultTap';
 import { resultFixture } from '@features/search/__tests__/fixtures';
 import { discoverySearchResponseFactory } from '@testing/factories';
 import { discoverEnv, type TestEnv } from '@features/search/__tests__/discoverEnv';
-import { readDetailHandoff, runSignOutCleanups } from '@testing/testServices';
+import { readDetailHandoff, runSignOutCleanups } from '@testing/test/services';
 import { makeWrapper } from '@testing/makeWrapper';
 import { signInTestUser } from '@testing/signInTestUser';
 import type { DiscoveryResult, DiscoverySearchResponse } from '@shared/catalog';

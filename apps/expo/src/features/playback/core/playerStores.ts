@@ -4,14 +4,11 @@ import {
   type PlaybackErrorStore,
 } from '@features/playback/core/playbackErrorStore';
 import { createPlaybackHealth, type PlaybackHealth } from '@features/playback/core/playbackHealth';
-import {
-  createPlaybackRateStore,
-  type PlaybackRateStore,
-} from '@features/playback/core/playbackRateStore';
+import { createPlaybackRateStore, type PlaybackRateStore } from '@features/playback/core/rateStore';
 import {
   createPlaybackVolumeStore,
   type PlaybackVolumeStore,
-} from '@features/playback/core/playbackVolume';
+} from '@features/playback/core/volume';
 import {
   createSleepTimerStore,
   type SleepTimerStore,

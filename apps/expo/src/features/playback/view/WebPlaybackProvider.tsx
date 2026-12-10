@@ -15,16 +15,16 @@ import {
   noteSourceReady,
   reportMediaError,
   stopPlayer,
-} from '@features/playback/core/webLoad';
+} from '@features/playback/core/web/load';
 import {
   createWebAudioPlayer,
   IDLE_PLAYBACK,
   syncPhase,
   type WebAudioPlayer,
   type WebPlayback,
-} from '@features/playback/core/webPlayer';
+} from '@features/playback/core/web/player';
 import { createWebControls } from '@features/playback/core/createWebControls';
-import { bindAudioVolume, type PlaybackVolumeStore } from '@features/playback/core/playbackVolume';
+import { bindAudioVolume, type PlaybackVolumeStore } from '@features/playback/core/volume';
 import {
   usePlaybackPort,
   usePlayerQueue,

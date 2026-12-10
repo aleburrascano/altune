@@ -1,1 +1,1 @@
-module.exports = require('../jest/doubles/expo-crypto.js');
+module.exports = require('../jest/doubles/expo/crypto.js');

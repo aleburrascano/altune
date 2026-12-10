@@ -1,5 +1,5 @@
 import type { WireComponents } from '@shared/wire';
-import type { LifecyclePhase } from '@features/download/core/acquisitionLifecycle';
+import type { LifecyclePhase } from '@features/download/core/acquisition/lifecycle';
 
 export type AcquisitionPhase =
   | 'finding'

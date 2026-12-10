@@ -20,7 +20,7 @@ import type {
 } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
 import { testOffline } from '@testing/fakes/offline/testOffline';
-import { applyServerEvent, testTelemetry } from '@testing/testServices';
+import { applyServerEvent, testTelemetry } from '@testing/test/services';
 import { signInTestUser } from '@testing/signInTestUser';
 
 import { settleTrackPatches } from '@shared/events/__tests__/settleTrackPatches';

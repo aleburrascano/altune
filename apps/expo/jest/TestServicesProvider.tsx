@@ -5,14 +5,14 @@ import { DeviceProvider, type Device } from '@shared/device';
 import { AppStateProvider, type AppStateHub } from '@shared/lifecycle';
 import { DetailHandoffsProvider } from '@shared/navigation';
 import { TrackCacheProvider } from '@shared/events';
-import { testTrackCache } from '@testing/testTrackCache';
+import { testTrackCache } from '@testing/test/trackCache';
 import { testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { SessionLifecycleProvider, type SessionLifecycle } from '@shared/session';
 import { TelemetryProvider, type Telemetry } from '@shared/telemetry';
 import { DialogsProvider, platformDialogs, type Dialogs } from '@shared/ui';
-import { testAppAuth, testDetailHandoffs, testExpiry, testLifecycle } from '@testing/testSession';
-import { testDevice } from '@testing/testDevice';
-import { testTelemetry } from '@testing/testTelemetry';
+import { testAppAuth, testDetailHandoffs, testExpiry, testLifecycle } from '@testing/test/session';
+import { testDevice } from '@testing/test/device';
+import { testTelemetry } from '@testing/test/telemetry';
 
 interface RootInstances {
   appState?: AppStateHub | undefined;

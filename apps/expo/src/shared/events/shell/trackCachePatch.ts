@@ -12,9 +12,9 @@ import {
   type TrackCacheFamily,
   type TrackCacheShape,
   type TrackPages,
-} from '@shared/events/core/trackCacheShapes';
-import { upsertIntoPages } from '@shared/events/core/trackUpsert';
-import type { TrackCache, TrackCachePlacement } from '@shared/events/core/trackCacheApi';
+} from '@shared/events/core/track/cacheShapes';
+import { upsertIntoPages } from '@shared/events/core/track/upsert';
+import type { TrackCache, TrackCachePlacement } from '@shared/events/core/track/cacheApi';
 import {
   createTrackPatcher,
   withPatch,

@@ -4,7 +4,7 @@ import type { DiscoveryResult, UnreleasedSearchHit, UnreleasedTrack } from '@sha
 import { warn } from '@shared/log';
 import { realPhotoUrl } from '@features/search/core/artistPhoto';
 import { hasManyVersions } from '@features/search/core/unreleasedTrack';
-import type { CardTarget } from '@features/search/view/useUnreleasedTracks';
+import type { CardTarget } from '@features/search/view/unreleased/useTracks';
 
 export interface UnreleasedVersionModel {
   title: string;

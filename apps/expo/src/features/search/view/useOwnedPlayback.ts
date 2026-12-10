@@ -1,6 +1,9 @@
 import type { DiscoveryResult } from '@shared/catalog';
 import type { RetryEntryPoint } from '@features/search/core/acquisitionSlot';
-import { useDetailAcquisition, useDetailQueuePlayback } from '@features/search/view/DetailProvider';
+import {
+  useDetailAcquisition,
+  useDetailQueuePlayback,
+} from '@features/search/view/detail/Provider';
 
 import { trackExtras } from '@features/search/core/trackExtras';
 import {

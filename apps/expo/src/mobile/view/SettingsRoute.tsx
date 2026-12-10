@@ -4,7 +4,7 @@ import { systemRandom } from '@shared/id';
 import { createTransientRetryOptions } from '@shared/query';
 import { SettingsScreen } from '@features/settings';
 
-import { useSettingsAccount } from '@/mobile/bridges/settingsToAccount';
+import { useSettingsAccount } from '@/mobile/bridges/accountFromSettings';
 
 const retryOptions = createTransientRetryOptions({ random: systemRandom });
 

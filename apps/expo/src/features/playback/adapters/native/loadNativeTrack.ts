@@ -3,7 +3,7 @@ import TrackPlayer, { type AddTrack } from 'react-native-track-player';
 import { warnPlayback } from '@features/playback/core/errors';
 import { clamp } from '@shared/math';
 import { msToSeconds } from '@features/playback/core/time';
-import type { Fence } from '@features/playback/adapters/native/nativeQueueLock';
+import type { Fence } from '@features/playback/adapters/native/queue/lock';
 import type { NativeSession } from '@features/playback/adapters/native/nativeSession';
 import {
   activeNativeTrackId,

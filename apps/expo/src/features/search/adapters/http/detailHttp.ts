@@ -1,7 +1,7 @@
 import type { DiscoveryApi, EnrichmentApi, LibraryApi, TracksApi } from '@shared/apiClient';
 import { warn } from '@shared/log';
 import { createHealthTally, type Telemetry } from '@shared/telemetry';
-import { HEALTH_KEYS } from '@features/search/core/detailHealth';
+import { HEALTH_KEYS } from '@features/search/core/fetchHealth';
 import {
   toAlbumsPage,
   toArtistContent,

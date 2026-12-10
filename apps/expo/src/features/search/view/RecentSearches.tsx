@@ -5,7 +5,7 @@ import { Search } from 'lucide-react-native';
 import { Button, Chip, Text, PRESSED_STYLE, spacing, useTheme, Tappable } from '@shared/ui';
 import { sliceCodePoints } from '@features/search/core/searchPaging';
 import { SectionLabel } from '@features/search/view/SectionLabel';
-import type { HistoryEntry } from '@features/search/core/searchLists';
+import type { HistoryEntry } from '@features/search/core/listRows';
 
 const HISTORY_LABEL_MAX_CHARS = 40;
 

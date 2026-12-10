@@ -4,7 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { StrictMode, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { Text } from 'react-native';
 
-import { AuthCallbackScreen } from '@features/account/view/AuthCallbackScreen';
+import { AuthCallbackScreen } from '@features/account/view/auth/CallbackScreen';
 import {
   authPortWrapper,
   createAuthApiMock,

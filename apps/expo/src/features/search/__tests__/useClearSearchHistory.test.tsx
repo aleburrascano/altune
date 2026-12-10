@@ -1,7 +1,7 @@
 import type { Session } from '@testing/typedDoubles';
 import { installFetch, instanceOrFail, rawUser } from '@testing/typedDoubles';
 import { seedTestUserSession } from '@testing/signInTestUser';
-import { testLifecycle } from '@testing/testServices';
+import { testLifecycle } from '@testing/test/services';
 import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
@@ -14,7 +14,7 @@ import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { scriptedAuth, type ScriptedAuth } from '@testing/scriptedAuth';
 import { retryOptionsWithJitter } from '@testing/retryOptions';
 import { clearSearchHistoryMutation } from '@features/search/core/clearHistory';
-import { httpSearchHistoryPort } from '@testing/testApi';
+import { httpSearchHistoryPort } from '@testing/test/api';
 import { flushPromises } from '@testing/flushPromises';
 
 function useClear(retryOptions: Parameters<typeof clearSearchHistoryMutation>[2]['retryOptions']) {

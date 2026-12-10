@@ -5,12 +5,12 @@ import * as path from 'path';
 const SRC_DIR = path.resolve(__dirname, '..', '..', '..');
 const QUEUE_DIR = path.resolve(__dirname, '..');
 const QUEUE_OWNED_FILES = [
-  'core/queueOrder.ts',
-  'core/queueState.ts',
-  'core/queueStore.ts',
+  'core/queue/order.ts',
+  'core/queue/state.ts',
+  'core/queue/store.ts',
   'ports/queuePorts.ts',
-  'view/QueueProvider.tsx',
-  'view/useQueuePlayback.ts',
+  'view/queue/Provider.tsx',
+  'view/queue/usePlayback.ts',
 ].map((file) => path.join(QUEUE_DIR, file));
 const ALLOWED_QUEUE_STORE_BUILDERS = [
   path.join(SRC_DIR, 'features', 'playback'),

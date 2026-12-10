@@ -1,6 +1,6 @@
 import type { TrackId } from '@shared/catalog';
 
-import type { PinnedStore } from '@features/offline/core/pinnedState';
+import type { PinnedStore } from '@features/offline/core/pinned/state';
 
 export interface ResolvedAudio {
   trackId: TrackId;

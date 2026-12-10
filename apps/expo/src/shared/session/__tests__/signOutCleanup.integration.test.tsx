@@ -15,7 +15,7 @@ import {
   testDevice,
   testLifecycle,
   TestServices,
-} from '@testing/testServices';
+} from '@testing/test/services';
 import { testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import {
   createAppTelemetry,

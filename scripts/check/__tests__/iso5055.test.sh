@@ -10,7 +10,7 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 new_repo() {
   local repo=$work/$1 dir
   dir=$repo/scripts/check/iso5055
-  mkdir -p "$dir" "$repo/apps/api/_rules" "$repo/apps/web" "$repo/apps/ios" "$repo/rules" "$repo/scripts/check/checks"
+  mkdir -p "$dir" "$repo/apps/api/_rules" "$repo/apps/web" "$repo/apps/ios" "$repo/tools/ast-grep/rules" "$repo/scripts/check/checks"
   printf '%s\n' \
     'cwe_id,name,measure,languages' \
     '119,Improper Restriction of Operations within the Bounds of a Memory Buffer,reliability,none' \
@@ -25,7 +25,7 @@ new_repo() {
     '252,swift,enabled,swiftlint,default:force_try,semantic,https://example.invalid/force_try' \
     '369,go,candidate,golangci,revive:empty-block,semantic,https://example.invalid/empty-block' \
     '480,ts,enabled,biome,suspicious/noDoubleEquals,semantic,https://example.invalid/biome' \
-    '480,ts,enabled,ast-grep,no-planted-rule,semantic,rules/planted.yml' \
+    '480,ts,enabled,ast-grep,no-planted-rule,semantic,tools/ast-grep/rules/planted.yml' \
     '480,ts,enabled,repo-check,secret-scan,semantic,scripts/check/checks/secret-scan.sh' \
     '703,go,enabled,golangci,gosec:G104,metadata,https://example.invalid/gosec' >"$dir/map.csv"
   printf '%s\n' \
@@ -54,8 +54,8 @@ new_repo() {
   printf '%s\n' '{"linter":{"rules":{"preset":"recommended","suspicious":{"noDoubleEquals":"error"}}}}' >"$repo/biome.json"
   printf '%s\n' 'opt_in_rules:' '  - force_unwrapping' 'disabled_rules:' '  - trailing_comma' >"$repo/apps/ios/.swiftlint.yml"
   printf '%s\n' 'swiftlint_version=0.0.0' >"$repo/scripts/check/swiftlint.pin"
-  printf '%s\n' 'ruleDirs:' '  - rules' >"$repo/sgconfig.yml"
-  printf '%s\n' 'id: no-planted-rule' 'language: typescript' 'severity: error' >"$repo/rules/planted.yml"
+  printf '%s\n' 'ruleDirs:' '  - tools/ast-grep/rules' >"$repo/sgconfig.yml"
+  printf '%s\n' 'id: no-planted-rule' 'language: typescript' 'severity: error' >"$repo/tools/ast-grep/rules/planted.yml"
   printf '%s\n' '#!/usr/bin/env bash' 'export tiers="push ci"' >"$repo/scripts/check/checks/secret-scan.sh"
   echo "$repo"
 }
@@ -143,7 +143,7 @@ printf '%s\n' "export default [{ rules: { 'plugin/no-empty': 'error' } }];" >"$r
 expect 1 "an eslint rule of a plugin with the same tail does not satisfy a core rule" "$repo" "no-empty"
 
 repo=$(new_repo ast-grep-warning)
-replace "$repo/rules/planted.yml" 'severity: error' 'severity: warning'
+replace "$repo/tools/ast-grep/rules/planted.yml" 'severity: error' 'severity: warning'
 expect 1 "an ast-grep rule that is not an error fails" "$repo" "no-planted-rule"
 
 repo=$(new_repo repo-check-off)

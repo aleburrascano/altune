@@ -10,7 +10,7 @@ import {
 import { warn } from '@shared/log';
 import { isRecord } from '@shared/apiClient';
 import { userIdOrNull, type UserId } from '@shared/catalog';
-import { narrowIndex, type PinnedEntry } from '@features/offline/core/pinnedEntry';
+import { narrowIndex, type PinnedEntry } from '@features/offline/core/pinned/entry';
 
 const INDEX_DIR = 'offline';
 const INDEX_FILE = 'pinned.json';

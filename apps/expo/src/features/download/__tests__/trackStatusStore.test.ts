@@ -13,7 +13,7 @@ import {
   toReady,
   toTrackStatus,
 } from '@shared/catalog';
-import { runSignOutCleanups, testTelemetry } from '@testing/testServices';
+import { runSignOutCleanups, testTelemetry } from '@testing/test/services';
 import { signInTestUser } from '@testing/signInTestUser';
 import { flushPromises } from '@testing/flushPromises';
 import { isEventPath } from '@testing/eventRoutes';

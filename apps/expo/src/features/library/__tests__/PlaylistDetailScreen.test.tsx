@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { setWindowWidth } from '@testing/setWindowWidth';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,7 +8,7 @@ import { asPlaylistId, asTrackId } from '@shared/catalog';
 import type { Navigator } from '@shared/navigation';
 import { playlistDetailResponseFactory, trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
-import { PlaylistDetailScreen } from '@features/library/view/PlaylistDetailScreen';
+import { PlaylistDetailScreen } from '@features/library/view/playlist/detail/Screen';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';

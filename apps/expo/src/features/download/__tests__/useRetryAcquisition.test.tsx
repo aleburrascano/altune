@@ -10,7 +10,7 @@ import { acquisitionWrapper, freshAcquisition } from '@features/download/__tests
 import type { AcquisitionFailure } from '@features/download/core/errors';
 import { createMemoryAcquisitionPort } from '@testing/fakes/download/inMemoryAcquisitionPort';
 import { signInTestUser } from '@testing/signInTestUser';
-import { testLifecycle, TestServices } from '@testing/testServices';
+import { testLifecycle, TestServices } from '@testing/test/services';
 const { __http } = require('@testing/doubles/fetch.js');
 
 const NOT_FOUND_STATUS = 404;

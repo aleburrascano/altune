@@ -1,10 +1,10 @@
 import { renderHook, act } from '@testing-library/react-native';
 
-import { testAppAuth } from '@testing/testServices';
+import { testAppAuth } from '@testing/test/services';
 
 import { parseAuthLink } from '@features/account/core/parseAuthLink';
 import { OAUTH_BROWSER_TIMEOUT_MS } from '@features/account/core/oauthResult';
-import { useOAuth } from '@features/account/view/useOAuth';
+import { useOAuth } from '@features/account/view/oauth/useStart';
 import {
   authPortWrapper,
   completeAuthIntent,

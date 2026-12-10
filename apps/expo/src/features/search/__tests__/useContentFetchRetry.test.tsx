@@ -4,10 +4,10 @@ import { act, renderHook } from '@testing-library/react-native';
 import { isRetryable } from '@shared/failure';
 import type { DiscoverySource } from '@shared/catalog';
 
-import { httpDetailPort } from '@testing/testApi';
-import { useAlbumTracks } from '@features/search/view/useAlbumTracks';
-import { useArtistContent } from '@features/search/view/useArtistContent';
-import { useRelatedTracks } from '@features/search/view/useRelatedTracks';
+import { httpDetailPort } from '@testing/test/api';
+import { useAlbumTracks } from '@features/search/view/album/useTracks';
+import { useArtistContent } from '@features/search/view/artist/useContent';
+import { useRelatedTracks } from '@features/search/view/related/useTracks';
 import { createPortWrapper, signInTestUser } from '@testing/queryHarness';
 import type { DetailPort } from '@features/search/ports/detailPorts';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';

@@ -68,15 +68,15 @@ describe('sanity: this suite is actually scanning the real slice', () => {
 });
 
 describe('architecture: the auth server is addressed from one file', () => {
-  it('only auth/adapters/http/authApiWire.ts and authApi.ts hold the /auth/v1 path as a value, since a type member named by it addresses nothing', () => {
+  it('only auth/adapters/http/auth/api/wire.ts and create.ts hold the /auth/v1 path as a value, since a type member named by it addresses nothing', () => {
     const namers = listSourceFiles(SRC_ROOT)
       .filter((file) => holdsAuthPathAsValue(parseSource(file)))
       .map((file) => path.relative(SRC_ROOT, file))
       .sort();
 
     expect(namers).toEqual([
-      path.join('shared', 'auth', 'adapters', 'http', 'authApi.ts'),
-      path.join('shared', 'auth', 'adapters', 'http', 'authApiWire.ts'),
+      path.join('shared', 'auth', 'adapters', 'http', 'auth', 'api', 'create.ts'),
+      path.join('shared', 'auth', 'adapters', 'http', 'auth', 'api', 'wire.ts'),
     ]);
   });
 });

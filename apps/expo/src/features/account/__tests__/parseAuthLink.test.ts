@@ -1,7 +1,7 @@
 import appJson from '@/../app.json';
 import { schemePrefix } from '@features/account/core/appScheme';
 import { appLinkHost, authRedirectUrl } from '@features/account/core/authRedirect';
-import { testDevice } from '@testing/testServices';
+import { testDevice } from '@testing/test/services';
 import { parseAuthLink as parseOnHost } from '@features/account/core/parseAuthLink';
 import { completeAuthIntent, testLinkHost } from '@features/account/__tests__/authTestUtils';
 import type { AuthLinkHost } from '@features/account/core/authRedirect';

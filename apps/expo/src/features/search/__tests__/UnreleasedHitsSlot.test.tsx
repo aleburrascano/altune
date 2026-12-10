@@ -1,7 +1,7 @@
 import { MotionPreferenceProvider } from '@shared/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchResponse } from '@shared/catalog';
-import { DiscoverScreen } from '@features/search/view/DiscoverScreen';
+import { DiscoverScreen } from '@features/search/view/discover/Screen';
 import { resultFixture } from '@features/search/__tests__/fixtures';
 import { discoverySearchResponseFactory } from '@testing/factories';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';

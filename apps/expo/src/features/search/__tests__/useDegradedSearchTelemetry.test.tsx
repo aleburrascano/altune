@@ -1,12 +1,12 @@
 import React from 'react';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchResponse } from '@shared/catalog';
-import { useDiscoverLogic } from '@features/search/view/useDiscoverLogic';
+import { useDiscoverLogic } from '@features/search/view/discover/useLogic';
 import { TestDiscovery, memorySearchState } from '@features/search/__tests__/fakes';
-import { httpDiscoverPort } from '@testing/testApi';
+import { httpDiscoverPort } from '@testing/test/api';
 import { resultFixture } from '@features/search/__tests__/fixtures';
 import { discoverySearchResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';

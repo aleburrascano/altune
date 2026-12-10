@@ -1,7 +1,7 @@
 import { useStore } from 'zustand';
 
 import type { DownloadEntry } from '@features/settings/core/downloadsStore';
-import { useSettingsDownloads } from '@features/settings/view/SettingsProvider';
+import { useSettingsDownloads } from '@features/settings/view/settings/Provider';
 import { downloadStats, type DownloadStats } from '@features/settings/core/downloadStatsModel';
 import type { RemoveDownloads } from '@features/settings/core/removeDownloads';
 

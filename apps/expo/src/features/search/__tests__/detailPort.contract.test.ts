@@ -2,8 +2,8 @@ import { asTrackId } from '@shared/catalog';
 import { listTracksResponseFactory, trackResponseFactory } from '@testing/factories';
 import { installFetch, parseJson } from '@testing/typedDoubles';
 import type { CreateTrackRequest, ListTracksResponse, TrackResponse } from '@shared/catalog';
-import { createMemoryDetailPort } from '@testing/fakes/search/inMemoryDetailPort';
-import { httpDetailPort } from '@testing/testApi';
+import { createMemoryDetailPort } from '@testing/fakes/search/inMemory/detailPort';
+import { httpDetailPort } from '@testing/test/api';
 import type { DetailPort } from '@features/search/ports/detailPorts';
 import { signInTestUser } from '@testing/queryHarness';
 

@@ -3,14 +3,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import type { SessionLifecycle } from '@shared/session';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { OfflineReconcileBridge } from '@features/offline';
 import { testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import { transientRetryOptions } from '@testing/transientRetryOptions';
 import { testQueue } from '@testing/fakes/playback/testQueue';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
-import { httpFeaturePorts } from '@testing/testApi';
+import { httpFeaturePorts } from '@testing/test/api';
 import { SettingsScreenWithAccount } from '@testing/fakes/mobile/SettingsScreenWithAccount';
 import { MemoryThemePreference } from '@testing/fakes/ui/MemoryThemePreference';
 
@@ -85,7 +85,7 @@ describe('mh09: an acquisition completing never restarts a stale pin on web', ()
     return loadFresh(() => {
       const offline = freshOffline();
       const { pinnedStore } = offline;
-      const { applyServerEvent } = require('@testing/testTrackCache');
+      const { applyServerEvent } = require('@testing/test/trackCache');
       const { eventEffects: freshEffects } = require('@/mobile/bridges/eventsToOffline');
       const { noEventEffects } = require('@testing/fakes/events/noEventEffects');
       const { QueryClient } = require('@tanstack/react-query');

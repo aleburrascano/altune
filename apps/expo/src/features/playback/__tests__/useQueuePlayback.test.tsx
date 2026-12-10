@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { asTrackId, type PlaybackTrack } from '@shared/catalog';
-import { queuePlaybackOn } from '@features/playback/view/useQueuePlayback';
-import { QueueProvider, useQueuePlayback } from '@features/playback/view/QueueProvider';
-import { createQueueStore } from '@features/playback/core/queueStore';
+import { queuePlaybackOn } from '@features/playback/view/queue/usePlayback';
+import { QueueProvider, useQueuePlayback } from '@features/playback/view/queue/Provider';
+import { createQueueStore } from '@features/playback/core/queue/store';
 import { makeIdlePlayback } from '@testing/factories';
 
 const POSITION_TICK_MS = 1000;

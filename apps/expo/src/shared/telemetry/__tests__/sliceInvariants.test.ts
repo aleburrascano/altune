@@ -5,8 +5,8 @@ import { warn } from '@shared/log';
 import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { createAppTelemetry, createOutboxStore, withEnvelope } from '@shared/telemetry';
 import type { DiscoveryEvent } from '@shared/telemetry';
-import { sendTestTelemetry } from '@testing/testApi';
-import { testAppState, testDevice, testLifecycle } from '@testing/testServices';
+import { sendTestTelemetry } from '@testing/test/api';
+import { testAppState, testDevice, testLifecycle } from '@testing/test/services';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 const { __http } = require('@testing/doubles/fetch.js');
 

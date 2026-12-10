@@ -20,7 +20,7 @@ import {
   useLibraryAcquisition,
   useLibraryOfflineSlot,
   useLibraryPort,
-} from '@features/library/view/LibraryProvider';
+} from '@features/library/view/library/Provider';
 import type { PinnedStore } from '@features/library/core/offlineTypes';
 import type { LibraryPort } from '@features/library/ports/ports';
 import {

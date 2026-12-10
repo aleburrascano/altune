@@ -11,18 +11,15 @@ import {
   type PlaybackTrack,
 } from '@shared/catalog';
 import { createNativePlaybackActions as createNativePlaybackActionsOn } from '@features/playback/adapters/native/createNativePlaybackActions';
-import { createTestPlaybackHttp, testApis } from '@testing/testApi';
-import { swapUpcomingToLocal as swapUpcomingToLocalOn } from '@features/playback/adapters/native/nativeTrackSwap';
-import {
-  NativeQueueTimeoutError,
-  type Fence,
-} from '@features/playback/adapters/native/nativeQueueLock';
+import { createTestPlaybackHttp, testApis } from '@testing/test/api';
+import { swapUpcomingToLocal as swapUpcomingToLocalOn } from '@features/playback/adapters/native/trackSwap';
+import { NativeQueueTimeoutError, type Fence } from '@features/playback/adapters/native/queue/lock';
 import type { NativeSession } from '@features/playback/adapters/native/nativeSession';
 import {
   isIndexOutOfBounds,
   reportingQueueFailure as reportingQueueFailureOn,
   reportQueueFailure as reportQueueFailureOn,
-} from '@features/playback/adapters/native/queueFailureReport';
+} from '@features/playback/adapters/native/queue/failureReport';
 import { libraryTrack, previewTrack } from '@features/playback/__tests__/fixtures';
 import {
   createMemoryPlaybackPort,

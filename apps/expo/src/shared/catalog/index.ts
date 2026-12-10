@@ -14,7 +14,7 @@ export {
   userIdOrNull,
 } from '@shared/catalog/core/ids';
 export type { FavoriteKey, PlaylistId, TrackId, UserId } from '@shared/catalog/core/ids';
-export { ACQUISITION_STATUSES, parseAcquisitionStatus } from '@shared/catalog/core/trackResponse';
+export { ACQUISITION_STATUSES, parseAcquisitionStatus } from '@shared/catalog/core/track/response';
 export type {
   AcquisitionStatus,
   CatalogSourceRef,
@@ -25,7 +25,7 @@ export type {
   TrackAcquisition,
   TrackFields,
   TrackResponse,
-} from '@shared/catalog/core/trackResponse';
+} from '@shared/catalog/core/track/response';
 export type {
   AddTracksToPlaylistRequest,
   AddTracksToPlaylistResponse,
@@ -47,12 +47,12 @@ export {
   toPending,
   toReady,
   toTrackStatus,
-} from '@shared/catalog/core/trackAcquisition';
+} from '@shared/catalog/core/track/acquisition';
 export type {
   AcquisitionTransition,
   TrackStatus,
   WireTrackStatus,
-} from '@shared/catalog/core/trackAcquisition';
+} from '@shared/catalog/core/track/acquisition';
 export type {
   UnreleasedAudioLink,
   UnreleasedSearchHit,
@@ -60,7 +60,7 @@ export type {
   UnreleasedVersion,
 } from '@shared/catalog/core/unreleased';
 export { featuredArtistsFromExtras, withFeaturing } from '@shared/catalog/core/featuredArtists';
-export { trackToDiscoveryResult } from '@shared/catalog/core/trackToDiscoveryResult';
+export { trackToDiscoveryResult } from '@shared/catalog/core/track/toDiscoveryResult';
 export {
   DISCOVERY_CONFIDENCES,
   DISCOVERY_KINDS,

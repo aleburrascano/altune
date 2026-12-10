@@ -5,7 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import { useSignOut } from '@shared/auth';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
-import { testAppAuth, TestServices } from '@testing/testServices';
+import { testAppAuth, TestServices } from '@testing/test/services';
 const { __http } = require('@testing/doubles/fetch.js');
 
 const authApi = { auth: testAppAuth.auth };

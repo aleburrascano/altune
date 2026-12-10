@@ -1,5 +1,5 @@
-export { appAuthParts, createAuthClient } from '@shared/auth/adapters/http/authClient';
-export type { AuthClientConfig, AuthClientParts } from '@shared/auth/adapters/http/authClient';
+export { appAuthParts, createAuthClient } from '@shared/auth/adapters/http/client';
+export type { AuthClientConfig, AuthClientParts } from '@shared/auth/adapters/http/client';
 export { createAuthStorage } from '@shared/auth/adapters/storage/authStorage';
 export { AuthApiError } from '@shared/auth/core/authTypes';
 export type {
@@ -25,7 +25,7 @@ export type {
 } from '@shared/auth/core/authTypes';
 export { AUTH_LANDING_PATH } from '@shared/auth/core/landing';
 export type { CreatePkcePair, PkcePair } from '@shared/auth/ports/pkce';
-export type { AuthFetch } from '@shared/auth/ports/authFetch';
+export type { AuthFetch } from '@shared/auth/ports/fetch';
 export type { AuthSource } from '@shared/auth/ports/authSource';
 export type { AuthStorage } from '@shared/auth/ports/authStorage';
 export { AuthProvider, useAuthSource } from '@shared/auth/view/AuthProvider';

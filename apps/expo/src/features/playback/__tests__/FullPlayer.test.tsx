@@ -1,6 +1,6 @@
 import { testQueue } from '@testing/fakes/playback/testQueue';
 import { fakeOf, presentOrFail } from '@testing/typedDoubles';
-import { TestQueueProvider } from '@testing/fakes/playback/TestQueueProvider';
+import { TestQueueProvider } from '@testing/fakes/playback/QueueProvider';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { asTrackId, type PlaybackErrorKind } from '@shared/catalog';

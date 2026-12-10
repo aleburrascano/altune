@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { noEventEffects } from '@testing/fakes/events/noEventEffects';
 import { libraryKeys, playlistKeys } from '@shared/query';
 import { EVENT_INVALIDATES, SERVER_EVENT_TYPES, type ServerEvent } from '@shared/events';
-import { applyServerEvent } from '@testing/testServices';
+import { applyServerEvent } from '@testing/test/services';
 
 import { recordingCache } from '@shared/events/__tests__/recordingCache';
 

@@ -9,7 +9,7 @@ import {
 } from '@features/settings/core/backfillStatus';
 import type { RetryOptions } from '@features/settings/core/retryOptions';
 import { useBackfillFeatured } from '@features/settings/view/useBackfillFeatured';
-import { SettingsCard, SettingsRow } from '@features/settings/view/SettingsCard';
+import { SettingsCard, SettingsRow } from '@features/settings/view/settings/Card';
 
 type Backfill = ReturnType<typeof useBackfillFeatured>;
 

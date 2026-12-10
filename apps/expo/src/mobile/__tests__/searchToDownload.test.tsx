@@ -10,7 +10,7 @@ import { createMemoryAcquisitionPort } from '@testing/fakes/download/inMemoryAcq
 import { testAcquisition, testDetailAcquisition } from '@testing/fakes/download/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { signInTestUser } from '@testing/signInTestUser';
-import { testLifecycle } from '@testing/testServices';
+import { testLifecycle } from '@testing/test/services';
 
 const TRACK = asTrackId('t1');
 const PENDING = { acquisitionStatus: 'pending', failureMessage: null } as const;

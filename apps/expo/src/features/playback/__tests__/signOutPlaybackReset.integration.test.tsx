@@ -8,7 +8,7 @@ import { listenerFor, trackPlayerMocks } from '@testing/fakes/trackPlayerDouble'
 import { trackPlayerDoubleOf } from '@testing/fakes/trackPlayerDoubleOf';
 import { asTrackId } from '@shared/catalog';
 import { useSession } from '@shared/auth';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { usePlayback } from '@features/playback/view/usePlayback';
 import { prefetchNext as prefetchNextOn } from '@features/playback/adapters/native/audioPrefetch';
 import { TrackPlayerPlaybackProvider } from '@features/playback/view/TrackPlayerPlaybackProvider';

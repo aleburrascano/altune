@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 
 import { useAppStateChange, useIsForeground, type AppLifecycleState } from '@shared/lifecycle';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import {
   driveAppState,
   type AppStateDriver,

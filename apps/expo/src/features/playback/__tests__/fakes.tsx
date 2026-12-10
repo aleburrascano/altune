@@ -4,8 +4,8 @@ import { HEALTH_BATCH } from '@shared/telemetry';
 import { ApiError } from '@shared/failure';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import { testPlayerQueue, testQueue } from '@testing/fakes/playback/testQueue';
-import { TestQueueProvider } from '@testing/fakes/playback/TestQueueProvider';
-import { testAppAuth, testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
+import { TestQueueProvider } from '@testing/fakes/playback/QueueProvider';
+import { testAppAuth, testLifecycle, testTelemetry, TestServices } from '@testing/test/services';
 
 import { toLibraryTrack } from '@features/playback/adapters/http/mapping';
 import type { Lyrics, ResolvedAudio } from '@features/playback/core/media';

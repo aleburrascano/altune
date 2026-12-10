@@ -1,4 +1,4 @@
-import { useSignIn } from '@features/account/view/useSignIn';
+import { useSignIn } from '@features/account/view/signIn/useSubmit';
 import {
   createAuthPortMock,
   createAuthApiMock,

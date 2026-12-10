@@ -1,4 +1,4 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -10,9 +10,9 @@ import {
 } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
-import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
-import type { ActiveView } from '@features/library/view/LibraryListParts';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import type { AlbumGroup, ArtistGroup } from '@features/library/core/library/groups';
+import type { ActiveView } from '@features/library/view/library/ListParts';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import { GROUP_PAGE_SIZE } from '@features/library/core/listPaging';
 import { useAlbumsView, useArtistsView } from '@features/library/view/useGroupViews';
 import {

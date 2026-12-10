@@ -5,7 +5,7 @@ import {
   type TrackCacheFamily,
   type TrackCacheValue,
   type WritePolicy,
-} from '@shared/events/core/trackCacheShapes';
+} from '@shared/events/core/track/cacheShapes';
 
 export function writeFamily(
   cache: EventCache,

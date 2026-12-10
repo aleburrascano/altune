@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 
 import { createAppAuth, createAuthClient, useSession } from '@shared/auth';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { createAuthStorage as createWebAuthStorage } from '@shared/auth/adapters/storage/authStorage.web';
 import { secureStoreDouble } from '@testing/fakes/secureStoreDouble';
 

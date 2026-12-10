@@ -7,10 +7,10 @@ import {
   renewSessionCredentials,
   testExpiry,
   testTelemetry,
-} from '@testing/testServices';
+} from '@testing/test/services';
 
 import { signInTestUser } from '@testing/signInTestUser';
-import { testApiClient } from '@testing/testApi';
+import { testApiClient } from '@testing/test/api';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');

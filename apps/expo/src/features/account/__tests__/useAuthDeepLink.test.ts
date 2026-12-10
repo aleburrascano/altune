@@ -1,7 +1,7 @@
 import { createShowFailure } from '@shared/ui';
 import { appLinkHost } from '@features/account/core/authRedirect';
 import { startAppAuthDeepLinks } from '@features/account/shell/authDeepLinks';
-import { testDevice, testTelemetry } from '@testing/testServices';
+import { testDevice, testTelemetry } from '@testing/test/services';
 import { createSignInHealth } from '@features/account/core/signInHealth';
 import { createAuthIntents } from '@features/account/shell/completeAuthIntent';
 import { type LinkEvents } from '@features/account/ports/ports';

@@ -10,7 +10,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 import type { PlaybackPort } from '@features/playback/ports/ports';
 import type { QueueStoreAccess } from '@features/playback/core/queueTypes';
 import { prefetchNext as prefetchNextOn } from '@features/playback/adapters/native/audioPrefetch';
-import { reportQueueFailure as reportQueueFailureOn } from '@features/playback/adapters/native/queueFailureReport';
+import { reportQueueFailure as reportQueueFailureOn } from '@features/playback/adapters/native/queue/failureReport';
 import {
   loadNativeQueue as loadNativeQueueOn,
   type LoadNativeTrackOptions,

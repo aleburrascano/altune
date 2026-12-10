@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 
 import { asUserId } from '@shared/catalog';
-import { AuthGate } from '@features/account/view/AuthGate';
+import { AuthGate } from '@features/account/view/auth/Gate';
 import {
   authPortWrapper,
   createAuthApiMock,

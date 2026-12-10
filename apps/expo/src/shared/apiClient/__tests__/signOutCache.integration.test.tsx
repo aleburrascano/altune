@@ -1,10 +1,10 @@
 import React from 'react';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 
-import { testApiClient } from '@testing/testApi';
+import { testApiClient } from '@testing/test/api';
 import { useSignOut } from '@shared/auth';
 import { STALE } from '@shared/query';
 const { __http } = require('@testing/doubles/fetch.js');

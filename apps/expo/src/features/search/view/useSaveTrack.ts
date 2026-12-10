@@ -32,9 +32,9 @@ import {
   type SaveState,
   toSaveInput,
 } from '@features/search/core/saveTrack';
-import { useDetailHandoff } from '@features/search/view/useDetailHandoff';
+import { useDetailHandoff } from '@features/search/view/detail/useHandoff';
 import type { DetailPort } from '@features/search/ports/detailPorts';
-import { useDetailAcquisition, useDetailPort } from '@features/search/view/DetailProvider';
+import { useDetailAcquisition, useDetailPort } from '@features/search/view/detail/Provider';
 import type { DetailAcquisition } from '@features/search/core/acquisitionSlot';
 import { failedTrackStatus } from '@features/search/core/failedStatus';
 import type { OwnedTrack } from '@features/search/core/ownedTrack';

@@ -2,7 +2,7 @@ import type { ChangeEvent, ReactElement } from 'react';
 import { useStore } from 'zustand';
 
 import { useWideWebLayout, useTheme } from '@shared/ui';
-import { toVolume, type PlaybackVolumeStore } from '@features/playback/core/playbackVolume';
+import { toVolume, type PlaybackVolumeStore } from '@features/playback/core/volume';
 import { usePlayerStores } from '@features/playback/view/PlayerProvider';
 
 const VOLUME_RANGE = { min: 0, max: 1, step: 0.01 };

@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { signInTestUser } from '@testing/signInTestUser';
-import { testAppAuth, testLifecycle, testTelemetry, TestServices } from '@testing/testServices';
+import { testAppAuth, testLifecycle, testTelemetry, TestServices } from '@testing/test/services';
 import { partialOf } from '@testing/typedDoubles';
 import { asTrackId } from '@shared/catalog';
 import {
@@ -12,7 +12,7 @@ import {
   createPlayerStores,
   createTrackPlayerPlayback,
 } from '@features/playback';
-import { createTestPlaybackHttp } from '@testing/testApi';
+import { createTestPlaybackHttp } from '@testing/test/api';
 import { testPlayerQueue, testQueue } from '@testing/fakes/playback/testQueue';
 
 import { libraryTrack } from '@features/playback/__tests__/fixtures';

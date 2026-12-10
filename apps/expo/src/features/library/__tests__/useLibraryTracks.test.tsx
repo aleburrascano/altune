@@ -1,5 +1,5 @@
 import { partialOf } from '@testing/typedDoubles';
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
@@ -12,10 +12,10 @@ import {
   removeTrackFromCaches,
   captureTrackPlacements,
   restoreTrackPlacements,
-} from '@testing/testServices';
+} from '@testing/test/services';
 
-import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { useLibraryTracks } from '@features/library/view/library/useTracks';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { track as seededTrack } from '@features/library/__tests__/trackMutationFixtures';
 import type { LibraryPort } from '@features/library/ports/ports';

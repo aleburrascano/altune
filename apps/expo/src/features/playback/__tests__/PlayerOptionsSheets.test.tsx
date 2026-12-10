@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { PlaybackContext } from '@features/playback/view/usePlayback';
 import type { PlaybackContextValue } from '@features/playback/ports/ports';
 
-import { PlayerOptionsSheets } from '@features/playback/view/PlayerOptionsSheets';
+import { PlayerOptionsSheets } from '@features/playback/view/OptionsSheets';
 
 const SLOW_RATE = 1.25;
 const FAST_RATE = 1.5;

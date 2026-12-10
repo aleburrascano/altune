@@ -1,4 +1,4 @@
-import { replaceTestSessionLookup } from '@testing/testServices';
+import { replaceTestSessionLookup } from '@testing/test/services';
 
 export type SessionLookup = jest.Mock<Promise<unknown>, []>;
 

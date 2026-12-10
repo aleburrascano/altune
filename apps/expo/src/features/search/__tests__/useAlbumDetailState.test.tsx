@@ -10,16 +10,16 @@ import {
   asTrackId,
 } from '@shared/catalog';
 import { libraryKeys } from '@shared/query';
-import { readDetailHandoff } from '@testing/testServices';
+import { readDetailHandoff } from '@testing/test/services';
 
-import { DetailNavigatorProvider } from '@features/search/view/DetailNavigatorProvider';
+import { DetailNavigatorProvider } from '@features/search/view/detail/NavigatorProvider';
 import type { DetailPort } from '@features/search/ports/detailPorts';
-import { useAlbumDetailState } from '@features/search/view/useAlbumDetailState';
+import { useAlbumDetailState } from '@features/search/view/album/useDetailState';
 import { SAVE_ALL_CONCURRENCY } from '@features/search/core/saveTrack';
 import {
   createMemoryDetailPort,
   type MemoryDetailSeed,
-} from '@testing/fakes/search/inMemoryDetailPort';
+} from '@testing/fakes/search/inMemory/detailPort';
 import { createPortWrapper, createTestQueryClient } from '@testing/queryHarness';
 
 import {

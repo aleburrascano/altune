@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react-native';
 
 import { TelemetryProvider, useTelemetry, useUiTelemetry } from '@shared/telemetry';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
-import { createTestTelemetry } from '@testing/testServices';
+import { createTestTelemetry } from '@testing/test/services';
 
 describe('useTelemetry', () => {
   it('returns the instance the provider was given', () => {

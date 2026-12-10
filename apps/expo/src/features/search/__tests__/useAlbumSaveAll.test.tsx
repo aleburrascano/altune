@@ -2,9 +2,9 @@ import { act, renderHook } from '@testing-library/react-native';
 import { fakeOf } from '@testing/typedDoubles';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
-import { runSignOutCleanups, TestServices } from '@testing/testServices';
+import { runSignOutCleanups, TestServices } from '@testing/test/services';
 
-import { useAlbumSaveAll } from '@features/search/view/useAlbumSaveAll';
+import { useAlbumSaveAll } from '@features/search/view/album/useSaveAll';
 import { SAVE_ALL_CONCURRENCY } from '@features/search/core/saveTrack';
 const SENT_TWICE = 2;
 const SETTLE_GUARD_LIMIT = 50;

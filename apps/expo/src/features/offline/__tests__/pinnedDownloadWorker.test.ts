@@ -11,12 +11,12 @@ import { runDownloadQueue } from '@features/offline/shell/pinnedDownloadWorker';
 import { createPinnedFiles } from '@features/offline/adapters/storage/pinnedFiles';
 import { createPinnedIndex } from '@features/offline/adapters/storage/pinnedIndex';
 import { createMemoryOfflinePort } from '@features/offline/__tests__/memoryOfflinePort';
-import type { PinnedEntry } from '@features/offline/core/pinnedEntry';
+import type { PinnedEntry } from '@features/offline/core/pinned/entry';
 import type { OfflinePort } from '@features/offline/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId, type TrackId } from '@shared/catalog';
 import { deviceFileStore } from '@shared/files';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 import { captureWarnings } from '@testing/fakes/log/inMemoryLogger';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 

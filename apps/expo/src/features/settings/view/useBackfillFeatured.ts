@@ -5,7 +5,7 @@ import { detailKeys, libraryKeys, refetchWithoutEvent, useAppMutation } from '@s
 import type { RetryOptions } from '@features/settings/core/retryOptions';
 import { ContractError, NetworkError } from '@shared/failure';
 import type { BackfillFeaturedResult } from '@features/settings/core/backfillResult';
-import { useSettingsPort } from '@features/settings/view/SettingsProvider';
+import { useSettingsPort } from '@features/settings/view/settings/Provider';
 import type { SettingsPort } from '@features/settings/ports/ports';
 
 function nextBackfillOffset(page: BackfillFeaturedResult, offset: number): number {

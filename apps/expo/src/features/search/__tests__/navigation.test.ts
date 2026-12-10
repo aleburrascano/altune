@@ -8,10 +8,10 @@ import {
   runSignOutCleanups,
   testDetailHandoffs,
   TestServices,
-} from '@testing/testServices';
+} from '@testing/test/services';
 
 import { detailRouteFor, featuringHref, openDetail } from '@features/search/core/detailNavigation';
-import { useOpenDetail, useOpenFeaturing } from '@features/search/view/useDetailNavigation';
+import { useOpenDetail, useOpenFeaturing } from '@features/search/view/detail/useNavigation';
 import {
   navigatorWrapper,
   recordingNavigator,

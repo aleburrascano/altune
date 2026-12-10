@@ -1,4 +1,4 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,7 +12,7 @@ import {
   type TrackResponse,
 } from '@shared/catalog';
 import { playlistResponseFactory } from '@testing/factories';
-import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
+import type { AlbumGroup, ArtistGroup } from '@features/library/core/library/groups';
 import type { LibraryPort } from '@features/library/ports/ports';
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import { useActiveLibraryView } from '@features/library/view/useActiveLibraryView';
@@ -24,10 +24,10 @@ import {
   TRACK_SORT_OPTIONS,
   type LibraryChip,
   type SortKey,
-} from '@features/library/core/libraryView';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
-import { libraryNavigation } from '@features/library/view/libraryNavigation';
-import { testDetailHandoffs } from '@testing/testServices';
+} from '@features/library/core/library/view';
+import { LibraryProvider } from '@features/library/view/library/Provider';
+import { libraryNavigation } from '@features/library/view/library/navigation';
+import { testDetailHandoffs } from '@testing/test/services';
 import {
   createMemoryLibraryPort,
   type MemoryLibrarySeed,

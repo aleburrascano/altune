@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, type ListRenderItemInfo } from 'react-native';
 import { Shuffle } from 'lucide-react-native';
 import type { TrackId } from '@shared/catalog';
-import type { TrackRowData } from '@features/library/core/libraryRows';
+import type { TrackRowData } from '@features/library/core/library/rows';
 import {
   Tappable,
   Text,
@@ -16,11 +16,11 @@ import {
 import type { MenuAnchor } from '@shared/ui';
 import type { TrackRowHandlers } from '@features/library/view/trackRowHandlers';
 import type { Selection } from '@features/library/view/useSelection';
-import { LibraryEmptyMessage, ListPagingFooter } from '@features/library/view/LibraryListParts';
+import { LibraryEmptyMessage, ListPagingFooter } from '@features/library/view/library/ListParts';
 import { listContent } from '@features/library/view/listContentStyles';
-import { LibraryRow } from '@features/library/view/LibraryRow';
+import { LibraryRow } from '@features/library/view/library/row/Row';
 import { WideTrackHeader } from '@features/library/view/WideTrackHeader';
-import type { ListPaging, ListRefresh } from '@features/library/core/libraryView';
+import type { ListPaging, ListRefresh } from '@features/library/core/library/view';
 import { canRetry, isReady } from '@shared/catalog';
 interface TracksListHeaderProps {
   isWide: boolean;

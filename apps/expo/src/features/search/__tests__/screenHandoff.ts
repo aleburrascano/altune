@@ -1,6 +1,6 @@
 import type { DiscoveryResult } from '@shared/catalog';
 import type { DetailHandoff } from '@shared/navigation';
-import { detailHref, readDetailHandoff } from '@testing/testServices';
+import { detailHref, readDetailHandoff } from '@testing/test/services';
 
 export function handoffFor(
   result: DiscoveryResult,

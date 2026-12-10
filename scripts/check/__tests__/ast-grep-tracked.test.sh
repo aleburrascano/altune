@@ -6,10 +6,10 @@ fail=0
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
 repo=$scratch/repo
 git init -q "$repo" && git -C "$repo" config user.email t@t && git -C "$repo" config user.name t
-mkdir -p "$repo/scripts/check" "$repo/apps/web/src"
+mkdir -p "$repo/scripts/check" "$repo/apps/web/src" "$repo/tools/ast-grep"
 cp "$src/ast-grep-tracked.sh" "$src/mise-run.sh" "$repo/scripts/check/"
 cp "$src/../../mise.toml" "$src/../../sgconfig.yml" "$repo/"
-cp -r "$src/../../rules" "$repo/rules"
+cp -r "$src/../../tools/ast-grep/rules" "$repo/tools/ast-grep/rules"
 printf 'export const a = 1;\n' >"$repo/apps/web/src/clean.ts"
 git -C "$repo" add -A && git -C "$repo" commit -qm base
 

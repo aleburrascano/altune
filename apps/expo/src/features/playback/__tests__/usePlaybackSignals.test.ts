@@ -9,7 +9,7 @@ import { signInTestUser } from '@testing/signInTestUser';
 
 import type { PlaybackTrack } from '@shared/catalog';
 
-import { usePlaybackSignals } from '@features/playback/view/usePlaybackSignals';
+import { usePlaybackSignals } from '@features/playback/view/useSignals';
 import { previewTrack } from '@features/playback/__tests__/fixtures';
 import { withNativePlayback } from '@features/playback/__tests__/fakes';
 import { flushPromises } from '@testing/flushPromises';

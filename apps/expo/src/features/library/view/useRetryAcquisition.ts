@@ -25,7 +25,7 @@ import {
   useSessionLifecycle,
   type SessionLifecycle,
 } from '@shared/session';
-import { useLibraryAcquisition, useLibraryPort } from '@features/library/view/LibraryProvider';
+import { useLibraryAcquisition, useLibraryPort } from '@features/library/view/library/Provider';
 import type { LibraryPort } from '@features/library/ports/ports';
 import {
   trackNotFoundAlert,

@@ -16,7 +16,7 @@ import {
   markSessionExpired,
   testExpiry,
   TestServices,
-} from '@testing/testServices';
+} from '@testing/test/services';
 
 const { subscribeSessionExpired } = testExpiry;
 

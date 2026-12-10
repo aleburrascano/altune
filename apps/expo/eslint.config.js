@@ -422,9 +422,9 @@ const localPlugin = {
     'no-raw-style-numbers': require('./eslint/rules/no-raw-style-numbers'),
     'test-imports-through-doors': require('./eslint/rules/test-imports-through-doors'),
     'one-home-per-effect': require('./eslint/rules/one-home-per-effect'),
-    'no-type-assertions': require('../web/eslint/rules/no-type-assertions.js').default,
-    'no-boolean-flag-parameter': require('../web/eslint/rules/no-boolean-flag-parameter.js').default,
-    'no-handwritten-wire-literals': require('../web/eslint/rules/no-handwritten-wire-literals.js').default,
+    'no-type-assertions': require('../web/eslint/rules/type-assertions.js').default,
+    'no-boolean-flag-parameter': require('../web/eslint/rules/boolean-flag-parameter.js').default,
+    'no-handwritten-wire-literals': require('../web/eslint/rules/handwritten-wire-literals.js').default,
     'readonly-array-inputs': require('../web/eslint/rules/readonly-array-inputs.js').default,
     'no-handwritten-wire-shape': require('./eslint/rules/no-handwritten-wire-shape'),
   },
@@ -536,7 +536,7 @@ const noRawStyleNumbers = {
   rules: { 'local/no-raw-style-numbers': 'error' },
 };
 
-const AUTH_API_FETCH_HOME = ['src/shared/auth/adapters/http/authClient.ts'];
+const AUTH_API_FETCH_HOME = ['src/shared/auth/adapters/http/auth/client.ts'];
 
 const EFFECT_HOMES = {
   clock: ['src/shared/timing/core/wallClock.ts'],

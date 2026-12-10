@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, spacing } from '@shared/ui';
 
 import { CorrectionBanner } from '@features/search/view/CorrectionBanner';
-import { DiscoverRow } from '@features/search/view/DiscoverRow';
+import { DiscoverRow } from '@features/search/view/discover/Row';
 import { ResultsList, type ResultsCommonProps } from '@features/search/view/ResultsList';
 import { kindLabel } from '@features/search/core/resultDisplay';
 import type { ResultRowModel } from '@features/search/core/resultRow';

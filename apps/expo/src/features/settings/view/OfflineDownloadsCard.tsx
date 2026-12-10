@@ -2,7 +2,7 @@ import { DownloadCloud } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 
 import type { DownloadStats } from '@features/settings/core/downloadStatsModel';
-import { SettingsCard, SettingsRow } from '@features/settings/view/SettingsCard';
+import { SettingsCard, SettingsRow } from '@features/settings/view/settings/Card';
 
 interface OfflineDownloadsCardProps {
   stats: DownloadStats;

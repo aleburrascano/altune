@@ -1,16 +1,16 @@
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { TrackResponse, PlaylistResponse, PlaybackState } from '@shared/catalog';
 import type { MenuAnchor } from '@shared/ui';
-import { useLibraryPort } from '@features/library/view/LibraryProvider';
+import { useLibraryPort } from '@features/library/view/library/Provider';
 import { useAlbumsView, useArtistsView } from '@features/library/view/useGroupViews';
-import type { libraryNavigation } from '@features/library/view/libraryNavigation';
-import type { PlaylistActionsState } from '@features/library/view/usePlaylistActions';
-import { usePlaylistsView } from '@features/library/view/usePlaylistsView';
+import type { libraryNavigation } from '@features/library/view/library/navigation';
+import type { PlaylistActionsState } from '@features/library/view/playlist/useActions';
+import { usePlaylistsView } from '@features/library/view/playlists/useView';
 import type { useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
 import type { Selection } from '@features/library/view/useSelection';
 import { useTracksView } from '@features/library/view/useTracksView';
-import type { LibraryChip, SortKey } from '@features/library/core/libraryView';
-import type { ActiveView } from '@features/library/view/LibraryListParts';
+import type { LibraryChip, SortKey } from '@features/library/core/library/view';
+import type { ActiveView } from '@features/library/view/library/ListParts';
 
 interface ActiveLibraryViewDeps {
   pl: PlaylistActionsState;

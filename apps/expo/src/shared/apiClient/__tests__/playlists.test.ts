@@ -1,5 +1,5 @@
 import type { PlaylistPage } from '@shared/apiClient';
-import { TEST_API_BASE, testApis } from '@testing/testApi';
+import { TEST_API_BASE, testApis } from '@testing/test/api';
 import {
   type PlaylistId,
   type PlaylistDetailResponse,

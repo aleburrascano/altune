@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { AppLifecycleState } from '@shared/lifecycle/view/appState';
+import type { AppLifecycleState } from '@shared/lifecycle/view/hub';
 import { useAppStateHub } from '@shared/lifecycle/view/AppStateProvider';
 
 export function useAppStateChange(listener: (state: AppLifecycleState) => void): void {

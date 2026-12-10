@@ -5,13 +5,13 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { DiscoverySearchHistoryResponse } from '@shared/catalog';
 import { ApiError, NetworkError } from '@shared/failure';
 import { discoveryKeys } from '@shared/query';
-import { runSignOutCleanups } from '@testing/testServices';
+import { runSignOutCleanups } from '@testing/test/services';
 import {
   useDiscoverClearSearchHistory,
   useSearchHistory,
 } from '@features/search/view/useSearchHistory';
 import { TestDiscovery } from '@features/search/__tests__/fakes';
-import { createMemoryDiscoverPort } from '@testing/fakes/search/inMemoryDiscoverPort';
+import { createMemoryDiscoverPort } from '@testing/fakes/search/inMemory/discoverPort';
 import type { DiscoverPort } from '@features/search/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 import { flushPromises } from '@testing/flushPromises';

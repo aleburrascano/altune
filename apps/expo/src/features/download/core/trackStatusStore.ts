@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import { isReady, type TrackId, type TrackStatus } from '@shared/catalog';
-import { nextLifecycle } from '@features/download/core/acquisitionLifecycle';
+import { nextLifecycle } from '@features/download/core/acquisition/lifecycle';
 import type {
   AcquisitionTelemetryRecorder,
   StatusChangeSource,
-} from '@features/download/core/acquisitionTelemetry';
+} from '@features/download/core/acquisition/telemetry';
 
 export type OnSignOut = (listener: () => void) => () => void;
 

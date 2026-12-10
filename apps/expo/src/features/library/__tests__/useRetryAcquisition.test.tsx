@@ -1,6 +1,6 @@
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { parseJson, recordedRequests, unvalidatedTrackId } from '@testing/typedDoubles';
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { failureFromWire } from '@testing/fakes/download/inMemoryAcquisitionPort';
 import { testLibraryAcquisition, testAcquisition } from '@testing/fakes/download/testAcquisition';
 import { TestAcquisitionProvider } from '@testing/fakes/download/TestAcquisitionProvider';
@@ -15,8 +15,8 @@ import {
 import { trackResponseFactory } from '@testing/factories';
 import { useReacquireTrack, useRetryAcquisition } from '@features/library/view/useRetryAcquisition';
 import { TracksList } from '@features/library/view/TracksList';
-import { toTrackRow } from '@features/library/core/libraryRows';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { toTrackRow } from '@features/library/core/library/rows';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import {
   setup,
   track,

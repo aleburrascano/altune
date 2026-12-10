@@ -13,7 +13,7 @@ import {
   restoreTrackPlacements,
   patchTrackInCaches,
   scheduleTrackPatch,
-} from '@testing/testServices';
+} from '@testing/test/services';
 import {
   makeInfinite,
   makePage,

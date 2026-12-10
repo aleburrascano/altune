@@ -1,5 +1,5 @@
 import { testQueue } from '@testing/fakes/playback/testQueue';
-import { TestQueueProvider } from '@testing/fakes/playback/TestQueueProvider';
+import { TestQueueProvider } from '@testing/fakes/playback/QueueProvider';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';

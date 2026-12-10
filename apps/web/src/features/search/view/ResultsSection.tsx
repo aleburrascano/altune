@@ -23,7 +23,7 @@ import {
   viewOf,
 } from '@features/search/core/searchView';
 import { FilterChips } from '@features/search/view/FilterChips';
-import { HitList } from '@features/search/view/HitList';
+import { HitList } from '@features/search/view/hit/List';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/UnreleasedList';
 import { useRowActions } from '@features/search/view/useRowActions';

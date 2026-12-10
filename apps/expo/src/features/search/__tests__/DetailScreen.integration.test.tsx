@@ -6,9 +6,9 @@ import {
   listTracksResponseFactory,
   trackResponseFactory,
 } from '@testing/factories';
-import { runSignOutCleanups } from '@testing/testServices';
+import { runSignOutCleanups } from '@testing/test/services';
 
-import { DetailScreen } from '@features/search/view/DetailScreen';
+import { DetailScreen } from '@features/search/view/detail/Screen';
 import {
   createRecordingPorts,
   createTestQueryClient,

@@ -33,11 +33,11 @@ import {
   testLifecycle,
   testTelemetry,
   TestServices,
-} from '@testing/testServices';
+} from '@testing/test/services';
 import { deviceFileStore } from '@shared/files';
 import { warn } from '@shared/log';
 import { createAppTelemetry, createOutboxStore } from '@shared/telemetry';
-import { sendTestTelemetry, testApiClient } from '@testing/testApi';
+import { sendTestTelemetry, testApiClient } from '@testing/test/api';
 import { createSearchStateStore } from '@features/search';
 import { appAuthConfig } from '@testing/appAuthConfig';
 import { scriptedAuth, type ScriptedAuth, type SignOutOutcome } from '@testing/scriptedAuth';

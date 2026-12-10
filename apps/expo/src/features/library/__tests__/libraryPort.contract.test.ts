@@ -3,7 +3,7 @@ import { installFetch } from '@testing/typedDoubles';
 import type { ListTracksResponse, TrackResponse } from '@shared/catalog';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { track } from '@features/library/__tests__/trackMutationFixtures';
-import { httpLibraryPort } from '@testing/testApi';
+import { httpLibraryPort } from '@testing/test/api';
 import type { LibraryPort } from '@features/library/ports/ports';
 import { signInTestUser } from '@testing/signInTestUser';
 import { listTracksResponseFactory } from '@testing/factories';

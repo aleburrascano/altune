@@ -7,14 +7,14 @@ import { createMemoryFileStore } from '@testing/fakes/files/inMemoryFileStore';
 import { driveAppState, testAppState } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';
 import { signInTestUser } from '@testing/signInTestUser';
-import { sendTestTelemetry } from '@testing/testApi';
+import { sendTestTelemetry } from '@testing/test/api';
 import {
   replaceTestTelemetry,
   testAppAuth,
   testDevice,
   testLifecycle,
   testTelemetry,
-} from '@testing/testServices';
+} from '@testing/test/services';
 
 beforeEach(async () => {
   recordLogs();

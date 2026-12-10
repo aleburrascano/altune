@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import type { LibrarySort } from '@features/library/core/libraryGroups';
+import type { LibrarySort } from '@features/library/core/library/groups';
 import { failureLogFields } from '@features/library/core/errors';
-import { useLibraryPort } from '@features/library/view/LibraryProvider';
-import type { LibraryChip } from '@features/library/core/libraryView';
+import { useLibraryPort } from '@features/library/view/library/Provider';
+import type { LibraryChip } from '@features/library/core/library/view';
 
 type LibraryQueryChip = LibraryChip;
 

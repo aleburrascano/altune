@@ -8,7 +8,7 @@ import type { AuthChangeEvent, Session } from '@testing/typedDoubles';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 
 import { createAppAuth, useSession, type AppAuth } from '@shared/auth';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { authClientOver } from '@testing/fakeAuthClient';
 
 const { pinnedStore } = testOffline;

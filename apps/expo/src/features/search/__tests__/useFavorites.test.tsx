@@ -4,12 +4,12 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { useFavorites } from '@features/search/view/useFavorites';
 import { TestDiscovery } from '@features/search/__tests__/fakes';
-import { createMemoryFavoritesPort } from '@testing/fakes/search/inMemoryFavoritesPort';
+import { createMemoryFavoritesPort } from '@testing/fakes/search/inMemory/favoritesPort';
 import type { FavoritesResponse, FavoriteTarget } from '@features/search/core/favorites';
 import { asFavoriteKey } from '@shared/catalog';
 import type { FavoritesPort } from '@features/search/ports/ports';
 import { discoveryKeys } from '@shared/query';
-import { runSignOutCleanups, TestServices } from '@testing/testServices';
+import { runSignOutCleanups, TestServices } from '@testing/test/services';
 import { ObservedQueryClient } from '@testing/observedQueryClient';
 import { recordDialogs, type RecordedDialogs } from '@testing/recordDialogs';
 import { flushPromises } from '@testing/flushPromises';

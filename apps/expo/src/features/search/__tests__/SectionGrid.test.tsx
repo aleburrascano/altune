@@ -1,7 +1,7 @@
 import { styleOf } from '@testing/nodeProps';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { SectionGrid } from '@features/search/view/SectionGrid';
+import { SectionGrid } from '@features/search/view/Grid';
 import { rowFixture } from '@features/search/__tests__/fixtures';
 import { darkTheme } from '@shared/ui';
 

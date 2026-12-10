@@ -4,8 +4,8 @@ import {
   type DiscoveryEvent,
   type OutboxEntry,
 } from '@shared/telemetry';
-import { sendTestTelemetry } from '@testing/testApi';
-import { testDevice, testLifecycle } from '@testing/testServices';
+import { sendTestTelemetry } from '@testing/test/api';
+import { testDevice, testLifecycle } from '@testing/test/services';
 import { deviceFileStore } from '@shared/files';
 import { warn } from '@shared/log';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';

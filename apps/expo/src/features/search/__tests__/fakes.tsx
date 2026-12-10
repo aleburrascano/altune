@@ -2,10 +2,10 @@ import { use, useState, type ComponentProps, type ReactElement, type ReactNode }
 import { QueryClient, QueryClientContext } from '@tanstack/react-query';
 
 import type { TrackPlayback } from '@shared/catalog';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { makeIdlePlayback } from '@testing/factories';
-import { createMemoryDiscoverPort } from '@testing/fakes/search/inMemoryDiscoverPort';
-import { createMemoryFavoritesPort } from '@testing/fakes/search/inMemoryFavoritesPort';
+import { createMemoryDiscoverPort } from '@testing/fakes/search/inMemory/discoverPort';
+import { createMemoryFavoritesPort } from '@testing/fakes/search/inMemory/favoritesPort';
 import { discoverClearHistoryOverHttp } from '@testing/fakes/search/overHttp';
 import {
   createSearchStateStore,

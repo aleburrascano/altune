@@ -1,7 +1,7 @@
 import { waitFor } from '@testing-library/react-native';
 import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { createShowFailure, platformDialogs } from '@shared/ui';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 
 import { signInTestUser } from '@testing/signInTestUser';
 
@@ -9,7 +9,7 @@ import {
   reportPinBatch,
   reportStorageFull,
   reportUnpinBatch,
-} from '@features/library/view/useLibraryOffline';
+} from '@features/library/view/library/useOffline';
 import { EVENT_ROUTES } from '@testing/eventRoutes';
 
 const EVENTS = EVENT_ROUTES;

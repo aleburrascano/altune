@@ -10,7 +10,7 @@ import { asPlaylistId, asTrackId, toFailed, toPending, toReady } from '@shared/c
 import type { PlaylistDetailResponse, ListTracksResponse } from '@shared/catalog';
 import { libraryKeys, playlistKeys } from '@shared/query';
 
-import { getTrackFromCaches, patchTrackInCaches, scheduleTrackPatch } from '@testing/testServices';
+import { getTrackFromCaches, patchTrackInCaches, scheduleTrackPatch } from '@testing/test/services';
 import { settleTrackPatches } from '@shared/events/__tests__/settleTrackPatches';
 import {
   makeInfinite,

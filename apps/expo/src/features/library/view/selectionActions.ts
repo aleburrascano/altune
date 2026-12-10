@@ -11,7 +11,7 @@ import {
   reportPinBatch,
   reportUnpinBatch,
   type LibraryOffline,
-} from '@features/library/view/useLibraryOffline';
+} from '@features/library/view/library/useOffline';
 import type { DangerAction } from '@features/library/view/trackMenuItems';
 import type { ShowFailure } from '@features/library/core/errors';
 

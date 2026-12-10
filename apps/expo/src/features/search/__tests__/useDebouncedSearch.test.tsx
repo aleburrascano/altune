@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import { TestDiscovery, memorySearchState } from '@features/search/__tests__/fakes';
 
-import { runSignOutCleanups } from '@testing/testServices';
+import { runSignOutCleanups } from '@testing/test/services';
 
 import { useDebouncedSearch } from '@features/search/view/useDebouncedSearch';
 import { MAX_QUERY_LENGTH } from '@features/search/core/searchPaging';

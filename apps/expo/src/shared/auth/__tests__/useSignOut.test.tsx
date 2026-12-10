@@ -7,7 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { ApiError, NetworkError } from '@shared/failure';
 
 import { createAppAuth, useSignOut } from '@shared/auth';
-import { onSignOut, TestServices } from '@testing/testServices';
+import { onSignOut, TestServices } from '@testing/test/services';
 import { authClientOver } from '@testing/fakeAuthClient';
 import { recordLogs, type RecordedLogs } from '@testing/fakes/log/inMemoryLogger';
 

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { SearchProvider, SearchScreen } from '@features/search';
 import type { SearchPage, SearchPort, SearchPorts } from '@features/search';
-import { FakePlaylistSheet } from '@testing/fakePlaylistSheet';
+import { FakePlaylistSheet } from '@testing/playlistSheetFake';
 import { fakeSearchPorts } from '@testing/searchFakes';
 
 export type PageReply = SearchPage | Error;

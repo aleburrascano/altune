@@ -7,7 +7,7 @@ import {
 } from '@testing/fakes/lifecycle/inMemoryAppStateSource';
 import { HEALTH_BATCH, createHealthTally } from '@shared/telemetry';
 import { flushPromises } from '@testing/flushPromises';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
 
 const { __http } = require('@testing/doubles/fetch.js');

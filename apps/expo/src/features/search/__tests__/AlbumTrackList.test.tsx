@@ -4,10 +4,10 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import { asTrackId } from '@shared/catalog';
-import type { AlbumDetailState } from '@features/search/view/useAlbumDetailState';
+import type { AlbumDetailState } from '@features/search/view/album/useDetailState';
 import { ownedTrack } from '@features/search/core/ownedTrack';
 import { toTrackRow } from '@features/search/core/detailRows';
-import { AlbumTrackList } from '@features/search/view/AlbumTrackList';
+import { AlbumTrackList } from '@features/search/view/album/TrackList';
 
 function track(title: string): DiscoveryResult {
   return discoveryResultFactory.build({

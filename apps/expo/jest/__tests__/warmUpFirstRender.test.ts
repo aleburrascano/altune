@@ -1,4 +1,4 @@
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 
 let sessionIdDuringWarmUp = '';

@@ -3,11 +3,11 @@ import { propOf, stateOf } from '@testing/nodeProps';
 import { fireEvent, render as baseRender, screen } from '@testing-library/react-native';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { asTrackId } from '@shared/catalog';
-import { toTrackRow, type TrackRowData } from '@features/library/core/libraryRows';
+import { toTrackRow, type TrackRowData } from '@features/library/core/library/rows';
 import { testOffline, type PinnedEntry } from '@testing/fakes/offline/testOffline';
 import { trackResponseFactory } from '@testing/factories';
 
-import { LibraryRow } from '@features/library/view/LibraryRow';
+import { LibraryRow } from '@features/library/view/library/row/Row';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@features/library/__tests__/setWindowWidth';
 

@@ -1,4 +1,4 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import {
   type ListTracksResponse,
   type TrackResponse,
@@ -23,8 +23,8 @@ import {
   type MemoryAcquisitionPort,
 } from '@testing/fakes/download/inMemoryAcquisitionPort';
 import { libraryKeys, playlistKeys } from '@shared/query';
-import { runSignOutCleanups, TestServices } from '@testing/testServices';
-import { LibraryProvider } from '@features/library/view/LibraryProvider';
+import { runSignOutCleanups, TestServices } from '@testing/test/services';
+import { LibraryProvider } from '@features/library/view/library/Provider';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { recordingDialogs } from '@features/library/__tests__/recordingDialogs';
 import type { LibraryPort } from '@features/library/ports/ports';

@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { useLibrarySearch } from '@features/library/view/useLibrarySearch';
+import { useLibrarySearch } from '@features/library/view/library/useSearch';
 
 const DEBOUNCE_MS = 300;
 const TWO_THIRDS_OF_DEBOUNCE_MS = 200;

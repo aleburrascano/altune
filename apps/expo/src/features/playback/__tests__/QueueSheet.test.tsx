@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { formatSeconds, type QueueItem } from '@features/playback/core/upNextQueue';
-import { QueueRow } from '@features/playback/view/QueueRow';
+import { QueueRow } from '@features/playback/view/queue/Row';
 
 const QUEUE_INDEX = 6;
 const FRACTIONAL_SECONDS = 61.9;

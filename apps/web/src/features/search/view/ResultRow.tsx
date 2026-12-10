@@ -4,7 +4,7 @@ import { Thumb, formatDuration } from '@shared/ui';
 import { hitLine } from '@features/search/core/display';
 import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
-import { HitControls } from '@features/search/view/HitControls';
+import { HitControls } from '@features/search/view/hit/Controls';
 import type { RowActions } from '@features/search/view/useRowActions';
 
 interface ResultRowProps {

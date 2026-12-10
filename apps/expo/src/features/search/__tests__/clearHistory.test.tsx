@@ -3,10 +3,10 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { discoveryKeys, useAppMutation } from '@shared/query';
-import { runSignOutCleanups, testLifecycle, TestServices } from '@testing/testServices';
+import { runSignOutCleanups, testLifecycle, TestServices } from '@testing/test/services';
 import { signInTestUser } from '@testing/signInTestUser';
 
-import { httpSearchHistoryPort } from '@testing/testApi';
+import { httpSearchHistoryPort } from '@testing/test/api';
 import { clearSearchHistoryMutation } from '@features/search/core/clearHistory';
 import { flushPromises } from '@testing/flushPromises';
 import { EVENT_ROUTES } from '@testing/eventRoutes';

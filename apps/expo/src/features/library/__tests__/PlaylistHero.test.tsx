@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react-native';
 import { propOf } from '@testing/nodeProps';
 
-import type { PlaylistHeroData } from '@features/library/core/libraryRows';
-import { PlaylistHero } from '@features/library/view/PlaylistHero';
+import type { PlaylistHeroData } from '@features/library/core/library/rows';
+import { PlaylistHero } from '@features/library/view/playlist/Hero';
 
 const playlist: PlaylistHeroData = {
   name: 'Late Night',

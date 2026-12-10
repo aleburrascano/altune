@@ -1,6 +1,6 @@
-export { createAppAuth } from '@shared/auth/adapters/http/authActions';
-export type { AppAuth, AuthClient } from '@shared/auth/adapters/http/authActions';
-export { appAuthParts, createAuthClient } from '@shared/auth/adapters/http/authClient';
+export { createAppAuth } from '@shared/auth/adapters/http/auth/actions';
+export type { AppAuth, AuthClient } from '@shared/auth/adapters/http/auth/actions';
+export { appAuthParts, createAuthClient } from '@shared/auth/adapters/http/auth/client';
 export { withAuthDeadline, withinAuthDeadline } from '@shared/auth/core/authDeadline';
 export { primeSignedInUser } from '@shared/auth/shell/primeSignedInUser';
 export type { AuthSource } from '@shared/auth/ports/authSource';

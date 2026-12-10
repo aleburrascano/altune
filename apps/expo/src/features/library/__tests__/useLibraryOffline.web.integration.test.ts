@@ -7,7 +7,7 @@ import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { asTrackId } from '@shared/catalog';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 
-import { useLibraryOffline, usePinnedStatus } from '@features/library/view/useLibraryOffline';
+import { useLibraryOffline, usePinnedStatus } from '@features/library/view/library/useOffline';
 
 function renderHook<Result, Props>(
   callback: (props: Props) => Result,

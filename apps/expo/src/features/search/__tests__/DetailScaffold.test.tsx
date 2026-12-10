@@ -2,8 +2,8 @@ import { Text } from 'react-native';
 
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
-import { DetailBodyLayout } from '@features/search/view/DetailBodyLayout';
-import { DetailScaffold } from '@features/search/view/DetailScaffold';
+import { DetailBodyLayout } from '@features/search/view/detail/BodyLayout';
+import { DetailScaffold } from '@features/search/view/detail/Scaffold';
 import { DiscographySections } from '@features/search/__tests__/albumViews';
 import { propOf } from '@testing/nodeProps';
 import { discoveryResultFactory } from '@testing/factories';

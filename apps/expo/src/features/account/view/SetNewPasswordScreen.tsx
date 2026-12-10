@@ -4,13 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import { useNavigator } from '@shared/navigation';
 import { Button, useShowFailure, Text, spacing, AuthHeroLayout } from '@shared/ui';
 import { useUpdatePassword } from '@features/account/view/useUpdatePassword';
-import { useRecoveryUnlock } from '@features/account/view/SignInProvider';
+import { useRecoveryUnlock } from '@features/account/view/signIn/Provider';
 import {
   PASSWORD_REQUIREMENTS_HINT,
   newPasswordFormState,
 } from '@features/account/core/validation';
-import { AuthErrorBanner } from '@features/account/view/AuthErrorBanner';
-import { FieldError, NewPasswordField } from '@features/account/view/AuthFields';
+import { AuthErrorBanner } from '@features/account/view/auth/ErrorBanner';
+import { FieldError, NewPasswordField } from '@features/account/view/auth/Fields';
 
 const OTHERS_NOT_REVOKED_TITLE = 'Password updated';
 const OTHERS_NOT_REVOKED_MESSAGE =

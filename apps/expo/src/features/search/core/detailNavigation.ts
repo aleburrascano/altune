@@ -1,6 +1,6 @@
 import type { DiscoveryResult, FeaturedArtist } from '@shared/catalog';
 import type { DetailHandoffs, Href, Navigator, TabRoot } from '@shared/navigation';
-import type { UnreleasedWhere } from '@features/search/core/unreleasedView';
+import type { UnreleasedWhere } from '@features/search/core/viewFilter';
 
 export type DetailRoute = `/${TabRoot}/detail`;
 type FeaturingRoute = `/${TabRoot}/featuring`;

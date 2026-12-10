@@ -1,5 +1,5 @@
-export { createAcquisition } from '@features/download/core/acquisition';
-export type { Acquisition } from '@features/download/core/acquisition';
+export { createAcquisition } from '@features/download/core/acquisition/create';
+export type { Acquisition } from '@features/download/core/acquisition/create';
 export { AcquisitionProvider, useAcquisition } from '@features/download/view/AcquisitionProvider';
 export { createHttpAcquisitionPort } from '@features/download/adapters/http/acquisitionHttp';
 export type { AcquisitionPort } from '@features/download/ports/ports';

@@ -1,4 +1,4 @@
-import { useQueueStore } from '@features/playback/view/usePlayerQueue';
+import { useQueueStore } from '@features/playback/view/queue/usePlayerQueue';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useSessionLifecycle } from '@shared/session';
@@ -8,10 +8,10 @@ import { PlaybackContext } from '@features/playback/view/usePlayback';
 import { derivePlaybackState } from '@features/playback/core/derivePlaybackState';
 import { usePhase } from '@shared/trackPlayer';
 import { useNativePlayback, usePlayerQueue } from '@features/playback/view/PlayerProvider';
-import { usePlaybackErrorFor } from '@features/playback/view/usePlaybackErrorFor';
-import { usePlaybackPosition } from '@features/playback/view/usePlaybackPosition';
-import { usePlaybackSignals } from '@features/playback/view/usePlaybackSignals';
-import { useQueueResume } from '@features/playback/view/useQueueResume';
+import { usePlaybackErrorFor } from '@features/playback/view/useErrorFor';
+import { usePlaybackPosition } from '@features/playback/view/usePosition';
+import { usePlaybackSignals } from '@features/playback/view/useSignals';
+import { useQueueResume } from '@features/playback/view/queue/useResume';
 
 interface DisplayedTrack {
   track: PlaybackTrack | null;

@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { lastRequest } from '@testing/typedDoubles';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { httpDetailPort } from '@testing/testApi';
-import { useRelatedTracks } from '@features/search/view/useRelatedTracks';
+import { httpDetailPort } from '@testing/test/api';
+import { useRelatedTracks } from '@features/search/view/related/useTracks';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
 import { freezeDate } from '@testing/freezeDate';
 import { flushPromises } from '@testing/flushPromises';

@@ -20,11 +20,11 @@ import { createEnsurePlayerSetup } from '@features/playback/adapters/native/init
 import {
   createNativeQueueLock,
   type NativeQueueLock,
-} from '@features/playback/adapters/native/nativeQueueLock';
+} from '@features/playback/adapters/native/queue/lock';
 import {
   createNativeSyncGuard,
   type NativeSyncGuard,
-} from '@features/playback/adapters/native/nativeSyncGuard';
+} from '@features/playback/adapters/native/syncGuard';
 import {
   createPlayStartTiming,
   type PlayStartTiming,

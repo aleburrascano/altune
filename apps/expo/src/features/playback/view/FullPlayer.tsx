@@ -1,4 +1,4 @@
-import { useQueueStore } from '@features/playback/view/usePlayerQueue';
+import { useQueueStore } from '@features/playback/view/queue/usePlayerQueue';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ListMusic, Mic2, MoreHorizontal, Pause, Play, RotateCcw } from 'lucide-react-native';
@@ -17,7 +17,7 @@ import {
   isPreviewTrack,
   libraryTrackId,
 } from '@features/playback/core/playerStatus';
-import { PlayerOptionsSheets } from '@features/playback/view/PlayerOptionsSheets';
+import { PlayerOptionsSheets } from '@features/playback/view/OptionsSheets';
 import { Scrubber } from '@features/playback/view/Scrubber';
 import { VolumeSlider } from '@features/playback/view/VolumeSlider';
 import {
@@ -27,7 +27,7 @@ import {
   SheetScreen,
 } from '@features/playback/view/SheetHeader';
 import { TransportControls } from '@features/playback/view/TransportControls';
-import { usePlaybackTransport } from '@features/playback/view/usePlaybackTransport';
+import { usePlaybackTransport } from '@features/playback/view/useTransport';
 import {
   Artwork,
   Text,

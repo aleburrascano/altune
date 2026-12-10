@@ -1,13 +1,13 @@
-import { TestPlaybackPorts } from '@testing/fakes/playback/TestPlaybackPorts';
+import { TestPlaybackPorts } from '@testing/fakes/playback/PlaybackPorts';
 import { testPlayerQueue, testQueue } from '@testing/fakes/playback/testQueue';
-import { TestPlaybackProvider } from '@testing/fakes/playback/TestPlaybackProvider';
+import { TestPlaybackProvider } from '@testing/fakes/playback/PlaybackProvider';
 import {
   type usePlayback as usePlaybackHook,
   usePlayback,
   createNativeSession,
   createPlayerStores,
 } from '@features/playback';
-import { createTestPlaybackHttp } from '@testing/testApi';
+import { createTestPlaybackHttp } from '@testing/test/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { Text } from 'react-native';
@@ -20,7 +20,7 @@ import {
   testAppAuth,
   testLifecycle,
   TestServices,
-} from '@testing/testServices';
+} from '@testing/test/services';
 import { makeIdlePlayback, playlistResponseFactory } from '@testing/factories';
 import { asPlaylistId, asTrackId } from '@shared/catalog';
 import { fieldOf, partialOf, setGlobal } from '@testing/typedDoubles';
@@ -29,7 +29,7 @@ import { setWindowWidth } from '@testing/setWindowWidth';
 import { AppChrome } from '@/mobile/view/AppChrome';
 import { FeaturePorts } from '@/mobile/wiring/FeaturePorts';
 import { PlayerNavigationBridge } from '@/mobile/wiring/PlayerNavigationBridge';
-import { httpFeaturePorts } from '@testing/testApi';
+import { httpFeaturePorts } from '@testing/test/api';
 import TabsLayout from '@/app/(tabs)/_layout';
 import DiscoverLayout from '@/app/(tabs)/discover/_layout';
 import LibraryLayout from '@/app/(tabs)/library/_layout';

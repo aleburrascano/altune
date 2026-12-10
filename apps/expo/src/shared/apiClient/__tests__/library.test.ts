@@ -1,4 +1,4 @@
-import { TEST_API_BASE, testApis } from '@testing/testApi';
+import { TEST_API_BASE, testApis } from '@testing/test/api';
 import { partialOf } from '@testing/typedDoubles';
 import type {
   LibraryQuery,

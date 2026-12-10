@@ -13,7 +13,7 @@ import {
   offlineEligibility,
   useLibraryOffline,
   usePinnedStatus,
-} from '@features/library/view/useLibraryOffline';
+} from '@features/library/view/library/useOffline';
 
 function renderHook<Result, Props>(
   callback: (props: Props) => Result,

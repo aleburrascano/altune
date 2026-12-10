@@ -1,5 +1,5 @@
 import { createQueryClient, createTransientRetryOptions } from '@shared/query';
-import { testTelemetry } from '@testing/testServices';
+import { testTelemetry } from '@testing/test/services';
 
 const A_MIDDLE_RANDOM = 0.5;
 const SECOND_RETRY = 2;

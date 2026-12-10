@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { asTrackId } from '@shared/catalog';

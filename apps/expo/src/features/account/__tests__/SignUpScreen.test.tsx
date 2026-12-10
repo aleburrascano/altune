@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { CheckEmailNotice } from '@features/account/view/CheckEmailNotice';
-import { SignUpScreen } from '@features/account/view/SignUpScreen';
+import { SignUpScreen } from '@features/account/view/signUp/Screen';
 import { PASSWORD_REQUIREMENTS_HINT } from '@features/account/core/validation';
 import { authPortWrapper, createAuthApiMock } from '@features/account/__tests__/authTestUtils';
 import { recordLogs } from '@testing/fakes/log/inMemoryLogger';

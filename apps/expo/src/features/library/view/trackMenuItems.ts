@@ -6,7 +6,7 @@ import {
   isReady,
 } from '@shared/catalog';
 import type { ContextMenuItem } from '@shared/ui';
-import { reportStorageFull, type LibraryOffline } from '@features/library/view/useLibraryOffline';
+import { reportStorageFull, type LibraryOffline } from '@features/library/view/library/useOffline';
 import { pinnedStatusDisplay } from '@features/library/core/pinnedStatusDisplay';
 import type { ShowFailure } from '@features/library/core/errors';
 

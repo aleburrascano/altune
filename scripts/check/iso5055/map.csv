@@ -16,7 +16,7 @@ cwe_id,language,status,tool,rule,basis,source
 78,go,candidate,golangci,gosec:G702,metadata,https://github.com/securego/gosec/blob/v2.28.0/issue/issue.go
 79,go,enabled,golangci,gosec:G203,metadata,https://github.com/securego/gosec/blob/v2.28.0/issue/issue.go
 79,go,enabled,golangci,gosec:G705,metadata,https://github.com/securego/gosec/blob/v2.28.0/issue/issue.go
-79,ts,enabled,ast-grep,no-dangerously-set-inner-html,semantic,rules/no-unsafe-jsx.yml
+79,ts,enabled,ast-grep,no-dangerously-set-inner-html,semantic,tools/ast-grep/rules/no-unsafe-jsx.yml
 79,ts,enabled,biome,security/noDangerouslySetInnerHtml,semantic,https://biomejs.dev/linter/rules/no-dangerously-set-inner-html/
 88,go,candidate,golangci,gosec:G204,semantic,https://github.com/securego/gosec/blob/v2.28.0/RULES.md
 88,go,candidate,golangci,gosec:G702,semantic,https://github.com/securego/gosec/blob/v2.28.0/RULES.md
@@ -47,7 +47,7 @@ cwe_id,language,status,tool,rule,basis,source
 390,go,enabled,golangci,revive:empty-block,semantic,https://github.com/mgechev/revive/blob/v1.15.0/RULES_DESCRIPTIONS.md#empty-block
 390,ts,enabled,eslint,no-empty,semantic,https://eslint.org/docs/latest/rules/no-empty
 392,go,enabled,golangci,errcheck,semantic,https://github.com/kisielk/errcheck/blob/v1.20.0/README.md
-392,ts,enabled,ast-grep,no-dropped-catch-error-ts,semantic,rules/no-dropped-catch-error.yml
+392,ts,enabled,ast-grep,no-dropped-catch-error-ts,semantic,tools/ast-grep/rules/no-dropped-catch-error.yml
 404,go,enabled,golangci,bodyclose,semantic,https://golangci-lint.run/docs/linters/#bodyclose
 404,go,enabled,golangci,staticcheck:SA5001,semantic,https://staticcheck.dev/docs/checks/#SA5001
 476,go,enabled,golangci,staticcheck:SA5011,semantic,https://staticcheck.dev/docs/checks/#SA5011
@@ -87,11 +87,11 @@ cwe_id,language,status,tool,rule,basis,source
 703,go,enabled,golangci,errcheck,semantic,https://github.com/kisielk/errcheck/blob/v1.20.0/README.md
 703,go,enabled,golangci,gosec:G104,metadata,https://github.com/securego/gosec/blob/v2.28.0/issue/issue.go
 703,swift,enabled,swiftlint,default:force_try,semantic,https://realm.github.io/SwiftLint/force_try.html
-703,ts,enabled,ast-grep,no-dropped-catch-error-ts,semantic,rules/no-dropped-catch-error.yml
+703,ts,enabled,ast-grep,no-dropped-catch-error-ts,semantic,tools/ast-grep/rules/no-dropped-catch-error.yml
 704,go,candidate,golangci,forcetypeassert,semantic,https://golangci-lint.run/docs/linters/#forcetypeassert
 704,go,candidate,golangci,revive:unchecked-type-assertion,semantic,https://github.com/mgechev/revive/blob/v1.15.0/RULES_DESCRIPTIONS.md#unchecked-type-assertion
 704,swift,enabled,swiftlint,default:force_cast,semantic,https://realm.github.io/SwiftLint/force_cast.html
-704,ts,enabled,eslint,local/no-type-assertions,semantic,apps/web/eslint/rules/no-type-assertions.js
+704,ts,enabled,eslint,local/no-type-assertions,semantic,apps/web/eslint/rules/type-assertions.js
 764,go,enabled,golangci,staticcheck:SA2003,semantic,https://staticcheck.dev/docs/checks/#SA2003
 772,go,enabled,golangci,bodyclose,semantic,https://golangci-lint.run/docs/linters/#bodyclose
 772,go,enabled,golangci,sqlclosecheck,semantic,https://golangci-lint.run/docs/linters/#sqlclosecheck
@@ -122,6 +122,6 @@ cwe_id,language,status,tool,rule,basis,source
 1083,go,enabled,golangci,depguard,semantic,https://golangci-lint.run/docs/linters/#depguard
 1083,go,enabled,repo-check,go-table-owners,semantic,scripts/check/checks/go-table-owners.sh
 1085,go,enabled,repo-check,go-comments,semantic,scripts/check/checks/go-comments.sh
-1085,ts,enabled,ast-grep,no-comments-ts,semantic,rules/no-comments.yml
+1085,ts,enabled,ast-grep,no-comments-ts,semantic,tools/ast-grep/rules/no-comments.yml
 1088,go,enabled,golangci,noctx,semantic,https://golangci-lint.run/docs/linters/#noctx
 1096,go,enabled,repo-check,go-doors-shape,semantic,scripts/check/checks/go-doors-shape.sh

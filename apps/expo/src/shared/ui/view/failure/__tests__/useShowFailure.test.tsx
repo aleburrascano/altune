@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react-native';
 
 import { useShowFailure } from '@shared/ui';
 import { recordDialogs } from '@testing/recordDialogs';
-import { TestServices } from '@testing/testServices';
+import { TestServices } from '@testing/test/services';
 
 describe('useShowFailure', () => {
   it('shows the alert through the dialogs the provider was given', () => {
