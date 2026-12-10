@@ -7,6 +7,7 @@ import { portsWith, renderSearch, scriptedSearch } from '@features/search/__test
 
 const DEBOUNCE_MS = 300;
 const HALF_DEBOUNCE_MS = 150;
+const PAST_DEBOUNCE_MS = 600;
 const SUGGEST_DEBOUNCE_MS = 120;
 const THREE_KEYS = 'abc';
 const SECOND_ATTEMPT = 2;
@@ -38,8 +39,6 @@ function location(): string | null {
   return screen.getByTestId('location').textContent;
 }
 
-// A frozen clock cannot drive user-event (its wrapper waits on a real timer), so these
-// tests send the events directly and move the clock themselves.
 function typeText(text: string): void {
   fireEvent.focus(searchInput());
   fireEvent.change(searchInput(), { target: { value: text } });
@@ -49,8 +48,6 @@ function press(key: string): void {
   fireEvent.keyDown(searchInput(), { key });
 }
 
-// Moves a frozen clock just past the suggestion debounce and lets the lookup settle,
-// so the suggestions show while the longer search debounce has not fired.
 async function settleSuggestions(): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(SUGGEST_DEBOUNCE_MS));
   await act(() => vi.advanceTimersByTimeAsync(1));
@@ -158,10 +155,9 @@ describe('the search box', () => {
     typeText('first');
     await settleSuggestions();
     const option = screen.getByRole('option', { name: BAND_OPTION });
-    // The search debounce fires and the pick lands before React renders the settled value.
     vi.advanceTimersByTime(DEBOUNCE_MS - SUGGEST_DEBOUNCE_MS - 1);
     fireEvent.click(option);
-    await act(() => vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2));
+    await act(() => vi.advanceTimersByTimeAsync(PAST_DEBOUNCE_MS));
 
     expect(location()).toBe('/search?q=first+light+band');
   });
