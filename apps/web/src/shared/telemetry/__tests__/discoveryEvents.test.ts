@@ -25,7 +25,9 @@ import {
 } from '@shared/telemetry/__tests__/sharedCases';
 import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
 
-const FILE = 'discovery-events.json';
+function discoveryCases(key: string): (readonly [string, Fields])[] {
+  return namedCases('discovery-events.json', key);
+}
 const NOT_FOUND = -1;
 const FAILURE_SOURCES: readonly QueryFailureSource[] = [
   'search',
@@ -77,7 +79,7 @@ function errorOf(spec: Fields): unknown {
 }
 
 describe('result_clicked: the cases shared with the Swift app', () => {
-  it.each(namedCases(FILE, 'resultClicked'))('%s', (_name, row) => {
+  it.each(discoveryCases('resultClicked'))('%s', (_name, row) => {
     const event = resultClickedEvent(
       textOrNullAt(row, 'searchId'),
       tappedOf(fieldsAt(row, 'tapped')),
@@ -90,7 +92,7 @@ describe('result_clicked: the cases shared with the Swift app', () => {
 });
 
 describe('the rank of a tapped result: the cases shared with the Swift app', () => {
-  it.each(namedCases(FILE, 'rank'))('%s', (_name, row) => {
+  it.each(discoveryCases('rank'))('%s', (_name, row) => {
     const tapped = {
       ...rankedOf(fieldsAt(row, 'tapped')),
       title: 't',
@@ -105,7 +107,7 @@ describe('the rank of a tapped result: the cases shared with the Swift app', () 
 });
 
 describe('library_add: the cases shared with the Swift app', () => {
-  it.each(namedCases(FILE, 'libraryAdd'))('%s', (_name, row) => {
+  it.each(discoveryCases('libraryAdd'))('%s', (_name, row) => {
     const added = fieldsAt(row, 'added');
 
     const event = libraryAddEvent(textOrNullAt(row, 'searchId'), {
@@ -121,7 +123,7 @@ describe('library_add: the cases shared with the Swift app', () => {
 });
 
 describe('the wrong_album payload: the cases shared with the Swift app', () => {
-  it.each(namedCases(FILE, 'wrongAlbum'))('%s', (_name, row) => {
+  it.each(discoveryCases('wrongAlbum'))('%s', (_name, row) => {
     const report = fieldsAt(row, 'report');
 
     const payload = wrongAlbumPayload({
@@ -137,7 +139,7 @@ describe('the wrong_album payload: the cases shared with the Swift app', () => {
 });
 
 describe('search_failed: the cases shared with the Swift app', () => {
-  it.each(namedCases(FILE, 'searchFailed'))('%s', (_name, row) => {
+  it.each(discoveryCases('searchFailed'))('%s', (_name, row) => {
     const event = searchFailedEvent(
       errorOf(fieldsAt(row, 'error')),
       oneOfList(FAILURE_SOURCES, textAt(row, 'source')),
@@ -148,7 +150,7 @@ describe('search_failed: the cases shared with the Swift app', () => {
 });
 
 describe('search_degraded: the cases shared with the Swift app', () => {
-  it.each(namedCases(FILE, 'searchDegraded'))('%s', (_name, row) => {
+  it.each(discoveryCases('searchDegraded'))('%s', (_name, row) => {
     const providers = listAt(row, 'providers').map((provider) => ({
       provider: textAt(provider, 'provider'),
       status: textAt(provider, 'status'),
@@ -165,7 +167,7 @@ describe('search_degraded: the cases shared with the Swift app', () => {
 });
 
 describe('play, skip and completed: the cases shared with the Swift app', () => {
-  it.each(namedCases(FILE, 'listen'))('%s', (_name, row) => {
+  it.each(discoveryCases('listen'))('%s', (_name, row) => {
     const spec = fieldsAt(row, 'track');
     const track: ListenedTrack = {
       title: textAt(spec, 'title'),

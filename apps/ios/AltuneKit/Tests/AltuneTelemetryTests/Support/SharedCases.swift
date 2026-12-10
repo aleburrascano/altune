@@ -6,6 +6,7 @@ import Foundation
 enum SharedCases {
     static let files = [
         "outbox.json", "retry.json", "client-errors.json", "events.json", "impressions.json",
+        "discovery-events.json", "listen-signals.json",
     ]
 
     static func load(_ file: String, from path: String = #filePath) throws -> JSONValue {

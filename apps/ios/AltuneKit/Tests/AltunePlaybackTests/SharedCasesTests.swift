@@ -80,22 +80,33 @@ private struct UnknownOperation: Error {
 
 @Suite(.timeLimit(.minutes(1)))
 struct SharedCasesTests {
-    private static let queueFiles = [
-        "playback/insert.json", "playback/navigation.json", "playback/remove.json",
-        "playback/reorder.json", "playback/shuffle.json",
-    ]
+    private typealias QueueFile = (path: String, file: CaseFile<QueueCase>)
+
+    private static func queueFile(_ path: String) throws -> QueueFile {
+        (path, try TestCases.decode(CaseFile<QueueCase>.self, at: path))
+    }
+
+    private static func queueFiles() throws -> [QueueFile] {
+        [
+            try queueFile("playback/insert.json"),
+            try queueFile("playback/navigation.json"),
+            try queueFile("playback/remove.json"),
+            try queueFile("playback/reorder.json"),
+            try queueFile("playback/shuffle.json"),
+        ]
+    }
 
     @Test("the playback directory holds the five queue files and the saved queue file")
     func files() throws {
+        let queuePaths = try Self.queueFiles().map(\.path)
         #expect(
             try TestCases.jsonPaths(in: "playback")
-                == (Self.queueFiles + ["playback/saved-queue.json"]).sorted())
+                == (queuePaths + ["playback/saved-queue.json"]).sorted())
     }
 
     @Test("every shared queue case gives the same state, and the same track to play")
     func queueCases() throws {
-        for path in Self.queueFiles {
-            let file = try TestCases.decode(CaseFile<QueueCase>.self, at: path)
+        for (path, file) in try Self.queueFiles() {
             #expect(!file.cases.isEmpty, "\(path)")
             for test in file.cases {
                 let outcome = try run(test)

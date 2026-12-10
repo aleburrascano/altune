@@ -47,8 +47,20 @@ enum WireMapping {
             trackCount: extras.trackCount,
             ownership: ownership(extras),
             ownedCount: extras.ownedCount,
-            resultSignature: nonEmpty(wire.resultSignature)
+            resultSignature: nonEmpty(wire.resultSignature),
+            confidence: Confidence(rawValue: wire.confidence.rawValue)
         )
+    }
+
+    /// The links the server found for an unreleased track: a link with no known provider, no id or
+    /// no address cannot be fetched, so it is left out.
+    static func audioLinks(_ wire: [Wire.AudioLinkDTO]) -> [HitSource] {
+        wire.compactMap { link in
+            guard link.provider != .unknown, !link.externalId.isEmpty, !link.url.isEmpty else {
+                return nil
+            }
+            return HitSource(provider: link.provider.rawValue, externalID: link.externalId)
+        }
     }
 
     static func kind(_ wire: Wire.ResultKindName) -> HitKind {
@@ -102,7 +114,11 @@ enum WireMapping {
             versions: (wire.versions ?? []).map(version),
             openURL: webURL(wire.openUrl),
             openHost: wire.openHost,
-            offStreaming: wire.offStreaming
+            offStreaming: wire.offStreaming,
+            geniusURL: webURL(wire.geniusUrl),
+            bestVersionTitle: nonEmpty(wire.bestVersionTitle),
+            audioLinks: audioLinks(wire.audioLinks),
+            ownership: ownership(wire.extras)
         )
     }
 
@@ -125,7 +141,11 @@ enum WireMapping {
             versions: (wire.versions ?? []).map(version),
             openURL: webURL(wire.openUrl),
             openHost: wire.openHost,
-            offStreaming: wire.offStreaming
+            offStreaming: wire.offStreaming,
+            geniusURL: webURL(wire.geniusUrl),
+            bestVersionTitle: nonEmpty(wire.bestVersionTitle),
+            audioLinks: audioLinks(wire.audioLinks),
+            ownership: ownership(wire.extras)
         )
     }
 

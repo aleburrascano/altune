@@ -107,6 +107,10 @@ public struct UnreleasedHit: Equatable, Sendable {
     public let openURL: URL?
     public let openHost: String?
     public let offStreaming: Bool
+    public let geniusURL: URL?
+    public let bestVersionTitle: String?
+    public let audioLinks: [HitSource]
+    public let ownership: Ownership?
 
     public init(
         identityKey: String,
@@ -118,8 +122,16 @@ public struct UnreleasedHit: Equatable, Sendable {
         versions: [UnreleasedVersion] = [],
         openURL: URL? = nil,
         openHost: String? = nil,
-        offStreaming: Bool = false
+        offStreaming: Bool = false,
+        geniusURL: URL? = nil,
+        bestVersionTitle: String? = nil,
+        audioLinks: [HitSource] = [],
+        ownership: Ownership? = nil
     ) {
+        self.geniusURL = geniusURL
+        self.bestVersionTitle = bestVersionTitle
+        self.audioLinks = audioLinks
+        self.ownership = ownership
         self.identityKey = identityKey
         self.title = title
         self.artistName = artistName

@@ -156,6 +156,7 @@ let package = Package(
                 "AltuneAuth",
                 "AltuneAuthTesting",
                 "AltuneShared",
+                "AltuneTestCases",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
             ]
