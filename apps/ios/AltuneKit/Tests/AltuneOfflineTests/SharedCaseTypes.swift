@@ -2,7 +2,31 @@ import AltuneOffline
 import AltuneShared
 import Foundation
 
-/// The JSON shapes of `packages/test-cases/offline/*.json`.
+/// The JSON shapes of `Cases/*.json`, and the loader for them.
+
+enum OfflineCases {
+    struct Missing: Error {
+        let name: String
+    }
+
+    private static var folder: URL {
+        Bundle.module.resourceURL?.appendingPathComponent("Cases", isDirectory: true)
+            ?? Bundle.module.bundleURL
+    }
+
+    static func fileNames() throws -> [String] {
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        return names.filter { $0.hasSuffix(".json") }.sorted()
+    }
+
+    static func decode<Value: Decodable>(_ type: Value.Type, at name: String) throws -> Value {
+        guard
+            let data = FileManager.default.contents(
+                atPath: folder.appendingPathComponent(name).path)
+        else { throw Missing(name: name) }
+        return try JSONDecoder().decode(type, from: data)
+    }
+}
 
 struct LimitsFile: Decodable {
     struct Standard: Decodable {

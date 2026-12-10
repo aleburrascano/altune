@@ -1,23 +1,24 @@
 import AltuneOffline
 import AltuneShared
-import AltuneTestCases
 import Foundation
 import Testing
 
+/// The rules of offline downloads, read from `Cases/*.json` in this test target. They are not in
+/// `packages/test-cases` because that folder holds only what both clients run, and the web has no
+/// offline downloads.
 @Suite(.timeLimit(.minutes(1)))
 struct SharedCasesTests {
     @Test("the offline case directory holds the four case files")
     func files() throws {
         #expect(
-            try TestCases.jsonPaths(in: "offline") == [
-                "offline/index.json", "offline/limits.json", "offline/names.json",
-                "offline/retry.json",
+            try OfflineCases.fileNames() == [
+                "index.json", "limits.json", "names.json", "retry.json",
             ])
     }
 
     @Test("the standard limits are the shared ones")
     func standardLimits() throws {
-        let file = try TestCases.decode(LimitsFile.self, at: "offline/limits.json")
+        let file = try OfflineCases.decode(LimitsFile.self, at: "limits.json")
         let standard = file.standard
         let limits = OfflineLimits.standard
         #expect(limits.maxPinnedBytes == standard.maxPinnedBytes)
@@ -30,7 +31,7 @@ struct SharedCasesTests {
 
     @Test("every shared storage case says full or not the same")
     func storageFull() throws {
-        let file = try TestCases.decode(LimitsFile.self, at: "offline/limits.json")
+        let file = try OfflineCases.decode(LimitsFile.self, at: "limits.json")
         #expect(!file.storageFull.isEmpty)
         for test in file.storageFull {
             let full = StorageRules.isFull(
@@ -41,7 +42,7 @@ struct SharedCasesTests {
 
     @Test("every shared retry delay is the same")
     func delays() throws {
-        let file = try TestCases.decode(RetryFile.self, at: "offline/retry.json")
+        let file = try OfflineCases.decode(RetryFile.self, at: "retry.json")
         #expect(!file.delays.isEmpty)
         for test in file.delays {
             let delay = RetrySchedule.delayMs(
@@ -52,7 +53,7 @@ struct SharedCasesTests {
 
     @Test("every shared request failure is classed the same")
     func requestFailures() throws {
-        let file = try TestCases.decode(RetryFile.self, at: "offline/retry.json")
+        let file = try OfflineCases.decode(RetryFile.self, at: "retry.json")
         #expect(!file.requestFailures.isEmpty)
         for test in file.requestFailures {
             let failure = try #require(test.requestFailure, "\(test.failure)")
@@ -64,7 +65,7 @@ struct SharedCasesTests {
 
     @Test("every shared download failure is classed the same")
     func downloadFailures() throws {
-        let file = try TestCases.decode(RetryFile.self, at: "offline/retry.json")
+        let file = try OfflineCases.decode(RetryFile.self, at: "retry.json")
         #expect(!file.downloadFailures.isEmpty)
         for test in file.downloadFailures {
             let failure = try #require(test.downloadFailure, "\(test.failure)")
@@ -76,7 +77,7 @@ struct SharedCasesTests {
 
     @Test("every shared id, file name and unfinished case is the same")
     func names() throws {
-        let file = try TestCases.decode(NamesFile.self, at: "offline/names.json")
+        let file = try OfflineCases.decode(NamesFile.self, at: "names.json")
         for test in file.safeIds {
             #expect(PinnedNames.isSafeID(test.value) == test.safe, "\(test.value.prefix(20))")
         }
@@ -95,7 +96,7 @@ struct SharedCasesTests {
 
     @Test("every shared index case reads the same")
     func narrow() throws {
-        let file = try TestCases.decode(IndexFile.self, at: "offline/index.json")
+        let file = try OfflineCases.decode(IndexFile.self, at: "index.json")
         #expect(!file.narrow.isEmpty)
         for test in file.narrow {
             let decoded = PinIndexCodec.decode(test.bytes)
@@ -113,7 +114,7 @@ struct SharedCasesTests {
 
     @Test("every shared version case says stale or not the same")
     func stale() throws {
-        let file = try TestCases.decode(IndexFile.self, at: "offline/index.json")
+        let file = try OfflineCases.decode(IndexFile.self, at: "index.json")
         #expect(!file.stale.isEmpty)
         for test in file.stale {
             let stale = VersionRule.isStale(kept: test.kept, expected: test.expected)

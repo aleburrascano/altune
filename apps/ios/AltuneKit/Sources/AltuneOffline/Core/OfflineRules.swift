@@ -1,7 +1,7 @@
 import Foundation
 
 /// The numbers that bound offline downloads. The values are the Expo app's (see
-/// `packages/test-cases/offline/limits.json`, which the tests read), except the concurrency.
+/// `Tests/AltuneOfflineTests/Cases/limits.json`, which the tests read), except the concurrency.
 public struct OfflineLimits: Equatable, Sendable {
     /// Pinned audio on disk stops growing at this many bytes.
     public var maxPinnedBytes: Int64

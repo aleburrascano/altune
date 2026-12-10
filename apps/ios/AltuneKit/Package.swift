@@ -269,8 +269,8 @@ let package = Package(
                 "AltuneTestSupport",
                 "AltuneAuthTesting",
                 "AltuneShared",
-                "AltuneTestCases",
-            ]
+            ],
+            resources: [.copy("Cases")]
         ),
     ]
 )
