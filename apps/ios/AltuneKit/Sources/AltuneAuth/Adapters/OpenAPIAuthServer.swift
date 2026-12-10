@@ -3,10 +3,12 @@ import Foundation
 import OpenAPIRuntime
 
 public struct OpenAPIAuthServer: AuthServer {
-    private let client: any APIProtocol
+    let client: any APIProtocol
+    private let serverURL: URL
 
-    public init(client: any APIProtocol) {
+    public init(client: any APIProtocol, serverURL: URL) {
         self.client = client
+        self.serverURL = serverURL
     }
 
     public init(serverURL: URL, transport: any ClientTransport) {
@@ -15,8 +17,21 @@ public struct OpenAPIAuthServer: AuthServer {
                 serverURL: serverURL,
                 transport: transport,
                 middlewares: [BearerTokenMiddleware()]
-            )
+            ),
+            serverURL: serverURL
         )
+    }
+
+    public func googleAuthorizeURL(challenge: String, redirectTo: String) -> URL {
+        var components = URLComponents(
+            url: serverURL.appending(path: "auth/v1/authorize"), resolvingAgainstBaseURL: false)
+        components?.queryItems = [
+            URLQueryItem(name: "provider", value: "google"),
+            URLQueryItem(name: "redirect_to", value: redirectTo),
+            URLQueryItem(name: "code_challenge", value: challenge),
+            URLQueryItem(name: "code_challenge_method", value: "S256"),
+        ]
+        return components?.url ?? serverURL
     }
 
     public func signIn(email: String, password: String) async throws(AuthFailure) -> Session {
@@ -30,11 +45,22 @@ public struct OpenAPIAuthServer: AuthServer {
     }
 
     public func signOut(accessToken: String) async throws(AuthFailure) {
+        try await logout(scope: .global, accessToken: accessToken)
+    }
+
+    public func signOutOthers(accessToken: String) async throws(AuthFailure) {
+        try await logout(scope: .others, accessToken: accessToken)
+    }
+
+    private func logout(
+        scope: Operations.PostAuthV1Logout.Input.Query.ScopePayload,
+        accessToken: String
+    ) async throws(AuthFailure) {
         let output: Operations.PostAuthV1Logout.Output
         do {
             output = try await BearerToken.$current.withValue(accessToken) {
                 try await client.postAuthV1Logout(
-                    Operations.PostAuthV1Logout.Input(query: .init(scope: .global))
+                    Operations.PostAuthV1Logout.Input(query: .init(scope: scope))
                 )
             }
         } catch {
@@ -73,7 +99,7 @@ public struct OpenAPIAuthServer: AuthServer {
         }
         switch output {
         case .ok(let response):
-            return try Self.session(from: response)
+            return try Self.session(from: { try response.body.json })
         case .badRequest(let response):
             throw Self.refusal(status: 400, body: { try response.body.json })
         case .tooManyRequests(let response):
@@ -85,12 +111,12 @@ public struct OpenAPIAuthServer: AuthServer {
         }
     }
 
-    private static func session(
-        from response: Operations.PostAuthV1Token.Output.Ok
+    static func session(
+        from body: () throws -> Components.Schemas.TokenBody
     ) throws(AuthFailure) -> Session {
         let token: Components.Schemas.TokenBody
         do {
-            token = try response.body.json
+            token = try body()
         } catch {
             throw .unreadableReply(status: okStatus)
         }
@@ -106,10 +132,10 @@ public struct OpenAPIAuthServer: AuthServer {
         )
     }
 
-    private static let okStatus = 200
+    static let okStatus = 200
     private static let defaultRefusal = "the auth server refused the request"
 
-    private static func refusal(
+    static func refusal(
         status: Int,
         body: () throws -> Components.Schemas.ErrorBody?
     ) -> AuthFailure {
@@ -122,7 +148,7 @@ public struct OpenAPIAuthServer: AuthServer {
         return .refused(status: status, code: error.errorCode.rawValue, message: error.msg)
     }
 
-    private static func failure(from error: any Error) -> AuthFailure {
+    static func failure(from error: any Error) -> AuthFailure {
         guard let clientError = error as? ClientError else {
             return error is CancellationError
                 ? .cancelled : .unreachable(message: error.localizedDescription)

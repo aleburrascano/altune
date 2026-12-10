@@ -30,12 +30,14 @@ struct Rig {
     let server: FakeAuthServer
     let store: InMemorySessionStore
     let clock: ManualWallClock
+    let verifiers: InMemoryVerifierStore
 
-    init(stored: Session? = nil) {
+    init(stored: Session? = nil, verifier: String? = nil) {
         server = FakeAuthServer()
         store = InMemorySessionStore(holding: stored)
         clock = ManualWallClock(start: Fixtures.start)
-        service = AuthService(server: server, store: store, clock: clock)
+        verifiers = InMemoryVerifierStore(holding: verifier)
+        service = AuthService(server: server, store: store, clock: clock, verifiers: verifiers)
     }
 
     func storedSession() async -> Session? {

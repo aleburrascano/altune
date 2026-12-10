@@ -2,7 +2,9 @@ import AltuneShared
 import Foundation
 
 public actor AuthService {
-    private let server: any AuthServer
+    let server: any AuthServer
+    let verifiers: any VerifierStore
+    let linkHost: AuthLinkHost
     private let store: any SessionStore
     private let clock: any WallClock
     private var renewalInFlight: Task<SessionRead, Never>?
@@ -10,10 +12,18 @@ public actor AuthService {
     private var wakeUpGeneration = 0
     private var listeners: [UUID: AsyncStream<AuthEvent>.Continuation] = [:]
 
-    public init(server: any AuthServer, store: any SessionStore, clock: any WallClock) {
+    public init(
+        server: any AuthServer,
+        store: any SessionStore,
+        clock: any WallClock,
+        verifiers: any VerifierStore = MemoryVerifierStore(),
+        linkHost: AuthLinkHost = .altune
+    ) {
         self.server = server
         self.store = store
         self.clock = clock
+        self.verifiers = verifiers
+        self.linkHost = linkHost
     }
 
     public func events() -> AsyncStream<AuthEvent> {
@@ -28,10 +38,15 @@ public actor AuthService {
 
     public func signIn(_ request: SignInRequest) async throws(AuthFailure) -> Session {
         let session = try await server.signIn(email: request.email, password: request.password)
+        try await adopt(session)
+        return session
+    }
+
+    /// Keeps a session the server just issued, arms its renewal and announces it.
+    func adopt(_ session: Session) async throws(AuthFailure) {
         try await persist(session)
         scheduleRenewal(for: session)
         emit(.signedIn(session))
-        return session
     }
 
     public func currentSession() async -> SessionRead {
@@ -220,7 +235,7 @@ extension Session {
 }
 
 extension AuthFailure {
-    fileprivate init(storing error: SessionStoreError) {
+    init(storing error: SessionStoreError) {
         switch error {
         case .unreadable:
             self = .storage(message: "the saved session could not be read")

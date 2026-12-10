@@ -4,7 +4,7 @@ import HTTPTypes
 import OpenAPIRuntime
 import Testing
 
-private final class StubTransport: ClientTransport, @unchecked Sendable {
+final class StubTransport: ClientTransport, @unchecked Sendable {
     struct Sent {
         let target: String
         let body: [String: String]
@@ -56,7 +56,7 @@ private final class StubTransport: ClientTransport, @unchecked Sendable {
     }
 }
 
-private enum Replies {
+enum Replies {
     static let defaultMessage = "the auth server refused the request"
 
     static let token = """

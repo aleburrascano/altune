@@ -24,6 +24,19 @@ extension AuthFailure {
         }
     }
 
+    /// The server could not be reached or could not answer: nothing was decided, so a one-time
+    /// credential the request carried is still unspent and the request can be repeated.
+    var isNetwork: Bool {
+        switch self {
+        case .unreachable:
+            return true
+        case .refused(let status, _, _):
+            return FailureKind(status: status) == .server
+        case .weakPassword, .unreadableReply, .storage, .cancelled:
+            return false
+        }
+    }
+
     var meansSessionAlreadyGone: Bool {
         guard case .refused(let status, _, _) = self else { return false }
         switch FailureKind(status: status) {
