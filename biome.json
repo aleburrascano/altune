@@ -3,7 +3,7 @@
   "files": {
     "includes": [
       "apps/web/**",
-      "apps/ios/src/**",
+      "apps/expo/src/**",
       "apps/dashboard/**",
       "!**/node_modules/**",
       "!**/dist/**",

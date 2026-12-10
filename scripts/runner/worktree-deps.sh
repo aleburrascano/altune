@@ -88,7 +88,7 @@ echo "export PATH=$node_bin:\$PATH"
 
 main_tree=$(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{print $2; exit}')
 
-[ $# -eq 0 ] && set -- . apps/ios apps/dashboard packages/design-tokens apps/web
+[ $# -eq 0 ] && set -- . apps/expo apps/dashboard packages/design-tokens apps/web
 
 borrow_allowed() {
   [ -n "$main_tree" ] && [ "$(cd "$main_tree" && pwd -P)" != "$(pwd -P)" ]

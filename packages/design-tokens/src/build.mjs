@@ -12,7 +12,7 @@ const SOURCES = ['color', 'dimension', 'typography', 'effects'].map((name) => jo
 
 export const OUTPUTS = [
   { platform: 'css', path: 'apps/web/src/generated/tokens.css' },
-  { platform: 'typescript', path: 'apps/ios/src/shared/ui/core/theme/tokens.generated.ts' },
+  { platform: 'typescript', path: 'apps/expo/src/shared/ui/core/theme/tokens.generated.ts' },
   { platform: 'swift', path: 'packages/design-tokens/generated/swift/Tokens.swift' },
 ];
 

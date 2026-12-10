@@ -1,6 +1,6 @@
 `library` owns how the saved library is listed and ordered (tracks, albums, artists and playlists), and how a playlist is created, renamed, filled, emptied and deleted.
 
-The web port of `apps/ios/src/features/library`. The Library page keeps its state in the URL (`/library?view=tracks&sort=az&q=`), so back, reload and a shared link keep it. An album or artist page (`/library/albums/:identityKey`, `/library/artists/:identityKey`) lists the library tracks asked for with `album_key` or `artist_key` set to the group's `identity_key`; a playlist page is `/library/playlists/:playlistId`. `LibraryProvider` hands the screens their ports; `src/web` builds them. `AddToPlaylistSheet` is the one piece another screen borrows: the root hands it to `search`, which opens it from its rows.
+The web port of `apps/expo/src/features/library`. The Library page keeps its state in the URL (`/library?view=tracks&sort=az&q=`), so back, reload and a shared link keep it. An album or artist page (`/library/albums/:identityKey`, `/library/artists/:identityKey`) lists the library tracks asked for with `album_key` or `artist_key` set to the group's `identity_key`; a playlist page is `/library/playlists/:playlistId`. `LibraryProvider` hands the screens their ports; `src/web` builds them. `AddToPlaylistSheet` is the one piece another screen borrows: the root hands it to `search`, which opens it from its rows.
 
 ## Must not
 

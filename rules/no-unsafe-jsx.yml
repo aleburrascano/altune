@@ -5,7 +5,7 @@ message: dangerouslySetInnerHTML is banned. Render text through React.
 files:
   - apps/web/src/**/*.tsx
   - apps/dashboard/src/**/*.tsx
-  - apps/ios/src/**/*.tsx
+  - apps/expo/src/**/*.tsx
 rule:
   kind: jsx_attribute
   has:

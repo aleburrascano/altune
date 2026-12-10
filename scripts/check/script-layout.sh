@@ -10,10 +10,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, openSync, readFileSync, readSync, closeSync, statSync } from "node:fs";
 import { posix } from "node:path";
 
-const SCRIPT_PATHS = /^(scripts\/|apps\/ios\/scripts\/|apps\/api\/(scripts|deploy)\/)/;
+const SCRIPT_PATHS = /^(scripts\/|apps\/expo\/scripts\/|apps\/api\/(scripts|deploy)\/)/;
 const NOT_SCRIPTS = /(^|\/)(__tests__|node_modules|testdata)\/|\.test\.[a-z]+$/;
 const TEST_EXTENSIONS = ["sh", "mjs", "js"];
-const TEST_REQUIRED_FOLDERS = new Set(["scripts/check", "scripts/ops/uptime", "apps/ios/scripts"]);
+const TEST_REQUIRED_FOLDERS = new Set(["scripts/check", "scripts/ops/uptime", "apps/expo/scripts"]);
 const MAX_CALLER_BYTES = 2 * 1024 * 1024;
 const NUL_SNIFF_BYTES = 8192;
 

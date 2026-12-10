@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: client-mutate.sh BASE_REF   mutation-tests the apps/ios/src lines changed since BASE_REF with Stryker and jest, each file against its own module's tests, and fails on any mutant a test does not catch
+usage="usage: client-mutate.sh BASE_REF   mutation-tests the apps/expo/src lines changed since BASE_REF with Stryker and jest, each file against its own module's tests, and fails on any mutant a test does not catch
   CLIENT_MUTATE_TIME_LIMIT_SECONDS    stops Stryker after this many seconds in all, and fails saying so"
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
 base=$1
@@ -11,9 +11,9 @@ if [ -n "$time_limit_s" ]; then
   deadline_s=$((SECONDS + time_limit_s))
 fi
 
-cd "$(git rev-parse --show-toplevel)/apps/ios"
+cd "$(git rev-parse --show-toplevel)/apps/expo"
 stryker=node_modules/.bin/stryker
-[ -x "$stryker" ] || { echo "client-mutate: $PWD/$stryker is missing. Install the client's dependencies: bash scripts/runner/worktree-deps.sh apps/ios" >&2; exit 3; }
+[ -x "$stryker" ] || { echo "client-mutate: $PWD/$stryker is missing. Install the client's dependencies: bash scripts/runner/worktree-deps.sh apps/expo" >&2; exit 3; }
 work=$(mktemp -d)
 sandbox_prefix=.stryker-tmp-$$
 trap 'rm -rf "$work" "$sandbox_prefix"-*' EXIT
@@ -90,7 +90,7 @@ for project in native web; do
     if [ -n "$time_limit_s" ] && { [ "$rc" = 124 ] || [ "$rc" = 137 ]; }; then
       echo "client-mutate: Stryker passed its ${time_limit_s}s time limit on the $project jest project and was stopped. A change this size needs more mutation time than the job has: split it into smaller PRs. Reproduce: bash scripts/check/client-mutate.sh $base" >&2
     elif grep -q 'No tests were executed' <<<"$out"; then
-      echo "client-mutate: no test in ${test_roots//:/, } runs ${mutate//,/, } under the $project jest project. Add a test through the module's door (apps/ios/src/README.md). Reproduce: bash scripts/check/client-mutate.sh $base" >&2
+      echo "client-mutate: no test in ${test_roots//:/, } runs ${mutate//,/, } under the $project jest project. Add a test through the module's door (apps/expo/src/README.md). Reproduce: bash scripts/check/client-mutate.sh $base" >&2
     else
       echo "client-mutate: Stryker failed on the $project jest project (a failing test or a broken build stops it). Reproduce: bash scripts/check/client-mutate.sh $base" >&2
     fi
@@ -103,12 +103,12 @@ for project in native web; do
     exit 1
   fi
   killed=$((killed + $(jq '[.files[].mutants[] | select(.status == "Killed" or .status == "Timeout")] | length' "$report")))
-  mapfile -t -O "${#survivors[@]}" survivors < <(jq -r '.files | to_entries[] | .key as $file | .value.mutants[] | select(.status == "Survived" or .status == "NoCoverage") | "apps/ios/\($file):\(.location.start.line):\(.location.start.column) \(.status) \(.mutatorName) -> \(.replacement // "" | gsub("\\s+"; " ") | .[0:60])"' "$report")
+  mapfile -t -O "${#survivors[@]}" survivors < <(jq -r '.files | to_entries[] | .key as $file | .value.mutants[] | select(.status == "Survived" or .status == "NoCoverage") | "apps/expo/\($file):\(.location.start.line):\(.location.start.column) \(.status) \(.mutatorName) -> \(.replacement // "" | gsub("\\s+"; " ") | .[0:60])"' "$report")
 done
 
 echo "client-mutate: $changed_files changed files, killed $killed, survived ${#survivors[@]}"
 if [ ${#survivors[@]} -gt 0 ]; then
   printf '  %s\n' "${survivors[@]}"
-  echo "client-mutate: add a test that fails on each mutant above, through the module's door (apps/ios/src/README.md), or remove the code no test needs. Reproduce: bash scripts/check/client-mutate.sh $base" >&2
+  echo "client-mutate: add a test that fails on each mutant above, through the module's door (apps/expo/src/README.md), or remove the code no test needs. Reproduce: bash scripts/check/client-mutate.sh $base" >&2
   exit 1
 fi

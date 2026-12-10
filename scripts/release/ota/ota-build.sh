@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$WT/apps/ios"
+cd "$WT/apps/expo"
 rm -rf dist-ota "$WT/ota-release"
 mkdir -p "$WT/ota-release"
 if [ "$(uname -m)" != x86_64 ]; then

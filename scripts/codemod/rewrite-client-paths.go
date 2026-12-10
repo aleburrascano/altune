@@ -3,7 +3,7 @@
 //
 //	go run rewrite-client-paths.go file...
 //
-// File names are repo-relative. A file already under apps/ios also gets the rules for paths that leave the
+// File names are repo-relative. A file already under apps/expo also gets the rules for paths that leave the
 // folder, since the folder sits one level deeper than it did.
 package main
 
@@ -16,7 +16,7 @@ import (
 
 const (
 	oldDir    = "client"
-	newDir    = "apps/ios"
+	newDir    = "apps/expo"
 	insideDir = newDir + "/"
 )
 
@@ -54,15 +54,15 @@ func words(match string) string {
 }
 
 var rules = []rule{
-	lit("(├── )client/ {14}#", "${1}"+insideDir+strings.Repeat(" ", 12)+"#"),
+	lit("(├── )client/ {14}#", "${1}"+insideDir+strings.Repeat(" ", 11)+"#"),
 	lit(`\.\*/client/`, ".*/"+insideDir),
-	scoped(`^apps/dashboard/[^/]+$`, `"\.\./\.\./client/`, `"../ios/`),
+	scoped(`^apps/dashboard/[^/]+$`, `"\.\./\.\./client/`, `"../expo/`),
 	lit(`(\$real_client)/\.\./scripts`, "${1}/../../scripts"),
 	lit(`((?:\.\./)+)client`+after, "${1}"+newDir+"$2"),
 	lit(`(\$\{?[A-Za-z_]+\}?(?:/[A-Za-z_.]+)*|\$\([^)]*\))/client`+after, "${1}/"+newDir+"$2"),
 	lit(`(~/altune|/altune|/repo|/x)/client`+after, "${1}/"+newDir+"$2"),
 	lit("(^|[^A-Za-z0-9_./$~-])client/", "${1}"+insideDir),
-	lit(`(^|[^A-Za-z0-9_.$~-])client\\/`, `${1}apps\/ios\/`),
+	lit(`(^|[^A-Za-z0-9_.$~-])client\\/`, `${1}apps\/expo\/`),
 	lit(`(?m)(working-directory: )client$`, "${1}"+newDir),
 	lit(`(deps\.sh"?) client`+after, "${1} "+newDir+"$2"),
 	lit(`(\bcd )client`+after, "${1}"+newDir+"$2"),

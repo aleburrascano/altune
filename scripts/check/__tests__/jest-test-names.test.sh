@@ -7,9 +7,9 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 report=$work/jest.json
 cat >"$report" <<'JSON'
 {"testResults":[
- {"name":"/runner/work/altune/altune/apps/ios/src/b/__tests__/b.test.ts","assertionResults":[{"fullName":"b does two","status":"passed"},{"fullName":"b does one","status":"failed"}]},
- {"name":"/runner/work/altune/altune/apps/ios/src/a/__tests__/a.test.ts","assertionResults":[{"fullName":"a works","status":"passed"}]},
- {"name":"/runner/work/altune/altune/apps/ios/src/c/__tests__/empty.test.ts","assertionResults":[]}
+ {"name":"/runner/work/altune/altune/apps/expo/src/b/__tests__/b.test.ts","assertionResults":[{"fullName":"b does two","status":"passed"},{"fullName":"b does one","status":"failed"}]},
+ {"name":"/runner/work/altune/altune/apps/expo/src/a/__tests__/a.test.ts","assertionResults":[{"fullName":"a works","status":"passed"}]},
+ {"name":"/runner/work/altune/altune/apps/expo/src/c/__tests__/empty.test.ts","assertionResults":[]}
 ]}
 JSON
 

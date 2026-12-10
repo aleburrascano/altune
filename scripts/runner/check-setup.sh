@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: check-setup.sh   run in CI from the checkout: install what the ci tier of scripts/check/run.sh needs (the go tools, the pinned shellcheck, the pinned SwiftLint, and the node dependencies of the root, apps/ios, apps/dashboard, packages/design-tokens and apps/web) side by side, then show each install's whole output in a fixed order; exits 1 when any install failed"
+usage="usage: check-setup.sh   run in CI from the checkout: install what the ci tier of scripts/check/run.sh needs (the go tools, the pinned shellcheck, the pinned SwiftLint, and the node dependencies of the root, apps/expo, apps/dashboard, packages/design-tokens and apps/web) side by side, then show each install's whole output in a fixed order; exits 1 when any install failed"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -36,7 +36,7 @@ wants needs:golangci-lint needs:govulncheck check:go-guardrail-tests && start go
 wants check:shellcheck check:script-tests-check && start shellcheck bash scripts/check/shellcheck-install.sh
 wants check:swift-lint check:script-tests-check && start swiftlint bash scripts/check/swiftlint-install.sh
 wants deps:. && start root-deps bash -c 'corepack enable && pnpm install --frozen-lockfile'
-wants deps:apps/ios && start client-deps npm ci --prefix apps/ios --prefer-offline --no-audit --no-fund
+wants deps:apps/expo && start client-deps npm ci --prefix apps/expo --prefer-offline --no-audit --no-fund
 wants deps:apps/dashboard && start dashboard-deps npm ci --prefix apps/dashboard --prefer-offline --no-audit --no-fund
 wants deps:packages/design-tokens && start tokens-deps npm ci --prefix packages/design-tokens --prefer-offline --no-audit --no-fund
 wants deps:apps/web && start web-deps npm ci --prefix apps/web --prefer-offline --no-audit --no-fund

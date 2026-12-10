@@ -10,7 +10,7 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 new_repo() {
   local repo=$work/$1 dir
   dir=$repo/scripts/check/iso5055
-  mkdir -p "$dir" "$repo/apps/api/_rules" "$repo/apps/web" "$repo/apps/ios-swift" "$repo/rules" "$repo/scripts/check/checks"
+  mkdir -p "$dir" "$repo/apps/api/_rules" "$repo/apps/web" "$repo/apps/ios" "$repo/rules" "$repo/scripts/check/checks"
   printf '%s\n' \
     'cwe_id,name,measure,languages' \
     '119,Improper Restriction of Operations within the Bounds of a Memory Buffer,reliability,none' \
@@ -52,7 +52,7 @@ new_repo() {
     '        - name: flag-parameter' >"$repo/apps/api/.golangci.strict.yml"
   printf '%s\n' "export default [{ rules: { 'no-empty': ['error', { allowEmptyCatch: false }] } }];" >"$repo/apps/web/eslint.config.js"
   printf '%s\n' '{"linter":{"rules":{"preset":"recommended","suspicious":{"noDoubleEquals":"error"}}}}' >"$repo/biome.json"
-  printf '%s\n' 'opt_in_rules:' '  - force_unwrapping' 'disabled_rules:' '  - trailing_comma' >"$repo/apps/ios-swift/.swiftlint.yml"
+  printf '%s\n' 'opt_in_rules:' '  - force_unwrapping' 'disabled_rules:' '  - trailing_comma' >"$repo/apps/ios/.swiftlint.yml"
   printf '%s\n' 'swiftlint_version=0.0.0' >"$repo/scripts/check/swiftlint.pin"
   printf '%s\n' 'ruleDirs:' '  - rules' >"$repo/sgconfig.yml"
   printf '%s\n' 'id: no-planted-rule' 'language: typescript' 'severity: error' >"$repo/rules/planted.yml"
@@ -101,7 +101,7 @@ replace "$repo/biome.json" '"noDoubleEquals":"error"' '"noDoubleEquals":"off"'
 expect 1 "a biome rule turned off fails" "$repo" "suspicious/noDoubleEquals"
 
 repo=$(new_repo swift-disabled)
-replace "$repo/apps/ios-swift/.swiftlint.yml" '  - trailing_comma' '  - force_try'
+replace "$repo/apps/ios/.swiftlint.yml" '  - trailing_comma' '  - force_try'
 expect 1 "a built-in swiftlint rule listed under disabled_rules fails" "$repo" "default:force_try"
 
 repo=$(new_repo revive-disabled)

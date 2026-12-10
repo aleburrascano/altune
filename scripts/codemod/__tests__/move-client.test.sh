@@ -7,7 +7,7 @@ trap 'rm -rf "$parent"' EXIT
 FAILURES=0
 
 old=client
-new=apps/ios
+new=apps/expo
 
 fail() {
     printf 'FAIL: %s\n      %s\n' "$CASE" "$1"
@@ -79,26 +79,26 @@ make_repo
 run
 [ "$RC" = 0 ] || fail "expected exit 0, got $RC: $out"
 [ -f "$new/package.json" ] && [ ! -e "$old" ] || fail "the folder should have moved to $new"
-grep -q "See apps/ios/src/README.md and run npx jest in apps/ios/." "$new/src/README.md" || fail "a doc inside should be rewritten: $(cat "$new/src/README.md")"
+grep -q "See apps/expo/src/README.md and run npx jest in apps/expo/." "$new/src/README.md" || fail "a doc inside should be rewritten: $(cat "$new/src/README.md")"
 grep -q "'../../api/openapi.json'" "$new/scripts/genWireTypes.ts" || fail "a URL out of the folder should lose apps/: $(cat "$new/scripts/genWireTypes.ts")"
 grep -q "'..', '..', 'api', 'openapi.json'" "$new/jest/wireSpec.ts" || fail "a joined path out of the folder should lose apps: $(cat "$new/jest/wireSpec.ts")"
-grep -qF 'deps=. apps/ios$' scripts/runner/__tests__/step-worktree.test.sh || fail "a runner test's deps line should be rewritten"
-grep -qF '/apps\/ios\/src\/README\.md/' "$new/eslint.config.test.js" || fail "an escaped path in a regex should be rewritten: $(cat "$new/eslint.config.test.js")"
+grep -qF 'deps=. apps/expo$' scripts/runner/__tests__/step-worktree.test.sh || fail "a runner test's deps line should be rewritten"
+grep -qF '/apps\/expo\/src\/README\.md/' "$new/eslint.config.test.js" || fail "an escaped path in a regex should be rewritten: $(cat "$new/eslint.config.test.js")"
 grep -qF "cwd: join(__dirname, '..', '..')," "$new/eslint.config.test.js" || fail "a test that starts at the repo root should climb one more level: $(cat "$new/eslint.config.test.js")"
 grep -qF "'../../../../apps/api/openapi.json'" "$new/src/deep/x.ts" || fail "a path out of a deeper file must not be touched"
 grep -qF "$old/src/a.ts at an old commit" apps/api/shared/music/testdata/identity_old_client_golden.json || fail "a golden file that records history must stay as written"
-grep -qF "dependency of \`apps/ios\` or" docs/sdk-rule.md || fail "a bare folder name in backticks should be rewritten: $(cat docs/sdk-rule.md)"
+grep -qF "dependency of \`apps/expo\` or" docs/sdk-rule.md || fail "a bare folder name in backticks should be rewritten: $(cat docs/sdk-rule.md)"
 grep -q "react-dom/client" "$new/src/imports.ts" || fail "an import of a package named client must stay"
-grep -q 'working-directory: apps/ios' .github/workflows/ci.yml || fail "a workflow directory should be rewritten"
-grep -q 'cache-dependency-path: apps/ios/package-lock.json' .github/workflows/ci.yml || fail "a workflow path should be rewritten"
-grep -q 'node-deps.sh" apps/ios' .gitea/workflows/deploy.yml || fail "the node-deps argument should be rewritten"
-grep -qx 'export inputs="apps/ios apps/api/openapi.json"' scripts/check/checks/lint.sh || fail "a check's inputs should be rewritten: $(cat scripts/check/checks/lint.sh)"
-grep -qx 'export deps="apps/ios"' scripts/check/checks/lint.sh || fail "a check's deps should be rewritten"
-grep -qx 'cd apps/ios' scripts/check/checks/lint.sh || fail "a cd should be rewritten"
-grep -qx "cd \"\$WT/apps/ios\"" scripts/release/web/web-build.sh || fail "a variable path should be rewritten: $(cat scripts/release/web/web-build.sh)"
-grep -qx "dist=\$root/apps/ios/dist" scripts/release/web/web-build.sh || fail "a variable path should be rewritten"
-grep -q '"../ios/eslint/rules/no-comments.js"' apps/dashboard/eslint.config.js || fail "a relative import from a sibling app should be rewritten: $(cat apps/dashboard/eslint.config.js)"
-grep -qx '├── apps/ios/            # Expo app' README.md || fail "the layout tree should keep its comment column: $(cat README.md)"
+grep -q 'working-directory: apps/expo' .github/workflows/ci.yml || fail "a workflow directory should be rewritten"
+grep -q 'cache-dependency-path: apps/expo/package-lock.json' .github/workflows/ci.yml || fail "a workflow path should be rewritten"
+grep -q 'node-deps.sh" apps/expo' .gitea/workflows/deploy.yml || fail "the node-deps argument should be rewritten"
+grep -qx 'export inputs="apps/expo apps/api/openapi.json"' scripts/check/checks/lint.sh || fail "a check's inputs should be rewritten: $(cat scripts/check/checks/lint.sh)"
+grep -qx 'export deps="apps/expo"' scripts/check/checks/lint.sh || fail "a check's deps should be rewritten"
+grep -qx 'cd apps/expo' scripts/check/checks/lint.sh || fail "a cd should be rewritten"
+grep -qx "cd \"\$WT/apps/expo\"" scripts/release/web/web-build.sh || fail "a variable path should be rewritten: $(cat scripts/release/web/web-build.sh)"
+grep -qx "dist=\$root/apps/expo/dist" scripts/release/web/web-build.sh || fail "a variable path should be rewritten"
+grep -q '"../expo/eslint/rules/no-comments.js"' apps/dashboard/eslint.config.js || fail "a relative import from a sibling app should be rewritten: $(cat apps/dashboard/eslint.config.js)"
+grep -qx '├── apps/expo/           # Expo app' README.md || fail "the layout tree should keep its comment column: $(cat README.md)"
 grep -q 'real_client/../../scripts/runner' scripts/check/__tests__/client-mutate.test.sh || fail "a path up from the folder should gain a level: $(cat scripts/check/__tests__/client-mutate.test.sh)"
 grep -q 'tools/client/index and go-http-client/1.1 and react-dom/client stay' apps/api/tools/go-http-client.txt || fail "other things named client must stay"
 [ -z "$(git diff --name-only)" ] || fail "everything should be staged: $(git diff --name-only)"
@@ -116,7 +116,7 @@ write docs/late.md <<<"run bash $old/deploy/web-release.sh"
 commit late
 run
 [ "$RC" = 0 ] || fail "expected exit 0, got $RC: $out"
-grep -q 'bash apps/ios/deploy/web-release.sh' docs/late.md || fail "the late path should be rewritten: $(cat docs/late.md)"
+grep -q 'bash apps/expo/deploy/web-release.sh' docs/late.md || fail "the late path should be rewritten: $(cat docs/late.md)"
 run
 grep -q 'already moved' <<<"$out" || fail "the rerun after the late path should be a no-op: $out"
 

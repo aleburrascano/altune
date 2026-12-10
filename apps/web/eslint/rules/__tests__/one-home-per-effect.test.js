@@ -17,9 +17,9 @@ const HOMES = {
   webStorage: ['src/shared/files/adapters/storage/browserStorage.ts'],
   asyncStorage: [],
 };
-const elsewhere = 'apps/ios/src/features/library/view/Screen.tsx';
+const elsewhere = 'apps/expo/src/features/library/view/Screen.tsx';
 const inHome = (effect) => ({
-  filename: `apps/ios/${HOMES[effect][0]}`,
+  filename: `apps/expo/${HOMES[effect][0]}`,
   options: [{ homes: HOMES }],
 });
 const outside = { filename: elsewhere, options: [{ homes: HOMES }] };
@@ -63,7 +63,7 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'console.warn("x");', ...inHome('console') },
     {
       code: 'console.warn("x");',
-      filename: `/repo/apps/ios/${HOMES.console[0]}`,
+      filename: `/repo/apps/expo/${HOMES.console[0]}`,
       options: [{ homes: HOMES }],
     },
     { code: 'const local = { localStorageKey: 1 };', ...outside },
@@ -118,7 +118,7 @@ ruleTester.run('one-home-per-effect', rule, {
     { code: 'const { log } = console;', ...outside, errors: consoleUse },
     {
       code: 'console.log("x");',
-      filename: 'apps/ios/src/x/log.ts',
+      filename: 'apps/expo/src/x/log.ts',
       options: [{ homes: HOMES }],
       errors: consoleUse,
     },

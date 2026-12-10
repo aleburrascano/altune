@@ -1,6 +1,6 @@
 `search` owns how a query becomes the suggestions, history and sectioned results a person sees, and what the track, album and artist pages show and let them do: favourite, save to the library, retry a failed download, and ask the player to play.
 
-The web port of `apps/ios/src/features/search`. The query lives in the URL (`/search?q=`), so back, reload and a shared link keep it. A detail page is `/track|album|artist/:provider/:externalId?q=<title and artist>`: the page finds its result again with one search of that `q`, kind-filtered, and picks the hit whose source matches the ids in the path. `SearchProvider` hands the screens their ports; `src/web` builds them.
+The web port of `apps/expo/src/features/search`. The query lives in the URL (`/search?q=`), so back, reload and a shared link keep it. A detail page is `/track|album|artist/:provider/:externalId?q=<title and artist>`: the page finds its result again with one search of that `q`, kind-filtered, and picks the hit whose source matches the ids in the path. `SearchProvider` hands the screens their ports; `src/web` builds them.
 
 The "Add to playlist" button on a library track opens the sheet that `SearchProvider` receives as its `playlistSheet` prop; `src/web` supplies the `library` one, because a feature never imports another.
 

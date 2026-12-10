@@ -9,12 +9,12 @@ trap 'rm -rf "$work"' EXIT
 [ -d "$real/packages/design-tokens/node_modules" ] || { echo "FAIL packages/design-tokens has no node_modules; run bash scripts/runner/worktree-deps.sh packages/design-tokens"; exit 1; }
 
 css=apps/web/src/generated/tokens.css
-ts=apps/ios/src/shared/ui/core/theme/tokens.generated.ts
+ts=apps/expo/src/shared/ui/core/theme/tokens.generated.ts
 swift=packages/design-tokens/generated/swift/Tokens.swift
 
 fresh_copy() {
   local copy=$work/$1
-  mkdir -p "$copy/packages" "$copy/apps/web/src" "$copy/apps/ios/src/shared/ui/core/theme"
+  mkdir -p "$copy/packages" "$copy/apps/web/src" "$copy/apps/expo/src/shared/ui/core/theme"
   for file in $css $ts $swift; do
     mkdir -p "$copy/$(dirname "$file")"
     cp "$real/$file" "$copy/$file"

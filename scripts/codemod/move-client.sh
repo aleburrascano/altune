@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: move-client.sh   run inside a checkout on a clean tree: moves the Expo client folder to apps/ios and rewrites every path that names the old place (workflows, scripts, hooks, docs, the paths inside the client that leave its folder); it leaves the result staged and does nothing on a tree that is already moved"
+usage="usage: move-client.sh   run inside a checkout on a clean tree: moves the Expo client folder to apps/expo and rewrites every path that names the old place (workflows, scripts, hooks, docs, the paths inside the client that leave its folder); it leaves the result staged and does nothing on a tree that is already moved"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -8,7 +8,7 @@ root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "move-client: not in
 cd "$root"
 
 old_dir=client
-new_dir=apps/ios
+new_dir=apps/expo
 fixture_only=scripts/check/__tests__/test-home.test.sh
 dated_golden=apps/api/shared/music/testdata/identity_old_client_golden.json
 

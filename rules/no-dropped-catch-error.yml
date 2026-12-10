@@ -4,7 +4,7 @@ severity: error
 message: A catch block must bind and use the caught error (log with warn(), report it, or rethrow it). Dropping it hides the failure.
 files:
   - apps/web/src/**/*.ts
-  - apps/ios/src/**/*.ts
+  - apps/expo/src/**/*.ts
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -21,7 +21,7 @@ severity: error
 message: A catch block must bind and use the caught error (log with warn(), report it, or rethrow it). Dropping it hides the failure.
 files:
   - apps/web/src/**/*.tsx
-  - apps/ios/src/**/*.tsx
+  - apps/expo/src/**/*.tsx
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
