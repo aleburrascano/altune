@@ -2,24 +2,21 @@ import type { ComponentProps, ReactElement } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Artwork, HorizontalRail, Tappable, Text, radius, spacing } from '@shared/ui';
-import type { DiscoveryResult } from '@shared/catalog';
-import { useRelatedTracks } from '@features/search/view/useRelatedTracks';
 import { type DetailRoute } from '@features/search/core/detailNavigation';
-import { useOpenDetail } from '@features/search/view/useDetailNavigation';
+import { useRelatedCards, type RelatedCardModel } from '@features/search/view/useRelatedCards';
 import { RELATED_CARD_WIDTH, sharedStyles } from '@features/search/view/detailStyles';
 
-function relatedKey(track: DiscoveryResult, index: number): string {
-  return track.sources[0]?.external_id ?? String(index);
+function relatedKey(card: RelatedCardModel): string {
+  return card.key;
 }
 
 interface RelatedCardProps {
-  track: DiscoveryResult;
+  card: RelatedCardModel;
   index: number;
-  onPress: (track: DiscoveryResult) => void;
 }
 
-interface TrackProps {
-  track: DiscoveryResult;
+interface CardModelProps {
+  card: RelatedCardModel;
 }
 type A11yProps = Pick<
   TappableProps,
@@ -31,36 +28,35 @@ interface PressState {
 type TappableProps = ComponentProps<typeof Tappable>;
 
 interface RelatedTracksSectionProps {
-  picked: DiscoveryResult;
   detailRoute: DetailRoute;
 }
 
-function RelatedCardSubtitle({ track }: TrackProps): ReactElement | null {
-  return track.subtitle != null && track.subtitle !== '' ? (
+function RelatedCardSubtitle({ card }: CardModelProps): ReactElement | null {
+  return card.subtitle != null && card.subtitle !== '' ? (
     <Text variant="label" tone="secondary" numberOfLines={1}>
-      {track.subtitle}
+      {card.subtitle}
     </Text>
   ) : null;
 }
 
-function RelatedCardText({ track }: TrackProps): ReactElement {
+function RelatedCardText({ card }: CardModelProps): ReactElement {
   return (
     <>
       <Text variant="body" numberOfLines={1} style={styles.cardTitle}>
-        {track.title}
+        {card.title}
       </Text>
-      <RelatedCardSubtitle track={track} />
+      <RelatedCardSubtitle card={card} />
     </>
   );
 }
 
-function RelatedCardArt({ track }: TrackProps): ReactElement {
+function RelatedCardArt({ card }: CardModelProps): ReactElement {
   return (
     <Artwork
-      uri={track.image_url}
+      uri={card.imageUrl}
       size={RELATED_CARD_WIDTH}
       radius={radius.md}
-      accessibilityLabel={track.title}
+      accessibilityLabel={card.title}
     />
   );
 }
@@ -69,47 +65,40 @@ function relatedCardStyle({ pressed }: PressState): StyleProp<ViewStyle> {
   return [styles.card, pressed ? sharedStyles.pressed : null];
 }
 
-function relatedCardA11y(track: DiscoveryResult): A11yProps {
+function relatedCardA11y(card: RelatedCardModel): A11yProps {
   return {
     accessibilityRole: 'button',
-    accessibilityLabel: `Open ${track.title}`,
+    accessibilityLabel: `Open ${card.title}`,
     accessibilityHint: "Opens the related track's detail",
   };
 }
 
-function relatedCardProps(card: RelatedCardProps): TappableProps {
-  const { track, index, onPress } = card;
+function relatedCardProps({ card, index }: RelatedCardProps): TappableProps {
   return {
-    ...relatedCardA11y(track),
+    ...relatedCardA11y(card),
     action: 'search.detail.related_track.open',
     testID: `detail-related-${index}`,
-    onPress: () => onPress(track),
+    onPress: card.onPress,
     style: relatedCardStyle,
   };
 }
 
-function RelatedCard(card: RelatedCardProps): ReactElement {
+function RelatedCard(props: RelatedCardProps): ReactElement {
   return (
-    <Tappable {...relatedCardProps(card)}>
-      <RelatedCardArt track={card.track} />
-      <RelatedCardText track={card.track} />
+    <Tappable {...relatedCardProps(props)}>
+      <RelatedCardArt card={props.card} />
+      <RelatedCardText card={props.card} />
     </Tappable>
   );
 }
 
 export function RelatedTracksSection({
-  picked: parent,
   detailRoute,
 }: RelatedTracksSectionProps): ReactElement | null {
-  const openDetail = useOpenDetail(detailRoute);
-  const { relatedTracks } = useRelatedTracks({ sources: parent.sources });
+  const cards = useRelatedCards(detailRoute);
 
-  if (relatedTracks.length === 0) {
+  if (cards.length === 0) {
     return null;
-  }
-
-  function onRelatedPress(track: DiscoveryResult): void {
-    openDetail({ ...track, image_url: track.image_url ?? parent.image_url });
   }
 
   return (
@@ -118,11 +107,9 @@ export function RelatedTracksSection({
         Tracks you might like
       </Text>
       <HorizontalRail
-        data={relatedTracks}
+        data={cards}
         keyExtractor={relatedKey}
-        renderItem={({ item, index }) => (
-          <RelatedCard track={item} index={index} onPress={onRelatedPress} />
-        )}
+        renderItem={({ item, index }) => <RelatedCard card={item} index={index} />}
         contentContainerStyle={styles.rail}
       />
     </View>

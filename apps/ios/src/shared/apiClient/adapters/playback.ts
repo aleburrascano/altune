@@ -1,8 +1,7 @@
 import type { ApiClient } from '@shared/apiClient/adapters/http';
-import type { components, paths } from '@shared/apiClient/core/wire.generated';
+import type { WirePaths, WireSchemas as Schemas } from '@shared/wire';
 
-type Schemas = components['schemas'];
-type QueueStatePath = paths['/v1/playback/queue-state'];
+type QueueStatePath = WirePaths['/v1/playback/queue-state'];
 type JsonBody<Content> = Content[keyof Content];
 
 export type QueueStateCurrentTrack = Schemas['CurrentTrackResponse'];

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { WireComponents } from '@shared/apiClient';
+import type { WireComponents } from '@shared/wire';
 import type { ClientEventType } from '@shared/telemetry';
 import { testTelemetry } from '@testing/testServices';
 import { signInTestUser } from '@testing/signInTestUser';

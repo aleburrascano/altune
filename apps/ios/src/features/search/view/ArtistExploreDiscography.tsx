@@ -4,18 +4,18 @@ import { StyleSheet, View } from 'react-native';
 import { spacing } from '@shared/ui';
 
 import { type ContentFailure } from '@features/search/core/contentStatus';
-import type { ArtistDetailState } from '@features/search/view/useArtistDetailState';
+import type { ArtistViewState } from '@features/search/view/useArtistDetailState';
 
 import { AsyncListSection } from '@features/search/view/Section';
 import { AlbumCardsSkeleton } from '@features/search/view/DetailSkeleton';
 import { CollapsibleSectionHeader } from '@features/search/view/CollapsibleSectionHeader';
 import { DiscographySections } from '@features/search/view/DiscographySections';
 
-function toggleExplore(artist: ArtistDetailState) {
+function toggleExplore(artist: ArtistViewState) {
   return () => artist.setExploreExpanded((prev) => !prev);
 }
 
-function exploreHeaderProps(artist: ArtistDetailState) {
+function exploreHeaderProps(artist: ArtistViewState) {
   return {
     label: 'Explore Discography',
     expanded: artist.exploreExpanded,
@@ -27,11 +27,11 @@ function exploreHeaderProps(artist: ArtistDetailState) {
   };
 }
 
-function exploreFailureFor(artist: ArtistDetailState): ContentFailure | null {
+function exploreFailureFor(artist: ArtistViewState): ContentFailure | null {
   return artist.discoveryError ? 'transient' : artist.albumsFailure;
 }
 
-function exploreErrorProps(artist: ArtistDetailState) {
+function exploreErrorProps(artist: ArtistViewState) {
   return {
     testIDPrefix: 'detail-explore',
     message: "Couldn't load discography.",
@@ -46,11 +46,11 @@ const EXPLORE_EMPTY = {
   tone: 'tertiary' as const,
 };
 
-function exploreAsyncProps(artist: ArtistDetailState) {
+function exploreAsyncProps(artist: ArtistViewState) {
   return {
     isLoading: artist.discoveryLoading || artist.isLoadingAlbums,
     isError: artist.discoveryError || artist.isErrorAlbums,
-    isEmpty: artist.apiAlbums.length === 0,
+    isEmpty: artist.apiAlbumCards.length === 0,
     skeleton: AlbumCardsSkeleton,
     error: exploreErrorProps(artist),
     empty: EXPLORE_EMPTY,
@@ -58,13 +58,13 @@ function exploreAsyncProps(artist: ArtistDetailState) {
 }
 
 interface ExploreArtistProps {
-  artist: ArtistDetailState;
+  artist: ArtistViewState;
 }
 
 function ExploreBody({ artist }: ExploreArtistProps): ReactElement {
   return (
     <AsyncListSection {...exploreAsyncProps(artist)}>
-      <DiscographySections albums={artist.apiAlbums} onAlbumPress={artist.onAlbumPress} />
+      <DiscographySections albums={artist.apiAlbumCards} />
     </AsyncListSection>
   );
 }

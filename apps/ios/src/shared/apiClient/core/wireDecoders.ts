@@ -172,9 +172,10 @@ export function retryAfterMsOf(header: string | null): number | undefined {
   return Number(header.trim()) * MS_PER_SECOND;
 }
 
-export function member<T extends string>(value: unknown, allowed: readonly T[], at: string): T {
-  const text = asString(value, at);
-  const match = allowed.find((candidate) => candidate === text);
-  if (match === undefined) throw new ContractError(at, `not one of ${allowed.join(', ')}`);
-  return match;
+export function parseKnownOrFallback<T extends string, F>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: F,
+): T | F {
+  return allowed.find((candidate) => candidate === value) ?? fallback;
 }

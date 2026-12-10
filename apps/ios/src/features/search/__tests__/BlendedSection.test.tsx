@@ -3,7 +3,7 @@ import React from 'react';
 import { fireEvent, render as renderBare, screen } from '@testing-library/react-native';
 
 import { BlendedSection } from '@features/search/view/BlendedSection';
-import { resultFixture } from '@features/search/__tests__/fixtures';
+import { resultFixture, sectionFixture } from '@features/search/__tests__/fixtures';
 import type { DiscoveryResult, ResultSection } from '@shared/catalog';
 import type { ResultsCommonProps } from '@features/search/view/ResultsList';
 import { idlePlayback } from '@testing/queryHarness';
@@ -21,7 +21,6 @@ function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
 
 function commonProps(): ResultsCommonProps {
   return {
-    onResultTap: jest.fn(),
     impression: {
       viewabilityConfig: { itemVisiblePercentThreshold: 50 },
       onViewableItemsChanged: jest.fn(),
@@ -52,7 +51,7 @@ function trackSection(itemCount: number, hasMore = false): ResultSection {
 function renderBlended(section: ResultSection): void {
   render(
     <BlendedSection
-      sections={[section]}
+      sections={[sectionFixture(section)]}
       topResult={undefined}
       onSeeAll={jest.fn()}
       common={commonProps()}
@@ -91,7 +90,7 @@ describe('a blended section renders a bounded number of rows whatever the server
     const onSeeAll = jest.fn();
     render(
       <BlendedSection
-        sections={[trackSection(OVERSIZED_SECTION_SIZE)]}
+        sections={[sectionFixture(trackSection(OVERSIZED_SECTION_SIZE))]}
         topResult={undefined}
         onSeeAll={onSeeAll}
         common={commonProps()}

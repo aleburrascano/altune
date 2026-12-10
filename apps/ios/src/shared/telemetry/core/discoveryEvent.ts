@@ -1,4 +1,5 @@
 import type { JsonObject } from '@shared/files';
+import type { Loose, WireSchemas } from '@shared/wire';
 
 export type DiscoveryEventType =
   | 'results_shown'
@@ -13,10 +14,12 @@ export type DiscoveryEventType =
 
 export type EventPayload = JsonObject;
 
-export interface DiscoveryEvent {
-  type: DiscoveryEventType;
-  search_id?: string | undefined;
-  event_id?: string | undefined;
-  client_occurred_at?: string | undefined;
-  payload?: EventPayload;
-}
+export type EventEnvelope = Loose<
+  Pick<WireSchemas['DiscoveryEventRequest'], 'event_id' | 'client_occurred_at'>
+>;
+
+export type DiscoveryEvent = EventEnvelope &
+  Loose<Pick<WireSchemas['DiscoveryEventRequest'], 'search_id'>> & {
+    readonly type: DiscoveryEventType;
+    readonly payload?: EventPayload;
+  };

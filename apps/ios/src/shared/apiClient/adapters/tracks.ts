@@ -1,4 +1,5 @@
 import { randomUuid } from '@shared/id';
+import type { Override, Present, WireQuery } from '@shared/wire';
 
 import { clampLimit } from '@shared/apiClient/core/endpointLimits';
 import { ContractError, fail, ok, type Result } from '@shared/failure';
@@ -9,7 +10,6 @@ import {
   type ApiClient,
 } from '@shared/apiClient/adapters/http';
 import { LONG_REQUEST_TIMEOUT_MS } from '@shared/apiConfig';
-import type { components } from '@shared/apiClient/core/wire.generated';
 import {
   asTrackId,
   idPathSegment,
@@ -18,6 +18,7 @@ import {
   type AcquisitionStatus,
   isFailed,
   type CreateTrackRequest,
+  type FailedAcquisition,
   type FeaturedArtist,
   type ListTracksResponse,
   type TrackAcquisition,
@@ -33,13 +34,11 @@ import {
   asRecord,
   asString,
   isRecord,
-  member,
+  parseKnownOrFallback,
   nullableNumber,
   nullableString,
 } from '@shared/apiClient/core/wireDecoders';
 import { warn } from '@shared/log';
-
-type OmitsUndefined<Wire> = { [Key in keyof Wire]?: Wire[Key] | undefined };
 
 function parseFeaturedArtist(value: unknown, at: string): FeaturedArtist {
   const r = asRecord(value, at);
@@ -64,15 +63,11 @@ function decodeAcquisition(
   };
 }
 
-interface FailureMessageField {
-  failure_message?: string | null;
-}
-
 function optionalFailureMessage(
   r: Record<string, unknown>,
   at: string,
   n: TrackNarrowers,
-): FailureMessageField {
+): Pick<FailedAcquisition, 'failure_message'> {
   if (r.failure_message === undefined) return {};
   return { failure_message: n.nullableString(r.failure_message, `${at}.failure_message`) };
 }
@@ -94,10 +89,10 @@ function buildTrackResponse(
   at: string,
   n: TrackNarrowers,
 ): TrackResponse {
-  const status: AcquisitionStatus = member(
+  const status: AcquisitionStatus = parseKnownOrFallback(
     r.acquisition_status,
     ACQUISITION_STATUSES,
-    `${at}.acquisition_status`,
+    'pending',
   );
   return {
     id: asTrackId(asString(r.id, `${at}.id`)),
@@ -113,17 +108,15 @@ function buildTrackResponse(
     track_number: n.nullableNumber(r.track_number, `${at}.track_number`),
     album_artist: n.nullableString(r.album_artist, `${at}.album_artist`),
     isrc: n.nullableString(r.isrc, `${at}.isrc`),
-    audio_ref: n.nullableString(r.audio_ref, `${at}.audio_ref`),
     ...decodeAcquisition(r, at, status, n),
     ...optionalFeaturedArtists(r, at),
   };
 }
 
-interface FeaturedArtistsField {
-  featured_artists?: readonly FeaturedArtist[];
-}
-
-function optionalFeaturedArtists(r: Record<string, unknown>, at: string): FeaturedArtistsField {
+function optionalFeaturedArtists(
+  r: Record<string, unknown>,
+  at: string,
+): Pick<TrackResponse, 'featured_artists'> {
   if (r.featured_artists === undefined) return {};
   return {
     featured_artists: parseArray(r.featured_artists, `${at}.featured_artists`, parseFeaturedArtist),
@@ -198,14 +191,11 @@ interface AllTracksResult {
   truncated: boolean;
 }
 
-interface GetTracksParams {
-  limit: number;
-  offset: number;
-  q?: string;
-  album_key?: string;
-  artist_key?: string;
-  sort?: LibrarySort;
-}
+type GetTracksParams = Override<
+  Present<WireQuery<'/v1/tracks', 'get'>, 'limit' | 'offset'>,
+  'sort',
+  LibrarySort
+>;
 
 export function createTracksApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch' | 'apiSend'>) {
   async function getTracks(
@@ -243,14 +233,9 @@ export function createTracksApi({ apiFetch, apiSend }: Pick<ApiClient, 'apiFetch
     idempotencyKey: string = makeIdempotencyKey(),
   ): Promise<TrackResponse> {
     return parseTrackResponse(
-      await apiSend(
-        '/v1/tracks',
-        'POST',
-        body satisfies OmitsUndefined<components['schemas']['CreateTrackRequest']>,
-        {
-          headers: { 'Idempotency-Key': idempotencyKey },
-        },
-      ),
+      await apiSend('/v1/tracks', 'POST', body, {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      }),
     );
   }
 

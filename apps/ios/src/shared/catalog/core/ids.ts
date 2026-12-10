@@ -1,4 +1,5 @@
 import { ContractError, fail, ok, type Result } from '@shared/failure';
+import type { Override, WireSchemas } from '@shared/wire';
 
 declare const trackIdBrand: unique symbol;
 export type TrackId = string & { readonly [trackIdBrand]: true };
@@ -103,10 +104,11 @@ export function asFavoriteKey(value: string): FavoriteKey {
   return value as FavoriteKey;
 }
 
-export interface ProviderIdPair {
-  readonly provider: string;
-  readonly external_id: string;
-}
+type ProviderIdPair = Override<
+  Pick<WireSchemas['SourceRefDTO'], 'provider' | 'external_id'>,
+  'provider',
+  string
+>;
 
 export function sourceIdList(sources: readonly ProviderIdPair[]): string {
   return sources.map((s) => `${s.provider}:${s.external_id}`).join(',');

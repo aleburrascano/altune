@@ -1,6 +1,7 @@
 import { signInTestUser } from '@testing/signInTestUser';
 import { ApiError } from '@shared/failure';
 import { createAppTelemetry, type Telemetry } from '@shared/telemetry';
+import type { WireSchemas } from '@shared/wire';
 import { sendTestTelemetry, testApiClient } from '@testing/testApi';
 import { testAppState, testLifecycle } from '@testing/testServices';
 import { memoryOutboxStore } from '@testing/fakes/telemetry/memoryOutbox';
@@ -44,11 +45,10 @@ function installGlobalErrorReporting(
   telemetry.installGlobalErrorReporting(chain, rejections);
 }
 
-interface DeliveredEvent {
+type DeliveredEvent = Pick<WireSchemas['ClientEventRequest'], 'correlation_id'> & {
   type: string;
-  correlation_id?: string;
   payload: Record<string, unknown>;
-}
+};
 
 function delivered(): DeliveredEvent[] {
   const requests: { method: string; path: string; body: string }[] = __http.requests;

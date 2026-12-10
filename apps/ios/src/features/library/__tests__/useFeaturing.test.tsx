@@ -5,11 +5,7 @@ import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import type { FeaturedArtist } from '@shared/catalog';
 import { LibraryProvider } from '@features/library/view/LibraryProvider';
-import {
-  parseDeezerIdParam,
-  parseStringParam,
-  useTracksFeaturing,
-} from '@features/library/view/useFeaturing';
+import { featuredArtistOf, useTracksFeaturing } from '@features/library/view/useFeaturing';
 import { createMemoryLibraryPort } from '@testing/fakes/library/inMemoryLibraryPort';
 import { libraryPlaylists } from '@testing/fakes/mobile/playlistBridges';
 import { libraryPinned } from '@testing/fakes/offline/testOffline';
@@ -43,6 +39,14 @@ function wrapper({ children }: WrapperProps) {
 beforeEach(() => {
   mockListTracksFeaturing.mockClear();
 });
+
+function parseDeezerIdParam(raw: string | undefined): number | null {
+  return featuredArtistOf({ deezer_id: raw }).deezer_id;
+}
+
+function parseStringParam(raw: string | readonly string[] | undefined): string | null {
+  return featuredArtistOf({ mbid: raw }).mbid;
+}
 
 const SMALL_DEEZER_ID = 42;
 const LARGE_DEEZER_ID = 3135556;

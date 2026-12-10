@@ -36,14 +36,22 @@ function newTrack(title: string): CreateTrackRequest {
 }
 
 function storedTrack(body: CreateTrackRequest, id: string): TrackResponse {
-  return trackResponseFactory.build(
-    Object.assign({}, body, {
-      id: asTrackId(id),
-      added_at: '2024-01-01T00:00:00Z',
-      acquisition_status: 'pending' as const,
-      failure_reason: null,
-    }),
-  );
+  return trackResponseFactory.build({
+    title: body.title,
+    artist: body.artist ?? '',
+    album: body.album ?? null,
+    duration_seconds: body.duration_seconds ?? null,
+    artwork_url: body.artwork_url ?? null,
+    isrc: body.isrc ?? null,
+    year: body.year ?? null,
+    genre: body.genre ?? null,
+    album_artist: body.album_artist ?? null,
+    track_number: body.track_number ?? null,
+    id: asTrackId(id),
+    added_at: '2024-01-01T00:00:00Z',
+    acquisition_status: 'pending' as const,
+    failure_reason: null,
+  });
 }
 
 function wirePage(tracks: readonly TrackResponse[], query: URLSearchParams): ListTracksResponse {

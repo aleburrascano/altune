@@ -12,10 +12,10 @@ import {
   touchTarget,
   zLayer,
 } from '@shared/ui';
-import type { DiscoverySuggestion } from '@shared/catalog';
+import type { SuggestionRow } from '@features/search/core/searchLists';
 
 interface SuggestionsListProps {
-  suggestions: readonly DiscoverySuggestion[];
+  suggestions: readonly SuggestionRow[];
   onSelect: (text: string) => void;
 }
 

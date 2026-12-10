@@ -14,6 +14,7 @@ import { httpDetailPort } from '@testing/testApi';
 import { DetailNavigatorProvider } from '@features/search/view/DetailNavigatorProvider';
 import { DetailProvider } from '@features/search/view/DetailProvider';
 import { ArtistUnreleased } from '@features/search/view/ArtistUnreleased';
+import { DetailSubjectProvider } from '@features/search/view/useDetailEntity';
 import {
   recordingNavigator,
   type RecordingNavigator,
@@ -95,7 +96,9 @@ function renderSectionFor(artist: DiscoveryResult) {
             port={httpDetailPort}
           >
             <DetailNavigatorProvider navigator={navigator}>
-              <ArtistUnreleased artist={artist} detailRoute="/discover/detail" />
+              <DetailSubjectProvider value={{ entity: artist, mbYear: 0, deezerFeatured: [] }}>
+                <ArtistUnreleased detailRoute="/discover/detail" />
+              </DetailSubjectProvider>
             </DetailNavigatorProvider>
           </DetailProvider>
         </TestPlaybackPorts>

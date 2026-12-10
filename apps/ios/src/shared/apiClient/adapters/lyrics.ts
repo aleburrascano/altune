@@ -1,5 +1,5 @@
 import { signalInit, withQuery, type ApiClient } from '@shared/apiClient/adapters/http';
-import type { components } from '@shared/apiClient/core/wire.generated';
+import type { WireSchemas as Schemas } from '@shared/wire';
 import {
   asNumber,
   asRecord,
@@ -8,24 +8,12 @@ import {
   parseArray,
 } from '@shared/apiClient/core/wireDecoders';
 
-type Schemas = components['schemas'];
-
 const asWireLine = conformsTo<Schemas['SyncedLineDTO']>();
 const asWireLyrics = conformsTo<Omit<Schemas['LyricsResponseDTO'], 'degraded'>>();
 
-export interface SyncedLine {
-  timecode: string;
-  line: string;
-  milliseconds: number;
-  duration: number;
-}
+export type SyncedLine = Schemas['SyncedLineDTO'];
 
-export interface LyricsResponse {
-  plain: string;
-  synced_lines: readonly SyncedLine[];
-  writers: readonly string[];
-  copyright: string;
-}
+export type LyricsResponse = Omit<Schemas['LyricsResponseDTO'], 'degraded'>;
 
 function parseSyncedLine(value: unknown, at: string): SyncedLine {
   const r = asRecord(value, at);

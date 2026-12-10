@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
-import { DiscographySections } from '@features/search/view/DiscographySections';
+import { DiscographySections } from '@features/search/__tests__/albumViews';
 
 import { propOf, styleOf } from '@testing/nodeProps';
 import { setPlatformOS } from '@testing/setPlatformOS';

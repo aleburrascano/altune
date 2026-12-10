@@ -200,7 +200,6 @@ const oneReadyTrackPlaylist = {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: 'ref-1',
       acquisition_status: 'ready',
       failure_reason: null,
     }),

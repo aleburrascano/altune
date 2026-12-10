@@ -21,7 +21,7 @@ const FILES = {
     'export function open(trackId: string, label: string, playlistIds: string[]): void {}',
   ].join('\n'),
   'src/features/library/__tests__/rows.test.ts': 'export const e = 1 as number;',
-  'src/shared/apiClient/core/wire.generated.ts': 'export const skipped = 1 as number;',
+  'src/shared/wire/core/wire.generated.ts': 'export const skipped = 1 as number;',
 };
 
 let root;

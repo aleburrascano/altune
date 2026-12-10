@@ -3,7 +3,7 @@ import { propOf, stateOf } from '@testing/nodeProps';
 import { fireEvent, render as baseRender, screen } from '@testing-library/react-native';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { asTrackId } from '@shared/catalog';
-import type { TrackResponse } from '@shared/catalog';
+import { toTrackRow, type TrackRowData } from '@features/library/core/libraryRows';
 import { testOffline, type PinnedEntry } from '@testing/fakes/offline/testOffline';
 import { trackResponseFactory } from '@testing/factories';
 
@@ -36,26 +36,31 @@ const fields = {
   track_number: null,
   album_artist: null,
   isrc: null,
-  audio_ref: null,
 };
 
-const readyTrack = trackResponseFactory.build({
-  ...fields,
-  acquisition_status: 'ready',
-  failure_reason: null,
-});
-const pendingTrack = trackResponseFactory.build({
-  ...fields,
-  acquisition_status: 'pending',
-  failure_reason: null,
-});
-const failedTrack = trackResponseFactory.build({
-  ...fields,
-  acquisition_status: 'failed',
-  failure_reason: 'no_source',
-  failure_message: 'No source found',
-});
-const albumlessTrack: TrackResponse = { ...readyTrack, album: null };
+const readyTrack = toTrackRow(
+  trackResponseFactory.build({
+    ...fields,
+    acquisition_status: 'ready',
+    failure_reason: null,
+  }),
+);
+const pendingTrack = toTrackRow(
+  trackResponseFactory.build({
+    ...fields,
+    acquisition_status: 'pending',
+    failure_reason: null,
+  }),
+);
+const failedTrack = toTrackRow(
+  trackResponseFactory.build({
+    ...fields,
+    acquisition_status: 'failed',
+    failure_reason: 'no_source',
+    failure_message: 'No source found',
+  }),
+);
+const albumlessTrack: TrackRowData = { ...readyTrack, album: null };
 
 function rowLabel(): unknown {
   return propOf(screen.getByTestId(`library-row-${ID}`), 'accessibilityLabel');
@@ -274,23 +279,7 @@ describe('LibraryRow — accessibility label', () => {
   });
 });
 
-const track = trackResponseFactory.build({
-  id: ID,
-  title: 'Aerodynamic',
-  artist: 'Daft Punk',
-  album: 'Discovery',
-  duration_seconds: 212,
-  added_at: '2026-01-01T00:00:00Z',
-  acquisition_status: 'ready',
-  artwork_url: null,
-  failure_reason: null,
-  year: 2001,
-  genre: null,
-  track_number: null,
-  album_artist: null,
-  isrc: null,
-  audio_ref: null,
-});
+const track = readyTrack;
 
 function renderWithPin(entry: PinnedEntry | undefined) {
   pinnedStore.setState({ entries: {} });
@@ -470,7 +459,7 @@ describe('LibraryRow — redraws when what it shows changes', () => {
   it('shows a new duration', () => {
     const view = render(<LibraryRow track={readyTrack} {...base} />);
 
-    view.rerender(<LibraryRow track={{ ...readyTrack, duration_seconds: 320 }} {...base} />);
+    view.rerender(<LibraryRow track={{ ...readyTrack, durationSeconds: 320 }} {...base} />);
 
     expect(screen.getByText('5:20')).toBeTruthy();
   });
@@ -486,12 +475,7 @@ describe('LibraryRow — redraws when what it shows changes', () => {
   it('shows a new failure message', () => {
     const view = render(<LibraryRow track={failedTrack} {...base} />);
 
-    const blocked = trackResponseFactory.build({
-      ...fields,
-      acquisition_status: 'failed',
-      failure_reason: 'no_source',
-      failure_message: 'Source blocked',
-    });
+    const blocked: TrackRowData = { ...failedTrack, failureMessage: 'Source blocked' };
     view.rerender(<LibraryRow track={blocked} {...base} />);
 
     expect(screen.getByTestId(`library-row-failed-${ID}`).props.children).toBe('Source blocked');

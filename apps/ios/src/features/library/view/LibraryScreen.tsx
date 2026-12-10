@@ -10,13 +10,12 @@ import {
   SortControl,
 } from '@shared/ui';
 import { useDetailHandoffs, type Navigator } from '@shared/navigation';
-import type { TrackId, TrackResponse } from '@shared/catalog';
 import {
   useLibraryPlaylists,
   useLibraryPlayback,
   useLibraryQueuePlayback,
 } from '@features/library/view/LibraryProvider';
-import { useActiveLibraryView } from '@features/library/view/useActiveLibraryView';
+import { useLibraryScreenState } from '@features/library/view/useLibraryScreenState';
 import { useLibraryIsEmpty } from '@features/library/view/useLibraryIsEmpty';
 import { useLibrarySearch } from '@features/library/view/useLibrarySearch';
 import { useLibraryTrackSelection } from '@features/library/view/useLibraryTrackSelection';
@@ -46,11 +45,6 @@ const DEFAULT_SORTS: Record<LibraryChip, SortKey> = {
   artists: 'az',
 };
 
-function trackIdsOf(track: TrackResponse | null): TrackId[] {
-  if (track == null) return [];
-  return [track.id];
-}
-
 interface LibraryScreenProps {
   navigator: Navigator;
 }
@@ -73,14 +67,16 @@ export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
 
   const trackSelection = useLibraryTrackSelection({ queue, navigation, pl });
 
-  const { active, tracks, playlists } = useActiveLibraryView(chip, sortByChip, search.query, {
+  const { active, hasPlaylists, selectionOverlay, addSheet } = useLibraryScreenState({
+    chip,
+    sortByChip,
+    query: search.query,
     pl,
     navigation,
-    selection: trackSelection.selection,
+    trackSelection,
     queue,
     playback,
     retryMutation,
-    onTrackMore: trackSelection.onTrackMore,
   });
 
   const sortKey = sortByChip[chip];
@@ -94,7 +90,7 @@ export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
     isLoading: active.isLoading,
     error: active.error,
     count: active.count,
-    showEmpty: !search.hasQuery && playlists.length === 0 && libraryIsEmpty,
+    showEmpty: !search.hasQuery && !hasPlaylists && libraryIsEmpty,
   });
 
   return (
@@ -142,22 +138,9 @@ export function LibraryScreen({ navigator }: LibraryScreenProps): ReactElement {
           onCreate={pl.createPlaylist}
           loading={pl.createLoading}
         />
-        <AddToPlaylistSheet
-          visible={pl.addToPlaylistTrack != null}
-          label={
-            pl.addToPlaylistTrack != null
-              ? `${pl.addToPlaylistTrack.title} — ${pl.addToPlaylistTrack.artist}`
-              : ''
-          }
-          resolveTrackIds={() => Promise.resolve(trackIdsOf(pl.addToPlaylistTrack))}
-          onClose={() => pl.setAddToPlaylistTrack(null)}
-        />
+        <AddToPlaylistSheet {...addSheet} />
 
-        <TrackSelectionOverlay
-          controller={trackSelection}
-          tracks={tracks}
-          barVisible={trackSelection.selection.active && chip === 'tracks'}
-        />
+        <TrackSelectionOverlay {...selectionOverlay} />
       </Screen>
     </AsyncSection>
   );

@@ -1,85 +1,11 @@
-import { createContext, use, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { createContext, use, type ReactElement, type ReactNode } from 'react';
 
-import type { QueryClient } from '@tanstack/react-query';
-
-import type {
-  AddTracksToPlaylistResponse,
-  PlaybackState,
-  PlaylistId,
-  PlaylistResponse,
-  RemoveTracksFromPlaylistResponse,
-  TrackId,
-} from '@shared/catalog';
-import type { AppMutationOptions, OptimisticMutationOptions } from '@shared/query';
-import type { SessionFenced } from '@shared/session';
+import type { PlaybackState } from '@shared/catalog';
 import type { LibraryAcquisition } from '@features/library/core/acquisitionSlot';
 import type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
 import type { LibraryQueueControls } from '@features/library/core/queueTypes';
 import type { LibraryPort } from '@features/library/ports/ports';
-
-interface MutateOptions {
-  onSuccess?: () => void;
-  onSettled?: () => void;
-}
-
-export interface PlaylistMutation<Variables> {
-  mutate: (variables: Variables, options?: MutateOptions) => void;
-  isPending: boolean;
-}
-
-interface AddTracksVariables {
-  playlistId: PlaylistId;
-  trackIds: readonly TrackId[];
-}
-
-interface PlaylistList {
-  items: readonly PlaylistResponse[];
-}
-interface PlaylistDetail {
-  name: string;
-  tracks: readonly { id: TrackId }[];
-}
-type Fenced = SessionFenced<Record<string, never>>;
-
-export interface CreateKey {
-  keyFor: (identity: string) => string;
-  settle: () => void;
-}
-
-interface CreatePlaylistModalProps {
-  visible: boolean;
-  onClose: () => void;
-  onCreate: (name: string) => void;
-  loading?: boolean;
-}
-
-interface AddToPlaylistSheetProps {
-  visible: boolean;
-  label: string;
-  resolveTrackIds: () => Promise<TrackId[]>;
-  onClose: () => void;
-}
-
-export interface LibraryPlaylists {
-  createAttemptKeys: () => CreateKey;
-  createMutation: (keys: CreateKey) => AppMutationOptions<PlaylistResponse, Error, string, Fenced>;
-  renameMutation: (
-    playlistId: PlaylistId,
-  ) => OptimisticMutationOptions<PlaylistResponse, string, PlaylistDetail>;
-  deleteMutation: (playlistId: PlaylistId) => AppMutationOptions<void, Error, void, Fenced>;
-  addTracksMutation: (
-    queryClient: QueryClient,
-  ) => OptimisticMutationOptions<AddTracksToPlaylistResponse, AddTracksVariables, PlaylistList>;
-  removeTracksMutation: (
-    playlistId: PlaylistId,
-  ) => OptimisticMutationOptions<
-    RemoveTracksFromPlaylistResponse,
-    readonly TrackId[],
-    PlaylistDetail
-  >;
-  CreatePlaylistModal: ComponentType<CreatePlaylistModalProps>;
-  AddToPlaylistSheet: ComponentType<AddToPlaylistSheetProps>;
-}
+import type { LibraryPlaylists } from '@features/library/view/libraryPlaylists';
 
 interface LibraryDeps {
   port: LibraryPort;

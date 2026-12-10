@@ -1,5 +1,6 @@
 import { signInTestUser } from '@testing/signInTestUser';
 import { asTrackId } from '@shared/catalog';
+import type { WireSchemas } from '@shared/wire';
 
 import { testTelemetry } from '@testing/testServices';
 import { flushPromises } from '@testing/flushPromises';
@@ -11,11 +12,10 @@ const { __http } = require('@testing/doubles/fetch.js');
 
 const { recordFailureShown, recordUserAction } = testTelemetry;
 
-interface SentBody {
+type SentBody = Pick<WireSchemas['ClientEventRequest'], 'correlation_id'> & {
   type: string;
-  correlation_id?: string;
   payload: Record<string, unknown>;
-}
+};
 
 function sentBody(): SentBody {
   return parseJson<SentBody>(__http.last().body);
@@ -50,7 +50,7 @@ describe('recordUserAction()', () => {
   it('POSTs a user_action event carrying the action, outcome and track id', async () => {
     __http.reply(EVENT_ROUTES, { status: 202 });
 
-    recordUserAction({ action: 'library.retry', outcome: 'tapped', track_id: asTrackId('t-1') });
+    recordUserAction({ action: 'library.retry', outcome: 'tapped', trackId: asTrackId('t-1') });
     await settle();
 
     const body = sentBody();
@@ -69,7 +69,7 @@ describe('recordUserAction()', () => {
       action: 'search.detail.save',
       outcome: 'failed',
       status: 500,
-      correlation_id: 'corr-1',
+      correlationId: 'corr-1',
     });
     await settle();
 
@@ -114,7 +114,7 @@ describe('recordFailureShown()', () => {
     recordFailureShown({
       surface: 'alert.delete_track',
       message: 'could not delete',
-      track_id: asTrackId('t-2'),
+      trackId: asTrackId('t-2'),
     });
     await settle();
 
@@ -317,9 +317,9 @@ describe('user telemetry: envelope and privacy (small flat payloads, session_id 
     recordUserAction({
       action: 'search.detail.save',
       outcome: 'failed',
-      track_id: asTrackId('t-9'),
+      trackId: asTrackId('t-9'),
       status: 503,
-      correlation_id: 'corr-9',
+      correlationId: 'corr-9',
       error: 'service unavailable',
     });
     await settle();

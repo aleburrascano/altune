@@ -1,5 +1,4 @@
 import type {
-  AcquisitionStatus,
   FailedAcquisition,
   PendingAcquisition,
   ReadyAcquisition,
@@ -20,12 +19,8 @@ export function isFailed<S extends MaybeStatus>(status: S): status is S & 'faile
   return status === 'failed';
 }
 
-interface CarriesStatus {
-  readonly acquisition_status: AcquisitionStatus;
-}
-interface CarriesFailedStatus {
-  readonly acquisition_status: 'failed';
-}
+type CarriesStatus = Pick<TrackAcquisition, 'acquisition_status'>;
+type CarriesFailedStatus = Pick<FailedAcquisition, 'acquisition_status'>;
 
 export function isFailedTrack<T extends CarriesStatus>(
   track: T,

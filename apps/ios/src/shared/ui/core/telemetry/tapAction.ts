@@ -5,6 +5,6 @@ export function tapAction(action: string, trackId: TrackId | undefined): UserAct
   return {
     action,
     outcome: 'tapped',
-    ...(trackId === undefined ? undefined : { track_id: trackId }),
+    ...(trackId === undefined ? undefined : { trackId }),
   };
 }

@@ -98,7 +98,6 @@ describe('useSaveTrack', () => {
         track_number: null,
         album_artist: null,
         isrc: null,
-        audio_ref: null,
       });
     }
 
@@ -168,7 +167,6 @@ describe('useSaveTrack', () => {
         track_number: null,
         album_artist: null,
         isrc: null,
-        audio_ref: null,
       });
     }
 
@@ -465,7 +463,6 @@ describe('useSaveTrack', () => {
         track_number: null,
         album_artist: null,
         isrc: null,
-        audio_ref: null,
       });
     }
 
@@ -673,7 +670,6 @@ describe('useTrackSave', () => {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: null,
     });
   }
 

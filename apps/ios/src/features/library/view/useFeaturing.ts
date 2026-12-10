@@ -12,15 +12,32 @@ import type { FeaturingDetailRoute } from '@features/library/core/libraryRoutes'
 
 const DIGITS = /^[0-9]+$/;
 
-export function parseDeezerIdParam(raw: string | undefined): number | null {
+function parseDeezerIdParam(raw: string | undefined): number | null {
   if (raw === undefined || !DIGITS.test(raw)) return null;
   const id = Number(raw);
   return Number.isSafeInteger(id) ? id : null;
 }
 
-export function parseStringParam(raw: string | readonly string[] | undefined): string | null {
+function parseStringParam(raw: string | readonly string[] | undefined): string | null {
   const first = typeof raw === 'object' ? raw[0] : raw;
   return first === undefined || first.length === 0 ? null : first;
+}
+
+type DeezerIdParam = {
+  readonly [K in keyof Pick<FeaturedArtist, 'deezer_id'>]?: string | undefined;
+};
+
+export interface FeaturingParams extends DeezerIdParam {
+  name?: string | readonly string[] | undefined;
+  mbid?: string | readonly string[] | undefined;
+}
+
+export function featuredArtistOf(params: FeaturingParams): FeaturedArtist {
+  return {
+    name: parseStringParam(params.name) ?? '',
+    mbid: parseStringParam(params.mbid),
+    deezer_id: parseDeezerIdParam(params.deezer_id),
+  };
 }
 
 function useLoggedFeaturingQueryFailure(error: Error | null, key: string): void {

@@ -12,7 +12,7 @@ import { resultFixture } from '@features/search/__tests__/fixtures';
 import { discoverySearchResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import type { DiscoverPort } from '@features/search/ports/ports';
-import type { DiscoverySearchResponse, SearchHistoryItem } from '@shared/catalog';
+import type { DiscoverySearchResponse } from '@shared/catalog';
 import { fieldOf, parseJson } from '@testing/typedDoubles';
 import { discoverEnv, type TestEnv } from '@features/search/__tests__/discoverEnv';
 import { EVENT_ROUTES, isEventPath } from '@testing/eventRoutes';
@@ -50,10 +50,6 @@ interface LogicResult {
 
 interface PageRequest {
   offset: number;
-}
-
-function historyItem(query: string): SearchHistoryItem {
-  return { query, query_norm: query.trim(), executed_at: '2026-01-01T00:00:00Z' };
 }
 
 const portSearch = jest.fn();
@@ -401,7 +397,7 @@ describe('useDiscoverLogic history tap', () => {
     const { result } = renderHook(() => useDiscoverLogic(fake.env), { wrapper });
 
     act(() => {
-      result.current.history.onTap(historyItem('ab '));
+      result.current.history.onTap('ab ');
     });
 
     expect(result.current.pending).toBe(false);
@@ -927,7 +923,7 @@ describe('useDiscoverLogic asks for suggestions only while they can be shown', (
   it('tapping a history item does not fetch suggestions', async () => {
     const { result } = renderHook(() => useDiscoverLogic(fake.env), { wrapper });
     act(() => result.current.setIsFocused(true));
-    act(() => result.current.history.onTap(historyItem('radiohead')));
+    act(() => result.current.history.onTap('radiohead'));
     await settle(SUGGEST_SETTLED_MS);
 
     expect(suggestedQueries()).toEqual([]);

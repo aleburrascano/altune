@@ -38,9 +38,17 @@ function playRequest({ source, track, durationSeconds, searchId }: PlayRequestIn
   };
 }
 
-export interface TrackDetailActions {
+export interface FeaturedRowModel {
+  key: string;
+  name: string;
+  onPress: () => void;
+}
+
+export interface TrackActionsView {
   albumName: string | null;
-  featured: readonly FeaturedArtist[];
+  albumImageUrl: string | null;
+  playlistLabel: string;
+  featuredRows: readonly FeaturedRowModel[];
   durationSeconds: number | null;
   year: string | null;
   source: PlaybackSource | null;
@@ -57,6 +65,10 @@ export interface TrackDetailActions {
   wrongAlbumReported: boolean;
   onReportWrongAlbum: () => void;
   onAlbumPress: () => void;
+}
+
+export interface TrackDetailActions extends TrackActionsView {
+  featured: readonly FeaturedArtist[];
   onFeaturedPress: (featuredArtist: FeaturedArtist) => void;
 }
 
@@ -125,7 +137,14 @@ export function useTrackDetailActions({
 
   return {
     albumName,
+    albumImageUrl: track.image_url ?? null,
+    playlistLabel: `${track.title}${track.subtitle != null ? ` — ${track.subtitle}` : ''}`,
     featured,
+    featuredRows: featured.map((artist) => ({
+      key: artist.mbid ?? artist.name,
+      name: artist.name,
+      onPress: () => onFeaturedPress(artist),
+    })),
     durationSeconds: te.durationSeconds,
     year,
     source,

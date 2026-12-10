@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
-import type { TrackResponse } from '@shared/catalog';
+import type { TrackId } from '@shared/catalog';
 import {
-  countLabel,
   ContextMenu,
+  type MenuAnchor,
   type ContextMenuItem,
   HorizontalRail,
   Tappable,
@@ -15,52 +15,66 @@ import {
   opacity,
 } from '@shared/ui';
 import { useLibraryPlaylists } from '@features/library/view/LibraryProvider';
-import { useReconcileSelection } from '@features/library/view/useSelection';
-import type { TrackSelectionController } from '@features/library/view/useTrackSelection';
 import type { SelectionAction } from '@features/library/view/selectionActions';
 import { StyleSheet, View, type ListRenderItemInfo } from 'react-native';
-const NO_MENU_ITEMS: readonly ContextMenuItem[] = [];
 
-interface TrackSelectionOverlayProps {
-  controller: TrackSelectionController;
-  tracks: readonly TrackResponse[];
+export interface TrackSelectionOverlayProps {
   barVisible: boolean;
+  count: number;
+  allSelected: boolean;
+  onSelectAll: () => void;
+  onCancel: () => void;
+  actions: readonly SelectionAction[];
+  bulkSheet: {
+    visible: boolean;
+    label: string;
+    selectedIds: readonly TrackId[];
+    onClose: () => void;
+  };
+  menu: {
+    visible: boolean;
+    anchor: MenuAnchor | undefined;
+    items: readonly ContextMenuItem[];
+    onClose: () => void;
+  };
 }
 
 export function TrackSelectionOverlay({
-  controller,
-  tracks,
   barVisible,
+  count,
+  allSelected,
+  onSelectAll,
+  onCancel,
+  actions,
+  bulkSheet,
+  menu,
 }: TrackSelectionOverlayProps): ReactElement {
   const { AddToPlaylistSheet } = useLibraryPlaylists();
-  const { selection, trackAction } = controller;
-  useReconcileSelection(selection, tracks);
-  const selectedIds = controller.selectedIds(tracks);
 
   return (
     <>
       {barVisible ? (
         <SelectionBar
-          count={selectedIds.length}
-          allSelected={controller.allSelected(tracks)}
-          onSelectAll={() => controller.toggleSelectAll(tracks)}
-          onCancel={selection.clear}
-          actions={controller.selectionActionsFor(tracks)}
+          count={count}
+          allSelected={allSelected}
+          onSelectAll={onSelectAll}
+          onCancel={onCancel}
+          actions={actions}
         />
       ) : null}
 
       <AddToPlaylistSheet
-        visible={controller.bulkSheetVisible}
-        label={`${selectedIds.length} ${countLabel(selectedIds.length, 'track')}`}
-        resolveTrackIds={() => Promise.resolve(selectedIds)}
-        onClose={controller.closeBulkSheet}
+        visible={bulkSheet.visible}
+        label={bulkSheet.label}
+        resolveTrackIds={() => Promise.resolve([...bulkSheet.selectedIds])}
+        onClose={bulkSheet.onClose}
       />
 
       <ContextMenu
-        visible={trackAction != null}
-        anchor={trackAction?.anchor}
-        items={trackAction != null ? controller.trackMenuItems(trackAction.track) : NO_MENU_ITEMS}
-        onClose={controller.closeTrackMenu}
+        visible={menu.visible}
+        anchor={menu.anchor}
+        items={menu.items}
+        onClose={menu.onClose}
       />
     </>
   );

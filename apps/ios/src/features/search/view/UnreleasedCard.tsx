@@ -2,31 +2,29 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Artwork, Tappable, Text, radius, spacing } from '@shared/ui';
-import { realPhotoUrl } from '@features/search/core/artistPhoto';
-import { hasManyVersions } from '@features/search/core/unreleasedTrack';
-import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
 import type {
   UnreleasedCard as UnreleasedCardModel,
   UnreleasedCardState,
 } from '@features/search/view/useUnreleasedTracks';
+import type { UnreleasedRowModel } from '@features/search/view/unreleasedRows';
 import { RELATED_CARD_WIDTH, sharedStyles } from '@features/search/view/detailStyles';
 
 interface UnreleasedRowProps {
-  track: UnreleasedTrack;
+  row: UnreleasedRowModel;
 }
 interface UnreleasedCardProps {
-  track: UnreleasedTrack;
+  row: UnreleasedRowModel;
   card: UnreleasedCardModel;
 }
 interface VersionsButtonProps {
-  track: UnreleasedTrack;
+  row: UnreleasedRowModel;
   onOpen: () => void;
 }
 interface PressState {
   pressed: boolean;
 }
 
-type HintOf = (track: UnreleasedTrack) => string | null;
+type HintOf = (row: UnreleasedRowModel) => string | null;
 
 function noHint(): null {
   return null;
@@ -38,12 +36,12 @@ function fixedHint(text: string): HintOf {
   };
 }
 
-function geniusHint(track: UnreleasedTrack): string | null {
-  return track.has_media === false ? 'no audio found' : null;
+function geniusHint(row: UnreleasedRowModel): string | null {
+  return row.hasMedia === false ? 'no audio found' : null;
 }
 
-function openHint(track: UnreleasedTrack): string {
-  return `Open on ${track.open_host ?? 'link'}`;
+function openHint(row: UnreleasedRowModel): string {
+  return `Open on ${row.openHost ?? 'link'}`;
 }
 
 const CARD_HINTS: Record<UnreleasedCardState, HintOf> = {
@@ -58,72 +56,67 @@ const CARD_HINTS: Record<UnreleasedCardState, HintOf> = {
   disabled: noHint,
 };
 
-function cardHint(track: UnreleasedTrack, state: UnreleasedCardState): string | null {
-  return CARD_HINTS[state](track);
+function cardHint(row: UnreleasedRowModel, state: UnreleasedCardState): string | null {
+  return CARD_HINTS[state](row);
 }
 
-function versionsButtonProps({ track, onOpen }: VersionsButtonProps) {
+function versionsButtonProps({ row, onOpen }: VersionsButtonProps) {
   return {
     action: 'search.detail.artist.unreleased.versions.open',
-    testID: `detail-unreleased-versions-${track.key}`,
+    testID: `detail-unreleased-versions-${row.key}`,
     accessibilityRole: 'button' as const,
-    accessibilityLabel: `Show ${track.versions.length} versions of ${track.title}`,
+    accessibilityLabel: `Show ${row.versions.length} versions of ${row.title}`,
     onPress: onOpen,
   };
 }
 
 function VersionsButton(props: VersionsButtonProps): ReactElement | null {
-  if (!hasManyVersions(props.track)) return null;
+  if (!props.row.hasManyVersions) return null;
   return (
     <Tappable {...versionsButtonProps(props)}>
-      <Text variant="label" tone="tertiary">{`${props.track.versions.length} versions`}</Text>
+      <Text variant="label" tone="tertiary">{`${props.row.versions.length} versions`}</Text>
     </Tappable>
   );
 }
 
-function CardHint({ track, card }: UnreleasedCardProps): ReactElement | null {
-  const hint = cardHint(track, card.state);
+function CardHint({ row, card }: UnreleasedCardProps): ReactElement | null {
+  const hint = cardHint(row, card.state);
   if (hint === null) return null;
   return (
-    <Text variant="label" tone="tertiary" testID={`detail-unreleased-hint-${track.key}`}>
+    <Text variant="label" tone="tertiary" testID={`detail-unreleased-hint-${row.key}`}>
       {hint}
     </Text>
   );
 }
 
-interface UnreleasedCoverProps {
-  track: UnreleasedTrack;
-  artist: DiscoveryResult;
-}
-
-function UnreleasedCover({ track, artist }: UnreleasedCoverProps): ReactElement {
+function UnreleasedCover({ row }: UnreleasedRowProps): ReactElement {
   return (
     <Artwork
-      uri={track.cover_url ?? realPhotoUrl(artist.image_url)}
+      uri={row.coverUrl}
       size={RELATED_CARD_WIDTH}
       radius={radius.md}
-      accessibilityLabel={track.title}
+      accessibilityLabel={row.title}
     />
   );
 }
 
-function QualityLine({ track }: UnreleasedRowProps): ReactElement | null {
-  if (track.quality === null) return null;
+function QualityLine({ row }: UnreleasedRowProps): ReactElement | null {
+  if (row.quality === null) return null;
   return (
-    <Text variant="label" tone="secondary" testID={`detail-unreleased-quality-${track.key}`}>
-      {track.quality}
+    <Text variant="label" tone="secondary" testID={`detail-unreleased-quality-${row.key}`}>
+      {row.quality}
     </Text>
   );
 }
 
-function UnreleasedTitle({ track, card }: UnreleasedCardProps): ReactElement {
+function UnreleasedTitle({ row, card }: UnreleasedCardProps): ReactElement {
   return (
     <View style={styles.title}>
       <Text variant="body" numberOfLines={1}>
-        {track.title}
+        {row.title}
       </Text>
-      <QualityLine track={track} />
-      <CardHint track={track} card={card} />
+      <QualityLine row={row} />
+      <CardHint row={row} card={card} />
     </View>
   );
 }
@@ -132,22 +125,22 @@ function pressedCardStyle({ pressed }: PressState) {
   return [styles.card, pressed ? sharedStyles.pressed : null];
 }
 
-type LabelOf = (track: UnreleasedTrack) => string;
+type LabelOf = (row: UnreleasedRowModel) => string;
 
-function saveLabel(track: UnreleasedTrack): string {
-  return `Save ${track.title}`;
+function saveLabel(row: UnreleasedRowModel): string {
+  return `Save ${row.title}`;
 }
 
-function geniusLabel(track: UnreleasedTrack): string {
-  return `Open ${track.title} on Genius`;
+function geniusLabel(row: UnreleasedRowModel): string {
+  return `Open ${row.title} on Genius`;
 }
 
-function openLabel(track: UnreleasedTrack): string {
-  return `Open ${track.title} on ${track.open_host ?? 'link'}`;
+function openLabel(row: UnreleasedRowModel): string {
+  return `Open ${row.title} on ${row.openHost ?? 'link'}`;
 }
 
-function playLabel(track: UnreleasedTrack): string {
-  return `Play ${track.title}`;
+function playLabel(row: UnreleasedRowModel): string {
+  return `Play ${row.title}`;
 }
 
 const CARD_LABELS: Record<UnreleasedCardState, LabelOf> = {
@@ -162,19 +155,19 @@ const CARD_LABELS: Record<UnreleasedCardState, LabelOf> = {
   disabled: saveLabel,
 };
 
-function cardLabel(track: UnreleasedTrack, state: UnreleasedCardState): string {
-  return CARD_LABELS[state](track);
+function cardLabel(row: UnreleasedRowModel, state: UnreleasedCardState): string {
+  return CARD_LABELS[state](row);
 }
 
 const LINK_STATES: ReadonlySet<UnreleasedCardState> = new Set(['genius', 'open']);
 
-function unreleasedRowProps({ track, card }: UnreleasedCardProps) {
+function unreleasedRowProps({ row, card }: UnreleasedCardProps) {
   return {
     action: `search.detail.artist.unreleased.${card.state}`,
-    testID: `detail-unreleased-${track.key}`,
+    testID: `detail-unreleased-${row.key}`,
     onPress: card.onPress,
     accessibilityRole: LINK_STATES.has(card.state) ? ('link' as const) : ('button' as const),
-    accessibilityLabel: cardLabel(track, card.state),
+    accessibilityLabel: cardLabel(row, card.state),
     style: pressedCardStyle,
   };
 }
@@ -183,16 +176,15 @@ interface VersionsAccess {
   onOpen: () => void;
   onLongPress: (() => void) | undefined;
 }
-type UnreleasedCardViewProps = UnreleasedCoverProps & {
-  card: UnreleasedCardModel;
+type UnreleasedCardViewProps = UnreleasedCardProps & {
   versions: VersionsAccess;
 };
 
-function CardPress({ artist, track, card, versions }: UnreleasedCardViewProps): ReactElement {
+function CardPress({ row, card, versions }: UnreleasedCardViewProps): ReactElement {
   return (
-    <Tappable {...unreleasedRowProps({ track, card })} onLongPress={versions.onLongPress}>
-      <UnreleasedCover track={track} artist={artist} />
-      <UnreleasedTitle track={track} card={card} />
+    <Tappable {...unreleasedRowProps({ row, card })} onLongPress={versions.onLongPress}>
+      <UnreleasedCover row={row} />
+      <UnreleasedTitle row={row} card={card} />
     </Tappable>
   );
 }
@@ -201,7 +193,7 @@ export function UnreleasedCard(props: UnreleasedCardViewProps): ReactElement {
   return (
     <View style={styles.column}>
       <CardPress {...props} />
-      <VersionsButton track={props.track} onOpen={props.versions.onOpen} />
+      <VersionsButton row={props.row} onOpen={props.versions.onOpen} />
     </View>
   );
 }

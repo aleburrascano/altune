@@ -55,11 +55,7 @@ export type {
   ContentFetchResponse,
   DeezerEnrichmentResponse,
   EnrichmentResponse,
-  UnreleasedAudioLink,
-  UnreleasedSearchHit,
-  UnreleasedTrack,
   UnreleasedTracksResponse,
-  UnreleasedVersion,
 } from '@shared/apiClient/adapters/enrichment';
 export type {
   LibraryQuery,
@@ -67,7 +63,6 @@ export type {
   ListAlbumsResponse,
   ListArtistsResponse,
 } from '@shared/apiClient/adapters/library';
-export type { components as WireComponents } from '@shared/apiClient/core/wire.generated';
 export type {
   Favorite,
   FavoriteRef,
@@ -86,7 +81,7 @@ export {
   asStringArray,
   finiteNumberOrNull,
   isRecord,
-  member,
+  parseKnownOrFallback,
   nonEmptyTextOrNull,
   stringArrayOrNull,
   textOrNull,

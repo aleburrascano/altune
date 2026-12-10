@@ -1,6 +1,4 @@
 import type { ReactNode } from 'react';
-import type { FeaturedArtist } from '@shared/catalog';
-import { withFeaturing } from '@shared/catalog';
 import { Text, Tappable } from '@shared/ui';
 import type { LateralNavHandle } from '@features/search/view/useDetailNavigation';
 
@@ -9,14 +7,14 @@ import { sharedStyles } from '@features/search/view/detailStyles';
 interface SecondaryLineArgs {
   isArtist: boolean;
   artist: string | null;
-  albumCollaborators: readonly FeaturedArtist[];
+  credit: string | null;
   lateralNav: LateralNavHandle;
 }
 
 export function secondaryLine({
   isArtist,
   artist,
-  albumCollaborators,
+  credit,
   lateralNav,
 }: SecondaryLineArgs): ReactNode {
   if (isArtist || artist === null) {
@@ -35,7 +33,7 @@ export function secondaryLine({
       style={({ pressed }) => (pressed ? sharedStyles.pressed : null)}
     >
       <Text variant="body" tone="accent" numberOfLines={1}>
-        {withFeaturing(artist, albumCollaborators)}
+        {credit ?? artist}
       </Text>
     </Tappable>
   );

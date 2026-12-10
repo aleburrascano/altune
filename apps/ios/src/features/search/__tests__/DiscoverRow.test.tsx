@@ -7,7 +7,7 @@ import { darkTheme } from '@shared/ui';
 
 import { CorrectionBanner } from '@features/search/view/CorrectionBanner';
 import { DiscoverRow } from '@features/search/view/DiscoverRow';
-import { resultFixture } from '@features/search/__tests__/fixtures';
+import { rowFixture } from '@features/search/__tests__/fixtures';
 import { idlePlayback } from '@testing/queryHarness';
 
 function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
@@ -69,7 +69,7 @@ describe('discover Pressables share one press feedback', () => {
   });
 
   it('tints a held-down result row on top of the shared dim', () => {
-    render(<DiscoverRow picked={resultFixture()} position={0} onPress={() => {}} />);
+    render(<DiscoverRow picked={rowFixture()} position={0} />);
 
     holdDown(screen.getByTestId('discover-row-track-0'));
 
@@ -80,7 +80,7 @@ describe('discover Pressables share one press feedback', () => {
   });
 
   it('leaves a result row untinted and at full opacity when it is not held down', () => {
-    render(<DiscoverRow picked={resultFixture()} position={0} onPress={() => {}} />);
+    render(<DiscoverRow picked={rowFixture()} position={0} />);
 
     const style = styleOf('discover-row-track-0');
 

@@ -50,7 +50,6 @@ function makeTrack(overrides: Partial<TrackResponse> = {}): TrackResponse {
     track_number: null,
     album_artist: null,
     isrc: null,
-    audio_ref: null,
   });
   return Object.assign({}, base, overrides);
 }
@@ -534,7 +533,6 @@ describe('scale', () => {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: null,
     });
   }
 

@@ -1,11 +1,11 @@
 import React from 'react';
-import { parseJson, partialOf, recordedRequests } from '@testing/typedDoubles';
+import { parseJson, recordedRequests } from '@testing/typedDoubles';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { asTrackId } from '@shared/catalog';
 import { freshLibraryAcquisition } from '@testing/fakes/download/testAcquisition';
 import type { LibraryAcquisition } from '@features/library';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
-import type { FailedAcquisition, TrackFields } from '@shared/catalog';
+import { toTrackRow, type TrackRowData } from '@features/library/core/libraryRows';
 import { trackResponseFactory } from '@testing/factories';
 import { signInTestUser } from '@testing/signInTestUser';
 import { LibraryRowFailure } from '@features/library/view/LibraryRowFailure';
@@ -17,28 +17,26 @@ const { __http } = require('@testing/doubles/fetch.js');
 const TELEMETRY_ROUTE = EVENT_ROUTES;
 const HTTP_ACCEPTED = 202;
 
-type FailedTrack = TrackFields & FailedAcquisition;
-
-function failedTrack(overrides: Partial<FailedTrack> = {}): FailedTrack {
-  const defaults = trackResponseFactory.build({
-    id: asTrackId('t-1'),
-    title: 'Idioteque',
-    artist: 'Radiohead',
-    album: null,
-    duration_seconds: 300,
-    added_at: '2026-01-01T00:00:00Z',
-    artwork_url: null,
-    year: null,
-    genre: null,
-    track_number: null,
-    album_artist: null,
-    isrc: null,
-    audio_ref: null,
-    acquisition_status: 'failed',
-    failure_reason: 'no_source',
-    failure_message: 'No source found',
-  });
-  return partialOf<FailedTrack>({ ...defaults, ...overrides });
+function failedTrack(): TrackRowData {
+  return toTrackRow(
+    trackResponseFactory.build({
+      id: asTrackId('t-1'),
+      title: 'Idioteque',
+      artist: 'Radiohead',
+      album: null,
+      duration_seconds: 300,
+      added_at: '2026-01-01T00:00:00Z',
+      artwork_url: null,
+      year: null,
+      genre: null,
+      track_number: null,
+      album_artist: null,
+      isrc: null,
+      acquisition_status: 'failed',
+      failure_reason: 'no_source',
+      failure_message: 'No source found',
+    }),
+  );
 }
 
 interface SentEvent {

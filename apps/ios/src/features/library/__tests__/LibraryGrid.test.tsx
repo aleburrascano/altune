@@ -3,6 +3,7 @@ import { styleOf } from '@testing/nodeProps';
 import type { ReactTestInstance } from 'react-test-renderer';
 import type { AlbumGroup } from '@features/library/core/libraryGroups';
 import type { ListRefresh } from '@features/library/core/libraryView';
+import { toAlbumTile, toArtistTile, toPlaylistTile } from '@features/library/core/libraryRows';
 import { AlbumsGrid, ArtistsGrid } from '@features/library/view/GroupGrids';
 import { PlaylistsGrid } from '@features/library/view/PlaylistsGrid';
 import { setPlatformOS } from '@testing/setPlatformOS';
@@ -159,7 +160,7 @@ function probeAlbums(paging?: ReturnType<typeof probePaging>) {
   const pagingProps = paging ? { paging } : undefined;
   return render(
     <AlbumsGrid
-      albums={probeAlbumList}
+      albums={probeAlbumList.map(toAlbumTile)}
       emptyLabel="No albums yet"
       refresh={idleRefresh()}
       onAlbumPress={jest.fn()}
@@ -171,7 +172,7 @@ function probeAlbums(paging?: ReturnType<typeof probePaging>) {
 function probeArtists() {
   return render(
     <ArtistsGrid
-      artists={probeArtistList}
+      artists={probeArtistList.map(toArtistTile)}
       emptyLabel="No artists yet"
       refresh={idleRefresh()}
       onArtistPress={jest.fn()}
@@ -183,7 +184,7 @@ function probePlaylists(paging?: ReturnType<typeof probePaging>) {
   const pagingProps = paging ? { paging } : undefined;
   return render(
     <PlaylistsGrid
-      playlists={probePlaylistList}
+      playlists={probePlaylistList.map(toPlaylistTile)}
       refresh={idleRefresh()}
       onPlaylistPress={jest.fn()}
       onCreatePress={jest.fn()}

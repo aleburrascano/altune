@@ -1,9 +1,11 @@
 import type { SignInFailureReason } from '@features/account/core/errors';
+import type { Override, WireSchemas } from '@shared/wire';
 
-export interface SignInFailureReportWire {
-  reason: SignInFailureReason;
-  app_version: string;
-}
+type SignInFailureReportWire = Override<
+  WireSchemas['AuthFailureRequest'],
+  'reason',
+  SignInFailureReason
+>;
 
 export function toFailureReportWire(
   reason: SignInFailureReason,

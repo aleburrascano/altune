@@ -1,40 +1,14 @@
-import type {
-  DiscoveryKind,
-  DiscoveryProviderStatus,
-  DiscoveryResult,
-  DiscoverySource,
-} from '@shared/catalog';
+import type { DiscoveryKind } from '@shared/catalog';
+import type { Override, WireQuery, WireSchemas } from '@shared/wire';
 
-export interface ContentFetchResponse {
-  items: readonly DiscoveryResult[];
-  provider_name: string;
-  status: DiscoveryProviderStatus;
-}
-
-export interface ArtistContentResponse {
-  top_tracks: ContentFetchResponse;
-  albums: ContentFetchResponse;
-}
-
-export interface ArtistContentOptions {
-  tracksLimit?: number;
-  albumsLimit?: number;
-  knownIds?: readonly DiscoverySource[];
-}
-
-export type { AlbumTracksRequest, EnrichmentResponse } from '@shared/apiClient';
-
-export interface DeezerEnrichmentResponse {
-  has_content: boolean;
-  bpm: number;
-  gain: number;
-  explicit: boolean;
-  label: string;
-  genres: readonly string[];
-  upc: string;
-  record_type: string;
-  featured_artists?: readonly unknown[];
-}
+export type {
+  AlbumTracksRequest,
+  ArtistContentOptions,
+  ArtistContentResponse,
+  ContentFetchResponse,
+  DeezerEnrichmentResponse,
+  EnrichmentResponse,
+} from '@shared/apiClient';
 
 export interface EnrichmentLookup {
   kind: DiscoveryKind;
@@ -51,21 +25,16 @@ export interface DeezerLookup {
   signal?: AbortSignal | undefined;
 }
 
-export interface LibraryAlbum {
-  identity_key: string;
-  album: string;
-  artist: string;
-  artwork_url: string | null;
-  year: number | null;
-  track_count: number;
-}
+export type LibraryAlbum = Pick<
+  WireSchemas['AlbumGroupDTO'],
+  'identity_key' | 'album' | 'artist' | 'artwork_url' | 'year' | 'track_count'
+>;
 
-export interface LibraryAlbumsQuery {
-  artist_key?: string;
-  sort?: 'recent' | 'az' | 'year';
-  limit?: number;
-  offset?: number;
-}
+export type LibraryAlbumsQuery = Override<
+  Pick<WireQuery<'/v1/library/albums', 'get'>, 'artist_key' | 'sort' | 'limit' | 'offset'>,
+  'sort',
+  'recent' | 'az' | 'year'
+>;
 
 export interface LibraryAlbumsPage {
   items: readonly LibraryAlbum[];

@@ -23,7 +23,7 @@ export function createShowFailure({ telemetry, dialogs }: ShowFailureDeps): Show
     telemetry.recordFailureShown({
       surface,
       message: message.slice(0, MAX_MESSAGE_LENGTH),
-      ...(trackId === undefined ? undefined : { track_id: trackId }),
+      ...(trackId === undefined ? undefined : { trackId }),
     });
     dialogs.alert(title, message);
   };

@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 
 import { DetailBodyLayout } from '@features/search/view/DetailBodyLayout';
 import { DetailScaffold } from '@features/search/view/DetailScaffold';
-import { DiscographySections } from '@features/search/view/DiscographySections';
+import { DiscographySections } from '@features/search/__tests__/albumViews';
 import { propOf } from '@testing/nodeProps';
 import { discoveryResultFactory } from '@testing/factories';
 import { fieldOf } from '@testing/typedDoubles';

@@ -1,4 +1,3 @@
-import type { UnreleasedSearchHit } from '@shared/catalog';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,11 +5,12 @@ import { spacing } from '@shared/ui';
 
 import { UnreleasedHitsSlot } from '@features/search/view/DiscoveryProvider';
 import { SectionLabel } from '@features/search/view/SectionLabel';
+import type { UnreleasedHitModel } from '@features/search/view/unreleasedRows';
 
 const UNRELEASED_SECTION_CAP = 5;
 
 interface UnreleasedSectionProps {
-  hits: readonly UnreleasedSearchHit[];
+  hits: readonly UnreleasedHitModel[];
 }
 
 export function UnreleasedSection({ hits }: UnreleasedSectionProps): ReactElement | null {

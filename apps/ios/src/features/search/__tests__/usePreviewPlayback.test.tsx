@@ -5,6 +5,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { asTrackId, type DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory, makeIdlePlayback } from '@testing/factories';
 
+import { toResultRowModel } from '@features/search/core/resultRow';
 import { usePreviewPlayback } from '@features/search/view/usePreviewPlayback';
 
 type PlaybackContextValue = ReturnType<typeof makeIdlePlayback>;
@@ -45,7 +46,8 @@ function setup(result: DiscoveryResult, playback: PlaybackContextValue) {
   function Wrapper({ children }: WrapperProps) {
     return <TestDiscovery playback={playback}>{children}</TestDiscovery>;
   }
-  return renderHook(() => usePreviewPlayback(result, feedback), { wrapper: Wrapper });
+  const row = toResultRowModel(result, 0, jest.fn());
+  return renderHook(() => usePreviewPlayback(row, feedback), { wrapper: Wrapper });
 }
 
 beforeEach(() => {

@@ -2,7 +2,7 @@ import { styleOf } from '@testing/nodeProps';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { SectionGrid } from '@features/search/view/SectionGrid';
-import { resultFixture } from '@features/search/__tests__/fixtures';
+import { rowFixture } from '@features/search/__tests__/fixtures';
 import { darkTheme } from '@shared/ui';
 
 const BODY_ID = 'discover-grid-card-body-album-0';
@@ -11,11 +11,10 @@ function renderGrid() {
   render(
     <SectionGrid
       items={[
-        resultFixture({ kind: 'album', title: 'A1' }),
-        resultFixture({ kind: 'album', title: 'A2' }),
+        rowFixture({ kind: 'album', title: 'A1' }),
+        rowFixture({ kind: 'album', title: 'A2' }),
       ]}
       columns={4}
-      onPress={jest.fn()}
     />,
   );
 }

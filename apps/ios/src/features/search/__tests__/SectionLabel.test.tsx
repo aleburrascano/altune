@@ -7,7 +7,7 @@ import { darkTheme, spacing } from '@shared/ui';
 import { BlendedSection } from '@features/search/view/BlendedSection';
 import { DiscoverBody } from '@features/search/view/DiscoverBody';
 import { TopResultCard } from '@features/search/view/TopResultCard';
-import { resultFixture } from '@features/search/__tests__/fixtures';
+import { resultFixture, rowFixture, sectionFixture } from '@features/search/__tests__/fixtures';
 import type { ResultsCommonProps } from '@features/search/view/ResultsList';
 import { idlePlayback } from '@testing/queryHarness';
 
@@ -19,7 +19,6 @@ function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
 
 function commonProps(): ResultsCommonProps {
   return {
-    onResultTap: jest.fn(),
     impression: {
       viewabilityConfig: { itemVisiblePercentThreshold: 50 },
       onViewableItemsChanged: jest.fn(),
@@ -42,10 +41,9 @@ function renderHistoryBody(): void {
     <DiscoverBody
       results={{
         view: 'empty-no-query',
-        searchData: undefined,
+        model: undefined,
         filter: 'all',
         setFilter: jest.fn(),
-        onResultTap: jest.fn(),
         impression: commonProps().impression,
         onRetry: jest.fn(),
         onRefresh: jest.fn(),
@@ -58,9 +56,7 @@ function renderHistoryBody(): void {
         isFetchingNextPage: false,
       }}
       history={{
-        items: [
-          { query: 'radiohead', query_norm: 'radiohead', executed_at: '2026-01-01T00:00:00.000Z' },
-        ],
+        items: [{ key: 'radiohead', query: 'radiohead' }],
         onTap: jest.fn(),
         onClear: jest.fn(),
       }}
@@ -91,7 +87,7 @@ describe('discover section headers share one small-caps idiom', () => {
   });
 
   it("keeps the top-result header's bottom margin on top of the shared tracking", () => {
-    render(<TopResultCard picked={resultFixture()} onPress={jest.fn()} />);
+    render(<TopResultCard picked={rowFixture()} />);
 
     const style = styleOfLabel('TOP RESULT');
 
@@ -103,7 +99,13 @@ describe('discover section headers share one small-caps idiom', () => {
   it("keeps a blended section header's margins on top of the shared tracking", () => {
     render(
       <BlendedSection
-        sections={[{ kind: 'album', items: [resultFixture({ kind: 'album' })], has_more: false }]}
+        sections={[
+          sectionFixture({
+            kind: 'album',
+            items: [resultFixture({ kind: 'album' })],
+            has_more: false,
+          }),
+        ]}
         topResult={undefined}
         onSeeAll={jest.fn()}
         common={commonProps()}

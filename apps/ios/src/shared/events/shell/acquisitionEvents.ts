@@ -126,11 +126,6 @@ function handleTrackAcquisitionProgress(
   }
 }
 
-function readyPatch(audioRef: string | null): TrackPatch {
-  const ready = toReady();
-  return audioRef === null ? ready : { ...ready, audio_ref: audioRef };
-}
-
 function handleTrackAcquisitionCompleted(
   { effects, tracks }: AcquisitionContext,
   cache: EventCache,
@@ -138,7 +133,7 @@ function handleTrackAcquisitionCompleted(
 ): void {
   const trackId = asTrackIdOrNull(event.data.track_id);
   if (!trackId) return;
-  tracks.scheduleTrackPatch(cache, trackId, readyPatch(textOrNull(event.data.audio_ref)));
+  tracks.scheduleTrackPatch(cache, trackId, toReady());
   effects.statusReported(trackId, toTrackStatus(toReady()));
   effects.downloadCompleted(trackId);
   effects.audioInvalidated(trackId);
@@ -162,10 +157,7 @@ function failedPatch(
   failure: ReturnType<typeof toFailed>,
   cachedMessage: string | null,
 ): TrackPatch {
-  return {
-    ...toFailed(failure.failure_reason, failure.failure_message ?? cachedMessage),
-    audio_ref: null,
-  };
+  return toFailed(failure.failure_reason, failure.failure_message ?? cachedMessage);
 }
 
 function handleTrackAcquisitionFailed(

@@ -16,15 +16,14 @@ import {
 } from '@shared/ui';
 import { SectionLabel } from '@features/search/view/SectionLabel';
 import { kindLabel } from '@features/search/core/resultDisplay';
-import type { DiscoveryResult } from '@shared/catalog';
-import type { ResultTapHandler } from '@features/search/view/useResultTap';
+import type { ResultRowModel } from '@features/search/core/resultRow';
 
 function pressedStyle({ pressed }: PressableInteractionState) {
   return pressed ? styles.pressed : null;
 }
 
 interface TopResultTextProps {
-  item: DiscoveryResult;
+  item: ResultRowModel;
   label: string;
 }
 interface TopResultTitleProps {
@@ -73,11 +72,10 @@ function TopResultText({ item, label }: TopResultTextProps): ReactElement {
 }
 
 interface TopResultCardProps {
-  picked: DiscoveryResult;
-  onPress: ResultTapHandler;
+  picked: ResultRowModel;
 }
 
-export function TopResultCard({ picked: item, onPress }: TopResultCardProps): ReactElement {
+export function TopResultCard({ picked: item }: TopResultCardProps): ReactElement {
   const isArtist = item.kind === 'artist';
   const label = kindLabel(item.kind);
   const theme = useTheme();
@@ -89,7 +87,7 @@ export function TopResultCard({ picked: item, onPress }: TopResultCardProps): Re
       <Tappable
         action="search.top_result.open"
         testID="discover-top-result"
-        onPress={() => onPress(item, 0)}
+        onPress={item.onPress}
         {...pressableProps}
         accessibilityRole="button"
         accessibilityLabel={`${item.title}${item.subtitle !== null && item.subtitle.length > 0 ? `, ${item.subtitle}` : ''}, ${label}`}
@@ -104,7 +102,7 @@ export function TopResultCard({ picked: item, onPress }: TopResultCardProps): Re
           <Row
             leading={
               <Artwork
-                uri={item.image_url}
+                uri={item.imageUrl}
                 size={96}
                 radius={isArtist ? radius.full : radius.lg}
                 accessibilityLabel={item.title}

@@ -20,21 +20,23 @@ import {
   asString,
   conformsTo,
   isRecord,
-  member,
+  parseKnownOrFallback,
   nullableBoolean,
   nullableNumber,
   nullableString,
   type OpenEnum,
 } from '@shared/apiClient/core/wireDecoders';
-import type { components } from '@shared/apiClient/core/wire.generated';
+import type { Override, WireSchemas as Schemas } from '@shared/wire';
 import type {
   DiscoveryKind,
   DiscoveryProviderStatus,
   DiscoveryResult,
   DiscoverySource,
+  UnreleasedAudioLink,
+  UnreleasedSearchHit,
+  UnreleasedTrack,
+  UnreleasedVersion,
 } from '@shared/catalog';
-
-type Schemas = components['schemas'];
 
 const asWireContentFetch =
   conformsTo<
@@ -63,11 +65,19 @@ function discoveryEntityPath(
   return `/v1/discovery/${kind}/${encodeURIComponent(provider)}/${encodeURIComponent(externalId)}/${tail}`;
 }
 
-export interface ContentFetchResponse {
-  items: readonly DiscoveryResult[];
-  provider_name: string;
-  status: DiscoveryProviderStatus;
-}
+export type ContentFetchResponse = Override<
+  Override<
+    Override<
+      Omit<Schemas['ContentFetchResponseDTO'], 'code' | 'partial'>,
+      'items',
+      readonly DiscoveryResult[]
+    >,
+    'provider_name',
+    string
+  >,
+  'status',
+  DiscoveryProviderStatus
+>;
 
 function parseStringArray(value: unknown, at: string): string[] {
   return parseArray(value, at, asString);
@@ -88,7 +98,7 @@ function parseContentFetchResponse(
   return {
     ...asWireContentFetch({
       provider_name: asString(r.provider_name, `${at}.provider_name`),
-      status: member(r.status, PROVIDER_STATUSES, `${at}.status`),
+      status: parseKnownOrFallback(r.status, PROVIDER_STATUSES, 'error'),
     }),
     items: parseResultArray(r.items, `${at}.items`),
   };
@@ -112,18 +122,11 @@ export interface AlbumTracksRequest {
   signal?: AbortSignal | undefined;
 }
 
-export interface EnrichmentResponse {
-  has_content: boolean;
-  mbid: string;
-  genres: readonly string[];
-  year: number;
-  rating: number;
-  rating_votes: number;
-  primary_type: string;
-  secondary_types: readonly string[];
-  external_ids: Record<string, string>;
-  artwork_url: string;
-}
+export type EnrichmentResponse = Override<
+  Omit<Schemas['EnrichmentResponseDTO'], 'degraded'>,
+  'external_ids',
+  Record<string, string>
+>;
 
 function parseEnrichmentResponse(value: unknown, at = 'EnrichmentResponse'): EnrichmentResponse {
   const r = asRecord(value, at);
@@ -151,17 +154,11 @@ function kindTitleQs(
   return qs;
 }
 
-export interface DeezerEnrichmentResponse {
-  has_content: boolean;
-  bpm: number;
-  gain: number;
-  explicit: boolean;
-  label: string;
-  genres: readonly string[];
-  upc: string;
-  record_type: string;
-  featured_artists?: readonly unknown[];
-}
+export type DeezerEnrichmentResponse = Override<
+  Override<Omit<Schemas['DeezerEnrichmentResponseDTO'], 'degraded'>, 'record_type', string>,
+  'featured_artists',
+  readonly unknown[]
+>;
 
 function parseDeezerEnrichmentResponse(
   value: unknown,
@@ -183,19 +180,19 @@ function parseDeezerEnrichmentResponse(
   };
 }
 
-interface FeaturedArtistsField {
-  featured_artists?: readonly unknown[];
-}
-
-function optionalFeaturedArtists(r: Record<string, unknown>, at: string): FeaturedArtistsField {
+function optionalFeaturedArtists(
+  r: Record<string, unknown>,
+  at: string,
+): Pick<DeezerEnrichmentResponse, 'featured_artists'> {
   if (r.featured_artists == null) return {};
   return { featured_artists: asArray(r.featured_artists, `${at}.featured_artists`) };
 }
 
-export interface ArtistContentResponse {
-  top_tracks: ContentFetchResponse;
-  albums: ContentFetchResponse;
-}
+export type ArtistContentResponse = Override<
+  Schemas['ArtistContentResponseDTO'],
+  'top_tracks' | 'albums',
+  ContentFetchResponse
+>;
 
 function parseArtistContentResponse(
   value: unknown,
@@ -216,47 +213,11 @@ export interface ArtistContentOptions {
 
 const AUDIO_PROVIDER = /^[a-z][a-z0-9]{1,31}$/;
 
-export interface UnreleasedAudioLink {
-  provider: string;
-  external_id: string;
-  url: string;
-}
-
-export interface UnreleasedVersion {
-  title: string;
-  label: string | null;
-  quality: string | null;
-  audio_links: readonly UnreleasedAudioLink[];
-  open_url: string | null;
-  open_host: string | null;
-  extras: Record<string, unknown>;
-}
-
-export interface UnreleasedTrack {
-  key: string;
-  genius_id: number | null;
-  tracker_key: string | null;
-  title: string;
-  quality: string | null;
-  quality_rank: number;
-  cover_url: string | null;
-  genius_url: string | null;
-  release_date: string | null;
-  has_media: boolean | null;
-  off_streaming: boolean;
-  audio_links: readonly UnreleasedAudioLink[];
-  open_url: string | null;
-  open_host: string | null;
-  versions: readonly UnreleasedVersion[];
-  best_version_title: string | null;
-  identity_key: string;
-  extras: Record<string, unknown>;
-}
-
-export interface UnreleasedTracksResponse {
-  items: readonly UnreleasedTrack[];
-  pending: boolean;
-}
+export type UnreleasedTracksResponse = Override<
+  Schemas['UnreleasedResponseDTO'],
+  'items',
+  readonly UnreleasedTrack[]
+>;
 
 function nullableHttpsUrl(value: unknown, at: string): string | null {
   return value == null ? null : asHttpsUrl(value, at);
@@ -431,17 +392,13 @@ function parseUnreleasedTracksResponse(value: unknown): UnreleasedTracksResponse
   };
 }
 
-export interface UnreleasedArtist {
-  provider: string;
-  external_id: string;
-  name: string;
-}
+type UnreleasedArtist = UnreleasedSearchHit['artist'];
 
-export type UnreleasedSearchHit = UnreleasedTrack & { artist: UnreleasedArtist };
-
-export interface UnreleasedSearchResponse {
-  items: readonly UnreleasedSearchHit[];
-}
+type UnreleasedSearchResponse = Override<
+  Schemas['UnreleasedSearchResponseDTO'],
+  'items',
+  readonly UnreleasedSearchHit[]
+>;
 
 function parseUnreleasedArtist(value: unknown, at: string): UnreleasedArtist {
   const r = asRecord(value, at);

@@ -1,5 +1,6 @@
 import { warn } from '@shared/log';
 import { asUserId } from '@shared/catalog';
+import type { Loose, WireSchemas } from '@shared/wire';
 import {
   notifyIdentityChange,
   runSignOutCleanups,
@@ -64,7 +65,8 @@ function setOutboxOwner(userId: string | null): void {
 }
 
 type Reply = number | 'unreachable';
-type SearchTaggedEntry = OutboxEntry & { search_id?: string | undefined };
+type SearchTaggedEntry = OutboxEntry &
+  Loose<Pick<WireSchemas['DiscoveryEventRequest'], 'search_id'>>;
 type Responder = (entry: SearchTaggedEntry) => Reply | Promise<Reply>;
 
 const HTTP_ACCEPTED = 202;

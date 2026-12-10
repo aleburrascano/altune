@@ -1,18 +1,9 @@
 import type { TrackId } from '@shared/catalog';
+import type { WireSchemas } from '@shared/wire';
 
-export interface SyncedLine {
-  timecode: string;
-  line: string;
-  milliseconds: number;
-  duration: number;
-}
+export type SyncedLine = WireSchemas['SyncedLineDTO'];
 
-export interface Lyrics {
-  plain: string;
-  synced_lines: readonly SyncedLine[];
-  writers: readonly string[];
-  copyright: string;
-}
+export type Lyrics = Omit<WireSchemas['LyricsResponseDTO'], 'degraded'>;
 
 export interface LyricsQuery {
   title: string;

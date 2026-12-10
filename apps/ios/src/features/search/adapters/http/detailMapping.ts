@@ -5,10 +5,7 @@ import type {
   DeezerEnrichmentResponse as WireDeezerEnrichment,
   EnrichmentResponse as WireEnrichment,
   ListAlbumsResponse as WireAlbumsPage,
-  UnreleasedAudioLink as WireAudioLink,
-  UnreleasedTrack as WireUnreleasedTrack,
   UnreleasedTracksResponse as WireUnreleasedTracks,
-  UnreleasedVersion as WireUnreleasedVersion,
 } from '@shared/apiClient';
 
 import type {
@@ -47,7 +44,7 @@ export function toEnrichment(wire: WireEnrichment): EnrichmentResponse {
 }
 
 export function toDeezerEnrichment(wire: WireDeezerEnrichment): DeezerEnrichmentResponse {
-  const mapped: DeezerEnrichmentResponse = {
+  return {
     has_content: wire.has_content,
     bpm: wire.bpm,
     gain: wire.gain,
@@ -56,16 +53,15 @@ export function toDeezerEnrichment(wire: WireDeezerEnrichment): DeezerEnrichment
     genres: wire.genres,
     upc: wire.upc,
     record_type: wire.record_type,
+    ...(wire.featured_artists !== undefined && { featured_artists: wire.featured_artists }),
   };
-  if (wire.featured_artists !== undefined) mapped.featured_artists = wire.featured_artists;
-  return mapped;
 }
 
-function toAudioLink(wire: WireAudioLink): UnreleasedAudioLink {
+function toAudioLink(wire: UnreleasedAudioLink): UnreleasedAudioLink {
   return { provider: wire.provider, external_id: wire.external_id, url: wire.url };
 }
 
-function toVersion(wire: WireUnreleasedVersion): UnreleasedVersion {
+function toVersion(wire: UnreleasedVersion): UnreleasedVersion {
   return {
     title: wire.title,
     label: wire.label,
@@ -77,7 +73,7 @@ function toVersion(wire: WireUnreleasedVersion): UnreleasedVersion {
   };
 }
 
-function toUnreleasedTrack(wire: WireUnreleasedTrack): UnreleasedTrack {
+function toUnreleasedTrack(wire: UnreleasedTrack): UnreleasedTrack {
   return {
     key: wire.key,
     genius_id: wire.genius_id,

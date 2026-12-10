@@ -1,4 +1,9 @@
-import type { DiscoveryEvent, EventPayload } from '@shared/telemetry/core/discoveryEvent';
+import type {
+  DiscoveryEvent,
+  EventEnvelope,
+  EventPayload,
+} from '@shared/telemetry/core/discoveryEvent';
+import type { Loose, WireSchemas } from '@shared/wire';
 
 export type OperationalEventType =
   | 'playback_health'
@@ -13,13 +18,11 @@ export type OperationalEventType =
   | 'screen_view'
   | 'play_start';
 
-export interface OperationalEvent {
-  type: OperationalEventType;
-  event_id?: string | undefined;
-  client_occurred_at?: string | undefined;
-  correlation_id?: string | undefined;
-  payload?: EventPayload;
-}
+export type OperationalEvent = EventEnvelope &
+  Loose<Pick<WireSchemas['ClientEventRequest'], 'correlation_id'>> & {
+    readonly type: OperationalEventType;
+    readonly payload?: EventPayload;
+  };
 
 export type ClientEvent = DiscoveryEvent | OperationalEvent;
 

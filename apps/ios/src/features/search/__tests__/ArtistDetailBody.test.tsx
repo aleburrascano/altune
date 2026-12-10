@@ -9,7 +9,7 @@ import {
   listTracksResponseFactory,
   trackResponseFactory,
 } from '@testing/factories';
-import { ArtistDetailBody } from '@features/search/view/ArtistDetailBody';
+import { ArtistDetailBody } from '@features/search/__tests__/detailBodies';
 import { warmUpFirstRender } from '@testing/warmUpFirstRender';
 import { readDetailHandoff } from '@testing/testServices';
 import {
@@ -148,7 +148,6 @@ function libraryTrackRow(index: number, artist: string) {
     track_number: null,
     album_artist: artist,
     isrc: null,
-    audio_ref: null,
   });
 }
 

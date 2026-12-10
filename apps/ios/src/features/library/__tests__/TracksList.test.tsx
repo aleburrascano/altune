@@ -1,12 +1,12 @@
 import { fireEvent, render as baseRender, screen } from '@testing-library/react-native';
 import { HttpLibraryPorts } from '@features/library/__tests__/HttpLibraryPorts';
 import { trackResponseFactory } from '@testing/factories';
-import { callArg, fieldOf } from '@testing/typedDoubles';
+import { callArg } from '@testing/typedDoubles';
 import { testOffline } from '@testing/fakes/offline/testOffline';
 import type { LibraryOfflineSlot } from '@features/library/core/offlineTypes';
 import { useSelection } from '@features/library/view/useSelection';
 import type { ListRefresh } from '@features/library/core/libraryView';
-import type { TrackResponse } from '@shared/catalog';
+import { toTrackRow, type TrackRowData } from '@features/library/core/libraryRows';
 import { TracksList } from '@features/library/view/TracksList';
 import { setPlatformOS } from '@testing/setPlatformOS';
 import { WINDOW_WIDTH, setWindowWidth } from '@features/library/__tests__/setWindowWidth';
@@ -66,26 +66,27 @@ beforeEach(() => {
 });
 
 const oneTrack = [
-  trackResponseFactory.build({
-    id: asTrackId('t1'),
-    title: 'Aerodynamic',
-    artist: 'Daft Punk',
-    album: 'Discovery',
-    duration_seconds: 212,
-    added_at: '2026-01-01T00:00:00Z',
-    artwork_url: null,
-    year: 2001,
-    genre: null,
-    track_number: null,
-    album_artist: null,
-    isrc: null,
-    audio_ref: null,
-    acquisition_status: 'ready',
-    failure_reason: null,
-  }),
+  toTrackRow(
+    trackResponseFactory.build({
+      id: asTrackId('t1'),
+      title: 'Aerodynamic',
+      artist: 'Daft Punk',
+      album: 'Discovery',
+      duration_seconds: 212,
+      added_at: '2026-01-01T00:00:00Z',
+      artwork_url: null,
+      year: 2001,
+      genre: null,
+      track_number: null,
+      album_artist: null,
+      isrc: null,
+      acquisition_status: 'ready',
+      failure_reason: null,
+    }),
+  ),
 ];
 
-function renderTracksList(refresh: ListRefresh, tracks: TrackResponse[]) {
+function renderTracksList(refresh: ListRefresh, tracks: TrackRowData[]) {
   render(
     <TracksList
       tracks={tracks}
@@ -141,24 +142,25 @@ describe('library list shells — wide web header', () => {
 });
 
 function probeTrack(id: string, overrides: Record<string, unknown> = {}) {
-  return trackResponseFactory.build({
-    id: asTrackId(id),
-    title: `Title ${id}`,
-    artist: `Artist ${id}`,
-    album: `Album ${id}`,
-    duration_seconds: 212,
-    added_at: '2026-01-01T00:00:00Z',
-    artwork_url: null,
-    year: 2001,
-    genre: null,
-    track_number: null,
-    album_artist: null,
-    isrc: null,
-    audio_ref: null,
-    acquisition_status: 'ready',
-    failure_reason: null,
-    ...overrides,
-  });
+  return toTrackRow(
+    trackResponseFactory.build({
+      id: asTrackId(id),
+      title: `Title ${id}`,
+      artist: `Artist ${id}`,
+      album: `Album ${id}`,
+      duration_seconds: 212,
+      added_at: '2026-01-01T00:00:00Z',
+      artwork_url: null,
+      year: 2001,
+      genre: null,
+      track_number: null,
+      album_artist: null,
+      isrc: null,
+      acquisition_status: 'ready',
+      failure_reason: null,
+      ...overrides,
+    }),
+  );
 }
 
 interface ProbeListOverrides {
@@ -174,7 +176,7 @@ interface ProbeListOverrides {
   selection?: ReturnType<typeof probeSelection>;
 }
 
-function renderProbeTracksList(tracks: TrackResponse[], overrides: ProbeListOverrides = {}) {
+function renderProbeTracksList(tracks: TrackRowData[], overrides: ProbeListOverrides = {}) {
   return render(
     <TracksList
       tracks={tracks}
@@ -230,7 +232,7 @@ describe('TracksList — wide web table, from the outside (#2842)', () => {
     fireEvent.press(screen.getByTestId('library-row-b'));
 
     expect(onPlay).toHaveBeenCalledTimes(1);
-    expect(fieldOf(callArg(onPlay, 0, 0), 'id')).toBe('b');
+    expect(callArg(onPlay, 0, 0)).toBe('b');
   });
 
   it('toggles the pressed row, not its neighbour, while selecting', () => {
@@ -379,7 +381,7 @@ describe('TracksList — wide web table, from the outside (#2842)', () => {
 });
 
 const SELECTABLE_TRACKS = ['a', 'b', 'c'].map((id) =>
-  trackResponseFactory.build({ id: asTrackId(id), acquisition_status: 'ready' }),
+  toTrackRow(trackResponseFactory.build({ id: asTrackId(id), acquisition_status: 'ready' })),
 );
 
 function countingOffline(reads: Map<string, number>): LibraryOfflineSlot {

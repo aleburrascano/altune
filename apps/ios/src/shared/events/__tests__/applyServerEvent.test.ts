@@ -70,7 +70,6 @@ function trackFixture(overrides: Partial<TrackResponse> = {}): TrackResponse {
     track_number: null,
     album_artist: null,
     isrc: null,
-    audio_ref: null,
   });
   const merged = { ...defaults, ...overrides };
   return partialOf<TrackResponse>({
@@ -337,7 +336,7 @@ describe('track_added_to_library', () => {
     ]);
   });
 
-  it('rejects an off-contract acquisition_status instead of seeding the cache with it', () => {
+  it('seeds the cache with pending instead of an off-contract acquisition_status', () => {
     const queryClient = makeClient();
     const key = seedTrackPages(queryClient, []);
     const spy = recordingCache(queryClient);
@@ -348,16 +347,12 @@ describe('track_added_to_library', () => {
       effects,
     );
 
-    expect(readTrackPages(queryClient, key).items).toHaveLength(0);
-    expect(testAcquisition.trackStatus.getState().statuses.t1).toBeUndefined();
-    expect(spy.invalidated).toEqual([
-      libraryKeys.albumsPrefix,
-      libraryKeys.artistsPrefix,
-      libraryKeys.summary,
-      libraryKeys.lookupPrefix,
-      libraryKeys.tracksPrefix,
-      libraryKeys.featuringPrefix,
-    ]);
+    const seeded = readTrackPages(queryClient, key).items;
+    expect(seeded).toHaveLength(1);
+    expect(seeded[0]!.acquisition_status).toBe('pending');
+    expect(testAcquisition.trackStatus.getState().statuses.t1).not.toEqual(
+      expect.objectContaining({ acquisitionStatus: 'queued' }),
+    );
   });
 
   it('never upserts a blank-id, blank-artist track when a required field is the wrong JSON type', () => {
@@ -677,10 +672,10 @@ describe('track_acquisition_progress', () => {
 });
 
 describe('track_acquisition_completed', () => {
-  it('marks the track ready with the new audio_ref and finishes the download', async () => {
+  it('marks the track ready and finishes the download', async () => {
     const queryClient = makeClient();
     const key = seedTrackPages(queryClient, [
-      trackFixture({ id: asTrackId('t1'), acquisition_status: 'pending', audio_ref: null }),
+      trackFixture({ id: asTrackId('t1'), acquisition_status: 'pending' }),
     ]);
 
     applyServerEvent(
@@ -692,7 +687,6 @@ describe('track_acquisition_completed', () => {
 
     const patched = readTrackPages(queryClient, key).items[0]!;
     expect(patched.acquisition_status).toBe('ready');
-    expect(patched.audio_ref).toBe('ref-123');
     expect(testAcquisition.trackStatus.getState().statuses.t1).toEqual({
       acquisitionStatus: 'ready',
       failureMessage: null,
@@ -722,24 +716,6 @@ describe('track_acquisition_completed', () => {
     expect(track.acquisition_status).toBe('ready');
     expect(track.failure_reason).toBeNull();
     expect(track.failure_message).toBeNull();
-  });
-
-  it('keeps a previously-set audio_ref when a thin completion event omits it', async () => {
-    const queryClient = makeClient();
-    const key = seedTrackPages(queryClient, [
-      trackFixture({ id: asTrackId('t1'), acquisition_status: 'pending', audio_ref: 'old-ref' }),
-    ]);
-
-    applyServerEvent(
-      queryClient,
-      serverEvent('track_acquisition_completed', { track_id: 't1' }),
-      effects,
-    );
-    await settleTrackPatches();
-
-    const track = readTrackPages(queryClient, key).items[0]!;
-    expect(track.acquisition_status).toBe('ready');
-    expect(track.audio_ref).toBe('old-ref');
   });
 
   it('notifies registered audio cache invalidators with the completed trackId', () => {
@@ -808,14 +784,13 @@ describe('track_acquisition_completed', () => {
 });
 
 describe('track_replace_failed', () => {
-  it('reverts to ready, clears the failure state, and keeps the preserved audio_ref', async () => {
+  it('reverts to ready and clears the failure state', async () => {
     const queryClient = makeClient();
     const key = seedTrackPages(queryClient, [
       trackFixture({
         id: asTrackId('t1'),
         acquisition_status: 'failed',
         failure_reason: 'no_source',
-        audio_ref: 'preserved-ref',
       }),
     ]);
     testAcquisition.trackStatus
@@ -832,7 +807,6 @@ describe('track_replace_failed', () => {
     const patched = readTrackPages(queryClient, key).items[0]!;
     expect(patched.acquisition_status).toBe('ready');
     expect(patched.failure_reason).toBeNull();
-    expect(patched.audio_ref).toBe('preserved-ref');
     expect(testAcquisition.trackStatus.getState().statuses.t1).toEqual({
       acquisitionStatus: 'ready',
       failureMessage: null,
@@ -861,7 +835,7 @@ describe('track_acquisition_failed', () => {
   it('marks the track failed using only the fields the server actually sends', async () => {
     const queryClient = makeClient();
     const key = seedTrackPages(queryClient, [
-      trackFixture({ id: asTrackId('t1'), acquisition_status: 'pending', audio_ref: 'stale-ref' }),
+      trackFixture({ id: asTrackId('t1'), acquisition_status: 'pending' }),
     ]);
 
     applyServerEvent(
@@ -874,7 +848,6 @@ describe('track_acquisition_failed', () => {
     const patched = readTrackPages(queryClient, key).items[0]!;
     expect(patched.acquisition_status).toBe('failed');
     expect(patched.failure_reason).toBe('no_candidates');
-    expect(patched.audio_ref).toBeNull();
     expect(testAcquisition.trackStatus.getState().statuses.t1).toEqual({
       acquisitionStatus: 'failed',
       failureMessage: null,
@@ -1417,7 +1390,6 @@ describe('acquisition event bursts at scale', () => {
       track_number: null,
       album_artist: null,
       isrc: null,
-      audio_ref: null,
     });
     return partialOf<TrackResponse>({ ...defaults, ...overrides });
   }
@@ -1542,7 +1514,6 @@ describe('acquisition event bursts at scale', () => {
 
       expect(libraryWrites).toBe(1);
       expect(readLibraryRow(client, 'row166')?.acquisition_status).toBe('ready');
-      expect(readLibraryRow(client, 'row166')?.audio_ref).toBe('ref-row166');
     });
   });
 
@@ -1617,7 +1588,6 @@ describe('acquisition event bursts at scale', () => {
       expect(readLibraryRow(batched, t1)?.failure_reason).toBe('no_source');
       expect(readLibraryRow(batched, t2)?.acquisition_status).toBe('ready');
       expect(readLibraryRow(batched, 'row3')).toBeUndefined();
-      expect(readLibraryRow(batched, 'row9000')?.audio_ref).toBeNull();
     });
   });
 });

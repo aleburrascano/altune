@@ -10,60 +10,47 @@ import {
 import { SearchBar, SortControl, type SortOption, Text, spacing, useTheme } from '@shared/ui';
 import { useDebouncedValue } from '@shared/concurrency';
 import { useTelemetry, type Telemetry } from '@shared/telemetry';
-import type { DiscoveryResult, UnreleasedTrack } from '@shared/catalog';
 import type { DetailHandoff, Navigator } from '@shared/navigation';
 
-import {
-  unreleasedView,
-  type UnreleasedSort,
-  type UnreleasedWhat,
-  type UnreleasedWhere,
-} from '@features/search/core/unreleasedView';
+import type { UnreleasedSort } from '@features/search/core/unreleasedView';
 import { MAX_QUERY_LENGTH } from '@features/search/core/searchPaging';
 import { DetailHandoffProvider } from '@features/search/view/useDetailHandoff';
 import { DetailNavigatorProvider } from '@features/search/view/DetailNavigatorProvider';
 import {
-  useUnreleasedTracks,
-  type UnreleasedTracksState,
-} from '@features/search/view/useUnreleasedTracks';
+  isWhat,
+  isWhere,
+  useUnreleasedAllState,
+  type UnreleasedAllState,
+} from '@features/search/view/useUnreleasedAllState';
 import {
   DETAIL_GUTTER,
   RELATED_CARD_WIDTH,
   cardColumnsFor,
 } from '@features/search/view/detailStyles';
-import { FilterChips, type ChipGroup } from '@features/search/view/DiscographySections';
+import { FilterChips } from '@features/search/view/DiscographySections';
 import { AlbumCardsSkeleton } from '@features/search/view/DetailSkeleton';
 import { SectionError } from '@features/search/view/Section';
 import { UnreleasedRow } from '@features/search/view/ArtistUnreleased';
+import type { UnreleasedRowModel } from '@features/search/view/unreleasedRows';
 
-interface ArtistProps {
-  artist: DiscoveryResult;
-}
-type ListProps = ArtistProps & { tracks: readonly UnreleasedTrack[] };
 interface RowInfo {
-  item: UnreleasedTrack;
+  item: UnreleasedRowModel;
 }
 interface RetryProps {
   onRetry: () => void;
 }
-interface ControlsProps {
-  tracks: readonly UnreleasedTrack[];
-  shownCount: number;
-  choice: ViewChoice;
+interface StateProps {
+  state: UnreleasedAllState;
 }
-interface BodyProps {
-  artist: DiscoveryResult;
-  state: UnreleasedTracksState;
-  choice: ViewChoice;
-  shown: readonly UnreleasedTrack[];
+interface QueryProps {
   query: string;
 }
+type ListProps = StateProps & QueryProps;
 interface ScreenProps {
   handoff: DetailHandoff;
   navigator: Navigator;
   where?: string | undefined;
 }
-type BodyOwnProps = ArtistProps & { where?: string | undefined };
 
 const INITIAL_ROWS_RENDERED = 12;
 const PENDING_NOTE = 'Still finding more';
@@ -81,37 +68,18 @@ const SORT_OPTIONS: SortOption<UnreleasedSort>[] = [
   { key: 'newest', label: 'Newest' },
 ];
 const SCREEN_TITLE = 'Not on streaming';
-const WHERES: readonly UnreleasedWhere[] = ['all', 'released', 'unreleased'];
 
-function trackKey(track: UnreleasedTrack): string {
-  return track.key;
-}
-
-function isWhere(value: string | undefined): value is UnreleasedWhere {
-  return WHERES.some((where) => where === value);
+function rowKey(row: UnreleasedRowModel): string {
+  return row.key;
 }
 
-function railFirstChipWhere(tracks: readonly UnreleasedTrack[]): UnreleasedWhere {
-  return tracks.some((t) => t.off_streaming) ? 'released' : 'unreleased';
+function renderRow({ item }: RowInfo): ReactElement {
+  return (
+    <View style={styles.row}>
+      <UnreleasedRow row={item} />
+    </View>
+  );
 }
-
-function rowRenderer(artist: DiscoveryResult) {
-  return function renderRow({ item }: RowInfo): ReactElement {
-    return (
-      <View style={styles.row}>
-        <UnreleasedRow artist={artist} track={item} />
-      </View>
-    );
-  };
-}
-
-interface ListState {
-  isPending: boolean;
-}
-interface QueryProps {
-  query: string;
-}
-type ListFrameProps = ListProps & ListState & QueryProps;
 
 interface NoteProps {
   testID: string;
@@ -138,20 +106,20 @@ function EmptyNote({ query }: QueryProps): ReactElement {
   return <Note testID="detail-unreleased-all-empty" text={EMPTY_NOTE} />;
 }
 
-function listExtras({ isPending, query }: ListFrameProps) {
+function listExtras({ state, query }: ListProps) {
   return {
-    ListEmptyComponent: isPending ? null : <EmptyNote query={query} />,
-    ListFooterComponent: isPending ? <StillFinding /> : null,
+    ListEmptyComponent: state.isPending ? null : <EmptyNote query={query} />,
+    ListFooterComponent: state.isPending ? <StillFinding /> : null,
     contentContainerStyle: styles.content,
   };
 }
 
-function listProps(props: ListFrameProps) {
+function listProps(props: ListProps) {
   return {
     testID: 'detail-unreleased-all-list',
-    data: props.tracks,
-    keyExtractor: trackKey,
-    renderItem: rowRenderer(props.artist),
+    data: props.state.rows,
+    keyExtractor: rowKey,
+    renderItem: renderRow,
     initialNumToRender: INITIAL_ROWS_RENDERED,
     ...listExtras(props),
   };
@@ -163,7 +131,7 @@ function gridProps(columns: number) {
   return { numColumns: columns, columnWrapperStyle: columns > 1 ? styles.gridRow : undefined };
 }
 
-function UnreleasedList(props: ListFrameProps): ReactElement {
+function UnreleasedList(props: ListProps): ReactElement {
   const [width, setWidth] = useState(useWindowDimensions().width);
   const columns = cardColumnsFor(Math.max(0, width - SIDE_GUTTERS), RELATED_CARD_WIDTH);
   function onLayout(event: LayoutChangeEvent): void {
@@ -176,98 +144,59 @@ function UnreleasedList(props: ListFrameProps): ReactElement {
   );
 }
 
-function isWhat(value: string): value is UnreleasedWhat {
-  return value === 'all' || value === 'playable';
-}
-
-function initialWhereFor(
-  tracks: readonly UnreleasedTrack[],
-  where: string | undefined,
-): UnreleasedWhere {
-  return isWhere(where) ? where : railFirstChipWhere(tracks);
-}
-
-function useViewChoice(tracks: readonly UnreleasedTrack[], where: string | undefined) {
-  const initialWhere = initialWhereFor(tracks, where);
-  const [sort, setSort] = useState<UnreleasedSort>('popular');
-  const [pickedWhere, setWhere] = useState<UnreleasedWhere | null>(null);
-  const [what, setWhat] = useState<UnreleasedWhat>('all');
-  return { sort, setSort, where: pickedWhere ?? initialWhere, setWhere, what, setWhat };
-}
-
-type ViewChoice = ReturnType<typeof useViewChoice>;
-
-function whereGroups(tracks: readonly UnreleasedTrack[]): ChipGroup[] {
-  const released = unreleasedView(tracks, 'popular', 'released', 'all').length;
-  return [
-    { type: 'released', label: 'Released', count: released },
-    { type: 'unreleased', label: 'Unreleased', count: tracks.length - released },
-  ];
-}
-
-function whatGroups(tracks: readonly UnreleasedTrack[], where: UnreleasedWhere): ChipGroup[] {
-  const inWhere = unreleasedView(tracks, 'popular', where, 'all');
-  const playable = unreleasedView(tracks, 'popular', where, 'playable');
-  return [
-    { type: 'all', label: 'All', count: inWhere.length },
-    { type: 'playable', label: 'Playable', count: playable.length },
-  ];
-}
-
 type RecordUserAction = Telemetry['recordUserAction'];
 
 function recordSortPick(recordUserAction: RecordUserAction, key: UnreleasedSort): void {
   recordUserAction({ action: `search.detail.unreleased.sort.${key}`, outcome: 'tapped' });
 }
 
-function sortPicker(recordUserAction: RecordUserAction, choice: ViewChoice) {
+function sortPicker(recordUserAction: RecordUserAction, state: UnreleasedAllState) {
   return (key: UnreleasedSort): void => {
     recordSortPick(recordUserAction, key);
-    choice.setSort(key);
+    state.setSort(key);
   };
 }
 
-function sortProps(recordUserAction: RecordUserAction, { shownCount, choice }: ControlsProps) {
+function sortProps(recordUserAction: RecordUserAction, state: UnreleasedAllState) {
   return {
-    count: shownCount,
+    count: state.rows.length,
     noun: 'track',
-    sortKey: choice.sort,
+    sortKey: state.sort,
     options: SORT_OPTIONS,
-    onSortChange: sortPicker(recordUserAction, choice),
+    onSortChange: sortPicker(recordUserAction, state),
     ...SORT_IDS,
   };
 }
 
-function ViewControls(props: ControlsProps): ReactElement {
-  const { tracks, choice } = props;
-  const { recordUserAction } = useTelemetry();
-  return (
-    <View style={styles.controls}>
-      <SortControl {...sortProps(recordUserAction, props)} />
-      <FilterChips {...whereChips(tracks, choice)} />
-      <FilterChips {...whatChips(tracks, choice)} />
-    </View>
-  );
-}
-
-function whereChips(tracks: readonly UnreleasedTrack[], choice: ViewChoice) {
+function whereChips(state: UnreleasedAllState) {
   return {
     ...CHIP_IDS,
-    groups: whereGroups(tracks),
-    activeType: choice.where,
-    onSelect: (type: string) => isWhere(type) && choice.setWhere(type),
+    groups: state.whereGroups,
+    activeType: state.where,
+    onSelect: (type: string) => isWhere(type) && state.setWhere(type),
     testIDPrefix: 'detail-unreleased-all-where',
   };
 }
 
-function whatChips(tracks: readonly UnreleasedTrack[], choice: ViewChoice) {
+function whatChips(state: UnreleasedAllState) {
   return {
     ...CHIP_IDS,
-    groups: whatGroups(tracks, choice.where),
-    activeType: choice.what,
-    onSelect: (type: string) => isWhat(type) && choice.setWhat(type),
+    groups: state.whatGroups,
+    activeType: state.what,
+    onSelect: (type: string) => isWhat(type) && state.setWhat(type),
     testIDPrefix: 'detail-unreleased-all-what',
   };
+}
+
+function ViewControls({ state }: StateProps): ReactElement {
+  const { recordUserAction } = useTelemetry();
+  return (
+    <View style={styles.controls}>
+      <SortControl {...sortProps(recordUserAction, state)} />
+      <FilterChips {...whereChips(state)} />
+      <FilterChips {...whatChips(state)} />
+    </View>
+  );
 }
 
 function ScreenTitle(): ReactElement {
@@ -310,46 +239,46 @@ function SearchBox({ value, onChange }: SearchBoxProps): ReactElement {
   );
 }
 
-function UnreleasedAllBody({ artist, where: initialWhere }: BodyOwnProps): ReactElement {
+function LoadedBody({ state, query }: ListProps): ReactElement {
+  return (
+    <>
+      <ViewControls state={state} />
+      <UnreleasedList state={state} query={query} />
+    </>
+  );
+}
+
+function BodyStates({ state, query }: ListProps): ReactElement {
+  const isEmpty = !state.hasTracks;
+  if (isEmpty && state.isLoading) return <AlbumCardsSkeleton />;
+  if (isEmpty && state.isFailed) return <UnreleasedFailed onRetry={state.retry} />;
+  return <LoadedBody state={state} query={query} />;
+}
+
+interface BodyProps {
+  handoff: DetailHandoff;
+  where?: string | undefined;
+}
+
+function UnreleasedAllBody({ handoff, where }: BodyProps): ReactElement {
   const [typed, setTyped] = useState('');
   const query = useDebouncedValue(typed.trim(), SEARCH_DEBOUNCE_MS);
-  const full = useUnreleasedTracks(artist);
-  const state = useUnreleasedTracks(artist, query);
-  const choice = useViewChoice(full.tracks, initialWhere);
-  const shown = unreleasedView(state.tracks, choice.sort, choice.where, choice.what);
+  const state = useUnreleasedAllState(handoff.tapped, where, query);
   const canvas = useTheme().color.canvas;
   return (
     <View style={[styles.screen, { backgroundColor: canvas }]} testID="detail-unreleased-all">
       <ScreenTitle />
       <SearchBox value={typed} onChange={setTyped} />
-      <BodyStates {...{ artist, state, choice, shown, query }} />
+      <BodyStates state={state} query={query} />
     </View>
   );
-}
-
-function LoadedBody({ artist, state, choice, shown, query }: BodyProps): ReactElement {
-  const controls = { tracks: state.tracks, shownCount: shown.length, choice };
-  return (
-    <>
-      <ViewControls {...controls} />
-      <UnreleasedList artist={artist} tracks={shown} isPending={state.isPending} query={query} />
-    </>
-  );
-}
-
-function BodyStates(props: BodyProps): ReactElement {
-  const { state } = props;
-  const isEmpty = state.tracks.length === 0;
-  if (isEmpty && state.isLoading) return <AlbumCardsSkeleton />;
-  if (isEmpty && state.isFailed) return <UnreleasedFailed onRetry={state.retry} />;
-  return <LoadedBody {...props} />;
 }
 
 export function UnreleasedAllScreen({ handoff, navigator, where }: ScreenProps): ReactElement {
   return (
     <DetailNavigatorProvider navigator={navigator}>
       <DetailHandoffProvider value={handoff}>
-        <UnreleasedAllBody artist={handoff.tapped} where={where} />
+        <UnreleasedAllBody handoff={handoff} where={where} />
       </DetailHandoffProvider>
     </DetailNavigatorProvider>
   );

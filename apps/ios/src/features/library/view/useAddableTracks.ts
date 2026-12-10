@@ -2,6 +2,8 @@ import type { TrackId, TrackResponse } from '@shared/catalog';
 import { useLibrarySearch } from '@features/library/view/useLibrarySearch';
 import { useLibraryTracks } from '@features/library/view/useLibraryTracks';
 import { useSelection, type Selection } from '@features/library/view/useSelection';
+import { useTrackRows } from '@features/library/view/useTrackRows';
+import type { TrackRowData } from '@features/library/core/libraryRows';
 
 export type SearchApi = ReturnType<typeof useLibrarySearch>;
 type TracksQuery = ReturnType<typeof useLibraryTracks>;
@@ -20,6 +22,7 @@ interface TracksState {
   query: TracksQuery;
   existing: Set<TrackId>;
   addable: readonly TrackResponse[];
+  rows: readonly TrackRowData[];
 }
 
 interface TracksActions {
@@ -30,7 +33,18 @@ interface TracksActions {
   confirm: () => void;
 }
 
-export type AddableTracksState = TracksState & TracksActions;
+interface AddableTracksList {
+  search: SearchApi;
+  selection: Selection;
+  existing: Set<TrackId>;
+  rows: readonly TrackRowData[];
+  addableIds: readonly TrackId[];
+  isLoading: boolean;
+  isFetchingNextPage: boolean;
+  onEndReached: TracksQuery['onEndReached'];
+}
+
+export type AddableTracksState = AddableTracksList & TracksActions;
 
 function addableOf(tracks: readonly TrackResponse[], existing: Set<TrackId>): TrackResponse[] {
   return tracks.filter((t) => !existing.has(t.id));
@@ -60,7 +74,8 @@ function useTracksState(props: AddableTracksProps): TracksState {
   const selection = useSelection();
   const query = useTracksQuery(search, props.visible);
   const existing = new Set(props.existingTrackIds);
-  return { search, selection, query, existing, addable: addableOf(query.tracks, existing) };
+  const { rows } = useTrackRows(query.tracks);
+  return { search, selection, query, existing, addable: addableOf(query.tracks, existing), rows };
 }
 
 function deriveActions(state: TracksState, props: AddableTracksProps): TracksActions {
@@ -76,5 +91,15 @@ function deriveActions(state: TracksState, props: AddableTracksProps): TracksAct
 
 export function useAddableTracks(props: AddableTracksProps): AddableTracksState {
   const state = useTracksState(props);
-  return { ...state, ...deriveActions(state, props) };
+  return {
+    search: state.search,
+    selection: state.selection,
+    existing: state.existing,
+    rows: state.rows,
+    addableIds: state.addable.map((t) => t.id),
+    isLoading: state.query.isLoading,
+    isFetchingNextPage: state.query.isFetchingNextPage,
+    onEndReached: state.query.onEndReached,
+    ...deriveActions(state, props),
+  };
 }

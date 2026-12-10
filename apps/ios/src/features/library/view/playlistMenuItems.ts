@@ -1,12 +1,12 @@
 import type { ComponentProps } from 'react';
 
 import type { ContextMenu } from '@shared/ui';
-import type { DetailProps } from '@features/library/view/playlistDetailTypes';
+import type { DetailActions } from '@features/library/view/playlistDetailTypes';
 
 export type MenuItems = ComponentProps<typeof ContextMenu>['items'];
 
-export type MenuEditProps = Pick<DetailProps, 'onAddTracks'> & {
-  rename: Pick<DetailProps['rename'], 'startEditing'>;
+export type MenuEditProps = Pick<DetailActions, 'onAddTracks'> & {
+  rename: Pick<DetailActions['rename'], 'startEditing'>;
 };
 
 function editItems(props: MenuEditProps): MenuItems {

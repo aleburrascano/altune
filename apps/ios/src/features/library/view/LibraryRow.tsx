@@ -21,11 +21,11 @@ import { LibraryRowPlayback } from '@features/library/view/LibraryRowPlayback';
 import { LibraryRowSelection } from '@features/library/view/LibraryRowSelection';
 import { libraryRowAccessibilityLabel } from '@features/library/core/libraryRowLabels';
 import { libraryRowWideStyle, WIDE_TRACK_COLUMNS } from '@features/library/view/libraryRowStyle';
-import type { TrackResponse } from '@shared/catalog';
-import { isFailedTrack, isReady } from '@shared/catalog';
+import type { TrackRowData } from '@features/library/core/libraryRows';
+import { isFailed, isReady } from '@shared/catalog';
 
 interface WideRowProps {
-  track: TrackResponse;
+  track: TrackRowData;
   a11yLabel: string;
   pinned: ReturnType<typeof usePinnedStatus>;
   onPlay?: (() => void) | undefined;
@@ -37,18 +37,18 @@ interface WideRowProps {
   onLongPress?: (() => void) | undefined;
 }
 
-function wideDuration(track: TrackResponse): string {
-  if (track.duration_seconds == null || track.duration_seconds <= 0) return '';
-  return formatDuration(track.duration_seconds);
+function wideDuration(track: TrackRowData): string {
+  if (track.durationSeconds == null || track.durationSeconds <= 0) return '';
+  return formatDuration(track.durationSeconds);
 }
 
 function playTrackHandler(
-  track: TrackResponse,
+  track: TrackRowData,
   onPlay: (() => void) | undefined,
   onPress: () => void,
 ) {
   return () => {
-    if (isReady(track.acquisition_status) && onPlay) onPlay();
+    if (isReady(track.status) && onPlay) onPlay();
     else onPress();
   };
 }
@@ -85,7 +85,7 @@ function WideLabel({ text, style }: WideLabelProps): ReactElement {
 }
 
 interface WideDurationProps {
-  track: TrackResponse;
+  track: TrackRowData;
 }
 
 function WideDuration({ track }: WideDurationProps): ReactElement {
@@ -97,14 +97,14 @@ function WideDuration({ track }: WideDurationProps): ReactElement {
 }
 
 interface WideRowIdentityProps {
-  track: TrackResponse;
+  track: TrackRowData;
   isPlaying: boolean;
 }
 
 function WideRowIdentity({ track, isPlaying }: WideRowIdentityProps): ReactElement {
   return (
     <>
-      <Artwork uri={track.artwork_url} size={48} radius={6} accessibilityLabel="Album art" />
+      <Artwork uri={track.artworkUrl} size={48} radius={6} accessibilityLabel="Album art" />
       <WideTitle text={track.title} playing={isPlaying} />
       <WideLabel text={track.artist} style={wideStyles.artist} />
       <WideLabel text={track.album ?? ''} style={wideStyles.album} />
@@ -113,20 +113,20 @@ function WideRowIdentity({ track, isPlaying }: WideRowIdentityProps): ReactEleme
 }
 
 interface WideRowFailureProps {
-  track: TrackResponse;
+  track: TrackRowData;
   retrying: boolean;
   onRetry: (() => void) | undefined;
 }
 
 function WideRowFailure(props: WideRowFailureProps): ReactElement | null {
-  if (!isFailedTrack(props.track)) return null;
+  if (!isFailed(props.track.status)) return null;
   return (
     <LibraryRowFailure track={props.track} retrying={props.retrying} onRetry={props.onRetry} />
   );
 }
 
 interface WideStatusProps {
-  track: TrackResponse;
+  track: TrackRowData;
   pinned: ReturnType<typeof usePinnedStatus>;
   retrying: boolean;
   onRetry?: (() => void) | undefined;
@@ -184,7 +184,7 @@ const wideStyles = StyleSheet.create({
 });
 
 interface LibraryRowProps {
-  track: TrackResponse;
+  track: TrackRowData;
   onPlay?: () => void;
   onPress: () => void;
   onMore: (anchor: MenuAnchor) => void;

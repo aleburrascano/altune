@@ -5,16 +5,14 @@ import { View } from 'react-native';
 import { Play } from 'lucide-react-native';
 
 import { Text } from '@shared/ui';
-import type { DiscoveryResult } from '@shared/catalog';
 import {
   useAlbumDetailState,
-  type AlbumDetailState,
+  type AlbumViewState,
 } from '@features/search/view/useAlbumDetailState';
 import type { DetailRoute } from '@features/search/core/detailNavigation';
+import { useDetailSubject } from '@features/search/view/useDetailEntity';
 
-import { albumYear } from '@features/search/core/formatters';
 import { DetailFacts } from '@features/search/view/DetailFacts';
-import { buildAlbumFacts } from '@features/search/core/buildDetailFacts';
 import { AlbumTrackList } from '@features/search/view/AlbumTrackList';
 import { DetailActions } from '@features/search/view/DetailActions';
 import { DetailScaffold, type DetailChrome } from '@features/search/view/DetailScaffold';
@@ -22,16 +20,10 @@ import { SaveAllPill } from '@features/search/view/SaveControls';
 
 interface AlbumDetailBodyProps {
   chrome: DetailChrome;
-  picked: DiscoveryResult;
   detailRoute: DetailRoute;
-  mbYear?: number;
 }
 
-function albumYearFor(discoveryResult: DiscoveryResult, mbYear?: number): string | null {
-  return mbYear != null && mbYear > 0 ? String(mbYear) : albumYear(discoveryResult);
-}
-
-function albumPrimaryAction(album: AlbumDetailState) {
+function albumPrimaryAction(album: AlbumViewState) {
   return {
     label: album.playButton.label,
     icon: Play,
@@ -42,7 +34,7 @@ function albumPrimaryAction(album: AlbumDetailState) {
   };
 }
 
-function albumSecondary(album: AlbumDetailState) {
+function albumSecondary(album: AlbumViewState) {
   return (
     <SaveAllPill
       unownedCount={album.owned.unownedCount}
@@ -53,7 +45,7 @@ function albumSecondary(album: AlbumDetailState) {
 }
 
 interface SaveAllFailureProps {
-  album: AlbumDetailState;
+  album: AlbumViewState;
 }
 
 function SaveAllFailure({ album }: SaveAllFailureProps): ReactElement | null {
@@ -66,7 +58,7 @@ function SaveAllFailure({ album }: SaveAllFailureProps): ReactElement | null {
   );
 }
 
-function albumActions(album: AlbumDetailState) {
+function albumActions(album: AlbumViewState) {
   return (
     <View>
       <DetailActions primary={albumPrimaryAction(album)} secondary={albumSecondary(album)} />
@@ -75,37 +67,18 @@ function albumActions(album: AlbumDetailState) {
   );
 }
 
-function albumFacts(album: AlbumDetailState, discoveryResult: DiscoveryResult, mbYear?: number) {
-  return (
-    <DetailFacts
-      facts={buildAlbumFacts(album.tracks, albumYearFor(discoveryResult, mbYear))}
-      testID="detail-album-meta"
-    />
-  );
-}
-
-interface ScaffoldArgs {
-  album: AlbumDetailState;
-  discoveryResult: DiscoveryResult;
-  mbYear?: number | undefined;
-}
-
-function scaffoldContentProps({ album, discoveryResult, mbYear }: ScaffoldArgs) {
+function scaffoldContentProps(album: AlbumViewState) {
   return {
-    facts: albumFacts(album, discoveryResult, mbYear),
+    facts: <DetailFacts facts={album.facts} testID="detail-album-meta" />,
     actions: albumActions(album),
   };
 }
 
 export function AlbumDetailBody(props: AlbumDetailBodyProps): ReactElement {
-  const album = useAlbumDetailState(props.picked, props.detailRoute);
-  const scaffoldProps = scaffoldContentProps({
-    album,
-    discoveryResult: props.picked,
-    mbYear: props.mbYear,
-  });
+  const { entity, mbYear } = useDetailSubject();
+  const album = useAlbumDetailState(entity, props.detailRoute, mbYear);
   return (
-    <DetailScaffold {...props.chrome} {...scaffoldProps}>
+    <DetailScaffold {...props.chrome} {...scaffoldContentProps(album)}>
       <AlbumTrackList album={album} />
     </DetailScaffold>
   );

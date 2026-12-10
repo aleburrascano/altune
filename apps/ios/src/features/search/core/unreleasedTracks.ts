@@ -1,9 +1,6 @@
-import type { DiscoverySource, UnreleasedTrack } from '@shared/catalog';
+import type { DiscoverySource } from '@shared/catalog';
 
-export interface UnreleasedTracksResponse {
-  items: readonly UnreleasedTrack[];
-  pending: boolean;
-}
+export type { UnreleasedTracksResponse } from '@shared/apiClient';
 
 export interface UnreleasedTracksRequest {
   name: string;

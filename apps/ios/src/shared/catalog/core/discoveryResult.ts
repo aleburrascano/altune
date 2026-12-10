@@ -1,7 +1,20 @@
 import type { FavoriteKey } from '@shared/catalog/core/ids';
+import type { Optional, Override, Present, WireSchemas } from '@shared/wire';
 
-export const DISCOVERY_KINDS = ['artist', 'album', 'track'] as const;
-export const DISCOVERY_CONFIDENCES = ['high', 'medium', 'low'] as const;
+export type DiscoveryKind = Extract<WireSchemas['ResultKindName'], 'artist' | 'album' | 'track'>;
+export type DiscoveryConfidence = WireSchemas['ConfidenceName'];
+export type DiscoveryProviderStatus = WireSchemas['ProviderStatusName'];
+
+export const DISCOVERY_KINDS = [
+  'artist',
+  'album',
+  'track',
+] as const satisfies readonly DiscoveryKind[];
+export const DISCOVERY_CONFIDENCES = [
+  'high',
+  'medium',
+  'low',
+] as const satisfies readonly DiscoveryConfidence[];
 export const PROVIDER_STATUSES = [
   'ok',
   'timeout',
@@ -9,85 +22,77 @@ export const PROVIDER_STATUSES = [
   'rate_limited',
   'circuit_open',
   'pending',
-] as const;
+] as const satisfies readonly DiscoveryProviderStatus[];
 
-export type DiscoveryKind = (typeof DISCOVERY_KINDS)[number];
-export type DiscoveryConfidence = (typeof DISCOVERY_CONFIDENCES)[number];
-export type DiscoveryProviderStatus = (typeof PROVIDER_STATUSES)[number];
+export type DiscoverySource = Override<WireSchemas['SourceRefDTO'], 'provider', string>;
 
-export interface DiscoverySource {
-  readonly provider: string;
-  readonly external_id: string;
-  readonly url: string;
-}
+type ResultDto = WireSchemas['SearchResultDTO'];
+type ResultWithKnownKind = Override<
+  Override<ResultDto, 'kind', DiscoveryKind>,
+  'confidence',
+  DiscoveryConfidence
+>;
+type ResultWithPlainFields = Override<
+  Override<
+    Override<
+      Present<ResultWithKnownKind, 'subtitle' | 'image_url'>,
+      'subtitle' | 'image_url',
+      string | null
+    >,
+    'sources',
+    readonly DiscoverySource[]
+  >,
+  'extras',
+  Record<string, unknown>
+>;
 
-export interface DiscoveryResult {
-  readonly kind: DiscoveryKind;
-  readonly title: string;
-  readonly subtitle: string | null;
-  readonly image_url: string | null;
-  readonly confidence: DiscoveryConfidence;
-  readonly result_signature?: string | undefined;
-  readonly favorite_key?: FavoriteKey | undefined;
-  readonly identity_key?: string | undefined;
-  readonly sources: readonly DiscoverySource[];
-  readonly extras: Record<string, unknown>;
-}
+export type DiscoveryResult = Optional<
+  Override<ResultWithPlainFields, 'favorite_key', FavoriteKey>,
+  'result_signature' | 'favorite_key' | 'identity_key'
+>;
 
-export interface DiscoveryProviderInfo {
-  readonly provider: string;
-  readonly status: DiscoveryProviderStatus;
-  readonly result_count: number;
-  readonly latency_ms: number;
-}
+export type DiscoveryProviderInfo = Override<WireSchemas['ProviderStatusDTO'], 'provider', string>;
 
-export interface RelatedGroup {
-  readonly relationship: string;
-  readonly related_to: string;
-  readonly items: readonly DiscoveryResult[];
-}
+export type RelatedGroup = Override<
+  Override<WireSchemas['RelatedGroupDTO'], 'relationship', string>,
+  'items',
+  readonly DiscoveryResult[]
+>;
 
-export interface ResultSection {
-  readonly kind: DiscoveryKind;
-  readonly items: readonly DiscoveryResult[];
-  readonly has_more: boolean;
-}
+export type ResultSection = Override<
+  Override<WireSchemas['ResultSectionDTO'], 'kind', DiscoveryKind>,
+  'items',
+  readonly DiscoveryResult[]
+>;
 
-export interface DiscoverySearchResponse {
-  readonly query: string;
-  readonly query_norm: string;
-  readonly search_id?: string | undefined;
-  readonly results: readonly DiscoveryResult[];
-  readonly top_result?: DiscoveryResult | undefined;
-  readonly sections: readonly ResultSection[];
-  readonly providers: readonly DiscoveryProviderInfo[];
-  readonly partial: boolean;
-  readonly cache: { readonly hit: boolean; readonly fetched_at: string | null };
-  readonly corrected_query?: string;
-  readonly original_query?: string;
-  readonly related?: readonly RelatedGroup[];
-  readonly total: number;
-  readonly offset: number;
-  readonly has_more: boolean;
-}
+type SearchResponseDto = WireSchemas['DiscoverySearchResponse'];
+type SearchResponseWithResults = Override<
+  Override<
+    Override<SearchResponseDto, 'results', readonly DiscoveryResult[]>,
+    'sections',
+    readonly ResultSection[]
+  >,
+  'providers',
+  readonly DiscoveryProviderInfo[]
+>;
 
-export interface DiscoverySuggestion {
-  readonly text: string;
-  readonly kind: string;
-  readonly popularity: number;
-}
+export type DiscoverySearchResponse = Optional<
+  Override<
+    Override<SearchResponseWithResults, 'top_result', DiscoveryResult>,
+    'related',
+    readonly RelatedGroup[]
+  >,
+  'search_id' | 'top_result'
+>;
 
-export interface DiscoverySuggestResponse {
-  readonly suggestions: readonly DiscoverySuggestion[];
-}
+export type DiscoverySuggestion = Override<WireSchemas['SuggestionDTO'], 'kind', string>;
 
-export interface SearchHistoryItem {
-  readonly query: string;
-  readonly query_norm: string;
-  readonly executed_at: string;
-}
+export type DiscoverySuggestResponse = Override<
+  WireSchemas['SuggestResponse'],
+  'suggestions',
+  readonly DiscoverySuggestion[]
+>;
 
-export interface DiscoverySearchHistoryResponse {
-  readonly items: readonly SearchHistoryItem[];
-  readonly total: number;
-}
+export type SearchHistoryItem = WireSchemas['SearchHistoryItemDTO'];
+
+export type DiscoverySearchHistoryResponse = WireSchemas['SearchHistoryResponse'];

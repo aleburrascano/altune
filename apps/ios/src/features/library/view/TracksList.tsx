@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, type ListRenderItemInfo } from 'react-native';
 import { Shuffle } from 'lucide-react-native';
-import type { TrackId, TrackResponse } from '@shared/catalog';
+import type { TrackId } from '@shared/catalog';
+import type { TrackRowData } from '@features/library/core/libraryRows';
 import {
   Tappable,
   Text,
@@ -13,6 +14,7 @@ import {
   radius,
 } from '@shared/ui';
 import type { MenuAnchor } from '@shared/ui';
+import type { TrackRowHandlers } from '@features/library/view/trackRowHandlers';
 import type { Selection } from '@features/library/view/useSelection';
 import { LibraryEmptyMessage, ListPagingFooter } from '@features/library/view/LibraryListParts';
 import { listContent } from '@features/library/view/listContentStyles';
@@ -39,16 +41,10 @@ function TracksListHeader(props: TracksListHeaderProps): ReactElement {
   );
 }
 
-interface TracksListProps {
-  tracks: readonly TrackResponse[];
+interface TracksListProps extends TrackRowHandlers {
+  tracks: readonly TrackRowData[];
   emptyLabel: string;
   refresh: ListRefresh;
-  onPlay: (track: TrackResponse) => void;
-  onPress: (track: TrackResponse) => void;
-  onMore: (track: TrackResponse, anchor: MenuAnchor) => void;
-  onRetry: (track: TrackResponse) => void;
-  isRetrying: (trackId: TrackId) => boolean;
-  isPlaying: (trackId: TrackId) => boolean;
   paging?: ListPaging;
   onShuffleAll?: () => void;
   shuffleBusy?: boolean;
@@ -102,40 +98,35 @@ function ShuffleAllButton({ onPress, busy }: ShuffleAllButtonProps): ReactElemen
   );
 }
 
-type TrackRowHandlers = Pick<
-  TracksListProps,
-  'onPlay' | 'onPress' | 'onMore' | 'onRetry' | 'isRetrying' | 'isPlaying'
->;
-
 interface TrackRowProps {
-  track: TrackResponse;
+  track: TrackRowData;
   handlers: TrackRowHandlers;
   selection: Selection | undefined;
 }
 
-function trackCallbacks(track: TrackResponse, handlers: TrackRowHandlers) {
+function trackCallbacks(track: TrackRowData, handlers: TrackRowHandlers) {
   const { onPlay, onPress, onMore, onRetry } = handlers;
   function play() {
-    onPlay(track);
+    onPlay(track.id);
   }
   function retry() {
-    onRetry(track);
+    onRetry(track.id);
   }
   function press() {
-    onPress(track);
+    onPress(track.id);
   }
   function more(anchor: MenuAnchor) {
-    onMore(track, anchor);
+    onMore(track.id, anchor);
   }
   return { play, retry, press, more };
 }
 
 type TrackCallbacks = ReturnType<typeof trackCallbacks>;
 
-function rowCallbackProps(track: TrackResponse, calls: TrackCallbacks) {
+function rowCallbackProps(track: TrackRowData, calls: TrackCallbacks) {
   return {
-    ...(isReady(track.acquisition_status) ? { onPlay: calls.play } : null),
-    ...(canRetry(track.acquisition_status) ? { onRetry: calls.retry } : null),
+    ...(isReady(track.status) ? { onPlay: calls.play } : null),
+    ...(canRetry(track.status) ? { onRetry: calls.retry } : null),
     onPress: calls.press,
     onMore: calls.more,
   };
@@ -163,16 +154,16 @@ function selectingRowProps(
   };
 }
 
-function rowActionProps(track: TrackResponse, handlers: TrackRowHandlers) {
+function rowActionProps(track: TrackRowData, handlers: TrackRowHandlers) {
   return rowCallbackProps(track, trackCallbacks(track, handlers));
 }
 
-function rowStatusProps(track: TrackResponse, handlers: TrackRowHandlers) {
+function rowStatusProps(track: TrackRowData, handlers: TrackRowHandlers) {
   return { retrying: handlers.isRetrying(track.id), isPlaying: handlers.isPlaying(track.id) };
 }
 
 interface SelectableTrackRowProps {
-  track: TrackResponse;
+  track: TrackRowData;
   handlers: TrackRowHandlers;
   begin: Selection['begin'] | undefined;
   toggle: Selection['toggle'] | undefined;
@@ -228,7 +219,7 @@ export function TracksList({
 }: TracksListProps): ReactElement {
   const isWide = useWideWebLayout();
   const handlers: TrackRowHandlers = { onPlay, onPress, onMore, onRetry, isRetrying, isPlaying };
-  function renderItem({ item }: ListRenderItemInfo<TrackResponse>): ReactElement {
+  function renderItem({ item }: ListRenderItemInfo<TrackRowData>): ReactElement {
     return <TrackRow track={item} handlers={handlers} selection={selection} />;
   }
   return (

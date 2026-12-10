@@ -426,6 +426,7 @@ const localPlugin = {
     'no-boolean-flag-parameter': require('../web/eslint/rules/no-boolean-flag-parameter.js').default,
     'no-handwritten-wire-literals': require('../web/eslint/rules/no-handwritten-wire-literals.js').default,
     'readonly-array-inputs': require('../web/eslint/rules/readonly-array-inputs.js').default,
+    'no-handwritten-wire-shape': require('./eslint/rules/no-handwritten-wire-shape'),
   },
 };
 
@@ -509,6 +510,13 @@ const arraysThatComeInAreReadonly = {
   plugins: { local: localPlugin },
   languageOptions: { parser: tsParser },
   rules: { 'local/readonly-array-inputs': 'error' },
+};
+
+const serverShapesComeFromTheSpec = {
+  files: ['src/**/*.{ts,tsx}'],
+  plugins: { local: localPlugin },
+  languageOptions: { parser: tsParser },
+  rules: { 'local/no-handwritten-wire-shape': 'error' },
 };
 
 const noInlineConfigAnywhere = {
@@ -629,24 +637,135 @@ const coreNeverImportsView = {
   },
 };
 
+const viewPackagePattern = {
+  regex: importsNoneOf([...PROJECT_IMPORTS, ...IMAGE_IMPORTS, ...UI_PACKAGES, ...PURE_PACKAGES]),
+  message: `view/ imports no package but the UI framework, ${PURE_PACKAGES.join(' and ')}: a package that does I/O belongs in adapters/. ${READ_THE_RULES}`,
+};
+
 const viewImportsOnlyTheUiFramework = {
   name: 'viewImportsOnlyTheUiFramework',
   files: partFiles('view'),
   ignores: TEST_FILES,
   rules: {
+    'no-restricted-imports': ['error', { patterns: [viewPackagePattern] }],
+  },
+};
+
+const SCREEN_FILES = ['src/app/**/*.{ts,tsx}', 'src/mobile/view/**/*.tsx'];
+
+const networkLayerPatterns = [
+  {
+    regex: '^@shared/apiClient(?:/|$)',
+    message: `A screen never imports the network layer: it asks a hook in view/ for data. ${READ_THE_RULES}`,
+  },
+  {
+    regex: '^@(?:features|shared)/[^/]+/(?:adapters|shell)(?:/|$)',
+    message: `A screen never imports adapters/ or shell/: it asks a hook in view/ for data. ${READ_THE_RULES}`,
+  },
+];
+
+const networkLayerPaths = [
+  {
+    name: '@shared/auth',
+    importNames: [
+      'createAppAuth',
+      'createAuthClient',
+      'appAuthParts',
+      'AppAuth',
+      'AuthClient',
+      'withAuthDeadline',
+      'withinAuthDeadline',
+    ],
+    message: `A screen never calls the auth network layer: it uses a hook in view/. ${READ_THE_RULES}`,
+  },
+];
+
+const SERVER_TYPE_NAMES = [
+  'AcquisitionTransition',
+  'AddTracksToPlaylistRequest',
+  'AddTracksToPlaylistResponse',
+  'AlbumGroup',
+  'ArtistContentResponse',
+  'ArtistGroup',
+  'CatalogSourceRef',
+  'ContentFetchResponse',
+  'CreatePlaylistRequest',
+  'CreateTrackRequest',
+  'DeezerEnrichmentResponse',
+  'DiscoveryProviderInfo',
+  'DiscoveryResult',
+  'DiscoverySearchHistoryResponse',
+  'DiscoverySearchResponse',
+  'DiscoverySource',
+  'DiscoverySuggestResponse',
+  'DiscoverySuggestion',
+  'EnrichmentResponse',
+  'FailedAcquisition',
+  'FeaturedArtist',
+  'Favorite',
+  'FavoriteRef',
+  'FavoriteTarget',
+  'FavoritesResponse',
+  'ListPlaylistsResponse',
+  'ListTracksResponse',
+  'PlaylistDetailResponse',
+  'PlaylistResponse',
+  'RelatedGroup',
+  'RemoveTracksFromPlaylistRequest',
+  'RemoveTracksFromPlaylistResponse',
+  'ResultSection',
+  'SearchHistoryItem',
+  'TrackAcquisition',
+  'TrackFields',
+  'TrackResponse',
+  'UnreleasedAudioLink',
+  'UnreleasedSearchHit',
+  'UnreleasedSearchResponse',
+  'UnreleasedTrack',
+  'UnreleasedTracksResponse',
+  'UnreleasedVersion',
+];
+
+const componentsTakePlainPropsPatterns = [
+  {
+    regex: '^@shared/wire(?:/|$)',
+    message: `A component never imports the server's types: it takes plain props, and a hook or core/ presenter maps the server data to them. ${READ_THE_RULES}`,
+  },
+  {
+    regex: '^@(?:features|shared)/',
+    importNames: SERVER_TYPE_NAMES,
+    message: `A component never takes a server type: it takes plain props, and a hook or core/ presenter maps the server data to them. ${READ_THE_RULES}`,
+  },
+];
+
+const screensNeverImportTheNetworkLayer = {
+  name: 'screensNeverImportTheNetworkLayer',
+  files: SCREEN_FILES,
+  ignores: TEST_FILES,
+  rules: {
     'no-restricted-imports': [
       'error',
       {
+        paths: networkLayerPaths,
+        patterns: [...networkLayerPatterns, ...componentsTakePlainPropsPatterns],
+      },
+    ],
+  },
+};
+
+const viewComponentsKeepTheViewPackageRule = {
+  name: 'viewComponentsKeepTheViewPackageRule',
+  files: ['src/{features,shared}/*/view/**/*.tsx'],
+  ignores: TEST_FILES,
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        paths: networkLayerPaths,
         patterns: [
-          {
-            regex: importsNoneOf([
-              ...PROJECT_IMPORTS,
-              ...IMAGE_IMPORTS,
-              ...UI_PACKAGES,
-              ...PURE_PACKAGES,
-            ]),
-            message: `view/ imports no package but the UI framework, ${PURE_PACKAGES.join(' and ')}: a package that does I/O belongs in adapters/. ${READ_THE_RULES}`,
-          },
+          viewPackagePattern,
+          ...networkLayerPatterns,
+          ...componentsTakePlainPropsPatterns,
         ],
       },
     ],
@@ -837,6 +956,7 @@ module.exports = [
   noTypeAssertionsAnywhere,
   oneFormForObjectShapes,
   arraysThatComeInAreReadonly,
+  serverShapesComeFromTheSpec,
   noBooleanFlagParameters,
   noEmptyBlocks,
   noRawStyleNumbers,
@@ -845,6 +965,8 @@ module.exports = [
   plainPartsImportOnlyPurePackages,
   coreNeverImportsView,
   viewImportsOnlyTheUiFramework,
+  viewComponentsKeepTheViewPackageRule,
+  screensNeverImportTheNetworkLayer,
   adaptersDrawNothing,
   jsxOnlyInView,
   testsImportThroughDoors,

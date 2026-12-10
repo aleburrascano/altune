@@ -3,22 +3,22 @@ import type { ListRenderItemInfo } from 'react-native';
 import { StyleSheet, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Text, PRESSED_STYLE, radius, spacing, useTheme, Tappable } from '@shared/ui';
-import type { AlbumGroup, ArtistGroup } from '@features/library/core/libraryGroups';
+import type { AlbumTileData, ArtistTileData } from '@features/library/core/libraryRows';
 import { LibraryGrid } from '@features/library/view/LibraryGrid';
 import { useLibraryGridLayout, GRID_GAP } from '@features/library/view/useLibraryGridLayout';
 import type { ListPaging, ListRefresh } from '@features/library/core/libraryView';
 
 interface AlbumsGridProps {
-  albums: readonly AlbumGroup[];
+  albums: readonly AlbumTileData[];
   emptyLabel: string;
   refresh: ListRefresh;
-  onAlbumPress: (album: AlbumGroup) => void;
+  onAlbumPress: (albumKey: string) => void;
   paging?: ListPaging;
 }
 
 interface AlbumTileProps {
-  album: AlbumGroup;
-  onPress: (album: AlbumGroup) => void;
+  album: AlbumTileData;
+  onPress: (albumKey: string) => void;
 }
 
 interface PressState {
@@ -30,7 +30,7 @@ function albumTileStyle({ pressed }: PressState) {
 }
 
 interface AlbumCoverProps {
-  uri: AlbumGroup['artwork_url'];
+  uri: AlbumTileData['artworkUrl'];
 }
 
 function AlbumCover({ uri }: AlbumCoverProps): ReactElement {
@@ -44,7 +44,7 @@ function AlbumCover({ uri }: AlbumCoverProps): ReactElement {
 }
 
 interface AlbumCaptionProps {
-  album: AlbumGroup;
+  album: AlbumTileData;
 }
 
 function AlbumCaption({ album }: AlbumCaptionProps): ReactElement {
@@ -57,7 +57,7 @@ function AlbumCaption({ album }: AlbumCaptionProps): ReactElement {
   );
 }
 
-function albumTileProps(album: AlbumGroup, onPress: () => void) {
+function albumTileProps(album: AlbumTileData, onPress: () => void) {
   return {
     testID: `library-album-${album.key}`,
     accessibilityRole: 'button',
@@ -68,11 +68,11 @@ function albumTileProps(album: AlbumGroup, onPress: () => void) {
 
 function AlbumTile({ album, onPress }: AlbumTileProps): ReactElement {
   function press() {
-    onPress(album);
+    onPress(album.key);
   }
   return (
     <Tappable action="library.album.open" {...albumTileProps(album, press)} style={albumTileStyle}>
-      <AlbumCover uri={album.artwork_url} />
+      <AlbumCover uri={album.artworkUrl} />
       <AlbumCaption album={album} />
     </Tappable>
   );
@@ -86,7 +86,7 @@ export function AlbumsGrid({
   paging,
 }: AlbumsGridProps): ReactElement {
   const { columns, onLayout } = useLibraryGridLayout('cover');
-  function renderItem({ item }: ListRenderItemInfo<AlbumGroup>): ReactElement {
+  function renderItem({ item }: ListRenderItemInfo<AlbumTileData>): ReactElement {
     return <AlbumTile album={item} onPress={onAlbumPress} />;
   }
   return (
@@ -120,22 +120,22 @@ const albumTitleProps = { variant: 'label', numberOfLines: 1 } as const;
 const albumSubtitleProps = { variant: 'caption', tone: 'secondary', numberOfLines: 1 } as const;
 
 interface ArtistsGridProps {
-  artists: readonly ArtistGroup[];
+  artists: readonly ArtistTileData[];
   emptyLabel: string;
   refresh: ListRefresh;
-  onArtistPress: (artist: ArtistGroup) => void;
+  onArtistPress: (artistKey: string) => void;
   paging?: ListPaging;
 }
 
 const AVATAR_SIZE = 100;
 
 interface ArtistTileProps {
-  artist: ArtistGroup;
-  onPress: (artist: ArtistGroup) => void;
+  artist: ArtistTileData;
+  onPress: (artistKey: string) => void;
 }
 
 interface ArtistAvatarProps {
-  uri: ArtistGroup['artwork_url'];
+  uri: ArtistTileData['artworkUrl'];
 }
 
 function ArtistAvatar({ uri }: ArtistAvatarProps): ReactElement {
@@ -148,7 +148,7 @@ function ArtistAvatar({ uri }: ArtistAvatarProps): ReactElement {
   );
 }
 
-function artistTileProps(artist: ArtistGroup, onPress: () => void) {
+function artistTileProps(artist: ArtistTileData, onPress: () => void) {
   return {
     testID: `library-artist-${artist.key}`,
     style: artistStyles.gridItem,
@@ -160,11 +160,11 @@ function artistTileProps(artist: ArtistGroup, onPress: () => void) {
 
 function ArtistTile({ artist, onPress }: ArtistTileProps): ReactElement {
   function press() {
-    onPress(artist);
+    onPress(artist.key);
   }
   return (
     <Tappable action="library.artist.open" {...artistTileProps(artist, press)}>
-      <ArtistAvatar uri={artist.artwork_url} />
+      <ArtistAvatar uri={artist.artworkUrl} />
       <Text {...artistNameProps}>{artist.artist}</Text>
     </Tappable>
   );
@@ -178,7 +178,7 @@ export function ArtistsGrid({
   paging,
 }: ArtistsGridProps): ReactElement {
   const { columns, onLayout } = useLibraryGridLayout('avatar');
-  function renderItem({ item }: ListRenderItemInfo<ArtistGroup>): ReactElement {
+  function renderItem({ item }: ListRenderItemInfo<ArtistTileData>): ReactElement {
     return <ArtistTile artist={item} onPress={onArtistPress} />;
   }
   return (

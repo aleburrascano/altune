@@ -2,11 +2,11 @@ import { styleOf } from '@testing/nodeProps';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { TopResultCard } from '@features/search/view/TopResultCard';
-import { resultFixture } from '@features/search/__tests__/fixtures';
+import { rowFixture } from '@features/search/__tests__/fixtures';
 import { darkTheme } from '@shared/ui';
 
 function renderCard() {
-  render(<TopResultCard picked={resultFixture({ title: 'Top Hit' })} onPress={jest.fn()} />);
+  render(<TopResultCard picked={rowFixture({ title: 'Top Hit' })} />);
 }
 
 function ringColor(): unknown {

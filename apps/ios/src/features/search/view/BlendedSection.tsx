@@ -16,10 +16,10 @@ import { ResultsList, type ResultsCommonProps } from '@features/search/view/Resu
 import { SectionLabel } from '@features/search/view/SectionLabel';
 import { SectionGrid, useGridColumns } from '@features/search/view/SectionGrid';
 import { TopResultCard } from '@features/search/view/TopResultCard';
-import { kindLabel, resultKey } from '@features/search/core/resultDisplay';
-
-import type { ResultTapHandler } from '@features/search/view/useResultTap';
-import type { DiscoveryKind, DiscoveryResult, ResultSection } from '@shared/catalog';
+import { kindLabel } from '@features/search/core/resultDisplay';
+import type { ResultRowModel } from '@features/search/core/resultRow';
+import type { ResultSectionModel } from '@features/search/core/discoverResults';
+import type { DiscoveryKind } from '@shared/catalog';
 
 interface SeeAllLinkProps {
   kind: DiscoveryKind;
@@ -88,15 +88,14 @@ function isGridKind(kind: DiscoveryKind): boolean {
 const SECTION_ITEM_CAP = 20;
 
 interface SectionRowsProps {
-  items: readonly DiscoveryResult[];
-  onPress: ResultTapHandler;
+  items: readonly ResultRowModel[];
 }
 
-function SectionRows({ items, onPress }: SectionRowsProps): ReactElement {
+function SectionRows({ items }: SectionRowsProps): ReactElement {
   return (
     <>
       {items.map((item, i) => (
-        <DiscoverRow key={resultKey(item, i)} picked={item} position={i} onPress={onPress} />
+        <DiscoverRow key={item.key} picked={item} position={i} />
       ))}
     </>
   );
@@ -105,33 +104,32 @@ function SectionRows({ items, onPress }: SectionRowsProps): ReactElement {
 interface SectionActions {
   columns: number;
   onSeeAll: (kind: DiscoveryKind) => void;
-  onPress: ResultTapHandler;
 }
 
 interface SectionBlockProps {
-  section: ResultSection;
+  section: ResultSectionModel;
   asGrid: boolean;
   actions: SectionActions;
 }
 
 interface SectionItemsProps {
   asGrid: boolean;
-  renderedItems: readonly DiscoveryResult[];
+  renderedItems: readonly ResultRowModel[];
   actions: SectionActions;
 }
 
 function SectionItemsView({ asGrid, renderedItems, actions }: SectionItemsProps): ReactElement {
   return asGrid ? (
-    <SectionGrid items={renderedItems} columns={actions.columns} onPress={actions.onPress} />
+    <SectionGrid items={renderedItems} columns={actions.columns} />
   ) : (
-    <SectionRows items={renderedItems} onPress={actions.onPress} />
+    <SectionRows items={renderedItems} />
   );
 }
 
-function sectionBlockFacts(section: ResultSection) {
+function sectionBlockFacts(section: ResultSectionModel) {
   const title = kindLabel(section.kind, { plural: true });
   const renderedItems = section.items.slice(0, SECTION_ITEM_CAP);
-  const hasMoreThanRendered = section.has_more || section.items.length > renderedItems.length;
+  const hasMoreThanRendered = section.hasMore || section.items.length > renderedItems.length;
   return { title, renderedItems, hasMoreThanRendered };
 }
 
@@ -149,17 +147,15 @@ function SectionBlock({ section, asGrid, actions }: SectionBlockProps): ReactEle
 }
 
 interface BlendedSectionProps {
-  sections: readonly ResultSection[];
-  topResult: DiscoveryResult | undefined;
+  sections: readonly ResultSectionModel[];
+  topResult: ResultRowModel | undefined;
   onSeeAll: (filter: DiscoveryKind) => void;
   common: ResultsCommonProps;
   footerExtra?: ReactNode;
 }
 
-function blendedHeaderExtra(topResult: DiscoveryResult | undefined, common: ResultsCommonProps) {
-  return topResult !== undefined ? (
-    <TopResultCard picked={topResult} onPress={common.onResultTap} />
-  ) : null;
+function blendedHeaderExtra(topResult: ResultRowModel | undefined) {
+  return topResult !== undefined ? <TopResultCard picked={topResult} /> : null;
 }
 
 interface BlendedRenderContext {
@@ -168,7 +164,7 @@ interface BlendedRenderContext {
 }
 
 interface BlendedSectionItemProps {
-  section: ResultSection;
+  section: ResultSectionModel;
   ctx: BlendedRenderContext;
 }
 
@@ -178,7 +174,7 @@ function BlendedSectionItem({ section, ctx }: BlendedSectionItemProps): ReactEle
 }
 
 interface BlendedListItem {
-  item: ResultSection;
+  item: ResultSectionModel;
 }
 
 function blendedSectionRenderItem(ctx: BlendedRenderContext) {
@@ -188,32 +184,29 @@ function blendedSectionRenderItem(ctx: BlendedRenderContext) {
   return renderBlendedItem;
 }
 
-function visibleSections(sections: readonly ResultSection[]): ResultSection[] {
+function visibleSections(sections: readonly ResultSectionModel[]): ResultSectionModel[] {
   return sections.filter((section) => section.items.length > 0);
 }
 
-function useBlendedRenderContext(
-  onSeeAll: (kind: DiscoveryKind) => void,
-  common: ResultsCommonProps,
-) {
+function useBlendedRenderContext(onSeeAll: (kind: DiscoveryKind) => void) {
   const isWide = useWideWebLayout();
   const [columns, onLayout] = useGridColumns();
-  const actions = { columns, onSeeAll, onPress: common.onResultTap };
+  const actions = { columns, onSeeAll };
   return { ctx: { isWide, actions }, columns, onLayout };
 }
 
 interface ResultsListArgs {
   props: BlendedSectionProps;
   ctx: BlendedRenderContext;
-  visible: readonly ResultSection[];
+  visible: readonly ResultSectionModel[];
 }
 
 function blendedResultsListProps({ props, ctx, visible }: ResultsListArgs) {
   const { topResult, common } = props;
   return {
-    keyExtractor: (section: ResultSection) => section.kind,
+    keyExtractor: (section: ResultSectionModel) => section.kind,
     pairFirstItemWithHeader: visible[0]?.kind === 'track',
-    headerExtra: blendedHeaderExtra(topResult, common),
+    headerExtra: blendedHeaderExtra(topResult),
     common,
     footerExtra: props.footerExtra,
     renderItem: blendedSectionRenderItem(ctx),
@@ -221,7 +214,7 @@ function blendedResultsListProps({ props, ctx, visible }: ResultsListArgs) {
 }
 
 export function BlendedSection(props: BlendedSectionProps): ReactElement {
-  const { ctx, onLayout } = useBlendedRenderContext(props.onSeeAll, props.common);
+  const { ctx, onLayout } = useBlendedRenderContext(props.onSeeAll);
   const visible = visibleSections(props.sections);
   const rest = blendedResultsListProps({ props, ctx, visible });
   return (

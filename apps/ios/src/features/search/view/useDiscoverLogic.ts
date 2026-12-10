@@ -21,33 +21,39 @@ import {
 } from '@features/search/view/useSearchHistory';
 import { useResultsFilter } from '@features/search/view/useResultsFilter';
 import type { DiscoverEnv } from '@features/search/view/screenEnv';
-import { useResultTap, type ResultTapHandler } from '@features/search/view/useResultTap';
+import { useResultTap } from '@features/search/view/useResultTap';
+import { toUnreleasedHit, type UnreleasedHitModel } from '@features/search/view/unreleasedRows';
 import { useDegradedSearchTelemetry } from '@features/search/view/useDegradedSearchTelemetry';
 import {
   correctionForResponse,
   resultsIncompleteForState,
   viewForState,
 } from '@features/search/core/discoverView';
-import type {
-  DiscoverySearchResponse,
-  DiscoverySuggestion,
-  SearchHistoryItem,
-  UnreleasedSearchHit,
-} from '@shared/catalog';
+import {
+  toDiscoverResultsModel,
+  type DiscoverResultsModel,
+} from '@features/search/core/discoverResults';
+import {
+  toHistoryEntries,
+  toSuggestionRows,
+  type HistoryEntry,
+  type SuggestionRow,
+} from '@features/search/core/searchLists';
+import type { DiscoverySearchResponse, SearchHistoryItem } from '@shared/catalog';
 import type { DiscoverView, SearchCorrection } from '@features/search/core/discoverView';
 import type { ResultsFilter } from '@features/search/view/useResultsFilter';
 
 export interface ResultsSlice {
   view: DiscoverView;
   searchData: DiscoverySearchResponse | undefined;
+  model: DiscoverResultsModel | undefined;
   resultsIncomplete: boolean;
   searchError: unknown;
   onRetry: () => void;
   filter: ResultsFilter;
   setFilter: Dispatch<SetStateAction<ResultsFilter>>;
-  onResultTap: ResultTapHandler;
   impression: ImpressionHandlers;
-  unreleased: readonly UnreleasedSearchHit[];
+  unreleased: readonly UnreleasedHitModel[];
   correction: SearchCorrection | null;
   onSearchOriginal: () => void;
   onRefresh: () => void;
@@ -63,10 +69,10 @@ export interface PaginationSlice {
 }
 
 export interface HistorySlice {
-  items: readonly SearchHistoryItem[];
+  items: readonly HistoryEntry[];
   failed: boolean;
   clearFailed: boolean;
-  onTap: (item: SearchHistoryItem) => void;
+  onTap: (query: string) => void;
   onRetry: () => void;
   onClear: () => void;
 }
@@ -80,7 +86,7 @@ export interface DiscoverLogic {
   isFocused: boolean;
   setIsFocused: Dispatch<SetStateAction<boolean>>;
   showSuggestions: boolean;
-  suggestionItems: readonly DiscoverySuggestion[];
+  suggestionItems: readonly SuggestionRow[];
   onSuggestionSelect: (text: string) => void;
   results: ResultsSlice;
   pagination: PaginationSlice;
@@ -100,7 +106,7 @@ const NO_HISTORY_ITEMS: readonly SearchHistoryItem[] = [];
 
 function historyStatus({ history, clearHistory }: HistoryParts): HistoryStatus {
   return {
-    items: history.data?.items ?? NO_HISTORY_ITEMS,
+    items: toHistoryEntries(history.data?.items ?? NO_HISTORY_ITEMS),
     failed: history.error !== null && history.data === undefined,
     clearFailed: clearHistory.error !== null,
   };
@@ -108,7 +114,7 @@ function historyStatus({ history, clearHistory }: HistoryParts): HistoryStatus {
 
 function historyActions(parts: HistoryParts): HistoryActions {
   return {
-    onTap: (item: SearchHistoryItem): void => parts.onSuggestionSelect(item.query),
+    onTap: (query: string): void => parts.onSuggestionSelect(query),
     onRetry: (): void => parts.history.refetch(),
     onClear: parts.clearHistory.clear,
   };
@@ -174,19 +180,19 @@ export function useDiscoverLogic(env: DiscoverEnv): DiscoverLogic {
     isFocused: suggestionVisibility.isFocused,
     setIsFocused: suggestionVisibility.setIsFocused,
     showSuggestions: suggestionItems.length > 0,
-    suggestionItems,
+    suggestionItems: toSuggestionRows(suggestionItems),
     onSuggestionSelect: suggestionVisibility.onSuggestionSelect,
     results: {
       view: viewForState(hookState),
       searchData,
+      model: searchData === undefined ? undefined : toDiscoverResultsModel(searchData, onResultTap),
       resultsIncomplete,
       searchError,
       onRetry,
       filter,
       setFilter,
-      onResultTap,
       impression,
-      unreleased,
+      unreleased: unreleased.map(toUnreleasedHit),
       correction,
       onSearchOriginal: () => {
         if (correction != null) search.setQuery(correction.original);

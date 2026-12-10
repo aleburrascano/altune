@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import type { PlaylistResponse } from '@shared/catalog';
+import type { PlaylistTileData } from '@features/library/core/libraryRows';
 import type { Navigator } from '@shared/navigation';
 import {
   asyncView,
@@ -10,9 +10,9 @@ import {
   Tappable,
   usePressableInteraction,
 } from '@shared/ui';
-import { usePlaylistActions } from '@features/library/view/usePlaylistActions';
+import { useSidebarPlaylists } from '@features/library/view/useSidebarPlaylists';
 
-function sidebarPlaylistRowProps(playlist: PlaylistResponse, onPress: () => void) {
+function sidebarPlaylistRowProps(playlist: PlaylistTileData, onPress: () => void) {
   return {
     action: 'sidebar.playlist.open',
     testID: `sidebar-playlist-${playlist.id}`,
@@ -36,7 +36,7 @@ function SidebarPlaylistLabel({ name, color }: SidebarPlaylistLabelProps) {
 }
 
 interface RowProps {
-  playlist: PlaylistResponse;
+  playlist: PlaylistTileData;
   navigator: Navigator;
 }
 
@@ -132,7 +132,7 @@ function SidebarPlaylistsErrorHint({ onRetry }: SidebarPlaylistsErrorHintProps) 
 }
 
 interface RowsProps {
-  playlists: readonly PlaylistResponse[];
+  playlists: readonly PlaylistTileData[];
   navigator: Navigator;
 }
 
@@ -147,7 +147,7 @@ function SidebarPlaylistRows({ playlists, navigator }: RowsProps) {
 }
 
 function sidebarPlaylistsView(
-  playlists: readonly PlaylistResponse[],
+  playlists: readonly PlaylistTileData[],
   isLoading: boolean,
   error: Error | null,
 ) {
@@ -159,7 +159,7 @@ interface SidebarPlaylistsProps {
 }
 
 export function SidebarPlaylists({ navigator }: SidebarPlaylistsProps) {
-  const { playlists, playlistsError, isLoadingPlaylists, refetchPlaylists } = usePlaylistActions();
+  const { playlists, playlistsError, isLoadingPlaylists, refetchPlaylists } = useSidebarPlaylists();
   const view = sidebarPlaylistsView(playlists, isLoadingPlaylists, playlistsError);
 
   if (view === 'loading') return <SidebarPlaylistsLoadingHint />;

@@ -28,14 +28,13 @@ function toCreateTrackRequest(picked: DiscoveryResult): CreateTrackRequest {
 }
 
 describe('save cache', () => {
-  interface ResultOverrides {
+  type ResultOverrides = Partial<Pick<DiscoveryResult, 'image_url'>> & {
     identityKey?: string | null;
     title?: string;
     subtitle?: string | null;
-    image_url?: string | null;
     sources?: DiscoveryResult['sources'];
     extras?: Record<string, unknown>;
-  }
+  };
 
   function result(overrides: ResultOverrides = {}): DiscoveryResult {
     const built = discoveryResultFactory.build({
@@ -221,7 +220,6 @@ describe('save cache', () => {
       ).not.toBe(track.id);
       expect(track.acquisition_status).toBe('pending');
       expect(track.added_at).toBe('2026-01-01T00:00:00Z');
-      expect(track.audio_ref).toBeNull();
     });
 
     it('carries every populated request field onto the placeholder', () => {

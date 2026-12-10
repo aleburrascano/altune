@@ -1,12 +1,14 @@
 import { render, screen } from '@testing-library/react-native';
 import { propOf } from '@testing/nodeProps';
 
+import type { PlaylistHeroData } from '@features/library/core/libraryRows';
 import { PlaylistHero } from '@features/library/view/PlaylistHero';
 
-const playlist = {
+const playlist: PlaylistHeroData = {
   name: 'Late Night',
-  track_count: 12,
-  preview_artwork_urls: [],
+  trackCount: 12,
+  previewArtworkUrls: [],
+  totalDurationSeconds: undefined,
 };
 
 const TWELVE_TRACKS_PATTERN = /^12 tracks/;
@@ -16,13 +18,9 @@ const ONE_HOUR_S = 3600;
 const TWO_HOURS_S = 7200;
 
 function renderedMeta(totalDurationSeconds?: number): string {
-  const total =
-    totalDurationSeconds === undefined
-      ? undefined
-      : { total_duration_seconds: totalDurationSeconds };
   render(
     <PlaylistHero
-      playlist={{ ...playlist, ...total }}
+      playlist={{ ...playlist, totalDurationSeconds }}
       isEditing={false}
       editName={playlist.name}
       onEditNameChange={jest.fn()}

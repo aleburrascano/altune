@@ -1,5 +1,8 @@
 import type { UnreleasedSearchHit } from '@shared/catalog';
+import type { Override, WireSchemas } from '@shared/wire';
 
-export interface UnreleasedSearchResponse {
-  items: readonly UnreleasedSearchHit[];
-}
+export type UnreleasedSearchResponse = Override<
+  WireSchemas['UnreleasedSearchResponseDTO'],
+  'items',
+  readonly UnreleasedSearchHit[]
+>;

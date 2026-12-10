@@ -18,9 +18,8 @@ import {
   usePressableInteraction,
   borderWidth,
 } from '@shared/ui';
-import { kindLabel, resultKey } from '@features/search/core/resultDisplay';
-import type { DiscoveryResult } from '@shared/catalog';
-import type { ResultTapHandler } from '@features/search/view/useResultTap';
+import { kindLabel } from '@features/search/core/resultDisplay';
+import type { ResultRowModel } from '@features/search/core/resultRow';
 
 const WIDE_GRID_MIN_WIDTH = 1080;
 const MEDIUM_GRID_MIN_WIDTH = 920;
@@ -45,18 +44,18 @@ export function useGridColumns(): [number, (event: LayoutChangeEvent) => void] {
 }
 
 interface GridCardArtProps {
-  item: DiscoveryResult;
+  item: ResultRowModel;
 }
 
 function GridCardArt({ item }: GridCardArtProps): ReactElement {
   const artRadius = item.kind === 'artist' ? radius.full : radius.md;
   return (
-    <Artwork uri={item.image_url} size={96} radius={artRadius} accessibilityLabel={item.title} />
+    <Artwork uri={item.imageUrl} size={96} radius={artRadius} accessibilityLabel={item.title} />
   );
 }
 
 interface GridCardBodyProps {
-  item: DiscoveryResult;
+  item: ResultRowModel;
   cardStyle: StyleProp<ViewStyle>;
   testID: string;
 }
@@ -74,7 +73,6 @@ function GridCardBody({ item, cardStyle, testID }: GridCardBodyProps): ReactElem
 
 interface GridContext {
   columns: number;
-  onPress: ResultTapHandler;
 }
 
 function restingGridCardStyle() {
@@ -85,10 +83,10 @@ function highlightedGridCardStyle(theme: ReturnType<typeof useTheme>) {
   return [styles.gridCard, { borderColor: theme.color.accent }];
 }
 
-function gridCardPressableProps(item: DiscoveryResult, position: number, grid: GridContext) {
+function gridCardPressableProps(item: ResultRowModel, position: number) {
   return {
     testID: `discover-grid-card-${item.kind}-${position}`,
-    onPress: () => grid.onPress(item, position),
+    onPress: item.onPress,
     accessibilityRole: 'button' as const,
     accessibilityLabel: `${item.title}, ${kindLabel(item.kind)}`,
   };
@@ -106,7 +104,7 @@ function gridCardSlotStyle(columns: number) {
 }
 
 interface GridResultCardProps {
-  item: DiscoveryResult;
+  item: ResultRowModel;
   position: number;
   grid: GridContext;
 }
@@ -120,7 +118,7 @@ function GridResultCard({ item, position, grid }: GridResultCardProps): ReactEle
   return (
     <Tappable
       action="search.grid.open"
-      {...gridCardPressableProps(item, position, grid)}
+      {...gridCardPressableProps(item, position)}
       {...pressableProps}
     >
       <GridCardBody
@@ -132,19 +130,19 @@ function GridResultCard({ item, position, grid }: GridResultCardProps): ReactEle
   );
 }
 
-type SectionGridProps = { items: readonly DiscoveryResult[] } & GridContext;
+type SectionGridProps = { items: readonly ResultRowModel[] } & GridContext;
 
-function GridResultCards({ items, columns, onPress }: SectionGridProps): ReactElement[] {
-  const grid = { columns, onPress };
+function GridResultCards({ items, columns }: SectionGridProps): ReactElement[] {
+  const grid = { columns };
   return items.map((item, position) => (
-    <GridResultCard key={resultKey(item, position)} item={item} position={position} grid={grid} />
+    <GridResultCard key={item.key} item={item} position={position} grid={grid} />
   ));
 }
 
-export function SectionGrid({ items, columns, onPress }: SectionGridProps): ReactElement {
+export function SectionGrid({ items, columns }: SectionGridProps): ReactElement {
   return (
     <View style={styles.grid} testID={`discover-grid-${items[0]?.kind ?? ''}`}>
-      <GridResultCards items={items} columns={columns} onPress={onPress} />
+      <GridResultCards items={items} columns={columns} />
     </View>
   );
 }

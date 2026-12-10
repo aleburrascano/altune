@@ -1,4 +1,5 @@
-import { type TrackResponse, canRetry, isReady } from '@shared/catalog';
+import { canRetry, isReady } from '@shared/catalog';
+import type { TrackRowData } from '@features/library/core/libraryRows';
 import type { ComponentProps, ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing, type MenuAnchor } from '@shared/ui';
@@ -7,7 +8,7 @@ import type { useRetryAcquisition } from '@features/library/view/useRetryAcquisi
 import { LibraryRow } from '@features/library/view/LibraryRow';
 
 export interface PlaylistTrackRowProps {
-  track: TrackResponse;
+  track: TrackRowData;
   selection: Selection;
   isPlaying: boolean;
   retry: ReturnType<typeof useRetryAcquisition>;
@@ -38,8 +39,8 @@ function selectableProps(p: PlaylistTrackRowProps): Partial<LibraryRowProps> {
 }
 
 function statusProps(p: PlaylistTrackRowProps): Partial<LibraryRowProps> {
-  if (isReady(p.track.acquisition_status)) return { onPlay: p.onPlay };
-  if (!canRetry(p.track.acquisition_status)) return {};
+  if (isReady(p.track.status)) return { onPlay: p.onPlay };
+  if (!canRetry(p.track.status)) return {};
   return { onRetry: () => p.retry.mutate(p.track.id) };
 }
 

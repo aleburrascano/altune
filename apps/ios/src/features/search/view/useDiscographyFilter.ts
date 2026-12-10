@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import type { DiscoveryResult } from '@shared/catalog';
-import { albumExtras } from '@features/search/core/trackExtras';
+import type { AlbumCardModel } from '@features/search/core/detailRows';
 
 const SECTION_CAP = 10;
 
@@ -21,20 +20,20 @@ export interface RecordTypeGroup {
 export interface DiscographyFilter {
   present: readonly RecordTypeGroup[];
   active: RecordTypeGroup;
-  items: readonly DiscoveryResult[];
-  capped: readonly DiscoveryResult[];
+  items: readonly AlbumCardModel[];
+  capped: readonly AlbumCardModel[];
   hasMore: boolean;
   select: (type: string) => void;
   expand: () => void;
 }
 
-function bucketFor(album: DiscoveryResult): string {
-  const type = albumExtras(album.extras).recordType?.toLowerCase() ?? 'album';
+function bucketFor(album: AlbumCardModel): string {
+  const type = album.recordType?.toLowerCase() ?? 'album';
   return type === 'compilation' ? 'album' : type;
 }
 
-function groupByRecordType(albums: readonly DiscoveryResult[]): Map<string, DiscoveryResult[]> {
-  const grouped = new Map<string, DiscoveryResult[]>();
+function groupByRecordType(albums: readonly AlbumCardModel[]): Map<string, AlbumCardModel[]> {
+  const grouped = new Map<string, AlbumCardModel[]>();
   for (const album of albums) {
     const bucket = bucketFor(album);
     const list = grouped.get(bucket);
@@ -44,7 +43,7 @@ function groupByRecordType(albums: readonly DiscoveryResult[]): Map<string, Disc
   return grouped;
 }
 
-function presentGroups(grouped: Map<string, DiscoveryResult[]>): RecordTypeGroup[] {
+function presentGroups(grouped: Map<string, AlbumCardModel[]>): RecordTypeGroup[] {
   const present: RecordTypeGroup[] = [];
   for (const t of RECORD_TYPES) {
     const count = grouped.get(t.type)?.length ?? 0;
@@ -61,16 +60,16 @@ function activeGroupOf(
   return present.find((t) => t.type === selected) ?? firstGroup;
 }
 
-const NO_ALBUMS: readonly DiscoveryResult[] = [];
+const NO_ALBUMS: readonly AlbumCardModel[] = [];
 
 interface SectionWindow {
-  items: readonly DiscoveryResult[];
-  capped: readonly DiscoveryResult[];
+  items: readonly AlbumCardModel[];
+  capped: readonly AlbumCardModel[];
   hasMore: boolean;
 }
 
 function windowOf(
-  grouped: Map<string, DiscoveryResult[]>,
+  grouped: Map<string, AlbumCardModel[]>,
   active: RecordTypeGroup,
   view: SectionView,
 ): SectionWindow {
@@ -83,7 +82,7 @@ function windowOf(
 type DerivedFilter = Omit<DiscographyFilter, 'select' | 'expand'>;
 
 function activeAndWindow(
-  grouped: Map<string, DiscoveryResult[]>,
+  grouped: Map<string, AlbumCardModel[]>,
   present: readonly RecordTypeGroup[],
   firstGroup: RecordTypeGroup,
   selected: string | null,
@@ -94,7 +93,7 @@ function activeAndWindow(
 }
 
 function deriveFilter(
-  albums: readonly DiscoveryResult[],
+  albums: readonly AlbumCardModel[],
   selected: string | null,
   view: SectionView,
 ): DerivedFilter | null {
@@ -115,7 +114,7 @@ function selectHandler(
   };
 }
 
-export function useDiscographyFilter(albums: readonly DiscoveryResult[]): DiscographyFilter | null {
+export function useDiscographyFilter(albums: readonly AlbumCardModel[]): DiscographyFilter | null {
   const [view, setView] = useState<SectionView>('capped');
   const [selected, setSelected] = useState<string | null>(null);
   const derived = deriveFilter(albums, selected, view);

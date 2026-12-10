@@ -5,7 +5,7 @@ message: Wire and catalog data is read, never edited in place. Mark every proper
 files:
   - apps/web/src/generated/wire.generated.ts
   - apps/ios/src/shared/catalog/core/**/*.ts
-  - apps/ios/src/shared/apiClient/core/wire.generated.ts
+  - apps/ios/src/shared/wire/core/wire.generated.ts
 ignores:
   - '**/__tests__/**'
 rule:

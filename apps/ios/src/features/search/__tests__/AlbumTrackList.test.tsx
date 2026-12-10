@@ -6,6 +6,7 @@ import { discoveryResultFactory } from '@testing/factories';
 import { asTrackId } from '@shared/catalog';
 import type { AlbumDetailState } from '@features/search/view/useAlbumDetailState';
 import { ownedTrack } from '@features/search/core/ownedTrack';
+import { toTrackRow } from '@features/search/core/detailRows';
 import { AlbumTrackList } from '@features/search/view/AlbumTrackList';
 
 function track(title: string): DiscoveryResult {
@@ -26,8 +27,31 @@ const SONGBIRD = track('Songbird');
 const pressEvent = { stopPropagation: () => {} };
 
 function albumState(overrides: Partial<AlbumDetailState> = {}): AlbumDetailState {
+  const base = baseAlbumState(overrides);
+  const rowDeps = {
+    ownedFor: base.ownedFor,
+    isSavingInBatch: base.isSavingInBatch,
+    onTrackPress: base.onTrackPress,
+    onQuickSave: base.onQuickSave,
+  };
+  return {
+    ...base,
+    trackRows: base.tracks.map((t, index) =>
+      toTrackRow(t, { index, fallbackKey: `local-${index}` }, rowDeps),
+    ),
+    moreTrackRows: base.moreTracks.map((t, index) =>
+      toTrackRow(t, { index: base.tracks.length + index, fallbackKey: `more-${index}` }, rowDeps),
+    ),
+    ...overrides,
+  };
+}
+
+function baseAlbumState(overrides: Partial<AlbumDetailState>): AlbumDetailState {
   return {
     tracks: [DREAMS],
+    trackRows: [],
+    moreTrackRows: [],
+    facts: [],
     isLoading: false,
     isError: false,
     failure: null,

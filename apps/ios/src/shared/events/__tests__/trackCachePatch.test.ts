@@ -165,7 +165,6 @@ describe('upsertTrackInCaches', () => {
           acquisition_status: 'failed',
           failure_reason: 'no_source',
           failure_message: 'No source found',
-          audio_ref: 'client-ref',
         }),
       ]),
     ]);

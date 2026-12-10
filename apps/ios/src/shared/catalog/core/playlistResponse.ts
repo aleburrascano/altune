@@ -1,42 +1,31 @@
 import type { PlaylistId, TrackId } from '@shared/catalog/core/ids';
 import type { TrackResponse } from '@shared/catalog/core/trackResponse';
+import type { Override, WireSchemas } from '@shared/wire';
 
-export interface PlaylistResponse {
-  readonly id: PlaylistId;
-  readonly name: string;
-  readonly track_count: number;
-  readonly preview_artwork_urls: readonly string[];
-  readonly created_at: string;
-  readonly updated_at: string;
-}
+export type PlaylistResponse = Override<WireSchemas['PlaylistResponse'], 'id', PlaylistId>;
 
-export interface ListPlaylistsResponse {
-  readonly items: readonly PlaylistResponse[];
-  readonly total: number;
-}
+export type ListPlaylistsResponse = Override<
+  WireSchemas['ListPlaylistsResponse'],
+  'items',
+  readonly PlaylistResponse[]
+>;
 
-export type PlaylistDetailResponse = PlaylistResponse & {
-  readonly total_duration_seconds: number;
-  readonly tracks: readonly TrackResponse[];
-};
+export type PlaylistDetailResponse = Override<
+  Override<WireSchemas['PlaylistDetailResponse'], 'id', PlaylistId>,
+  'tracks',
+  readonly TrackResponse[]
+>;
 
-export interface CreatePlaylistRequest {
-  readonly name: string;
-}
+export type CreatePlaylistRequest = Required<WireSchemas['CreatePlaylistRequest']>;
 
-export interface AddTracksToPlaylistRequest {
-  readonly track_ids: readonly TrackId[];
-}
+export type AddTracksToPlaylistRequest = Required<
+  Override<WireSchemas['AddTracksToPlaylistRequest'], 'track_ids', readonly TrackId[]>
+>;
 
-export interface AddTracksToPlaylistResponse {
-  readonly added: number;
-  readonly skipped: number;
-}
+export type AddTracksToPlaylistResponse = WireSchemas['AddTracksToPlaylistResponse'];
 
-export interface RemoveTracksFromPlaylistRequest {
-  readonly track_ids: readonly TrackId[];
-}
+export type RemoveTracksFromPlaylistRequest = Required<
+  Override<WireSchemas['RemoveTracksFromPlaylistRequest'], 'track_ids', readonly TrackId[]>
+>;
 
-export interface RemoveTracksFromPlaylistResponse {
-  readonly removed: number;
-}
+export type RemoveTracksFromPlaylistResponse = WireSchemas['RemoveTracksFromPlaylistResponse'];

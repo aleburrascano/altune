@@ -3,8 +3,8 @@ import React from 'react';
 import { render as renderBare, screen } from '@testing-library/react-native';
 
 import { FilteredResults } from '@features/search/view/FilteredResults';
-import { resultFixture } from '@features/search/__tests__/fixtures';
-import type { DiscoveryResult } from '@shared/catalog';
+import { rowFixture } from '@features/search/__tests__/fixtures';
+import type { ResultRowModel } from '@features/search/core/resultRow';
 import type { SearchCorrection } from '@features/search/core/discoverView';
 import type { ResultsCommonProps } from '@features/search/view/ResultsList';
 import { idlePlayback } from '@testing/queryHarness';
@@ -17,7 +17,6 @@ function render(ui: React.ReactElement): ReturnType<typeof renderBare> {
 
 function commonProps(correction: SearchCorrection | null): ResultsCommonProps {
   return {
-    onResultTap: jest.fn(),
     impression: {
       viewabilityConfig: { itemVisiblePercentThreshold: 50 },
       onViewableItemsChanged: jest.fn(),
@@ -33,20 +32,20 @@ function commonProps(correction: SearchCorrection | null): ResultsCommonProps {
 
 const misspelled: SearchCorrection = { corrected: 'radiohead', original: 'radiohed' };
 
-function renderFiltered(results: DiscoveryResult[], correction: SearchCorrection | null): void {
-  render(<FilteredResults kind="track" results={results} common={commonProps(correction)} />);
+function renderFiltered(items: ResultRowModel[], correction: SearchCorrection | null): void {
+  render(<FilteredResults kind="track" items={items} common={commonProps(correction)} />);
 }
 
 describe('the correction banner follows the one correction value into both filtered views', () => {
   it('names the corrected and the original query above a filtered result list', () => {
-    renderFiltered([resultFixture()], misspelled);
+    renderFiltered([rowFixture()], misspelled);
 
     expect(screen.getByText('radiohead')).toBeTruthy();
     expect(screen.getByLabelText('Search instead for radiohed')).toBeTruthy();
   });
 
   it('shows no banner above a filtered result list when no correction was applied', () => {
-    renderFiltered([resultFixture()], null);
+    renderFiltered([rowFixture()], null);
 
     expect(screen.queryByLabelText('Search instead for radiohed')).toBeNull();
   });

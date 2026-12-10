@@ -8,6 +8,7 @@ import { act, fireEvent, render as renderBare, screen } from '@testing-library/r
 import { DiscoverBody } from '@features/search/view/DiscoverBody';
 import { resultFixture } from '@features/search/__tests__/fixtures';
 import type { DiscoverView } from '@features/search/core/discoverView';
+import { toDiscoverResultsModel } from '@features/search/core/discoverResults';
 import type { ResultSection } from '@shared/catalog';
 import { idlePlayback } from '@testing/queryHarness';
 import { setPlatformOS } from '@testing/setPlatformOS';
@@ -84,11 +85,10 @@ function renderBody(view: DiscoverView, resultsIncomplete: boolean) {
     <DiscoverBody
       results={{
         view: view,
-        searchData: { results, sections: [] },
+        model: toDiscoverResultsModel({ results, sections: [] }, jest.fn()),
         resultsIncomplete: resultsIncomplete,
         filter: 'all',
         setFilter: jest.fn(),
-        onResultTap: jest.fn(),
         impression: {
           viewabilityConfig: { itemVisiblePercentThreshold: 50 },
           onViewableItemsChanged: jest.fn(),
@@ -142,10 +142,9 @@ describe('clear history failure', () => {
       <DiscoverBody
         results={{
           view: 'empty-no-query',
-          searchData: undefined,
+          model: undefined,
           filter: 'all',
           setFilter: jest.fn(),
-          onResultTap: jest.fn(),
           impression: {
             viewabilityConfig: { itemVisiblePercentThreshold: 50 },
             onViewableItemsChanged: jest.fn(),
@@ -161,7 +160,7 @@ describe('clear history failure', () => {
           isFetchingNextPage: false,
         }}
         history={{
-          items: [{ query: 'old', query_norm: 'old', executed_at: '2026-01-01T00:00:00Z' }],
+          items: [{ key: 'old', query: 'old' }],
           onTap: jest.fn(),
           onClear: jest.fn(),
           clearFailed: clearHistoryFailed,
@@ -187,10 +186,9 @@ describe('history load failure', () => {
       <DiscoverBody
         results={{
           view: 'empty-no-query',
-          searchData: undefined,
+          model: undefined,
           filter: 'all',
           setFilter: jest.fn(),
-          onResultTap: jest.fn(),
           impression: {
             viewabilityConfig: { itemVisiblePercentThreshold: 50 },
             onViewableItemsChanged: jest.fn(),
@@ -272,10 +270,12 @@ function renderSearchBody(sections: ResultSection[], topResult: ReturnType<typeo
     <DiscoverBody
       results={{
         view: 'results',
-        searchData: { results: [topResult], sections, top_result: topResult },
+        model: toDiscoverResultsModel(
+          { results: [topResult], sections, top_result: topResult },
+          jest.fn(),
+        ),
         filter: 'all',
         setFilter: jest.fn(),
-        onResultTap: jest.fn(),
         impression: {
           viewabilityConfig: { itemVisiblePercentThreshold: 50 },
           onViewableItemsChanged: jest.fn(),
@@ -509,14 +509,16 @@ describe('wide layout grid column exactness and card taps', () => {
       <DiscoverBody
         results={{
           view: 'results',
-          searchData: {
-            results: [topResult],
-            sections: sectionsWithArtistAndEmptySection(),
-            top_result: topResult,
-          },
+          model: toDiscoverResultsModel(
+            {
+              results: [topResult],
+              sections: sectionsWithArtistAndEmptySection(),
+              top_result: topResult,
+            },
+            onResultTap,
+          ),
           filter: 'all',
           setFilter: jest.fn(),
-          onResultTap: onResultTap,
           impression: {
             viewabilityConfig: { itemVisiblePercentThreshold: 50 },
             onViewableItemsChanged: jest.fn(),
@@ -597,10 +599,9 @@ function probeBody(
     <DiscoverBody
       results={{
         view: 'results',
-        searchData: { results, sections, top_result: topResult },
+        model: toDiscoverResultsModel({ results, sections, top_result: topResult }, onResultTap),
         filter: filter,
         setFilter: jest.fn(),
-        onResultTap: onResultTap,
         impression: {
           viewabilityConfig: { itemVisiblePercentThreshold: 50 },
           onViewableItemsChanged: jest.fn(),
@@ -1012,10 +1013,9 @@ describe('recent search label', () => {
       <DiscoverBody
         results={{
           view: 'empty-no-query',
-          searchData: undefined,
+          model: undefined,
           filter: 'all',
           setFilter: jest.fn(),
-          onResultTap: jest.fn(),
           impression: {
             viewabilityConfig: { itemVisiblePercentThreshold: 50 },
             onViewableItemsChanged: jest.fn(),
@@ -1031,7 +1031,7 @@ describe('recent search label', () => {
           isFetchingNextPage: false,
         }}
         history={{
-          items: [{ query, query_norm: query, executed_at: '2026-01-01T00:00:00Z' }],
+          items: [{ key: query, query }],
           onTap: jest.fn(),
           onClear: jest.fn(),
         }}

@@ -1,5 +1,6 @@
 import { testQueue as useQueueStore } from '@testing/fakes/playback/testQueue';
 import TrackPlayer, { Event } from 'react-native-track-player';
+import type { WireSchemas } from '@shared/wire';
 import {
   addCalls,
   addedTracks,
@@ -541,7 +542,7 @@ describe('the presign window', () => {
     const requests: { path: string; body?: string }[] = __http.requests;
     for (const req of requests) {
       if (req.path !== '/v1/audio-urls' || typeof req.body !== 'string') continue;
-      const parsed = parseJson<{ track_ids?: string[] }>(req.body);
+      const parsed = parseJson<WireSchemas['ResolveAudioURLsRequest']>(req.body);
       const trackIds = parsed.track_ids;
       if (trackIds === undefined) continue;
       for (const id of trackIds) ids.add(id);

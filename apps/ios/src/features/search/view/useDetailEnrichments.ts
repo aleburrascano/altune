@@ -25,9 +25,7 @@ interface EnrichmentReturn<T> {
   isError: boolean;
 }
 
-interface HasContent {
-  has_content: boolean;
-}
+type HasContent = Pick<EnrichmentResponse, 'has_content'>;
 
 interface EnrichmentSignal {
   signal: AbortSignal;

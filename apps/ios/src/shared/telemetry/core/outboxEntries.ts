@@ -1,10 +1,9 @@
 import type { ClientEvent, ClientEventType } from '@shared/telemetry/core/operationalEvent';
+import type { WireSchemas } from '@shared/wire';
 
-export type OutboxEntry = ClientEvent & {
-  event_id: string;
-  client_occurred_at: string;
-  owner_user_id?: string;
-};
+export type OutboxEntry = ClientEvent &
+  Required<Pick<WireSchemas['DiscoveryEventRequest'], 'event_id' | 'client_occurred_at'>> &
+  Partial<Record<'owner_user_id', string>>;
 
 const DIAGNOSTIC_TYPES: ReadonlySet<ClientEventType> = new Set<ClientEventType>([
   'download_ui',

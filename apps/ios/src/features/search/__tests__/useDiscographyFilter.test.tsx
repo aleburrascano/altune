@@ -1,10 +1,13 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
+import { toAlbumCards, type AlbumCardModel } from '@features/search/core/detailRows';
 import { useDiscographyFilter } from '@features/search/view/useDiscographyFilter';
 
-function album(title: string, recordType: string): DiscoveryResult {
-  return discoveryResultFactory.build({
+function ignorePress(): void {}
+
+function album(title: string, recordType: string): AlbumCardModel {
+  const built: DiscoveryResult = discoveryResultFactory.build({
     kind: 'album',
     title,
     subtitle: null,
@@ -13,6 +16,9 @@ function album(title: string, recordType: string): DiscoveryResult {
     sources: [{ provider: 'test', external_id: title, url: `https://altune.test/${title}` }],
     extras: { record_type: recordType },
   });
+  const [card] = toAlbumCards([built], ignorePress);
+  if (card === undefined) throw new Error('the album did not map');
+  return card;
 }
 
 const CAP = 10;

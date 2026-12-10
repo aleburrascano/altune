@@ -17,10 +17,8 @@ import {
   useTheme,
   borderWidth,
 } from '@shared/ui';
-import type { DiscoveryResult } from '@shared/catalog';
-import { albumExtras } from '@features/search/core/trackExtras';
+import type { AlbumCardModel } from '@features/search/core/detailRows';
 import { SECTION_CAP } from '@features/search/view/useDiscographyFilter';
-import { albumYear } from '@features/search/core/formatters';
 import {
   DETAIL_GUTTER,
   DISCOGRAPHY_CARD_SIZE,
@@ -29,8 +27,8 @@ import {
   sharedStyles,
 } from '@features/search/view/detailStyles';
 
-function railKey(album: DiscoveryResult, index: number): string {
-  return `${album.title}-${album.sources[0]?.external_id ?? index}`;
+function railKey(album: AlbumCardModel): string {
+  return album.key;
 }
 
 interface SeeAllProps {
@@ -50,7 +48,7 @@ interface ThemeProps {
 }
 
 interface RailListItem {
-  item: DiscoveryResult;
+  item: AlbumCardModel;
   index: number;
 }
 
@@ -100,12 +98,11 @@ function SeeAllButton(props: SeeAllProps): ReactElement {
 }
 
 interface AlbumRailProps {
-  items: readonly DiscoveryResult[];
+  items: readonly AlbumCardModel[];
   total: number;
   hasMore: boolean;
   typeKey: string;
   typeLabel: string;
-  onAlbumPress: (album: DiscoveryResult) => void;
   onSeeAll: () => void;
 }
 
@@ -127,23 +124,19 @@ function railFooter(
 }
 
 interface RailCardProps {
-  item: DiscoveryResult;
+  item: AlbumCardModel;
   index: number;
   typeKey: string;
   typeLabel: string;
-  onAlbumPress: (album: DiscoveryResult) => void;
 }
 
 function RailCard(props: RailCardProps): ReactElement {
-  function onPress(): void {
-    props.onAlbumPress(props.item);
-  }
   return (
     <AlbumCard
       album={props.item}
       testID={`detail-${props.typeKey}-${props.index}`}
       typeLabel={props.typeLabel}
-      onPress={onPress}
+      onPress={props.item.onPress}
     />
   );
 }
@@ -164,13 +157,7 @@ function railStaticProps() {
 function railDynamicProps(props: AlbumRailProps) {
   return {
     renderItem: ({ item, index }: RailListItem) => (
-      <RailCard
-        item={item}
-        index={index}
-        typeKey={props.typeKey}
-        typeLabel={props.typeLabel}
-        onAlbumPress={props.onAlbumPress}
-      />
+      <RailCard item={item} index={index} typeKey={props.typeKey} typeLabel={props.typeLabel} />
     ),
     ListFooterComponent: railFooter(props),
   };
@@ -187,7 +174,7 @@ function gridCardProps(props: GridCardProps) {
     album: props.item,
     testID: `detail-${props.typeKey}-${props.index}`,
     typeLabel: props.typeLabel,
-    onPress: () => props.onAlbumPress(props.item),
+    onPress: props.item.onPress,
     cardWidth: props.cardWidth,
     isGrid: true,
   };
@@ -216,7 +203,6 @@ function gridDynamicProps(props: AlbumRailProps, cardWidth: number) {
         index={index}
         typeKey={props.typeKey}
         typeLabel={props.typeLabel}
-        onAlbumPress={props.onAlbumPress}
         cardWidth={cardWidth}
       />
     ),
@@ -302,7 +288,7 @@ function CardMeta({ year, trackCount }: CardMetaProps): ReactElement {
 }
 
 interface AlbumCardProps {
-  album: DiscoveryResult;
+  album: AlbumCardModel;
   testID: string;
   typeLabel: string;
   onPress: () => void;
@@ -372,21 +358,21 @@ function CardTitle({ title }: CardTitleProps): ReactElement {
 }
 
 interface CardBodyProps {
-  album: DiscoveryResult;
+  album: AlbumCardModel;
   year: string | null;
   trackCount: number | null;
   cardWidth: number;
 }
 
 interface CardArtworkProps {
-  album: DiscoveryResult;
+  album: AlbumCardModel;
   cardWidth: number;
 }
 
 function CardArtwork(props: CardArtworkProps): ReactElement {
   return (
     <Artwork
-      uri={props.album.image_url}
+      uri={props.album.imageUrl}
       size={props.cardWidth}
       radius={radius.md}
       accessibilityLabel={props.album.title}
@@ -406,8 +392,7 @@ function CardBody(props: CardBodyProps): ReactElement {
 
 function AlbumCard(props: AlbumCardProps): ReactElement {
   const theme = useTheme();
-  const year = albumYear(props.album);
-  const trackCount = albumExtras(props.album.extras).trackCount;
+  const { year, trackCount } = props.album;
   const cardWidth = props.cardWidth ?? DISCOGRAPHY_CARD_SIZE;
   const { pressableProps } = usePressableInteraction(
     props.isGrid === true ? gridCardStyle(theme, cardWidth) : railCardStyle(cardWidth),

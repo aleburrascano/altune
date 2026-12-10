@@ -6,8 +6,8 @@ import type { DiscoveryResult } from '@shared/catalog';
 import { discoveryResultFactory } from '@testing/factories';
 import { AlbumCardsSkeleton } from '@features/search/view/DetailSkeleton';
 import { DetailScaffold } from '@features/search/view/DetailScaffold';
-import { DiscographySections } from '@features/search/view/DiscographySections';
-import { RelatedTracksSection } from '@features/search/view/RelatedTracksSection';
+import { DiscographySections } from '@features/search/__tests__/albumViews';
+import { RelatedTracksSection } from '@features/search/__tests__/detailBodies';
 import { cardColumnsFor, gridCellWidthFor } from '@features/search/view/detailStyles';
 import { createTestQueryClient, createWrapper, signInTestUser } from '@testing/queryHarness';
 import {

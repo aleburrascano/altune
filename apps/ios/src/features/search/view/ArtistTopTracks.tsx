@@ -2,10 +2,8 @@ import { useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Artwork, Tappable, Text, radius, spacing, formatDuration } from '@shared/ui';
-import type { DiscoveryResult } from '@shared/catalog';
-import { trackExtras } from '@features/search/core/trackExtras';
-import type { ArtistDetailState } from '@features/search/view/useArtistDetailState';
-import type { OwnedTrack } from '@features/search/core/ownedTrack';
+import type { TrackRowModel } from '@features/search/core/detailRows';
+import type { ArtistViewState } from '@features/search/view/useArtistDetailState';
 
 import { sharedStyles } from '@features/search/view/detailStyles';
 import { AsyncListSection, Section } from '@features/search/view/Section';
@@ -15,35 +13,31 @@ import { TrackSaveControl } from '@features/search/view/SaveControls';
 const TRACK_CAP = 5;
 
 interface TopTracksProps {
-  artist: ArtistDetailState;
+  artist: ArtistViewState;
 }
 type TopTracksShown = 'capped' | 'all';
 type TopTrackRowsProps = TopTracksProps & { shown: TopTracksShown };
 
 interface ArtistTopTrackRowProps {
-  track: DiscoveryResult;
-  index: number;
-  owned: OwnedTrack | null;
-  onPress: () => void;
-  onQuickSave: () => void;
+  row: TrackRowModel;
 }
 
 function visibleTopTracks(
-  artist: ArtistDetailState,
+  artist: ArtistViewState,
   shown: TopTracksShown,
-): readonly DiscoveryResult[] {
-  if (artist.hasSources || shown === 'all') return artist.topTracks;
-  return artist.topTracks.slice(0, TRACK_CAP);
+): readonly TrackRowModel[] {
+  if (artist.hasSources || shown === 'all') return artist.topTrackRows;
+  return artist.topTrackRows.slice(0, TRACK_CAP);
 }
 
-function showAllAction(artist: ArtistDetailState, shown: TopTracksShown, onShowAll: () => void) {
-  if (artist.hasSources || shown === 'all' || artist.topTracks.length <= TRACK_CAP) return {};
-  const label = `Show all ${artist.topTracks.length}`;
+function showAllAction(artist: ArtistViewState, shown: TopTracksShown, onShowAll: () => void) {
+  if (artist.hasSources || shown === 'all' || artist.topTrackRows.length <= TRACK_CAP) return {};
+  const label = `Show all ${artist.topTrackRows.length}`;
   return { action: { label, onPress: onShowAll, testID: 'detail-show-all-tracks' } };
 }
 
 function topTracksSectionProps(
-  artist: ArtistDetailState,
+  artist: ArtistViewState,
   shown: TopTracksShown,
   onShowAll: () => void,
 ) {
@@ -57,7 +51,7 @@ function TopTracksSkeleton(): ReactElement {
   return <TrackRowsSkeleton testID="detail-top-tracks-loading" count={5} />;
 }
 
-function topTracksErrorProps(artist: ArtistDetailState) {
+function topTracksErrorProps(artist: ArtistViewState) {
   return {
     testIDPrefix: 'detail-top-tracks',
     message: "Couldn't load tracks.",
@@ -72,45 +66,20 @@ const TOP_TRACKS_EMPTY = {
   tone: 'tertiary' as const,
 };
 
-function topTracksAsyncProps(artist: ArtistDetailState) {
+function topTracksAsyncProps(artist: ArtistViewState) {
   return {
     isLoading: artist.isLoadingTracks,
     isError: artist.isErrorTracks,
-    isEmpty: artist.topTracks.length === 0,
+    isEmpty: artist.topTrackRows.length === 0,
     skeleton: TopTracksSkeleton,
     error: topTracksErrorProps(artist),
     empty: TOP_TRACKS_EMPTY,
   };
 }
 
-function topTrackHandlers(artist: ArtistDetailState, track: DiscoveryResult) {
-  return {
-    onPress: () => artist.onTrackPress(track),
-    onQuickSave: () => artist.onQuickSave(track),
-  };
-}
-
-interface TopTrackRowArgs {
-  artist: ArtistDetailState;
-  track: DiscoveryResult;
-  index: number;
-}
-
-function topTrackRowProps({ artist, track, index }: TopTrackRowArgs) {
-  return {
-    track,
-    index,
-    owned: artist.ownedFor(track),
-    ...topTrackHandlers(artist, track),
-  };
-}
-
 function TopTrackRows({ artist, shown }: TopTrackRowsProps): ReactElement[] {
-  return visibleTopTracks(artist, shown).map((track, index) => (
-    <ArtistTopTrackRow
-      key={track.sources[0]?.external_id ?? index}
-      {...topTrackRowProps({ artist, track, index })}
-    />
+  return visibleTopTracks(artist, shown).map((row) => (
+    <ArtistTopTrackRow key={row.key} row={row} />
   ));
 }
 
@@ -143,7 +112,7 @@ interface TrackTitleLabelProps {
 }
 
 interface TrackResultProps {
-  track: DiscoveryResult;
+  row: TrackRowModel;
 }
 
 interface PressedState {
@@ -168,22 +137,17 @@ function TrackTitleLabel({ title }: TrackTitleLabelProps): ReactElement {
   );
 }
 
-function TrackIdentity({ track }: TrackResultProps): ReactElement {
+function TrackIdentity({ row }: TrackResultProps): ReactElement {
   return (
     <>
-      <Artwork
-        uri={track.image_url}
-        size={40}
-        radius={radius.sm}
-        accessibilityLabel={track.title}
-      />
-      <TrackTitleLabel title={track.title} />
+      <Artwork uri={row.imageUrl} size={40} radius={radius.sm} accessibilityLabel={row.title} />
+      <TrackTitleLabel title={row.title} />
     </>
   );
 }
 
-function TrackDurationLabel({ track }: TrackResultProps): ReactElement | null {
-  const seconds = trackExtras(track.extras).durationSeconds;
+function TrackDurationLabel({ row }: TrackResultProps): ReactElement | null {
+  const seconds = row.durationSeconds;
   if (seconds == null) return null;
   return (
     <Text variant="label" tone="tertiary" style={styles.trackDuration}>
@@ -192,13 +156,13 @@ function TrackDurationLabel({ track }: TrackResultProps): ReactElement | null {
   );
 }
 
-function trackRowPressableProps(props: ArtistTopTrackRowProps) {
+function trackRowPressableProps({ row }: ArtistTopTrackRowProps) {
   return {
     action: 'search.detail.artist.top_track',
-    testID: `detail-top-track-${props.index}`,
-    onPress: props.onPress,
+    testID: `detail-top-track-${row.index}`,
+    onPress: row.onPress,
     accessibilityRole: 'button' as const,
-    accessibilityLabel: `Play ${props.track.title}`,
+    accessibilityLabel: `Play ${row.title}`,
   };
 }
 
@@ -206,22 +170,22 @@ function pressedTrackRowStyle({ pressed }: PressedState) {
   return [sharedStyles.trackRow, pressed ? sharedStyles.pressed : null];
 }
 
-function trackSaveProps(props: ArtistTopTrackRowProps) {
+function trackSaveProps({ row }: ArtistTopTrackRowProps) {
   return {
-    testID: `detail-top-track-save-${props.index}`,
-    owned: props.owned,
-    title: props.track.title,
-    identityKey: props.track.identity_key,
-    onPress: props.onQuickSave,
+    testID: `detail-top-track-save-${row.index}`,
+    owned: row.owned,
+    title: row.title,
+    identityKey: row.identityKey,
+    onPress: row.onQuickSave,
   };
 }
 
 function ArtistTopTrackRow(props: ArtistTopTrackRowProps): ReactElement {
   return (
     <Tappable {...trackRowPressableProps(props)} style={pressedTrackRowStyle}>
-      <TrackRank index={props.index} />
-      <TrackIdentity track={props.track} />
-      <TrackDurationLabel track={props.track} />
+      <TrackRank index={props.row.index} />
+      <TrackIdentity row={props.row} />
+      <TrackDurationLabel row={props.row} />
       <TrackSaveControl {...trackSaveProps(props)} />
     </Tappable>
   );

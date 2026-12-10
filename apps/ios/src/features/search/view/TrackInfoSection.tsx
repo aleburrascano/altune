@@ -4,9 +4,11 @@ import { View, StyleSheet, type PressableStateCallbackType } from 'react-native'
 import { ChevronRight } from 'lucide-react-native';
 
 import { radius, spacing, useTheme, Artwork, Text, Tappable } from '@shared/ui';
-import type { DiscoveryResult, FeaturedArtist } from '@shared/catalog';
 import type { LateralNavHandle } from '@features/search/view/useDetailNavigation';
-import type { TrackDetailActions } from '@features/search/view/useTrackDetailActions';
+import type {
+  FeaturedRowModel,
+  TrackActionsView,
+} from '@features/search/view/useTrackDetailActions';
 import { Section } from '@features/search/view/Section';
 import { sharedStyles } from '@features/search/view/detailStyles';
 
@@ -34,35 +36,32 @@ function AlbumRow(props: AlbumRowProps): ReactElement {
 }
 
 interface FeaturedRowProps {
-  featuredArtist: FeaturedArtist;
-  onPress: () => void;
+  featuredRow: FeaturedRowModel;
 }
 
-function FeaturedRow({ featuredArtist, onPress }: FeaturedRowProps): ReactElement {
-  const { name } = featuredArtist;
+function FeaturedRow({ featuredRow }: FeaturedRowProps): ReactElement {
+  const { name, onPress } = featuredRow;
   const nav = { overline: 'FEATURING', title: name, imageUri: null, imageRadius: radius.full };
   const interaction = { onPress, accessibilityLabel: `Tracks featuring ${name}` };
   return <TrackNavRow nav={nav} interaction={interaction} />;
 }
 
 interface FeaturedRowsProps {
-  featured: readonly FeaturedArtist[];
-  onFeaturedPress: (featuredArtist: FeaturedArtist) => void;
+  featuredRows: readonly FeaturedRowModel[];
 }
 
-function FeaturedRows({ featured, onFeaturedPress }: FeaturedRowsProps): ReactElement {
+function FeaturedRows({ featuredRows }: FeaturedRowsProps): ReactElement {
   return (
     <View testID="detail-info-featuring">
-      {featured.map((f) => (
-        <FeaturedRow key={f.mbid ?? f.name} featuredArtist={f} onPress={() => onFeaturedPress(f)} />
+      {featuredRows.map((row) => (
+        <FeaturedRow key={row.key} featuredRow={row} />
       ))}
     </View>
   );
 }
 
 interface TrackInfoSectionProps {
-  track: DiscoveryResult;
-  actions: Pick<TrackDetailActions, 'albumName' | 'featured' | 'onAlbumPress' | 'onFeaturedPress'>;
+  actions: Pick<TrackActionsView, 'albumName' | 'albumImageUrl' | 'featuredRows' | 'onAlbumPress'>;
   lateralNav: LateralNavHandle;
 }
 
@@ -78,13 +77,13 @@ function albumSlotProps(props: TrackInfoSectionProps): AlbumRowProps | null {
   const { albumName, onAlbumPress } = props.actions;
   if (albumName === null) return null;
   const searching = props.lateralNav.state === 'searching';
-  return { albumName, imageUri: props.track.image_url, searching, onPress: onAlbumPress };
+  return { albumName, imageUri: props.actions.albumImageUrl, searching, onPress: onAlbumPress };
 }
 
 function featuredSlotProps(props: TrackInfoSectionProps): FeaturedRowsProps | null {
-  const { featured, onFeaturedPress } = props.actions;
-  if (featured.length === 0) return null;
-  return { featured, onFeaturedPress };
+  const { featuredRows } = props.actions;
+  if (featuredRows.length === 0) return null;
+  return { featuredRows };
 }
 
 export function TrackInfoSection(props: TrackInfoSectionProps): ReactElement | null {

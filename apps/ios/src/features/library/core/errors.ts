@@ -19,12 +19,7 @@ export function failureTail(failure: LibraryFailure): string {
   return failure === 'auth' ? 'Sign in again, then retry.' : RETRY_TAIL;
 }
 
-interface FailureLogFields {
-  status?: number;
-  code?: string;
-  failure: LibraryFailure;
-  corr_id?: string;
-}
+type FailureLogFields = Readonly<Record<string, string | number>>;
 
 const AUDIO_ORPHANED_CODE: ApiErrorCode = 'library.audio_orphaned';
 
@@ -35,13 +30,14 @@ export function isTrackGoneAfterDelete(error: unknown): boolean {
 
 export function failureLogFields(error: unknown): FailureLogFields {
   const correlationId = correlationIdOf(error);
-  const fields: FailureLogFields = { failure: apiFailureClassOf(error) };
-  if (error instanceof ApiError) {
-    fields.status = error.status;
-    if (error.code !== undefined) fields.code = error.code;
-  }
-  if (correlationId !== undefined) fields.corr_id = correlationId;
-  return fields;
+  return {
+    failure: apiFailureClassOf(error),
+    ...(error instanceof ApiError && {
+      status: error.status,
+      ...(error.code !== undefined && { code: error.code }),
+    }),
+    ...(correlationId !== undefined && { corr_id: correlationId }),
+  };
 }
 
 export function libraryFailureAlert(

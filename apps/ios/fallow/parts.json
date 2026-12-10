@@ -3,12 +3,25 @@
   "extends": ["../.fallowrc.json"],
   "boundaries": {
     "zones": [
-      { "name": "door", "patterns": ["src/features/*/index.ts", "src/shared/*/index.ts"], "publicFiles": ["src/features/*/index.ts", "src/shared/*/index.ts"] },
+      {
+        "name": "door",
+        "patterns": [
+          "src/features/*/index.ts",
+          "src/shared/{*,ui/view/layout,ui/view/primitives,ui/view/theme}/index.ts"
+        ],
+        "publicFiles": [
+          "src/features/*/index.ts",
+          "src/shared/{*,ui/view/layout,ui/view/primitives,ui/view/theme}/index.ts"
+        ]
+      },
       { "name": "core", "patterns": ["src/features/*/core/**", "src/shared/*/core/**"] },
       { "name": "ports", "patterns": ["src/features/*/ports/**", "src/shared/*/ports/**"] },
       { "name": "shell", "patterns": ["src/features/*/shell/**", "src/shared/*/shell/**"] },
       { "name": "view", "patterns": ["src/features/*/view/**", "src/shared/*/view/**"] },
-      { "name": "adapters", "patterns": ["src/features/*/adapters/**", "src/shared/*/adapters/**"] },
+      {
+        "name": "adapters",
+        "patterns": ["src/features/*/adapters/**", "src/shared/*/adapters/**"]
+      },
       { "name": "mobile", "patterns": ["src/mobile/**"] },
       { "name": "app", "patterns": ["src/app/**"] },
       { "name": "nativeModules", "patterns": ["modules/**"] }
@@ -20,13 +33,25 @@
       { "from": "shell", "allow": ["door", "core", "ports", "adapters"] },
       { "from": "view", "allow": ["door", "core", "ports"] },
       { "from": "adapters", "allow": ["door", "core", "ports", "nativeModules"] },
-      { "from": "mobile", "allow": ["door", "core", "ports", "shell", "view", "adapters", "nativeModules"] },
+      {
+        "from": "mobile",
+        "allow": ["door", "core", "ports", "shell", "view", "adapters", "nativeModules"]
+      },
       { "from": "app", "allow": ["door", "core", "ports", "shell", "view", "adapters", "mobile"] },
       { "from": "nativeModules", "allow": [] }
     ],
     "coverage": {
       "requireAllFiles": true,
-      "allowUnmatched": ["*.config.js", "doctor.config.ts", "eslint.config.test.js", "jest.config.test.js", "scripts/**", "eslint/**", "targets/**", "vendor/**"]
+      "allowUnmatched": [
+        "*.config.js",
+        "doctor.config.ts",
+        "eslint.config.test.js",
+        "jest.config.test.js",
+        "scripts/**",
+        "eslint/**",
+        "targets/**",
+        "vendor/**"
+      ]
     },
     "calls": {
       "forbidden": [

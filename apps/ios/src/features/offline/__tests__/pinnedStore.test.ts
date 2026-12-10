@@ -6,6 +6,7 @@ import {
 } from '@testing/fakes/files/expoFileSystemDouble';
 import { parseJson } from '@testing/typedDoubles';
 import { type ResolvedAudioUrl } from '@shared/apiClient';
+import type { WireSchemas } from '@shared/wire';
 import { asTrackId, asUserId, type TrackId } from '@shared/catalog';
 import { ApiError } from '@shared/failure';
 import { signInTestUser } from '@testing/signInTestUser';
@@ -93,15 +94,9 @@ const HTTP_OK = 200;
 const HTTP_NOT_FOUND = 404;
 
 type AudioUrlsReply = ResolvedAudioUrl[] | number;
-type AudioUrlsAnswer = (trackIds: string[]) => AudioUrlsReply | Promise<AudioUrlsReply>;
-interface AudioUrlsBody {
-  track_ids: string[];
-}
-interface WireAudioUrl {
-  track_id: string;
-  url: string;
-  version: string;
-}
+type AudioUrlsAnswer = (trackIds: readonly string[]) => AudioUrlsReply | Promise<AudioUrlsReply>;
+type AudioUrlsBody = Required<WireSchemas['ResolveAudioURLsRequest']>;
+type WireAudioUrl = Omit<WireSchemas['AudioURLDTO'], 'expires_at'>;
 interface WireAudioUrlsReply {
   status: number;
   json: { urls: WireAudioUrl[] };
@@ -109,7 +104,7 @@ interface WireAudioUrlsReply {
 
 let answerAudioUrls: AudioUrlsAnswer = noAudioUrls;
 const onceAnswers: AudioUrlsAnswer[] = [];
-const audioUrlRequests: string[][] = [];
+const audioUrlRequests: (readonly string[])[] = [];
 
 function noAudioUrls(): ResolvedAudioUrl[] {
   return [];

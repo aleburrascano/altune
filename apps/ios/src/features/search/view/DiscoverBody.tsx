@@ -15,12 +15,10 @@ import { IncompleteResultsBanner, RefreshFailedNotice } from '@features/search/v
 import { RecentSearches } from '@features/search/view/RecentSearches';
 import { searchAnnouncement, asyncViewForDiscoverView } from '@features/search/core/discoverView';
 import type { ResultsCommonProps } from '@features/search/view/ResultsList';
-import type {
-  DiscoveryKind,
-  DiscoveryResult,
-  ResultSection,
-  UnreleasedSearchHit,
-} from '@shared/catalog';
+import type { DiscoveryKind } from '@shared/catalog';
+import type { ResultRowModel } from '@features/search/core/resultRow';
+import type { ResultSectionModel } from '@features/search/core/discoverResults';
+import type { UnreleasedHitModel } from '@features/search/view/unreleasedRows';
 import type {
   HistorySlice,
   PaginationSlice,
@@ -29,19 +27,11 @@ import type {
 
 type SlotBuilders = Pick<AsyncSectionProps, 'skeleton' | 'error' | 'empty'>;
 
-interface SearchData {
-  results: readonly DiscoveryResult[];
-  query_norm?: string;
-  top_result?: DiscoveryResult | undefined;
-  sections?: readonly ResultSection[];
-}
-
 type ResultsProps = Omit<
   ResultsSlice,
   'searchData' | 'unreleased' | 'resultsIncomplete' | 'searchError' | 'refreshFailed'
 > & {
-  searchData: SearchData | undefined;
-  unreleased?: readonly UnreleasedSearchHit[] | undefined;
+  unreleased?: readonly UnreleasedHitModel[] | undefined;
   resultsIncomplete?: boolean | undefined;
   searchError?: unknown;
   refreshFailed?: boolean | undefined;
@@ -70,7 +60,6 @@ function paginationCommon(pagination: PaginationProps) {
 
 function resultsCommon(results: ResultsProps) {
   return {
-    onResultTap: results.onResultTap,
     impression: results.impression,
     onRefresh: results.onRefresh,
     isRefreshing: results.isRefreshing,
@@ -101,21 +90,21 @@ function slotsFor(props: DiscoverBodyProps): SlotBuilders {
   };
 }
 
-const NO_HITS: readonly UnreleasedSearchHit[] = [];
-const NO_RESULTS: readonly DiscoveryResult[] = [];
-const NO_SECTIONS: readonly ResultSection[] = [];
+const NO_HITS: readonly UnreleasedHitModel[] = [];
+const NO_ROWS: readonly ResultRowModel[] = [];
+const NO_SECTIONS: readonly ResultSectionModel[] = [];
 
-function hitsOf(props: DiscoverBodyProps): readonly UnreleasedSearchHit[] {
+function hitsOf(props: DiscoverBodyProps): readonly UnreleasedHitModel[] {
   return props.results.unreleased ?? NO_HITS;
 }
 
 function BlendedResults(props: DiscoverBodyProps): ReactElement {
-  const { searchData, setFilter } = props.results;
+  const { model, setFilter } = props.results;
   return (
     <BlendedSection
       footerExtra={<UnreleasedSection hits={hitsOf(props)} />}
-      sections={searchData?.sections ?? NO_SECTIONS}
-      topResult={searchData?.top_result}
+      sections={model?.sections ?? NO_SECTIONS}
+      topResult={model?.topResult}
       onSeeAll={setFilter}
       common={commonFor(props)}
     />
@@ -125,8 +114,8 @@ function BlendedResults(props: DiscoverBodyProps): ReactElement {
 type KindResultsProps = DiscoverBodyProps & { kind: DiscoveryKind };
 
 function KindResults(props: KindResultsProps): ReactElement {
-  const results = props.results.searchData?.results ?? NO_RESULTS;
-  return <FilteredResults kind={props.kind} results={results} common={commonFor(props)} />;
+  const items = props.results.model?.rowsByKind[props.kind] ?? NO_ROWS;
+  return <FilteredResults kind={props.kind} items={items} common={commonFor(props)} />;
 }
 
 function ResultsContent(props: DiscoverBodyProps): ReactElement {
@@ -167,8 +156,8 @@ function ReadyBody(props: DiscoverBodyProps): ReactElement {
 }
 
 export function DiscoverBody(props: DiscoverBodyProps): ReactElement {
-  const { view, searchData, resultsIncomplete } = props.results;
-  const count = searchData?.results.length ?? 0;
+  const { view, model, resultsIncomplete } = props.results;
+  const count = model?.count ?? 0;
   const completeness = resultsIncomplete === true ? 'incomplete' : 'complete';
   useAnnounceChange(searchAnnouncement(view, count, completeness));
   return (

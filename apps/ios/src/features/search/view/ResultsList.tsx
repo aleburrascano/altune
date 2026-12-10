@@ -9,12 +9,10 @@ import {
 } from 'react-native';
 import { Text, spacing, useTheme, useWideWebLayout, Tappable } from '@shared/ui';
 import { CorrectionBanner } from '@features/search/view/CorrectionBanner';
-import type { ResultTapHandler } from '@features/search/view/useResultTap';
 import type { ImpressionHandlers } from '@features/search/view/useImpressionLogger';
 import type { SearchCorrection } from '@features/search/core/discoverView';
 
 export interface ResultsCommonProps {
-  onResultTap: ResultTapHandler;
   impression: ImpressionHandlers;
   onRefresh: () => void;
   isRefreshing: boolean;
