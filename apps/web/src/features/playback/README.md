@@ -27,7 +27,7 @@ The now-playing dialog carries the Expo player's extras, in memory only (like Ex
 - Lyrics: `GET /v1/discovery/lyrics` through `LyricsPort`, cached a day by react-query. Synced lines follow the position and seek when pressed; plain text, credits, loading, empty and error (with a retry) states. The line rules are `core/lyrics.ts`.
 - Playback speed (0.75 to 2) is set on the audio element and as its default, so it survives the next track. The Media Session position state reports it.
 - Sleep timer (15, 30, 45, 60 minutes): `shell/sleepTimer.ts` over a `Timers` port; it wakes whenever the minutes left change, then pauses and turns itself off. Sign out clears it.
-- Volume is the audio element's volume, 0 to 1.
+- Volume is the audio element's volume, 0 to 1. Sign out puts speed and volume back to 1x and full, as it clears the sleep timer.
 - The Media Session reports metadata with artwork, playback state, position, duration and speed (at most once a second), clears them when nothing is queued, and answers play, pause, previous, next and seek.
 
 The speed list, sleep lengths, active-line rule, lyrics view choice and minutes-left rules are the JSON cases in `packages/test-cases/playback/extras/`, read by `__tests__/playerExtrasCases.test.ts`.

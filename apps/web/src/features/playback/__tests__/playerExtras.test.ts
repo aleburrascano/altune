@@ -59,6 +59,20 @@ describe('volume', () => {
   });
 });
 
+describe('signing out', () => {
+  it('puts speed and volume back to normal and full for the next person', () => {
+    const harness = harnessOf();
+    harness.player.setRate(FAST);
+    harness.player.setVolume(QUIET);
+
+    harness.player.reset();
+
+    expect(harness.player.getSnapshot()).toMatchObject({ rate: 1, volume: 1 });
+    expect(harness.engine.rates.at(-1)).toBe(1);
+    expect(harness.engine.volumes.at(-1)).toBe(1);
+  });
+});
+
 describe('the sleep timer', () => {
   it('shows the minutes left, counting down as time passes', async () => {
     const harness = await playing();

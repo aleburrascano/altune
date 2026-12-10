@@ -641,6 +641,10 @@ export function createPlayer(deps: PlayerDeps): Player {
       takeOver();
       started = false;
       sleep.cancel();
+      rate = NORMAL_RATE;
+      volume = FULL_VOLUME;
+      engine.setRate(rate);
+      engine.setVolume(volume);
       fastStart.cancel();
       saver.dispose();
       tracker.reset();
