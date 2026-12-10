@@ -166,7 +166,7 @@ public actor FakeAuthServer: AuthServer {
         return try verifyReply.get()
     }
 
-    public nonisolated func googleAuthorizeURL(challenge: String, redirectTo: String) -> URL {
+    nonisolated public func googleAuthorizeURL(challenge: String, redirectTo: String) -> URL {
         var components = URLComponents()
         components.scheme = "https"
         components.host = "auth.altune.test"

@@ -1,4 +1,5 @@
 #if canImport(CryptoKit)
+    import AltuneShared
     import CryptoKit
 
     public struct CryptoKitSha256: Sha256Digest {

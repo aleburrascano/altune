@@ -71,9 +71,10 @@ public struct AuthLinkHost: Equatable, Sendable {
         guard url.utf8.count <= Self.maxLength, url.lowercased().hasPrefix(prefix) else {
             return nil
         }
-        let (path, query, fragment) = Self.split(String(url.dropFirst(prefix.count)))
-        guard let kind = LinkKind.allCases.first(where: { $0.path == Self.trimSlashes(path) }),
-            let params = Self.params(query: query, fragment: fragment)
+        let parts = Self.split(String(url.dropFirst(prefix.count)))
+        let path = Self.trimSlashes(parts.path)
+        guard let kind = LinkKind.allCases.first(where: { $0.path == path }),
+            let params = Self.params(query: parts.query, fragment: parts.fragment)
         else { return nil }
         return Self.intent(for: kind, params: params)
     }
@@ -81,10 +82,16 @@ public struct AuthLinkHost: Equatable, Sendable {
     private static let maxLength = 4096
     private static let maxPairs = 64
 
-    private static func split(_ rest: String) -> (path: String, query: String, fragment: String) {
+    private struct Parts {
+        let path: String
+        let query: String
+        let fragment: String
+    }
+
+    private static func split(_ rest: String) -> Parts {
         let (beforeFragment, fragment) = cut(rest, at: "#")
         let (path, query) = cut(beforeFragment, at: "?")
-        return (path, query, fragment)
+        return Parts(path: path, query: query, fragment: fragment)
     }
 
     private static func cut(_ text: String, at mark: Character) -> (String, String) {

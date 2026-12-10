@@ -73,16 +73,16 @@ public struct HandWrittenSha256: Sha256Digest {
     private static func compress(_ state: inout [UInt32], words: [UInt32]) {
         var working = state
         for round in 0..<blockSize {
-            let (a, e, h) = (working[0], working[4], working[7])
-            let sigma1 = rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)
-            let choose = (e & working[5]) ^ (~e & working[6])
-            let first = h &+ sigma1 &+ choose &+ roundConstants[round] &+ words[round]
-            let sigma0 = rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)
-            let majority = (a & working[1]) ^ (a & working[2]) ^ (working[1] & working[2])
+            let (regA, regE, regH) = (working[0], working[4], working[7])
+            let sigma1 = rotate(regE, 6) ^ rotate(regE, 11) ^ rotate(regE, 25)
+            let choose = (regE & working[5]) ^ (~regE & working[6])
+            let first = regH &+ sigma1 &+ choose &+ roundConstants[round] &+ words[round]
+            let sigma0 = rotate(regA, 2) ^ rotate(regA, 13) ^ rotate(regA, 22)
+            let majority = (regA & working[1]) ^ (regA & working[2]) ^ (working[1] & working[2])
             let second = sigma0 &+ majority
             working = [
-                first &+ second, a, working[1], working[2],
-                working[3] &+ first, e, working[5], working[6],
+                first &+ second, regA, working[1], working[2],
+                working[3] &+ first, regE, working[5], working[6],
             ]
         }
         for index in 0..<state.count { state[index] = state[index] &+ working[index] }
