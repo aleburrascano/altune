@@ -93,7 +93,7 @@ struct TelemetryTests {
     @Test("a refused event is dropped and nothing is retried")
     func refusedIsDropped() async throws {
         let rig = Rig()
-        await rig.sender.onSend { _ in .failure(.refused(.rejected)) }
+        await rig.sender.onSend { _ in .failure(.api(status: 400)) }
         await rig.record()
         await rig.telemetry.flush()
         #expect(await rig.store.entries.isEmpty)
@@ -103,7 +103,7 @@ struct TelemetryTests {
     @Test("a server error keeps the event and retries after a growing wait")
     func serverErrorRetries() async throws {
         let rig = Rig()
-        await rig.sender.onSend { _ in .failure(.refused(.server)) }
+        await rig.sender.onSend { _ in .failure(.api(status: 500)) }
         await rig.record()
         await rig.telemetry.flush()
         #expect(await rig.store.entries.count == 1)
@@ -113,7 +113,7 @@ struct TelemetryTests {
         await rig.telemetry.flush()
         #expect(await rig.sender.log.calls.count == 1, "a flush waits for the retry time")
 
-        await rig.sender.onSend { _ in .failure(.refused(.server)) }
+        await rig.sender.onSend { _ in .failure(.api(status: 500)) }
         rig.clock.advance(by: 1)
         try await rig.sender.log.waitForCalls(2)
         await rig.telemetry.flush()
@@ -130,7 +130,7 @@ struct TelemetryTests {
     @Test("no connection stops the pass after the first batch")
     func offlineStopsThePass() async throws {
         let rig = Rig()
-        await rig.sender.onSend { _ in .failure(.offline) }
+        await rig.sender.onSend { _ in .failure(.network) }
         await rig.record(7)
         await rig.telemetry.flush()
         #expect(await rig.sender.log.calls.count == 5)
@@ -140,7 +140,7 @@ struct TelemetryTests {
     @Test("a session that ended keeps the event for when the person signs in again")
     func unauthorizedIsKept() async throws {
         let rig = Rig()
-        await rig.sender.onSend { _ in .failure(.refused(.unauthorized)) }
+        await rig.sender.onSend { _ in .failure(.api(status: 401)) }
         await rig.record()
         await rig.telemetry.flush()
         #expect(await rig.store.entries.count == 1)
@@ -220,7 +220,7 @@ struct TelemetryTests {
     @Test("a session lasts until half an hour passes without an event")
     func sessionRotation() async throws {
         let rig = Rig()
-        await rig.sender.onSend { _ in .failure(.refused(.server)) }  // events stay queued
+        await rig.sender.onSend { _ in .failure(.api(status: 500)) }  // events stay queued
         var ids: [String] = []
         for minutes in [0, 0, 29, 31] {
             rig.clock.advance(by: Double(minutes * 60))

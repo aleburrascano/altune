@@ -140,7 +140,7 @@ actor Outbox {
         return await withTaskGroup(of: (Int, SendOutcome).self) { group in
             for (index, entry) in batch.enumerated() {
                 group.addTask {
-                    do throws(RequestFailure) {
+                    do throws(SendFailure) {
                         try await sender.send(entry.event)
                         return (index, .sent)
                     } catch {

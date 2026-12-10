@@ -95,11 +95,11 @@ struct SharedCasesTests {
         }
     }
 
-    private func failure(_ error: JSONValue) -> RequestFailure {
+    private func failure(_ error: JSONValue) -> SendFailure {
         switch error["kind"].text {
-        case "api": return .refused(FailureKind(status: error["status"].whole))
-        case "network": return .offline
-        default: return .unreadableReply
+        case "api": return .api(status: error["status"].whole)
+        case "network": return .network
+        default: return .other
         }
     }
 

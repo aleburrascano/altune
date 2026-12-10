@@ -5,7 +5,7 @@ import Foundation
 
 /// Takes every event unless a test says otherwise, and records each one it was asked to send.
 public actor FakeEventSender: EventSender {
-    public typealias Reply = @Sendable (WireEvent) async -> Result<Void, RequestFailure>
+    public typealias Reply = @Sendable (WireEvent) async -> Result<Void, SendFailure>
 
     public let log = CallLog<WireEvent>()
     private var reply: Reply = { _ in .success(()) }
@@ -16,7 +16,7 @@ public actor FakeEventSender: EventSender {
         self.reply = reply
     }
 
-    public func send(_ event: WireEvent) async throws(RequestFailure) {
+    public func send(_ event: WireEvent) async throws(SendFailure) {
         await log.record(event)
         try await reply(event).get()
     }

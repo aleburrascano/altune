@@ -1,5 +1,6 @@
 import AltuneAPI
 import AltuneShared
+import Foundation
 import OpenAPIRuntime
 
 /// Sends an event to its endpoint: a discovery type to `/v1/discovery/events`, every other type
@@ -9,8 +10,8 @@ struct OpenAPIEventSender: EventSender {
     let client: any APIProtocol
     let tokens: any AccessTokenSource
 
-    func send(_ event: WireEvent) async throws(RequestFailure) {
-        guard await tokens.accessToken() != nil else { throw .refused(.unauthorized) }
+    func send(_ event: WireEvent) async throws(SendFailure) {
+        guard await tokens.accessToken() != nil else { throw .api(status: Self.unauthorized) }
         do {
             let payload = try Self.container(event.payload)
             if event.type.isOperational {
@@ -18,10 +19,26 @@ struct OpenAPIEventSender: EventSender {
             } else {
                 try await sendDiscovery(event, payload)
             }
-        } catch let failure as RequestFailure {
+        } catch let failure as SendFailure {
             throw failure
         } catch {
-            throw RequestFailure(from: error)
+            throw Self.failure(of: error)
+        }
+    }
+
+    private static let unauthorized = 401
+    private static let badRequest = 400
+
+    /// The server's own status, read before `RequestFailure` folds 403 and 504 into other kinds.
+    private static func failure(of error: any Error) -> SendFailure {
+        let cause = (error as? ClientError)?.underlyingError ?? error
+        switch cause {
+        case let refusal as RefusedByServer:
+            return .api(status: refusal.status)
+        case is URLError:
+            return .network
+        default:
+            return .other
         }
     }
 
@@ -30,7 +47,7 @@ struct OpenAPIEventSender: EventSender {
         _ payload: OpenAPIObjectContainer?
     ) async throws {
         guard let type = Components.Schemas.ClientEventType(rawValue: event.type.rawValue) else {
-            throw RequestFailure.refused(.rejected)
+            throw SendFailure.api(status: Self.badRequest)
         }
         let body = Components.Schemas.ClientEventRequest(
             clientOccurredAt: event.clientOccurredAt,
@@ -48,7 +65,7 @@ struct OpenAPIEventSender: EventSender {
         _ payload: OpenAPIObjectContainer?
     ) async throws {
         guard let type = Components.Schemas.EventTypeName(rawValue: event.type.rawValue) else {
-            throw RequestFailure.refused(.rejected)
+            throw SendFailure.api(status: Self.badRequest)
         }
         let body = Components.Schemas.DiscoveryEventRequest(
             clientOccurredAt: event.clientOccurredAt,

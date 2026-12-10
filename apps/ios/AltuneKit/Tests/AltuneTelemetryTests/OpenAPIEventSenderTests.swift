@@ -134,7 +134,23 @@ struct OpenAPIEventSenderTests {
         let sent = try #require(transport.requests.first)
         let body = try JSONDecoder().decode(JSONValue.self, from: Data(sent.body.utf8))
         #expect(body["payload"]["ratio"].isNull)
+        #expect(body["payload"]["rows"].items.first?.isNull == true)
         #expect(await store.entries.isEmpty)
+    }
+
+    @Test("403 is dropped and 504 is kept, as on the web")
+    func forbiddenAndGatewayTimeout() async throws {
+        let forbidden = StubTransport(status: 403)
+        let (first, firstStore) = rig(forbidden)
+        await first.recordScreenView(route: "/a")
+        await first.flush()
+        #expect(await firstStore.entries.isEmpty)
+
+        let gateway = StubTransport(status: 504)
+        let (second, secondStore) = rig(gateway)
+        await second.recordScreenView(route: "/a")
+        await second.flush()
+        #expect(await secondStore.entries.count == 1)
     }
 
     @Test("a lost connection keeps the event")

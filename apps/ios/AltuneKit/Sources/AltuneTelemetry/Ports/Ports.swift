@@ -4,7 +4,7 @@ import Foundation
 /// Sends one event to the server. It asks for the access token itself when it sends, so no
 /// token ever sits in the outbox. A failure says what to do with the event (`SendRetry`).
 public protocol EventSender: Sendable {
-    func send(_ event: WireEvent) async throws(RequestFailure)
+    func send(_ event: WireEvent) async throws(SendFailure)
 }
 
 public struct OutboxStoreError: Error, Equatable, Sendable {
