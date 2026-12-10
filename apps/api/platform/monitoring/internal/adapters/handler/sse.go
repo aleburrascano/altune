@@ -2,7 +2,6 @@ package handler
 
 import (
 	"altune/api/platform/monitoring/internal/service"
-	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
@@ -60,18 +59,6 @@ func streamSSE[T any](now clock.Func, newTicker clock.TickerFunc, w http.Respons
 	ctx, untilExpiry := requestuser.UntilTokenExpiry(ctx)
 	defer untilExpiry()
 	streamFrames(newTicker, r.WithContext(ctx), w, rc, ch, bounds.Heartbeat)
-}
-
-func (h *Handler) untilShutdown(parent context.Context) (context.Context, context.CancelFunc) {
-	ctx, cancel := context.WithCancel(parent)
-	background.Go(ctx, "monitoring.sse_shutdown_panic", func() {
-		select {
-		case <-h.deps.Shutdown:
-			cancel()
-		case <-ctx.Done():
-		}
-	})
-	return ctx, cancel
 }
 
 func setStreamHeaders(w http.ResponseWriter) {

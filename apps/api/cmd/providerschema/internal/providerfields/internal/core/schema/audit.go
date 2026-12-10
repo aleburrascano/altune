@@ -2,39 +2,7 @@ package schema
 
 import (
 	"fmt"
-	"slices"
 )
-
-func (e *Entity) Account(reads Reads) {
-	known := map[string]bool{}
-	for i := range e.Fields {
-		match := reads.Match(e.Fields[i].Path)
-		e.Fields[i].Read, e.Fields[i].ByKey = match.Read, match.ByKey
-		known[e.Fields[i].Path] = true
-	}
-	for path := range reads.Paths {
-		if !known[path] {
-			e.Fields = append(e.Fields, Field{Path: path, Type: TypeUnseen, Read: true})
-		}
-	}
-	sortFields(e.Fields)
-}
-
-func (e *Entity) Audit(name string, reads Reads) []string {
-	var problems []string
-	known := map[string]bool{}
-	for _, field := range e.Fields {
-		known[field.Path] = true
-		problems = append(problems, fieldProblems(name, field, reads.Match(field.Path))...)
-	}
-	for path := range reads.Paths {
-		if !known[path] {
-			problems = append(problems, fmt.Sprintf("%s.%s: the adapter decodes it but the schema does not list it", name, path))
-		}
-	}
-	slices.Sort(problems)
-	return problems
-}
 
 type fieldRule struct {
 	broken  func(field Field, match Match) bool

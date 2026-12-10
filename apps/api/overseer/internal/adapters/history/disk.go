@@ -3,7 +3,6 @@ package history
 import (
 	"altune/api/overseer/internal/domain"
 	"altune/api/shared/clock"
-	"altune/api/shared/logging"
 	"context"
 	"database/sql"
 	"errors"
@@ -11,7 +10,6 @@ import (
 	"log/slog"
 	"math"
 	"slices"
-	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -111,14 +109,12 @@ type Settings struct {
 }
 
 type Disk struct {
+	*Pruner
+	*Signals
 	db            *sql.DB
 	checkTimeout  time.Duration
 	schemaTimeout time.Duration
-	rowCap        int
-	retention     time.Duration
-	now           clock.Func
-	newTicker     clock.TickerFunc
-	writeFailing  atomic.Bool
+	writeWatch    *writeWatch
 }
 
 func OpenStore(ctx context.Context, path string, now clock.Func, newTicker clock.TickerFunc, settings Settings) (*Disk, error) {
@@ -127,7 +123,15 @@ func OpenStore(ctx context.Context, path string, now clock.Func, newTicker clock
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 	db.SetMaxOpenConns(1)
-	d := &Disk{db: db, checkTimeout: checkTimeout, schemaTimeout: schemaTimeout, rowCap: DefaultCap, retention: DefaultRetention, now: now, newTicker: newTicker}
+	watch := &writeWatch{}
+	d := &Disk{
+		Pruner:        &Pruner{db: db, rowCap: DefaultCap, retention: DefaultRetention, now: now, newTicker: newTicker},
+		Signals:       &Signals{db: db, writeWatch: watch},
+		db:            db,
+		checkTimeout:  checkTimeout,
+		schemaTimeout: schemaTimeout,
+		writeWatch:    watch,
+	}
 	if settings.Cap > 0 {
 		d.rowCap = settings.Cap
 	}
@@ -173,7 +177,7 @@ func (d *Disk) checkIntegrity(ctx context.Context) error {
 }
 
 func (d *Disk) Record(ctx context.Context, bucket, series string, p domain.Point) {
-	d.noteWrite(ctx, bucket, series, d.insert(ctx, bucket, series, p))
+	d.writeWatch.noteWrite(ctx, bucket, series, d.insert(ctx, bucket, series, p))
 }
 
 func (d *Disk) insert(ctx context.Context, bucket, series string, p domain.Point) error {
@@ -197,18 +201,6 @@ func (d *Disk) insert(ctx context.Context, bucket, series string, p domain.Point
 		return fmt.Errorf("history insert commit: %w", err)
 	}
 	return nil
-}
-
-func (d *Disk) noteWrite(ctx context.Context, bucket, series string, err error) {
-	if err == nil && d.writeFailing.CompareAndSwap(true, false) {
-		slog.InfoContext(ctx, "history.write_recovered", "bucket", bucket, "series", series)
-	}
-	if err == nil {
-		return
-	}
-	if d.writeFailing.CompareAndSwap(false, true) {
-		slog.WarnContext(ctx, "history.write_failed", "bucket", bucket, "series", series, logging.KeyError, err)
-	}
 }
 
 func (d *Disk) Query(ctx context.Context, bucket, series string, from, to time.Time) ([]domain.Point, error) {

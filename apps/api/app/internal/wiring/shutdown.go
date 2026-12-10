@@ -2,12 +2,19 @@ package wiring
 
 import (
 	"altune/api/app/internal/shutdown"
+	"altune/api/download"
 	"context"
 )
 
-func (a *Module) shutdownComponents() shutdown.Components {
+type shutdownPlan struct {
+	infra
+	download      *download.Module
+	observeWiring *observeWiring
+}
+
+func (a *shutdownPlan) shutdownComponents() shutdown.Components {
 	return shutdown.Components{
-		EventFeed:      shutdown.Of(a.eventFeed),
+		EventFeed:      shutdown.Of(a.observeWiring.eventFeed),
 		Scheduler:      shutdown.Of(a.download.Scheduler()),
 		Background:     func(context.Context) { a.jobs.Wait() },
 		LeaderElection: shutdown.Of(a.jobs.Election()),
@@ -15,7 +22,7 @@ func (a *Module) shutdownComponents() shutdown.Components {
 	}
 }
 
-func (a *Module) runShutdownSequence(ctx context.Context) []shutdown.Outcome {
+func (a *shutdownPlan) runShutdownSequence(ctx context.Context) []shutdown.Outcome {
 	return shutdown.Run(ctx, shutdown.Plan(a.shutdownComponents(), shutdown.Budgets{
 		SchedulerSeconds:  a.cfg.AcquisitionDrainBudgetSeconds,
 		BackgroundSeconds: a.cfg.BackgroundDrainBudgetSeconds,

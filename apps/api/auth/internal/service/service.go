@@ -7,7 +7,6 @@ import (
 	"altune/api/shared/ids"
 	"errors"
 	"fmt"
-	"regexp"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -51,8 +50,14 @@ type Deps struct {
 
 type Service struct {
 	Deps
-	dummyHash []byte
-	allow     []*regexp.Regexp
+	Account      *Account
+	Credentials  *Credentials
+	OAuth        *OAuth
+	Recovery     *Recovery
+	Redirects    *Redirects
+	Sessions     *Sessions
+	SignUps      *SignUps
+	Verification *Verification
 }
 
 func rejectValidation(message string) error {
@@ -78,7 +83,25 @@ func New(d Deps) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{Deps: d, dummyHash: dummy, allow: allow}, nil
+	redirects := &Redirects{Deps: d, allow: allow}
+	passwords := &Passwords{Deps: d, dummyHash: dummy}
+	sessions := &Sessions{Deps: d}
+	links := &Links{Deps: d, redirects: redirects}
+	account := &Account{Deps: d, passwords: passwords, sessions: sessions}
+	recovery := &Recovery{Deps: d, links: links}
+	return &Service{
+		Deps:        d,
+		Account:     account,
+		Credentials: &Credentials{Deps: d, passwords: passwords, sessions: sessions},
+		OAuth:       &OAuth{Deps: d, redirects: redirects, sessions: sessions, account: account},
+		Recovery:    recovery,
+		Redirects:   redirects,
+		Sessions:    sessions,
+		SignUps: &SignUps{
+			Deps: d, passwords: passwords, sessions: sessions, links: links, recovery: recovery, account: account,
+		},
+		Verification: &Verification{Deps: d, redirects: redirects, sessions: sessions, account: account},
+	}, nil
 }
 
 type Client struct {

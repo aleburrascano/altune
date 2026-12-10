@@ -388,3 +388,5 @@ type nullUsageReader struct{}
 func (nullUsageReader) AdminProviderUsage(context.Context) (domain.ProviderUsage, error) {
 	return nil, &domain.SourceDownError{Op: "GET /observe/metrics/live", Err: errUsageUnconfigured}
 }
+
+func (CostData) IsBucketData() {}

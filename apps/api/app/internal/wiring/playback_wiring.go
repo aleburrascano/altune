@@ -7,7 +7,11 @@ import (
 	"fmt"
 )
 
-func (a *Module) wirePlayback(trackRepo *library.PostgresTrackRepository) (*playback.Module, error) {
+type playbackWiring struct {
+	infra
+}
+
+func (a *playbackWiring) wirePlayback(trackRepo *library.PostgresTrackRepository) (*playback.Module, error) {
 	module, err := playback.New(playback.Deps{
 		DB:                      a.pool,
 		Metrics:                 a.metrics,

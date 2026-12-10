@@ -57,9 +57,3 @@ func (r userRepo) Save(_ context.Context, user domain.User) error {
 func (r userRepo) HasVerifiedFactor(_ context.Context, id domain.UserID) (bool, error) {
 	return r.d.factors[id], nil
 }
-
-func (s *Store) EnrollFactor(id domain.UserID) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.d.factors[id] = true
-}

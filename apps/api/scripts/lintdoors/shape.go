@@ -612,7 +612,7 @@ func (s *shapeScan) checkSources(dir string) error {
 		segs := strings.Split(filepath.ToSlash(rel), "/")
 		s.checkFile(p, segs, fset, f, apierrorPath)
 		if isTypedFile(segs) {
-			s.checkTyped(p, fset, f)
+			checkTyped(s.add, p, fset, f)
 		}
 		return nil
 	})

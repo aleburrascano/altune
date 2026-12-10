@@ -554,3 +554,5 @@ func (domainQualityNullReader) AdminAcquisition(context.Context) (domain.Acquisi
 func (domainQualityNullReader) AdminDiscographyQuality(context.Context) (domain.DiscographyQuality, error) {
 	return domain.DiscographyQuality{}, &domain.SourceDownError{Op: "GET /observe/quality/discography", Err: errDomainQualityUnconfigured}
 }
+
+func (DomainQualityData) IsBucketData() {}

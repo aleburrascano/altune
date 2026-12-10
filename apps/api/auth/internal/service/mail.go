@@ -30,7 +30,12 @@ func hashOTP(email domain.Email, otp string) domain.TokenHash {
 	return domain.TokenHash(fmt.Sprintf("%x", sum))
 }
 
-func (s *Service) throttled(sentAt *time.Time) error {
+type Links struct {
+	Deps
+	redirects *Redirects
+}
+
+func (s *Links) throttled(sentAt *time.Time) error {
 	if sentAt == nil || s.Settings.EmailMinInterval <= 0 {
 		return nil
 	}
@@ -42,7 +47,7 @@ func (s *Service) throttled(sentAt *time.Time) error {
 	return nil
 }
 
-func (s *Service) linkMail(kind domain.OneTimeKind, to domain.Email, token domain.TokenHash, otp, redirect string) ports.Mail {
+func (s *Links) linkMail(kind domain.OneTimeKind, to domain.Email, token domain.TokenHash, otp, redirect string) ports.Mail {
 	subject, intro, action, linkType := recoverySubj, recoveryIntro, recoveryAction, typeRecovery
 	if kind == domain.OneTimeConfirmation {
 		subject, intro, action, linkType = signupSubj, signupIntro, signupAction, typeSignup
@@ -72,7 +77,7 @@ func withLinkToken(user domain.User, kind domain.OneTimeKind, token domain.Token
 	return user
 }
 
-func (s *Service) sendLink(ctx context.Context, tx ports.Tx, req linkRequest) (domain.User, error) {
+func (s *Links) sendLink(ctx context.Context, tx ports.Tx, req linkRequest) (domain.User, error) {
 	user := req.user
 	now := s.Now().UTC()
 	otp := s.Secrets.OTP(otpDigits)
@@ -88,7 +93,7 @@ func (s *Service) sendLink(ctx context.Context, tx ports.Tx, req linkRequest) (d
 	if err := tx.OneTimeTokens().Replace(ctx, domain.OneTimeToken{UserID: user.ID, Kind: req.kind, Hash: stored, RelatesTo: user.Email}); err != nil {
 		return user, fmt.Errorf("auth: store one-time token: %w", err)
 	}
-	mail := s.linkMail(req.kind, user.Email, stored, otp, s.RedirectTarget(req.redirect))
+	mail := s.linkMail(req.kind, user.Email, stored, otp, s.redirects.RedirectTarget(req.redirect))
 	if err := s.Mailer.Send(ctx, mail); err != nil {
 		return user, fmt.Errorf("auth: send mail: %w", err)
 	}

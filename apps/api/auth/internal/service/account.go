@@ -16,7 +16,13 @@ type Caller struct {
 	Session domain.Session
 }
 
-func (s *Service) Authenticate(ctx context.Context, bearer string) (Caller, error) {
+type Account struct {
+	Deps
+	passwords *Passwords
+	sessions  *Sessions
+}
+
+func (s *Account) Authenticate(ctx context.Context, bearer string) (Caller, error) {
 	if bearer == "" {
 		return Caller{}, domain.Reject(domain.KindNoAuthorization, "This endpoint requires a valid Bearer token")
 	}
@@ -29,7 +35,7 @@ func (s *Service) Authenticate(ctx context.Context, bearer string) (Caller, erro
 	}
 	var caller Caller
 	err = s.Store.Do(ctx, func(tx ports.Tx) error {
-		user, err := s.loadUser(ctx, tx, claims.Subject)
+		user, err := s.sessions.loadUser(ctx, tx, claims.Subject)
 		if err != nil {
 			return forbidUnknownUser(err)
 		}
@@ -79,7 +85,7 @@ func ParseScope(raw string) (LogoutScope, error) {
 	return "", rejectValidation(fmt.Sprintf("Unsupported logout scope %q", raw))
 }
 
-func (s *Service) Logout(ctx context.Context, caller Caller, scope LogoutScope) error {
+func (s *Account) Logout(ctx context.Context, caller Caller, scope LogoutScope) error {
 	err := s.Store.Do(ctx, func(tx ports.Tx) error {
 		switch scope {
 		case ScopeLocal:
@@ -103,7 +109,7 @@ type UpdateInput struct {
 	Data     domain.Metadata
 }
 
-func (s *Service) UpdateUser(ctx context.Context, caller Caller, in UpdateInput) (domain.User, error) {
+func (s *Account) UpdateUser(ctx context.Context, caller Caller, in UpdateInput) (domain.User, error) {
 	if in.Email != "" && !strings.EqualFold(in.Email, string(caller.User.Email)) {
 		return domain.User{}, rejectValidation("Changing the email address is not supported")
 	}
@@ -112,7 +118,7 @@ func (s *Service) UpdateUser(ctx context.Context, caller Caller, in UpdateInput)
 	}
 	var updated domain.User
 	err := s.Store.Do(ctx, func(tx ports.Tx) error {
-		user, err := s.loadUser(ctx, tx, caller.User.ID)
+		user, err := s.sessions.loadUser(ctx, tx, caller.User.ID)
 		if err != nil {
 			return err
 		}
@@ -128,21 +134,21 @@ func (s *Service) UpdateUser(ctx context.Context, caller Caller, in UpdateInput)
 	return updated, nil
 }
 
-func (s *Service) checkOptionalStrength(password *string) error {
+func (s *Account) checkOptionalStrength(password *string) error {
 	if password == nil {
 		return nil
 	}
-	return s.checkStrength(*password)
+	return s.passwords.checkStrength(*password)
 }
 
-func (s *Service) changePassword(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session, password *string) (domain.User, error) {
+func (s *Account) changePassword(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session, password *string) (domain.User, error) {
 	if password == nil {
 		return user, nil
 	}
 	return s.replacePassword(ctx, tx, user, session, *password)
 }
 
-func (s *Service) changeMetadata(ctx context.Context, tx ports.Tx, user domain.User, incoming domain.Metadata) (domain.User, error) {
+func (s *Account) changeMetadata(ctx context.Context, tx ports.Tx, user domain.User, incoming domain.Metadata) (domain.User, error) {
 	if incoming == nil {
 		return user, nil
 	}
@@ -153,14 +159,14 @@ func (s *Service) changeMetadata(ctx context.Context, tx ports.Tx, user domain.U
 	return user, nil
 }
 
-func (s *Service) replacePassword(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session, password string) (domain.User, error) {
+func (s *Account) replacePassword(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session, password string) (domain.User, error) {
 	if err := s.requireAAL2(ctx, tx, user, session); err != nil {
 		return user, err
 	}
 	if user.HasPassword() && bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) == nil {
 		return user, domain.Reject(domain.KindSamePassword, "New password should be different from the old password.")
 	}
-	hash, err := s.hashPassword(password)
+	hash, err := s.passwords.hashPassword(password)
 	if err != nil {
 		return user, err
 	}
@@ -179,7 +185,7 @@ func (s *Service) replacePassword(ctx context.Context, tx ports.Tx, user domain.
 	return user, nil
 }
 
-func (s *Service) requireAAL2(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session) error {
+func (s *Account) requireAAL2(ctx context.Context, tx ports.Tx, user domain.User, session domain.Session) error {
 	if session.AAL == domain.AAL2 {
 		return nil
 	}
@@ -193,53 +199,31 @@ func (s *Service) requireAAL2(ctx context.Context, tx ports.Tx, user domain.User
 	return nil
 }
 
-func (s *Service) ExchangeCode(ctx context.Context, code, verifier string, c Client) (TokenGrant, error) {
-	if code == "" || verifier == "" {
-		return TokenGrant{}, rejectValidation("invalid request: both auth code and code verifier should be non-empty")
+func (s *Account) confirm(ctx context.Context, tx ports.Tx, user domain.User) (domain.User, error) {
+	now := s.Now().UTC()
+	user.EmailConfirmedAt = &now
+	user.ConfirmationToken = ""
+	user.UserMeta = user.UserMeta.With("email_verified", []byte("true"))
+	if err := tx.Users().Save(ctx, user); err != nil {
+		return user, fmt.Errorf("confirm user: %w", err)
 	}
-	var grant TokenGrant
-	err := s.Store.Do(ctx, func(tx ports.Tx) error {
-		flow, err := s.redeemable(ctx, tx, code, verifier)
-		if err != nil {
-			return err
-		}
-		user, err := s.loadUser(ctx, tx, flow.UserID)
-		if err != nil {
-			return err
-		}
-		if grant, err = s.issue(ctx, tx, user, domain.Method(flow.Kind), c); err != nil {
-			return err
-		}
-		grant.ProviderToken, grant.ProviderRefresh = flow.ProviderToken, flow.ProviderRefresh
-		return tx.Flows().Delete(ctx, flow.ID)
-	})
+	if err := tx.OneTimeTokens().ClearForUser(ctx, user.ID); err != nil {
+		return user, fmt.Errorf("clear one-time tokens: %w", err)
+	}
+	identities, err := tx.Identities().ByUser(ctx, user.ID)
 	if err != nil {
-		return TokenGrant{}, wrapStore(err)
+		return user, fmt.Errorf("load identities: %w", err)
 	}
-	return grant, nil
-}
-
-func (s *Service) redeemable(ctx context.Context, tx ports.Tx, code, verifier string) (domain.FlowState, error) {
-	flow, err := tx.Flows().ByAuthCode(ctx, domain.AuthCode(code))
-	if errors.Is(err, domain.ErrNotFound) || flow.UserID == "" {
-		return flow, domain.Reject(domain.KindFlowNotFound, "invalid flow state, no valid flow state found")
+	for i, identity := range identities {
+		if identity.Provider != domain.ProviderEmail {
+			continue
+		}
+		identity.Data = identity.Data.With("email_verified", []byte("true"))
+		if err := tx.Identities().Save(ctx, identity); err != nil {
+			return user, fmt.Errorf("verify identity: %w", err)
+		}
+		identities[i] = identity
 	}
-	if err != nil {
-		return flow, fmt.Errorf("find flow state: %w", err)
-	}
-	if s.flowExpired(flow) {
-		return flow, domain.Reject(domain.KindFlowExpired, "invalid flow state, flow state has expired")
-	}
-	if !(Challenge{Value: flow.CodeChallenge, S256: true}).Verify(verifier) {
-		return flow, domain.Reject(domain.KindBadCodeVerifier, "code challenge does not match previously saved code verifier")
-	}
-	return flow, nil
-}
-
-func (s *Service) flowExpired(flow domain.FlowState) bool {
-	started := flow.CreatedAt
-	if flow.AuthCodeIssuedAt != nil {
-		started = *flow.AuthCodeIssuedAt
-	}
-	return s.Now().After(started.Add(s.Settings.FlowLifetime))
+	user.Identities = identities
+	return user, nil
 }

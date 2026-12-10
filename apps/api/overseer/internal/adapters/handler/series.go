@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/overseer/internal/domain"
+	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"context"
 	"fmt"
@@ -38,9 +39,15 @@ type History interface {
 	Tail(ctx context.Context, bucket, series string, from, to time.Time, limit int) ([]domain.Point, error)
 }
 
-func (h *Handler) handleSeries(w http.ResponseWriter, r *http.Request) {
+type seriesEndpoint struct {
+	registry Registry
+	history  History
+	now      clock.Func
+}
+
+func (h *seriesEndpoint) handleSeries(w http.ResponseWriter, r *http.Request) {
 	id := domain.BucketID(chi.URLParam(r, "id"))
-	if _, ok := h.deps.Registry.Get(id); !ok {
+	if _, ok := h.registry.Get(id); !ok {
 		writeError(w, http.StatusNotFound, "unknown bucket")
 		return
 	}
@@ -49,7 +56,7 @@ func (h *Handler) handleSeries(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "range must be one of 1h, 24h, 7d")
 		return
 	}
-	to := h.deps.Now().UTC()
+	to := h.now().UTC()
 	series, err := h.readSeries(r.Context(), string(id), h.pointReader(span), to.Add(-span.window), to)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "overseer.shell.series_read_failed", "bucket", id, "range", rangeName, logging.KeyError, err)
@@ -78,11 +85,11 @@ func parseSeriesRange(rawQuery string) (string, seriesRange, bool) {
 
 type pointReader func(ctx context.Context, bucket, series string, from, to time.Time) ([]seriesPointDTO, error)
 
-func (h *Handler) pointReader(span seriesRange) pointReader {
+func (h *seriesEndpoint) pointReader(span seriesRange) pointReader {
 	if span.byMinute {
-		return minuteAverages(h.deps.History)
+		return minuteAverages(h.history)
 	}
-	return rawPoints(h.deps.History)
+	return rawPoints(h.history)
 }
 
 func rawPoints(reader History) pointReader {
@@ -113,8 +120,8 @@ func minuteAverages(reader History) pointReader {
 	}
 }
 
-func (h *Handler) readSeries(ctx context.Context, bucket string, read pointReader, from, to time.Time) (map[string][]seriesPointDTO, error) {
-	names, err := h.deps.History.Names(ctx, bucket)
+func (h *seriesEndpoint) readSeries(ctx context.Context, bucket string, read pointReader, from, to time.Time) (map[string][]seriesPointDTO, error) {
+	names, err := h.history.Names(ctx, bucket)
 	if err != nil {
 		return nil, fmt.Errorf("handler read series: %w", err)
 	}

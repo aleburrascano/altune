@@ -16,7 +16,6 @@ import (
 	"altune/api/shared/database"
 	"altune/api/shared/events"
 	"altune/api/shared/logging"
-	sharedRedis "altune/api/shared/redis"
 	"altune/api/shared/telemetry"
 	"context"
 	"errors"
@@ -28,6 +27,8 @@ import (
 	"path/filepath"
 	"syscall"
 
+	sharedRedis "altune/api/shared/redis"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	goredis "github.com/redis/go-redis/v9"
 )
@@ -38,28 +39,53 @@ var buildCommit = "unknown"
 
 func BuildCommit() string { return buildCommit }
 
+type infra struct {
+	cfg         *config.Config
+	pool        *pgxpool.Pool
+	redisClient *goredis.Client
+	latency     *requestmetrics.Registry
+	metrics     *telemetry.Registry
+	jobs        *jobs.Runner
+	background  *background.Tracker
+}
+
 type Module struct {
-	cfg           *config.Config
-	pool          *pgxpool.Pool
-	authPool      *pgxpool.Pool
+	infra
 	probes        monitoring.Probes
-	redisClient   *goredis.Client
 	download      *download.Module
-	evalSearch    *search.SearchService
 	eventBus      *events.InProcessBus
 	eventTap      *monitoring.EventTap
 	clientEvents  monitoring.ClientEventStore
-	alertMonitor  *monitoring.AlertMonitor
 	logRing       *logging.RingBuffer
-	latency       *requestmetrics.Registry
-	metrics       *telemetry.Registry
-	eventFeed     *monitoring.EventFeed
-	evalMeter     *monitoring.EvalMeter
 	lifecycleDone <-chan struct{}
 
-	jobs jobs.Runner
+	authWiring     *authWiring
+	downloadWiring *downloadWiring
+	jobStarter     *jobStarter
+	libraryWiring  *libraryWiring
+	observeWiring  *observeWiring
+	playbackWiring *playbackWiring
+	routing        *routing
+	searchWiring   *searchWiring
+	shutdownPlan   *shutdownPlan
+}
 
-	background *background.Tracker
+func (a *Module) bindFeatures() {
+	a.authWiring = &authWiring{infra: a.infra, probes: &a.probes}
+	a.downloadWiring = &downloadWiring{infra: a.infra}
+	a.jobStarter = &jobStarter{infra: a.infra, clientEvents: a.clientEvents}
+	a.libraryWiring = &libraryWiring{infra: a.infra, downloadWiring: a.downloadWiring}
+	a.playbackWiring = &playbackWiring{infra: a.infra}
+	a.searchWiring = &searchWiring{infra: a.infra}
+}
+
+func (a *Module) bindOperations() {
+	a.observeWiring = &observeWiring{
+		infra: a.infra, probes: a.probes, download: a.download, eventBus: a.eventBus, eventTap: a.eventTap,
+		logRing: a.logRing, lifecycleDone: a.lifecycleDone, searchWiring: a.searchWiring,
+	}
+	a.routing = &routing{infra: a.infra, eventBus: a.eventBus, lifecycleDone: a.lifecycleDone, observeWiring: a.observeWiring}
+	a.shutdownPlan = &shutdownPlan{infra: a.infra, download: a.download, observeWiring: a.observeWiring}
 }
 
 type Deps struct {
@@ -68,13 +94,17 @@ type Deps struct {
 }
 
 func New(deps Deps) *Module {
-	return &Module{
-		cfg:     deps.Config,
+	a := &Module{
+		infra: infra{
+			cfg:     deps.Config,
+			latency: requestmetrics.New(),
+			metrics: telemetry.NewRegistry(),
+			jobs:    &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker},
+		},
 		logRing: deps.LogRing,
-		latency: requestmetrics.New(),
-		metrics: telemetry.NewRegistry(),
-		jobs:    jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker},
 	}
+	a.bindFeatures()
+	return a
 }
 
 func (a *Module) Run(ctx context.Context) error {
@@ -105,7 +135,7 @@ func (a *Module) Run(ctx context.Context) error {
 	defer endShutdown()
 	outcomes := assembly.Shutdown(shutdownCtx)
 	shutdown.CloseDatastores(ctx, outcomes, shutdown.Datastores{Pool: pool, Redis: redisClient})
-	assembly.app.closeAuthPool()
+	assembly.app.authWiring.closeAuthPool()
 	slog.InfoContext(ctx, "shutdown complete")
 	if serveErr != nil {
 		return fmt.Errorf("serve: %w", serveErr)
@@ -156,10 +186,10 @@ func assemble(ctx context.Context, cfg *config.Config, h handles) (*composed, er
 
 func (s *composed) Handler() http.Handler { return s.handler }
 
-func (s *composed) Jobs() *jobs.Runner { return &s.app.jobs }
+func (s *composed) Jobs() *jobs.Runner { return s.app.jobs }
 
 func (s *composed) Shutdown(ctx context.Context) []shutdown.Outcome {
-	return s.app.runShutdownSequence(ctx)
+	return s.app.shutdownPlan.runShutdownSequence(ctx)
 }
 
 func (a *Module) attach(ctx context.Context, h handles) {
@@ -175,10 +205,11 @@ func (a *Module) attach(ctx context.Context, h handles) {
 		a.metrics = h.Metrics
 	}
 	a.lifecycleDone = ctx.Done()
+	a.bindFeatures()
 }
 
 func (a *Module) compose(ctx context.Context, transport http.RoundTripper) (http.Handler, error) {
-	verifier, err := a.connectAuth(ctx)
+	verifier, err := a.authWiring.connectAuth(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -192,28 +223,29 @@ func (a *Module) compose(ctx context.Context, transport http.RoundTripper) (http
 	if err != nil {
 		return nil, err
 	}
+	a.bindOperations()
 	clientEventRoutes, err := monitoring.NewClientEventRoutes(a.clientEvents, clientEventSink(a.cfg), clock.Now)
 	if err != nil {
 		return nil, fmt.Errorf("client events: %w", err)
 	}
-	r, err := a.mountRoutes(verifier, f.catalog, f.playback.Routes(), f.discovery, clientEventRoutes)
+	r, err := a.routing.mountRoutes(verifier, f.catalog, f.playback.Routes(), f.discovery, clientEventRoutes)
 	if err != nil {
 		return nil, err
 	}
-	if err := a.startAlertMonitor(ctx); err != nil {
+	if err := a.observeWiring.startAlertMonitor(ctx); err != nil {
 		return nil, err
 	}
-	if err := a.wireObserve(ctx, r, verifier, a.eventTap); err != nil {
+	if err := a.observeWiring.wireObserve(ctx, r, verifier, a.eventTap); err != nil {
 		return nil, err
 	}
-	a.startCatalogJobs(ctx, f.catalog, f.playback, f.discovery)
+	a.jobStarter.startCatalogJobs(ctx, f.catalog, f.playback, f.discovery)
 
 	election, err := jobs.NewElection(leader.AdaptLocks(database.NewAdvisoryLocks(a.pool).Acquire))
 	if err != nil {
 		return nil, fmt.Errorf("background election: %w", err)
 	}
 	a.jobs.Lead(ctx, election)
-	return a.withAuth(ctx, r, transport)
+	return a.authWiring.withAuth(ctx, r, transport)
 }
 
 func (a *Module) openEventBus(ctx context.Context) error {
@@ -223,6 +255,7 @@ func (a *Module) openEventBus(ctx context.Context) error {
 		return fmt.Errorf("event tap: %w", err)
 	}
 	a.eventTap = tap
+	a.searchWiring.eventTap = tap
 	return nil
 }
 
@@ -233,13 +266,13 @@ type features struct {
 }
 
 func (a *Module) wireFeatures(ctx context.Context, transport http.RoundTripper) (features, error) {
-	disc, err := search.New(ctx, a.discoveryDeps(ctx, transport))
+	disc, err := search.New(ctx, a.searchWiring.discoveryDeps(ctx, transport))
 	if err != nil {
 		return features{}, fmt.Errorf("discovery: %w", err)
 	}
-	a.keepSearches(disc)
-	a.startDiscoveryBackgroundJobs(ctx, disc)
-	cat, err := a.wireCatalog(ctx, transport, a.eventTap, disc)
+	a.searchWiring.keepSearches(disc)
+	a.jobStarter.startDiscoveryBackgroundJobs(ctx, disc)
+	cat, err := a.libraryWiring.wireCatalog(ctx, transport, a.eventTap, disc)
 	if err != nil {
 		return features{}, fmt.Errorf("catalog: %w", err)
 	}
@@ -247,7 +280,7 @@ func (a *Module) wireFeatures(ctx context.Context, transport http.RoundTripper) 
 	if err := a.applyStartupSwitches(ctx); err != nil {
 		return features{}, fmt.Errorf("startup switches: %w", err)
 	}
-	playbackModule, err := a.wirePlayback(cat.trackRepo)
+	playbackModule, err := a.playbackWiring.wirePlayback(cat.trackRepo)
 	if err != nil {
 		return features{}, fmt.Errorf("playback: %w", err)
 	}

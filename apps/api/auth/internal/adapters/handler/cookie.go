@@ -23,10 +23,14 @@ func wantsCookie(r *http.Request) bool {
 	return r.Header.Get(SessionModeHeader) == sessionModeCookie
 }
 
-func (h *Handler) refreshCookie(token string) *http.Cookie {
+type sessionCookies struct {
+	inactivity time.Duration
+}
+
+func (c sessionCookies) refreshCookie(token string) *http.Cookie {
 	return &http.Cookie{
 		Name: refreshCookieName, Value: token, Path: refreshCookiePath,
-		MaxAge:   int(h.svc.Settings.SessionInactivity / time.Second),
+		MaxAge:   int(c.inactivity / time.Second),
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
 	}
 }
@@ -38,11 +42,11 @@ func clearedRefreshCookie() *http.Cookie {
 	}
 }
 
-func (h *Handler) writeGrant(w http.ResponseWriter, r *http.Request, grant service.TokenGrant) {
+func (c sessionCookies) writeGrant(w http.ResponseWriter, r *http.Request, grant service.TokenGrant) {
 	body := toTokenBody(grant)
 	if wantsCookie(r) {
 		w.Header().Add("Vary", SessionModeHeader)
-		http.SetCookie(w, h.refreshCookie(body.RefreshToken))
+		http.SetCookie(w, c.refreshCookie(body.RefreshToken))
 		body.RefreshToken = ""
 	}
 	writeJSON(w, http.StatusOK, body)

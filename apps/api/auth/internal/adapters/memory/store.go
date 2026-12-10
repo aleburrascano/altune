@@ -114,3 +114,9 @@ func (t *tx) RefreshTokens() ports.RefreshTokenRepo { return tokenRepo{t.d} }
 func (t *tx) Flows() ports.FlowRepo { return flowRepo{t.d} }
 
 func (t *tx) OneTimeTokens() ports.OneTimeTokenRepo { return oneTimeRepo{t.d} }
+
+func (s *Store) EnrollFactor(id domain.UserID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.d.factors[id] = true
+}

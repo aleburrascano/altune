@@ -1,24 +1,11 @@
 package goapi
 
 import (
-	"altune/api/overseer/internal/domain"
 	"errors"
 	"fmt"
 )
 
 const unclassifiedRefreshFailure = "unclassified"
-
-func (s *RefreshingTokenSource) Health() domain.CredentialHealth {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return domain.CredentialHealth{
-		LastRefresh:         s.refreshedAt,
-		ConsecutiveFailures: s.failCount,
-		PersistFailed:       s.persistFailed,
-		PasswordGrant:       s.signIn != nil,
-		LastError:           refreshFailureClass(s.lastErr),
-	}
-}
 
 func refreshFailureClass(err error) string {
 	if err == nil {

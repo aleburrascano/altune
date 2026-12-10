@@ -1,6 +1,7 @@
 package history
 
 import (
+	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"context"
 	"database/sql"
@@ -47,7 +48,15 @@ DELETE FROM rollups WHERE rowid IN (
 	LIMIT ? OFFSET ?
 )`
 
-func (d *Disk) RunPruner(ctx context.Context) {
+type Pruner struct {
+	db        *sql.DB
+	rowCap    int
+	retention time.Duration
+	now       clock.Func
+	newTicker clock.TickerFunc
+}
+
+func (d *Pruner) RunPruner(ctx context.Context) {
 	d.logPrune(ctx)
 	ticks, stop := d.newTicker(pruneInterval)
 	defer stop()
@@ -61,13 +70,13 @@ func (d *Disk) RunPruner(ctx context.Context) {
 	}
 }
 
-func (d *Disk) logPrune(ctx context.Context) {
+func (d *Pruner) logPrune(ctx context.Context) {
 	if err := d.Prune(ctx); err != nil && ctx.Err() == nil {
 		slog.WarnContext(ctx, "history.prune_failed", logging.KeyError, err)
 	}
 }
 
-func (d *Disk) Prune(ctx context.Context) error {
+func (d *Pruner) Prune(ctx context.Context) error {
 	now := d.now()
 	expired := now.Add(-d.retention).UnixMilli()
 	if err := d.deleteInBatches(ctx, dropExpiredPointsSQL, expired); err != nil {
@@ -88,7 +97,7 @@ func (d *Disk) Prune(ctx context.Context) error {
 	return nil
 }
 
-func (d *Disk) deleteInBatches(ctx context.Context, statement string, cutoffMillis int64) error {
+func (d *Pruner) deleteInBatches(ctx context.Context, statement string, cutoffMillis int64) error {
 	for {
 		deleted, err := d.deleteBatch(ctx, statement, cutoffMillis)
 		if err != nil || deleted < PruneBatch {
@@ -97,7 +106,7 @@ func (d *Disk) deleteInBatches(ctx context.Context, statement string, cutoffMill
 	}
 }
 
-func (d *Disk) deleteBatch(ctx context.Context, statement string, cutoffMillis int64) (int64, error) {
+func (d *Pruner) deleteBatch(ctx context.Context, statement string, cutoffMillis int64) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	result, err := d.db.ExecContext(ctx, statement, cutoffMillis, PruneBatch)
@@ -111,7 +120,7 @@ func (d *Disk) deleteBatch(ctx context.Context, statement string, cutoffMillis i
 	return affected, nil
 }
 
-func (d *Disk) foldRawBefore(ctx context.Context, cutoffMillis int64) error {
+func (d *Pruner) foldRawBefore(ctx context.Context, cutoffMillis int64) error {
 	for {
 		folded, err := d.foldBatch(ctx, cutoffMillis)
 		if err != nil || folded < PruneBatch {
@@ -120,7 +129,7 @@ func (d *Disk) foldRawBefore(ctx context.Context, cutoffMillis int64) error {
 	}
 }
 
-func (d *Disk) foldBatch(ctx context.Context, cutoffMillis int64) (int64, error) {
+func (d *Pruner) foldBatch(ctx context.Context, cutoffMillis int64) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	tx, err := d.db.BeginTx(ctx, nil)
@@ -173,7 +182,7 @@ type seriesKey struct {
 	series string
 }
 
-func (d *Disk) trimOverCap(ctx context.Context, overCapSQL, trimBatchSQL string) error {
+func (d *Pruner) trimOverCap(ctx context.Context, overCapSQL, trimBatchSQL string) error {
 	overCap, err := d.seriesOverCap(ctx, overCapSQL)
 	if err != nil {
 		return err
@@ -186,7 +195,7 @@ func (d *Disk) trimOverCap(ctx context.Context, overCapSQL, trimBatchSQL string)
 	return nil
 }
 
-func (d *Disk) trimSeriesOverCap(ctx context.Context, trimBatchSQL string, key seriesKey) error {
+func (d *Pruner) trimSeriesOverCap(ctx context.Context, trimBatchSQL string, key seriesKey) error {
 	for {
 		trimmed, err := d.trimBatch(ctx, trimBatchSQL, key)
 		if err != nil || trimmed < PruneBatch {
@@ -195,7 +204,7 @@ func (d *Disk) trimSeriesOverCap(ctx context.Context, trimBatchSQL string, key s
 	}
 }
 
-func (d *Disk) trimBatch(ctx context.Context, trimBatchSQL string, key seriesKey) (int64, error) {
+func (d *Pruner) trimBatch(ctx context.Context, trimBatchSQL string, key seriesKey) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	result, err := d.db.ExecContext(ctx, trimBatchSQL, key.bucket, key.series, PruneBatch, d.rowCap)
@@ -209,7 +218,7 @@ func (d *Disk) trimBatch(ctx context.Context, trimBatchSQL string, key seriesKey
 	return affected, nil
 }
 
-func (d *Disk) seriesOverCap(ctx context.Context, overCapSQL string) ([]seriesKey, error) {
+func (d *Pruner) seriesOverCap(ctx context.Context, overCapSQL string) ([]seriesKey, error) {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 	rows, err := d.db.QueryContext(ctx, overCapSQL, d.rowCap)

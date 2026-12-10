@@ -2,10 +2,8 @@ package handler
 
 import (
 	"altune/api/platform/monitoring/internal/domain"
-	"altune/api/shared/httpserver"
 	"context"
 	"net/http"
-	"runtime"
 	"time"
 )
 
@@ -28,26 +26,9 @@ const (
 
 type HealthProbe func(ctx context.Context) DependencyHealth
 
-func (h *Handler) serveHealth(w http.ResponseWriter, r *http.Request) {
-	var ms runtime.MemStats
-	runtime.ReadMemStats(&ms)
-	dependencies := h.runProbe(r.Context())
-	httpserver.WriteJSON(w, healthStatusCode(dependencies), healthResponse{
-		dependencyHealthDTO: dependencyHealthWire(dependencies),
-		Goroutines:          runtime.NumGoroutine(),
-		HeapMB:              ms.HeapAlloc / bytesPerMB,
-	})
-}
-
 func healthStatusCode(d DependencyHealth) int {
 	if d.Healthy() {
 		return http.StatusOK
 	}
 	return http.StatusServiceUnavailable
-}
-
-func (h *Handler) runProbe(ctx context.Context) DependencyHealth {
-	probeCtx, cancel := context.WithTimeout(ctx, h.probeTimeout)
-	defer cancel()
-	return h.deps.Health(probeCtx)
 }

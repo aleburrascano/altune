@@ -2,7 +2,7 @@ package wiring
 
 import (
 	"altune/api/app/internal/adapters/searchfromlibrary"
-	"altune/api/app/internal/jobs"
+	"altune/api/platform/monitoring"
 	"altune/api/platform/outbound"
 	"altune/api/search"
 	"altune/api/shared/background"
@@ -54,7 +54,13 @@ func NewProviderTransport(metrics *telemetry.Registry) (http.RoundTripper, error
 	return search.NewCountingTransport(live, metrics), nil
 }
 
-func (a *Module) discoveryDeps(ctx context.Context, transport http.RoundTripper) search.Deps {
+type searchWiring struct {
+	infra
+	eventTap   *monitoring.EventTap
+	evalSearch *search.SearchService
+}
+
+func (a *searchWiring) discoveryDeps(ctx context.Context, transport http.RoundTripper) search.Deps {
 	deps := searchBaseDeps(ctx, a.cfg, transport, a.metrics)
 	deps.Background = a.jobs.Background()
 	deps.Tracker = a.background
@@ -67,23 +73,13 @@ func (a *Module) discoveryDeps(ctx context.Context, transport http.RoundTripper)
 
 const behavioralRankingRefreshInterval = 30 * time.Minute
 
-func (a *Module) startDiscoveryBackgroundJobs(ctx context.Context, disc *search.Module) {
-	a.startUnreleasedRefresh(ctx, disc)
-	if a.cfg.BehavioralRankingEnabled {
-		a.jobs.EveryInstance(ctx, jobs.BehavioralRankingRefresh, behavioralRankingRefreshInterval,
-			jobs.WarnOnFailure(jobs.BehavioralRankingRefresh, disc.Search.RefreshBehavioralScores))
-	}
-	a.startDiscographyPrune(ctx, disc)
-	a.startVocabularyRefresh(ctx, disc.SpellingHints, disc.Charts)
-}
-
 type evalRunner func(ctx context.Context) (search.SmokeResult, error)
 
-func (a *Module) keepSearches(disc *search.Module) {
+func (a *searchWiring) keepSearches(disc *search.Module) {
 	a.evalSearch = disc.RankingOnlySearch()
 }
 
-func (a *Module) buildEvalRunner() evalRunner {
+func (a *searchWiring) buildEvalRunner() evalRunner {
 	evalSvc := a.evalSearch
 	return func(ctx context.Context) (search.SmokeResult, error) {
 		return search.RunSmokeEval(ctx, evalSvc, ids.SystemUserId())

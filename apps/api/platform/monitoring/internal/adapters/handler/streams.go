@@ -2,7 +2,6 @@ package handler
 
 import (
 	"altune/api/platform/monitoring/internal/service"
-	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
 	"altune/api/shared/requestuser"
 	"context"
@@ -29,42 +28,6 @@ func streamActor(ctx context.Context) string {
 		return id.String()
 	}
 	return "unknown"
-}
-
-func (h *Handler) streamEvents(w http.ResponseWriter, r *http.Request) {
-	if !h.hasLiveEventFeed() {
-		httpserver.HandleServiceError(w, r, errEventFeedUnavailable)
-		return
-	}
-	ch, cancel, err := h.deps.Events.Subscribe()
-	if err != nil {
-		rejectSubscription(w, r, "events", err, service.ErrTooManySubscribers)
-		return
-	}
-	defer cancel()
-	ctx, stop := h.untilShutdown(r.Context())
-	defer stop()
-	streamSSE(h.now, h.newTicker, w, r.WithContext(ctx), ch, h.streams)
-}
-
-func (h *Handler) hasLiveEventFeed() bool {
-	return h.deps.Events != nil && h.deps.Events.Available()
-}
-
-func (h *Handler) streamLogs(w http.ResponseWriter, r *http.Request) {
-	if h.deps.Logs == nil {
-		httpserver.HandleServiceError(w, r, streamUnavailable("logs"))
-		return
-	}
-	ch, cancel, err := h.deps.Logs.Subscribe()
-	if err != nil {
-		rejectSubscription(w, r, "logs", err, logging.ErrTooManySubscribers)
-		return
-	}
-	defer cancel()
-	ctx, stop := h.untilShutdown(r.Context())
-	defer stop()
-	streamSSE(h.now, h.newTicker, w, r.WithContext(ctx), ch, h.streams)
 }
 
 func projectTapEvent(ev service.TapEvent) tapEventDTO {

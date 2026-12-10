@@ -15,13 +15,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/gofrs/flock"
 )
 
 const (
@@ -147,71 +143,6 @@ type RefreshTokenStore interface {
 	Lock(ctx context.Context) (release func(), err error)
 	Load() (string, error)
 	Save(token string) error
-}
-
-type FileRefreshTokenStore struct {
-	Path string
-}
-
-func (s FileRefreshTokenStore) Lock(ctx context.Context) (func(), error) {
-	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
-		return nil, fmt.Errorf("goapi lock: %w", err)
-	}
-	fileLock := flock.New(s.Path + ".lock")
-	locked, err := fileLock.TryLockContext(ctx, storeLockRetry)
-	if err != nil {
-		return nil, fmt.Errorf("goapi lock: %w", err)
-	}
-	if !locked {
-		return nil, errStoreLockUnavailable
-	}
-	return func() { _ = fileLock.Unlock() }, nil
-}
-
-func (s FileRefreshTokenStore) Load() (string, error) {
-	b, err := os.ReadFile(s.Path)
-	if errors.Is(err, os.ErrNotExist) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("goapi load: %w", err)
-	}
-	return strings.TrimSpace(string(b)), nil
-}
-
-func (s FileRefreshTokenStore) Save(token string) error {
-	dir := filepath.Dir(s.Path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("goapi save: %w", err)
-	}
-	tmp, err := os.CreateTemp(dir, ".refresh_token-*")
-	if err != nil {
-		return fmt.Errorf("goapi save: %w", err)
-	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
-	if err := writeTokenFile(tmp, token); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpName, s.Path); err != nil {
-		return fmt.Errorf("goapi save token file: %w", err)
-	}
-	return nil
-}
-
-func writeTokenFile(f *os.File, token string) error {
-	if err := f.Chmod(tokenFileMode); err != nil {
-		_ = f.Close()
-		return fmt.Errorf("goapi write token file: %w", err)
-	}
-	if _, err := f.WriteString(token); err != nil {
-		_ = f.Close()
-		return fmt.Errorf("goapi write token file: %w", err)
-	}
-	if err := f.Close(); err != nil {
-		return fmt.Errorf("goapi write token file: %w", err)
-	}
-	return nil
 }
 
 func NewRefreshingTokenSource(ctx context.Context, authURL, refreshToken string, now clock.Func, store RefreshTokenStore, settings RefreshSettings) (*RefreshingTokenSource, error) {
@@ -672,65 +603,16 @@ func invalidateOn401(tokens domain.TokenSource, status int, rejected string) {
 	tokens.Invalidate(rejected)
 }
 
-type nullTokenSource struct{}
-
-func (nullTokenSource) Token(context.Context) (string, error) { return "", domain.ErrNoToken }
-
-func (nullTokenSource) Invalidate(string) {}
-
-func (nullTokenSource) Refreshes() bool { return false }
-
 func (s *RefreshingTokenSource) Refreshes() bool { return true }
 
-type Credentials struct {
-	Source domain.TokenSource
-	Health func() (domain.CredentialHealth, bool)
-}
-
-func noHealth() (domain.CredentialHealth, bool) { return domain.CredentialHealth{}, false }
-
-func SelectTokenSource(ctx context.Context, getenv func(string) string, clk Clock) Credentials {
-	warnLegacyOperatorCredentials(ctx, getenv)
-	authURL := strings.TrimSpace(getenv(envAuthURL))
-	refreshTok := strings.TrimSpace(getenv(envReadOnlyRefreshToken))
-	settings := RefreshSettings{GrantEmail: getenv(envReadOnlyEmail), GrantPassword: getenv(envReadOnlyPassword)}
-	hasSignIn := passwordGrantComplete(settings.GrantEmail, settings.GrantPassword)
-
-	if authURL == "" || (refreshTok == "" && !hasSignIn) {
-		return staticOrNullCredentials(ctx, getenv)
+func (s *RefreshingTokenSource) Health() domain.CredentialHealth {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return domain.CredentialHealth{
+		LastRefresh:         s.refreshedAt,
+		ConsecutiveFailures: s.failCount,
+		PersistFailed:       s.persistFailed,
+		PasswordGrant:       s.signIn != nil,
+		LastError:           refreshFailureClass(s.lastErr),
 	}
-	store := FileRefreshTokenStore{Path: RefreshTokenPath(getenv)}
-	src, err := NewRefreshingTokenSource(ctx, authURL, refreshTok, clk.Now, store, settings)
-	if err != nil {
-		slog.WarnContext(ctx, logRefreshSource, "mode", "refreshing", logging.KeyStatus, "invalid config, degrading to source-down", logging.KeyError, err)
-		return Credentials{Source: nullTokenSource{}, Health: noHealth}
-	}
-	slog.InfoContext(ctx, logRefreshSource, "mode", "refreshing", "persist_path", store.Path, "password_grant", hasSignIn)
-	return Credentials{Source: src, Health: func() (domain.CredentialHealth, bool) { return src.Health(), true }}
-}
-
-func staticOrNullCredentials(ctx context.Context, getenv func(string) string) Credentials {
-	if token := strings.TrimSpace(getenv(envReadOnlyToken)); token != "" {
-		slog.InfoContext(ctx, logRefreshSource, "mode", "static")
-		return Credentials{Source: domain.StaticTokenSource(token), Health: noHealth}
-	}
-
-	slog.WarnContext(ctx, logRefreshSource, "mode", "null", logging.KeyStatus, "no read-only credentials configured, buckets degrade to source-down")
-	return Credentials{Source: nullTokenSource{}, Health: noHealth}
-}
-
-func warnLegacyOperatorCredentials(ctx context.Context, getenv func(string) string) {
-	for _, name := range []string{envLegacyOperatorRefreshToken, envLegacyOperatorToken} {
-		if strings.TrimSpace(getenv(name)) != "" {
-			slog.WarnContext(ctx, logRefreshSource, "ignored_var", name,
-				logging.KeyStatus, "operator credential ignored; set the OVERSEER_GOAPI_READONLY_* vars instead")
-		}
-	}
-}
-
-func RefreshTokenPath(getenv func(string) string) string {
-	if p := strings.TrimSpace(getenv(envReadOnlyRefreshFile)); p != "" {
-		return p
-	}
-	return defaultRefreshTokenPath
 }

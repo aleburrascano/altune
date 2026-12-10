@@ -11,13 +11,14 @@ import (
 	"altune/api/app/internal/adapters/monitoringfromsearch"
 	"altune/api/app/internal/jobs"
 	"altune/api/app/internal/server"
+	"altune/api/download"
 	"altune/api/platform/auth"
 	"altune/api/platform/monitoring"
 	"altune/api/search"
 	"altune/api/shared/clock"
-	"altune/api/shared/config"
 	"altune/api/shared/database"
-	"altune/api/shared/random"
+	"altune/api/shared/events"
+	"altune/api/shared/logging"
 	"altune/api/shared/telemetry"
 	"context"
 	"fmt"
@@ -27,43 +28,31 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func newAuthVerifier(ctx context.Context, cfg *config.Config, metrics *telemetry.Registry) (*auth.JWTVerifier, error) {
-	r0, err := auth.New(ctx, auth.Deps{
-		JWKSURL:  cfg.AuthJWKSURL,
-		AuthURL:  cfg.AuthURL,
-		Audience: cfg.AuthJWTAud,
-		Now:      clock.Now,
-		Jitter:   random.Real,
-		Metrics:  auth.NewAuthMetrics(metrics),
-		Revoker:  auth.NoopTokenRevoker(),
-		Schedule: auth.DefaultJWKSSchedule(),
-	})
-	if err != nil {
-		return r0, fmt.Errorf("call failed: %w", err)
-	}
-	return r0, nil
-}
-
 func authMiddleware(verifier auth.TokenVerifier, metrics *telemetry.Registry) func(http.Handler) http.Handler {
 	return auth.MustMiddleware(verifier, clock.Now, auth.NewAuthMetrics(metrics), auth.DefaultFailureLimits)
 }
 
-func (a *Module) connectAuth(ctx context.Context) (auth.TokenVerifier, error) {
-	verifier, err := newAuthVerifier(ctx, a.cfg, a.metrics)
-	if err != nil {
-		return nil, fmt.Errorf("auth: %w", err)
-	}
-	a.probes.Auth = verifier.CheckHealth
-	return verifier, nil
+type observeWiring struct {
+	infra
+	probes        monitoring.Probes
+	download      *download.Module
+	eventBus      *events.InProcessBus
+	eventTap      *monitoring.EventTap
+	logRing       *logging.RingBuffer
+	lifecycleDone <-chan struct{}
+	searchWiring  *searchWiring
+	alertMonitor  *monitoring.AlertMonitor
+	eventFeed     *monitoring.EventFeed
+	evalMeter     *monitoring.EvalMeter
 }
 
-func (a *Module) dependencyHealth(ctx context.Context) monitoring.DependencyHealth {
+func (a *observeWiring) dependencyHealth(ctx context.Context) monitoring.DependencyHealth {
 	return monitoring.CheckDependencies(ctx, clock.Now, a.probes, monitoring.DefaultProbeTimeout)
 }
 
 const alertCheckInterval = 30 * time.Second
 
-func (a *Module) startAlertMonitor(ctx context.Context) error {
+func (a *observeWiring) startAlertMonitor(ctx context.Context) error {
 	notifier := monitoring.NewAlertNotifier(ctx, alertNotifierSettings(a.cfg))
 	clientSLI, err := a.clientSLI()
 	if err != nil {
@@ -90,7 +79,7 @@ func newAlertMonitor(notifier monitoring.AlertNotifier, interval time.Duration, 
 	return monitor, nil
 }
 
-func (a *Module) clientSLI() (monitoring.ClientSLIReader, error) {
+func (a *observeWiring) clientSLI() (monitoring.ClientSLIReader, error) {
 	reader, err := monitoring.NewClientSLI(
 		monitoring.NewPostgresClientEventStore(a.pool),
 		monitoringfromsearch.NewAuthFailures(search.NewPostgresEventStore(a.pool, clock.Now)),
@@ -101,14 +90,14 @@ func (a *Module) clientSLI() (monitoring.ClientSLIReader, error) {
 	return reader, nil
 }
 
-func (a *Module) postgresHealth() monitoring.PostgresHealthReader {
+func (a *observeWiring) postgresHealth() monitoring.PostgresHealthReader {
 	if !a.cfg.PostgresHealthEnabled {
 		return nil
 	}
 	return monitoring.NewPostgresHealthStore(a.pool)
 }
 
-func (a *Module) alertConditions(coverage monitoring.CoverageEvents, clientSLI monitoring.ClientSLIReader) ([]monitoring.Condition, error) {
+func (a *observeWiring) alertConditions(coverage monitoring.CoverageEvents, clientSLI monitoring.ClientSLIReader) ([]monitoring.Condition, error) {
 	r0, err := monitoring.AlertConditions(monitoring.AlertSources{
 		ClientSLI:        clientSLI,
 		PostgresHealth:   a.postgresHealth(),
@@ -125,7 +114,7 @@ func (a *Module) alertConditions(coverage monitoring.CoverageEvents, clientSLI m
 	return r0, nil
 }
 
-func (a *Module) alertableJobHealth() monitoring.JobHealthReader {
+func (a *observeWiring) alertableJobHealth() monitoring.JobHealthReader {
 	var names []string
 	for _, name := range jobs.AlertableJobs() {
 		names = append(names, string(name))
@@ -135,7 +124,7 @@ func (a *Module) alertableJobHealth() monitoring.JobHealthReader {
 	})
 }
 
-func (a *Module) wireObserve(ctx context.Context, r *chi.Mux, verifier auth.TokenVerifier, tap *monitoring.EventTap) error {
+func (a *observeWiring) wireObserve(ctx context.Context, r *chi.Mux, verifier auth.TokenVerifier, tap *monitoring.EventTap) error {
 	if err := a.startObserveSources(ctx, tap); err != nil {
 		return err
 	}
@@ -161,10 +150,10 @@ func (a *Module) wireObserve(ctx context.Context, r *chi.Mux, verifier auth.Toke
 	return nil
 }
 
-func (a *Module) startObserveSources(ctx context.Context, tap *monitoring.EventTap) error {
+func (a *observeWiring) startObserveSources(ctx context.Context, tap *monitoring.EventTap) error {
 	a.eventFeed = monitoring.NewEventFeed()
 	a.eventFeed.Start(ctx, tap)
-	meter, err := newEvalMeter(&a.jobs, a.evalMeterRunner())
+	meter, err := newEvalMeter(a.jobs, a.evalMeterRunner())
 	if err != nil {
 		return err
 	}
@@ -190,14 +179,14 @@ func mountObserve(r chi.Router, verifier auth.TokenVerifier, metrics *telemetry.
 	})
 }
 
-func (a *Module) observeAcquisition() monitoring.AcquisitionReader {
+func (a *observeWiring) observeAcquisition() monitoring.AcquisitionReader {
 	if !a.download.On() {
 		return nil
 	}
 	return monitoringfromdownload.NewAcquisitionReader(a.download.Scheduler())
 }
 
-func (a *Module) liveSources() monitoring.LiveSources {
+func (a *observeWiring) liveSources() monitoring.LiveSources {
 	return monitoring.LiveSources{
 		Auth:         monitoringfromauth.NewSnapshot(a.metrics),
 		Catalog:      monitoringfromlibrary.NewSnapshot(a.metrics),
@@ -215,6 +204,6 @@ func (a *Module) liveSources() monitoring.LiveSources {
 	}
 }
 
-func (a *Module) evalMeterRunner() monitoring.EvalMeterRunner {
-	return monitoringfromsearch.NewEvalMeterRunner(a.buildEvalRunner())
+func (a *observeWiring) evalMeterRunner() monitoring.EvalMeterRunner {
+	return monitoringfromsearch.NewEvalMeterRunner(a.searchWiring.buildEvalRunner())
 }
