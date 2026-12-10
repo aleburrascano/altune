@@ -1,0 +1,55 @@
+import AltuneAPI
+import AltuneShared
+import Foundation
+import OpenAPIRuntime
+
+/// What the app lends telemetry: where the outbox lives, where warnings go, and time and luck
+/// (the system's unless a test says otherwise).
+public struct TelemetryHost: Sendable {
+    public let store: any OutboxStore
+    public let log: any TelemetryLog
+    public let clock: any WallClock
+    public let entropy: any TelemetryEntropy
+
+    public init(
+        store: any OutboxStore,
+        log: any TelemetryLog,
+        clock: any WallClock = SystemWallClock(),
+        entropy: any TelemetryEntropy = SystemEntropy()
+    ) {
+        self.store = store
+        self.log = log
+        self.clock = clock
+        self.entropy = entropy
+    }
+}
+
+public enum LiveTelemetry {
+    /// - Parameters:
+    ///   - appVersion: the bundle version, read by the app.
+    ///   - host: the store (`FileOutboxStore`) and the log.
+    public static func make(
+        serverURL: URL,
+        transport: any ClientTransport,
+        tokens: any AccessTokenSource,
+        appVersion: String,
+        host: TelemetryHost
+    ) -> Telemetry {
+        let client = Client(
+            serverURL: serverURL,
+            transport: transport,
+            middlewares: [
+                AccessTokenMiddleware(tokens: tokens),
+                RefusalMiddleware(),
+            ]
+        )
+        return Telemetry(
+            clock: host.clock,
+            entropy: host.entropy,
+            sender: OpenAPIEventSender(client: client, tokens: tokens),
+            store: host.store,
+            log: host.log,
+            appVersion: appVersion
+        )
+    }
+}

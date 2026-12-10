@@ -18,6 +18,7 @@ let package = Package(
         .library(name: "AltunePlayback", targets: ["AltunePlayback"]),
         .library(name: "AltunePlaybackTesting", targets: ["AltunePlaybackTesting"]),
         .library(name: "AltuneTelemetry", targets: ["AltuneTelemetry"]),
+        .library(name: "AltuneTelemetryTesting", targets: ["AltuneTelemetryTesting"]),
         .library(name: "AltuneOffline", targets: ["AltuneOffline"]),
     ],
     dependencies: [
@@ -124,6 +125,10 @@ let package = Package(
             exclude: ["README.md"]
         ),
         .target(
+            name: "AltuneTelemetryTesting",
+            dependencies: ["AltuneTelemetry", "AltuneShared", "AltuneTestSupport"]
+        ),
+        .target(
             name: "AltuneOffline",
             dependencies: ["AltuneShared", "AltuneDownload"],
             exclude: ["README.md"]
@@ -209,6 +214,9 @@ let package = Package(
             dependencies: [
                 "AltuneAPI",
                 "AltuneTelemetry",
+                "AltuneTelemetryTesting",
+                "AltuneTestSupport",
+                "AltuneAuthTesting",
                 "AltuneShared",
                 "AltuneTestCases",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
