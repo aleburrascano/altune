@@ -1,4 +1,4 @@
-`apps/web` is altune's own web client: React 18, TypeScript and Vite, a single-page app that Caddy serves. It is not live. The Expo app's web build (`apps/expo`, deployed by `deploy-web.yml`) stays the web client until this one matches it screen for screen, and nothing here changes `deploy-web.yml` or Caddy.
+`apps/web` is altune's own web client: React 18, TypeScript and Vite, a single-page app that Caddy serves. It is not live. The Expo app's web build (`apps/expo`, deployed by `deploy-web.yml`) stays the web client on altune.app until this one matches it screen for screen. `deploy-web.yml` with `app=web` releases this build to staging only; the switch of prod is a separate change.
 
 ## Plan
 

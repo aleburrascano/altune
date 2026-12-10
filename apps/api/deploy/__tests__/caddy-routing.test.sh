@@ -11,7 +11,7 @@ PROD=altune.duckdns.org
 PROD_NAMES="altune.app api.altune.app"
 STAGING_NAMES="staging.altune.app api-staging.altune.app"
 WWW=www.altune.app
-API_PATHS="/v1/library /v1/ /health /test/reset /observe/health"
+API_PATHS="/v1/library /v1/ /v1/tracks /auth/v1/user /health /observe/health /updates/other"
 WORK=$(mktemp -d)
 CURL_IMAGE=curlimages/curl:8.17.0
 
@@ -140,6 +140,15 @@ publish_export_prod() {
     ln -sfn releases/def5678 "$WORK/web/prod/current"
 }
 
+publish_spa_export() {
+    local tier=$1 release="$WORK/web/$1/releases/fed9876"
+    rm -rf "$WORK/web/$tier"
+    mkdir -p "$release/assets"
+    printf '<html>spa index</html>' >"$release/index.html"
+    printf 'spa bundle' >"$release/assets/index-AbC_123-x.js"
+    ln -sfn releases/fed9876 "$WORK/web/$tier/current"
+}
+
 web_dir_missing_prod() {
     rm -rf "$WORK/web/prod"
 }
@@ -239,10 +248,46 @@ expect_body "$STAGING" /sign-in "<html>web sign-in</html>"
 expect_body "$STAGING" /library "<html>web library</html>"
 expect_body "$STAGING" /_expo/static/js/web/entry.js "web bundle"
 
-CASE="a path the export does not hold falls through to go-api"
+CASE="a path the export does not hold gets the SPA shell, not go-api"
 publish_export
-expect_body "$STAGING" /no-such-page "go-api GET /no-such-page"
-expect_body "$STAGING" /sign-in.json "go-api GET /sign-in.json"
+expect_body "$STAGING" /no-such-page "<html>web index</html>"
+expect_body "$STAGING" /sign-in.json "<html>web index</html>"
+
+CASE="spa: client routes answer the shell, and API paths never fall into it"
+for TIER_HOST in "$STAGING:staging" "$PROD:prod"; do
+    HOST=${TIER_HOST%%:*}
+    publish_spa_export "${TIER_HOST##*:}"
+    expect_body "$HOST" / "<html>spa index</html>"
+    expect_body "$HOST" /library/playlists/x "<html>spa index</html>"
+    expect_body "$HOST" /auth/callback "<html>spa index</html>"
+    expect_body "$HOST" "/auth/callback?code=abc&state=xyz" "<html>spa index</html>"
+    expect_api_paths_reach_go_api "$HOST"
+    for API_PATH in /v1 /v1/tracks/abc /auth/v1/token /health/deep /observe /updates /updates/manifest/x /updates/assets; do
+        expect_body "$HOST" "$API_PATH" "go-api GET $API_PATH"
+    done
+    if [ "$HOST" = "$PROD" ]; then
+        [ "$(fetch_status "$HOST" /updates/manifest)" = 400 ] || fail "$HOST/updates/manifest lost its own handler to the SPA"
+    fi
+    [ "$(fetch_status "$HOST" /auth/v1/admin/users)" = 404 ] || fail "$HOST/auth/v1/admin/users is no longer refused"
+    expect_body "$HOST" /assets/index-AbC_123-x.js "spa bundle"
+done
+
+CASE="spa: the shell is no-cache, hashed /assets are immutable and a missing asset never gets immutable"
+publish_spa_export staging
+fetch "$STAGING" /library/playlists/x >/dev/null
+[ "$(header_of Cache-Control)" = no-cache ] || fail "the SPA shell carried Cache-Control '$(header_of Cache-Control)', expected no-cache"
+fetch "$STAGING" /assets/index-AbC_123-x.js >/dev/null
+[ "$(header_of Cache-Control)" = "public, max-age=31536000, immutable" ] ||
+    fail "GET /assets/index-*.js carried Cache-Control '$(header_of Cache-Control)', expected immutable"
+fetch "$STAGING" /assets/index-missing.js >/dev/null
+[ "$(header_of Cache-Control)" = no-cache ] || fail "a missing asset carried Cache-Control '$(header_of Cache-Control)', so the shell would be cached forever"
+
+CASE="spa: an Expo release rolled back to still serves, with the same CSP"
+publish_export
+expect_body "$STAGING" /sign-in "<html>web sign-in</html>"
+expect_body "$STAGING" /_expo/static/js/web/entry.js "web bundle"
+fetch "$STAGING" /_expo/static/js/web/entry.js >/dev/null
+[ "$(header_of Cache-Control)" = "public, max-age=31536000, immutable" ] || fail "an Expo bundle lost its immutable cache"
 
 CASE="mh02: with the web dir missing, staging routes exactly as before the web tier"
 web_dir_missing
@@ -298,15 +343,15 @@ printf '<html>web playlist [id]</html>' >"$WORK/web/staging/releases/abc1234/lib
 expect_body "$STAGING" /library/playlist/11111111-1111-1111-1111-111111111111 "<html>web playlist [id]</html>"
 expect_body "$STAGING" "/library/playlist/11111111-1111-1111-1111-111111111111?from=discover" "<html>web playlist [id]</html>"
 
-CASE="mh05: an unknown path under the dynamic segment's parent still falls through to go-api"
+CASE="mh05: an unknown path under the dynamic segment's parent gets the SPA shell"
 publish_export
 mkdir -p "$WORK/web/staging/releases/abc1234/library/playlist"
 printf '<html>web playlist [id]</html>' >"$WORK/web/staging/releases/abc1234/library/playlist/[id].html"
-expect_body "$STAGING" "/library/playlist/11111111-1111-1111-1111-111111111111/extra" "go-api GET /library/playlist/11111111-1111-1111-1111-111111111111/extra"
+expect_body "$STAGING" "/library/playlist/11111111-1111-1111-1111-111111111111/extra" "<html>web index</html>"
 
-CASE="mh05: a dynamic deep link without a published [id].html still falls through to go-api"
+CASE="mh05: a dynamic deep link without a published [id].html gets the SPA shell"
 publish_export
-expect_body "$STAGING" /library/playlist/11111111-1111-1111-1111-111111111111 "go-api GET /library/playlist/11111111-1111-1111-1111-111111111111"
+expect_body "$STAGING" /library/playlist/11111111-1111-1111-1111-111111111111 "<html>web index</html>"
 
 CASE="mh05: HTML responses carry no-cache, hashed bundles carry immutable"
 publish_export
@@ -325,9 +370,9 @@ expect_body "$PROD" /sign-in "<html>prod web sign-in</html>"
 expect_body "$PROD" /library "<html>prod web library</html>"
 expect_body "$PROD" /_expo/static/js/web/entry.js "prod web bundle"
 
-CASE="prod: a path the export does not hold falls through to go-api"
+CASE="prod: a path the export does not hold gets the SPA shell"
 publish_export_prod
-expect_body "$PROD" /no-such-page "go-api GET /no-such-page"
+expect_body "$PROD" /no-such-page "<html>prod web index</html>"
 
 CASE="mh02: prod, with the web dir missing, routes exactly as before the web tier"
 web_dir_missing_prod
@@ -421,7 +466,7 @@ for HOST in $PROD_NAMES; do
     expect_api_paths_reach_go_api "$HOST"
     expect_body "$HOST" / "<html>prod web index</html>"
     expect_body "$HOST" /sign-in "<html>prod web sign-in</html>"
-    expect_body "$HOST" /no-such-page "go-api GET /no-such-page"
+    expect_body "$HOST" /no-such-page "<html>prod web index</html>"
     expect_body "$HOST" /updates/assets/abc_-123.js 'bundle bytes'
     [ "$(fetch_status "$HOST" /updates/manifest)" = 400 ] || fail "$HOST: /updates/manifest without headers did not answer 400"
     fetch "$HOST" / >/dev/null
@@ -435,7 +480,7 @@ for HOST in $STAGING_NAMES; do
     expect_api_paths_reach_go_api "$HOST"
     expect_body "$HOST" / "<html>web index</html>"
     expect_body "$HOST" /sign-in "<html>web sign-in</html>"
-    expect_body "$HOST" /no-such-page "go-api GET /no-such-page"
+    expect_body "$HOST" /no-such-page "<html>web index</html>"
     fetch "$HOST" / >/dev/null
     [ "$(header_of Content-Security-Policy)" = "$(fetch "$STAGING" / >/dev/null; header_of Content-Security-Policy)" ] ||
         fail "$HOST: the web CSP differs from $STAGING's"
@@ -477,9 +522,9 @@ for HOST in $STAGING $STAGING_NAMES; do
     done
 done
 
-CASE="auth: the staging web app's own /auth pages are not routed to the auth API"
+CASE="auth: the staging web app's own /auth pages get the SPA shell, not the auth API"
 publish_export
-expect_body "$STAGING" /auth/callback "go-api GET /auth/callback"
+expect_body "$STAGING" /auth/callback "<html>web index</html>"
 
 CASE="auth: /auth/v1 on each prod name reaches prod go-api's own auth module with the prefix kept"
 publish_export_prod
@@ -517,9 +562,9 @@ for HOST in $PROD $PROD_NAMES; do
         fail "$HOST: connect-src '$CONNECT_SRC' lacks https://altune.app, so sign-in is blocked on this name (self covers only altune.app itself)"
 done
 
-CASE="auth: the prod web app's own /auth pages are not routed to the auth API"
+CASE="auth: the prod web app's own /auth pages get the SPA shell, not the auth API"
 publish_export_prod
-expect_body "$PROD" /auth/callback "go-api GET /auth/callback"
+expect_body "$PROD" /auth/callback "<html>prod web index</html>"
 
 CASE="auth: www redirects /auth/v1 paths to the apex, keeping path and query, and routes nothing itself"
 [ "$(fetch_status "$WWW" "/auth/v1/health?x=1")" = 301 ] || fail "$WWW/auth/v1/health answered $(fetch_status "$WWW" "/auth/v1/health?x=1"), expected 301"

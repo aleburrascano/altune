@@ -3,8 +3,9 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../.." && pwd)
+. "$root/scripts/release/web/web-app.sh"
 caddyfile=$root/apps/api/deploy/Caddyfile
-dist=$root/apps/expo/dist
+dist=$root/$WEB_APP_DIR/dist
 blocked=0
 while IFS= read -r inline_script; do
   [ -z "$inline_script" ] && continue
