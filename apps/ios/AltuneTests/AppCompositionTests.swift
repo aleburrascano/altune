@@ -1,0 +1,46 @@
+import Testing
+
+@testable import Altune
+
+@MainActor
+struct AppCompositionTests {
+    @Test("without a fixture the app is live")
+    func liveByDefault() {
+        #expect(AppComposition.launchMode(environment: [:]) == .live)
+    }
+
+    @Test("the signed-in fixture starts signed in, the signed-out fixture does not")
+    func fixtures() {
+        let signedIn = [AppComposition.fixtureVariable: AppComposition.signedInFixture]
+        let signedOut = [AppComposition.fixtureVariable: AppComposition.signedOutFixture]
+
+        #expect(AppComposition.launchMode(environment: signedIn) == .fixture(signedIn: true))
+        #expect(AppComposition.launchMode(environment: signedOut) == .fixture(signedIn: false))
+    }
+
+    @Test("the signed-in fixture restores the fixture listener without any network")
+    func signedInFixtureRestores() async {
+        let model = AppComposition.makeAuthModel(
+            environment: [AppComposition.fixtureVariable: AppComposition.signedInFixture]
+        )
+
+        await model.restore()
+
+        guard case .signedIn(let user) = model.phase else {
+            Issue.record("expected the signed-in phase, got \(model.phase)")
+            return
+        }
+        #expect(user.email == FixtureAuth.email)
+    }
+
+    @Test("the signed-out fixture restores to the sign-in screen")
+    func signedOutFixtureRestores() async {
+        let model = AppComposition.makeAuthModel(
+            environment: [AppComposition.fixtureVariable: AppComposition.signedOutFixture]
+        )
+
+        await model.restore()
+
+        #expect(model.phase == .signedOut)
+    }
+}

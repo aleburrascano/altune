@@ -6,43 +6,37 @@ struct SignedInShell: View {
     let onSignOut: () -> Void
 
     @Environment(\.palette) private var palette
+    @State private var selection = AppTab.discover
 
     var body: some View {
-        TabView {
-            tab("Home") {
-                EmptyStateView(
-                    systemImage: "music.note.house",
-                    title: "Nothing here yet",
-                    message: "Music you play and save will show up on your home screen."
-                )
+        TabView(selection: $selection) {
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                stack { screen(for: tab) }
+                    .tabItem { Label(tab.title, systemImage: tab.systemImage) }
+                    .tag(tab)
             }
-            .tabItem { Label("Home", systemImage: "house") }
-
-            tab("Library") {
-                EmptyStateView(
-                    systemImage: "books.vertical",
-                    title: "Your library is empty",
-                    message: "Tracks, albums and playlists you add will be listed here."
-                )
-            }
-            .tabItem { Label("Library", systemImage: "books.vertical") }
-
-            tab("Account") {
-                AccountView(email: email, message: signOutMessage, onSignOut: onSignOut)
-            }
-            .tabItem { Label("Account", systemImage: "person.crop.circle") }
         }
     }
 
-    private func tab<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
+    @ViewBuilder private func screen(for tab: AppTab) -> some View {
+        switch tab {
+        case .discover:
+            DiscoverScreen()
+        case .library:
+            LibraryScreen()
+        case .settings:
+            SettingsScreen(email: email, signOutMessage: signOutMessage, onSignOut: onSignOut)
+        }
+    }
+
+    private func stack<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         NavigationStack {
             content()
                 .background(palette.canvas)
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.hidden, for: .navigationBar)
+                .toolbarBackground(palette.canvas, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { ActivityDock() }
     }
 }

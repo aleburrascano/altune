@@ -11,6 +11,8 @@ Nothing under this folder names its own path. The places that name `apps/ios` fo
   - `AltuneAuthTesting`: the in-memory session store, the fake auth server, the manual clock and `SessionStoreContract`, the suite every `SessionStore` must pass. The package tests and the app tests both use it.
   - `AltuneNetworking`: the `URLSession` transport the client uses, with the 10 second timeout the Expo client has.
 - `Altune/`: the app target (folder-synchronized, so a file added here is in the target). It holds the screens, the Keychain adapter, the observable `AuthModel` and the composition root in `App/AltuneApp.swift`.
+- `Altune/Screens/<Feature>/` holds one stub file per feature (`Search/DiscoverScreen`, `Library/LibraryScreen`, `Downloads/DownloadsBar`, `Player/MiniPlayerView`, `Settings/SettingsScreen`); `SignedInShell` is the tab bar (Discover, Library, Settings, as in the Expo app) with `ActivityDock`, the downloads bar and mini-player slot, above it. A feature PR replaces file bodies only. `App/AppComposition.swift` is the composition root.
+- `AltuneUITests/`: launches the app on fakes and attaches a screenshot per screen.
 - `AltuneTests/`: the app's tests: the Keychain store against `SessionStoreContract`, and `AuthModel`.
 - `Altune.xcodeproj`: a plain Xcode project, no generator. The colours and type come from `packages/design-tokens/generated/swift/Tokens.swift`, which the project references and never copies; `npm run build` in `packages/design-tokens` rewrites it.
 
@@ -69,7 +71,7 @@ It runs `xcodebuild build` and `xcodebuild test` of the `Altune` scheme on the n
 
 The `ios-simulator` job in `.github/workflows/pr-checks.yml` runs it for a pull request that touches `apps/ios/`, `packages/design-tokens/`, `apps/api/openapi.json`, or that job's own workflow and scripts (the `ios` flag of `scripts/check/changes.sh`); otherwise the job is skipped. It is part of the required `github / pr-checks`, and caches SwiftPM and DerivedData by Xcode version, `Package.resolved`, `Package.swift` and the pbxproj.
 
-Screen captures: attachments that the UI tests add to the test run (a screenshot per screen, in light and dark) are exported by `xcodebuild-ios.sh` into a `Results/screens` folder inside DerivedData, and uploaded as the `ios-screens` artifact of the run, so the app's look can be seen without a Mac. There is no UI test target yet, so the job says "attached no screen captures" until one exists.
+Screen captures: attachments that the UI tests add to the test run (a screenshot per screen, in light and dark) are exported by `xcodebuild-ios.sh` into a `Results/screens` folder inside DerivedData, and uploaded as the `ios-screens` artifact of the run, so the app's look can be seen without a Mac. `AltuneUITests` does this: it launches the app with `ALTUNE_UI_FIXTURE=signed-in` or `signed-out` (a Debug-only wiring of the in-memory fakes from `AltuneAuthTesting`, in `App/AppComposition.swift`, so no backend is needed) and `-AppleInterfaceStyle Light` or `Dark`. A run that exports no captures fails.
 
 The minimum iOS version is 17: the app uses `@Observable` and the Observation framework instead of `ObservableObject`, and `onChange` with two parameters. Bundle id `com.altune.app.native` keeps it apart from the Expo app (`com.altune.app`). It builds for the simulator only, with no signing.
 
