@@ -4,7 +4,7 @@ import type { DiscoveryResult, UnreleasedSearchHit, UnreleasedTrack } from '@sha
 import { warn } from '@shared/log';
 import { realPhotoUrl } from '@features/search/core/artistPhoto';
 import { hasManyVersions } from '@features/search/core/unreleasedTrack';
-import { useUnreleasedCard, type UnreleasedCard } from '@features/search/view/useUnreleasedTracks';
+import type { CardTarget } from '@features/search/view/useUnreleasedTracks';
 
 export interface UnreleasedVersionModel {
   title: string;
@@ -22,7 +22,7 @@ export interface UnreleasedRowModel {
   versions: readonly UnreleasedVersionModel[];
   hasManyVersions: boolean;
   isReleased: boolean;
-  useCard: () => UnreleasedCard;
+  cardTarget: CardTarget;
 }
 
 export interface UnreleasedHitModel {
@@ -52,7 +52,7 @@ function openLink(track: UnreleasedTrack): void {
   });
 }
 
-export function toUnreleasedRow(
+function toUnreleasedRow(
   track: UnreleasedTrack,
   artist: DiscoveryResult,
 ): UnreleasedRowModel {
@@ -70,13 +70,12 @@ export function toUnreleasedRow(
     })),
     hasManyVersions: hasManyVersions(track),
     isReleased: track.off_streaming,
-    useCard: () =>
-      useUnreleasedCard({
-        track,
-        artist,
-        openGenius: () => openGenius(track),
-        openLink: () => openLink(track),
-      }),
+    cardTarget: {
+      track,
+      artist,
+      openGenius: () => openGenius(track),
+      openLink: () => openLink(track),
+    },
   };
 }
 

@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import type { TrackId, TrackResponse } from '@shared/catalog';
 import { findById, toTrackRow, type TrackRowData } from '@features/library/core/libraryRows';
 
@@ -12,7 +11,7 @@ interface TrackRows {
 
 export function useTrackRows(tracks: readonly TrackResponse[] | undefined): TrackRows {
   const source = tracks ?? NO_TRACKS;
-  const rows = useMemo(() => source.map(toTrackRow), [source]);
+  const rows = source.map(toTrackRow);
   return { source, rows, find: (id) => findById(source, id) };
 }
 

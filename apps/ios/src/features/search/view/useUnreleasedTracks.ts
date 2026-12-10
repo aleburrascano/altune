@@ -136,7 +136,7 @@ export interface UnreleasedCard {
   onPress: () => void;
 }
 
-interface CardTarget {
+export interface CardTarget {
   track: UnreleasedTrack;
   artist: DiscoveryResult;
   openGenius: () => void;

@@ -9,6 +9,7 @@ import {
   type ArtistUnreleasedState,
 } from '@features/search/view/useArtistUnreleased';
 import type { UnreleasedRowModel } from '@features/search/view/unreleasedRows';
+import { useUnreleasedCard } from '@features/search/view/useUnreleasedTracks';
 import { FilterChips, type ChipGroup } from '@features/search/view/DiscographySections';
 import { DETAIL_GUTTER } from '@features/search/view/detailStyles';
 import { AlbumCardsSkeleton } from '@features/search/view/DetailSkeleton';
@@ -41,7 +42,7 @@ function useVersionsSheet(row: UnreleasedRowModel) {
 }
 
 export function UnreleasedRow({ row }: UnreleasedRowProps): ReactElement {
-  const card = row.useCard();
+  const card = useUnreleasedCard(row.cardTarget);
   const versions = useVersionsSheet(row);
   return (
     <>

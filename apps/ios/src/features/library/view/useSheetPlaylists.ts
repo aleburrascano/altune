@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { playlistKeys, STALE } from '@shared/query';
 import { toPlaylistTile, type PlaylistTileData } from '@features/library/core/libraryRows';
@@ -20,9 +19,6 @@ export function useSheetPlaylists(visible: boolean): SheetPlaylists {
     enabled: visible,
     staleTime: STALE.untilEvent,
   });
-  const playlists = useMemo(
-    () => (page === undefined ? NO_PLAYLISTS : page.items.map(toPlaylistTile)),
-    [page],
-  );
+  const playlists = page === undefined ? NO_PLAYLISTS : page.items.map(toPlaylistTile);
   return { playlists, isLoading };
 }

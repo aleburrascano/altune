@@ -27,7 +27,7 @@ export function usePlaylistScreenQuery(playlistId: PlaylistId): PlaylistScreenQu
   return { hasPlaylist: playlist !== undefined, isLoading, error, refetch: () => void refetch() };
 }
 
-export function useLoggedPlaylistDetailFailure(playlistId: PlaylistId, error: Error | null): void {
+function useLoggedPlaylistDetailFailure(playlistId: PlaylistId, error: Error | null): void {
   const { warn } = useLibraryPort();
   useEffect(() => {
     if (error === null) {
