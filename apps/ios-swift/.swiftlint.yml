@@ -6,6 +6,7 @@ opt_in_rules:
   - fatal_error_message
   - first_where
   - force_unwrapping
+  - identical_operands
   - implicit_return
   - joined_default_parameter
   - last_where
@@ -14,7 +15,9 @@ opt_in_rules:
   - overridden_super_call
   - redundant_nil_coalescing
   - sorted_first_last
+  - unhandled_throwing_task
   - unneeded_parentheses_in_closure_argument
+  - unowned_variable_capture
   - vertical_parameter_alignment_on_call
 
 disabled_rules:

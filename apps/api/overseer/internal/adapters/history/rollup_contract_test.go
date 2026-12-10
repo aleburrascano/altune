@@ -52,6 +52,11 @@ func seedPoints(t testing.TB, d *store, series string, points []domain.Point) {
 	if err != nil {
 		t.Fatalf("prepare seed: %v", err)
 	}
+	defer func() {
+		if err := insert.Close(); err != nil {
+			t.Errorf("close seed statement: %v", err)
+		}
+	}()
 	for _, p := range points {
 		if _, err := insert.ExecContext(t.Context(), series, p.At.UnixMilli(), p.Value); err != nil {
 			t.Fatalf("seed point: %v", err)

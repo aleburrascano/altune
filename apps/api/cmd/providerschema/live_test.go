@@ -33,14 +33,18 @@ func TestLiveSourceHasAnEmptyReferenceAndFetchesByEntity(t *testing.T) {
 }
 
 func TestFetchSendsTheMethodBodyAndHeaders(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	seen := make(chan string, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		_, _ = w.Write([]byte(r.Method + " " + r.Header.Get("X-Key") + " " + string(body)))
+		seen <- r.Method + " " + r.Header.Get("X-Key") + " " + string(body)
 	}))
 	t.Cleanup(srv.Close)
-	got, err := fetch(context.Background(), srv.Client(), request{method: http.MethodPost, url: srv.URL, body: []byte("q"), header: map[string]string{"X-Key": "k"}})
-	if err != nil || string(got) != "POST k q" {
-		t.Fatalf("got %q, %v", got, err)
+	_, err := fetch(context.Background(), srv.Client(), request{method: http.MethodPost, url: srv.URL, body: []byte("q"), header: map[string]string{"X-Key": "k"}})
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if got := <-seen; got != "POST k q" {
+		t.Fatalf("the server saw %q", got)
 	}
 }
 

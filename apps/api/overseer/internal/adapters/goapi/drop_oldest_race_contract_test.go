@@ -4,6 +4,7 @@ import (
 	"altune/api/overseer/internal/adapters/goapi"
 	"altune/api/overseer/internal/domain"
 	"altune/api/shared/timingtest"
+	"runtime"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -44,6 +45,7 @@ func TestDrainRacingAFullBufferNeverCountsADropThatHadRoom(t *testing.T) {
 		wg.Go(t.Context(), func() {
 			ready.Add(1)
 			for ready.Load() < 2 {
+				runtime.Gosched()
 			}
 			for range round % racedStagger {
 				ready.Load()
@@ -53,6 +55,7 @@ func TestDrainRacingAFullBufferNeverCountsADropThatHadRoom(t *testing.T) {
 
 		ready.Add(1)
 		for ready.Load() < 2 {
+			runtime.Gosched()
 		}
 		q.Push(sequenced(sent))
 		sent++

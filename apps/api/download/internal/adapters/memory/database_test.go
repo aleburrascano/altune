@@ -25,7 +25,8 @@ func TestDatabase_PrunesNothingBecauseItKeepsEveryRow(t *testing.T) {
 func TestDatabase_HandsOutTheSameUpgradeRecordsEachTime(t *testing.T) {
 	db := memory.NewDatabase(clock.Now)
 
-	if db.Upgrades() != db.Upgrades() {
+	first, second := db.Upgrades(), db.Upgrades()
+	if first != second {
 		t.Fatal("Upgrades returned a fresh store on the second call, so a write through one is lost to the other")
 	}
 }
