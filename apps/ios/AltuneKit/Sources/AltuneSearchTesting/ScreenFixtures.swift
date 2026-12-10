@@ -159,7 +159,7 @@ struct CannedDetailServer: DetailServer {
     }
 
     func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
-        2013
+        lookup.title == ScreenFixtures.trackTitle ? 2013 : nil
     }
 
     func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String] {

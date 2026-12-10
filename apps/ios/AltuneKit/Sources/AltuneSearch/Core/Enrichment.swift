@@ -63,7 +63,7 @@ extension Hit {
     }
 
     public func line(enrichment: Enrichment) -> String {
-        line(guests: enrichment.guests(of: self))
+        line(guests: enrichment.guests(of: self), year: enrichment.year(of: self))
     }
 }
 

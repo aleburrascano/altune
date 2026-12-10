@@ -44,6 +44,21 @@ struct EnrichmentCoreTests {
         #expect(hit.facts.map(\.label) == ["Album", "Year", "Length", "Genre"])
     }
 
+    @Test(
+        "an album's line shows MusicBrainz's year over the result's, and the result's when it has none"
+    )
+    func albumLineYear() {
+        let album = Hit(kind: .album, title: "Discovery", subtitle: "Daft Punk", year: 2001)
+        let corrected = Enrichment(releaseYear: 2002, deezerGuests: [])
+        let silent = Enrichment(releaseYear: nil, deezerGuests: [])
+        let yearless = Hit(kind: .album, title: "Discovery", subtitle: "Daft Punk")
+
+        #expect(album.line(enrichment: corrected) == "Album · Daft Punk · 2002")
+        #expect(album.line(enrichment: silent) == "Album · Daft Punk · 2001")
+        #expect(yearless.line(enrichment: corrected) == "Album · Daft Punk · 2002")
+        #expect(yearless.line(enrichment: silent) == "Album · Daft Punk")
+    }
+
     @Test("only a track or an album with a title can be looked up")
     func lookup() {
         #expect(EnrichmentLookup(hit: Hit(kind: .artist, title: "Daft Punk")) == nil)
