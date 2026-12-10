@@ -39,7 +39,8 @@ extension JSONValue: Codable {
         case .bool(let value):
             try single.encode(value)
         case .number(let value):
-            try single.encode(value)
+            // JSON has no NaN or infinity: like the web, send null rather than fail the save.
+            if value.isFinite { try single.encode(value) } else { try single.encodeNil() }
         case .string(let value):
             try single.encode(value)
         case .array(let value):

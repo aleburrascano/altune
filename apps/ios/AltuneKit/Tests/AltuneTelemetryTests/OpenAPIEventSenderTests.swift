@@ -119,6 +119,24 @@ struct OpenAPIEventSenderTests {
         #expect(await secondStore.entries.count == 1)
     }
 
+    @Test("a number that is not finite is sent as null and does not stop the save or the send")
+    func nonFiniteNumber() async throws {
+        let transport = StubTransport()
+        let (telemetry, store) = rig(transport)
+        await telemetry.record(
+            ClientEvent(
+                type: .playbackHealth,
+                payload: ["ratio": .number(.nan), "rows": .array([.number(.infinity)])]))
+        let saved = try JSONEncoder().encode(await store.entries)
+        #expect(!saved.isEmpty)
+        await telemetry.flush()
+
+        let sent = try #require(transport.requests.first)
+        let body = try JSONDecoder().decode(JSONValue.self, from: Data(sent.body.utf8))
+        #expect(body["payload"]["ratio"].isNull)
+        #expect(await store.entries.isEmpty)
+    }
+
     @Test("a lost connection keeps the event")
     func offline() async throws {
         let transport = StubTransport(failing: URLError(.notConnectedToInternet))

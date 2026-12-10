@@ -74,6 +74,7 @@ struct OpenAPIEventSender: EventSender {
         case .bool(let flag):
             return flag
         case .number(let number):
+            guard number.isFinite else { return nil }
             return number.rounded() == number && abs(number) < 1e15 ? Int(number) : number
         case .string(let text):
             return text
