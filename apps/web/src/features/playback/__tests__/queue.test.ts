@@ -115,16 +115,22 @@ function run(test: QueueCase): CaseOutcome | QueueStep {
   }
 }
 
-const FILES = readdirSync(CASES_DIRECTORY).filter((file) => file.endsWith('.json'));
+const SAVED_QUEUE_FILE = 'saved-queue.json';
+const FILES = readdirSync(CASES_DIRECTORY).filter(
+  (file) => file.endsWith('.json') && file !== SAVED_QUEUE_FILE,
+);
 
 describe('the shared playback queue cases', () => {
-  it('finds the five case files', () => {
+  it('finds the five queue case files, and the saved queue file beside them', () => {
     expect(FILES.sort()).toEqual([
       'insert.json',
       'navigation.json',
       'remove.json',
       'reorder.json',
       'shuffle.json',
+    ]);
+    expect(readdirSync(CASES_DIRECTORY).filter((file) => file === SAVED_QUEUE_FILE)).toEqual([
+      SAVED_QUEUE_FILE,
     ]);
   });
 
