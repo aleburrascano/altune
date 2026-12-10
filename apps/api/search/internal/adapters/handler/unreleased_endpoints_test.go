@@ -155,6 +155,23 @@ func TestHandleArtistUnreleased_SlowJobAnswersPendingWithNoItems(t *testing.T) {
 	}
 }
 
+func TestHandleArtistUnreleased_NoJobOutlivesItsTest(t *testing.T) {
+	ring := captureLogs(t)
+	t.Run("leaves a gated job running", func(t *testing.T) {
+		genius := &memory.GeniusSongCatalog{ArtistFound: true, Gate: make(chan struct{})}
+		svc := searchtest.MustUnreleased(service.NewUnreleasedService(genius, &memory.ArtistCatalogTitles{}, service.UnreleasedConfig{MaxPages: 1, MaxDetails: 10, Wait: 10 * time.Millisecond}, searchtest.UnreleasedWiring(t, service.NoUnreleasedCache{})))
+		h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Unreleased: svc}), clock.Now)
+		r := chi.NewRouter()
+		r.Use(discAsTestUser)
+		r.Mount("/discovery", h.Routes())
+
+		discAssertStatus(t, discServe(t, r, http.MethodGet, "/discovery/artists/deezer/1/unreleased?name=Artist", nil), http.StatusOK)
+	})
+	if _, ok := findRecord(ring, "unreleased.job_failed"); !ok {
+		t.Error("the job was still running after its test ended, so its log would land in the next test's capture")
+	}
+}
+
 func TestHandleArtistUnreleased_ReturnsOpenURLAndOpenHost(t *testing.T) {
 	genius := &memory.GeniusSongCatalog{
 		ArtistID: 7, ArtistFound: true,
