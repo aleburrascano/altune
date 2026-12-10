@@ -28,6 +28,7 @@ public final class PlayerController {
     @ObservationIgnored let sleep: SleepTimer
     @ObservationIgnored var policy = InterruptionPolicy()
     @ObservationIgnored var state = PlayerState()
+    @ObservationIgnored var observers: [@MainActor (PlayerSnapshot) -> Void] = []
 
     public init(feature: PlaybackFeature, engine: any PlayerEngine) {
         self.engine = engine
@@ -58,6 +59,12 @@ public final class PlayerController {
 
     public var nowPlaying: NowPlayingSnapshot? {
         NowPlayingSnapshot(snapshot)
+    }
+
+    /// Calls `observer` with every snapshot that differs from the one before, for the lock
+    /// screen and the listen events. The observer lives as long as the player.
+    public func observe(_ observer: @escaping @MainActor (PlayerSnapshot) -> Void) {
+        observers.append(observer)
     }
 
     // MARK: Starting and stopping

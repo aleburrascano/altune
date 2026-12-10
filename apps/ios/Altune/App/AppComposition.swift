@@ -1,6 +1,8 @@
 import AltuneAuth
 import AltuneDownload
 import AltuneNetworking
+import AltunePlayback
+import AltunePlayerWiring
 import AltuneSearch
 import AltuneShared
 import Foundation
@@ -11,6 +13,14 @@ struct AppServices {
     let search: SearchFeature
     let downloads: DownloadsService
     let libraryInvalidator: LibraryInvalidator
+    let player: PlayerController
+    let lyrics: LyricsModel
+    let presentation: PlayerPresentation
+    let telemetry: AppTelemetry
+    /// Nil in the fixtures, which have no saved queue to bring back or forget.
+    let session: SessionCoordinator?
+    /// Held so the lock screen controls live as long as the app.
+    let nowPlaying: NowPlayingCenter?
 }
 
 enum LaunchMode: Equatable {
@@ -62,12 +72,19 @@ enum AppComposition {
         #if DEBUG
             if case .fixture(let signedIn) = launchMode(environment: environment) {
                 let invalidator = LibraryInvalidator()
+                let (player, lyrics) = FixturePlayer.make(environment: environment)
                 return AppServices(
                     authModel: FixtureAuth.makeModel(signedIn: signedIn),
-                    search: FixtureSearch.makeFeature(),
+                    search: FixtureSearch.makeFeature(playback: SearchPlayback(player: player)),
                     downloads: FixtureDownloads.makeService(
                         environment: environment, invalidator: invalidator),
-                    libraryInvalidator: invalidator
+                    libraryInvalidator: invalidator,
+                    player: player,
+                    lyrics: lyrics,
+                    presentation: PlayerPresentation(),
+                    telemetry: .silent(),
+                    session: nil,
+                    nowPlaying: nil
                 )
             }
         #endif
@@ -87,13 +104,39 @@ enum AppComposition {
             linkHost: AppConfig.authLinkHost
         )
         let invalidator = LibraryInvalidator()
+        let authModel = AuthModel(service: service)
+        let telemetry = AppTelemetry.live(baseURL: baseURL, tokens: service)
+        let monotonic = SystemMonotonicClock()
+        let playback = PlaybackFeature(
+            servers: LivePlayback.servers(
+                serverURL: baseURL, transport: transport, tokens: service,
+                playStarts: TelemetryPlayStartSink(recorder: telemetry.recorder)),
+            wallClock: clock,
+            clock: monotonic,
+            timers: SystemTimers(),
+            probes: PlayProbes(
+                launchedAtMs: monotonic.nowMs(),
+                isSessionRenewing: { authModel.phase == .restoring }),
+            newSeed: { UInt32.random(in: .min ... .max) }
+        )
+        let player = playback.makePlayer(engine: AVPlayerEngine())
+        PlayerTelemetry.bindFailures(player: player) { facts in
+            Task { @MainActor in telemetry.reportClientError(facts, source: .playback) }
+        }
         return AppServices(
-            authModel: AuthModel(service: service),
+            authModel: authModel,
             search: LiveSearch.feature(
-                serverURL: baseURL, transport: transport, tokens: service, clock: clock),
+                serverURL: baseURL, transport: transport, tokens: service,
+                playback: SearchPlayback(player: player), clock: clock),
             downloads: DownloadsComposition.live(
                 baseURL: baseURL, tokens: service, invalidator: invalidator),
-            libraryInvalidator: invalidator
+            libraryInvalidator: invalidator,
+            player: player,
+            lyrics: playback.makeLyricsModel(),
+            presentation: PlayerPresentation(),
+            telemetry: telemetry,
+            session: SessionCoordinator(player: player, telemetry: telemetry),
+            nowPlaying: NowPlayingCenter(player: player)
         )
     }
 

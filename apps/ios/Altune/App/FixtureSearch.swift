@@ -5,8 +5,9 @@
 
     enum FixtureSearch {
         @MainActor
-        static func makeFeature() -> SearchFeature {
-            SearchFeature(servers: ScreenFixtures.servers(), clock: SystemWallClock())
+        static func makeFeature(playback: any PlaybackPort = PlayerComingSoon()) -> SearchFeature {
+            SearchFeature(
+                servers: ScreenFixtures.servers(), playback: playback, clock: SystemWallClock())
         }
     }
 #endif

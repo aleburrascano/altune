@@ -7,6 +7,10 @@ struct SearchDestination: View {
     let onSearchFor: (String) -> Void
 
     var body: some View {
+        destination.screenView(route.telemetryRoute)
+    }
+
+    @ViewBuilder private var destination: some View {
         switch route {
         case .track(let target):
             TrackScreen(target: target, feature: feature, onSearchFor: onSearchFor)

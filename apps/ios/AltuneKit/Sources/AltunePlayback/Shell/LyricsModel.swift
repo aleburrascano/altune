@@ -24,6 +24,11 @@ public final class LyricsModel {
         self.clock = clock
     }
 
+    /// The lyrics once they have loaded.
+    public var loaded: Lyrics? {
+        state?.value
+    }
+
     /// Which view the lyrics screen shows.
     public var view: LyricsView {
         LyricsRules.view(

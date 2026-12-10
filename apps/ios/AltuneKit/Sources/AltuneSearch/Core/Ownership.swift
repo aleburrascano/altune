@@ -78,7 +78,8 @@ extension Hit {
             title: title,
             artist: subtitle,
             artworkURL: imageURL,
-            durationSeconds: durationSeconds
+            durationSeconds: durationSeconds,
+            resultSignature: resultSignature
         )
     }
 
