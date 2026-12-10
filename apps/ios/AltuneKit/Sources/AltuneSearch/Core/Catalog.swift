@@ -84,13 +84,26 @@ public struct ArtistContent: Equatable, Sendable {
     }
 }
 
+public struct UnreleasedVersion: Equatable, Sendable {
+    public let title: String
+    public let label: String?
+    public let quality: String?
+
+    public init(title: String, label: String? = nil, quality: String? = nil) {
+        self.title = title
+        self.label = label
+        self.quality = quality
+    }
+}
+
 public struct UnreleasedHit: Equatable, Sendable {
     public let identityKey: String
     public let title: String
     public let artistName: String?
     public let coverURL: URL?
     public let releaseDate: String?
-    public let versionCount: Int
+    public let quality: String?
+    public let versions: [UnreleasedVersion]
     public let openURL: URL?
     public let openHost: String?
     public let offStreaming: Bool
@@ -101,7 +114,8 @@ public struct UnreleasedHit: Equatable, Sendable {
         artistName: String? = nil,
         coverURL: URL? = nil,
         releaseDate: String? = nil,
-        versionCount: Int = 0,
+        quality: String? = nil,
+        versions: [UnreleasedVersion] = [],
         openURL: URL? = nil,
         openHost: String? = nil,
         offStreaming: Bool = false
@@ -111,10 +125,15 @@ public struct UnreleasedHit: Equatable, Sendable {
         self.artistName = artistName
         self.coverURL = coverURL
         self.releaseDate = releaseDate
-        self.versionCount = versionCount
+        self.quality = quality
+        self.versions = versions
         self.openURL = openURL
         self.openHost = openHost
         self.offStreaming = offStreaming
+    }
+
+    public var versionCount: Int {
+        versions.count
     }
 }
 

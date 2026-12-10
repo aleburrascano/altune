@@ -1,5 +1,6 @@
 import AltuneAPI
 import AltuneShared
+import OpenAPIRuntime
 
 struct OpenAPIDetailServer: DetailServer {
     static let artistAlbumsLimit = 50
@@ -48,11 +49,12 @@ struct OpenAPIDetailServer: DetailServer {
 
     func artistUnreleased(
         of source: HitSource,
-        artistName: String
+        artistName: String,
+        matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
         let input = Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input(
             path: .init(provider: source.provider, externalId: source.externalID),
-            query: .init(name: artistName)
+            query: .init(name: artistName, q: query.isEmpty ? nil : query)
         )
         let wire = try await api.call {
             try await api.client.getV1DiscoveryArtistsProviderExternalIdUnreleased(input)
@@ -79,5 +81,62 @@ struct OpenAPIDetailServer: DetailServer {
             total: wire.total,
             hasMore: wire.hasMore
         )
+    }
+
+    func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
+        let input = Operations.GetV1DiscoveryEnrichment.Input(
+            query: .init(
+                kind: lookup.kind.rawValue,
+                mbid: lookup.mbid,
+                subtitle: lookup.subtitle,
+                title: lookup.title
+            )
+        )
+        let wire = try await api.call {
+            try await api.client.getV1DiscoveryEnrichment(input).ok.body.json
+        }
+        return wire.hasContent && wire.year > 0 ? wire.year : nil
+    }
+
+    func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String] {
+        let input = Operations.GetV1DiscoveryEnrichmentDeezer.Input(
+            query: .init(kind: lookup.kind.rawValue, subtitle: lookup.subtitle, title: lookup.title)
+        )
+        let wire = try await api.call {
+            try await api.client.getV1DiscoveryEnrichmentDeezer(input).ok.body.json
+        }
+        return wire.hasContent ? (wire.featuredArtists ?? []).map(\.name) : []
+    }
+
+    func reportWrongAlbum(_ report: WrongAlbumReport) async throws(RequestFailure) {
+        let payload = Wire.EventPayloadDTO(
+            resultSignature: report.resultSignature,
+            additionalProperties: try Self.details(of: report)
+        )
+        let body = Wire.DiscoveryEventRequest(
+            clientOccurredAt: report.occurredAt.ISO8601Format(),
+            eventId: report.eventID,
+            payload: payload,
+            _type: .wrongAlbum
+        )
+        _ = try await api.call {
+            try await api.client.postV1DiscoveryEvents(.init(body: .json(body))).noContent
+        }
+    }
+
+    private static func details(
+        of report: WrongAlbumReport
+    ) throws(RequestFailure) -> OpenAPIObjectContainer {
+        let fields: [String: String?] = [
+            "kind": report.kind.rawValue,
+            "title": report.title,
+            "subtitle": report.subtitle,
+            "album": report.album,
+        ]
+        do {
+            return try OpenAPIObjectContainer(unvalidatedValue: fields.compactMapValues { $0 })
+        } catch {
+            throw RequestFailure(from: error)
+        }
     }
 }

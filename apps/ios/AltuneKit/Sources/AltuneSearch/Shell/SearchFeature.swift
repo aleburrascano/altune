@@ -1,4 +1,5 @@
 import AltuneShared
+import Foundation
 
 public struct SearchServers: Sendable {
     public let search: any SearchServer
@@ -23,15 +24,18 @@ public struct SearchFeature: Sendable {
     let servers: SearchServers
     let playback: any PlaybackPort
     let clock: any WallClock
+    let makeEventID: @Sendable () -> String
 
     public init(
         servers: SearchServers,
         playback: any PlaybackPort = PlayerComingSoon(),
-        clock: any WallClock
+        clock: any WallClock,
+        makeEventID: @escaping @Sendable () -> String = { UUID().uuidString }
     ) {
         self.servers = servers
         self.playback = playback
         self.clock = clock
+        self.makeEventID = makeEventID
     }
 
     @MainActor
@@ -61,5 +65,10 @@ public struct SearchFeature: Sendable {
     @MainActor
     public func makeArtistDetail(_ target: DetailTarget) -> ArtistDetailModel {
         ArtistDetailModel(target: target, feature: self)
+    }
+
+    @MainActor
+    public func makeUnreleasedList(_ target: DetailTarget) -> UnreleasedListModel {
+        UnreleasedListModel(target: target, feature: self)
     }
 }

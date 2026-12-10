@@ -1,0 +1,54 @@
+import AltuneSearch
+import SwiftUI
+
+struct SuggestionsList: View {
+    let suggestions: [Suggestion]
+    let onPick: (String) -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(suggestions.enumerated()), id: \.offset) { _, suggestion in
+                Button {
+                    onPick(suggestion.text)
+                } label: {
+                    row(suggestion)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("suggestion-\(suggestion.text)")
+            }
+        }
+    }
+
+    private func row(_ suggestion: Suggestion) -> some View {
+        HStack(spacing: Tokens.Spacing.md) {
+            Image(systemName: icon(for: suggestion.kind))
+                .foregroundStyle(palette.textSecondary)
+                .frame(width: Tokens.Spacing._2xl)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(suggestion.text)
+                    .textStyle(.body)
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                Text(suggestion.kind.label)
+                    .textStyle(.caption)
+                    .foregroundStyle(palette.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: Tokens.Size.minInteractiveHeight)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func icon(for kind: SuggestionKind) -> String {
+        switch kind {
+        case .artist: "person"
+        case .track: "music.note"
+        case .album: "square.stack"
+        case .query, .other: "magnifyingglass"
+        }
+    }
+}

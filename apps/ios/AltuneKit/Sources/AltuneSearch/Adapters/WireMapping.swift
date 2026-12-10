@@ -46,7 +46,8 @@ enum WireMapping {
             featuredArtists: (extras.featuredArtists ?? []).map(\.name),
             trackCount: extras.trackCount,
             ownership: ownership(extras),
-            ownedCount: extras.ownedCount
+            ownedCount: extras.ownedCount,
+            resultSignature: nonEmpty(wire.resultSignature)
         )
     }
 
@@ -97,10 +98,19 @@ enum WireMapping {
             title: wire.title,
             coverURL: webURL(wire.coverUrl),
             releaseDate: wire.releaseDate,
-            versionCount: wire.versions?.count ?? 0,
+            quality: nonEmpty(wire.quality),
+            versions: (wire.versions ?? []).map(version),
             openURL: webURL(wire.openUrl),
             openHost: wire.openHost,
             offStreaming: wire.offStreaming
+        )
+    }
+
+    static func version(_ wire: Wire.UnreleasedVersionDTO) -> UnreleasedVersion {
+        UnreleasedVersion(
+            title: wire.title,
+            label: nonEmpty(wire.label),
+            quality: nonEmpty(wire.quality)
         )
     }
 
@@ -111,7 +121,8 @@ enum WireMapping {
             artistName: wire.artist.name,
             coverURL: webURL(wire.coverUrl),
             releaseDate: wire.releaseDate,
-            versionCount: wire.versions?.count ?? 0,
+            quality: nonEmpty(wire.quality),
+            versions: (wire.versions ?? []).map(version),
             openURL: webURL(wire.openUrl),
             openHost: wire.openHost,
             offStreaming: wire.offStreaming

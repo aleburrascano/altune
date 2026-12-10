@@ -1776,7 +1776,7 @@ export interface components {
       readonly client_occurred_at?: string;
       readonly correlation_id?: string;
       readonly event_id?: string;
-      readonly payload?: null | components['schemas']['EventPayloadDTO'];
+      readonly payload?: components['schemas']['EventPayloadDTO'];
       readonly query_norm?: string;
       readonly search_id?: string;
       readonly type?: components['schemas']['EventTypeName'];
@@ -1968,13 +1968,15 @@ export interface components {
       readonly score?: null | number;
       readonly state: components['schemas']['State'];
     };
-    readonly EventPayloadDTO: {
-      readonly dwell_ms?: number;
-      readonly result_signature?: string;
-      readonly session_id?: string;
-      readonly tail_noise_top5?: number;
-      readonly zero_result?: boolean;
-    } & Record<string, unknown>;
+    readonly EventPayloadDTO:
+      | ({
+          readonly dwell_ms?: number;
+          readonly result_signature?: string;
+          readonly session_id?: string;
+          readonly tail_noise_top5?: number;
+          readonly zero_result?: boolean;
+        } & Record<string, unknown>)
+      | null;
     readonly EventTypeName:
       | 'client_error'
       | 'completed'

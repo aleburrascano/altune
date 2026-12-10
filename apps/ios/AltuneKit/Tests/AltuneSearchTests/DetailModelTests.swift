@@ -108,7 +108,8 @@ struct DetailModelTests {
         await model.load()
 
         #expect(model.relatedView == .items(related))
-        #expect(await rig.detail.log.calls == [.related(Fixture.source("t1"))])
+        let calls = await rig.detail.log.calls
+        #expect(calls.filter { $0 == .related(Fixture.source("t1")) }.count == 1)
     }
 
     @Test("related tracks that fail leave the page and say why")
@@ -355,7 +356,7 @@ extension DetailModelTests {
         #expect(model.unreleased?.state == .loaded(UnreleasedList(items: [leak], isPending: false)))
         let calls = await rig.detail.log.calls
         #expect(calls.contains(.library(.artist(identityKey: "identity-r1"))))
-        #expect(calls.contains(.artistUnreleased(Fixture.source("r1"), "Artist r1")))
+        #expect(calls.contains(.artistUnreleased(Fixture.source("r1"), "Artist r1", matching: "")))
     }
 
     @Test("unreleased hits that cannot be loaded do not take the artist page with them")

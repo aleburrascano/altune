@@ -229,14 +229,14 @@ type payloadKind struct {
 }
 
 type payloadSchema struct {
-	Type                 string                 `json:"type"`
+	Type                 []string               `json:"type"`
 	AdditionalProperties bool                   `json:"additionalProperties"`
 	Properties           map[string]payloadKind `json:"properties"`
 }
 
 func (EventPayloadDTO) JSONSchemaBytes() ([]byte, error) {
 	raw, err := json.Marshal(payloadSchema{
-		Type:                 "object",
+		Type:                 []string{"object", "null"},
 		AdditionalProperties: true,
 		Properties: map[string]payloadKind{
 			domain.PayloadKeySessionId:       {Type: "string"},

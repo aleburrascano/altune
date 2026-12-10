@@ -1,13 +1,76 @@
+import AltuneSearch
 import SwiftUI
 
+struct DiscoverTab: View {
+    let feature: SearchFeature
+
+    @State private var model: SearchModel
+    @State private var path: [SearchRoute] = []
+
+    init(feature: SearchFeature) {
+        self.feature = feature
+        _model = State(initialValue: feature.makeSearchModel())
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            DiscoverScreen(model: model)
+                .shellChrome()
+                .navigationDestination(for: SearchRoute.self) { route in
+                    SearchDestination(route: route, feature: feature, onSearchFor: searchFor)
+                }
+        }
+    }
+
+    private func searchFor(_ name: String) {
+        path.removeAll()
+        Task { await model.searchInstead(for: name) }
+    }
+}
+
 struct DiscoverScreen: View {
+    let model: SearchModel
+
     var body: some View {
         ScreenScaffold(title: "Discover") {
-            EmptyStateView(
-                systemImage: "magnifyingglass",
-                title: "Search for music",
-                message: "Find tracks, albums and artists to play or save."
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
+                    SearchBox(
+                        prompt: "Search artists, albums, tracks",
+                        text: Binding(get: { model.text }, set: { model.edit($0) }),
+                        onSubmit: { Task { await model.submit(model.text) } },
+                        onClear: { model.clear() }
+                    )
+                    if let hint = model.hint {
+                        MutedText(hint)
+                    }
+                    content
+                }
+                .padding(.top, Tokens.Spacing.sm)
+                .padding(.bottom, Tokens.Spacing._3xl)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .task { await model.appear() }
+        .onDisappear { model.disappear() }
+    }
+
+    @ViewBuilder private var content: some View {
+        if !model.suggestions.isEmpty {
+            SuggestionsList(suggestions: model.suggestions) { text in
+                Task { await model.submit(text) }
+            }
+        } else if let results = model.results {
+            ResultsView(
+                model: results,
+                actions: model.rows,
+                onSearchInstead: { query in Task { await model.searchInstead(for: query) } }
             )
+        } else {
+            RecentSearchesView(model: model.recent) { query in
+                Task { await model.submit(query) }
+            }
         }
     }
 }

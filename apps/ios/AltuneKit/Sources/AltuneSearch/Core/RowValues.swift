@@ -39,6 +39,9 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
     public let coverURL: URL?
     public let openURL: URL?
     public let openLabel: String?
+    public let versions: [VersionRowValue]
+
+    public static let minimumGroupedVersions = 2
 
     public init(_ hit: UnreleasedHit) {
         id = hit.identityKey
@@ -46,7 +49,7 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
         details = [
             hit.artistName,
             hit.releaseDate ?? "Release date not known",
-            hit.versionCount > 1 ? Format.count(hit.versionCount, noun: "version") : nil,
+            hit.quality,
             hit.offStreaming ? "Not on streaming services" : nil,
         ]
         .compactMap { $0 }
@@ -55,6 +58,34 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
         coverURL = hit.coverURL
         openURL = hit.openURL
         openLabel = hit.openURL == nil ? nil : "Open \(hit.title) on \(hit.openHost ?? "the web")"
+        versions = Self.groupedVersions(of: hit)
+    }
+
+    private static func groupedVersions(of hit: UnreleasedHit) -> [VersionRowValue] {
+        guard hit.versions.count >= minimumGroupedVersions else { return [] }
+        return hit.versions.enumerated().map {
+            VersionRowValue(index: $0.offset, version: $0.element)
+        }
+    }
+
+    public var versionsText: String? {
+        versions.isEmpty ? nil : Format.count(versions.count, noun: "version")
+    }
+
+    public var versionsLabel: String? {
+        versionsText.map { "Show \($0) of \(title)" }
+    }
+}
+
+public struct VersionRowValue: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let text: String
+    public let quality: String?
+
+    init(index: Int, version: UnreleasedVersion) {
+        id = "\(index):\(version.title)"
+        text = version.label ?? version.title
+        quality = version.quality
     }
 }
 
@@ -93,18 +124,6 @@ public struct FactValue: Equatable, Sendable, Identifiable {
 
 extension Hit {
     public var facts: [FactValue] {
-        var facts: [FactValue] = []
-        if let album { facts.append(FactValue(label: "Album", value: album)) }
-        if let year { facts.append(FactValue(label: "Year", value: String(year))) }
-        if let durationSeconds {
-            facts.append(
-                FactValue(label: "Length", value: Format.duration(seconds: durationSeconds)))
-        }
-        if let genre { facts.append(FactValue(label: "Genre", value: genre)) }
-        if !featuredArtists.isEmpty {
-            facts.append(
-                FactValue(label: "Featuring", value: featuredArtists.joined(separator: ", ")))
-        }
-        return facts
+        facts(enrichment: .none)
     }
 }

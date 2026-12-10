@@ -1,7 +1,9 @@
+import AltuneSearch
 import SwiftUI
 
 struct RootView: View {
     @Bindable var model: AuthModel
+    let search: SearchFeature
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -27,6 +29,7 @@ struct RootView: View {
             SignedInShell(
                 email: user.email,
                 signOutMessage: model.signOutMessage,
+                search: search,
                 onSignOut: { Task { await model.signOut() } }
             )
         case .unavailable(let message):

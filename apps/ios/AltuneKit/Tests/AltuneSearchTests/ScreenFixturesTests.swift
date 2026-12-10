@@ -1,0 +1,83 @@
+import AltuneAuthTesting
+import AltuneSearch
+import AltuneSearchTesting
+import Foundation
+import Testing
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct ScreenFixturesTests {
+    private let clock = ManualWallClock(start: Rig.start)
+
+    private var feature: SearchFeature {
+        SearchFeature(servers: ScreenFixtures.servers(), clock: clock)
+    }
+
+    private func results() async throws -> (SearchModel, ResultsModel) {
+        let model = feature.makeSearchModel()
+        await model.submit(ScreenFixtures.query)
+        return (model, try #require(model.results))
+    }
+
+    @Test("the fixture's search answers with a top result, sections and unreleased hits")
+    func searchAnswers() async throws {
+        let (_, results) = try await results()
+
+        #expect(results.view == .results)
+        #expect(results.firstPage?.topResult?.title == ScreenFixtures.artistName)
+        #expect(results.firstPage?.sections.map(\.kind) == [.album, .track, .artist])
+        #expect(results.firstPage?.sections[1].seeAllFilter == .track)
+        #expect(results.unreleased.value?.count == 2)
+    }
+
+    @Test("every album, track and artist of the fixture opens its own page")
+    func everyHitResolves() async throws {
+        let (_, results) = try await results()
+        let hits = results.hits.filter { $0.kind != .other }
+        #expect(!hits.isEmpty)
+
+        for hit in hits {
+            let target = try #require(DetailTarget(hit: hit))
+            let resolution = HitResolution.resolved(by: feature, target: target)
+            await resolution.load()
+            #expect(resolution.hit == hit, "\(hit.title) did not resolve")
+        }
+    }
+
+    @Test("the fixture's unreleased list is filtered by q and has a track with versions")
+    func unreleasedQuery() async throws {
+        let (_, results) = try await results()
+        let artist = try #require(results.firstPage?.topResult)
+        let model = feature.makeUnreleasedList(try #require(DetailTarget(hit: artist)))
+
+        await model.load()
+
+        #expect(model.rows.map(\.title) == [ScreenFixtures.unreleasedTitle, "Studio Sketch"])
+        #expect(model.rows.first?.versionsText == "3 versions")
+        #expect(model.rows.last?.versionsText == nil)
+
+        model.edit("studio")
+        try await clock.waitForSleepers(1)
+        clock.advance(by: UnreleasedQuery.searchDebounceSeconds)
+        await model.settled()
+
+        #expect(model.rows.map(\.title) == ["Studio Sketch"])
+    }
+}
+
+extension HitResolution {
+    @MainActor
+    fileprivate static func resolved(
+        by feature: SearchFeature,
+        target: DetailTarget
+    ) -> HitResolution {
+        switch target.kind {
+        case .track:
+            return feature.makeTrackDetail(target).resolution
+        case .album:
+            return feature.makeAlbumDetail(target).resolution
+        case .artist:
+            return feature.makeArtistDetail(target).resolution
+        }
+    }
+}

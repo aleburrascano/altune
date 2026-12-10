@@ -33,6 +33,13 @@ A reply that is not a success becomes a `RequestFailure` (from `AltuneShared`) i
 - Let a save, retry or favourite send twice: `RowActions` ignores a second call for a key while the first is in flight, and a failure keeps the page as it was.
 - Read the clock or sleep other than through `WallClock`.
 
+## Enrichment, save-all, the unreleased list and the wrong-album report
+
+- `EnrichmentModel` asks for the MusicBrainz year and the Deezer guests of a track or album page. MusicBrainz's year wins over the result's year; the result's own guests win over Deezer's. A failed call is ignored: the page does not depend on it.
+- `AlbumSaver` saves every unsaved track of an album, at most `SaveAll.maximumInFlight` (4) at a time, and says "Saved N to your library." or "Saved N, but M could not be saved. Try again."
+- `UnreleasedListModel` is the full list of an artist's unreleased tracks. The filter box sends the server's `q` after 250 ms of quiet and drops an answer to a query that was replaced; a pending list is asked again every 10 seconds for 180 seconds, then offers "Check again".
+- `WrongAlbumModel` sends one `wrong_album` event. Its `event_id` is made once per page and kept across retries, so the server drops a duplicate. The report's details travel in the event's generated `payload`.
+
 ## Not ported yet
 
-Enrichment panels, the featuring pages, save-all for an album, the full unreleased list and its versions sheet, "add to playlist" (it belongs to `library`), impressions and health telemetry, and the Expo search state that survives a restart.
+The featuring pages (a guest on a track page searches for that name for now), "add to playlist" (it belongs to `library`), impressions and health telemetry, and the Expo search state that survives a restart.
