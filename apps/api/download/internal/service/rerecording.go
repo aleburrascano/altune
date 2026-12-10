@@ -16,10 +16,6 @@ type rerecording struct {
 	recordRejections func(context.Context, *AcquisitionContext)
 }
 
-func (s *pipeline) rerecording() rerecording {
-	return rerecording{finder: s.rerecordings, resolveIdentity: s.resolveIdentity, recordRejections: s.rejections.record}
-}
-
 func (r rerecording) take(ctx context.Context, steps Pipeline, ac *AcquisitionContext, originalErr error) error {
 	originalMBID := cmp.Or(ac.Identity.MBID, ac.Track.CatalogMBID)
 	if !r.mayTake(ctx, ac, originalErr) || originalMBID == "" {

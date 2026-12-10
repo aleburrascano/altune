@@ -33,7 +33,12 @@ type InPlaceProbe interface {
 	CheckInPlace(ctx context.Context, track *domain.TrackSnapshot) (Finding, error)
 }
 
-func (r *Runner) inPlaceEvidenceOf(raw json.RawMessage) domain.InPlaceEvidence {
+type inPlaceRechecker struct {
+	evidence ports.EvidenceCodec
+	inPlace  InPlace
+}
+
+func (r *inPlaceRechecker) inPlaceEvidenceOf(raw json.RawMessage) domain.InPlaceEvidence {
 	stored, err := r.evidence.DecodeInPlace(raw)
 	if err != nil || (!stored.Grade.IsKnown() && !stored.Grade.IsBestAvailable()) {
 		stored.Grade = domain.Ungraded
@@ -109,7 +114,7 @@ func isUserUpload(track *domain.TrackSnapshot) bool {
 	return track.AudioSourceURL == nil || *track.AudioSourceURL == ""
 }
 
-func (r *Runner) isUnchecked(track *domain.TrackSnapshot) bool {
+func (r *inPlaceRechecker) isUnchecked(track *domain.TrackSnapshot) bool {
 	return r.inPlace.enabled && r.inPlaceEvidenceOf(track.Evidence).InPlaceGeneration < domain.PipelineGeneration
 }
 
@@ -118,7 +123,7 @@ type inPlaceOutcome struct {
 	settled bool
 }
 
-func (r *Runner) recheckedGrade(ctx context.Context, track *domain.TrackSnapshot, stored domain.InPlaceEvidence, current domain.Grade) (domain.Grade, bool, error) {
+func (r *inPlaceRechecker) recheckedGrade(ctx context.Context, track *domain.TrackSnapshot, stored domain.InPlaceEvidence, current domain.Grade) (domain.Grade, bool, error) {
 	if !r.isUnchecked(track) {
 		return current, false, nil
 	}
@@ -129,7 +134,7 @@ func (r *Runner) recheckedGrade(ctx context.Context, track *domain.TrackSnapshot
 	return checked.grade, false, nil
 }
 
-func (r *Runner) checkInPlace(ctx context.Context, track *domain.TrackSnapshot, stored domain.InPlaceEvidence) (inPlaceOutcome, error) {
+func (r *inPlaceRechecker) checkInPlace(ctx context.Context, track *domain.TrackSnapshot, stored domain.InPlaceEvidence) (inPlaceOutcome, error) {
 	if err := r.inPlace.check.waitForSlot(ctx); err != nil {
 		return inPlaceOutcome{}, err
 	}
@@ -142,7 +147,7 @@ func (r *Runner) checkInPlace(ctx context.Context, track *domain.TrackSnapshot, 
 
 const maxInPlaceFailures = 3
 
-func (r *Runner) failedCheck(ctx context.Context, track *domain.TrackSnapshot, stored domain.InPlaceEvidence, checkErr error) (inPlaceOutcome, error) {
+func (r *inPlaceRechecker) failedCheck(ctx context.Context, track *domain.TrackSnapshot, stored domain.InPlaceEvidence, checkErr error) (inPlaceOutcome, error) {
 	failures, err := r.inPlace.check.noteFailure(ctx, track.ID)
 	if err != nil {
 		slog.ErrorContext(ctx, "acquisition.upgrade_in_place_failure_unrecorded",
@@ -156,7 +161,7 @@ func (r *Runner) failedCheck(ctx context.Context, track *domain.TrackSnapshot, s
 	return inPlaceOutcome{}, fmt.Errorf("check track %s in place: %w", track.ID, checkErr)
 }
 
-func (r *Runner) settleFinding(ctx context.Context, track *domain.TrackSnapshot, stored domain.InPlaceEvidence, finding Finding) (inPlaceOutcome, error) {
+func (r *inPlaceRechecker) settleFinding(ctx context.Context, track *domain.TrackSnapshot, stored domain.InPlaceEvidence, finding Finding) (inPlaceOutcome, error) {
 	record := inPlaceVerdictOf(track, stored, finding)
 	slog.InfoContext(ctx, "acquisition.upgrade_in_place",
 		logging.KeyTrackID, track.ID.String(), "from", string(stored.Grade), "to", record.Grade,
@@ -200,7 +205,7 @@ func userUploadVerdict(record domain.InPlaceRecord, finding Finding) domain.InPl
 	return record
 }
 
-func (r *Runner) recordInPlace(ctx context.Context, track *domain.TrackSnapshot, record domain.InPlaceRecord) error {
+func (r *inPlaceRechecker) recordInPlace(ctx context.Context, track *domain.TrackSnapshot, record domain.InPlaceRecord) error {
 	recorded, err := r.inPlace.check.record(ctx, track.ID, record)
 	if err != nil {
 		return fmt.Errorf("record in-place verdict of track %s: %w", track.ID, err)

@@ -3,7 +3,6 @@ package service
 import (
 	"altune/api/playback/internal/domain"
 	"altune/api/shared/ids"
-	"context"
 	"fmt"
 	"time"
 )
@@ -17,14 +16,6 @@ type SaveQueueStateInput struct {
 	Source         domain.QueueSource
 	LegacySourceId domain.SourceID
 	NaturalOrder   []domain.TrackID
-}
-
-func (s *QueueService) Save(ctx context.Context, userId ids.UserId, input SaveQueueStateInput) error {
-	state, err := newQueueState(userId, input, s.now())
-	if err != nil {
-		return err
-	}
-	return s.repo.Upsert(ctx, state)
 }
 
 func parseSourceAndRepeat(input SaveQueueStateInput) (domain.SourceID, domain.RepeatMode, error) {

@@ -43,19 +43,13 @@ const maxConcurrentSearches = 4
 const ytDlpBinary = "yt-dlp"
 
 type YouTubeAudioSearcher struct {
-	ffmpegLocation   string
-	cookieFile       string
-	environment      string
-	jsRuntime        string
-	remoteComponents string
-	potURL           string
-	inspections      *expiringcache.Memo[string, inspection]
-	now              clock.Func
-	sleep            clock.Sleeper
-	searchTimeout    time.Duration
-	downloadTimeout  time.Duration
-	previewTimeout   time.Duration
-	canaryTimeout    time.Duration
+	ytDlpAuth
+	canaryProbe
+	inspector
+	ffmpegLocation  string
+	searchTimeout   time.Duration
+	downloadTimeout time.Duration
+	previewTimeout  time.Duration
 }
 
 type SearcherSettings struct {
@@ -75,8 +69,7 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 	if err := requirePorts(now, sleep); err != nil {
 		return nil, err
 	}
-	s := &YouTubeAudioSearcher{
-		ffmpegLocation:   ffmpegLocation,
+	auth := ytDlpAuth{
 		cookieFile:       cookieFile,
 		jsRuntime:        jsRuntime,
 		environment:      settings.Environment,
@@ -84,10 +77,15 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 		potURL:           settings.POTokenURL,
 		now:              now,
 		sleep:            sleep,
-		searchTimeout:    searchTimeout,
-		downloadTimeout:  downloadTimeout,
-		previewTimeout:   previewTimeout,
-		canaryTimeout:    canaryTimeout,
+	}
+	s := &YouTubeAudioSearcher{
+		ytDlpAuth:       auth,
+		canaryProbe:     canaryProbe{auth: auth, canaryTimeout: canaryTimeout},
+		inspector:       inspector{auth: auth, inspections: expiringcache.New[string, inspection](inspectCacheTTL, inspectCacheMax, now)},
+		ffmpegLocation:  ffmpegLocation,
+		searchTimeout:   searchTimeout,
+		downloadTimeout: downloadTimeout,
+		previewTimeout:  previewTimeout,
 	}
 	if settings.DownloadTimeout > 0 {
 		s.downloadTimeout = settings.DownloadTimeout
@@ -95,7 +93,6 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 	if settings.CanaryTimeout > 0 {
 		s.canaryTimeout = settings.CanaryTimeout
 	}
-	s.inspections = expiringcache.New[string, inspection](inspectCacheTTL, inspectCacheMax, now)
 	return s, nil
 }
 
@@ -228,28 +225,6 @@ func (s *YouTubeAudioSearcher) SearchQueries(ctx context.Context, queries []stri
 		return candidates, fmt.Errorf("search the queries: %w", err)
 	}
 	return candidates, nil
-}
-
-func (s *YouTubeAudioSearcher) jsRuntimeFlags() []string {
-	if s.jsRuntime == "" {
-		return nil
-	}
-	flags := []string{"--js-runtimes", s.jsRuntime}
-	if s.remoteComponents != "" {
-		flags = append(flags, "--remote-components", s.remoteComponents)
-	}
-	return flags
-}
-
-func (s *YouTubeAudioSearcher) authFlags(args []string, cookieFile string) []string {
-	args = append(s.jsRuntimeFlags(), args...)
-	if s.potURL != "" {
-		args = append([]string{"--extractor-args", "youtubepot-bgutilhttp:base_url=" + s.potURL}, args...)
-	}
-	if cookieFile != "" {
-		args = append([]string{"--cookies", cookieFile}, args...)
-	}
-	return args
 }
 
 func (s *YouTubeAudioSearcher) runYtDlpSearch(ctx context.Context, searchSpec string) ([]domain.AudioCandidate, error) {

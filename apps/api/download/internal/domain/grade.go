@@ -47,3 +47,22 @@ func GradeOf(fingerprint FingerprintResult, provenance music.DownloadProvenance,
 	}
 	return GradeD
 }
+
+func (g Grade) rank() int {
+	for i, known := range worstToBest {
+		if known == g {
+			return i
+		}
+	}
+	return -1
+}
+
+func (g Grade) IsKnown() bool { return g.rank() >= 0 }
+
+func (g Grade) Beats(other Grade) bool {
+	return g.IsKnown() && other.IsKnown() && g.rank() > other.rank()
+}
+
+func (g Grade) IsTop() bool { return g == GradeA || g == GradeAUser }
+
+func (g Grade) IsBestAvailable() bool { return g == BestAvailable }

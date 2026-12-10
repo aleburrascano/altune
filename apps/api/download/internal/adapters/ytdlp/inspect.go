@@ -3,6 +3,7 @@ package ytdlp
 import (
 	"altune/api/download/internal/domain"
 	"altune/api/shared/childprocess"
+	"altune/api/shared/expiringcache"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/parallel"
@@ -115,7 +116,12 @@ func isSoundCloudURL(rawURL string) bool {
 	return host == "soundcloud.com" || strings.HasSuffix(host, ".soundcloud.com")
 }
 
-func (s *YouTubeAudioSearcher) MarkUnplayable(ctx context.Context, candidates []domain.AudioCandidate) {
+type inspector struct {
+	auth        ytDlpAuth
+	inspections *expiringcache.Memo[string, inspection]
+}
+
+func (s *inspector) MarkUnplayable(ctx context.Context, candidates []domain.AudioCandidate) {
 	g := parallel.New("acquisition.soundcloud_inspect_panic", inspectConcurrency)
 	for i := range candidates {
 		if !isSoundCloudURL(candidates[i].URL) {
@@ -128,7 +134,7 @@ func (s *YouTubeAudioSearcher) MarkUnplayable(ctx context.Context, candidates []
 	_ = g.Wait()
 }
 
-func (s *YouTubeAudioSearcher) unplayableReason(ctx context.Context, c domain.AudioCandidate) string {
+func (s *inspector) unplayableReason(ctx context.Context, c domain.AudioCandidate) string {
 	result, err := s.inspectCached(ctx, c.URL)
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition.soundcloud_inspect_failed",
@@ -138,7 +144,7 @@ func (s *YouTubeAudioSearcher) unplayableReason(ctx context.Context, c domain.Au
 	return result.unplayableFor(c.Duration)
 }
 
-func (s *YouTubeAudioSearcher) inspectCached(ctx context.Context, trackURL string) (inspection, error) {
+func (s *inspector) inspectCached(ctx context.Context, trackURL string) (inspection, error) {
 	if result, ok := s.inspections.Get(trackURL); ok {
 		return result, nil
 	}
@@ -152,17 +158,17 @@ func (s *YouTubeAudioSearcher) inspectCached(ctx context.Context, trackURL strin
 	return result, nil
 }
 
-func (s *YouTubeAudioSearcher) runYtDlpInspect(ctx context.Context, trackURL string) (inspection, error) {
+func (s *inspector) runYtDlpInspect(ctx context.Context, trackURL string) (inspection, error) {
 	inspectCtx, cancel := context.WithTimeout(ctx, inspectTimeout)
 	defer cancel()
 
-	cookies, err := s.leaseCookieJar(ctx, "inspect", trackURL)
+	cookies, err := s.auth.leaseCookieJar(ctx, "inspect", trackURL)
 	if err != nil {
 		return inspection{}, fmt.Errorf("yt-dlp inspect: copy cookie jar: %w", err)
 	}
 	defer cookies.cleanup()
 
-	args := s.authFlags([]string{"-J", "--no-download", "--no-warnings", "--", trackURL}, cookies.path)
+	args := s.auth.authFlags([]string{"-J", "--no-download", "--no-warnings", "--", trackURL}, cookies.path)
 	stdout, stderr, err := childprocess.Run(inspectCtx, ytDlpBinary, args...)
 	cookies.settle(ctx, err, stderr)
 	if err != nil {

@@ -90,31 +90,6 @@ type ISRCRecording struct {
 	Duration int         `json:"duration,omitempty"`
 }
 
-type Candidate struct {
-	Title           string           `json:"title"`
-	URL             string           `json:"url"`
-	Channel         string           `json:"channel,omitempty"`
-	Categories      []string         `json:"categories,omitempty"`
-	Duration        float64          `json:"duration,omitempty"`
-	ViewCount       int64            `json:"view_count,omitempty"`
-	ActualDuration  float64          `json:"actual_duration,omitempty"`
-	Undecodable     bool             `json:"undecodable,omitempty"`
-	DownloadFails   bool             `json:"download_fails,omitempty"`
-	RecordingMBIDs  []domain.MBID    `json:"recording_mbids,omitempty"`
-	AcoustID        domain.AcoustID  `json:"acoustid,omitempty"`
-	AcoustIDResults []AcoustIDResult `json:"acoustid_results,omitempty"`
-	Resolved        bool             `json:"resolved,omitempty"`
-	Kind            string           `json:"kind,omitempty"`
-	Artists         []string         `json:"artists,omitempty"`
-	Album           string           `json:"album,omitempty"`
-	Explicit        bool             `json:"explicit,omitempty"`
-	Unplayable      string           `json:"unplayable,omitempty"`
-	Correct         bool             `json:"correct,omitempty"`
-	Query           string           `json:"query,omitempty"`
-	DownloadSeconds float64          `json:"download_seconds,omitempty"`
-	Observed        *Observed        `json:"observed,omitempty"`
-}
-
 type Observed struct {
 	Song  *ObservedSong  `json:"ytmsearch_song,omitempty"`
 	Watch *ObservedWatch `json:"ytmusic_watch,omitempty"`
@@ -144,51 +119,6 @@ func (o Observed) emit() (domain.AudioCandidate, error) {
 		return ytdlp.CandidateFromEntry(*o.Entry), nil
 	}
 	return domain.AudioCandidate{}, errors.New("observed must hold exactly one of ytmsearch_song, ytmusic_watch, ytdlp_entry")
-}
-
-func (c Candidate) setsEmittedFieldsBesidesURL() bool {
-	c.URL = ""
-	return c.setsEmittedFields()
-}
-
-func (c Candidate) setsEmittedFields() bool {
-	return c.Title != "" || c.URL != "" || c.Channel != "" || len(c.Categories) > 0 ||
-		c.Duration != 0 || c.ViewCount != 0 || c.Resolved || c.Kind != "" ||
-		len(c.Artists) > 0 || c.Album != "" || c.Explicit
-}
-
-func (c Candidate) builtByItsAdapter() (Candidate, error) {
-	if c.Observed == nil {
-		return c, nil
-	}
-	if c.setsEmittedFields() {
-		return Candidate{}, errors.New("an observed candidate takes its title, url, channel, duration and kind from the adapter; set none of them beside it")
-	}
-	emitted, err := c.Observed.emit()
-	if err != nil {
-		return Candidate{}, err
-	}
-	c.Title, c.URL, c.Channel, c.Categories = emitted.Title, emitted.URL, emitted.Channel, emitted.Categories
-	c.Duration, c.ViewCount, c.Resolved, c.Kind = emitted.Duration.Seconds(), emitted.ViewCount, emitted.IsResolved(), string(emitted.Kind)
-	c.Artists, c.Album, c.Explicit = emitted.Artists, emitted.Album, emitted.Explicit
-	return c, nil
-}
-
-func (c Candidate) audioCandidate() domain.AudioCandidate {
-	return domain.AudioCandidate{
-		Title:       c.Title,
-		Duration:    music.KnownTrackLength(c.Duration),
-		URL:         c.URL,
-		Channel:     c.Channel,
-		Categories:  c.Categories,
-		ViewCount:   c.ViewCount,
-		Kind:        domain.CandidateKind(c.Kind),
-		ObservedOMV: domain.CandidateKind(c.Kind) == domain.KindPinnedVideo,
-		Artists:     c.Artists,
-		Album:       c.Album,
-		Explicit:    c.Explicit,
-		Unplayable:  c.Unplayable,
-	}
 }
 
 type AcoustIDResult struct {
@@ -221,21 +151,6 @@ func (t Track) portCatalogSources() []domain.CatalogSource {
 		out[i] = domain.CatalogSource(s)
 	}
 	return out
-}
-
-func (c Candidate) portResults() []domain.AcoustIDResult {
-	results := make([]domain.AcoustIDResult, 0, len(c.AcoustIDResults))
-	for _, r := range c.AcoustIDResults {
-		recordings := make([]domain.LinkedRecording, 0, len(r.Recordings))
-		for _, rec := range r.Recordings {
-			recordings = append(recordings, domain.LinkedRecording{
-				MBID: rec.MBID, Title: rec.Title, Artists: rec.Artists, Duration: music.KnownTrackLength(rec.Duration),
-				ReleaseGroups: portReleaseGroups(rec.ReleaseGroups),
-			})
-		}
-		results = append(results, domain.AcoustIDResult{ID: r.ID, Score: r.Score, Recordings: recordings})
-	}
-	return results
 }
 
 func portReleaseGroups(groups []ReleaseGroup) []domain.ReleaseGroup {
@@ -321,20 +236,6 @@ func (s Source) searchSeconds() float64 {
 		return s.SearchSeconds
 	}
 	return defaultSearchSeconds
-}
-
-func (c Candidate) downloadSeconds() float64 {
-	if c.DownloadSeconds > 0 {
-		return c.DownloadSeconds
-	}
-	return defaultDownloadSeconds
-}
-
-func (c Candidate) probedDuration() float64 {
-	if c.ActualDuration > 0 {
-		return c.ActualDuration
-	}
-	return c.Duration
 }
 
 type Case struct {

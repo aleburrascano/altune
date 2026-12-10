@@ -20,19 +20,32 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
+type identityCheck struct {
+	fetcher          candidateFetcher
+	workspace        ports.ScratchFolder
+	identifier       ports.AudioIdentifier
+	limiter          *ConcurrencyLimit
+	recordingLookup  ports.RecordingLookup
+	factsCache       *recordingFactsCache
+	now              clock.Func
+	skips            ports.VerifySkipRecorder
+	cuts             Cuts
+	candidateTimeout time.Duration
+}
+
 type identification struct {
 	verdict  AudioVerdict
 	identity bool
 }
 
-func (s *DownloadStep) previewer(ac *AcquisitionContext, candidate domain.AudioCandidate) (ports.PreviewFetcher, bool) {
+func (s *identityCheck) previewer(ac *AcquisitionContext, candidate domain.AudioCandidate) (ports.PreviewFetcher, bool) {
 	if ac.Identity.MBID == "" {
 		return nil, false
 	}
 	return s.fetcher.PreviewFetcherFor(candidate)
 }
 
-func (s *DownloadStep) previewIdentification(
+func (s *identityCheck) previewIdentification(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
@@ -52,7 +65,7 @@ func (s *DownloadStep) previewIdentification(
 	return s.judgePreview(ctx, ac, candidate, match, s.now().Sub(started))
 }
 
-func (s *DownloadStep) judgePreview(
+func (s *identityCheck) judgePreview(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
@@ -71,7 +84,7 @@ func (s *DownloadStep) judgePreview(
 	return &identification{verdict: verdict, identity: judged.identity}, nil
 }
 
-func (s *DownloadStep) noteIdentifyFailure(
+func (s *identityCheck) noteIdentifyFailure(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
@@ -107,7 +120,7 @@ func logPreviewFingerprint(
 		"fetch_ms", elapsed.Milliseconds(), "verdict", string(verdict.Kind))
 }
 
-func (s *DownloadStep) identifyPreview(
+func (s *identityCheck) identifyPreview(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
@@ -129,7 +142,7 @@ func (s *DownloadStep) identifyPreview(
 	return match, err
 }
 
-func (s *DownloadStep) fetchPreview(
+func (s *identityCheck) fetchPreview(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	previewer ports.PreviewFetcher,
@@ -154,7 +167,7 @@ func (s *DownloadStep) fetchPreview(
 	return path, nil
 }
 
-func (s *DownloadStep) identify(
+func (s *identityCheck) identify(
 	ctx context.Context,
 	ac *AcquisitionContext,
 	candidate domain.AudioCandidate,
@@ -193,13 +206,13 @@ func sourceOf(ac *AcquisitionContext, candidate domain.AudioCandidate) judgedSou
 	return judgedSource{kind: SourceKindOf(candidate, UploaderOf(ac.Track.Artist, candidate)), title: candidate.Title}
 }
 
-func (s *DownloadStep) classifyMatch(ctx context.Context, ac *AcquisitionContext, match domain.RecordingMatch, probed float64, source judgedSource) AudioVerdict {
+func (s *identityCheck) classifyMatch(ctx context.Context, ac *AcquisitionContext, match domain.RecordingMatch, probed float64, source judgedSource) AudioVerdict {
 	input := judgeInput(ac, match.Results, probed, source)
 	input.Audio.RecordingFacts = versionFactsOf(ctx, s.factsCache, s.recordingLookup, input)
 	return AudioVerdictOf(Judge(input, s.cuts), match.Results)
 }
 
-func (s *DownloadStep) judgeUnfingerprinted(ac *AcquisitionContext, probed float64, source judgedSource) Verdict {
+func (s *identityCheck) judgeUnfingerprinted(ac *AcquisitionContext, probed float64, source judgedSource) Verdict {
 	return Judge(judgeInput(ac, nil, probed, source), s.cuts)
 }
 
@@ -430,4 +443,8 @@ func cachedRecordingFacts(ctx context.Context, cache *recordingFactsCache, looku
 		return domain.RecordingFacts{}, false
 	}
 	return facts, found
+}
+
+func (s *identityCheck) recordSkip(gate string) {
+	s.skips.RecordVerifySkip(gate)
 }

@@ -34,9 +34,8 @@ type Runner struct {
 	ledger   ports.LibraryTracks
 	replacer Replacer
 	store    ports.UpgradeStore
-	evidence ports.EvidenceCodec
 	cfg      RunnerConfig
-	inPlace  InPlace
+	recheck  inPlaceRechecker
 }
 
 var ErrMissingRunnerPort = errors.New("replacement: a required runner port is missing")
@@ -56,7 +55,7 @@ func NewRunner(ledger ports.LibraryTracks, replacer Replacer, store ports.Upgrad
 			return nil, fmt.Errorf("%w: %s", ErrMissingRunnerPort, port.name)
 		}
 	}
-	return &Runner{ledger: ledger, replacer: replacer, store: store, evidence: evidence, cfg: cfg, inPlace: inPlace}, nil
+	return &Runner{ledger: ledger, replacer: replacer, store: store, cfg: cfg, recheck: inPlaceRechecker{evidence: evidence, inPlace: inPlace}}, nil
 }
 
 func MustNewRunner(ledger ports.LibraryTracks, replacer Replacer, store ports.UpgradeStore, evidence ports.EvidenceCodec, cfg RunnerConfig, inPlace InPlace) *Runner {
@@ -100,13 +99,13 @@ func (r *Runner) ExecuteUpgrade(ctx context.Context, job domain.AcquisitionJob) 
 	if err != nil {
 		return fmt.Errorf("get track: %w", err)
 	}
-	stored := r.inPlaceEvidenceOf(track.Evidence)
+	stored := r.recheck.inPlaceEvidenceOf(track.Evidence)
 	current := stored.Grade
 	if !track.Streamable || r.isSettled(track, current, stored.Format()) {
 		slog.InfoContext(ctx, "acquisition.upgrade_skipped", logging.KeyTrackID, job.TrackID.String())
 		return nil
 	}
-	current, settled, err := r.recheckedGrade(ctx, track, stored, current)
+	current, settled, err := r.recheck.recheckedGrade(ctx, track, stored, current)
 	if err != nil || settled {
 		return err
 	}
@@ -178,7 +177,7 @@ func (r *Runner) isSettled(track *domain.TrackSnapshot, current domain.Grade, st
 	case current.IsBestAvailable(), current == domain.GradeAUser:
 		return true
 	case current == domain.GradeA:
-		return !r.isUnchecked(track) && !stored.IsLowBitrate(r.cfg.LowBitrateFloorKbps)
+		return !r.recheck.isUnchecked(track) && !stored.IsLowBitrate(r.cfg.LowBitrateFloorKbps)
 	}
 	return false
 }

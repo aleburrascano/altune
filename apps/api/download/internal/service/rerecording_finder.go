@@ -19,7 +19,11 @@ const (
 
 var _ ports.RerecordingFinder = (*MusicBrainzResolver)(nil)
 
-func (r *MusicBrainzResolver) FindRerecording(ctx context.Context, q domain.RerecordingQuery) (domain.TrackLabel, bool, error) {
+type rerecordingFinder struct {
+	rerecording ports.RerecordingLookup
+}
+
+func (r *rerecordingFinder) FindRerecording(ctx context.Context, q domain.RerecordingQuery) (domain.TrackLabel, bool, error) {
 	original, found, err := r.rerecording.RecordingDetail(ctx, q.OriginalMBID)
 	if err != nil {
 		return domain.TrackLabel{}, false, fmt.Errorf("rerecording original %s: %w", q.OriginalMBID, err)
@@ -31,7 +35,7 @@ func (r *MusicBrainzResolver) FindRerecording(ctx context.Context, q domain.Rere
 	return r.rerecordingOf(ctx, original)
 }
 
-func (r *MusicBrainzResolver) rerecordingOf(ctx context.Context, original domain.RecordingDetail) (domain.TrackLabel, bool, error) {
+func (r *rerecordingFinder) rerecordingOf(ctx context.Context, original domain.RecordingDetail) (domain.TrackLabel, bool, error) {
 	work, err := r.rerecording.WorkRecordings(ctx, original.MBID)
 	if err != nil {
 		return domain.TrackLabel{}, false, fmt.Errorf("rerecording work of %s: %w", original.MBID, err)
@@ -85,7 +89,7 @@ func vetoed(tokens []string) bool {
 	return slices.ContainsFunc(music.MatchVersionPhrases(tokens), func(e music.VersionPhrase) bool { return e.Veto })
 }
 
-func (r *MusicBrainzResolver) releasedAfter(ctx context.Context, original domain.RecordingDetail, candidates []domain.WorkRecording) ([]domain.RecordingDetail, error) {
+func (r *rerecordingFinder) releasedAfter(ctx context.Context, original domain.RecordingDetail, candidates []domain.WorkRecording) ([]domain.RecordingDetail, error) {
 	var kept []domain.RecordingDetail
 	for _, rec := range candidates[:min(len(candidates), maxRerecordingLookups)] {
 		detail, found, err := r.rerecording.RecordingDetail(ctx, rec.MBID)

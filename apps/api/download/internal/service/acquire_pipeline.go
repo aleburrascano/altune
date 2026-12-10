@@ -147,3 +147,11 @@ func mergeSourceKeys(existing []string, add ...string) []string {
 	}
 	return merged
 }
+
+func (s *pipeline) resolveIdentity(ctx context.Context, ac *AcquisitionContext) {
+	ResolveIdentity(ctx, s.recordings, ac)
+}
+
+func (s *pipeline) rerecording() rerecording {
+	return rerecording{finder: s.rerecordings, resolveIdentity: s.resolveIdentity, recordRejections: s.rejections.record}
+}

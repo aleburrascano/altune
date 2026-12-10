@@ -157,3 +157,21 @@ func (c *Client) call(ctx context.Context, label string, fetch func(context.Cont
 	}
 	return raw, nil
 }
+
+func (c *Client) Canary(ctx context.Context) error {
+	songs, err := c.SearchSongs(ctx, canarySearchQuery)
+	if err != nil {
+		return fmt.Errorf("search: %w", err)
+	}
+	if !hasATVSong(songs) {
+		return errors.New("search: no ATV song with a video id")
+	}
+	watch, err := c.Watch(ctx, canaryVideoID)
+	if err != nil {
+		return fmt.Errorf("next: %w", err)
+	}
+	if watch.Title == "" {
+		return errors.New("next: empty title")
+	}
+	return nil
+}

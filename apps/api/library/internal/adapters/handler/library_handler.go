@@ -4,6 +4,7 @@ import (
 	"altune/api/library/internal/domain"
 	"altune/api/library/internal/service"
 	"altune/api/shared/apierror"
+	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/music"
 	"altune/api/shared/requestuser"
@@ -13,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type LibraryHandler struct {
@@ -155,4 +158,13 @@ func (h *LibraryHandler) handleArtists(w http.ResponseWriter, r *http.Request) {
 		}
 	})
 	httpserver.WriteJSON(w, http.StatusOK, ListArtistsResponse(httpserver.NewList(items)))
+}
+
+func (h *LibraryHandler) Routes() chi.Router {
+	r := chi.NewRouter()
+	apispec.Get(r, "/albums", h.handleAlbums, apispec.Query[albumsPageQuery](),
+		apispec.Returns[ListAlbumsResponse](http.StatusOK), readErrors())
+	apispec.Get(r, "/artists", h.handleArtists, apispec.Query[libraryPageQuery](),
+		apispec.Returns[ListArtistsResponse](http.StatusOK), readErrors())
+	return r
 }

@@ -82,7 +82,17 @@ type signInFailure struct {
 	Environment     string    `json:"environment"`
 }
 
-func (s *YouTubeAudioSearcher) SignedOutSince(ctx context.Context) (time.Time, bool) {
+type ytDlpAuth struct {
+	cookieFile       string
+	environment      string
+	jsRuntime        string
+	remoteComponents string
+	potURL           string
+	now              clock.Func
+	sleep            clock.Sleeper
+}
+
+func (s *ytDlpAuth) SignedOutSince(ctx context.Context) (time.Time, bool) {
 	if s.cookieFile == "" {
 		return time.Time{}, false
 	}
@@ -97,7 +107,7 @@ func (s *YouTubeAudioSearcher) SignedOutSince(ctx context.Context) (time.Time, b
 	return *since, true
 }
 
-func (s *YouTubeAudioSearcher) leaseCookieJar(ctx context.Context, run, target string) (cookieLease, error) {
+func (s *ytDlpAuth) leaseCookieJar(ctx context.Context, run, target string) (cookieLease, error) {
 	if s.cookieFile == "" {
 		return cookieLease{cleanup: func() {}}, nil
 	}
@@ -355,4 +365,26 @@ func youtubeCookieNames(jar []byte) map[string]bool {
 func isYouTubeHost(domain string) bool {
 	host := strings.TrimPrefix(strings.TrimPrefix(domain, "#HttpOnly_"), ".")
 	return host == "youtube.com" || host == "www.youtube.com"
+}
+
+func (s *ytDlpAuth) jsRuntimeFlags() []string {
+	if s.jsRuntime == "" {
+		return nil
+	}
+	flags := []string{"--js-runtimes", s.jsRuntime}
+	if s.remoteComponents != "" {
+		flags = append(flags, "--remote-components", s.remoteComponents)
+	}
+	return flags
+}
+
+func (s *ytDlpAuth) authFlags(args []string, cookieFile string) []string {
+	args = append(s.jsRuntimeFlags(), args...)
+	if s.potURL != "" {
+		args = append([]string{"--extractor-args", "youtubepot-bgutilhttp:base_url=" + s.potURL}, args...)
+	}
+	if cookieFile != "" {
+		args = append([]string{"--cookies", cookieFile}, args...)
+	}
+	return args
 }

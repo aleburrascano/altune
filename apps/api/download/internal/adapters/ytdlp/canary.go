@@ -39,8 +39,13 @@ var (
 	SoundCloudCanary = CanarySource{Name: soundCloudCanaryName, URL: "https://api.soundcloud.com/tracks/soundcloud%3Atracks%3A157015344"}
 )
 
-func (s *YouTubeAudioSearcher) Canary(ctx context.Context, source CanarySource) error {
-	cookies, err := s.leaseCookieJar(ctx, "canary", source.URL)
+type canaryProbe struct {
+	auth          ytDlpAuth
+	canaryTimeout time.Duration
+}
+
+func (s *canaryProbe) Canary(ctx context.Context, source CanarySource) error {
+	cookies, err := s.auth.leaseCookieJar(ctx, "canary", source.URL)
 	if err != nil {
 		return errors.New(redact.LogText(err.Error()))
 	}
@@ -49,14 +54,14 @@ func (s *YouTubeAudioSearcher) Canary(ctx context.Context, source CanarySource) 
 	return s.runCanaryProbe(ctx, source, cookies)
 }
 
-func (s *YouTubeAudioSearcher) runCanaryProbe(parent context.Context, source CanarySource, cookies cookieLease) error {
+func (s *canaryProbe) runCanaryProbe(parent context.Context, source CanarySource, cookies cookieLease) error {
 	ctx, cancel := context.WithTimeout(parent, s.canaryTimeout)
 	defer cancel()
 	format := source.Format
 	if format == "" {
 		format = audioFormatSelector
 	}
-	args := s.authFlags([]string{
+	args := s.auth.authFlags([]string{
 		"--no-warnings", "--simulate", "-f", format, "--print", "%(duration)s", "--", ytDlpURL(source.URL),
 	}, cookies.path)
 
@@ -74,7 +79,7 @@ func (s *YouTubeAudioSearcher) runCanaryProbe(parent context.Context, source Can
 	return nil
 }
 
-func (s *YouTubeAudioSearcher) canaryStopped(parent, run context.Context) error {
+func (s *canaryProbe) canaryStopped(parent, run context.Context) error {
 	if domain.RunTimedOut(parent, run) {
 		return fmt.Errorf("timed out after %s", s.canaryTimeout)
 	}

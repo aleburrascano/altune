@@ -6,6 +6,26 @@ import (
 	"strings"
 )
 
+type FetchedAudio struct {
+	Path   string
+	Format SourceFormat
+}
+
+type SourceFormat struct {
+	ID    SourceFormatID
+	Codec string
+	Kbps  int
+}
+
+const MuxedFallbackFormatID = "18"
+
+func (f SourceFormat) IsLowBitrate(floorKbps int) bool {
+	if floorKbps <= 0 {
+		return false
+	}
+	return f.ID == MuxedFallbackFormatID || (f.Kbps > 0 && f.Kbps < floorKbps)
+}
+
 var youtubeHosts = map[string]bool{
 	"youtube.com":       true,
 	"www.youtube.com":   true,
@@ -90,3 +110,19 @@ func hostlessKey(rawURL string) string {
 	key = strings.TrimPrefix(strings.TrimPrefix(key, "www."), "m.")
 	return strings.TrimSuffix(key, "/")
 }
+
+type SourceKind string
+
+const (
+	ArtTrack      SourceKind = "art_track"
+	OfficialVideo SourceKind = "official_video"
+	LabelUpload   SourceKind = "label_upload"
+	FanUpload     SourceKind = "fan_upload"
+	UserUpload    SourceKind = "user_upload"
+)
+
+func (k SourceKind) IsOfficial() bool {
+	return k == ArtTrack || k == OfficialVideo || k == LabelUpload
+}
+
+type SourceName string
