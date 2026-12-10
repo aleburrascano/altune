@@ -1,3 +1,4 @@
+import AltuneLibrary
 import AltuneSearch
 import SwiftUI
 
@@ -5,10 +6,27 @@ struct SignedInShell: View {
     let email: String?
     let signOutMessage: String?
     let search: SearchFeature
+    let library: LibraryFeature
     let onSignOut: () -> Void
 
     @State private var selection = AppTab.discover
     @Environment(PlayerPresentation.self) private var presentation
+    @State private var maintenance: MaintenanceModel
+
+    init(
+        email: String?,
+        signOutMessage: String?,
+        search: SearchFeature,
+        library: LibraryFeature,
+        onSignOut: @escaping () -> Void
+    ) {
+        self.email = email
+        self.signOutMessage = signOutMessage
+        self.search = search
+        self.library = library
+        self.onSignOut = onSignOut
+        _maintenance = State(initialValue: library.makeMaintenanceModel())
+    }
 
     var body: some View {
         @Bindable var presentation = presentation
@@ -30,13 +48,19 @@ struct SignedInShell: View {
     @ViewBuilder private func screen(for tab: AppTab) -> some View {
         switch tab {
         case .discover:
-            DiscoverTab(feature: search)
+            DiscoverTab(feature: search, library: library)
         case .library:
-            stack { LibraryScreen().screenView("/library") }
+            LibraryTab(feature: library)
+                .screenView("/library")
         case .settings:
             stack {
-                SettingsScreen(email: email, signOutMessage: signOutMessage, onSignOut: onSignOut)
-                    .screenView("/settings")
+                SettingsScreen(
+                    email: email,
+                    signOutMessage: signOutMessage,
+                    maintenance: maintenance,
+                    onSignOut: onSignOut
+                )
+                .screenView("/settings")
             }
         }
     }

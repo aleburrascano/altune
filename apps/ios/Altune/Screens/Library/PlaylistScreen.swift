@@ -1,0 +1,177 @@
+import AltuneLibrary
+import AltuneShared
+import SwiftUI
+
+/// One playlist: its tracks, and rename, add tracks, remove a track and delete.
+struct PlaylistScreen: View {
+    let feature: LibraryFeature
+
+    @State private var page: PlaylistDetailModel
+    @State private var isRenaming = false
+    @State private var isAddingTracks = false
+    @State private var isDeleting = false
+    @State private var removing: LibraryEntry?
+    @State private var notice: String?
+    @State private var failure: String?
+
+    @Environment(\.dismiss) private var dismiss
+
+    init(id: String, feature: LibraryFeature, playlists: PlaylistsModel) {
+        self.feature = feature
+        _page = State(initialValue: feature.makePlaylistDetail(id: id, playlists: playlists))
+    }
+
+    var body: some View {
+        DetailPage {
+            switch page.state {
+            case .loading:
+                LoadingRow(label: "Loading the playlist\u{2026}")
+            case .failed(let failure):
+                failed(failure)
+            case .loaded(let detail):
+                loaded(detail)
+            }
+        }
+        .task { await page.loadIfNeeded() }
+        .refreshable { await page.refresh() }
+        .sheet(isPresented: $isRenaming) {
+            NameSheet(
+                title: "Rename playlist", initial: page.playlist?.name ?? "",
+                submitLabel: "Rename"
+            ) { name in
+                await page.rename(to: name).failureText
+            }
+        }
+        .sheet(isPresented: $isAddingTracks) {
+            AddTracksSheet(feature: feature, page: page) { text in
+                notice = text
+            }
+        }
+        .confirmationDialog(
+            "Delete \(page.playlist?.name ?? "this playlist")?",
+            isPresented: $isDeleting,
+            titleVisibility: .visible
+        ) {
+            Button("Delete playlist", role: .destructive) {
+                Task { await delete() }
+            }
+        } message: {
+            Text("The tracks stay in your library.")
+        }
+        .confirmationDialog(
+            "Remove \(removing?.title ?? "this track")?",
+            isPresented: isRemoving,
+            titleVisibility: .visible,
+            presenting: removing
+        ) { track in
+            Button("Remove", role: .destructive) {
+                Task { failure = await page.remove(track).failureText }
+            }
+        } message: { _ in
+            Text("It stays in your library.")
+        }
+    }
+
+    private var isRemoving: Binding<Bool> {
+        Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
+    }
+
+    @ViewBuilder private func failed(_ failure: RequestFailure) -> some View {
+        if failure.isGone {
+            EmptyStateView(
+                systemImage: "music.note.list",
+                title: "This playlist no longer exists",
+                message: "It was deleted. Go back to your library."
+            )
+        } else {
+            ErrorNotice(
+                message: failure.message(whileTrying: "load the playlist"),
+                onRetry: { Task { await page.load() } }
+            )
+        }
+    }
+
+    @ViewBuilder private func loaded(_ detail: PlaylistDetail) -> some View {
+        DetailHeader(
+            title: detail.playlist.name,
+            line: LibraryDisplay.summary(
+                trackCount: detail.playlist.trackCount,
+                totalDurationSeconds: detail.totalDurationSeconds),
+            imageURL: detail.playlist.artworkURLs.first
+        ) {
+            if !detail.tracks.isEmpty {
+                PlayControls(isLoading: false, onPlayAll: page.playAll, onShuffle: page.shuffle)
+            }
+            manage
+            ActionMessages(
+                failure: failure ?? page.actions.failure, notice: notice ?? page.playback.notice)
+        }
+        if detail.tracks.isEmpty {
+            MutedText("This playlist is empty. Add tracks from your library.")
+        } else {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+                ForEach(detail.tracks) { track in
+                    row(track, among: detail.tracks)
+                }
+            }
+        }
+    }
+
+    private var manage: some View {
+        HStack(spacing: Tokens.Spacing.sm) {
+            Button {
+                isAddingTracks = true
+            } label: {
+                Label("Add tracks", systemImage: "plus")
+            }
+            .buttonStyle(PillButtonStyle(kind: .secondary))
+            .accessibilityIdentifier("playlist-add-tracks")
+            Menu {
+                Button {
+                    isRenaming = true
+                } label: {
+                    Label("Rename", systemImage: "pencil")
+                }
+                Button(role: .destructive) {
+                    isDeleting = true
+                } label: {
+                    Label("Delete playlist", systemImage: "trash")
+                }
+            } label: {
+                Label("More", systemImage: "ellipsis")
+            }
+            .buttonStyle(PillButtonStyle(kind: .secondary))
+            .accessibilityIdentifier("playlist-more")
+        }
+        .disabled(page.isBusy)
+    }
+
+    private func row(_ track: LibraryEntry, among tracks: [LibraryEntry]) -> some View {
+        TrackRow(
+            track: track,
+            mode: .browsing,
+            isBusy: page.actions.isBusy(track.id),
+            onTap: { page.playback.play(track, in: tracks) },
+            menuItems: {
+                TrackMenuItems(
+                    track: track,
+                    among: tracks,
+                    playback: page.playback,
+                    actions: page.actions,
+                    removal: TrackMenuItems.Removal(
+                        title: "Remove from playlist", systemImage: "minus.circle",
+                        action: { removing = track })
+                )
+            }
+        )
+    }
+
+    private func delete() async {
+        let outcome = await page.delete()
+        if case .done = outcome {
+            dismiss()
+        } else {
+            failure = outcome.failureText
+        }
+    }
+}

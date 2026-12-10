@@ -17,19 +17,12 @@ public final class LibraryModel {
     public private(set) var artists: PagedList<ArtistGroup>?
 
     public let playlistsModel: PlaylistsModel
-    public let selection: TrackSelection
-    public let actions: TrackActions
 
     @ObservationIgnored private let feature: LibraryFeature
 
     init(feature: LibraryFeature) {
         self.feature = feature
         playlistsModel = feature.makePlaylistsModel()
-        selection = feature.makeTrackSelection()
-        actions = feature.makeTrackActions()
-        selection.onDeleted = { [weak self] ids in self?.tracks?.list.remove(ids: ids) }
-        actions.onDeleted = { [weak self] id in self?.tracks?.list.remove(ids: [id]) }
-        actions.onRetried = { [weak self] _ in await self?.tracks?.list.refresh() }
         rebuild()
     }
 
@@ -71,12 +64,12 @@ public final class LibraryModel {
         if query != before { rebuild() }
     }
 
-    /// Loads the list that shows, unless it already has its first page.
+    /// Loads the list that shows, unless it already has its first page. A tracks list that is
+    /// back on screen looks again at what is downloading.
     public func loadIfNeeded() async {
         switch chip {
         case .tracks:
-            guard tracks?.list.state.value == nil else { return }
-            await tracks?.load()
+            await tracks?.loadIfNeeded()
         case .albums:
             await albums?.loadIfNeeded()
         case .artists:
@@ -86,13 +79,26 @@ public final class LibraryModel {
         }
     }
 
+    /// Pull to refresh: reads the pages shown again, quietly.
+    public func refresh() async {
+        switch chip {
+        case .tracks:
+            await tracks?.refresh()
+        case .albums:
+            await albums?.refresh()
+        case .artists:
+            await artists?.refresh()
+        case .playlists:
+            await playlistsModel.list.refresh()
+        }
+    }
+
     public func stopPolling() {
         tracks?.stopPolling()
     }
 
     private func rebuild() {
         tracks?.stopPolling()
-        selection.clear()
         tracks = nil
         albums = nil
         artists = nil
@@ -101,9 +107,7 @@ public final class LibraryModel {
         let sort = sort
         switch chip {
         case .tracks:
-            tracks = TrackListModel(
-                scope: .all, query: query, sort: sort,
-                library: servers.library, clock: feature.clock)
+            tracks = TrackListModel(feature: feature, scope: .all, query: query, sort: sort)
         case .albums:
             albums = PagedList { offset throws(RequestFailure) in
                 let page = try await servers.library.albums(

@@ -187,10 +187,11 @@ struct SelectionTests {
         let model = rig.feature.makeLibraryModel()
         model.select(.tracks)
         await model.loadIfNeeded()
-        model.tracks?.stopPolling()
-        model.selection.select(all: ["t1", "t3"])
+        let tracks = try #require(model.tracks)
+        tracks.stopPolling()
+        tracks.selection.select(all: ["t1", "t3"])
 
-        await model.selection.deleteSelected()
+        await tracks.selection.deleteSelected()
 
         #expect(model.tracks?.list.items.map(\.id) == ["t2"])
         let loads = await rig.library.log.calls.filter {

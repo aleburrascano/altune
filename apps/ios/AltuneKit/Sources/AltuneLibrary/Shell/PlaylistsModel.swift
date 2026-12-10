@@ -12,6 +12,21 @@ public enum PlaylistOutcome<Value: Sendable>: Sendable {
 
 extension PlaylistOutcome: Equatable where Value: Equatable {}
 
+extension PlaylistOutcome {
+    public static var busyText: String {
+        "Another change is still running. Try again in a moment."
+    }
+
+    /// What to tell the person when the change did not happen; nil when it did.
+    public var failureText: String? {
+        switch self {
+        case .done: return nil
+        case .rejected(let text): return text
+        case .busy: return Self.busyText
+        }
+    }
+}
+
 /// Making, renaming, filling, emptying and deleting playlists. One change at a time, so a second
 /// tap while one is in flight sends nothing. Adding and removing are one batch call each.
 @MainActor
@@ -159,46 +174,5 @@ public final class PlaylistsModel {
         }
         await list.refresh()
         return .done(value)
-    }
-}
-
-/// One playlist and its tracks.
-@MainActor
-@Observable
-public final class PlaylistDetailModel {
-    public private(set) var state: Load<PlaylistDetail> = .loading
-
-    @ObservationIgnored private let id: String
-    @ObservationIgnored private let server: any PlaylistsServer
-
-    init(id: String, server: any PlaylistsServer) {
-        self.id = id
-        self.server = server
-    }
-
-    public func load() async {
-        state = .loading
-        await fetch()
-    }
-
-    public func loadIfNeeded() async {
-        guard state.value == nil else { return }
-        await load()
-    }
-
-    /// Reads it again after a change, keeping what is shown if the read fails.
-    public func refresh() async {
-        guard state.value != nil else { return await load() }
-        if let detail = try? await server.detail(id: id) {
-            state = .loaded(detail)
-        }
-    }
-
-    private func fetch() async {
-        do throws(RequestFailure) {
-            state = .loaded(try await server.detail(id: id))
-        } catch {
-            state = error == .cancelled ? .loading : .failed(error)
-        }
     }
 }

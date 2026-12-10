@@ -1,25 +1,14 @@
 import XCTest
 
 @MainActor
-final class ScreenCaptureTests: XCTestCase {
-    private static let fixtureVariable = "ALTUNE_UI_FIXTURE"
-    private static let appearanceVariable = "ALTUNE_UI_APPEARANCE"
-    private static let openURLVariable = "ALTUNE_UI_OPEN_URL"
-    private static let downloadsVariable = "ALTUNE_UI_DOWNLOADS"
-    private static let appearances = ["Light", "Dark"]
+final class ScreenCaptureTests: CaptureTestCase {
     private static let tabTitles = ["Discover", "Library", "Settings"]
-    private static let waitSeconds: TimeInterval = 15
-    private static let maximumSwipes = 5
     private static let maximumBannerHeight: CGFloat = 200
     private static let signInTagline = "Welcome back."
     private static let signUpTagline = "Every track you own, in one place."
     private static let recoveryLink =
         "altune-native://auth/recovery?token_hash=fixture-hash&type=recovery"
     private static let expiredLink = "altune-native://auth/recovery?error_code=otp_expired"
-
-    override func setUp() {
-        continueAfterFailure = false
-    }
 
     func testCapturesTheSignInScreen() {
         for appearance in Self.appearances {
@@ -147,118 +136,5 @@ final class ScreenCaptureTests: XCTestCase {
             capture("search-unreleased", appearance: appearance)
             app.terminate()
         }
-    }
-
-    func testCapturesTheDownloadsBarInEachState() {
-        let states = [
-            ("finding", "Downloading \"Midnight City\". Finding source…"),
-            ("downloading", "Downloading \"Midnight City\". Downloading…"),
-            ("finishing", "Downloading \"Midnight City\". Finishing up…"),
-            ("done", "Done. Done"),
-            ("failed", "1 failed. Failed"),
-        ]
-        for appearance in Self.appearances {
-            for (scene, spoken) in states {
-                let app = launch(fixture: "signed-in", appearance: appearance, downloads: scene)
-                let bar = element("downloads-bar", in: app)
-                expect(bar, "the downloads bar for \(scene)", appearance)
-                XCTAssertTrue(
-                    bar.label.hasPrefix(spoken),
-                    "the \(scene) bar said \(bar.label) in \(appearance)")
-                capture("downloads-bar-\(scene)", appearance: appearance)
-                app.terminate()
-            }
-        }
-    }
-
-    func testCapturesTheDownloadsListAndARefusedRetry() {
-        for appearance in Self.appearances {
-            let app = launch(fixture: "signed-in", appearance: appearance, downloads: "mixed")
-            tap("downloads-bar", in: app, appearance: appearance)
-            wait(for: "download-row-Blinding Lights", in: app, appearance: appearance)
-            capture("downloads-list", appearance: appearance)
-
-            tap("retry-button", in: app, appearance: appearance)
-            wait(for: "retry-refusal", in: app, appearance: appearance)
-            capture("downloads-list-retry-refused", appearance: appearance)
-            tap("downloads-close", in: app, appearance: appearance)
-            app.terminate()
-        }
-    }
-
-    func testShowsNoBarWhenNothingIsDownloading() {
-        let app = launch(fixture: "signed-in", appearance: "Light")
-        expect(app.tabBars.buttons["Discover"], "the tab bar", "Light")
-        XCTAssertFalse(element("downloads-bar", in: app).exists, "an idle app shows no bar")
-        app.terminate()
-    }
-
-    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    private func wait(for identifier: String, in app: XCUIApplication, appearance: String) {
-        XCTAssertTrue(
-            element(identifier, in: app).waitForExistence(timeout: Self.waitSeconds),
-            "\(identifier) did not appear in \(appearance)"
-        )
-    }
-
-    private func tap(
-        _ identifier: String,
-        in app: XCUIApplication,
-        appearance: String,
-        scrollingIfNeeded: Bool = false
-    ) {
-        wait(for: identifier, in: app, appearance: appearance)
-        let target = element(identifier, in: app)
-        if scrollingIfNeeded {
-            var swipes = 0
-            while !target.isHittable && swipes < Self.maximumSwipes {
-                app.swipeUp()
-                swipes += 1
-            }
-        }
-        target.tap()
-    }
-
-    private func goBack(_ app: XCUIApplication) {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-    }
-
-    private func type(_ text: String, into field: XCUIElement) {
-        XCTAssertTrue(field.waitForExistence(timeout: Self.waitSeconds), "no field to type into")
-        field.tap()
-        field.typeText(text)
-        XCTAssertEqual(field.value as? String, text, "the field did not keep what was typed")
-    }
-
-    private func expect(_ element: XCUIElement, _ what: String, _ appearance: String) {
-        XCTAssertTrue(
-            element.waitForExistence(timeout: Self.waitSeconds),
-            "\(what) did not appear in \(appearance)"
-        )
-    }
-
-    private func launch(
-        fixture: String,
-        appearance: String,
-        openURL: String? = nil,
-        downloads: String? = nil
-    ) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchEnvironment[Self.fixtureVariable] = fixture
-        if let downloads { app.launchEnvironment[Self.downloadsVariable] = downloads }
-        app.launchEnvironment[Self.appearanceVariable] = appearance.lowercased()
-        if let openURL { app.launchEnvironment[Self.openURLVariable] = openURL }
-        app.launch()
-        return app
-    }
-
-    private func capture(_ screen: String, appearance: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "\(screen)-\(appearance.lowercased())"
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

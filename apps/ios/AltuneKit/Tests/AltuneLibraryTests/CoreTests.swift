@@ -28,12 +28,28 @@ struct CoreTests {
     func names() {
         #expect(PlaylistRules.checkName("  Road  ") == .valid("Road"))
         #expect(PlaylistRules.checkName("   ") == .problem("Give the playlist a name."))
-        #expect(
-            PlaylistRules.checkName(String(repeating: "x", count: 101))
-                == .problem("Use 100 characters or fewer."))
+        #expect(PlaylistRules.checkName(String(repeating: "x", count: 100)).isValid)
+        #expect(!PlaylistRules.checkName(String(repeating: "x", count: 101)).isValid)
         #expect(
             PlaylistRules.checkName("Road", current: "Road")
                 == .problem("That is already its name."))
+    }
+
+    @Test("a playlist name is counted in UTF-8 bytes, as the server counts it")
+    func nameBytes() {
+        let fiftyAccented = String(repeating: "\u{00E9}", count: 50)
+        let fiftyOneAccented = String(repeating: "\u{00E9}", count: 51)
+        #expect(fiftyAccented.utf8.count == 100)
+        #expect(PlaylistRules.checkName(fiftyAccented).isValid)
+        #expect(!PlaylistRules.checkName(fiftyOneAccented).isValid)
+        #expect(PlaylistRules.checkName(String(repeating: "\u{1F3B5}", count: 25)).isValid)
+        #expect(!PlaylistRules.checkName(String(repeating: "\u{1F3B5}", count: 26)).isValid)
+        #expect(!PlaylistRules.checkName(String(repeating: "\u{65E5}", count: 34)).isValid)
+        #expect(
+            PlaylistRules.checkName(fiftyOneAccented)
+                == .problem(
+                    "Use up to 100 letters. "
+                        + "Accented, non-Latin and emoji characters count as 2 to 4 each."))
     }
 
     @Test("what an add did is said in words")

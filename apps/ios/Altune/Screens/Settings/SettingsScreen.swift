@@ -1,12 +1,15 @@
+import AltuneLibrary
 import SwiftUI
 
 struct SettingsScreen: View {
     let email: String?
     let signOutMessage: String?
+    let maintenance: MaintenanceModel
     let onSignOut: () -> Void
 
     @Environment(\.palette) private var palette
-    @State private var confirmingSignOut = false
+    @State private var isConfirmingSignOut = false
+    @State private var isConfirmingClear = false
 
     private var versionLabel: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
@@ -17,47 +20,100 @@ struct SettingsScreen: View {
         ScreenScaffold(title: "Settings") {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.xl) {
-                    card {
-                        row(
+                    SettingsCard(label: "Account") {
+                        SettingsRow(
                             systemImage: "person.crop.circle",
                             label: email ?? "Not signed in",
-                            detail: "Account",
-                            tint: palette.accentText,
-                            labelColor: palette.textPrimary
+                            detail: "Signed in"
                         )
                     }
-                    signOutSection
+                    libraryCard
+                    dangerCard
                     Text(versionLabel)
                         .textStyle(.label)
                         .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.top, Tokens.Spacing._2xl)
+                        .accessibilityIdentifier("app-version")
                 }
                 .padding(.top, Tokens.Spacing.md)
                 .padding(.bottom, Tokens.Spacing._3xl)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .confirmationDialog(
+                "Sign out of Altune?", isPresented: $isConfirmingSignOut,
+                titleVisibility: .visible
+            ) {
+                Button("Sign out", role: .destructive, action: onSignOut)
+            }
         }
-        .confirmationDialog("Sign out of Altune?", isPresented: $confirmingSignOut) {
-            Button("Sign out", role: .destructive, action: onSignOut)
+        .confirmationDialog(
+            "Clear your search history?", isPresented: $isConfirmingClear,
+            titleVisibility: .visible
+        ) {
+            Button("Clear history", role: .destructive) {
+                Task { await maintenance.clearSearchHistory() }
+            }
+        } message: {
+            Text("Your recent searches are deleted. This cannot be undone.")
         }
     }
 
-    private var signOutSection: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-            card {
-                Button(role: .destructive) {
-                    confirmingSignOut = true
+    private var libraryCard: some View {
+        let state = maintenance.backfill
+        return SettingsCard(label: "Library") {
+            Button {
+                Task { await maintenance.backfillFeatured() }
+            } label: {
+                SettingsRow(
+                    systemImage: "sparkles",
+                    label: "Resolve featured artists",
+                    detail: state.message
+                        ?? "Finds the guest artists on tracks you saved earlier.",
+                    status: state.isFailure ? "Retry" : (state.isRunning ? nil : "Run"),
+                    detailColor: state.isFailure ? palette.danger : nil,
+                    isBusy: state.isRunning
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(state.isRunning)
+            .accessibilityIdentifier("settings-backfill")
+        }
+    }
+
+    private var dangerCard: some View {
+        let history = maintenance.history
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+            SettingsCard(label: "Danger zone") {
+                Button {
+                    isConfirmingClear = true
                 } label: {
-                    row(
+                    SettingsRow(
+                        systemImage: "eraser",
+                        label: "Clear search history",
+                        detail: history.message ?? "Deletes your recent searches.",
+                        tint: palette.danger,
+                        labelColor: palette.danger,
+                        detailColor: history.isFailure ? palette.danger : nil,
+                        isBusy: history.isRunning
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(history.isRunning)
+                .accessibilityIdentifier("settings-clear-history")
+                SettingsDivider()
+                Button(role: .destructive) {
+                    isConfirmingSignOut = true
+                } label: {
+                    SettingsRow(
                         systemImage: "rectangle.portrait.and.arrow.right",
                         label: "Sign out",
-                        detail: nil,
                         tint: palette.danger,
                         labelColor: palette.danger
                     )
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("settings-sign-out")
             }
             if let signOutMessage {
                 Text(signOutMessage)
@@ -66,47 +122,5 @@ struct SettingsScreen: View {
                     .padding(.horizontal, Tokens.Spacing.xs)
             }
         }
-    }
-
-    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
-            .overlay(
-                RoundedRectangle(cornerRadius: Tokens.Radius.lg)
-                    .stroke(palette.border)
-            )
-    }
-
-    private func row(
-        systemImage: String,
-        label: String,
-        detail: String?,
-        tint: Color,
-        labelColor: Color
-    ) -> some View {
-        HStack(spacing: Tokens.Spacing.md) {
-            Image(systemName: systemImage)
-                .font(.title3)
-                .foregroundStyle(tint)
-                .frame(width: Tokens.Spacing._2xl)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
-                Text(label)
-                    .textStyle(.bodyStrong)
-                    .foregroundStyle(labelColor)
-                if let detail {
-                    Text(detail)
-                        .textStyle(.label)
-                        .foregroundStyle(palette.textSecondary)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, Tokens.Spacing.md)
-        .padding(.vertical, Tokens.Spacing.sm)
-        .frame(minHeight: Tokens.Size.minInteractiveHeight + Tokens.Spacing.sm)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }

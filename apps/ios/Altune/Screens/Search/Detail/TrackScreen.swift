@@ -1,19 +1,18 @@
+import AltuneLibrary
 import AltuneSearch
 import SwiftUI
 
 struct TrackScreen: View {
     @State private var model: TrackDetailModel
-    let onSearchFor: (String) -> Void
 
-    init(target: DetailTarget, feature: SearchFeature, onSearchFor: @escaping (String) -> Void) {
+    init(target: DetailTarget, feature: SearchFeature) {
         _model = State(initialValue: feature.makeTrackDetail(target))
-        self.onSearchFor = onSearchFor
     }
 
     var body: some View {
         DetailPage {
             DetailGate(resolution: model.resolution, onRetry: retry) { hit in
-                TrackBody(hit: hit, model: model, onSearchFor: onSearchFor)
+                TrackBody(hit: hit, model: model)
             }
         }
         .task { await model.load() }
@@ -32,7 +31,6 @@ struct TrackScreen: View {
 private struct TrackBody: View {
     let hit: Hit
     let model: TrackDetailModel
-    let onSearchFor: (String) -> Void
 
     @Environment(\.palette) private var palette
 
@@ -57,8 +55,7 @@ private struct TrackBody: View {
             }
             FactsList(
                 facts: hit.facts(enrichment: enrichment),
-                guests: enrichment.guests(of: hit),
-                onGuest: onSearchFor
+                guests: enrichment.guests(of: hit)
             )
             HitListSection(
                 title: "Related tracks",
@@ -95,7 +92,6 @@ private struct WrongAlbumButton: View {
 private struct FactsList: View {
     let facts: [FactValue]
     let guests: [String]
-    let onGuest: (String) -> Void
 
     @Environment(\.palette) private var palette
 
@@ -118,12 +114,15 @@ private struct FactsList: View {
     @ViewBuilder private func value(of fact: FactValue) -> some View {
         if fact.label == "Featuring" {
             ForEach(guests, id: \.self) { guest in
-                Button(guest) { onGuest(guest) }
-                    .textStyle(.body)
-                    .foregroundStyle(palette.accentText)
-                    .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
-                    .accessibilityLabel("Tracks featuring \(guest)")
-                    .accessibilityIdentifier("featuring-\(guest)")
+                NavigationLink(value: SearchRoute.featuring(FeaturedArtist(name: guest))) {
+                    Text(guest)
+                        .textStyle(.body)
+                        .foregroundStyle(palette.accentText)
+                        .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Tracks featuring \(guest)")
+                .accessibilityIdentifier("featuring-\(guest)")
             }
         } else {
             Text(fact.value)

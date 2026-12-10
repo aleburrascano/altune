@@ -1,9 +1,11 @@
+import AltuneLibrary
 import AltuneSearch
 import SwiftUI
 
 struct RootView: View {
     @Bindable var model: AuthModel
     let search: SearchFeature
+    let library: LibraryFeature
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -50,6 +52,7 @@ struct RootView: View {
                     email: user.email,
                     signOutMessage: model.signOutMessage,
                     search: search,
+                    library: library,
                     onSignOut: { Task { await model.signOut() } }
                 )
             }

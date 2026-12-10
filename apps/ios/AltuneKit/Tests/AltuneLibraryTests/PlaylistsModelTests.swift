@@ -30,6 +30,13 @@ struct PlaylistsModelTests {
         #expect(created.text == "Created Road.")
     }
 
+    @Test("a change that did not happen has words for the person, and one that did has none")
+    func failureText() {
+        #expect(PlaylistOutcome<Int>.done(1).failureText == nil)
+        #expect(PlaylistOutcome<Int>.rejected("No.").failureText == "No.")
+        #expect(PlaylistOutcome<Int>.busy.failureText == PlaylistOutcome<Int>.busyText)
+    }
+
     @Test("a name the rules refuse never reaches the server")
     func createRefused() async {
         let playlists = model()
@@ -215,7 +222,7 @@ struct PlaylistsModelTests {
             tracks: Fixture.tracks(1...2)
         )
         await rig.playlists.onDetail { _ in .success(detail) }
-        let model = rig.feature.makePlaylistDetail(id: "p")
+        let model = rig.feature.makePlaylistDetail(id: "p", playlists: self.model())
 
         await model.loadIfNeeded()
         #expect(model.state == .loaded(detail))
@@ -226,6 +233,54 @@ struct PlaylistsModelTests {
 
         await model.load()
         #expect(model.state == .failed(.offline))
+    }
+
+    @Test("a change on the playlist's page goes through the list model and reads the page again")
+    func detailChanges() async throws {
+        let counter = Counter()
+        await rig.playlists.onDetail { _ in
+            let reads = await counter.next()
+            return .success(
+                PlaylistDetail(
+                    playlist: Fixture.playlist("p", name: reads < 2 ? "Mix" : "Road"),
+                    totalDurationSeconds: 60,
+                    tracks: Fixture.tracks(1...2)))
+        }
+        let model = rig.feature.makePlaylistDetail(id: "p", playlists: self.model())
+        #expect(rejection(await model.add(["x"])) == PlaylistDetailModel.notLoaded)
+        await model.load()
+
+        #expect(rejection(await model.rename(to: "  ")) == "Give the playlist a name.")
+        #expect(isDone(await model.rename(to: "Road")))
+        #expect(model.playlist?.name == "Road")
+
+        #expect(isDone(await model.remove(Fixture.track("t1"))))
+        #expect(isDone(await model.add(["t9"])))
+        #expect(
+            await rig.playlists.log.calls.filter {
+                if case .detail = $0 { return false }
+                if case .list = $0 { return false }
+                return true
+            } == [.rename("p", "Road"), .remove(["t1"], "p"), .add(["t9"], "p")])
+    }
+
+    @Test("deleting from the playlist's page drops it from the list")
+    func detailDelete() async throws {
+        await rig.playlists.onList { _ in
+            .success(GroupPage(items: [Fixture.playlist("p")], total: 1))
+        }
+        await rig.playlists.onDetail { _ in
+            .success(
+                PlaylistDetail(
+                    playlist: Fixture.playlist("p"), totalDurationSeconds: 0, tracks: []))
+        }
+        let playlists = self.model()
+        await playlists.list.load()
+        let page = rig.feature.makePlaylistDetail(id: "p", playlists: playlists)
+        await page.load()
+
+        #expect(isDone(await page.delete()))
+        #expect(playlists.list.items.isEmpty)
     }
 }
 

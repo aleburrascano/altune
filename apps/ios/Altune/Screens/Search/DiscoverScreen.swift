@@ -1,14 +1,17 @@
+import AltuneLibrary
 import AltuneSearch
 import SwiftUI
 
 struct DiscoverTab: View {
     let feature: SearchFeature
+    let library: LibraryFeature
 
     @State private var model: SearchModel
     @State private var path: [SearchRoute] = []
 
-    init(feature: SearchFeature) {
+    init(feature: SearchFeature, library: LibraryFeature) {
         self.feature = feature
+        self.library = library
         _model = State(initialValue: feature.makeSearchModel())
     }
 
@@ -17,7 +20,8 @@ struct DiscoverTab: View {
             DiscoverScreen(model: model)
                 .shellChrome()
                 .navigationDestination(for: SearchRoute.self) { route in
-                    SearchDestination(route: route, feature: feature, onSearchFor: searchFor)
+                    SearchDestination(
+                        route: route, feature: feature, library: library, onSearchFor: searchFor)
                 }
         }
     }

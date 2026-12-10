@@ -21,15 +21,18 @@ public struct LibraryFeature: Sendable {
     let servers: LibraryServers
     let clock: any WallClock
     let newKey: @Sendable () -> String
+    let playback: any LibraryPlayback
 
     public init(
         servers: LibraryServers,
         clock: any WallClock,
-        newKey: @escaping @Sendable () -> String
+        newKey: @escaping @Sendable () -> String,
+        playback: any LibraryPlayback = NoLibraryPlayback()
     ) {
         self.servers = servers
         self.clock = clock
         self.newKey = newKey
+        self.playback = playback
     }
 
     @MainActor
@@ -37,11 +40,12 @@ public struct LibraryFeature: Sendable {
         LibraryModel(feature: self)
     }
 
-    /// The library tracks of one album or artist, from the `identityKey` of its group.
+    /// The library tracks of one album or artist, from the `identityKey` of its group, or of the
+    /// whole library under a search.
     @MainActor
-    public func makeTrackList(scope: TrackScope) -> TrackListModel {
+    public func makeTrackList(scope: TrackScope, query: String = "") -> TrackListModel {
         TrackListModel(
-            scope: scope, query: "", sort: nil, library: servers.library, clock: clock)
+            feature: self, scope: scope, query: LibraryText.searchable(query), sort: nil)
     }
 
     @MainActor
@@ -55,18 +59,33 @@ public struct LibraryFeature: Sendable {
     }
 
     @MainActor
+    public func makePlaybackActions() -> PlaybackActions {
+        PlaybackActions(playback: playback)
+    }
+
+    @MainActor
     public func makePlaylistsModel() -> PlaylistsModel {
         PlaylistsModel(server: servers.playlists, newKey: newKey)
     }
 
+    /// One playlist's page. `playlists` is the model of the list the person came from, so a
+    /// rename, add, remove or delete shows there too.
     @MainActor
-    public func makePlaylistDetail(id: String) -> PlaylistDetailModel {
-        PlaylistDetailModel(id: id, server: servers.playlists)
+    public func makePlaylistDetail(id: String, playlists: PlaylistsModel) -> PlaylistDetailModel {
+        PlaylistDetailModel(
+            id: id,
+            server: servers.playlists,
+            library: servers.library,
+            playlists: playlists,
+            playback: makePlaybackActions()
+        )
     }
 
     @MainActor
     public func makeFeaturing(_ artist: FeaturedArtist) -> FeaturingModel {
-        FeaturingModel(artist: artist, library: servers.library)
+        FeaturingModel(
+            artist: artist, library: servers.library, clock: clock,
+            playback: makePlaybackActions())
     }
 
     @MainActor

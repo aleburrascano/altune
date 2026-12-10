@@ -36,6 +36,14 @@ public final class TrackSelection {
         selected = Set(trackIDs)
     }
 
+    /// Selects the rows shown, or none when they are all chosen already. Only the pages loaded
+    /// count; the screen says "selected" for what it shows.
+    public func toggleAll(of trackIDs: [String]) {
+        guard !isDeleting else { return }
+        let all = Set(trackIDs)
+        selected = !all.isEmpty && selected.isSuperset(of: all) ? [] : all
+    }
+
     public func clear() {
         guard !isDeleting else { return }
         selected = []

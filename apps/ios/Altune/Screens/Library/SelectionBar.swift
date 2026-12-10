@@ -1,0 +1,101 @@
+import AltuneLibrary
+import SwiftUI
+
+/// What can be done with the tracks chosen: add them to a playlist or the queue, or delete them
+/// (after asking). A delete that only partly worked keeps the failed ones chosen and says why.
+struct SelectionBar: View {
+    let tracks: TrackListModel
+    let playlists: PlaylistsModel
+    let onNotice: (String?) -> Void
+
+    @State private var isConfirming = false
+    @State private var isAdding = false
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let selection = tracks.selection
+        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+            HStack(spacing: Tokens.Spacing.sm) {
+                Text("\(selection.count) selected")
+                    .textStyle(.bodyStrong)
+                    .foregroundStyle(palette.textPrimary)
+                    .accessibilityIdentifier("selected-count")
+                Spacer(minLength: 0)
+                Button(tracks.isEverythingSelected ? "Deselect all" : "Select all") {
+                    tracks.toggleSelectAll()
+                }
+                .textStyle(.label)
+                .frame(minHeight: Tokens.Size.touchTarget)
+                .disabled(selection.isDeleting)
+                Button("Cancel") { selection.clear() }
+                    .textStyle(.label)
+                    .frame(minHeight: Tokens.Size.touchTarget)
+                    .disabled(selection.isDeleting)
+                    .accessibilityIdentifier("selection-cancel")
+            }
+            HStack(spacing: Tokens.Spacing.sm) {
+                Button {
+                    isAdding = true
+                } label: {
+                    Label("Playlist", systemImage: "text.badge.plus")
+                }
+                .accessibilityLabel("Add to playlist")
+                .accessibilityIdentifier("selection-add-to-playlist")
+                Button {
+                    tracks.addSelectedToQueue()
+                    onNotice(tracks.playback.notice)
+                } label: {
+                    Label("Queue", systemImage: "list.bullet")
+                }
+                .accessibilityLabel("Add to queue")
+                .accessibilityIdentifier("selection-add-to-queue")
+                if selection.isDeleting {
+                    ProgressView()
+                        .frame(minHeight: Tokens.Size.touchTarget)
+                } else {
+                    Button(role: .destructive) {
+                        isConfirming = true
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                    .accessibilityIdentifier("selection-delete")
+                }
+            }
+            .buttonStyle(PillButtonStyle(kind: .secondary))
+            .disabled(selection.isDeleting)
+            if let failure = selection.failure {
+                Text(failure)
+                    .textStyle(.label)
+                    .foregroundStyle(palette.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(Tokens.Spacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.surface)
+        .overlay(alignment: .top) { Rectangle().fill(palette.border).frame(height: 1) }
+        .accessibilityElement(children: .contain)
+        .confirmationDialog(
+            "Delete \(LibraryDisplay.countLabel(selection.count, "track"))?",
+            isPresented: $isConfirming,
+            titleVisibility: .visible
+        ) {
+            Button(
+                "Delete \(LibraryDisplay.countLabel(selection.count, "track"))", role: .destructive
+            ) {
+                Task { await selection.deleteSelected() }
+            }
+        } message: {
+            Text("They leave your library. This cannot be undone.")
+        }
+        .sheet(isPresented: $isAdding) {
+            AddToPlaylistSheet(
+                playlists: playlists, trackIDs: tracks.selectedTracks.map(\.id)
+            ) { text in
+                onNotice(text)
+                selection.clear()
+            }
+        }
+    }
+}

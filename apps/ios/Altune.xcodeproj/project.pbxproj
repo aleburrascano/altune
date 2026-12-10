@@ -23,6 +23,8 @@
 		AC00000000000000000000A7 /* AltunePlaybackTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000A8 /* AltunePlaybackTesting */; };
 		AC00000000000000000000A9 /* AltunePlaybackTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000AA /* AltunePlaybackTesting */; };
 		AC00000000000000000000AB /* AltunePlayback in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000AC /* AltunePlayback */; };
+		AC0000000000000000000041 /* AltuneLibrary in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000043 /* AltuneLibrary */; };
+		AC0000000000000000000042 /* AltuneLibraryTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000044 /* AltuneLibraryTesting */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -84,6 +86,8 @@
 				AC00000000000000000000A3 /* AltunePlayerWiring in Frameworks */,
 				AC00000000000000000000A5 /* AltuneTelemetry in Frameworks */,
 				AC00000000000000000000A7 /* AltunePlaybackTesting in Frameworks */,
+				AC0000000000000000000041 /* AltuneLibrary in Frameworks */,
+				AC0000000000000000000042 /* AltuneLibraryTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -169,6 +173,8 @@
 				AC00000000000000000000A4 /* AltunePlayerWiring */,
 				AC00000000000000000000A6 /* AltuneTelemetry */,
 				AC00000000000000000000A8 /* AltunePlaybackTesting */,
+				AC0000000000000000000043 /* AltuneLibrary */,
+				AC0000000000000000000044 /* AltuneLibraryTesting */,
 			);
 			productName = Altune;
 			productReference = AC0000000000000000000007 /* Altune.app */;
@@ -622,6 +628,14 @@
 		AC00000000000000000000AC /* AltunePlayback */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AltunePlayback;
+		};
+		AC0000000000000000000043 /* AltuneLibrary */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltuneLibrary;
+		};
+		AC0000000000000000000044 /* AltuneLibraryTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltuneLibraryTesting;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
