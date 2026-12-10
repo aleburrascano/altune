@@ -1,0 +1,120 @@
+name: Release iOS Beta (native, sideload)
+
+on:
+  push:
+    tags: ['ios-beta-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without the tag prefix, e.g. 0.1.0'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-ios-beta
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: com.altune.app.native
+  MIN_OS: '17.0'
+  APP_NAME: Altune Beta
+  APP_SUBTITLE: The native SwiftUI app, in testing.
+  IPA_NAME: AltuneBeta.ipa
+  TAG_PREFIX: ios-beta-v
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      size: ${{ steps.pack.outputs.size }}
+    steps:
+      - name: Checkout (actions/checkout 4.2.2, pinned)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Resolve version
+        id: meta
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: bash scripts/release/ios/release-ios-version.sh
+
+      - name: Select Xcode (maxim-lobanov/setup-xcode 1.6.0, pinned)
+        uses: maxim-lobanov/setup-xcode@60606e260d2fc5762a71e64e74b2174e8ea3c8bd
+        with:
+          xcode-version: latest-stable
+
+      - name: Build unsigned archive
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: bash scripts/release/ios/release-ios-beta-build.sh
+
+      - name: Package .ipa
+        id: pack
+        env:
+          SIGN_WIDGET: 'no'
+        run: bash scripts/release/ios/release-ios-package.sh
+
+      - name: Verify the .ipa
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: bash scripts/release/ios/release-ios-beta-verify.sh "$RUNNER_TEMP/$IPA_NAME"
+
+      - name: Publish GitHub Release (softprops/action-gh-release 3.0.3, pinned)
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64
+        with:
+          tag_name: ios-beta-v${{ steps.meta.outputs.version }}
+          name: Altune Beta v${{ steps.meta.outputs.version }}
+          prerelease: true
+          body: |
+            Unsigned native iOS build (bundle `com.altune.app.native`, iOS 17+) for sideloading (AltStore / SideStore).
+            It installs next to the Expo app and keeps its own data. Add the source once, then install/update from there:
+            `https://raw.githubusercontent.com/${{ github.repository }}/altstore/apps.json`
+
+            There are no over-the-air updates: every change is a new `.ipa` and an AltStore update.
+          files: ${{ runner.temp }}/AltuneBeta.ipa
+          fail_on_unmatched_files: true
+
+  update-source:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: altstore-source
+      cancel-in-progress: false
+    steps:
+      - name: Checkout (actions/checkout 4.2.2, pinned)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Seed working copy with the currently published manifest
+        run: |
+          git fetch origin altstore
+          git show origin/altstore:apps.json > apps.json
+          cp apps.json "$RUNNER_TEMP/apps.before.json"
+
+      - name: Update AltStore manifest
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          SIZE: ${{ needs.build.outputs.size }}
+          REPO: ${{ github.repository }}
+        run: node scripts/release/ios/update-altstore-source.mjs
+
+      - name: Check the manifest, the Expo entry untouched
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: node scripts/release/ios/check-altstore-source.mjs "$RUNNER_TEMP/apps.before.json" apps.json
+
+      - name: Publish to altstore branch
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          SOURCE_LABEL: beta v${{ needs.build.outputs.version }}
+        run: bash scripts/release/ios/release-ios-publish-source.sh
