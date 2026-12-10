@@ -119,6 +119,8 @@ struct AuthBanner: View {
         case info
     }
 
+    private static let edgeWidth: CGFloat = 3
+
     let tone: Tone
     let text: String
 
@@ -130,12 +132,13 @@ struct AuthBanner: View {
             .foregroundStyle(palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(Tokens.Spacing.md)
+            .padding(.leading, Self.edgeWidth)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(palette.surface)
             .overlay(alignment: .leading) {
                 Rectangle()
                     .fill(tone == .danger ? palette.danger : palette.accent)
-                    .frame(width: 3)
+                    .frame(width: Self.edgeWidth)
             }
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.md))
             .accessibilityElement(children: .combine)
