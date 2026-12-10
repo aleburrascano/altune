@@ -13259,14 +13259,7 @@
             "type": "string"
           },
           "payload": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/EventPayloadDTO"
-              }
-            ]
+            "$ref": "#/components/schemas/EventPayloadDTO"
           },
           "query_norm": {
             "type": "string"
@@ -14196,7 +14189,10 @@
             "type": "boolean"
           }
         },
-        "type": "object"
+        "type": [
+          "object",
+          "null"
+        ]
       },
       "EventTypeName": {
         "enum": [
