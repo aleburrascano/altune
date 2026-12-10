@@ -22,7 +22,7 @@ const EVENTS = EVENT_ROUTES;
 const SILENT_MS = 1200;
 const GIVE_UP_MS = 60_000;
 
-const FAKE_NOW_MS = Date.UTC(2026, 0, 1);
+const FAKE_NOW_MS = 1_767_225_600_000;
 const LAUNCH_AGE_MS = 4000;
 const POSITION_STEP_MS = 100;
 const POLL_MS = 250;
