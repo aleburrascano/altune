@@ -1,0 +1,42 @@
+{
+  "name": "Altune",
+  "identifier": "com.altune.altstore",
+  "subtitle": "Self-hosted music, owned not rented.",
+  "apps": [
+    {
+      "name": "Altune",
+      "bundleIdentifier": "com.altune.app",
+      "developerName": "Alessandro Burrascano",
+      "subtitle": "Self-hosted owned-library music streaming.",
+      "localizedDescription": "Altune is a self-hosted music manager.",
+      "iconURL": "https://raw.githubusercontent.com/aleburrascano/altune/main/apps/mobile/assets/icon.png",
+      "tintColor": "0B0B0F",
+      "category": "music",
+      "screenshotURLs": [],
+      "versions": [
+        {
+          "version": "2.2.6",
+          "date": "2026-12-04",
+          "localizedDescription": "Altune v2.2.6",
+          "downloadURL": "https://github.com/aleburrascano/altune/releases/download/v2.2.6/Altune.ipa",
+          "size": 19751662,
+          "minOSVersion": "15.1"
+        },
+        {
+          "version": "2.2.5",
+          "date": "2026-10-25",
+          "localizedDescription": "Altune v2.2.5",
+          "downloadURL": "https://github.com/aleburrascano/altune/releases/download/v2.2.5/Altune.ipa",
+          "size": 19582558,
+          "minOSVersion": "15.1"
+        }
+      ],
+      "version": "2.2.6",
+      "versionDate": "2026-12-04",
+      "versionDescription": "Altune v2.2.6",
+      "downloadURL": "https://github.com/aleburrascano/altune/releases/download/v2.2.6/Altune.ipa",
+      "size": 19751662,
+      "minOSVersion": "15.1"
+    }
+  ]
+}
