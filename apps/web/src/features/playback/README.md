@@ -30,4 +30,4 @@ The now-playing dialog carries the Expo player's extras, in memory only (like Ex
 - Volume is the audio element's volume, 0 to 1. Sign out puts speed and volume back to 1x and full, as it clears the sleep timer.
 - The Media Session reports metadata with artwork, playback state, position, duration and speed (at most once a second), clears them when nothing is queued, and answers play, pause, previous, next and seek.
 
-The speed list, sleep lengths, active-line rule, lyrics view choice and minutes-left rules are the JSON cases in `packages/test-cases/playback/extras/`, read by `__tests__/playerExtrasCases.test.ts`.
+The speed list, sleep lengths, active-line rule, lyrics view choice and minutes-left rules are the JSON cases in `packages/test-cases/playback/extras/`, read by `__tests__/lyrics.test.ts`, `rate.test.ts` and `sleepTimer.test.ts`.

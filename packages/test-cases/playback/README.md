@@ -12,7 +12,7 @@ Run `op` on `state` with `args`. The result must equal `expect.state` exactly. A
 
 ## Player extras
 
-`extras/lyrics.json` and `extras/sleep-timer.json` are not queue cases (the queue test reads only the files above). `lyrics.json` holds `activeLine` (the line being sung for a position; a `null` position is not a number) and `view` (which lyrics view shows). `sleep-timer.json` holds the speeds and sleep lengths every client offers (`options`), `minutesLeft` (a partial minute counts as a whole one, never below 0) and `nextCheckMs` (how long until the minutes left next change, or until the end when that is sooner). The web client's `__tests__/playerExtrasCases.test.ts` runs them.
+`extras/lyrics.json` and `extras/sleep-timer.json` are not queue cases (the queue test reads only the files above). `lyrics.json` holds `activeLine` (the line being sung for a position; a `null` position is not a number) and `view` (which lyrics view shows). `sleep-timer.json` holds the speeds and sleep lengths every client offers (`options`), `minutesLeft` (a partial minute counts as a whole one, never below 0) and `nextCheckMs` (how long until the minutes left next change, or until the end when that is sooner). The web client's `__tests__/lyrics.test.ts`, `rate.test.ts` and `sleepTimer.test.ts` run them.
 
 ## State
 
