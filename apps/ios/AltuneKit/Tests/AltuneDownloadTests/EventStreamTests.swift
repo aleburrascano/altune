@@ -174,6 +174,8 @@ struct EventStreamTests {
         await eventually { opener.streams.count == 2 }
         for _ in 0..<50 { await Task.yield() }
 
+        // The cancelled first connection must not report a drop or arm a reconnect.
+        #expect(!states.values.contains(.down))
         #expect(opener.requests.count == 2)
         #expect(clock.pending == 1)
         stream.stop()
