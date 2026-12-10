@@ -1,0 +1,1 @@
+`AltuneSearch` will own search, suggestions, recent searches, favorites and the album, artist and track detail views, ported from the web search feature. It is a placeholder until its PR lands the body.
