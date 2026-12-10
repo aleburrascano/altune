@@ -77,8 +77,14 @@ public struct LibraryFeature: Sendable {
             server: servers.playlists,
             library: servers.library,
             playlists: playlists,
+            clock: clock,
             playback: makePlaybackActions()
         )
+    }
+
+    @MainActor
+    public func makeAddTracks(to page: PlaylistDetailModel) -> AddTracksModel {
+        AddTracksModel(feature: self, page: page)
     }
 
     @MainActor

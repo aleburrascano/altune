@@ -1,11 +1,13 @@
 import AltuneLibrary
+import AltuneSearch
 import AltuneShared
 import SwiftUI
 
 struct FeaturingScreen: View {
-    let explore: ((String) -> Void)?
+    let onOpen: (DetailTarget) -> Void
 
     @State private var model: FeaturingModel
+    @State private var topMatch: TopMatchModel
     @State private var playlists: PlaylistsModel
     @State private var removing: LibraryEntry?
     @State private var adding: [String] = []
@@ -14,9 +16,15 @@ struct FeaturingScreen: View {
 
     @Environment(\.palette) private var palette
 
-    init(artist: FeaturedArtist, feature: LibraryFeature, explore: ((String) -> Void)?) {
-        self.explore = explore
+    init(
+        artist: FeaturedArtist,
+        feature: LibraryFeature,
+        search: SearchFeature,
+        onOpen: @escaping (DetailTarget) -> Void
+    ) {
+        self.onOpen = onOpen
         _model = State(initialValue: feature.makeFeaturing(artist))
+        _topMatch = State(initialValue: search.makeTopMatch())
         _playlists = State(initialValue: feature.makePlaylistsModel())
     }
 
@@ -104,10 +112,27 @@ struct FeaturingScreen: View {
 
     @ViewBuilder private var empty: some View {
         MutedText("None of your library features \(name) yet.")
-        if let explore, !model.artist.name.isEmpty {
-            Button("Search for \(name)") { explore(model.artist.name) }
+        if !model.artist.name.isEmpty {
+            Button(exploreLabel, action: explore)
                 .buttonStyle(PillButtonStyle(kind: .primary))
+                .disabled(topMatch.isSearching)
                 .accessibilityIdentifier("featuring-explore")
+            if let failure = topMatch.failure {
+                Text(failure)
+                    .textStyle(.label)
+                    .foregroundStyle(palette.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var exploreLabel: String {
+        topMatch.isSearching ? "Searching\u{2026}" : "Search for \(name)"
+    }
+
+    private func explore() {
+        Task {
+            if let target = await topMatch.find(model.artist.name) { onOpen(target) }
         }
     }
 

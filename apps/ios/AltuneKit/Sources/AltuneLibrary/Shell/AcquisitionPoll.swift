@@ -18,7 +18,7 @@ final class AcquisitionPoll {
         while isAcquiring: @escaping @MainActor @Sendable () -> Bool,
         refresh: @escaping @MainActor @Sendable () async -> Void
     ) {
-        guard task == nil, isAcquiring() else { return }
+        guard !Task.isCancelled, task == nil, isAcquiring() else { return }
         task = Task { [weak self, clock] in
             while !Task.isCancelled, isAcquiring() {
                 let deadline = clock.now().addingTimeInterval(Self.interval)

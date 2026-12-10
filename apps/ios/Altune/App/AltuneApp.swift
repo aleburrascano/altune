@@ -22,8 +22,10 @@ struct AltuneApp: App {
             .environment(\.telemetry, services.telemetry.recorder)
             .preferredColorScheme(
                 AppComposition.colorScheme(environment: ProcessInfo.processInfo.environment)
+                    ?? services.appearance.preference.colorScheme
             )
             .themed()
+            .environment(\.appearance, services.appearance)
             .environment(\.downloads, services.downloads)
             .environment(\.libraryInvalidator, services.libraryInvalidator)
             .task {

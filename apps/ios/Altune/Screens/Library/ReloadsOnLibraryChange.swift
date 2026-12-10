@@ -10,7 +10,9 @@ private struct ReloadsOnLibraryChange: ViewModifier {
     func body(content: Content) -> some View {
         content.task(id: invalidator?.generation) {
             guard let generation = invalidator?.generation else { return }
-            if watch.hasChanged(to: generation) { await reload() }
+            let changed = watch.hasChanged(to: generation)
+            watch.record(generation)
+            if changed { await reload() }
         }
     }
 }

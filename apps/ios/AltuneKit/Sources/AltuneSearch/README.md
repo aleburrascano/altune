@@ -4,7 +4,7 @@ It is the Swift port of `apps/web/src/features/search` (which ported `apps/expo/
 
 - `Core/`: plain values and functions (`Hit`, `SearchQuery`, `SaveState`, `NextPage`, `ResultRowValue`). Imports only `AltuneShared` and Foundation.
 - `Ports/`: what the models need from outside, named for the need: `SearchServer`, `DetailServer`, `FavoritesServer`, `LibraryServer` and `PlaybackPort`. `PlayerComingSoon` is the playback port until the player exists.
-- `Shell/`: the observable models. `SearchModel` owns the text, the committed query, the suggestions and the recent searches, and makes one `ResultsModel` per committed query. `TrackDetailModel`, `AlbumDetailModel` and `ArtistDetailModel` each resolve their hit again with one kind-filtered search of the recovery query, as the web pages do. `RowActions` owns save, retry, favourite and play, and builds the row values.
+- `Shell/`: the observable models. `SearchModel` owns the text, the committed query, the suggestions and the recent searches, and makes one `ResultsModel` per committed query. `TrackDetailModel`, `AlbumDetailModel` and `ArtistDetailModel` each resolve their hit again with one kind-filtered search of the recovery query, as the web pages do. `RowActions` owns save, retry, favourite and play, and builds the row values. `TopMatchModel` finds the page a name leads to (one artist-or-track search, limit 1, the first hit), which the library's empty featuring page opens.
 - `Adapters/`: the only part that knows the generated client. `LiveSearch.servers` builds the four servers on one client.
 
 ## Ownership comes from the server

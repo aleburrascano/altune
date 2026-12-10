@@ -15,18 +15,21 @@ public final class PlaylistDetailModel {
     @ObservationIgnored private let id: String
     @ObservationIgnored private let server: any PlaylistsServer
     @ObservationIgnored private let playlists: PlaylistsModel
+    @ObservationIgnored private let poll: AcquisitionPoll
 
     init(
         id: String,
         server: any PlaylistsServer,
         library: any LibraryContentServer,
         playlists: PlaylistsModel,
+        clock: any WallClock,
         playback: PlaybackActions
     ) {
         self.id = id
         self.server = server
         self.playlists = playlists
         self.playback = playback
+        poll = AcquisitionPoll(clock: clock)
         actions = TrackActions(library: library)
         actions.onRetried = { [weak self] _ in await self?.refresh() }
     }
@@ -50,19 +53,38 @@ public final class PlaylistDetailModel {
         } catch {
             state = error == .cancelled ? .loading : .failed(error)
         }
+        startPolling()
     }
 
     public func loadIfNeeded() async {
-        guard state.value == nil else { return }
+        guard state.value == nil else { return startPolling() }
         await load()
     }
 
-    /// Reads it again after a change, keeping what is shown if the read fails.
+    /// Reads it again after a change, keeping what is shown if the read fails, and looks again
+    /// every five seconds while a track is downloading.
     public func refresh() async {
         guard state.value != nil else { return await load() }
         if let detail = try? await server.detail(id: id) {
             state = .loaded(detail)
         }
+        startPolling()
+    }
+
+    public func startPolling() {
+        poll.start(
+            while: { [weak self] in self?.tracks.contains { $0.status == .pending } ?? false },
+            refresh: { [weak self] in await self?.refresh() }
+        )
+    }
+
+    /// The screen stops the looking when it goes away.
+    public func stopPolling() {
+        poll.stop()
+    }
+
+    public func waitForPollingToEnd() async {
+        await poll.finished()
     }
 
     public func rename(to name: String) async -> PlaylistOutcome<Playlist> {

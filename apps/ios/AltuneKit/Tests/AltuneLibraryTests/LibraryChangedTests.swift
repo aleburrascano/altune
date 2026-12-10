@@ -11,16 +11,32 @@ struct LibraryChangedTests {
 
     @Test("a screen reloads only when the generation moved after it first looked")
     func watchSeesOnlyRealChanges() {
-        var watch = ChangeWatch()
-        let answers = [0, 0, 1, 1, 3].map { watch.hasChanged(to: $0) }
-        #expect(answers == [false, false, true, false, true])
+        #expect(looks(at: [0, 0, 1, 1, 3]) == [false, false, true, false, true])
     }
 
     @Test("a screen that first appears after earlier changes does not reload at once")
     func lateScreenDoesNotReload() {
+        #expect(looks(at: [4, 4]) == [false, false])
+    }
+
+    @Test("asking whether it changed does not record the answer")
+    func askingDoesNotRecord() {
         var watch = ChangeWatch()
-        let answers = [4, 4].map { watch.hasChanged(to: $0) }
-        #expect(answers == [false, false])
+        watch.record(1)
+
+        #expect(watch.hasChanged(to: 2))
+        #expect(watch.hasChanged(to: 2))
+        watch.record(2)
+        #expect(!watch.hasChanged(to: 2))
+    }
+
+    private func looks(at generations: [Int]) -> [Bool] {
+        var watch = ChangeWatch()
+        return generations.map { generation in
+            let changed = watch.hasChanged(to: generation)
+            watch.record(generation)
+            return changed
+        }
     }
 
     @Test("a library change makes the list read again, and a failed read keeps its rows")

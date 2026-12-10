@@ -53,6 +53,11 @@ public struct SearchFeature: Sendable {
     }
 
     @MainActor
+    public func makeTopMatch() -> TopMatchModel {
+        TopMatchModel(search: servers.search)
+    }
+
+    @MainActor
     public func makeTrackDetail(_ target: DetailTarget) -> TrackDetailModel {
         TrackDetailModel(target: target, feature: self)
     }

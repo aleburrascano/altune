@@ -6,12 +6,18 @@
 
     enum FixtureLibrary {
         @MainActor
-        static func makeFeature() -> LibraryFeature {
+        static func makeFeature(playback: any LibraryPlayback) -> LibraryFeature {
             LibraryFeature(
                 servers: LibraryScreenFixtures.servers(),
                 clock: SystemWallClock(),
-                newKey: { UUID().uuidString }
+                newKey: { UUID().uuidString },
+                playback: playback
             )
+        }
+
+        @MainActor
+        static func makeAppearance() -> AppearanceModel {
+            AppearanceModel(store: MemoryAppearanceStore())
         }
     }
 #endif

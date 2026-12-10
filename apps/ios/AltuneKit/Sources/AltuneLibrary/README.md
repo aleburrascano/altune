@@ -2,9 +2,9 @@
 
 It is the Swift port of `apps/web/src/features/library` and `apps/web/src/features/settings` (which ported `apps/expo/src/features/library`), with the same server calls. The app target holds the screens; they take plain values and closures from the models here.
 
-- `Core/`: plain values and functions (`LibraryEntry`, `LibraryChip`, `LibrarySort`, `PlaylistRules`, `LibraryDisplay`). Imports only `AltuneShared` and Foundation.
+- `Core/`: plain values and functions (`LibraryEntry`, `LibraryChip`, `LibrarySort`, `PlaylistRules`, `LibraryDisplay`, and `ChangeWatch`, which tells a screen whether the server's change count moved since it last looked, so it reloads once per change). Imports only `AltuneShared` and Foundation.
 - `Ports/`: what the models need from outside: `LibraryContentServer`, `PlaylistsServer` and `MaintenanceServer`.
-- `Shell/`: the observable models, all made by `LibraryFeature`. `LibraryModel` owns the tab, sort and search and makes one list for the tab that shows. `PagedList` appends pages by offset. `TrackListModel` is the tracks list of one scope (all, an album or an artist) with its `TrackSelection` (multi-select and bulk delete), `TrackActions` (delete and retry for one track) and `PlaybackActions`; it polls while a track downloads, and looks again after a retry. `PlaylistsModel` and `PlaylistDetailModel` are the playlists (the page's changes go through `PlaylistsModel`, so one runs at a time), `FeaturingModel` is the featuring list (it polls too) and `MaintenanceModel` is backfill and clear history.
+- `Shell/`: the observable models, all made by `LibraryFeature`. `LibraryModel` owns the tab, sort and search and makes one list for the tab that shows. `PagedList` appends pages by offset. `TrackListModel` is the tracks list of one scope (all, an album or an artist) with its `TrackSelection` (multi-select and bulk delete), `TrackActions` (delete and retry for one track) and `PlaybackActions`; it polls while a track downloads, and looks again after a retry. `PlaylistsModel` and `PlaylistDetailModel` are the playlists (the page's changes go through `PlaylistsModel`, so one runs at a time; the page polls too), `AddTracksModel` picks tracks for one playlist (search with a pause, a choice that survives it, the add), `FeaturingModel` is the featuring list (it polls too), `MaintenanceModel` is backfill and clear history and `AppearanceModel` is the system, light or dark choice, kept through an `AppearanceStore`.
 - `Adapters/`: the only part that knows the generated client. `LiveLibrary.servers` builds the three servers on one client.
 
 ## The server owns the rules
@@ -21,7 +21,7 @@ A playlist name is limited to 100 bytes of UTF-8, not 100 characters: the server
 
 ## Playing
 
-The screens ask the player through `LibraryPlayback` (play a track among its list, play all, shuffle, add to queue). `PlaybackActions` hands it only the tracks that are ready, reads every page of a list before play all or shuffle (so "all" is all; when a page fails it uses what loaded and says so), and keeps the notice the player returns. `LibraryFeature` takes the player, and `NoLibraryPlayback` is the default: it starts nothing and says "The player is coming soon.". The player replaces it in the composition root.
+The screens ask the player through `LibraryPlayback` (play a track among its list, play all, shuffle, add to queue). `PlaybackActions` hands it only the tracks that are ready, reads every page of a list before play all or shuffle (so "all" is all; when a page fails it uses what loaded and says so), and keeps the notice the player returns. `LibraryFeature` takes the player, and `NoLibraryPlayback` is the default: it starts nothing and says "The player is coming soon.". `LibraryPlayer` in `AltunePlayerWiring` is the player's answer (play from a track, play all, shuffle, add to queue) and is passed to `LiveLibrary.feature(playback:)` in the composition root.
 
 ## Bulk delete
 

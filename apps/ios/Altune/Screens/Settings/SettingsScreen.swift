@@ -27,6 +27,7 @@ struct SettingsScreen: View {
                             detail: "Signed in"
                         )
                     }
+                    AppearanceCard()
                     libraryCard
                     dangerCard
                     Text(versionLabel)
