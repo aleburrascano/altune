@@ -9,7 +9,7 @@ struct SignedInShell: View {
     let library: LibraryFeature
     let onSignOut: () -> Void
 
-    @State private var selection = AppTab.discover
+    @State private var selection: AppTab
     @Environment(PlayerPresentation.self) private var presentation
     @State private var maintenance: MaintenanceModel
 
@@ -18,6 +18,7 @@ struct SignedInShell: View {
         signOutMessage: String?,
         search: SearchFeature,
         library: LibraryFeature,
+        initialTab: AppTab = .discover,
         onSignOut: @escaping () -> Void
     ) {
         self.email = email
@@ -25,6 +26,7 @@ struct SignedInShell: View {
         self.search = search
         self.library = library
         self.onSignOut = onSignOut
+        _selection = State(initialValue: initialTab)
         _maintenance = State(initialValue: library.makeMaintenanceModel())
     }
 

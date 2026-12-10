@@ -7,12 +7,18 @@ struct DiscoverTab: View {
     let library: LibraryFeature
 
     @State private var model: SearchModel
-    @State private var path: [SearchRoute] = []
+    @State private var path: [SearchRoute]
 
-    init(feature: SearchFeature, library: LibraryFeature) {
+    init(
+        feature: SearchFeature,
+        library: LibraryFeature,
+        model: SearchModel? = nil,
+        path: [SearchRoute] = []
+    ) {
         self.feature = feature
         self.library = library
-        _model = State(initialValue: feature.makeSearchModel())
+        _model = State(initialValue: model ?? feature.makeSearchModel())
+        _path = State(initialValue: path)
     }
 
     var body: some View {

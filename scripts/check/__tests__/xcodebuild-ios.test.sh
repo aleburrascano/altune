@@ -166,14 +166,18 @@ want="-skip-testing:$more/testD -skip-testing:$more/testE -skip-testing:$ui/test
 STUB_SCREENS="x.png" run_script "$repo" --shard 3/3
 expect_out "exported 1 screen captures to $repo/$swift_app_dir/DerivedData/Results/screens/shard-3-of-3"
 
-STUB_SCREENS="" run_script "$repo" --shard 3/4
-expect 1 "a shard with UI tests and no captures fails"
+STUB_SCREENS="" run_script "$repo" --shard 1/3
+expect 1 "the shard that runs AltuneTests and exports no captures fails"
 expect_out "attached no screen captures"
+
+STUB_SCREENS="" run_script "$repo" --shard 3/4
+expect 0 "a shard that does not run AltuneTests passes without captures"
+expect_out "does not run AltuneTests"
 
 noui=$work/noui
 new_repo "$noui"
 STUB_SCREENS="" run_script "$noui" --shard 1/3
-expect 0 "a shard with no UI tests passes without captures"
+expect 1 "AltuneTests with no captures fails even when there are no UI tests"
 STUB_SCREENS="x.png" run_script "$noui" --shard 2/3
 expect 1 "a shard with nothing to run fails instead of running every test"
 expect_out "has no tests to run"

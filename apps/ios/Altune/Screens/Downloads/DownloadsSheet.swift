@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DownloadsSheet: View {
     let service: DownloadsService
+    var shownRefusals: [String: String] = [:]
 
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
@@ -25,7 +26,9 @@ struct DownloadsSheet: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(items, id: \.trackID) { entry in
-                        DownloadRow(entry: entry, service: service)
+                        DownloadRow(
+                            entry: entry, service: service,
+                            refusal: shownRefusals[entry.trackID])
                     }
                 }
             }
@@ -51,6 +54,12 @@ private struct DownloadRow: View {
     @Environment(\.palette) private var palette
     @State private var isRetrying = false
     @State private var refusal: String?
+
+    init(entry: DownloadEntry, service: DownloadsService, refusal: String?) {
+        self.entry = entry
+        self.service = service
+        _refusal = State(initialValue: refusal)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {

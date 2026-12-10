@@ -5,11 +5,12 @@ struct LibraryTab: View {
     let feature: LibraryFeature
 
     @State private var model: LibraryModel
-    @State private var path: [LibraryRoute] = []
+    @State private var path: [LibraryRoute]
 
-    init(feature: LibraryFeature) {
+    init(feature: LibraryFeature, model: LibraryModel? = nil, path: [LibraryRoute] = []) {
         self.feature = feature
-        _model = State(initialValue: feature.makeLibraryModel())
+        _model = State(initialValue: model ?? feature.makeLibraryModel())
+        _path = State(initialValue: path)
     }
 
     var body: some View {

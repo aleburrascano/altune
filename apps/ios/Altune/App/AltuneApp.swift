@@ -16,18 +16,11 @@ struct AltuneApp: App {
             RootView(
                 model: services.authModel, search: services.search, library: services.library
             )
-            .environment(services.player)
-            .environment(services.lyrics)
-            .environment(services.presentation)
-            .environment(\.telemetry, services.telemetry.recorder)
+            .appEnvironment(services)
             .preferredColorScheme(
                 AppComposition.colorScheme(environment: ProcessInfo.processInfo.environment)
                     ?? services.appearance.preference.colorScheme
             )
-            .themed()
-            .environment(\.appearance, services.appearance)
-            .environment(\.downloads, services.downloads)
-            .environment(\.libraryInvalidator, services.libraryInvalidator)
             .task {
                 await services.authModel.start(
                     opening: AppComposition.launchLink(
