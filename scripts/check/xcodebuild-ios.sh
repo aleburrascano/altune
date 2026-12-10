@@ -78,8 +78,18 @@ export_screens() {
   fi
 }
 
+warm_simulator() {
+  local log=$derived/boot.log
+  echo "xcodebuild-ios: booting simulator $udid and waiting until it is ready"
+  if xcrun simctl bootstatus "$udid" -b >"$log" 2>&1; then return 0; fi
+  echo "xcodebuild-ios: the simulator did not finish booting; the last $log_tail_lines lines of $log:" >&2
+  tail -n "$log_tail_lines" "$log" >&2
+  return 1
+}
+
 rc=0
 run_action build || exit 1
+warm_simulator || exit 1
 run_action test || rc=1
 export_screens || rc=1
 [ "$rc" = 0 ] || exit 1
