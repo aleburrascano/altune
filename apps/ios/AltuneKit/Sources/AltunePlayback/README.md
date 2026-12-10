@@ -1,6 +1,6 @@
 `AltunePlayback` owns how the person's music plays: the queue and its order, the transport state machine over a `PlayerEngine`, how fast a track starts (presigned urls, the play-start timing), the saved queue, and the player extras (speed, volume, sleep timer, lyrics).
 
-It is the Swift port of `apps/web/src/features/playback` (which ported `apps/expo/src/features/playback`), with the same server calls. It has no AVFoundation and no UI: the AVPlayer adapter, the Now Playing and remote-command adapter and the screens are in the app target (PR A6).
+It is the Swift port of `apps/web/src/features/playback` (which ported `apps/expo/src/features/playback`), with the same server calls. It has no AVFoundation and no UI: the AVPlayer adapter, the Now Playing and remote-command adapter and the screens are in the app target.
 
 - `Core/`: plain values and functions. `PlayQueue` and `SeededShuffle` (the queue rules), `SavedQueueRules`, `AudioURLRules`, `RecoveryBudget`, `PlayStartRules`, `PlaybackRate`, `PlaybackVolume`, `SleepRules`, `LyricsRules`, `InterruptionPolicy`, and the values `QueueTrack`, `PlayerSnapshot`, `NowPlayingSnapshot` and `RemoteCommand`. Imports only `AltuneShared` and Foundation.
 - `Ports/`: what the player needs from outside. `PlayerEngine` is the thin transport (load, play, pause, seek, rate, volume, release; events are plain `EngineEvent` values for state, time, duration, failure, interruption and route change). The servers are `AudioURLServer`, `QueueStateServer`, `LyricsServer`, `AudioRecoveryServer` and `PlayStartSink`. `MonotonicClock` and `Timers` are the time.
@@ -41,6 +41,12 @@ The generated client leaves out the `source` field (the spec's `anyOf` with null
 - Keep another person's queue, urls or recovery attempts after `reset()`.
 - Put the engine's events or wire types in a screen's way: screens read `PlayerSnapshot` and call `PlayerController`.
 
+## What the screens read
+
+`PlayerDisplay.swift` (an extension on `PlayerSnapshot`) says what the center button does (`control`: pause, play, replay, retry or skip), the status label and tone, the mini player's second line, and whether next and previous are available. `Presentation.swift` has the clock text, VoiceOver's position sentence, the lock screen's refresh rule, the seek from the lock screen's scrubber and `EngineFailureRules`, which sorts the AVFoundation error codes. `QueueMenu` is the queue row menu. `AudioSessionSignals` reads the audio session's raw interruption and route numbers. `PlayerController.observe` calls a closure on every changed snapshot (the lock screen and failure reports use it).
+
+The AVPlayer adapter, the Now Playing and remote-command adapter and the screens are in the app target (`apps/ios/Altune/Playback`, `Screens/Player`).
+
 ## Not ported yet
 
-The device audio cache and offline pins (`AltuneOffline`), the streaming fallback when a presigned url cannot be had, the telemetry sink for `play_start` (`AltuneTelemetry`), and the AVPlayer, Now Playing and remote-command adapters and the player screens (PR A6).
+The device audio cache and offline pins (`AltuneOffline`), the streaming fallback when a presigned url cannot be had, and the listen events (`play`, `skip`, `completed`), which come from the shared state machine in `AltuneTelemetry`.

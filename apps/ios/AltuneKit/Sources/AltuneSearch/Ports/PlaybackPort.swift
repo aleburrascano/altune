@@ -6,19 +6,23 @@ public struct PlayTrack: Equatable, Sendable {
     public let artist: String?
     public let artworkURL: URL?
     public let durationSeconds: Int?
+    /// The result this track was tapped from, for the listen events.
+    public let resultSignature: String?
 
     public init(
         trackID: String,
         title: String,
         artist: String?,
         artworkURL: URL?,
-        durationSeconds: Int?
+        durationSeconds: Int?,
+        resultSignature: String? = nil
     ) {
         self.trackID = trackID
         self.title = title
         self.artist = artist
         self.artworkURL = artworkURL
         self.durationSeconds = durationSeconds
+        self.resultSignature = resultSignature
     }
 }
 

@@ -49,6 +49,7 @@ private struct UnreleasedBody: View {
                 onSubmit: {},
                 onClear: { model.edit("") }
             )
+            ActionMessages(failure: model.actions.failure, notice: model.actions.notice)
             content
         }
     }
@@ -73,7 +74,7 @@ private struct UnreleasedBody: View {
             MutedText(model.emptyText)
         }
         ForEach(rows) { row in
-            UnreleasedRowView(row: row)
+            UnreleasedRowView(row: row, actions: model.actions)
         }
         if model.isStillFinding {
             MutedText("Still finding more…")

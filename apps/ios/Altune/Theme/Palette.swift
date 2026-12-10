@@ -6,6 +6,7 @@ struct Palette: Sendable {
     let border: Color
     let textPrimary: Color
     let textSecondary: Color
+    let textTertiary: Color
     let accent: Color
     let accentText: Color
     let onAccent: Color
@@ -17,6 +18,7 @@ struct Palette: Sendable {
         border: Tokens.Color.Dark.border,
         textPrimary: Tokens.Color.Dark.textPrimary,
         textSecondary: Tokens.Color.Dark.textSecondary,
+        textTertiary: Tokens.Color.Dark.textTertiary,
         accent: Tokens.Color.Dark.accent,
         accentText: Tokens.Color.Dark.accentText,
         onAccent: Tokens.Color.Dark.onAccent,
@@ -29,6 +31,7 @@ struct Palette: Sendable {
         border: Tokens.Color.Light.border,
         textPrimary: Tokens.Color.Light.textPrimary,
         textSecondary: Tokens.Color.Light.textSecondary,
+        textTertiary: Tokens.Color.Light.textTertiary,
         accent: Tokens.Color.Light.accent,
         accentText: Tokens.Color.Light.accentText,
         onAccent: Tokens.Color.Light.onAccent,

@@ -124,9 +124,31 @@ struct SetNewPasswordFlow: View {
 
     @State private var draft = NewPasswordDraft()
     @State private var submission = FormSubmission()
+    @State private var isOpen = true
 
     var body: some View {
-        SetNewPasswordView(draft: $draft, submission: submission, onSubmit: submit)
+        Group {
+            if isOpen {
+                SetNewPasswordView(draft: $draft, submission: submission, onSubmit: submit)
+            } else {
+                LinkFailureView(
+                    message: "This reset link has expired. Request a new one.",
+                    actionTitle: "Back to sign in",
+                    onBack: { Task { await model.signOut() } }
+                )
+            }
+        }
+        .task { await closeWhenTheWindowEnds() }
+    }
+
+    private func closeWhenTheWindowEnds() async {
+        guard let window = model.recoveryWindow else { return }
+        while window.isOpen(by: model.clock) {
+            let remaining = window.remainingMilliseconds(by: model.clock)
+            try? await Task.sleep(for: .milliseconds(remaining))
+            if Task.isCancelled { return }
+        }
+        isOpen = false
     }
 
     private func submit() {

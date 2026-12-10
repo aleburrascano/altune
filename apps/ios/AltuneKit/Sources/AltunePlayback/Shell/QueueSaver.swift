@@ -45,6 +45,12 @@ final class QueueSaver {
         }
     }
 
+    /// Saves now and returns when the save, and any save it made necessary, has finished.
+    func flushAndWait() async {
+        flush()
+        await task?.value
+    }
+
     /// Forgets what was saved and abandons a save in flight: the queue belongs to someone else.
     func dispose() {
         stopTimer()

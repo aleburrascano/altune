@@ -21,6 +21,7 @@ let package = Package(
         .library(name: "AltuneTelemetry", targets: ["AltuneTelemetry"]),
         .library(name: "AltuneTelemetryTesting", targets: ["AltuneTelemetryTesting"]),
         .library(name: "AltuneOffline", targets: ["AltuneOffline"]),
+        .library(name: "AltunePlayerWiring", targets: ["AltunePlayerWiring"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.14.4"),
@@ -134,6 +135,15 @@ let package = Package(
             dependencies: ["AltuneTelemetry", "AltuneShared", "AltuneTestSupport"]
         ),
         .target(
+            name: "AltunePlayerWiring",
+            dependencies: [
+                "AltunePlayback",
+                "AltuneSearch",
+                "AltuneTelemetry",
+                "AltuneShared",
+            ]
+        ),
+        .target(
             name: "AltuneOffline",
             dependencies: ["AltuneShared", "AltuneDownload"],
             exclude: ["README.md"]
@@ -229,6 +239,20 @@ let package = Package(
                 "AltuneTestCases",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
+            ]
+        ),
+        .testTarget(
+            name: "AltunePlayerWiringTests",
+            dependencies: [
+                "AltunePlayerWiring",
+                "AltunePlayback",
+                "AltunePlaybackTesting",
+                "AltuneSearch",
+                "AltuneTelemetry",
+                "AltuneTelemetryTesting",
+                "AltuneTestSupport",
+                "AltuneAuthTesting",
+                "AltuneShared",
             ]
         ),
         .testTarget(

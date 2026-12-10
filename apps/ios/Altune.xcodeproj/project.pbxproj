@@ -17,6 +17,12 @@
 		AC000000000000000000003E /* AltuneSearchTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000040 /* AltuneSearchTesting */; };
 		AC0000000000000000000051 /* AltuneDownload in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000053 /* AltuneDownload */; };
 		AC0000000000000000000052 /* AltuneDownloadTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000054 /* AltuneDownloadTesting */; };
+		AC00000000000000000000A1 /* AltunePlayback in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000A2 /* AltunePlayback */; };
+		AC00000000000000000000A3 /* AltunePlayerWiring in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000A4 /* AltunePlayerWiring */; };
+		AC00000000000000000000A5 /* AltuneTelemetry in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000A6 /* AltuneTelemetry */; };
+		AC00000000000000000000A7 /* AltunePlaybackTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000A8 /* AltunePlaybackTesting */; };
+		AC00000000000000000000A9 /* AltunePlaybackTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000AA /* AltunePlaybackTesting */; };
+		AC00000000000000000000AB /* AltunePlayback in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000AC /* AltunePlayback */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -74,6 +80,10 @@
 				AC000000000000000000003E /* AltuneSearchTesting in Frameworks */,
 				AC0000000000000000000051 /* AltuneDownload in Frameworks */,
 				AC0000000000000000000052 /* AltuneDownloadTesting in Frameworks */,
+				AC00000000000000000000A1 /* AltunePlayback in Frameworks */,
+				AC00000000000000000000A3 /* AltunePlayerWiring in Frameworks */,
+				AC00000000000000000000A5 /* AltuneTelemetry in Frameworks */,
+				AC00000000000000000000A7 /* AltunePlaybackTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -82,6 +92,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				AC000000000000000000001C /* AltuneAuthTesting in Frameworks */,
+				AC00000000000000000000A9 /* AltunePlaybackTesting in Frameworks */,
+				AC00000000000000000000AB /* AltunePlayback in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -153,6 +165,10 @@
 				AC0000000000000000000040 /* AltuneSearchTesting */,
 				AC0000000000000000000053 /* AltuneDownload */,
 				AC0000000000000000000054 /* AltuneDownloadTesting */,
+				AC00000000000000000000A2 /* AltunePlayback */,
+				AC00000000000000000000A4 /* AltunePlayerWiring */,
+				AC00000000000000000000A6 /* AltuneTelemetry */,
+				AC00000000000000000000A8 /* AltunePlaybackTesting */,
 			);
 			productName = Altune;
 			productReference = AC0000000000000000000007 /* Altune.app */;
@@ -177,6 +193,8 @@
 			name = AltuneTests;
 			packageProductDependencies = (
 				AC0000000000000000000017 /* AltuneAuthTesting */,
+				AC00000000000000000000AA /* AltunePlaybackTesting */,
+				AC00000000000000000000AC /* AltunePlayback */,
 			);
 			productName = AltuneTests;
 			productReference = AC0000000000000000000008 /* AltuneTests.xctest */;
@@ -580,6 +598,30 @@
 		AC0000000000000000000054 /* AltuneDownloadTesting */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AltuneDownloadTesting;
+		};
+		AC00000000000000000000A2 /* AltunePlayback */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltunePlayback;
+		};
+		AC00000000000000000000A4 /* AltunePlayerWiring */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltunePlayerWiring;
+		};
+		AC00000000000000000000A6 /* AltuneTelemetry */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltuneTelemetry;
+		};
+		AC00000000000000000000A8 /* AltunePlaybackTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltunePlaybackTesting;
+		};
+		AC00000000000000000000AA /* AltunePlaybackTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltunePlaybackTesting;
+		};
+		AC00000000000000000000AC /* AltunePlayback */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltunePlayback;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

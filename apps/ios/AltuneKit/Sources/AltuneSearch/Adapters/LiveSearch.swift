@@ -29,10 +29,12 @@ public enum LiveSearch {
         serverURL: URL,
         transport: any ClientTransport,
         tokens: any AccessTokenSource,
+        playback: any PlaybackPort = PlayerComingSoon(),
         clock: any WallClock
     ) -> SearchFeature {
         SearchFeature(
             servers: servers(serverURL: serverURL, transport: transport, tokens: tokens),
+            playback: playback,
             clock: clock
         )
     }

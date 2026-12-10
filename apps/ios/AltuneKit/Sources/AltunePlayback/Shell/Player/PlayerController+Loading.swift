@@ -145,6 +145,8 @@ extension PlayerController {
             rate: state.rate,
             volume: state.volume,
             sleepMinutesLeft: sleep.minutesLeft)
-        if next != snapshot { snapshot = next }
+        guard next != snapshot else { return }
+        snapshot = next
+        for observer in observers { observer(next) }
     }
 }

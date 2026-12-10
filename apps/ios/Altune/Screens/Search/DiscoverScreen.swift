@@ -52,6 +52,7 @@ struct DiscoverScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
         }
+        .screenView("/search")
         .task { await model.appear() }
         .onDisappear { model.disappear() }
     }

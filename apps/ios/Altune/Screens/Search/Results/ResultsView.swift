@@ -1,3 +1,4 @@
+import AltunePlayerWiring
 import AltuneSearch
 import SwiftUI
 
@@ -9,6 +10,7 @@ struct ResultsView: View {
     let onSearchInstead: (String) -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.telemetry) private var telemetry
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
@@ -31,6 +33,11 @@ struct ResultsView: View {
         .onChange(of: model.announcement) { _, announcement in
             if !announcement.isEmpty { AccessibilityNotification.Announcement(announcement).post() }
         }
+        .environment(\.resultTapped) { [telemetry, model] hit in
+            telemetry.record(
+                ResultClicks.event(
+                    tapped: hit, among: model.hits, searchID: model.firstPage?.searchID))
+        }
     }
 
     private var emptyNotice: some View {
@@ -52,7 +59,7 @@ struct ResultsView: View {
             case .all:
                 AllResultsView(model: model, actions: actions)
             case .unreleased:
-                UnreleasedResultsView(model: model, isPreview: false)
+                UnreleasedResultsView(model: model, actions: actions, isPreview: false)
             case .track, .album, .artist:
                 KindResultsView(model: model, actions: actions, filter: model.filter)
             }

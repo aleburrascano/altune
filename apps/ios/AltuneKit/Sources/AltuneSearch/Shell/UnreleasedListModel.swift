@@ -9,6 +9,8 @@ import Observation
 @Observable
 public final class UnreleasedListModel {
     public let resolution: HitResolution
+    /// Saves and plays the tracks in the list.
+    public let actions: RowActions
     public private(set) var text = ""
     public private(set) var query = ""
     public private(set) var list: UnreleasedList?
@@ -27,7 +29,9 @@ public final class UnreleasedListModel {
         detail = feature.servers.detail
         clock = feature.clock
         source = target.source
+        actions = feature.makeRowActions()
         resolution = HitResolution(target: target, search: feature.servers.search)
+        actions.onLibraryChange = { [weak self] in await self?.retry() }
     }
 
     public var rows: [UnreleasedRowValue] {
