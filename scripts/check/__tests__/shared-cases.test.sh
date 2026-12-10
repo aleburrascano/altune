@@ -68,4 +68,5 @@ root=$work/empty
 mkdir -p "$root"
 expect 2 "a tree with no case files could not be checked" "$root" "nothing to check"
 
-[ "$failures" = 0 ]
+[ "$failures" = 0 ] || { echo "shared-cases tests: $failures failed"; exit 1; }
+echo "shared-cases tests ok"
