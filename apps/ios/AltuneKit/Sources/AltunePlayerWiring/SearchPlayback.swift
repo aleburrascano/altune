@@ -11,7 +11,8 @@ extension QueueTrack {
             artist: track.artist,
             artworkURL: track.artworkURL,
             durationSeconds: track.durationSeconds.map(Double.init),
-            resultSignature: track.resultSignature)
+            resultSignature: track.resultSignature,
+            searchID: track.searchID)
     }
 }
 

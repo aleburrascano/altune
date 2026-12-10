@@ -11,8 +11,14 @@ public struct TelemetryRecorder: Sendable {
         self.send = send
     }
 
+    /// Events reach `telemetry` one at a time, in the order they were recorded: a single task
+    /// reads them from a stream, so a slow event cannot be passed by a later one.
     public init(_ telemetry: Telemetry) {
-        send = { event in Task { await telemetry.record(event) } }
+        let (events, continuation) = AsyncStream.makeStream(of: ClientEvent.self)
+        Task {
+            for await event in events { await telemetry.record(event) }
+        }
+        send = { event in continuation.yield(event) }
     }
 
     /// Drops every event, for previews and the screen captures.

@@ -8,6 +8,9 @@ public struct PlayTrack: Equatable, Sendable {
     public let durationSeconds: Int?
     /// The result this track was tapped from, for the listen events.
     public let resultSignature: String?
+    /// The search this track was found in, for the listen events. Nil when it was not found by
+    /// searching.
+    public let searchID: String?
 
     public init(
         trackID: String,
@@ -15,7 +18,8 @@ public struct PlayTrack: Equatable, Sendable {
         artist: String?,
         artworkURL: URL?,
         durationSeconds: Int?,
-        resultSignature: String? = nil
+        resultSignature: String? = nil,
+        searchID: String? = nil
     ) {
         self.trackID = trackID
         self.title = title
@@ -23,6 +27,14 @@ public struct PlayTrack: Equatable, Sendable {
         self.artworkURL = artworkURL
         self.durationSeconds = durationSeconds
         self.resultSignature = resultSignature
+        self.searchID = searchID
+    }
+
+    func found(in searchID: String?) -> PlayTrack {
+        PlayTrack(
+            trackID: trackID, title: title, artist: artist, artworkURL: artworkURL,
+            durationSeconds: durationSeconds, resultSignature: resultSignature,
+            searchID: searchID ?? self.searchID)
     }
 }
 

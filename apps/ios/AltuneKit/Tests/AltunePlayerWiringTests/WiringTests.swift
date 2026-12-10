@@ -35,10 +35,12 @@ private struct Rig {
     }
 }
 
-private func playTrack(_ id: String, signature: String? = nil) -> PlayTrack {
+private func playTrack(
+    _ id: String, signature: String? = nil, searchID: String? = nil
+) -> PlayTrack {
     PlayTrack(
         trackID: id, title: "Song \(id)", artist: "Artist", artworkURL: nil, durationSeconds: 200,
-        resultSignature: signature)
+        resultSignature: signature, searchID: searchID)
 }
 
 @MainActor
@@ -111,6 +113,26 @@ struct WiringTests {
         #expect(payload?["track_id"] == .string("a"))
         #expect(payload?["source_kind"] == .string("library"))
         #expect(payload?["result_signature"] == .string("s"))
+    }
+
+    @Test("a play started from a search names that search in its listen event")
+    func listenPlayCarriesSearchID() async {
+        let rig = Rig()
+        let player = rig.player()
+        let heard = EventBox()
+        PlayerTelemetry.bindListenSignals(
+            player: player, recorder: TelemetryRecorder { heard.add($0) })
+
+        _ = SearchPlayback(player: player).play(
+            .library(tracks: [playTrack("a", searchID: "search-9")]))
+        await rig.settle()
+        rig.engine.emit(.duration(200_000))
+        rig.engine.emit(.state(.playing))
+        rig.engine.emit(.time(positionMs: 1_000))
+        rig.engine.emit(.time(positionMs: 31_000))
+
+        #expect(heard.events.map(\.type) == [.play])
+        #expect(heard.events.first?.searchID == "search-9")
     }
 
     @Test("moving to the next track early sends a skip for the one left, with its dwell")

@@ -91,6 +91,34 @@ struct UnreleasedCardTests {
             let state = UnreleasedCard.state(for: track, artistName: row.artistName)
 
             #expect(state == (try Self.state(row.expect)), "\(row.name)")
+            if state == .play {
+                let hit = UnreleasedCard.asHit(track, artistName: row.artistName)
+                #expect(hit.playableTrack != nil, "a Play button with nothing to play: \(row.name)")
+            }
+        }
+    }
+
+    @Test("a card never offers Play for a track the library cannot play")
+    func playOnlyWhenPlayable() {
+        let states: [OwnedStatus?] = [nil, .pending, .ready, .failed, .unknown]
+        for status in states {
+            for links in [0, 1] {
+                for artist in [nil, "", "Ann"] {
+                    let track = UnreleasedHit(
+                        identityKey: "u", title: "t",
+                        audioLinks: (0..<links).map {
+                            HitSource(provider: "youtube", externalID: "v\($0)")
+                        },
+                        ownership: status.map { Ownership(trackID: "t1", status: $0) })
+
+                    guard UnreleasedCard.state(for: track, artistName: artist) == .play else {
+                        continue
+                    }
+
+                    let hit = UnreleasedCard.asHit(track, artistName: artist)
+                    #expect(hit.playableTrack != nil, "\(String(describing: status)) \(links)")
+                }
+            }
         }
     }
 

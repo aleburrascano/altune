@@ -48,7 +48,13 @@ struct FeaturingScreen: View {
         .task { await model.loadIfNeeded() }
         .refreshable { await model.refresh() }
         .reloadsOnLibraryChange { await model.refresh() }
-        .onDisappear { model.stopPolling() }
+        .onChange(of: topMatch.match) { _, target in
+            if let target { onOpen(target) }
+        }
+        .onDisappear {
+            model.stopPolling()
+            topMatch.cancel()
+        }
         .confirmationDialog(
             "Delete \(removing?.title ?? "this track")?",
             isPresented: isRemoving,
@@ -123,6 +129,9 @@ struct FeaturingScreen: View {
                     .foregroundStyle(palette.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let missing = topMatch.missing {
+                MutedText(missing)
+            }
         }
     }
 
@@ -131,9 +140,7 @@ struct FeaturingScreen: View {
     }
 
     private func explore() {
-        Task {
-            if let target = await topMatch.find(model.artist.name) { onOpen(target) }
-        }
+        topMatch.explore(model.artist.name)
     }
 
     private func row(_ track: LibraryEntry, among tracks: [LibraryEntry]) -> some View {
