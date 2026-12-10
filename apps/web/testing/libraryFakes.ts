@@ -66,22 +66,29 @@ export function playlistDetailOf(overrides: Partial<PlaylistDetail> = {}): Playl
 export interface PlayedTracks {
   readonly port: PlaybackPort;
   readonly requests: Parameters<PlaybackPort['play']>[0][];
+  readonly shuffles: Parameters<PlaybackPort['shuffle']>[0][];
   readonly queued: Parameters<PlaybackPort['queue']>[0][];
   readonly warmed: (readonly string[])[];
 }
 
 export function recordingLibraryPlayback(notice: string | null): PlayedTracks {
   const requests: PlayedTracks['requests'] = [];
+  const shuffles: PlayedTracks['shuffles'] = [];
   const queued: PlayedTracks['queued'] = [];
   const warmed: (readonly string[])[] = [];
   return {
     requests,
+    shuffles,
     queued,
     warmed,
     port: {
       play: (request) => {
         requests.push(request);
         return { started: false, notice };
+      },
+      shuffle: (request) => {
+        shuffles.push(request);
+        return { started: true, notice };
       },
       queue: (request) => {
         queued.push(request);
@@ -104,6 +111,7 @@ export function fakeLibraryPorts(overrides: Partial<LibraryPorts> = {}): Library
       tracks: () => Promise.resolve(trackPageOf([])),
       albums: () => Promise.resolve({ items: [], total: 0 }),
       artists: () => Promise.resolve({ items: [], total: 0 }),
+      featuring: () => Promise.resolve([]),
       deleteTrack: unscripted('library.deleteTrack'),
       retryDownload: unscripted('library.retryDownload'),
     },

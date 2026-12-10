@@ -1,6 +1,7 @@
 import { Thumb, formatDuration } from '@shared/ui';
 import { statusText, trackLine } from '@features/library/core/display';
 import type { LibraryTrack } from '@features/library/core/types';
+import type { Selection } from '@features/library/view/useSelection';
 
 export interface TrackRowActions {
   readonly play: (track: LibraryTrack) => void;
@@ -16,14 +17,25 @@ export interface TrackRowActions {
 interface TrackRowProps {
   track: LibraryTrack;
   actions: TrackRowActions;
+  selection: Selection | null;
 }
 
-function TrackRow({ track, actions }: TrackRowProps) {
+function TrackRow({ track, actions, selection }: TrackRowProps) {
   const retrying = actions.isRetrying(track);
   const length =
     track.durationSeconds === null ? '' : `${formatDuration(track.durationSeconds)} · `;
   return (
     <li className="result-row">
+      {selection?.selecting === true && (
+        <input
+          type="checkbox"
+          aria-label={`Select ${track.title}`}
+          checked={selection.isChosen(track)}
+          onChange={() => {
+            selection.toggle(track);
+          }}
+        />
+      )}
       <Thumb url={track.artworkUrl} round="square" />
       <div className="result-main">
         <span className="result-title">{track.title}</span>
@@ -33,75 +45,77 @@ function TrackRow({ track, actions }: TrackRowProps) {
           {statusText(track.status)}
         </span>
       </div>
-      <div className="hit-controls">
-        {track.status === 'ready' && (
-          <>
+      {selection?.selecting !== true && (
+        <div className="hit-controls">
+          {track.status === 'ready' && (
+            <>
+              <button
+                type="button"
+                className="button"
+                aria-label={`Play ${track.title}`}
+                onClick={() => {
+                  actions.play(track);
+                }}
+              >
+                Play
+              </button>
+              <button
+                type="button"
+                className="button"
+                aria-label={`Play ${track.title} next`}
+                onClick={() => {
+                  actions.queueNext(track);
+                }}
+              >
+                Play next
+              </button>
+              <button
+                type="button"
+                className="button"
+                aria-label={`Add ${track.title} to the queue`}
+                onClick={() => {
+                  actions.queueLast(track);
+                }}
+              >
+                Add to queue
+              </button>
+            </>
+          )}
+          {track.status === 'failed' && (
             <button
               type="button"
               className="button"
-              aria-label={`Play ${track.title}`}
+              aria-label={`Retry downloading ${track.title}`}
+              disabled={retrying}
               onClick={() => {
-                actions.play(track);
+                actions.retry(track);
               }}
             >
-              Play
+              {retrying ? 'Retrying…' : 'Retry'}
             </button>
-            <button
-              type="button"
-              className="button"
-              aria-label={`Play ${track.title} next`}
-              onClick={() => {
-                actions.queueNext(track);
-              }}
-            >
-              Play next
-            </button>
-            <button
-              type="button"
-              className="button"
-              aria-label={`Add ${track.title} to the queue`}
-              onClick={() => {
-                actions.queueLast(track);
-              }}
-            >
-              Add to queue
-            </button>
-          </>
-        )}
-        {track.status === 'failed' && (
+          )}
           <button
             type="button"
             className="button"
-            aria-label={`Retry downloading ${track.title}`}
-            disabled={retrying}
+            aria-label={`Add ${track.title} to a playlist`}
             onClick={() => {
-              actions.retry(track);
+              actions.addToPlaylist(track);
             }}
           >
-            {retrying ? 'Retrying…' : 'Retry'}
+            Add to playlist
           </button>
-        )}
-        <button
-          type="button"
-          className="button"
-          aria-label={`Add ${track.title} to a playlist`}
-          onClick={() => {
-            actions.addToPlaylist(track);
-          }}
-        >
-          Add to playlist
-        </button>
-        <button
-          type="button"
-          className="button"
-          aria-label={`${actions.dangerLabel} ${track.title}`}
-          onClick={() => {
-            actions.askDanger(track);
-          }}
-        >
-          {actions.dangerLabel}
-        </button>
-      </div>
+          <button
+            type="button"
+            className="button"
+            aria-label={`${actions.dangerLabel} ${track.title}`}
+            onClick={() => {
+              actions.askDanger(track);
+            }}
+          >
+            {actions.dangerLabel}
+          </button>
+        </div>
+      )}
     </li>
   );
 }
@@ -109,13 +123,14 @@ function TrackRow({ track, actions }: TrackRowProps) {
 interface TrackRowsProps {
   tracks: readonly LibraryTrack[];
   actions: TrackRowActions;
+  selection?: Selection;
 }
 
-export function TrackRows({ tracks, actions }: TrackRowsProps) {
+export function TrackRows({ tracks, actions, selection }: TrackRowsProps) {
   return (
     <ul className="result-list">
       {tracks.map((track) => (
-        <TrackRow key={track.id} track={track} actions={actions} />
+        <TrackRow key={track.id} track={track} actions={actions} selection={selection ?? null} />
       ))}
     </ul>
   );

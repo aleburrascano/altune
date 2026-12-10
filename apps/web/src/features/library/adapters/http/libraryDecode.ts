@@ -47,6 +47,11 @@ export function parseTrackPage(value: unknown): TrackPage {
   };
 }
 
+export function parseFeaturing(value: unknown): readonly LibraryTrack[] {
+  const fields = fieldsOf(value, 'featuring');
+  return listOf(fields['items'], 'featuring.items', parseTrack);
+}
+
 function parseAlbum(value: unknown, at: string): AlbumGroup {
   const fields = fieldsOf(value, at);
   return {

@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { failureKindOf } from '@shared/failure';
 import { ActionMessages, ConfirmDialog, Loading, RetryNotice, failureText } from '@shared/ui';
-import { playlistSummary, trackLabel } from '@features/library/core/display';
+import { playablesOf, playlistSummary, trackLabel } from '@features/library/core/display';
 import { playlistOptions } from '@features/library/core/queries';
 import { LIBRARY_PATH } from '@features/library/core/routes';
 import type { PlaylistDetail } from '@features/library/core/types';
 import { AddTracksDialog } from '@features/library/view/AddTracksDialog';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { NameDialog } from '@features/library/view/NameDialog';
+import { PlayControls } from '@features/library/view/PlayControls';
 import { TrackRows } from '@features/library/view/TrackRows';
 import { useDeletePlaylist, useRenamePlaylist } from '@features/library/view/usePlaylistMutations';
 import { useTrackActions } from '@features/library/view/useTrackActions';
@@ -35,7 +36,9 @@ function useRemoveDanger(playlist: PlaylistDetail): DangerAction {
 
 function PlaylistBody({ playlist }: PlaylistBodyProps) {
   const navigate = useNavigate();
+  const { playback } = useLibraryPorts();
   const [open, setOpen] = useState<OpenDialog>(null);
+  const [playNotice, setPlayNotice] = useState<string | null>(null);
   const rename = useRenamePlaylist();
   const remove = useDeletePlaylist();
   const actions = useTrackActions(playlist.tracks, useRemoveDanger(playlist));
@@ -58,9 +61,25 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
           {playlistSummary(playlist.trackCount, playlist.totalDurationSeconds)}
         </p>
         <div className="hit-controls">
+          {playlist.tracks.length > 0 && (
+            <PlayControls
+              busy={false}
+              onPlayAll={() => {
+                setPlayNotice(
+                  playback.play({ kind: 'library', tracks: playablesOf(playlist.tracks) }).notice,
+                );
+              }}
+              onShuffle={() => {
+                setPlayNotice(
+                  playback.shuffle({ kind: 'library', tracks: playablesOf(playlist.tracks) })
+                    .notice,
+                );
+              }}
+            />
+          )}
           <button
             type="button"
-            className="button button-primary"
+            className="button"
             onClick={() => {
               setOpen('add');
             }}
@@ -92,7 +111,7 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
       ) : (
         <TrackRows tracks={playlist.tracks} actions={actions.rows} />
       )}
-      <ActionMessages failure={actions.failure} notice={actions.notice} />
+      <ActionMessages failure={actions.failure} notice={playNotice ?? actions.notice} />
       {actions.overlay}
       {open === 'rename' && (
         <NameDialog

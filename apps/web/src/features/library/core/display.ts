@@ -74,6 +74,10 @@ export function queueFrom(tracks: readonly LibraryTrack[], startId: string): rea
     .filter((track) => track !== null);
 }
 
+export function playablesOf(tracks: readonly LibraryTrack[]): readonly PlayTrack[] {
+  return tracks.map(playableOf).filter((track) => track !== null);
+}
+
 export function trackLabel(track: LibraryTrack): string {
   return `${track.title} — ${track.artist}`;
 }

@@ -1,0 +1,103 @@
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '@shared/failure';
+import type { FeaturedArtist } from '@features/library';
+import { expectAccessible } from '@testing/axe';
+import { trackOf } from '@testing/libraryFakes';
+import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+
+const SERVER_ERROR = 500;
+const NOTHING_FEATURING = /Nothing in your library featuring Guest Star/;
+const INCOMPLETE_LINK = /This link is incomplete/;
+const PATH = '/library/featuring?name=Guest+Star&mbid=m-1&deezer_id=42';
+
+describe('the featuring page', () => {
+  it('a11y: the featuring page has no axe violations', async () => {
+    renderLibrary(
+      portsWith({ library: { featuring: () => Promise.resolve([trackOf({ title: 'Duet' })]) } }),
+      PATH,
+    );
+    await screen.findByText('Duet');
+
+    await expectAccessible();
+  });
+
+  it('asks the server for the artist the link names and lists its tracks in the order sent', async () => {
+    const asked: FeaturedArtist[] = [];
+    renderLibrary(
+      portsWith({
+        library: {
+          featuring: (artist) => {
+            asked.push(artist);
+            return Promise.resolve([
+              trackOf({ id: 'a', title: 'Duet' }),
+              trackOf({ id: 'b', title: 'Remix' }),
+            ]);
+          },
+        },
+      }),
+      PATH,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Guest Star' })).toBeInTheDocument();
+    await screen.findByText('Duet');
+    expect(asked).toEqual([{ name: 'Guest Star', mbid: 'm-1', deezerId: 42 }]);
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('.result-title')?.textContent),
+    ).toEqual(['Duet', 'Remix']);
+    expect(screen.getByText('2 tracks')).toBeInTheDocument();
+  });
+
+  it('says nothing is featuring them and offers a search for the name', async () => {
+    renderLibrary(portsWith({}), '/library/featuring?name=Guest+Star');
+
+    expect(await screen.findByText(NOTHING_FEATURING)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Search for Guest Star' })).toHaveAttribute(
+      'href',
+      '/search?q=Guest+Star',
+    );
+  });
+
+  it('says an incomplete link has no artist, and does not call the server', () => {
+    const asked: FeaturedArtist[] = [];
+    renderLibrary(
+      portsWith({
+        library: {
+          featuring: (artist) => {
+            asked.push(artist);
+            return Promise.resolve([]);
+          },
+        },
+      }),
+      '/library/featuring',
+    );
+
+    expect(screen.getByText(INCOMPLETE_LINK)).toBeVisible();
+    expect(asked).toEqual([]);
+  });
+
+  it('says it could not load, and retries', async () => {
+    let attempts = 0;
+    const user = renderLibrary(
+      portsWith({
+        library: {
+          featuring: () => {
+            attempts += 1;
+            return attempts === 1
+              ? Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined))
+              : Promise.resolve([trackOf({ title: 'Duet' })]);
+          },
+        },
+      }),
+      PATH,
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't load tracks. The server had a problem. Try again.");
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Duet')).toBeInTheDocument();
+  });
+});

@@ -1,11 +1,16 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ActionMessages, countLabel } from '@shared/ui';
 import type { LibrarySort } from '@features/library/core/libraryView';
 import { loadedItems, tracksOptions } from '@features/library/core/queries';
 import type { TrackScope } from '@features/library/ports/libraryPorts';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { PagedBody } from '@features/library/view/PagedBody';
+import { PlayControls } from '@features/library/view/PlayControls';
+import { SelectionBar } from '@features/library/view/SelectionBar';
 import { TrackRows } from '@features/library/view/TrackRows';
+import { usePlayAll } from '@features/library/view/usePlayAll';
+import { useSelection } from '@features/library/view/useSelection';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
 
 interface TracksSectionProps {
@@ -21,15 +26,36 @@ export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps)
   const tracks = loadedItems(query.data);
   const total = query.data?.pages[0]?.total ?? 0;
   const actions = useTrackActions(tracks, useDeleteDanger());
+  const selection = useSelection(tracks);
+  const playAll = usePlayAll(query);
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   return (
     <div className="grid gap-3">
       <PagedBody query={query} count={tracks.length} noun="tracks" emptyText={emptyText}>
-        <p className="muted" aria-live="polite">
-          {countLabel(total, 'track')}
-        </p>
-        <TrackRows tracks={tracks} actions={actions.rows} />
+        <div className="title-row">
+          <p className="muted" aria-live="polite">
+            {countLabel(total, 'track')}
+          </p>
+          {!selection.selecting && (
+            <div className="hit-controls">
+              <PlayControls
+                busy={playAll.busy}
+                onPlayAll={playAll.playAll}
+                onShuffle={playAll.shuffle}
+              />
+              <button type="button" className="button" onClick={selection.begin}>
+                Select
+              </button>
+            </div>
+          )}
+        </div>
+        {selection.selecting && <SelectionBar selection={selection} onNotice={setBulkNotice} />}
+        <TrackRows tracks={tracks} actions={actions.rows} selection={selection} />
       </PagedBody>
-      <ActionMessages failure={actions.failure} notice={actions.notice} />
+      <ActionMessages
+        failure={actions.failure}
+        notice={playAll.notice ?? bulkNotice ?? actions.notice}
+      />
       {actions.overlay}
     </div>
   );

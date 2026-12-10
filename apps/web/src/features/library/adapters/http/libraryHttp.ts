@@ -4,6 +4,7 @@ import {
   parseAddOutcome,
   parseAlbumPage,
   parseArtistPage,
+  parseFeaturing,
   parsePlaylist,
   parsePlaylistDetail,
   parsePlaylistPage,
@@ -58,6 +59,18 @@ export function createHttpLibraryPort(client: ApiClient): LibraryPort {
       parseAlbumPage(await client.get('/v1/library/albums', pageQuery(request), signal)),
     artists: async (request, signal) =>
       parseArtistPage(await client.get('/v1/library/artists', pageQuery(request), signal)),
+    featuring: async (artist, signal) =>
+      parseFeaturing(
+        await client.get(
+          '/v1/tracks/featuring',
+          {
+            name: artist.name ?? undefined,
+            mbid: artist.mbid ?? undefined,
+            deezer_id: artist.deezerId ?? undefined,
+          },
+          signal,
+        ),
+      ),
     deleteTrack: async (trackId) => {
       await client.send('DELETE', trackPath(trackId));
     },

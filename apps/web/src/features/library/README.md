@@ -1,6 +1,6 @@
 `library` owns how the saved library is listed and ordered (tracks, albums, artists and playlists), and how a playlist is created, renamed, filled, emptied and deleted.
 
-The web port of `apps/expo/src/features/library`. The Library page keeps its state in the URL (`/library?view=tracks&sort=az&q=`), so back, reload and a shared link keep it. An album or artist page (`/library/albums/:identityKey`, `/library/artists/:identityKey`) lists the library tracks asked for with `album_key` or `artist_key` set to the group's `identity_key`; a playlist page is `/library/playlists/:playlistId`. `LibraryProvider` hands the screens their ports; `src/web` builds them. `AddToPlaylistSheet` is the one piece another screen borrows: the root hands it to `search`, which opens it from its rows.
+The web port of `apps/expo/src/features/library`. The Library page keeps its state in the URL (`/library?view=tracks&sort=az&q=`), so back, reload and a shared link keep it. An album or artist page (`/library/albums/:identityKey`, `/library/artists/:identityKey`) lists the library tracks asked for with `album_key` or `artist_key` set to the group's `identity_key`; a playlist page is `/library/playlists/:playlistId`; the featuring page is `/library/featuring?name=&mbid=&deezer_id=` (the tracks of the library that feature that artist, from `GET /v1/tracks/featuring`). The tracks list has Play all, Shuffle and a Select mode with a bar for add to playlist, add to queue and delete. `LibraryProvider` hands the screens their ports; `src/web` builds them. `AddToPlaylistSheet` is the one piece another screen borrows: the root hands it to `search`, which opens it from its rows.
 
 ## Must not
 
@@ -12,4 +12,6 @@ The web port of `apps/expo/src/features/library`. The Library page keeps its sta
 - Build the player. Playback goes through `PlaybackPort` (play, queue next or last, and warm the visible tracks), which `src/web` fills from the `playback` feature.
 - Show a raw status or error text. `failureText` in `@shared/ui` words every failure and says what to do next.
 - Show an unknown acquisition status as a known one: it reads "In library".
-- Not ported (the Expo web build has no screen for them, or they need the player or the device): reorder (the endpoint exists, the Expo app never calls it), favourites (the Expo library does not list them), multi-select, offline pinning, the featuring screen, and shuffle or play-all.
+- Load only part of the library and call it "all". Play all and Shuffle fetch every remaining page first; when a page fails they play what loaded and say so.
+- Report a bulk delete as done while any track failed: the dialog stays open, the selection shrinks to the tracks that failed, and Delete retries only those.
+- Not ported (the Expo web build has no screen for them, or they need the player or the device): reorder (the endpoint exists, the Expo app never calls it), favourites (the Expo library does not list them), and offline pinning.

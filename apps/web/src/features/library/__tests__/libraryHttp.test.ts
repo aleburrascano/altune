@@ -8,6 +8,7 @@ import {
 import {
   albumGroupFactory,
   artistGroupFactory,
+  listFeaturingResponseFactory,
   listTracksResponseFactory,
   playlistDetailFactory,
   playlistResponseFactory,
@@ -152,6 +153,36 @@ describe('the library port over HTTP', () => {
       `DELETE ${BASE}/v1/tracks/t%2F1`,
       `POST ${BASE}/v1/tracks/t%2F1/retry`,
     ]);
+  });
+
+  it('asks for the tracks featuring an artist by every key the link had, and reads the items', async () => {
+    const { script, library } = wired([
+      jsonReply(
+        STATUS_OK,
+        listFeaturingResponseFactory.build({
+          items: [trackDtoFactory.build({ id: 'f-1', title: 'Duet' })],
+          total: 1,
+        }),
+      ),
+      jsonReply(STATUS_OK, listFeaturingResponseFactory.build()),
+    ]);
+
+    const tracks = await library.featuring({ name: 'Guest Star', mbid: 'm-1', deezerId: 42 });
+    await library.featuring({ name: null, mbid: null, deezerId: 7 });
+
+    expect(tracks.map((track) => track.title)).toEqual(['Duet']);
+    expect(script.requests.map((sent) => sent.url)).toEqual([
+      `${BASE}/v1/tracks/featuring?name=Guest+Star&mbid=m-1&deezer_id=42`,
+      `${BASE}/v1/tracks/featuring?deezer_id=7`,
+    ]);
+  });
+
+  it('rejects a featuring reply without items as a contract failure', async () => {
+    const { library } = wired([jsonReply(STATUS_OK, { total: 0 })]);
+
+    await expect(
+      library.featuring({ name: 'A', mbid: null, deezerId: null }),
+    ).rejects.toBeInstanceOf(ContractError);
   });
 
   it('lets a missing track on delete come back as the server error', async () => {

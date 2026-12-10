@@ -70,6 +70,24 @@ describe('the playlist page', () => {
     expect(screen.getByText(PLAYER_NOTICE)).toBeInTheDocument();
   });
 
+  it('plays only the ready tracks in order with Play all, and shuffles them with Shuffle', async () => {
+    const playback = recordingLibraryPlayback(null);
+    const user = renderLibrary(
+      portsWith({
+        playback: playback.port,
+        playlists: { detail: () => Promise.resolve(morning()) },
+      }),
+      PATH,
+    );
+    await screen.findByRole('heading', { name: 'Morning' });
+
+    await user.click(screen.getByRole('button', { name: 'Play all' }));
+    await user.click(screen.getByRole('button', { name: 'Shuffle' }));
+
+    expect(playback.requests[0]?.tracks.map((track) => track.trackId)).toEqual(['a']);
+    expect(playback.shuffles[0]?.tracks.map((track) => track.trackId)).toEqual(['a']);
+  });
+
   it('says the playlist is empty and what to do', async () => {
     renderLibrary(
       portsWith({ playlists: { detail: () => Promise.resolve(playlistDetailOf({ tracks: [] })) } }),

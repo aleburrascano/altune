@@ -6,7 +6,14 @@ export const LIBRARY_ROUTE_PATTERNS = {
   album: '/library/albums/:identityKey',
   artist: '/library/artists/:identityKey',
   playlist: '/library/playlists/:playlistId',
+  featuring: '/library/featuring',
 } as const;
+
+const SEARCH_HREF = '/search';
+
+export function searchPath(text: string): string {
+  return `${SEARCH_HREF}?${new URLSearchParams({ q: text }).toString()}`;
+}
 
 export const TITLE_PARAM = 'title';
 export const SUBTITLE_PARAM = 'by';

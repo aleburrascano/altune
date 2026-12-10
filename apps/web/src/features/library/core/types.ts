@@ -76,6 +76,12 @@ export interface PlayTrack {
   readonly durationSeconds: number | null;
 }
 
+export interface FeaturedArtist {
+  readonly name: string | null;
+  readonly mbid: string | null;
+  readonly deezerId: number | null;
+}
+
 export interface QueueRequest {
   readonly where: 'next' | 'last';
   readonly track: PlayTrack;
