@@ -65,6 +65,10 @@ extension Hit {
     }
 
     public func line(guests: [String]) -> String {
+        line(guests: guests, year: year)
+    }
+
+    func line(guests: [String], year: Int?) -> String {
         var parts = [kind.singularTitle]
         if kind == .artist { return parts.joined(separator: " · ") }
         if let subtitle, !subtitle.isEmpty {

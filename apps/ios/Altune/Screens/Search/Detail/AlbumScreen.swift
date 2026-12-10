@@ -89,11 +89,6 @@ private struct AlbumBody: View {
     }
 
     @ViewBuilder private var notes: some View {
-        if hit.year == nil, let year = model.enrichment.enrichment.year(of: hit) {
-            Text("Released \(String(year))")
-                .textStyle(.label)
-                .foregroundStyle(palette.textSecondary)
-        }
         if let message = model.saver.message {
             Text(message)
                 .textStyle(.label)
