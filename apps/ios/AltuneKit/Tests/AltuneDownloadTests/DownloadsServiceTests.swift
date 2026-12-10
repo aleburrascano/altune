@@ -81,10 +81,22 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
-    @Test("resuming before any connect opens nothing")
-    func resumeWithoutConnect() {
+    @Test("resuming with no stream yet connects fresh")
+    func resumeWithoutConnect() async {
         service.resume()
-        #expect(opener.requests.isEmpty)
+        await eventually { opener.streams.count == 1 }
+        #expect(opener.requests.map(\.lastEventID) == [""])
+        service.disconnect()
+    }
+
+    @Test("resuming a stream that was never paused changes nothing")
+    func resumeWithoutPause() async {
+        await connected()
+        service.resume()
+        clock.advance(300)
+        #expect(opener.requests.count == 1)
+        #expect(libraryRefreshes.values.isEmpty)
+        service.disconnect()
     }
 
     @Test("a burst of frames shares one library refresh")
