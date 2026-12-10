@@ -14,4 +14,5 @@ The web port of `apps/expo/src/features/library`. The Library page keeps its sta
 - Show an unknown acquisition status as a known one: it reads "In library".
 - Load only part of the library and call it "all". Play all and Shuffle fetch every remaining page first; when a page fails they play what loaded and say so.
 - Report a bulk delete as done while any track failed: the dialog stays open, the selection shrinks to the tracks that failed, and Delete retries only those.
+- Send a bulk delete all at once: at most 4 deletes are in flight (`core/bounded.ts`), as in the Expo app. Add to queue is not a request: it hands the tracks to the in-memory player, so it needs no cap.
 - Not ported (the Expo web build has no screen for them, or they need the player or the device): reorder (the endpoint exists, the Expo app never calls it), favourites (the Expo library does not list them), and offline pinning.
