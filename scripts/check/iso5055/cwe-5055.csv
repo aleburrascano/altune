@@ -6,9 +6,9 @@ cwe_id,name,measure,languages
 130,Improper Handling of Length Parameter Inconsistency,reliability,none
 131,Incorrect Calculation of Buffer Size,reliability,none
 170,Improper Null Termination,reliability,none
-194,Unexpected Sign Extension,reliability,none
-195,Signed to Unsigned Conversion Error,reliability,none
-196,Unsigned to Signed Conversion Error,reliability,none
+194,Unexpected Sign Extension,reliability,go
+195,Signed to Unsigned Conversion Error,reliability,go
+196,Unsigned to Signed Conversion Error,reliability,go
 197,Numeric Truncation Error,reliability,go
 248,Uncaught Exception,reliability,go;ts;swift
 252,Unchecked Return Value,reliability,go;ts;swift
@@ -119,9 +119,9 @@ cwe_id,name,measure,languages
 130,Improper Handling of Length Parameter Inconsistency,security,none
 131,Incorrect Calculation of Buffer Size,security,none
 134,Use of Externally-Controlled Format String,security,go;swift
-194,Unexpected Sign Extension,security,none
-195,Signed to Unsigned Conversion Error,security,none
-196,Unsigned to Signed Conversion Error,security,none
+194,Unexpected Sign Extension,security,go
+195,Signed to Unsigned Conversion Error,security,go
+196,Unsigned to Signed Conversion Error,security,go
 197,Numeric Truncation Error,security,go
 252,Unchecked Return Value,security,go;ts;swift
 259,Use of Hard-coded Password,security,go;ts;swift

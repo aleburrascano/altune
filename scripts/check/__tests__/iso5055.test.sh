@@ -104,6 +104,36 @@ repo=$(new_repo swift-disabled)
 replace "$repo/apps/ios-swift/.swiftlint.yml" '  - trailing_comma' '  - force_try'
 expect 1 "a built-in swiftlint rule listed under disabled_rules fails" "$repo" "default:force_try"
 
+repo=$(new_repo revive-disabled)
+printf '%s\n' '252,go,enabled,golangci,revive:flag-parameter,semantic,https://example.invalid/x' >>"$repo/scripts/check/iso5055/map.csv"
+expect 0 "a revive rule listed in the config counts as on" "$repo" "9 map rows hold"
+replace "$repo/apps/api/.golangci.strict.yml" '        - name: flag-parameter' '        - name: flag-parameter\n          disabled: true'
+expect 1 "a revive rule with disabled: true fails" "$repo" "revive:flag-parameter"
+
+repo=$(new_repo gosec-excluded)
+replace "$repo/apps/api/.golangci.strict.yml" '        - G104' '        - G104\n      excludes:\n        - G104'
+expect 1 "a gosec rule listed under excludes fails" "$repo" "gosec:G104"
+
+repo=$(new_repo linter-silenced)
+printf '%s\n' '  exclusions:' '    rules:' '      - linters:' '          - errcheck' >>"$repo/apps/api/.golangci.strict.yml"
+expect 1 "an exclusion with no path or text that silences a mapped linter fails" "$repo" "golangci errcheck"
+
+repo=$(new_repo exclusion-scoped)
+printf '%s\n' '  exclusions:' '    rules:' '      - path: scripts/' '        linters:' '          - errcheck' >>"$repo/apps/api/.golangci.strict.yml"
+expect 0 "an exclusion scoped to a path is allowed" "$repo" "8 map rows hold"
+
+repo=$(new_repo biome-override)
+printf '%s\n' '{"linter":{"rules":{"preset":"recommended","suspicious":{"noDoubleEquals":"error"}}},"overrides":[{"includes":["**"],"linter":{"rules":{"suspicious":{"noDoubleEquals":"off"}}}}]}' >"$repo/biome.json"
+expect 1 "a biome override that switches a mapped rule off fails" "$repo" "suspicious/noDoubleEquals"
+
+repo=$(new_repo eslint-warn)
+printf '%s\n' "export default [{ rules: { 'no-empty': 'error' } }, { rules: { 'no-empty': 'warn' } }];" >"$repo/apps/web/eslint.config.js"
+expect 1 "an eslint rule that is also set to warn fails" "$repo" "no-empty"
+
+repo=$(new_repo eslint-prefixed)
+printf '%s\n' "export default [{ rules: { 'plugin/no-empty': 'error' } }];" >"$repo/apps/web/eslint.config.js"
+expect 1 "an eslint rule of a plugin with the same tail does not satisfy a core rule" "$repo" "no-empty"
+
 repo=$(new_repo ast-grep-warning)
 replace "$repo/rules/planted.yml" 'severity: error' 'severity: warning'
 expect 1 "an ast-grep rule that is not an error fails" "$repo" "no-planted-rule"

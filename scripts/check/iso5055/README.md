@@ -6,13 +6,15 @@ Which ISO/IEC 5055 weaknesses (CWEs) the repo's lint tools cover, and the check 
 
 Tools read: golangci-lint (`apps/api/.golangci.strict.yml`), ESLint (`apps/web/eslint.config.js` only; `apps/ios` is not mapped), Biome (`biome.json`, linted on `apps/dashboard`), ast-grep (`rules/`), SwiftLint (`apps/ios-swift/.swiftlint.yml`, cross-checked with `swiftlint rules` when the pinned binary is installed), and the repo checks in `scripts/check/checks/`.
 
+A `ts` row counts as covered by the apps it is configured for: ESLint rules cover `apps/web`, Biome rules `apps/dashboard`, ast-grep rules the three TypeScript apps; the TypeScript in `apps/ios/src` gets only ast-grep. `secret-scan` (CWE-259, CWE-321, CWE-798) scans every commit as it comes in against main, not the files already in the tree.
+
 Applicability is decided by what the repo writes: Go, Swift and TypeScript are memory safe, the clients hold no SQL or XML, and nothing here uses inheritance hierarchies from C++ or Java, so those rows are `none`. A CWE counts as mapped only when every language it applies to has an enabled rule.
 
 ## Coverage
 
-reliability: mapped 7, unmapped 35, n/a 31
+reliability: mapped 7, unmapped 38, n/a 28
 maintainability: mapped 4, unmapped 20, n/a 4
-security: mapped 10, unmapped 42, n/a 26
+security: mapped 9, unmapped 46, n/a 23
 performance_efficiency: mapped 2, unmapped 14, n/a 2
 
 ## Gaps
@@ -21,8 +23,8 @@ Unmapped CWEs, with the cheapest cover. No new package is added by this change.
 
 Rule exists and is off because the fix is large (a `candidate` row each):
 - CWE-22, CWE-23, CWE-36 (go): gosec G304 (109 findings, 30 outside tests) and G703 (21); `G111` and `G305` are on. TypeScript and Swift path traversal have no rule.
-- CWE-77, CWE-78 (go): gosec G702 (3, the `git` helper of three dev tools) and G204 (16).
-- CWE-197, CWE-681 (go): gosec G115 (16 integer conversions).
+- CWE-77, CWE-78, CWE-88 (go): gosec G702 (3, the `git` helper of three dev tools) and G204 (16). gosec's own table tags G107 with CWE-88, but G107 flags a variable URL, not argument injection, so it is on without a map row.
+- CWE-194, CWE-195, CWE-196, CWE-197, CWE-681 (go): gosec G115 (16 integer conversions).
 - CWE-704 (go): revive `unchecked-type-assertion` (about 60) or `forcetypeassert` (52).
 - CWE-1064 (go): revive `argument-limit` (6); the Biome `useMaxParams` for the dashboard has 3.
 - CWE-1080 (go): revive `file-length-limit`, 27 files over 1000 lines.
@@ -36,4 +38,4 @@ A Swift or Go flag, no package: CWE-366, CWE-543, CWE-567, CWE-662, CWE-667, CWE
 
 A new tool, which needs the owner's approval: CWE-1047 (a dependency-cycle checker such as dependency-cruiser or madge for npm, none for Swift), CWE-1041 for Swift (a clone detector such as jscpd), CWE-1049, CWE-1067, CWE-1089, CWE-1094 (query plans and index counts, so a SQL analyser such as sqlfluff or a script over `apps/api/migrations`).
 
-No static rule fits, so each stays a review item until a probe is written: CWE-129, CWE-134, CWE-390, CWE-392, CWE-401 and CWE-502 for Swift; CWE-424, CWE-459, CWE-478, CWE-561 and CWE-1085 for Swift; CWE-665, CWE-672, CWE-682, CWE-758, CWE-778, CWE-783, CWE-407, CWE-1051, CWE-1054, CWE-1062, CWE-1074, CWE-1086, CWE-1064.
+No static rule fits, so each stays a review item until a probe is written: CWE-129, CWE-134, CWE-390, CWE-392, CWE-401 and CWE-502 for Swift; CWE-424, CWE-459, CWE-478, CWE-561 and CWE-1085 for Swift; CWE-665, CWE-672, CWE-682, CWE-758, CWE-778, CWE-783, CWE-407, CWE-1051, CWE-1054, CWE-1062, CWE-1074, CWE-1086.

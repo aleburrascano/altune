@@ -134,6 +134,27 @@ function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function silencedEverywhere(text, linter) {
+  const entries = [];
+  for (const line of section(text, /^    rules:\s*$/)) {
+    if (/^ {6}- /.test(line)) entries.push([]);
+    entries.at(-1)?.push(line);
+  }
+  return entries.some((lines) => {
+    const body = lines.join("\n");
+    const names = new RegExp(`(^|\\s)(- )?${escapeRegex(linter)}\\s*$|linters:\\s*\\[[^\\]]*\\b${escapeRegex(linter)}\\b`, "m").test(body);
+    return names && !/^\s+(- )?(path|path-except|text|source):/m.test(body);
+  });
+}
+
+function reviveRuleSwitchedOff(text, sub) {
+  const lines = section(text, /^    revive:\s*$/);
+  const start = lines.findIndex((line) => new RegExp(`- name:\\s*${escapeRegex(sub)}\\s*$`).test(line));
+  if (start < 0) return false;
+  const next = lines.findIndex((line, at) => at > start && /- name:/.test(line));
+  return lines.slice(start + 1, next < 0 ? undefined : next).some((line) => /^\s+(disabled:\s*true|severity:\s*(warning|off|ignore))/.test(line));
+}
+
 function golangciOn(rule, text) {
   const [linter, sub] = rule.split(":");
   const enabled = listAfter(text, /^  enable:\s*$/);
@@ -145,11 +166,14 @@ function golangciOn(rule, text) {
     const defined = rules.some((file) => new RegExp(`^func ${escapeRegex(sub)}\\(`, "m").test(read(`apps/api/_rules/${file}`)));
     return on("gocritic") && /^ {10}rules: /m.test(text) && defined;
   }
-  if (!on(linter)) return false;
-  if (linter === "gosec") return listAfter(settings("gosec"), /^ {6}includes:\s*$/).includes(sub);
+  if (!on(linter) || silencedEverywhere(text, linter)) return false;
+  if (linter === "gosec") {
+    const gosec = settings("gosec");
+    return listAfter(gosec, /^ {6}includes:\s*$/).includes(sub) && !listAfter(gosec, /^ {6}excludes:\s*$/).includes(sub);
+  }
   if (linter === "govet") return !listAfter(settings("govet"), /^ {6}disable:\s*$/).includes(sub);
   if (linter === "staticcheck") return !new RegExp(`['"]-${escapeRegex(sub)}['"]`).test(text);
-  if (linter === "revive") return listAfter(settings("revive"), /^ {6}rules:\s*$/).includes(sub);
+  if (linter === "revive") return listAfter(settings("revive"), /^ {6}rules:\s*$/).includes(sub) && !reviveRuleSwitchedOff(text, sub);
   if (linter === "forbidigo") {
     const dotThatMayBeEscaped = escapeRegex(sub).replaceAll("\\.", "\\\\?\\.");
     return new RegExp(`- pattern: .*${dotThatMayBeEscaped}`).test(settings("forbidigo"));
@@ -158,21 +182,27 @@ function golangciOn(rule, text) {
 }
 
 function eslintOn(rule, text) {
-  const key = `['"]?${escapeRegex(rule)}['"]?\\s*:\\s*`;
-  const off = new RegExp(`${key}(\\[\\s*)?['"]off['"]`).test(text);
-  return !off && new RegExp(`${key}(\\[\\s*)?['"]error['"]`).test(text);
+  const key = new RegExp(`(?<![\\w/@-])['"]?${escapeRegex(rule)}['"]?\\s*:\\s*(?:\\[\\s*)?['"]?(\\w+)['"]?`, "g");
+  const severities = [...text.matchAll(key)].map((match) => match[1]);
+  return severities.length > 0 && severities.every((severity) => severity === "error" || severity === "2");
 }
 
 function biomeOn(rule, text) {
   const [group, name] = rule.split("/");
-  let value;
+  let config;
   try {
-    value = JSON.parse(text)?.linter?.rules?.[group]?.[name];
+    config = JSON.parse(text);
   } catch (err) {
     fail(`${CONFIG.biome} is not valid JSON: ${err.message}`);
+    return false;
   }
-  const level = typeof value === "object" && value !== null ? value.level : value;
-  return typeof level === "string" && level !== "off";
+  const levelIn = (linter) => {
+    const value = linter?.rules?.[group]?.[name];
+    return typeof value === "object" && value !== null ? value.level : value;
+  };
+  const switchedOff = (config.overrides ?? []).some((entry) => entry.linter?.enabled === false || levelIn(entry.linter) === "off");
+  const level = levelIn(config.linter);
+  return !switchedOff && typeof level === "string" && level !== "off";
 }
 
 function swiftlintBinary() {
@@ -189,7 +219,13 @@ function swiftlintEnabledByTool(id) {
     const bin = swiftlintBinary();
     swiftlintTable = null;
     if (bin) {
-      const out = execFileSync(bin, ["rules", "--config", CONFIG.swiftlint], { encoding: "utf8", maxBuffer: 1 << 26 });
+      let out;
+      try {
+        out = execFileSync(bin, ["rules", "--config", CONFIG.swiftlint], { encoding: "utf8", maxBuffer: 1 << 26 });
+      } catch (err) {
+        console.error(`iso5055: ${bin} rules failed (${err.message.split("\n")[0]}), so nothing was checked`);
+        process.exit(2);
+      }
       swiftlintTable = new Map(out.split("\n").map((line) => line.split("|").map((cell) => cell.trim())).filter((cells) => cells.length > 5).map((cells) => [cells[1], cells[4] === "yes"]));
     }
   }

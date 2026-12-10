@@ -18,12 +18,16 @@ cwe_id,language,status,tool,rule,basis,source
 79,go,enabled,golangci,gosec:G705,metadata,https://github.com/securego/gosec/blob/v2.28.0/issue/issue.go
 79,ts,enabled,ast-grep,no-dangerously-set-inner-html,semantic,rules/no-unsafe-jsx.yml
 79,ts,enabled,biome,security/noDangerouslySetInnerHtml,semantic,https://biomejs.dev/linter/rules/no-dangerously-set-inner-html/
-88,go,enabled,golangci,gosec:G107,metadata,https://github.com/securego/gosec/blob/v2.28.0/issue/issue.go
+88,go,candidate,golangci,gosec:G204,semantic,https://github.com/securego/gosec/blob/v2.28.0/RULES.md
+88,go,candidate,golangci,gosec:G702,semantic,https://github.com/securego/gosec/blob/v2.28.0/RULES.md
 89,go,enabled,golangci,gosec:G201,metadata,https://github.com/securego/gosec/blob/v2.28.0/issue/issue.go
 89,go,enabled,golangci,gosec:G202,metadata,https://github.com/securego/gosec/blob/v2.28.0/issue/issue.go
 89,go,enabled,golangci,gosec:G701,metadata,https://github.com/securego/gosec/blob/v2.28.0/issue/issue.go
 129,go,enabled,golangci,gosec:G602,semantic,https://github.com/securego/gosec/blob/v2.28.0/RULES.md
 134,go,enabled,golangci,govet:printf,semantic,https://pkg.go.dev/golang.org/x/tools/go/analysis/passes/printf
+194,go,candidate,golangci,gosec:G115,semantic,https://github.com/securego/gosec/blob/v2.28.0/RULES.md
+195,go,candidate,golangci,gosec:G115,semantic,https://github.com/securego/gosec/blob/v2.28.0/RULES.md
+196,go,candidate,golangci,gosec:G115,semantic,https://github.com/securego/gosec/blob/v2.28.0/RULES.md
 197,go,candidate,golangci,gosec:G115,semantic,https://github.com/securego/gosec/blob/v2.28.0/RULES.md
 248,go,enabled,golangci,ruleguard:bareGoroutines,semantic,apps/api/_rules/goroutines.rules
 248,swift,enabled,swiftlint,default:force_try,semantic,https://realm.github.io/SwiftLint/force_try.html

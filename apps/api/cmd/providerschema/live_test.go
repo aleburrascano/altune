@@ -40,8 +40,11 @@ func TestFetchSendsTheMethodBodyAndHeaders(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	_, err := fetch(context.Background(), srv.Client(), request{method: http.MethodPost, url: srv.URL, body: []byte("q"), header: map[string]string{"X-Key": "k"}})
-	if got := <-seen; err != nil || got != "POST k q" {
-		t.Fatalf("got %q, %v", got, err)
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if got := <-seen; got != "POST k q" {
+		t.Fatalf("the server saw %q", got)
 	}
 }
 
