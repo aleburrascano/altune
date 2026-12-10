@@ -38,6 +38,11 @@ if [ "$1" = xcresulttool ]; then
   for name in $STUB_SCREENS; do : >"$out/$name"; done
   exit 0
 fi
+if [ "$2" = bootstatus ]; then
+  printf '%s\n' "simctl $2 $3 $4" >>"$STUB_LOG"
+  [ "${STUB_BOOT_FAIL:-}" = 1 ] && { echo "bootstatus: the device never booted"; exit 1; }
+  exit 0
+fi
 cat "$STUB_DEVICES"
 STUB
 chmod +x "$stubs/xcodebuild" "$stubs/xcrun"
@@ -91,6 +96,15 @@ expect_log "CODE_SIGN_IDENTITY=-"
 expect_log "-resultBundlePath"
 expect_log "xcresulttool export attachments"
 expect_out "exported 2 screen captures"
+expect_log "simctl bootstatus DDDDDDDD-0000-0000-0000-000000000004 -b"
+[ "$(grep -n -E '^(simctl|build|test) ' "$work/log" | cut -d: -f2 | cut -d' ' -f1 | tr '\n' ' ')" = "build simctl test " ] \
+  || failed "the simulator is warmed after the build and before the test: $(cat "$work/log")"
+
+STUB_BOOT_FAIL=1 STUB_SCREENS="a.png" run_script "$repo"
+expect 1 "a simulator that never boots fails the run"
+expect_out "the simulator did not finish booting"
+expect_out "the device never booted"
+grep -q "^test " "$work/log" && failed "tests must not run on a simulator that is not ready"
 
 STUB_XCRESULT_FAIL=1 run_script "$repo"
 expect 1 "a failing export fails the run"
