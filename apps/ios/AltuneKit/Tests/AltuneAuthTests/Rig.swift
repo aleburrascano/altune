@@ -7,6 +7,7 @@ enum Fixtures {
     static let hourSeconds: TimeInterval = 3600
     static let renewalMarginSeconds: TimeInterval = 90
     static let retrySeconds: TimeInterval = 30
+    static let sha256 = HandWrittenSha256()
 
     static func session(
         _ id: String = "u1",
@@ -30,12 +31,21 @@ struct Rig {
     let server: FakeAuthServer
     let store: InMemorySessionStore
     let clock: ManualWallClock
+    let verifiers: InMemoryVerifierStore
 
-    init(stored: Session? = nil) {
+    init(stored: Session? = nil, verifier: String? = nil) {
         server = FakeAuthServer()
         store = InMemorySessionStore(holding: stored)
         clock = ManualWallClock(start: Fixtures.start)
-        service = AuthService(server: server, store: store, clock: clock)
+        verifiers = InMemoryVerifierStore(holding: verifier)
+        service = AuthService(
+            server: server,
+            store: store,
+            clock: clock,
+            verifiers: verifiers,
+            linkHost: .altune,
+            digest: Fixtures.sha256
+        )
     }
 
     func storedSession() async -> Session? {
