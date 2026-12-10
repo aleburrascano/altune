@@ -189,7 +189,7 @@ func (s *shapeScan) checkModule(module string) error {
 	}
 	s.checkFileMap(filepath.Join(dir, "internal"))
 	s.checkReadme(dir, name)
-	if err := s.checkProviderHome(dir); err != nil {
+	if err := checkProviderHome(s.add, dir); err != nil {
 		return err
 	}
 	return s.checkSources(dir)

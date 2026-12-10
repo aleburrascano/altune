@@ -14,7 +14,7 @@ import (
 
 const neutralProviderText = "unknown"
 
-func (s *shapeScan) checkProviderHome(moduleDir string) error {
+func checkProviderHome(report reporter, moduleDir string) error {
 	home := filepath.Join(moduleDir, "internal", "domain", "provider.go")
 	texts, err := providerTexts(home)
 	if err != nil || len(texts) == 0 {
@@ -35,7 +35,7 @@ func (s *shapeScan) checkProviderHome(moduleDir string) error {
 		if err != nil {
 			return fmt.Errorf("parse %s: %w", p, err)
 		}
-		s.flagProviderTexts(p, fset, f, texts)
+		flagProviderTexts(report, p, fset, f, texts)
 		return nil
 	})
 	if err != nil {
@@ -44,7 +44,7 @@ func (s *shapeScan) checkProviderHome(moduleDir string) error {
 	return nil
 }
 
-func (s *shapeScan) flagProviderTexts(path string, fset *token.FileSet, f *ast.File, texts map[string]bool) {
+func flagProviderTexts(report reporter, path string, fset *token.FileSet, f *ast.File, texts map[string]bool) {
 	ast.Inspect(f, func(n ast.Node) bool {
 		if _, isImport := n.(*ast.ImportSpec); isImport {
 			return false
@@ -54,7 +54,7 @@ func (s *shapeScan) flagProviderTexts(path string, fset *token.FileSet, f *ast.F
 			return true
 		}
 		if text, err := strconv.Unquote(lit.Value); err == nil && texts[text] {
-			s.add(path, fset.Position(lit.Pos()).Line, sectionFileMap, "the provider text %q is spelled here by hand; a music service has one type and one home, so name it with its constant in domain/provider.go", text)
+			report(path, fset.Position(lit.Pos()).Line, sectionFileMap, "the provider text %q is spelled here by hand; a music service has one type and one home, so name it with its constant in domain/provider.go", text)
 		}
 		return true
 	})
