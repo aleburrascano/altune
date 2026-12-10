@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { albumPath, artistPath, playlistPath, searchPath } from '@features/library/core/routes';
+import { albumPath, artistPath, playlistPath } from '@features/library/core/routes';
 import { albumOf, artistOf, playlistOf } from '@testing/libraryFakes';
 
 describe('library addresses', () => {
@@ -11,9 +11,5 @@ describe('library addresses', () => {
       '/library/artists/k-1?title=Ada+Artist',
     );
     expect(playlistPath(playlistOf({ id: 'p 1' }))).toBe('/library/playlists/p%201');
-  });
-
-  it('hands a name to the search page as its query, encoded', () => {
-    expect(searchPath('Guest & Co')).toBe('/search?q=Guest+%26+Co');
   });
 });

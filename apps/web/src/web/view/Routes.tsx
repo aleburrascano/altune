@@ -16,7 +16,9 @@ import {
   SEARCH_PATH,
   SEARCH_ROUTE_PATTERNS,
   SearchScreen,
+  TopMatchButton,
   TrackScreen,
+  UnreleasedScreen,
 } from '@features/search';
 import {
   AlbumLibraryScreen,
@@ -75,10 +77,14 @@ export function AppRoutes() {
         <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />
         <Route path={SEARCH_ROUTE_PATTERNS.album} element={<AlbumScreen />} />
         <Route path={SEARCH_ROUTE_PATTERNS.artist} element={<ArtistScreen />} />
+        <Route path={SEARCH_ROUTE_PATTERNS.artistUnreleased} element={<UnreleasedScreen />} />
         <Route path={LIBRARY_PATH} element={<LibraryScreen />} />
         <Route path={LIBRARY_ROUTE_PATTERNS.album} element={<AlbumLibraryScreen />} />
         <Route path={LIBRARY_ROUTE_PATTERNS.artist} element={<ArtistLibraryScreen />} />
-        <Route path={LIBRARY_ROUTE_PATTERNS.featuring} element={<FeaturingScreen />} />
+        <Route
+          path={LIBRARY_ROUTE_PATTERNS.featuring}
+          element={<FeaturingScreen explore={(name) => <TopMatchButton name={name} />} />}
+        />
         <Route path={LIBRARY_ROUTE_PATTERNS.playlist} element={<PlaylistScreen />} />
         <Route path={SETTINGS_PATH} element={settingsPage} />
         <Route path="*" element={<NotFoundScreen />} />

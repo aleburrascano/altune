@@ -1,18 +1,48 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { failureKindOf } from '@shared/failure';
 import { ActionMessages, Loading, RetryNotice, countLabel, failureText } from '@shared/ui';
 import { featuredArtistOf, featuringTitle } from '@features/library/core/featuring';
 import { featuringOptions } from '@features/library/core/queries';
-import { LIBRARY_PATH, searchPath } from '@features/library/core/routes';
+import { LIBRARY_PATH } from '@features/library/core/routes';
 import type { FeaturedArtist, LibraryTrack } from '@features/library/core/types';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { TrackRows } from '@features/library/view/TrackRows';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
 
+type ExploreSlot = (name: string) => ReactNode;
+
 interface FeaturingBodyProps {
   artist: FeaturedArtist;
+  explore: ExploreSlot;
+}
+
+interface BackLinkProps {
+  cameFromHere: boolean;
+}
+
+function BackLink({ cameFromHere }: BackLinkProps) {
+  const navigate = useNavigate();
+  if (cameFromHere) {
+    return (
+      <button
+        type="button"
+        className="button back-link"
+        onClick={() => {
+          void navigate(-1);
+        }}
+      >
+        Back
+      </button>
+    );
+  }
+  return (
+    <Link to={LIBRARY_PATH} className="back-link">
+      Back to library
+    </Link>
+  );
 }
 
 interface FeaturingTracksProps {
@@ -33,7 +63,7 @@ function FeaturingTracks({ tracks }: FeaturingTracksProps) {
   );
 }
 
-function FeaturingBody({ artist }: FeaturingBodyProps) {
+function FeaturingBody({ artist, explore }: FeaturingBodyProps) {
   const { library } = useLibraryPorts();
   const query = useQuery(featuringOptions(library, artist));
   const title = featuringTitle(artist);
@@ -53,19 +83,20 @@ function FeaturingBody({ artist }: FeaturingBodyProps) {
     return (
       <div className="grid gap-3">
         <p className="muted">Nothing in your library featuring {title} yet.</p>
-        {artist.name !== null && (
-          <Link to={searchPath(artist.name)} className="button">
-            Search for {artist.name}
-          </Link>
-        )}
+        {artist.name !== null && explore(artist.name)}
       </div>
     );
   }
   return <FeaturingTracks tracks={query.data} />;
 }
 
-export function FeaturingScreen() {
+interface FeaturingScreenProps {
+  explore: ExploreSlot;
+}
+
+export function FeaturingScreen({ explore }: FeaturingScreenProps) {
   const [search] = useSearchParams();
+  const location = useLocation();
   const artist = featuredArtistOf(search);
   const title = artist === null ? null : featuringTitle(artist);
 
@@ -75,9 +106,7 @@ export function FeaturingScreen() {
 
   return (
     <section aria-labelledby="featuring-title" className="grid gap-4">
-      <Link to={LIBRARY_PATH} className="back-link">
-        Back to library
-      </Link>
+      <BackLink cameFromHere={location.key !== 'default'} />
       <header className="grid gap-1">
         <p className="muted">Featuring</p>
         <h1 id="featuring-title">{title ?? 'Unknown artist'}</h1>
@@ -85,7 +114,7 @@ export function FeaturingScreen() {
       {artist === null ? (
         <p className="muted">This link is incomplete, so there is no artist to show.</p>
       ) : (
-        <FeaturingBody artist={artist} />
+        <FeaturingBody artist={artist} explore={explore} />
       )}
     </section>
   );

@@ -3,7 +3,8 @@ import { hitLine } from '@features/search/core/display';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { libraryCountText } from '@features/search/core/owned';
 import { artistContentOptions } from '@features/search/core/queries';
-import { ArtistUnreleased } from '@features/search/view/ArtistUnreleased';
+import { detailPath } from '@features/search/core/routes';
+import { ArtistUnreleased } from '@features/search/view/unreleased/Rail';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
 import { HitControls } from '@features/search/view/hit/Controls';
@@ -64,7 +65,7 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         actions={actions}
         onRetry={retry}
       />
-      <ArtistUnreleased source={source} artistName={hit.title} />
+      <ArtistUnreleased source={source} artistName={hit.title} artistPath={detailPath(hit)} />
       <LibraryTracksSection by="artist" identityKey={hit.identityKey} />
     </div>
   );

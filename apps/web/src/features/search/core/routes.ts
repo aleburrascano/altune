@@ -6,6 +6,7 @@ export const SEARCH_ROUTE_PATTERNS = {
   track: '/track/:provider/:externalId',
   album: '/album/:provider/:externalId',
   artist: '/artist/:provider/:externalId',
+  artistUnreleased: '/artist/:provider/:externalId/unreleased',
 } as const;
 
 export const QUERY_PARAM = 'q';
@@ -42,6 +43,13 @@ export function detailPath(hit: Hit): string | null {
   const query = new URLSearchParams({ [QUERY_PARAM]: recoveryQuery(hit) }).toString();
   const provider = encodeURIComponent(source.provider);
   return `/${kind}/${provider}/${encodeURIComponent(source.externalId)}?${query}`;
+}
+
+export function artistUnreleasedPath(artistDetailPath: string): string {
+  const at = artistDetailPath.indexOf('?');
+  return at < 0
+    ? `${artistDetailPath}/unreleased`
+    : `${artistDetailPath.slice(0, at)}/unreleased${artistDetailPath.slice(at)}`;
 }
 
 export function sameSource(hit: Hit, wanted: HitSource): boolean {

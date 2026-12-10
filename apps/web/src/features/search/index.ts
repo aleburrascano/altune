@@ -3,6 +3,8 @@ export { SearchScreen } from '@features/search/view/SearchScreen';
 export { TrackScreen } from '@features/search/view/TrackScreen';
 export { AlbumScreen } from '@features/search/view/AlbumScreen';
 export { ArtistScreen } from '@features/search/view/ArtistScreen';
+export { UnreleasedScreen } from '@features/search/view/unreleased/Screen';
+export { TopMatchButton } from '@features/search/view/TopMatchButton';
 export { SearchProvider } from '@features/search/view/SearchProvider';
 export {
   createHttpDetailPort,
@@ -24,7 +26,9 @@ export type {
   SavedTrack,
   SearchPage,
   Suggestion,
+  UnreleasedHit,
   UnreleasedList,
+  WrongAlbumReport,
 } from '@features/search/core/hit';
 export type {
   DetailPort,

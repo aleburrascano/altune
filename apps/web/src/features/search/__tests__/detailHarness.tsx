@@ -8,7 +8,9 @@ import {
   SEARCH_PATH,
   SEARCH_ROUTE_PATTERNS,
   SearchProvider,
+  TopMatchButton,
   TrackScreen,
+  UnreleasedScreen,
 } from '@features/search';
 import type {
   DetailPort,
@@ -58,6 +60,8 @@ export function renderDetail(path: string, ports: SearchPorts) {
             <Route path={SEARCH_ROUTE_PATTERNS.track} element={<TrackScreen />} />
             <Route path={SEARCH_ROUTE_PATTERNS.album} element={<AlbumScreen />} />
             <Route path={SEARCH_ROUTE_PATTERNS.artist} element={<ArtistScreen />} />
+            <Route path={SEARCH_ROUTE_PATTERNS.artistUnreleased} element={<UnreleasedScreen />} />
+            <Route path="/top-match" element={<TopMatchButton name="Ada Artist" />} />
           </Routes>
         </MemoryRouter>
       </SearchProvider>

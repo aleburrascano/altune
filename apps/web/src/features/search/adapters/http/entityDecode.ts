@@ -17,18 +17,27 @@ import type {
   SavedTrack,
   UnreleasedHit,
   UnreleasedList,
+  UnreleasedVersion,
+  DeezerEnrichment,
+  MusicBrainzEnrichment,
 } from '@features/search/core/hit';
 import { parseHitList } from '@features/search/adapters/http/hitDecode';
 import { webUrlOrNull } from '@shared/ui';
 
+const NO_NAMES: readonly string[] = [];
 const ACQUISITION_STATUSES: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 
 function acquisitionOf(value: unknown): OwnedStatus {
   return oneOf(value, ACQUISITION_STATUSES, 'unknown');
 }
 
-function parseVersionMarker(value: unknown, at: string): string {
-  return textOf(fieldsOf(value, at)['title'], `${at}.title`);
+function parseVersion(value: unknown, at: string): UnreleasedVersion {
+  const fields = fieldsOf(value, at);
+  return {
+    title: textOf(fields['title'], `${at}.title`),
+    label: textOrNull(fields['label'], `${at}.label`),
+    quality: textOrNull(fields['quality'], `${at}.quality`),
+  };
 }
 
 function artistNameOf(value: unknown, at: string): string | null {
@@ -44,7 +53,8 @@ function parseUnreleasedHit(value: unknown, at: string): UnreleasedHit {
     artistName: artistNameOf(fields['artist'], `${at}.artist`),
     coverUrl: webUrlOrNull(textOrNull(fields['cover_url'], `${at}.cover_url`)),
     releaseDate: textOrNull(fields['release_date'], `${at}.release_date`),
-    versionCount: listOrNone(fields['versions'], `${at}.versions`, parseVersionMarker).length,
+    quality: textOrNull(fields['quality'], `${at}.quality`),
+    versions: listOrNone(fields['versions'], `${at}.versions`, parseVersion),
     openUrl: webUrlOrNull(textOrNull(fields['open_url'], `${at}.open_url`)),
     openHost: textOrNull(fields['open_host'], `${at}.open_host`),
     offStreaming: flagOf(fields['off_streaming'], `${at}.off_streaming`),
@@ -99,4 +109,26 @@ export function parseSavedTrack(value: unknown): SavedTrack {
     id: textOf(fields['id'], 'track.id'),
     status: acquisitionOf(fields['acquisition_status']),
   };
+}
+
+export function parseMusicBrainz(value: unknown): MusicBrainzEnrichment {
+  const fields = fieldsOf(value, 'enrichment');
+  const year = numberOrNull(fields['year'], 'enrichment.year');
+  const usable = flagOf(fields['has_content'], 'enrichment.has_content') && year !== null;
+  return { year: usable && year > 0 ? year : null };
+}
+
+function parseFeaturedName(value: unknown, at: string): string {
+  return textOf(fieldsOf(value, at)['name'], `${at}.name`);
+}
+
+export function parseDeezer(value: unknown): DeezerEnrichment {
+  const fields = fieldsOf(value, 'deezer-enrichment');
+  const has = flagOf(fields['has_content'], 'deezer-enrichment.has_content');
+  const names = listOrNone(
+    fields['featured_artists'],
+    'deezer-enrichment.featured_artists',
+    parseFeaturedName,
+  );
+  return { featuredArtists: has ? names : NO_NAMES };
 }

@@ -1,0 +1,51 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { failureKindOf } from '@shared/failure';
+import { failureText } from '@shared/ui';
+import { topMatchOptions } from '@features/search/core/queries';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
+
+interface TopMatchButtonProps {
+  name: string;
+}
+
+export function TopMatchButton({ name }: TopMatchButtonProps) {
+  const { search } = useSearchPorts();
+  const navigate = useNavigate();
+  const [missing, setMissing] = useState(false);
+  const match = useQuery(topMatchOptions(search, name));
+
+  async function open(): Promise<void> {
+    setMissing(false);
+    const found = await match.refetch();
+    if (found.isError) return;
+    if (found.data === null || found.data === undefined) setMissing(true);
+    else void navigate(found.data);
+  }
+
+  return (
+    <div className="grid gap-2">
+      <button
+        type="button"
+        className="button"
+        disabled={match.isFetching}
+        onClick={() => {
+          void open();
+        }}
+      >
+        {match.isFetching ? 'Searching…' : `Search for ${name}`}
+      </button>
+      {match.isError && (
+        <p role="alert" className="alert">
+          {failureText(`search for ${name}`, failureKindOf(match.error))}
+        </p>
+      )}
+      {missing && (
+        <p role="status" className="muted">
+          {`Nothing found for ${name}.`}
+        </p>
+      )}
+    </div>
+  );
+}

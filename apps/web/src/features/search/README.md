@@ -14,4 +14,10 @@ The "Add to playlist" button on a library track opens the sheet that `SearchProv
 - Show a raw status or error text. `failureText` in `@shared/ui` words every failure and says what to do next.
 - Let a save, retry or favourite send twice: its button is disabled while that call is in flight, and a failure keeps the page as it was and can be retried.
 - Show an unknown kind or status as a known one: a result of a kind this client does not know is a plain row with no link, and an unknown acquisition status reads "In library".
-- Not ported yet: enrichment panels (MusicBrainz and Deezer), the featuring pages, save-all for an album, the full unreleased list and its versions sheet, impressions and health telemetry.
+- Sort, filter or split the unreleased list. The full list (`/artist/:provider/:externalId/unreleased`) shows what the server sent in its order; searching inside it sends the server's `q`, and the pending list is re-asked every 10 seconds for 3 minutes.
+- Parse a feature credit out of a title. A track's guests are the result's own, else Deezer's; the year is MusicBrainz's, else the result's. A failed enrichment call is quietly ignored: the page does not depend on it.
+- Save an album's tracks all at once beyond 4 in flight, or save one the server already marks as owned. Save all says how many saved and how many failed, and can be pressed again.
+- Send the wrong-album report twice: it is one `wrong_album` event with an `event_id`, the button is disabled while sending and after it, and a failure can be retried.
+- Not ported yet: the unreleased card's save, play and Genius actions, the unreleased sort and filter chips (the server owns order), the `search_id` on the wrong-album report, impressions and health telemetry.
+
+`TopMatchButton` is what the library's featuring page shows when nothing is in the library for an artist: it searches the name (artist and track kinds, one result) and opens the server's top match. `src/web` passes it to the featuring screen, because a feature never imports another.

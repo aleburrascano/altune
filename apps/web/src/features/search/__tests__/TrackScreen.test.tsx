@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { FavoriteEntry, HitList, SavedTrack } from '@features/search';
+import type { FavoriteEntry, HitList, SavedTrack, WrongAlbumReport } from '@features/search';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
@@ -273,6 +273,93 @@ describe('TrackScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Second Light')).toBeVisible();
+  });
+
+  it('reports a wrong album once, with the signature, and thanks the person', async () => {
+    const reports: WrongAlbumReport[] = [];
+    const user = renderDetail(
+      PATH,
+      portsResolving(hitOf({ album: 'Wrong One', resultSignature: 'sig-1' }), {
+        detail: {
+          reportWrongAlbum: (report) => {
+            reports.push(report);
+            return Promise.resolve();
+          },
+        },
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Wrong album?' }));
+
+    expect(await screen.findByRole('button', { name: 'Thanks, noted' })).toBeDisabled();
+    expect(reports).toEqual([
+      {
+        kind: 'track',
+        title: 'First Light',
+        subtitle: 'Ada Artist',
+        album: 'Wrong One',
+        resultSignature: 'sig-1',
+      },
+    ]);
+  });
+
+  it('keeps the report button when sending fails, and can send again', async () => {
+    let attempts = 0;
+    const user = renderDetail(
+      PATH,
+      portsResolving(hitOf({ album: 'Wrong One' }), {
+        detail: {
+          reportWrongAlbum: () => {
+            attempts += 1;
+            return attempts === 1 ? Promise.reject(new Error('down')) : Promise.resolve();
+          },
+        },
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Wrong album?' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't send that.");
+    await user.click(screen.getByRole('button', { name: 'Wrong album?' }));
+
+    expect(await screen.findByRole('button', { name: 'Thanks, noted' })).toBeDisabled();
+  });
+
+  it('offers no wrong-album report when the track has no album', async () => {
+    renderDetail(PATH, portsResolving(UNOWNED));
+    await screen.findByRole('heading', { name: 'First Light' });
+
+    expect(screen.queryByRole('button', { name: 'Wrong album?' })).not.toBeInTheDocument();
+  });
+
+  it('takes the year from MusicBrainz and the guests from Deezer when the result has none', async () => {
+    renderDetail(
+      PATH,
+      portsResolving(hitOf({ year: 2021 }), {
+        detail: {
+          musicBrainz: () => Promise.resolve({ year: 2019 }),
+          deezer: () => Promise.resolve({ featuredArtists: ['Bo Guest'] }),
+        },
+      }),
+    );
+
+    expect(await screen.findByText('2019')).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Tracks featuring Bo Guest' })).toBeVisible();
+    expect(screen.queryByText('2021')).not.toBeInTheDocument();
+  });
+
+  it('still shows the page when the enrichment calls fail', async () => {
+    renderDetail(
+      PATH,
+      portsResolving(hitOf({ year: 2021 }), {
+        detail: {
+          musicBrainz: () => Promise.reject(new Error('down')),
+          deezer: () => Promise.reject(new Error('down')),
+        },
+      }),
+    );
+
+    expect(await screen.findByText('2021')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('says there are no related tracks when the source answered with none', async () => {

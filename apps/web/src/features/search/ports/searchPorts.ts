@@ -1,4 +1,7 @@
 import type {
+  DeezerEnrichment,
+  MusicBrainzEnrichment,
+  WrongAlbumReport,
   ArtistContent,
   FavoriteEntry,
   FavoriteRef,
@@ -37,6 +40,13 @@ export interface EntityHint {
   readonly artist: string | null;
 }
 
+export interface EnrichmentLookup {
+  readonly kind: 'track' | 'album';
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly mbid: string | null;
+}
+
 export type LibraryFilter =
   | { readonly by: 'album'; readonly identityKey: string }
   | { readonly by: 'artist'; readonly identityKey: string };
@@ -48,8 +58,12 @@ export interface DetailPort {
   artistUnreleased(
     source: HitSource,
     artistName: string,
+    q: string,
     signal?: AbortSignal,
   ): Promise<UnreleasedList>;
+  musicBrainz(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<MusicBrainzEnrichment>;
+  deezer(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<DeezerEnrichment>;
+  reportWrongAlbum(report: WrongAlbumReport): Promise<void>;
   libraryTracks(filter: LibraryFilter, signal?: AbortSignal): Promise<LibraryTrackPage>;
 }
 

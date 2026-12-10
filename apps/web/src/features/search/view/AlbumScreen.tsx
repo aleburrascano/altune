@@ -9,7 +9,10 @@ import { DetailHeader } from '@features/search/view/detail/Header';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
-import { ActionMessages } from '@shared/ui';
+import { ActionMessages, countLabel } from '@shared/ui';
+import { guestsOf, releasedYear } from '@features/search/core/enrichment';
+import { useEnrichment } from '@features/search/view/useEnrichment';
+import { useSaveAll } from '@features/search/view/useSaveAll';
 import { listViewOf } from '@features/search/view/listView';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { usePlayback } from '@features/search/view/usePlayback';
@@ -17,6 +20,7 @@ import { useRowActions } from '@features/search/view/useRowActions';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 
 const NO_PLAYABLE: readonly PlayTrack[] = [];
+const NO_TRACKS: readonly Hit[] = [];
 
 interface AlbumBodyProps {
   hit: Hit;
@@ -33,11 +37,14 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
   );
   const playable = tracks.data === undefined ? NO_PLAYABLE : playableTracks(tracks.data.items);
   const owned = libraryCountText(hit);
+  const enrichment = useEnrichment(hit);
+  const saveAll = useSaveAll(hit, tracks.data?.items ?? NO_TRACKS);
+  const year = releasedYear(hit, enrichment);
   return (
     <div className="grid gap-6">
       <DetailHeader
         title={hit.title}
-        line={hitLine(hit)}
+        line={hitLine(hit, guestsOf(hit, enrichment))}
         imageUrl={hit.imageUrl}
         shape="square"
         backTo={backTo}
@@ -55,7 +62,22 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
             {playable.length === 0 ? 'Play' : `Play ${String(playable.length)}`}
           </button>
           <HitControls hit={hit} actions={actions} />
+          {saveAll.unsaved > 0 && (
+            <button
+              type="button"
+              className="button"
+              disabled={saveAll.saving}
+              aria-label={`Save ${countLabel(saveAll.unsaved, 'track')} to your library`}
+              onClick={saveAll.saveAll}
+            >
+              {saveAll.saving ? 'Saving…' : `Save ${String(saveAll.unsaved)}`}
+            </button>
+          )}
         </div>
+        {year !== null && year !== hit.year && (
+          <p className="muted">{`Released ${String(year)}`}</p>
+        )}
+        {saveAll.message !== null && <p role="status">{saveAll.message}</p>}
         {playable.length === 0 && (
           <p className="muted">Save tracks to your library to play them here.</p>
         )}

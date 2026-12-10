@@ -29,6 +29,7 @@ export interface Hit {
   readonly ownedTrackId: string | null;
   readonly ownedStatus: OwnedStatus | null;
   readonly ownedCount: number | null;
+  readonly resultSignature: string | null;
 }
 
 export interface HitSection {
@@ -90,13 +91,20 @@ export interface ArtistContent {
   readonly albums: HitList;
 }
 
+export interface UnreleasedVersion {
+  readonly title: string;
+  readonly label: string | null;
+  readonly quality: string | null;
+}
+
 export interface UnreleasedHit {
   readonly identityKey: string;
   readonly title: string;
   readonly artistName: string | null;
   readonly coverUrl: string | null;
   readonly releaseDate: string | null;
-  readonly versionCount: number;
+  readonly quality: string | null;
+  readonly versions: readonly UnreleasedVersion[];
   readonly openUrl: string | null;
   readonly openHost: string | null;
   readonly offStreaming: boolean;
@@ -105,6 +113,22 @@ export interface UnreleasedHit {
 export interface UnreleasedList {
   readonly items: readonly UnreleasedHit[];
   readonly pending: boolean;
+}
+
+export interface MusicBrainzEnrichment {
+  readonly year: number | null;
+}
+
+export interface DeezerEnrichment {
+  readonly featuredArtists: readonly string[];
+}
+
+export interface WrongAlbumReport {
+  readonly kind: HitKind;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly album: string | null;
+  readonly resultSignature: string | null;
 }
 
 export interface LibraryTrack {

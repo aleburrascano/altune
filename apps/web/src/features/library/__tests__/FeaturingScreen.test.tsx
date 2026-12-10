@@ -50,13 +50,27 @@ describe('the featuring page', () => {
     expect(screen.getByText('2 tracks')).toBeInTheDocument();
   });
 
-  it('says nothing is featuring them and offers a search for the name', async () => {
+  it('says nothing is featuring them and hands the name to the top-match opener', async () => {
     renderLibrary(portsWith({}), '/library/featuring?name=Guest+Star');
 
     expect(await screen.findByText(NOTHING_FEATURING)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Search for Guest Star' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Open the top match for Guest Star' })).toBeVisible();
+  });
+
+  it('goes back to the page it was opened from', async () => {
+    const user = renderLibrary(portsWith({}), PATH, '/track/deezer/1?q=duet');
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(await screen.findByTestId('location')).toHaveTextContent('/track/deezer/1?q=duet');
+  });
+
+  it('goes back to the library when it was opened directly', () => {
+    renderLibrary(portsWith({}), PATH);
+
+    expect(screen.getByRole('link', { name: 'Back to library' })).toHaveAttribute(
       'href',
-      '/search?q=Guest+Star',
+      '/library',
     );
   });
 
