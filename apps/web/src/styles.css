@@ -431,7 +431,7 @@ label {
 .button-danger {
   border-color: var(--color-danger);
   background-color: var(--color-danger);
-  color: var(--color-on-accent);
+  color: var(--color-canvas);
 }
 
 .player-bar {

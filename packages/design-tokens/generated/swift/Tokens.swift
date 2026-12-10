@@ -37,8 +37,8 @@ public enum Tokens {
             public static let accentText = SwiftUI.Color(.sRGB, red: 0.17647058823529413, green: 0.3568627450980392, blue: 1, opacity: 1)
             public static let onAccent = SwiftUI.Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1)
             public static let warning = SwiftUI.Color(.sRGB, red: 0.7803921568627451, green: 0.4980392156862745, blue: 0.07058823529411765, opacity: 1)
-            public static let danger = SwiftUI.Color(.sRGB, red: 0.8392156862745098, green: 0.2, blue: 0.22745098039215686, opacity: 1)
-            public static let success = SwiftUI.Color(.sRGB, red: 0.12156862745098039, green: 0.7215686274509804, blue: 0.45098039215686275, opacity: 1)
+            public static let danger = SwiftUI.Color(.sRGB, red: 0.8, green: 0.1843137254901961, blue: 0.21176470588235294, opacity: 1)
+            public static let success = SwiftUI.Color(.sRGB, red: 0.047058823529411764, green: 0.47843137254901963, blue: 0.29411764705882354, opacity: 1)
             public static let heroGradientStart = SwiftUI.Color(.sRGB, red: 0.17647058823529413, green: 0.3568627450980392, blue: 1, opacity: 1)
             public static let heroGradientEnd = SwiftUI.Color(.sRGB, red: 0.3568627450980392, green: 0.5098039215686274, blue: 1, opacity: 1)
         }
