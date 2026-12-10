@@ -41,6 +41,17 @@
                ReferencedContainer = "container:Altune.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "AC0000000000000000000035"
+               BuildableName = "AltuneUITests.xctest"
+               BlueprintName = "AltuneUITests"
+               ReferencedContainer = "container:Altune.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

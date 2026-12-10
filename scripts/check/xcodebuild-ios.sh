@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: xcodebuild-ios.sh   run from the repo root on a Mac (the GitHub macos-26 runner, or a developer Mac): xcodebuild build, then xcodebuild test, of the Altune scheme on the newest iOS simulator that has an iPhone, ad-hoc signed (no certificate or team; the simulator Keychain needs the entitlements an ad-hoc signature carries) and with package plugins allowed; the test run's .xcresult attachments (UI test screen captures) are exported to DerivedData/Results/screens even when the tests fail, and no captures (no UI test target yet) is said, not an error; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
+usage="usage: xcodebuild-ios.sh   run from the repo root on a Mac (the GitHub macos-26 runner, or a developer Mac): xcodebuild build, then xcodebuild test, of the Altune scheme on the newest iOS simulator that has an iPhone, ad-hoc signed (no certificate or team; the simulator Keychain needs the entitlements an ad-hoc signature carries) and with package plugins allowed; the test run's .xcresult attachments (AltuneUITests screen captures) are exported to DerivedData/Results/screens even when the tests fail, and a run with no captures fails, so the screens cannot silently stop being produced; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
 [ $# = 0 ] || { echo "$usage" >&2; exit 2; }
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." >/dev/null 2>&1 && git rev-parse --show-toplevel 2>/dev/null) \
@@ -71,7 +71,8 @@ export_screens() {
   local count
   count=$(find "$out" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.heic' \) | wc -l | tr -d ' ')
   if [ "$count" = 0 ]; then
-    echo "xcodebuild-ios: the tests attached no screen captures (no UI test target yet), so $out holds none"
+    echo "xcodebuild-ios: the tests attached no screen captures (AltuneUITests should attach one per screen), so $out holds none" >&2
+    return 1
   else
     echo "xcodebuild-ios: exported $count screen captures to $out"
   fi

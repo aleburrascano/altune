@@ -12,10 +12,18 @@
 		AC000000000000000000001A /* AltuneNetworking in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000015 /* AltuneNetworking */; };
 		AC000000000000000000001B /* AltuneShared in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000016 /* AltuneShared */; };
 		AC000000000000000000001C /* AltuneAuthTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000017 /* AltuneAuthTesting */; };
+		AC000000000000000000003B /* AltuneAuthTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC000000000000000000003C /* AltuneAuthTesting */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
 		AC000000000000000000001E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AC0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC000000000000000000000B;
+			remoteInfo = Altune;
+		};
+		AC0000000000000000000036 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AC0000000000000000000001 /* Project object */;
 			proxyType = 1;
@@ -28,6 +36,7 @@
 		AC0000000000000000000005 /* Tokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tokens.swift; sourceTree = "<group>"; };
 		AC0000000000000000000007 /* Altune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Altune.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AC0000000000000000000008 /* AltuneTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AltuneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AC0000000000000000000030 /* AltuneUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AltuneUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -41,6 +50,11 @@
 			path = AltuneTests;
 			sourceTree = "<group>";
 		};
+		AC0000000000000000000031 /* AltuneUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AltuneUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +65,7 @@
 				AC0000000000000000000019 /* AltuneAuth in Frameworks */,
 				AC000000000000000000001A /* AltuneNetworking in Frameworks */,
 				AC000000000000000000001B /* AltuneShared in Frameworks */,
+				AC000000000000000000003B /* AltuneAuthTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -62,6 +77,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AC0000000000000000000033 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -70,6 +92,7 @@
 			children = (
 				AC0000000000000000000009 /* Altune */,
 				AC000000000000000000000A /* AltuneTests */,
+				AC0000000000000000000031 /* AltuneUITests */,
 				AC0000000000000000000004 /* Tokens */,
 				AC0000000000000000000003 /* Products */,
 			);
@@ -80,6 +103,7 @@
 			children = (
 				AC0000000000000000000007 /* Altune.app */,
 				AC0000000000000000000008 /* AltuneTests.xctest */,
+				AC0000000000000000000030 /* AltuneUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -116,6 +140,7 @@
 				AC0000000000000000000014 /* AltuneAuth */,
 				AC0000000000000000000015 /* AltuneNetworking */,
 				AC0000000000000000000016 /* AltuneShared */,
+				AC000000000000000000003C /* AltuneAuthTesting */,
 			);
 			productName = Altune;
 			productReference = AC0000000000000000000007 /* Altune.app */;
@@ -145,6 +170,29 @@
 			productReference = AC0000000000000000000008 /* AltuneTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		AC0000000000000000000035 /* AltuneUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC0000000000000000000038 /* Build configuration list for PBXNativeTarget "AltuneUITests" */;
+			buildPhases = (
+				AC0000000000000000000032 /* Sources */,
+				AC0000000000000000000033 /* Frameworks */,
+				AC0000000000000000000034 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AC0000000000000000000037 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AC0000000000000000000031 /* AltuneUITests */,
+			);
+			name = AltuneUITests;
+			packageProductDependencies = (
+			);
+			productName = AltuneUITests;
+			productReference = AC0000000000000000000030 /* AltuneUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -159,6 +207,10 @@
 						CreatedOnToolsVersion = 26.2;
 					};
 					AC000000000000000000000C = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = AC000000000000000000000B;
+					};
+					AC0000000000000000000035 = {
 						CreatedOnToolsVersion = 26.2;
 						TestTargetID = AC000000000000000000000B;
 					};
@@ -183,6 +235,7 @@
 			targets = (
 				AC000000000000000000000B /* Altune */,
 				AC000000000000000000000C /* AltuneTests */,
+				AC0000000000000000000035 /* AltuneUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -196,6 +249,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AC0000000000000000000012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC0000000000000000000034 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -220,6 +280,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AC0000000000000000000032 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -227,6 +294,11 @@
 			isa = PBXTargetDependency;
 			target = AC000000000000000000000B /* Altune */;
 			targetProxy = AC000000000000000000001E /* PBXContainerItemProxy */;
+		};
+		AC0000000000000000000037 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AC000000000000000000000B /* Altune */;
+			targetProxy = AC0000000000000000000036 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -368,6 +440,48 @@
 			};
 			name = Release;
 		};
+		AC0000000000000000000039 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.altune.app.native.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Altune;
+			};
+			name = Debug;
+		};
+		AC000000000000000000003A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.altune.app.native.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Altune;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -398,6 +512,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		AC0000000000000000000038 /* Build configuration list for PBXNativeTarget "AltuneUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AC0000000000000000000039 /* Debug */,
+				AC000000000000000000003A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -421,6 +544,10 @@
 			productName = AltuneShared;
 		};
 		AC0000000000000000000017 /* AltuneAuthTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltuneAuthTesting;
+		};
+		AC000000000000000000003C /* AltuneAuthTesting */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AltuneAuthTesting;
 		};
