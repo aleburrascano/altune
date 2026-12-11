@@ -9,6 +9,13 @@ import (
 
 const ContractRoutePrefix = "contract-route"
 
+const (
+	contractSecondAdd   = 10 * time.Minute
+	contractTwoHours    = 2 * time.Hour
+	contractWindowStart = 40 * time.Minute
+	contractWindowEnd   = 90 * time.Minute
+)
+
 var contractHour = time.Date(2001, 3, 1, 10, 0, 0, 0, time.UTC)
 
 func OutcomeStoreContract(t *testing.T, newStore func(t *testing.T) ports.OutcomeStore) {
@@ -51,7 +58,7 @@ func countsOrFail(t *testing.T, s ports.OutcomeStore, q domain.OutcomeQuery) dom
 func contractAddsAdd(t *testing.T, s ports.OutcomeStore) {
 	route := ContractRoutePrefix + "-add"
 	addOrFail(t, s, contractHour, delta(route, 8, 2, map[string]uint64{"expired": 2}))
-	addOrFail(t, s, contractHour.Add(10*time.Minute), delta(route, 4, 1, map[string]uint64{"expired": 1, "revoked": 0}))
+	addOrFail(t, s, contractHour.Add(contractSecondAdd), delta(route, 4, 1, map[string]uint64{"expired": 1, "revoked": 0}))
 
 	got := countsOrFail(t, s, domain.OutcomeQuery{Route: route, NotReason: "expired", Since: contractHour, Until: contractHour.Add(time.Hour)})
 
@@ -66,7 +73,7 @@ func contractCountsCoverTheRange(t *testing.T, s ports.OutcomeStore) {
 		addOrFail(t, s, contractHour.Add(time.Duration(i)*time.Hour), delta(route, 10, 0, nil))
 	}
 
-	got := countsOrFail(t, s, domain.OutcomeQuery{Route: route, NotReason: "expired", Since: contractHour.Add(time.Hour), Until: contractHour.Add(2 * time.Hour)})
+	got := countsOrFail(t, s, domain.OutcomeQuery{Route: route, NotReason: "expired", Since: contractHour.Add(time.Hour), Until: contractHour.Add(contractTwoHours)})
 
 	if got.Total != 10 {
 		t.Errorf("total of the one hour asked for = %d, want 10", got.Total)
@@ -103,7 +110,7 @@ func contractSinceInsideAnHour(t *testing.T, s ports.OutcomeStore) {
 	route := ContractRoutePrefix + "-inside"
 	addOrFail(t, s, contractHour, delta(route, 6, 0, nil))
 
-	got := countsOrFail(t, s, domain.OutcomeQuery{Route: route, NotStatus: 429, Since: contractHour.Add(40 * time.Minute), Until: contractHour.Add(90 * time.Minute)})
+	got := countsOrFail(t, s, domain.OutcomeQuery{Route: route, NotStatus: 429, Since: contractHour.Add(contractWindowStart), Until: contractHour.Add(contractWindowEnd)})
 
 	if got.Total != 6 {
 		t.Errorf("total of a window that starts inside the hour = %d, want the whole hour's 6", got.Total)
