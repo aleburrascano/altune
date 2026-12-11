@@ -12,6 +12,8 @@ swiftlint_version=$(pinned "$PWD/swiftlint.pin" swiftlint_version)
 swift_app_dir=$(pinned "$PWD/swift-app.pin" swift_app_dir)
 openapi_spec=$(pinned "$PWD/swift-app.pin" openapi_spec)
 
+real_nocomments=$(bash "$PWD/go-tool.sh" nocomments) || { echo "FAIL the nocomments tool did not build"; exit 1; }
+
 stubs=$work/stubs
 mkdir -p "$stubs" "$work/home"
 cat >"$stubs/swift" <<'STUB'
@@ -20,7 +22,7 @@ printf '%s | %s\n' "$(basename "$PWD")" "$*" >>"$STUB_LOG"
 case " $* " in *" $STUB_FAIL "*) exit 1 ;; esac
 if [ "$1" = run ]; then
   for arg in "$@"; do
-    [ "${prev:-}" = --output-directory ] && { mkdir -p "$arg"; printf '%s\n' "${STUB_GEN:-// generated}" >"$arg/Types.swift"; }
+    [ "${prev:-}" = --output-directory ] && { mkdir -p "$arg"; printf '%s\n' "${STUB_GEN:-struct Generated {\} // a generator comment}" >"$arg/Types.swift"; }
     prev=$arg
   done
 fi
@@ -43,7 +45,8 @@ new_repo() {
   mkdir -p "$dir/scripts/check" "$target" "$dir/$(dirname "$openapi_spec")"
   cp "$script" "$PWD/swift-openapi-generate.sh" "$dir/scripts/check/"
   mkdir -p "$target/Generated"
-  echo '// generated' >"$target/Generated/Types.swift"
+  echo 'struct Generated {}' >"$target/Generated/Types.swift"
+  printf '#!/usr/bin/env bash\necho %s\n' "$real_nocomments" >"$dir/scripts/check/go-tool.sh"
   cp "$PWD/swiftlint.pin" "$PWD/swift-app.pin" "$dir/scripts/check/"
   printf '%s\n' '{"paths": {"/auth/v1/token": {}, "/auth/v1/logout": {}}}' >"$dir/$openapi_spec"
   printf '%s\n' 'generate:' '  - types' 'filter:' '  paths:' "    - $api_path" '    - /auth/v1/logout' >"$target/openapi-generator-config.yaml"
@@ -157,7 +160,7 @@ STUB_FAIL='generate' run_step "$repo" api
 expect 1 "a spec the generator cannot generate from fails the api step"
 expect_out "swift-openapi-generator failed"
 
-STUB_GEN='// a fresh generation differs' run_step "$repo" api
+STUB_GEN='struct Drifted {}' run_step "$repo" api
 expect 1 "a committed client that differs from a fresh generation fails the api step"
 expect_out "differs from a fresh generation"
 expect_out "Types.swift"
@@ -184,6 +187,7 @@ run_gen "$write_repo"
 expect 0 "generate writes the client"
 expect_out "wrote 1 files"
 [ ! -e "$write_repo/$swift_app_dir/AltuneKit/Sources/AltuneAPI/Generated/Old.swift" ] || failed "generate replaces the folder, so a file the generator no longer writes is gone"
+! grep -qF '//' "$write_repo/$swift_app_dir/AltuneKit/Sources/AltuneAPI/Generated/Types.swift" || failed "generate strips the generator's comments from the committed client"
 run_step "$write_repo" api
 expect 0 "a freshly generated client passes the api step"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: swift-openapi-generate.sh [--check]   run from anywhere in the repo: generate the Swift API client (types and client) from apps/api/openapi.json with the pinned swift-openapi-generator CLI (apps/ios/Tools/OpenAPIGenerator, run through swift run) and the filter in AltuneAPI's openapi-generator-config.yaml, into the committed folder AltuneKit/Sources/AltuneAPI/Generated, replacing it only when the generator succeeded; with --check nothing is written, and the run fails when the committed files differ from a fresh generation, listing the files that differ. Exit 3 when the Swift toolchain is not installed"
+usage="usage: swift-openapi-generate.sh [--check]   run from anywhere in the repo: generate the Swift API client (types and client) from apps/api/openapi.json with the pinned swift-openapi-generator CLI (apps/ios/Tools/OpenAPIGenerator, run through swift run) and the filter in AltuneAPI's openapi-generator-config.yaml, strips every comment from the output with the nocomments tool, into the committed folder AltuneKit/Sources/AltuneAPI/Generated, replacing it only when the generator succeeded; with --check nothing is written, and the run fails when the committed files differ from a fresh generation, listing the files that differ. Exit 3 when the Swift toolchain is not installed"
 check=0
 case ${1-} in
   '') ;;
@@ -44,6 +44,14 @@ fi
 count=$(find "$fresh" -type f -name '*.swift' | wc -l | tr -d ' ')
 [ "$count" -gt 0 ] \
   || { echo "swift-openapi-generate: swift-openapi-generator wrote no Swift file from $spec, so the client would be empty" >&2; exit 1; }
+
+nocomments=$(bash "$root/scripts/check/go-tool.sh" nocomments) \
+  || { echo "swift-openapi-generate: the nocomments tool could not be built, so the generated files would keep the generator's comments" >&2; exit 1; }
+if ! "$nocomments" strip "$fresh" >"$work/strip.log" 2>&1; then
+  echo "swift-openapi-generate: nocomments could not strip the generated files; its output:" >&2
+  tail -n 60 "$work/strip.log" >&2
+  exit 1
+fi
 
 if [ "$check" = 1 ]; then
   [ -d "$out" ] \
