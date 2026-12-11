@@ -19,6 +19,8 @@ type Outcome struct {
 	Bytes    int
 	Duration time.Duration
 	UserID   string
+
+	RejectReason string
 }
 
 type Observer func(r *http.Request) (*http.Request, func(Outcome))
@@ -54,6 +56,8 @@ func ObserveRequests(now clock.Func, observers ...Observer) func(http.Handler) h
 					Bytes:    sw.bytes,
 					Duration: now().Sub(start),
 					UserID:   scope.user(),
+
+					RejectReason: scope.reason(),
 				}
 				all := slices.Concat(finishers, scope.routeFinishers())
 				for i := len(all) - 1; i >= 0; i-- {

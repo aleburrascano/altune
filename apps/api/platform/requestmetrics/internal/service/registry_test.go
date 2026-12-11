@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"altune/api/platform/requestmetrics/internal/domain"
 	"altune/api/platform/requestmetrics/internal/service"
 	"altune/api/shared/timingtest"
 	"strconv"
@@ -211,6 +212,77 @@ func TestRegistry_ObserveOnAKnownRouteAllocatesNothing(t *testing.T) {
 
 	if allocs != 0 {
 		t.Fatalf("Observe hot path = %v allocs/op, want 0", allocs)
+	}
+}
+
+func deltaOf(t *testing.T, deltas []domain.OutcomeDelta, route string) domain.OutcomeDelta {
+	t.Helper()
+	for _, d := range deltas {
+		if d.Route == route {
+			return d
+		}
+	}
+	t.Fatalf("route %q missing from %+v", route, deltas)
+	return domain.OutcomeDelta{}
+}
+
+func TestRegistry_DrainHandsOverEachCountOnceAndStartsAgainFromZero(t *testing.T) {
+	reg := service.New()
+	reg.Record(service.Request{Method: "GET", Route: "/r", Duration: 3 * time.Millisecond, Status: 200})
+	reg.Record(service.Request{Method: "GET", Route: "/r", Duration: 700 * time.Millisecond, Status: 503})
+
+	first := deltaOf(t, reg.Drain(), "GET /r")
+	second := reg.Drain()
+
+	if first.Count2xx != 1 || first.Count5xx != 1 || first.SumMs != 703 || first.Buckets["5"] != 1 || first.Buckets["1000"] != 1 || first.Reasons["status_503"] != 1 {
+		t.Errorf("first drain = %+v, want one 2xx, one 5xx as status_503, 703 ms and the 5 and 1000 buckets", first)
+	}
+	if len(second) != 0 {
+		t.Errorf("second drain = %+v, want nothing: a drained count must not be handed over twice", second)
+	}
+}
+
+func TestRegistry_ARejectReasonWinsOverTheStatusAndASuccessHasNone(t *testing.T) {
+	reg := service.New()
+	reg.Record(service.Request{Method: "GET", Route: "/r", Status: 401, RejectReason: "expired"})
+	reg.Record(service.Request{Method: "GET", Route: "/r", Status: 200})
+
+	got := deltaOf(t, reg.Drain(), "GET /r")
+
+	if len(got.Reasons) != 1 || got.Reasons["expired"] != 1 {
+		t.Errorf("reasons = %v, want only expired once", got.Reasons)
+	}
+}
+
+func TestRegistry_RestoreBringsADrainedCountBackBesideNewOnes(t *testing.T) {
+	reg := service.New()
+	reg.Record(service.Request{Method: "GET", Route: "/r", Status: 200})
+	failed := reg.Drain()
+	reg.Record(service.Request{Method: "GET", Route: "/r", Status: 200})
+
+	reg.Restore(failed)
+
+	if got := deltaOf(t, reg.Drain(), "GET /r"); got.Count2xx != 2 {
+		t.Errorf("2xx after restore = %d, want the restored one and the new one", got.Count2xx)
+	}
+}
+
+func TestRegistry_OutcomesStayBoundedWhateverTheRoutesAndReasons(t *testing.T) {
+	reg := service.New()
+	for i := range 40 {
+		reg.Record(service.Request{Method: "GET", Route: "/one", Status: 401, RejectReason: "reason" + strconv.Itoa(i)})
+	}
+	for i := range 400 {
+		reg.Record(service.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 200})
+	}
+
+	deltas := reg.Drain()
+
+	if len(deltas) > 257 {
+		t.Errorf("%d outcome rows, want at most 256 routes and the overflow row", len(deltas))
+	}
+	if got := deltaOf(t, deltas, "GET /one"); len(got.Reasons) > 17 || got.Reasons["other"] == 0 {
+		t.Errorf("reasons = %v, want at most 16 named and the rest under other", got.Reasons)
 	}
 }
 

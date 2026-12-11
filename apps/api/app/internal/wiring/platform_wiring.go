@@ -14,6 +14,7 @@ import (
 	"altune/api/download"
 	"altune/api/platform/auth"
 	"altune/api/platform/monitoring"
+	"altune/api/platform/requestmetrics"
 	"altune/api/search"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -55,7 +56,7 @@ const alertCheckInterval = 30 * time.Second
 
 func (a *observeWiring) startAlertMonitor(ctx context.Context) error {
 	notifier := monitoring.NewAlertNotifier(ctx, alertNotifierSettings(a.cfg))
-	if err := a.startSLOEvaluator(); err != nil {
+	if err := a.startSLOEvaluator(ctx); err != nil {
 		return err
 	}
 	conditions, err := a.alertConditions(monitoringfromsearch.NewCoverageEvents(search.NewPostgresEventStore(a.pool, clock.Now)))
@@ -71,13 +72,22 @@ func (a *observeWiring) startAlertMonitor(ctx context.Context) error {
 	return nil
 }
 
-const sloRollupInterval = time.Hour
+const (
+	sloRollupInterval         = time.Hour
+	routeOutcomeFlushInterval = time.Minute
+)
 
-func (a *observeWiring) startSLOEvaluator() error {
+func (a *observeWiring) startSLOEvaluator(ctx context.Context) error {
 	if !a.cfg.Capabilities().HasSLOEval() {
 		return nil
 	}
-	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), clock.Now)
+	outcomes := requestmetrics.NewPostgresOutcomeStore(a.pool)
+	flusher, err := requestmetrics.NewFlusher(a.latency, outcomes, clock.Now)
+	if err != nil {
+		return fmt.Errorf("route outcome flush: %w", err)
+	}
+	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.RouteOutcomeFlush, flusher.Flush))
+	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), monitoringfromrequestmetrics.NewRouteOutcomes(outcomes), clock.Now)
 	if err != nil {
 		return fmt.Errorf("slo eval: %w", err)
 	}

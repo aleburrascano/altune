@@ -12,6 +12,7 @@ type requestScopeKey struct{}
 type requestScope struct {
 	mu        sync.Mutex
 	userID    string
+	rejected  string
 	finishers []func(Outcome)
 	inner     *http.Request
 }
@@ -56,6 +57,22 @@ func (s *requestScope) user() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.userID
+}
+
+func (s *requestScope) reason() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.rejected
+}
+
+func RecordRejectReason(ctx context.Context, reason string) {
+	scope, ok := ctx.Value(requestScopeKey{}).(*requestScope)
+	if !ok {
+		return
+	}
+	scope.mu.Lock()
+	defer scope.mu.Unlock()
+	scope.rejected = reason
 }
 
 func RecordRequestUser(ctx context.Context, userID string) {

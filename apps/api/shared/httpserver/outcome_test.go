@@ -48,6 +48,25 @@ func TestObserveRequests_EveryObserverReadsTheSameOutcomeFromOneMeasurement(t *t
 	}
 }
 
+func TestRecordRejectReason_ReachesTheOutcomeAndIsANoOpOutsideARequest(t *testing.T) {
+	var seen []httpserver.Outcome
+	router := chi.NewRouter()
+	router.Use(httpserver.ObserveRequests(clock.Now, recordingObserver(&seen)))
+	router.Get("/guarded", func(w http.ResponseWriter, r *http.Request) {
+		httpserver.RecordRejectReason(r.Context(), "expired")
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+	router.Get("/open", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/guarded", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/open", nil))
+	httpserver.RecordRejectReason(t.Context(), "expired")
+
+	if len(seen) != 2 || seen[0].RejectReason != "expired" || seen[1].RejectReason != "" {
+		t.Fatalf("outcomes = %+v, want the reason on the guarded request only", seen)
+	}
+}
+
 func TestObserveRoutes_OnlyTheRoutesUnderItAreObservedAndShareTheOneMeasurement(t *testing.T) {
 	var global, routed []httpserver.Outcome
 	router := chi.NewRouter()

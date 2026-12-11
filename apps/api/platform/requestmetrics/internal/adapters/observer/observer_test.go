@@ -2,6 +2,7 @@ package observer_test
 
 import (
 	"altune/api/platform/requestmetrics/internal/adapters/observer"
+	"altune/api/platform/requestmetrics/internal/domain"
 	"altune/api/platform/requestmetrics/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -13,12 +14,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
 
-func routerRecordingWith(record func(string, time.Duration, int), status int) http.Handler {
+func routerRecordingWith(record func(service.Request), status int) http.Handler {
 	return routerWith(httpserver.ObserveRequests(clock.Now, observer.New(record)), status)
 }
 
@@ -39,7 +39,7 @@ func serveTrack(t *testing.T, h http.Handler) *httptest.ResponseRecorder {
 }
 
 func TestObserver_RecordPanicDoesNotFailRequest(t *testing.T) {
-	panicRec := func(string, time.Duration, int) { panic("boom") }
+	panicRec := func(service.Request) { panic("boom") }
 
 	rec := serveTrack(t, routerRecordingWith(panicRec, http.StatusTeapot))
 
@@ -53,7 +53,7 @@ func TestObserver_RecordPanicDoesNotFailRequest(t *testing.T) {
 
 func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 	ring := logging.CaptureRing(t, "error")
-	panicRec := func(string, time.Duration, int) { panic("histogram exploded") }
+	panicRec := func(service.Request) { panic("histogram exploded") }
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/42", nil)
 	req = req.WithContext(logging.ContextWithCorrelationID(t.Context(), "corr-reqm-3"))
 
@@ -78,7 +78,7 @@ func TestObserver_RecordPanicIsLoggedOnceWithTheRequestID(t *testing.T) {
 
 func TestObserver_RecordsRoutePattern(t *testing.T) {
 	var gotRoute atomic.Value
-	rec := func(route string, _ time.Duration, _ int) { gotRoute.Store(route) }
+	rec := func(req service.Request) { gotRoute.Store(req.Route) }
 
 	serveTrack(t, routerRecordingWith(rec, http.StatusOK))
 
@@ -89,7 +89,7 @@ func TestObserver_RecordsRoutePattern(t *testing.T) {
 
 func TestObserver_RecordsTheUnmatchedRouteOutsideARouter(t *testing.T) {
 	gotRoute := "unset"
-	rec := func(route string, _ time.Duration, _ int) { gotRoute = route }
+	rec := func(req service.Request) { gotRoute = req.Route }
 	h := httpserver.ObserveRequests(clock.Now, observer.New(rec))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -103,7 +103,7 @@ func TestObserver_RecordsTheUnmatchedRouteOutsideARouter(t *testing.T) {
 
 func TestObserver_RecordsResponseStatus(t *testing.T) {
 	var gotStatus atomic.Int64
-	rec := func(_ string, _ time.Duration, status int) { gotStatus.Store(int64(status)) }
+	rec := func(req service.Request) { gotStatus.Store(int64(req.Status)) }
 
 	serveTrack(t, routerRecordingWith(rec, http.StatusServiceUnavailable))
 
@@ -127,7 +127,7 @@ func capturingObserver(r *http.Request) (*http.Request, func(httpserver.Outcome)
 }
 
 func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t *testing.T) {
-	recording := routerWith(httpserver.ObserveRequests(clock.Now, observer.New(service.New().Observe)), http.StatusOK)
+	recording := routerWith(httpserver.ObserveRequests(clock.Now, observer.New(service.New().Record)), http.StatusOK)
 	measuringOnly := routerWith(httpserver.ObserveRequests(clock.Now, capturingObserver), http.StatusOK)
 	serveTrack(t, recording)
 
@@ -136,5 +136,40 @@ func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t
 
 	if withRegistry != withoutRegistry {
 		t.Fatalf("a request recorded into a registry = %v allocs, one that is only measured = %v, want the same", withRegistry, withoutRegistry)
+	}
+}
+
+func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthentication(t *testing.T) {
+	reg := service.New()
+	r := chi.NewRouter()
+	r.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record)))
+	r.Route("/auth/v1", func(r chi.Router) {
+		r.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
+	})
+	r.Get("/v1/me", func(w http.ResponseWriter, req *http.Request) {
+		httpserver.RecordRejectReason(req.Context(), "expired")
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+	r.Get("/v1/ok", func(w http.ResponseWriter, req *http.Request) {
+		httpserver.RecordRequestUser(req.Context(), "user-1")
+		w.WriteHeader(http.StatusOK)
+	})
+
+	for _, call := range []struct{ method, path string }{{http.MethodPost, "/auth/v1/token"}, {http.MethodGet, "/v1/me"}, {http.MethodGet, "/v1/ok"}} {
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), call.method, call.path, nil))
+	}
+
+	got := map[string]domain.OutcomeDelta{}
+	for _, d := range reg.Drain() {
+		got[d.Route] = d
+	}
+	if d := got["POST /auth/v1/token"]; d.Count4xx != 1 || d.Reasons["status_429"] != 1 {
+		t.Errorf("POST /auth/v1/token = %+v, want one 4xx counted as status_429", d)
+	}
+	if d := got["GET /v1/me"]; d.Count4xx != 1 || d.Reasons["expired"] != 1 {
+		t.Errorf("GET /v1/me = %+v, want one 4xx counted as expired", d)
+	}
+	if d := got[service.AuthenticatedRoute]; d.Count2xx != 1 || d.Count4xx != 1 || d.Reasons["expired"] != 1 {
+		t.Errorf("%s = %+v, want the signed-in 2xx and the expired 4xx, and not the token route", service.AuthenticatedRoute, d)
 	}
 }

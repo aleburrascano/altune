@@ -60,6 +60,10 @@ type SLOStore interface {
 	DailyTotals(ctx context.Context, since, until time.Time) ([]domain.SLODailyTotal, error)
 }
 
+type RouteOutcomeReader interface {
+	RouteCounts(ctx context.Context, f domain.RouteFilter, since, until time.Time) (domain.WindowCounts, error)
+}
+
 type SLOBurnReader interface {
 	BurnWindows(slo string) (long, short domain.WindowCounts, err error)
 }
