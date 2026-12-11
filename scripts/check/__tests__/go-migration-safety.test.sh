@@ -108,6 +108,15 @@ run
 check 0 "a file the runner applies in autocommit by its marker is checked without a transaction"
 reset_repo
 
+add 002_marker_not_robust.sql "-- migrate:no-transaction
+SET lock_timeout = '5s';
+SET statement_timeout = '10min';
+ALTER TABLE a ADD COLUMN note text;"
+run
+check 1 "a file the runner applies in autocommit by its marker is held to the rules that need no wrapping transaction"
+expect_out "prefer-robust-stmts"
+reset_repo
+
 add 002_concurrent_no_timeouts.sql "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a_note ON a (n);"
 run
 check 1 "a CONCURRENTLY index file is still held to the timeout rules"
