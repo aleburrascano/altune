@@ -1,0 +1,139 @@
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: search-results-ok
+  annotations:
+    altune.app/end: results_shown
+  labels:
+    tier: headline
+spec:
+  service: search
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: search-results-ok-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              notOutcome: error
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: results
+  objectives:
+  - displayName: 99% not an error
+    target: 0.99
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: search-results-few
+  annotations:
+    altune.app/end: results_shown
+  labels:
+    tier: diagnostic
+spec:
+  service: search
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 1w
+    isRolling: true
+  indicator:
+    metadata:
+      name: search-results-few-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              count: '1-5'
+              countMax: 4
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: results
+  objectives:
+  - displayName: 80% a short list
+    target: 0.8
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: search-results-quirk
+  annotations:
+    altune.app/end: results_shown
+  labels:
+    tier: diagnostic
+spec:
+  service: search
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: search-results-quirk-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              outcome: o'k
+              failed: false
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: results
+  objectives:
+  - displayName: 50% quirky
+    target: 0.5
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: search-route-token
+  annotations:
+    altune.app/says: the token route answers
+  labels:
+    tier: diagnostic
+spec:
+  service: search
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: search-route-token-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: api-routes
+            spec:
+              route: POST /auth/v1/token
+        total:
+          metricSource:
+            metricSourceRef: api-routes
+            spec:
+              route: POST /auth/v1/token
+  objectives:
+  - displayName: 99% answered
+    target: 0.99

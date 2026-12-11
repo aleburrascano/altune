@@ -1,0 +1,79 @@
+{
+  "idKinds": {"track_id": {"maxLength": 64}},
+  "screens": [
+    {"name": "search", "route": "/search", "access": "signed_in", "platforms": ["web", "ios"]}
+  ],
+  "events": [
+    {
+      "name": "play_requested",
+      "channel": "operational",
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
+      "aliases": [],
+      "meaning": "A person asked to play a track.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "audio_audible",
+      "channel": "operational",
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
+      "aliases": [],
+      "meaning": "Sound came out after a play request.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 600000, "required": true},
+        "source": {"type": "enum", "values": ["cache", "network"], "required": true},
+        "ready": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 900, "source": "network", "ready": true}
+    },
+    {
+      "name": "results_shown",
+      "channel": "operational",
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
+      "aliases": [],
+      "meaning": "A search result list reached the screen.",
+      "fields": {
+        "count": {"type": "integer", "minimum": 0, "maximum": 100, "required": true},
+        "failed": {"type": "boolean", "required": true},
+        "outcome": {"type": "enum", "values": ["ok", "o'k", "empty", "error"], "required": true},
+        "item": {"type": "id", "id": "track_id"}
+      },
+      "example": {"count": 3, "failed": false, "outcome": "ok"}
+    },
+    {
+      "name": "download_queued",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {"web": "outbox", "ios": "outbox"},
+      "aliases": [],
+      "meaning": "A download was queued.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "download_done",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {"web": "outbox", "ios": "outbox"},
+      "aliases": [],
+      "meaning": "A download finished.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 3600000, "required": true}
+      },
+      "example": {"elapsed_ms": 4000}
+    },
+    {
+      "name": "user_action",
+      "channel": "operational",
+      "status": "legacy",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The old catch-all event.",
+      "fields": {},
+      "example": {}
+    }
+  ]
+}

@@ -6,4 +6,6 @@ export needs="node go mise"
 . "$(dirname "$0")/../lib.sh"
 go_pin
 bash scripts/spec/__tests__/genspec.test.sh
+bash scripts/spec/__tests__/genslo.test.sh
+node scripts/spec/genslo.mjs --check scripts/spec/__tests__/fixtures/slo
 node scripts/spec/genspec.mjs --check

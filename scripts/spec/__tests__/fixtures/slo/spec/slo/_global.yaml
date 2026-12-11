@@ -1,0 +1,42 @@
+apiVersion: openslo/v1
+kind: DataSource
+metadata:
+  name: client-events
+spec:
+  type: altune-client-events
+  connectionDetails:
+    table: client_events
+---
+apiVersion: openslo/v1
+kind: DataSource
+metadata:
+  name: api-routes
+spec:
+  type: altune-api-routes
+  connectionDetails:
+    endpoint: /observe/latency
+---
+apiVersion: openslo/v1
+kind: AlertCondition
+metadata:
+  name: budget-burning-fast
+  annotations:
+    altune.app/min-total: "20"
+    altune.app/min-bad: "3"
+spec:
+  severity: page
+  condition:
+    kind: burnrate
+    op: gte
+    threshold: 14.4
+    lookbackWindow: 1h
+    alertAfter: 5m
+---
+apiVersion: openslo/v1
+kind: AlertPolicy
+metadata:
+  name: default
+spec:
+  alertWhenNoData: true
+  conditions:
+    - conditionRef: budget-burning-fast
