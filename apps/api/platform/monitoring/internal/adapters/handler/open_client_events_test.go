@@ -1,14 +1,6 @@
 package handler_test
 
 import (
-	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"reflect"
-	"strings"
-	"testing"
-	"time"
-
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/adapters/memory"
 	"altune/api/platform/monitoring/internal/domain"
@@ -16,6 +8,13 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
 	"altune/api/shared/telemetry"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
 )
 
 type openFixture struct {
