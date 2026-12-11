@@ -18,7 +18,7 @@ try {
       );
       process.exit(1);
     }
-    console.log(`icons: ${OUTPUTS.length} output matches icons.json`);
+    console.log(`icons: ${OUTPUTS.length} outputs match icons.json`);
   } else {
     await build();
     console.log(`icons: wrote ${OUTPUTS.map(({ path }) => path).join(', ')}`);

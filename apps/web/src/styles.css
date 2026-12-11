@@ -96,6 +96,11 @@ label {
   cursor: pointer;
 }
 
+.button .icon {
+  margin-inline-end: var(--spacing-xs);
+  vertical-align: middle;
+}
+
 .button-primary {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
