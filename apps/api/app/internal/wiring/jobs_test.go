@@ -177,15 +177,17 @@ func TestSourceCanary_RegisteredWhenYouTubeMusicIsEnabled(t *testing.T) {
 	}
 }
 
-func TestSLOEval_RegistersBothJobsWhenOn(t *testing.T) {
+func TestSLOEval_RegistersTheEvaluationAndTheRouteOutcomeFlushWhenOn(t *testing.T) {
 	cfg := jwksConfig(t)
 	cfg.SLOEval = "on"
 
-	got, err := wiring.SLOJobsRegistered(cfg, unreachablePool(t))
+	got, err := wiring.SLOJobsRegistered(t.Context(), cfg, unreachablePool(t))
 	if err != nil {
 		t.Fatalf("SLOJobsRegistered: %v", err)
 	}
-	want := []string{string(jobs.SLOLive), string(jobs.SLORollup)}
+	slices.Sort(got)
+	want := []string{string(jobs.RouteOutcomeFlush), string(jobs.SLOLive), string(jobs.SLORollup)}
+	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("jobs registered with SLO_EVAL=on = %v, want %v", got, want)
 	}
@@ -195,7 +197,7 @@ func TestSLOEval_RegistersNoJobWhenOff(t *testing.T) {
 	cfg := jwksConfig(t)
 	cfg.SLOEval = "off"
 
-	got, err := wiring.SLOJobsRegistered(cfg, unreachablePool(t))
+	got, err := wiring.SLOJobsRegistered(t.Context(), cfg, unreachablePool(t))
 	if err != nil {
 		t.Fatalf("SLOJobsRegistered: %v", err)
 	}
