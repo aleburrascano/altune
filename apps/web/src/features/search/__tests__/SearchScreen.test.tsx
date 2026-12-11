@@ -84,6 +84,12 @@ describe('the search box', () => {
     await expectAccessible();
   });
 
+  it('exposes the search box inside the search landmark element', () => {
+    renderSearch(portsWith({ search: scriptedSearch([pageOf({ results: [] })]).search }));
+
+    expect(searchInput().closest('search')).not.toBeNull();
+  });
+
   it('commits one search after the person stops typing, and records nothing', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const script = scriptedSearch([pageOf({ results: [hitOf()] })]);

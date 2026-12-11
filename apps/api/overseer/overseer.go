@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 )
@@ -41,6 +42,7 @@ type Deps struct {
 	Now       clock.Func
 	NewTicker clock.TickerFunc
 	NewTimer  clock.TimerFunc
+	Listener  net.Listener
 }
 
 type Overseer struct {
@@ -64,7 +66,7 @@ func New(ctx context.Context, deps Deps) *Overseer {
 	}
 	store := history.Open(ctx, cfg.HistoryPath, deps.Now, deps.NewTicker, history.Settings{SchemaTimeout: cfg.HistorySchemaTimeout})
 
-	server := &httpServer{cfg: cfg}
+	server := &httpServer{cfg: cfg, ln: deps.Listener}
 	collector := service.NewCollector(service.CollectorDeps{
 		Registry:       registry,
 		History:        store,
@@ -106,10 +108,25 @@ func (o *Overseer) Run(ctx context.Context) error {
 type httpServer struct {
 	srv *http.Server
 	cfg *Config
+	ln  net.Listener
 }
 
 func (s *httpServer) Serve() error {
-	if err := s.srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := s.listen(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func (s *httpServer) listen() error {
+	if s.ln == nil {
+		return wrapServe(s.srv.ListenAndServe())
+	}
+	return wrapServe(s.srv.Serve(s.ln))
+}
+
+func wrapServe(err error) error {
+	if err != nil {
 		return fmt.Errorf("overseer serve: %w", err)
 	}
 	return nil
