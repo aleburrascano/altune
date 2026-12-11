@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: staging-proof.sh [send|verify] staging | settled staging <sync-finished-ms>   sends one good and one bad journey per SLO whose events are all live (search_events and client_events) through the real event routes as platform 'synthetic', then reads /observe/slos to show each SLO counted them; with no mode it runs send then verify; send records the counts it started from in the state file, verify checks them against /observe/slos (every driven SLO gained a good and a bad instance, every SLO with a planned event reads pending-events), settled checks that no SLO total moved since a passing verify, once a rollup has run after the given sync end time (exit 3 until then), which is how a staging-sync run is shown not to count copied prod rows; env SLO_PROOF_SENDER_EMAIL, SLO_PROOF_SENDER_PASSWORD, SLO_PROOF_OBSERVE_EMAIL, SLO_PROOF_OBSERVE_PASSWORD, SLO_PROOF_STATE; this script refuses prod; exit 0 proven, 1 an assertion failed, 2 usage or refused tier or missing input, 3 the evaluator has not counted the journeys yet (rollups run hourly): run verify again later"
+usage="usage: staging-proof.sh [send|verify] staging | settled staging <sync-finished-ms>   sends one good and one bad journey per SLO whose events are all live (search_events and client_events) through the real event routes as platform 'synthetic', then reads /observe/slos to show each SLO counted them; with no mode it runs send then verify; send records the counts it started from in the state file, verify checks them against /observe/slos (every driven SLO gained a good and a bad instance, every SLO with a planned event reads pending-events), settled checks that no event-fed SLO total (route SLOs excluded) moved since a passing verify, once a rollup has run after the given sync end time (exit 3 until then), which is how a staging-sync run is shown not to count copied prod rows; env SLO_PROOF_SENDER_EMAIL, SLO_PROOF_SENDER_PASSWORD, SLO_PROOF_OBSERVE_EMAIL, SLO_PROOF_OBSERVE_PASSWORD, SLO_PROOF_STATE; this script refuses prod; exit 0 proven, 1 an assertion failed, 2 usage or refused tier or missing input, 3 the evaluator has not counted the journeys yet (rollups run hourly): run verify again later"
 
 here=$(cd "$(dirname "$0")" && pwd)
 sender="$here/synthetic-sender.mjs"
@@ -136,16 +136,19 @@ do_settled() {
     need SLO_PROOF_OBSERVE_EMAIL SLO_PROOF_OBSERVE_PASSWORD
     [ -f "$state" ] || die "no state at $state: run send and a passing verify first"
     jq -e 'has("after")' "$state" >/dev/null || die "state at $state has no passing verify: run 'staging-proof.sh verify staging' until it passes"
-    local full rolled now moved
+    local full rolled now plan moved
     full=$(observe "$(signin "$SLO_PROOF_OBSERVE_EMAIL" "$SLO_PROOF_OBSERVE_PASSWORD")")
     rolled=$(jq -er '.last_rollup_ms | numbers' <<<"$full") || die "GET /observe/slos has no numeric last_rollup_ms, so a rollup after the sync cannot be shown" 1
     if [ "$rolled" -lt "$sync_done" ]; then
         die "the last rollup (${rolled} ms) is older than the sync (${sync_done} ms), so the totals have not been recounted since it; run settled again after the next hourly rollup" 3
     fi
     now=$(counts_of <<<"$full")
-    moved=$(jq -rn --slurpfile state "$state" --argjson now "$now" '
-        $state[0].after as $a | $now | to_entries[]
-        | select(.value.total != ($a[.key].total // 0) or .value.good != ($a[.key].good // 0))
+    plan=$(node "$sender" plan)
+    moved=$(jq -rn --slurpfile state "$state" --argjson now "$now" --argjson plan "$plan" '
+        $state[0].after as $a | (($plan.driven | map(.name)) + $plan.pending) as $fed
+        | $now | to_entries[]
+        | select(.key as $k | $fed | index($k))
+        | select(.value.total !=($a[.key].total // 0) or .value.good != ($a[.key].good // 0))
         | "\(.key): total \($a[.key].total // 0) -> \(.value.total), good \($a[.key].good // 0) -> \(.value.good)"')
     if [ -n "$moved" ]; then
         echo "$moved" >&2

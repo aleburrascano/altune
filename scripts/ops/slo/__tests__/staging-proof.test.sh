@@ -132,6 +132,12 @@ begin "settled passes when nothing moved"
 proof settled staging 1
 expect 0 "settled: no SLO total moved"
 
+begin "settled ignores a route SLO whose total moved with every request"
+control route
+control rollup
+proof settled staging 1
+expect 0 "settled: no SLO total moved"
+
 begin "settled without the sync end time is a usage error"
 proof settled staging
 expect 2 "settled needs the epoch milliseconds"

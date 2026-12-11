@@ -43,12 +43,15 @@ function record(req, res, table, body) {
   return reply(res, 204);
 }
 
+const route = { name: "route-fixture", good: 0, total: 0, status: "ok" };
+
 function slos() {
-  return Object.entries(visible).map(([name, c]) => ({
+  const fed = Object.entries(visible).map(([name, c]) => ({
     name,
     ...c,
     status: pending.has(name) ? (flags.pendingok === "1" ? "ok" : "pending-events") : flags.stale === name ? "stale" : "ok",
   }));
+  return [...fed, route];
 }
 
 createServer((req, res) => {
@@ -76,6 +79,11 @@ createServer((req, res) => {
       const cell = hidden.get(url.searchParams.get("slo"));
       cell.total += 1;
       cell.good += 1;
+      return reply(res, 204);
+    }
+    if (url.pathname === "/__route") {
+      route.total += 5;
+      route.good += 5;
       return reply(res, 204);
     }
     if (url.pathname === "/__flag") {
