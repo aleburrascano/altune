@@ -10,7 +10,7 @@ public enum SavedGlyph: Equatable, Sendable {
         switch self {
         case .downloaded: Strings.Offline.Glyph.Downloaded.label
         case .downloading: Strings.Offline.Glyph.Downloading.label
-        case .failed: Strings.Library.Track.Failed.status
+        case .failed: Strings.Offline.Glyph.Failed.label
         }
     }
 }
@@ -40,7 +40,7 @@ public struct SavedStatusDisplay: Equatable, Sendable {
                 menuAction: .remove)
         case .failed:
             SavedStatusDisplay(
-                glyph: .failed, menuLabel: Strings.Library.Track.Retry.action, menuAction: .save)
+                glyph: .failed, menuLabel: Strings.Offline.Menu.Retry.action, menuAction: .save)
         }
     }
 }
