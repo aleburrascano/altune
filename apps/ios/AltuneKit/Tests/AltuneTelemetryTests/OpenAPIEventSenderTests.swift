@@ -92,6 +92,16 @@ struct OpenAPIEventSenderTests {
         #expect(await store.entries.count == 1)
     }
 
+    @Test("recording a signed-out screen enqueues nothing")
+    func signedOutScreenIsNotRecorded() async throws {
+        let transport = StubTransport()
+        let (telemetry, store) = rig(transport, token: nil)
+        for screen in Screen.allCases where !screen.isSignedIn {
+            await telemetry.recordScreenView(screen)
+        }
+        #expect(await store.entries.isEmpty)
+    }
+
     @Test("an event made with no session is not sent as the person who signs in next")
     func signedOutEventIsDroppedAtSignIn() async throws {
         let transport = StubTransport()

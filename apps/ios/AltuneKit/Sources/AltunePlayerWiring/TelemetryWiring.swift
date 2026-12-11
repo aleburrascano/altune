@@ -24,8 +24,8 @@ public struct TelemetryRecorder: Sendable {
     }
 
     public func screenView(_ screen: Screen) {
-        guard screen.isSignedIn else { return }
-        send(.screenView(screen))
+        guard let event = ClientEvent.screenView(screen) else { return }
+        send(event)
     }
 }
 

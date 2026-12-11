@@ -10,33 +10,47 @@ import { WEB_SCREEN_ROUTES } from '@shared/telemetry';
 
 const ROUTES_FILE = join(__dirname, '..', 'view', 'Routes.tsx');
 const HOME_PATH = '/';
-const UNKNOWN_ROUTE = '*';
+const ROUTE_WITH_PATH = /<Route\b[^>]*?\bpath=(?:"([^"]*)"|\{([^}]*)\})/gs;
+const ROUTE_WITH_INDEX = /<Route\b[^>]*?\bindex\b/gs;
 
-const ROUTES_IN_USE: readonly string[] = [
-  ...Object.values(ACCOUNT_PATH),
-  ...Object.values(AUTH_LANDING_PATH),
-  HOME_PATH,
-  SEARCH_PATH,
-  ...Object.values(SEARCH_ROUTE_PATTERNS),
-  LIBRARY_PATH,
-  ...Object.values(LIBRARY_ROUTE_PATTERNS),
-  SETTINGS_PATH,
-  UNKNOWN_ROUTE,
-];
+function expressionsOf(
+  name: string,
+  paths: Readonly<Record<string, string>>,
+): readonly (readonly [string, string])[] {
+  return Object.entries(paths).map(([key, path]) => [`${name}.${key}`, path] as const);
+}
 
-const ROUTE_WITH_PATH_OR_INDEX = /<Route\s[^>]*?(?:\bpath=|\bindex\b)/gs;
+const KNOWN_EXPRESSIONS: ReadonlyMap<string, string> = new Map([
+  ...expressionsOf('ACCOUNT_PATH', ACCOUNT_PATH),
+  ...expressionsOf('AUTH_LANDING_PATH', AUTH_LANDING_PATH),
+  ...expressionsOf('SEARCH_ROUTE_PATTERNS', SEARCH_ROUTE_PATTERNS),
+  ...expressionsOf('LIBRARY_ROUTE_PATTERNS', LIBRARY_ROUTE_PATTERNS),
+  ['SEARCH_PATH', SEARCH_PATH],
+  ['LIBRARY_PATH', LIBRARY_PATH],
+  ['SETTINGS_PATH', SETTINGS_PATH],
+]);
 
-function routeElementCount(source: string): number {
-  return Array.from(source.matchAll(ROUTE_WITH_PATH_OR_INDEX)).length;
+function pathOf(literal: string | undefined, expression: string | undefined): string {
+  if (literal !== undefined) return literal;
+  const text = (expression ?? '').trim();
+  const known = KNOWN_EXPRESSIONS.get(text);
+  if (known === undefined) {
+    throw new Error(`Routes.tsx uses the path ${text}, which this test cannot resolve`);
+  }
+  return known;
+}
+
+function routesDeclared(source: string): readonly string[] {
+  const withPath = Array.from(source.matchAll(ROUTE_WITH_PATH)).map((match) =>
+    pathOf(match[1], match[2]),
+  );
+  const index = Array.from(source.matchAll(ROUTE_WITH_INDEX)).map(() => HOME_PATH);
+  return [...withPath, ...index];
 }
 
 describe('the web screen list', () => {
-  it('has one catalog screen for each route the app declares', () => {
-    expect([...ROUTES_IN_USE].sort()).toEqual([...WEB_SCREEN_ROUTES].sort());
-  });
-
-  it('declares no route in Routes.tsx that the catalog lacks a screen for', () => {
-    const source = readFileSync(ROUTES_FILE, 'utf8');
-    expect(routeElementCount(source)).toBe(WEB_SCREEN_ROUTES.length);
+  it('has one catalog screen for each path Routes.tsx declares, and no other', () => {
+    const declared = routesDeclared(readFileSync(ROUTES_FILE, 'utf8'));
+    expect([...declared].sort()).toEqual([...WEB_SCREEN_ROUTES].sort());
   });
 });

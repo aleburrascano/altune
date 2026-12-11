@@ -132,6 +132,8 @@ public enum Screen: String, CaseIterable, Sendable {
     case resetPassword = "reset_password"
     case checkEmail = "check_email"
     case linkFailure = "link_failure"
+    case linkFailureInSession = "link_failure_in_session"
+    case resetLinkExpired = "reset_link_expired"
 
     public var route: String {
         switch self {
@@ -152,6 +154,8 @@ public enum Screen: String, CaseIterable, Sendable {
         case .resetPassword: return "/reset-password"
         case .checkEmail: return "/check-email"
         case .linkFailure: return "/link-failure"
+        case .linkFailureInSession: return "/link-failure/session"
+        case .resetLinkExpired: return "/reset-password/expired"
         }
     }
 
@@ -174,6 +178,8 @@ public enum Screen: String, CaseIterable, Sendable {
         case .resetPassword: return true
         case .checkEmail: return false
         case .linkFailure: return false
+        case .linkFailureInSession: return true
+        case .resetLinkExpired: return true
         }
     }
 }

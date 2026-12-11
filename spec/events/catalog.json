@@ -28,6 +28,8 @@
     {"name": "reset_password", "route": "/reset-password", "access": "signed_in", "platforms": ["web", "ios"]},
     {"name": "check_email", "route": "/check-email", "access": "signed_out", "platforms": ["ios"], "senderReason": "the web shows this inside the sign-up and forgot-password pages"},
     {"name": "link_failure", "route": "/link-failure", "access": "signed_out", "platforms": ["ios"], "senderReason": "the web shows a failed link on its own auth landing pages"},
+    {"name": "link_failure_in_session", "route": "/link-failure/session", "access": "signed_in", "platforms": ["ios"], "senderReason": "the web shows a failed link on its own auth landing pages"},
+    {"name": "reset_link_expired", "route": "/reset-password/expired", "access": "signed_in", "platforms": ["ios"], "senderReason": "the web closes its reset form by showing the invalid-link page at the same address"},
     {"name": "auth_callback", "route": "/auth/callback", "access": "signed_out", "platforms": ["web"], "senderReason": "iOS receives the altune:// link in the app and has no landing page"},
     {"name": "auth_confirm", "route": "/auth/confirm", "access": "signed_out", "platforms": ["web"], "senderReason": "iOS receives the altune:// link in the app and has no landing page"},
     {"name": "auth_recovery", "route": "/auth/recovery", "access": "signed_out", "platforms": ["web"], "senderReason": "iOS receives the altune:// link in the app and has no landing page"}

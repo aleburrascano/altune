@@ -150,7 +150,7 @@ struct SetNewPasswordFlow: View {
                     actionTitle: Strings.Account.BackToSignIn.action,
                     onBack: { Task { await model.signOut() } }
                 )
-                .screenView(.linkFailure)
+                .screenView(.resetLinkExpired)
             }
         }
         .task { await closeWhenTheWindowEnds() }

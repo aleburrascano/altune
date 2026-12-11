@@ -63,7 +63,7 @@ var specs = map[string][]fieldSpec{
 	"failure_shown": {},
 	"screen_view": {
 		{Name: "route", Kind: kindID, MaxLength: 128},
-		{Name: "screen", Kind: kindEnum, Values: []string{"home", "search", "track", "album", "artist", "artist_unreleased", "library", "library_album", "library_artist", "library_playlist", "library_featuring", "settings", "not_found", "reset_password"}},
+		{Name: "screen", Kind: kindEnum, Values: []string{"home", "search", "track", "album", "artist", "artist_unreleased", "library", "library_album", "library_artist", "library_playlist", "library_featuring", "settings", "not_found", "reset_password", "link_failure_in_session", "reset_link_expired"}},
 	},
 	"play_start": {
 		{Name: "outcome", Kind: kindEnum, Values: []string{"playing", "never_started"}},

@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { CatalogError, readEventCatalog } from "../spec/events.mjs";
 import { swiftCase } from "../spec/iosEvents.mjs";
 
-const usage = "usage: screens.mjs [root]   holds the iOS app to the screens of spec/events/catalog.json: every screen that lists ios is named in apps/ios/Altune, either as .screenView(.name) or as a case of a `var screen: Screen` property, and the app names no other screen; exit 0 pass, 1 a screen is missing or extra, 2 usage or unreadable tree";
+const usage = "usage: screens.mjs [root]   holds the iOS app to the screens of spec/events/catalog.json: every screen that lists ios is named in apps/ios/Altune, either as .screenView(.name) or as a case of a `var <name>: Screen` property, and the app names no other screen; exit 0 pass, 1 a screen is missing or extra, 2 usage or unreadable tree";
 
 if (process.argv.length > 3) {
   console.error(usage);
@@ -15,7 +15,7 @@ const root = process.argv[2] ?? process.cwd();
 const APP_DIR = "apps/ios/Altune";
 const SKIP_DIRS = new Set([".build", ".git", "Generated", "generated"]);
 const DIRECT_CALL = /\.screenView\(\s*\.(\w+)\s*\)/g;
-const SCREEN_PROPERTY = /var screen:\s*Screen\s*\{([\s\S]*?)\n    \}/g;
+const SCREEN_PROPERTY = /var \w+:\s*Screen\s*\{([\s\S]*?)\n    \}/g;
 const SCREEN_CASE = /:\s*\.(\w+)\s*$/gm;
 
 function fatal(message) {

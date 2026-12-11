@@ -41,6 +41,17 @@ enum R {
 }'
 expect 0 "a screen named directly or by a screen property passes, a web-only one needs no iOS name" "$root" "3 iOS screens match"
 
+root=$(new_tree named-property "$SEARCH, $SIGN_IN")
+swift_source "$root" 'struct A: View {
+    private var overlayScreen: Screen {
+        switch phase {
+        case .signedOut: .signIn
+        default: .search
+        }
+    }
+}'
+expect 0 "a property of any name that returns a Screen names its cases, a default case included" "$root" "2 iOS screens match"
+
 root=$(new_tree missing "$SEARCH, $SIGN_IN")
 swift_source "$root" 'struct A: View { var body: some View { Text("a").screenView(.search) } }'
 expect 1 "a catalog screen no iOS code names fails" "$root" "never names .signIn"

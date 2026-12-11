@@ -14,6 +14,8 @@ const SIGNED_OUT_PLACES = [
   ['/sign-in', 'Sign in'],
   ['/sign-up', 'Create your account'],
   ['/forgot-password', 'Reset your password'],
+  ['/reset-password', 'Sign in'],
+  ['/nowhere', 'Sign in'],
 ] as const;
 
 describe('screen views with no session', () => {

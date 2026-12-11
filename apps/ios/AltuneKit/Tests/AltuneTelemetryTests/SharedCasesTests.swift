@@ -157,9 +157,18 @@ struct SharedCasesTests {
         for row in try SharedCases.cases("events.json", "screenView") {
             let screen = try #require(
                 Screen(rawValue: row["screen"].text ?? ""), Comment(rawValue: row.name))
-            let event = ClientEvent.screenView(screen)
+            let event = try #require(ClientEvent.screenView(screen), Comment(rawValue: row.name))
             #expect(event.type == .screenView, Comment(rawValue: row.name))
             #expect(.object(event.payload ?? [:]) == row["expect"]["payload"])
+        }
+    }
+
+    @Test("a screen shown with no session builds no event")
+    func signedOutScreenBuildsNothing() {
+        let signedOut = Screen.allCases.filter { !$0.isSignedIn }
+        #expect(!signedOut.isEmpty)
+        for screen in signedOut {
+            #expect(ClientEvent.screenView(screen) == nil, Comment(rawValue: screen.rawValue))
         }
     }
 
