@@ -7,6 +7,7 @@ import yaml from "js-yaml";
 const usage = "usage: slo-specs.mjs [dir]   checks the repo rules on the OpenSLO files in dir (default spec/slo): one Service per feature file named after the file, SLO names and spec.service tied to the feature, a tier label on every SLO, at most 5 headline SLOs per file, alert policies only on headline SLOs, the evidence floor annotations (altune.app/min-total and altune.app/min-bad) on every alert condition, a 4w rolling window with Occurrences budgeting, and every metricSourceRef and alertPolicyRef naming a document in _global.yaml; exit 0 pass, 1 a rule is broken, 2 usage or unreadable files (oslo validate runs separately, in slo-specs.sh)";
 
 const GLOBAL = "_global.yaml";
+const README = "README.md";
 const TIERS = ["headline", "diagnostic", "aspirational"];
 const MAX_HEADLINE = 5;
 const REF_KINDS = { metricSourceRef: "DataSource", alertPolicyRef: "AlertPolicy" };
@@ -137,14 +138,15 @@ function main() {
     fatal(`cannot read ${dir}, so nothing was checked: ${err.message}`);
   }
   if (!entries.includes(GLOBAL)) fatal(`${dir}/${GLOBAL} is missing, so no reference can be checked`);
-  const stray = entries.filter((entry) => entry.endsWith(".yml") || !entry.includes("."));
-  if (stray.length > 0) fatal(`${dir} holds ${stray.join(", ")}, which is not a .yaml spec file and would get no rule check; rename or move it`);
   const features = entries.filter((file) => file.endsWith(".yaml") && file !== GLOBAL).sort();
   if (features.length === 0) fatal(`${dir} holds no feature file, so there is nothing to check`);
 
   const globalDocs = loadFile(dir, GLOBAL);
   const names = globalNames(globalDocs);
   const problems = [];
+  for (const entry of entries) {
+    if (entry !== README && !entry.endsWith(".yaml")) problems.push(`${entry}: not a .yaml spec file or ${README}, so no rule covers it; rename or move it`);
+  }
   checkConditions(globalDocs, (message) => problems.push(message));
   for (const file of features) checkFeature(file, loadFile(dir, file), names, (message) => problems.push(message));
 
