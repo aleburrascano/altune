@@ -1,47 +1,15 @@
-export const DISCOVERY_TYPES = [
-  'results_shown',
-  'result_clicked',
-  'play',
-  'skip',
-  'completed',
-  'library_add',
-  'wrong_album',
-  'search_failed',
-  'search_degraded',
-] as const;
+import { buildScreenView, channelOf } from '@generated/events.generated';
+import type { ClientEvent, ClientEventType, EventPayload } from '@generated/events.generated';
 
-export const OPERATIONAL_TYPES = [
-  'playback_health',
-  'search_detail_health',
-  'download_ui',
-  'client_error',
-  'user_action',
-  'failure_shown',
-  'sse_reconnect',
-  'outbox_flush_failed',
-  'download_failed',
-  'screen_view',
-  'play_start',
-] as const;
-
-export type DiscoveryEventType = (typeof DISCOVERY_TYPES)[number];
-export type OperationalEventType = (typeof OPERATIONAL_TYPES)[number];
-export type ClientEventType = DiscoveryEventType | OperationalEventType;
-
-export type Scalar = string | number | boolean | null;
-
-export type Row = Readonly<Record<string, Scalar>>;
-
-export type PayloadValue = Scalar | Row | readonly Scalar[] | readonly Row[];
-
-export type EventPayload = Readonly<Record<string, PayloadValue>>;
-
-export interface ClientEvent {
-  readonly type: ClientEventType;
-  readonly search_id?: string;
-  readonly correlation_id?: string;
-  readonly payload?: EventPayload;
-}
+export { EVENT_TYPES } from '@generated/events.generated';
+export type {
+  ClientEvent,
+  ClientEventType,
+  EventPayload,
+  PayloadValue,
+  Row,
+  Scalar,
+} from '@generated/events.generated';
 
 export interface Envelope {
   readonly event_id: string;
@@ -53,10 +21,8 @@ export type WireEvent = ClientEvent & Envelope;
 const DISCOVERY_PATH = '/v1/discovery/events';
 const TELEMETRY_PATH = '/v1/telemetry/events';
 
-const OPERATIONAL: ReadonlySet<ClientEventType> = new Set(OPERATIONAL_TYPES);
-
 function isOperational(type: ClientEventType): boolean {
-  return OPERATIONAL.has(type);
+  return channelOf(type) === 'operational';
 }
 
 export function eventPath(type: ClientEventType): string {
@@ -87,5 +53,5 @@ export function toWire(event: ClientEvent, envelope: Envelope): WireEvent {
 }
 
 export function screenViewEvent(route: string): ClientEvent {
-  return { type: 'screen_view', payload: { route } };
+  return buildScreenView({ route });
 }

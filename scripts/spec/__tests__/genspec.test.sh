@@ -11,7 +11,7 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
 event() {
   local name=$1 channel=$2 status=$3 senders=$4 extra=${5:-} fields=${6:-} example=${7:-}
-  printf '{"name":"%s","channel":"%s","status":"%s","senders":%s,"requiresEventId":false,"aliases":[],"meaning":"One line.","fields":{%s},"example":{%s}%s}' \
+  printf '{"name":"%s","channel":"%s","status":"%s","senders":%s,"aliases":[],"meaning":"One line.","fields":{%s},"example":{%s}%s}' \
     "$name" "$channel" "$status" "$senders" "$fields" "$example" "$extra"
 }
 
@@ -145,6 +145,9 @@ expect 1 "a name ending in an underscore is rejected" "name must be lower snake 
 
 root=$(tree double-underscore "$(catalog "$(event a__b operational live '["web","ios"]')")")
 expect 1 "a name with a doubled underscore is rejected" "name must be lower snake case" "$root"
+
+root=$(tree per-event-id "$(catalog "$(event screen_view operational live '["web","ios"]' ',"requiresEventId":true')")")
+expect 1 "a per-event event id flag is rejected" 'unknown field "requiresEventId"' "$root"
 
 root=$(tree dup "$(catalog "$(event screen_view operational live '["web","ios"]'),$(event screen_view operational live '["web","ios"]')")")
 expect 1 "a duplicate name is rejected" 'the name "screen_view" is already used' "$root"

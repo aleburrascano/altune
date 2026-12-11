@@ -1,3 +1,4 @@
+import { buildClientError } from '@generated/events.generated';
 import {
   DEDUPE_WINDOW_MS,
   MAX_TRACKED_ERRORS,
@@ -38,7 +39,7 @@ export function createClientErrorReporter(deps: ReporterDeps): ClientErrorReport
   function emit(payload: EventPayload, suppressedRepeats: number): void {
     const body =
       suppressedRepeats > 0 ? { ...payload, suppressed_repeats: suppressedRepeats } : payload;
-    enqueue({ type: 'client_error', payload: body });
+    enqueue(buildClientError(body));
   }
 
   function forget(key: string, seen: Seen): void {

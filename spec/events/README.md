@@ -9,13 +9,16 @@
 | `status` | `live`, `planned` or `legacy`, below. |
 | `senders` | The platforms that send it: `web`, `ios`. |
 | `senderReason` | Why only one platform sends a `live` event. Required then, and only then. |
-| `requiresEventId` | The server refuses the event without an `event_id`. |
-| `aliases` | Old wire names the server still accepts. They are deleted along with the app versions that send them. |
+| `aliases` | Old wire names the server still accepts. Only the two legacy events have any, and they are deleted with `apps/expo`. |
 | `meaning` | One line on when the event is sent. |
 | `fields` | What the payload may hold, below. |
 | `example` | A payload the server must accept. |
 
 Which SLO names an event is not stored here. It is read from `spec/slo`.
+
+## Event id
+
+Every event carries an `event_id`, a non-nil UUID that the client gives every outbox entry. The server refuses an event without one and stores a repeated id once, so a retried send is safe. There is no per-event exception.
 
 ## Status
 

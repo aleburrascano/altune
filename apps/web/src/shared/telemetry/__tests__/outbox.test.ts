@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DISCOVERY_TYPES, OPERATIONAL_TYPES } from '@shared/telemetry/core/events';
+import { EVENT_TYPES } from '@shared/telemetry/core/events';
 import type { ClientEventType } from '@shared/telemetry/core/events';
 import {
   BATCH_SIZE,
@@ -28,7 +28,7 @@ import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
 const OCCURRED_AT = '2026-12-10T08:00:00.000Z';
 
 function typeOf(text: string): ClientEventType {
-  const found = [...DISCOVERY_TYPES, ...OPERATIONAL_TYPES].find((type) => type === text);
+  const found = EVENT_TYPES.find((type) => type === text);
   if (found === undefined) throw new Error(`unknown event type ${text}`);
   return found;
 }

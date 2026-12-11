@@ -71,7 +71,7 @@ export function createAppPlayer(
     }),
     urls: createHttpAudioUrlsPort(client),
     queueState: createHttpQueueStatePort(client),
-    telemetry: createHttpTelemetryPort(client, wallNow),
+    telemetry: createHttpTelemetryPort(client, wallNow, () => crypto.randomUUID()),
     connection: createPreconnectWarmer(scope.document.head),
     clock: { now: wallNow, newSeed: () => seedOf(scope) },
     probes: { launchedAt: wallNow(), isSessionRenewing: () => false },

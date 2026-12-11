@@ -2,8 +2,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { ErrorCatalogError, readErrorCatalog } from "./errors.mjs";
 import { CatalogError, readEventCatalog } from "./events.mjs";
+import { WEB_EVENTS_TS, webEventsTs } from "./webEvents.mjs";
 
 const usage = "usage: genspec.mjs [--check] [root]   writes the files generated from spec/ (the event catalog, spec/events/catalog.json, and the error catalog, spec/errors/codes.json); with --check it writes nothing and fails when a file differs from a fresh generation; exit 0 pass, 1 differs or a catalog is invalid, 2 usage or a missing tool";
 
@@ -43,11 +45,11 @@ function operationalConsts(catalog) {
   const lastAliased = events.findLastIndex((event) => event.aliases.length > 0);
   const consts = [];
   events.forEach((event, index) => {
-    consts.push({ identifier: `ClientEvent${pascal(event.name)}`, wire: event.name, canonical: event.name, requiresId: event.requiresEventId });
+    consts.push({ identifier: `ClientEvent${pascal(event.name)}`, wire: event.name, canonical: event.name });
     if (index !== lastAliased) return;
     for (const aliased of events) {
       for (const alias of aliased.aliases) {
-        consts.push({ identifier: `ClientEventLegacy${pascal(alias)}`, wire: alias, canonical: aliased.name, requiresId: aliased.requiresEventId });
+        consts.push({ identifier: `ClientEventLegacy${pascal(alias)}`, wire: alias, canonical: aliased.name });
       }
     }
   });
@@ -63,25 +65,17 @@ function monitoringGo(catalog) {
     const target = consts.find((other) => other.wire === c.canonical);
     lines.push(`string(${c.identifier}): ${target.identifier},`);
   }
-  lines.push("}", "", "func (t ClientEventType) RequiresEventID() bool {", "switch t {");
-  for (const required of [true, false]) {
-    const names = consts.filter((c) => c.requiresId === required).map((c) => c.identifier);
-    if (names.length > 0) lines.push(`case ${names.join(", ")}:`, `return ${required}`);
-  }
-  lines.push("}", "return false", "}", "");
+  lines.push("}", "");
   return lines.join("\n");
 }
 
 function searchGo(catalog) {
   const names = catalog.events.map((event) => event.name).sort();
   const aliases = catalog.events.flatMap((event) => event.aliases.map((alias) => [alias, event.name])).sort();
-  const requiring = catalog.events.filter((event) => event.requiresEventId).map((event) => event.name).sort();
   const lines = ["package domain", "", "var clientEventNames = map[string]bool{"];
   for (const name of names) lines.push(`${goString(name)}: true,`);
   lines.push("}", "", "var legacyEventNames = map[string]string{");
   for (const [alias, name] of aliases) lines.push(`${goString(alias)}: ${goString(name)},`);
-  lines.push("}", "", "var eventNamesRequiringID = map[string]bool{");
-  for (const name of requiring) lines.push(`${goString(name)}: true,`);
   lines.push("}", "");
   return lines.join("\n");
 }
@@ -135,10 +129,22 @@ function gofmt(source) {
   }
 }
 
+function biomeFormat(source, path) {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const miseRun = join(here, "..", "check", "mise-run.sh");
+  try {
+    return execFileSync("bash", [miseRun, "biome", "format", `--stdin-file-path=${path}`], { input: source, encoding: "utf8" });
+  } catch (err) {
+    console.error(`genspec: biome could not format ${path}, so it cannot be generated or checked: ${err.stderr || err.message}`);
+    process.exit(2);
+  }
+}
+
 function outputsOf(events, errors) {
   return [
     { path: MONITORING_GO, content: gofmt(monitoringGo(events)) },
     { path: SEARCH_GO, content: gofmt(searchGo(events)) },
+    { path: WEB_EVENTS_TS, content: biomeFormat(webEventsTs(events), WEB_EVENTS_TS) },
     { path: CODES_GO, content: gofmt(apierrorGo(errors)) },
     { path: KIND_STATUS_GO, content: gofmt(kindStatusGo(errors)) },
   ];
@@ -155,7 +161,7 @@ function main(args) {
     console.error(usage);
     process.exit(2);
   }
-  const root = rest[0] ?? process.cwd();
+  const root = rest[0] ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..");
   let outputs;
   try {
     outputs = outputsOf(readEventCatalog(root), readErrorCatalog(root));

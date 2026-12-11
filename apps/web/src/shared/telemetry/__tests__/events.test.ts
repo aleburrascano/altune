@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DISCOVERY_TYPES,
-  OPERATIONAL_TYPES,
+  EVENT_TYPES,
   eventPath,
   screenViewEvent,
   toWire,
@@ -10,6 +9,7 @@ import {
 import type { ClientEvent, ClientEventType } from '@shared/telemetry/core/events';
 import { makeSessionId, sessionRotates } from '@shared/telemetry/core/session';
 import {
+  catalogEvents,
   fieldsAt,
   flagAt,
   load,
@@ -17,7 +17,6 @@ import {
   numberAt,
   resolveRepeats,
   textAt,
-  textsAt,
 } from '@shared/telemetry/__tests__/sharedCases';
 
 const EARLY = 1_000;
@@ -26,24 +25,24 @@ const LOW = 0.25;
 const HIGH = 0.75;
 
 function typeOf(text: string): ClientEventType {
-  const found = [...DISCOVERY_TYPES, ...OPERATIONAL_TYPES].find((type) => type === text);
+  const found = EVENT_TYPES.find((type) => type === text);
   if (found === undefined) throw new Error(`unknown event type ${text}`);
   return found;
 }
 
-describe('the event types and their routes: the cases shared with the Swift app', () => {
-  const events = load('events.json');
-  const paths = fieldsAt(events, 'paths');
+describe('the event types and their routes: the event catalog', () => {
+  const paths = fieldsAt(load('events.json'), 'paths');
+  const events = catalogEvents();
 
-  it('has the discovery types, which go to the discovery path', () => {
-    expect([...DISCOVERY_TYPES]).toEqual(textsAt(events, 'discoveryTypes'));
-    for (const type of DISCOVERY_TYPES) expect(eventPath(type)).toBe(textAt(paths, 'discovery'));
+  it('has every event of the catalog', () => {
+    expect([...EVENT_TYPES]).toEqual(events.map((event) => textAt(event, 'name')));
   });
 
-  it('has the operational types, which go to the telemetry path', () => {
-    expect([...OPERATIONAL_TYPES]).toEqual(textsAt(events, 'operationalTypes'));
-    for (const type of OPERATIONAL_TYPES)
-      expect(eventPath(type)).toBe(textAt(paths, 'operational'));
+  it('sends each event to the path of its channel', () => {
+    for (const event of events) {
+      const channel = textAt(event, 'channel');
+      expect(eventPath(typeOf(textAt(event, 'name')))).toBe(textAt(paths, channel));
+    }
   });
 });
 

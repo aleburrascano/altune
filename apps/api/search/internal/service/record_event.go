@@ -122,11 +122,8 @@ func payloadHas[T float64 | bool | string](payload domain.EventPayload, key stri
 }
 
 func validateEventID(t domain.InteractionType, eventID domain.EventID) error {
-	if eventID == "" && t.RequiresEventID() {
-		return domain.NewInvalidEventError(fmt.Sprintf("event_id is required for %q events", t))
-	}
 	if eventID == "" {
-		return nil
+		return domain.NewInvalidEventError(fmt.Sprintf("event_id is required for %q events", t))
 	}
 	if id, err := ids.ParseEntityId(string(eventID)); err != nil || id.IsZero() {
 		return domain.NewInvalidEventError("event_id must be a non-nil UUID")

@@ -1,5 +1,5 @@
 import type { PrefsStorage } from '@shared/devicePrefs';
-import { DISCOVERY_TYPES, OPERATIONAL_TYPES } from '@shared/telemetry/core/events';
+import { EVENT_TYPES } from '@shared/telemetry/core/events';
 import type {
   ClientEventType,
   EventPayload,
@@ -42,7 +42,7 @@ function payloadOf(value: Readonly<Record<string, unknown>>): EventPayload | und
 }
 
 function typeOf(value: unknown): ClientEventType | undefined {
-  return [...DISCOVERY_TYPES, ...OPERATIONAL_TYPES].find((type) => type === value);
+  return EVENT_TYPES.find((type) => type === value);
 }
 
 function textOrUndefined(value: unknown): string | undefined {

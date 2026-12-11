@@ -1,3 +1,12 @@
+import {
+  buildCompleted,
+  buildLibraryAdd,
+  buildPlay,
+  buildResultClicked,
+  buildSearchDegraded,
+  buildSearchFailed,
+  buildSkip,
+} from '@generated/events.generated';
 import { ApiError, correlationIdOf } from '@shared/failure';
 import { kindOfError } from '@shared/telemetry/core/clientErrors';
 import type { ClientEvent, EventPayload, Row } from '@shared/telemetry/core/events';
@@ -56,16 +65,12 @@ export interface ListenedTrack {
   readonly searchId: string | null;
 }
 
-interface SearchIdField {
-  readonly search_id: string;
-}
-
 function isPresent(text: string | null): text is string {
   return text !== null && text !== '';
 }
 
-function searchIdField(searchId: string | null): SearchIdField | null {
-  return isPresent(searchId) ? { search_id: searchId } : null;
+function searchIdOf(searchId: string | null): string | undefined {
+  return isPresent(searchId) ? searchId : undefined;
 }
 
 function signatureField(signature: string | null): Row | null {
@@ -102,10 +107,8 @@ export function resultClickedEvent(
   ranked: readonly RankedResult[],
 ): ClientEvent {
   const rank = resultRank(ranked, tapped);
-  return {
-    type: 'result_clicked',
-    ...searchIdField(searchId),
-    payload: {
+  return buildResultClicked(
+    {
       kind: tapped.kind,
       title: tapped.title,
       subtitle: tapped.subtitle,
@@ -114,21 +117,21 @@ export function resultClickedEvent(
       ...signatureField(tapped.resultSignature),
       position: rank >= 0 ? rank : rowPosition,
     },
-  };
+    searchIdOf(searchId),
+  );
 }
 
 export function libraryAddEvent(searchId: string | null, added: LibraryAdd): ClientEvent {
-  return {
-    type: 'library_add',
-    ...searchIdField(searchId),
-    payload: {
+  return buildLibraryAdd(
+    {
       title: added.title,
       artist: added.artist,
       album: added.album,
       year: added.year,
       ...signatureField(added.resultSignature),
     },
-  };
+    searchIdOf(searchId),
+  );
 }
 
 export function wrongAlbumPayload(report: WrongAlbum): EventPayload {
@@ -144,14 +147,11 @@ export function wrongAlbumPayload(report: WrongAlbum): EventPayload {
 export function searchFailedEvent(error: unknown, source: QueryFailureSource): ClientEvent | null {
   if (kindOfError(error) === 'cancelled') return null;
   const correlationId = correlationIdOf(error);
-  return {
-    type: 'search_failed',
-    payload: {
-      source,
-      ...(error instanceof ApiError ? { status: error.status } : null),
-      ...(correlationId === undefined ? null : { correlationId }),
-    },
-  };
+  return buildSearchFailed({
+    source,
+    ...(error instanceof ApiError ? { status: error.status } : null),
+    ...(correlationId === undefined ? null : { correlationId }),
+  });
 }
 
 export function searchDegradedEvent(
@@ -162,22 +162,27 @@ export function searchDegradedEvent(
   const degraded: Row[] = providers
     .filter(({ status }) => status !== 'ok')
     .map(({ provider, status }) => ({ provider, status }));
-  return {
-    type: 'search_degraded',
-    ...searchIdField(searchId),
-    payload: { result_count: resultCount, degraded_providers: degraded },
-  };
+  return buildSearchDegraded(
+    { result_count: resultCount, degraded_providers: degraded },
+    searchIdOf(searchId),
+  );
 }
+
+const LISTEN_BUILDERS: Readonly<
+  Record<ListenSignalType, (payload?: EventPayload, searchId?: string) => ClientEvent>
+> = {
+  play: buildPlay,
+  skip: buildSkip,
+  completed: buildCompleted,
+};
 
 export function listenEvent(
   type: ListenSignalType,
   track: ListenedTrack,
   dwellMs: number | null,
 ): ClientEvent {
-  return {
-    type,
-    ...searchIdField(track.searchId),
-    payload: {
+  return LISTEN_BUILDERS[type](
+    {
       title: track.title,
       artist: track.artist,
       source_kind: track.sourceKind,
@@ -186,5 +191,6 @@ export function listenEvent(
       ...signatureField(track.resultSignature),
       ...(dwellMs === null ? null : { dwell_ms: Math.round(dwellMs) }),
     },
-  };
+    searchIdOf(track.searchId),
+  );
 }

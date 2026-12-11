@@ -34,17 +34,12 @@ func TestParseClientEventType_OldNamesAreStoredUnderTheNewOnes(t *testing.T) {
 			t.Errorf("ParseClientEventType(%q) = %q, %v, want %q", old, got, ok, want)
 		}
 	}
-	downloadUI, _ := domain.ParseClientEventType("acquisition_ui")
-	if !downloadUI.RequiresEventID() {
-		t.Error("the renamed download_ui lost its event id requirement")
-	}
 }
 
 type catalogEvent struct {
-	Name            string   `json:"name"`
-	Channel         string   `json:"channel"`
-	Aliases         []string `json:"aliases"`
-	RequiresEventID bool     `json:"requiresEventId"`
+	Name    string   `json:"name"`
+	Channel string   `json:"channel"`
+	Aliases []string `json:"aliases"`
 }
 
 type catalogFile struct {
@@ -70,9 +65,6 @@ func checkAcceptedAsDeclared(t *testing.T, event catalogEvent) {
 	if !ok || string(got) != event.Name {
 		t.Errorf("ParseClientEventType(%q) = %q, %v, want it accepted as itself", event.Name, got, ok)
 		return
-	}
-	if got.RequiresEventID() != event.RequiresEventID {
-		t.Errorf("%q: RequiresEventID() = %v, the catalog says %v", event.Name, got.RequiresEventID(), event.RequiresEventID)
 	}
 	for _, alias := range event.Aliases {
 		if aliased, ok := domain.ParseClientEventType(alias); !ok || aliased != got {
@@ -109,16 +101,15 @@ func TestClientEvent_Validate(t *testing.T) {
 		event   domain.ClientEvent
 		wantErr string
 	}{
-		"a bare screen view is fine":               {domain.ClientEvent{Type: domain.ClientEventScreenView}, ""},
-		"a client error needs an event id":         {domain.ClientEvent{Type: domain.ClientEventClientError}, "event_id is required"},
+		"a bare screen view with an id is fine":    {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID}, ""},
 		"a client error with an event id is fine":  {domain.ClientEvent{Type: domain.ClientEventClientError, EventId: eventID}, ""},
 		"an event id must be a uuid":               {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: "nope"}, "non-nil UUID"},
 		"a nil uuid is refused":                    {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: "00000000-0000-0000-0000-000000000000"}, "non-nil UUID"},
-		"too many payload keys":                    {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: manyKeys(domain.MaxClientEventPayloadKeys + 1)}, "at most 32 keys"},
-		"a payload at the key limit is fine":       {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: manyKeys(domain.MaxClientEventPayloadKeys)}, ""},
-		"a NUL in a payload string is refused":     {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: domain.Payload{"k": json.RawMessage(`"a\u0000b"`)}}, "valid UTF-8 without NUL"},
-		"invalid UTF-8 in a nested key is refused": {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: domain.Payload{"k": json.RawMessage("{\"\xff\":1}")}}, "valid UTF-8 without NUL"},
-		"an oversized payload is refused":          {domain.ClientEvent{Type: domain.ClientEventScreenView, Payload: domain.Payload{"k": json.RawMessage(`"` + strings.Repeat("x", domain.MaxClientEventPayloadBytes) + `"`)}}, "at most 8192 bytes"},
+		"too many payload keys":                    {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: manyKeys(domain.MaxClientEventPayloadKeys + 1)}, "at most 32 keys"},
+		"a payload at the key limit is fine":       {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: manyKeys(domain.MaxClientEventPayloadKeys)}, ""},
+		"a NUL in a payload string is refused":     {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: domain.Payload{"k": json.RawMessage(`"a\u0000b"`)}}, "valid UTF-8 without NUL"},
+		"invalid UTF-8 in a nested key is refused": {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: domain.Payload{"k": json.RawMessage("{\"\xff\":1}")}}, "valid UTF-8 without NUL"},
+		"an oversized payload is refused":          {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: domain.Payload{"k": json.RawMessage(`"` + strings.Repeat("x", domain.MaxClientEventPayloadBytes) + `"`)}}, "at most 8192 bytes"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -129,6 +120,23 @@ func TestClientEvent_Validate(t *testing.T) {
 				t.Fatalf("Validate() = %v, want nil", err)
 			case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
 				t.Fatalf("Validate() = %v, want an error mentioning %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestClientEvent_RefusesAnEventWithoutAnEventID(t *testing.T) {
+	cases := map[string]domain.ClientEvent{
+		"a bare screen view":  {Type: domain.ClientEventScreenView},
+		"a client error":      {Type: domain.ClientEventClientError},
+		"a payload but no id": {Type: domain.ClientEventScreenView, Payload: domain.Payload{"k": json.RawMessage(`1`)}},
+	}
+	for name, event := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := event.Validate()
+
+			if err == nil || !strings.Contains(err.Error(), "event_id is required") {
+				t.Fatalf("Validate() = %v, want an error mentioning \"event_id is required\"", err)
 			}
 		})
 	}

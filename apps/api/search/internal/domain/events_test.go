@@ -8,9 +8,8 @@ import (
 )
 
 type catalogEvent struct {
-	Name            string   `json:"name"`
-	Aliases         []string `json:"aliases"`
-	RequiresEventID bool     `json:"requiresEventId"`
+	Name    string   `json:"name"`
+	Aliases []string `json:"aliases"`
 }
 
 type catalogFile struct {
@@ -39,9 +38,6 @@ func TestCatalogEvents_AreAcceptedAsTheCatalogDeclares(t *testing.T) {
 		got := domain.ParseInteractionType(event.Name)
 		if got == domain.InteractionTypeUnknown || !got.ClientSubmittable() {
 			t.Errorf("catalog event %q is not a client-submittable interaction type", event.Name)
-		}
-		if got.RequiresEventID() != event.RequiresEventID {
-			t.Errorf("catalog event %q: RequiresEventID() = %v, the catalog says %v", event.Name, got.RequiresEventID(), event.RequiresEventID)
 		}
 		for _, alias := range event.Aliases {
 			if domain.ParseInteractionType(alias) != got {

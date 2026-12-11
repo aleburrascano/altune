@@ -207,7 +207,7 @@ func TestHandleRecordEvent(t *testing.T) {
 	router := buildDiscoveryRouter(t, nil, nil, nil, nil)
 
 	t.Run("valid event returns 204", func(t *testing.T) {
-		body := map[string]any{"type": "play", "payload": map[string]any{"video_id": "abc"}}
+		body := map[string]any{"type": "play", "event_id": mobileOutboxEventID, "payload": map[string]any{"video_id": "abc"}}
 		rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 		discAssertStatus(t, rec, http.StatusNoContent)
 	})
@@ -245,13 +245,13 @@ func TestHandleRecordEvent_ServiceValidation(t *testing.T) {
 	})
 
 	t.Run("mistyped payload value returns 400", func(t *testing.T) {
-		body := map[string]any{"type": "skip", "payload": map[string]any{"dwell_ms": "abc"}}
+		body := map[string]any{"type": "skip", "event_id": mobileOutboxEventID, "payload": map[string]any{"dwell_ms": "abc"}}
 		rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 		discAssertStatus(t, rec, http.StatusBadRequest)
 	})
 
 	t.Run("well-formed interaction event returns 204", func(t *testing.T) {
-		body := map[string]any{"type": "skip", "payload": map[string]any{"dwell_ms": 1500, "result_signature": "sig"}}
+		body := map[string]any{"type": "skip", "event_id": mobileOutboxEventID, "payload": map[string]any{"dwell_ms": 1500, "result_signature": "sig"}}
 		rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 		discAssertStatus(t, rec, http.StatusNoContent)
 	})
@@ -267,7 +267,7 @@ func TestHandleRecordEvent_StoresTheCorrelationId(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
-	body := map[string]any{"type": "skip", "correlation_id": "corr-1", "payload": map[string]any{"dwell_ms": 1500}}
+	body := map[string]any{"type": "skip", "event_id": mobileOutboxEventID, "correlation_id": "corr-1", "payload": map[string]any{"dwell_ms": 1500}}
 
 	rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 
@@ -287,7 +287,7 @@ func TestHandleRecordEvent_DropsAnOversizedCorrelationId(t *testing.T) {
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
 	router.Mount("/discovery", h.Routes())
-	body := map[string]any{"type": "skip", "correlation_id": strings.Repeat("c", 65), "payload": map[string]any{"dwell_ms": 1}}
+	body := map[string]any{"type": "skip", "event_id": mobileOutboxEventID, "correlation_id": strings.Repeat("c", 65), "payload": map[string]any{"dwell_ms": 1}}
 
 	rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 
