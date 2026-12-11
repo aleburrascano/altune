@@ -27,19 +27,19 @@ public enum RetryFailure: Equatable, Sendable {
 }
 
 extension RetryRefusal {
-    private static let byCode: [String: RetryRefusal] = [
-        "acquisition.job_in_flight": .alreadyRunning,
-        "download.job_in_flight": .alreadyRunning,
-        "acquisition.retry_not_failed": .notFailed,
-        "download.retry_not_failed": .notFailed,
-        "acquisition.cooldown_active": .coolingDown,
-        "download.cooldown_active": .coolingDown,
-        "auth.throttled": .rateLimited,
-        "acquisition.shutting_down": .paused,
-        "download.shutting_down": .paused,
-        "acquisition.paused": .paused,
-        "download.paused": .paused,
-        "auth.unavailable": .unavailable,
+    private static let byCode: [ApiErrorCode: RetryRefusal] = [
+        .acquisitionJobInFlight: .alreadyRunning,
+        .downloadJobInFlight: .alreadyRunning,
+        .acquisitionRetryNotFailed: .notFailed,
+        .downloadRetryNotFailed: .notFailed,
+        .acquisitionCooldownActive: .coolingDown,
+        .downloadCooldownActive: .coolingDown,
+        .authThrottled: .rateLimited,
+        .acquisitionShuttingDown: .paused,
+        .downloadShuttingDown: .paused,
+        .acquisitionPaused: .paused,
+        .downloadPaused: .paused,
+        .authUnavailable: .unavailable,
     ]
 
     public init(_ failure: RetryFailure) {
@@ -49,7 +49,8 @@ extension RetryRefusal {
         case .noAnswer:
             self = .timeout
         case .answered(let code, let kind):
-            self = code.flatMap { Self.byCode[$0] } ?? Self(kind: kind)
+            let byCode = code.flatMap(ApiErrorCode.init(rawValue:)).flatMap { Self.byCode[$0] }
+            self = byCode ?? Self(kind: kind)
         }
     }
 

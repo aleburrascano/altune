@@ -47,14 +47,14 @@ extension AuthFailure {
     }
 
     private static func refusalMessage(status: Int, code: String?, fallback: String) -> String {
-        switch code {
-        case "invalid_credentials":
+        switch code.flatMap(AuthErrorCode.init(rawValue:)) {
+        case .invalidCredentials:
             return "That email and password don't match. Check them and try again."
-        case "email_not_confirmed":
+        case .emailNotConfirmed:
             return "Confirm your email address from the message we sent, then sign in."
-        case "user_banned":
+        case .userBanned:
             return "This account is suspended."
-        case "signup_disabled":
+        case .signupDisabled:
             return "Sign-ups are closed right now."
         default:
             return statusMessage(FailureKind(status: status), fallback: fallback)

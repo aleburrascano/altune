@@ -187,6 +187,14 @@ web_errors=$root/apps/web/src/shared/failure/core/apiErrorCodes.generated.ts
 grep -q "^export const API_ERROR = {" "$web_errors" || fail "the web error file has no API_ERROR constants"
 grep -q "^export const AUTH_ERROR = {" "$web_errors" || fail "the web error file has no AUTH_ERROR constants"
 
+ios_errors=$root/apps/ios/AltuneKit/Sources/AltuneShared/ApiErrorCode.generated.swift
+grep -q '^public enum ApiErrorCode: String, Sendable {' "$ios_errors" || fail "the iOS error file has no ApiErrorCode enum"
+grep -q '^public enum AuthErrorCode: String, Sendable {' "$ios_errors" || fail "the iOS error file has no AuthErrorCode enum"
+tick='`'
+grep -qxF "    case ${tick}internal${tick}" "$ios_errors" || fail "a code named like a Swift keyword is not escaped"
+grep -q '^    case catalogTrackNotFound = "catalog.track_not_found"$' "$ios_errors" || fail "a legacy spelling has no iOS case"
+grep -q '^    case badJson = "bad_json"$' "$ios_errors" || fail "an auth code has no iOS case with its wire name"
+
 root=$(errors_tree name-collision)
 mutate "$root" '"code": "library.playlist_not_found"' '"code": "library.track_not__found"'
 expect 1 "two codes that make one TypeScript name are refused" "both make the TypeScript name catalogTrackNotFound" "$root"

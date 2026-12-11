@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+cd "$(dirname "$0")/.." || exit 1
+script=$PWD/error-catalog.mjs
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+failures=0
+
+fail() { echo "FAIL $1"; failures=$((failures + 1)); }
+
+catalog='{
+  "kinds": {
+    "internal": { "status": 500, "retryable": true },
+    "not_found": { "status": 404, "retryable": false }
+  },
+  "namespaces": {
+    "internal": { "owner": "apps/api/shared/httpserver" },
+    "library": { "owner": "apps/api/library" }
+  },
+  "legacyPrefixes": { "catalog": "library" },
+  "codes": [
+    { "code": "internal", "surface": "problem", "kind": "internal", "namespace": "internal", "title": "Internal server error", "go": "CodeInternal", "meaning": "An unexpected server fault." },
+    { "code": "library.track_not_found", "surface": "problem", "kind": "not_found", "title": "Track not found", "go": "CodeCatalogTrackNotFound", "meaning": "The track is not in the library." }
+  ]
+}'
+
+new_tree() {
+  local root=$work/$1
+  mkdir -p "$root/spec/errors" "$root/apps/api/shared/httpserver" "$root/apps/api/library" \
+    "$root/apps/web/src/features" "$root/apps/web/src/__tests__" \
+    "$root/apps/ios/Altune/Screens" "$root/apps/ios/AltuneKit/Sources/Kit"
+  printf '%s\n' "$catalog" >"$root/spec/errors/codes.json"
+  printf 'package httpserver\n\nvar _ = CodeInternal\n' >"$root/apps/api/shared/httpserver/use.go"
+  printf 'package library\n\nvar _ = CodeCatalogTrackNotFound\n' >"$root/apps/api/library/use.go"
+  openapi "$root" '"internal", "catalog.track_not_found", "library.track_not_found"'
+  echo "$root"
+}
+
+openapi() {
+  printf '{"components": {"schemas": {"Problem": {"properties": {"code": {"enum": [%s]}}}}}}\n' "$2" >"$1/apps/api/openapi.json"
+}
+
+web_source() { printf '%s\n' "$2" >"$1/apps/web/src/features/send.ts"; }
+ios_source() { printf '%s\n' "$2" >"$1/apps/ios/AltuneKit/Sources/Kit/Send.swift"; }
+
+expect() {
+  local want=$1 desc=$2 root=$3 pattern=$4 out code=0
+  out=$(node "$script" "$root" 2>&1) || code=$?
+  [ "$code" = "$want" ] || { fail "$desc: want exit $want, got $code: $out"; return; }
+  [ -z "$pattern" ] || grep -qF -- "$pattern" <<<"$out" || fail "$desc: output lacks '$pattern': $out"
+}
+
+root=$(new_tree ok)
+expect 0 "a tree that follows the catalog passes" "$root" "2 codes are used by the server"
+
+root=$(new_tree openapi-missing)
+openapi "$root" '"internal", "library.track_not_found"'
+expect 1 "an openapi enum missing a catalog spelling fails" "$root" "Problem.code does not list catalog.track_not_found"
+
+root=$(new_tree openapi-extra)
+openapi "$root" '"internal", "catalog.track_not_found", "library.track_not_found", "library.made_up"'
+expect 1 "an openapi enum with a spelling the catalog lacks fails" "$root" "Problem.code lists library.made_up, which the catalog does not have"
+
+root=$(new_tree openapi-order)
+openapi "$root" '"library.track_not_found", "catalog.track_not_found", "internal"'
+expect 1 "an openapi enum in another order fails" "$root" "the same, in the same order"
+
+root=$(new_tree openapi-repeat)
+openapi "$root" '"internal", "catalog.track_not_found", "library.track_not_found", "internal"'
+expect 1 "an openapi enum that repeats a spelling fails" "$root" "has internal at position 3 where the catalog has nothing"
+
+root=$(new_tree openapi-none)
+printf '{}\n' >"$root/apps/api/openapi.json"
+expect 2 "an openapi file with no Problem.code could not be checked" "$root" "has no Problem.code enum"
+
+root=$(new_tree unused)
+printf 'package library\n' >"$root/apps/api/library/use.go"
+expect 1 "a code the server never uses fails" "$root" "CodeCatalogTrackNotFound) is never used"
+
+root=$(new_tree test-use-only)
+mv "$root/apps/api/library/use.go" "$root/apps/api/library/use_test.go"
+expect 1 "a use only in a test does not count" "$root" "CodeCatalogTrackNotFound) is never used"
+
+root=$(new_tree generated-use-only)
+mv "$root/apps/api/library/use.go" "$root/apps/api/library/use.generated.go"
+expect 1 "a use only in a generated file does not count" "$root" "CodeCatalogTrackNotFound) is never used"
+
+root=$(new_tree web-dotted)
+web_source "$root" "if (error.code === 'library.track_not_found') return;"
+expect 1 "a web comparison to a dotted code fails" "$root" "send.ts:1 compares web code to the string \"library.track_not_found\""
+
+root=$(new_tree web-legacy)
+web_source "$root" "const gone = new Set(['catalog.track_not_found']);"
+expect 1 "a web list holding a legacy spelling fails" "$root" "compares web code to the string \"catalog.track_not_found\""
+
+root=$(new_tree web-plain)
+web_source "$root" "if (errorCode === 'internal') return;"
+expect 1 "a web comparison of a plain code to a code value fails" "$root" "compares web code to the string \"internal\""
+
+root=$(new_tree web-reason)
+web_source "$root" "switch (reason) { case 'internal': return 'x'; }"
+expect 0 "a web switch on a reason that shares a code's name passes" "$root" ""
+
+root=$(new_tree web-test)
+printf '%s\n' "expect(error.code).toBe('library.track_not_found');" >"$root/apps/web/src/__tests__/send.test.ts"
+expect 0 "a literal in a web test passes" "$root" ""
+
+root=$(new_tree web-generated)
+mkdir -p "$root/apps/web/src/shared/failure/core"
+printf '%s\n' "export const A = ['library.track_not_found'];" >"$root/apps/web/src/shared/failure/core/apiErrorCodes.generated.ts"
+expect 0 "a literal in a generated web file passes" "$root" ""
+
+root=$(new_tree ios-dotted)
+ios_source "$root" 'let known = ["library.track_not_found"]'
+expect 1 "an iOS list holding a dotted code fails" "$root" "compares iOS code to the string \"library.track_not_found\""
+
+root=$(new_tree ios-case)
+ios_source "$root" 'switch code { case "internal": break; default: break }'
+expect 1 "an iOS switch case on a plain code fails" "$root" "compares iOS code to the string \"internal\""
+
+root=$(new_tree ios-generated)
+printf '%s\n' 'case libraryTrackNotFound = "library.track_not_found"' >"$root/apps/ios/AltuneKit/Sources/Kit/ApiErrorCode.generated.swift"
+expect 0 "a literal in a generated iOS file passes" "$root" ""
+
+root=$(new_tree bad-catalog)
+printf '{"kinds": 1}\n' >"$root/spec/errors/codes.json"
+expect 2 "an invalid catalog could not be checked" "$root" "is not valid"
+
+[ "$failures" = 0 ] || { echo "error-catalog tests: $failures failed"; exit 1; }
+echo "error-catalog tests ok"
