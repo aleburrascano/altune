@@ -109,10 +109,6 @@ export function buildClientError(payload?: EventPayload): ClientEvent {
   return event('client_error', payload);
 }
 
-export function buildFailureShown(payload?: EventPayload): ClientEvent {
-  return event('failure_shown', payload);
-}
-
 export function buildScreenView(payload?: EventPayload): ClientEvent {
   return event('screen_view', payload);
 }

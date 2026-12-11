@@ -43,7 +43,7 @@ export function webEventsTs(catalog) {
   for (const event of catalog.events) lines.push(`${event.name}: ${quoted(event.channel)},`);
   lines.push("};", "", "export function channelOf(type: ClientEventType): EventChannel {", "return EVENT_CHANNEL[type];", "}", "");
   lines.push(...FIXED_EVENT);
-  for (const event of catalog.events.filter((e) => e.senders.includes("web"))) {
+  for (const event of catalog.events.filter((e) => e.status === "live" && e.senders.includes("web"))) {
     const name = `build${pascal(event.name)}`;
     if (event.channel === "discovery") {
       lines.push("", `export function ${name}(payload?: EventPayload, searchId?: string): ClientEvent {`, `return event(${quoted(event.name)}, payload, searchId);`, "}");
