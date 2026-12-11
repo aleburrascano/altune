@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { buildScreenView } from '@generated/events.generated';
 import {
   EVENT_TYPES,
   eventPath,
@@ -6,7 +7,7 @@ import {
   toWire,
   withSession,
 } from '@shared/telemetry/core/events';
-import type { ClientEvent, ClientEventType } from '@shared/telemetry/core/events';
+import type { BuiltEvent, ClientEvent, ClientEventType } from '@shared/telemetry/core/events';
 import { makeSessionId, sessionRotates } from '@shared/telemetry/core/session';
 import {
   catalogEvents,
@@ -56,6 +57,17 @@ describe('the request body of an event: the cases shared with the Swift app', ()
       client_occurred_at: textAt(row, 'occurredAt'),
     });
     expect(wire).toEqual(row['expect']);
+  });
+});
+
+describe('what the outbox accepts: only what a generated builder returned', () => {
+  it('refuses a plain event, and an event whose type was changed after it was built', () => {
+    const built = buildScreenView();
+    const retyped = { ...built, type: 'play_start' as const };
+    expectTypeOf(built).toExtend<BuiltEvent>();
+    expectTypeOf(retyped).not.toExtend<BuiltEvent>();
+    expectTypeOf<ClientEvent>().not.toExtend<BuiltEvent>();
+    expect(built.type).toBe('screen_view');
   });
 });
 
