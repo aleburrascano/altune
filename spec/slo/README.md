@@ -30,12 +30,19 @@ OpenSLO allows any prefixed key, and the feature files use these:
 | Key | Holds |
 | --- | --- |
 | `altune.app/says` | The journey in the person's words. |
-| `altune.app/start` | The event that starts the clock. |
-| `altune.app/end` | The event that stops it. |
+| `altune.app/start` | The one catalog event that starts the clock. Left out when the SLO counts one event that carries its fields. |
+| `altune.app/end` | The one catalog event that stops it, or that is counted. Every `client-events` SLO has one. |
 | `altune.app/valid` | Which starts count. |
-| `altune.app/breakdown` | Timed steps between start and end, for finding the slow one. |
 | `altune.app/judge` | What makes an event good, and why. |
 | `altune.app/source` | Where the threshold comes from, with a link when there is one. |
+
+## Events and fields
+
+`altune.app/start` and `altune.app/end` each hold exactly one event name from `spec/events/catalog.json`: no prose, no "or", no legacy event. A journey that can end in two ways ends in one event with an `outcome`, a `failed` flag or a cause field. A timed pair is two events linked by the same `correlation_id`; the end event carries `elapsed_ms`, measured on the device's monotonic clock. A step of the journey is a field on the end event, such as `server_first_byte_ms` or `failure_cause`, so the slow step shows in the same rows.
+
+A key under `metricSource.spec` names a field of the end event, or of the start event: `endWithinMs` is `elapsed_ms`, `<name>WithinMs` is `<name>_ms` at most, `max<Name>`, `<name>AtMost` and `<name>Max` are at most, `<name>Min` is at least, `not<Name>` is not equal, a boolean or an enum value is equal, and a string such as `'1-3'` on an integer field is a range. A number needs one of these, so a bare `queueWaitMs: 1000` is rejected. `scripts/spec/genslo.mjs --check` resolves every key and every event.
+
+An event an SLO names that no client sends yet is `planned` in the catalog, and the mark is removed the day the event ships. `node scripts/spec/genspec.mjs --uses <event>` lists the SLOs that name an event, which is what to read before changing or removing one.
 
 ## Alerts
 
@@ -52,7 +59,7 @@ OpenSLO allows any prefixed key, and the feature files use these:
 bash scripts/check/slo-specs.sh
 ```
 
-It runs in the `push` and `ci` tiers of `scripts/check/run.sh` and fails when `oslo validate` rejects a file, or when a repo rule in `scripts/check/slo-specs.mjs` is broken: one Service named after the file, SLO names and `spec.service` tied to the feature, a tier on every SLO, at most 5 headline SLOs, alert policies on headline SLOs only, the evidence floor annotations on every alert condition, a 4 week rolling window with `Occurrences`, and every `metricSourceRef` and `alertPolicyRef` naming a document in `_global.yaml`. `oslo` is the OpenSLO CLI, pinned in `scripts/check/tools/go.mod` and built by `scripts/check/go-tool.sh`. A file must not start with `---`, since oslo rejects the empty document it makes.
+It runs in the `push` and `ci` tiers of `scripts/check/run.sh` and fails when `oslo validate` rejects a file, or when a repo rule in `scripts/check/slo-specs.mjs` is broken: one Service named after the file, SLO names and `spec.service` tied to the feature, a tier on every SLO, at most 5 headline SLOs, alert policies on headline SLOs only, the evidence floor annotations on every alert condition, a 4 week rolling window with `Occurrences`, every `metricSourceRef` and `alertPolicyRef` naming a document in `_global.yaml`, every `client-events` SLO naming its end event (and its start event when timed) as exactly one event of the catalog that is not legacy, and every `planned` event named by an SLO. `oslo` is the OpenSLO CLI, pinned in `scripts/check/tools/go.mod` and built by `scripts/check/go-tool.sh`. A file must not start with `---`, since oslo rejects the empty document it makes.
 
 ## Add a feature
 

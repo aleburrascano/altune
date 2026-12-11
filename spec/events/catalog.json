@@ -2,6 +2,7 @@
   "idKinds": {
     "app_version": {"maxLength": 64},
     "external_id": {"maxLength": 128},
+    "os_version": {"maxLength": 32},
     "provider": {"maxLength": 32},
     "provider_status": {"maxLength": 32},
     "route": {"maxLength": 128},
@@ -51,6 +52,31 @@
             "position": {"type": "integer", "minimum": 0, "maximum": 1000},
             "provider": {"type": "id", "id": "provider"},
             "confidence": {"type": "enum", "values": ["low", "medium", "high"]}
+          }
+        },
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "tap_to_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_first_byte_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "provider_wait_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "failed": {"type": "boolean"},
+        "error_code": {"type": "enum", "values": ["timeout", "rate_limited", "circuit_open", "other"]},
+        "partial": {"type": "boolean"},
+        "zero_results": {"type": "boolean"},
+        "result_count": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "corrected": {"type": "boolean"},
+        "requests": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "suggest_requests_per_query": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "pages_loaded": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "provider_calls": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "cache_hit": {"type": "boolean"},
+        "circuit_open_skips": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "providers": {
+          "type": "rows",
+          "maxRows": 16,
+          "fields": {
+            "provider": {"type": "id", "id": "provider"},
+            "provider_status": {"type": "id", "id": "provider_status"}
           }
         }
       },
@@ -190,7 +216,7 @@
       "name": "playback_health",
       "channel": "operational",
       "status": "legacy",
-      "senders": {},
+      "senders": {"expo": "outbox"},
       "aliases": [],
       "meaning": "Counters of play attempts and sign-in outcomes, which the server turns into client service level indicators.",
       "fields": {},
@@ -200,7 +226,7 @@
       "name": "search_detail_health",
       "channel": "operational",
       "status": "legacy",
-      "senders": {},
+      "senders": {"expo": "outbox"},
       "aliases": ["detail_health"],
       "meaning": "Whether a search detail page loaded its enrichment.",
       "fields": {},
@@ -210,7 +236,7 @@
       "name": "download_ui",
       "channel": "operational",
       "status": "legacy",
-      "senders": {},
+      "senders": {"expo": "outbox"},
       "aliases": ["acquisition_ui"],
       "meaning": "A step of the download progress the person saw.",
       "fields": {},
@@ -236,7 +262,7 @@
       "name": "user_action",
       "channel": "operational",
       "status": "legacy",
-      "senders": {},
+      "senders": {"expo": "outbox"},
       "aliases": [],
       "meaning": "A tap on a control that the app counts.",
       "fields": {},
@@ -246,17 +272,21 @@
       "name": "failure_shown",
       "channel": "operational",
       "status": "planned",
-      "senders": {"web": "outbox", "ios": "outbox"},
+      "senders": {"expo": "outbox"},
       "aliases": [],
-      "meaning": "The person was shown a failure message.",
-      "fields": {},
-      "example": {}
+      "meaning": "The person was shown a failure message, with the cause the message named.",
+      "fields": {
+        "area": {"type": "enum", "values": ["signin", "signup", "recover", "link", "download", "library", "settings"]},
+        "cause": {"type": "enum", "values": ["invalid_credentials", "network", "rate_limited", "server", "locked_out", "other"]},
+        "reason_matches_cause": {"type": "boolean"}
+      },
+      "example": {"area": "signin", "cause": "invalid_credentials", "reason_matches_cause": true}
     },
     {
       "name": "sse_reconnect",
       "channel": "operational",
       "status": "legacy",
-      "senders": {},
+      "senders": {"expo": "outbox"},
       "aliases": [],
       "meaning": "The live event stream dropped and reconnected.",
       "fields": {},
@@ -266,7 +296,7 @@
       "name": "outbox_flush_failed",
       "channel": "operational",
       "status": "legacy",
-      "senders": {},
+      "senders": {"expo": "outbox"},
       "aliases": [],
       "meaning": "The queue of unsent events could not be delivered.",
       "fields": {},
@@ -276,7 +306,7 @@
       "name": "download_failed",
       "channel": "operational",
       "status": "legacy",
-      "senders": {},
+      "senders": {"expo": "outbox"},
       "aliases": [],
       "meaning": "A saved-offline download failed on the device.",
       "fields": {},
@@ -321,6 +351,1589 @@
         "setup_needed": {"type": "boolean"}
       },
       "example": {"outcome": "playing", "route": "unknown", "start_ms": 420, "ready_ms": 380, "cache_hit": false}
+    },
+    {
+      "name": "signin_submitted",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person submitted the sign-in form.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "session_established",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A session was established and the person's first screen was shown, after sign-in, a Google return, an emailed link or a password reset.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "validate_form_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "token_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_check_password_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "persist_session_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "route_to_library_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "parse_redirect_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "code_exchange_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_exchange_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "update_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_set_password_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "parse_link_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "verify_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_verify_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "route_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "validate_form_ms": 250, "token_request_ms": 250}
+    },
+    {
+      "name": "oauth_started",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person started signing in with Google.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "oauth_returned",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app got the redirect back from the browser after Google sign-in.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "oauth_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Google sign-in ended: signed in, failed or cancelled.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "signed_in": {"type": "boolean"},
+        "cancelled": {"type": "boolean"},
+        "failure_cause": {"type": "enum", "values": ["browser_unavailable", "redirect_lost", "code_refused", "exchange_failed"]}
+      },
+      "example": {"elapsed_ms": 250, "signed_in": true, "cancelled": true}
+    },
+    {
+      "name": "signup_submitted",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person submitted the sign-up form.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "signup_result",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The check-your-email notice or a signed-in screen was shown after sign-up.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "validate_form_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "signup_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_create_user_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "mail_handoff_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "validate_form_ms": 250, "signup_request_ms": 250}
+    },
+    {
+      "name": "mail_request_sent",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app sent a sign-up or recover request that makes the server send an email.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "mail_handoff_reported",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The server's answer said whether the mail server accepted the email, with the server's own step timings.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "accepted": {"type": "boolean"},
+        "queue_wait_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "smtp_connect_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "smtp_accept_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "accepted": true, "queue_wait_ms": 250}
+    },
+    {
+      "name": "recover_submitted",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person submitted the forgot-password form.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "check_email_notice_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The check-your-email notice was shown after a recover request.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "validate_form_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "recover_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_answer_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "validate_form_ms": 250, "recover_request_ms": 250}
+    },
+    {
+      "name": "auth_link_opened",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person opened an emailed or OAuth link in the app.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "link_outcome_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The screen behind an emailed link showed its outcome: signed in, the reset form, or a failure.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "outcome": {"type": "enum", "values": ["signed_in", "reset_form", "failed"]},
+        "signed_in_after": {"type": "boolean"},
+        "failure_shown": {"type": "boolean"},
+        "parse_link_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "verify_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_verify_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "persist_session_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "route_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "outcome": "signed_in", "signed_in_after": true}
+    },
+    {
+      "name": "password_submitted",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person submitted a new password on the reset form.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "password_updated",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The server accepted the new password.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "others_revoke_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Signing out the person's other devices after a password reset ended, after its one retry.",
+      "fields": {
+        "others_revoked": {"type": "boolean"}
+      },
+      "example": {"others_revoked": true}
+    },
+    {
+      "name": "app_opened",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app was opened.",
+      "fields": {
+        "after_change": {"type": "boolean"},
+        "change_event": {"type": "enum", "values": ["app_update", "os_update", "device_restart", "low_storage_cleanup"]}
+      },
+      "example": {"after_change": true, "change_event": "app_update"}
+    },
+    {
+      "name": "session_resolved",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app decided whether the person is signed in.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "signed_in": {"type": "boolean"},
+        "read_stored_session_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "token_still_fresh_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "refresh_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "persist_session_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "signed_in": true, "read_stored_session_ms": 250}
+    },
+    {
+      "name": "refresh_started",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app started refreshing the session token.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "refresh_done",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A session token refresh ended with a new token.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "refresh_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_rotate_token_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "persist_session_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "refreshes_per_hour": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "trigger": {"type": "enum", "values": ["timer", "resume", "unauthorized"]}
+      },
+      "example": {"elapsed_ms": 250, "refresh_request_ms": 250, "server_rotate_token_ms": 250}
+    },
+    {
+      "name": "refresh_failed",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A session token refresh failed.",
+      "fields": {
+        "transient_failure": {"type": "boolean"}
+      },
+      "example": {"transient_failure": true}
+    },
+    {
+      "name": "session_state",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app's session state after a failed refresh.",
+      "fields": {
+        "session_kept": {"type": "boolean"}
+      },
+      "example": {"session_kept": true}
+    },
+    {
+      "name": "signout_confirmed",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person confirmed signing out.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "signed_out_screen_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The signed-out screen was shown after signing out.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_logout_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "clear_local_data_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "route_to_sign_in_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "server_logout_ms": 250, "clear_local_data_ms": 250}
+    },
+    {
+      "name": "signout_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Signing out ended, done or failed.",
+      "fields": {
+        "signed_out": {"type": "boolean"}
+      },
+      "example": {"signed_out": true}
+    },
+    {
+      "name": "process_started",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app process started.",
+      "fields": {
+        "offline": {"type": "boolean"},
+        "first_launch_of_update": {"type": "boolean"}
+      },
+      "example": {"offline": true, "first_launch_of_update": true}
+    },
+    {
+      "name": "app_usable",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app was usable: the library list or the sign-in form was on screen and taps were answered.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "usable": {"type": "boolean"},
+        "ota_failed": {"type": "boolean"},
+        "same_screen": {"type": "boolean"},
+        "process_to_js_ready_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "fonts_and_assets_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "session_read_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "session_read_from_storage_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "cached_library_read_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "first_frame_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "first_content_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "token_check_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "stale_data_refetch_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "repaint_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "usable": true, "ota_failed": true}
+    },
+    {
+      "name": "first_frame",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The first frame was drawn after the process started.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "first_frame_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "system_setup_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "process_to_js_ready_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "first_render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "first_frame_ms": 250, "system_setup_ms": 250}
+    },
+    {
+      "name": "app_foregrounded",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app came to the foreground.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "app_backgrounded",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app went to the background.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "nav_tapped",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person tapped a tab, a row or back.",
+      "fields": {
+        "revisit": {"type": "boolean"}
+      },
+      "example": {"revisit": true}
+    },
+    {
+      "name": "screen_content_visible",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The content of the screen the person navigated to was visible.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "tap_to_highlight_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "route_change_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "first_paint_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "data_ready_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "cache_hit": {"type": "boolean"},
+        "scroll_restored": {"type": "boolean"},
+        "background_refetch_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "duplicate_requests": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "duplicate_route": {"type": "id", "id": "route"}
+      },
+      "example": {"elapsed_ms": 250, "tap_to_highlight_ms": 250, "route_change_ms": 250}
+    },
+    {
+      "name": "tap_received",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A tap, click or key press reached the app.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "next_frame_painted",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The next frame was painted after a tap, click or key press.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "next_paint_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "input_delay_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "handler_time_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "presentation_delay_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "next_paint_ms": 250, "input_delay_ms": 250}
+    },
+    {
+      "name": "page_hidden",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The web page was unloaded, sent once per page load, with its worst interaction time.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "interacted": {"type": "boolean"},
+        "inp_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "input_delay_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "processing_duration_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "presentation_delay_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "long_animation_frame_script_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "inp_ms": 250, "input_delay_ms": 250}
+    },
+    {
+      "name": "foreground_hour_counted",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "One foreground hour on iOS ended, with the longest hang inside it; zero when there was none. The running maximum is saved, so an hour that ended in a kill is sent at the next launch.",
+      "fields": {
+        "max_hang_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"max_hang_ms": 0}
+    },
+    {
+      "name": "animation_sampled",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The iOS app sampled how smooth an animation was.",
+      "fields": {
+        "hitch_ms_per_second": {"type": "number", "minimum": 0, "maximum": 1000},
+        "commit_hitch_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "render_hitch_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "route": {"type": "id", "id": "route"}
+      },
+      "example": {"hitch_ms_per_second": 1, "commit_hitch_ms": 250, "render_hitch_ms": 250}
+    },
+    {
+      "name": "session_started",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A foreground session started.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "session_ended",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A foreground session ended, with whether it crashed.",
+      "fields": {
+        "crashed": {"type": "boolean"},
+        "crash_kind": {"type": "enum", "values": ["native", "js_fatal", "error_boundary", "oom"]}
+      },
+      "example": {"crashed": true, "crash_kind": "native"}
+    },
+    {
+      "name": "user_day_ended",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person's day ended, with whether any session of it crashed.",
+      "fields": {
+        "crashed": {"type": "boolean"},
+        "crash_kind": {"type": "enum", "values": ["native", "js_fatal", "error_boundary", "oom"]}
+      },
+      "example": {"crashed": true, "crash_kind": "native"}
+    },
+    {
+      "name": "play_requested",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person asked to play a track.",
+      "fields": {
+        "saved_offline": {"type": "boolean"},
+        "online": {"type": "boolean"}
+      },
+      "example": {"saved_offline": true, "online": true}
+    },
+    {
+      "name": "audio_audible",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Audio became audible.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "tap_to_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_first_byte_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "first_byte_to_audible_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "next_was_prefetched": {"type": "boolean"},
+        "index_lookup_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "file_open_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "decode_to_audible_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "version_current": {"type": "boolean"},
+        "wrong_track_reported": {"type": "boolean"},
+        "version_matched": {"type": "boolean"},
+        "redownloaded_on_mismatch": {"type": "boolean"},
+        "played_stale": {"type": "boolean"},
+        "saved_offline": {"type": "boolean"},
+        "online": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 250, "tap_to_request_ms": 250, "server_first_byte_ms": 250}
+    },
+    {
+      "name": "track_ended",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A track played to its end.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "track_left",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person left a track, with its stalls and bytes.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "no_error": {"type": "boolean"},
+        "stall_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "stall_cause": {"type": "enum", "values": ["network", "decode", "auth", "file_read", "interruption", "other"]},
+        "completed": {"type": "boolean"},
+        "bytes_ratio": {"type": "number", "minimum": 0, "maximum": 1000},
+        "bytes_from_network": {"type": "integer", "minimum": 0, "maximum": 1000000000000},
+        "bytes_from_cache": {"type": "integer", "minimum": 0, "maximum": 1000000000000}
+      },
+      "example": {"elapsed_ms": 250, "no_error": true, "stall_ms": 250}
+    },
+    {
+      "name": "queue_restored",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The saved queue was restored after the app opened.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "same_track": {"type": "boolean"},
+        "position_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "fetch_saved_queue_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "load_tracks_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "seek_to_position_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "same_track": true, "position_ms": 250}
+    },
+    {
+      "name": "clear_history_confirmed",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person confirmed clearing the search history.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "history_clear_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Clearing the search history ended, cleared or failed.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "outcome": {"type": "enum", "values": ["cleared", "failed"]},
+        "failure_cause": {"type": "enum", "values": ["network", "server", "session_expired"]},
+        "server_delete_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "local_cache_clear_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "repaint_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "outcome": "cleared", "failure_cause": "network"}
+    },
+    {
+      "name": "search_history_read",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The search history was read, with how many cleared entries came back; after_clear is true for the first read within an hour after a clear, with no search in between.",
+      "fields": {
+        "reappeared": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "after_clear": {"type": "boolean"}
+      },
+      "example": {"reappeared": 250, "after_clear": true}
+    },
+    {
+      "name": "backfill_tapped",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person tapped to fix track data.",
+      "fields": {
+        "rerun": {"type": "boolean"}
+      },
+      "example": {"rerun": true}
+    },
+    {
+      "name": "backfill_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The track data fix ended: the result message or a failure.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "outcome": {"type": "enum", "values": ["done", "failed"]},
+        "updated": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "scanned": {"type": "integer", "minimum": 0, "maximum": 1000000},
+        "candidates": {"type": "integer", "minimum": 0, "maximum": 1000000},
+        "scanned_over_candidates": {"type": "number", "minimum": 0, "maximum": 1000},
+        "server_scan_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_resolve_batch_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "repaint_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "outcome": "done", "updated": 250}
+    },
+    {
+      "name": "remove_downloads_confirmed",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person confirmed removing all downloads.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "remove_result_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The result of removing downloads was shown.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "result_matches_usage": {"type": "boolean"},
+        "remove_offline_files_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "update_usage_stats_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "repaint_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "result_matches_usage": true, "remove_offline_files_ms": 250}
+    },
+    {
+      "name": "track_save_requested",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person added a track to the library, or tapped retry on one.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "track_playable",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A saved track became playable: its status is ready and the file is there.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "queue_wait_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "search_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "select_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "download_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "verify_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "tag_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "store_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "update_track_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "queue_wait_ms": 250, "search_ms": 250}
+    },
+    {
+      "name": "acquire_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Getting a saved track ended: playable, or failed and shown as failed.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "playable": {"type": "boolean"},
+        "failed": {"type": "boolean"},
+        "failure_reason": {"type": "enum", "values": ["no_source", "source_blocked", "rejected_all_candidates", "timeout", "store_error", "other"]},
+        "tries": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "settled_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "stage_when_stuck": {"type": "enum", "values": ["queue_wait", "search", "select", "download", "verify", "tag", "store", "update_track"]},
+        "long_wait": {"type": "boolean"},
+        "progress_gap_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "percent_present": {"type": "boolean"},
+        "interrupt_offered": {"type": "boolean"},
+        "failure_shown": {"type": "boolean"},
+        "retry_offered": {"type": "boolean"},
+        "sources_tried": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "candidates_rejected": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "bytes_downloaded": {"type": "integer", "minimum": 0, "maximum": 1000000000000},
+        "bytes_stored": {"type": "integer", "minimum": 0, "maximum": 1000000000000},
+        "sources_downloaded": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "jobs_per_track": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "duplicate_requests_deduped": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "retries_automatic": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "queue_wait_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "concurrent_jobs": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "stage_changes": {"type": "integer", "minimum": 0, "maximum": 1000}
+      },
+      "example": {"elapsed_ms": 250, "playable": true, "failed": true}
+    },
+    {
+      "name": "retry_tapped",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person tapped retry on a track that failed.",
+      "fields": {
+        "entry_point": {"type": "enum", "values": ["library_row", "detail", "album_row", "artist_row", "playlist", "featuring"]},
+        "reason_before": {"type": "enum", "values": ["no_source", "source_blocked", "rejected_all_candidates", "timeout", "store_error", "other"]}
+      },
+      "example": {"entry_point": "library_row", "reason_before": "no_source"}
+    },
+    {
+      "name": "download_bar_shows_track_name",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The download bar showed the name of the track being saved.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "first_progress_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "tap_to_optimistic_row_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "response_to_bar_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "first_progress_ms": 250, "tap_to_optimistic_row_ms": 250}
+    },
+    {
+      "name": "server_state_changed",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The app learned that a download changed state on the server, by event stream, poll or response.",
+      "fields": {
+        "source": {"type": "enum", "values": ["sse", "poll", "response"]},
+        "lag_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"source": "sse", "lag_ms": 250}
+    },
+    {
+      "name": "status_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The download status was shown, with whether it matches the server's.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "shown_matches_server": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 250, "shown_matches_server": true}
+    },
+    {
+      "name": "grade_written",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The grade of a saved recording was written.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "grade": {"type": "enum", "values": ["A", "B", "C", "D", "F"]},
+        "fingerprint_result": {"type": "enum", "values": ["match", "mismatch", "unknown"]},
+        "source_kind": {"type": "enum", "values": ["official_art_track", "upload", "other"]},
+        "measured_seconds": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "target_seconds": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "verified": {"type": "boolean"},
+        "contradicted": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 250, "grade": "A", "fingerprint_result": "match"}
+    },
+    {
+      "name": "version_checked",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The version of a saved recording was checked against its title labels and length.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "version_ok": {"type": "boolean"},
+        "title_label": {"type": "enum", "values": ["none", "live", "cover", "karaoke", "remix", "sped_up", "slowed"]},
+        "measured_seconds_vs_target": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "mbid_matches_fixed_id": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 250, "version_ok": true, "title_label": "none"}
+    },
+    {
+      "name": "length_measured",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The length of a saved recording was measured against its target.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "length_agrees": {"type": "boolean"},
+        "target_known": {"type": "boolean"},
+        "target_seconds": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "measured_seconds": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "margin_seconds": {"type": "integer", "minimum": 0, "maximum": 100000}
+      },
+      "example": {"elapsed_ms": 250, "length_agrees": true, "target_known": true}
+    },
+    {
+      "name": "wrong_track_window_closed",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The seven days in which a saved track could be reported or replaced as the wrong song ended, or it was reported.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "wrong_track_reported": {"type": "boolean"},
+        "played_ms": {"type": "integer", "minimum": 0, "maximum": 100000000},
+        "reported_by_track": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 250, "wrong_track_reported": true, "played_ms": 250}
+    },
+    {
+      "name": "source_format_written",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The source format of a saved recording was written.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "source_kbps": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "source_codec": {"type": "enum", "values": ["aac", "opus", "mp3", "vorbis", "other"]},
+        "muxed_fallback": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 250, "source_kbps": 250, "source_codec": "aac"}
+    },
+    {
+      "name": "track_below_floor",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A track became playable from a source below the quality floor.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "upgrade_stored",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "An upgrade job stored a file at or above the quality floor.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "better_ms": {"type": "integer", "minimum": 0, "maximum": 100000000},
+        "upgrade_attempts": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "cooldown_reason": {"type": "enum", "values": ["none", "recent_attempt", "no_better_source", "other"]}
+      },
+      "example": {"elapsed_ms": 250, "better_ms": 250, "upgrade_attempts": 250}
+    },
+    {
+      "name": "library_opened",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person opened the library, or changed its tab, sort or search.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "library_first_page_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The first page of the library list was shown.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "cache_read_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "fetch_first_page_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "map_and_render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "requests": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "repeat_fetch_of_same_page": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 250, "cache_read_ms": 250, "fetch_first_page_ms": 250}
+    },
+    {
+      "name": "list_end_near",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person scrolled within one screen of the last loaded row.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "next_page_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The next page of a list was shown.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "fetch_page_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "append_and_render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_first_byte_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "fetch_page_ms": 250, "append_and_render_ms": 250}
+    },
+    {
+      "name": "track_row_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A saved track's row was shown in its list, even while it still downloads.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "tap_to_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_commit_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "response_to_row_shown_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "tap_to_request_ms": 250, "server_commit_ms": 250}
+    },
+    {
+      "name": "playlist_change_requested",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person asked to change a playlist.",
+      "fields": {
+        "kind": {"type": "enum", "values": ["create", "rename", "add", "remove", "delete", "reorder"]}
+      },
+      "example": {"kind": "create"}
+    },
+    {
+      "name": "playlist_change_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The screen showed the server's answer to a playlist change: done or failed.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "succeeded": {"type": "boolean"},
+        "failure_code": {"type": "enum", "values": ["network", "validation", "not_found", "server"]},
+        "tap_to_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_commit_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "response_to_shown_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "succeeded": true, "failure_code": "network"}
+    },
+    {
+      "name": "selection_action_confirmed",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person confirmed an action on a selection of items.",
+      "fields": {
+        "kind": {"type": "enum", "values": ["delete", "add_to_playlist", "remove_from_playlist"]},
+        "items": {"type": "integer", "minimum": 0, "maximum": 100000}
+      },
+      "example": {"kind": "delete", "items": 250}
+    },
+    {
+      "name": "selection_action_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "An action on a selection of items ended.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "all_items_done": {"type": "boolean"},
+        "items_requested": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "items_done": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "items_failed": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "run_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "requests_per_item": {"type": "number", "minimum": 0, "maximum": 1000},
+        "requests_sent": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "retries": {"type": "integer", "minimum": 0, "maximum": 100000}
+      },
+      "example": {"elapsed_ms": 250, "all_items_done": true, "items_requested": 250}
+    },
+    {
+      "name": "change_acknowledged",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The server acknowledged a library change.",
+      "fields": {
+        "kind": {"type": "enum", "values": ["save", "playlist_create", "rename", "add", "remove", "reorder"]},
+        "other_device_online": {"type": "boolean"}
+      },
+      "example": {"kind": "save", "other_device_online": true}
+    },
+    {
+      "name": "change_visible",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "On another device, the acknowledged change was on screen or in the list it belongs to.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_commit_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "event_push_to_other_device_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "refetch_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "server_commit_ms": 250, "event_push_to_other_device_ms": 250}
+    },
+    {
+      "name": "library_reconciled",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A full read of the library list, on any device, at least a minute after a change; checked_delete says the read covered at least one acknowledged delete.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "acked_change_missing": {"type": "boolean"},
+        "acked_delete_reappeared": {"type": "boolean"},
+        "age_ms": {"type": "integer", "minimum": 0, "maximum": 100000000000},
+        "order_matches": {"type": "boolean"},
+        "list_kind": {"type": "enum", "values": ["tracks", "albums", "artists", "playlist"]},
+        "sort": {"type": "enum", "values": ["recent", "az", "year"]},
+        "retried_create": {"type": "boolean"},
+        "copies": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "attempts_sent": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "reappear_cause": {"type": "enum", "values": ["none", "stale_device", "event_replayed", "retry_after_delete", "unknown"]},
+        "checked_delete": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 250, "acked_change_missing": true, "acked_delete_reappeared": true}
+    },
+    {
+      "name": "change_requested",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person made a library write of any kind.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "change_outcome_known",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person was told the outcome of a library write, or was still left guessing after 60 seconds.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "known_outcome_ms": {"type": "integer", "minimum": 0, "maximum": 100000000},
+        "outcome": {"type": "enum", "values": ["acknowledged", "failed_shown", "still_unknown_after_60s"]}
+      },
+      "example": {"elapsed_ms": 250, "known_outcome_ms": 250, "outcome": "acknowledged"}
+    },
+    {
+      "name": "group_tracks_read",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The tracks list of a playlist, album or artist was read in full.",
+      "fields": {
+        "count_matches_rows": {"type": "boolean"},
+        "kind": {"type": "enum", "values": ["playlist", "album", "artist"]}
+      },
+      "example": {"count_matches_rows": true, "kind": "playlist"}
+    },
+    {
+      "name": "group_opened",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person opened an album or an artist from the library.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "group_session_ended",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Two minutes after opening a group the person had played, left without a fix, or made a fix.",
+      "fields": {
+        "fixed_by_hand": {"type": "boolean"},
+        "group_kind": {"type": "enum", "values": ["album", "artist"]},
+        "fix_kind": {"type": "enum", "values": ["none", "rename", "regroup", "merge", "other"]}
+      },
+      "example": {"fixed_by_hand": true, "group_kind": "album", "fix_kind": "none"}
+    },
+    {
+      "name": "idle_minute_counted",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "One idle minute of the library was counted for its background requests.",
+      "fields": {
+        "requests": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "poll_source": {"type": "enum", "values": ["timer", "event_stream", "focus"]}
+      },
+      "example": {"requests": 250, "poll_source": "timer"}
+    },
+    {
+      "name": "save_requested",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person asked to save a song offline; a playlist sends one per song.",
+      "fields": {
+        "save_size": {"type": "enum", "values": ["song", "playlist_up_to_50", "playlist_over_50"]}
+      },
+      "example": {"save_size": "song"}
+    },
+    {
+      "name": "save_ready",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A song saved offline became ready.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "queue_wait_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "resolve_signed_url_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "bytes_transfer_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "write_and_verify_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "queue_wait_ms": 250, "resolve_signed_url_ms": 250}
+    },
+    {
+      "name": "save_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Saving a song offline ended: ready, or a failure was shown.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "ready": {"type": "boolean"},
+        "attempts": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "failure_cause": {"type": "enum", "values": ["network", "signed_url", "storage_full", "not_acquired_yet", "other"]},
+        "bytes_ratio": {"type": "number", "minimum": 0, "maximum": 1000},
+        "file_size": {"type": "integer", "minimum": 0, "maximum": 1000000000},
+        "bytes_downloaded": {"type": "integer", "minimum": 0, "maximum": 1000000000000},
+        "first_attempt_failed": {"type": "boolean"},
+        "attempts_per_session": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "wait_between_attempts_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "redownload_cause": {"type": "enum", "values": ["none", "retry", "version_mismatch", "lost_file"]}
+      },
+      "example": {"elapsed_ms": 250, "ready": true, "attempts": 250}
+    },
+    {
+      "name": "save_state_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The state of a song saved offline was shown: queued, downloading or refused.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "state_shown_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "state": {"type": "enum", "values": ["queued", "downloading", "refused"]},
+        "refused_up_front": {"type": "boolean"},
+        "failed_late_for_storage": {"type": "boolean"},
+        "saved_bytes": {"type": "integer", "minimum": 0, "maximum": 1000000000000},
+        "free_bytes": {"type": "integer", "minimum": 0, "maximum": 1000000000000}
+      },
+      "example": {"elapsed_ms": 250, "state_shown_ms": 250, "state": "queued"}
+    },
+    {
+      "name": "saved_list_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The list of songs saved offline was shown, each marked as playable.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "index_load_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "file_check_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "index_load_ms": 250, "file_check_ms": 250}
+    },
+    {
+      "name": "saved_verified",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Every ready song saved offline was checked: its file exists, its size matches and it opens.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "intact": {"type": "boolean"},
+        "failure_cause": {"type": "enum", "values": ["file_missing", "size_mismatch", "unreadable"]},
+        "age_ms": {"type": "integer", "minimum": 0, "maximum": 100000000000},
+        "os_version": {"type": "id", "id": "os_version"},
+        "free_space_at_check": {"type": "integer", "minimum": 0, "maximum": 1000000000000},
+        "error_pct": {"type": "number", "minimum": 0, "maximum": 100}
+      },
+      "example": {"elapsed_ms": 250, "intact": true, "failure_cause": "file_missing"}
+    },
+    {
+      "name": "storage_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The storage used by saved songs was shown.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "remove_requested",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person asked to remove saved songs: one, many or all.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "remove_finished",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Removing saved songs ended.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "requested": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "removed": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "left_behind": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "run_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "requested": 250, "removed": 250}
+    },
+    {
+      "name": "search_submitted",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person submitted a search: by submit, a picked suggestion, or the debounced typed query.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "suggest_requested",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A debounced keystroke asked for suggestions.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "suggestions_shown",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Suggestions were shown.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "debounce_wait_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "server_first_byte_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "debounce_wait_ms": 250, "server_first_byte_ms": 250}
+    },
+    {
+      "name": "suggestion_picked",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person picked a suggestion.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "picked": {"type": "boolean"},
+        "picked_position": {"type": "integer", "minimum": 0, "maximum": 100}
+      },
+      "example": {"elapsed_ms": 250, "picked": true, "picked_position": 100}
+    },
+    {
+      "name": "result_picked",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person picked a result, by tapping it or adding it to the library; position counts from 1.",
+      "fields": {
+        "position": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "kind": {"type": "enum", "values": ["track", "album", "artist", "unreleased"]},
+        "section": {"type": "enum", "values": ["top", "tracks", "albums", "artists", "discover"]},
+        "was_top_result": {"type": "boolean"},
+        "via": {"type": "enum", "values": ["click", "library_add"]}
+      },
+      "example": {"position": 250, "kind": "track", "section": "top"}
+    },
+    {
+      "name": "search_ended",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person left a results page: refined the search, picked a result, or left search.",
+      "fields": {
+        "refined_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "no_pick": {"type": "boolean"}
+      },
+      "example": {"refined_ms": 250, "no_pick": true}
+    },
+    {
+      "name": "correction_resolved",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person resolved a corrected query: picked, or chose to search for the original.",
+      "fields": {
+        "kept_corrected": {"type": "boolean"}
+      },
+      "example": {"kept_corrected": true}
+    },
+    {
+      "name": "scrolled_to_end_of_page",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person scrolled to the end of a results page.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "result_tapped",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person tapped a result.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "detail_shown",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The header and first rows of a detail screen were shown.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "kind": {"type": "enum", "values": ["track", "album", "artist", "unreleased"]},
+        "handoff_render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "content_fetch_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "enrichment_fetch_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "artwork_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "kind": "track", "handoff_render_ms": 250}
+    },
+    {
+      "name": "detail_settled",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "A detail screen finished loading its content.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "content_status": {"type": "enum", "values": ["ok", "empty", "failed"]},
+        "complete": {"type": "boolean"},
+        "content_kind": {"type": "enum", "values": ["album_tracks", "artist_content", "related_tracks"]},
+        "expected_count": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "shown_count": {"type": "integer", "minimum": 0, "maximum": 100000}
+      },
+      "example": {"elapsed_ms": 250, "content_status": "ok", "complete": true}
+    },
+    {
+      "name": "detail_left",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person left a detail screen, with whether they reported the wrong album.",
+      "fields": {
+        "wrong_album_reported": {"type": "boolean"},
+        "mbid_present": {"type": "boolean"}
+      },
+      "example": {"wrong_album_reported": true, "mbid_present": true}
+    },
+    {
+      "name": "discover_opened",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person opened Discover.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "discover_shown",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "Discover was shown from its cache or with its first section.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "cache_hit": {"type": "boolean"},
+        "server_first_byte_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "cache_hit": true, "server_first_byte_ms": 250}
+    },
+    {
+      "name": "discover_left",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person left Discover, with how long they viewed it and whether they picked something.",
+      "fields": {
+        "viewed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "picked": {"type": "boolean"},
+        "section": {"type": "enum", "values": ["top", "tracks", "albums", "artists", "discover"]},
+        "position": {"type": "integer", "minimum": 0, "maximum": 1000}
+      },
+      "example": {"viewed_ms": 250, "picked": true, "section": "top"}
+    },
+    {
+      "name": "add_tapped",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person tapped add on a result.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "row_shows_added",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The row showed the add at once, before the server answered.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "tap_to_state_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"elapsed_ms": 250, "tap_to_state_ms": 250}
+    },
+    {
+      "name": "track_created_response",
+      "channel": "discovery",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The server answered the add of a result as a track.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "confirmed": {"type": "boolean"},
+        "server_first_byte_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "rollback_reason": {"type": "enum", "values": ["none", "network", "server", "rejected"]},
+        "identity_pinned": {"type": "boolean"},
+        "mbid_present": {"type": "boolean"},
+        "catalog_sources_count": {"type": "integer", "minimum": 0, "maximum": 100},
+        "isrc_present": {"type": "boolean"}
+      },
+      "example": {"elapsed_ms": 250, "confirmed": true, "server_first_byte_ms": 250}
     }
   ]
 }

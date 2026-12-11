@@ -8,8 +8,9 @@ import (
 )
 
 type catalogEvent struct {
-	Name    string   `json:"name"`
-	Aliases []string `json:"aliases"`
+	Name    string            `json:"name"`
+	Senders map[string]string `json:"senders"`
+	Aliases []string          `json:"aliases"`
 }
 
 type catalogFile struct {
@@ -29,6 +30,13 @@ func readCatalog(t *testing.T) catalogFile {
 	return catalog
 }
 
+func checkNotSubmittable(t *testing.T, name string, got domain.InteractionType) {
+	t.Helper()
+	if got.ClientSubmittable() {
+		t.Errorf("catalog event %q has no sender, yet it is a client-submittable interaction type", name)
+	}
+}
+
 func TestCatalogEvents_AreAcceptedAsTheCatalogDeclares(t *testing.T) {
 	catalog := readCatalog(t)
 	if len(catalog.Events) == 0 {
@@ -36,6 +44,10 @@ func TestCatalogEvents_AreAcceptedAsTheCatalogDeclares(t *testing.T) {
 	}
 	for _, event := range catalog.Events {
 		got := domain.ParseInteractionType(event.Name)
+		if len(event.Senders) == 0 {
+			checkNotSubmittable(t, event.Name, got)
+			continue
+		}
 		if got == domain.InteractionTypeUnknown || !got.ClientSubmittable() {
 			t.Errorf("catalog event %q is not a client-submittable interaction type", event.Name)
 		}
@@ -47,19 +59,21 @@ func TestCatalogEvents_AreAcceptedAsTheCatalogDeclares(t *testing.T) {
 	}
 }
 
-func TestClientSubmittableTypeNames_AreExactlyTheCatalogEvents(t *testing.T) {
+func TestClientSubmittableTypeNames_AreExactlyTheCatalogEventsSomeoneSends(t *testing.T) {
 	catalog := readCatalog(t)
 	want := map[string]bool{}
 	for _, event := range catalog.Events {
-		want[event.Name] = true
+		if len(event.Senders) > 0 {
+			want[event.Name] = true
+		}
 	}
 	got := domain.ClientSubmittableTypeNames()
 	if len(got) != len(want) {
-		t.Fatalf("ClientSubmittableTypeNames() has %d names, the catalog lists %d events", len(got), len(want))
+		t.Fatalf("ClientSubmittableTypeNames() has %d names, the catalog lists %d events with a sender", len(got), len(want))
 	}
 	for _, name := range got {
 		if !want[name] {
-			t.Errorf("ClientSubmittableTypeNames() holds %q, which the catalog does not list", name)
+			t.Errorf("ClientSubmittableTypeNames() holds %q, which no catalog sender sends", name)
 		}
 	}
 }

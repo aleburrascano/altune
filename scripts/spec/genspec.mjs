@@ -4,15 +4,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ErrorCatalogError, readErrorCatalog } from "./errors.mjs";
-import { CatalogError, readEventCatalog } from "./events.mjs";
+import { CatalogError, EVENTS_FILE, isSent, readEventCatalog } from "./events.mjs";
 import { FIELDS_GO, eventFieldsGo } from "./fieldsGo.mjs";
 import { IOS_ERRORS_SWIFT, iosErrorsSwift } from "./iosErrors.mjs";
 import { IOS_EVENTS_SWIFT, iosEventsSwift } from "./iosEvents.mjs";
+import { SloSpecError, readSloSpecs } from "./sloSpec.mjs";
 import { UNDECLARED_SQL, undeclaredFieldsSql } from "./undeclaredSql.mjs";
 import { WEB_ERRORS_TS, webErrorsTs } from "./webErrors.mjs";
 import { WEB_EVENTS_TS, webEventsTs } from "./webEvents.mjs";
 
-const usage = "usage: genspec.mjs [--check] [root]   writes the files generated from spec/ (the event catalog, spec/events/catalog.json, and the error catalog, spec/errors/codes.json); with --check it writes nothing and fails when a file differs from a fresh generation; exit 0 pass, 1 differs or a catalog is invalid, 2 usage or a missing tool";
+const usage = "usage: genspec.mjs [--check] [root] | genspec.mjs --uses <event> [root]   writes the files generated from spec/ (the event catalog, spec/events/catalog.json, and the error catalog, spec/errors/codes.json); with --check it writes nothing and fails when a file differs from a fresh generation; with --uses it prints, one per line, each SLO in spec/slo that names the event as its start or end; exit 0 pass, 1 differs, a catalog is invalid or the event is unknown, 2 usage or a missing tool";
 
 const MONITORING_GO = "apps/api/platform/monitoring/internal/domain/event_types.generated.go";
 const SEARCH_GO = "apps/api/search/internal/domain/event_types.generated.go";
@@ -48,7 +49,7 @@ function goString(text) {
 }
 
 function operationalConsts(catalog) {
-  const events = catalog.events.filter((event) => event.channel === "operational");
+  const events = catalog.events.filter((event) => event.channel === "operational" && isSent(event));
   const lastAliased = events.findLastIndex((event) => event.aliases.length > 0);
   const consts = [];
   events.forEach((event, index) => {
@@ -77,8 +78,9 @@ function monitoringGo(catalog) {
 }
 
 function searchGo(catalog) {
-  const names = catalog.events.map((event) => event.name).sort();
-  const aliases = catalog.events.flatMap((event) => event.aliases.map((alias) => [alias, event.name])).sort();
+  const sent = catalog.events.filter(isSent);
+  const names = sent.map((event) => event.name).sort();
+  const aliases = sent.flatMap((event) => event.aliases.map((alias) => [alias, event.name])).sort();
   const lines = ["package domain", "", "var clientEventNames = map[string]bool{"];
   for (const name of names) lines.push(`${goString(name)}: true,`);
   lines.push("}", "", "var legacyEventNames = map[string]string{");
@@ -194,7 +196,46 @@ function currentContent(path) {
   return existsSync(path) ? readFileSync(path, "utf8") : undefined;
 }
 
+function uses(args) {
+  const [name, ...rest] = args;
+  if (name === undefined || name.startsWith("-") || rest.length > 1 || rest[0]?.startsWith("-")) {
+    console.error(usage);
+    process.exit(2);
+  }
+  const root = rest[0] ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  let catalog;
+  try {
+    catalog = readEventCatalog(root);
+  } catch (err) {
+    if (!(err instanceof CatalogError)) throw err;
+    console.error(`genspec: the event catalog is invalid, so no SLO was looked up:\n${err.message}`);
+    process.exit(1);
+  }
+  if (!catalog.events.some((event) => event.name === name)) {
+    console.error(`genspec: ${name} is not an event in ${EVENTS_FILE}`);
+    process.exit(1);
+  }
+  let slos;
+  try {
+    ({ slos } = readSloSpecs(root));
+  } catch (err) {
+    if (!(err instanceof SloSpecError)) throw err;
+    console.error(`genspec: spec/slo is invalid, so no SLO was looked up:\n${err.message}`);
+    process.exit(1);
+  }
+  const found = slos.flatMap((slo) => [
+    ...(slo.start === name ? [{ slo: slo.name, role: "start", file: slo.file }] : []),
+    ...(slo.end === name ? [{ slo: slo.name, role: "end", file: slo.file }] : []),
+  ]);
+  if (found.length === 0) console.log(`genspec: no SLO names ${name}`);
+  for (const { slo, file, role } of found) console.log(`${slo}\t${role}\t${file}`);
+}
+
 function main(args) {
+  if (args[0] === "--uses") {
+    uses(args.slice(1));
+    return;
+  }
   const check = args[0] === "--check";
   const rest = check ? args.slice(1) : args;
   if (rest.length > 1 || rest[0]?.startsWith("-")) {

@@ -14,10 +14,9 @@ metadata:
   displayName: A song I add is playable within 10 s
   annotations:
     altune.app/says: I add a song and soon I can play it
-    altune.app/start: track_save_requested (the add, or a retry tap)
-    altune.app/end: track_playable (status ready and the file is there)
+    altune.app/start: track_save_requested
+    altune.app/end: track_playable
     altune.app/valid: the request was accepted and the person did not delete the track
-    altune.app/breakdown: queue_wait, search, select, download, verify, tag, store, update_track (stage_ms per step)
     altune.app/source: 'Nielsen: 10 s is the limit for keeping attention on the task, https://www.nngroup.com/articles/response-times-3-important-limits/'
   labels:
     tier: headline
@@ -60,7 +59,6 @@ metadata:
     altune.app/start: track_save_requested
     altune.app/end: track_playable
     altune.app/valid: as download-ready-10s
-    altune.app/breakdown: the slowest stage_ms
   labels:
     tier: diagnostic
 spec:
@@ -140,9 +138,8 @@ metadata:
   annotations:
     altune.app/says: I am never left not knowing
     altune.app/start: track_save_requested
-    altune.app/end: track_playable or a failed state shown
+    altune.app/end: acquire_finished
     altune.app/valid: as download-ready-10s
-    altune.app/breakdown: stage the job was in when it passed 60 s
   labels:
     tier: headline
 spec:
@@ -182,11 +179,9 @@ metadata:
   annotations:
     altune.app/says: the song I add comes
     altune.app/start: track_save_requested
-    altune.app/end: track_playable or failed
+    altune.app/end: acquire_finished
     altune.app/valid: as download-ready-10s, minus a track with no source anywhere (reason no_source), which is counted in
       the failure-reason breakdown but is a real miss
-    altune.app/breakdown: failure_reason (no_source, source_blocked, rejected_all_candidates, timeout, store_error, other),
-      tries
   labels:
     tier: headline
 spec:
@@ -226,9 +221,8 @@ metadata:
   annotations:
     altune.app/says: when I tap retry it comes
     altune.app/start: retry_tapped
-    altune.app/end: track_playable or failed again
+    altune.app/end: acquire_finished
     altune.app/valid: a retry on a failed track
-    altune.app/breakdown: entry_point (library_row, detail, album_row, artist_row, playlist, featuring), reason_before
   labels:
     tier: diagnostic
 spec:
@@ -268,7 +262,6 @@ metadata:
     altune.app/start: track_save_requested
     altune.app/end: download_bar_shows_track_name
     altune.app/valid: every accepted request
-    altune.app/breakdown: tap_to_optimistic_row, response_to_bar
     altune.app/source: 'Nielsen, progress indicators: looping for about 2-10 s, percent-done for 10 s or more, https://www.nngroup.com/articles/progress-indicators/'
   labels:
     tier: diagnostic
@@ -289,7 +282,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              firstProgressMs: 1000
+              firstProgressWithinMs: 1000
         total:
           metricSource:
             metricSourceRef: client-events
@@ -307,9 +300,8 @@ metadata:
   annotations:
     altune.app/says: when it takes a while I can see it moving
     altune.app/start: track_save_requested
-    altune.app/end: track_playable or failed
+    altune.app/end: acquire_finished
     altune.app/valid: downloads still running at 10 s
-    altune.app/breakdown: stage_change_times, percent_present, interrupt_offered
     altune.app/source: 'Nielsen, progress indicators: looping for about 2-10 s, percent-done for 10 s or more, https://www.nngroup.com/articles/progress-indicators/;
       for waits over 10 s add a percent-done indicator and a clear way to interrupt, https://www.nngroup.com/articles/response-times-3-important-limits/;
       percent-done indicators made people less anxious and more efficient even when imprecise, Myers 1985, https://www.cs.cmu.edu/~bam/papers/percentdoneCHI85.pdf'
@@ -333,7 +325,7 @@ spec:
             spec:
               journey: acquire
               longWait: true
-              progressGapMs: 5000
+              progressGapWithinMs: 5000
         total:
           metricSource:
             metricSourceRef: client-events
@@ -351,10 +343,9 @@ metadata:
   displayName: The bar says what is happening
   annotations:
     altune.app/says: the bar is not lying
-    altune.app/start: server_state_changed (server clock)
+    altune.app/start: server_state_changed
     altune.app/end: status_shown
     altune.app/valid: every status change the device learned of by sse or poll
-    altune.app/breakdown: source (sse, poll, response), lag_ms
   labels:
     tier: diagnostic
 spec:
@@ -391,10 +382,8 @@ metadata:
   displayName: A failure tells me what to do
   annotations:
     altune.app/says: if it fails I know why and can try again
-    altune.app/start: failure_shown
-    altune.app/end: failure_shown
+    altune.app/end: acquire_finished
     altune.app/valid: every failed download
-    altune.app/breakdown: message, retry_offered
   labels:
     tier: diagnostic
 spec:
@@ -434,10 +423,8 @@ metadata:
   annotations:
     altune.app/says: it is the right song
     altune.app/start: track_playable
-    altune.app/end: grade written
+    altune.app/end: grade_written
     altune.app/valid: every playable track
-    altune.app/breakdown: grade (A, B, C, D, F), fingerprint_result, source_kind (official art track, upload), measured_seconds,
-      target_seconds
     altune.app/judge: 'the machine: the audio fingerprint matched the requested recording (grade A or B). Grades C and D mean
       no fingerprint could confirm it'
   labels:
@@ -465,7 +452,6 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              playable: true
   objectives:
   - displayName: 95% are confirmed by fingerprint or length
     target: 0.95
@@ -480,9 +466,8 @@ metadata:
   annotations:
     altune.app/says: a wrong song never replaces the right one
     altune.app/start: track_playable
-    altune.app/end: grade written
+    altune.app/end: grade_written
     altune.app/valid: every playable track
-    altune.app/breakdown: fingerprint_result
     altune.app/judge: 'the machine: grade F is a fingerprint that names a different recording; a stored F is a bug'
   labels:
     tier: diagnostic
@@ -509,7 +494,6 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              playable: true
   objectives:
   - displayName: 99.9% are not contradicted by the fingerprint
     target: 0.999
@@ -522,9 +506,8 @@ metadata:
   annotations:
     altune.app/says: not the live one, not a cover, not a remix
     altune.app/start: track_playable
-    altune.app/end: version check
+    altune.app/end: version_checked
     altune.app/valid: every playable track
-    altune.app/breakdown: title_labels (live, cover, karaoke, remix, sped up, slowed), measured_seconds_vs_target, mbid_matches_fixed_id
     altune.app/judge: 'the person, later: a ''wrong song'' report or a replace request on the track; the machine, first: the
       version words in the chosen source''s title against the requested title, and the fingerprint''s MusicBrainz recording
       against the fixed mbid. The expected version is the one the add carried (search-add-right-song)'
@@ -553,7 +536,6 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              playable: true
   objectives:
   - displayName: 98% have no live, cover or other-version signal
     target: 0.98
@@ -566,9 +548,8 @@ metadata:
   annotations:
     altune.app/says: it is the full song
     altune.app/start: track_playable
-    altune.app/end: length measured
+    altune.app/end: length_measured
     altune.app/valid: tracks whose expected length was known
-    altune.app/breakdown: target_seconds, measured_seconds, margin
     altune.app/judge: 'the machine: the stored file''s measured length against the known recording length (largest of 15 s
       or 7%, from domain/length_tolerance.go). Wrong lengths mean a cut, an extended or a looped upload'
   labels:
@@ -608,10 +589,8 @@ metadata:
   displayName: No one says it is the wrong song
   annotations:
     altune.app/says: nobody has to tell me it is wrong
-    altune.app/start: track_playable
-    altune.app/end: wrong-song report or replace within 7 days
+    altune.app/end: wrong_track_window_closed
     altune.app/valid: tracks played for 30 s or more
-    altune.app/breakdown: reported_by_track
     altune.app/judge: 'the person: a ''wrong song'' action on a track (not in the app today) or a replace request'
   labels:
     tier: diagnostic
@@ -632,13 +611,13 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              wrongSongReported: false
+              wrongTrackReported: false
         total:
           metricSource:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              playedMs: 30000
+              playedMsMin: 30000
   objectives:
   - displayName: 99% are not reported wrong or replaced in the next 7 days
     target: 0.99
@@ -651,9 +630,8 @@ metadata:
   annotations:
     altune.app/says: it does not sound bad
     altune.app/start: track_playable
-    altune.app/end: source format written
+    altune.app/end: source_format_written
     altune.app/valid: every playable track
-    altune.app/breakdown: source_codec, source_kbps, muxed_fallback (video-with-sound format 18)
     altune.app/source: 'Spotify: High is about 160 kbit/s and Very high about 320 kbit/s in the apps, https://support.spotify.com/us/article/audio-quality/'
   labels:
     tier: headline
@@ -680,7 +658,6 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              playable: true
   objectives:
   - displayName: 95% of files come from a source at 160 kbps or better
     target: 0.95
@@ -697,9 +674,8 @@ metadata:
   annotations:
     altune.app/says: it sounds as good as the big apps
     altune.app/start: track_playable
-    altune.app/end: source format written
+    altune.app/end: source_format_written
     altune.app/valid: every playable track
-    altune.app/breakdown: source_kbps
     altune.app/source: Spotify web player Premium plays AAC at 256 kbit/s, https://support.spotify.com/us/article/audio-quality/
 spec:
   service: download
@@ -724,7 +700,6 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              playable: true
   objectives:
   - displayName: half from a source at 256 kbps or better
     target: 0.5
@@ -736,10 +711,9 @@ metadata:
   displayName: A weak file is replaced
   annotations:
     altune.app/says: if the first file is low I get a better one
-    altune.app/start: track_playable below the floor
-    altune.app/end: upgrade job stored a file at or above the floor
+    altune.app/start: track_below_floor
+    altune.app/end: upgrade_stored
     altune.app/valid: tracks below the floor with a better source known to exist
-    altune.app/breakdown: upgrade_attempts, cooldown_reason
   labels:
     tier: diagnostic
 spec:
@@ -776,8 +750,8 @@ metadata:
   displayName: A song takes about one source
   annotations:
     altune.app/says: (not felt directly; it is server time, bandwidth and ban risk)
+    altune.app/end: acquire_finished
     altune.app/valid: every playable track
-    altune.app/breakdown: sources_tried, candidates_rejected, bytes_downloaded, bytes_stored
   labels:
     tier: diagnostic
 spec:
@@ -797,7 +771,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              sourcesDownloaded: 1-2
+              sourcesDownloaded: '1-2'
         total:
           metricSource:
             metricSourceRef: client-events
@@ -815,8 +789,8 @@ metadata:
   displayName: One song, one job
   annotations:
     altune.app/says: (not felt directly; it is server time)
+    altune.app/end: acquire_finished
     altune.app/valid: every accepted request
-    altune.app/breakdown: jobs_per_track, duplicate_requests_deduped, retries_automatic
   labels:
     tier: diagnostic
 spec:
@@ -836,7 +810,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              jobsPerTrack: 1
+              jobsPerTrackMax: 1
         total:
           metricSource:
             metricSourceRef: client-events
@@ -853,8 +827,8 @@ metadata:
   displayName: A request starts at once
   annotations:
     altune.app/says: (not felt directly; it is waiting in line)
+    altune.app/end: acquire_finished
     altune.app/valid: every accepted request
-    altune.app/breakdown: queue_wait (Job.Waited), concurrent_jobs
   labels:
     tier: diagnostic
 spec:
@@ -874,7 +848,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              queueWaitMs: 1000
+              queueWaitWithinMs: 1000
         total:
           metricSource:
             metricSourceRef: client-events

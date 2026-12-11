@@ -14,12 +14,11 @@ metadata:
   displayName: A song I save offline is on my phone within 10 s
   annotations:
     altune.app/says: I save offline a song and soon it is safe to lose signal
-    altune.app/start: save_requested (one event per song, a playlist save offline sends one per song)
+    altune.app/start: save_requested
     altune.app/end: save_ready
     altune.app/valid: online when requested, storage not full, and the song was the first of its queue or the queue ahead
       of it was idle. A song waiting behind others starts counting when its download starts (download_started).
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
-    altune.app/breakdown: queue_wait, resolve_signed_url, bytes_transfer, write_and_verify
   labels:
     tier: headline
 spec:
@@ -59,11 +58,9 @@ metadata:
   annotations:
     altune.app/says: I save offline a playlist, leave, and later all of it is there
     altune.app/start: save_requested
-    altune.app/end: save_ready or save_failed_shown
+    altune.app/end: save_finished
     altune.app/valid: not removed from offline by the person, and the app was opened at least once in the next 24 h so the
       queue could run
-    altune.app/breakdown: 'attempts, failure_cause (network, signed_url, storage_full, not_acquired_yet, other). Split by
-      save offline size: song, playlist up to 50, playlist over 50.'
   labels:
     tier: headline
 spec:
@@ -104,7 +101,7 @@ metadata:
   annotations:
     altune.app/says: after I save offline, I can tell it is downloading and how far it is
     altune.app/start: save_requested
-    altune.app/end: save_state_shown (queued, downloading or refused, with the reason)
+    altune.app/end: save_state_shown
     altune.app/valid: every save offline request
   labels:
     tier: diagnostic
@@ -146,8 +143,6 @@ metadata:
     altune.app/end: audio_audible
     altune.app/valid: the track is ready in the saved offline index, and the device had no usable network at the tap (airplane
       mode, no signal, or the server unreachable)
-    altune.app/breakdown: index_lookup, file_open, decode_to_audible. failure_cause (file_missing, file_corrupt, version_mismatch_refused,
-      needs_network_wrongly, decode)
   labels:
     tier: headline
 spec:
@@ -167,12 +162,13 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: play_offline
-              audible: true
         total:
           metricSource:
             metricSourceRef: client-events
             spec:
               journey: play_offline
+              savedOffline: true
+              online: false
   objectives:
   - displayName: 99.9% play
     target: 0.999
@@ -189,7 +185,6 @@ metadata:
     altune.app/start: play_requested
     altune.app/end: audio_audible
     altune.app/valid: as offline-play-no-network
-    altune.app/breakdown: index_lookup, file_open, decode_to_audible
   labels:
     tier: headline
 spec:
@@ -215,6 +210,8 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: play_offline
+              savedOffline: true
+              online: false
   objectives:
   - displayName: 99% within 1 s
     target: 0.99
@@ -256,6 +253,8 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: play_offline
+              savedOffline: true
+              online: false
   objectives:
   - displayName: 90% within 250 ms
     target: 0.9
@@ -270,7 +269,6 @@ metadata:
     altune.app/start: audio_audible
     altune.app/end: track_left
     altune.app/valid: a saved offline track that became audible with no network
-    altune.app/breakdown: stall_cause (file_read, decode, interruption, other)
   labels:
     tier: diagnostic
 spec:
@@ -297,6 +295,8 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: play_offline_continuous
+              savedOffline: true
+              online: false
   objectives:
   - displayName: 99.9% play through
     target: 0.999
@@ -309,9 +309,8 @@ metadata:
   annotations:
     altune.app/says: I open the app on a plane and find what I saved offline
     altune.app/start: app_opened
-    altune.app/end: saved_list_shown (each saved offline song is marked as playable)
+    altune.app/end: saved_list_shown
     altune.app/valid: no usable network at open, and at least one song is ready
-    altune.app/breakdown: index_load, file_check, render
   labels:
     tier: diagnostic
 spec:
@@ -348,12 +347,9 @@ metadata:
   displayName: A song marked ready really is on my phone
   annotations:
     altune.app/says: the little saved offline mark never lies
-    altune.app/start: app_opened (and each return to the foreground after 1 hour or more)
-    altune.app/end: 'saved_verified (every ready entry checked: the file exists, its size matches the size recorded when it
-      finished downloading, and it opens)'
+    altune.app/start: app_opened
+    altune.app/end: saved_verified
     altune.app/valid: every ready entry on the device
-    altune.app/breakdown: failure_cause (file_missing, size_mismatch, unreadable), age_of_save, os_version, free_space_at_check.
-      The cause tells whether the files are put where the system may clear them, or the index and files drifted.
   labels:
     tier: headline
 spec:
@@ -392,10 +388,9 @@ metadata:
   displayName: My saved offline songs survive app updates and restarts
   annotations:
     altune.app/says: I update the app and my downloads are still there
-    altune.app/start: app_opened after an app update, an OS update, or a restart of the device
+    altune.app/start: app_opened
     altune.app/end: saved_verified
     altune.app/valid: ready entries that existed before the update or restart
-    altune.app/breakdown: event (app_update, os_update, device_restart, low_storage_cleanup)
   labels:
     tier: diagnostic
 spec:
@@ -434,12 +429,11 @@ metadata:
   displayName: An offline song is the one I saved, at its current audio
   annotations:
     altune.app/says: the downloaded file is the right song, not a stale or wrong one
-    altune.app/start: play_requested for a ready saved offline track, with a connection
+    altune.app/start: play_requested
     altune.app/end: audio_audible
     altune.app/judge: the recorded audio version against the version the server reports now. A mismatch must send the track
       back to download, not play the old file. Also a "wrong song" report on a played saved offline track counts against it.
     altune.app/valid: ready saved offline tracks played while online (offline plays cannot compare)
-    altune.app/breakdown: version_matched, redownloaded_on_mismatch, played_stale
   labels:
     tier: diagnostic
 spec:
@@ -460,12 +454,14 @@ spec:
             spec:
               journey: play_saved_online
               versionCurrent: true
-              wrongSongReported: false
+              wrongTrackReported: false
         total:
           metricSource:
             metricSourceRef: client-events
             spec:
               journey: play_saved_online
+              savedOffline: true
+              online: true
   objectives:
   - displayName: 99.9% current and right
     target: 0.999
@@ -483,7 +479,6 @@ metadata:
       The cap is 8 GiB of saved offline files and 512 MiB must stay free on the device (from the code today, to be reviewed
       by the owner).
     altune.app/valid: every save offline request
-    altune.app/breakdown: refused_up_front, failed_late_storage_full, saved_bytes, free_bytes
   labels:
     tier: diagnostic
 spec:
@@ -521,7 +516,7 @@ metadata:
   annotations:
     altune.app/says: '''3.2 GB used'' is really 3.2 GB'
     altune.app/start: storage_shown
-    altune.app/end: saved_verified (sum of real file sizes)
+    altune.app/end: saved_verified
     altune.app/valid: every time the storage figure is shown
     altune.app/judge: the figure shown against the sum of the real file sizes, within 1 percent
   labels:
@@ -560,12 +555,11 @@ metadata:
   displayName: Removing a download gives the space back
   annotations:
     altune.app/says: when I remove a download, the space is mine again
-    altune.app/start: remove_requested (one song, many, or all)
+    altune.app/start: remove_requested
     altune.app/end: remove_finished
     altune.app/valid: every remove from offline
     altune.app/judge: after finish, no file of the removed from offline songs is left in the saved offline folder, and the
       person is told when some could not be removed
-    altune.app/breakdown: requested, removed, left_behind, run_ms
   labels:
     tier: diagnostic
 spec:
@@ -585,7 +579,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: remove from offline
-              leftBehind: 0
+              leftBehindMax: 0
         total:
           metricSource:
             metricSourceRef: client-events
@@ -602,8 +596,8 @@ metadata:
   displayName: A save downloads the song about once
   annotations:
     altune.app/says: (not felt directly; it is mobile data and battery)
+    altune.app/end: save_finished
     altune.app/valid: every save offline that became ready
-    altune.app/breakdown: bytes_downloaded, file_size, attempts, redownload_cause (retry, version_mismatch, lost_file)
   labels:
     tier: diagnostic
 spec:
@@ -642,8 +636,8 @@ metadata:
   displayName: A failing download stops trying instead of draining my battery
   annotations:
     altune.app/says: (not felt directly; it is battery and data)
+    altune.app/end: save_finished
     altune.app/valid: every save offline that did not become ready on its first attempt
-    altune.app/breakdown: attempts, failure_cause, wait_between_attempts
   labels:
     tier: diagnostic
 spec:

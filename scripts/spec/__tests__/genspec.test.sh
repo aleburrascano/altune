@@ -7,6 +7,7 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 counter=0
 both='{"web":"outbox","ios":"outbox"}'
+expo='{"expo":"outbox"}'
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
@@ -69,11 +70,16 @@ mutate() {
 
 expect 0 "the repo's generated files match its catalogs" "match spec/" --check "$repo"
 
-good=$(catalog "$(event screen_view operational live "$both"),$(event results_shown discovery live "$both"),$(event wrong_album discovery live '{"web":"api","ios":"api"}'),$(event failure_shown operational planned "$both"),$(event user_action operational legacy '{}')")
+good=$(catalog "$(event screen_view operational live "$both"),$(event results_shown discovery live "$both"),$(event wrong_album discovery live '{"web":"api","ios":"api"}'),$(event failure_shown operational planned "$expo"),$(event user_action operational legacy "$expo"),$(event not_yet_sent operational planned '{}')")
 root=$(tree good "$good")
 expect 0 "a valid catalog is generated" "wrote apps/api/platform/monitoring/internal/domain/event_types.generated.go" "$root"
 expect 0 "a second generation finds every file current" "were already current" "$root"
 expect 0 "--check passes on fresh files" "match spec/" --check "$root"
+for accepted in "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go" "$root/apps/api/search/internal/domain/event_types.generated.go"; do
+  if grep -q 'not_yet_sent' "$accepted"; then fail "an event nobody sends was accepted by $accepted"; fi
+  grep -q 'failure_shown' "$accepted" || fail "an event only Expo sends was not accepted by $accepted"
+  grep -q 'user_action' "$accepted" || fail "a legacy event was not accepted by $accepted"
+done
 printf '%s\n' "package domain" >"$root/apps/api/search/internal/domain/event_types.generated.go"
 expect 1 "--check fails on a file that was edited" "event_types.generated.go differs from a fresh generation" --check "$root"
 if grep -q 'results_shown' "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go"; then fail "a discovery event leaked into the operational file"; fi
@@ -188,10 +194,16 @@ root=$(tree example-extra "$(catalog "$(event screen_view operational live "$bot
 expect 1 "an example with an undeclared field is rejected" "is not a declared field" "$root"
 
 root=$(tree legacy-sender "$(catalog "$(event user_action operational legacy '{"web":"outbox"}')")")
-expect 1 "a legacy event with a sender is rejected" "a legacy event is sent by no web or iOS code" "$root"
+expect 1 "a legacy event sent by web is rejected" "a legacy event is sent by Expo alone" "$root"
+
+root=$(tree planned-web "$(catalog "$(event not_yet_sent operational planned '{"web":"outbox"}')")")
+expect 1 "a planned event with a web sender is rejected" "a planned event is sent by no web or iOS code yet" "$root"
+
+root=$(tree live-expo "$(catalog "$(event screen_view operational live '{"web":"outbox","expo":"outbox"}')")")
+expect 1 "a live event listing expo is rejected" "a live event is sent by web and iOS, not Expo" "$root"
 
 root=$(tree live-none "$(catalog "$(event screen_view operational live '{}')")")
-expect 1 "a live event with no sender is rejected" "needs at least one sender" "$root"
+expect 1 "a live event with no sender is rejected" "needs at least one web or iOS sender" "$root"
 
 root=$(tree one-platform "$(catalog "$(event screen_view operational live '{"ios":"outbox"}')")")
 expect 1 "a live event sent by one platform needs a reason" "must say why in senderReason" "$root"
@@ -323,6 +335,23 @@ expect 1 "an enum that takes screens on another event is rejected" 'only screen_
 
 root=$(tree screens-both "$(screens_catalog "[$good_screen]" "$(event screen_view operational live "$both" '' '"screen":{"type":"enum","from":"screens","values":["a"]}')")")
 expect 1 "an enum with values and from is rejected" 'never both' "$root"
+
+root=$(tree uses "$good")
+mkdir -p "$root/spec/slo"
+printf '%s\n' 'apiVersion: openslo/v1' 'kind: Service' 'metadata:' '  name: feat' >"$root/spec/slo/_global.yaml"
+printf '%s\n' 'apiVersion: openslo/v1' 'kind: SLO' 'metadata:' '  name: feat-a' '  labels:' '    tier: diagnostic' '  annotations:' '    altune.app/start: screen_view' '    altune.app/end: results_shown' \
+  'spec:' '  service: feat' '  objectives:' '  - target: 0.9' '  timeWindow:' '  - duration: 4w' '  indicator:' '    spec:' '      ratioMetric:' '        good:' '          metricSource:' '            metricSourceRef: client-events' '            spec:' '              journey: j' \
+  '        total:' '          metricSource:' '            metricSourceRef: client-events' '            spec:' '              journey: j' >"$root/spec/slo/feat.yaml"
+expect 0 "--uses lists the SLO that names an event as its end" "feat-a	end	spec/slo/feat.yaml" --uses results_shown "$root"
+expect 0 "--uses lists the SLO that names an event as its start" "feat-a	start	spec/slo/feat.yaml" --uses screen_view "$root"
+expect 0 "--uses says so when no SLO names a known event" "no SLO names failure_shown" --uses failure_shown "$root"
+expect 1 "--uses refuses an event the catalog lacks" "nowhere is not an event in spec/events/catalog.json" --uses nowhere "$root"
+expect 2 "--uses with no event is a usage error" "usage:" --uses
+root=$work/uses-no-slo
+mkdir -p "$root/spec/events"
+printf '%s\n' "$good" >"$root/spec/events/catalog.json"
+expect 1 "--uses without a spec/slo folder says so" "spec/slo: is missing" --uses results_shown "$root"
+expect 2 "--uses with an option for an event is a usage error" "usage:" --uses --check
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"

@@ -7,14 +7,14 @@
 | `name` | The wire name, lower snake case. |
 | `channel` | `discovery` (sent to `/v1/discovery/events`) or `operational` (sent to `/v1/telemetry/events`). |
 | `status` | `live`, `planned` or `legacy`, below. |
-| `senders` | The platforms that send it, each with its transport: `{"web": "outbox", "ios": "api"}`. `outbox` queues the event and retries it, built only by its generated `build<Name>`. `api` sends it at once through the generated API client, and the request is typed with its schema (`DiscoveryEventRequest` or `ClientEventRequest`). |
+| `senders` | The platforms that send it, each with its transport: `{"web": "outbox", "ios": "api"}`. `outbox` queues the event and retries it, built only by its generated `build<Name>`. `api` sends it at once through the generated API client, and the request is typed with its schema (`DiscoveryEventRequest` or `ClientEventRequest`). `expo` may be listed (`{"expo": "outbox"}`) on a `legacy` event, which it must be the only sender of, and on a `planned` event Expo sends today; every `expo` entry is deleted with `apps/expo`. The server accepts an event, and it is in the OpenAPI enum, exactly when it lists at least one sender; an event with no sender is refused. |
 | `senderReason` | Why only one platform sends a `live` event. Required then, and only then. |
 | `aliases` | Old wire names the server still accepts. Only the two legacy events have any, and they are deleted with `apps/expo`. |
 | `meaning` | One line on when the event is sent. |
 | `fields` | What the payload may hold, below. |
 | `example` | A payload the server must accept. |
 
-Which SLO names an event is not stored here. It is read from `spec/slo`.
+Which SLO names an event is not stored here. It is read from `spec/slo`: `node scripts/spec/genspec.mjs --uses <event>` lists the SLOs that name an event as their start or end.
 
 ## Screens
 
@@ -39,10 +39,10 @@ Every event carries an `event_id`, a non-nil UUID that the client gives every ou
 ## Status
 
 - `live`: sent by every platform in `senders`, and by no other.
-- `planned`: an SLO names it and no platform sends it yet. The mark is removed the day the event ships.
-- `legacy`: accepted by the server and sent only by `apps/expo`. No web or iOS code sends it and no SLO names it. Every legacy event is deleted in the same pull request that deletes `apps/expo`. Expo is never required to send anything.
+- `planned`: an SLO names it and no web or iOS code sends it yet, and every `planned` event is named by an SLO (`scripts/check/slo-specs.mjs`). Its senders are empty, so the server refuses it, unless Expo already sends it (`failure_shown`). The mark is removed, and web and iOS senders are added, the day the event ships, and a `discovery` event gets its search interaction type, in `apps/api/search/internal/domain/events.go`, that day.
+- `legacy`: accepted by the server and sent only by `apps/expo`, so its senders are exactly `expo`. No web or iOS code sends it and no SLO names it. Every legacy event is deleted in the same pull request that deletes `apps/expo`. Expo is never required to send anything.
 
-`scripts/check/event-catalog.mjs` holds these rules, outside tests and generated files: a live event is sent by every platform it lists, in the transport it lists, and by no other (an `outbox` event by a call of its generated `build<Name>`; an `api` event by a file that also types its request with the generated schema, and on iOS names it as `_type: .name`); no code inside the iOS `AltuneTelemetry` module builds a `ClientEvent` by hand. Outside that module the compilers hold it: `ClientEvent`'s initializer is internal, and the web outbox takes only the `BuiltEvent` that a generated builder returns, so a hand-written event fails to compile; a planned or legacy event is sent by nobody; every live event is named in the `expect` of a case in `spec/cases/telemetry`. The check has no exception for `apps/expo`, which it never reads.
+`scripts/check/event-catalog.mjs` holds these rules, outside tests and generated files: a live event is sent by every platform it lists, in the transport it lists, and by no other (an `outbox` event by a call of its generated `build<Name>`; an `api` event by a file that also types its request with the generated schema, and on iOS names it as `_type: .name`); no code inside the iOS `AltuneTelemetry` module builds a `ClientEvent` by hand. Outside that module the compilers hold it: `ClientEvent`'s initializer is internal, and the web outbox takes only the `BuiltEvent` that a generated builder returns, so a hand-written event fails to compile; a planned or legacy event is sent by no web or iOS code; every live event is named in the `expect` of a case in `spec/cases/telemetry`. The check has no exception for `apps/expo`: it reads `apps/expo/src` only to confirm that a planned event listing `expo` is named there, and skips that once the folder is deleted.
 
 ## Fields
 

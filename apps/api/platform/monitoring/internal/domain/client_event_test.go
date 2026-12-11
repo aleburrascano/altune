@@ -37,9 +37,10 @@ func TestParseClientEventType_OldNamesAreStoredUnderTheNewOnes(t *testing.T) {
 }
 
 type catalogEvent struct {
-	Name    string   `json:"name"`
-	Channel string   `json:"channel"`
-	Aliases []string `json:"aliases"`
+	Name    string            `json:"name"`
+	Channel string            `json:"channel"`
+	Senders map[string]string `json:"senders"`
+	Aliases []string          `json:"aliases"`
 }
 
 type catalogFile struct {
@@ -73,25 +74,34 @@ func checkAcceptedAsDeclared(t *testing.T, event catalogEvent) {
 	}
 }
 
-func checkRefused(t *testing.T, event catalogEvent) {
+func checkRefused(t *testing.T, event catalogEvent, why string) {
 	t.Helper()
 	if _, ok := domain.ParseClientEventType(event.Name); ok {
-		t.Errorf("ParseClientEventType(%q) accepted a discovery event", event.Name)
+		t.Errorf("ParseClientEventType(%q) accepted %s", event.Name, why)
 	}
 }
 
-func TestParseClientEventType_AcceptsEveryOperationalCatalogEvent(t *testing.T) {
-	operational := 0
+func TestParseClientEventType_AcceptsExactlyTheOperationalEventsSomeoneSends(t *testing.T) {
+	sent := 0
 	for _, event := range readCatalog(t).Events {
-		if event.Channel != "operational" {
-			checkRefused(t, event)
-			continue
+		switch {
+		case event.Channel != "operational":
+			checkRefused(t, event, "a discovery event")
+		case len(event.Senders) == 0:
+			checkRefused(t, event, "an event no platform sends")
+		default:
+			sent++
+			checkAcceptedAsDeclared(t, event)
 		}
-		operational++
-		checkAcceptedAsDeclared(t, event)
 	}
-	if operational == 0 {
-		t.Fatal("the event catalog lists no operational event")
+	if sent == 0 {
+		t.Fatal("the event catalog lists no operational event that is sent")
+	}
+}
+
+func TestParseClientEventType_AcceptsAnEventExpoSendsThatIsStillPlanned(t *testing.T) {
+	if _, ok := domain.ParseClientEventType("failure_shown"); !ok {
+		t.Error("ParseClientEventType(\"failure_shown\") refused an event Expo sends today")
 	}
 }
 

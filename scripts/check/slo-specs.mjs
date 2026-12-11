@@ -3,11 +3,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
+import { CatalogError, parseEventCatalog } from "../spec/events.mjs";
 
-const usage = "usage: slo-specs.mjs [dir]   checks the repo rules on the OpenSLO files in dir (default spec/slo): one Service per feature file named after the file, SLO names and spec.service tied to the feature, a tier label on every SLO, at most 5 headline SLOs per file, alert policies only on headline SLOs, the evidence floor annotations (altune.app/min-total and altune.app/min-bad) on every alert condition, a 4w rolling window with Occurrences budgeting, and every metricSourceRef and alertPolicyRef naming a document in _global.yaml; exit 0 pass, 1 a rule is broken, 2 usage or unreadable files (oslo validate runs separately, in slo-specs.sh)";
+const usage = "usage: slo-specs.mjs [dir [catalog]]   checks the repo rules on the OpenSLO files in dir (default spec/slo): one Service per feature file named after the file, SLO names and spec.service tied to the feature, a tier label on every SLO, at most 5 headline SLOs per file, alert policies only on headline SLOs, the evidence floor annotations (altune.app/min-total and altune.app/min-bad) on every alert condition, a 4w rolling window with Occurrences budgeting, every metricSourceRef and alertPolicyRef naming a document in _global.yaml, every client-events SLO naming its end event (and its start event, when timed) in altune.app/end and altune.app/start as exactly one event of the catalog (default <dir>/../events/catalog.json) that is not legacy, and every planned event named by an SLO; exit 0 pass, 1 a rule is broken, 2 usage or unreadable files (oslo validate runs separately, in slo-specs.sh)";
 
 const GLOBAL = "_global.yaml";
 const README = "README.md";
+const EVENT_SOURCE = "client-events";
+const START_KEY = "altune.app/start";
+const END_KEY = "altune.app/end";
 const TIERS = ["headline", "diagnostic", "aspirational"];
 const MAX_HEADLINE = 5;
 const REF_KINDS = { metricSourceRef: "DataSource", alertPolicyRef: "AlertPolicy" };
@@ -75,7 +79,40 @@ function checkConditions(docs, fail) {
   }
 }
 
-function checkSlo(slo, feature, names, fail) {
+function sourceOf(spec) {
+  const indicator = isObject(spec.indicator) && isObject(spec.indicator.spec) ? spec.indicator.spec : {};
+  const good = isObject(indicator.ratioMetric) && isObject(indicator.ratioMetric.good) ? indicator.ratioMetric.good : {};
+  return isObject(good.metricSource) ? good.metricSource.metricSourceRef : undefined;
+}
+
+function namedEvent(label, key, value, catalog, fail) {
+  if (typeof value !== "string") {
+    fail(`${label}: metadata.annotations "${key}" must name one event of the catalog`);
+    return undefined;
+  }
+  const event = catalog.get(value);
+  if (event === undefined) {
+    fail(`${label}: ${key} ${JSON.stringify(value)} is not an event in the catalog; name exactly one event, with no prose or "or"`);
+    return undefined;
+  }
+  if (event.status === "legacy") {
+    fail(`${label}: ${key} names ${value}, which is legacy: only Expo sends it, so no SLO may measure it`);
+    return undefined;
+  }
+  return value;
+}
+
+function checkEvents(label, spec, annotations, catalog, named, fail) {
+  if (sourceOf(spec) !== EVENT_SOURCE) return;
+  const end = namedEvent(label, END_KEY, annotations[END_KEY], catalog, fail);
+  const hasStart = START_KEY in annotations;
+  const start = hasStart ? namedEvent(label, START_KEY, annotations[START_KEY], catalog, fail) : undefined;
+  if (end !== undefined) named.add(end);
+  if (start !== undefined) named.add(start);
+  if (start !== undefined && start === end) fail(`${label}: ${START_KEY} and ${END_KEY} both name ${end}; a timed pair needs two events`);
+}
+
+function checkSlo(slo, feature, names, catalog, named, fail) {
   const name = isObject(slo.metadata) ? slo.metadata.name : undefined;
   const label = typeof name === "string" ? name : "(SLO with no metadata.name)";
   const spec = isObject(slo.spec) ? slo.spec : {};
@@ -102,9 +139,12 @@ function checkSlo(slo, feature, names, fail) {
   for (const ref of refs(spec)) {
     if (!names[REF_KINDS[ref.key]].has(ref.name)) fail(`${label}: ${ref.key} "${ref.name}" is not a ${REF_KINDS[ref.key]} in ${GLOBAL}`);
   }
+
+  const annotations = isObject(slo.metadata) && isObject(slo.metadata.annotations) ? slo.metadata.annotations : {};
+  checkEvents(label, spec, annotations, catalog, named, fail);
 }
 
-function checkFeature(file, docs, names, fail) {
+function checkFeature(file, docs, names, catalog, named, fail) {
   const feature = basename(file, ".yaml");
   const where = (message) => fail(`${file}: ${message}`);
   const objects = docs.filter(isObject);
@@ -120,16 +160,32 @@ function checkFeature(file, docs, names, fail) {
   const headline = slos.filter((doc) => isObject(doc.metadata) && isObject(doc.metadata.labels) && doc.metadata.labels.tier === "headline");
   if (headline.length > MAX_HEADLINE) where(`has ${headline.length} headline SLOs, at most ${MAX_HEADLINE} are allowed`);
 
-  for (const slo of slos) checkSlo(slo, feature, names, (message) => where(message));
+  for (const slo of slos) checkSlo(slo, feature, names, catalog, named, (message) => where(message));
+}
+
+function loadCatalog(path) {
+  let text;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (err) {
+    fatal(`cannot read the event catalog ${path}, so no event name was checked: ${err.message}`);
+  }
+  try {
+    return new Map(parseEventCatalog(text).events.map((event) => [event.name, event]));
+  } catch (err) {
+    if (!(err instanceof CatalogError)) throw err;
+    fatal(`the event catalog ${path} is invalid, so no event name was checked: ${err.message.split("\n")[0]}`);
+  }
 }
 
 function main() {
   const args = process.argv.slice(2);
-  if (args.length > 1) {
+  if (args.length > 2) {
     console.error(usage);
     process.exit(2);
   }
   const dir = args[0] ?? "spec/slo";
+  const catalog = loadCatalog(args[1] ?? join(dir, "..", "events", "catalog.json"));
 
   let entries;
   try {
@@ -148,7 +204,11 @@ function main() {
     if (entry !== README && !entry.endsWith(".yaml")) problems.push(`${entry}: not a .yaml spec file or ${README}, so no rule covers it; rename or move it`);
   }
   checkConditions(globalDocs, (message) => problems.push(message));
-  for (const file of features) checkFeature(file, loadFile(dir, file), names, (message) => problems.push(message));
+  const named = new Set();
+  for (const file of features) checkFeature(file, loadFile(dir, file), names, catalog, named, (message) => problems.push(message));
+  for (const event of catalog.values()) {
+    if (event.status === "planned" && !named.has(event.name)) problems.push(`the catalog event ${event.name} is planned but no SLO names it; delete it from the catalog or name it in an SLO`);
+  }
 
   if (problems.length > 0) {
     for (const problem of problems) console.error(`slo-specs: ${problem}`);
