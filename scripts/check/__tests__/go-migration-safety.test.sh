@@ -22,7 +22,7 @@ git init -q "$repo" && git -C "$repo" config user.email t@t && git -C "$repo" co
 mkdir -p "$repo/$mig" "$repo/scripts/check"
 cp "$PWD/migration-banned.sh" "$PWD/mise-run.sh" "$repo/scripts/check/"
 cp "$PWD/../../mise.toml" "$repo/mise.toml"
-printf 'excluded_rules = []\n' >"$repo/apps/api/.squawk.toml"
+cp "$PWD/../../apps/api/.squawk.toml" "$repo/apps/api/.squawk.toml"
 printf "SET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '60s';\nCREATE TABLE IF NOT EXISTS a (id integer PRIMARY KEY, n integer);\nCREATE INDEX idx_a_n ON a (n);\n" >"$repo/$mig/001_old.sql"
 git -C "$repo" add -A && git -C "$repo" commit -qm base
 base=$(git -C "$repo" rev-parse HEAD)
@@ -73,6 +73,37 @@ DO \$\$ BEGIN ALTER TABLE a DROP COLUMN n; DROP TABLE b; END \$\$;"
 run
 check 1 "DDL hidden in a DO block fails"
 expect_out "DO blocks are not allowed"
+reset_repo
+
+add 002_rls.sql "SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+CREATE TABLE IF NOT EXISTS b (id bigint PRIMARY KEY);
+ALTER TABLE b ENABLE ROW LEVEL SECURITY;"
+run
+check 0 "a migration the runner wraps in a transaction needs no BEGIN of its own"
+reset_repo
+
+add 002_nested_begin.sql "BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+ALTER TABLE a ADD COLUMN IF NOT EXISTS note text;
+COMMIT;"
+run
+check 1 "a BEGIN inside a file the runner already wraps fails"
+expect_out "transaction"
+reset_repo
+
+add 002_concurrent.sql "SET lock_timeout = '5s';
+SET statement_timeout = '10min';
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a_note ON a (n);"
+run
+check 0 "a CONCURRENTLY index file runs in autocommit and passes without a transaction"
+reset_repo
+
+add 002_concurrent_no_timeouts.sql "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a_note ON a (n);"
+run
+check 1 "a CONCURRENTLY index file is still held to the timeout rules"
+expect_out "require-lock-timeout"
 reset_repo
 
 add 002_contract_drop_note.sql "SET LOCAL lock_timeout = '5s';

@@ -1,1 +1,2 @@
 excluded_rules = []
+assume_in_transaction = true
