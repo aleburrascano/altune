@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { strings } from '@generated/strings';
 
 interface SignOutPromptProps {
   pending: boolean;
@@ -22,16 +23,20 @@ export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps
           setAsking(true);
         }}
       >
-        Sign out
+        {strings.account.signOut.action}
       </button>
     );
   }
 
   return (
-    <div role="group" aria-label="Confirm sign out" className="flex flex-wrap items-center gap-2">
-      <p>Sign out of Altune?</p>
+    <div
+      role="group"
+      aria-label={strings.account.signOut.dialog.label}
+      className="flex flex-wrap items-center gap-2"
+    >
+      <p>{strings.account.signOut.confirm}</p>
       <button type="button" className={BUTTON_CLASS} disabled={pending} onClick={onConfirm}>
-        {pending ? 'Signing out…' : 'Sign out'}
+        {pending ? strings.account.signOut.pending.status : strings.account.signOut.action}
       </button>
       <button
         type="button"
@@ -41,7 +46,7 @@ export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps
           setAsking(false);
         }}
       >
-        Cancel
+        {strings.common.cancel.action}
       </button>
       {failed && (
         <p role="alert" className="alert">

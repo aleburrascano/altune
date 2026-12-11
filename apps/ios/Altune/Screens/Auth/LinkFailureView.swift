@@ -1,3 +1,4 @@
+import AltuneStrings
 import SwiftUI
 
 struct LinkFailureView: View {
@@ -9,7 +10,7 @@ struct LinkFailureView: View {
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.md) {
-            Text("This link isn't valid")
+            Text(Strings.Account.LinkFailed.title)
                 .textStyle(.displayL)
                 .foregroundStyle(palette.textPrimary)
                 .multilineTextAlignment(.center)

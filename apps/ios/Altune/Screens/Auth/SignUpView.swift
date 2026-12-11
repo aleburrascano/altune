@@ -1,4 +1,5 @@
 import AltuneAuth
+import AltuneStrings
 import SwiftUI
 
 struct SignUpView: View {
@@ -20,9 +21,9 @@ struct SignUpView: View {
     }
 
     var body: some View {
-        AuthHeroLayout(tagline: "Every track you own, in one place.") {
+        AuthHeroLayout(tagline: Strings.Account.SignUp.Pitch.title) {
             AuthTextField(
-                placeholder: "Email",
+                placeholder: Strings.Account.EmailField.title,
                 text: $draft.email,
                 kind: .email,
                 field: .email,
@@ -35,7 +36,7 @@ struct SignUpView: View {
                 FieldError(text: problem)
             }
             AuthTextField(
-                placeholder: "Password",
+                placeholder: Strings.Account.PasswordField.title,
                 text: $draft.password,
                 kind: .newPassword,
                 field: .password,
@@ -44,7 +45,7 @@ struct SignUpView: View {
                 onReturn: { focus = .confirm }
             )
             AuthTextField(
-                placeholder: "Confirm password",
+                placeholder: Strings.Account.ConfirmPasswordField.title,
                 text: $draft.confirm,
                 kind: .newPassword,
                 field: .confirm,
@@ -61,7 +62,7 @@ struct SignUpView: View {
                 AuthBanner(tone: .danger, text: message)
             }
             AuthPrimaryButton(
-                title: "Sign up",
+                title: Strings.Account.SignUp.action,
                 isLoading: submission.isSubmitting,
                 isEnabled: draft.canSubmit,
                 action: onSubmit
@@ -71,7 +72,10 @@ struct SignUpView: View {
                 failure: google.failure,
                 onTap: onGoogle
             )
-            AuthLinkRow(question: "Have an account?", action: "Sign in", onTap: onSignIn)
+            AuthLinkRow(
+                question: Strings.Account.SignUp.Prompt.body,
+                action: Strings.Account.SignIn.action,
+                onTap: onSignIn)
         }
     }
 }

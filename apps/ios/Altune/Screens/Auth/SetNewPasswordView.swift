@@ -1,4 +1,5 @@
 import AltuneAuth
+import AltuneStrings
 import SwiftUI
 
 struct SetNewPasswordView: View {
@@ -15,12 +16,12 @@ struct SetNewPasswordView: View {
 
     var body: some View {
         AuthHeroLayout {
-            Text("Choose a new password")
+            Text(Strings.Account.NewPassword.title)
                 .textStyle(.title)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             AuthTextField(
-                placeholder: "New password",
+                placeholder: Strings.Account.NewPasswordField.title,
                 text: $draft.password,
                 kind: .newPassword,
                 field: .password,
@@ -29,7 +30,7 @@ struct SetNewPasswordView: View {
                 onReturn: { focus = .confirm }
             )
             AuthTextField(
-                placeholder: "Confirm new password",
+                placeholder: Strings.Account.ConfirmNewPasswordField.title,
                 text: $draft.confirm,
                 kind: .newPassword,
                 field: .confirm,
@@ -43,7 +44,7 @@ struct SetNewPasswordView: View {
                 FieldError(text: problem)
             }
             AuthPrimaryButton(
-                title: "Update password",
+                title: Strings.Account.NewPassword.action,
                 isLoading: submission.isSubmitting,
                 isEnabled: draft.canSubmit,
                 action: onSubmit

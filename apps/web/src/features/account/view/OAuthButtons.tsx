@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useAction } from '@features/account/view/useAction';
 import type { Attempt } from '@features/account/view/useAction';
 import { authFailureText } from '@features/account/core/authText';
+import { strings } from '@generated/strings';
 import { useAuthSource } from '@shared/auth';
 import type { OAuthProvider } from '@shared/auth';
 
@@ -30,8 +31,8 @@ export function OAuthButtons() {
     };
   }, [reset]);
   return (
-    <section aria-label="Other ways to sign in" className="grid gap-2">
-      <p className="muted">or</p>
+    <section aria-label={strings.account.otherWays.label} className="grid gap-2">
+      <p className="muted">{strings.account.divider.body}</p>
       <button
         type="button"
         className="button"
@@ -40,7 +41,7 @@ export function OAuthButtons() {
           run('google');
         }}
       >
-        {pending ? 'Opening Google…' : 'Continue with Google'}
+        {pending ? strings.account.google.pending.status : strings.account.google.action}
       </button>
       {state.kind === 'failed' && (
         <p role="alert" className="alert">

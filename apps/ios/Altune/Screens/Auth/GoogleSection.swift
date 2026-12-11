@@ -1,3 +1,4 @@
+import AltuneStrings
 import SwiftUI
 
 struct GoogleSection: View {
@@ -11,7 +12,7 @@ struct GoogleSection: View {
         VStack(spacing: Tokens.Spacing.md) {
             HStack(spacing: Tokens.Spacing.md) {
                 rule
-                Text("or")
+                Text(Strings.Account.Divider.body)
                     .textStyle(.label)
                     .foregroundStyle(palette.textSecondary)
                 rule
@@ -20,7 +21,7 @@ struct GoogleSection: View {
             Button(action: onTap) {
                 HStack(spacing: Tokens.Spacing.sm) {
                     GoogleMark(size: 16)
-                    Text("Google")
+                    Text(Strings.Account.Google.title)
                         .textStyle(.label)
                         .foregroundStyle(palette.textPrimary)
                 }
@@ -31,7 +32,7 @@ struct GoogleSection: View {
             }
             .disabled(isPending)
             .opacity(isPending ? Tokens.Opacity.disabled : 1)
-            .accessibilityLabel("Continue with Google")
+            .accessibilityLabel(Strings.Account.Google.action)
             if let failure {
                 AuthBanner(tone: .danger, text: failure)
             }

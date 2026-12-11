@@ -3,8 +3,13 @@ extension Strings {
 }
 
 extension Strings.Common {
+    public enum Brand {}
     public enum Cancel {}
     public enum Retry {}
+}
+
+extension Strings.Common.Brand {
+    public static let title = "altune"
 }
 
 extension Strings.Common.Cancel {

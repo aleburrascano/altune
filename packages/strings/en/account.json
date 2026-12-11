@@ -1,0 +1,149 @@
+{
+  "account.signIn.title": {
+    "text": "Sign in",
+    "platforms": ["web"],
+    "why": "The iOS sign-in screen opens on its welcome line"
+  },
+  "account.signIn.action": "Sign in",
+  "account.signIn.pending.status": {
+    "text": "Signing in…",
+    "platforms": ["web"],
+    "why": "The iOS button shows a spinner and no text"
+  },
+  "account.signIn.welcome.title": {
+    "text": "Welcome back.",
+    "platforms": ["ios"],
+    "why": "The web sign-in page opens on its form"
+  },
+  "account.signIn.prompt.body": "No account?",
+  "account.signUp.title": {
+    "text": "Create your account",
+    "platforms": ["web"],
+    "why": "The iOS sign-up screen opens on its tagline"
+  },
+  "account.signUp.action": "Sign up",
+  "account.signUp.pending.status": {
+    "text": "Signing up…",
+    "platforms": ["web"],
+    "why": "The iOS button shows a spinner and no text"
+  },
+  "account.signUp.pitch.title": {
+    "text": "Every song you own, in one place.",
+    "platforms": ["ios"],
+    "why": "The web sign-up page opens on its form"
+  },
+  "account.signUp.prompt.body": "Have an account?",
+  "account.signUp.sent.body": "We've sent you a link to confirm your account. Open it on this device to finish signing up.",
+  "account.emailField.title": "Email",
+  "account.passwordField.title": "Password",
+  "account.confirmPasswordField.title": "Confirm password",
+  "account.newPasswordField.title": "New password",
+  "account.confirmNewPasswordField.title": "Confirm new password",
+  "account.passwordField.show.label": {
+    "text": "Show password",
+    "platforms": ["ios"],
+    "why": "Only the iOS password field has a reveal button"
+  },
+  "account.passwordField.hide.label": {
+    "text": "Hide password",
+    "platforms": ["ios"],
+    "why": "Only the iOS password field has a reveal button"
+  },
+  "account.forgotPassword.action": "Forgot password?",
+  "account.resetRequest.title": "Reset your password",
+  "account.resetRequest.body": "Enter your email and we'll send you a link to choose a new password.",
+  "account.resetRequest.action": "Send reset link",
+  "account.resetRequest.pending.status": {
+    "text": "Sending…",
+    "platforms": ["web"],
+    "why": "The iOS button shows a spinner and no text"
+  },
+  "account.resetRequest.sent.body": "If an account exists for that email, we've sent a reset link. Check your email and follow it to choose a new password.",
+  "account.checkEmail.title": "Check your email",
+  "account.checkEmail.tagline.title": {
+    "text": "Almost there.",
+    "platforms": ["ios"],
+    "why": "The web page shows the check-your-email heading alone"
+  },
+  "account.backToSignIn.action": "Back to sign in",
+  "account.newPassword.title": "Choose a new password",
+  "account.newPassword.action": "Update password",
+  "account.newPassword.pending.status": {
+    "text": "Updating…",
+    "platforms": ["web"],
+    "why": "The iOS button shows a spinner and no text"
+  },
+  "account.passwordUpdated.title": {
+    "text": "Password updated",
+    "platforms": ["web"],
+    "why": "iOS signs in again without a confirmation page"
+  },
+  "account.passwordUpdated.action": {
+    "text": "Continue to Altune",
+    "platforms": ["web"],
+    "why": "iOS signs in again without a confirmation page"
+  },
+  "account.linkFailed.title": "This link didn't work",
+  "account.invalidLink.title": {
+    "text": "This link isn't valid",
+    "platforms": ["web"],
+    "why": "iOS has no reset page to open without a link"
+  },
+  "account.invalidLink.action": {
+    "text": "Request a new link",
+    "platforms": ["web"],
+    "why": "The iOS link-failure screen offers only the way back to sign in"
+  },
+  "account.oauthLink.status": {
+    "text": "Signing you in…",
+    "platforms": ["web"],
+    "why": "iOS has no link-progress text"
+  },
+  "account.confirmLink.status": {
+    "text": "Confirming your email…",
+    "platforms": ["web"],
+    "why": "iOS has no link-progress text"
+  },
+  "account.recoveryLink.status": {
+    "text": "Checking your reset link…",
+    "platforms": ["web"],
+    "why": "iOS has no link-progress text"
+  },
+  "account.google.action": "Continue with Google",
+  "account.google.title": {
+    "text": "Google",
+    "platforms": ["ios"],
+    "why": "The web button spells out the whole action"
+  },
+  "account.google.pending.status": {
+    "text": "Opening Google…",
+    "platforms": ["web"],
+    "why": "The iOS button dims and has no pending text"
+  },
+  "account.otherWays.label": {
+    "text": "Other ways to sign in",
+    "platforms": ["web"],
+    "why": "A web landmark name; the iOS section is not a landmark"
+  },
+  "account.divider.body": "or",
+  "account.signOut.action": {
+    "text": "Sign out",
+    "platforms": ["web"],
+    "why": "The iOS sign-out button lives in settings, which moves in a later change"
+  },
+  "account.signOut.confirm": {
+    "text": "Sign out of Altune?",
+    "platforms": ["web"],
+    "why": "The iOS sign-out button lives in settings, which moves in a later change"
+  },
+  "account.signOut.dialog.label": {
+    "text": "Confirm sign out",
+    "platforms": ["web"],
+    "why": "The iOS sign-out button lives in settings, which moves in a later change"
+  },
+  "account.signOut.pending.status": {
+    "text": "Signing out…",
+    "platforms": ["web"],
+    "why": "The iOS sign-out button lives in settings, which moves in a later change"
+  }
+}

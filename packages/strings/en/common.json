@@ -1,4 +1,9 @@
 {
+  "common.brand.title": {
+    "text": "altune",
+    "platforms": ["ios"],
+    "why": "The web app name is in the app frame, which moves in the app shell change"
+  },
   "common.cancel.action": "Cancel",
   "common.retry.action": "Try again",
   "common.working.status": {

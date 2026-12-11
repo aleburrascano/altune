@@ -13,6 +13,7 @@ import { FormField } from '@features/account/view/FormField';
 import { OAuthButtons } from '@features/account/view/OAuthButtons';
 import { failureTextOf, useAction } from '@features/account/view/useAction';
 import type { Attempt } from '@features/account/view/useAction';
+import { strings } from '@generated/strings';
 import { useAuthSource } from '@shared/auth';
 import type { Credentials, SignUpReply } from '@shared/auth';
 
@@ -48,15 +49,15 @@ function SignUpForm({ pending, failure, onSubmit }: SignUpFormProps) {
 
   return (
     <AuthForm
-      title="Create your account"
-      submitLabel="Sign up"
-      pendingLabel="Signing up…"
+      title={strings.account.signUp.title}
+      submitLabel={strings.account.signUp.action}
+      pendingLabel={strings.account.signUp.pending.status}
       pending={pending}
       failure={failure}
       onSubmit={submit}
     >
       <FormField
-        label="Email"
+        label={strings.account.emailField.title}
         type="email"
         autoComplete="email"
         value={email}
@@ -64,7 +65,7 @@ function SignUpForm({ pending, failure, onSubmit }: SignUpFormProps) {
         onChange={setEmail}
       />
       <FormField
-        label="Password"
+        label={strings.account.passwordField.title}
         type="password"
         autoComplete="new-password"
         value={password}
@@ -73,7 +74,7 @@ function SignUpForm({ pending, failure, onSubmit }: SignUpFormProps) {
         onChange={setPassword}
       />
       <FormField
-        label="Confirm password"
+        label={strings.account.confirmPasswordField.title}
         type="password"
         autoComplete="new-password"
         value={confirm}
@@ -87,12 +88,9 @@ function SignUpForm({ pending, failure, onSubmit }: SignUpFormProps) {
 function CheckEmailNotice() {
   return (
     <AuthPage>
-      <h1>Check your email</h1>
-      <p role="status">
-        We&apos;ve sent you a link to confirm your account. Open it on this device to finish signing
-        up.
-      </p>
-      <Link to={ACCOUNT_PATH.signIn}>Back to sign in</Link>
+      <h1>{strings.account.checkEmail.title}</h1>
+      <p role="status">{strings.account.signUp.sent.body}</p>
+      <Link to={ACCOUNT_PATH.signIn}>{strings.account.backToSignIn.action}</Link>
     </AuthPage>
   );
 }
@@ -118,7 +116,8 @@ export function SignUpScreen() {
       />
       <OAuthButtons />
       <p>
-        Have an account? <Link to={ACCOUNT_PATH.signIn}>Sign in</Link>
+        {strings.account.signUp.prompt.body}{' '}
+        <Link to={ACCOUNT_PATH.signIn}>{strings.account.signIn.action}</Link>
       </p>
     </AuthPage>
   );
