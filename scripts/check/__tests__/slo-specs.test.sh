@@ -70,6 +70,12 @@ apiVersion: openslo/v1
 kind: SLO
 metadata:
   name: $1
+YAML
+  if [ -n "${END-live_end}" ]; then
+    printf '  annotations:\n    altune.app/end: %s\n' "${END-live_end}"
+    [ -z "${START-}" ] || printf '    altune.app/start: %s\n' "$START"
+  fi
+  cat <<YAML
   labels:
     tier: $3
 spec:
@@ -109,6 +115,24 @@ service() {
   printf '# %s.\napiVersion: openslo/v1\nkind: Service\nmetadata:\n  name: %s\nspec:\n  description: x\n' "$1" "$2"
 }
 
+catalog() {
+  mkdir -p "$work/events"
+  cat >"$work/events/catalog.json" <<JSON
+{
+  "idKinds": {},
+  "screens": [{"name": "home", "route": "/", "access": "signed_in", "platforms": ["web", "ios"]}],
+  "events": [
+    {"name": "live_end", "channel": "operational", "status": "live", "senders": {"web": "outbox", "ios": "outbox"}, "aliases": [], "meaning": "x", "fields": {}, "example": {}},
+    {"name": "live_start", "channel": "operational", "status": "live", "senders": {"web": "outbox", "ios": "outbox"}, "aliases": [], "meaning": "x", "fields": {}, "example": {}},
+    {"name": "old_one", "channel": "operational", "status": "legacy", "senders": {}, "aliases": [], "meaning": "x", "fields": {}, "example": {}}${1:+,
+    $1}
+  ]
+}
+JSON
+}
+
+PLANNED='{"name": "plan_a", "channel": "operational", "status": "planned", "senders": {"web": "outbox", "ios": "outbox"}, "aliases": [], "meaning": "x", "fields": {}, "example": {}}'
+
 fresh() {
   rm -rf "$work/d"
   mkdir -p "$work/d"
@@ -134,6 +158,7 @@ expect() {
   [ -z "$pattern" ] || grep -qF -- "$pattern" <<<"$out" || fail "$desc: output lacks '$pattern': $out"
 }
 
+catalog
 fresh; good feat
 expect 0 "a good feature passes both oslo and the rules" "feature files follow the repo rules"
 
@@ -228,6 +253,39 @@ out=$(bash "$script" "$work/none" 2>&1) && code=0 || code=$?
 [ "$code" = 2 ] || fail "a missing directory exits 2, got $code: $out"
 out=$(bash "$script" a b 2>&1) && code=0 || code=$?
 { [ "$code" = 2 ] && grep -qF "usage: slo-specs.sh" <<<"$out"; } || fail "two arguments print the usage and exit 2 (exit $code): $out"
+
+catalog
+fresh; { service feat feat; END=nowhere slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 1 "an end event missing from the catalog fails" 'altune.app/end "nowhere" is not an event in the catalog'
+fresh; { service feat feat; END="live_end or live_start" slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 1 "an end written as prose with an or fails" 'name exactly one event, with no prose or "or"'
+fresh; { service feat feat; START="live_start (the tap)" slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 1 "a start written with a note after it fails" 'altune.app/start "live_start (the tap)" is not an event in the catalog'
+fresh; { service feat feat; END=old_one slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 1 "a legacy end event fails" "old_one, which is legacy"
+fresh; { service feat feat; START=old_one slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 1 "a legacy start event fails" "old_one, which is legacy"
+fresh; { service feat feat; END= slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 1 "a client-events SLO with no end fails" 'metadata.annotations "altune.app/end" must name one event of the catalog'
+fresh; { service feat feat; START=live_end slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 1 "a start equal to its end fails" "a timed pair needs two events"
+fresh; { service feat feat; START=live_start slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 0 "a timed pair of two catalog events passes" ""
+
+catalog "$PLANNED"
+fresh; good feat
+expect 1 "a planned event no SLO names fails" "plan_a is planned but no SLO names it"
+fresh; { service feat feat; START=plan_a slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 0 "a planned event an SLO names passes" ""
+catalog
+
+mv "$work/events/catalog.json" "$work/events/gone.json"
+fresh; good feat
+expect 2 "a missing catalog could not be checked" "cannot read the event catalog"
+mv "$work/events/gone.json" "$work/events/catalog.json"
+printf '{"events": 1}' >"$work/events/catalog.json"
+expect 2 "an invalid catalog could not be checked" "is invalid"
+catalog
 
 [ "$failures" = 0 ] || { echo "slo-specs tests: $failures failed"; exit 1; }
 echo "slo-specs tests ok"

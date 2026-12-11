@@ -324,6 +324,16 @@ expect 1 "an enum that takes screens on another event is rejected" 'only screen_
 root=$(tree screens-both "$(screens_catalog "[$good_screen]" "$(event screen_view operational live "$both" '' '"screen":{"type":"enum","from":"screens","values":["a"]}')")")
 expect 1 "an enum with values and from is rejected" 'never both' "$root"
 
+root=$(tree uses "$good")
+mkdir -p "$root/spec/slo"
+printf '%s\n' 'apiVersion: openslo/v1' 'kind: SLO' 'metadata:' '  name: feat-a' '  annotations:' '    altune.app/start: screen_view' '    altune.app/end: results_shown' >"$root/spec/slo/feat.yaml"
+expect 0 "--uses lists the SLO that names an event as its end" "feat-a	end	spec/slo/feat.yaml" --uses results_shown "$root"
+expect 0 "--uses lists the SLO that names an event as its start" "feat-a	start	spec/slo/feat.yaml" --uses screen_view "$root"
+expect 0 "--uses says so when no SLO names a known event" "no SLO names failure_shown" --uses failure_shown "$root"
+expect 1 "--uses refuses an event the catalog lacks" "nowhere is not an event in spec/events/catalog.json" --uses nowhere "$root"
+expect 2 "--uses with no event is a usage error" "usage:" --uses
+expect 2 "--uses with an option for an event is a usage error" "usage:" --uses --check
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
   exit 1

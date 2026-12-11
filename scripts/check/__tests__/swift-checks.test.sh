@@ -54,6 +54,7 @@ new_repo() {
   depth_up=$(realpath --relative-to="$target" "$dir/$openapi_spec")
   ln -s "$depth_up" "$target/openapi.json"
   echo 'struct Kept {}' >"$dir/$swift_app_dir/AltuneKit/Sources/Kept.swift"
+  echo 'struct Written {}' >"$dir/$swift_app_dir/AltuneKit/Sources/Written.generated.swift"
   git -C "$dir" init -q
   git -C "$dir" add -- .
   mkdir -p "$dir/$swift_app_dir/AltuneKit/.build/checkouts/dep"
@@ -97,6 +98,7 @@ expect_log "format lint --strict"
 expect_log "$swift_app_dir/AltuneKit/Sources/Kept.swift"
 expect_no_log "Vendored.swift"
 expect_no_log "AltuneAPI/Generated"
+expect_no_log "Written.generated.swift"
 expect_log "--configuration $swift_app_dir/.swift-format"
 
 STUB_FAIL='format' run_step "$repo" format
