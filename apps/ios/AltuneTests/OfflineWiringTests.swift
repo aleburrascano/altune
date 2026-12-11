@@ -179,7 +179,7 @@ struct OfflineWiringTests {
         #expect(rig.service.entries.isEmpty)
     }
 
-    @Test("the downloads row counts saved tracks and the bytes on disk")
+    @Test("the offline row counts saved tracks and the bytes on disk")
     func statsFollowTheFiles() async {
         let rig = await Rig().signedIn()
         #expect(rig.controls.stats.usageLabel == "Nothing saved offline on this device")

@@ -24,10 +24,7 @@ extension Strings.Offline.Alert.Dismiss {
 
 extension Strings.Offline.Alert.RemoveFailed {
     public static func body(failed: Int, requested: Int) -> String {
-        """
-        \(failed) of \(requested) songs could not be removed from offline. Try removing them \
-        again.
-        """
+        "\(failed) of \(requested) songs couldn't be removed from offline. Try again."
     }
     public static let title = "Some songs are still saved offline"
 }
@@ -98,6 +95,7 @@ extension Strings.Offline.Group.SaveRest {
 extension Strings.Offline.Menu {
     public enum Cancel {}
     public enum Remove {}
+    public enum Retry {}
     public enum Save {}
 }
 
@@ -107,6 +105,10 @@ extension Strings.Offline.Menu.Cancel {
 
 extension Strings.Offline.Menu.Remove {
     public static let action = "Remove from offline"
+}
+
+extension Strings.Offline.Menu.Retry {
+    public static let action = "Retry saving offline"
 }
 
 extension Strings.Offline.Menu.Save {

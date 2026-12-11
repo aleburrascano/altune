@@ -40,7 +40,7 @@ public struct SavedStatusDisplay: Equatable, Sendable {
                 menuAction: .remove)
         case .failed:
             SavedStatusDisplay(
-                glyph: .failed, menuLabel: Strings.Library.Track.Retry.action, menuAction: .save)
+                glyph: .failed, menuLabel: Strings.Offline.Menu.Retry.action, menuAction: .save)
         }
     }
 }

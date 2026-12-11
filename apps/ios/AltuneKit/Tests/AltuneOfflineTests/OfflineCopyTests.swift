@@ -24,7 +24,7 @@ struct OfflineCopyTests {
 
         let failed = SavedStatusDisplay.of(.failed)
         #expect(failed.glyph == .failed)
-        #expect(failed.menuLabel == "Retry download")
+        #expect(failed.menuLabel == "Retry saving offline")
         #expect(failed.menuAction == .save)
     }
 
@@ -35,7 +35,7 @@ struct OfflineCopyTests {
         #expect(SavedGlyph.failed.label == "Couldn't save offline")
     }
 
-    @Test("a group with nothing ready says there is nothing to download")
+    @Test("a group with nothing ready says there is nothing to save offline")
     func nothingToDownload() {
         let none = OfflineEligibility(readyIDs: []) { _ in nil }
         #expect(none.groupAction == .nothing)
@@ -81,7 +81,7 @@ struct OfflineCopyTests {
         #expect(ByteSize.label(2_048 * 1_073_741_824) == "2048 GB")
     }
 
-    @Test("the downloads row says what is on the device")
+    @Test("the offline row says what is on the device")
     func usageRow() {
         let none = DownloadStats(readyCount: 0, bytes: 0)
         #expect(none.usage == .none)
@@ -141,7 +141,7 @@ struct OfflineCopyTests {
         #expect(remain?.title == "Some songs are still saved offline")
         #expect(
             remain?.message
-                == "2 of 5 songs could not be removed from offline. Try removing them again.")
+                == "2 of 5 songs couldn't be removed from offline. Try again.")
         #expect(OfflineAlert.removeFailed(requested: 5, failed: 0) == nil)
     }
 }

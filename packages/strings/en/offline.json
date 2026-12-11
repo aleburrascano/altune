@@ -29,6 +29,11 @@
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so its menus have no such item"
   },
+  "offline.menu.retry.action": {
+    "text": "Retry saving offline",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so its menus have no such item"
+  },
   "offline.group.saveAll.action": {
     "text": "Save all offline ({remaining})",
     "args": {
@@ -121,7 +126,7 @@
     "why": "The web app does not keep songs on the device, so it has no offline alert"
   },
   "offline.alert.removeFailed.body": {
-    "text": "{failed} of {requested} songs could not be removed from offline. Try removing them again.",
+    "text": "{failed} of {requested} songs couldn't be removed from offline. Try again.",
     "args": {
       "failed": "int",
       "requested": "int"
