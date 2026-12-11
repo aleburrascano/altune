@@ -24,7 +24,7 @@ type contentHandler struct {
 	ownership  *ownershipStamp
 }
 
-func contentFetchToDTO(resp *service.ContentFetchResponse) ContentFetchResponseDTO {
+func contentFetchToDTO(resp *service.ContentFetchResponse, spelling apierror.Spelling) ContentFetchResponseDTO {
 	items := make([]SearchResultDTO, len(resp.Items))
 	for i, r := range resp.Items {
 		items[i] = searchResultToDTO(r)
@@ -34,7 +34,7 @@ func contentFetchToDTO(resp *service.ContentFetchResponse) ContentFetchResponseD
 		Status:   providerStatusToWire(resp.Status),
 		Items:    items,
 		Partial:  resp.Partial,
-		Code:     codeOf(contentFetchFailure(resp)),
+		Code:     codeOf(contentFetchFailure(resp), spelling),
 	}
 }
 
@@ -57,11 +57,11 @@ func contentFetchFailure(resp *service.ContentFetchResponse) *apierror.CodedErro
 	return apierror.NewError(apierror.CodeDiscoveryProviderError, "")
 }
 
-func codeOf(failure *apierror.CodedError) ContentFetchCode {
+func codeOf(failure *apierror.CodedError, spelling apierror.Spelling) ContentFetchCode {
 	if failure == nil {
 		return ""
 	}
-	return ContentFetchCode(failure.Code().String())
+	return ContentFetchCode(failure.Code().In(spelling))
 }
 
 func failContentFetch(w http.ResponseWriter, r *http.Request, err error, operation, provider, externalID string) {
@@ -139,7 +139,7 @@ func (h *contentHandler) handleAlbumTracks(w http.ResponseWriter, r *http.Reques
 				httpserver.HandleServiceError(w, r, fmt.Errorf("album tracks for %s %q: %w", provider, externalID, failure))
 				return
 			}
-			dto := contentFetchToDTO(resp)
+			dto := contentFetchToDTO(resp, httpserver.SpellingOf(ctx))
 			h.ownership.enrichAlbumOwnership(ctx, requestuser.UserID(r), albumTrackItems(albumTitle, dto.Items))
 			httpserver.WriteJSON(w, http.StatusOK, dto)
 		})
@@ -263,9 +263,10 @@ func (h *contentHandler) handleArtistContent(w http.ResponseWriter, r *http.Requ
 				return
 			}
 
+			spelling := httpserver.SpellingOf(ctx)
 			dto := ArtistContentResponseDTO{
-				TopTracks: contentFetchToDTO(tracksResp),
-				Albums:    contentFetchToDTO(albumsResp),
+				TopTracks: contentFetchToDTO(tracksResp, spelling),
+				Albums:    contentFetchToDTO(albumsResp, spelling),
 			}
 			h.ownership.stampOwnership(ctx, requestuser.UserID(r), ownableItems(dto.TopTracks.Items))
 			httpserver.WriteJSON(w, http.StatusOK, dto)
@@ -281,7 +282,7 @@ func (h *contentHandler) writeContentFetch(
 		httpserver.HandleServiceError(w, r, fmt.Errorf("%s content: %w", resp.ProviderName, failure))
 		return
 	}
-	dto := contentFetchToDTO(resp)
+	dto := contentFetchToDTO(resp, httpserver.SpellingOf(r.Context()))
 	h.ownership.stampOwnership(r.Context(), requestuser.UserID(r), ownableItems(dto.Items))
 	httpserver.WriteJSON(w, http.StatusOK, dto)
 }

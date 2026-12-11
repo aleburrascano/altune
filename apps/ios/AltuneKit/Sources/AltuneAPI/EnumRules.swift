@@ -86,6 +86,11 @@ public enum EnumRules {
                 ApiErrorCode.discoveryProviderError.rawValue,
                 ApiErrorCode.discoveryProviderRateLimited.rawValue,
                 ApiErrorCode.discoveryProviderTimeout.rawValue,
+                ApiErrorCode.searchContentUnserved.rawValue,
+                ApiErrorCode.searchProviderCircuitOpen.rawValue,
+                ApiErrorCode.searchProviderError.rawValue,
+                ApiErrorCode.searchProviderRateLimited.rawValue,
+                ApiErrorCode.searchProviderTimeout.rawValue,
             ], .drop),
     ]
 
