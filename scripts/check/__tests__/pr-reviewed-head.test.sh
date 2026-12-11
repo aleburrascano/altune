@@ -115,6 +115,11 @@ sed -i 's/^row 5$/row 5 edited/' "$TEST_REPO/b.txt"
 g commit -q -am "an edit after the rebase"
 edited=$(g rev-parse HEAD)
 
+g checkout -q -b spaced gitea-base-pure
+sed -i 's/^line 3$/line 3 feature /' "$TEST_REPO/a.txt"
+g commit -q -am "feature change, trailing space"
+spaced=$(g rev-parse HEAD)
+
 g checkout -q -b split feature~1
 sed -i 's/^line 3$/line 3 feat/' "$TEST_REPO/a.txt"
 g commit -q -am "first half"
@@ -139,6 +144,8 @@ PR_HEAD=$extended
 t 1 "a commit added after the review" "::error::the review covers $reviewed, but the PR head is $extended"
 PR_HEAD=$edited
 t 1 "an edit after the rebase" "is not the patch of"
+PR_HEAD=$spaced
+t 1 "a whitespace-only change after the review" "is not the patch of"
 PR_HEAD=$empty
 t 1 "a head with no change" "has no change against gitea-base-pure"
 

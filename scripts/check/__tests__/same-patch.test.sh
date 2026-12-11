@@ -43,6 +43,11 @@ g add c.txt
 g commit -q -m "after the review"
 extended=$(g rev-parse HEAD)
 
+g checkout -q -b spaced moved
+sed -i 's/^line 3$/line 3 feature /' "$repo/a.txt"
+g commit -q -am "feature change, trailing space"
+spaced=$(g rev-parse HEAD)
+
 t() {
   local want=$1 desc=$2 pat=$3
   shift 3
@@ -55,6 +60,7 @@ t 0 "a pure rebase" "make the same change" moved "$reviewed" "$rebased"
 t 0 "the same commit twice" "make the same change" moved "$rebased" "$rebased"
 t 1 "a conflict resolution that changes the diff" "is not the patch of" conflict "$reviewed" "$resolved"
 t 1 "a commit added after the rebase" "is not the patch of" moved "$reviewed" "$extended"
+t 1 "a whitespace-only difference" "is not the patch of" moved "$reviewed" "$spaced"
 t 1 "no change against the base" "has no change" moved moved "$rebased"
 t 1 "a base that is not a commit" "not a commit here" nope "$reviewed" "$rebased"
 t 1 "a commit that does not exist" "could not diff" moved "$reviewed" 0000000000000000000000000000000000000000

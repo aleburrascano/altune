@@ -52,7 +52,7 @@ Call the review agent in the foreground (`Agent`, `subagent_type: "review"`) wit
 - A note you leave gets one line in the PR summary saying why.
 - On `redesign`, or the same blocker back after two fixes, stop and report it with the review: no fix on this branch reaches it.
 
-A review survives a rebase. Review only reads the change, so a report whose `HEAD:` is the pre-rebase head still covers the rebased head when both make the same patch: `scripts/check/same-patch.sh` compares `git patch-id --stable` of each head's diff from its own merge base with `gitea/main`, and `check-report.sh` and CI's `pr-reviewed-head.sh` both accept a match. Any other change fails the match and needs a new review: a commit added after the review, an edit, or a conflict resolution that changed the diff.
+A review survives a rebase. Review only reads the change, so a report whose `HEAD:` is the pre-rebase head still covers the rebased head when both make the same patch: `scripts/check/same-patch.sh` compares each head's diff from its own merge base with `gitea/main` (line numbers dropped, whitespace kept, unlike `git patch-id`), and `check-report.sh` and CI's `pr-reviewed-head.sh` both accept a match. Any other change fails the match and needs a new review: a commit added after the review, an edit, or a conflict resolution that changed the diff.
 
 Done when: the saved report's `HEAD:` line is a prefix of `git rev-parse HEAD`, or `bash scripts/check/same-patch.sh gitea/main <the HEAD: sha> HEAD` exits 0, and its last line is `VERDICT: approve`.
 
