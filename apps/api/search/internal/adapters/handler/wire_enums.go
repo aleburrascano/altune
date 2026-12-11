@@ -71,6 +71,12 @@ const (
 	ContentFetchCodeRateLimited ContentFetchCode = "discovery.provider_rate_limited"
 	ContentFetchCodeCircuitOpen ContentFetchCode = "discovery.provider_circuit_open"
 	ContentFetchCodeError       ContentFetchCode = "discovery.provider_error"
+
+	ContentFetchCodeSearchUnserved    ContentFetchCode = "search.content_unserved"
+	ContentFetchCodeSearchTimeout     ContentFetchCode = "search.provider_timeout"
+	ContentFetchCodeSearchRateLimited ContentFetchCode = "search.provider_rate_limited"
+	ContentFetchCodeSearchCircuitOpen ContentFetchCode = "search.provider_circuit_open"
+	ContentFetchCodeSearchError       ContentFetchCode = "search.provider_error"
 )
 
 type AuthFailureReason string

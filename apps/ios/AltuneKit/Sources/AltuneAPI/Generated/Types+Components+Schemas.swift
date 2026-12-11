@@ -363,6 +363,11 @@ extension Components {
             case discovery_providerRateLimited = "discovery.provider_rate_limited"
             case discovery_providerCircuitOpen = "discovery.provider_circuit_open"
             case discovery_providerError = "discovery.provider_error"
+            case search_contentUnserved = "search.content_unserved"
+            case search_providerTimeout = "search.provider_timeout"
+            case search_providerRateLimited = "search.provider_rate_limited"
+            case search_providerCircuitOpen = "search.provider_circuit_open"
+            case search_providerError = "search.provider_error"
         }
         public struct ContentFetchResponseDTO: Codable, Hashable, Sendable {
             public var code: Components.Schemas.ContentFetchCode?

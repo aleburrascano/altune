@@ -74,7 +74,7 @@ func newProblem(r *http.Request, code apierror.Code, detail string) Problem {
 	if detail == "" {
 		detail = code.Title()
 	}
-	name := code.In(spellingOf(r.Context()))
+	name := code.In(SpellingOf(r.Context()))
 	return Problem{
 		Type:     problemTypePrefix + name,
 		Title:    code.Title(),

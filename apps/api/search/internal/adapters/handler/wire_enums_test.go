@@ -54,13 +54,20 @@ func TestWireEnums_EveryContentFetchCodeIsAnErrorCodeOfTheCatalog(t *testing.T) 
 		apierror.CodeDiscoveryContentUnserved, apierror.CodeDiscoveryProviderTimeout, apierror.CodeDiscoveryProviderRateLimited,
 		apierror.CodeDiscoveryProviderCircuitOpen, apierror.CodeDiscoveryProviderError,
 	}
-	names := []handler.ContentFetchCode{
+	legacy := []handler.ContentFetchCode{
 		handler.ContentFetchCodeUnserved, handler.ContentFetchCodeTimeout, handler.ContentFetchCodeRateLimited,
 		handler.ContentFetchCodeCircuitOpen, handler.ContentFetchCodeError,
 	}
+	current := []handler.ContentFetchCode{
+		handler.ContentFetchCodeSearchUnserved, handler.ContentFetchCodeSearchTimeout, handler.ContentFetchCodeSearchRateLimited,
+		handler.ContentFetchCodeSearchCircuitOpen, handler.ContentFetchCodeSearchError,
+	}
 	for i, code := range codes {
-		if string(names[i]) != code.String() {
-			t.Errorf("ContentFetchCode %q does not match the catalog code %q", names[i], code.String())
+		if string(legacy[i]) != code.In(apierror.SpellingLegacy) {
+			t.Errorf("ContentFetchCode %q does not match the legacy spelling %q of the catalog code", legacy[i], code.In(apierror.SpellingLegacy))
+		}
+		if string(current[i]) != code.In(apierror.SpellingCurrent) {
+			t.Errorf("ContentFetchCode %q does not match the current spelling %q of the catalog code", current[i], code.In(apierror.SpellingCurrent))
 		}
 	}
 }

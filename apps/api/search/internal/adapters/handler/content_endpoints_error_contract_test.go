@@ -8,6 +8,7 @@ import (
 	"altune/api/search/internal/service"
 	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
+	"altune/api/shared/httpserver"
 	"context"
 	"encoding/json"
 	"errors"
@@ -210,6 +211,56 @@ func TestArtistContent_OutcomeFollowsBothHalves(t *testing.T) {
 			}
 			if rec.Code != tc.wantHTTP || body.Code != tc.wantCode {
 				t.Errorf("outcome = %d %q, want %d %q (body %s)", rec.Code, body.Code, tc.wantHTTP, tc.wantCode, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestArtistContent_SectionCodeFollowsTheClientSpelling(t *testing.T) {
+	const versionHeader = "X-Altune-App-Version"
+	spelling, err := httpserver.NewCodeSpelling(versionHeader, "2.3.0")
+	if err != nil {
+		t.Fatalf("NewCodeSpelling: %v", err)
+	}
+	timeout := &url.Error{Op: "Get", URL: "https://upstream.example/x", Err: context.DeadlineExceeded}
+	cases := []struct {
+		name   string
+		header string
+		want   string
+	}{
+		{name: "an app below the minimum keeps the old name", header: "0123456789ab/2.2.6", want: "discovery.provider_timeout"},
+		{name: "no version header keeps the old name", header: "", want: "discovery.provider_timeout"},
+		{name: "an app at the minimum gets the current name", header: "0123456789ab/2.3.0", want: "search.provider_timeout"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+				Artist: searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
+					domain.ProviderDeezer: scriptedArtistProvider{tracksErr: timeout},
+				}),
+			}), clock.Now)
+			router := chi.NewRouter()
+			router.Use(spelling.Middleware, discAsTestUser)
+			router.Mount("/discovery", h.Routes())
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/discovery/artists/deezer/id-1/content", nil)
+			req.Header.Set("Authorization", "Bearer fake-token")
+			if tc.header != "" {
+				req.Header.Set(versionHeader, tc.header)
+			}
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			var body struct {
+				TopTracks struct {
+					Code string `json:"code"`
+				} `json:"top_tracks"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("decode %s: %v", rec.Body.String(), err)
+			}
+			if rec.Code != http.StatusOK || body.TopTracks.Code != tc.want {
+				t.Errorf("got %d %q, want 200 %q (body %s)", rec.Code, body.TopTracks.Code, tc.want, rec.Body.String())
 			}
 		})
 	}

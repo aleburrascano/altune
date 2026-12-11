@@ -58,7 +58,7 @@ func (c CodeSpelling) acceptsCurrent(header string) bool {
 	return ok && !v.before(c.minimum)
 }
 
-func spellingOf(ctx context.Context) apierror.Spelling {
+func SpellingOf(ctx context.Context) apierror.Spelling {
 	if s, ok := ctx.Value(spellingKey{}).(apierror.Spelling); ok {
 		return s
 	}
