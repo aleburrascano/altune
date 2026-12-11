@@ -107,6 +107,14 @@ func TestOwnedListsTheTablesAModuleOwns(t *testing.T) {
 	}
 }
 
+func TestTablesListsEveryTableWithItsOwner(t *testing.T) {
+	code, out, _ := lint(t, "--tables", newTree(t))
+
+	if code != 0 || out != "plays \ntracks feat\n" {
+		t.Fatalf("exit = %d, tables:\n%q", code, out)
+	}
+}
+
 func TestARenamedTableKeepsItsOwnerAndIsStillChecked(t *testing.T) {
 	dir := newTree(t)
 	writeFile(t, dir, "migrations/003.sql", "ALTER TABLE IF EXISTS public.plays RENAME TO scores;\nALTER TABLE scores RENAME COLUMN id TO score_id;\n")

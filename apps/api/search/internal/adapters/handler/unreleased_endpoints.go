@@ -188,7 +188,9 @@ func (h *unreleasedHandler) handleArtistUnreleased(w http.ResponseWriter, r *htt
 
 func (h *unreleasedHandler) mount(r chi.Router) {
 	apispec.Get(r, "/artists/{provider}/{externalId}/unreleased", h.handleArtistUnreleased, apispec.Query[artistUnreleasedQuery](),
+		asUser(), apispec.Rate(rateContent),
 		apispec.Returns[UnreleasedResponseDTO](http.StatusOK), contentErrors())
 	apispec.Get(r, "/unreleased/search", h.handleUnreleasedSearch, apispec.Query[textQuery](),
+		asUser(), apispec.Rate(rateContent),
 		apispec.Returns[UnreleasedSearchResponseDTO](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
 }

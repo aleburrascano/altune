@@ -279,17 +279,22 @@ func parseKindTokens(csv string) (domain.ResultKindSet, []string) {
 
 func (h *searchHandler) mount(r chi.Router) {
 	apispec.Get(r.With(h.searchLimiter), "/search", h.handleSearch, apispec.Query[searchQuery](),
+		asUser(), apispec.Rate(rateSearch),
 		apispec.Returns[DiscoverySearchResponse](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidKind,
 			apierror.CodeDiscoveryAllProvidersFailed))
 	apispec.Get(r.With(h.suggestLimiter), "/suggest", h.handleSuggest, apispec.Query[suggestQuery](),
+		asUser(), apispec.Rate(rateSuggest),
 		apispec.Returns[SuggestResponse](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam))
 	apispec.Get(r.With(h.historyLimiter), "/search-history", h.handleSearchHistory, apispec.Query[searchHistoryQuery](),
+		asUser(), apispec.Rate(rateSearchHistory),
 		apispec.Returns[SearchHistoryResponse](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
 	apispec.Post(r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)), "/search-history", h.handleRecordSearchHistory,
+		asUser(), apispec.Rate(rateSearchHistory), apispec.Write(apispec.WriteNatural),
 		apispec.Body[RecordSearchHistoryRequest](), apispec.Status(http.StatusNoContent),
 		bodyErrors(apierror.CodeDiscoveryInvalidParam))
 	apispec.Delete(r.With(h.historyLimiter), "/search-history", h.handleClearSearchHistory,
+		asUser(), apispec.Rate(rateSearchHistory), apispec.Write(apispec.WriteNatural),
 		apispec.Status(http.StatusNoContent), discoveryErrors())
 }

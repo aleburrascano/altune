@@ -167,10 +167,10 @@ func (h *StreamHandler) Routes(r chi.Router) {
 
 func (h *StreamHandler) StreamRoute(r chi.Router) {
 	apispec.Stream(r.With(h.limiter), "/tracks/{trackId}/audio", h.HandleStreamAudio, audioMedia,
-		apispec.Status(http.StatusPartialContent), audioErrors())
+		asUser(), apispec.Rate(rateAudioStream), apispec.Status(http.StatusPartialContent), audioErrors())
 }
 
 func (h *StreamHandler) RecoverRoute(r chi.Router) {
 	apispec.Post(r.With(h.limiter), "/tracks/{trackId}/audio/recover", h.HandleRecover,
-		apispec.NoBody(), apispec.Status(http.StatusAccepted), audioErrors())
+		asUser(), apispec.Rate(rateAudioStream), natural(), apispec.NoBody(), apispec.Status(http.StatusAccepted), audioErrors())
 }

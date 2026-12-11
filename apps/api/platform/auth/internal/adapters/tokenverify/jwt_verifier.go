@@ -144,7 +144,7 @@ func (v *JWTVerifier) registerJWKS(ctx context.Context) error {
 		jwk.WithRefreshWindow(v.schedule.refreshWindow),
 		jwk.WithErrSink(jwksErrSink(func(err error) { v.onBackgroundRefreshError(ctx, err) })),
 	)
-	httpClient, err := outbound.NewCappedClient(v.schedule.fetchTimeout, nil, maxJWKSBodyBytes)
+	httpClient, err := outbound.NewCappedClient("auth-jwks", v.schedule.fetchTimeout, nil, maxJWKSBodyBytes)
 	if err != nil {
 		return fmt.Errorf("build JWKS client: %w", err)
 	}

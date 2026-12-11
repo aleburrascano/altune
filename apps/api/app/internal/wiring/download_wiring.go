@@ -13,7 +13,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"time"
 )
 
 type downloadWiring struct {
@@ -33,7 +32,7 @@ func (a *downloadWiring) wireDownload(
 	if err != nil {
 		return nil, fmt.Errorf("wire recording resolver: %w", err)
 	}
-	sources, err := download.LiveSources(ctx, DownloadSettings(a.cfg), a.redisClient, transport, newOutboundClient)
+	sources, err := download.LiveSources(ctx, DownloadSettings(a.cfg), a.redisClient, transport, outbound.MustNewClient)
 	if err != nil {
 		return nil, fmt.Errorf("wire audio sources: %w", err)
 	}
@@ -43,7 +42,7 @@ func (a *downloadWiring) wireDownload(
 		Database:          download.NewDatabase(a.pool),
 		Redis:             a.redisClient,
 		Events:            tap,
-		NewClient:         newOutboundClient,
+		NewClient:         outbound.MustNewClient,
 		Library:           downloadfromlibrary.NewLibraryTracks(trackRepo, clock.Now, ids.Real),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(trackRepo),
 		AudioStore:        audioStore,
@@ -58,8 +57,4 @@ func (a *downloadWiring) wireDownload(
 		return nil, fmt.Errorf("build download: %w", err)
 	}
 	return module, nil
-}
-
-func newOutboundClient(timeout time.Duration, transport http.RoundTripper) *http.Client {
-	return outbound.MustNewClient(timeout, transport)
 }

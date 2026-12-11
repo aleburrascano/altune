@@ -81,7 +81,7 @@ func NewYtDlpAudioSearcher(ffmpegLocation, cookieFile, jsRuntime string, now clo
 	s := &YouTubeAudioSearcher{
 		ytDlpAuth:       auth,
 		canaryProbe:     canaryProbe{auth: auth, canaryTimeout: canaryTimeout},
-		inspector:       inspector{auth: auth, inspections: expiringcache.New[string, inspection](inspectCacheTTL, inspectCacheMax, now)},
+		inspector:       inspector{auth: auth, inspections: expiringcache.New[string, inspection]("ytdlp-inspections", inspectCacheTTL, inspectCacheMax, now)},
 		ffmpegLocation:  ffmpegLocation,
 		searchTimeout:   searchTimeout,
 		downloadTimeout: downloadTimeout,

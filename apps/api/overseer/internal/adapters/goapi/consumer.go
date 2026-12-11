@@ -74,7 +74,7 @@ func defaultSSEClient() *http.Client {
 		ResponseHeaderTimeout: connectTimeout,
 	})
 	transport.Proxy = http.ProxyFromEnvironment
-	client := outbound.MustNewClient(connectTimeout, transport)
+	client := outbound.MustNewClient("overseer-goapi-stream", connectTimeout, transport)
 	client.Timeout = 0
 	client.CheckRedirect = refuseRedirect
 	return client

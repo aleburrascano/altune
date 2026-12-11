@@ -56,7 +56,7 @@ func setup(name, envFile string) (provider, source, string, error) {
 	if err != nil {
 		return provider{}, nil, "", err
 	}
-	client, err := outbound.NewClient(sourceFetchTimeout, nil)
+	client, err := outbound.NewClient("providerschema", sourceFetchTimeout, nil)
 	if err != nil {
 		return provider{}, nil, "", fmt.Errorf("new client: %w", err)
 	}

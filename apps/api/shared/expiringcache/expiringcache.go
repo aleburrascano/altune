@@ -9,6 +9,7 @@ import (
 )
 
 type Memo[K comparable, V any] struct {
+	name      string
 	mu        sync.Mutex
 	ttl       time.Duration
 	max       int
@@ -26,8 +27,12 @@ type entry[K comparable, V any] struct {
 	expires time.Time
 }
 
-func New[K comparable, V any](ttl time.Duration, maxEntries int, now clock.Func) *Memo[K, V] {
+func New[K comparable, V any](name string, ttl time.Duration, maxEntries int, now clock.Func) *Memo[K, V] {
+	if name == "" {
+		panic("expiringcache.New: a name is required")
+	}
 	return &Memo[K, V]{
+		name:      name,
 		ttl:       ttl,
 		max:       max(maxEntries, 1),
 		now:       now,
@@ -46,6 +51,8 @@ func (m *Memo[K, V]) Get(key K) (V, bool) {
 	counter.Add(1)
 	return value, ok
 }
+
+func (m *Memo[K, V]) Name() string { return m.name }
 
 func (m *Memo[K, V]) Stats() (hits, misses uint64) {
 	return m.hits.Load(), m.misses.Load()

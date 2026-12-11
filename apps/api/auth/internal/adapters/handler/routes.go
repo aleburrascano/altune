@@ -66,35 +66,62 @@ func failures(statuses ...int) []apispec.Option {
 	return options
 }
 
-func declared(failed []apispec.Option, options ...apispec.Option) []apispec.Option {
-	always := []apispec.Option{apispec.Public(), apispec.Returns[errorBody](http.StatusServiceUnavailable)}
+const (
+	rateSignIn        = "sign-in"
+	rateSignUp        = "sign-up"
+	ratePasswordReset = "password-reset"
+	rateVerify        = "verify"
+)
+
+type contract struct {
+	level apispec.AuthLevel
+	rate  string
+	write apispec.WriteKind
+}
+
+func declared(c contract, failed []apispec.Option, options ...apispec.Option) []apispec.Option {
+	always := []apispec.Option{
+		apispec.Auth(c.level), apispec.Rate(c.rate), apispec.Write(c.write),
+		apispec.Returns[errorBody](http.StatusServiceUnavailable),
+	}
 	return append(append(always, options...), failed...)
 }
 
 func (h *Handler) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(cors)
-	apispec.Post(r, "/token", h.token, declared(failures(http.StatusBadRequest, http.StatusTooManyRequests),
+	apispec.Post(r, "/token", h.token, declared(contract{apispec.AuthPublic, rateSignIn, apispec.WriteOnce},
+		failures(http.StatusBadRequest, http.StatusTooManyRequests),
 		apispec.Query[tokenQuery](), apispec.Body[tokenRequest](), apispec.Returns[tokenBody](http.StatusOK))...)
-	apispec.Post(r, "/signup", h.signUpHandler, declared(failures(http.StatusBadRequest, http.StatusUnprocessableEntity, http.StatusTooManyRequests),
+	apispec.Post(r, "/signup", h.signUpHandler, declared(contract{apispec.AuthPublic, rateSignUp, apispec.WriteOnce},
+		failures(http.StatusBadRequest, http.StatusUnprocessableEntity, http.StatusTooManyRequests),
 		apispec.Query[redirectQuery](), apispec.Body[signUpRequest](), apispec.Returns[signUpResponse](http.StatusOK))...)
-	apispec.Post(r, "/recover", h.recoverHandler, declared(failures(http.StatusBadRequest, http.StatusTooManyRequests),
+	apispec.Post(r, "/recover", h.recoverHandler, declared(contract{apispec.AuthPublic, ratePasswordReset, apispec.WriteOnce},
+		failures(http.StatusBadRequest, http.StatusTooManyRequests),
 		apispec.Query[redirectQuery](), apispec.Body[recoverRequest](), apispec.Returns[emptyBody](http.StatusOK))...)
-	apispec.Get(r, "/user", h.getUser, declared(failures(http.StatusUnauthorized, http.StatusForbidden),
+	apispec.Get(r, "/user", h.getUser, declared(contract{level: apispec.AuthUser, rate: apispec.RateNone},
+		failures(http.StatusUnauthorized, http.StatusForbidden),
 		apispec.Returns[userBody](http.StatusOK))...)
-	apispec.Put(r, "/user", h.putUser, declared(failures(http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity),
+	apispec.Put(r, "/user", h.putUser, declared(contract{apispec.AuthUser, apispec.RateNone, apispec.WriteNatural},
+		failures(http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity),
 		apispec.Body[updateUserRequest](), apispec.Returns[userBody](http.StatusOK))...)
-	apispec.Post(r, "/logout", h.logout, declared(failures(http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden),
+	apispec.Post(r, "/logout", h.logout, declared(contract{apispec.AuthUser, apispec.RateNone, apispec.WriteNatural},
+		failures(http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden),
 		apispec.Query[logoutQuery](), apispec.NoBody(), apispec.Status(http.StatusNoContent))...)
-	apispec.Get(r, "/authorize", h.authorize, declared(failures(http.StatusBadRequest),
+	apispec.Get(r, "/authorize", h.authorize, declared(contract{level: apispec.AuthPublic, rate: apispec.RateNone},
+		failures(http.StatusBadRequest),
 		apispec.Query[authorizeQuery](), apispec.Status(http.StatusFound))...)
-	apispec.Get(r, "/callback", h.callback, declared(failures(http.StatusBadRequest),
+	apispec.Get(r, "/callback", h.callback, declared(contract{level: apispec.AuthPublic, rate: apispec.RateNone},
+		failures(http.StatusBadRequest),
 		apispec.Query[callbackQuery](), apispec.Status(http.StatusFound))...)
-	apispec.Get(r, "/verify", h.verifyLink, declared(failures(http.StatusBadRequest, http.StatusTooManyRequests),
+	apispec.Get(r, "/verify", h.verifyLink, declared(contract{level: apispec.AuthPublic, rate: rateVerify},
+		failures(http.StatusBadRequest, http.StatusTooManyRequests),
 		apispec.Query[verifyLinkQuery](), apispec.Status(http.StatusSeeOther))...)
-	apispec.Post(r, "/verify", h.verifyPost, declared(failures(http.StatusBadRequest, http.StatusForbidden, http.StatusTooManyRequests),
+	apispec.Post(r, "/verify", h.verifyPost, declared(contract{apispec.AuthPublic, rateVerify, apispec.WriteOnce},
+		failures(http.StatusBadRequest, http.StatusForbidden, http.StatusTooManyRequests),
 		apispec.Body[verifyRequest](), apispec.Returns[tokenBody](http.StatusOK))...)
-	apispec.Get(r, "/.well-known/jwks.json", h.jwks, declared(failures(http.StatusInternalServerError),
+	apispec.Get(r, "/.well-known/jwks.json", h.jwks, declared(contract{level: apispec.AuthPublic, rate: apispec.RateNone},
+		failures(http.StatusInternalServerError),
 		apispec.Returns[jwksBody](http.StatusOK))...)
 	return r
 }

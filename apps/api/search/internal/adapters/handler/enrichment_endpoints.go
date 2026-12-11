@@ -249,13 +249,14 @@ func lyricsToDTO(l domain.DeezerLyrics) LyricsResponseDTO {
 }
 
 func (h *enrichmentHandler) mount(r chi.Router) {
-	apispec.Get(r, "/enrichment", h.handleEnrichment, apispec.Query[enrichmentQuery](),
+	user, rate := asUser(), apispec.Rate(rateContent)
+	apispec.Get(r, "/enrichment", h.handleEnrichment, apispec.Query[enrichmentQuery](), user, rate,
 		apispec.Returns[EnrichmentResponseDTO](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
-	apispec.Get(r, "/enrichment/deezer", h.handleDeezerEnrichment, apispec.Query[namedEnrichmentQuery](),
+	apispec.Get(r, "/enrichment/deezer", h.handleDeezerEnrichment, apispec.Query[namedEnrichmentQuery](), user, rate,
 		apispec.Returns[DeezerEnrichmentResponseDTO](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
-	apispec.Get(r, "/lyrics", h.handleLyrics, apispec.Query[namedEnrichmentQuery](),
+	apispec.Get(r, "/lyrics", h.handleLyrics, apispec.Query[namedEnrichmentQuery](), user, rate,
 		apispec.Returns[LyricsResponseDTO](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
 }

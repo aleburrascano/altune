@@ -28,7 +28,7 @@ type EmailNotifier struct {
 }
 
 func NewEmailNotifier(apiKey, to string, transport http.RoundTripper) *EmailNotifier {
-	return &EmailNotifier{apiKey: apiKey, to: to, client: outbound.MustNewClient(emailTimeout, transport)}
+	return &EmailNotifier{apiKey: apiKey, to: to, client: outbound.MustNewClient("alert-email", emailTimeout, transport)}
 }
 
 type resendEmail struct {

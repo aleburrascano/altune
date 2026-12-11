@@ -231,16 +231,18 @@ func (h *TrackHandler) handleDeleteTrack(w http.ResponseWriter, r *http.Request)
 
 func (h *TrackHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	apispec.Get(r, "/", h.handleListTracks, apispec.Query[tracksPageQuery](),
+	apispec.Get(r, "/", h.handleListTracks, apispec.Query[tracksPageQuery](), asUser(), unlimited(),
 		apispec.Returns[ListTracksResponse](http.StatusOK), readErrors())
 	apispec.Post(r.With(h.writeLimiter), "/", h.handleCreateTrack, apispec.Body[CreateTrackRequest](),
+		asUser(), apispec.Rate(rateTrackWrite), natural(),
 		apispec.Returns[TrackResponse](http.StatusCreated), apispec.Returns[TrackResponse](http.StatusOK),
 		bodyErrors(apierror.CodeCatalogLibraryFull, apierror.CodeCatalogWriteRateLimited))
-	apispec.Get(r, "/{trackId}/status", h.handleGetTrackStatus,
+	apispec.Get(r, "/{trackId}/status", h.handleGetTrackStatus, asUser(), unlimited(),
 		apispec.Returns[TrackStatusResponse](http.StatusOK), trackErrors())
 	apispec.Patch(r, "/{trackId}/track-number", h.handleSetTrackNumber, apispec.Body[SetTrackNumberRequest](),
+		asUser(), unlimited(), natural(),
 		apispec.Status(http.StatusNoContent), trackErrors(apierror.CodeRequestInvalid, apierror.CodeRequestTooLarge, apierror.CodeCatalogValidation))
-	apispec.Delete(r, "/{trackId}", h.handleDeleteTrack, apispec.Status(http.StatusNoContent),
+	apispec.Delete(r, "/{trackId}", h.handleDeleteTrack, asUser(), unlimited(), natural(), apispec.Status(http.StatusNoContent),
 		trackErrors(apierror.CodeCatalogAudioOrphaned))
 	h.featuredArtist.Routes(r)
 	return r

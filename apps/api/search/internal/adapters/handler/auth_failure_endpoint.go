@@ -66,6 +66,7 @@ func (h *authFailureHandler) handleAuthFailure(w http.ResponseWriter, r *http.Re
 
 func (h *authFailureHandler) mount(r chi.Router, limit RequestLimit) {
 	apispec.Post(r.With(newClientRateLimiter(limit, h.now), httpserver.MaxBodySize(maxAuthFailureBodyBytes)),
-		"/public/auth-failures", h.handleAuthFailure, apispec.Body[authFailureRequest](), apispec.Status(http.StatusNoContent), apispec.Public(),
+		"/public/auth-failures", h.handleAuthFailure, apispec.Body[authFailureRequest](), apispec.Status(http.StatusNoContent),
+		apispec.Auth(apispec.AuthPublic), apispec.Rate(rateAuthFailure), apispec.Write(apispec.WriteOnce),
 		apispec.Errors(apierror.CodeInternal, apierror.CodeAuthFailureInvalidBody, apierror.CodeRequestTooLarge, apierror.CodeDiscoveryRateLimited))
 }

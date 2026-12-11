@@ -289,10 +289,11 @@ func (h *contentHandler) writeContentFetch(
 
 func (h *contentHandler) mount(r chi.Router) {
 	tracks := apispec.Returns[ContentFetchResponseDTO](http.StatusOK)
-	apispec.Get(r, "/albums/{provider}/{externalId}/tracks", h.handleAlbumTracks, apispec.Query[albumTracksQuery](), tracks, contentErrors())
-	apispec.Get(r, "/artists/{provider}/{externalId}/content", h.handleArtistContent, apispec.Query[artistContentQuery](),
+	user, rate := asUser(), apispec.Rate(rateContent)
+	apispec.Get(r, "/albums/{provider}/{externalId}/tracks", h.handleAlbumTracks, apispec.Query[albumTracksQuery](), user, rate, tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/content", h.handleArtistContent, apispec.Query[artistContentQuery](), user, rate,
 		apispec.Returns[ArtistContentResponseDTO](http.StatusOK), contentErrors())
-	apispec.Get(r, "/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks, apispec.Query[topTracksQuery](), tracks, contentErrors())
-	apispec.Get(r, "/artists/{provider}/{externalId}/albums", h.handleArtistAlbums, apispec.Query[artistAlbumsQuery](), tracks, contentErrors())
-	apispec.Get(r, "/tracks/{provider}/{externalId}/related", h.handleRelatedTracks, apispec.Query[relatedTracksQuery](), tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/top-tracks", h.handleArtistTopTracks, apispec.Query[topTracksQuery](), user, rate, tracks, contentErrors())
+	apispec.Get(r, "/artists/{provider}/{externalId}/albums", h.handleArtistAlbums, apispec.Query[artistAlbumsQuery](), user, rate, tracks, contentErrors())
+	apispec.Get(r, "/tracks/{provider}/{externalId}/related", h.handleRelatedTracks, apispec.Query[relatedTracksQuery](), user, rate, tracks, contentErrors())
 }
