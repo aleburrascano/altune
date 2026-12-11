@@ -303,6 +303,24 @@ test_copied_events_are_flagged_and_staging_own_events_are_not() {
     check "a client event staging received itself stays unflagged" "f" "$(staging_value "SELECT synced_from_prod FROM client_events WHERE event_type = 'staging_own'")"
     check "a search event staging received itself stays unflagged" "f" "$(staging_value "SELECT synced_from_prod FROM search_events WHERE event_type = 'staging_own'")"
     check "prod's own rows are never flagged" "0" "$(sql prod -c "SELECT count(*) FROM client_events WHERE synced_from_prod")"
+    check "prod's own search rows are never flagged" "0" "$(sql prod -c "SELECT count(*) FROM search_events WHERE synced_from_prod")"
+}
+
+test_a_matched_account_keeps_its_own_events_across_syncs() {
+    reset_databases
+    write_env
+    sql prod -c "INSERT INTO client_events (user_id, event_type, occurred_at) VALUES ('$P1', 'from_prod', now())" \
+        -c "INSERT INTO search_events (user_id, event_type, occurred_at) VALUES ('$P1', 'from_prod', now())"
+    sql staging -c "INSERT INTO client_events (user_id, event_type, occurred_at) VALUES ('$S1', 'staging_own', now())" \
+        -c "INSERT INTO search_events (user_id, event_type, occurred_at) VALUES ('$S1', 'staging_own', now())"
+    run_sync
+    check "a first sync exits 0" 0 "$?"
+    run_sync
+    check "a second sync exits 0" 0 "$?"
+    check "a matched account keeps its own client event" "1" "$(staging_value "SELECT count(*) FROM client_events WHERE event_type = 'staging_own' AND NOT synced_from_prod")"
+    check "a matched account keeps its own search event" "1" "$(staging_value "SELECT count(*) FROM search_events WHERE event_type = 'staging_own' AND NOT synced_from_prod")"
+    check "the prod client event is copied exactly once" "1" "$(staging_value "SELECT count(*) FROM client_events WHERE event_type = 'from_prod' AND synced_from_prod")"
+    check "the prod search event is copied exactly once" "1" "$(staging_value "SELECT count(*) FROM search_events WHERE event_type = 'from_prod' AND synced_from_prod")"
 }
 
 test_sync_copies_rejections_of_synced_tracks() {
@@ -724,6 +742,7 @@ test_commented_out_line_is_not_a_rule
 test_manifest_with_comments_blank_lines_and_tabs_syncs
 test_skip_tables_are_never_touched
 test_copied_events_are_flagged_and_staging_own_events_are_not
+test_a_matched_account_keeps_its_own_events_across_syncs
 test_sync_copies_rejections_of_synced_tracks
 test_reset_clears_only_matched_users_orphaned_audio
 test_manifest_rule_for_a_table_on_one_tier_only_syncs

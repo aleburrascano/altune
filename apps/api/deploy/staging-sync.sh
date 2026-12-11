@@ -218,15 +218,19 @@ import_table() {
 }
 
 swap_sql() {
-    local table cols select_cols
+    local table cols select_cols only_copies
     for table in $(tables_with_rule child); do
         printf 'DELETE FROM public.%s WHERE %s::text IN (SELECT id::text FROM public.%s WHERE user_id IN (SELECT staging_id FROM %s.user_map) UNION SELECT id::text FROM %s.%s);\n' \
             "$table" "${TABLE_FK_COLUMN[$table]}" "${TABLE_PARENT[$table]}" "$IMPORT_SCHEMA" \
             "$IMPORT_SCHEMA" "${TABLE_PARENT[$table]}"
     done
     for table in $(tables_with_rule user) $(tables_with_rule reset); do
-        printf 'DELETE FROM public.%s WHERE user_id IN (SELECT staging_id FROM %s.user_map);\n' \
-            "$table" "$IMPORT_SCHEMA"
+        only_copies=
+        case ",${TABLE_COLUMNS[$table]:-}," in
+            *'"synced_from_prod"'*) only_copies=' AND synced_from_prod' ;;
+        esac
+        printf 'DELETE FROM public.%s WHERE user_id IN (SELECT staging_id FROM %s.user_map)%s;\n' \
+            "$table" "$IMPORT_SCHEMA" "$only_copies"
     done
     for table in $(tables_with_rule global); do
         printf 'DELETE FROM public.%s;\n' "$table"
