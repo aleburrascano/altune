@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
 import { ACCOUNT_PATH } from '@features/account';
 import { LIBRARY_PATH, LIBRARY_ROUTE_PATTERNS } from '@features/library';
 import { SEARCH_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
 import { AUTH_LANDING_PATH } from '@shared/auth';
 import { WEB_SCREEN_ROUTES } from '@shared/telemetry';
+import { describe, expect, it } from 'vitest';
 
 const ROUTES_FILE = join(__dirname, '..', 'view', 'Routes.tsx');
 const HOME_PATH = '/';
