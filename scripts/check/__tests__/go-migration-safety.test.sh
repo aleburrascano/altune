@@ -100,6 +100,14 @@ run
 check 0 "a CONCURRENTLY index file runs in autocommit and passes without a transaction"
 reset_repo
 
+add 002_marker.sql "-- migrate:no-transaction
+SET lock_timeout = '5s';
+SET statement_timeout = '10min';
+ALTER TABLE a ADD COLUMN IF NOT EXISTS note text;"
+run
+check 0 "a file the runner applies in autocommit by its marker is checked without a transaction"
+reset_repo
+
 add 002_concurrent_no_timeouts.sql "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a_note ON a (n);"
 run
 check 1 "a CONCURRENTLY index file is still held to the timeout rules"

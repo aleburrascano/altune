@@ -10,7 +10,7 @@ mapfile -t files <<<"$added"
 wrapped=()
 autocommit=()
 for file in "${files[@]}"; do
-  if sed -E 's/--.*//' "$file" | grep -qiw CONCURRENTLY; then
+  if grep -Eqi '^[[:space:]]*--[[:space:]]*migrate:no-transaction[[:space:]]*$' "$file" || sed -E 's/--.*//' "$file" | grep -qiw CONCURRENTLY; then
     autocommit+=("$file")
   else
     wrapped+=("$file")

@@ -83,6 +83,8 @@ func TestSLODaily_AddsCountsOnConflictAndRefusesRowsThatCannotBeTrue(t *testing.
 	rejected(t, pool, "a negative count", insert, "search-results-1s", -1, 4)
 	rejected(t, pool, "a name that is not an SLO name", insert, "Search Results; DROP", 1, 1)
 	rejected(t, pool, "an empty name", insert, "", 1, 1)
+	rejected(t, pool, "an elapsed histogram that is not an object",
+		`INSERT INTO slo_daily (slo, day, elapsed_hist) VALUES ('search-results-1s', '2026-12-02', '[1]'::jsonb)`)
 	rejected(t, pool, "a platform over 32 characters",
 		`INSERT INTO slo_daily (slo, day, platform) VALUES ('search-results-1s', '2026-12-02', $1)`, strings.Repeat("p", 33))
 }
@@ -109,7 +111,19 @@ func TestRouteOutcomes_AddsCountsOnConflictAndRefusesRowsThatCannotBeTrue(t *tes
 		t.Errorf("(rows, 2xx, 5xx) = (%d, %d, %d), want (1, 15, 3)", rows, ok, failed)
 	}
 
+	if _, err := tx.Exec(t.Context(), `SET LOCAL TimeZone = 'Asia/Kolkata'`); err != nil {
+		t.Fatalf("set the session zone: %v", err)
+	}
+	if _, err := tx.Exec(t.Context(),
+		`INSERT INTO route_outcomes (route, hour) VALUES ('/v1/other', '2026-12-01 10:00:00+00')`); err != nil {
+		t.Errorf("a UTC hour boundary was refused in a session with a half-hour zone: %v", err)
+	}
+
 	insert := `INSERT INTO route_outcomes (route, hour, count_4xx) VALUES ($1, $2::timestamptz, $3)`
+	rejected(t, pool, "latency buckets that are not an object",
+		`INSERT INTO route_outcomes (route, hour, latency_buckets) VALUES ('/v1/x', '2026-12-01 10:00:00+00', '[]'::jsonb)`)
+	rejected(t, pool, "reject reasons that are not an object",
+		`INSERT INTO route_outcomes (route, hour, reject_reasons) VALUES ('/v1/x', '2026-12-01 10:00:00+00', '5'::jsonb)`)
 	rejected(t, pool, "a time that is not on the hour", insert, "/v1/x", "2026-12-01 10:30:00+00", 1)
 	rejected(t, pool, "a negative count", insert, "/v1/x", "2026-12-01 10:00:00+00", -1)
 	rejected(t, pool, "an empty route", insert, "", "2026-12-01 10:00:00+00", 1)
