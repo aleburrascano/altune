@@ -55,13 +55,17 @@ export function channelOf(type: ClientEventType): EventChannel {
   return EVENT_CHANNEL[type];
 }
 
-export interface ClientEvent {
-  readonly type: ClientEventType;
+export interface ClientEvent<T extends ClientEventType = ClientEventType> {
+  readonly type: T;
   readonly search_id?: string;
   readonly correlation_id?: string;
   readonly payload?: EventPayload;
 }
-function event(type: ClientEventType, payload?: EventPayload, searchId?: string): ClientEvent {
+function event<T extends ClientEventType>(
+  type: T,
+  payload?: EventPayload,
+  searchId?: string,
+): ClientEvent<T> {
   return {
     type,
     ...(searchId === undefined ? null : { search_id: searchId }),
@@ -69,50 +73,71 @@ function event(type: ClientEventType, payload?: EventPayload, searchId?: string)
   };
 }
 
-export function buildResultsShown(payload?: EventPayload, searchId?: string): ClientEvent {
+export function buildResultsShown(
+  payload?: EventPayload,
+  searchId?: string,
+): ClientEvent<'results_shown'> {
   return event('results_shown', payload, searchId);
 }
 
-export function buildResultClicked(payload?: EventPayload, searchId?: string): ClientEvent {
+export function buildResultClicked(
+  payload?: EventPayload,
+  searchId?: string,
+): ClientEvent<'result_clicked'> {
   return event('result_clicked', payload, searchId);
 }
 
-export function buildPlay(payload?: EventPayload, searchId?: string): ClientEvent {
+export function buildPlay(payload?: EventPayload, searchId?: string): ClientEvent<'play'> {
   return event('play', payload, searchId);
 }
 
-export function buildSkip(payload?: EventPayload, searchId?: string): ClientEvent {
+export function buildSkip(payload?: EventPayload, searchId?: string): ClientEvent<'skip'> {
   return event('skip', payload, searchId);
 }
 
-export function buildCompleted(payload?: EventPayload, searchId?: string): ClientEvent {
+export function buildCompleted(
+  payload?: EventPayload,
+  searchId?: string,
+): ClientEvent<'completed'> {
   return event('completed', payload, searchId);
 }
 
-export function buildLibraryAdd(payload?: EventPayload, searchId?: string): ClientEvent {
+export function buildLibraryAdd(
+  payload?: EventPayload,
+  searchId?: string,
+): ClientEvent<'library_add'> {
   return event('library_add', payload, searchId);
 }
 
-export function buildWrongAlbum(payload?: EventPayload, searchId?: string): ClientEvent {
+export function buildWrongAlbum(
+  payload?: EventPayload,
+  searchId?: string,
+): ClientEvent<'wrong_album'> {
   return event('wrong_album', payload, searchId);
 }
 
-export function buildSearchFailed(payload?: EventPayload, searchId?: string): ClientEvent {
+export function buildSearchFailed(
+  payload?: EventPayload,
+  searchId?: string,
+): ClientEvent<'search_failed'> {
   return event('search_failed', payload, searchId);
 }
 
-export function buildSearchDegraded(payload?: EventPayload, searchId?: string): ClientEvent {
+export function buildSearchDegraded(
+  payload?: EventPayload,
+  searchId?: string,
+): ClientEvent<'search_degraded'> {
   return event('search_degraded', payload, searchId);
 }
 
-export function buildClientError(payload?: EventPayload): ClientEvent {
+export function buildClientError(payload?: EventPayload): ClientEvent<'client_error'> {
   return event('client_error', payload);
 }
 
-export function buildScreenView(payload?: EventPayload): ClientEvent {
+export function buildScreenView(payload?: EventPayload): ClientEvent<'screen_view'> {
   return event('screen_view', payload);
 }
 
-export function buildPlayStart(payload?: EventPayload): ClientEvent {
+export function buildPlayStart(payload?: EventPayload): ClientEvent<'play_start'> {
   return event('play_start', payload);
 }

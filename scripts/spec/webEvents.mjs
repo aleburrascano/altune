@@ -1,3 +1,5 @@
+import { transportOn } from "./events.mjs";
+
 export const WEB_EVENTS_TS = "apps/web/src/generated/events.generated.ts";
 
 function pascal(name) {
@@ -20,13 +22,13 @@ const FIXED_TYPES = [
 ];
 
 const FIXED_EVENT = [
-  "export interface ClientEvent {",
-  "readonly type: ClientEventType;",
+  "export interface ClientEvent<T extends ClientEventType = ClientEventType> {",
+  "readonly type: T;",
   "readonly search_id?: string;",
   "readonly correlation_id?: string;",
   "readonly payload?: EventPayload;",
   "}",
-  "function event(type: ClientEventType, payload?: EventPayload, searchId?: string): ClientEvent {",
+  "function event<T extends ClientEventType>(type: T, payload?: EventPayload, searchId?: string): ClientEvent<T> {",
   "return {",
   "type,",
   "...(searchId === undefined ? null : { search_id: searchId }),",
@@ -43,12 +45,12 @@ export function webEventsTs(catalog) {
   for (const event of catalog.events) lines.push(`${event.name}: ${quoted(event.channel)},`);
   lines.push("};", "", "export function channelOf(type: ClientEventType): EventChannel {", "return EVENT_CHANNEL[type];", "}", "");
   lines.push(...FIXED_EVENT);
-  for (const event of catalog.events.filter((e) => e.status === "live" && e.senders.includes("web"))) {
+  for (const event of catalog.events.filter((e) => e.status === "live" && transportOn(e, "web") !== undefined)) {
     const name = `build${pascal(event.name)}`;
     if (event.channel === "discovery") {
-      lines.push("", `export function ${name}(payload?: EventPayload, searchId?: string): ClientEvent {`, `return event(${quoted(event.name)}, payload, searchId);`, "}");
+      lines.push("", `export function ${name}(payload?: EventPayload, searchId?: string): ClientEvent<${quoted(event.name)}> {`, `return event(${quoted(event.name)}, payload, searchId);`, "}");
     } else {
-      lines.push("", `export function ${name}(payload?: EventPayload): ClientEvent {`, `return event(${quoted(event.name)}, payload);`, "}");
+      lines.push("", `export function ${name}(payload?: EventPayload): ClientEvent<${quoted(event.name)}> {`, `return event(${quoted(event.name)}, payload);`, "}");
     }
   }
   lines.push("");
