@@ -24,7 +24,7 @@ Run only what no hook or CI job runs for you, through the machine's `heavy.sh` s
 - Go, in `apps/api/`: `INTEGRATION=1 go test` on the packages that touch the database. The push tier sets no `INTEGRATION`, so nothing else runs these tests before CI.
 - Go, when the branch deletes Go code: `golangci-lint run` on the changed packages, because the commit hook lints only changed lines and the whole-module `go-lint` runs only in CI (an unexported function left unused is first caught there).
 
-Do not run the rest by hand. The commit hook runs the strict linters on the changed lines and the generated-output, layout and migration checks (`run.sh commit`). The pre-push hook runs the push tier: `tsc`, the narrowed Go tests (`go-test-shard.sh --related`, which includes the wiring tests when a handler or DTO changed) and the narrowed jest (`--findRelatedTests`). The full suites run once, in CI. See `scripts/check/README.md`, "Before you push".
+Do not run the rest by hand. The commit hook runs the strict linters on the changed lines and the generated-output, layout and migration checks (`run.sh commit`). The pre-push hook runs the push tier: the narrowed Go tests (`go-test-shard.sh --related`, which includes the wiring tests when a handler or DTO changed) and the narrowed jest (`--findRelatedTests`). The whole-tree lint, vet and typecheck, the Swift build and the full suites run once, in CI. See `scripts/check/README.md`, "Before you push".
 
 Mutation testing is paused: do not run `go-mutate.sh` or `client-mutate.sh`, except the client-mutate run the review gate asks for and a one-off the owner approved.
 
