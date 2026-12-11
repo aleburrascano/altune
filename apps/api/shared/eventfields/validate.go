@@ -13,12 +13,12 @@ import (
 	"unicode/utf8"
 )
 
-type ViolationError struct {
+type violationError struct {
 	Path    string
 	Problem string
 }
 
-func (v *ViolationError) Error() string {
+func (v *violationError) Error() string {
 	return "payload." + v.Path + " " + v.Problem
 }
 
@@ -44,51 +44,51 @@ func Check(event string, payload map[string]json.RawMessage) error {
 	return nil
 }
 
-func lookup(declared []Field, key string) (Field, bool) {
+func lookup(declared []fieldSpec, key string) (fieldSpec, bool) {
 	if field, found := declaredField(declared, key); found {
 		return field, true
 	}
 	return declaredField(implicitFields, key)
 }
 
-func declaredField(fields []Field, key string) (Field, bool) {
+func declaredField(fields []fieldSpec, key string) (fieldSpec, bool) {
 	for _, field := range fields {
 		if field.Name == key {
 			return field, true
 		}
 	}
-	return Field{}, false
+	return fieldSpec{}, false
 }
 
-func checkValue(field Field, path string, raw json.RawMessage) error {
+func checkValue(field fieldSpec, path string, raw json.RawMessage) error {
 	trimmed := bytes.TrimSpace(raw)
 	if bytes.Equal(trimmed, []byte("null")) {
 		return nil
 	}
 	if problem := problemWith(field, trimmed); problem != "" {
-		return &ViolationError{Path: path, Problem: problem}
+		return &violationError{Path: path, Problem: problem}
 	}
-	if field.Kind != Rows {
+	if field.Kind != kindRows {
 		return nil
 	}
 	return checkRows(field, path, trimmed)
 }
 
-func problemWith(field Field, raw []byte) string {
+func problemWith(field fieldSpec, raw []byte) string {
 	switch field.Kind {
-	case Boolean:
+	case kindBoolean:
 		return booleanProblem(raw)
-	case Integer, Number:
+	case kindInteger, kindNumber:
 		return numberProblem(field, raw)
-	case Enum:
+	case kindEnum:
 		return enumProblem(field, raw)
-	case ID:
+	case kindID:
 		return idProblem(field, raw)
-	case ServerKey:
+	case kindServerKey:
 		return serverKeyProblem(field, raw)
-	case Diagnostic:
+	case kindDiagnostic:
 		return diagnosticProblem(field, raw)
-	case Rows:
+	case kindRows:
 		return ""
 	}
 	return "has an unknown type"
@@ -102,7 +102,7 @@ func booleanProblem(raw []byte) string {
 	return ""
 }
 
-func numberProblem(field Field, raw []byte) string {
+func numberProblem(field fieldSpec, raw []byte) string {
 	var number json.Number
 	if json.Unmarshal(raw, &number) != nil || raw[0] == '"' {
 		return "must be a number"
@@ -111,7 +111,7 @@ func numberProblem(field Field, raw []byte) string {
 	if err != nil || math.IsInf(value, 0) || math.IsNaN(value) {
 		return "must be a number"
 	}
-	if field.Kind == Integer && value != math.Trunc(value) {
+	if field.Kind == kindInteger && value != math.Trunc(value) {
 		return "must be a whole number"
 	}
 	if value < field.Min || value > field.Max {
@@ -124,7 +124,7 @@ func plain(value float64) string {
 	return strconv.FormatFloat(value, 'f', -1, 64)
 }
 
-func enumProblem(field Field, raw []byte) string {
+func enumProblem(field fieldSpec, raw []byte) string {
 	var value string
 	if json.Unmarshal(raw, &value) != nil || !slices.Contains(field.Values, value) {
 		return "must be one of the declared values"
@@ -132,7 +132,7 @@ func enumProblem(field Field, raw []byte) string {
 	return ""
 }
 
-func idProblem(field Field, raw []byte) string {
+func idProblem(field fieldSpec, raw []byte) string {
 	var value string
 	if json.Unmarshal(raw, &value) != nil {
 		return "must be an id"
@@ -156,7 +156,7 @@ func idByte(b byte) bool {
 	return strings.IndexByte("_.:~/()[]*-", b) >= 0
 }
 
-func serverKeyProblem(field Field, raw []byte) string {
+func serverKeyProblem(field fieldSpec, raw []byte) string {
 	var value string
 	if json.Unmarshal(raw, &value) != nil || strings.ContainsFunc(value, unicode.IsControl) {
 		return "must be text without control characters"
@@ -167,7 +167,7 @@ func serverKeyProblem(field Field, raw []byte) string {
 	return ""
 }
 
-func diagnosticProblem(field Field, raw []byte) string {
+func diagnosticProblem(field fieldSpec, raw []byte) string {
 	var value string
 	if json.Unmarshal(raw, &value) != nil {
 		return "must be text"
@@ -178,13 +178,13 @@ func diagnosticProblem(field Field, raw []byte) string {
 	return ""
 }
 
-func checkRows(field Field, path string, raw []byte) error {
+func checkRows(field fieldSpec, path string, raw []byte) error {
 	var rows []json.RawMessage
 	if json.Unmarshal(raw, &rows) != nil {
-		return &ViolationError{Path: path, Problem: "must be a list"}
+		return &violationError{Path: path, Problem: "must be a list"}
 	}
 	if len(rows) > field.MaxRows {
-		return &ViolationError{Path: path, Problem: fmt.Sprintf("must hold at most %d rows", field.MaxRows)}
+		return &violationError{Path: path, Problem: fmt.Sprintf("must hold at most %d rows", field.MaxRows)}
 	}
 	for index, row := range rows {
 		if err := checkRow(field, fmt.Sprintf("%s[%d]", path, index), row); err != nil {
@@ -194,10 +194,10 @@ func checkRows(field Field, path string, raw []byte) error {
 	return nil
 }
 
-func checkRow(field Field, path string, raw json.RawMessage) error {
+func checkRow(field fieldSpec, path string, raw json.RawMessage) error {
 	var row map[string]json.RawMessage
 	if json.Unmarshal(raw, &row) != nil || row == nil {
-		return &ViolationError{Path: path, Problem: "must be an object"}
+		return &violationError{Path: path, Problem: "must be an object"}
 	}
 	keys := make([]string, 0, len(row))
 	for key := range row {

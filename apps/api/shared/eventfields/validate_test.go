@@ -2,7 +2,6 @@ package eventfields_test
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 
@@ -65,9 +64,11 @@ func TestCheckRefusesADeclaredFieldOfTheWrongShape(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			err := eventfields.Check(c[0], payload(t, c[1]))
-			var violation *eventfields.ViolationError
-			if !errors.As(err, &violation) {
-				t.Fatalf("want a violation, got %v", err)
+			if err == nil {
+				t.Fatal("want a violation, got none")
+			}
+			if !strings.HasPrefix(err.Error(), "payload.") {
+				t.Fatalf("want a message naming the payload field, got %q", err.Error())
 			}
 			if !strings.Contains(err.Error(), c[2]) {
 				t.Fatalf("want %q in %q", c[2], err.Error())

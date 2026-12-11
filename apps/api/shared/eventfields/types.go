@@ -1,32 +1,32 @@
 package eventfields
 
-type Kind int
+type valueKind int
 
 const (
-	Boolean Kind = iota
-	Integer
-	Number
-	Enum
-	ID
-	ServerKey
-	Diagnostic
-	Rows
+	kindBoolean valueKind = iota
+	kindInteger
+	kindNumber
+	kindEnum
+	kindID
+	kindServerKey
+	kindDiagnostic
+	kindRows
 )
 
-type Field struct {
+type fieldSpec struct {
 	Name      string
-	Kind      Kind
+	Kind      valueKind
 	Min       float64
 	Max       float64
 	Values    []string
 	MaxLength int
 	MaxRows   int
-	Rows      []Field
+	Rows      []fieldSpec
 }
 
 const implicitIDMaxLength = 128
 
-var implicitFields = []Field{
-	{Name: "session_id", Kind: ID, MaxLength: implicitIDMaxLength},
-	{Name: "correlation_id", Kind: ID, MaxLength: implicitIDMaxLength},
+var implicitFields = []fieldSpec{
+	{Name: "session_id", Kind: kindID, MaxLength: implicitIDMaxLength},
+	{Name: "correlation_id", Kind: kindID, MaxLength: implicitIDMaxLength},
 }

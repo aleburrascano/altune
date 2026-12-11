@@ -1,6 +1,6 @@
 Contracts: `eventfields` holds a client event's payload to the field declarations of `spec/events/catalog.json`.
 
-`specs.generated.go` is written from the catalog by `node scripts/spec/genspec.mjs`; `Check(event, payload)` returns a `*ViolationError` naming the first declared field that has the wrong type or is out of bounds. The monitoring and search modules both call it, so a rule lives once.
+`specs.generated.go` is written from the catalog by `node scripts/spec/genspec.mjs`; `Check(event, payload)` returns an error naming the first declared field that has the wrong type or is out of bounds. The monitoring and search modules both call it, so a rule lives once.
 
 ## Must not
 
