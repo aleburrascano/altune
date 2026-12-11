@@ -15,7 +15,7 @@ import (
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, and that every written table has exactly one owner, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
+const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, that every written table has exactly one owner, and that a repo function with two or more write statements runs them in one database.InTx, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
 
 const repoDir = "internal/adapters/persistence"
 
@@ -36,10 +36,20 @@ type write struct {
 	inRepo bool
 }
 
+type repoFile struct {
+	fset  *token.FileSet
+	file  string
+	dir   string
+	label string
+	ast   *ast.File
+}
+
 type linter struct {
 	root   string
 	groups map[string]bool
 	tables map[string]bool
+	consts map[string]map[string]string
+	repos  []repoFile
 	writes []write
 	owners map[string]map[string]bool
 	found  []violation
@@ -149,7 +159,7 @@ func printSummary(w io.Writer, shown []violation) {
 }
 
 func newLinter(root string) (*linter, error) {
-	l := &linter{root: root, tables: map[string]bool{}, owners: map[string]map[string]bool{}}
+	l := &linter{root: root, tables: map[string]bool{}, consts: map[string]map[string]string{}, owners: map[string]map[string]bool{}}
 	groups, err := discoverGroups(root)
 	if err != nil {
 		return nil, err
@@ -302,6 +312,12 @@ func (l *linter) scanFile(file string) error {
 		return nil
 	}
 	inRepo := ownModule != "" && sub == repoDir && strings.HasSuffix(file, "_repo.go")
+	if ownModule != "" && sub == repoDir {
+		l.collectConsts(dir, f)
+	}
+	if inRepo {
+		l.repos = append(l.repos, repoFile{fset: fset, file: file, dir: dir, label: ownModule, ast: f})
+	}
 	l.collectWrites(fset, file, f, write{module: ownModule, label: moduleLabel(ownModule, dir), inRepo: inRepo})
 	return nil
 }
@@ -373,7 +389,151 @@ func (l *linter) add(file string, line int, rule, module, msg string) {
 	l.found = append(l.found, violation{file: file, line: line, rule: rule, module: module, msg: msg})
 }
 
+func (l *linter) collectConsts(dir string, f *ast.File) {
+	if l.consts[dir] == nil {
+		l.consts[dir] = map[string]string{}
+	}
+	for _, vs := range constSpecs(f) {
+		for i, name := range vs.Names {
+			if i >= len(vs.Values) {
+				break
+			}
+			if text, ok := constText(vs.Values[i]); ok {
+				l.consts[dir][name.Name] = text
+			}
+		}
+	}
+}
+
+func constSpecs(f *ast.File) []*ast.ValueSpec {
+	var specs []*ast.ValueSpec
+	for _, decl := range f.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			if vs, ok := spec.(*ast.ValueSpec); ok {
+				specs = append(specs, vs)
+			}
+		}
+	}
+	return specs
+}
+
+func constText(e ast.Expr) (string, bool) {
+	switch v := e.(type) {
+	case *ast.BasicLit:
+		if v.Kind != token.STRING {
+			return "", false
+		}
+		text, err := strconv.Unquote(v.Value)
+		return text, err == nil
+	case *ast.BinaryExpr:
+		left, leftOK := constText(v.X)
+		right, rightOK := constText(v.Y)
+		return left + right, v.Op == token.ADD && leftOK && rightOK
+	}
+	return "", false
+}
+
+func (l *linter) statementCount(text string) int {
+	n := 0
+	for _, statement := range strings.Split(text, ";") {
+		for _, m := range writeStatement.FindAllStringSubmatch(statement, -1) {
+			if l.tables[strings.ToLower(m[1])] {
+				n++
+				break
+			}
+		}
+	}
+	return n
+}
+
+func isInTx(call *ast.CallExpr) bool {
+	switch fn := call.Fun.(type) {
+	case *ast.SelectorExpr:
+		return fn.Sel.Name == "InTx"
+	case *ast.Ident:
+		return fn.Name == "InTx"
+	}
+	return false
+}
+
+func takesTx(fn *ast.FuncType) bool {
+	if fn.Params == nil {
+		return false
+	}
+	for _, p := range fn.Params.List {
+		t := p.Type
+		if star, ok := t.(*ast.StarExpr); ok {
+			t = star.X
+		}
+		if sel, ok := t.(*ast.SelectorExpr); ok && sel.Sel.Name == "Tx" {
+			return true
+		}
+	}
+	return false
+}
+
+func (l *linter) countWrites(dir string, root ast.Node) int {
+	n := 0
+	ast.Inspect(root, func(node ast.Node) bool {
+		switch v := node.(type) {
+		case *ast.CallExpr:
+			if !isInTx(v) {
+				return true
+			}
+			n += l.countOutsideClosures(dir, v.Args)
+			return false
+		case *ast.FuncLit:
+			return !takesTx(v.Type)
+		default:
+			n += l.literalWrites(dir, node)
+		}
+		return true
+	})
+	return n
+}
+
+func (l *linter) literalWrites(dir string, node ast.Node) int {
+	switch v := node.(type) {
+	case *ast.BasicLit:
+		if text, ok := constText(v); ok {
+			return l.statementCount(text)
+		}
+	case *ast.Ident:
+		return l.statementCount(l.consts[dir][v.Name])
+	}
+	return 0
+}
+
+func (l *linter) countOutsideClosures(dir string, args []ast.Expr) int {
+	n := 0
+	for _, arg := range args {
+		if _, closure := arg.(*ast.FuncLit); !closure {
+			n += l.countWrites(dir, arg)
+		}
+	}
+	return n
+}
+
+func (l *linter) checkTransactions() {
+	for _, r := range l.repos {
+		for _, decl := range r.ast.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil || takesTx(fn.Type) {
+				continue
+			}
+			if n := l.countWrites(r.dir, fn.Body); n >= 2 {
+				l.add(r.file, r.fset.Position(fn.Pos()).Line, "transaction", r.label, fmt.Sprintf("%s runs %d write statements outside one transaction; run them in database.InTx so they commit or roll back together, or take the pgx.Tx of the caller that does", fn.Name.Name, n))
+			}
+		}
+	}
+}
+
 func (l *linter) check() {
+	l.checkTransactions()
 	reported := map[string]bool{}
 	for _, w := range l.writes {
 		owners := sortedKeys(l.owners[w.table])
