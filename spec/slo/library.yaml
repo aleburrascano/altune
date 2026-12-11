@@ -14,10 +14,9 @@ metadata:
   displayName: My library is on screen within 1 s of opening
   annotations:
     altune.app/says: I open my library and my music is there
-    altune.app/start: library_opened (tab, sort or search changed also start it)
+    altune.app/start: library_opened
     altune.app/end: library_first_page_shown
     altune.app/valid: signed in, and the person did not leave before the first page
-    altune.app/breakdown: cache_read, fetch_first_page, map_and_render
   labels:
     tier: headline
 spec:
@@ -95,10 +94,9 @@ metadata:
   displayName: Scrolling never hits a wall
   annotations:
     altune.app/says: I scroll a long library and more is always already there
-    altune.app/start: list_end_near (the person is within one screen of the last loaded row)
+    altune.app/start: list_end_near
     altune.app/end: next_page_shown
     altune.app/valid: the list had a next page
-    altune.app/breakdown: fetch_page, append_and_render
   labels:
     tier: diagnostic
 spec:
@@ -136,9 +134,8 @@ metadata:
   annotations:
     altune.app/says: I add a song and see it in my library
     altune.app/start: track_save_requested
-    altune.app/end: track_row_shown (in its list, even while it still downloads)
+    altune.app/end: track_row_shown
     altune.app/valid: the server accepted the save
-    altune.app/breakdown: tap_to_request, server_commit, response_to_row_shown
   labels:
     tier: diagnostic
 spec:
@@ -175,10 +172,9 @@ metadata:
   displayName: A playlist change is done within 1 s
   annotations:
     altune.app/says: I change a playlist and it just changes
-    altune.app/start: 'playlist_change_requested (kind: create, rename, add, remove, delete, reorder)'
-    altune.app/end: playlist_change_shown (the screen shows the server's answer)
+    altune.app/start: playlist_change_requested
+    altune.app/end: playlist_change_finished
     altune.app/valid: the server accepted the change
-    altune.app/breakdown: tap_to_request, server_commit, response_to_shown. Split by kind.
   labels:
     tier: diagnostic
 spec:
@@ -216,10 +212,9 @@ metadata:
   annotations:
     altune.app/says: what I do to a playlist works, and when it can't I am told why
     altune.app/start: playlist_change_requested
-    altune.app/end: playlist_change_shown or playlist_change_failed_shown
+    altune.app/end: playlist_change_finished
     altune.app/valid: the device had a connection when the change was requested; busy refusals (one change at a time) are
       not counted
-    altune.app/breakdown: failure_code (network, validation, not_found, server)
   labels:
     tier: headline
 spec:
@@ -258,10 +253,9 @@ metadata:
   displayName: Acting on many songs at once finishes, all of them
   annotations:
     altune.app/says: I select a lot of songs, act on them, and they are all done
-    altune.app/start: selection_action_confirmed (delete, add to playlist, remove from playlist)
+    altune.app/start: selection_action_confirmed
     altune.app/end: selection_action_finished
     altune.app/valid: the person confirmed and did not cancel the run
-    altune.app/breakdown: items_requested, items_done, items_failed, run_ms. Split by kind and by selection size.
   labels:
     tier: diagnostic
 spec:
@@ -340,11 +334,10 @@ metadata:
   displayName: A change on one device shows on my others within 5 s
   annotations:
     altune.app/says: I add a song on my phone and see it on the web
-    altune.app/start: change_acknowledged (device A, carries change_id)
-    altune.app/end: change_visible (device B, same change_id, the change is on screen or in the list it belongs to)
+    altune.app/start: change_acknowledged
+    altune.app/end: change_visible
     altune.app/valid: a second device of the same person was open and online at the start. A device that opens later is covered
       by library-open-1s.
-    altune.app/breakdown: server_commit, event_push_to_B (or poll wait), refetch, render
   labels:
     tier: headline
 spec:
@@ -461,12 +454,10 @@ metadata:
   displayName: A change that was saved is never lost
   annotations:
     altune.app/says: what I saved is still there tomorrow, on every device
-    altune.app/start: change_acknowledged (save, playlist create, rename, add, remove, reorder)
-    altune.app/end: library_reconciled (the next full list read after the change, on any device, at least 1 minute later)
+    altune.app/start: change_acknowledged
+    altune.app/end: library_reconciled
     altune.app/valid: every acknowledged change that was not later undone by the person. Sampled on every full read, not just
       at reconcile time of the device that made it.
-    altune.app/breakdown: change_kind, device, age_of_change. A lost change names the kind and the age, which points at a
-      write path (commit, retry, merge) to redesign.
   labels:
     tier: headline
 spec:
@@ -505,12 +496,10 @@ metadata:
   displayName: What I deleted never comes back
   annotations:
     altune.app/says: when I delete a song or a playlist, it is gone for good
-    altune.app/start: delete_acknowledged (track delete, playlist delete, removal from a playlist)
-    altune.app/end: library_reconciled (any later full list read, on any device)
+    altune.app/start: delete_acknowledged
+    altune.app/end: library_reconciled
     altune.app/valid: every acknowledged delete that the person did not undo by saving the same song or playlist again. A
       delete the server says was already done counts as acknowledged.
-    altune.app/breakdown: 'delete_kind, device, age. Causes to tell apart: a stale device writing back, an event replayed,
-      a retry after a delete.'
   labels:
     tier: headline
 spec:
@@ -549,12 +538,10 @@ metadata:
   displayName: A change is either saved or I am told
   annotations:
     altune.app/says: nothing I do disappears without a word
-    altune.app/start: change_requested (any write)
-    altune.app/end: change_acknowledged or change_failed_shown
+    altune.app/start: change_requested
+    altune.app/end: change_outcome_known
     altune.app/valid: every write the person started and did not cancel, including those where the app was closed or lost
       its connection before the answer
-    altune.app/breakdown: 'outcome (acknowledged, failed_shown, still_unknown_after_60s). still_unknown is the bug: the person
-      was left guessing.'
   labels:
     tier: diagnostic
 spec:
@@ -591,11 +578,10 @@ metadata:
   displayName: A retry never makes a second copy
   annotations:
     altune.app/says: if the network drops while I save, I do not end up with two of it
-    altune.app/start: change_acknowledged (create playlist, save song)
+    altune.app/start: change_acknowledged
     altune.app/end: library_reconciled
     altune.app/valid: 'every create that was sent more than once (retry or double tap). Judge: the next full read holds one
       playlist or one track for that idempotency key.'
-    altune.app/breakdown: kind, attempts_sent
   labels:
     tier: diagnostic
 spec:
@@ -616,7 +602,7 @@ spec:
             spec:
               journey: reconcile
               retriedCreate: true
-              copies: 1
+              copiesMax: 1
         total:
           metricSource:
             metricSourceRef: client-events
@@ -634,12 +620,11 @@ metadata:
   displayName: Lists keep my sort, playlists keep my order
   annotations:
     altune.app/says: sorted means sorted, and my playlist order stays mine
-    altune.app/start: 'list_shown (sort: recent, az, year) or reorder_acknowledged'
+    altune.app/start: list_shown
     altune.app/end: library_reconciled
     altune.app/valid: lists with at least 2 rows; for a playlist, any playlist the person reordered or added to
     altune.app/judge: the device checks the shown rows against the sort key it asked for, and against the order the person
       last made (the position the person dropped or appended each track at). No later user action is needed; the rule is checkable.
-    altune.app/breakdown: list_kind (tracks, albums, artists, playlist), sort
   labels:
     tier: diagnostic
 spec:
@@ -676,11 +661,10 @@ metadata:
   displayName: The counts and covers I see are true
   annotations:
     altune.app/says: '''12 songs'' means 12 songs'
-    altune.app/start: playlist_or_group_shown (a playlist, album or artist with a track count)
-    altune.app/end: its tracks list is read in full
+    altune.app/start: playlist_or_group_shown
+    altune.app/end: group_tracks_read
     altune.app/valid: the person opened the group or playlist
     altune.app/judge: the count shown against the number of rows read in full
-    altune.app/breakdown: kind
   labels:
     tier: diagnostic
 spec:
@@ -717,13 +701,12 @@ metadata:
   displayName: Songs land under the right album and artist
   annotations:
     altune.app/says: my songs are under the artist and album I expect
-    altune.app/start: group_opened (album or artist)
-    altune.app/end: within 2 minutes, the person either plays or leaves without a fix, or does one of the fixes below
+    altune.app/start: group_opened
+    altune.app/end: group_session_ended
     altune.app/judge: a later user action. Wrong is a track-number edit, a delete of one track of the group followed by saving
       it again, a featuring-list backfill run, or a "wrong song" report on a track in the group. Right is none of these within
       the window.
     altune.app/valid: every group opened
-    altune.app/breakdown: group_kind, fix_kind
   labels:
     tier: diagnostic
 spec:
@@ -760,8 +743,8 @@ metadata:
   displayName: Opening my library asks the server few times
   annotations:
     altune.app/says: (not felt directly; it is data, battery and server time)
+    altune.app/end: library_first_page_shown
     altune.app/valid: every library open
-    altune.app/breakdown: requests_per_open by route, repeat_fetch_of_same_page
   labels:
     tier: diagnostic
 spec:
@@ -798,8 +781,8 @@ metadata:
   displayName: A library left open costs nothing while nothing changes
   annotations:
     altune.app/says: (not felt directly; it is battery and data)
+    altune.app/end: idle_minute_counted
     altune.app/valid: every minute the library or a playlist was open, in view, with no track downloading and no change made
-    altune.app/breakdown: poll_requests_per_minute, source (timer, event_stream, focus)
   labels:
     tier: diagnostic
 spec:
@@ -819,7 +802,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: idle_minute
-              requests: 0
+              requestsMax: 0
         total:
           metricSource:
             metricSourceRef: client-events
@@ -836,9 +819,8 @@ metadata:
   displayName: A bulk action sends one request per item at most
   annotations:
     altune.app/says: (not felt directly; it is server time and battery)
+    altune.app/end: selection_action_finished
     altune.app/valid: every bulk action
-    altune.app/breakdown: items, requests_sent, retries. Playlist adds and removals are one batch call each, so for them the
-      target is 1 request.
   labels:
     tier: diagnostic
 spec:

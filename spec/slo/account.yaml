@@ -15,9 +15,8 @@ metadata:
   annotations:
     altune.app/says: I type my email and password and I'm in
     altune.app/start: signin_submitted
-    altune.app/end: session_established (library screen shown)
+    altune.app/end: session_established
     altune.app/valid: the credentials were right and the device was online
-    altune.app/breakdown: validate_form, token_request, server_check_password, persist_session, route_to_library
   labels:
     tier: headline
 spec:
@@ -94,13 +93,11 @@ metadata:
   displayName: A failed sign-in tells me the real cause
   annotations:
     altune.app/says: when it fails, it tells me what really went wrong, not that my password is wrong when it is not
-    altune.app/start: signin_submitted
     altune.app/end: failure_shown
     altune.app/valid: every sign-in that did not succeed
     altune.app/judge: the reason shown against the cause the client saw (server answer, timeout or no network). Wrong-password
       wording is only right for invalid_credentials; any other cause worded as a wrong password sends the person to reset
       a password that is fine.
-    altune.app/breakdown: cause (invalid_credentials, network, rate_limited, server, locked_out)
   labels:
     tier: diagnostic
 spec:
@@ -120,14 +117,13 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: signin
-              failed: true
               reasonMatchesCause: true
         total:
           metricSource:
             metricSourceRef: client-events
             spec:
               journey: signin
-              failed: true
+              area: signin
   objectives:
   - displayName: 99.9% worded for the real cause
     target: 0.999
@@ -178,10 +174,9 @@ metadata:
   displayName: After Google, I'm in the app within 1 s
   annotations:
     altune.app/says: I choose my Google account and the app opens straight away
-    altune.app/start: oauth_returned (the app got the redirect back from the browser)
+    altune.app/start: oauth_returned
     altune.app/end: session_established
     altune.app/valid: the redirect carried a code that was not used before
-    altune.app/breakdown: parse_redirect, code_exchange_request, server_exchange, persist_session, route_to_library
   labels:
     tier: diagnostic
 spec:
@@ -219,9 +214,8 @@ metadata:
   annotations:
     altune.app/says: if I start Google sign-in and don't back out, I get in
     altune.app/start: oauth_started
-    altune.app/end: session_established, oauth_failed or oauth_cancelled
+    altune.app/end: oauth_finished
     altune.app/valid: every start that the person did not cancel
-    altune.app/breakdown: cause of failure (browser_unavailable, redirect_lost, code_refused, exchange_failed)
   labels:
     tier: headline
 spec:
@@ -262,9 +256,8 @@ metadata:
   annotations:
     altune.app/says: I sign up and it tells me what to do next
     altune.app/start: signup_submitted
-    altune.app/end: signup_result (check-your-email notice or signed in)
+    altune.app/end: signup_result
     altune.app/valid: the form passed local checks and the device was online
-    altune.app/breakdown: validate_form, signup_request, server_create_user, mail_handoff
   labels:
     tier: diagnostic
 spec:
@@ -301,11 +294,10 @@ metadata:
   displayName: The link email leaves our server within 10 s
   annotations:
     altune.app/says: the email shows up when I ask for it, so I'm not stuck on the check-your-email screen
-    altune.app/start: signup or recover request received (server)
-    altune.app/end: mail accepted by the mail server (server)
+    altune.app/start: mail_request_sent
+    altune.app/end: mail_handoff_reported
     altune.app/valid: the address belongs to an account, or is being signed up
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
-    altune.app/breakdown: queue_wait, smtp_connect, smtp_accept
   labels:
     tier: diagnostic
 spec:
@@ -347,7 +339,6 @@ metadata:
     altune.app/end: check_email_notice_shown
     altune.app/valid: the email passed local checks and the device was online. The answer is the same whether or not the address
       has an account.
-    altune.app/breakdown: validate_form, recover_request, server_answer
   labels:
     tier: diagnostic
 spec:
@@ -385,9 +376,8 @@ metadata:
   annotations:
     altune.app/says: I tap the link in my email and the app opens on the right screen
     altune.app/start: auth_link_opened
-    altune.app/end: session_established (confirm link) or reset_screen_shown (recovery link)
+    altune.app/end: link_outcome_shown
     altune.app/valid: the link was unexpired and not used before
-    altune.app/breakdown: parse_link, verify_request, server_verify, persist_session, route
   labels:
     tier: diagnostic
 spec:
@@ -468,9 +458,8 @@ metadata:
   annotations:
     altune.app/says: I choose a new password and I'm back in
     altune.app/start: password_submitted
-    altune.app/end: session_established (library screen shown)
+    altune.app/end: session_established
     altune.app/valid: the recovery window was open and the password passed local checks
-    altune.app/breakdown: validate_form, update_request, server_set_password, persist_session, route_to_library
   labels:
     tier: diagnostic
 spec:
@@ -508,7 +497,7 @@ metadata:
   annotations:
     altune.app/says: after I change my password, nobody else is still signed in as me
     altune.app/start: password_updated
-    altune.app/end: others_revoked or others_revoke_failed (after the one retry)
+    altune.app/end: others_revoke_finished
     altune.app/valid: every password change
     altune.app/judge: the server's answer to ending the other sessions
   labels:
@@ -552,7 +541,6 @@ metadata:
     altune.app/valid: a session was stored, the person did not sign out, and the server did not end it (password changed elsewhere,
       session revoked)
     altune.app/judge: good means the person saw the app, not the sign-in screen and not a session-expired notice
-    altune.app/breakdown: read_stored_session, token_still_fresh, refresh_request, persist_session
   labels:
     tier: headline
 spec:
@@ -594,7 +582,6 @@ metadata:
     altune.app/start: refresh_started
     altune.app/end: refresh_done
     altune.app/valid: every renewal
-    altune.app/breakdown: refresh_request, server_rotate_token, persist_session
   labels:
     tier: diagnostic
 spec:
@@ -715,10 +702,10 @@ metadata:
   displayName: A session renews about once per token lifetime
   annotations:
     altune.app/says: (not felt directly; it is battery, data and server time)
+    altune.app/end: refresh_done
     altune.app/valid: every foreground hour of a signed-in device
     altune.app/judge: the access token lives 1 h (JWT_EXP default) and the client renews 90 s before it ends, so about one
       renewal per hour is the design. More than two means a loop or a missed schedule.
-    altune.app/breakdown: refreshes_in_hour, trigger (timer, resume, 401)
   labels:
     tier: diagnostic
 spec:
@@ -758,7 +745,6 @@ metadata:
     altune.app/start: signout_confirmed
     altune.app/end: signed_out_screen_shown
     altune.app/valid: the person confirmed. Reached from the settings screen on every client; settings only hosts the entry.
-    altune.app/breakdown: server_logout, clear_local_data, route_to_sign_in
   labels:
     tier: diagnostic
 spec:
@@ -796,7 +782,7 @@ metadata:
   annotations:
     altune.app/says: when I sign out, I am signed out
     altune.app/start: signout_confirmed
-    altune.app/end: signed_out_screen_shown or signout_failed
+    altune.app/end: signout_finished
     altune.app/valid: the person confirmed
     altune.app/judge: a failed sign-out is shown as failed, and still counts as bad here
   labels:

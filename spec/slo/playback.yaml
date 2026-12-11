@@ -16,7 +16,6 @@ metadata:
     altune.app/start: play_requested
     altune.app/end: audio_audible
     altune.app/valid: the track is on the server and the tap was not cancelled before audio_audible
-    altune.app/breakdown: tap_to_request, server_first_byte, first_byte_to_audible
   labels:
     tier: headline
 spec:
@@ -42,6 +41,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: start
+              savedOffline: false
   objectives:
   - displayName: 95% within 1 s
     target: 0.95
@@ -82,6 +82,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: start
+              savedOffline: false
   objectives:
   - displayName: 99.5% within 2.5 s
     target: 0.995
@@ -123,6 +124,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: start
+              savedOffline: false
   objectives:
   - displayName: half within 250 ms
     target: 0.5
@@ -137,7 +139,6 @@ metadata:
     altune.app/start: audio_audible
     altune.app/end: track_left
     altune.app/valid: every track that became audible
-    altune.app/breakdown: stall_cause (network, decode, auth, other)
   labels:
     tier: headline
 spec:
@@ -178,9 +179,8 @@ metadata:
   annotations:
     altune.app/says: the next song just starts
     altune.app/start: track_ended
-    altune.app/end: audio_audible (the next track)
+    altune.app/end: audio_audible
     altune.app/valid: a track ended on its own and the queue had a next track
-    altune.app/breakdown: next_was_prefetched, server_first_byte, first_byte_to_audible
   labels:
     tier: headline
 spec:
@@ -222,7 +222,6 @@ metadata:
     altune.app/start: app_opened
     altune.app/end: queue_restored
     altune.app/valid: a queue was saved before the app closed
-    altune.app/breakdown: fetch_saved_queue, load_tracks, seek_to_position
   labels:
     tier: headline
 spec:
@@ -262,8 +261,8 @@ metadata:
   displayName: A play downloads the track about once
   annotations:
     altune.app/says: (not felt directly; it is data and battery)
+    altune.app/end: track_left
     altune.app/valid: every track that played to its end
-    altune.app/breakdown: bytes_from_network, bytes_from_cache
   labels:
     tier: diagnostic
 spec:

@@ -15,9 +15,8 @@ metadata:
   annotations:
     altune.app/says: I clear my searches and they are gone
     altune.app/start: clear_history_confirmed
-    altune.app/end: history_cleared_shown
+    altune.app/end: history_clear_finished
     altune.app/valid: the person confirmed. Same on web, iOS and Expo.
-    altune.app/breakdown: server_delete, local_cache_clear, repaint
   labels:
     tier: diagnostic
 spec:
@@ -56,9 +55,8 @@ metadata:
   annotations:
     altune.app/says: clearing never says it failed
     altune.app/start: clear_history_confirmed
-    altune.app/end: history_cleared_shown or failure_shown
+    altune.app/end: history_clear_finished
     altune.app/valid: the person confirmed
-    altune.app/breakdown: cause of failure (network, server, session_expired)
   labels:
     tier: headline
 spec:
@@ -98,8 +96,8 @@ metadata:
   displayName: Cleared searches stay cleared
   annotations:
     altune.app/says: when it says cleared, my old searches do not come back
-    altune.app/start: history_cleared_shown
-    altune.app/end: next search_history_read
+    altune.app/start: history_clear_finished
+    altune.app/end: search_history_read
     altune.app/valid: the person did not search again in between, and read the history on any client within 1 h
     altune.app/judge: any entry that was cleared and reappears in the next read means the clear was only shown, not done.
       Search owns the history list; settings owns the claim that it is gone.
@@ -122,13 +120,13 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: clear_history
-              reappeared: 0
+              reappearedMax: 0
         total:
           metricSource:
             metricSourceRef: client-events
             spec:
               journey: clear_history
-              cleared: true
+              outcome: cleared
   objectives:
   - displayName: 99.9% stay cleared
     target: 0.999
@@ -143,10 +141,9 @@ metadata:
   annotations:
     altune.app/says: I ask it to fix my older songs and it tells me what it did
     altune.app/start: backfill_tapped
-    altune.app/end: backfill_result_shown (Updated N of M tracks) or failure_shown
+    altune.app/end: backfill_finished
     altune.app/valid: the person tapped Run. The row shows Running within 100 ms (global rule).
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
-    altune.app/breakdown: server_scan, server_resolve_batch, repaint
   labels:
     tier: headline
 spec:
@@ -187,7 +184,7 @@ metadata:
   annotations:
     altune.app/says: when it says done, it is done
     altune.app/start: backfill_tapped
-    altune.app/end: backfill_result_shown
+    altune.app/end: backfill_finished
     altune.app/valid: a run that follows a finished run, with no track added to the library in between
     altune.app/judge: updated must be 0 on the rerun; anything else means the first run stopped early or the matching is unstable
   labels:
@@ -210,7 +207,7 @@ spec:
             spec:
               journey: backfill
               rerun: true
-              updated: 0
+              updatedMax: 0
         total:
           metricSource:
             metricSourceRef: client-events
@@ -228,10 +225,10 @@ metadata:
   displayName: A run looks only at tracks that need it
   annotations:
     altune.app/says: (not felt directly; it is server time)
+    altune.app/end: backfill_finished
     altune.app/valid: every run
     altune.app/judge: tracks scanned over tracks still missing featured artists when the run began; good means 1 or less.
       A run that rescans the whole library every time wastes server time as the library grows.
-    altune.app/breakdown: scanned, updated, candidates
   labels:
     tier: diagnostic
 spec:
@@ -251,7 +248,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: backfill
-              scannedOverCandidates: 1.0
+              scannedOverCandidatesMax: 1
         total:
           metricSource:
             metricSourceRef: client-events
@@ -269,9 +266,8 @@ metadata:
   annotations:
     altune.app/says: I free the space and I can see it freed
     altune.app/start: remove_downloads_confirmed
-    altune.app/end: remove_result_shown (removed, or could not remove some)
+    altune.app/end: remove_result_shown
     altune.app/valid: the person confirmed. Expo only; web and iOS have no downloads row.
-    altune.app/breakdown: remove_offline_files, update_usage_stats, repaint
   labels:
     tier: diagnostic
 spec:

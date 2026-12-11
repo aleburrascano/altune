@@ -14,10 +14,9 @@ metadata:
   displayName: A search shows results within 1 s
   annotations:
     altune.app/says: I search and the results are there
-    altune.app/start: search_submitted (submit, picked suggestion, or the debounced typed query)
-    altune.app/end: results_shown (rows on screen, or a full error)
+    altune.app/start: search_submitted
+    altune.app/end: results_shown
     altune.app/valid: the query passed the client length rules and was not replaced by a newer query before results_shown
-    altune.app/breakdown: tap_to_request, server_first_byte, provider_wait (slowest provider the server waited for), render
   labels:
     tier: headline
 spec:
@@ -59,7 +58,6 @@ metadata:
     altune.app/start: search_submitted
     altune.app/end: results_shown
     altune.app/valid: the query passed the client length rules and was not replaced before results_shown
-    altune.app/breakdown: provider_wait
   labels:
     tier: diagnostic
 spec:
@@ -136,10 +134,9 @@ metadata:
   displayName: Suggestions keep up with my typing
   annotations:
     altune.app/says: as I type, suggestions appear
-    altune.app/start: suggest_requested (the debounced keystroke)
+    altune.app/start: suggest_requested
     altune.app/end: suggestions_shown
     altune.app/valid: the keystroke text was still the input text when the answer arrived
-    altune.app/breakdown: debounce_wait, server_first_byte, render
   labels:
     tier: diagnostic
 spec:
@@ -179,7 +176,6 @@ metadata:
     altune.app/start: suggestions_shown
     altune.app/end: suggestion_picked
     altune.app/valid: a suggestion was picked
-    altune.app/breakdown: picked_position
     altune.app/source: 'Baymard: people mostly pick from the first few suggestions and trust them, https://baymard.com/research-articles/autocomplete-design
       (summary page; detail is paywalled)'
     altune.app/judge: 'the person: a pick in rows 1-3 versus rows 4+ or a pick followed by an immediate refine'
@@ -202,7 +198,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: suggest
-              pickedPosition: 1-3
+              pickedPosition: '1-3'
         total:
           metricSource:
             metricSourceRef: client-events
@@ -221,9 +217,8 @@ metadata:
   annotations:
     altune.app/says: the thing I searched for is at the top
     altune.app/start: results_shown
-    altune.app/end: result_clicked or library_add from that results page
+    altune.app/end: result_picked
     altune.app/valid: the search ended in a pick; searches with no pick are counted in search-found-something instead
-    altune.app/breakdown: position, kind, section, was_top_result
     altune.app/source: 'Success@1 and MRR as click-based relevance measures: https://meilisearch.com/blog/search-relevance-metrics'
     altune.app/judge: 'the person: the position they tapped or added. A pick on result 1 is right; a pick lower down is a
       miss the ranking should fix; a refine within 30 s with no pick is also a miss'
@@ -246,7 +241,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
-              position: 1
+              positionMax: 1
         total:
           metricSource:
             metricSourceRef: client-events
@@ -266,9 +261,8 @@ metadata:
   annotations:
     altune.app/says: I never have to scroll for it
     altune.app/start: results_shown
-    altune.app/end: result_clicked or library_add
+    altune.app/end: result_picked
     altune.app/valid: as search-top-result-right
-    altune.app/breakdown: position
   labels:
     tier: diagnostic
 spec:
@@ -308,7 +302,7 @@ metadata:
   annotations:
     altune.app/says: it is always the first one
     altune.app/start: results_shown
-    altune.app/end: result_clicked or library_add
+    altune.app/end: result_picked
     altune.app/valid: as search-top-result-right
     altune.app/judge: as search-top-result-right
 spec:
@@ -328,7 +322,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: pick
-              position: 1
+              positionMax: 1
         total:
           metricSource:
             metricSourceRef: client-events
@@ -346,7 +340,7 @@ metadata:
   annotations:
     altune.app/says: I get it right the first time
     altune.app/start: results_shown
-    altune.app/end: next search_submitted, a pick, or leaving search
+    altune.app/end: search_ended
     altune.app/valid: every submitted query
     altune.app/judge: 'the person: a new query that shares words with the last, within 30 s, with no pick between, means the
       first results missed. Good = not refined'
@@ -387,10 +381,9 @@ metadata:
   displayName: A correction is the one I wanted
   annotations:
     altune.app/says: when it fixes my typo it is right
-    altune.app/start: results_shown with corrected_query set
-    altune.app/end: pick, or tap on 'Search for original'
+    altune.app/start: results_shown
+    altune.app/end: correction_resolved
     altune.app/valid: a response carried corrected_query
-    altune.app/breakdown: original_query, corrected_query
     altune.app/judge: 'the person: a tap on ''Search for <original>'' (the CorrectionBanner link) means the correction was
       wrong'
   labels:
@@ -418,6 +411,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: correction
+              corrected: true
   objectives:
   - displayName: 95% keep the corrected query
     target: 0.95
@@ -429,10 +423,8 @@ metadata:
   displayName: A search finds something
   annotations:
     altune.app/says: there is nothing I cannot find that exists
-    altune.app/start: results_shown
     altune.app/end: results_shown
     altune.app/valid: queries of at least 2 characters that the person did not clear
-    altune.app/breakdown: result_count, partial
     altune.app/judge: 'the person: none. A zero is a miss only when the same text is later found (a refine that picks); the
       refine ratio is in search-no-refine'
   labels:
@@ -471,10 +463,8 @@ metadata:
   displayName: Results are not missing a source
   annotations:
     altune.app/says: I see everything there is
-    altune.app/start: results_shown
     altune.app/end: results_shown
     altune.app/valid: every response that was not an abort
-    altune.app/breakdown: partial, provider_status per provider (which one was down, slow or open-circuit)
     altune.app/judge: 'the server: partial is true when a provider timed out, was rate limited or its breaker was open. The
       person sees the ''Some results may be missing'' banner'
   labels:
@@ -514,9 +504,8 @@ metadata:
   annotations:
     altune.app/says: search always works
     altune.app/start: search_submitted
-    altune.app/end: results_shown or full error
+    altune.app/end: results_shown
     altune.app/valid: every submitted query that was not aborted
-    altune.app/breakdown: error_code (timeout, rate_limited, circuit_open, other)
   labels:
     tier: headline
 spec:
@@ -558,7 +547,6 @@ metadata:
     altune.app/start: scrolled_to_end_of_page
     altune.app/end: next_page_shown
     altune.app/valid: there was a next page (has_more)
-    altune.app/breakdown: server_first_byte, render
   labels:
     tier: diagnostic
 spec:
@@ -595,10 +583,9 @@ metadata:
   displayName: A page opens fast
   annotations:
     altune.app/says: I tap an artist or album and it is there
-    altune.app/start: result_tapped (artist, album, track, unreleased hit)
-    altune.app/end: detail_shown (header and first rows)
+    altune.app/start: result_tapped
+    altune.app/end: detail_shown
     altune.app/valid: the page was not left before detail_shown
-    altune.app/breakdown: handoff_render (the tapped row's fields shown at once), content_fetch, enrichment_fetch, artwork
   labels:
     tier: headline
 spec:
@@ -640,7 +627,6 @@ metadata:
     altune.app/start: detail_shown
     altune.app/end: detail_settled
     altune.app/valid: every page that was not left early
-    altune.app/breakdown: content_kind (album_tracks, artist_content, related_tracks), status, expected_count, shown_count
     altune.app/judge: 'the server and a reference: expected_count comes from the album or discography source (for example
       MusicBrainz release groups) and shown_count is what the page lists. A page below expected_count, or with a degraded
       status, is not complete'
@@ -681,10 +667,9 @@ metadata:
   displayName: The track is on the right album
   annotations:
     altune.app/says: the album shown is the one I know
-    altune.app/start: detail_shown (track)
-    altune.app/end: wrong_album event, or leaving
+    altune.app/start: detail_shown
+    altune.app/end: detail_left
     altune.app/valid: every track page seen for 3 s or more
-    altune.app/breakdown: album, mbid
     altune.app/judge: 'the person: the ''Wrong album?'' menu item on the track page (wrong_album event)'
   labels:
     tier: diagnostic
@@ -724,9 +709,8 @@ metadata:
   annotations:
     altune.app/says: I open Discover and there is music
     altune.app/start: discover_opened
-    altune.app/end: discover_shown (cache or first section)
+    altune.app/end: discover_shown
     altune.app/valid: the tab was kept open until discover_shown
-    altune.app/breakdown: cache_hit, server_first_byte, render
   labels:
     tier: diagnostic
 spec:
@@ -764,9 +748,8 @@ metadata:
   annotations:
     altune.app/says: what Discover offers is worth a tap
     altune.app/start: discover_shown
-    altune.app/end: result_clicked or library_add from Discover
+    altune.app/end: discover_left
     altune.app/valid: Discover was on screen 5 s or more
-    altune.app/breakdown: section, position
     altune.app/judge: 'the person: a tap or add from a Discover row'
   labels:
     tier: diagnostic
@@ -793,7 +776,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: discover
-              viewedMs: 5000
+              viewedMsMin: 5000
   objectives:
   - displayName: 20% of Discover views end in a pick
     target: 0.2
@@ -806,9 +789,8 @@ metadata:
   annotations:
     altune.app/says: I tap add and it says added
     altune.app/start: add_tapped
-    altune.app/end: row_shows_added (optimistic)
+    altune.app/end: row_shows_added
     altune.app/valid: every add tap on a track result
-    altune.app/breakdown: tap_to_state
     altune.app/source: 'Nielsen: 0.1 s feels instantaneous, https://www.nngroup.com/articles/response-times-3-important-limits/'
   labels:
     tier: diagnostic
@@ -849,7 +831,6 @@ metadata:
     altune.app/start: add_tapped
     altune.app/end: track_created_response
     altune.app/valid: every add that was not a duplicate of an owned track
-    altune.app/breakdown: server_first_byte, rollback_reason
   labels:
     tier: headline
 spec:
@@ -892,7 +873,6 @@ metadata:
     altune.app/start: add_tapped
     altune.app/end: track_created_response
     altune.app/valid: every add from a track result
-    altune.app/breakdown: mbid_present, catalog_sources_count, isrc_present
     altune.app/judge: 'the machine: the save request carries the recording''s mbid or catalog sources so download can fetch
       that recording and not a lookalike. Whether it was then the right recording is judged in the download file'
   labels:
@@ -931,8 +911,8 @@ metadata:
   displayName: A search costs about one request
   annotations:
     altune.app/says: (not felt directly; it is data and battery)
+    altune.app/end: results_shown
     altune.app/valid: every submitted query
-    altune.app/breakdown: requests_per_query, suggest_requests_per_query, pages_loaded
   labels:
     tier: diagnostic
 spec:
@@ -952,7 +932,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: query
-              requests: 1-2
+              requests: '1-2'
         total:
           metricSource:
             metricSourceRef: client-events
@@ -969,8 +949,8 @@ metadata:
   displayName: A search does not call every source
   annotations:
     altune.app/says: (not felt directly; it is server time and provider limits)
+    altune.app/end: results_shown
     altune.app/valid: every server search that was not a cache hit
-    altune.app/breakdown: provider_calls, cache_hit, circuit_open_skips
   labels:
     tier: diagnostic
 spec:
@@ -990,7 +970,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: query
-              providerCalls: 0-4
+              providerCalls: '0-4'
         total:
           metricSource:
             metricSourceRef: client-events

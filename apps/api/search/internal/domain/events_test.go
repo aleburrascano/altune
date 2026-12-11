@@ -9,6 +9,7 @@ import (
 
 type catalogEvent struct {
 	Name    string   `json:"name"`
+	Status  string   `json:"status"`
 	Aliases []string `json:"aliases"`
 }
 
@@ -36,7 +37,7 @@ func TestCatalogEvents_AreAcceptedAsTheCatalogDeclares(t *testing.T) {
 	}
 	for _, event := range catalog.Events {
 		got := domain.ParseInteractionType(event.Name)
-		if got == domain.InteractionTypeUnknown || !got.ClientSubmittable() {
+		if event.Status != "planned" && (got == domain.InteractionTypeUnknown || !got.ClientSubmittable()) {
 			t.Errorf("catalog event %q is not a client-submittable interaction type", event.Name)
 		}
 		for _, alias := range event.Aliases {
@@ -47,19 +48,26 @@ func TestCatalogEvents_AreAcceptedAsTheCatalogDeclares(t *testing.T) {
 	}
 }
 
-func TestClientSubmittableTypeNames_AreExactlyTheCatalogEvents(t *testing.T) {
+func TestClientSubmittableTypeNames_AreTheCatalogEventsThatAreNotPlanned(t *testing.T) {
 	catalog := readCatalog(t)
+	inCatalog := map[string]bool{}
 	want := map[string]bool{}
 	for _, event := range catalog.Events {
-		want[event.Name] = true
+		inCatalog[event.Name] = true
+		if event.Status != "planned" {
+			want[event.Name] = true
+		}
 	}
-	got := domain.ClientSubmittableTypeNames()
-	if len(got) != len(want) {
-		t.Fatalf("ClientSubmittableTypeNames() has %d names, the catalog lists %d events", len(got), len(want))
-	}
-	for _, name := range got {
-		if !want[name] {
+	got := map[string]bool{}
+	for _, name := range domain.ClientSubmittableTypeNames() {
+		got[name] = true
+		if !inCatalog[name] {
 			t.Errorf("ClientSubmittableTypeNames() holds %q, which the catalog does not list", name)
+		}
+	}
+	for name := range want {
+		if !got[name] {
+			t.Errorf("ClientSubmittableTypeNames() lacks %q, which the catalog lists as sent", name)
 		}
 	}
 }

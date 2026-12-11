@@ -14,7 +14,7 @@
 | `fields` | What the payload may hold, below. |
 | `example` | A payload the server must accept. |
 
-Which SLO names an event is not stored here. It is read from `spec/slo`.
+Which SLO names an event is not stored here. It is read from `spec/slo`: `node scripts/spec/genspec.mjs --uses <event>` lists the SLOs that name an event as their start or end.
 
 ## Screens
 
@@ -39,7 +39,7 @@ Every event carries an `event_id`, a non-nil UUID that the client gives every ou
 ## Status
 
 - `live`: sent by every platform in `senders`, and by no other.
-- `planned`: an SLO names it and no platform sends it yet. The mark is removed the day the event ships.
+- `planned`: an SLO names it and no platform sends it yet, and every `planned` event is named by an SLO (`scripts/check/slo-specs.mjs`). The mark is removed the day the event ships, and a `discovery` event gets its search interaction type, in `apps/api/search/internal/domain/events.go`, that day.
 - `legacy`: accepted by the server and sent only by `apps/expo`. No web or iOS code sends it and no SLO names it. Every legacy event is deleted in the same pull request that deletes `apps/expo`. Expo is never required to send anything.
 
 `scripts/check/event-catalog.mjs` holds these rules, outside tests and generated files: a live event is sent by every platform it lists, in the transport it lists, and by no other (an `outbox` event by a call of its generated `build<Name>`; an `api` event by a file that also types its request with the generated schema, and on iOS names it as `_type: .name`); no code inside the iOS `AltuneTelemetry` module builds a `ClientEvent` by hand. Outside that module the compilers hold it: `ClientEvent`'s initializer is internal, and the web outbox takes only the `BuiltEvent` that a generated builder returns, so a hand-written event fails to compile; a planned or legacy event is sent by nobody; every live event is named in the `expect` of a case in `spec/cases/telemetry`. The check has no exception for `apps/expo`, which it never reads.
