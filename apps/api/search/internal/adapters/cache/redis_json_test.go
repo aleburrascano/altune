@@ -54,4 +54,3 @@ func TestCaches_UnreachableRedis_NameKeyedReadsAreCleanMisses(t *testing.T) {
 		t.Errorf("GetNegative = (%v,%v), want (false, non-nil error)", neg, err)
 	}
 }
-
