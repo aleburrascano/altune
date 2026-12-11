@@ -1,5 +1,6 @@
 import AltuneDownload
 import AltuneIcons
+import AltuneStrings
 import SwiftUI
 
 struct DownloadsBar: View {
@@ -41,7 +42,7 @@ private struct DownloadsBarContent: View {
     }
 
     private var streamNotice: some View {
-        Text("Live download updates are interrupted. Reconnecting…")
+        Text(Strings.Download.Bar.Interrupted.status)
             .textStyle(.caption)
             .foregroundStyle(palette.textSecondary)
             .padding(.horizontal, Tokens.Spacing.lg)
@@ -58,7 +59,9 @@ private struct DownloadsBarButton: View {
 
     @Environment(\.palette) private var palette
 
-    private var spoken: String { "\(display.heading). \(display.label)" }
+    private var spoken: String {
+        Strings.Download.Bar.Summary.label(heading: display.heading, phase: display.label)
+    }
 
     var body: some View {
         Button(action: onOpen) {
@@ -92,7 +95,7 @@ private struct DownloadsBarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(spoken). Tap to open the downloads list.")
+        .accessibilityLabel(Strings.Download.Bar.Open.label(summary: spoken))
         .accessibilityIdentifier("downloads-bar")
     }
 }

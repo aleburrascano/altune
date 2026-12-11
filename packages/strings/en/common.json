@@ -2,7 +2,7 @@
   "common.brand.title": {
     "text": "altune",
     "platforms": ["ios"],
-    "why": "The web app name is in the app frame, which moves in the app shell change"
+    "why": "The web app frame spells the name Altune, app.frame.brand.title"
   },
   "common.cancel.action": "Cancel",
   "common.retry.action": "Try again",

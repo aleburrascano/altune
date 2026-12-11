@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneOffline
+import AltuneStrings
 import SwiftUI
 
 struct DownloadsCard: View {
@@ -9,7 +10,7 @@ struct DownloadsCard: View {
 
     var body: some View {
         let stats = offline.stats
-        SettingsCard(label: "Offline downloads") {
+        SettingsCard(label: Strings.Settings.Offline.title) {
             SettingsRow(
                 icon: Icon.cloudDownload,
                 label: stats.usageLabel,
@@ -34,9 +35,9 @@ struct RemoveDownloadsRow: View {
         Button(action: onRemove) {
             SettingsRow(
                 icon: Icon.delete,
-                label: "Remove all downloads",
+                label: Strings.Settings.Offline.RemoveAll.action,
                 detail: failed ? DownloadStats.partialRemovalMessage : stats.removeDetail,
-                status: failed ? "Failed" : nil,
+                status: failed ? Strings.Settings.Offline.RemoveAll.failed : nil,
                 tint: palette.danger,
                 labelColor: palette.danger,
                 detailColor: failed ? palette.danger : nil,

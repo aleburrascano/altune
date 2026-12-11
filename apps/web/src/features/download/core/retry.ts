@@ -64,11 +64,11 @@ export function refusalOf(error: unknown): RetryRefusal {
 export function refusalText(refusal: RetryRefusal): string {
   switch (refusal) {
     case 'already-running':
-      return 'This track is already being downloaded. Watch the downloads bar for progress.';
+      return 'This song is already being downloaded. Watch the downloads bar for progress.';
     case 'not-failed':
-      return 'This track is no longer marked as failed, so there is nothing to retry.';
+      return 'This song is no longer marked as failed, so there is nothing to retry.';
     case 'cooling-down':
-      return 'This track was tried a moment ago and is cooling down. Wait a little, then retry.';
+      return 'This song was tried a moment ago and is cooling down. Wait a little, then retry.';
     case 'rate-limited':
       return 'Too many retries just now. Wait a moment, then retry.';
     case 'paused':
@@ -76,7 +76,7 @@ export function refusalText(refusal: RetryRefusal): string {
     case 'unavailable':
       return 'The service is unavailable right now. Retry in a moment.';
     case 'not-found':
-      return 'This track is no longer in your library.';
+      return 'This song is no longer in your library.';
     case 'signed-out':
       return 'Your session has ended. Sign in again, then retry.';
     case 'offline':

@@ -6,6 +6,19 @@ files:
   - apps/web/src/shared/ui/view/**/*.ts
   - apps/web/src/features/account/view/auth/**/*.ts
   - apps/web/src/features/account/view/signIn/**/*.ts
+  - apps/web/src/features/download/adapters/browser/scheduler.ts
+  - apps/web/src/features/download/adapters/http/acquisitionHttp.ts
+  - apps/web/src/features/download/core/barDisplay.ts
+  - apps/web/src/features/download/core/frames.ts
+  - apps/web/src/features/download/core/lifecycle.ts
+  - apps/web/src/features/download/core/phase.ts
+  - apps/web/src/features/download/core/signals.ts
+  - apps/web/src/features/download/core/stream.ts
+  - apps/web/src/features/download/index.ts
+  - apps/web/src/features/download/ports/downloadPorts.ts
+  - apps/web/src/features/download/shell/downloadsService.ts
+  - apps/web/src/features/download/shell/downloadsStore.ts
+  - apps/web/src/features/download/shell/eventStream.ts
   - apps/web/src/features/library/core/bounded.ts
   - apps/web/src/features/library/core/display.ts
   - apps/web/src/features/library/core/errors.ts
@@ -79,6 +92,23 @@ files:
   - apps/web/src/features/search/view/useSaveAll.ts
   - apps/web/src/features/search/view/useSaveTrack.ts
   - apps/web/src/features/search/view/useWrongAlbum.ts
+  - apps/web/src/features/settings/adapters/http/settingsHttp.ts
+  - apps/web/src/features/settings/core/backfill.ts
+  - apps/web/src/features/settings/core/routes.ts
+  - apps/web/src/features/settings/index.ts
+  - apps/web/src/features/settings/ports/settingsPorts.ts
+  - apps/web/src/features/settings/view/useBackfill.ts
+  - apps/web/src/features/settings/view/useClearHistory.ts
+  - apps/web/src/web/index.ts
+  - apps/web/src/web/view/useScreenViews.ts
+  - apps/web/src/web/wiring/buildVersion.ts
+  - apps/web/src/web/wiring/client.ts
+  - apps/web/src/web/wiring/downloadPorts.ts
+  - apps/web/src/web/wiring/libraryPorts.ts
+  - apps/web/src/web/wiring/playbackPorts.ts
+  - apps/web/src/web/wiring/playerParts.ts
+  - apps/web/src/web/wiring/searchPorts.ts
+  - apps/web/src/web/wiring/settingsPorts.ts
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -103,6 +133,11 @@ files:
   - apps/web/src/features/account/view/auth/**/*.tsx
   - apps/web/src/features/account/view/signIn/**/*.tsx
   - apps/web/src/features/account/view/FormField.tsx
+  - apps/web/src/features/download/view/DownloadsDock.tsx
+  - apps/web/src/features/download/view/DownloadsProvider.tsx
+  - apps/web/src/features/download/view/ListSheet.tsx
+  - apps/web/src/features/download/view/ProgressBar.tsx
+  - apps/web/src/features/download/view/RetryButton.tsx
   - apps/web/src/features/library/view/AddToPlaylistSheet.tsx
   - apps/web/src/features/library/view/AddTracksDialog.tsx
   - apps/web/src/features/library/view/Controls.tsx
@@ -141,6 +176,20 @@ files:
   - apps/web/src/features/search/view/unreleased/List.tsx
   - apps/web/src/features/search/view/unreleased/Screen.tsx
   - apps/web/src/features/search/view/unreleased/VersionsSheet.tsx
+  - apps/web/src/features/settings/view/AppearanceSection.tsx
+  - apps/web/src/features/settings/view/DangerSection.tsx
+  - apps/web/src/features/settings/view/LibrarySection.tsx
+  - apps/web/src/features/settings/view/SettingsProvider.tsx
+  - apps/web/src/features/settings/view/SettingsScreen.tsx
+  - apps/web/src/features/settings/view/ShortcutsSection.tsx
+  - apps/web/src/web/view/App.tsx
+  - apps/web/src/web/view/AppFrame.tsx
+  - apps/web/src/web/view/HomeScreen.tsx
+  - apps/web/src/web/view/NotFoundScreen.tsx
+  - apps/web/src/web/view/Routes.tsx
+  - apps/web/src/web/view/Splash.tsx
+  - apps/web/src/web/view/StagingBanner.tsx
+  - apps/web/src/web/wiring/mount.tsx
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -300,6 +349,139 @@ files:
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SerialWork.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SessionEffects.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/TelemetryWiring.swift
+  - apps/ios/Altune/App/AltuneApp.swift
+  - apps/ios/Altune/App/AppComposition.swift
+  - apps/ios/Altune/App/AppConfig.swift
+  - apps/ios/Altune/App/AppEnvironment.swift
+  - apps/ios/Altune/App/FixtureAuth.swift
+  - apps/ios/Altune/App/FixtureLibrary.swift
+  - apps/ios/Altune/App/FixtureSearch.swift
+  - apps/ios/Altune/App/UserDefaultsAppearanceStore.swift
+  - apps/ios/Altune/Auth/FormSubmission.swift
+  - apps/ios/Altune/Auth/KeychainItem.swift
+  - apps/ios/Altune/Auth/KeychainSessionStore.swift
+  - apps/ios/Altune/Auth/KeychainVerifierStore.swift
+  - apps/ios/Altune/Auth/ScriptedWebAuthenticator.swift
+  - apps/ios/Altune/Auth/WebAuthenticator.swift
+  - apps/ios/Altune/Offline/FixtureOffline.swift
+  - apps/ios/Altune/Offline/OfflineAlerts.swift
+  - apps/ios/Altune/Offline/OfflineComposition.swift
+  - apps/ios/Altune/Offline/OfflineControls.swift
+  - apps/ios/Altune/Offline/OfflineEnvironment.swift
+  - apps/ios/Altune/Offline/OfflineSession.swift
+  - apps/ios/Altune/Offline/SavedGlyphView.swift
+  - apps/ios/Altune/Playback/AVPlayerEngine.swift
+  - apps/ios/Altune/Playback/AudioSessionBridge.swift
+  - apps/ios/Altune/Playback/NowPlayingCenter.swift
+  - apps/ios/Altune/Playback/SessionCoordinator.swift
+  - apps/ios/Altune/Screens/ActivityDock.swift
+  - apps/ios/Altune/Screens/AppTab.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsBar.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsComposition.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsEnvironment.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsSession.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsSheet.swift
+  - apps/ios/Altune/Screens/Downloads/FixtureDownloads.swift
+  - apps/ios/Altune/Screens/EmptyStateView.swift
+  - apps/ios/Altune/Screens/ScreenScaffold.swift
+  - apps/ios/Altune/Screens/Search/Detail/LibraryTracksSection.swift
+  - apps/ios/Altune/Screens/Search/Discover/RecentSearchesView.swift
+  - apps/ios/Altune/Screens/Settings/AppearanceCard.swift
+  - apps/ios/Altune/Screens/Settings/DownloadsCard.swift
+  - apps/ios/Altune/Screens/Settings/SettingsParts.swift
+  - apps/ios/Altune/Screens/Settings/SettingsScreen.swift
+  - apps/ios/Altune/Screens/ShellChrome.swift
+  - apps/ios/Altune/Screens/SignedInShell.swift
+  - apps/ios/Altune/Telemetry/AppTelemetry.swift
+  - apps/ios/Altune/Telemetry/BackgroundAssertion.swift
+  - apps/ios/Altune/Telemetry/ScreenView.swift
+  - apps/ios/Altune/Theme/AppearanceEnvironment.swift
+  - apps/ios/Altune/Theme/FontRegistry.swift
+  - apps/ios/Altune/Theme/Palette.swift
+  - apps/ios/Altune/Theme/TextStyle.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/EnumFallbackMiddleware.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/EnumRules.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/RefusalMiddleware.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/RequestFailure+Wire.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/CryptoKitSha256.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/OpenAPIAuthServer+Account.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/OpenAPIAuthServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AuthFailure.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AuthLink.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/PkcePair.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/RecoveryWindow.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/RenewalSchedule.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/Session.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/SessionRead.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/SignInDraft.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/AuthServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/SessionStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/Sha256Digest.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/VerifierStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService+AccessToken.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService+Account.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/LinkCompleter.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/SystemScheduler.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/AltuneDownload.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/BarDisplay.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Frames.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/JSONValue.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Lifecycle.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Phase.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Signals.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/StreamTiming.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Ports/Ports.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsService.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/EventStream.swift
+  - apps/ios/AltuneKit/Sources/AltuneIcons/Icon.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LibraryAPI.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LiveLibrary.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/OpenAPILibraryServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/OpenAPIPlaylistsServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/WireMapping.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AppearanceModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneNetworking/AuthTransport.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/BookedAudioURLs.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/DiskFileStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/URLSessionAudioDownloader.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/AttemptFailure.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/OfflineRules.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/PinnedEntry.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/PinnedNames.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Ports/FileStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Ports/Ports.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/DownloadWorker.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/OfflineService.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/PinIndexStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/PinnedFiles.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Paging.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/EnrichmentModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/HitResolution.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/RecentSearchesModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ResultsModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/RowActions.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/TopMatchModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/UnreleasedListModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneShared/AccessTokenSource.swift
+  - apps/ios/AltuneKit/Sources/AltuneShared/FailureKind.swift
+  - apps/ios/AltuneKit/Sources/AltuneShared/WallClock.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Adapters/LiveTelemetry.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Adapters/OpenAPIEventSender.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/ClientErrors.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/ClientEvent.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/DiscoveryEvents.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/Impressions.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/JSONValue.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/ListenSignals.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/OutboxRules.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/SendRetry.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/SessionRules.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Ports/Ports.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Shell/ClientErrorReporter.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Shell/Outbox.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Shell/Telemetry.swift
 rule:
   all:
     - any:

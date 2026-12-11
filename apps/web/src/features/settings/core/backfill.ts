@@ -1,4 +1,5 @@
 import type { BackfillPage, SettingsPort } from '@features/settings/ports/settingsPorts';
+import { strings } from '@generated/strings';
 import { ContractError } from '@shared/failure';
 
 export interface BackfillTotal {
@@ -29,5 +30,5 @@ export function backfillWholeLibrary(port: SettingsPort): Promise<BackfillTotal>
 }
 
 export function backfillSummary(total: BackfillTotal): string {
-  return `Updated ${String(total.updated)} of ${String(total.scanned)} tracks.`;
+  return strings.library.featuredArtists.updated.status(total);
 }

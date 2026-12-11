@@ -1,0 +1,81 @@
+{
+  "download.list.title": "Downloads",
+  "download.list.close.action": "Close",
+  "download.list.idle.status": {
+    "text": "None in progress",
+    "platforms": ["ios"],
+    "why": "The web downloads list shows its title and the rows alone"
+  },
+  "download.list.running.count": {
+    "text": "{count} in progress",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["ios"],
+    "why": "The web downloads list shows its title and the rows alone"
+  },
+  "download.entry.untitled.title": "Song",
+  "download.retry.action": "Retry",
+  "download.retry.pending.status": "Retrying…",
+  "download.retry.label": {
+    "text": "Retry downloading {title}",
+    "args": {
+      "title": "string"
+    }
+  },
+  "download.retry.untitled.label": "Retry downloading this song",
+  "download.bar.interrupted.status": "Live download updates are interrupted. Reconnecting…",
+  "download.bar.summary.label": {
+    "text": "{heading}. {phase}",
+    "args": {
+      "heading": "string",
+      "phase": "string"
+    }
+  },
+  "download.bar.open.hint": {
+    "text": "Open the downloads list.",
+    "platforms": ["web"],
+    "why": "The iOS bar speaks its summary and the tap instruction as one label, download.bar.open.label"
+  },
+  "download.bar.open.label": {
+    "text": "{summary}. Tap to open the downloads list.",
+    "args": {
+      "summary": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web bar keeps its summary and its instruction in separate parts of one button"
+  },
+  "download.bar.done.title": "Done",
+  "download.bar.allFailed.title": {
+    "text": "{count} failed",
+    "args": {
+      "count": "int"
+    }
+  },
+  "download.bar.andFailed.title": {
+    "text": "{summary}, {count} failed",
+    "args": {
+      "summary": "string",
+      "count": "int"
+    }
+  },
+  "download.bar.one.title": {
+    "text": "Downloading \"{title}\"",
+    "args": {
+      "title": "string"
+    }
+  },
+  "download.bar.unnamed.title": "Downloading \"song\"",
+  "download.bar.many.title": {
+    "one": "Downloading {count} song",
+    "other": "Downloading {count} songs",
+    "args": {
+      "count": "int"
+    }
+  },
+  "download.phase.finding.status": "Finding source…",
+  "download.phase.downloading.status": "Downloading…",
+  "download.phase.finishing.status": "Finishing up…",
+  "download.phase.done.status": "Done",
+  "download.phase.failed.status": "Failed"
+}

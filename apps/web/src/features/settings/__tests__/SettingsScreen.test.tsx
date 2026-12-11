@@ -188,7 +188,7 @@ describe('resolving featured artists', () => {
 
     await user.click(screen.getByRole('button', { name: 'Resolve featured artists' }));
 
-    expect(await screen.findByText('Updated 6 of 40 tracks.')).toBeVisible();
+    expect(await screen.findByText('Updated 6 of 40 songs.')).toBeVisible();
     expect(calls.backfills).toEqual([0]);
     expect(calls.libraryChanged).toBe(1);
   });
@@ -208,7 +208,7 @@ describe('resolving featured artists', () => {
     await user.click(running);
     page.resolve(ONE_PAGE);
 
-    expect(await screen.findByText('Updated 6 of 40 tracks.')).toBeVisible();
+    expect(await screen.findByText('Updated 6 of 40 songs.')).toBeVisible();
     expect(calls.backfills).toHaveLength(1);
   });
 
@@ -231,7 +231,7 @@ describe('resolving featured artists', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Resolve featured artists' }));
 
-    expect(await screen.findByText('Updated 6 of 40 tracks.')).toBeVisible();
+    expect(await screen.findByText('Updated 6 of 40 songs.')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

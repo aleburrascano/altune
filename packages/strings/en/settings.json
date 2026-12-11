@@ -1,0 +1,145 @@
+{
+  "settings.screen.title": "Settings",
+  "settings.account.title": "Account",
+  "settings.account.signedOut.body": "Not signed in",
+  "settings.account.signedIn.body": {
+    "text": "Signed in",
+    "platforms": ["ios"],
+    "why": "The web account section shows the email alone"
+  },
+  "settings.appearance.title": {
+    "text": "Appearance",
+    "platforms": ["ios"],
+    "why": "The web section is titled Theme, settings.theme.title"
+  },
+  "settings.theme.title": "Theme",
+  "settings.theme.match.title": {
+    "text": "Match my device",
+    "platforms": ["web"],
+    "why": "The iOS choice for the same setting is worded System, settings.theme.system.title"
+  },
+  "settings.theme.system.title": {
+    "text": "System",
+    "platforms": ["ios"],
+    "why": "The web choice for the same setting is worded Match my device, settings.theme.match.title"
+  },
+  "settings.theme.light.title": "Light",
+  "settings.theme.dark.title": "Dark",
+  "settings.theme.browser.body": {
+    "text": "Saved on this browser only.",
+    "platforms": ["web"],
+    "why": "The iOS appearance card does not say where the choice is saved"
+  },
+  "settings.keyboard.title": {
+    "text": "Keyboard",
+    "platforms": ["web"],
+    "why": "The iOS player has no keyboard shortcuts"
+  },
+  "settings.keyboard.shortcuts.title": {
+    "text": "Player keyboard shortcuts",
+    "platforms": ["web"],
+    "why": "The iOS player has no keyboard shortcuts"
+  },
+  "settings.keyboard.shortcuts.body": {
+    "text": "Single keys such as K, N, P, J, L, S, R, Q and the space bar control the player. Turn them off if they get in the way of speech input or a screen reader. Saved on this browser only.",
+    "platforms": ["web"],
+    "why": "The iOS player has no keyboard shortcuts"
+  },
+  "settings.library.title": "Library",
+  "settings.featured.action": "Resolve featured artists",
+  "settings.featured.body": {
+    "text": "Looks through your library for songs that credit featured artists and links them up.",
+    "platforms": ["web"],
+    "why": "The iOS row words its description differently, settings.featured.idle.body"
+  },
+  "settings.featured.idle.body": {
+    "text": "Finds the guest artists on songs you saved earlier.",
+    "platforms": ["ios"],
+    "why": "The web section words its description differently, settings.featured.body"
+  },
+  "settings.featured.running.status": {
+    "text": "Resolving…",
+    "platforms": ["web"],
+    "why": "The iOS row shows a spinner and keeps its text"
+  },
+  "settings.featured.retry.status": {
+    "text": "Retry",
+    "platforms": ["ios"],
+    "why": "The web button keeps its text after a failure and shows the failure beneath it"
+  },
+  "settings.featured.run.status": {
+    "text": "Run",
+    "platforms": ["ios"],
+    "why": "The web button is the whole row and needs no trailing word"
+  },
+  "settings.danger.title": "Danger zone",
+  "settings.clearHistory.action": "Clear search history",
+  "settings.clearHistory.idle.body": {
+    "text": "Deletes your recent searches.",
+    "platforms": ["ios"],
+    "why": "The web button stands alone with no description"
+  },
+  "settings.clearHistory.confirm.title": {
+    "text": "Clear search history?",
+    "platforms": ["web"],
+    "why": "The iOS dialog words its question differently, settings.clearHistory.sheet.title"
+  },
+  "settings.clearHistory.confirm.body": {
+    "text": "Your recent searches will be deleted from this device and the server.",
+    "platforms": ["web"],
+    "why": "The iOS dialog words its message differently, settings.clearHistory.sheet.body"
+  },
+  "settings.clearHistory.confirm.action": {
+    "text": "Clear",
+    "platforms": ["web"],
+    "why": "The iOS dialog words its button differently, settings.clearHistory.sheet.action"
+  },
+  "settings.clearHistory.sheet.title": {
+    "text": "Clear your search history?",
+    "platforms": ["ios"],
+    "why": "The web dialog words its question differently, settings.clearHistory.confirm.title"
+  },
+  "settings.clearHistory.sheet.body": {
+    "text": "Your recent searches are deleted. This cannot be undone.",
+    "platforms": ["ios"],
+    "why": "The web dialog words its message differently, settings.clearHistory.confirm.body"
+  },
+  "settings.clearHistory.sheet.action": {
+    "text": "Clear history",
+    "platforms": ["ios"],
+    "why": "The web dialog words its button differently, settings.clearHistory.confirm.action"
+  },
+  "settings.version.title": {
+    "text": "Altune {version}",
+    "args": {
+      "version": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web settings screen does not show the app version"
+  },
+  "settings.offline.title": {
+    "text": "Offline downloads",
+    "platforms": ["ios"],
+    "why": "The web settings screen has no offline storage section"
+  },
+  "settings.offline.removeAll.action": {
+    "text": "Remove all downloads",
+    "platforms": ["ios"],
+    "why": "The web settings screen has no offline storage section"
+  },
+  "settings.offline.removeAll.failed": {
+    "text": "Failed",
+    "platforms": ["ios"],
+    "why": "The web settings screen has no offline storage section"
+  },
+  "settings.offline.removeAll.confirm.title": {
+    "text": "Remove all downloads?",
+    "platforms": ["ios"],
+    "why": "The web settings screen has no offline storage section"
+  },
+  "settings.offline.removeAll.confirm.action": {
+    "text": "Remove",
+    "platforms": ["ios"],
+    "why": "The web settings screen has no offline storage section"
+  }
+}

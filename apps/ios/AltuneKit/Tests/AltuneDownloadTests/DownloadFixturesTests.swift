@@ -16,7 +16,7 @@ struct DownloadFixturesTests {
         #expect(bar(.finishing).phase == .finishing)
         #expect(bar(.done).heading == "Done")
         #expect(bar(.failed).heading == "1 failed")
-        #expect(bar(.mixed).heading == "Downloading 2 tracks, 1 failed")
+        #expect(bar(.mixed).heading == "Downloading 2 songs, 1 failed")
     }
 
     @Test("a fixture retry gives the scripted refusal and leaves the entry failed")

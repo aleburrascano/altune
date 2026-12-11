@@ -95,18 +95,23 @@ struct OfflineCopyTests {
 
         let one = DownloadStats(readyCount: 1, bytes: 5_242_880)
         #expect(one.usage == .tracks)
-        #expect(one.usageLabel == "1 track")
+        #expect(one.usageLabel == "1 song")
         #expect(one.usageDetail == "5.0 MB")
-        #expect(DownloadStats(readyCount: 12, bytes: 1).usageLabel == "12 tracks")
+        #expect(DownloadStats(readyCount: 12, bytes: 1).usageLabel == "12 songs")
     }
 
     @Test("removing all says what goes and what stays")
     func removeCopy() {
         let tracks = DownloadStats(readyCount: 3, bytes: 5_242_880)
-        #expect(tracks.removeDetail == "Frees 5.0 MB \u{00B7} tracks stay in your library")
+        #expect(tracks.removeDetail == "Frees 5.0 MB \u{00B7} songs stay in your library")
         let stays = "They stay in your library and can be downloaded again."
-        let deleted = "3 tracks (5.0 MB) will be deleted from this device."
+        let deleted = "3 songs (5.0 MB) will be deleted from this device."
         #expect(tracks.removeConfirmBody == "\(deleted) \(stays)")
+        let single = DownloadStats(readyCount: 1, bytes: 5_242_880)
+        let alone = "It stays in your library and can be downloaded again."
+        #expect(
+            single.removeConfirmBody
+                == "1 song (5.0 MB) will be deleted from this device. \(alone)")
         let leftover = DownloadStats(readyCount: 0, bytes: 2_048)
         #expect(
             leftover.removeConfirmBody
@@ -130,7 +135,7 @@ struct OfflineCopyTests {
         let refused = OfflineAlert.refusal(.notSignedIn, requested: 4)
         #expect(refused?.title == "Some downloads failed")
         #expect(
-            refused?.message == "4 of 4 downloads failed. Retry them from each track's menu.")
+            refused?.message == "4 of 4 downloads failed. Retry them from each song's menu.")
         let remain = OfflineAlert.removeFailed(requested: 5, failed: 2)
         #expect(remain?.title == "Some downloads remain")
         #expect(

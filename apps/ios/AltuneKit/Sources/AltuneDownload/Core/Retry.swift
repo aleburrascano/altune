@@ -68,11 +68,11 @@ extension RetryRefusal {
     public var message: String {
         switch self {
         case .alreadyRunning:
-            "This track is already being downloaded. Watch the downloads bar for progress."
+            "This song is already being downloaded. Watch the downloads bar for progress."
         case .notFailed:
-            "This track is no longer marked as failed, so there is nothing to retry."
+            "This song is no longer marked as failed, so there is nothing to retry."
         case .coolingDown:
-            "This track was tried a moment ago and is cooling down. Wait a little, then retry."
+            "This song was tried a moment ago and is cooling down. Wait a little, then retry."
         case .rateLimited:
             "Too many retries just now. Wait a moment, then retry."
         case .paused:
@@ -80,7 +80,7 @@ extension RetryRefusal {
         case .unavailable:
             "The service is unavailable right now. Retry in a moment."
         case .notFound:
-            "This track is no longer in your library."
+            "This song is no longer in your library."
         case .signedOut:
             "Your session has ended. Sign in again, then retry."
         case .offline:

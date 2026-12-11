@@ -1,3 +1,4 @@
+import AltuneStrings
 import Observation
 
 public enum AppearancePreference: String, CaseIterable, Identifiable, Sendable {
@@ -11,9 +12,9 @@ public enum AppearancePreference: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .system: return "System"
-        case .light: return "Light"
-        case .dark: return "Dark"
+        case .system: return Strings.Settings.Theme.System.title
+        case .light: return Strings.Settings.Theme.Light.title
+        case .dark: return Strings.Settings.Theme.Dark.title
         }
     }
 }

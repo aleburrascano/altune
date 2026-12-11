@@ -1,0 +1,57 @@
+{
+  "app.frame.brand.title": {
+    "text": "Altune",
+    "platforms": ["web"],
+    "why": "The iOS app has no header; its sign-in hero shows the name in lowercase as common.brand.title"
+  },
+  "app.frame.nav.label": {
+    "text": "Main",
+    "platforms": ["web"],
+    "why": "The iOS tab bar is a system control with no group name"
+  },
+  "app.notFound.title": {
+    "text": "Page not found",
+    "platforms": ["web"],
+    "why": "The iOS app has no addresses a person can mistype"
+  },
+  "app.notFound.body": {
+    "text": "There is nothing at this address.",
+    "platforms": ["web"],
+    "why": "The iOS app has no addresses a person can mistype"
+  },
+  "app.notFound.home.action": {
+    "text": "Go to Home",
+    "platforms": ["web"],
+    "why": "The iOS app has no addresses a person can mistype"
+  },
+  "app.splash.status": {
+    "text": "Loading…",
+    "platforms": ["web"],
+    "why": "The iOS app words the same wait as app.restoring.status"
+  },
+  "app.restoring.status": {
+    "text": "Restoring your session",
+    "platforms": ["ios"],
+    "why": "The web app words the same wait as app.splash.status"
+  },
+  "app.staging.notice.body": {
+    "text": "Staging. Everything here is wiped every night. Use altune.app.",
+    "platforms": ["web"],
+    "why": "The iOS app has no staging banner"
+  },
+  "app.nothingToPlay.status": {
+    "text": "There is nothing to play yet.",
+    "platforms": ["web"],
+    "why": "The iOS player starts nothing for an empty list and shows no notice"
+  },
+  "app.linkFailure.proceed.action": {
+    "text": "Continue",
+    "platforms": ["ios"],
+    "why": "The web link failure page always offers Back to sign in, signed in or not"
+  },
+  "app.passwordNotice.dismiss.action": {
+    "text": "Dismiss",
+    "platforms": ["ios"],
+    "why": "The web shows a changed password on its own confirmation page, which has a Continue to Altune link instead"
+  }
+}

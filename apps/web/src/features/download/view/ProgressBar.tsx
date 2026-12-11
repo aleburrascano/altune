@@ -1,6 +1,7 @@
 import { deriveBarDisplay } from '@features/download/core/barDisplay';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import { IN_FLIGHT_PHASES } from '@features/download/core/phase';
+import { strings } from '@generated/strings';
 
 interface DownloadsBarProps {
   items: readonly DownloadEntry[];
@@ -21,7 +22,7 @@ export function DownloadsBar({ items, onOpen }: DownloadsBarProps) {
       <span className="downloads-text">
         <span className="result-title">{display.heading}</span>
         <span className="muted result-line">{display.label}</span>
-        <span className="sr-only">. Open the downloads list</span>
+        <span className="sr-only">. {strings.download.bar.open.hint}</span>
       </span>
       <span className="downloads-segments" aria-hidden="true">
         {IN_FLIGHT_PHASES.map((phase, index) => (

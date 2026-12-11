@@ -1,4 +1,5 @@
 import AltuneDownload
+import AltuneStrings
 import SwiftUI
 
 private struct DownloadsSession: ViewModifier {
@@ -8,7 +9,7 @@ private struct DownloadsSession: ViewModifier {
     private var spoken: String? {
         guard let items = downloads?.store.state.lifecycle.items, !items.isEmpty else { return nil }
         let display = BarDisplay(items)
-        return "\(display.heading). \(display.label)"
+        return Strings.Download.Bar.Summary.label(heading: display.heading, phase: display.label)
     }
 
     func body(content: Content) -> some View {

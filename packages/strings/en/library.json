@@ -487,13 +487,7 @@
     "args": {
       "updated": "int",
       "scanned": "int"
-    },
-    "platforms": ["ios"],
-    "why": "The web settings screen words this itself until the settings area moves to strings"
+    }
   },
-  "library.searchHistory.cleared.status": {
-    "text": "Search history cleared.",
-    "platforms": ["ios"],
-    "why": "The web settings screen words this itself until the settings area moves to strings"
-  }
+  "library.searchHistory.cleared.status": "Search history cleared."
 }

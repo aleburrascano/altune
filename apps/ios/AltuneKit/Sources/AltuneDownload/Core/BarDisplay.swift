@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public struct BarDisplay: Equatable, Sendable {
     public static let segments: [Phase] = [.finding, .downloading, .finishing]
 
@@ -34,16 +36,25 @@ public struct BarDisplay: Equatable, Sendable {
     }
 
     private static func settledHeading(failed: Int, total: Int) -> String {
-        if failed == total { return "\(failed) failed" }
-        if failed > 0 { return "Done, \(failed) failed" }
-        return "Done"
+        if failed == total { return Strings.Download.Bar.AllFailed.title(count: failed) }
+        if failed > 0 {
+            return Strings.Download.Bar.AndFailed.title(
+                summary: Strings.Download.Bar.Done.title, count: failed)
+        }
+        return Strings.Download.Bar.Done.title
     }
 
     private static func runningHeading(_ running: [DownloadEntry], failed: Int) -> String {
-        let base =
-            running.count == 1
-            ? "Downloading \"\(running[0].title ?? "track")\""
-            : "Downloading \(running.count) tracks"
-        return failed > 0 ? "\(base), \(failed) failed" : base
+        let base = runningSummary(running)
+        return failed > 0
+            ? Strings.Download.Bar.AndFailed.title(summary: base, count: failed) : base
+    }
+
+    private static func runningSummary(_ running: [DownloadEntry]) -> String {
+        guard running.count == 1 else {
+            return Strings.Download.Bar.Many.title(count: running.count)
+        }
+        guard let title = running[0].title else { return Strings.Download.Bar.Unnamed.title }
+        return Strings.Download.Bar.One.title(title: title)
     }
 }

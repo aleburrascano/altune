@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { components } from '@generated/wire.generated';
 
 export type InFlightPhase = 'finding' | 'downloading' | 'finishing';
@@ -24,11 +25,11 @@ const PHASE_RANK: Readonly<Record<Phase, number>> = {
 };
 
 const PHASE_LABEL: Readonly<Record<Phase, string>> = {
-  finding: 'Finding source…',
-  downloading: 'Downloading…',
-  finishing: 'Finishing up…',
-  done: 'Done',
-  failed: 'Failed',
+  finding: strings.download.phase.finding.status,
+  downloading: strings.download.phase.downloading.status,
+  finishing: strings.download.phase.finishing.status,
+  done: strings.download.phase.done.status,
+  failed: strings.download.phase.failed.status,
 };
 
 export const IN_FLIGHT_PHASES: readonly InFlightPhase[] = ['finding', 'downloading', 'finishing'];

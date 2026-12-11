@@ -51,7 +51,7 @@ describe('deriveBarDisplay', () => {
   });
 
   it('falls back to a generic name while the title is not known', () => {
-    expect(deriveBarDisplay([entry('a', 'finding', null)]).heading).toBe('Downloading "track"');
+    expect(deriveBarDisplay([entry('a', 'finding', null)]).heading).toBe('Downloading "song"');
   });
 
   it('counts only running tracks and shows the least advanced phase', () => {
@@ -61,7 +61,7 @@ describe('deriveBarDisplay', () => {
       entry('c', 'done'),
     ]);
 
-    expect(display).toMatchObject({ phase: 'finding', count: 2, heading: 'Downloading 2 tracks' });
+    expect(display).toMatchObject({ phase: 'finding', count: 2, heading: 'Downloading 2 songs' });
   });
 
   it('says how many failed while others still run', () => {

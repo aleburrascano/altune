@@ -1,4 +1,5 @@
 import AltuneDownload
+import AltuneStrings
 import SwiftUI
 
 struct DownloadsSheet: View {
@@ -10,16 +11,21 @@ struct DownloadsSheet: View {
 
     private var items: [DownloadEntry] { service.store.state.lifecycle.items }
     private var runningCount: Int { items.filter { !$0.phase.isSettled }.count }
+    private var runningLabel: String {
+        runningCount == 0
+            ? Strings.Download.List.Idle.status
+            : Strings.Download.List.Running.count(count: runningCount)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.md) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Downloads")
+                Text(Strings.Download.List.title)
                     .textStyle(.title)
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(runningCount == 0 ? "None in progress" : "\(runningCount) in progress")
+                Text(runningLabel)
                     .textStyle(.caption)
                     .foregroundStyle(palette.textSecondary)
             }
@@ -32,7 +38,7 @@ struct DownloadsSheet: View {
                     }
                 }
             }
-            Button("Close") { dismiss() }
+            Button(Strings.Download.List.Close.action) { dismiss() }
                 .buttonStyle(PillButtonStyle(kind: .secondary))
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("downloads-close")
@@ -66,7 +72,7 @@ private struct DownloadRow: View {
             HStack(spacing: Tokens.Spacing.md) {
                 Artwork(url: nil, size: 44)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: entry.title ?? "Track")
+                    Text(verbatim: entry.title ?? Strings.Download.Entry.Untitled.title)
                         .textStyle(.bodyStrong)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
@@ -97,16 +103,23 @@ private struct DownloadRow: View {
         .accessibilityIdentifier("download-row-\(entry.title ?? entry.trackID)")
     }
 
+    private var retryLabel: String {
+        guard let title = entry.title else { return Strings.Download.Retry.Untitled.label }
+        return Strings.Download.Retry.label(title: title)
+    }
+
     private var phaseColor: Color {
         entry.phase == .failed ? palette.danger : palette.accentText
     }
 
     private var retryButton: some View {
-        Button(isRetrying ? "Retrying…" : "Retry") { retry() }
-            .buttonStyle(PillButtonStyle(kind: .secondary))
-            .disabled(isRetrying)
-            .accessibilityLabel("Retry downloading \(entry.title ?? "this track")")
-            .accessibilityIdentifier("retry-button")
+        Button(isRetrying ? Strings.Download.Retry.Pending.status : Strings.Download.Retry.action) {
+            retry()
+        }
+        .buttonStyle(PillButtonStyle(kind: .secondary))
+        .disabled(isRetrying)
+        .accessibilityLabel(retryLabel)
+        .accessibilityIdentifier("retry-button")
     }
 
     private func retry() {
