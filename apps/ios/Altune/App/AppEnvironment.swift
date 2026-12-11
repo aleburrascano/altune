@@ -10,5 +10,6 @@ extension View {
             .environment(\.appearance, services.appearance)
             .environment(\.downloads, services.downloads)
             .environment(\.libraryInvalidator, services.libraryInvalidator)
+            .environment(\.offline, services.offline)
     }
 }

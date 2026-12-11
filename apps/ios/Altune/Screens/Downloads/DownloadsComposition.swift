@@ -11,7 +11,8 @@ enum DownloadsComposition {
     static func live(
         baseURL: URL,
         tokens: any AccessTokenSource,
-        invalidator: LibraryInvalidator
+        invalidator: LibraryInvalidator,
+        onAudioReplaced: @escaping @MainActor @Sendable (String) -> Void
     ) -> DownloadsService {
         DownloadsService(
             DownloadsService.Dependencies(
@@ -23,7 +24,7 @@ enum DownloadsComposition {
                 ),
                 acquisition: URLSessionAcquisition(baseURL: baseURL, tokens: tokens),
                 onLibraryChanged: { invalidator.invalidate() },
-                onAudioReplaced: { _ in },
+                onAudioReplaced: onAudioReplaced,
                 warn: { logger.warning("\($0, privacy: .public)") }
             )
         )

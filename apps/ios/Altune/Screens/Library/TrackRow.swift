@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltuneOffline
 import SwiftUI
 
 struct TrackRow<MenuItems: View>: View {
@@ -53,6 +54,7 @@ struct TrackRow<MenuItems: View>: View {
                 status
             }
             Spacer(minLength: 0)
+            SavedGlyphView(trackID: track.id)
         }
         .frame(minHeight: Tokens.Size.minInteractiveHeight)
         .contentShape(Rectangle())
@@ -109,6 +111,8 @@ struct TrackMenuItems: View {
     var onAddToPlaylist: (() -> Void)?
     let removal: Removal
 
+    @Environment(\.offline) private var offline
+
     var body: some View {
         if track.status == .ready {
             Button {
@@ -126,6 +130,17 @@ struct TrackMenuItems: View {
             Button(action: onAddToPlaylist) {
                 Label("Add to playlist", systemImage: "plus.circle")
             }
+        }
+        if track.status == .ready, let offline {
+            let display = offline.display(for: track.id)
+            Button {
+                offline.toggle(track.id)
+            } label: {
+                Label(
+                    display.menuLabel,
+                    systemImage: display.menuAction == .save ? "arrow.down.circle" : "xmark.circle")
+            }
+            .accessibilityIdentifier("track-offline-\(track.title)")
         }
         if let onSelect {
             Button(action: onSelect) {
