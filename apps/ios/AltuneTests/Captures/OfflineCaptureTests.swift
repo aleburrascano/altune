@@ -70,13 +70,22 @@ final class OfflineCaptureTests: CaptureTestCase {
         }
         try await capture("offline-settings-remove-confirm") { _ in
             let services = CaptureFixtures.services(offline: "saved")
-            return Shot(
-                settings(services, confirmingRemove: true),
-                ready: {
-                    self.statuses(services) == FixtureOffline.savedStatuses
-                        && (services.offline?.bytes ?? 0) > 0
-                })
+            let offline = try XCTUnwrap(services.offline, "the saved scene has no offline service")
+            try await savedAll(offline)
+            offline.refreshBytes()
+            XCTAssertGreaterThan(offline.bytes, 0)
+            return Shot(settings(services, confirmingRemove: true))
         }
+    }
+
+    private func savedAll(_ offline: OfflineControls) async throws {
+        for _ in 0..<200
+        where offline.service.entries.mapValues(\.status) != FixtureOffline.savedStatuses {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(
+            offline.service.entries.mapValues(\.status), FixtureOffline.savedStatuses,
+            "the saved scene never finished its downloads")
     }
 
     func testCapturesTheDownloadsCardWithNothingSaved() async throws {
