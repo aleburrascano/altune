@@ -59,7 +59,7 @@ export function usePlayAll(query: PagedTracks): PlayAll {
       const partial =
         everything.complete || tracks.length === 0
           ? null
-        : strings.library.playAll.partial.failed({ count: tracks.length });
+          : strings.library.playAll.partial.failed({ count: tracks.length });
       setNotice(partial ?? outcome.notice);
     } finally {
       running.current = false;
