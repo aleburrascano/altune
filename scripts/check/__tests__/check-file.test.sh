@@ -98,6 +98,15 @@ printf 'export const   messy = 2;\n' >>"$clean_file"
 run "$clean_file"; check 1 "unformatting a formatted file fails"
 expect_out "not Biome-formatted" "the biome format failure says so"
 
+mkdir -p "$ts_dir/generated"
+generated_file=$ts_dir/generated/zzCheckfile.generated.ts
+printf 'export const tidy = 1;\n' >"$generated_file"
+commit "a formatted generated ts file"
+printf 'export const   messy = 2;\n' >>"$generated_file"
+run "$generated_file"; check 1 "unformatting a generated file fails"
+expect_out "is generated" "a generated file's failure says to regenerate"
+! grep -qF "biome format --write" <<<"$out" || fail "a generated file is never told to be formatted by hand: $out"
+
 printf '// says what the next line does\nexport const remarked = 1;\n' >"$ts_dir/zzCheckfileRemark.ts"
 run "$ts_dir/zzCheckfileRemark.ts"; check 1 "a new comment in a TS file fails the ast-grep rule"
 expect_out "Comments are banned" "the ast-grep failure says so"

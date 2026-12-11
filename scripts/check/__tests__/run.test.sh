@@ -81,6 +81,19 @@ out=$(run push HEAD) || true
 ! grep -qF "alpha passes (cached" <<<"$out" || fail "an input with uncommitted edits must never be served from the cache: $out"
 g checkout -q -- src/a.txt
 
+stub stagedinput "commit input" "commit" "src" "true"
+commit stagedinput
+out=$(run commit) || true
+out=$(run commit) || true
+grep -qF "ok    commit input (cached" <<<"$out" || fail "a clean tree serves a commit-tier check from the cache: $out"
+printf 'staged\n' >"$repo/src/a.txt"
+g add src/a.txt
+out=$(run commit) || true
+! grep -qF "commit input (cached" <<<"$out" || fail "a commit-tier input that is staged must never be served from the cache: $out"
+g checkout -q HEAD -- src/a.txt
+rm "$repo/scripts/check/checks/stagedinput.sh"
+commit unstagedinput
+
 stub headcheck "keyed on head" "ci" "@head" "true"
 commit headcheck
 out=$(run ci HEAD) || true

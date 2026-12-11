@@ -1,6 +1,6 @@
 Repo checks: `run.sh` runs the checks in `checks/` for a tier, and every other script here is one check or a helper for one, each with its test in `__tests__/`.
 
-- `bash scripts/check/run.sh commit` runs at commit (staged files, secrets, comments, script layout, test homes, doc paths, stale generated outputs, typed ids, migration safety; budget 10 seconds, about 5 warm and 15 on a cold cache), `push` at push (under 3 minutes with warm caches), `ci` in the `precheck` job of `pr-checks` (`ci-precheck.sh`). CI is the gate; the hooks only catch what is cheap to catch early.
+- `bash scripts/check/run.sh commit` runs at commit (staged files, secrets, comments, script layout, test homes, doc paths, stale generated outputs, typed ids, migration safety; budget 10 seconds, 5 to 15 depending on what is staged and what the cache holds), `push` at push (under 3 minutes with warm caches), `ci` in the `precheck` job of `pr-checks` (`ci-precheck.sh`). CI is the gate; the hooks only catch what is cheap to catch early.
 - Checks run in parallel up to one per CPU, their output buffered and printed whole in file order; the first failure fails the run, and a check that declares `locks` never overlaps another that holds the same lock (none does today: the docker self-tests use separate names and ports).
 - A check whose inputs are unchanged since it last passed is served from `~/.cache/altune-check/` (`actions/cache` in CI), in every tier including `commit`; `--no-cache` or `CHECK_NO_CACHE=1` reruns everything. Only passes are cached, and a check with an uncommitted edit under its inputs always runs. Every red check appends a line (time, tier, check) to `~/.cache/altune-check/failures.tsv`, so `cut -f2,3 ~/.cache/altune-check/failures.tsv | sort | uniq -c | sort -rn` counts what fails on this box.
 - The heavy suites run sharded in `pr-checks`, each in one job group: `ci-precheck.sh` takes `CHECK_SHARD=I/N` (balanced by `timings`), `go-test-shard.sh I/N` takes the Go packages (balanced by `go-test-timings`, regenerate from a run's `ok` lines), and `client-jest.sh` takes `JEST_SHARD=I/N`, whose per-shard names `jest-test-names-merge.sh` joins back into the `jest-test-names` artifact. `pr-ci-dupes.mjs` fails when a suite runs in two job groups.
@@ -13,7 +13,7 @@ Repo checks: `run.sh` runs the checks in `checks/` for a tier, and every other s
 
 ## Before you push
 
-The commit hook now catches every trap below except the last four, which need the whole program, a heavy tool or the PR. Agents never run `run.sh push` or `run.sh ci`; the pre-push hook answers for them, so each trap names the command to run first.
+The commit hook catches the traps marked commit below; the last five need the whole program, a heavy tool, the CI runner or the PR. The commit tier reads the working tree, so `git add` every file you regenerate or the commit carries the stale copy. Agents never run `run.sh push` or `run.sh ci`; the pre-push hook answers for them, so each trap names the command to run first.
 
 | Trap | Caught at | Command or fix |
 | --- | --- | --- |
