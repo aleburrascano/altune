@@ -2465,7 +2465,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/v1/audio-urls": {
