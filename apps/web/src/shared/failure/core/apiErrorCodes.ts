@@ -5,7 +5,6 @@ import {
 } from '@shared/failure/core/apiErrorCodes.generated';
 
 export { API_ERROR_CODES };
-export type { ServerErrorKind };
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

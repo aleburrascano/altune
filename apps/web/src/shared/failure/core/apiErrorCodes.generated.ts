@@ -1,32 +1,16 @@
-export const SERVER_ERROR_KINDS = [
-  'internal',
-  'invalid',
-  'unauthenticated',
-  'forbidden',
-  'not_found',
-  'conflict',
-  'too_large',
-  'rate_limited',
-  'upstream_failed',
-  'unavailable',
-  'timeout',
-  'unprocessable',
-] as const;
-export type ServerErrorKind = (typeof SERVER_ERROR_KINDS)[number];
-export const SERVER_ERROR_KIND_RETRYABLE = {
-  internal: true,
-  invalid: false,
-  unauthenticated: true,
-  forbidden: false,
-  not_found: false,
-  conflict: false,
-  too_large: false,
-  rate_limited: true,
-  upstream_failed: true,
-  unavailable: true,
-  timeout: true,
-  unprocessable: false,
-} as const satisfies Record<ServerErrorKind, boolean>;
+export type ServerErrorKind =
+  | 'internal'
+  | 'invalid'
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'too_large'
+  | 'rate_limited'
+  | 'upstream_failed'
+  | 'unavailable'
+  | 'timeout'
+  | 'unprocessable';
 export const API_ERROR_CODES = [
   'internal',
   'request.invalid_id',
@@ -159,7 +143,7 @@ export const API_ERROR_CODES = [
   'acquisition.paused',
   'download.paused',
 ] as const;
-export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 export const API_ERROR_CODE_KINDS = {
   internal: 'internal',
   'request.invalid_id': 'invalid',
@@ -424,69 +408,36 @@ export const API_ERROR = {
   acquisitionPaused: 'acquisition.paused',
   downloadPaused: 'download.paused',
 } as const satisfies Record<string, ApiErrorCode>;
-export const AUTH_ERROR_CODES = [
-  'invalid_credentials',
-  'email_not_confirmed',
-  'user_already_exists',
-  'weak_password',
-  'validation_failed',
-  'bad_json',
-  'signup_disabled',
-  'refresh_token_not_found',
-  'refresh_token_already_used',
-  'session_expired',
-  'session_not_found',
-  'flow_state_not_found',
-  'flow_state_expired',
-  'bad_code_verifier',
-  'otp_expired',
-  'user_not_found',
-  'user_banned',
-  'over_request_rate_limit',
-  'over_email_send_rate_limit',
-  'bad_jwt',
-  'no_authorization',
-  'same_password',
-  'insufficient_aal',
-  'bad_oauth_state',
-  'bad_oauth_callback',
-  'oauth_provider_not_supported',
-  'email_exists',
-  'unexpected_failure',
-  'provider_email_needs_verification',
-] as const;
-export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
-export const AUTH_ERROR_CODE_KINDS = {
-  invalid_credentials: 'invalid',
-  email_not_confirmed: 'invalid',
-  user_already_exists: 'unprocessable',
-  weak_password: 'unprocessable',
-  validation_failed: 'invalid',
-  bad_json: 'invalid',
-  signup_disabled: 'unprocessable',
-  refresh_token_not_found: 'invalid',
-  refresh_token_already_used: 'invalid',
-  session_expired: 'invalid',
-  session_not_found: 'invalid',
-  flow_state_not_found: 'not_found',
-  flow_state_expired: 'unprocessable',
-  bad_code_verifier: 'invalid',
-  otp_expired: 'forbidden',
-  user_not_found: 'not_found',
-  user_banned: 'invalid',
-  over_request_rate_limit: 'rate_limited',
-  over_email_send_rate_limit: 'rate_limited',
-  bad_jwt: 'forbidden',
-  no_authorization: 'unauthenticated',
-  same_password: 'unprocessable',
-  insufficient_aal: 'unauthenticated',
-  bad_oauth_state: 'invalid',
-  bad_oauth_callback: 'invalid',
-  oauth_provider_not_supported: 'invalid',
-  email_exists: 'unprocessable',
-  unexpected_failure: 'internal',
-  provider_email_needs_verification: 'unprocessable',
-} as const satisfies Record<AuthErrorCode, ServerErrorKind>;
+type AuthErrorCode =
+  | 'invalid_credentials'
+  | 'email_not_confirmed'
+  | 'user_already_exists'
+  | 'weak_password'
+  | 'validation_failed'
+  | 'bad_json'
+  | 'signup_disabled'
+  | 'refresh_token_not_found'
+  | 'refresh_token_already_used'
+  | 'session_expired'
+  | 'session_not_found'
+  | 'flow_state_not_found'
+  | 'flow_state_expired'
+  | 'bad_code_verifier'
+  | 'otp_expired'
+  | 'user_not_found'
+  | 'user_banned'
+  | 'over_request_rate_limit'
+  | 'over_email_send_rate_limit'
+  | 'bad_jwt'
+  | 'no_authorization'
+  | 'same_password'
+  | 'insufficient_aal'
+  | 'bad_oauth_state'
+  | 'bad_oauth_callback'
+  | 'oauth_provider_not_supported'
+  | 'email_exists'
+  | 'unexpected_failure'
+  | 'provider_email_needs_verification';
 export const AUTH_ERROR = {
   invalidCredentials: 'invalid_credentials',
   emailNotConfirmed: 'email_not_confirmed',
