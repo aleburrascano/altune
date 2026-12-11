@@ -176,8 +176,8 @@ func TestContract_SLOsFixtureDecodesAndTheRequestHitsTheObserveRoute(t *testing.
 	if gotPath != "/observe/slos" {
 		t.Errorf("path = %s, want /observe/slos", gotPath)
 	}
-	if !got.Evaluating || !got.LastLiveAt.Equal(time.UnixMilli(1796205600000)) || len(got.Statuses) != 2 {
-		t.Fatalf("report = %+v, want evaluating, last live 1796205600000 and two statuses", got)
+	if !got.Evaluating || len(got.Statuses) != 2 {
+		t.Fatalf("report = %+v, want evaluating and two statuses", got)
 	}
 	burning, pending := got.Statuses[0], got.Statuses[1]
 	if burning.Name != "account-signin-1s" || burning.Feature != "account" || burning.Tier != "headline" ||
@@ -188,11 +188,8 @@ func TestContract_SLOsFixtureDecodesAndTheRequestHitsTheObserveRoute(t *testing.
 	if burning.Attainment == nil || *burning.Attainment != 0.9 || burning.BudgetRemaining == nil {
 		t.Errorf("burning attainment = %v budget = %v, want 0.9 and a budget", burning.Attainment, burning.BudgetRemaining)
 	}
-	if !burning.EvaluatedAt.Equal(time.UnixMilli(1796205600000)) {
-		t.Errorf("EvaluatedAt = %v", burning.EvaluatedAt)
-	}
-	if pending.State != "pending-events" || pending.Attainment != nil || pending.BudgetRemaining != nil || !pending.EvaluatedAt.IsZero() {
-		t.Errorf("pending status = %+v, want no attainment, no budget and no evaluation time", pending)
+	if pending.State != "pending-events" || pending.Attainment != nil || pending.BudgetRemaining != nil {
+		t.Errorf("pending status = %+v, want no attainment and no budget", pending)
 	}
 }
 

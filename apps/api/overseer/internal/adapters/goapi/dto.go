@@ -80,18 +80,14 @@ func fromAcquisitionStatus(d AcquisitionStatusDTO) domain.AcquisitionStatus {
 }
 
 func fromSLOs(d SlosResponse) domain.SLOReport {
-	report := domain.SLOReport{
+	return domain.SLOReport{
 		Evaluating: d.Evaluating,
 		Statuses:   mapSlice(d.Slos, fromSLOStatus),
 	}
-	if d.LastLiveMs > 0 {
-		report.LastLiveAt = time.UnixMilli(d.LastLiveMs).UTC()
-	}
-	return report
 }
 
 func fromSLOStatus(d SloStatusDTO) domain.SLOStatus {
-	status := domain.SLOStatus{
+	return domain.SLOStatus{
 		Name:            domain.SLOName(d.Name),
 		Feature:         domain.SLOFeature(d.Feature),
 		Tier:            domain.SLOTier(d.Tier),
@@ -105,10 +101,6 @@ func fromSLOStatus(d SloStatusDTO) domain.SLOStatus {
 		Burn24h:         d.Burn24h,
 		State:           domain.SLOState(d.Status),
 	}
-	if d.EvaluatedAtMs > 0 {
-		status.EvaluatedAt = time.UnixMilli(d.EvaluatedAtMs).UTC()
-	}
-	return status
 }
 
 func fromPostgresHealth(d PostgresHealthResponse) domain.PostgresHealth {

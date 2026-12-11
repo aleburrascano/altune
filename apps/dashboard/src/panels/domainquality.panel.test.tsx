@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import DomainQualityPanel, { type Data } from "./domainquality.panel";
 import type { Snapshot, State } from "../types";
 import { required } from "../test/required";
@@ -170,6 +171,19 @@ describe("DomainQualityPanel", () => {
     ]);
     const pending = within(rows[1]).getAllByRole("cell").map((c) => c.textContent);
     expect(pending.slice(3)).toEqual(["—", "99.00%", "—", "0.0", "pending events"]);
+  });
+
+  it("sorts the budget column numerically with a negative budget first and a missing one last", async () => {
+    render(<DomainQualityPanel snapshot={snap("live", fullData)} range="1h" />);
+    const table = required(screen.getByText("account-signin-1s").closest("table"), "SLO table");
+
+    await userEvent.click(within(table).getByRole("button", { name: /Budget left/ }));
+
+    const names = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getAllByRole("cell")[0].textContent);
+    expect(names).toEqual(["account-signin-1s", "search-first-result", "offline-save-eventually-ready"]);
   });
 
   it("says so when go-api is not evaluating or the SLO read is stale", () => {

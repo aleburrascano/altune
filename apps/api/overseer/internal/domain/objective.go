@@ -1,7 +1,5 @@
 package domain
 
-import "time"
-
 type SLOName string
 
 type SLOFeature string
@@ -23,11 +21,9 @@ type SLOStatus struct {
 	Burn1h          float64
 	Burn24h         float64
 	State           SLOState
-	EvaluatedAt     time.Time
 }
 
 type SLOReport struct {
 	Evaluating bool
-	LastLiveAt time.Time
 	Statuses   []SLOStatus
 }

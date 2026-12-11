@@ -119,12 +119,40 @@ const SLO_COLUMNS: Column<SloRow>[] = [
   { key: "name", label: "SLO" },
   { key: "feature", label: "Feature" },
   { key: "tier", label: "Tier" },
-  { key: "attainment", label: "28d attainment", align: "right", sortable: true },
-  { key: "target", label: "Target", align: "right", sortable: true },
-  { key: "budget", label: "Budget left", align: "right", sortable: true },
-  { key: "burn1h", label: "Burn 1h", align: "right", sortable: true },
+  {
+    key: "attainment",
+    label: "28d attainment",
+    align: "right",
+    sortable: true,
+    render: (v) => pctPrecise(numberOrNull(v)),
+  },
+  {
+    key: "target",
+    label: "Target",
+    align: "right",
+    sortable: true,
+    render: (v) => pctPrecise(numberOrNull(v)),
+  },
+  {
+    key: "budget",
+    label: "Budget left",
+    align: "right",
+    sortable: true,
+    render: (v) => (typeof v === "number" ? pct(v) : "—"),
+  },
+  {
+    key: "burn1h",
+    label: "Burn 1h",
+    align: "right",
+    sortable: true,
+    render: (v) => (typeof v === "number" ? v.toFixed(1) : "—"),
+  },
   { key: "status", label: "Status", sortable: true },
 ];
+
+function numberOrNull(value: CellValue): number | null {
+  return typeof value === "number" ? value : null;
+}
 
 function tierRank(tier: string): number {
   const rank = TIER_ORDER.indexOf(tier);
@@ -142,10 +170,10 @@ function sloRows(slos: SloStatus[]): SloRow[] {
       name: s.name,
       feature: s.feature,
       tier: s.tier,
-      attainment: pctPrecise(s.attainment),
-      target: pctPrecise(s.target),
-      budget: s.budgetRemaining === null ? "—" : pct(s.budgetRemaining),
-      burn1h: s.burn1h.toFixed(1),
+      attainment: s.attainment,
+      target: s.target,
+      budget: s.budgetRemaining,
+      burn1h: s.burn1h,
       status: STATUS_LABELS[s.status] ?? s.status,
     }));
 }
