@@ -62,6 +62,16 @@ leaks=$(run gitleaks) || { echo "FAIL gitleaks must build and print a path: $lea
 [ -x "$leaks" ] || { echo "FAIL the gitleaks path is not an executable: $leaks"; fail=1; }
 grep -qF "install github.com/zricethezav/gitleaks/v8@v8.30.1" "$work/go.log" || { echo "FAIL gitleaks must be installed at its pinned version: $(cat "$work/go.log")"; fail=1; }
 
+mkdir -p "$repo/scripts/check/tools"
+printf 'module example.com/tools\n' >"$repo/scripts/check/tools/go.mod"
+printf 'sum\n' >"$repo/scripts/check/tools/go.sum"
+: >"$work/go.log"
+oslo=$(run oslo) || { echo "FAIL oslo must build and print a path: $oslo"; fail=1; }
+[ -x "$oslo" ] || { echo "FAIL the oslo path is not an executable: $oslo"; fail=1; }
+grep -qF "github.com/OpenSLO/oslo/cmd/oslo" "$work/go.log" || { echo "FAIL oslo must be built from the tools module: $(cat "$work/go.log")"; fail=1; }
+printf 'sum2\n' >"$repo/scripts/check/tools/go.sum"
+[ "$(run oslo)" != "$oslo" ] || { echo "FAIL a changed tools go.sum must rebuild oslo"; fail=1; }
+
 : >"$work/go.log"
 doors=$(run lintdoors) || { echo "FAIL lintdoors must build and print a path: $doors"; fail=1; }
 [ -x "$doors" ] || { echo "FAIL the lintdoors path is not an executable: $doors"; fail=1; }

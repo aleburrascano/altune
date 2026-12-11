@@ -4,12 +4,17 @@ script=$PWD/vuln-scan.sh
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/scripts/check" "$work/apps/api" "$work/bin"
+mkdir -p "$work/scripts/check" "$work/apps/api" "$work/scripts/check/tools" "$work/bin"
 cp "$script" "$work/scripts/check/"
 git -C "$work" init -q
 cat >"$work/bin/go" <<'SH'
 #!/usr/bin/env bash
 printf 'go %s toolchain=%s\n' "$*" "${GOTOOLCHAIN:-}" >>"$STUB_LOG"
+if [ "$1 $2" = "list tool" ]; then
+  [ "${STUB_LIST_RC:-0}" = 0 ] || exit "$STUB_LIST_RC"
+  echo example.com/tool/cmd/oslo
+  exit 0
+fi
 [ "$1" = install ] || exit 99
 [ "${STUB_INSTALL_RC:-0}" = 0 ] || exit "$STUB_INSTALL_RC"
 name=$(basename "${2%@*}")
@@ -50,6 +55,8 @@ ARGS=()
 t 0 "clean scans pass" ""
 not_logged "--config" "no ignore list is passed to osv-scanner"
 logged "/apps/api govulncheck ./..." "go-api is scanned from its own module"
+logged "/scripts/check/tools govulncheck example.com/tool/cmd/oslo" "the check tools module is scanned from its own module, by its tool packages"
+logged "--lockfile scripts/check/tools/go.mod" "the check tools module file is scanned"
 logged "--lockfile pnpm-lock.yaml" "the pnpm lockfile is scanned"
 logged "--lockfile apps/api/go.mod" "the go-api module file is scanned"
 logged "--lockfile apps/dashboard/package-lock.json" "the dashboard lockfile is scanned"
@@ -61,6 +68,7 @@ logged "go install golang.org/x/vuln/cmd/govulncheck@v1.8.0 toolchain=auto" "gov
 logged "go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1 toolchain=auto" "osv-scanner builds under GOTOOLCHAIN=auto"
 
 t 1 "a reachable vulnerability fails the run" "found a reachable vulnerability in apps/api" STUB_GOVULN_RC=3
+t 2 "a tools module that cannot list its tools exits 2" "go list tool failed in scripts/check/tools" STUB_LIST_RC=1
 t 2 "a govulncheck that cannot run exits 2" "govulncheck could not run in apps/api (exit 2)" STUB_GOVULN_RC=2
 t 1 "a vulnerable lockfile fails the run" "osv-scanner found a known vulnerability" STUB_OSV_RC=1
 t 2 "osv-scanner failing on the network exits 2 after three attempts" "osv-scanner could not run (exit 127)" STUB_OSV_RC=127

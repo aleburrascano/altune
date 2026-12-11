@@ -1,0 +1,57 @@
+apiVersion: openslo/v1
+kind: DataSource
+metadata:
+  name: client-events
+  displayName: Events sent by the web, iOS and desktop apps
+spec:
+  description: The client_events table the API stores from every app's telemetry outbox.
+  type: altune-client-events
+  connectionDetails:
+    table: client_events
+---
+apiVersion: openslo/v1
+kind: DataSource
+metadata:
+  name: api-routes
+  displayName: Server-side route outcomes
+spec:
+  description: Per-route status and latency the API already records. Diagnostics only, never the playback outcome.
+  type: altune-api-routes
+  connectionDetails:
+    endpoint: /observe/latency
+---
+apiVersion: openslo/v1
+kind: AlertNotificationTarget
+metadata:
+  name: owner-email
+spec:
+  description: The overseer's existing email notifier.
+  target: email
+---
+apiVersion: openslo/v1
+kind: AlertCondition
+metadata:
+  name: budget-burning-fast
+spec:
+  description: Two days of budget gone in one hour. Low traffic makes short windows noisy, so this is the only fast alert.
+  severity: page
+  condition:
+    kind: burnrate
+    op: gte
+    threshold: 14.4
+    lookbackWindow: 1h
+    alertAfter: 5m
+---
+apiVersion: openslo/v1
+kind: AlertPolicy
+metadata:
+  name: default
+spec:
+  description: Used by every headline SLO; diagnostic and aspirational SLOs never alert.
+  alertWhenNoData: true
+  alertWhenResolved: false
+  alertWhenBreaching: true
+  conditions:
+    - conditionRef: budget-burning-fast
+  notificationTargets:
+    - targetRef: owner-email
