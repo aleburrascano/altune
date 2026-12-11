@@ -18,6 +18,13 @@ files:
   - apps/web/src/features/library/view/useBulkDelete.ts
   - apps/web/src/features/library/view/usePlaylistMutations.ts
   - apps/web/src/features/library/view/useSelection.ts
+  - apps/web/src/features/playback/adapters/audio/htmlAudio.ts
+  - apps/web/src/features/playback/adapters/browser/connectionWarmer.ts
+  - apps/web/src/features/playback/adapters/browser/mediaSession.ts
+  - apps/web/src/features/playback/adapters/browser/timers.ts
+  - apps/web/src/features/playback/adapters/http/playbackDecode.ts
+  - apps/web/src/features/playback/adapters/http/playbackHttp.ts
+  - apps/web/src/features/playback/adapters/storage/audioStore.ts
   - apps/web/src/features/playback/core/audioCache.ts
   - apps/web/src/features/playback/core/audioUrls.ts
   - apps/web/src/features/playback/core/listenSignals.ts
@@ -31,6 +38,9 @@ files:
   - apps/web/src/features/playback/core/sleepTimer.ts
   - apps/web/src/features/playback/core/track.ts
   - apps/web/src/features/playback/core/volume.ts
+  - apps/web/src/features/playback/index.ts
+  - apps/web/src/features/playback/ports/playbackPorts.ts
+  - apps/web/src/features/playback/ports/player.ts
   - apps/web/src/features/playback/shell/fastStart.ts
   - apps/web/src/features/playback/shell/listenSignals.ts
   - apps/web/src/features/playback/shell/playStartTracker.ts

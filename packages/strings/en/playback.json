@@ -68,7 +68,7 @@
   "playback.sheet.done.action": {
     "text": "Done",
     "platforms": ["ios"],
-    "why": "The iOS sheets close with Done in the toolbar; the web dialogs close with Close"
+    "why": "The iOS sheets close with Done in the toolbar; the web dialogs close with Close or Back to player"
   },
   "playback.phase.failed.status": {
     "text": "Error",
@@ -78,12 +78,12 @@
   "playback.phase.endedPreview.status": {
     "text": "Preview ended",
     "platforms": ["ios"],
-    "why": "The iOS player header shows the phase; the web has no ended state"
+    "why": "The iOS player header names the phase; the web shows no phase name when a song ends and its Play button starts it again"
   },
   "playback.phase.ended.status": {
     "text": "Finished",
     "platforms": ["ios"],
-    "why": "The iOS player header shows the phase; the web has no ended state"
+    "why": "The iOS player header names the phase; the web shows no phase name when a song ends and its Play button starts it again"
   },
   "playback.preview.title": "Preview",
   "playback.track.unknownArtist.title": "Unknown artist",
@@ -104,7 +104,7 @@
   "playback.transport.replay.action": {
     "text": "Play again",
     "platforms": ["ios"],
-    "why": "The iOS control replays a finished song; the web has no ended state"
+    "why": "The iOS control is named Play again once a song has finished; the web uses its one Play button, which replays a finished song"
   },
   "playback.transport.retry.action": {
     "text": "Retry",
