@@ -19,5 +19,10 @@ verdict=$(awk 'NF{v=$0} END{gsub(/[[:space:]]+$/, "", v); print v}' <<<"$clean")
 head=$(git rev-parse HEAD)
 case $head in
   "$covered"*) ;;
-  *) echo "land/check-report: the report covers $covered but HEAD is $head: review the new head" >&2; exit 1 ;;
+  *)
+    full=$(git rev-parse --verify --quiet "$covered^{commit}" || true)
+    same=$(bash "$(dirname "$0")/../../../../scripts/check/same-patch.sh" "${LAND_REMOTE:-gitea}/main" "${full:-$covered}" "$head" 2>&1) || {
+      echo "land/check-report: the report covers $covered but HEAD is $head, and $same: review the new head" >&2
+      exit 1
+    } ;;
 esac

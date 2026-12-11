@@ -38,7 +38,7 @@ jobs:
           p_secret=$!
           GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" bash scripts/check/pr-shape.sh "$PR" >"$out/shape.log" 2>&1 &
           p_shape=$!
-          GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" bash scripts/check/pr-reviewed-head.sh "$PR" >"$out/review.log" 2>&1 &
+          GITEA_URL="$SERVER_URL" GITEA_TOKEN="$PR_SHAPE_TOKEN" PR_BASE_REF="gitea/$BASE" bash scripts/check/pr-reviewed-head.sh "$PR" >"$out/review.log" 2>&1 &
           p_review=$!
           rc=0
           wait "$p_secret" || rc=1

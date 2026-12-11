@@ -215,5 +215,21 @@ grep -q "^pr edit 7 --title $TITLE --body-file $WORK/body.md$" "$WORK/forge.log"
 OUT=$(cd "$WORK/dev" && bash "$HERE/update.sh" x a b c d 2>&1); CODE=$?
 expect 2 "usage" "update with a non-numeric PR should exit 2"
 
+check_report() { (cd "$WORK/dev" && bash "$HERE/check-report.sh" "$1" 2>&1); }
+OUT=$(check_report "$WORK/good.md"); CODE=$?
+expect 0 "" "a report of HEAD should pass check-report"
+
+commit up moved-on.txt main-moved
+g up push -q origin HEAD:main
+g dev fetch -q gitea
+g dev rebase -q gitea/main
+[ "$(g dev rev-parse HEAD)" != "$head" ] || fail "the rebase onto a moved main should change HEAD"
+OUT=$(check_report "$WORK/good.md"); CODE=$?
+expect 0 "" "a report of the pre-rebase head should pass when the rebase kept the patch"
+
+commit dev feat.txt three
+OUT=$(check_report "$WORK/good.md"); CODE=$?
+expect 1 "review the new head" "a commit added after the rebase should need a new review"
+
 [ "$FAILURES" = 0 ] || { echo "land: $FAILURES failure(s)"; exit 1; }
 echo "land: all checks passed"
