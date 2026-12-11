@@ -19,6 +19,8 @@ const (
 	stopWait  = 10 * time.Second
 )
 
+var httpClient = &http.Client{Timeout: 2 * time.Second}
+
 func freePort(t *testing.T) int {
 	t.Helper()
 	l := timingtest.Listen(t)
@@ -34,7 +36,7 @@ func health(ctx context.Context, url string) bool {
 	if err != nil {
 		return false
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return false
 	}
