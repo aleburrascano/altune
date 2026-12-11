@@ -124,13 +124,13 @@ run_action() {
 name_screens() {
   local out=$1 file name target rows
   command -v jq >/dev/null 2>&1 || { echo "xcodebuild-ios: jq is not installed, so the exported captures cannot be named after their screens" >&2; return 1; }
-  rows=$(jq -r '.[].attachments[] | [.exportedFileName, (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-Fa-f-]{36}\\.[A-Za-z]+$"; ""))] | @tsv' "$out/manifest.json") \
+  rows=$(jq -r '.[].attachments[] | [.exportedFileName, (.suggestedHumanReadableName | sub("(_[0-9]+_[0-9A-Fa-f-]{36})?\\.[A-Za-z]+$"; ""))] | @tsv' "$out/manifest.json") \
     || { echo "xcodebuild-ios: $out/manifest.json is not the manifest xcresulttool writes, so the exported captures cannot be named after their screens" >&2; return 1; }
   while IFS=$'\t' read -r file name; do
     [ -n "$file" ] || continue
     target=$out/$name.${file##*.}
     [ ! -e "$target" ] || { echo "xcodebuild-ios: two captures are named $name, so one would overwrite the other" >&2; return 1; }
-    mv "$out/$file" "$target"
+    mv "$out/$file" "$target" || { echo "xcodebuild-ios: the manifest lists $file, which was not exported, so it cannot be named $name" >&2; return 1; }
   done <<<"$rows"
 }
 
