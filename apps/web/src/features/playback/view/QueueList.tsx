@@ -1,5 +1,6 @@
 import { canMoveDown, canMoveUp } from '@features/playback/core/display';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { strings } from '@generated/strings';
 
 export type QueueActions = Pick<Player, 'jumpTo' | 'moveEntry' | 'removeEntry'>;
 
@@ -11,9 +12,9 @@ interface QueueListProps {
 export function QueueList({ snapshot, actions }: QueueListProps) {
   const upcoming = snapshot.queue.map((track, index) => ({ track, index }));
   const rows = upcoming.filter(({ index }) => index > snapshot.currentIndex);
-  if (rows.length === 0) return <p className="muted">Nothing is queued after this track.</p>;
+  if (rows.length === 0) return <p className="muted">{strings.playback.queue.empty}</p>;
   return (
-    <ol className="result-list" aria-label="Up next">
+    <ol className="result-list" aria-label={strings.playback.queue.upNext.title}>
       {rows.map(({ track, index }) => (
         <li key={`${track.key}-${String(index)}`} className="result-row">
           <div className="result-main">
@@ -24,44 +25,44 @@ export function QueueList({ snapshot, actions }: QueueListProps) {
             <button
               type="button"
               className="button"
-              aria-label={`Play ${track.title} now`}
+              aria-label={strings.playback.queue.play.label({ title: track.title })}
               onClick={() => {
                 actions.jumpTo(index);
               }}
             >
-              Play
+              {strings.playback.transport.play.action}
             </button>
             <button
               type="button"
               className="button"
-              aria-label={`Move ${track.title} up`}
+              aria-label={strings.playback.queue.earlier.label({ title: track.title })}
               disabled={!canMoveUp(snapshot, index)}
               onClick={() => {
                 actions.moveEntry(index, index - 1);
               }}
             >
-              Up
+              {strings.playback.queue.earlier.action}
             </button>
             <button
               type="button"
               className="button"
-              aria-label={`Move ${track.title} down`}
+              aria-label={strings.playback.queue.later.label({ title: track.title })}
               disabled={!canMoveDown(snapshot, index)}
               onClick={() => {
                 actions.moveEntry(index, index + 1);
               }}
             >
-              Down
+              {strings.playback.queue.later.action}
             </button>
             <button
               type="button"
               className="button"
-              aria-label={`Remove ${track.title} from the queue`}
+              aria-label={strings.playback.queue.remove.label({ title: track.title })}
               onClick={() => {
                 actions.removeEntry(index);
               }}
             >
-              Remove
+              {strings.playback.queue.remove.action}
             </button>
           </div>
         </li>

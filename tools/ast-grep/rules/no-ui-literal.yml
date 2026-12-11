@@ -18,6 +18,28 @@ files:
   - apps/web/src/features/library/view/useBulkDelete.ts
   - apps/web/src/features/library/view/usePlaylistMutations.ts
   - apps/web/src/features/library/view/useSelection.ts
+  - apps/web/src/features/playback/core/audioCache.ts
+  - apps/web/src/features/playback/core/audioUrls.ts
+  - apps/web/src/features/playback/core/listenSignals.ts
+  - apps/web/src/features/playback/core/lyrics.ts
+  - apps/web/src/features/playback/core/playStart.ts
+  - apps/web/src/features/playback/core/queue.ts
+  - apps/web/src/features/playback/core/random.ts
+  - apps/web/src/features/playback/core/rate.ts
+  - apps/web/src/features/playback/core/savedQueue.ts
+  - apps/web/src/features/playback/core/shortcuts.ts
+  - apps/web/src/features/playback/core/sleepTimer.ts
+  - apps/web/src/features/playback/core/track.ts
+  - apps/web/src/features/playback/core/volume.ts
+  - apps/web/src/features/playback/shell/fastStart.ts
+  - apps/web/src/features/playback/shell/listenSignals.ts
+  - apps/web/src/features/playback/shell/playStartTracker.ts
+  - apps/web/src/features/playback/shell/player.ts
+  - apps/web/src/features/playback/shell/queueSaver.ts
+  - apps/web/src/features/playback/shell/sleepTimer.ts
+  - apps/web/src/features/playback/shell/urlBook.ts
+  - apps/web/src/features/playback/view/useLyrics.ts
+  - apps/web/src/features/playback/view/useShortcuts.ts
   - apps/web/src/features/search/adapters/http/entityDecode.ts
   - apps/web/src/features/search/adapters/http/hitDecode.ts
   - apps/web/src/features/search/adapters/http/searchHttp.ts
@@ -85,6 +107,14 @@ files:
   - apps/web/src/features/library/view/TrackRows.tsx
   - apps/web/src/features/library/view/TracksSection.tsx
   - apps/web/src/features/library/view/useTrackActions.tsx
+  - apps/web/src/features/playback/view/MiniPlayer.tsx
+  - apps/web/src/features/playback/view/NowPlaying.tsx
+  - apps/web/src/features/playback/view/Options.tsx
+  - apps/web/src/features/playback/view/PlayerBar.tsx
+  - apps/web/src/features/playback/view/PlayerProvider.tsx
+  - apps/web/src/features/playback/view/QueueList.tsx
+  - apps/web/src/features/playback/view/Scrubber.tsx
+  - apps/web/src/features/playback/view/TransportButtons.tsx
   - apps/web/src/features/search/view/AlbumScreen.tsx
   - apps/web/src/features/search/view/ArtistScreen.tsx
   - apps/web/src/features/search/view/DiscoverLanding.tsx

@@ -61,7 +61,7 @@ describe('lyrics', () => {
   it('says so when the track has no lyrics', async () => {
     await openLyrics(recording(PLAYING).player, fakeLyricsPort());
 
-    expect(await screen.findByText('No lyrics for this track.')).toBeVisible();
+    expect(await screen.findByText('No lyrics for this song.')).toBeVisible();
   });
 
   it('shows a loading state while the lyrics are on their way', async () => {
@@ -97,7 +97,7 @@ describe('lyrics', () => {
     };
     await openLyrics(recording(PLAYING).player, port);
 
-    await screen.findByText('No lyrics for this track.');
+    await screen.findByText('No lyrics for this song.');
     expect(asked).toEqual(['Title a / Ada Artist']);
   });
 

@@ -1,14 +1,15 @@
 import type { RepeatMode } from '@features/playback/core/queue';
 import type { PlayerSnapshot, PlayFailure } from '@features/playback/ports/player';
+import { strings } from '@generated/strings';
 import type { IconName } from '@shared/icons';
 import { failureText } from '@shared/ui';
 
 const MS_PER_SECOND = 1000;
 
 const REPEAT_LABELS: Readonly<Record<RepeatMode, string>> = {
-  off: 'Repeat: off',
-  all: 'Repeat: all tracks',
-  one: 'Repeat: this track',
+  off: strings.playback.repeatMode.off.action,
+  all: strings.playback.repeatMode.all.action,
+  one: strings.playback.repeatMode.one.action,
 };
 
 export function repeatLabel(mode: RepeatMode): string {
@@ -25,7 +26,9 @@ function isActive(snapshot: PlayerSnapshot): boolean {
 }
 
 export function playButtonLabel(snapshot: PlayerSnapshot): string {
-  return isActive(snapshot) ? 'Pause' : 'Play';
+  return isActive(snapshot)
+    ? strings.playback.transport.pause.action
+    : strings.playback.transport.play.action;
 }
 
 export function playButtonIcon(snapshot: PlayerSnapshot): IconName {

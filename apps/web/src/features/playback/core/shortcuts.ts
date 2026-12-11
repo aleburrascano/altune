@@ -1,3 +1,5 @@
+import { strings } from '@generated/strings';
+
 export type PlayerCommand =
   | 'toggle'
   | 'next'
@@ -38,14 +40,14 @@ const KEY_COMMANDS: ReadonlyMap<string, PlayerCommand> = new Map([
 ]);
 
 export const SHORTCUT_HELP: readonly (readonly [string, string])[] = [
-  ['Space or K', 'Play or pause'],
-  ['N', 'Next track'],
-  ['P', 'Previous track'],
-  ['J or Left', 'Back 10 seconds'],
-  ['L or Right', 'Forward 10 seconds'],
-  ['S', 'Shuffle'],
-  ['R', 'Repeat'],
-  ['Q', 'Queue'],
+  [strings.playback.shortcuts.playPause.keys.title, strings.playback.shortcuts.playPause.body],
+  ['N', strings.playback.transport.nextTrack.action],
+  ['P', strings.playback.transport.previousTrack.action],
+  [strings.playback.shortcuts.back.keys.title, strings.playback.shortcuts.back.body],
+  [strings.playback.shortcuts.forward.keys.title, strings.playback.shortcuts.forward.body],
+  ['S', strings.playback.shuffle.action],
+  ['R', strings.playback.repeatMode.action],
+  ['Q', strings.playback.queue.title],
 ];
 
 export function commandForKey(press: KeyPress): PlayerCommand | null {

@@ -1,0 +1,442 @@
+{
+  "playback.player.label": {
+    "text": "Player",
+    "platforms": ["web"],
+    "why": "The iOS mini player is named by its description of the playing song, not by a region name"
+  },
+  "playback.mini.open.label": {
+    "text": "Open now playing: {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS mini player is named by its description of the song and says Opens the player as a hint"
+  },
+  "playback.mini.open.hint": {
+    "text": "Opens the player",
+    "platforms": ["ios"],
+    "why": "VoiceOver hint on the iOS mini player; the web button names itself with Open now playing"
+  },
+  "playback.nowPlaying.described.label": {
+    "text": "Now playing: {title} by {artist}",
+    "args": {
+      "title": "string",
+      "artist": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The iOS mini player and queue sheet read the song with its artist; the web names the song only"
+  },
+  "playback.preview.described.label": {
+    "text": "Preview: {title} by {artist}",
+    "args": {
+      "title": "string",
+      "artist": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The iOS mini player reads a preview with its artist; the web names the song only"
+  },
+  "playback.progress.label": {
+    "text": "Song progress",
+    "platforms": ["web"],
+    "why": "The iOS mini player progress bar is hidden from VoiceOver"
+  },
+  "playback.nowPlaying.title": {
+    "text": "Now playing",
+    "platforms": ["web"],
+    "why": "The iOS header shows the phase in title case, as Now Playing"
+  },
+  "playback.nowPlaying.header.title": {
+    "text": "Now Playing",
+    "platforms": ["ios"],
+    "why": "The iOS player header is in title case; the web dialog title is Now playing"
+  },
+  "playback.nowPlaying.section.title": {
+    "text": "NOW PLAYING",
+    "platforms": ["ios"],
+    "why": "The iOS queue sheet section header is in capitals"
+  },
+  "playback.nowPlaying.close.action": {
+    "text": "Close",
+    "platforms": ["web"],
+    "why": "The iOS player closes with a Close player icon button and the sheets with Done"
+  },
+  "playback.player.close.label": {
+    "text": "Close player",
+    "platforms": ["ios"],
+    "why": "The iOS close button is an icon with no visible text, so VoiceOver reads this name; the web dialog has a Close button"
+  },
+  "playback.sheet.done.action": {
+    "text": "Done",
+    "platforms": ["ios"],
+    "why": "The iOS sheets close with Done in the toolbar; the web dialogs close with Close"
+  },
+  "playback.phase.failed.status": {
+    "text": "Error",
+    "platforms": ["ios"],
+    "why": "The iOS player header shows the phase; the web shows the failure message and a Try again button"
+  },
+  "playback.phase.endedPreview.status": {
+    "text": "Preview ended",
+    "platforms": ["ios"],
+    "why": "The iOS player header shows the phase; the web has no ended state"
+  },
+  "playback.phase.ended.status": {
+    "text": "Finished",
+    "platforms": ["ios"],
+    "why": "The iOS player header shows the phase; the web has no ended state"
+  },
+  "playback.preview.title": "Preview",
+  "playback.track.unknownArtist.title": "Unknown artist",
+  "playback.transport.play.action": "Play",
+  "playback.transport.pause.action": "Pause",
+  "playback.transport.previous.action": {
+    "text": "Previous",
+    "platforms": ["web"],
+    "why": "The iOS previous button is an icon, named Previous song for VoiceOver"
+  },
+  "playback.transport.next.action": {
+    "text": "Next",
+    "platforms": ["web"],
+    "why": "The iOS next button is an icon, named Next song for VoiceOver"
+  },
+  "playback.transport.previousTrack.action": "Previous song",
+  "playback.transport.nextTrack.action": "Next song",
+  "playback.transport.replay.action": {
+    "text": "Play again",
+    "platforms": ["ios"],
+    "why": "The iOS control replays a finished song; the web has no ended state"
+  },
+  "playback.transport.retry.action": {
+    "text": "Retry",
+    "platforms": ["ios"],
+    "why": "The iOS control says Retry; the web failure notice says Try again"
+  },
+  "playback.transport.skip.action": {
+    "text": "Skip song",
+    "platforms": ["ios"],
+    "why": "The iOS control skips a song that cannot play; the web failure notice offers only Try again"
+  },
+  "playback.shuffle.action": {
+    "text": "Shuffle",
+    "platforms": ["web"],
+    "why": "The iOS shuffle button is an icon, named Enable shuffle or Disable shuffle for VoiceOver"
+  },
+  "playback.shuffle.enable.label": {
+    "text": "Enable shuffle",
+    "platforms": ["ios"],
+    "why": "The iOS shuffle button is an icon with no visible text; the web chip says Shuffle and reports its state as pressed"
+  },
+  "playback.shuffle.disable.label": {
+    "text": "Disable shuffle",
+    "platforms": ["ios"],
+    "why": "The iOS shuffle button is an icon with no visible text; the web chip says Shuffle and reports its state as pressed"
+  },
+  "playback.repeatMode.action": {
+    "text": "Repeat",
+    "platforms": ["web"],
+    "why": "Only the web keyboard shortcut list names the repeat key"
+  },
+  "playback.repeatMode.off.action": "Repeat: off",
+  "playback.repeatMode.all.action": {
+    "text": "Repeat: all songs",
+    "platforms": ["web"],
+    "why": "The iOS button reads Repeat: all"
+  },
+  "playback.repeatMode.one.action": {
+    "text": "Repeat: this song",
+    "platforms": ["web"],
+    "why": "The iOS button reads Repeat: one"
+  },
+  "playback.repeatMode.all.label": {
+    "text": "Repeat: all",
+    "platforms": ["ios"],
+    "why": "The iOS repeat button is an icon, and its name is shorter than the web chip Repeat: all songs"
+  },
+  "playback.repeatMode.one.label": {
+    "text": "Repeat: one",
+    "platforms": ["ios"],
+    "why": "The iOS repeat button is an icon, and its name is shorter than the web chip Repeat: this song"
+  },
+  "playback.scrubber.seek.label": {
+    "text": "Seek",
+    "platforms": ["web"],
+    "why": "The iOS slider is named Playback position"
+  },
+  "playback.scrubber.position.label": {
+    "text": "Playback position",
+    "platforms": ["ios"],
+    "why": "The iOS slider is named Playback position; the web slider is named Seek"
+  },
+  "playback.scrubber.progress.label": {
+    "text": "{position} of {duration}",
+    "args": {
+      "position": "string",
+      "duration": "string"
+    }
+  },
+  "playback.lyrics.title": "Lyrics",
+  "playback.lyrics.open.label": {
+    "text": "View lyrics",
+    "platforms": ["ios"],
+    "why": "The iOS lyrics button is an icon with no visible text; the web chip says Lyrics"
+  },
+  "playback.lyrics.loading.label": {
+    "text": "Loading lyrics",
+    "platforms": ["web"],
+    "why": "The iOS loading row shows Loading lyrics… as visible text"
+  },
+  "playback.lyrics.loading.status": {
+    "text": "Loading lyrics…",
+    "platforms": ["ios"],
+    "why": "The iOS loading row shows this as visible text; the web skeleton is named Loading lyrics for screen readers"
+  },
+  "playback.lyrics.unavailable.empty": "No lyrics for this song.",
+  "playback.lyrics.instrumental.label": "Instrumental",
+  "playback.lyrics.line.seek.title": {
+    "text": "Seek to this line",
+    "platforms": ["web"],
+    "why": "The iOS lines say Seeks playback to this line as a VoiceOver hint"
+  },
+  "playback.lyrics.line.seek.hint": {
+    "text": "Seeks playback to this line",
+    "platforms": ["ios"],
+    "why": "VoiceOver hint; the web line shows Seek to this line as a tooltip"
+  },
+  "playback.lyrics.credits.writers.body": {
+    "text": "Written by {writers}",
+    "args": {
+      "writers": "string"
+    }
+  },
+  "playback.lyrics.back.action": {
+    "text": "Back to player",
+    "platforms": ["web"],
+    "why": "The iOS lyrics sheet closes with Done"
+  },
+  "playback.queue.title": {
+    "text": "Queue",
+    "platforms": ["web"],
+    "why": "Only the web keyboard shortcut list names the queue key; the iOS sheet is titled Up Next"
+  },
+  "playback.queue.upNext.title": {
+    "text": "Up next",
+    "platforms": ["web"],
+    "why": "The iOS sheet title is in title case, as Up Next"
+  },
+  "playback.queue.sheet.title": {
+    "text": "Up Next",
+    "platforms": ["ios"],
+    "why": "The iOS sheet title is in title case; the web heading is Up next"
+  },
+  "playback.queue.upNext.count": {
+    "one": "Up next · {count} song",
+    "other": "Up next · {count} songs",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["ios"],
+    "why": "The iOS queue sheet header counts the upcoming songs; the web heading is Up next without a count"
+  },
+  "playback.queue.open.label": {
+    "text": "View queue",
+    "platforms": ["ios"],
+    "why": "The iOS queue button is an icon with no visible text; the web player lists the queue inline"
+  },
+  "playback.queue.empty": {
+    "text": "Nothing is queued after this song.",
+    "platforms": ["web"],
+    "why": "The iOS sheet says No upcoming songs"
+  },
+  "playback.queue.upcoming.empty": {
+    "text": "No upcoming songs",
+    "platforms": ["ios"],
+    "why": "The iOS sheet says No upcoming songs; the web list says Nothing is queued after this song"
+  },
+  "playback.queue.play.label": {
+    "text": "Play {title} now",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row is named by its title and artist and says Plays this song now as a hint"
+  },
+  "playback.queue.row.label": {
+    "text": "{title} by {artist}",
+    "args": {
+      "title": "string",
+      "artist": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The iOS queue row is one button named by its title and artist; the web row has a Play button for each song"
+  },
+  "playback.queue.row.hint": {
+    "text": "Plays this song now",
+    "platforms": ["ios"],
+    "why": "VoiceOver hint on the iOS queue row; the web Play button is named Play {title} now"
+  },
+  "playback.queue.earlier.action": {
+    "text": "Up",
+    "platforms": ["web"],
+    "why": "The iOS row has one More actions menu that says Move Up"
+  },
+  "playback.queue.later.action": {
+    "text": "Down",
+    "platforms": ["web"],
+    "why": "The iOS row has one More actions menu that says Move Down"
+  },
+  "playback.queue.remove.action": "Remove",
+  "playback.queue.earlier.label": {
+    "text": "Move {title} up",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS menu items say Move Up and act on the row they open from"
+  },
+  "playback.queue.later.label": {
+    "text": "Move {title} down",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS menu items say Move Down and act on the row they open from"
+  },
+  "playback.queue.remove.label": {
+    "text": "Remove {title} from the queue",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS menu item says Remove from Queue and acts on the row it opens from"
+  },
+  "playback.queue.moveToTop.action": {
+    "text": "Move to Top",
+    "platforms": ["ios"],
+    "why": "The iOS row menu; the web row has Up and Down buttons only"
+  },
+  "playback.queue.moveUp.action": {
+    "text": "Move Up",
+    "platforms": ["ios"],
+    "why": "The iOS row menu; the web button says Up and is named Move {title} up"
+  },
+  "playback.queue.moveDown.action": {
+    "text": "Move Down",
+    "platforms": ["ios"],
+    "why": "The iOS row menu; the web button says Down and is named Move {title} down"
+  },
+  "playback.queue.removeFromQueue.action": {
+    "text": "Remove from Queue",
+    "platforms": ["ios"],
+    "why": "The iOS row menu; the web button says Remove and is named Remove {title} from the queue"
+  },
+  "playback.queue.options.label": {
+    "text": "Options for {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The iOS row has a More actions menu button with no visible text; the web row has a button for each action"
+  },
+  "playback.queue.clear.action": {
+    "text": "Clear",
+    "platforms": ["ios"],
+    "why": "The iOS sheet can clear the upcoming songs; the web queue has no clear action"
+  },
+  "playback.queue.clear.confirm": {
+    "text": "Remove all upcoming songs?",
+    "platforms": ["ios"],
+    "why": "The iOS sheet can clear the upcoming songs; the web queue has no clear action"
+  },
+  "playback.queue.clearAll.action": {
+    "text": "Clear queue",
+    "platforms": ["ios"],
+    "why": "The iOS sheet can clear the upcoming songs; the web queue has no clear action"
+  },
+  "playback.queue.added.status": {
+    "text": "Added to your queue.",
+    "platforms": ["ios"],
+    "why": "The iOS library rows can add songs to the queue and say so; the web library shows no message"
+  },
+  "playback.queue.addedMany.status": {
+    "text": "Added {count} songs to your queue.",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["ios"],
+    "why": "The iOS library rows can add songs to the queue and say so; the web library shows no message"
+  },
+  "playback.options.title": "Player options",
+  "playback.rate.title": "Playback speed",
+  "playback.sleep.title": "Sleep timer",
+  "playback.sleep.off.action": {
+    "text": "Off",
+    "platforms": ["web"],
+    "why": "The iOS sleep timer has no off choice, only Turn off sleep timer while it runs"
+  },
+  "playback.sleep.cancel.action": {
+    "text": "Turn off sleep timer",
+    "platforms": ["ios"],
+    "why": "The iOS sheet lists the choices as buttons; the web select has an Off choice"
+  },
+  "playback.sleep.duration.title": {
+    "text": "{minutes} minutes",
+    "args": {
+      "minutes": "int"
+    }
+  },
+  "playback.sleep.left.status": {
+    "text": "{minutes} min left",
+    "args": {
+      "minutes": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS sheet shows the time left in its footer, as Pausing in {minutes} min"
+  },
+  "playback.sleep.pausing.status": {
+    "text": "Pausing in {minutes} min",
+    "args": {
+      "minutes": "int"
+    }
+  },
+  "playback.volume.title": "Volume",
+  "playback.shortcuts.title": {
+    "text": "Keyboard shortcuts",
+    "platforms": ["web"],
+    "why": "The iOS app has no keyboard shortcuts"
+  },
+  "playback.shortcuts.off.body": {
+    "text": "Keyboard shortcuts are off. Turn them on in Settings.",
+    "platforms": ["web"],
+    "why": "The iOS app has no keyboard shortcuts"
+  },
+  "playback.shortcuts.playPause.keys.title": {
+    "text": "Space or K",
+    "platforms": ["web"],
+    "why": "The iOS app has no keyboard shortcuts"
+  },
+  "playback.shortcuts.playPause.body": {
+    "text": "Play or pause",
+    "platforms": ["web"],
+    "why": "The iOS app has no keyboard shortcuts"
+  },
+  "playback.shortcuts.back.keys.title": {
+    "text": "J or Left",
+    "platforms": ["web"],
+    "why": "The iOS app has no keyboard shortcuts"
+  },
+  "playback.shortcuts.back.body": {
+    "text": "Back 10 seconds",
+    "platforms": ["web"],
+    "why": "The iOS app has no keyboard shortcuts"
+  },
+  "playback.shortcuts.forward.keys.title": {
+    "text": "L or Right",
+    "platforms": ["web"],
+    "why": "The iOS app has no keyboard shortcuts"
+  },
+  "playback.shortcuts.forward.body": {
+    "text": "Forward 10 seconds",
+    "platforms": ["web"],
+    "why": "The iOS app has no keyboard shortcuts"
+  }
+}

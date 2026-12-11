@@ -9,6 +9,7 @@ import { QueueList } from '@features/playback/view/QueueList';
 import { Scrubber } from '@features/playback/view/Scrubber';
 import type { TransportActions } from '@features/playback/view/TransportButtons';
 import { TransportButtons } from '@features/playback/view/TransportButtons';
+import { strings } from '@generated/strings';
 import type { ShortcutsPreference } from '@shared/devicePrefs';
 import { Dialog, Thumb } from '@shared/ui';
 import { useState } from 'react';
@@ -31,7 +32,7 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
   if (current === null) return null;
   if (showLyrics) {
     return (
-      <Dialog title="Lyrics" onClose={onClose}>
+      <Dialog title={strings.playback.lyrics.title} onClose={onClose}>
         <LyricsPanel
           track={current}
           positionMs={snapshot.positionMs}
@@ -44,7 +45,7 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
     );
   }
   return (
-    <Dialog title="Now playing" onClose={onClose}>
+    <Dialog title={strings.playback.nowPlaying.title} onClose={onClose}>
       <div className="player-now">
         <Thumb url={current.artworkUrl} round="square" />
         <div className="result-main">
@@ -56,7 +57,7 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
         <div role="alert" className="notice">
           <p className="alert">{failureMessage(failure)}</p>
           <button type="button" className="button" onClick={actions.retry}>
-            Try again
+            {strings.common.retry.action}
           </button>
         </div>
       )}
@@ -75,7 +76,7 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
             actions.toggleShuffle();
           }}
         >
-          Shuffle
+          {strings.playback.shuffle.action}
         </button>
         <button
           type="button"
@@ -94,16 +95,16 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
             setShowLyrics(true);
           }}
         >
-          Lyrics
+          {strings.playback.lyrics.title}
         </button>
       </div>
       <PlayerOptions snapshot={snapshot} actions={actions} />
-      <h3 className="section-title">Up next</h3>
+      <h3 className="section-title">{strings.playback.queue.upNext.title}</h3>
       <QueueList snapshot={snapshot} actions={actions} />
       <details>
-        <summary>Keyboard shortcuts</summary>
+        <summary>{strings.playback.shortcuts.title}</summary>
         {shortcuts === 'off' ? (
-          <p className="muted">Keyboard shortcuts are off. Turn them on in Settings.</p>
+          <p className="muted">{strings.playback.shortcuts.off.body}</p>
         ) : (
           <dl className="facts">
             {SHORTCUT_HELP.map(([keys, what]) => (
@@ -117,7 +118,7 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
       </details>
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose}>
-          Close
+          {strings.playback.nowPlaying.close.action}
         </button>
       </div>
     </Dialog>
