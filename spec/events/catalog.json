@@ -1,0 +1,225 @@
+{
+  "idKinds": {},
+  "events": [
+    {
+      "name": "results_shown",
+      "channel": "discovery",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "A page of search results was on screen long enough to count as seen.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "result_clicked",
+      "channel": "discovery",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "The person opened one search result.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "play",
+      "channel": "discovery",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "A track was listened to long enough to count as a play.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "skip",
+      "channel": "discovery",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "The person moved on from a track before it counted as played.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "completed",
+      "channel": "discovery",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "A track played to its end.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "library_add",
+      "channel": "discovery",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": true,
+      "aliases": [],
+      "meaning": "The person added a song from the search results to the library.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "wrong_album",
+      "channel": "discovery",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": true,
+      "aliases": [],
+      "meaning": "The person reported that a result sits under the wrong album.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "search_failed",
+      "channel": "discovery",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "A search request or one of its companion requests failed.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "search_degraded",
+      "channel": "discovery",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "A search answered, but some providers did not.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "playback_health",
+      "channel": "operational",
+      "status": "legacy",
+      "senders": [],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "Counters of play attempts and sign-in outcomes, which the server turns into client service level indicators.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "search_detail_health",
+      "channel": "operational",
+      "status": "legacy",
+      "senders": [],
+      "requiresEventId": false,
+      "aliases": ["detail_health"],
+      "meaning": "Whether a search detail page loaded its enrichment.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "download_ui",
+      "channel": "operational",
+      "status": "legacy",
+      "senders": [],
+      "requiresEventId": true,
+      "aliases": ["acquisition_ui"],
+      "meaning": "A step of the download progress the person saw.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "client_error",
+      "channel": "operational",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": true,
+      "aliases": [],
+      "meaning": "The app caught an error that the person did not cause on purpose.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "user_action",
+      "channel": "operational",
+      "status": "legacy",
+      "senders": [],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "A tap on a control that the app counts.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "failure_shown",
+      "channel": "operational",
+      "status": "planned",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "The person was shown a failure message.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "sse_reconnect",
+      "channel": "operational",
+      "status": "legacy",
+      "senders": [],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "The live event stream dropped and reconnected.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "outbox_flush_failed",
+      "channel": "operational",
+      "status": "legacy",
+      "senders": [],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "The queue of unsent events could not be delivered.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "download_failed",
+      "channel": "operational",
+      "status": "legacy",
+      "senders": [],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "A saved-offline download failed on the device.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "screen_view",
+      "channel": "operational",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "A screen came into view.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "play_start",
+      "channel": "operational",
+      "status": "live",
+      "senders": ["web", "ios"],
+      "requiresEventId": false,
+      "aliases": [],
+      "meaning": "Playback of a track began, with the time each startup step took.",
+      "fields": {},
+      "example": {}
+    }
+  ]
+}

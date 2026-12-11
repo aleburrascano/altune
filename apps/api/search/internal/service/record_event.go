@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"time"
 	"unicode/utf8"
 )
@@ -122,17 +121,8 @@ func payloadHas[T float64 | bool | string](payload domain.EventPayload, key stri
 	return json.Unmarshal(raw, &value) == nil
 }
 
-func requiresEventID(t domain.InteractionType) bool {
-	return slices.Contains(eventTypesRequiringID, t)
-}
-
-var eventTypesRequiringID = []domain.InteractionType{
-	domain.InteractionTypeLibraryAdd, domain.InteractionTypeWrongAlbum,
-	domain.InteractionTypeAcquisitionUi, domain.InteractionTypeClientError,
-}
-
 func validateEventID(t domain.InteractionType, eventID domain.EventID) error {
-	if eventID == "" && requiresEventID(t) {
+	if eventID == "" && t.RequiresEventID() {
 		return domain.NewInvalidEventError(fmt.Sprintf("event_id is required for %q events", t))
 	}
 	if eventID == "" {

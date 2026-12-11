@@ -1,0 +1,42 @@
+`catalog.json` lists every event a client may send, who sends it and what its fields may hold. It is read only by `scripts/spec/events.mjs`; Go, TypeScript and Swift code is generated from it by `scripts/spec/genspec.mjs`.
+
+## An event
+
+| Key | Holds |
+| --- | --- |
+| `name` | The wire name, lower snake case. |
+| `channel` | `discovery` (sent to `/v1/discovery/events`) or `operational` (sent to `/v1/telemetry/events`). |
+| `status` | `live`, `planned` or `legacy`, below. |
+| `senders` | The platforms that send it: `web`, `ios`. |
+| `senderReason` | Why only one platform sends a `live` event. Required then, and only then. |
+| `requiresEventId` | The server refuses the event without an `event_id`. |
+| `aliases` | Old wire names the server still accepts. They are deleted along with the app versions that send them. |
+| `meaning` | One line on when the event is sent. |
+| `fields` | What the payload may hold, below. |
+| `example` | A payload the server must accept. |
+
+Which SLO names an event is not stored here. It is read from `spec/slo`.
+
+## Status
+
+- `live`: sent by every platform in `senders`, and by no other.
+- `planned`: an SLO names it and no platform sends it yet. The mark is removed the day the event ships.
+- `legacy`: accepted by the server and sent only by `apps/expo`. No web or iOS code sends it and no SLO names it. Every legacy event is deleted in the same pull request that deletes `apps/expo`. Expo is never required to send anything.
+
+The checks that hold these rules are added with the pull requests that make them pass at zero.
+
+## Fields
+
+A field describes how something happened, never what the person listened to or typed. There is no free-text type: a field is one of
+
+- `boolean`;
+- `integer` or `number`, with `minimum` and `maximum`;
+- `enum`, with its `values`, for example a `source` of search, library or queue;
+- `id`, naming a kind in `idKinds` (`track_id`, `release_id`, `search_id`), which the server already holds and can join on;
+- `diagnostic`, text that code produced with a `maxLength`, allowed only on `client_error`.
+
+A title, an artist, an album or a query is never a field. Name the item by its id.
+
+## Server strictness
+
+The server stores a field the catalog does not declare. Rejecting undeclared fields comes with the deletion of `apps/expo`, which still sends the old fields to production, and only after 14 days in which production `client_events` holds no undeclared key.
