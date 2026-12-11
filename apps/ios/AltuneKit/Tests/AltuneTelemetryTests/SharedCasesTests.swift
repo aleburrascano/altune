@@ -81,7 +81,9 @@ struct SharedCasesTests {
             let kept = OutboxRules.keep(entries, for: owner)
             #expect(ids(kept) == row["expectKeptAfterSwitch"].texts, Comment(rawValue: row.name))
             let afterSignOut = OutboxRules.keepOpen(entries)
-            #expect(ids(afterSignOut) == row["expectKeptAfterSignOut"].texts, Comment(rawValue: row.name))
+            #expect(
+                ids(afterSignOut) == row["expectKeptAfterSignOut"].texts,
+                Comment(rawValue: row.name))
         }
     }
 

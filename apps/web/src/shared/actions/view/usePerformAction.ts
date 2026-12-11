@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 
 export type PerformAction = (action: ActionName, ownEvent?: BuiltEvent) => void;
 
-export function useAction(): PerformAction {
+export function usePerformAction(): PerformAction {
   const telemetry = useTelemetry();
   return useCallback(
     (action, ownEvent) => {

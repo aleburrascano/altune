@@ -402,7 +402,8 @@ grep -q 'count?: number | null | undefined' "$web" || fail "an optional integer 
 grep -q 'export function beginBeginIt(' "$web" || fail "a start event got no begin builder"
 grep -q 'export function endEndIt(journey: Journey<EndItStart>' "$web" || fail "an end event got no end builder that takes its journey"
 grep -q "type EndItStart = 'begin_it'" "$web" || fail "an end event does not name its start events"
-grep -q "const END_IT_ELAPSED_MAX_MS = 5000;" "$web" && grep -q "elapsed_ms: Math.min(elapsedMs, END_IT_ELAPSED_MAX_MS)" "$web" || fail "the journey does not supply elapsed_ms"
+grep -q "const END_IT_ELAPSED_MAX_MS = 5000;" "$web" || fail "the journey has no elapsed_ms cap"
+grep -q "elapsed_ms: Math.min(elapsedMs, END_IT_ELAPSED_MAX_MS)" "$web" || fail "the journey does not supply elapsed_ms"
 grep -q 'readonly elapsed_ms' "$web" && fail "a journey end still takes elapsed_ms by hand"
 grep -q "begin_it: 'none'" "$web" || fail "the session marker is not generated"
 ios_end=$(grep -rl 'func endEndIt' "$root/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core")

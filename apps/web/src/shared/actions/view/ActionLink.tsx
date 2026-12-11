@@ -1,4 +1,4 @@
-import { useAction } from '@shared/actions/view/useAction';
+import { usePerformAction } from '@shared/actions/view/usePerformAction';
 import type { ActionName } from '@shared/telemetry';
 import type { ComponentProps } from 'react';
 import { Link, NavLink } from 'react-router-dom';
@@ -15,7 +15,7 @@ interface ActionNavLinkProps extends NavLinkProps {
 }
 
 export function ActionLink({ action, ...native }: ActionLinkProps) {
-  const perform = useAction();
+  const perform = usePerformAction();
   return (
     <Link
       {...native}
@@ -27,7 +27,7 @@ export function ActionLink({ action, ...native }: ActionLinkProps) {
 }
 
 export function ActionNavLink({ action, ...native }: ActionNavLinkProps) {
-  const perform = useAction();
+  const perform = usePerformAction();
   return (
     <NavLink
       {...native}

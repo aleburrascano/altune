@@ -43,7 +43,10 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
   ];
 
   return {
-    journeyEnv: { nowMs: clock.monotonicNow, newCorrelationId: clock.newId },
+    journeyEnv: {
+      nowMs: () => clock.monotonicNow(),
+      newCorrelationId: () => clock.newId(),
+    },
     record,
     recordScreenView: (screen) => {
       record(screenViewEvent(screen));

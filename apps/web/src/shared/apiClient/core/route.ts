@@ -1,6 +1,6 @@
 import type { paths } from '@generated/wire.generated';
 
-export type ApiPath = keyof paths & string;
+export type ApiPath = keyof paths;
 
 type ParamNames<P extends string> = P extends `${string}{${infer Name}}${infer Rest}`
   ? Name | ParamNames<Rest>

@@ -4,7 +4,12 @@ import HTTPTypes
 import OpenAPIRuntime
 
 extension HTTPField.Name {
-    static let correlationID = HTTPField.Name(CorrelationScope.headerName)!
+    static let correlationID: HTTPField.Name = {
+        guard let name = HTTPField.Name(CorrelationScope.headerName) else {
+            preconditionFailure("the correlation header is a valid HTTP field name")
+        }
+        return name
+    }()
 }
 
 public struct CorrelationMiddleware: ClientMiddleware {

@@ -1,4 +1,4 @@
-import { ActionButton, ActionLink, ActionNavLink, useAction } from '@shared/actions';
+import { ActionButton, ActionLink, ActionNavLink, usePerformAction } from '@shared/actions';
 import { buildScreenView, TelemetryProvider } from '@shared/telemetry';
 import { recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
@@ -11,7 +11,7 @@ const TAB = 'app-shell.tab.select';
 const RETRY = 'app-shell.boundary.retry';
 
 function PerformsOnItsOwn() {
-  const perform = useAction();
+  const perform = usePerformAction();
   return (
     <ActionButton
       action={RETRY}

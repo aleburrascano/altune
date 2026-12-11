@@ -8,14 +8,11 @@ extension EventType {
 
 extension EventType {
     public func requirement(payload: Payload?) -> SessionRequirement {
-        if self == .screenView,
+        guard self == .screenView,
             case .string(let name)? = payload?["screen"],
-            let screen = Screen(rawValue: name),
-            !screen.isSignedIn
-        {
-            return .anonymous
-        }
-        return session(payload: payload)
+            let screen = Screen(rawValue: name)
+        else { return session(payload: payload) }
+        return screen.isSignedIn ? session(payload: payload) : .anonymous
     }
 }
 
