@@ -20,15 +20,17 @@ Done when: it prints `land/sync: in sync with gitea/main`.
 
 ## 2. Prove the change on the rebased tree
 
-Run the checks for what the branch changed, each through the machine's `heavy.sh` slot limiter when it has one:
-- Go, in `apps/api/`: `go test` (with `INTEGRATION=1` when a package touches the database), plus `go test -run TestWire_OpenAPISpec ./app/internal/wiring/` when a handler or DTO changed.
-- Client: `npx jest --findRelatedTests <changed files>` in `apps/expo/`. The full suite runs once, in CI.
+Run only what no hook or CI job runs for you, through the machine's `heavy.sh` slot limiter when it has one:
+- Go, in `apps/api/`: `INTEGRATION=1 go test` on the packages that touch the database. The push tier sets no `INTEGRATION`, so nothing else runs these tests before CI.
+- Go, when the branch deletes Go code: `golangci-lint run` on the changed packages, because the commit hook lints only changed lines and the whole-module `go-lint` runs only in CI (an unexported function left unused is first caught there).
 
-Do not run what the hooks and CI already run: the commit hook runs the strict linters on the changed lines (`run.sh commit`) and the pre-push hook runs the push tier, which holds `tsc`, the narrowed tests and the layout, generated-output and migration checks (`scripts/check/README.md`, "Before you push"). Mutation testing is paused: do not run `go-mutate.sh` or `client-mutate.sh` unless the owner approved that one run.
+Do not run the rest by hand. The commit hook runs the strict linters on the changed lines and the generated-output, layout and migration checks (`run.sh commit`). The pre-push hook runs the push tier: `tsc`, the narrowed Go tests (`go-test-shard.sh --related`, which includes the wiring tests when a handler or DTO changed) and the narrowed jest (`--findRelatedTests`). The full suites run once, in CI. See `scripts/check/README.md`, "Before you push".
 
-Run `go test` with no `-count` or `-shuffle`: either flag turns off Go's test cache, so every package reruns, while a cached package returns at once (`./shared/...`: 16 s cold, 0.4 s cached). CI runs the whole suite uncached and shuffled. When a test fails, rerun only that test while you fix it (`go test -run '^TestName$' ./path/`, `npx jest path/to/file.test.ts`), then run the step's whole set once more.
+Mutation testing is paused: do not run `go-mutate.sh` or `client-mutate.sh`, except the client-mutate run the review gate asks for and a one-off the owner approved.
 
-Done when: every command above exits 0 on the rebased `HEAD`.
+Run `go test` with no `-count` or `-shuffle`: either flag turns off Go's test cache. When a test fails, rerun only that test while you fix it (`go test -run '^TestName$' ./path/`), then the whole command once more.
+
+Done when: the commands above that apply exit 0 on the rebased `HEAD`, or none applies.
 
 ## 3. Push
 
@@ -54,7 +56,7 @@ Done when: the saved report's `HEAD:` line is a prefix of `git rev-parse HEAD` a
 
 ## 5. Open the PR
 
-Write the summary to a file in the scratch folder: what changed and why, the evidence from step 2, `Closes #<n>` for each issue it finishes, and any `API-Break:` reason. Gitea closes an issue on any closing word before `#n`, mid-sentence too (`closes: #n`), so write `Refs #<n>` for an issue that still has unticked `- [ ]` rows: `pr-shape` refuses a closing word that names one. For each `## Done when` bullet in a closed issue add a line `DONE-WHEN: <bullet> → <file>::<test>`; when an issue is `risk` or `complexity:deep` add a `## Coverage` section. Then build and check the body, and open the PR with a conventional title that has a scope (`refactor(player): ...`), the same title for both commands:
+Write the summary to a file in the scratch folder: what changed and why, the evidence: step 2's output when it ran, and the pre-push hook's green push-tier line, `Closes #<n>` for each issue it finishes, and any `API-Break:` reason. Gitea closes an issue on any closing word before `#n`, mid-sentence too (`closes: #n`), so write `Refs #<n>` for an issue that still has unticked `- [ ]` rows: `pr-shape` refuses a closing word that names one. For each `## Done when` bullet in a closed issue add a line `DONE-WHEN: <bullet> → <file>::<test>`; when an issue is `risk` or `complexity:deep` add a `## Coverage` section. Then build and check the body, and open the PR with a conventional title that has a scope (`refactor(player): ...`), the same title for both commands:
 
 ```bash
 bash ${CLAUDE_SKILL_DIR}/scripts/pr-body.sh <summary file> <report file> <body file> "<type(scope): what>"
