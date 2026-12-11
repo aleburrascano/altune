@@ -1,3 +1,29 @@
+interface DownloadBarAllFailedTitleArgs {
+  readonly count: number;
+}
+
+interface DownloadBarAndFailedTitleArgs {
+  readonly summary: string;
+  readonly count: number;
+}
+
+interface DownloadBarManyTitleArgs {
+  readonly count: number;
+}
+
+interface DownloadBarOneTitleArgs {
+  readonly title: string;
+}
+
+interface DownloadBarSummaryLabelArgs {
+  readonly heading: string;
+  readonly phase: string;
+}
+
+interface DownloadRetryLabelArgs {
+  readonly title: string;
+}
+
 interface LibraryAddToPlaylistAddedStatusArgs {
   readonly count: number;
   readonly name: string;
@@ -30,6 +56,11 @@ interface LibraryAddTracksTitleArgs {
 
 interface LibraryDocumentTitleArgs {
   readonly title: string;
+}
+
+interface LibraryFeaturedArtistsUpdatedStatusArgs {
+  readonly updated: number;
+  readonly scanned: number;
 }
 
 interface LibraryFeaturingDocumentTitleArgs {
@@ -388,6 +419,34 @@ export const strings = {
       title: 'Create your account',
     },
   },
+  app: {
+    frame: {
+      brand: {
+        title: 'Altune',
+      },
+      nav: {
+        label: 'Main',
+      },
+    },
+    notFound: {
+      body: 'There is nothing at this address.',
+      home: {
+        action: 'Go to Home',
+      },
+      title: 'Page not found',
+    },
+    nothingToPlay: {
+      status: 'There is nothing to play yet.',
+    },
+    splash: {
+      status: 'Loading…',
+    },
+    staging: {
+      notice: {
+        body: 'Staging. Everything here is wiped every night. Use altune.app.',
+      },
+    },
+  },
   common: {
     cancel: {
       action: 'Cancel',
@@ -397,6 +456,76 @@ export const strings = {
     },
     working: {
       status: 'Working…',
+    },
+  },
+  download: {
+    bar: {
+      allFailed: {
+        title: (a: DownloadBarAllFailedTitleArgs) => `${a.count} failed`,
+      },
+      andFailed: {
+        title: (a: DownloadBarAndFailedTitleArgs) => `${a.summary}, ${a.count} failed`,
+      },
+      done: {
+        title: 'Done',
+      },
+      interrupted: {
+        status: 'Live download updates are interrupted. Reconnecting…',
+      },
+      many: {
+        title: (a: DownloadBarManyTitleArgs) =>
+          a.count === 1 ? `Downloading ${a.count} song` : `Downloading ${a.count} songs`,
+      },
+      one: {
+        title: (a: DownloadBarOneTitleArgs) => `Downloading "${a.title}"`,
+      },
+      open: {
+        hint: 'Open the downloads list.',
+      },
+      summary: {
+        label: (a: DownloadBarSummaryLabelArgs) => `${a.heading}. ${a.phase}`,
+      },
+      unnamed: {
+        title: 'Downloading "song"',
+      },
+    },
+    entry: {
+      untitled: {
+        title: 'Song',
+      },
+    },
+    list: {
+      close: {
+        action: 'Close',
+      },
+      title: 'Downloads',
+    },
+    phase: {
+      done: {
+        status: 'Done',
+      },
+      downloading: {
+        status: 'Downloading…',
+      },
+      failed: {
+        status: 'Failed',
+      },
+      finding: {
+        status: 'Finding source…',
+      },
+      finishing: {
+        status: 'Finishing up…',
+      },
+    },
+    retry: {
+      action: 'Retry',
+      label: (a: DownloadRetryLabelArgs) => `Retry downloading ${a.title}`,
+      pending: {
+        status: 'Retrying…',
+      },
+      untitled: {
+        label: 'Retry downloading this song',
+      },
     },
   },
   library: {
@@ -510,6 +639,12 @@ export const strings = {
     document: {
       title: (a: LibraryDocumentTitleArgs) => `${a.title} · Altune`,
     },
+    featuredArtists: {
+      updated: {
+        status: (a: LibraryFeaturedArtistsUpdatedStatusArgs) =>
+          `Updated ${a.updated} of ${a.scanned} songs.`,
+      },
+    },
     featuring: {
       document: {
         title: (a: LibraryFeaturingDocumentTitleArgs) => `Featuring ${a.title} · Altune`,
@@ -618,6 +753,11 @@ export const strings = {
       placeholder: 'Search your library',
       short: {
         body: (a: LibrarySearchShortBodyArgs) => `Type at least ${a.count} characters to search.`,
+      },
+    },
+    searchHistory: {
+      cleared: {
+        status: 'Search history cleared.',
       },
     },
     select: {
@@ -1220,6 +1360,60 @@ export const strings = {
       thanks: {
         status: 'Thanks, noted',
       },
+    },
+  },
+  settings: {
+    account: {
+      signedOut: {
+        body: 'Not signed in',
+      },
+      title: 'Account',
+    },
+    clearHistory: {
+      action: 'Clear search history',
+      confirm: {
+        action: 'Clear',
+        body: 'Your recent searches will be deleted from this device and the server.',
+        title: 'Clear search history?',
+      },
+    },
+    danger: {
+      title: 'Danger zone',
+    },
+    featured: {
+      action: 'Resolve featured artists',
+      body: 'Looks through your library for songs that credit featured artists and links them up.',
+      running: {
+        status: 'Resolving…',
+      },
+    },
+    keyboard: {
+      shortcuts: {
+        body: 'Single keys such as K, N, P, J, L, S, R, Q and the space bar control the player. Turn them off if they get in the way of speech input or a screen reader. Saved on this browser only.',
+        title: 'Player keyboard shortcuts',
+      },
+      title: 'Keyboard',
+    },
+    library: {
+      title: 'Library',
+    },
+    screen: {
+      title: 'Settings',
+    },
+    theme: {
+      browser: {
+        body: 'Saved on this browser only.',
+      },
+      dark: {
+        title: 'Dark',
+      },
+      light: {
+        title: 'Light',
+      },
+      match: {
+        title: 'Match my device',
+      },
+      title: 'Theme',
     },
   },
 } as const;

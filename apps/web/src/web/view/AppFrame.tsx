@@ -4,6 +4,7 @@ import { LIBRARY_PATH } from '@features/library';
 import { PlayerBar } from '@features/playback';
 import { SEARCH_PATH } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
+import { strings } from '@generated/strings';
 import { NavLink, Outlet } from 'react-router-dom';
 import { StagingBanner } from '@/web/view/StagingBanner';
 import { useScreenViews } from '@/web/view/useScreenViews';
@@ -19,16 +20,16 @@ export function AppFrame({ email }: AppFrameProps) {
       <StagingBanner hostname={window.location.hostname} />
       <header className="frame-header flex flex-wrap items-center justify-between gap-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-lg">Altune</span>
-          <nav aria-label="Main">
+          <span className="text-lg">{strings.app.frame.brand.title}</span>
+          <nav aria-label={strings.app.frame.nav.label}>
             <NavLink to={SEARCH_PATH} className="nav-link">
-              Search
+              {strings.search.screen.title}
             </NavLink>
             <NavLink to={LIBRARY_PATH} className="nav-link">
-              Library
+              {strings.library.screen.title}
             </NavLink>
             <NavLink to={SETTINGS_PATH} className="nav-link">
-              Settings
+              {strings.settings.screen.title}
             </NavLink>
           </nav>
         </div>

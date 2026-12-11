@@ -51,7 +51,7 @@ describe('backfilling the whole library', () => {
 
   it('words the total', () => {
     expect(backfillSummary({ scanned: SCANNED_ALL, updated: UPDATED_ALL })).toBe(
-      'Updated 5 of 530 tracks.',
+      'Updated 5 of 530 songs.',
     );
   });
 });

@@ -1,6 +1,7 @@
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
 import { IN_FLIGHT_PHASES, isSettled, phaseLabel, phaseRank } from '@features/download/core/phase';
+import { strings } from '@generated/strings';
 
 const ORDERED_PHASES: readonly Phase[] = IN_FLIGHT_PHASES;
 
@@ -22,18 +23,25 @@ function aggregatePhase(items: readonly DownloadEntry[]): Phase {
 }
 
 function settledHeading(failed: number, total: number): string {
-  if (failed === total) return `${String(failed)} failed`;
-  if (failed > 0) return `Done, ${String(failed)} failed`;
-  return 'Done';
+  if (failed === total) return strings.download.bar.allFailed.title({ count: failed });
+  const done = strings.download.bar.done.title;
+  if (failed > 0) return strings.download.bar.andFailed.title({ summary: done, count: failed });
+  return done;
+}
+
+function nameOf(first: DownloadEntry | undefined): string {
+  const title = first?.title ?? null;
+  return title === null
+    ? strings.download.bar.unnamed.title
+    : strings.download.bar.one.title({ title });
 }
 
 function runningHeading(running: readonly DownloadEntry[], failed: number): string {
-  const first = running[0];
   const base =
     running.length === 1
-      ? `Downloading "${first?.title ?? 'track'}"`
-      : `Downloading ${String(running.length)} tracks`;
-  return failed > 0 ? `${base}, ${String(failed)} failed` : base;
+      ? nameOf(running[0])
+      : strings.download.bar.many.title({ count: running.length });
+  return failed > 0 ? strings.download.bar.andFailed.title({ summary: base, count: failed }) : base;
 }
 
 export function deriveBarDisplay(items: readonly DownloadEntry[]): BarDisplay {

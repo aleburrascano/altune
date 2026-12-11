@@ -2,6 +2,7 @@ import { deriveBarDisplay } from '@features/download/core/barDisplay';
 import { useDownloads, useDownloadsService } from '@features/download/view/DownloadsProvider';
 import { DownloadsSheet } from '@features/download/view/ListSheet';
 import { DownloadsBar } from '@features/download/view/ProgressBar';
+import { strings } from '@generated/strings';
 import { useEffect, useState } from 'react';
 
 export function DownloadsDock() {
@@ -19,11 +20,13 @@ export function DownloadsDock() {
   return (
     <div className="downloads-dock">
       <p role="status" className="sr-only">
-        {hasItems ? `${display.heading}. ${display.label}` : ''}
+        {hasItems
+          ? strings.download.bar.summary.label({ heading: display.heading, phase: display.label })
+          : ''}
       </p>
       {stream === 'down' && (
         <p role="status" className="muted downloads-notice">
-          Live download updates are interrupted. Reconnecting…
+          {strings.download.bar.interrupted.status}
         </p>
       )}
       {hasItems && (

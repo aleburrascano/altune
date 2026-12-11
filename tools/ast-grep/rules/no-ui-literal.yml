@@ -6,6 +6,19 @@ files:
   - apps/web/src/shared/ui/view/**/*.ts
   - apps/web/src/features/account/view/auth/**/*.ts
   - apps/web/src/features/account/view/signIn/**/*.ts
+  - apps/web/src/features/download/adapters/browser/scheduler.ts
+  - apps/web/src/features/download/adapters/http/acquisitionHttp.ts
+  - apps/web/src/features/download/core/barDisplay.ts
+  - apps/web/src/features/download/core/frames.ts
+  - apps/web/src/features/download/core/lifecycle.ts
+  - apps/web/src/features/download/core/phase.ts
+  - apps/web/src/features/download/core/signals.ts
+  - apps/web/src/features/download/core/stream.ts
+  - apps/web/src/features/download/index.ts
+  - apps/web/src/features/download/ports/downloadPorts.ts
+  - apps/web/src/features/download/shell/downloadsService.ts
+  - apps/web/src/features/download/shell/downloadsStore.ts
+  - apps/web/src/features/download/shell/eventStream.ts
   - apps/web/src/features/library/core/bounded.ts
   - apps/web/src/features/library/core/display.ts
   - apps/web/src/features/library/core/errors.ts
@@ -79,6 +92,23 @@ files:
   - apps/web/src/features/search/view/useSaveAll.ts
   - apps/web/src/features/search/view/useSaveTrack.ts
   - apps/web/src/features/search/view/useWrongAlbum.ts
+  - apps/web/src/features/settings/adapters/http/settingsHttp.ts
+  - apps/web/src/features/settings/core/backfill.ts
+  - apps/web/src/features/settings/core/routes.ts
+  - apps/web/src/features/settings/index.ts
+  - apps/web/src/features/settings/ports/settingsPorts.ts
+  - apps/web/src/features/settings/view/useBackfill.ts
+  - apps/web/src/features/settings/view/useClearHistory.ts
+  - apps/web/src/web/index.ts
+  - apps/web/src/web/view/useScreenViews.ts
+  - apps/web/src/web/wiring/buildVersion.ts
+  - apps/web/src/web/wiring/client.ts
+  - apps/web/src/web/wiring/downloadPorts.ts
+  - apps/web/src/web/wiring/libraryPorts.ts
+  - apps/web/src/web/wiring/playbackPorts.ts
+  - apps/web/src/web/wiring/playerParts.ts
+  - apps/web/src/web/wiring/searchPorts.ts
+  - apps/web/src/web/wiring/settingsPorts.ts
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -103,6 +133,11 @@ files:
   - apps/web/src/features/account/view/auth/**/*.tsx
   - apps/web/src/features/account/view/signIn/**/*.tsx
   - apps/web/src/features/account/view/FormField.tsx
+  - apps/web/src/features/download/view/DownloadsDock.tsx
+  - apps/web/src/features/download/view/DownloadsProvider.tsx
+  - apps/web/src/features/download/view/ListSheet.tsx
+  - apps/web/src/features/download/view/ProgressBar.tsx
+  - apps/web/src/features/download/view/RetryButton.tsx
   - apps/web/src/features/library/view/AddToPlaylistSheet.tsx
   - apps/web/src/features/library/view/AddTracksDialog.tsx
   - apps/web/src/features/library/view/Controls.tsx
@@ -141,6 +176,20 @@ files:
   - apps/web/src/features/search/view/unreleased/List.tsx
   - apps/web/src/features/search/view/unreleased/Screen.tsx
   - apps/web/src/features/search/view/unreleased/VersionsSheet.tsx
+  - apps/web/src/features/settings/view/AppearanceSection.tsx
+  - apps/web/src/features/settings/view/DangerSection.tsx
+  - apps/web/src/features/settings/view/LibrarySection.tsx
+  - apps/web/src/features/settings/view/SettingsProvider.tsx
+  - apps/web/src/features/settings/view/SettingsScreen.tsx
+  - apps/web/src/features/settings/view/ShortcutsSection.tsx
+  - apps/web/src/web/view/App.tsx
+  - apps/web/src/web/view/AppFrame.tsx
+  - apps/web/src/web/view/HomeScreen.tsx
+  - apps/web/src/web/view/NotFoundScreen.tsx
+  - apps/web/src/web/view/Routes.tsx
+  - apps/web/src/web/view/Splash.tsx
+  - apps/web/src/web/view/StagingBanner.tsx
+  - apps/web/src/web/wiring/mount.tsx
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'

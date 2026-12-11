@@ -2,8 +2,9 @@ import type { PlaybackPort as LibraryPlayback, PlayOutcome, PlayRequest } from '
 import type { Player } from '@features/playback';
 import { libraryQueueTrack, previewQueueTrack } from '@features/playback';
 import type { PlaybackPort as SearchPlayback } from '@features/search';
+import { strings } from '@generated/strings';
 
-const NOTHING_TO_PLAY = 'There is nothing to play yet.';
+const NOTHING_TO_PLAY = strings.app.nothingToPlay.status;
 
 function playLibrary(player: Player, request: PlayRequest, startIndex: number): PlayOutcome {
   if (request.tracks.length === 0) return { started: false, notice: NOTHING_TO_PLAY };

@@ -8,7 +8,7 @@
     {
       "name": "falls back to a generic name while the title is not known",
       "entries": [{ "trackId": "a", "phase": "finding", "title": null }],
-      "expect": { "phase": "finding", "activeIndex": 0, "count": 1, "heading": "Downloading \"track\"", "label": "Finding source…" }
+      "expect": { "phase": "finding", "activeIndex": 0, "count": 1, "heading": "Downloading \"song\"", "label": "Finding source…" }
     },
     {
       "name": "counts only running tracks and shows the least advanced phase",
@@ -17,7 +17,7 @@
         { "trackId": "b", "phase": "finding", "title": "Song" },
         { "trackId": "c", "phase": "done", "title": "Song" }
       ],
-      "expect": { "phase": "finding", "activeIndex": 0, "count": 2, "heading": "Downloading 2 tracks", "label": "Finding source…" }
+      "expect": { "phase": "finding", "activeIndex": 0, "count": 2, "heading": "Downloading 2 songs", "label": "Finding source…" }
     },
     {
       "name": "says how many failed while others still run",

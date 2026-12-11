@@ -17,6 +17,7 @@ extension Strings.Account {
     public enum PasswordField {}
     public enum ResetRequest {}
     public enum SignIn {}
+    public enum SignOut {}
     public enum SignUp {}
 }
 
@@ -111,6 +112,11 @@ extension Strings.Account.SignIn.Prompt {
 
 extension Strings.Account.SignIn.Welcome {
     public static let title = "Welcome back."
+}
+
+extension Strings.Account.SignOut {
+    public static let action = "Sign out"
+    public static let confirm = "Sign out of Altune?"
 }
 
 extension Strings.Account.SignUp {

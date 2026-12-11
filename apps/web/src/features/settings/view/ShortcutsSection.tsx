@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { ShortcutsPreference } from '@shared/devicePrefs';
 import { useId } from 'react';
 
@@ -11,7 +12,7 @@ export function ShortcutsSection({ shortcuts, onChange }: ShortcutsSectionProps)
   return (
     <section className="grid gap-2" aria-labelledby={`${hintId}-title`}>
       <h2 id={`${hintId}-title`} className="section-title">
-        Keyboard
+        {strings.settings.keyboard.title}
       </h2>
       <label className="nav-link gap-2">
         <input
@@ -22,11 +23,10 @@ export function ShortcutsSection({ shortcuts, onChange }: ShortcutsSectionProps)
             onChange(event.target.checked ? 'on' : 'off');
           }}
         />
-        Player keyboard shortcuts
+        {strings.settings.keyboard.shortcuts.title}
       </label>
       <p id={hintId} className="muted">
-        Single keys such as K, N, P, J, L, S, R, Q and the space bar control the player. Turn them
-        off if they get in the way of speech input or a screen reader. Saved on this browser only.
+        {strings.settings.keyboard.shortcuts.body}
       </p>
     </section>
   );

@@ -126,24 +126,16 @@
     "why": "A web landmark name; the iOS section is not a landmark"
   },
   "account.divider.body": "or",
-  "account.signOut.action": {
-    "text": "Sign out",
-    "platforms": ["web"],
-    "why": "The iOS sign-out button lives in settings, which moves in a later change"
-  },
-  "account.signOut.confirm": {
-    "text": "Sign out of Altune?",
-    "platforms": ["web"],
-    "why": "The iOS sign-out button lives in settings, which moves in a later change"
-  },
+  "account.signOut.action": "Sign out",
+  "account.signOut.confirm": "Sign out of Altune?",
   "account.signOut.dialog.label": {
     "text": "Confirm sign out",
     "platforms": ["web"],
-    "why": "The iOS sign-out button lives in settings, which moves in a later change"
+    "why": "The iOS confirmation dialog is named by its title"
   },
   "account.signOut.pending.status": {
     "text": "Signing out…",
     "platforms": ["web"],
-    "why": "The iOS sign-out button lives in settings, which moves in a later change"
+    "why": "The iOS sign-out button shows no pending text"
   }
 }

@@ -1,10 +1,11 @@
+import { strings } from '@generated/strings';
 import type { ThemePreference } from '@shared/devicePrefs';
 import { THEME_CHOICES } from '@shared/devicePrefs';
 
 const THEME_LABELS: Readonly<Record<ThemePreference, string>> = {
-  system: 'Match my device',
-  light: 'Light',
-  dark: 'Dark',
+  system: strings.settings.theme.match.title,
+  light: strings.settings.theme.light.title,
+  dark: strings.settings.theme.dark.title,
 };
 
 interface AppearanceSectionProps {
@@ -15,8 +16,8 @@ interface AppearanceSectionProps {
 export function AppearanceSection({ theme, onChange }: AppearanceSectionProps) {
   return (
     <fieldset className="grid gap-2">
-      <legend className="section-title">Theme</legend>
-      <p className="muted">Saved on this browser only.</p>
+      <legend className="section-title">{strings.settings.theme.title}</legend>
+      <p className="muted">{strings.settings.theme.browser.body}</p>
       {THEME_CHOICES.map((choice) => (
         <label key={choice} className="nav-link gap-2">
           <input

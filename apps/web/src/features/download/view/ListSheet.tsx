@@ -1,6 +1,7 @@
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import { phaseLabel } from '@features/download/core/phase';
 import { RetryButton } from '@features/download/view/RetryButton';
+import { strings } from '@generated/strings';
 import { Dialog, Thumb } from '@shared/ui';
 
 interface DownloadsSheetProps {
@@ -17,7 +18,7 @@ function DownloadRow({ entry }: DownloadRowProps) {
     <li className="result-row">
       <Thumb url={null} round="square" />
       <div className="result-main">
-        <span className="result-title">{entry.title ?? 'Track'}</span>
+        <span className="result-title">{entry.title ?? strings.download.entry.untitled.title}</span>
         <span className="muted result-line">{entry.artist ?? ''}</span>
         <span className="result-line">{phaseLabel(entry.phase)}</span>
       </div>
@@ -28,7 +29,7 @@ function DownloadRow({ entry }: DownloadRowProps) {
 
 export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
   return (
-    <Dialog title="Downloads" onClose={onClose}>
+    <Dialog title={strings.download.list.title} onClose={onClose}>
       <ul className="result-list dialog-list" aria-live="polite">
         {items.map((entry) => (
           <DownloadRow key={entry.trackId} entry={entry} />
@@ -36,7 +37,7 @@ export function DownloadsSheet({ items, onClose }: DownloadsSheetProps) {
       </ul>
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose}>
-          Close
+          {strings.download.list.close.action}
         </button>
       </div>
     </Dialog>

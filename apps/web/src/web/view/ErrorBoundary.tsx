@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { Telemetry } from '@shared/telemetry';
 import { useTelemetry } from '@shared/telemetry';
 import type { ReactNode } from 'react';
@@ -37,7 +38,7 @@ class Catcher extends Component<CatcherProps, CatcherState> {
               this.setState({ failed: false });
             }}
           >
-            Try again
+            {strings.common.retry.action}
           </button>
         </div>
       </section>
