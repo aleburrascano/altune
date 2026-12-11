@@ -10,8 +10,9 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
 new_tree() {
   local root=$work/$1
-  mkdir -p "$root/spec/errors"
+  mkdir -p "$root/spec/errors" "$root/spec/events"
   cp "$repo/spec/errors/codes.json" "$root/spec/errors/codes.json"
+  cp "$repo/spec/events/catalog.json" "$root/spec/events/catalog.json"
   grep -o '"owner": "[^"]*"' "$repo/spec/errors/codes.json" | cut -d'"' -f4 | while read -r owner; do
     mkdir -p "$root/$owner"
   done
@@ -31,7 +32,7 @@ expect 0 "the repo's generated files match its catalog" "match spec/" --check "$
 root=$(new_tree fresh)
 node "$script" "$root" >/dev/null
 expect 0 "a tree generated from the catalog passes the check" "match spec/" --check "$root"
-expect 0 "a second write changes nothing" "2 of 2 generated files were already current" "$root"
+expect 0 "a second write changes nothing" "4 of 4 generated files were already current" "$root"
 
 go_file=$root/apps/api/shared/apierror/codes.generated.go
 printf '%s\n' "package apierror" >"$go_file"
