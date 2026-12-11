@@ -4,9 +4,11 @@ here=$PWD
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
+pin=$(awk -F= '$1 == "golangci_version" { sub(/^v/, "", $2); print $2; exit }' "$here/../runner/go-tools.sh")
 mkdir -p "$work/bin"
 cat >"$work/bin/golangci-lint" <<'SH'
 #!/usr/bin/env bash
+[ "$1" != --version ] || { echo "golangci-lint has version ${STUB_VERSION} built with go1.27.4 from 4142a21e on 2026-12-09T12:11:09Z"; exit 0; }
 printf 'cache=%s args=%s\n' "$GOLANGCI_LINT_CACHE" "$*" >>"$STUB_LOG"
 [ -z "${STUB_OUT:-}" ] || cat "$STUB_OUT"
 exit "${STUB_RC:-0}"
@@ -18,7 +20,7 @@ new_repo() {
   rm -rf "$repo"
   mkdir -p "$repo/scripts/check" "$repo/scripts/runner" "$repo/apps/api/_rules"
   cp "$here/ruleguard-selftest.sh" "$repo/scripts/check/"
-  cp "$here/../runner/golangci-cache.sh" "$repo/scripts/runner/"
+  cp "$here/../runner/golangci-cache.sh" "$here/../runner/go-tools.sh" "$here/../runner/require-golangci.sh" "$repo/scripts/runner/"
   cat >"$repo/apps/api/_rules/r.rules" <<'RULES'
 package gorules
 
@@ -60,7 +62,7 @@ both_flagged() {
 
 run() {
   : >"$work/log"
-  (cd "$repo" && PATH="$work/bin:$PATH" STUB_OUT="$work/findings" STUB_LOG="$work/log" env "$@" bash scripts/check/ruleguard-selftest.sh 2>&1)
+  (cd "$repo" && PATH="$work/bin:$PATH" STUB_OUT="$work/findings" STUB_LOG="$work/log" STUB_VERSION="$pin" env "$@" bash scripts/check/ruleguard-selftest.sh 2>&1)
 }
 
 t() {
@@ -78,6 +80,11 @@ both_flagged
 t 0 "every probe flagged and every near miss clean passes" "2 rules, every probe is flagged and every near miss is clean"
 grep -q 'cache=.*/repo/.cache/golangci-lint-[0-9a-f]\{16\} args=run --config .golangci.strict.yml --enable-only gocritic' "$work/log" \
   || { echo "FAIL the lint ran without the rules-keyed cache and the strict config: $(cat "$work/log")"; fail=1; }
+
+new_repo
+both_flagged
+t 3 "an older golangci-lint first on PATH fails before any rule is tested" "go-tools.sh pins v$pin" STUB_VERSION=2.13.2
+grep -q 'args=run' "$work/log" && { echo "FAIL the stale golangci-lint still ran a lint: $(cat "$work/log")"; fail=1; }
 
 new_repo
 both_flagged

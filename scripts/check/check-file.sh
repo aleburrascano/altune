@@ -149,7 +149,7 @@ strict_lint() {
 go_lint() {
   local module=$1 with_tests=$2 out rc=0
   shift 2
-  command -v golangci-lint >/dev/null || missing golangci-lint "Install it with: bash scripts/runner/go-tools.sh" || return
+  bash "$root/scripts/runner/require-golangci.sh" 2>&1 || return 3
   out=$(strict_lint "$module" "$with_tests" full "$@" 2>&1) || rc=$?
   if grep -q '(typecheck)$' <<<"$out"; then
     rc=0

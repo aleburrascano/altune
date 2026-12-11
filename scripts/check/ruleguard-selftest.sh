@@ -6,7 +6,7 @@ usage="usage: ruleguard-selftest.sh   prove every ruleguard rule in apps/api/_ru
 
 root=$(git rev-parse --show-toplevel)
 module=$root/apps/api
-command -v golangci-lint >/dev/null || { echo "ruleguard-selftest: golangci-lint is not installed. Install it with: bash scripts/runner/go-tools.sh" >&2; exit 3; }
+bash "$root/scripts/runner/require-golangci.sh" || exit 3
 cd "$module"
 
 shopt -s nullglob

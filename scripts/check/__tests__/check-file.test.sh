@@ -12,7 +12,7 @@ git clone -q --shared "$root" "$clone" || exit 1
 mkdir -p "$clone/scripts/check" "$clone/scripts/runner"
 cp "$root/scripts/check/check-file.sh" "$root/scripts/check/check-file.mjs" "$root/scripts/check/mise-run.sh" "$clone/scripts/check/"
 cp "$root/mise.toml" "$clone/mise.toml"
-cp "$root/scripts/runner/golangci-cache.sh" "$clone/scripts/runner/"
+cp "$root/scripts/runner/golangci-cache.sh" "$root/scripts/runner/go-tools.sh" "$root/scripts/runner/require-golangci.sh" "$clone/scripts/runner/"
 ln -s "$root/apps/expo/node_modules" "$clone/apps/expo/node_modules"
 script=$clone/scripts/check/check-file.sh
 
@@ -68,6 +68,14 @@ printf 'package zzcheckfileprobe\n\n// says what the next line does\nfunc Commen
 run "$go_dir/commented.go"; check 1 "a new comment fails"
 expect_out "Comments are banned" "the comment failure says so"
 rm -f "$go_dir/commented.go"
+pin=$(awk -F= '$1 == "golangci_version" { sub(/^v/, "", $2); print $2; exit }' "$root/scripts/runner/go-tools.sh")
+stale_bin=$scratch/stale-bin
+mkdir -p "$stale_bin"
+printf '#!/usr/bin/env bash\necho "golangci-lint has version 2.13.2 built with go1.25.1 from 0000000 on 2025-01-01T00:00:00Z"\n' >"$stale_bin/golangci-lint"
+chmod +x "$stale_bin/golangci-lint"
+PATH="$stale_bin:$PATH" run "$go_file"; check 3 "an older golangci-lint first on PATH stops the Go check"
+expect_out "go-tools.sh pins v$pin" "the stale failure names the pin"
+expect_out "bash scripts/runner/go-tools.sh" "the stale failure names the install command"
 
 ts_dir=$clone/apps/expo/src/shared
 lint_file=$ts_dir/zzCheckfileLint.ts

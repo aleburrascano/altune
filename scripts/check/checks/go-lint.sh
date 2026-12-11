@@ -7,4 +7,5 @@ export needs="go golangci-lint"
 cache=$(lint_cache)
 cd apps/api
 go_pin
+bash "$CHECK_ROOT/scripts/runner/require-golangci.sh"
 heavy env GOLANGCI_LINT_CACHE="$cache" golangci-lint run --config .golangci.strict.yml --allow-serial-runners ./...

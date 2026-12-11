@@ -4,18 +4,20 @@ usage="usage: vuln-scan.sh [--osv|--govuln]   run anywhere in the repo; fails wh
 mode=${1:-all}
 case "$mode" in all | --osv | --govuln) ;; *) echo "$usage" >&2; exit 2 ;; esac
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
-govulncheck_version=v1.8.0
 osv_version=v2.7.1
 self=$(readlink -f "$0")
 root=$(git rev-parse --show-toplevel)
 cd "$root"
+govulncheck_version=$(awk -F= '$1 == "govulncheck_version" { print $2; exit }' scripts/runner/go-tools.sh)
+[ -n "$govulncheck_version" ] || { echo "vuln-scan: govulncheck_version is not set in scripts/runner/go-tools.sh" >&2; exit 2; }
 failed=0
 broken=0
 tools=${VULN_SCAN_TOOLS:-${XDG_CACHE_HOME:-$HOME/.cache}/altune-vuln-scan}
 
 tool() {
-  local name=$1 package=$2 version=$3 dir="$tools/$3"
-  if [ ! -x "$dir/$name" ]; then
+  local name=$1 package=$2 version=$3 dir="$tools/$3" goversion
+  goversion=$(GOTOOLCHAIN=auto go env GOVERSION) || return 1
+  if [ "$(go version "$dir/$name" 2>/dev/null)" != "$dir/$name: $goversion" ]; then
     mkdir -p "$dir"
     GOTOOLCHAIN=auto GOBIN="$dir" go install "$package@$version" >&2 || return 1
   fi
