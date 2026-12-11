@@ -26,6 +26,32 @@ snapshots:
       style: secondary
       start: 7
       end: 13
+  "Button(isOn ? \"Remove\" : Strings.Common.Cancel.action) { go() }\n":
+    labels:
+    - source: "\"Remove\""
+      style: primary
+      start: 14
+      end: 22
+    - source: Button
+      style: secondary
+      start: 0
+      end: 6
+    - source: "Button(isOn ? \"Remove\" : Strings.Common.Cancel.action) { go() }"
+      style: secondary
+      start: 0
+      end: 63
+    - source: "(isOn ? \"Remove\" : Strings.Common.Cancel.action) { go() }"
+      style: secondary
+      start: 6
+      end: 63
+    - source: "(isOn ? \"Remove\" : Strings.Common.Cancel.action)"
+      style: secondary
+      start: 6
+      end: 54
+    - source: "isOn ? \"Remove\" : Strings.Common.Cancel.action"
+      style: secondary
+      start: 7
+      end: 53
   "Label(\"x\", systemImage: \"arrow.clockwise\")\n":
     labels:
     - source: "\"x\""
@@ -52,6 +78,20 @@ snapshots:
       style: secondary
       start: 6
       end: 9
+  "SearchBox(placeholder: \"Email\")\n":
+    labels:
+    - source: "\"Email\""
+      style: primary
+      start: 23
+      end: 30
+    - source: placeholder
+      style: secondary
+      start: 10
+      end: 21
+    - source: "placeholder: \"Email\""
+      style: secondary
+      start: 10
+      end: 30
   "Text(\"Hello world\")\n":
     labels:
     - source: "\"Hello world\""
@@ -84,6 +124,58 @@ snapshots:
       style: secondary
       start: 5
       end: 8
+  "Text(flag ? \"Open\" : \"Close\")\n":
+    labels:
+    - source: "\"Open\""
+      style: primary
+      start: 12
+      end: 18
+    - source: Text
+      style: secondary
+      start: 0
+      end: 4
+    - source: "Text(flag ? \"Open\" : \"Close\")"
+      style: secondary
+      start: 0
+      end: 29
+    - source: "(flag ? \"Open\" : \"Close\")"
+      style: secondary
+      start: 4
+      end: 29
+    - source: "(flag ? \"Open\" : \"Close\")"
+      style: secondary
+      start: 4
+      end: 29
+    - source: "flag ? \"Open\" : \"Close\""
+      style: secondary
+      start: 5
+      end: 28
+  "Text(outer ? (inner ? \"Open\" : \"Close\") : Strings.Common.Cancel.action)\n":
+    labels:
+    - source: "\"Open\""
+      style: primary
+      start: 22
+      end: 28
+    - source: Text
+      style: secondary
+      start: 0
+      end: 4
+    - source: "Text(outer ? (inner ? \"Open\" : \"Close\") : Strings.Common.Cancel.action)"
+      style: secondary
+      start: 0
+      end: 71
+    - source: "(outer ? (inner ? \"Open\" : \"Close\") : Strings.Common.Cancel.action)"
+      style: secondary
+      start: 4
+      end: 71
+    - source: "(outer ? (inner ? \"Open\" : \"Close\") : Strings.Common.Cancel.action)"
+      style: secondary
+      start: 4
+      end: 71
+    - source: "outer ? (inner ? \"Open\" : \"Close\") : Strings.Common.Cancel.action"
+      style: secondary
+      start: 5
+      end: 70
   "TextField(Strings.Common.Cancel.action, text: $query).searchable(text: $q, prompt: \"find\")\n":
     labels:
     - source: "\"find\""
