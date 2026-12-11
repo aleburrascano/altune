@@ -53,28 +53,41 @@ func say(w io.Writer, format string, a ...any) {
 	_, _ = fmt.Fprintf(w, format, a...)
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
-	summary := false
-	tables := false
-	owned := ""
-	root := "."
+type options struct {
+	summary bool
+	tables  bool
+	owned   string
+	root    string
+}
+
+func parseArgs(args []string) (options, bool) {
+	o := options{root: "."}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
 		case arg == "--summary":
-			summary = true
+			o.summary = true
 		case arg == "--tables":
-			tables = true
+			o.tables = true
 		case arg == "--owned" && i+1 < len(args):
 			i++
-			owned = args[i]
+			o.owned = args[i]
 		case strings.HasPrefix(arg, "-"):
-			say(stderr, "%s\n", usage)
-			return 2
+			return o, false
 		default:
-			root = arg
+			o.root = arg
 		}
 	}
+	return o, true
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	o, ok := parseArgs(args)
+	if !ok {
+		say(stderr, "%s\n", usage)
+		return 2
+	}
+	summary, tables, owned, root := o.summary, o.tables, o.owned, o.root
 	l, err := newLinter(root)
 	if err != nil {
 		say(stderr, "lintarch: %v\n", err)
