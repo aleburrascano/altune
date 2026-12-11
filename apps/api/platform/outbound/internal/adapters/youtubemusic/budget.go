@@ -206,6 +206,11 @@ func ReserveSlot(ctx context.Context, client *http.Client) (context.Context, err
 	return context.WithValue(ctx, slotReservedKey{}, true), nil
 }
 
+func (t budgetTransport) RetriesRequests() bool {
+	r, ok := t.base.(interface{ RetriesRequests() bool })
+	return ok && r.RetriesRequests()
+}
+
 func (t budgetTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	reserved, _ := req.Context().Value(slotReservedKey{}).(bool)
 	var waitErr error

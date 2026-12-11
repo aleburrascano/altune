@@ -53,6 +53,8 @@ func SystemOptions() Options {
 	return Options{Now: clock.Now, Sleep: clock.Sleep, Jitter: random.Real, OnRetry: func(string) {}}
 }
 
+func (*Transport) RetriesRequests() bool { return true }
+
 func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	attempts := 1
 	if mayRetry(req) {

@@ -7,12 +7,85 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
 func testPolicy(timeout time.Duration) egress.Policy {
 	return egress.Policy{Timeout: timeout, Retry: egress.RetryNone, Breaker: egress.BreakerNone}
+}
+
+type retryingTransport struct{ http.RoundTripper }
+
+func (retryingTransport) RetriesRequests() bool { return true }
+
+func statedPolicy(retry egress.RetryMode, breaker egress.BreakerMode) egress.Policy {
+	return egress.Policy{Timeout: 5 * time.Second, Retry: retry, Breaker: breaker}
+}
+
+func failingServer(t *testing.T, status int, hits *atomic.Int64) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestNewClient_RefusesRetryNoneOnATransportThatRetries(t *testing.T) {
+	transport := retryingTransport{http.DefaultTransport}
+
+	client, err := egress.NewClient("probe", statedPolicy(egress.RetryNone, egress.BreakerNone), transport)
+
+	if !errors.Is(err, egress.ErrTransportRetries) || client != nil {
+		t.Fatalf("NewClient = %v, %v, want nil and ErrTransportRetries", client, err)
+	}
+	if _, err := egress.NewCappedClient("probe", statedPolicy(egress.RetryNone, egress.BreakerNone), transport, 64); !errors.Is(err, egress.ErrTransportRetries) {
+		t.Fatalf("NewCappedClient err = %v, want ErrTransportRetries", err)
+	}
+}
+
+func TestNewClient_RetryByTransportKeepsATransportThatAlreadyRetries(t *testing.T) {
+	transport := retryingTransport{http.DefaultTransport}
+
+	client, err := egress.NewClient("probe", statedPolicy(egress.RetryByTransport, egress.BreakerNone), transport)
+
+	if err != nil || client.Transport != transport {
+		t.Fatalf("transport = %v, err = %v, want the given transport kept so attempts never multiply", client.Transport, err)
+	}
+}
+
+func TestNewClient_RetryByTransportAddsTheRetryLayerWhenTheTransportHasNone(t *testing.T) {
+	var hits atomic.Int64
+	srv := failingServer(t, http.StatusServiceUnavailable, &hits)
+	client := egress.MustNewClient("probe", statedPolicy(egress.RetryByTransport, egress.BreakerNone), nil)
+
+	resp, err := timingtest.GetVia(t, client, srv.URL)
+
+	if err == nil {
+		_ = resp.Body.Close()
+	}
+	if got := hits.Load(); got < 2 {
+		t.Fatalf("server saw %d requests of a GET answered 503, want the stated retry to send more than one", got)
+	}
+}
+
+func TestNewClient_RetryNoneSendsOneAttempt(t *testing.T) {
+	var hits atomic.Int64
+	srv := failingServer(t, http.StatusServiceUnavailable, &hits)
+	client := egress.MustNewClient("probe", statedPolicy(egress.RetryNone, egress.BreakerNone), nil)
+
+	resp, err := timingtest.GetVia(t, client, srv.URL)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	_ = resp.Body.Close()
+
+	if got := hits.Load(); got != 1 {
+		t.Fatalf("server saw %d requests, want 1", got)
+	}
 }
 
 func TestNewClient_RefusesANonPositiveTimeout(t *testing.T) {
@@ -46,9 +119,9 @@ func TestNewClient_RefusesAPolicyThatLeavesAModeUnstated(t *testing.T) {
 		want   error
 	}{
 		"no retry mode":          {egress.Policy{Timeout: time.Second, Breaker: egress.BreakerNone}, egress.ErrClientRetryRequired},
-		"a retry mode past last": {egress.Policy{Timeout: time.Second, Retry: egress.RetryByCaller + 1, Breaker: egress.BreakerNone}, egress.ErrClientRetryRequired},
+		"a retry mode past last": {egress.Policy{Timeout: time.Second, Retry: egress.RetryByTransport + 1, Breaker: egress.BreakerNone}, egress.ErrClientRetryRequired},
 		"no breaker mode":        {egress.Policy{Timeout: time.Second, Retry: egress.RetryNone}, egress.ErrClientBreakerRequired},
-		"a breaker mode past":    {egress.Policy{Timeout: time.Second, Retry: egress.RetryByTransport, Breaker: egress.BreakerByCaller + 1}, egress.ErrClientBreakerRequired},
+		"a breaker mode past":    {egress.Policy{Timeout: time.Second, Retry: egress.RetryByTransport, Breaker: egress.BreakerByClient + 1}, egress.ErrClientBreakerRequired},
 		"the zero policy":        {egress.Policy{}, egress.ErrClientTimeoutRequired},
 	}
 	for name, tc := range cases {
@@ -64,8 +137,8 @@ func TestNewClient_RefusesAPolicyThatLeavesAModeUnstated(t *testing.T) {
 }
 
 func TestNewClient_AcceptsEveryStatedMode(t *testing.T) {
-	for _, retry := range []egress.RetryMode{egress.RetryNone, egress.RetryByTransport, egress.RetryByCaller} {
-		for _, breaker := range []egress.BreakerMode{egress.BreakerNone, egress.BreakerByCaller} {
+	for _, retry := range []egress.RetryMode{egress.RetryNone, egress.RetryByTransport} {
+		for _, breaker := range []egress.BreakerMode{egress.BreakerNone, egress.BreakerByClient} {
 			if _, err := egress.NewClient("probe", egress.Policy{Timeout: time.Second, Retry: retry, Breaker: breaker}, nil); err != nil {
 				t.Fatalf("retry %d breaker %d: %v", retry, breaker, err)
 			}

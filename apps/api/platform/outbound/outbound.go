@@ -31,9 +31,8 @@ type (
 )
 
 const (
-	BreakerByCaller       = egress.BreakerByCaller
+	BreakerByClient       = egress.BreakerByClient
 	BreakerNone           = egress.BreakerNone
-	RetryByCaller         = egress.RetryByCaller
 	RetryByTransport      = egress.RetryByTransport
 	RetryNone             = egress.RetryNone
 	BodyCap               = egress.BodyCap

@@ -351,7 +351,7 @@ func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*s
 		slog.WarnContext(ctx, "acquisition: fingerprint verification disabled", "reason", "ACOUSTID_API_KEY is empty")
 		return service.NewFingerprintHealth(memory.NoopAudioIdentifier()), memory.NoopAudioIdentifier(), memory.NoopStoredAudioReader()
 	}
-	identifier := chromaprint.MustNewIdentifier(ctx, cfg.FFmpegLocation, cfg.AcoustIDAPIKey, d.NewClient("acoustid", outbound.Policy{Timeout: acoustIDTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport), chromaprint.Settings{})
+	identifier := chromaprint.MustNewIdentifier(ctx, cfg.FFmpegLocation, cfg.AcoustIDAPIKey, d.NewClient("acoustid", outbound.Policy{Timeout: acoustIDTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerByClient}, d.Transport), chromaprint.Settings{})
 	tools.Fpcalc = identifier.Available()
 	health := service.NewFingerprintHealth(identifier)
 	slog.InfoContext(ctx, "acquisition: fingerprint verification wired", "fpcalc", tools.Fpcalc)
@@ -361,7 +361,7 @@ func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*s
 func upgradePreviewMatcher(d Deps) ports.PreviewMatcher {
 	cfg := d.Settings
 	printer := previewcheck.NewFpcalcPrinter(childprocess.ResolveBinary("fpcalc", cfg.FFmpegLocation))
-	previews := previewcheck.MustNew(d.NewClient("deezer-preview", outbound.Policy{Timeout: cfg.AcquisitionDeezerPreviewTimeout, Retry: outbound.RetryByCaller, Breaker: outbound.BreakerNone}, d.Transport), previewcheck.BaseURL, printer, clock.Sleep, clock.Now)
+	previews := previewcheck.MustNew(d.NewClient("deezer-preview", outbound.Policy{Timeout: cfg.AcquisitionDeezerPreviewTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerByClient}, d.Transport), previewcheck.BaseURL, printer, clock.Sleep, clock.Now)
 	return previewcheck.NewMatcher(previews, printer, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 

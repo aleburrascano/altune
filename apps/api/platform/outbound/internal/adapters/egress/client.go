@@ -1,6 +1,9 @@
 package egress
 
 import (
+	"altune/api/platform/outbound/internal/adapters/pacing"
+	"altune/api/platform/outbound/internal/adapters/retry"
+	"altune/api/shared/clock"
 	"errors"
 	"fmt"
 	"net"
@@ -11,8 +14,9 @@ import (
 var (
 	ErrClientTimeoutRequired = errors.New("outbound client needs a positive timeout")
 	ErrClientNameRequired    = errors.New("outbound client needs a name")
-	ErrClientRetryRequired   = errors.New("outbound client needs a retry mode: RetryNone, RetryByTransport or RetryByCaller")
-	ErrClientBreakerRequired = errors.New("outbound client needs a breaker mode: BreakerNone or BreakerByCaller")
+	ErrClientRetryRequired   = errors.New("outbound client needs a retry mode: RetryNone or RetryByTransport")
+	ErrClientBreakerRequired = errors.New("outbound client needs a breaker mode: BreakerNone or BreakerByClient")
+	ErrTransportRetries      = errors.New("outbound client states RetryNone but its transport retries: state RetryByTransport, or give it a transport that does not retry")
 )
 
 type RetryMode int
@@ -20,14 +24,13 @@ type RetryMode int
 const (
 	RetryNone RetryMode = iota + 1
 	RetryByTransport
-	RetryByCaller
 )
 
 type BreakerMode int
 
 const (
 	BreakerNone BreakerMode = iota + 1
-	BreakerByCaller
+	BreakerByClient
 )
 
 type Policy struct {
@@ -40,13 +43,57 @@ func (p Policy) validate() error {
 	if p.Timeout <= 0 {
 		return ErrClientTimeoutRequired
 	}
-	if p.Retry < RetryNone || p.Retry > RetryByCaller {
+	if p.Retry < RetryNone || p.Retry > RetryByTransport {
 		return ErrClientRetryRequired
 	}
-	if p.Breaker < BreakerNone || p.Breaker > BreakerByCaller {
+	if p.Breaker < BreakerNone || p.Breaker > BreakerByClient {
 		return ErrClientBreakerRequired
 	}
 	return nil
+}
+
+type retrier interface{ RetriesRequests() bool }
+
+func transportRetries(transport http.RoundTripper) bool {
+	r, ok := transport.(retrier)
+	return ok && r.RetriesRequests()
+}
+
+func (p Policy) transportFor(name string, transport http.RoundTripper) (http.RoundTripper, error) {
+	retrying, err := p.withStatedRetry(transport)
+	if err != nil {
+		return nil, err
+	}
+	if p.Breaker == BreakerByClient {
+		return NewBreakerTransport(name, retrying, clock.Now), nil
+	}
+	return retrying, nil
+}
+
+func (p Policy) withStatedRetry(transport http.RoundTripper) (http.RoundTripper, error) {
+	retries := transportRetries(transport)
+	switch {
+	case p.Retry == RetryNone && retries:
+		return nil, ErrTransportRetries
+	case p.Retry == RetryByTransport && !retries:
+		return withRetry(transport)
+	}
+	return transport, nil
+}
+
+func withRetry(base http.RoundTripper) (http.RoundTripper, error) {
+	if base == nil {
+		base = DefaultTransport()
+	}
+	pacer, err := pacing.New(clock.Now, clock.Sleep)
+	if err != nil {
+		return nil, fmt.Errorf("build the retry pacer: %w", err)
+	}
+	wrapped, err := retry.New(base, pacer, retry.SystemOptions())
+	if err != nil {
+		return nil, fmt.Errorf("build the retry layer: %w", err)
+	}
+	return wrapped, nil
 }
 
 func checkClient(name string, policy Policy) error {
@@ -63,7 +110,11 @@ func NewClient(name string, policy Policy, transport http.RoundTripper) (*http.C
 	if err := checkClient(name, policy); err != nil {
 		return nil, err
 	}
-	return &http.Client{Timeout: policy.Timeout, Transport: transport}, nil
+	stated, err := policy.transportFor(name, transport)
+	if err != nil {
+		return nil, fmt.Errorf("outbound client %s: %w", name, err)
+	}
+	return &http.Client{Timeout: policy.Timeout, Transport: stated}, nil
 }
 
 func NewCappedClient(name string, policy Policy, transport http.RoundTripper, bodyCap int64) (*http.Client, error) {
@@ -76,7 +127,11 @@ func NewCappedClient(name string, policy Policy, transport http.RoundTripper, bo
 	if err := checkClient(name, policy); err != nil {
 		return nil, err
 	}
-	return &http.Client{Timeout: policy.Timeout, Transport: newBodyCapTransport(transport, bodyCap)}, nil
+	stated, err := policy.transportFor(name, transport)
+	if err != nil {
+		return nil, fmt.Errorf("outbound client %s: %w", name, err)
+	}
+	return &http.Client{Timeout: policy.Timeout, Transport: newBodyCapTransport(stated, bodyCap)}, nil
 }
 
 func MustNewClient(name string, policy Policy, transport http.RoundTripper) *http.Client {

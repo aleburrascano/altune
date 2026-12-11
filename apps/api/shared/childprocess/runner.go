@@ -14,13 +14,13 @@ var ErrOutputTruncated = errors.New("execcmd: captured output exceeded the cap")
 
 const orphanWaitDelay = 2 * time.Second
 
-const DefaultTimeout = 15 * time.Minute
+const defaultTimeout = 15 * time.Minute
 
-func WithDefaultTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
+func withDefaultTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
 	if _, bounded := ctx.Deadline(); bounded {
 		return ctx, func() {}
 	}
-	return context.WithTimeout(ctx, DefaultTimeout)
+	return context.WithTimeout(ctx, defaultTimeout)
 }
 
 func Run(ctx context.Context, name string, args ...string) (stdout, stderr string, err error) {
@@ -38,7 +38,7 @@ func RunWithEnv(ctx context.Context, env []string, name string, args ...string) 
 }
 
 func runCapture(ctx context.Context, env []string, name string, args ...string) (stdout, stderr string, stdoutTruncated bool, err error) {
-	boundedCtx, cancel := WithDefaultTimeout(ctx)
+	boundedCtx, cancel := withDefaultTimeout(ctx)
 	defer cancel()
 	cmd := exec.CommandContext(boundedCtx, name, args...)
 	cmd.Env = env

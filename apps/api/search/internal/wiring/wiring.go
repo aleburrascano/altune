@@ -134,8 +134,8 @@ type providerClients struct {
 
 func newProviderClients(d Deps) providerClients {
 	return providerClients{
-		ProviderCalls: outbound.MustNewClient("search-providers", outbound.Policy{Timeout: d.ProviderTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerByCaller}, d.Transport),
-		ChartCalls:    outbound.MustNewClient("search-charts", outbound.Policy{Timeout: d.ChartTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerByCaller}, d.Transport),
+		ProviderCalls: outbound.MustNewClient("search-providers", outbound.Policy{Timeout: d.ProviderTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport),
+		ChartCalls:    outbound.MustNewClient("search-charts", outbound.Policy{Timeout: d.ChartTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport),
 		Transport:     d.Transport,
 	}
 }

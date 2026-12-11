@@ -17,4 +17,5 @@ const (
 	KeyBytes         = "bytes"
 	KeyPanic         = "panic"
 	KeyStack         = "stack"
+	KeyClient        = "client"
 )
