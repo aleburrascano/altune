@@ -9,10 +9,12 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/timingtest"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -188,6 +190,46 @@ func appendOrFatal(ctx context.Context, t *testing.T, store *persistence.Postgre
 	t.Helper()
 	if err := store.Append(ctx, ev); err != nil {
 		t.Fatalf("Append(%s): %v", ev.Type.String(), err)
+	}
+}
+
+func TestPostgresEventStore_Append_KeepsTheClientAndLeavesTheOriginFlagOff(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	ctx := t.Context()
+	pool := dbtest.Pool(t)
+	store := persistence.NewPostgresEventStore(pool, clock.Now)
+	userId := newEventTestUser(ctx, t, pool)
+	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	for i, client := range []struct{ platform, version string }{{"ios", "1.4.2"}, {"", ""}} {
+		appendOrFatal(ctx, t, store, domain.InteractionEvent{
+			UserId: userId, Type: domain.InteractionTypeSkip, OccurredAt: at,
+			EventId:  domain.EventID(fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)),
+			Platform: client.platform, AppVersion: client.version,
+			Payload: domain.EventPayload{"n": json.RawMessage(strconv.Itoa(i))},
+		})
+	}
+
+	type stored struct {
+		platform, version *string
+		synced            bool
+	}
+	var got [2]stored
+	for i := range got {
+		err := pool.QueryRow(ctx,
+			`SELECT platform, app_version, synced_from_prod FROM search_events WHERE user_id = $1 AND (payload->>'n')::int = $2`,
+			userId.UUID(), i).Scan(&got[i].platform, &got[i].version, &got[i].synced)
+		if err != nil {
+			t.Fatalf("read back row %d: %v", i, err)
+		}
+	}
+	if got[0].platform == nil || *got[0].platform != "ios" || got[0].version == nil || *got[0].version != "1.4.2" {
+		t.Errorf("first row = %+v, want platform ios and version 1.4.2", got[0])
+	}
+	if got[1].platform != nil || got[1].version != nil {
+		t.Errorf("second row = %+v, want NULL platform and version when the client sent none", got[1])
+	}
+	if got[0].synced || got[1].synced {
+		t.Errorf("rows the API stores are flagged as copied from prod: %+v", got)
 	}
 }
 

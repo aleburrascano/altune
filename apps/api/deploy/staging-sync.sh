@@ -233,7 +233,7 @@ swap_sql() {
     done
     for table in $(tables_with_rule user); do
         cols=${TABLE_COLUMNS[$table]}
-        select_cols=$(printf '%s' "$cols" | sed -E 's/"([a-z_0-9]+)"/i."\1"/g; s/i\."user_id"/m.staging_id/')
+        select_cols=$(printf '%s' "$cols" | sed -E 's/"([a-z_0-9]+)"/i."\1"/g; s/i\."user_id"/m.staging_id/; s/i\."synced_from_prod"/true/')
         printf 'INSERT INTO public.%s (%s) SELECT %s FROM %s.%s i JOIN %s.user_map m ON m.prod_id = i.user_id;\n' \
             "$table" "$cols" "$select_cols" "$IMPORT_SCHEMA" "$table" "$IMPORT_SCHEMA"
     done

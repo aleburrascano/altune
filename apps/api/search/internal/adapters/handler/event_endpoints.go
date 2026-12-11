@@ -36,12 +36,15 @@ func (h *eventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	client := telemetry.ClientOf(r)
 	input := service.RecordEventInput{
 		Type:             eventType,
 		SearchId:         req.SearchID,
 		EventId:          req.EventID,
 		CorrelationId:    boundedCorrelationID(req.CorrelationID),
 		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
+		Platform:         client.Platform,
+		AppVersion:       client.AppVersion,
 		Payload:          telemetry.CurrentPayload(req.Payload),
 	}
 	if err := h.eventSvc.Execute(r.Context(), userId, input); err != nil {
