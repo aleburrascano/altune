@@ -235,14 +235,12 @@ actor Outbox {
 
     private func persist(_ entries: [OutboxEntry], force: Bool = false) async {
         let now = monotonic.nowMs()
-        if !force
-            && !OutboxPersistence.writeAllowed(
+        let allowed =
+            force
+            || OutboxPersistence.writeAllowed(
                 lastWriteMs: lastSavedAtMs, nowMs: now, windowMs: persistWindowMs)
-        {
-            unsaved = true
-            return
-        }
-        unsaved = false
+        unsaved = !allowed
+        guard allowed else { return }
         lastSavedAtMs = now
         do {
             try await store.save(entries)

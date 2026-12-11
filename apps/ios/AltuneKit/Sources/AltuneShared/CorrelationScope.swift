@@ -7,7 +7,7 @@ public enum CorrelationScope {
 
     public static func run<Result>(
         _ id: String,
-        operation: () async throws -> Result
+        operation: nonisolated(nonsending) () async throws -> Result
     ) async rethrows -> Result {
         try await $current.withValue(id, operation: operation)
     }

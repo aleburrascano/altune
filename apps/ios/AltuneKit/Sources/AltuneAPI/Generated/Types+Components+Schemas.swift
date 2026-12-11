@@ -324,6 +324,7 @@ extension Components {
             case downloadFailed = "download_failed"
             case screenView = "screen_view"
             case playStart = "play_start"
+            case actionPerformed = "action_performed"
         }
         public struct CollapsedArtistDTO: Codable, Hashable, Sendable {
             public var extras: Components.Schemas.ExtrasDTO
@@ -828,6 +829,7 @@ extension Components {
             }
         }
         @frozen public enum EventTypeName: String, Codable, Hashable, Sendable, CaseIterable {
+            case actionPerformed = "action_performed"
             case clientError = "client_error"
             case completed = "completed"
             case downloadFailed = "download_failed"

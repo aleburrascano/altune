@@ -20,7 +20,7 @@ private final class RecordingTransport: ClientTransport, @unchecked Sendable {
         baseURL: URL,
         operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
-        let name = HTTPField.Name(CorrelationScope.headerName)!
+        let name = try #require(HTTPField.Name(CorrelationScope.headerName))
         lock.withLock { headers.append(request.headerFields[name]) }
         return (HTTPResponse(status: .noContent), nil)
     }
@@ -82,7 +82,7 @@ struct CorrelationTests {
     @Test("the middleware sets the header on every request it sees")
     func middleware() async throws {
         let request = HTTPRequest(method: .get, scheme: nil, authority: nil, path: "/x")
-        let name = HTTPField.Name(CorrelationScope.headerName)!
+        let name = try #require(HTTPField.Name(CorrelationScope.headerName))
         let (response, _) = try await CorrelationMiddleware().intercept(
             request, body: nil, baseURL: URL(string: "https://api.test")!, operationID: "x"
         ) { request, _, _ in

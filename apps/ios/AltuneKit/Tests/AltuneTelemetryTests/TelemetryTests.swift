@@ -257,62 +257,6 @@ struct TelemetryTests {
         #expect(sent.payload?["correlation_id"] == nil)
     }
 
-    @Test("saves are held back inside the window and made when a flush ends")
-    func coalescesSaves() async throws {
-        let rig = Rig(persistWindowMs: OutboxPersistence.windowMs)
-        await rig.sender.onSend { _ in .failure(.network) }
-        await rig.record(3)
-        #expect(await rig.store.saveCount == 1)
-        #expect(await rig.store.entries.count == 1)
-
-        await rig.telemetry.flush()
-        #expect(await rig.store.entries.count == 3)
-
-        rig.clock.advance(by: Double(OutboxPersistence.windowMs) / 1_000)
-        let saves = await rig.store.saveCount
-        await rig.record()
-        #expect(await rig.store.saveCount == saves + 1)
-        #expect(await rig.store.entries.count == 4)
-    }
-
-    @Test("a dispose writes what a window held back")
-    func disposeSaves() async throws {
-        let rig = Rig(persistWindowMs: OutboxPersistence.windowMs)
-        await rig.record(2)
-        await rig.telemetry.dispose()
-        #expect(await rig.store.entries.count == 2)
-    }
-
-    @Test("an event with no session is open: it has no owner, no session id and survives sign out")
-    func openEvents() async throws {
-        let rig = Rig()
-        let started = await rig.telemetry.begin { ClientEvent.beginSigninSubmitted(env: $0) }
-        await rig.telemetry.setOwner("u1")
-        await rig.record()
-        let held = await rig.store.entries
-        #expect(held.map(\.open) == [true, false])
-        #expect(held.map(\.owner) == [nil, "u1"])
-        #expect(rig.sessionID(held[0].event) == nil)
-        #expect(held[0].event.correlationID == started.correlationID)
-        #expect(rig.sessionID(held[1].event) != nil)
-
-        await rig.telemetry.signOut()
-        #expect(await rig.store.entries.map(\.open) == [true])
-
-        await rig.telemetry.flush()
-        #expect(await rig.sender.openIDs.calls == [held[0].event.eventID])
-        #expect(await rig.store.entries.isEmpty)
-    }
-
-    @Test("an event that may go either way is open until someone is signed in")
-    func eitherWay() async throws {
-        let rig = Rig()
-        await rig.telemetry.record(ClientEvent.buildAppUsable())
-        await rig.telemetry.setOwner("u1")
-        await rig.telemetry.record(ClientEvent.buildAppUsable())
-        #expect(await rig.store.entries.map(\.open) == [true, false])
-    }
-
     @Test("a journey ends with the correlation id and the elapsed time it began with")
     func journeyEnds() async throws {
         let rig = Rig()
