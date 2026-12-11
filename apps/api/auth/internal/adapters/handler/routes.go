@@ -8,6 +8,8 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -205,6 +207,14 @@ func ipKey(r *http.Request) string { return "ip:" + requestuser.ClientKey(r) }
 
 func accountKey(email string) string { return "acct:" + strings.ToLower(strings.TrimSpace(email)) }
 
+func credentialKey(r *http.Request, grant, secret string) string {
+	if secret == "" {
+		return ipKey(r)
+	}
+	sum := sha256.Sum256([]byte(secret))
+	return grant + ":" + hex.EncodeToString(sum[:8])
+}
+
 func (h *Handler) token(w http.ResponseWriter, r *http.Request) {
 	switch GrantTypeName(httpserver.QueryString(r, "grant_type")) {
 	case GrantTypeNamePassword:
@@ -246,6 +256,9 @@ func (h *Handler) refreshGrant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	if !h.allow(w, h.signIn, domain.KindRateLimited, credentialKey(r, "refresh", token)) {
+		return
+	}
 	grant, err := h.svc.Sessions.Refresh(r.Context(), token, clientOf(r))
 	if err != nil {
 		writeError(w, r, err)
@@ -258,6 +271,9 @@ func (h *Handler) codeGrant(w http.ResponseWriter, r *http.Request) {
 	in, err := decode[tokenRequest](w, r)
 	if err != nil {
 		writeError(w, r, err)
+		return
+	}
+	if !h.allow(w, h.signIn, domain.KindRateLimited, credentialKey(r, "code", in.AuthCode)) {
 		return
 	}
 	grant, err := h.svc.OAuth.ExchangeCode(r.Context(), in.AuthCode, in.CodeVerifier, clientOf(r))

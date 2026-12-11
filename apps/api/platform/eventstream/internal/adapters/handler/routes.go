@@ -10,7 +10,7 @@ import (
 
 const (
 	eventStreamMedia      = "text/event-stream"
-	rateStreamConnections = "stream-connections"
+	rateStreamConnections = "event-stream-connections"
 )
 
 type Routes struct {

@@ -137,6 +137,35 @@ func TestPasswordGrant_LimitsSignInsPerClientAndPerAccount(t *testing.T) {
 	}
 }
 
+func TestRefreshGrant_IsLimitedPerTokenUnderTheSignInClass(t *testing.T) {
+	h := newHarness(t, options{signInBurst: 2})
+	for range 2 {
+		h.refresh("abcdefghijkl")
+	}
+
+	limited := h.refresh("abcdefghijkl")
+
+	assertError(t, limited, http.StatusTooManyRequests, "over_request_rate_limit")
+	if limited.header.Get("Retry-After") == "" {
+		t.Error("429 lacks Retry-After")
+	}
+	if other := h.refresh("mnopqrstuvwx"); other.status == http.StatusTooManyRequests {
+		t.Error("a different token shares the budget of the first")
+	}
+}
+
+func TestCodeGrant_IsLimitedPerCodeUnderTheSignInClass(t *testing.T) {
+	h := newHarness(t, options{signInBurst: 2})
+	for range 2 {
+		h.exchange("guess", verifier)
+	}
+
+	assertError(t, h.exchange("guess", verifier), http.StatusTooManyRequests, "over_request_rate_limit")
+	if other := h.exchange("another", verifier); other.status == http.StatusTooManyRequests {
+		t.Error("a different code shares the budget of the first")
+	}
+}
+
 func TestRefreshGrant_RotatesTheTokenAndIssuesANewAccessToken(t *testing.T) {
 	h := newHarness(t, options{})
 	h.seedUser(testEmail, oldHash)
