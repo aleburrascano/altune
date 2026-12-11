@@ -28,6 +28,10 @@ type OutcomeCounts struct {
 	Bad   uint64
 }
 
+func (c OutcomeCounts) Good() uint64 {
+	return c.Total - min(c.Bad, c.Total)
+}
+
 func StatusReason(status int) string {
 	return "status_" + strconv.Itoa(status)
 }

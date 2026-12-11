@@ -14,7 +14,8 @@ const (
 	overflowOutcome    = "overflow"
 	otherReason        = "other"
 	maxOutcomeKeys     = 256
-	maxReasons         = 16
+	maxStatusReasons   = 16
+	maxReasons         = 32
 	failureFloor       = 400
 )
 
@@ -30,6 +31,10 @@ type Request struct {
 type cellKey struct {
 	method string
 	route  string
+}
+
+func authenticatedKey() cellKey {
+	return cellKey{route: AuthenticatedRoute}
 }
 
 type reasonKey struct {
@@ -67,12 +72,12 @@ func (l *ledger) add(req Request, ms int64) {
 	defer l.mu.Unlock()
 	l.cell(cellKey{method: req.Method, route: req.Route}).record(ms, req)
 	if req.Authenticated {
-		l.cell(cellKey{route: AuthenticatedRoute}).record(ms, req)
+		l.cell(authenticatedKey()).record(ms, req)
 	}
 }
 
 func (l *ledger) cell(key cellKey) *cell {
-	if _, ok := l.cells[key]; !ok && len(l.cells) >= maxOutcomeKeys {
+	if _, ok := l.cells[key]; !ok && len(l.cells) >= maxOutcomeKeys && key != authenticatedKey() {
 		key = cellKey{route: overflowOutcome}
 	}
 	if c, ok := l.cells[key]; ok {
@@ -96,7 +101,11 @@ func (c *cell) record(ms int64, req Request) {
 	if key.reason == "" {
 		key.status = req.Status
 	}
-	if _, known := c.reasons[key]; !known && len(c.reasons) >= maxReasons {
+	limit := maxStatusReasons
+	if key.reason != "" {
+		limit = maxReasons
+	}
+	if _, known := c.reasons[key]; !known && len(c.reasons) >= limit {
 		key = reasonKey{reason: otherReason}
 	}
 	c.reasons[key]++

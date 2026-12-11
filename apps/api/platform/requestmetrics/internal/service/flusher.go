@@ -5,11 +5,8 @@ import (
 	"altune/api/platform/requestmetrics/internal/ports"
 	"altune/api/shared/clock"
 	"context"
-	"errors"
 	"fmt"
 )
-
-var ErrFlusherConfig = errors.New("requestmetrics: flusher misconfigured")
 
 type Flusher struct {
 	source ports.OutcomeSource
@@ -19,7 +16,7 @@ type Flusher struct {
 
 func NewFlusher(source ports.OutcomeSource, store ports.OutcomeStore, now clock.Func) (*Flusher, error) {
 	if source == nil || store == nil || now == nil {
-		return nil, fmt.Errorf("%w: a source, a store and a clock are required", ErrFlusherConfig)
+		return nil, fmt.Errorf("%w: a source, a store and a clock are required", domain.ErrFlusherConfig)
 	}
 	return &Flusher{source: source, store: store, now: now}, nil
 }

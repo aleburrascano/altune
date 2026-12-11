@@ -27,5 +27,5 @@ func (r routeOutcomes) RouteCounts(ctx context.Context, f monitoring.RouteFilter
 	if err != nil {
 		return monitoring.WindowCounts{}, fmt.Errorf("route outcomes %q: %w", f.Route, err)
 	}
-	return monitoring.WindowCounts{Good: counts.Total - min(counts.Bad, counts.Total), Total: counts.Total}, nil
+	return monitoring.WindowCounts{Good: counts.Good(), Total: counts.Total}, nil
 }

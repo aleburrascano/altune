@@ -71,7 +71,7 @@ func TestFlusher_AFailedWriteKeepsTheCountsForTheNextFlush(t *testing.T) {
 }
 
 func TestNewFlusher_RefusesAMissingCollaborator(t *testing.T) {
-	if _, err := service.NewFlusher(nil, memory.NewOutcomeStore(), fixedNow); !errors.Is(err, service.ErrFlusherConfig) {
+	if _, err := service.NewFlusher(nil, memory.NewOutcomeStore(), fixedNow); !errors.Is(err, domain.ErrFlusherConfig) {
 		t.Errorf("NewFlusher without a source = %v, want ErrFlusherConfig", err)
 	}
 }

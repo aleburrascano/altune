@@ -281,8 +281,25 @@ func TestRegistry_OutcomesStayBoundedWhateverTheRoutesAndReasons(t *testing.T) {
 	if len(deltas) > 257 {
 		t.Errorf("%d outcome rows, want at most 256 routes and the overflow row", len(deltas))
 	}
-	if got := deltaOf(t, deltas, "GET /one"); len(got.Reasons) > 17 || got.Reasons["other"] == 0 {
-		t.Errorf("reasons = %v, want at most 16 named and the rest under other", got.Reasons)
+	if got := deltaOf(t, deltas, "GET /one"); len(got.Reasons) > 33 || got.Reasons["other"] == 0 {
+		t.Errorf("reasons = %v, want at most 32 named and the rest under other", got.Reasons)
+	}
+}
+
+func TestRegistry_TheAuthenticatedRowAndAnExpiredReasonSurviveABusyMinute(t *testing.T) {
+	reg := service.New()
+	for i := range 300 {
+		reg.Record(service.Request{Method: "GET", Route: "/r" + strconv.Itoa(i), Status: 404 + i%90, Authenticated: true})
+	}
+	reg.Record(service.Request{Method: "GET", Route: "/me", Status: 401, RejectReason: "expired", Authenticated: true})
+
+	got := deltaOf(t, reg.Drain(), service.AuthenticatedRoute)
+
+	if got.Reasons["expired"] != 1 {
+		t.Errorf("authenticated reasons = %v, want expired counted once, never folded into other", got.Reasons)
+	}
+	if got.Count4xx != 301 {
+		t.Errorf("authenticated 4xx = %d, want all 301", got.Count4xx)
 	}
 }
 

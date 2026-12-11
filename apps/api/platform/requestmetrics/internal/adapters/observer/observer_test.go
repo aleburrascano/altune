@@ -139,6 +139,24 @@ func TestObserver_RecordingIntoTheRegistryAllocatesNothingBeyondTheMeasurement(t
 	}
 }
 
+func TestObserver_NamesTheTokenRouteThroughTheMountsTheAuthSurfaceIsServedBehind(t *testing.T) {
+	reg := service.New()
+	routes := chi.NewRouter()
+	routes.Post("/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) })
+	surface := chi.NewRouter()
+	surface.Use(httpserver.ObserveRequests(clock.Now, observer.New(reg.Record)))
+	surface.Mount("/", routes)
+	root := chi.NewRouter()
+	root.Mount("/auth/v1", surface)
+
+	root.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/v1/token", nil))
+
+	deltas := reg.Drain()
+	if len(deltas) != 1 || deltas[0].Route != "POST /auth/v1/token" {
+		t.Fatalf("outcome rows = %+v, want the one row POST /auth/v1/token the SLO reads", deltas)
+	}
+}
+
 func TestObserver_FeedsTheOutcomesTheSLOsReadByMethodRouteRejectReasonAndAuthentication(t *testing.T) {
 	reg := service.New()
 	r := chi.NewRouter()
