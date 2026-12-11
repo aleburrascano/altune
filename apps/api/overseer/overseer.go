@@ -66,7 +66,7 @@ func New(ctx context.Context, deps Deps) *Overseer {
 	}
 	store := history.Open(ctx, cfg.HistoryPath, deps.Now, deps.NewTicker, history.Settings{SchemaTimeout: cfg.HistorySchemaTimeout})
 
-	server := &httpServer{cfg: cfg, ln: deps.Listener}
+	server := &httpServer{cfg: cfg, serve: serveOn(deps.Listener)}
 	collector := service.NewCollector(service.CollectorDeps{
 		Registry:       registry,
 		History:        store,
@@ -106,23 +106,23 @@ func (o *Overseer) Run(ctx context.Context) error {
 }
 
 type httpServer struct {
-	srv *http.Server
-	cfg *Config
-	ln  net.Listener
+	srv   *http.Server
+	cfg   *Config
+	serve func(*http.Server) error
 }
 
 func (s *httpServer) Serve() error {
-	if err := s.listen(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := s.serve(s.srv); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
 }
 
-func (s *httpServer) listen() error {
-	if s.ln == nil {
-		return wrapServe(s.srv.ListenAndServe())
+func serveOn(ln net.Listener) func(*http.Server) error {
+	if ln == nil {
+		return func(srv *http.Server) error { return wrapServe(srv.ListenAndServe()) }
 	}
-	return wrapServe(s.srv.Serve(s.ln))
+	return func(srv *http.Server) error { return wrapServe(srv.Serve(ln)) }
 }
 
 func wrapServe(err error) error {
