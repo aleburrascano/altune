@@ -34,7 +34,7 @@ OpenSLO allows any prefixed key, and the feature files use these:
 | `altune.app/end` | The event that stops it. |
 | `altune.app/valid` | Which starts count. |
 | `altune.app/breakdown` | Timed steps between start and end, for finding the slow one. |
-| `altune.app/judge` | How a result is judged good, when the journey is not a timed one. |
+| `altune.app/judge` | What makes an event good, and why. |
 | `altune.app/source` | Where the threshold comes from, with a link when there is one. |
 
 ## Check
