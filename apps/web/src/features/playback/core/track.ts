@@ -1,3 +1,5 @@
+import { strings } from '@generated/strings';
+
 export interface TrackOrigin {
   readonly searchId?: string;
   readonly resultSignature?: string;
@@ -24,14 +26,13 @@ export interface LibraryTrackInput extends TrackOrigin {
 }
 
 const PREVIEW_PREFIX = 'preview:';
-const UNKNOWN_ARTIST = 'Unknown artist';
 
 export function libraryQueueTrack(input: LibraryTrackInput): QueueTrack {
   return {
     key: input.trackId,
     trackId: input.trackId,
     title: input.title,
-    artist: input.artist ?? UNKNOWN_ARTIST,
+    artist: input.artist ?? strings.playback.track.unknownArtist.title,
     artworkUrl: input.artworkUrl,
     durationSeconds: input.durationSeconds,
     previewUrl: null,
@@ -49,7 +50,7 @@ export function previewQueueTrack(
     key: `${PREVIEW_PREFIX}${url}`,
     trackId: null,
     title,
-    artist: 'Preview',
+    artist: strings.playback.preview.title,
     artworkUrl: null,
     durationSeconds: null,
     previewUrl: url,

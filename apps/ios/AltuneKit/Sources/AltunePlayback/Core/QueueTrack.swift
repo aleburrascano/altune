@@ -1,3 +1,4 @@
+import AltuneStrings
 import Foundation
 
 public struct QueueTrack: Equatable, Sendable {
@@ -34,8 +35,6 @@ public struct QueueTrack: Equatable, Sendable {
     }
 
     private static let previewPrefix = "preview:"
-    private static let unknownArtist = "Unknown artist"
-    private static let previewArtist = "Preview"
 
     public static func library(
         id: String,
@@ -50,7 +49,7 @@ public struct QueueTrack: Equatable, Sendable {
             key: id,
             trackID: id,
             title: title,
-            artist: artist ?? unknownArtist,
+            artist: artist ?? Strings.Playback.Track.UnknownArtist.title,
             artworkURL: artworkURL,
             durationSeconds: durationSeconds,
             resultSignature: resultSignature,
@@ -63,7 +62,7 @@ public struct QueueTrack: Equatable, Sendable {
             key: "\(previewPrefix)\(url.absoluteString)",
             trackID: nil,
             title: title,
-            artist: previewArtist,
+            artist: Strings.Playback.Preview.title,
             previewURL: url
         )
     }

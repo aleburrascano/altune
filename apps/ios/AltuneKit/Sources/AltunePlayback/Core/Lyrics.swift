@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public struct SyncedLine: Equatable, Sendable {
     public let line: String
     public let milliseconds: Int
@@ -8,14 +10,13 @@ public struct SyncedLine: Equatable, Sendable {
     }
 
     private static let instrumentalMark = "♪"
-    private static let instrumentalLabel = "Instrumental"
 
     public var text: String {
         line.isEmpty ? Self.instrumentalMark : line
     }
 
     public var accessibilityLabel: String {
-        line.isEmpty ? Self.instrumentalLabel : line
+        line.isEmpty ? Strings.Playback.Lyrics.Instrumental.label : line
     }
 }
 

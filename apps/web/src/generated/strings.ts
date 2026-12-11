@@ -110,6 +110,47 @@ interface LibraryTracksCountArgs {
   readonly count: number;
 }
 
+interface PlaybackLyricsCreditsWritersBodyArgs {
+  readonly writers: string;
+}
+
+interface PlaybackMiniOpenLabelArgs {
+  readonly title: string;
+}
+
+interface PlaybackQueueEarlierLabelArgs {
+  readonly title: string;
+}
+
+interface PlaybackQueueLaterLabelArgs {
+  readonly title: string;
+}
+
+interface PlaybackQueuePlayLabelArgs {
+  readonly title: string;
+}
+
+interface PlaybackQueueRemoveLabelArgs {
+  readonly title: string;
+}
+
+interface PlaybackScrubberProgressLabelArgs {
+  readonly position: string;
+  readonly duration: string;
+}
+
+interface PlaybackSleepDurationTitleArgs {
+  readonly minutes: number;
+}
+
+interface PlaybackSleepLeftStatusArgs {
+  readonly minutes: number;
+}
+
+interface PlaybackSleepPausingStatusArgs {
+  readonly minutes: number;
+}
+
 interface SearchAlbumPlayAllActionArgs {
   readonly count: number;
 }
@@ -670,6 +711,171 @@ export const strings = {
       noMatch: {
         empty: 'No songs match.',
       },
+    },
+  },
+  playback: {
+    lyrics: {
+      back: {
+        action: 'Back to player',
+      },
+      credits: {
+        writers: {
+          body: (a: PlaybackLyricsCreditsWritersBodyArgs) => `Written by ${a.writers}`,
+        },
+      },
+      instrumental: {
+        label: 'Instrumental',
+      },
+      line: {
+        seek: {
+          title: 'Seek to this line',
+        },
+      },
+      loading: {
+        label: 'Loading lyrics',
+      },
+      title: 'Lyrics',
+      unavailable: {
+        empty: 'No lyrics for this song.',
+      },
+    },
+    mini: {
+      open: {
+        label: (a: PlaybackMiniOpenLabelArgs) => `Open now playing: ${a.title}`,
+      },
+    },
+    nowPlaying: {
+      close: {
+        action: 'Close',
+      },
+      title: 'Now playing',
+    },
+    options: {
+      title: 'Player options',
+    },
+    player: {
+      label: 'Player',
+    },
+    preview: {
+      title: 'Preview',
+    },
+    progress: {
+      label: 'Song progress',
+    },
+    queue: {
+      earlier: {
+        action: 'Up',
+        label: (a: PlaybackQueueEarlierLabelArgs) => `Move ${a.title} up`,
+      },
+      empty: 'Nothing is queued after this song.',
+      later: {
+        action: 'Down',
+        label: (a: PlaybackQueueLaterLabelArgs) => `Move ${a.title} down`,
+      },
+      play: {
+        label: (a: PlaybackQueuePlayLabelArgs) => `Play ${a.title} now`,
+      },
+      remove: {
+        action: 'Remove',
+        label: (a: PlaybackQueueRemoveLabelArgs) => `Remove ${a.title} from the queue`,
+      },
+      title: 'Queue',
+      upNext: {
+        title: 'Up next',
+      },
+    },
+    rate: {
+      title: 'Playback speed',
+    },
+    repeatMode: {
+      action: 'Repeat',
+      all: {
+        action: 'Repeat: all songs',
+      },
+      off: {
+        action: 'Repeat: off',
+      },
+      one: {
+        action: 'Repeat: this song',
+      },
+    },
+    scrubber: {
+      progress: {
+        label: (a: PlaybackScrubberProgressLabelArgs) => `${a.position} of ${a.duration}`,
+      },
+      seek: {
+        label: 'Seek',
+      },
+    },
+    shortcuts: {
+      back: {
+        body: 'Back 10 seconds',
+        keys: {
+          title: 'J or Left',
+        },
+      },
+      forward: {
+        body: 'Forward 10 seconds',
+        keys: {
+          title: 'L or Right',
+        },
+      },
+      off: {
+        body: 'Keyboard shortcuts are off. Turn them on in Settings.',
+      },
+      playPause: {
+        body: 'Play or pause',
+        keys: {
+          title: 'Space or K',
+        },
+      },
+      title: 'Keyboard shortcuts',
+    },
+    shuffle: {
+      action: 'Shuffle',
+    },
+    sleep: {
+      duration: {
+        title: (a: PlaybackSleepDurationTitleArgs) => `${a.minutes} minutes`,
+      },
+      left: {
+        status: (a: PlaybackSleepLeftStatusArgs) => `${a.minutes} min left`,
+      },
+      off: {
+        action: 'Off',
+      },
+      pausing: {
+        status: (a: PlaybackSleepPausingStatusArgs) => `Pausing in ${a.minutes} min`,
+      },
+      title: 'Sleep timer',
+    },
+    track: {
+      unknownArtist: {
+        title: 'Unknown artist',
+      },
+    },
+    transport: {
+      next: {
+        action: 'Next',
+      },
+      nextTrack: {
+        action: 'Next song',
+      },
+      pause: {
+        action: 'Pause',
+      },
+      play: {
+        action: 'Play',
+      },
+      previous: {
+        action: 'Previous',
+      },
+      previousTrack: {
+        action: 'Previous song',
+      },
+    },
+    volume: {
+      title: 'Volume',
     },
   },
   search: {

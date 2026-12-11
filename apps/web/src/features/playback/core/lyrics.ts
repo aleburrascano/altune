@@ -1,3 +1,5 @@
+import { strings } from '@generated/strings';
+
 export interface SyncedLine {
   readonly line: string;
   readonly milliseconds: number;
@@ -51,5 +53,5 @@ export function lineText(line: SyncedLine): string {
 }
 
 export function lineLabel(line: SyncedLine): string {
-  return line.line.length > 0 ? line.line : 'Instrumental';
+  return line.line.length > 0 ? line.line : strings.playback.lyrics.instrumental.label;
 }

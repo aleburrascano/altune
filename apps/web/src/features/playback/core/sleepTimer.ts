@@ -1,3 +1,5 @@
+import { strings } from '@generated/strings';
+
 const MS_PER_MINUTE = 60_000;
 
 const QUARTER_HOUR = 15;
@@ -26,5 +28,5 @@ export function nextCheckMs(endsAt: number, now: number): number {
 }
 
 export function sleepSubtitle(minutes: number | null): string | null {
-  return minutes === null ? null : `Pausing in ${String(minutes)} min`;
+  return minutes === null ? null : strings.playback.sleep.pausing.status({ minutes });
 }

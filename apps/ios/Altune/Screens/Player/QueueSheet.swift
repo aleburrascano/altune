@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltunePlayback
+import AltuneStrings
 import SwiftUI
 
 struct QueueSheet: View {
@@ -25,25 +26,29 @@ struct QueueSheet: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(palette.canvas)
-            .navigationTitle("Up Next")
+            .navigationTitle(Strings.Playback.Queue.Sheet.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if !snapshot.upNext.isEmpty {
-                        Button("Clear", role: .destructive) { confirmingClear = true }
-                            .accessibilityIdentifier("queue-clear")
+                        Button(Strings.Playback.Queue.Clear.action, role: .destructive) {
+                            confirmingClear = true
+                        }
+                        .accessibilityIdentifier("queue-clear")
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button(Strings.Playback.Sheet.Done.action) { dismiss() }
                         .accessibilityIdentifier("queue-close")
                 }
             }
             .confirmationDialog(
-                "Remove all upcoming tracks?", isPresented: $confirmingClear,
+                Strings.Playback.Queue.Clear.confirm, isPresented: $confirmingClear,
                 titleVisibility: .visible
             ) {
-                Button("Clear queue", role: .destructive) { clear(snapshot) }
+                Button(Strings.Playback.Queue.ClearAll.action, role: .destructive) {
+                    clear(snapshot)
+                }
             }
         }
         .presentationDetents([.medium, .large])
@@ -55,7 +60,7 @@ struct QueueSheet: View {
         HStack(spacing: Tokens.Spacing.md) {
             Artwork(url: track.artworkURL, size: Self.nowPlayingArtwork)
             VStack(alignment: .leading, spacing: Tokens.Spacing._2xs) {
-                Text("NOW PLAYING")
+                Text(Strings.Playback.NowPlaying.Section.title)
                     .textStyle(.overline)
                     .foregroundStyle(palette.accentText)
                 Text(track.title)
@@ -77,14 +82,15 @@ struct QueueSheet: View {
         .listRowBackground(palette.canvas)
         .listRowSeparator(.hidden)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Now playing: \(track.title) by \(track.artist)")
+        .accessibilityLabel(
+            Strings.Playback.NowPlaying.Described.label(title: track.title, artist: track.artist))
     }
 
     @ViewBuilder private func upNext(_ snapshot: PlayerSnapshot) -> some View {
         let upcoming = snapshot.upNext
         Section {
             if upcoming.isEmpty {
-                Text("No upcoming tracks")
+                Text(Strings.Playback.Queue.Upcoming.empty)
                     .textStyle(.label)
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -116,14 +122,19 @@ struct QueueSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(item.track.title) by \(item.track.artist)")
-            .accessibilityHint("Plays this track now")
+            .accessibilityLabel(
+                Strings.Playback.Queue.Row.label(
+                    title: item.track.title, artist: item.track.artist)
+            )
+            .accessibilityHint(Strings.Playback.Queue.Row.hint)
             menu(for: item, snapshot: snapshot)
         }
         .listRowBackground(palette.canvas)
         .listRowSeparator(.hidden)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button("Remove", role: .destructive) { player.removeEntry(at: item.index) }
+            Button(Strings.Playback.Queue.Remove.action, role: .destructive) {
+                player.removeEntry(at: item.index)
+            }
         }
     }
 
@@ -146,7 +157,7 @@ struct QueueSheet: View {
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Options for \(item.track.title)")
+        .accessibilityLabel(Strings.Playback.Queue.Options.label(title: item.track.title))
     }
 
     private func apply(_ action: QueueMenu.Action, to index: Int, snapshot: PlayerSnapshot) {

@@ -2,6 +2,7 @@ import { PLAYBACK_RATES, rateLabel } from '@features/playback/core/rate';
 import { SLEEP_MINUTES, sleepSubtitle } from '@features/playback/core/sleepTimer';
 import { volumeLabel } from '@features/playback/core/volume';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { strings } from '@generated/strings';
 import { useId } from 'react';
 
 export type PlayerOptionsActions = Pick<
@@ -23,8 +24,8 @@ export function PlayerOptions({ snapshot, actions }: PlayerOptionsProps) {
   const subtitle = sleepSubtitle(sleepMinutesLeft);
   return (
     <fieldset className="player-options">
-      <legend className="section-title">Player options</legend>
-      <label htmlFor={`${id}-rate`}>Playback speed</label>
+      <legend className="section-title">{strings.playback.options.title}</legend>
+      <label htmlFor={`${id}-rate`}>{strings.playback.rate.title}</label>
       <select
         id={`${id}-rate`}
         className="field"
@@ -39,7 +40,7 @@ export function PlayerOptions({ snapshot, actions }: PlayerOptionsProps) {
           </option>
         ))}
       </select>
-      <label htmlFor={`${id}-sleep`}>Sleep timer</label>
+      <label htmlFor={`${id}-sleep`}>{strings.playback.sleep.title}</label>
       <select
         id={`${id}-sleep`}
         className="field"
@@ -50,15 +51,15 @@ export function PlayerOptions({ snapshot, actions }: PlayerOptionsProps) {
           else actions.startSleep(Number(value));
         }}
       >
-        <option value={SLEEP_OFF}>Off</option>
+        <option value={SLEEP_OFF}>{strings.playback.sleep.off.action}</option>
         {sleepMinutesLeft !== null && (
           <option value="running" disabled>
-            {sleepMinutesLeft} min left
+            {strings.playback.sleep.left.status({ minutes: sleepMinutesLeft })}
           </option>
         )}
         {SLEEP_MINUTES.map((minutes) => (
           <option key={minutes} value={String(minutes)}>
-            {minutes} minutes
+            {strings.playback.sleep.duration.title({ minutes })}
           </option>
         ))}
       </select>
@@ -67,7 +68,7 @@ export function PlayerOptions({ snapshot, actions }: PlayerOptionsProps) {
           {subtitle}
         </p>
       )}
-      <label htmlFor={`${id}-volume`}>Volume</label>
+      <label htmlFor={`${id}-volume`}>{strings.playback.volume.title}</label>
       <input
         id={`${id}-volume`}
         type="range"

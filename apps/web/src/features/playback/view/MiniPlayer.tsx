@@ -1,7 +1,8 @@
-import { failureMessage } from '@features/playback/core/display';
 import type { PlayerSnapshot } from '@features/playback/ports/player';
+import { FailureNotice } from '@features/playback/view/FailureNotice';
 import type { TransportActions } from '@features/playback/view/TransportButtons';
 import { TransportButtons } from '@features/playback/view/TransportButtons';
+import { strings } from '@generated/strings';
 import { Thumb } from '@shared/ui';
 
 interface MiniPlayerActions extends TransportActions {
@@ -18,11 +19,11 @@ export function MiniPlayer({ snapshot, actions, onOpen }: MiniPlayerProps) {
   const { current, failure } = snapshot;
   if (current === null) return null;
   return (
-    <section aria-label="Player" className="player-bar">
+    <section aria-label={strings.playback.player.label} className="player-bar">
       <button
         type="button"
         className="player-info"
-        aria-label={`Open now playing: ${current.title}`}
+        aria-label={strings.playback.mini.open.label({ title: current.title })}
         onClick={onOpen}
       >
         <Thumb url={current.artworkUrl} round="square" />
@@ -35,19 +36,12 @@ export function MiniPlayer({ snapshot, actions, onOpen }: MiniPlayerProps) {
       {snapshot.durationMs > 0 && (
         <progress
           className="player-progress"
-          aria-label="Track progress"
+          aria-label={strings.playback.progress.label}
           max={snapshot.durationMs}
           value={Math.min(snapshot.positionMs, snapshot.durationMs)}
         />
       )}
-      {failure !== null && (
-        <div role="alert" className="notice">
-          <p className="alert">{failureMessage(failure)}</p>
-          <button type="button" className="button" onClick={actions.retry}>
-            Try again
-          </button>
-        </div>
-      )}
+      {failure !== null && <FailureNotice failure={failure} onRetry={actions.retry} />}
     </section>
   );
 }

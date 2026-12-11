@@ -1,4 +1,5 @@
 import AltunePlayback
+import AltuneStrings
 import SwiftUI
 
 struct PlayerScrubber: View {
@@ -15,7 +16,7 @@ struct PlayerScrubber: View {
             Slider(value: value, in: 0...range, onEditingChanged: editingChanged)
                 .tint(palette.accent)
                 .disabled(durationMs <= 0)
-                .accessibilityLabel("Playback position")
+                .accessibilityLabel(Strings.Playback.Scrubber.Position.label)
                 .accessibilityValue(
                     PlaybackDisplay.positionDescription(positionMs: shownMs, durationMs: durationMs)
                 )

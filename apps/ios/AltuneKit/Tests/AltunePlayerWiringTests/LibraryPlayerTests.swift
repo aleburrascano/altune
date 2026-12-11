@@ -105,7 +105,7 @@ struct LibraryPlayerTests {
         let two = library.addToQueue([entry("c"), entry("d")])
 
         #expect(one == "Added to your queue.")
-        #expect(two == "Added 2 tracks to your queue.")
+        #expect(two == "Added 2 songs to your queue.")
         #expect(player.snapshot.queue.map(\.key) == ["a", "b", "c", "d"])
     }
 

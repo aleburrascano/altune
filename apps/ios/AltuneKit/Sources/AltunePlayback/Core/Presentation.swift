@@ -1,3 +1,4 @@
+import AltuneStrings
 import Foundation
 
 public enum PlaybackDisplay {
@@ -23,7 +24,9 @@ public enum PlaybackDisplay {
 
     public static func positionDescription(positionMs: Int, durationMs: Int) -> String {
         let elapsed = positionMs > 0 ? clock(ms: positionMs) : noTime
-        return durationMs > 0 ? "\(elapsed) of \(clock(ms: durationMs))" : elapsed
+        guard durationMs > 0 else { return elapsed }
+        return Strings.Playback.Scrubber.Progress.label(
+            position: elapsed, duration: clock(ms: durationMs))
     }
 
     public static func progress(positionMs: Int, durationMs: Int) -> Double {

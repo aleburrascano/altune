@@ -1,4 +1,5 @@
 import { seconds } from '@features/playback/core/display';
+import { strings } from '@generated/strings';
 import { formatDuration } from '@shared/ui';
 import { useState } from 'react';
 
@@ -24,8 +25,11 @@ export function Scrubber({ positionMs, durationMs, onSeek }: ScrubberProps) {
       <input
         type="range"
         className="player-slider"
-        aria-label="Seek"
-        aria-valuetext={`${formatDuration(seconds(shown))} of ${formatDuration(seconds(durationMs))}`}
+        aria-label={strings.playback.scrubber.seek.label}
+        aria-valuetext={strings.playback.scrubber.progress.label({
+          position: formatDuration(seconds(shown)),
+          duration: formatDuration(seconds(durationMs)),
+        })}
         min={0}
         max={durationMs}
         step={1000}

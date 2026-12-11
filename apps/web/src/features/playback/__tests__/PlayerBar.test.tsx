@@ -160,7 +160,7 @@ describe('the now playing view', () => {
 
     expect(screen.getByRole('button', { name: 'Shuffle' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Shuffle' }));
-    await user.click(screen.getByRole('button', { name: 'Repeat: all tracks' }));
+    await user.click(screen.getByRole('button', { name: 'Repeat: all songs' }));
 
     expect(calls).toEqual(['shuffle', 'repeat']);
   });

@@ -9,6 +9,7 @@ import {
 import type { QueueTrack } from '@features/playback/core/track';
 import type { PlayerSnapshot } from '@features/playback/ports/player';
 import { useLyrics } from '@features/playback/view/useLyrics';
+import { strings } from '@generated/strings';
 import { useEffect, useRef } from 'react';
 
 interface LyricsPanelProps {
@@ -33,7 +34,7 @@ function SyncedLyrics({ lyrics, positionMs, onSeek }: SyncedLyricsProps) {
     if (active >= 0) activeRef.current?.scrollIntoView({ block: 'center' });
   }, [active]);
   return (
-    <ol className="lyrics-synced" aria-label="Lyrics">
+    <ol className="lyrics-synced" aria-label={strings.playback.lyrics.title}>
       {lyrics.syncedLines.map((line, index) => (
         <li
           key={`${String(line.milliseconds)}-${String(index)}`}
@@ -44,7 +45,7 @@ function SyncedLyrics({ lyrics, positionMs, onSeek }: SyncedLyricsProps) {
             className={index === active ? 'lyrics-line lyrics-line-active' : 'lyrics-line'}
             aria-current={index === active ? 'true' : undefined}
             aria-label={lineLabel(line)}
-            title="Seek to this line"
+            title={strings.playback.lyrics.line.seek.title}
             onClick={() => {
               onSeek(line.milliseconds);
             }}
@@ -65,7 +66,11 @@ function Credits({ lyrics }: CreditsProps) {
   if (lyrics.writers.length === 0 && lyrics.copyright.length === 0) return null;
   return (
     <div className="lyrics-credits muted">
-      {lyrics.writers.length > 0 && <p>Written by {lyrics.writers.join(', ')}</p>}
+      {lyrics.writers.length > 0 && (
+        <p>
+          {strings.playback.lyrics.credits.writers.body({ writers: lyrics.writers.join(', ') })}
+        </p>
+      )}
       {lyrics.copyright.length > 0 && <p>{lyrics.copyright}</p>}
     </div>
   );
@@ -84,7 +89,11 @@ export function LyricsPanel({ track, positionMs, onSeek, onBack }: LyricsPanelPr
         </div>
       </div>
       {view === 'loading' && (
-        <div role="status" aria-label="Loading lyrics" className="lyrics-loading">
+        <div
+          role="status"
+          aria-label={strings.playback.lyrics.loading.label}
+          className="lyrics-loading"
+        >
           {SKELETON_LINES.map((line) => (
             <span key={line} className="lyrics-skeleton" />
           ))}
@@ -94,11 +103,13 @@ export function LyricsPanel({ track, positionMs, onSeek, onBack }: LyricsPanelPr
         <div role="alert" className="notice">
           <p className="alert">Couldn&apos;t load lyrics.</p>
           <button type="button" className="button" onClick={retry}>
-            Try again
+            {strings.common.retry.action}
           </button>
         </div>
       )}
-      {view === 'unavailable' && <p className="muted">No lyrics for this track.</p>}
+      {view === 'unavailable' && (
+        <p className="muted">{strings.playback.lyrics.unavailable.empty}</p>
+      )}
       {view === 'synced' && lyrics !== null && (
         <SyncedLyrics lyrics={lyrics} positionMs={positionMs} onSeek={onSeek} />
       )}
@@ -106,7 +117,7 @@ export function LyricsPanel({ track, positionMs, onSeek, onBack }: LyricsPanelPr
       {(view === 'synced' || view === 'plain') && lyrics !== null && <Credits lyrics={lyrics} />}
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onBack}>
-          Back to player
+          {strings.playback.lyrics.back.action}
         </button>
       </div>
     </>

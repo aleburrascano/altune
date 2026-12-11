@@ -42,7 +42,7 @@ struct PlayerDisplayTests {
         #expect(snapshot(phase: .failed, failure: .request(.offline)).control == .retry)
         #expect(snapshot(phase: .failed, failure: .unplayable).control == .skip)
         #expect(snapshot(phase: .failed, failure: nil).control == .retry)
-        #expect(PlayerControl.skip.label == "Skip track")
+        #expect(PlayerControl.skip.label == "Skip song")
         #expect(PlayerControl.replay.label == "Play again")
     }
 

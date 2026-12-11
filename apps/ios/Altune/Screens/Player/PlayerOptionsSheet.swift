@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltunePlayback
+import AltuneStrings
 import SwiftUI
 
 struct PlayerOptionsSheet: View {
@@ -21,24 +22,27 @@ struct PlayerOptionsSheet: View {
                         }
                     }
                 } header: {
-                    SectionLabel("Playback speed")
+                    SectionLabel(Strings.Playback.Rate.title)
                 }
                 Section {
                     ForEach(SleepRules.minuteOptions, id: \.self) { minutes in
                         choice(
-                            "\(minutes) minutes", isSelected: false, id: "player-sleep-\(minutes)"
+                            Strings.Playback.Sleep.Duration.title(minutes: minutes),
+                            isSelected: false, id: "player-sleep-\(minutes)"
                         ) {
                             player.startSleep(minutes: minutes)
                         }
                     }
                     if snapshot.sleepMinutesLeft != nil {
-                        Button("Turn off sleep timer", role: .destructive) { player.cancelSleep() }
-                            .frame(minHeight: Tokens.Size.touchTarget)
-                            .listRowBackground(palette.canvas)
-                            .accessibilityIdentifier("player-sleep-off")
+                        Button(Strings.Playback.Sleep.Cancel.action, role: .destructive) {
+                            player.cancelSleep()
+                        }
+                        .frame(minHeight: Tokens.Size.touchTarget)
+                        .listRowBackground(palette.canvas)
+                        .accessibilityIdentifier("player-sleep-off")
                     }
                 } header: {
-                    SectionLabel("Sleep timer")
+                    SectionLabel(Strings.Playback.Sleep.title)
                 } footer: {
                     if let text = SleepRules.subtitle(minutesLeft: snapshot.sleepMinutesLeft) {
                         Text(text)
@@ -50,11 +54,11 @@ struct PlayerOptionsSheet: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(palette.canvas)
-            .navigationTitle("Player options")
+            .navigationTitle(Strings.Playback.Options.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button(Strings.Playback.Sheet.Done.action) { dismiss() }
                         .accessibilityIdentifier("player-options-close")
                 }
             }
