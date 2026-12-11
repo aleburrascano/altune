@@ -47,7 +47,7 @@ describe('the featuring page', () => {
         .getAllByRole('listitem')
         .map((item) => item.querySelector('.result-title')?.textContent),
     ).toEqual(['Duet', 'Remix']);
-    expect(screen.getByText('2 tracks')).toBeInTheDocument();
+    expect(screen.getByText('2 songs')).toBeInTheDocument();
   });
 
   it('says nothing is featuring them and hands the name to the top-match opener', async () => {

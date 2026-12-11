@@ -92,7 +92,9 @@ describe('the library page of an album', () => {
   it('says when nothing from the album is in the library', async () => {
     renderLibrary(portsWith({}), '/library/albums/alb-1?title=Dawn');
 
-    expect(await screen.findByText('Nothing from here is in your library.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Nothing from this album is in your library.'),
+    ).toBeInTheDocument();
   });
 });
 
@@ -112,5 +114,13 @@ describe('the library page of an artist', () => {
       'href',
       '/library?view=artists',
     );
+  });
+
+  it('says when nothing from the artist is in the library', async () => {
+    renderLibrary(portsWith({}), '/library/artists/art-1?title=Ada+Artist');
+
+    expect(
+      await screen.findByText('Nothing from this artist is in your library.'),
+    ).toBeInTheDocument();
   });
 });

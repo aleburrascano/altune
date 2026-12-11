@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
 import { ConfirmDialog, failureText } from '@shared/ui';
@@ -16,6 +17,7 @@ const NO_IDS: readonly string[] = [];
 
 export interface DangerAction {
   readonly label: string;
+  readonly labelFor: (track: LibraryTrack) => string;
   readonly title: string;
   readonly confirmLabel: string;
   readonly messageFor: (track: LibraryTrack) => string;
@@ -33,10 +35,11 @@ export interface TrackActions {
 export function useDeleteDanger(): DangerAction {
   const { library } = useLibraryPorts();
   return {
-    label: 'Delete',
-    title: 'Delete track',
-    confirmLabel: 'Delete',
-    messageFor: (track) => `Delete ${trackLabel(track)} from your library? This cannot be undone.`,
+    label: strings.library.delete.action,
+    labelFor: (track) => strings.library.track.delete.label({ title: track.title }),
+    title: strings.library.track.delete.title,
+    confirmLabel: strings.library.delete.action,
+    messageFor: (track) => strings.library.track.delete.confirm({ track: trackLabel(track) }),
     failureAction: 'delete the track',
     run: async (track) => {
       try {
@@ -109,6 +112,7 @@ export function useTrackActions(
     isRetrying: (track) => retrying.includes(track.id),
     addToPlaylist: setAdding,
     dangerLabel: danger.label,
+    dangerLabelFor: danger.labelFor,
     askDanger: (track) => {
       remove.reset();
       setAsked(track);

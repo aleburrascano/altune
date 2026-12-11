@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Dialog, countLabel, useDebouncedValue } from '@shared/ui';
+import { strings } from '@generated/strings';
+import { Dialog, useDebouncedValue } from '@shared/ui';
 import { trackLine } from '@features/library/core/display';
 import { searchableText } from '@features/library/core/libraryView';
 import { loadedItems, tracksOptions } from '@features/library/core/queries';
@@ -36,9 +37,9 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
   }
 
   return (
-    <Dialog title={`Add tracks to ${playlist.name}`} onClose={onClose}>
+    <Dialog title={strings.library.addTracks.title({ name: playlist.name })} onClose={onClose}>
       <div className="grid gap-1">
-        <label htmlFor={`${ids}-q`}>Search your tracks</label>
+        <label htmlFor={`${ids}-q`}>{strings.library.addTracks.search.title}</label>
         <input
           id={`${ids}-q`}
           type="search"
@@ -54,8 +55,11 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
         <PagedBody
           query={query}
           count={tracks.length}
-          noun="tracks"
-          emptyText={q === '' ? 'Your library has no tracks yet.' : 'No tracks match.'}
+          failureNoun="tracks"
+          loadingText={strings.library.tracks.loading.status}
+          emptyText={
+            q === '' ? strings.library.addTracks.empty : strings.library.tracks.noMatch.empty
+          }
         >
           <ul className="result-list">
             {tracks.map((track) => {
@@ -75,7 +79,7 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
                     <span className="result-title">{track.title}</span>
                     <span className="muted result-line">
                       {trackLine(track)}
-                      {already && ' · In playlist'}
+                      {already && ` · ${strings.library.addTracks.inPlaylist.status}`}
                     </span>
                   </label>
                 </li>
@@ -91,7 +95,7 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
       )}
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose}>
-          Cancel
+          {strings.common.cancel.action}
         </button>
         <button
           type="button"
@@ -101,7 +105,9 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
             add.run({ playlistId: playlist.id, trackIds: picked }, onClose);
           }}
         >
-          {add.busy ? 'Adding…' : `Add ${countLabel(picked.length, 'track')}`}
+          {add.busy
+            ? strings.library.addTracks.pending.status
+            : strings.library.addTracks.action({ count: picked.length })}
         </button>
       </div>
     </Dialog>

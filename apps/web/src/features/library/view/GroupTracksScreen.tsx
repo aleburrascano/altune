@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { strings } from '@generated/strings';
 import { CHIP_PARAM } from '@features/library/core/libraryView';
 import { LIBRARY_PATH, SUBTITLE_PARAM, TITLE_PARAM } from '@features/library/core/routes';
 import type { TrackScope } from '@features/library/ports/libraryPorts';
@@ -13,10 +14,25 @@ interface GroupTracksPageProps {
 
 const GROUPS: Record<
   GroupKind,
-  { readonly fallback: string; readonly chip: string; readonly back: string }
+  {
+    readonly fallback: string;
+    readonly chip: string;
+    readonly back: string;
+    readonly empty: string;
+  }
 > = {
-  album: { fallback: 'Album', chip: 'albums', back: 'Back to albums' },
-  artist: { fallback: 'Artist', chip: 'artists', back: 'Back to artists' },
+  album: {
+    fallback: strings.library.album.fallback.title,
+    chip: 'albums',
+    back: strings.library.album.back.action,
+    empty: strings.library.album.empty,
+  },
+  artist: {
+    fallback: strings.library.artist.fallback.title,
+    chip: 'artists',
+    back: strings.library.artist.back.action,
+    empty: strings.library.artist.empty,
+  },
 };
 
 function GroupTracksPage({ by }: GroupTracksPageProps) {
@@ -28,7 +44,7 @@ function GroupTracksPage({ by }: GroupTracksPageProps) {
   const scope: TrackScope | null = identityKey === undefined ? null : { by, identityKey };
 
   useEffect(() => {
-    document.title = `${title} · Altune`;
+    document.title = strings.library.document.title({ title });
   }, [title]);
 
   return (
@@ -43,12 +59,7 @@ function GroupTracksPage({ by }: GroupTracksPageProps) {
       {scope === null ? (
         <p className="muted">We couldn't tell which one to show.</p>
       ) : (
-        <TracksSection
-          scope={scope}
-          q=""
-          sort={null}
-          emptyText="Nothing from here is in your library."
-        />
+        <TracksSection scope={scope} q="" sort={null} emptyText={group.empty} />
       )}
     </section>
   );

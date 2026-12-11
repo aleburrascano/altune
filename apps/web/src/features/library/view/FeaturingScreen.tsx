@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { ActionMessages, Loading, RetryNotice, countLabel, failureText } from '@shared/ui';
+import { ActionMessages, Loading, RetryNotice, failureText } from '@shared/ui';
 import { featuredArtistOf, featuringTitle } from '@features/library/core/featuring';
 import { featuringOptions } from '@features/library/core/queries';
 import { LIBRARY_PATH } from '@features/library/core/routes';
@@ -34,13 +35,13 @@ function BackLink({ cameFromHere }: BackLinkProps) {
           void navigate(-1);
         }}
       >
-        Back
+        {strings.library.back.action}
       </button>
     );
   }
   return (
     <Link to={LIBRARY_PATH} className="back-link">
-      Back to library
+      {strings.library.backToLibrary.action}
     </Link>
   );
 }
@@ -54,7 +55,7 @@ function FeaturingTracks({ tracks }: FeaturingTracksProps) {
   return (
     <>
       <p className="muted" aria-live="polite">
-        {countLabel(tracks.length, 'track')}
+        {strings.library.tracks.count({ count: tracks.length })}
       </p>
       <TrackRows tracks={tracks} actions={actions.rows} />
       <ActionMessages failure={actions.failure} notice={actions.notice} />
@@ -68,7 +69,7 @@ function FeaturingBody({ artist, explore }: FeaturingBodyProps) {
   const query = useQuery(featuringOptions(library, artist));
   const title = featuringTitle(artist);
 
-  if (query.isPending) return <Loading label="Loading tracks…" />;
+  if (query.isPending) return <Loading label={strings.library.featuring.loading.status} />;
   if (query.isError) {
     return (
       <RetryNotice
@@ -82,7 +83,7 @@ function FeaturingBody({ artist, explore }: FeaturingBodyProps) {
   if (query.data.length === 0) {
     return (
       <div className="grid gap-3">
-        <p className="muted">Nothing in your library featuring {title} yet.</p>
+        <p className="muted">{strings.library.featuring.empty({ name: title })}</p>
         {artist.name !== null && explore(artist.name)}
       </div>
     );
@@ -101,15 +102,15 @@ export function FeaturingScreen({ explore }: FeaturingScreenProps) {
   const title = artist === null ? null : featuringTitle(artist);
 
   useEffect(() => {
-    document.title = `Featuring ${title ?? ''} · Altune`;
+    document.title = strings.library.featuring.document.title({ title: title ?? '' });
   }, [title]);
 
   return (
     <section aria-labelledby="featuring-title" className="grid gap-4">
       <BackLink cameFromHere={location.key !== 'default'} />
       <header className="grid gap-1">
-        <p className="muted">Featuring</p>
-        <h1 id="featuring-title">{title ?? 'Unknown artist'}</h1>
+        <p className="muted">{strings.library.featuring.title}</p>
+        <h1 id="featuring-title">{title ?? strings.library.featuring.unknown.title}</h1>
       </header>
       {artist === null ? (
         <p className="muted">This link is incomplete, so there is no artist to show.</p>

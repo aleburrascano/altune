@@ -1,3 +1,5 @@
+import { strings } from '@generated/strings';
+
 export type LibraryChip = 'playlists' | 'tracks' | 'albums' | 'artists';
 
 export type LibrarySort = 'recent' | 'az' | 'year';
@@ -14,15 +16,15 @@ export interface LibraryParams {
 }
 
 export const LIBRARY_CHIPS: readonly { readonly chip: LibraryChip; readonly label: string }[] = [
-  { chip: 'playlists', label: 'Playlists' },
-  { chip: 'tracks', label: 'Tracks' },
-  { chip: 'albums', label: 'Albums' },
-  { chip: 'artists', label: 'Artists' },
+  { chip: 'playlists', label: strings.library.chip.playlists.title },
+  { chip: 'tracks', label: strings.library.chip.tracks.title },
+  { chip: 'albums', label: strings.library.chip.albums.title },
+  { chip: 'artists', label: strings.library.chip.artists.title },
 ];
 
-const RECENT: SortOption = { sort: 'recent', label: 'Recent' };
-const AZ: SortOption = { sort: 'az', label: 'A–Z' };
-const YEAR: SortOption = { sort: 'year', label: 'Year' };
+const RECENT: SortOption = { sort: 'recent', label: strings.library.sort.recent.title };
+const AZ: SortOption = { sort: 'az', label: strings.library.sort.alphabetical.title };
+const YEAR: SortOption = { sort: 'year', label: strings.library.sort.year.title };
 
 const RECENT_OR_AZ: readonly SortOption[] = [RECENT, AZ];
 const RECENT_AZ_OR_YEAR: readonly SortOption[] = [RECENT, AZ, YEAR];

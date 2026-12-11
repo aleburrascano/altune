@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { Dialog, Loading, RetryNotice, countLabel, failureText } from '@shared/ui';
+import { Dialog, Loading, RetryNotice, failureText } from '@shared/ui';
 import { addedText, createdText } from '@features/library/core/playlistRules';
 import { sheetPlaylistsOptions } from '@features/library/core/queries';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
@@ -25,9 +26,9 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
   if (creating) {
     return (
       <NameDialog
-        title="New playlist"
+        title={strings.library.playlist.new.title}
         initial=""
-        submitLabel="Create and add"
+        submitLabel={strings.library.name.createAndAdd.action}
         busy={create.busy}
         failure={create.failure}
         onSubmit={(name) => {
@@ -45,7 +46,7 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
   }
 
   return (
-    <Dialog title="Add to playlist" onClose={onClose}>
+    <Dialog title={strings.library.addToPlaylist.title} onClose={onClose}>
       <p className="muted">{label}</p>
       <p role="status">{confirmation}</p>
       {add.failure !== null && (
@@ -62,7 +63,7 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
           setCreating(true);
         }}
       >
-        New playlist
+        {strings.library.playlist.new.action}
       </button>
       {list.isError && (
         <RetryNotice
@@ -73,7 +74,7 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
         />
       )}
       {list.data === undefined ? (
-        !list.isError && <Loading label="Loading your playlists…" />
+        !list.isError && <Loading label={strings.library.addToPlaylist.loading.status} />
       ) : (
         <ul className="result-list dialog-list">
           {list.data.items.map((playlist) => (
@@ -88,9 +89,9 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
                   });
                 }}
               >
-                <span>Add to {playlist.name}</span>
+                <span>{strings.library.addToPlaylist.option.action({ name: playlist.name })}</span>
                 <span className="muted result-line">
-                  {countLabel(playlist.trackCount, 'track')}
+                  {strings.library.tracks.count({ count: playlist.trackCount })}
                 </span>
               </button>
             </li>
@@ -98,11 +99,11 @@ export function AddToPlaylistSheet({ trackIds, label, onClose }: AddToPlaylistSh
         </ul>
       )}
       {list.data?.items.length === 0 && (
-        <p className="muted">No playlists yet. Create one above.</p>
+        <p className="muted">{strings.library.addToPlaylist.empty}</p>
       )}
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose}>
-          Done
+          {strings.library.addToPlaylist.done.action}
         </button>
       </div>
     </Dialog>

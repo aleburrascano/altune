@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
+import { strings } from '@generated/strings';
 import { Dialog } from '@shared/ui';
 import { MAX_NAME_BYTES, checkName } from '@features/library/core/playlistRules';
 
@@ -43,7 +44,7 @@ export function NameDialog({
     <Dialog title={title} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-4" noValidate>
         <div className="grid gap-1">
-          <label htmlFor={`${ids}-name`}>Playlist name</label>
+          <label htmlFor={`${ids}-name`}>{strings.library.name.field.title}</label>
           <input
             id={`${ids}-name`}
             type="text"
@@ -65,10 +66,10 @@ export function NameDialog({
         </div>
         <div className="dialog-actions">
           <button type="button" className="button" onClick={onClose}>
-            Cancel
+            {strings.common.cancel.action}
           </button>
           <button type="submit" className="button button-primary" disabled={busy}>
-            {busy ? 'Saving…' : submitLabel}
+            {busy ? strings.library.name.saving.status : submitLabel}
           </button>
         </div>
       </form>

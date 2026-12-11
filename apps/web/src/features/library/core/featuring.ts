@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { FeaturedArtist } from '@features/library/core/types';
 
 const NAME_PARAM = 'name';
@@ -33,5 +34,5 @@ export function featuringKey(artist: FeaturedArtist): string {
 }
 
 export function featuringTitle(artist: FeaturedArtist): string {
-  return artist.name ?? 'this artist';
+  return artist.name ?? strings.library.featuring.thisArtist.title;
 }

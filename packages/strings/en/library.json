@@ -1,0 +1,395 @@
+{
+  "library.screen.title": "Library",
+  "library.chip.playlists.title": "Playlists",
+  "library.chip.tracks.title": "Songs",
+  "library.chip.albums.title": "Albums",
+  "library.chip.artists.title": "Artists",
+  "library.chips.label": {
+    "text": "Library sections",
+    "platforms": ["web"],
+    "why": "The iOS section chips have no group label"
+  },
+  "library.sort.field.title": "Sort by",
+  "library.sort.recent.title": "Recent",
+  "library.sort.alphabetical.title": "A–Z",
+  "library.sort.year.title": "Year",
+  "library.search.placeholder": "Search your library",
+  "library.search.field.label": {
+    "text": "Search your library",
+    "platforms": ["web"],
+    "why": "The iOS field is named by its prompt"
+  },
+  "library.search.clear.action": {
+    "text": "Clear",
+    "platforms": ["web"],
+    "why": "The iOS search box is a shared component with its own clear button"
+  },
+  "library.search.short.body": {
+    "text": "Type at least {count} characters to search.",
+    "args": {
+      "count": "int"
+    }
+  },
+  "library.loading.status": "Loading…",
+  "library.loadMore.action": {
+    "text": "Load more",
+    "platforms": ["web"],
+    "why": "iOS loads the next page as the list scrolls"
+  },
+  "library.back.action": {
+    "text": "Back",
+    "platforms": ["web"],
+    "why": "iOS goes back with the system navigation bar"
+  },
+  "library.backToLibrary.action": {
+    "text": "Back to library",
+    "platforms": ["web"],
+    "why": "iOS goes back with the system navigation bar"
+  },
+  "library.playAll.action": "Play all",
+  "library.shuffle.action": "Shuffle",
+  "library.select.action": "Select",
+  "library.delete.action": "Delete",
+  "library.addToPlaylist.action": "Add to playlist",
+  "library.addToPlaylist.title": "Add to playlist",
+  "library.addToPlaylist.empty": "You have no playlists yet. Make one above.",
+  "library.addToPlaylist.loading.status": {
+    "text": "Loading your playlists…",
+    "platforms": ["web"],
+    "why": "iOS shows a plain Loading… row for every list"
+  },
+  "library.addToPlaylist.option.action": {
+    "text": "Add to {name}",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS rows show the playlist name and count alone"
+  },
+  "library.addToPlaylist.done.action": {
+    "text": "Done",
+    "platforms": ["web"],
+    "why": "The iOS sheet closes with its Cancel button"
+  },
+  "library.addToPlaylist.created.status": {
+    "text": "Created {name}.",
+    "args": {
+      "name": "string"
+    }
+  },
+  "library.addToPlaylist.added.status": {
+    "one": "Added to {name}.",
+    "other": "Added {count} songs to {name}.",
+    "args": {
+      "count": "int",
+      "name": "string"
+    }
+  },
+  "library.addToPlaylist.alreadyThere.status": {
+    "one": "Already in {name}.",
+    "other": "All {count} songs were already in {name}.",
+    "args": {
+      "count": "int",
+      "name": "string"
+    }
+  },
+  "library.addToPlaylist.skipped.status": {
+    "text": "{count} already there.",
+    "args": {
+      "count": "int"
+    }
+  },
+  "library.queue.last.action": "Add to queue",
+  "library.queue.next.action": {
+    "text": "Play next",
+    "platforms": ["web"],
+    "why": "The iOS row menu has no play-next action"
+  },
+  "library.tracks.count": {
+    "one": "{count} song",
+    "other": "{count} songs",
+    "args": {
+      "count": "int"
+    }
+  },
+  "library.tracks.empty": "No songs yet. Search for music and save it.",
+  "library.tracks.noMatch.empty": "No songs match.",
+  "library.tracks.loading.status": {
+    "text": "Loading your songs…",
+    "platforms": ["web"],
+    "why": "iOS shows a plain Loading… row for every list"
+  },
+  "library.albums.empty": "No albums yet. Save an album to see it.",
+  "library.albums.loading.status": {
+    "text": "Loading your albums…",
+    "platforms": ["web"],
+    "why": "iOS shows a plain Loading… row for every list"
+  },
+  "library.artists.empty": "No artists yet. Save a song to see its artist.",
+  "library.artists.loading.status": {
+    "text": "Loading your artists…",
+    "platforms": ["web"],
+    "why": "iOS shows a plain Loading… row for every list"
+  },
+  "library.playlists.empty": "No playlists yet. Make one with New playlist.",
+  "library.playlists.loading.status": {
+    "text": "Loading your playlists…",
+    "platforms": ["web"],
+    "why": "iOS shows a plain Loading… row for every list"
+  },
+  "library.track.play.action": "Play",
+  "library.track.play.label": {
+    "text": "Play {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row has one More actions menu instead of a button per action"
+  },
+  "library.track.playNext.label": {
+    "text": "Play {title} next",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row has one More actions menu instead of a button per action"
+  },
+  "library.track.queue.label": {
+    "text": "Add {title} to the queue",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row has one More actions menu instead of a button per action"
+  },
+  "library.track.retry.action": "Retry download",
+  "library.track.retry.label": {
+    "text": "Retry downloading {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row has one More actions menu instead of a button per action"
+  },
+  "library.track.retrying.status": {
+    "text": "Retrying…",
+    "platforms": ["web"],
+    "why": "The iOS screen shows a spinner instead"
+  },
+  "library.track.addToPlaylist.label": {
+    "text": "Add {title} to a playlist",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row has one More actions menu instead of a button per action"
+  },
+  "library.track.select.label": {
+    "text": "Select {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "iOS rows are chosen by tapping the row, with no checkbox"
+  },
+  "library.track.delete.label": {
+    "text": "Delete {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row has one More actions menu instead of a button per action"
+  },
+  "library.track.delete.title": {
+    "text": "Delete song",
+    "platforms": ["web"],
+    "why": "The iOS dialog is titled with the song name"
+  },
+  "library.track.delete.confirm": {
+    "text": "Delete {track} from your library? This cannot be undone.",
+    "args": {
+      "track": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS dialog splits this into a title with the song name and a body"
+  },
+  "library.track.pending.status": "Downloading…",
+  "library.track.failed.status": "Download failed",
+  "library.track.ready.status": "In library",
+  "library.selection.selected.status": {
+    "text": "{count} selected",
+    "args": {
+      "count": "int"
+    }
+  },
+  "library.selection.selectAll.action": "Select all",
+  "library.selection.deselectAll.action": "Deselect all",
+  "library.selection.toolbar.label": {
+    "text": "Selected songs",
+    "platforms": ["web"],
+    "why": "The iOS selection bar has no landmark label"
+  },
+  "library.selection.delete.title": {
+    "text": "Delete songs",
+    "platforms": ["web"],
+    "why": "The iOS dialog is titled with the song count"
+  },
+  "library.selection.delete.confirm": {
+    "one": "Delete {count} song from your library? This cannot be undone.",
+    "other": "Delete {count} songs from your library? This cannot be undone.",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["web"],
+    "why": "The iOS dialog splits this into a title with the song count and a body"
+  },
+  "library.playlist.new.action": "New playlist",
+  "library.playlist.new.title": "New playlist",
+  "library.playlist.rename.action": "Rename",
+  "library.playlist.rename.title": "Rename playlist",
+  "library.playlist.addTracks.action": "Add songs",
+  "library.playlist.delete.action": "Delete playlist",
+  "library.playlist.delete.title": {
+    "text": "Delete playlist",
+    "platforms": ["web"],
+    "why": "The iOS dialog is titled with the playlist name"
+  },
+  "library.playlist.delete.confirm": {
+    "text": "Delete {name}? The songs stay in your library.",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS dialog splits this into a title with the playlist name and a body"
+  },
+  "library.playlist.removeTrack.action": "Remove",
+  "library.playlist.removeTrack.title": "Remove from playlist",
+  "library.playlist.removeTrack.confirm": {
+    "text": "Remove {track} from {playlist}?",
+    "args": {
+      "track": "string",
+      "playlist": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS dialog is titled with the song name and has a separate body"
+  },
+  "library.playlist.removeTrack.label": {
+    "text": "Remove {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS row has one More actions menu instead of a button per action"
+  },
+  "library.playlist.summary.body": {
+    "text": "{tracks} · {minutes} min",
+    "args": {
+      "tracks": "string",
+      "minutes": "int"
+    }
+  },
+  "library.playlist.empty": "This playlist is empty. Add songs from your library.",
+  "library.playlist.loading.status": "Loading the playlist…",
+  "library.playlist.screen.label": {
+    "text": "Playlist",
+    "platforms": ["web"],
+    "why": "The iOS screen has no landmark label"
+  },
+  "library.name.field.title": "Playlist name",
+  "library.name.create.action": "Create",
+  "library.name.createAndAdd.action": {
+    "text": "Create and add",
+    "platforms": ["web"],
+    "why": "The iOS name sheet submits with Create"
+  },
+  "library.name.saving.status": {
+    "text": "Saving…",
+    "platforms": ["web"],
+    "why": "The iOS screen shows a spinner instead"
+  },
+  "library.addTracks.title": {
+    "text": "Add songs to {name}",
+    "args": {
+      "name": "string"
+    }
+  },
+  "library.addTracks.search.title": {
+    "text": "Search your songs",
+    "platforms": ["web"],
+    "why": "The iOS add sheet shows the Search your library prompt"
+  },
+  "library.addTracks.empty": {
+    "text": "Your library has no songs yet.",
+    "platforms": ["web"],
+    "why": "The iOS add sheet says No songs match for an empty library too"
+  },
+  "library.addTracks.action": {
+    "one": "Add {count} song",
+    "other": "Add {count} songs",
+    "args": {
+      "count": "int"
+    }
+  },
+  "library.addTracks.pending.status": {
+    "text": "Adding…",
+    "platforms": ["web"],
+    "why": "The iOS screen shows a spinner instead"
+  },
+  "library.addTracks.inPlaylist.status": {
+    "text": "In playlist",
+    "platforms": ["web"],
+    "why": "The iOS add sheet does not mark songs already in the playlist"
+  },
+  "library.album.fallback.title": {
+    "text": "Album",
+    "platforms": ["web"],
+    "why": "The iOS screen always gets its title from the row it opened from"
+  },
+  "library.album.back.action": {
+    "text": "Back to albums",
+    "platforms": ["web"],
+    "why": "iOS goes back with the system navigation bar"
+  },
+  "library.album.empty": "Nothing from this album is in your library.",
+  "library.artist.fallback.title": {
+    "text": "Artist",
+    "platforms": ["web"],
+    "why": "The iOS screen always gets its title from the row it opened from"
+  },
+  "library.artist.back.action": {
+    "text": "Back to artists",
+    "platforms": ["web"],
+    "why": "iOS goes back with the system navigation bar"
+  },
+  "library.artist.empty": "Nothing from this artist is in your library.",
+  "library.featuring.title": "Featuring",
+  "library.featuring.unknown.title": {
+    "text": "Unknown artist",
+    "platforms": ["web"],
+    "why": "The iOS header falls back to this artist"
+  },
+  "library.featuring.thisArtist.title": "this artist",
+  "library.featuring.loading.status": "Loading songs…",
+  "library.featuring.empty": {
+    "text": "Nothing in your library featuring {name} yet.",
+    "args": {
+      "name": "string"
+    }
+  },
+  "library.document.title": {
+    "text": "{title} · Altune",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "iOS has no browser tab title"
+  },
+  "library.featuring.document.title": {
+    "text": "Featuring {title} · Altune",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "iOS has no browser tab title"
+  }
+}
