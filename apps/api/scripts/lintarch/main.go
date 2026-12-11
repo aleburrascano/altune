@@ -15,7 +15,7 @@ import (
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintarch [--summary] [--owned <module>] [<go-api dir>]\n  checks that only the module that owns a table writes it, and that every written table has exactly one owner, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
+const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, and that every written table has exactly one owner, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
 
 const repoDir = "internal/adapters/persistence"
 
@@ -53,25 +53,41 @@ func say(w io.Writer, format string, a ...any) {
 	_, _ = fmt.Fprintf(w, format, a...)
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
-	summary := false
-	owned := ""
-	root := "."
+type options struct {
+	summary bool
+	tables  bool
+	owned   string
+	root    string
+}
+
+func parseArgs(args []string) (options, bool) {
+	o := options{root: "."}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
 		case arg == "--summary":
-			summary = true
+			o.summary = true
+		case arg == "--tables":
+			o.tables = true
 		case arg == "--owned" && i+1 < len(args):
 			i++
-			owned = args[i]
+			o.owned = args[i]
 		case strings.HasPrefix(arg, "-"):
-			say(stderr, "%s\n", usage)
-			return 2
+			return o, false
 		default:
-			root = arg
+			o.root = arg
 		}
 	}
+	return o, true
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	o, ok := parseArgs(args)
+	if !ok {
+		say(stderr, "%s\n", usage)
+		return 2
+	}
+	summary, tables, owned, root := o.summary, o.tables, o.owned, o.root
 	l, err := newLinter(root)
 	if err != nil {
 		say(stderr, "lintarch: %v\n", err)
@@ -82,6 +98,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	l.collectOwners()
+	if tables {
+		for _, table := range sortedKeys(l.tables) {
+			say(stdout, "%s %s\n", table, l.ownerOf(table))
+		}
+		return 0
+	}
 	if owned != "" {
 		for _, table := range l.ownedBy(owned) {
 			say(stdout, "%s\n", table)
@@ -337,6 +359,14 @@ func (l *linter) ownedBy(module string) []string {
 	}
 	sort.Strings(tables)
 	return tables
+}
+
+func (l *linter) ownerOf(table string) string {
+	owners := sortedKeys(l.owners[table])
+	if len(owners) != 1 {
+		return ""
+	}
+	return owners[0]
 }
 
 func (l *linter) add(file string, line int, rule, module, msg string) {

@@ -34,9 +34,9 @@ func (rt Routes) Bounded(r chi.Router) {
 		return
 	}
 	apispec.Post(r, "/tracks/{trackId}/reacquire", rt.reacquire.HandleReacquire,
-		apispec.NoBody(), apispec.Status(http.StatusAccepted), admissionErrors(apierror.CodeAcquisitionReacquireNotReady))
+		apispec.Auth(apispec.AuthUser), apispec.Rate(apispec.RateNone), apispec.Write(apispec.WriteNatural), apispec.NoBody(), apispec.Status(http.StatusAccepted), admissionErrors(apierror.CodeAcquisitionReacquireNotReady))
 	apispec.Post(r, "/tracks/{trackId}/retry", rt.retry.HandleRetryAcquisition,
-		apispec.NoBody(), apispec.Status(http.StatusAccepted), admissionErrors(apierror.CodeAcquisitionRetryNotFailed))
+		apispec.Auth(apispec.AuthUser), apispec.Rate(apispec.RateNone), apispec.Write(apispec.WriteNatural), apispec.NoBody(), apispec.Status(http.StatusAccepted), admissionErrors(apierror.CodeAcquisitionRetryNotFailed))
 }
 
 func (Routes) LongLived(chi.Router) {}

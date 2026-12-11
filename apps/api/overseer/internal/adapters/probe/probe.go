@@ -47,7 +47,7 @@ func NewWithTransport(baseURL string, allow []string, transport http.RoundTrippe
 }
 
 func fencedHTTPClient(transport http.RoundTripper) *http.Client {
-	client := outbound.MustNewClient(probeTimeout, transport)
+	client := outbound.MustNewClient("overseer-probe", probeTimeout, transport)
 	client.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}

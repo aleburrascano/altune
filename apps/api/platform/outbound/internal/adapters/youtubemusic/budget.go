@@ -109,7 +109,7 @@ func ToolClient(ctx context.Context, env func(string) string, timeout time.Durat
 	if err != nil {
 		return nil, Settings{}, err
 	}
-	client, err := egress.NewClient(timeout, budget.Transport(nil))
+	client, err := egress.NewClient("youtube-music-tool", timeout, budget.Transport(nil))
 	if err != nil {
 		return nil, Settings{}, fmt.Errorf("new client: %w", err)
 	}

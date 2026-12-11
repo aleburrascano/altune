@@ -2,40 +2,50 @@ package egress
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"time"
 )
 
-var ErrClientTimeoutRequired = errors.New("outbound client needs a positive timeout")
+var (
+	ErrClientTimeoutRequired = errors.New("outbound client needs a positive timeout")
+	ErrClientNameRequired    = errors.New("outbound client needs a name")
+)
 
-func NewClient(timeout time.Duration, transport http.RoundTripper) (*http.Client, error) {
+func NewClient(name string, timeout time.Duration, transport http.RoundTripper) (*http.Client, error) {
+	if name == "" {
+		return nil, ErrClientNameRequired
+	}
 	if timeout <= 0 {
-		return nil, ErrClientTimeoutRequired
+		return nil, fmt.Errorf("outbound client %s: %w", name, ErrClientTimeoutRequired)
 	}
 	return &http.Client{Timeout: timeout, Transport: transport}, nil
 }
 
-func NewCappedClient(timeout time.Duration, transport http.RoundTripper, bodyCap int64) (*http.Client, error) {
+func NewCappedClient(name string, timeout time.Duration, transport http.RoundTripper, bodyCap int64) (*http.Client, error) {
+	if name == "" {
+		return nil, ErrClientNameRequired
+	}
 	if bodyCap <= 0 {
-		return nil, ErrBodyCapNotPositive
+		return nil, fmt.Errorf("outbound client %s: %w", name, ErrBodyCapNotPositive)
 	}
 	if timeout <= 0 {
-		return nil, ErrClientTimeoutRequired
+		return nil, fmt.Errorf("outbound client %s: %w", name, ErrClientTimeoutRequired)
 	}
 	return &http.Client{Timeout: timeout, Transport: newBodyCapTransport(transport, bodyCap)}, nil
 }
 
-func MustNewClient(timeout time.Duration, transport http.RoundTripper) *http.Client {
-	client, err := NewClient(timeout, transport)
+func MustNewClient(name string, timeout time.Duration, transport http.RoundTripper) *http.Client {
+	client, err := NewClient(name, timeout, transport)
 	if err != nil {
 		panic(err)
 	}
 	return client
 }
 
-func MustNewCappedClient(timeout time.Duration, transport http.RoundTripper, bodyCap int64) *http.Client {
-	client, err := NewCappedClient(timeout, transport, bodyCap)
+func MustNewCappedClient(name string, timeout time.Duration, transport http.RoundTripper, bodyCap int64) *http.Client {
+	client, err := NewCappedClient(name, timeout, transport, bodyCap)
 	if err != nil {
 		panic(err)
 	}

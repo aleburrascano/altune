@@ -50,7 +50,7 @@ func NewFindRelatedService(now clock.Func, sources ...LookupSource) (*FindRelate
 	return &FindRelatedService{
 		sources:   byKind,
 		perResult: perResult,
-		memo:      expiringcache.New[relatedMemoKey, []domain.SearchResult](relatedMemoTTL, relatedMemoMaxEntries, now),
+		memo:      expiringcache.New[relatedMemoKey, []domain.SearchResult]("related-tracks", relatedMemoTTL, relatedMemoMaxEntries, now),
 	}, nil
 }
 

@@ -38,7 +38,9 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "none"
       }
     },
     "/auth/v1/authorize": {
@@ -108,7 +110,9 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "none"
       }
     },
     "/auth/v1/callback": {
@@ -171,7 +175,9 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "none"
       }
     },
     "/auth/v1/logout": {
@@ -235,7 +241,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     },
     "/auth/v1/recover": {
@@ -301,7 +314,10 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "password-reset",
+        "x-idempotency": "once"
       }
     },
     "/auth/v1/signup": {
@@ -377,7 +393,10 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "sign-up",
+        "x-idempotency": "once"
       }
     },
     "/auth/v1/token": {
@@ -448,7 +467,10 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "sign-in",
+        "x-idempotency": "once"
       }
     },
     "/auth/v1/user": {
@@ -494,7 +516,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none"
       },
       "put": {
         "requestBody": {
@@ -568,7 +596,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     },
     "/auth/v1/verify": {
@@ -638,7 +673,9 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "verify"
       },
       "post": {
         "requestBody": {
@@ -702,7 +739,10 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "verify",
+        "x-idempotency": "once"
       }
     },
     "/observe/acquisition": {
@@ -854,7 +894,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/observe/eval": {
@@ -1006,7 +1054,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/observe/events/stream": {
@@ -1161,7 +1217,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "stream-connections"
       }
     },
     "/observe/health": {
@@ -1313,7 +1377,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/observe/logs/stream": {
@@ -1468,7 +1540,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "stream-connections"
       }
     },
     "/observe/metrics/live": {
@@ -1620,7 +1700,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/observe/postgres": {
@@ -1772,7 +1860,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/observe/quality/discography": {
@@ -2001,7 +2097,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/observe/slis/client": {
@@ -2201,7 +2305,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/v1/audio-urls": {
@@ -2398,7 +2510,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "audio-urls",
+        "x-idempotency": "natural"
       }
     },
     "/v1/discovery/albums/{provider}/{externalId}/tracks": {
@@ -2699,7 +2818,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/discovery/artists/{provider}/{externalId}/albums": {
@@ -2976,7 +3101,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/discovery/artists/{provider}/{externalId}/content": {
@@ -3265,7 +3396,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/discovery/artists/{provider}/{externalId}/top-tracks": {
@@ -3542,7 +3679,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/discovery/artists/{provider}/{externalId}/unreleased": {
@@ -3825,7 +3968,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/discovery/enrichment": {
@@ -4017,7 +4166,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/discovery/enrichment/deezer": {
@@ -4201,7 +4356,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/discovery/events": {
@@ -4388,7 +4549,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "discovery-events",
+        "x-idempotency": "natural"
       }
     },
     "/v1/discovery/favorites": {
@@ -4577,7 +4745,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "favorites",
+        "x-idempotency": "natural"
       },
       "get": {
         "responses": {
@@ -4704,7 +4879,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "favorites"
       },
       "put": {
         "requestBody": {
@@ -4924,7 +5105,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "favorites",
+        "x-idempotency": "natural"
       }
     },
     "/v1/discovery/lyrics": {
@@ -5108,7 +5296,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/discovery/search": {
@@ -5328,7 +5522,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "search"
       }
     },
     "/v1/discovery/search-history": {
@@ -5450,7 +5650,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "search-history",
+        "x-idempotency": "natural"
       },
       "get": {
         "parameters": [
@@ -5617,7 +5824,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "search-history"
       },
       "post": {
         "requestBody": {
@@ -5800,7 +6013,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "search-history",
+        "x-idempotency": "natural"
       }
     },
     "/v1/discovery/suggest": {
@@ -5979,7 +6199,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "suggest"
       }
     },
     "/v1/discovery/tracks/{provider}/{externalId}/related": {
@@ -6248,7 +6474,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/discovery/unreleased/search": {
@@ -6413,7 +6645,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "content"
       }
     },
     "/v1/events": {
@@ -6541,7 +6779,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "stream-connections"
       }
     },
     "/v1/library/albums": {
@@ -6743,7 +6987,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/v1/library/artists": {
@@ -6937,7 +7187,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/v1/playback/queue-state": {
@@ -7058,7 +7314,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       },
       "get": {
         "responses": {
@@ -7185,7 +7448,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "queue-state"
       },
       "put": {
         "requestBody": {
@@ -7402,7 +7671,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "queue-state",
+        "x-idempotency": "natural"
       }
     },
     "/v1/playback/queue-state/position": {
@@ -7616,7 +7892,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "queue-state",
+        "x-idempotency": "natural"
       }
     },
     "/v1/playlists": {
@@ -7806,7 +8089,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none"
       },
       "post": {
         "parameters": [
@@ -8021,7 +8310,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "playlist-write",
+        "x-idempotency": "key"
       }
     },
     "/v1/playlists/{playlistId}": {
@@ -8204,7 +8500,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       },
       "get": {
         "parameters": [
@@ -8392,7 +8695,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none"
       },
       "patch": {
         "parameters": [
@@ -8618,7 +8927,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     },
     "/v1/playlists/{playlistId}/tracks": {
@@ -8848,7 +9164,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       },
       "post": {
         "parameters": [
@@ -9099,7 +9422,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "playlist-write",
+        "x-idempotency": "natural"
       }
     },
     "/v1/playlists/{playlistId}/tracks/batch": {
@@ -9333,7 +9663,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "playlist-write",
+        "x-idempotency": "natural"
       }
     },
     "/v1/playlists/{playlistId}/tracks/reorder": {
@@ -9554,7 +9891,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     },
     "/v1/playlists/{playlistId}/tracks/{trackId}": {
@@ -9745,7 +10089,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     },
     "/v1/public/auth-failures": {
@@ -9890,7 +10241,10 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "auth-failure-report",
+        "x-idempotency": "once"
       }
     },
     "/v1/public/telemetry/events": {
@@ -10040,7 +10394,10 @@
               }
             }
           }
-        }
+        },
+        "security": [],
+        "x-rate-limit": "open-client-events",
+        "x-idempotency": "natural"
       }
     },
     "/v1/telemetry/events": {
@@ -10227,7 +10584,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "client-events",
+        "x-idempotency": "natural"
       }
     },
     "/v1/tracks": {
@@ -10437,7 +10801,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none"
       },
       "post": {
         "requestBody": {
@@ -10640,7 +11010,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "track-write",
+        "x-idempotency": "natural"
       }
     },
     "/v1/tracks/featured-backfill": {
@@ -10846,7 +11223,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     },
     "/v1/tracks/featuring": {
@@ -11033,7 +11417,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/v1/tracks/{trackId}": {
@@ -11218,7 +11608,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     },
     "/v1/tracks/{trackId}/audio": {
@@ -11428,7 +11825,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "audio-stream"
       }
     },
     "/v1/tracks/{trackId}/audio/recover": {
@@ -11619,7 +12022,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "audio-stream",
+        "x-idempotency": "natural"
       }
     },
     "/v1/tracks/{trackId}/reacquire": {
@@ -11835,7 +12245,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     },
     "/v1/tracks/{trackId}/retry": {
@@ -12051,7 +12468,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     },
     "/v1/tracks/{trackId}/status": {
@@ -12241,7 +12665,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none"
       }
     },
     "/v1/tracks/{trackId}/track-number": {
@@ -12462,7 +12892,14 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limit": "none",
+        "x-idempotency": "natural"
       }
     }
   },
@@ -17446,6 +17883,13 @@
           }
         },
         "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   }

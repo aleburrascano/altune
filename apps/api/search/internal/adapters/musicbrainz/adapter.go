@@ -43,8 +43,8 @@ func NewMusicBrainzAdapter(client *http.Client, userAgent string, now clock.Func
 	return &MusicBrainzAdapter{
 		client:       client,
 		userAgent:    userAgent,
-		identityMemo: newMBMemo[*ports.ArtistIdentity](now),
-		releaseMemo:  newMBMemo[[]mbReleaseGroup](now),
+		identityMemo: expiringcache.New[string, *ports.ArtistIdentity]("musicbrainz-identity", mbMemoTTL, mbMemoCapacity, now),
+		releaseMemo:  expiringcache.New[string, []mbReleaseGroup]("musicbrainz-releases", mbMemoTTL, mbMemoCapacity, now),
 	}
 }
 
@@ -52,10 +52,6 @@ const (
 	mbMemoTTL      = 6 * time.Hour
 	mbMemoCapacity = 2048
 )
-
-func newMBMemo[V any](now clock.Func) *expiringcache.Memo[string, V] {
-	return expiringcache.New[string, V](mbMemoTTL, mbMemoCapacity, now)
-}
 
 func (a *MusicBrainzAdapter) Name() domain.Provider { return domain.ProviderMusicBrainz }
 

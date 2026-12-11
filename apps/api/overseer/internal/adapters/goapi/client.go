@@ -198,7 +198,7 @@ func presentedToken(req *http.Request) string {
 }
 
 func newHTTPClient(timeout time.Duration) *http.Client {
-	client := outbound.MustNewClient(timeout, outbound.DefaultTransport())
+	client := outbound.MustNewClient("overseer-goapi", timeout, outbound.DefaultTransport())
 	client.CheckRedirect = refuseRedirect
 	return client
 }

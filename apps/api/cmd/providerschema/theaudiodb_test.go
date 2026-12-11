@@ -53,7 +53,7 @@ func TestTheAudioDBRejectsABadAlbumFixtureAndAnErrorStatus(t *testing.T) {
 
 func TestTheAudioDBProviderFallsBackToThePublicTestKey(t *testing.T) {
 	t.Setenv("THEAUDIODB_API_KEY", "")
-	src, err := theAudioDBProvider().source(outbound.MustNewClient(sourceFetchTimeout, nil))
+	src, err := theAudioDBProvider().source(outbound.MustNewClient("providerschema", sourceFetchTimeout, nil))
 	if err != nil || src == nil {
 		t.Fatalf("got %v, %v", src, err)
 	}

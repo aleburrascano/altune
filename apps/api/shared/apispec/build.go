@@ -50,13 +50,17 @@ type info struct {
 }
 
 type components struct {
-	Schemas map[string]jsonschema.Schema `json:"schemas"`
+	Schemas         map[string]jsonschema.Schema `json:"schemas"`
+	SecuritySchemes map[string]securityScheme    `json:"securitySchemes"`
 }
 
 type operationObject struct {
 	Parameters  []parameter               `json:"parameters,omitempty"`
 	RequestBody *requestBody              `json:"requestBody,omitempty"`
 	Responses   map[string]responseObject `json:"responses"`
+	Security    []map[string][]string     `json:"security"`
+	RateLimit   string                    `json:"x-rate-limit"`
+	Idempotency WriteKind                 `json:"x-idempotency,omitempty"`
 }
 
 type parameter struct {
@@ -92,7 +96,7 @@ func Build(router chi.Routes, authCodes ...apierror.Code) ([]byte, error) {
 	}
 	for i := range routes {
 		routes[i].op.codes = slices.Clone(routes[i].op.codes)
-		if !routes[i].op.public {
+		if appendsAuthCodes(routes[i].path, routes[i].op) {
 			routes[i].op.codes = append(routes[i].op.codes, authCodes...)
 		}
 		if !declaresStatus(routes[i].op, http.StatusServiceUnavailable) {
@@ -127,6 +131,7 @@ func Build(router chi.Routes, authCodes ...apierror.Code) ([]byte, error) {
 		return nil, err
 	}
 	doc.Components.Schemas = g.schemas
+	doc.Components.SecuritySchemes = bearerSchemes()
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("marshal the document: %w", err)
@@ -215,7 +220,15 @@ func typesOf(routes []route) []typed {
 
 func buildOperation(g *generator, rt route) (operationObject, error) {
 	op := rt.op
-	obj := operationObject{Responses: map[string]responseObject{}}
+	obj := operationObject{
+		Responses:   map[string]responseObject{},
+		Security:    securityFor(op.auth),
+		RateLimit:   op.rate,
+		Idempotency: op.write,
+	}
+	if err := checkContract(op); err != nil {
+		return obj, err
+	}
 	for _, match := range pathParam.FindAllStringSubmatch(rt.path, -1) {
 		var s jsonschema.Schema
 		s.AddType(jsonschema.String)

@@ -5,11 +5,11 @@ import (
 	"altune/api/platform/auth/authtest"
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
+	"altune/api/shared/apispec/apispectest"
 	"altune/api/shared/jsoncontract"
 	"encoding/json"
 	"maps"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"regexp"
 	"slices"
@@ -94,42 +94,11 @@ func TestWire_EveryErrorCodeTheSpecDeclaresIsInTheCatalog(t *testing.T) {
 	}
 }
 
-type specDocument struct {
-	Paths map[string]map[string]struct {
-		Responses map[string]json.RawMessage `json:"responses"`
-	} `json:"paths"`
-}
-
-var pathParamPattern = regexp.MustCompile(`\{[^}]+\}`)
-
 func TestWire_EveryOperationTheSpecSaysNeedsAuthRefusesARequestWithNoToken(t *testing.T) {
 	t.Parallel()
 	r := acquisitionRouter(t)
-	var doc specDocument
-	if err := json.Unmarshal(buildProductionSpec(t, r), &doc); err != nil {
-		t.Fatalf("decode the spec: %v", err)
-	}
-	checked := 0
-	for path, operations := range doc.Paths {
-		if strings.HasPrefix(path, authMount+"/") {
-			continue
-		}
-		for method, op := range operations {
-			_, listsAuth := op.Responses["401"]
-			target := pathParamPattern.ReplaceAllString(path, "00000000-0000-4000-8000-000000000001")
-			rec := httptest.NewRecorder()
 
-			r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), strings.ToUpper(method), target, nil))
-
-			if refused := rec.Code == http.StatusUnauthorized; refused != listsAuth {
-				t.Errorf("%s %s: the spec lists a 401 = %v, but a request with no token answered %d", strings.ToUpper(method), path, listsAuth, rec.Code)
-			}
-			checked++
-		}
-	}
-	if checked == 0 {
-		t.Fatal("the spec holds no operation, so this test checked nothing")
-	}
+	apispectest.RefusesWithoutAToken(t, r, buildProductionSpec(t, r), authMount+"/")
 }
 
 func collectRefs(node any, refs map[string]bool) {

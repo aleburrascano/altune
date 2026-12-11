@@ -81,7 +81,7 @@ func TestAppleReferenceFailsWhenAPageIsMissing(t *testing.T) {
 }
 
 func TestAppleSourceRejectsAnUnknownEntity(t *testing.T) {
-	s := newAppleMusicSource(outbound.MustNewClient(sourceFetchTimeout, nil), nil, "")
+	s := newAppleMusicSource(outbound.MustNewClient("providerschema", sourceFetchTimeout, nil), nil, "")
 	if _, err := s.Reference(context.Background(), "playlist"); err == nil {
 		t.Fatal("want an error from Reference")
 	}
@@ -99,7 +99,7 @@ func (f *fakeCatalog) CatalogResource(_ context.Context, kind, id string) (json.
 
 func TestAppleResourceAsksTheCatalogForThePluralKind(t *testing.T) {
 	catalog := &fakeCatalog{}
-	if _, err := newAppleMusicSource(outbound.MustNewClient(sourceFetchTimeout, nil), catalog, "").Resource(context.Background(), "album", "9"); err != nil {
+	if _, err := newAppleMusicSource(outbound.MustNewClient("providerschema", sourceFetchTimeout, nil), catalog, "").Resource(context.Background(), "album", "9"); err != nil {
 		t.Fatal(err)
 	}
 	if catalog.kind != "albums" || catalog.id != "9" {

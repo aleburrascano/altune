@@ -21,7 +21,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -43,10 +42,6 @@ func acquisitionEventTap(t *testing.T) *monitoring.EventTap {
 	return monitoringtest.MustNewEventTap(events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor")), clock.Now)
 }
 
-func newOutboundClient(timeout time.Duration, transport http.RoundTripper) *http.Client {
-	return outbound.MustNewClient(timeout, transport)
-}
-
 func downloadOnPostgres(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, repo *library.PostgresTrackRepository, sources downloadtest.SourceOrder) *download.Module {
 	t.Helper()
 	cfg.AcquisitionDeezerPreviewTimeout = time.Second
@@ -58,7 +53,7 @@ func downloadOnPostgres(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, re
 		Transport:         outbound.DefaultTransport(),
 		Database:          download.NewDatabase(pool),
 		Events:            acquisitionEventTap(t),
-		NewClient:         newOutboundClient,
+		NewClient:         outbound.MustNewClient,
 		Library:           downloadfromlibrary.NewLibraryTracks(repo, clock.Now, ids.Real),
 		InPlaceVerdicts:   downloadfromlibrary.NewInPlaceVerdicts(repo),
 		AudioStore:        store,

@@ -162,9 +162,9 @@ func (h *LibraryHandler) handleArtists(w http.ResponseWriter, r *http.Request) {
 
 func (h *LibraryHandler) Routes() chi.Router {
 	r := chi.NewRouter()
-	apispec.Get(r, "/albums", h.handleAlbums, apispec.Query[albumsPageQuery](),
+	apispec.Get(r, "/albums", h.handleAlbums, apispec.Query[albumsPageQuery](), asUser(), unlimited(),
 		apispec.Returns[ListAlbumsResponse](http.StatusOK), readErrors())
-	apispec.Get(r, "/artists", h.handleArtists, apispec.Query[libraryPageQuery](),
+	apispec.Get(r, "/artists", h.handleArtists, apispec.Query[libraryPageQuery](), asUser(), unlimited(),
 		apispec.Returns[ListArtistsResponse](http.StatusOK), readErrors())
 	return r
 }

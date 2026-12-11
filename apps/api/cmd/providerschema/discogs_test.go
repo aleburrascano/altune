@@ -86,7 +86,7 @@ func TestDiscogsPacesItsRequests(t *testing.T) {
 
 func TestDiscogsProviderNeedsTheToken(t *testing.T) {
 	t.Setenv("DISCOGS_TOKEN", "")
-	if _, err := discogsProvider().source(outbound.MustNewClient(sourceFetchTimeout, nil)); err == nil {
+	if _, err := discogsProvider().source(outbound.MustNewClient("providerschema", sourceFetchTimeout, nil)); err == nil {
 		t.Fatal("want an error")
 	}
 }

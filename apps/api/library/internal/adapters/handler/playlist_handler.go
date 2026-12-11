@@ -281,32 +281,40 @@ func (h *PlaylistHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Group(func(r chi.Router) {
 		r.Use(h.writeLimiter)
+		write := apispec.Rate(ratePlaylistWrite)
 		apispec.Post(r, "/", h.handleCreate, apispec.Body[CreatePlaylistRequest](),
+			asUser(), write, apispec.Write(apispec.WriteKey),
 			apispec.IdempotencyKey(domain.MaxIdempotencyKeyLength),
 			apispec.Returns[PlaylistResponse](http.StatusCreated), apispec.Returns[PlaylistResponse](http.StatusOK),
 			bodyErrors(apierror.CodeCatalogTooManyPlaylists, apierror.CodeCatalogWriteRateLimited))
 		apispec.Post(r, "/{playlistId}/tracks", h.handleAddTrack, apispec.Body[AddTrackToPlaylistRequest](),
+			asUser(), write, natural(),
 			apispec.Status(http.StatusNoContent),
 			playlistBodyErrors(apierror.CodeCatalogWriteRateLimited, apierror.CodeCatalogTrackNotFound,
 				apierror.CodeCatalogTrackAlreadyInPlaylist, apierror.CodeCatalogPlaylistFull))
 		apispec.Post(r, "/{playlistId}/tracks/batch", h.handleAddTracks, apispec.Body[AddTracksToPlaylistRequest](),
+			asUser(), write, natural(),
 			apispec.Returns[AddTracksToPlaylistResponse](http.StatusOK),
 			playlistBodyErrors(apierror.CodeCatalogWriteRateLimited, apierror.CodeCatalogTrackIDsRequired,
 				apierror.CodeCatalogPlaylistFull))
 	})
-	apispec.Get(r, "/", h.handleList, apispec.Query[playlistPageQuery](),
+	apispec.Get(r, "/", h.handleList, apispec.Query[playlistPageQuery](), asUser(), unlimited(),
 		apispec.Returns[ListPlaylistsResponse](http.StatusOK), readErrors())
-	apispec.Get(r, "/{playlistId}", h.handleGet,
+	apispec.Get(r, "/{playlistId}", h.handleGet, asUser(), unlimited(),
 		apispec.Returns[PlaylistDetailResponse](http.StatusOK), playlistErrors())
 	apispec.Patch(r, "/{playlistId}", h.handleRename, apispec.Body[RenamePlaylistRequest](),
+		asUser(), unlimited(), natural(),
 		apispec.Returns[PlaylistResponse](http.StatusOK), playlistBodyErrors())
-	apispec.Delete(r, "/{playlistId}", h.handleDelete, apispec.Status(http.StatusNoContent), playlistErrors())
-	apispec.Delete(r, "/{playlistId}/tracks/{trackId}", h.handleRemoveTrack, apispec.Status(http.StatusNoContent),
-		playlistErrors())
+	apispec.Delete(r, "/{playlistId}", h.handleDelete, asUser(), unlimited(), natural(),
+		apispec.Status(http.StatusNoContent), playlistErrors())
+	apispec.Delete(r, "/{playlistId}/tracks/{trackId}", h.handleRemoveTrack, asUser(), unlimited(), natural(),
+		apispec.Status(http.StatusNoContent), playlistErrors())
 	apispec.Delete(r, "/{playlistId}/tracks", h.handleRemoveTracks, apispec.Body[RemoveTracksFromPlaylistRequest](),
+		asUser(), unlimited(), natural(),
 		apispec.Returns[RemoveTracksFromPlaylistResponse](http.StatusOK),
 		playlistBodyErrors(apierror.CodeCatalogTrackIDsRequired))
 	apispec.Patch(r, "/{playlistId}/tracks/reorder", h.handleReorder, apispec.Body[ReorderTracksRequest](),
+		asUser(), unlimited(), natural(),
 		apispec.Status(http.StatusNoContent), playlistBodyErrors())
 	return r
 }

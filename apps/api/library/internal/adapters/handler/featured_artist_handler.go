@@ -93,10 +93,11 @@ func parseDeezerID(r *http.Request) (domain.DeezerID, error) {
 }
 
 func (h *FeaturedArtistHandler) Routes(r chi.Router) {
-	apispec.Get(r, "/featuring", h.handleListFeaturing, apispec.Query[featuringQuery](),
+	apispec.Get(r, "/featuring", h.handleListFeaturing, apispec.Query[featuringQuery](), asUser(), unlimited(),
 		apispec.Returns[ListFeaturingResponse](http.StatusOK),
 		readErrors(apierror.CodeCatalogFeaturedArtistKeyRequired, apierror.CodeCatalogInvalidDeezerID))
 	apispec.Post(r, "/featured-backfill", h.handleBackfillFeatured, apispec.NoBody(), apispec.Query[backfillQuery](),
+		asUser(), unlimited(), natural(),
 		apispec.Returns[BackfillFeaturedResponse](http.StatusOK),
 		readErrors(apierror.CodeCatalogBackfillInProgress, apierror.CodeCatalogBackfillCoolingDown))
 }

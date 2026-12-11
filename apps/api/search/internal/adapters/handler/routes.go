@@ -19,6 +19,18 @@ func (rt Routes) Bounded(r chi.Router) {
 
 func (rt Routes) LongLived(chi.Router) {}
 
+const (
+	rateSearch          = "search"
+	rateSuggest         = "suggest"
+	rateSearchHistory   = "search-history"
+	rateDiscoveryEvents = "discovery-events"
+	rateFavorites       = "favorites"
+	rateContent         = "content"
+	rateAuthFailure     = "auth-failure-report"
+)
+
+func asUser() apispec.Option { return apispec.Auth(apispec.AuthUser) }
+
 const maxEventBodyBytes = 32 << 10
 
 const maxFavoriteBodyBytes = 16 << 10

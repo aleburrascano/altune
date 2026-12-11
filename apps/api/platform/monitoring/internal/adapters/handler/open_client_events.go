@@ -18,6 +18,7 @@ import (
 )
 
 const (
+	rateOpenEvents        = "open-client-events"
 	maxOpenEventBodyBytes = 2 << 10
 	globalLimitKey        = "all"
 )
@@ -106,7 +107,8 @@ func openClientTime(raw string) (time.Time, bool) {
 func (h *OpenEventHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	apispec.Post(r.With(h.clientLimiter, h.globalLimiter, httpserver.MaxBodySize(maxOpenEventBodyBytes)), "/events", h.handleRecord,
-		apispec.Body[publicClientEventRequest](), apispec.Status(http.StatusNoContent), apispec.Public(),
+		apispec.Body[publicClientEventRequest](), apispec.Status(http.StatusNoContent),
+		apispec.Auth(apispec.AuthPublic), apispec.Rate(rateOpenEvents), apispec.Write(apispec.WriteNatural),
 		apispec.Errors(apierror.CodeInternal, apierror.CodeDiscoveryRateLimited, apierror.CodeDiscoveryInvalidBody,
 			apierror.CodeRequestTooLarge, apierror.CodeDiscoveryInvalidEventType, apierror.CodeDiscoveryInvalidEvent))
 	return r
