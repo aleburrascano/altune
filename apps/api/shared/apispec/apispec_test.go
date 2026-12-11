@@ -3,6 +3,8 @@ package apispec_test
 import (
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
+	"altune/api/shared/events"
+	"altune/api/shared/music"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -222,6 +224,34 @@ func TestBuild_DescribesTheShapeTheDTOSends(t *testing.T) {
 	shadeSchema := at(t, doc, "components", "schemas", "Shade").(map[string]any)
 	if got := toStrings(shadeSchema["enum"]); strings.Join(got, ",") != "dark,light,mixed" {
 		t.Errorf("shade enum = %v, want the const block in declared order", got)
+	}
+}
+
+type spreadAcrossPackages struct {
+	Paint paint                       `json:"paint"`
+	State music.AcquisitionStatusName `json:"state"`
+	Code  music.FailureCode           `json:"code"`
+	Event events.EventType            `json:"event"`
+	Stage events.AcquisitionStage     `json:"stage"`
+}
+
+func TestBuild_ReadsTheEnumValuesOfTypesFromSeveralPackages(t *testing.T) {
+	r := v1(t, func(r chi.Router) {
+		apispec.Get(r, "/spread", noop, asUser, unthrottled, apispec.Returns[spreadAcrossPackages](http.StatusOK))
+	})
+
+	doc := build(t, r)
+
+	for _, name := range []string{"AcquisitionStatusName", "FailureCode", "EventType", "AcquisitionStage", "Shade"} {
+		schema := at(t, doc, "components", "schemas", name).(map[string]any)
+		if len(toStrings(schema["enum"])) == 0 {
+			t.Errorf("%s enum is empty, want the const block of its own package", name)
+		}
+	}
+	status := at(t, doc, "components", "schemas", "AcquisitionStatusName").(map[string]any)
+	want := []string{string(music.AcquisitionStatusPending), string(music.AcquisitionStatusReady), string(music.AcquisitionStatusFailed)}
+	if got := toStrings(status["enum"]); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("acquisition status enum = %v, want %v", got, want)
 	}
 }
 
