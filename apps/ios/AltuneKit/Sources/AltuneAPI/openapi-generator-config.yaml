@@ -3,6 +3,8 @@ generate:
   - client
 accessModifier: public
 namingStrategy: idiomatic
+nameOverrides:
+  tail_noise_top5: tailNoiseTopFive
 filter:
   paths:
     - /auth/v1/token

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: xcodebuild-ios.sh [--shard K/N]   run from the repo root on a Mac (the GitHub macos-26 runner, or a developer Mac): xcodebuild build-for-testing, then test-without-building, of the Altune scheme on the newest iOS simulator that has an iPhone, ad-hoc signed (no certificate or team; the simulator Keychain needs the entitlements an ad-hoc signature carries) and with package plugins allowed; the simulator boots after the build and the tests wait for it (booting during the build made the 3-core runner's build 2 to 5 times slower); with no --shard the run covers every test, and --shard K/N (1 <= K <= N) covers one of N parts that together cover every test: shard 1 runs all of AltuneTests, and the UI tests (the XCTest methods of AltuneUITests) are dealt out one by one, the last shard also taking every UI test that no other shard names, so a test the script cannot see still runs; the test run's .xcresult attachments (the AltuneTests screen captures, which render each screen in the hosted test process, not by launching the app) are exported to DerivedData/Results/screens/shard-K-of-N even when the tests fail, and a run that includes AltuneTests but exports no captures fails, so the screens cannot silently stop being produced; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
+usage="usage: xcodebuild-ios.sh [--shard K/N]   run from the repo root on a Mac (the GitHub macos-26 runner, or a developer Mac): xcodebuild build-for-testing, then test-without-building, of the Altune scheme on the newest iOS simulator that has an iPhone, ad-hoc signed (no certificate or team; the simulator Keychain needs the entitlements an ad-hoc signature carries); the simulator boots after the build and the tests wait for it (booting during the build made the 3-core runner's build 2 to 5 times slower); with no --shard the run covers every test, and --shard K/N (1 <= K <= N) covers one of N parts that together cover every test: shard 1 runs all of AltuneTests, and the UI tests (the XCTest methods of AltuneUITests) are dealt out one by one, the last shard also taking every UI test that no other shard names, so a test the script cannot see still runs; the test run's .xcresult attachments (the AltuneTests screen captures, which render each screen in the hosted test process, not by launching the app) are exported to DerivedData/Results/screens/shard-K-of-N even when the tests fail, and a run that includes AltuneTests but exports no captures fails, so the screens cannot silently stop being produced; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
 
 shard=1 shards=1
 case $# in
@@ -108,7 +108,6 @@ run_action() {
     -destination "id=$udid" \
     -derivedDataPath "$derived" \
     -resultBundlePath "$results/$action.xcresult" \
-    -skipPackagePluginValidation \
     -skipMacroValidation \
     ${1+"$@"} \
     CODE_SIGN_IDENTITY=- \
