@@ -34,13 +34,18 @@ function templateLiteral(text) {
   return `\`${body}\``;
 }
 
-function parameter(args) {
-  const fields = args.map(({ name, type }) => `readonly ${name}: ${TS_TYPES[type]}`).join('; ');
-  return `(a: { ${fields} }) =>`;
+function interfaceName(entry) {
+  const stem = entry.segments.map((segment) => segment[0].toUpperCase() + segment.slice(1)).join('');
+  return `${stem}Args`;
+}
+
+function interfaceLines(entry) {
+  const fields = entry.args.map(({ name, type }) => `${INDENT}readonly ${name}: ${TS_TYPES[type]};`);
+  return [`interface ${interfaceName(entry)} {`, ...fields, '}'];
 }
 
 function functionLines(indent, name, entry) {
-  const head = `${indent}${name}: ${parameter(entry.args)}`;
+  const head = `${indent}${name}: (a: ${interfaceName(entry)}) =>`;
   if (head.length > LINE_WIDTH) {
     throw new Error(`${entry.key}: the TypeScript signature is longer than ${LINE_WIDTH} columns`);
   }
@@ -53,8 +58,8 @@ function functionLines(indent, name, entry) {
   const one = templateLiteral(entry.variants.one);
   const other = templateLiteral(entry.variants.other);
   const flat = `${test} ? ${one} : ${other}`;
-  if (`${head} ${flat},`.length <= LINE_WIDTH) {
-    return [`${head} ${flat},`];
+  if (`${head} (${flat}),`.length <= LINE_WIDTH) {
+    return [`${head} (${flat}),`];
   }
   if (`${inner}${flat},`.length <= LINE_WIDTH) {
     return [head, `${inner}${flat},`];
@@ -82,7 +87,20 @@ function treeLines(level, depth) {
   return lines;
 }
 
+function checkedInterfaces(entries) {
+  const names = new Map();
+  for (const entry of entries.filter(({ args }) => args.length > 0)) {
+    const name = interfaceName(entry);
+    if (names.has(name)) {
+      throw new Error(`${entry.key} and ${names.get(name)} would both be the type ${name}; rename one segment`);
+    }
+    names.set(name, entry.key);
+  }
+  return entries.filter(({ args }) => args.length > 0).flatMap((entry) => [...interfaceLines(entry), '']);
+}
+
 export function renderTypescript(entries) {
-  const tree = groupTree(forPlatform(entries, 'web'));
-  return ['export const strings = {', ...treeLines(tree, 1), '} as const;', ''].join('\n');
+  const web = forPlatform(entries, 'web');
+  const tree = groupTree(web);
+  return [...checkedInterfaces(web), 'export const strings = {', ...treeLines(tree, 1), '} as const;', ''].join('\n');
 }

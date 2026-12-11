@@ -249,9 +249,23 @@ valid:
     Image(systemName: "play.fill")
   - |
     fatalError("Something is wrong")
+  - |
+    Label(Strings.Common.Retry.action, systemImage: "arrow.clockwise")
+  - |
+    Text(Strings.Common.Cancel.action, tableName: "main")
+  - |
+    logger.error("Something failed")
 invalid:
   - |
     Text("Hello world")
+  - |
+    Label("x", systemImage: "arrow.clockwise")
+  - |
+    TextField(Strings.Common.Cancel.action, text: $query).searchable(text: $q, prompt: "find")
+  - |
+    let message = """
+    anything
+    """
   - |
     Button("Save") { go() }
   - |

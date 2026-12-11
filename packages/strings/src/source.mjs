@@ -245,7 +245,7 @@ function checkPrefixes(entries, problems) {
 function duplicateKeys(text) {
   const seen = new Set();
   const repeated = new Set();
-  for (const match of text.matchAll(/^ {2}"((?:[^"\\]|\\.)*)":/gm)) {
+  for (const match of text.matchAll(/"([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)"\s*:/g)) {
     (seen.has(match[1]) ? repeated : seen).add(match[1]);
   }
   return [...repeated];

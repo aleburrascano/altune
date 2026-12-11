@@ -56,35 +56,46 @@ message: A word a user reads lives in packages/strings, and code reads it as Str
 files:
   - apps/ios/Altune/Screens/Search/Components/Notices.swift
 rule:
-  kind: line_string_literal
-  any:
-    - regex: "^\"[A-Z][a-z']+[ ,.!?…:]"
-    - inside:
-        kind: value_argument
-        not:
-          follows:
-            kind: value_argument
+  all:
+    - any:
+        - kind: multi_line_string_literal
+          regex: '[A-Za-z]'
+        - kind: line_string_literal
+          any:
+            - regex: "^\"[A-Z][a-z']+[ ,.!?…:]"
+            - inside:
+                kind: value_argument
+                nthChild: 1
+                inside:
+                  kind: value_arguments
+                  inside:
+                    kind: call_suffix
+                    inside:
+                      kind: call_expression
+                      any:
+                        - has:
+                            kind: simple_identifier
+                            regex: '^(Text|Button|Label|Toggle|TextField|SecureField|Section|Link|Menu|Picker|LabeledContent|ProgressView)$'
+                        - has:
+                            kind: navigation_expression
+                            has:
+                              kind: navigation_suffix
+                              has:
+                                kind: simple_identifier
+                                regex: '^(navigationTitle|accessibilityLabel|accessibilityHint|accessibilityValue|alert|confirmationDialog|help)$'
+            - inside:
+                kind: value_argument
+                has:
+                  kind: value_argument_label
+                  regex: '^prompt$'
+    - not:
         inside:
-          kind: value_arguments
-          inside:
-            kind: call_suffix
-            inside:
-              kind: call_expression
-              any:
-                - has:
-                    kind: simple_identifier
-                    regex: '^(Text|Button|Label|Toggle|TextField|SecureField|Section|Link|Menu|Picker|LabeledContent|ProgressView)$'
-                - has:
-                    kind: navigation_expression
-                    has:
-                      kind: navigation_suffix
-                      has:
-                        kind: simple_identifier
-                        regex: '^(navigationTitle|accessibilityLabel|accessibilityHint|accessibilityValue|alert|confirmationDialog|help)$'
-  not:
-    inside:
-      kind: call_expression
-      stopBy: end
-      has:
-        kind: simple_identifier
-        regex: '^(fatalError|precondition|preconditionFailure|assertionFailure|assert)$'
+          kind: call_expression
+          stopBy: end
+          any:
+            - has:
+                kind: simple_identifier
+                regex: '^(fatalError|precondition|preconditionFailure|assertionFailure|assert)$'
+            - has:
+                kind: navigation_expression
+                regex: '^(logger|log|Logger)\.'

@@ -13,6 +13,7 @@ const WEB_OUTPUT = 'apps/web/src/generated/strings.ts';
 const SWIFT_DIR = 'apps/ios/AltuneKit/Sources/AltuneStrings';
 const SWIFT_FORMAT_CONFIG = 'apps/ios/.swift-format';
 const SWIFT_OUTPUT = /^Strings(\+[A-Za-z0-9]+)?\.swift$/;
+const SKIPPED_DIRECTORIES = ['.build', 'DerivedData', 'node_modules'];
 const SCANNED = [
   { platform: 'web', root: 'apps/web/src' },
   { platform: 'ios', root: 'apps/ios' },
@@ -93,8 +94,23 @@ export async function stale(repoRoot = REPO_ROOT) {
   return differing.sort();
 }
 
+async function walk(dir, prefix = '') {
+  const found = [];
+  for (const item of await readdir(dir, { withFileTypes: true })) {
+    const name = `${prefix}${item.name}`;
+    if (item.isDirectory()) {
+      if (!SKIPPED_DIRECTORIES.includes(item.name)) {
+        found.push(...(await walk(join(dir, item.name), `${name}/`)));
+      }
+    } else {
+      found.push(name);
+    }
+  }
+  return found;
+}
+
 async function sourceFiles({ platform, root }, repoRoot) {
-  const names = await readdir(join(repoRoot, root), { recursive: true });
+  const names = await walk(join(repoRoot, root));
   const wanted = names.filter((name) => sourceFilter(platform, name));
   return Promise.all(
     wanted.map(async (name) => ({

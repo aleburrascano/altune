@@ -27,17 +27,21 @@ const SAMPLE = entriesOf({
 
 test('typescript nests the path, types the args and picks the plural by count', () => {
   const ts = renderTypescript(SAMPLE);
-  assert.match(ts, /^export const strings = \{\n {2}library: \{\n/);
+  assert.match(ts, /\nexport const strings = \{\n {2}library: \{\n/);
   assert.match(ts, /\n {6}action: 'Delete',\n/);
   assert.match(
     ts,
-    /title: \(a: \{ readonly title: string \}\) => `Delete \$\{a\.title\} from your library\?`,/,
+    /title: \(a: LibraryDeleteConfirmTitleArgs\) => `Delete \$\{a\.title\} from your library\?`,/,
   );
   assert.match(
     ts,
-    /count: \(a: \{ readonly count: number \}\) =>\s+a\.count === 1 \? `\$\{a\.count\} song` : `\$\{a\.count\} songs`,/,
+    /count: \(a: LibraryTracksCountArgs\) =>\s+a\.count === 1 \? `\$\{a\.count\} song` : `\$\{a\.count\} songs`,/,
   );
-  assert.match(ts, /\(a: \{ readonly updated: number; readonly scanned: number \}\)/);
+  assert.match(
+    ts,
+    /interface LibraryBackfillStatusArgs \{\n {2}readonly updated: number;\n {2}readonly scanned: number;\n\}\n/,
+  );
+  assert.doesNotMatch(ts, /a: \{/);
   assert.ok(ts.endsWith('} as const;\n'));
 });
 
@@ -107,16 +111,23 @@ test('a text that starts or ends with a space is refused', () => {
   assert.throws(() => entriesOf({ 'library.abc.title': 'Hi ' }), /starts or ends with a space/);
 });
 
-test('a signature longer than the line is refused rather than written unformatted', () => {
+test('many args stay one short signature, because the shape is a named interface', () => {
   const args = Object.fromEntries(
     Array.from({ length: 8 }, (_, index) => [`argumentNumber${index}`, 'string']),
   );
   const text = Object.keys(args)
     .map((name) => `{${name}}`)
     .join(' ');
+  const ts = renderTypescript(entriesOf({ 'library.abc.title': { text, args } }));
+  assert.match(ts, /\n {6}title: \(a: LibraryAbcTitleArgs\) =>/);
+  assert.equal((ts.match(/readonly argumentNumber\d: string;/g) ?? []).length, 8);
+});
+
+test('two keys that would share a type name are refused', () => {
+  const text = { text: '{name}', args: { name: 'string' } };
   assert.throws(
-    () => renderTypescript(entriesOf({ 'library.abc.title': { text, args } })),
-    /longer than 100 columns/,
+    () => renderTypescript(entriesOf({ 'library.abC.ddd.title': text, 'library.abCDdd.title': text })),
+    /would both be the type/,
   );
 });
 

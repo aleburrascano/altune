@@ -26,6 +26,32 @@ snapshots:
       style: secondary
       start: 7
       end: 13
+  "Label(\"x\", systemImage: \"arrow.clockwise\")\n":
+    labels:
+    - source: "\"x\""
+      style: primary
+      start: 6
+      end: 9
+    - source: Label
+      style: secondary
+      start: 0
+      end: 5
+    - source: "Label(\"x\", systemImage: \"arrow.clockwise\")"
+      style: secondary
+      start: 0
+      end: 42
+    - source: "(\"x\", systemImage: \"arrow.clockwise\")"
+      style: secondary
+      start: 5
+      end: 42
+    - source: "(\"x\", systemImage: \"arrow.clockwise\")"
+      style: secondary
+      start: 5
+      end: 42
+    - source: "\"x\""
+      style: secondary
+      start: 6
+      end: 9
   "Text(\"Hello world\")\n":
     labels:
     - source: "\"Hello world\""
@@ -58,6 +84,29 @@ snapshots:
       style: secondary
       start: 5
       end: 8
+  "TextField(Strings.Common.Cancel.action, text: $query).searchable(text: $q, prompt: \"find\")\n":
+    labels:
+    - source: "\"find\""
+      style: primary
+      start: 83
+      end: 89
+    - source: prompt
+      style: secondary
+      start: 75
+      end: 81
+    - source: "prompt: \"find\""
+      style: secondary
+      start: 75
+      end: 89
+  "let message = \"\"\"\nanything\n\"\"\"\n":
+    labels:
+    - source: |-
+        """
+        anything
+        """
+      style: primary
+      start: 14
+      end: 30
   "let message = \"Something went wrong.\"\n":
     labels:
     - source: "\"Something went wrong.\""
