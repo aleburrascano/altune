@@ -17,6 +17,7 @@ import (
 type jobStarter struct {
 	infra
 	clientEvents monitoring.ClientEventStore
+	openEvents   monitoring.OpenClientEventStore
 }
 
 func (a *jobStarter) startSimpleJob(ctx context.Context, name jobs.Name, interval time.Duration, run func(context.Context) error, startedAttrs ...any) {
@@ -61,8 +62,11 @@ const discographyPruneInterval = 24 * time.Hour
 
 func (a *jobStarter) startDiscographyPrune(ctx context.Context, disc *search.Module) {
 	clientPrune := monitoring.PruneClientEvents(a.clientEvents, clock.Now)
+	openPrune := monitoring.PruneOpenClientEvents(a.openEvents, clock.Now)
 	a.jobs.StartTicker(ctx, jobs.DiscographyEventPrune, discographyPruneInterval,
-		func(ctx context.Context) error { return errors.Join(disc.PruneEvents(ctx), clientPrune(ctx)) },
+		func(ctx context.Context) error {
+			return errors.Join(disc.PruneEvents(ctx), clientPrune(ctx), openPrune(ctx))
+		},
 		"interval", discographyPruneInterval.String())
 }
 

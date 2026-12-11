@@ -221,6 +221,27 @@ func TestRouter_PublicAuthFailureRouteIsAnonymousAndLibraryStaysAuthed(t *testin
 	}
 }
 
+func TestRouter_PublicTelemetryRouteAcceptsASignedOutEventAndRefusesASignedInOne(t *testing.T) {
+	pool := dbtest.Pool(t)
+	r := assembledRouter(t, jwksConfig(t), pool)
+	post := func(body string) int {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/public/telemetry/events", strings.NewReader(body))
+		req.Header.Set("X-Altune-Platform", "web")
+		req.Header.Set("X-Altune-App-Version", "1.2.3")
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	id, corr := ids.NewEntityId().UUID().String(), ids.NewEntityId().UUID().String()
+
+	accepted := post(`{"type":"signin_submitted","event_id":"` + id + `","correlation_id":"` + corr + `","payload":{}}`)
+	refused := post(`{"type":"session_established","event_id":"` + id + `","correlation_id":"` + corr + `","payload":{}}`)
+
+	if accepted != http.StatusNoContent || refused != http.StatusBadRequest {
+		t.Errorf("accepted = %d refused = %d, want 204 and 400", accepted, refused)
+	}
+}
+
 func TestRouter_EveryRouteButThePublicOnesAnswersAnAnonymousCallerWith401(t *testing.T) {
 	r := productionRouter(t)
 	type call struct{ method, path string }

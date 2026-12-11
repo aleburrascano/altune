@@ -80,6 +80,11 @@ type PostgresHealthReader interface {
 	PostgresHealth(ctx context.Context) (domain.PostgresHealth, error)
 }
 
+type OpenClientEventStore interface {
+	Append(ctx context.Context, event domain.OpenClientEvent) error
+	Prune(ctx context.Context, now time.Time) (int64, error)
+}
+
 type ClientEventPruner interface {
 	Prune(ctx context.Context, now time.Time) (int64, error)
 }

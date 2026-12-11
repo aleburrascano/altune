@@ -23,6 +23,7 @@ type (
 	AuthFailureCounter       = ports.AuthFailureCounter
 	ClientEventStore         = ports.ClientEventStore
 	ClientSLIReader          = ports.ClientSLIReader
+	OpenClientEventStore     = ports.OpenClientEventStore
 	CoverageEvents           = ports.CoverageEvents
 	DiscographyCase          = ports.DiscographyCase
 	DiscographyGroupBy       = ports.DiscographyGroupBy
@@ -74,6 +75,8 @@ var (
 	NewHealthEndpoint                    = handler.NewEndpoint
 	NewLiveMetrics                       = handler.NewLiveMetrics
 	NewPostgresClientEventStore          = persistence.NewPostgresClientEventStore
+	NewPostgresOpenClientEventStore      = persistence.NewPostgresOpenClientEventStore
+	PruneOpenClientEvents                = service.PruneOpenClientEvents
 	NewPostgresHealthStore               = persistence.NewPostgresHealthStore
 	PruneClientEvents                    = service.PruneClientEvents
 )
@@ -84,6 +87,15 @@ func NewAlertNotifier(ctx context.Context, s NotifierSettings) AlertNotifier {
 
 func New(d Deps) *Handler {
 	return handler.NewObserveHandler(d)
+}
+
+func NewOpenEventRoutes(store OpenClientEventStore, now clock.Func) (http.Handler, error) {
+	limits := domain.DefaultOpenEventLimits
+	recorder, err := service.NewOpenRecorder(store, now, limits.DailyRows)
+	if err != nil {
+		return nil, fmt.Errorf("open client events: %w", err)
+	}
+	return handler.NewOpenEventHandler(recorder, limits, now).Routes(), nil
 }
 
 func NewClientEventRoutes(store ClientEventStore, sink handler.ClientEventSink, now clock.Func) (http.Handler, error) {

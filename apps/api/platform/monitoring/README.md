@@ -1,5 +1,10 @@
 `monitoring` shows operators the backend's health, metrics and alerts.
 
+`POST /v1/public/telemetry/events` takes one signed-out client event with no session. It is the only write path with no user: data class anonymous telemetry, table `open_client_events` (no user, session or address column), kept 7 days and pruned daily, never logged with its body.
+- Accepts 20 event names (`domain/open_client_event.go`, hand-listed until the allowlist is generated), body at most 2 KiB, payload at most 12 scalar keys, unknown keys refused, `event_id` and `correlation_id` UUIDs, `X-Altune-Platform` web or ios.
+- Limits (`domain.DefaultOpenEventLimits`): 30 requests a minute per client with burst 20, 600 a minute for everyone with burst 100, 20,000 stored rows a UTC day. Over any of them: 429 with `Retry-After`.
+
 ## Must not
 
 - Read another module directly: every reading comes through a port in `ports/ports.go` that a `monitoringfrom<module>` bridge serves, so the alert rules and metric definitions stay here and a source can change without touching them.
+- Store, log or derive a user, session, token or address from a signed-out event: the key of a rate-limit bucket lives in memory only.
