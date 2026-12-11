@@ -21,16 +21,6 @@ const (
 
 var httpClient = &http.Client{Timeout: 2 * time.Second}
 
-func freePort(t *testing.T) int {
-	t.Helper()
-	l := timingtest.Listen(t)
-	port := l.Addr().(*net.TCPAddr).Port
-	if err := l.Close(); err != nil {
-		t.Fatalf("release the probe port: %v", err)
-	}
-	return port
-}
-
 func health(ctx context.Context, url string) bool {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
@@ -44,7 +34,8 @@ func health(ctx context.Context, url string) bool {
 }
 
 func TestRunReturnsNilWhenItsContextIsCancelledAfterServing(t *testing.T) {
-	port := freePort(t)
+	ln := timingtest.Listen(t)
+	port := ln.Addr().(*net.TCPAddr).Port
 	cfg := &env.Config{
 		Host:                 "127.0.0.1",
 		Port:                 port,
@@ -65,6 +56,7 @@ func TestRunReturnsNilWhenItsContextIsCancelledAfterServing(t *testing.T) {
 		Now:       clock.Now,
 		NewTicker: clock.NewTicker,
 		NewTimer:  clock.NewTimer,
+		Listener:  ln,
 	})
 	done := make(chan error, 1)
 	go func() { done <- app.Run(ctx) }()
