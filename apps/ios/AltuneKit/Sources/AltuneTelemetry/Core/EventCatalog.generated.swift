@@ -53,10 +53,8 @@ public enum EventType: String, CaseIterable, Codable, Sendable {
     case screenContentVisible = "screen_content_visible"
     case tapReceived = "tap_received"
     case nextFramePainted = "next_frame_painted"
-    case pageLoaded = "page_loaded"
     case pageHidden = "page_hidden"
-    case hangBegan = "hang_began"
-    case hangEnded = "hang_ended"
+    case foregroundHourCounted = "foreground_hour_counted"
     case animationSampled = "animation_sampled"
     case sessionStarted = "session_started"
     case sessionEnded = "session_ended"
@@ -98,12 +96,9 @@ public enum EventType: String, CaseIterable, Codable, Sendable {
     case selectionActionFinished = "selection_action_finished"
     case changeAcknowledged = "change_acknowledged"
     case changeVisible = "change_visible"
-    case deleteAcknowledged = "delete_acknowledged"
     case libraryReconciled = "library_reconciled"
     case changeRequested = "change_requested"
     case changeOutcomeKnown = "change_outcome_known"
-    case listShown = "list_shown"
-    case playlistOrGroupShown = "playlist_or_group_shown"
     case groupTracksRead = "group_tracks_read"
     case groupOpened = "group_opened"
     case groupSessionEnded = "group_session_ended"
@@ -192,10 +187,8 @@ public enum EventType: String, CaseIterable, Codable, Sendable {
         case .screenContentVisible: return true
         case .tapReceived: return true
         case .nextFramePainted: return true
-        case .pageLoaded: return true
         case .pageHidden: return true
-        case .hangBegan: return true
-        case .hangEnded: return true
+        case .foregroundHourCounted: return true
         case .animationSampled: return true
         case .sessionStarted: return true
         case .sessionEnded: return true
@@ -237,12 +230,9 @@ public enum EventType: String, CaseIterable, Codable, Sendable {
         case .selectionActionFinished: return true
         case .changeAcknowledged: return true
         case .changeVisible: return true
-        case .deleteAcknowledged: return true
         case .libraryReconciled: return true
         case .changeRequested: return true
         case .changeOutcomeKnown: return true
-        case .listShown: return true
-        case .playlistOrGroupShown: return true
         case .groupTracksRead: return true
         case .groupOpened: return true
         case .groupSessionEnded: return true

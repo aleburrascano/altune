@@ -50,10 +50,8 @@ const (
 	ClientEventScreenContentVisible      ClientEventType = "screen_content_visible"
 	ClientEventTapReceived               ClientEventType = "tap_received"
 	ClientEventNextFramePainted          ClientEventType = "next_frame_painted"
-	ClientEventPageLoaded                ClientEventType = "page_loaded"
 	ClientEventPageHidden                ClientEventType = "page_hidden"
-	ClientEventHangBegan                 ClientEventType = "hang_began"
-	ClientEventHangEnded                 ClientEventType = "hang_ended"
+	ClientEventForegroundHourCounted     ClientEventType = "foreground_hour_counted"
 	ClientEventAnimationSampled          ClientEventType = "animation_sampled"
 	ClientEventSessionStarted            ClientEventType = "session_started"
 	ClientEventSessionEnded              ClientEventType = "session_ended"
@@ -95,12 +93,9 @@ const (
 	ClientEventSelectionActionFinished   ClientEventType = "selection_action_finished"
 	ClientEventChangeAcknowledged        ClientEventType = "change_acknowledged"
 	ClientEventChangeVisible             ClientEventType = "change_visible"
-	ClientEventDeleteAcknowledged        ClientEventType = "delete_acknowledged"
 	ClientEventLibraryReconciled         ClientEventType = "library_reconciled"
 	ClientEventChangeRequested           ClientEventType = "change_requested"
 	ClientEventChangeOutcomeKnown        ClientEventType = "change_outcome_known"
-	ClientEventListShown                 ClientEventType = "list_shown"
-	ClientEventPlaylistOrGroupShown      ClientEventType = "playlist_or_group_shown"
 	ClientEventGroupTracksRead           ClientEventType = "group_tracks_read"
 	ClientEventGroupOpened               ClientEventType = "group_opened"
 	ClientEventGroupSessionEnded         ClientEventType = "group_session_ended"
@@ -164,10 +159,8 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventScreenContentVisible):      ClientEventScreenContentVisible,
 	string(ClientEventTapReceived):               ClientEventTapReceived,
 	string(ClientEventNextFramePainted):          ClientEventNextFramePainted,
-	string(ClientEventPageLoaded):                ClientEventPageLoaded,
 	string(ClientEventPageHidden):                ClientEventPageHidden,
-	string(ClientEventHangBegan):                 ClientEventHangBegan,
-	string(ClientEventHangEnded):                 ClientEventHangEnded,
+	string(ClientEventForegroundHourCounted):     ClientEventForegroundHourCounted,
 	string(ClientEventAnimationSampled):          ClientEventAnimationSampled,
 	string(ClientEventSessionStarted):            ClientEventSessionStarted,
 	string(ClientEventSessionEnded):              ClientEventSessionEnded,
@@ -209,12 +202,9 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventSelectionActionFinished):   ClientEventSelectionActionFinished,
 	string(ClientEventChangeAcknowledged):        ClientEventChangeAcknowledged,
 	string(ClientEventChangeVisible):             ClientEventChangeVisible,
-	string(ClientEventDeleteAcknowledged):        ClientEventDeleteAcknowledged,
 	string(ClientEventLibraryReconciled):         ClientEventLibraryReconciled,
 	string(ClientEventChangeRequested):           ClientEventChangeRequested,
 	string(ClientEventChangeOutcomeKnown):        ClientEventChangeOutcomeKnown,
-	string(ClientEventListShown):                 ClientEventListShown,
-	string(ClientEventPlaylistOrGroupShown):      ClientEventPlaylistOrGroupShown,
 	string(ClientEventGroupTracksRead):           ClientEventGroupTracksRead,
 	string(ClientEventGroupOpened):               ClientEventGroupOpened,
 	string(ClientEventGroupSessionEnded):         ClientEventGroupSessionEnded,

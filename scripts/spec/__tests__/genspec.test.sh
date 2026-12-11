@@ -332,6 +332,10 @@ expect 0 "--uses lists the SLO that names an event as its start" "feat-a	start	s
 expect 0 "--uses says so when no SLO names a known event" "no SLO names failure_shown" --uses failure_shown "$root"
 expect 1 "--uses refuses an event the catalog lacks" "nowhere is not an event in spec/events/catalog.json" --uses nowhere "$root"
 expect 2 "--uses with no event is a usage error" "usage:" --uses
+root=$work/uses-no-slo
+mkdir -p "$root/spec/events"
+printf '%s\n' "$good" >"$root/spec/events/catalog.json"
+expect 1 "--uses without a spec/slo folder says so" "spec/slo cannot be read" --uses results_shown "$root"
 expect 2 "--uses with an option for an event is a usage error" "usage:" --uses --check
 
 if [ "$failures" -gt 0 ]; then

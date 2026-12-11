@@ -503,7 +503,6 @@ metadata:
   displayName: Web pages have good Interaction to Next Paint
   annotations:
     altune.app/says: the web app never feels stuck
-    altune.app/start: page_loaded
     altune.app/end: page_hidden
     altune.app/valid: every web page load that had at least one interaction
     altune.app/source: web.dev, INP is good at 200 ms or less, assessed at the 75th percentile of page loads, https://web.dev/articles/inp
@@ -534,6 +533,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: web_inp
+              interacted: true
   objectives:
   - displayName: 75% of page loads at 200 ms or less
     target: 0.75
@@ -545,8 +545,7 @@ metadata:
   displayName: The iOS app does not freeze for a quarter of a second
   annotations:
     altune.app/says: the iPhone app never freezes on me
-    altune.app/start: hang_began
-    altune.app/end: hang_ended
+    altune.app/end: foreground_hour_counted
     altune.app/valid: every foreground hour on iOS
     altune.app/source: Apple, a delay under 100 ms in a discrete interaction is rarely noticeable; tools report a hang past
       250 ms, https://developer.apple.com/documentation/xcode/understanding-hangs-in-your-app
@@ -570,7 +569,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: hang_hour
-              maxHangMs: 249
+              maxHangWithinMs: 249
         total:
           metricSource:
             metricSourceRef: client-events
@@ -587,7 +586,7 @@ metadata:
   displayName: The iOS app never freezes for a second
   annotations:
     altune.app/says: it never locks up
-    altune.app/end: hang_ended
+    altune.app/end: foreground_hour_counted
     altune.app/valid: every foreground hour on iOS
     altune.app/source: Nielsen's 1 s limit for keeping the person's flow of thought, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
     altune.app/judge: no busy period of 1 s or more in that hour
@@ -610,7 +609,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: hang_hour
-              maxHangMs: 999
+              maxHangWithinMs: 999
         total:
           metricSource:
             metricSourceRef: client-events

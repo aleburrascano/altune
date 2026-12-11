@@ -8,7 +8,6 @@ import { CatalogError, EVENTS_FILE, readEventCatalog } from "./events.mjs";
 import { FIELDS_GO, eventFieldsGo } from "./fieldsGo.mjs";
 import { IOS_ERRORS_SWIFT, iosErrorsSwift } from "./iosErrors.mjs";
 import { IOS_EVENTS_SWIFT, iosEventsSwift } from "./iosEvents.mjs";
-import { slosNaming } from "./sloUses.mjs";
 import { UNDECLARED_SQL, undeclaredFieldsSql } from "./undeclaredSql.mjs";
 import { WEB_ERRORS_TS, webErrorsTs } from "./webErrors.mjs";
 import { WEB_EVENTS_TS, webEventsTs } from "./webEvents.mjs";
@@ -195,7 +194,7 @@ function currentContent(path) {
   return existsSync(path) ? readFileSync(path, "utf8") : undefined;
 }
 
-function uses(args) {
+async function uses(args) {
   const [name, ...rest] = args;
   if (name === undefined || name.startsWith("-") || rest.length > 1 || rest[0]?.startsWith("-")) {
     console.error(usage);
@@ -214,14 +213,22 @@ function uses(args) {
     console.error(`genspec: ${name} is not an event in ${EVENTS_FILE}`);
     process.exit(1);
   }
-  const found = slosNaming(root, name);
+  const { slosNaming } = await import("./sloUses.mjs");
+  let found;
+  try {
+    found = slosNaming(root, name);
+  } catch (err) {
+    if (err.code !== "ENOENT") throw err;
+    console.error(`genspec: ${join(root, "spec/slo")} cannot be read, so no SLO was looked up`);
+    process.exit(1);
+  }
   if (found.length === 0) console.log(`genspec: no SLO names ${name}`);
   for (const { slo, file, role } of found) console.log(`${slo}\t${role}\t${file}`);
 }
 
-function main(args) {
+async function main(args) {
   if (args[0] === "--uses") {
-    uses(args.slice(1));
+    await uses(args.slice(1));
     return;
   }
   const check = args[0] === "--check";

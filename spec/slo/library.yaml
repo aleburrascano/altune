@@ -363,6 +363,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: sync
+              otherDeviceOnline: true
   objectives:
   - displayName: 95% within 5 s
     target: 0.95
@@ -404,6 +405,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: sync
+              otherDeviceOnline: true
   objectives:
   - displayName: 99.5% within 10 s
     target: 0.995
@@ -443,6 +445,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: sync
+              otherDeviceOnline: true
   objectives:
   - displayName: half within 1 s
     target: 0.5
@@ -454,7 +457,6 @@ metadata:
   displayName: A change that was saved is never lost
   annotations:
     altune.app/says: what I saved is still there tomorrow, on every device
-    altune.app/start: change_acknowledged
     altune.app/end: library_reconciled
     altune.app/valid: every acknowledged change that was not later undone by the person. Sampled on every full read, not just
       at reconcile time of the device that made it.
@@ -496,7 +498,6 @@ metadata:
   displayName: What I deleted never comes back
   annotations:
     altune.app/says: when I delete a song or a playlist, it is gone for good
-    altune.app/start: delete_acknowledged
     altune.app/end: library_reconciled
     altune.app/valid: every acknowledged delete that the person did not undo by saving the same song or playlist again. A
       delete the server says was already done counts as acknowledged.
@@ -578,7 +579,6 @@ metadata:
   displayName: A retry never makes a second copy
   annotations:
     altune.app/says: if the network drops while I save, I do not end up with two of it
-    altune.app/start: change_acknowledged
     altune.app/end: library_reconciled
     altune.app/valid: 'every create that was sent more than once (retry or double tap). Judge: the next full read holds one
       playlist or one track for that idempotency key.'
@@ -620,7 +620,6 @@ metadata:
   displayName: Lists keep my sort, playlists keep my order
   annotations:
     altune.app/says: sorted means sorted, and my playlist order stays mine
-    altune.app/start: list_shown
     altune.app/end: library_reconciled
     altune.app/valid: lists with at least 2 rows; for a playlist, any playlist the person reordered or added to
     altune.app/judge: the device checks the shown rows against the sort key it asked for, and against the order the person
@@ -661,7 +660,6 @@ metadata:
   displayName: The counts and covers I see are true
   annotations:
     altune.app/says: '''12 songs'' means 12 songs'
-    altune.app/start: playlist_or_group_shown
     altune.app/end: group_tracks_read
     altune.app/valid: the person opened the group or playlist
     altune.app/judge: the count shown against the number of rows read in full

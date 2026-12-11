@@ -216,7 +216,6 @@ metadata:
   displayName: The song I meant is first
   annotations:
     altune.app/says: the thing I searched for is at the top
-    altune.app/start: results_shown
     altune.app/end: result_picked
     altune.app/valid: the search ended in a pick; searches with no pick are counted in search-found-something instead
     altune.app/source: 'Success@1 and MRR as click-based relevance measures: https://meilisearch.com/blog/search-relevance-metrics'
@@ -260,7 +259,6 @@ metadata:
   displayName: The thing I meant is on the first screen
   annotations:
     altune.app/says: I never have to scroll for it
-    altune.app/start: results_shown
     altune.app/end: result_picked
     altune.app/valid: as search-top-result-right
   labels:
@@ -301,7 +299,6 @@ metadata:
     tier: aspirational
   annotations:
     altune.app/says: it is always the first one
-    altune.app/start: results_shown
     altune.app/end: result_picked
     altune.app/valid: as search-top-result-right
     altune.app/judge: as search-top-result-right

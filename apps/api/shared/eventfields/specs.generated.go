@@ -260,22 +260,17 @@ var specs = map[string][]fieldSpec{
 		{Name: "handler_time_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "presentation_delay_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 	},
-	"page_loaded": {},
 	"page_hidden": {
 		{Name: "elapsed_ms", Kind: kindInteger, Min: 0, Max: 86400000},
+		{Name: "interacted", Kind: kindBoolean},
 		{Name: "inp_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "input_delay_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "processing_duration_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "presentation_delay_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "long_animation_frame_script_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 	},
-	"hang_began": {
-		{Name: "route", Kind: kindID, MaxLength: 128},
-	},
-	"hang_ended": {
-		{Name: "elapsed_ms", Kind: kindInteger, Min: 0, Max: 86400000},
-		{Name: "hang_ms", Kind: kindInteger, Min: 0, Max: 86400000},
-		{Name: "route", Kind: kindID, MaxLength: 128},
+	"foreground_hour_counted": {
+		{Name: "max_hang_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 	},
 	"animation_sampled": {
 		{Name: "hitch_ms_per_second", Kind: kindNumber, Min: 0, Max: 1000},
@@ -341,6 +336,7 @@ var specs = map[string][]fieldSpec{
 	},
 	"search_history_read": {
 		{Name: "reappeared", Kind: kindInteger, Min: 0, Max: 100000},
+		{Name: "after_clear", Kind: kindBoolean},
 	},
 	"backfill_tapped": {
 		{Name: "rerun", Kind: kindBoolean},
@@ -515,6 +511,7 @@ var specs = map[string][]fieldSpec{
 	},
 	"change_acknowledged": {
 		{Name: "kind", Kind: kindEnum, Values: []string{"save", "playlist_create", "rename", "add", "remove", "reorder"}},
+		{Name: "other_device_online", Kind: kindBoolean},
 	},
 	"change_visible": {
 		{Name: "elapsed_ms", Kind: kindInteger, Min: 0, Max: 86400000},
@@ -522,9 +519,6 @@ var specs = map[string][]fieldSpec{
 		{Name: "event_push_to_other_device_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "refetch_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "render_ms", Kind: kindInteger, Min: 0, Max: 86400000},
-	},
-	"delete_acknowledged": {
-		{Name: "delete_kind", Kind: kindEnum, Values: []string{"track", "playlist", "playlist_item"}},
 	},
 	"library_reconciled": {
 		{Name: "elapsed_ms", Kind: kindInteger, Min: 0, Max: 86400000},
@@ -545,8 +539,6 @@ var specs = map[string][]fieldSpec{
 		{Name: "known_outcome_ms", Kind: kindInteger, Min: 0, Max: 100000000},
 		{Name: "outcome", Kind: kindEnum, Values: []string{"acknowledged", "failed_shown", "still_unknown_after_60s"}},
 	},
-	"list_shown":              {},
-	"playlist_or_group_shown": {},
 	"group_tracks_read": {
 		{Name: "count_matches_rows", Kind: kindBoolean},
 		{Name: "kind", Kind: kindEnum, Values: []string{"playlist", "album", "artist"}},

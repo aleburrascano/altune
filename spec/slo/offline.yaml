@@ -168,6 +168,7 @@ spec:
             spec:
               journey: play_offline
               savedOffline: true
+              online: false
   objectives:
   - displayName: 99.9% play
     target: 0.999
@@ -210,6 +211,7 @@ spec:
             spec:
               journey: play_offline
               savedOffline: true
+              online: false
   objectives:
   - displayName: 99% within 1 s
     target: 0.99
@@ -252,6 +254,7 @@ spec:
             spec:
               journey: play_offline
               savedOffline: true
+              online: false
   objectives:
   - displayName: 90% within 250 ms
     target: 0.9

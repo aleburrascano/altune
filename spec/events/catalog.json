@@ -814,16 +814,6 @@
       "example": {"elapsed_ms": 250, "next_paint_ms": 250, "input_delay_ms": 250}
     },
     {
-      "name": "page_loaded",
-      "channel": "operational",
-      "status": "planned",
-      "senders": {"web": "outbox", "ios": "outbox"},
-      "aliases": [],
-      "meaning": "The web page finished loading.",
-      "fields": {},
-      "example": {}
-    },
-    {
       "name": "page_hidden",
       "channel": "operational",
       "status": "planned",
@@ -832,6 +822,7 @@
       "meaning": "The web page was unloaded or hidden, with its worst interaction time.",
       "fields": {
         "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "interacted": {"type": "boolean"},
         "inp_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "input_delay_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "processing_duration_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
@@ -841,30 +832,16 @@
       "example": {"elapsed_ms": 250, "inp_ms": 250, "input_delay_ms": 250}
     },
     {
-      "name": "hang_began",
+      "name": "foreground_hour_counted",
       "channel": "operational",
       "status": "planned",
       "senders": {"ios": "outbox"},
       "aliases": [],
-      "meaning": "The iOS main run loop became busy.",
+      "meaning": "One foreground hour on iOS ended, with the longest hang inside it; zero when there was none.",
       "fields": {
-        "route": {"type": "id", "id": "route"}
+        "max_hang_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
       },
-      "example": {"route": "/library"}
-    },
-    {
-      "name": "hang_ended",
-      "channel": "operational",
-      "status": "planned",
-      "senders": {"ios": "outbox"},
-      "aliases": [],
-      "meaning": "The iOS main run loop returned to waiting; the time between the two is the hang.",
-      "fields": {
-        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-        "hang_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-        "route": {"type": "id", "id": "route"}
-      },
-      "example": {"elapsed_ms": 250, "hang_ms": 250, "route": "/library"}
+      "example": {"max_hang_ms": 0}
     },
     {
       "name": "animation_sampled",
@@ -1035,9 +1012,10 @@
       "aliases": [],
       "meaning": "The search history was read, with how many cleared entries came back.",
       "fields": {
-        "reappeared": {"type": "integer", "minimum": 0, "maximum": 100000}
+        "reappeared": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "after_clear": {"type": "boolean"}
       },
-      "example": {"reappeared": 250}
+      "example": {"reappeared": 250, "after_clear": true}
     },
     {
       "name": "backfill_tapped",
@@ -1461,9 +1439,10 @@
       "aliases": [],
       "meaning": "The server acknowledged a library change.",
       "fields": {
-        "kind": {"type": "enum", "values": ["save", "playlist_create", "rename", "add", "remove", "reorder"]}
+        "kind": {"type": "enum", "values": ["save", "playlist_create", "rename", "add", "remove", "reorder"]},
+        "other_device_online": {"type": "boolean"}
       },
-      "example": {"kind": "save"}
+      "example": {"kind": "save", "other_device_online": true}
     },
     {
       "name": "change_visible",
@@ -1480,18 +1459,6 @@
         "render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
       },
       "example": {"elapsed_ms": 250, "server_commit_ms": 250, "event_push_to_other_device_ms": 250}
-    },
-    {
-      "name": "delete_acknowledged",
-      "channel": "operational",
-      "status": "planned",
-      "senders": {"web": "outbox", "ios": "outbox"},
-      "aliases": [],
-      "meaning": "The server acknowledged a delete: a track, a playlist, or a removal from a playlist.",
-      "fields": {
-        "delete_kind": {"type": "enum", "values": ["track", "playlist", "playlist_item"]}
-      },
-      "example": {"delete_kind": "track"}
     },
     {
       "name": "library_reconciled",
@@ -1538,26 +1505,6 @@
         "outcome": {"type": "enum", "values": ["acknowledged", "failed_shown", "still_unknown_after_60s"]}
       },
       "example": {"elapsed_ms": 250, "known_outcome_ms": 250, "outcome": "acknowledged"}
-    },
-    {
-      "name": "list_shown",
-      "channel": "operational",
-      "status": "planned",
-      "senders": {"web": "outbox", "ios": "outbox"},
-      "aliases": [],
-      "meaning": "A library list was shown.",
-      "fields": {},
-      "example": {}
-    },
-    {
-      "name": "playlist_or_group_shown",
-      "channel": "operational",
-      "status": "planned",
-      "senders": {"web": "outbox", "ios": "outbox"},
-      "aliases": [],
-      "meaning": "A playlist, album or artist was shown with its track count.",
-      "fields": {},
-      "example": {}
     },
     {
       "name": "group_tracks_read",
