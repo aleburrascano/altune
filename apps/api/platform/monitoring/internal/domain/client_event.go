@@ -20,6 +20,8 @@ func ParseClientEventType(s string) (ClientEventType, bool) {
 
 type ClientEventID string
 
+type ClientCorrelationID string
+
 type Payload map[string]json.RawMessage
 
 type ClientEvent struct {
