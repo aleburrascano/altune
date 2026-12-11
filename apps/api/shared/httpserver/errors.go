@@ -35,20 +35,6 @@ type retryAfterer interface {
 	RetryAfter() time.Duration
 }
 
-var kindStatus = map[apierror.Kind]int{
-	apierror.KindInternal:        http.StatusInternalServerError,
-	apierror.KindInvalid:         http.StatusBadRequest,
-	apierror.KindUnauthenticated: http.StatusUnauthorized,
-	apierror.KindForbidden:       http.StatusForbidden,
-	apierror.KindNotFound:        http.StatusNotFound,
-	apierror.KindConflict:        http.StatusConflict,
-	apierror.KindTooLarge:        http.StatusRequestEntityTooLarge,
-	apierror.KindRateLimited:     http.StatusTooManyRequests,
-	apierror.KindUpstreamFailed:  http.StatusBadGateway,
-	apierror.KindUnavailable:     http.StatusServiceUnavailable,
-	apierror.KindTimeout:         http.StatusGatewayTimeout,
-}
-
 func HandleServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	if clientLeft(r, err) {
 		slog.InfoContext(r.Context(), "request.cancelled",

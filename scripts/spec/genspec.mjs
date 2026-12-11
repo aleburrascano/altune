@@ -2,12 +2,30 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { ErrorCatalogError, readErrorCatalog } from "./errors.mjs";
 import { CatalogError, readEventCatalog } from "./events.mjs";
 
-const usage = "usage: genspec.mjs [--check] [root]   writes the files generated from spec/ (the event catalog, spec/events/catalog.json); with --check it writes nothing and fails when a file differs from a fresh generation; exit 0 pass, 1 differs or the catalog is invalid, 2 usage or a missing tool";
+const usage = "usage: genspec.mjs [--check] [root]   writes the files generated from spec/ (the event catalog, spec/events/catalog.json, and the error catalog, spec/errors/codes.json); with --check it writes nothing and fails when a file differs from a fresh generation; exit 0 pass, 1 differs or a catalog is invalid, 2 usage or a missing tool";
 
 const MONITORING_GO = "apps/api/platform/monitoring/internal/domain/event_types.generated.go";
 const SEARCH_GO = "apps/api/search/internal/domain/event_types.generated.go";
+const CODES_GO = "apps/api/shared/apierror/codes.generated.go";
+const KIND_STATUS_GO = "apps/api/shared/httpserver/kind_status.generated.go";
+
+const GO_STATUS_NAMES = new Map([
+  [400, "StatusBadRequest"],
+  [401, "StatusUnauthorized"],
+  [403, "StatusForbidden"],
+  [404, "StatusNotFound"],
+  [409, "StatusConflict"],
+  [413, "StatusRequestEntityTooLarge"],
+  [422, "StatusUnprocessableEntity"],
+  [429, "StatusTooManyRequests"],
+  [500, "StatusInternalServerError"],
+  [502, "StatusBadGateway"],
+  [503, "StatusServiceUnavailable"],
+  [504, "StatusGatewayTimeout"],
+]);
 
 function pascal(name) {
   return name
@@ -68,6 +86,43 @@ function searchGo(catalog) {
   return lines.join("\n");
 }
 
+function kindIdentifier(name) {
+  return `Kind${pascal(name)}`;
+}
+
+function goCodeLiteral(code) {
+  const successor = code.legacy === undefined ? "" : `, successor: ${goString(code.code)}`;
+  const name = code.legacy ?? code.code;
+  return `Code{name: ${goString(name)}${successor}, kind: ${kindIdentifier(code.kind)}, title: ${goString(code.title)}}`;
+}
+
+function apierrorGo(catalog) {
+  const problems = catalog.codes.filter((c) => c.surface === "problem");
+  const lines = ["package apierror", "", 'import "strconv"', "", "type Kind int", "", "const ("];
+  catalog.kinds.forEach((kind, index) => {
+    lines.push(index === 0 ? `${kindIdentifier(kind.name)} Kind = iota` : kindIdentifier(kind.name));
+  });
+  lines.push(")", "", "var kindNames = map[Kind]string{");
+  for (const kind of catalog.kinds) lines.push(`${kindIdentifier(kind.name)}: ${goString(kind.name)},`);
+  lines.push("}", "", "func (k Kind) String() string {", "if name, ok := kindNames[k]; ok {", "return name", "}", 'return "kind(" + strconv.Itoa(int(k)) + ")"', "}", "", "var (");
+  for (const code of problems) lines.push(`${code.go} = ${goCodeLiteral(code)}`);
+  lines.push(")", "", "func Catalog() []Code {", "return []Code{");
+  for (const code of problems) lines.push(`${code.go},`);
+  lines.push("}", "}", "");
+  return lines.join("\n");
+}
+
+function kindStatusGo(catalog) {
+  const lines = ["package httpserver", "", "import (", '"altune/api/shared/apierror"', '"net/http"', ")", "", "var kindStatus = map[apierror.Kind]int{"];
+  for (const kind of catalog.kinds) {
+    const status = GO_STATUS_NAMES.get(kind.status);
+    if (status === undefined) throw new ErrorCatalogError([`kinds.${kind.name}.status: ${kind.status} has no net/http constant; add it to GO_STATUS_NAMES in scripts/spec/genspec.mjs`]);
+    lines.push(`apierror.${kindIdentifier(kind.name)}: http.${status},`);
+  }
+  lines.push("}", "");
+  return lines.join("\n");
+}
+
 function gofmt(source) {
   try {
     return execFileSync("gofmt", [], { input: source, encoding: "utf8" });
@@ -80,10 +135,12 @@ function gofmt(source) {
   }
 }
 
-export function outputsOf(events) {
+function outputsOf(events, errors) {
   return [
     { path: MONITORING_GO, content: gofmt(monitoringGo(events)) },
     { path: SEARCH_GO, content: gofmt(searchGo(events)) },
+    { path: CODES_GO, content: gofmt(apierrorGo(errors)) },
+    { path: KIND_STATUS_GO, content: gofmt(kindStatusGo(errors)) },
   ];
 }
 
@@ -101,10 +158,10 @@ function main(args) {
   const root = rest[0] ?? process.cwd();
   let outputs;
   try {
-    outputs = outputsOf(readEventCatalog(root));
+    outputs = outputsOf(readEventCatalog(root), readErrorCatalog(root));
   } catch (err) {
-    if (!(err instanceof CatalogError)) throw err;
-    console.error(`genspec: the catalog is invalid, so nothing was generated:\n${err.message}`);
+    if (!(err instanceof CatalogError || err instanceof ErrorCatalogError)) throw err;
+    console.error(`genspec: a catalog is invalid, so nothing was generated:\n${err.message}`);
     process.exit(1);
   }
   const stale = outputs.filter((o) => currentContent(join(root, o.path)) !== o.content);

@@ -5,36 +5,6 @@ import (
 	"time"
 )
 
-type Kind int
-
-const (
-	KindInternal Kind = iota
-	KindInvalid
-	KindUnauthenticated
-	KindForbidden
-	KindNotFound
-	KindConflict
-	KindTooLarge
-	KindRateLimited
-	KindUpstreamFailed
-	KindUnavailable
-	KindTimeout
-)
-
-var kindNames = map[Kind]string{
-	KindInternal:        "internal",
-	KindInvalid:         "invalid",
-	KindUnauthenticated: "unauthenticated",
-	KindForbidden:       "forbidden",
-	KindNotFound:        "not_found",
-	KindConflict:        "conflict",
-	KindTooLarge:        "too_large",
-	KindRateLimited:     "rate_limited",
-	KindUpstreamFailed:  "upstream_failed",
-	KindUnavailable:     "unavailable",
-	KindTimeout:         "timeout",
-}
-
 func (k Kind) String() string {
 	if name, ok := kindNames[k]; ok {
 		return name

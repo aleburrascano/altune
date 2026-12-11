@@ -26,9 +26,9 @@ func declaredCodeNames(d ast.Decl) []string {
 }
 
 func TestCatalog_ListsEveryDeclaredCode(t *testing.T) {
-	f, err := parser.ParseFile(token.NewFileSet(), "codes.go", nil, 0)
+	f, err := parser.ParseFile(token.NewFileSet(), "codes.generated.go", nil, 0)
 	if err != nil {
-		t.Fatalf("parse codes.go: %v", err)
+		t.Fatalf("parse codes.generated.go: %v", err)
 	}
 	declared := map[string]bool{}
 	for _, decl := range f.Decls {
@@ -40,7 +40,7 @@ func TestCatalog_ListsEveryDeclaredCode(t *testing.T) {
 		t.Fatal("found no declared codes; the guard would pass vacuously")
 	}
 	if got := len(apierror.Catalog()); got != len(declared) {
-		t.Errorf("Catalog lists %d codes but codes.go declares %d; add the new code to Catalog", got, len(declared))
+		t.Errorf("Catalog lists %d codes but codes.generated.go declares %d", got, len(declared))
 	}
 }
 
