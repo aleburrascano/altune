@@ -97,7 +97,13 @@ root=$(new_tree stopped-returning)
 printf 'package library\n' >"$root/apps/api/library/use.go"
 mkdir -p "$root/apps/api/search/internal/adapters/handler"
 printf 'package handler\n\nvar _ = CodeCatalogTrackNotFound\n' >"$root/apps/api/search/internal/adapters/handler/use.go"
-expect 1 "a listed module that moved its return elsewhere fails both ways" "$root" "lists apps/api/library in returnedBy, but apps/api/library never uses"
+expect 1 "a listed module that moved its return elsewhere fails for the old one" "$root" "lists apps/api/library in returnedBy, but apps/api/library never uses"
+expect 1 "a listed module that moved its return elsewhere fails for the new one" "$root" "returned from apps/api/search, which its returnedBy does not list"
+
+root=$(new_tree outside-module)
+mkdir -p "$root/apps/api/platform"
+printf 'package platform\n\nvar _ = CodeCatalogTrackNotFound\n' >"$root/apps/api/platform/stray.go"
+expect 2 "a Go file that uses a code outside any module folder could not be attributed" "$root" "is not inside a module folder"
 
 root=$(new_tree platform-and-shared)
 mkdir -p "$root/apps/api/platform/auth/internal" "$root/apps/api/shared/apierror"

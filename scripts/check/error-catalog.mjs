@@ -46,8 +46,10 @@ const isWebSource = (name) => /\.tsx?$/.test(name) && !/\.(test|generated)\.tsx?
 const isSwiftSource = (name) => name.endsWith(".swift") && !name.endsWith(".generated.swift");
 
 function moduleOf(path) {
-  const [, , first, second] = path.split("/");
-  return first === "platform" || first === "shared" ? `apps/api/${first}/${second}` : `apps/api/${first}`;
+  const [, , first, second] = path.split("/").slice(0, -1);
+  const grouped = first === "platform" || first === "shared";
+  if (first === undefined || (grouped && second === undefined)) fatal(`${path} is not inside a module folder, so its use of an error code cannot be attributed to a module; move it into one`);
+  return grouped ? `apps/api/${first}/${second}` : `apps/api/${first}`;
 }
 
 function goReferences() {
