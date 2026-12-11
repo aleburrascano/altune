@@ -123,3 +123,7 @@ test('invalid JSON and a non-object file are refused with the file name', () => 
   assert.throws(() => parseSource([{ area: 'library', text: '{' }]), /en\/library\.json/);
   assert.throws(() => parseSource([{ area: 'library', text: '[]' }]), /top level must be an object/);
 });
+
+test('a text that starts or ends with a space is refused', () => {
+  assert.throws(() => parse('library', { 'library.abc.title': 'Hi ' }), /starts or ends with a space/);
+});
