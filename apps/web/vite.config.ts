@@ -32,7 +32,10 @@ export default defineConfig(({ mode }) => {
         '@': fromHere('./src'),
       },
     },
-    server: { proxy, fs: { allow: [fromHere('.'), fromHere('../../packages/design-tokens/fonts')] } },
+    server: {
+      proxy,
+      fs: { allow: [fromHere('.'), fromHere('../../packages/design-tokens/fonts')] },
+    },
     test: {
       pool: 'threads',
       isolate: false,
