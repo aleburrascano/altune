@@ -1,8 +1,9 @@
+import AltuneShared
 import AltuneTelemetry
 import Foundation
 import Testing
 
-private final class SteppedClock: JourneyClock, @unchecked Sendable {
+private final class SteppedClock: MonotonicClock, @unchecked Sendable {
     var now = 1_000
 
     func nowMs() -> Int { now }
@@ -42,6 +43,29 @@ struct JourneyTests {
         clock.now -= 500
         let ended = try #require(ClientEvent.endSessionEstablished(journey: started.journey))
         #expect(ended.payload == ["elapsed_ms": .int(0)])
+    }
+
+    @Test("a journey that continues keeps the correlation id and measures from its own start")
+    func continuation() throws {
+        let clock = SteppedClock()
+        let first = ClientEvent.beginPlayRequested(env: env(clock))
+        clock.now += 400
+        let audible = try #require(ClientEvent.endAudioAudible(journey: first.journey))
+        let next = ClientEvent.beginAudioAudible(env: env(clock).continuing(first.journey))
+        clock.now += 100
+        let left = try #require(ClientEvent.endTrackLeft(journey: next.journey))
+        #expect(audible.payload?["elapsed_ms"] == .int(400))
+        #expect(next.event.correlationID == first.event.correlationID)
+        #expect(left.correlationID == first.journey.correlationID)
+        #expect(left.payload?["elapsed_ms"] == .int(100))
+    }
+
+    @Test("the calls a journey scopes carry its correlation id")
+    func scopedCalls() async {
+        let started = ClientEvent.beginSigninSubmitted(env: env(SteppedClock()))
+        let seen = await started.journey.scope { CorrelationScope.current }
+        #expect(seen == "journey-1")
+        #expect(CorrelationScope.current == nil)
     }
 
     @Test("the session marker says which events go without a session")

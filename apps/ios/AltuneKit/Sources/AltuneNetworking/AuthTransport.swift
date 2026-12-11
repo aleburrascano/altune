@@ -1,4 +1,5 @@
 import Foundation
+import OpenAPIRuntime
 import OpenAPIURLSession
 
 #if canImport(FoundationNetworking)
@@ -20,8 +21,9 @@ public enum AuthTransport {
 
     public static func makeTransport(
         timeoutSeconds: TimeInterval = requestTimeoutSeconds
-    ) -> URLSessionTransport {
-        URLSessionTransport(
-            configuration: .init(session: makeSession(timeoutSeconds: timeoutSeconds)))
+    ) -> CorrelatedTransport {
+        CorrelatedTransport(
+            wrapping: URLSessionTransport(
+                configuration: .init(session: makeSession(timeoutSeconds: timeoutSeconds))))
     }
 }

@@ -16,7 +16,8 @@ export type OperationalEventType =
   | 'outbox_flush_failed'
   | 'download_failed'
   | 'screen_view'
-  | 'play_start';
+  | 'play_start'
+  | 'action_performed';
 
 export type OperationalEvent = EventEnvelope &
   Loose<Pick<WireSchemas['ClientEventRequest'], 'correlation_id'>> & {
@@ -40,6 +41,7 @@ const OPERATIONAL_TYPES: ReadonlySet<ClientEventType> = new Set<OperationalEvent
   'download_failed',
   'screen_view',
   'play_start',
+  'action_performed',
 ]);
 
 const LEGACY_EVENT_TYPES: Readonly<Record<string, OperationalEventType>> = {

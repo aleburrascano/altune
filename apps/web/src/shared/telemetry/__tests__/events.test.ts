@@ -50,9 +50,11 @@ describe('the event types: the event catalog', () => {
 });
 
 describe('which events go without a session: the cases shared with the Swift app', () => {
-  it.each(namedCases('events.json', 'open'))('%s', (_name, row) => {
-    const source = fieldsAt(row, 'event');
-    const event: ClientEvent = { ...source, type: typeOf(textAt(source, 'type')) };
+  it.each(namedCases('outbox.json', 'open'))('%s', (_name, row) => {
+    const payload: Record<string, string> = {};
+    if (typeof row.screen === 'string') payload.screen = row.screen;
+    if (typeof row.area === 'string') payload.area = row.area;
+    const event: ClientEvent = { type: typeOf(textAt(row, 'type')), payload };
     expect(isOpenEvent(event, flagAt(row, 'signedIn'))).toBe(flagAt(row, 'expectOpen'));
   });
 });

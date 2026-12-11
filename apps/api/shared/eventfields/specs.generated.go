@@ -690,6 +690,6 @@ var specs = map[string][]fieldSpec{
 		{Name: "isrc_present", Kind: kindBoolean},
 	},
 	"action_performed": {
-		{Name: "action", Kind: kindEnum, Values: []string{"app-shell.boundary.retry", "app-shell.not-found.go-home", "app-shell.tab.select"}},
+		{Name: "action", Kind: kindEnum, Values: []string{"app-shell.boundary.retry", "app-shell.not-found.go-home", "app-shell.password-notice.dismiss", "app-shell.tab.select"}},
 	},
 }

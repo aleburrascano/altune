@@ -1,16 +1,5 @@
 {
   "paths": { "discovery": "/v1/discovery/events", "operational": "/v1/telemetry/events", "open": "/v1/public/telemetry/events" },
-  "open": [
-    { "name": "a sign-in start has no session, signed in or not", "event": { "type": "signin_submitted" }, "signedIn": false, "expectOpen": true },
-    { "name": "a signed-out screen view has no session", "event": { "type": "screen_view", "payload": { "screen": "sign_in", "route": "/sign-in" } }, "signedIn": false, "expectOpen": true },
-    { "name": "a signed-in screen view needs the session", "event": { "type": "screen_view", "payload": { "screen": "search", "route": "/search" } }, "signedIn": true, "expectOpen": false },
-    { "name": "a screen view with no screen needs the session", "event": { "type": "screen_view" }, "signedIn": false, "expectOpen": false },
-    { "name": "a sign-in failure has no session", "event": { "type": "failure_shown", "payload": { "area": "signin" } }, "signedIn": false, "expectOpen": true },
-    { "name": "a download failure needs the session", "event": { "type": "failure_shown", "payload": { "area": "download" } }, "signedIn": true, "expectOpen": false },
-    { "name": "a launch event is open while nobody is signed in", "event": { "type": "app_usable" }, "signedIn": false, "expectOpen": true },
-    { "name": "a launch event of a signed-in person needs the session", "event": { "type": "app_usable" }, "signedIn": true, "expectOpen": false },
-    { "name": "a discovery event needs the session", "event": { "type": "results_shown", "search_id": "s-1" }, "signedIn": false, "expectOpen": false }
-  ],
   "pathOf": [
     { "name": "an open event goes to the public path", "type": "signin_submitted", "open": true, "expect": "/v1/public/telemetry/events" },
     { "name": "an operational event goes to the telemetry path", "type": "screen_view", "open": false, "expect": "/v1/telemetry/events" },

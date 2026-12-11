@@ -1,3 +1,7 @@
+public protocol MonotonicClock: Sendable {
+    func nowMs() -> Int
+}
+
 public struct SystemMonotonicClock: MonotonicClock {
     private let origin = ContinuousClock.now
 

@@ -14,12 +14,12 @@ struct OpenAPIEventSenderTests {
         token: String? = "tok-1"
     ) -> (Telemetry, InMemoryOutboxStore) {
         let store = InMemoryOutboxStore()
+        let clock = ManualWallClock(start: Date(timeIntervalSince1970: 1_800_000_000))
         let telemetry = LiveTelemetry.make(
             serverURL: baseURL, transport: transport, tokens: FixedTokens(token: token),
             appVersion: "9.9",
             host: TelemetryHost(
-                store: store, log: RecordingLog(),
-                clock: ManualWallClock(start: Date(timeIntervalSince1970: 1_800_000_000)),
+                store: store, log: RecordingLog(), clock: clock, monotonic: clock,
                 entropy: SequentialEntropy()))
         return (telemetry, store)
     }
@@ -92,14 +92,62 @@ struct OpenAPIEventSenderTests {
         #expect(await store.entries.count == 1)
     }
 
-    @Test("recording a signed-out screen enqueues nothing")
-    func signedOutScreenIsNotRecorded() async throws {
+    @Test("a signed-out screen goes to the public endpoint with no token and no session")
+    func signedOutScreenIsSentOpen() async throws {
         let transport = StubTransport()
-        let (telemetry, store) = rig(transport, token: nil)
+        let (telemetry, store) = rig(transport, token: "tok-1")
+        await telemetry.recordScreenView(.signIn)
+        await telemetry.flush()
+
+        let sent = try #require(transport.requests.first)
+        #expect(sent.path == "/v1/public/telemetry/events")
+        #expect(sent.authorization == nil)
+        let body = try JSONDecoder().decode(JSONValue.self, from: Data(sent.body.utf8))
+        #expect(body["type"] == .string("screen_view"))
+        #expect(body["payload"]["screen"] == .string("sign_in"))
+        #expect(body["payload"]["session_id"].isNull)
+        #expect(body["event_id"].text != nil)
+        #expect(await store.entries.isEmpty)
+    }
+
+    @Test("an open event is sent with no session at all")
+    func openEventNeedsNoSession() async throws {
+        let transport = StubTransport()
+        let (telemetry, _) = rig(transport, token: nil)
         for screen in Screen.allCases where !screen.isSignedIn {
             await telemetry.recordScreenView(screen)
         }
-        #expect(await store.entries.isEmpty)
+        await telemetry.flush()
+        let signedOut = Screen.allCases.filter { !$0.isSignedIn }
+        #expect(transport.requests.count == signedOut.count)
+        #expect(transport.requests.allSatisfy { $0.path == "/v1/public/telemetry/events" })
+    }
+
+    @Test("an open event stays when the owner changes or the person signs out")
+    func openEventSurvivesOwnerChanges() async throws {
+        let transport = StubTransport(status: 503)
+        let (telemetry, store) = rig(transport, token: nil)
+        await telemetry.recordScreenView(.signIn)
+        await telemetry.recordScreenView(.search)
+        await telemetry.setOwner("user-1")
+        #expect(await store.entries.map(\.open) == [true])
+        await telemetry.signOut()
+        #expect(await store.entries.map(\.open) == [true])
+    }
+
+    @Test("a refused open event is dropped and a server error keeps it")
+    func openEventStatuses() async throws {
+        let refused = StubTransport(status: 400)
+        let (first, firstStore) = rig(refused, token: nil)
+        await first.recordScreenView(.signIn)
+        await first.flush()
+        #expect(await firstStore.entries.isEmpty)
+
+        let busy = StubTransport(status: 429)
+        let (second, secondStore) = rig(busy, token: nil)
+        await second.recordScreenView(.signIn)
+        await second.flush()
+        #expect(await secondStore.entries.count == 1)
     }
 
     @Test("an event made with no session is not sent as the person who signs in next")

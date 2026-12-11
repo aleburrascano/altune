@@ -1,5 +1,5 @@
 {
-  "limits": { "maxEntries": 1000, "maxDiagnosticEntries": 100, "batchSize": 5, "flushDelayMs": 10000, "saveDelayMs": 1000 },
+  "limits": { "maxEntries": 1000, "maxDiagnosticEntries": 100, "batchSize": 5, "flushDelayMs": 10000 },
   "cap": [
     {
       "name": "an outbox under the cap keeps everything",
@@ -110,35 +110,52 @@
       "owner": "u1",
       "entries": [{ "id": "a", "owner": "u1" }, { "id": "b", "owner": "u2" }, { "id": "c", "owner": null }],
       "expectSendable": ["a"],
-      "expectKeptAfterSwitch": ["a"]
+      "expectKeptAfterSwitch": ["a"],
+      "expectKeptAfterSignOut": []
     },
     {
       "name": "before anyone is known only entries without an owner are sent, and none are dropped",
       "owner": null,
       "entries": [{ "id": "a", "owner": "u1" }, { "id": "c", "owner": null }],
       "expectSendable": ["c"],
-      "expectKeptAfterSwitch": ["a", "c"]
+      "expectKeptAfterSwitch": ["a", "c"],
+      "expectKeptAfterSignOut": []
     },
     {
-      "name": "an open entry is sent whoever is signed in, and survives a switch of owner",
+      "name": "an open entry is sent whoever is signed in and is kept when the owner changes or the person signs out",
       "owner": "u1",
-      "entries": [{ "id": "a", "owner": "u1" }, { "id": "b", "owner": "u2" }, { "id": "o", "owner": null, "open": true }],
+      "entries": [
+        { "id": "a", "owner": "u1" }, { "id": "b", "owner": "u2" },
+        { "id": "o", "owner": null, "open": true }
+      ],
       "expectSendable": ["a", "o"],
-      "expectKeptAfterSwitch": ["a", "o"]
+      "expectKeptAfterSwitch": ["a", "o"],
+      "expectKeptAfterSignOut": ["o"]
     },
     {
       "name": "an open entry is sent before anyone is known",
       "owner": null,
-      "entries": [{ "id": "a", "owner": "u1" }, { "id": "o", "owner": "u1", "open": true }],
+      "entries": [{ "id": "a", "owner": "u1" }, { "id": "o", "owner": null, "open": true }],
       "expectSendable": ["o"],
-      "expectKeptAfterSwitch": ["a", "o"]
+      "expectKeptAfterSwitch": ["a", "o"],
+      "expectKeptAfterSignOut": ["o"]
     }
   ],
-  "signOut": [
-    {
-      "name": "signing out drops every entry that belongs to a person and keeps the open ones",
-      "entries": [{ "id": "a", "owner": "u1" }, { "id": "o", "owner": "u1", "open": true }, { "id": "c", "owner": null }],
-      "expectKept": ["o"]
-    }
+  "open": [
+    { "name": "a signed-out screen is open", "type": "screen_view", "screen": "sign_in", "signedIn": true, "expectOpen": true },
+    { "name": "a signed-in screen needs the session", "type": "screen_view", "screen": "search", "signedIn": true, "expectOpen": false },
+    { "name": "a sign-in step is open even when someone is signed in", "type": "signin_submitted", "signedIn": true, "expectOpen": true },
+    { "name": "a sign-in failure is open", "type": "failure_shown", "area": "signin", "signedIn": false, "expectOpen": true },
+    { "name": "a download failure needs the session", "type": "failure_shown", "area": "download", "signedIn": false, "expectOpen": false },
+    { "name": "a launch event is open until someone is signed in", "type": "app_usable", "signedIn": false, "expectOpen": true },
+    { "name": "a launch event of a signed-in person is sent with the session", "type": "app_usable", "signedIn": true, "expectOpen": false },
+    { "name": "a client error is never open", "type": "client_error", "signedIn": false, "expectOpen": false }
+  ],
+  "persistWindowMs": 1000,
+  "persist": [
+    { "name": "the first save is made at once", "lastWriteMs": null, "nowMs": 0, "expectAllowed": true },
+    { "name": "a save inside the window is held back", "lastWriteMs": 0, "nowMs": 999, "expectAllowed": false },
+    { "name": "a save at the end of the window is made", "lastWriteMs": 0, "nowMs": 1000, "expectAllowed": true },
+    { "name": "a clock that went backwards allows the save", "lastWriteMs": 5000, "nowMs": 1000, "expectAllowed": true }
   ]
 }

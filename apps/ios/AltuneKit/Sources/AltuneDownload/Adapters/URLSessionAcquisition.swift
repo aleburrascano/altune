@@ -48,6 +48,8 @@ public struct URLSessionAcquisition: AcquisitionPort {
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        request.setValue(
+            CorrelationScope.idForRequest(), forHTTPHeaderField: CorrelationScope.headerName)
         if let token = await tokens.accessToken() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }

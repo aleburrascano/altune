@@ -1,16 +1,18 @@
+import AltuneShared
 import Foundation
 
-public protocol JourneyClock: Sendable {
-    func nowMs() -> Int
-}
-
 public struct JourneyEnv: Sendable {
-    let clock: any JourneyClock
+    let clock: any MonotonicClock
     let newCorrelationID: @Sendable () -> String
 
-    public init(clock: any JourneyClock, newCorrelationID: @escaping @Sendable () -> String) {
+    public init(clock: any MonotonicClock, newCorrelationID: @escaping @Sendable () -> String) {
         self.clock = clock
         self.newCorrelationID = newCorrelationID
+    }
+
+    public func continuing<Start: JourneyStart>(_ journey: Journey<Start>) -> JourneyEnv {
+        let id = journey.correlationID
+        return JourneyEnv(clock: clock, newCorrelationID: { id })
     }
 }
 
@@ -20,7 +22,7 @@ public protocol JourneyStart: Sendable {
 
 public final class Journey<Start: JourneyStart>: @unchecked Sendable {
     public let correlationID: String
-    private let clock: any JourneyClock
+    private let clock: any MonotonicClock
     private let startedAtMs: Int
     private let lock = NSLock()
     private var ended = false
@@ -37,6 +39,12 @@ public final class Journey<Start: JourneyStart>: @unchecked Sendable {
         if ended { return nil }
         ended = true
         return max(0, clock.nowMs() - startedAtMs)
+    }
+
+    public func scope<Result>(
+        _ operation: () async throws -> Result
+    ) async rethrows -> Result {
+        try await CorrelationScope.run(correlationID, operation: operation)
     }
 }
 

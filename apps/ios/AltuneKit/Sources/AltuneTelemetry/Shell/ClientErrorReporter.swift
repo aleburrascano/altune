@@ -12,6 +12,7 @@ public actor ClientErrorReporter {
     }
 
     private let clock: any WallClock
+    private let monotonic: any MonotonicClock
     private let appVersion: String
     private let enqueue: @Sendable (ClientEvent) async -> Void
     private var seen: [String: Seen] = [:]
@@ -19,10 +20,12 @@ public actor ClientErrorReporter {
 
     public init(
         clock: any WallClock,
+        monotonic: any MonotonicClock,
         appVersion: String,
         enqueue: @escaping @Sendable (ClientEvent) async -> Void
     ) {
         self.clock = clock
+        self.monotonic = monotonic
         self.appVersion = appVersion
         self.enqueue = enqueue
     }
@@ -134,6 +137,6 @@ public actor ClientErrorReporter {
     }
 
     private func nowMs() -> Int {
-        Int((clock.now().timeIntervalSince1970 * 1_000).rounded())
+        monotonic.nowMs()
     }
 }

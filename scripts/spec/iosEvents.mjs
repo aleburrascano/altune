@@ -23,7 +23,7 @@ function idType(kind) {
 }
 
 function swiftName(raw) {
-  const [first, ...rest] = raw.split("_");
+  const [first, ...rest] = raw.split(/[_.-]/);
   const camel = first + rest.map((word) => (word === "id" ? "ID" : word[0].toUpperCase() + word.slice(1))).join("");
   const lowered = camel[0].toLowerCase() + camel.slice(1);
   return lowered.length < MIN_NAME_LENGTH || RESERVED_NAMES.has(lowered) ? `${lowered}Value` : lowered;

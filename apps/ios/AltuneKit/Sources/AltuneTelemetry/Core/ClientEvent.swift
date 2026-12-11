@@ -6,6 +6,19 @@ extension EventType {
     }
 }
 
+extension EventType {
+    public func requirement(payload: Payload?) -> SessionRequirement {
+        if self == .screenView,
+            case .string(let name)? = payload?["screen"],
+            let screen = Screen(rawValue: name),
+            !screen.isSignedIn
+        {
+            return .anonymous
+        }
+        return session(payload: payload)
+    }
+}
+
 public struct ClientEvent: Equatable, Sendable {
     public let type: EventType
     public var searchID: String?
@@ -24,11 +37,14 @@ public struct ClientEvent: Equatable, Sendable {
         self.payload = payload
     }
 
-    public static func screenView(_ screen: Screen) -> ClientEvent? {
-        guard screen.isSignedIn else { return nil }
-        return buildScreenView(
+    public static func screenView(_ screen: Screen) -> ClientEvent {
+        buildScreenView(
             route: EventRouteID(screen.route),
             screen: EventScreenViewScreen(rawValue: screen.rawValue))
+    }
+
+    public var session: SessionRequirement {
+        type.requirement(payload: payload)
     }
 
     public func withPayloadValue(_ key: String, _ value: JSONValue) -> ClientEvent {

@@ -424,6 +424,7 @@ export function optionalId<K extends IdKind>(
 export type ActionName =
   | 'app-shell.boundary.retry'
   | 'app-shell.not-found.go-home'
+  | 'app-shell.password-notice.dismiss'
   | 'app-shell.tab.select';
 
 export interface ClientEvent<T extends ClientEventType = ClientEventType> {

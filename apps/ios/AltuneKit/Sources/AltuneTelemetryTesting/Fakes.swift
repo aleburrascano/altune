@@ -7,6 +7,7 @@ public actor FakeEventSender: EventSender {
     public typealias Reply = @Sendable (WireEvent) async -> Result<Void, SendFailure>
 
     public let log = CallLog<WireEvent>()
+    public let openIDs = CallLog<String>()
     private var reply: Reply = { _ in .success(()) }
 
     public init() {}
@@ -15,8 +16,9 @@ public actor FakeEventSender: EventSender {
         self.reply = reply
     }
 
-    public func send(_ event: WireEvent) async throws(SendFailure) {
+    public func send(_ event: WireEvent, open: Bool) async throws(SendFailure) {
         await log.record(event)
+        if open { await openIDs.record(event.eventID) }
         try await reply(event).get()
     }
 }

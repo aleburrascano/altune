@@ -1,7 +1,3 @@
-public protocol MonotonicClock: Sendable {
-    func nowMs() -> Int
-}
-
 public protocol Timers: Sendable {
     @MainActor
     func after(

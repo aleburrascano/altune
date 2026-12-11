@@ -71,7 +71,7 @@ describe('the outbox limits: the cases shared with the Swift app', () => {
     expect(MAX_DIAGNOSTIC_ENTRIES).toBe(numberAt(limits, 'maxDiagnosticEntries'));
     expect(BATCH_SIZE).toBe(numberAt(limits, 'batchSize'));
     expect(FLUSH_DELAY_MS).toBe(numberAt(limits, 'flushDelayMs'));
-    expect(SAVE_DELAY_MS).toBe(numberAt(limits, 'saveDelayMs'));
+    expect(SAVE_DELAY_MS).toBe(numberAt(load('outbox.json'), 'persistWindowMs'));
   });
 });
 
@@ -112,12 +112,6 @@ describe('who owns an entry: the cases shared with the Swift app', () => {
       textsAt(row, 'expectSendable'),
     );
     expect(idsOf(keepForOwner(entries, owner))).toEqual(textsAt(row, 'expectKeptAfterSwitch'));
-  });
-});
-
-describe('what signing out keeps: the cases shared with the Swift app', () => {
-  it.each(namedCases('outbox.json', 'signOut'))('%s', (_name, row) => {
-    const entries = listAt(row, 'entries').map(entryOf);
-    expect(idsOf(keepOpen(entries))).toEqual(textsAt(row, 'expectKept'));
+    expect(idsOf(keepOpen(entries))).toEqual(textsAt(row, 'expectKeptAfterSignOut'));
   });
 });

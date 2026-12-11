@@ -1682,7 +1682,8 @@ export interface components {
       | 'outbox_flush_failed'
       | 'download_failed'
       | 'screen_view'
-      | 'play_start';
+      | 'play_start'
+      | 'action_performed';
     readonly ClientSLIResponse: {
       readonly auth_failed: number;
       readonly play_attempt: number;
@@ -1986,6 +1987,7 @@ export interface components {
         } & Record<string, unknown>)
       | null;
     readonly EventTypeName:
+      | 'action_performed'
       | 'client_error'
       | 'completed'
       | 'download_failed'
