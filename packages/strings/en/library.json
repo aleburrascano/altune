@@ -58,6 +58,11 @@
   "library.shuffle.action": "Shuffle",
   "library.select.action": "Select",
   "library.delete.action": "Delete",
+  "library.track.deleteFromLibrary.action": {
+    "text": "Delete from library",
+    "platforms": ["ios"],
+    "why": "The web row button says Delete and its label names the song"
+  },
   "library.addToPlaylist.action": "Add to playlist",
   "library.addToPlaylist.title": "Add to playlist",
   "library.addToPlaylist.empty": "You have no playlists yet. Make one above.",
@@ -128,22 +133,14 @@
     "why": "iOS shows a plain Loading… row for every list"
   },
   "library.albums.empty": "No albums yet. Save an album to see it.",
-  "library.albums.noMatch.empty": {
-    "text": "No albums match.",
-    "platforms": ["ios"],
-    "why": "The web albums list shows its empty text for a search with no match too"
-  },
+  "library.albums.noMatch.empty": "No albums match.",
   "library.albums.loading.status": {
     "text": "Loading your albums…",
     "platforms": ["web"],
     "why": "iOS shows a plain Loading… row for every list"
   },
   "library.artists.empty": "No artists yet. Save a song to see its artist.",
-  "library.artists.noMatch.empty": {
-    "text": "No artists match.",
-    "platforms": ["ios"],
-    "why": "The web artists list shows its empty text for a search with no match too"
-  },
+  "library.artists.noMatch.empty": "No artists match.",
   "library.artists.loading.status": {
     "text": "Loading your artists…",
     "platforms": ["web"],
@@ -235,13 +232,43 @@
     "why": "The iOS row has one More actions menu instead of a button per action"
   },
   "library.track.delete.title": {
-    "text": "Delete song"
+    "text": "Delete song",
+    "platforms": ["web"],
+    "why": "The iOS dialog names the song in its title and keeps its message short"
   },
   "library.track.delete.confirm": {
     "text": "Delete {track} from your library? This cannot be undone.",
     "args": {
       "track": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS dialog names the song in its title and keeps its message short"
+  },
+  "library.track.deleteDialog.title": {
+    "text": "Delete {title}?",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web dialog has a fixed title and names the song in its message"
+  },
+  "library.track.deleteDialog.body": {
+    "text": "It leaves your library. This cannot be undone.",
+    "platforms": ["ios"],
+    "why": "The web dialog has a fixed title and names the song in its message"
+  },
+  "library.track.removeDialog.title": {
+    "text": "Remove {title}?",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web dialog has a fixed title and names the song in its message"
+  },
+  "library.track.removeDialog.body": {
+    "text": "It stays in your library.",
+    "platforms": ["ios"],
+    "why": "The web dialog names the song and the playlist in its message and does not say the song stays"
   },
   "library.track.pending.status": "Downloading…",
   "library.track.failed.status": "Download failed",
@@ -260,14 +287,32 @@
     "why": "The iOS selection bar has no landmark label"
   },
   "library.selection.delete.title": {
-    "text": "Delete songs"
+    "text": "Delete songs",
+    "platforms": ["web"],
+    "why": "The iOS dialog names the number of songs in its title and keeps its message short"
   },
   "library.selection.delete.confirm": {
     "one": "Delete {count} song from your library? This cannot be undone.",
     "other": "Delete {count} songs from your library? This cannot be undone.",
     "args": {
       "count": "int"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS dialog names the number of songs in its title and keeps its message short"
+  },
+  "library.selection.deleteDialog.title": {
+    "one": "Delete {count} song?",
+    "other": "Delete {count} songs?",
+    "args": {
+      "count": "int"
+    },
+    "platforms": ["ios"],
+    "why": "The web dialog has a fixed title and names the number of songs in its message"
+  },
+  "library.selection.deleteDialog.body": {
+    "text": "They leave your library. This cannot be undone.",
+    "platforms": ["ios"],
+    "why": "The web dialog has a fixed title and names the number of songs in its message"
   },
   "library.playlist.new.action": "New playlist",
   "library.playlist.new.title": "New playlist",
@@ -281,13 +326,30 @@
   "library.playlist.addTracks.action": "Add songs",
   "library.playlist.delete.action": "Delete playlist",
   "library.playlist.delete.title": {
-    "text": "Delete playlist"
+    "text": "Delete playlist",
+    "platforms": ["web"],
+    "why": "The iOS dialog names the playlist in its title and keeps its message short"
   },
   "library.playlist.delete.confirm": {
     "text": "Delete {name}? The songs stay in your library.",
     "args": {
       "name": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS dialog names the playlist in its title and keeps its message short"
+  },
+  "library.playlist.deleteDialog.title": {
+    "text": "Delete {name}?",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web dialog has a fixed title and names the playlist in its message"
+  },
+  "library.playlist.deleteDialog.body": {
+    "text": "The songs stay in your library.",
+    "platforms": ["ios"],
+    "why": "The web dialog has a fixed title and names the playlist in its message"
   },
   "library.playlist.removeTrack.action": "Remove",
   "library.playlist.removeTrack.title": "Remove from playlist",
@@ -296,7 +358,9 @@
     "args": {
       "track": "string",
       "playlist": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS dialog names the song in its title and says the song stays in the library"
   },
   "library.playlist.removeTrack.label": {
     "text": "Remove {title}",

@@ -22,6 +22,8 @@ const PAGE_SIZE = 50;
 const PLAYER_NOTICE = 'Player coming soon';
 const NO_PLAYLISTS = /No playlists yet/;
 const NO_TRACKS = /No songs yet/;
+const NO_ALBUMS = /No albums yet/;
+const NO_ARTISTS = /No artists yet/;
 const PLAY_BUTTON = /Play/;
 const PARTIAL_LOAD = /so only 1 track loaded so far will play/;
 
@@ -308,6 +310,28 @@ describe('the library tracks', () => {
 
     expect(await screen.findByText(NO_TRACKS)).toBeInTheDocument();
     expect(locationText()).toBe('/library?view=tracks');
+  });
+
+  it('says no albums matched a search, and not that there are none', async () => {
+    renderLibrary(portsWith({}), '/library?view=albums&q=zzz');
+
+    expect(await screen.findByText('No albums match.')).toBeInTheDocument();
+    expect(screen.queryByText(NO_ALBUMS)).not.toBeInTheDocument();
+  });
+
+  it('says no artists matched a search, and not that there are none', async () => {
+    renderLibrary(portsWith({}), '/library?view=artists&q=zzz');
+
+    expect(await screen.findByText('No artists match.')).toBeInTheDocument();
+    expect(screen.queryByText(NO_ARTISTS)).not.toBeInTheDocument();
+  });
+
+  it('says there are no albums or artists yet when nothing was searched for', async () => {
+    renderLibrary(portsWith({}), '/library?view=albums');
+    expect(await screen.findByText(NO_ALBUMS)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Artists' }));
+    expect(await screen.findByText(NO_ARTISTS)).toBeInTheDocument();
   });
 
   it('loads the next page from where the last one ended and keeps the first', async () => {

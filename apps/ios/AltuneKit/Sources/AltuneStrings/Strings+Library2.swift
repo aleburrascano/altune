@@ -1,3 +1,7 @@
+extension Strings.Library.Selection.DeselectAll {
+    public static let action = "Deselect all"
+}
+
 extension Strings.Library.Selection.SelectAll {
     public static let action = "Select all"
 }
@@ -43,21 +47,27 @@ extension Strings.Library.Sort.Year {
 }
 
 extension Strings.Library.Track {
-    public enum Delete {}
+    public enum DeleteDialog {}
+    public enum DeleteFromLibrary {}
     public enum Failed {}
     public enum More {}
     public enum Pending {}
     public enum Play {}
     public enum Ready {}
+    public enum RemoveDialog {}
     public enum Retry {}
     public enum Working {}
 }
 
-extension Strings.Library.Track.Delete {
-    public static func confirm(track: String) -> String {
-        "Delete \(track) from your library? This cannot be undone."
+extension Strings.Library.Track.DeleteDialog {
+    public static let body = "It leaves your library. This cannot be undone."
+    public static func title(title: String) -> String {
+        "Delete \(title)?"
     }
-    public static let title = "Delete song"
+}
+
+extension Strings.Library.Track.DeleteFromLibrary {
+    public static let action = "Delete from library"
 }
 
 extension Strings.Library.Track.Failed {
@@ -80,6 +90,13 @@ extension Strings.Library.Track.Play {
 
 extension Strings.Library.Track.Ready {
     public static let status = "In library"
+}
+
+extension Strings.Library.Track.RemoveDialog {
+    public static let body = "It stays in your library."
+    public static func title(title: String) -> String {
+        "Remove \(title)?"
+    }
 }
 
 extension Strings.Library.Track.Retry {

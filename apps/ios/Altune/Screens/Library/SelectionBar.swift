@@ -69,7 +69,7 @@ struct SelectionBar: View {
         .overlay(alignment: .top) { Rectangle().fill(palette.border).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .confirmationDialog(
-            Strings.Library.Selection.Delete.title,
+            Strings.Library.Selection.DeleteDialog.title(count: selection.count),
             isPresented: $isConfirming,
             titleVisibility: .visible
         ) {
@@ -77,7 +77,7 @@ struct SelectionBar: View {
                 Task { await selection.deleteSelected() }
             }
         } message: {
-            Text(Strings.Library.Selection.Delete.confirm(count: selection.count))
+            Text(Strings.Library.Selection.DeleteDialog.body)
         }
         .sheet(isPresented: $isAdding) {
             AddToPlaylistSheet(

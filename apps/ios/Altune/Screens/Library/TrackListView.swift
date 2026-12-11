@@ -27,7 +27,7 @@ struct TrackListView: View {
             tracks.startPolling()
         }
         .confirmationDialog(
-            Strings.Library.Track.Delete.title,
+            Strings.Library.Track.DeleteDialog.title(title: removing?.title ?? ""),
             isPresented: isRemoving,
             titleVisibility: .visible,
             presenting: removing
@@ -35,8 +35,8 @@ struct TrackListView: View {
             Button(Strings.Library.Delete.action, role: .destructive) {
                 Task { await tracks.actions.delete(track) }
             }
-        } message: { track in
-            Text(Strings.Library.Track.Delete.confirm(track: track.title))
+        } message: { _ in
+            Text(Strings.Library.Track.DeleteDialog.body)
         }
         .sheet(isPresented: $isAdding) {
             AddToPlaylistSheet(playlists: playlists, trackIDs: adding) { text in
@@ -75,7 +75,7 @@ struct TrackListView: View {
                         isAdding = true
                     },
                     removal: TrackMenuItems.Removal(
-                        title: Strings.Library.Delete.action, icon: Icon.delete,
+                        title: Strings.Library.Track.DeleteFromLibrary.action, icon: Icon.delete,
                         action: { removing = track })
                 )
             }

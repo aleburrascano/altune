@@ -53,7 +53,7 @@ struct PlaylistScreen: View {
             }
         }
         .confirmationDialog(
-            Strings.Library.Playlist.Delete.title,
+            Strings.Library.Playlist.DeleteDialog.title(name: page.playlist?.name ?? ""),
             isPresented: $isDeleting,
             titleVisibility: .visible
         ) {
@@ -61,12 +61,10 @@ struct PlaylistScreen: View {
                 Task { await delete() }
             }
         } message: {
-            if let name = page.playlist?.name {
-                Text(Strings.Library.Playlist.Delete.confirm(name: name))
-            }
+            Text(Strings.Library.Playlist.DeleteDialog.body)
         }
         .confirmationDialog(
-            Strings.Library.Playlist.RemoveTrack.title,
+            Strings.Library.Track.RemoveDialog.title(title: removing?.title ?? ""),
             isPresented: isRemoving,
             titleVisibility: .visible,
             presenting: removing
@@ -74,10 +72,8 @@ struct PlaylistScreen: View {
             Button(Strings.Library.Playlist.RemoveTrack.action, role: .destructive) {
                 Task { failure = await page.remove(track).failureText }
             }
-        } message: { track in
-            Text(
-                Strings.Library.Playlist.RemoveTrack.confirm(
-                    track: track.title, playlist: page.playlist?.name ?? ""))
+        } message: { _ in
+            Text(Strings.Library.Track.RemoveDialog.body)
         }
     }
 

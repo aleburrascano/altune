@@ -189,6 +189,7 @@ extension Strings.Library.PlayAll {
 extension Strings.Library.Playlist {
     public enum AddTracks {}
     public enum Delete {}
+    public enum DeleteDialog {}
     public enum Loading {}
     public enum More {}
     public enum New {}
@@ -204,10 +205,13 @@ extension Strings.Library.Playlist.AddTracks {
 
 extension Strings.Library.Playlist.Delete {
     public static let action = "Delete playlist"
-    public static func confirm(name: String) -> String {
-        "Delete \(name)? The songs stay in your library."
+}
+
+extension Strings.Library.Playlist.DeleteDialog {
+    public static let body = "The songs stay in your library."
+    public static func title(name: String) -> String {
+        "Delete \(name)?"
     }
-    public static let title = "Delete playlist"
 }
 
 extension Strings.Library.Playlist.Loading {
@@ -225,9 +229,6 @@ extension Strings.Library.Playlist.New {
 
 extension Strings.Library.Playlist.RemoveTrack {
     public static let action = "Remove"
-    public static func confirm(track: String, playlist: String) -> String {
-        "Remove \(track) from \(playlist)?"
-    }
     public static let title = "Remove from playlist"
 }
 
@@ -282,21 +283,15 @@ extension Strings.Library.Select {
 }
 
 extension Strings.Library.Selection {
-    public enum Delete {}
+    public enum DeleteDialog {}
     public enum DeselectAll {}
     public enum SelectAll {}
     public enum Selected {}
 }
 
-extension Strings.Library.Selection.Delete {
-    public static func confirm(count: Int) -> String {
-        count == 1
-            ? "Delete \(count) song from your library? This cannot be undone."
-            : "Delete \(count) songs from your library? This cannot be undone."
+extension Strings.Library.Selection.DeleteDialog {
+    public static let body = "They leave your library. This cannot be undone."
+    public static func title(count: Int) -> String {
+        count == 1 ? "Delete \(count) song?" : "Delete \(count) songs?"
     }
-    public static let title = "Delete songs"
-}
-
-extension Strings.Library.Selection.DeselectAll {
-    public static let action = "Deselect all"
 }

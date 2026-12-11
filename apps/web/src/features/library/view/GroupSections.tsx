@@ -28,7 +28,7 @@ export function AlbumsSection({ q, sort }: GroupSectionProps) {
       count={albums.length}
       failureNoun="albums"
       loadingText={strings.library.albums.loading.status}
-      emptyText={strings.library.albums.empty}
+      emptyText={q === '' ? strings.library.albums.empty : strings.library.albums.noMatch.empty}
     >
       <LinkRows
         shape="square"
@@ -54,7 +54,7 @@ export function ArtistsSection({ q, sort }: GroupSectionProps) {
       count={artists.length}
       failureNoun="artists"
       loadingText={strings.library.artists.loading.status}
-      emptyText={strings.library.artists.empty}
+      emptyText={q === '' ? strings.library.artists.empty : strings.library.artists.noMatch.empty}
     >
       <LinkRows
         shape="round"

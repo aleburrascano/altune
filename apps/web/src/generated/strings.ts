@@ -287,6 +287,9 @@ export const strings = {
       loading: {
         status: 'Loading your albums…',
       },
+      noMatch: {
+        empty: 'No albums match.',
+      },
     },
     artist: {
       back: {
@@ -301,6 +304,9 @@ export const strings = {
       empty: 'No artists yet. Save a song to see its artist.',
       loading: {
         status: 'Loading your artists…',
+      },
+      noMatch: {
+        empty: 'No artists match.',
       },
     },
     back: {
