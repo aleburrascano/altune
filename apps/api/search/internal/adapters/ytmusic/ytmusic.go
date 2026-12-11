@@ -28,7 +28,7 @@ const (
 var ytmChallengeBackoff = resilience.MustCappedBackoff(ytmChallengeBackoffGap, ytmChallengeBackoffGap, resilience.BackoffSettings{})
 
 func ytmHTTPClient(transport http.RoundTripper) *http.Client {
-	return outbound.MustNewClient(string(domain.ProviderYTMusic), ytmusicTimeout, transport)
+	return outbound.MustNewClient("ytmusic-api", ytmusicTimeout, transport)
 }
 
 type challengePause struct {
