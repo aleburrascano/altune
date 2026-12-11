@@ -18,8 +18,8 @@ catalog='{
   },
   "legacyPrefixes": { "catalog": "library" },
   "codes": [
-    { "code": "internal", "surface": "problem", "kind": "internal", "namespace": "internal", "title": "Internal server error", "go": "CodeInternal", "meaning": "An unexpected server fault." },
-    { "code": "library.track_not_found", "surface": "problem", "kind": "not_found", "title": "Track not found", "go": "CodeCatalogTrackNotFound", "meaning": "The track is not in the library." }
+    { "code": "internal", "surface": "problem", "kind": "internal", "namespace": "internal", "title": "Internal server error", "go": "CodeInternal", "meaning": "An unexpected server fault.", "returnedBy": ["apps/api/shared/httpserver"] },
+    { "code": "library.track_not_found", "surface": "problem", "kind": "not_found", "title": "Track not found", "go": "CodeCatalogTrackNotFound", "meaning": "The track is not in the library.", "returnedBy": ["apps/api/library"] }
   ]
 }'
 
@@ -83,6 +83,32 @@ expect 1 "a use only in a test does not count" "$root" "CodeCatalogTrackNotFound
 root=$(new_tree generated-use-only)
 mv "$root/apps/api/library/use.go" "$root/apps/api/library/use.generated.go"
 expect 1 "a use only in a generated file does not count" "$root" "CodeCatalogTrackNotFound) is never used"
+
+root=$(new_tree planted-return)
+mkdir -p "$root/apps/api/download/internal/adapters/handler"
+printf 'package handler\n\nvar _ = CodeCatalogTrackNotFound\n' >"$root/apps/api/download/internal/adapters/handler/leak.go"
+expect 1 "a module that returns a code but is not listed fails" "$root" "CodeCatalogTrackNotFound) is returned from apps/api/download, which its returnedBy does not list"
+
+root=$(new_tree stale-listing)
+sed -i 's|"returnedBy": \["apps/api/library"\]|"returnedBy": ["apps/api/library", "apps/api/search"]|' "$root/spec/errors/codes.json"
+expect 1 "a listed module that does not return the code fails" "$root" "lists apps/api/search in returnedBy, but apps/api/search never uses CodeCatalogTrackNotFound"
+
+root=$(new_tree stopped-returning)
+printf 'package library\n' >"$root/apps/api/library/use.go"
+mkdir -p "$root/apps/api/search/internal/adapters/handler"
+printf 'package handler\n\nvar _ = CodeCatalogTrackNotFound\n' >"$root/apps/api/search/internal/adapters/handler/use.go"
+expect 1 "a listed module that moved its return elsewhere fails both ways" "$root" "lists apps/api/library in returnedBy, but apps/api/library never uses"
+
+root=$(new_tree platform-and-shared)
+mkdir -p "$root/apps/api/platform/auth/internal" "$root/apps/api/shared/apierror"
+printf 'package auth\n\nvar _ = CodeCatalogTrackNotFound\n' >"$root/apps/api/platform/auth/internal/use.go"
+printf 'package apierror\n\nvar _ = CodeInternal\n' >"$root/apps/api/shared/apierror/use.go"
+sed -i 's|"returnedBy": \["apps/api/library"\]|"returnedBy": ["apps/api/library", "apps/api/platform/auth"]|; s|"returnedBy": \["apps/api/shared/httpserver"\]|"returnedBy": ["apps/api/shared/apierror", "apps/api/shared/httpserver"]|' "$root/spec/errors/codes.json"
+expect 0 "a platform or shared module is named by its own folder" "$root" "2 codes are used by the server"
+
+root=$(new_tree no-returned-by)
+sed -i 's|, "returnedBy": \["apps/api/library"\]||' "$root/spec/errors/codes.json"
+expect 2 "a code with no returnedBy could not be checked" "$root" "returnedBy"
 
 root=$(new_tree web-dotted)
 web_source "$root" "if (error.code === 'library.track_not_found') return;"

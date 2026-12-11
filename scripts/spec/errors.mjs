@@ -6,7 +6,8 @@ export const ERRORS_FILE = "spec/errors/codes.json";
 const TOP_KEYS = ["kinds", "namespaces", "legacyPrefixes", "codes"];
 const KIND_KEYS = ["status", "retryable"];
 const NAMESPACE_KEYS = ["owner"];
-const CODE_KEYS = ["code", "surface", "kind", "namespace", "meaning", "title", "go"];
+const CODE_KEYS = ["code", "surface", "kind", "namespace", "meaning", "title", "go", "returnedBy"];
+const MODULE_PATTERN = /^apps\/api\/[a-z0-9]+(\/[a-z0-9]+)?$/;
 const SURFACES = ["problem", "auth"];
 const NAME_PATTERN = /^[a-z][a-z0-9_]*$/;
 const CODE_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/;
@@ -146,6 +147,20 @@ function checkSurfaceFields(entry, where, problems) {
   if (entry.title !== undefined) problems.add(`${where}.title`, "an auth code has no title: the auth surface sends error_code and msg");
 }
 
+function checkReturnedBy(entry, where, problems) {
+  const list = entry.returnedBy;
+  if (!Array.isArray(list) || list.length === 0) {
+    problems.add(`${where}.returnedBy`, "must list the modules that return the code, each a folder such as apps/api/library");
+    return;
+  }
+  const seen = new Set();
+  for (const folder of list) {
+    if (typeof folder !== "string" || !MODULE_PATTERN.test(folder)) problems.add(`${where}.returnedBy`, `${JSON.stringify(folder)} is not a module folder such as apps/api/library or apps/api/platform/auth`);
+    else if (seen.has(folder)) problems.add(`${where}.returnedBy`, `${folder} is listed twice`);
+    seen.add(folder);
+  }
+}
+
 function readCodes(raw, kinds, namespaces, legacyPrefixes, problems) {
   const codes = [];
   if (!Array.isArray(raw)) {
@@ -158,7 +173,7 @@ function readCodes(raw, kinds, namespaces, legacyPrefixes, problems) {
   const identifiers = new Set();
   raw.forEach((entry, index) => {
     const where = `codes[${index}]${isPlainObject(entry) && typeof entry.code === "string" ? ` (${entry.code})` : ""}`;
-    if (!problems.keys(where, entry, CODE_KEYS, ["code", "surface", "kind", "meaning"])) return;
+    if (!problems.keys(where, entry, CODE_KEYS, ["code", "surface", "kind", "meaning", "returnedBy"])) return;
     if (typeof entry.code !== "string" || !CODE_PATTERN.test(entry.code)) {
       problems.add(`${where}.code`, "must be lower snake case, with at most one dot");
       return;
@@ -167,6 +182,7 @@ function readCodes(raw, kinds, namespaces, legacyPrefixes, problems) {
     if (typeof entry.kind !== "string" || !kindNames.has(entry.kind)) problems.add(`${where}.kind`, `${JSON.stringify(entry.kind)} is not a declared kind`);
     if (!isText(entry.meaning)) problems.add(`${where}.meaning`, "must be one trimmed line of text");
     checkSurfaceFields(entry, where, problems);
+    checkReturnedBy(entry, where, problems);
     const namespace = namespaceOf(entry, where, known, problems);
     const legacy = legacyPrefixes.find((p) => p.current === namespace && entry.code.startsWith(`${p.current}.`));
     const legacyCode = legacy === undefined ? undefined : `${legacy.legacy}.${entry.code.slice(legacy.current.length + 1)}`;
@@ -186,6 +202,7 @@ function readCodes(raw, kinds, namespaces, legacyPrefixes, problems) {
       meaning: entry.meaning,
       title: entry.title,
       go: entry.go,
+      returnedBy: entry.returnedBy,
       legacy: legacyCode,
     });
   });
