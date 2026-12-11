@@ -17,7 +17,8 @@ const TOP_KEYS = ["says", "absent", "code", "screens", "actions", "routes", "eve
 const USECASE_KEYS = ["id", "says"];
 const TOP_REQUIRED = ["says", "code"];
 const ACTION_KEYS = ["id", "screen", "event"];
-const ROUTE_KEYS = ["id", "auth", "rate", "write"];
+const ROUTE_KEYS = ["id", "auth", "rate", "write", "absent"];
+const ROUTE_ABSENT_PLATFORMS = ["web", "ios"];
 const STRING_KEYS = ["prefix", "platforms", "reason"];
 const SERVER_KEYS = ["tables", "jobs", "outbound", "publishes", "caches", "config"];
 const TABLE_KEYS = ["name", "staging", "onDelete", "keep"];
@@ -135,6 +136,10 @@ function checkRoutes(problems, routes) {
     if (typeof route.id !== "string" || !ROUTE_ID.test(route.id)) problems.add(`${at}.id`, `must be "METHOD /path" with a method of ${METHODS.join(", ")}, got ${JSON.stringify(route.id)}`);
     if ("auth" in route && !AUTH_LEVELS.includes(route.auth)) problems.add(`${at}.auth`, `must be one of ${AUTH_LEVELS.join(", ")}`);
     if ("rate" in route && (typeof route.rate !== "string" || !NAME.test(route.rate))) problems.add(`${at}.rate`, "must be a rate class name");
+    if ("absent" in route && problems.keys(`${at}.absent`, route.absent, ROUTE_ABSENT_PLATFORMS)) {
+      for (const [platform, reason] of Object.entries(route.absent)) problems.reason(`${at}.absent.${platform}`, reason);
+      if (Object.keys(route.absent).length === ROUTE_ABSENT_PLATFORMS.length) problems.add(`${at}.absent`, "a route cannot be absent on both clients; the server owns it, so drop it from the feature instead");
+    }
     if ("write" in route) {
       if (!WRITE_MODES.includes(route.write)) problems.add(`${at}.write`, `must be one of ${WRITE_MODES.join(", ")}`);
       if (typeof route.id === "string" && route.id.startsWith("GET ")) problems.add(`${at}.write`, "a read has no write mode; remove it");

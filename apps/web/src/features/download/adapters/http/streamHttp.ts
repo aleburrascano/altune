@@ -1,10 +1,11 @@
 import type { StreamOpener } from '@features/download/ports/downloadPorts';
 import type { AccessToken, ApiFetch } from '@shared/apiClient';
+import { route } from '@shared/apiClient';
 import { HTTP_UNAUTHORIZED, isAbort } from '@shared/failure';
 import { warn } from '@shared/log';
 
 export interface StreamHttpConfig {
-  readonly url: string;
+  readonly origin: string;
   readonly fetch: ApiFetch;
   readonly accessToken: AccessToken;
 }
@@ -37,7 +38,10 @@ export function createHttpStreamOpener(config: StreamHttpConfig): StreamOpener {
         Accept: 'text/event-stream',
       });
       if (lastEventId !== '') headers.set('Last-Event-ID', lastEventId);
-      const response = await config.fetch(config.url, { headers, signal });
+      const response = await config.fetch(`${config.origin}${route('/v1/events')}`, {
+        headers,
+        signal,
+      });
       if (!response.ok || response.body === null) {
         return {
           kind: 'refused',

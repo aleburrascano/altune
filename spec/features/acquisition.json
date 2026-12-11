@@ -2,7 +2,8 @@
   "says": "A song I save is fetched, shows its progress and can be retried",
   "code": {
     "web": [
-      "apps/web/src/features/download"
+      "apps/web/src/features/download",
+      "apps/web/src/features/search"
     ],
     "ios": [
       "apps/ios/AltuneKit/Sources/AltuneDownload",
@@ -18,13 +19,19 @@
       "id": "POST /v1/tracks"
     },
     {
-      "id": "GET /v1/tracks/{trackId}/status"
+      "id": "GET /v1/tracks/{trackId}/status",
+      "absent": {
+        "web": "the web app learns a track's state from the event stream; no web caller reads the status route yet"
+      }
     },
     {
       "id": "POST /v1/tracks/{trackId}/retry"
     },
     {
-      "id": "POST /v1/tracks/{trackId}/reacquire"
+      "id": "POST /v1/tracks/{trackId}/reacquire",
+      "absent": {
+        "web": "the web app has no re-download control yet"
+      }
     }
   ],
   "events": [

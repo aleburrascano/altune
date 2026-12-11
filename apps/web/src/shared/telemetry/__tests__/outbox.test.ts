@@ -19,9 +19,11 @@ import {
   FLUSH_DELAY_MS,
   isOwnedBy,
   keepForOwner,
+  keepOpen,
   MAX_DIAGNOSTIC_ENTRIES,
   MAX_ENTRIES,
   nextBatch,
+  SAVE_DELAY_MS,
 } from '@shared/telemetry/core/outbox';
 import { describe, expect, it } from 'vitest';
 
@@ -36,6 +38,7 @@ function typeOf(text: string): ClientEventType {
 function entryOf(row: Fields): OutboxEntry {
   return {
     owner: textOrNullAt(row, 'owner'),
+    open: row.open === true,
     event: {
       type: typeOf(row.type === undefined ? 'screen_view' : textAt(row, 'type')),
       event_id: textAt(row, 'id'),
@@ -68,6 +71,7 @@ describe('the outbox limits: the cases shared with the Swift app', () => {
     expect(MAX_DIAGNOSTIC_ENTRIES).toBe(numberAt(limits, 'maxDiagnosticEntries'));
     expect(BATCH_SIZE).toBe(numberAt(limits, 'batchSize'));
     expect(FLUSH_DELAY_MS).toBe(numberAt(limits, 'flushDelayMs'));
+    expect(SAVE_DELAY_MS).toBe(numberAt(limits, 'saveDelayMs'));
   });
 });
 
@@ -108,5 +112,12 @@ describe('who owns an entry: the cases shared with the Swift app', () => {
       textsAt(row, 'expectSendable'),
     );
     expect(idsOf(keepForOwner(entries, owner))).toEqual(textsAt(row, 'expectKeptAfterSwitch'));
+  });
+});
+
+describe('what signing out keeps: the cases shared with the Swift app', () => {
+  it.each(namedCases('outbox.json', 'signOut'))('%s', (_name, row) => {
+    const entries = listAt(row, 'entries').map(entryOf);
+    expect(idsOf(keepOpen(entries))).toEqual(textsAt(row, 'expectKept'));
   });
 });

@@ -1,5 +1,21 @@
 {
-  "paths": { "discovery": "/v1/discovery/events", "operational": "/v1/telemetry/events" },
+  "paths": { "discovery": "/v1/discovery/events", "operational": "/v1/telemetry/events", "open": "/v1/public/telemetry/events" },
+  "open": [
+    { "name": "a sign-in start has no session, signed in or not", "event": { "type": "signin_submitted" }, "signedIn": false, "expectOpen": true },
+    { "name": "a signed-out screen view has no session", "event": { "type": "screen_view", "payload": { "screen": "sign_in", "route": "/sign-in" } }, "signedIn": false, "expectOpen": true },
+    { "name": "a signed-in screen view needs the session", "event": { "type": "screen_view", "payload": { "screen": "search", "route": "/search" } }, "signedIn": true, "expectOpen": false },
+    { "name": "a screen view with no screen needs the session", "event": { "type": "screen_view" }, "signedIn": false, "expectOpen": false },
+    { "name": "a sign-in failure has no session", "event": { "type": "failure_shown", "payload": { "area": "signin" } }, "signedIn": false, "expectOpen": true },
+    { "name": "a download failure needs the session", "event": { "type": "failure_shown", "payload": { "area": "download" } }, "signedIn": true, "expectOpen": false },
+    { "name": "a launch event is open while nobody is signed in", "event": { "type": "app_usable" }, "signedIn": false, "expectOpen": true },
+    { "name": "a launch event of a signed-in person needs the session", "event": { "type": "app_usable" }, "signedIn": true, "expectOpen": false },
+    { "name": "a discovery event needs the session", "event": { "type": "results_shown", "search_id": "s-1" }, "signedIn": false, "expectOpen": false }
+  ],
+  "pathOf": [
+    { "name": "an open event goes to the public path", "type": "signin_submitted", "open": true, "expect": "/v1/public/telemetry/events" },
+    { "name": "an operational event goes to the telemetry path", "type": "screen_view", "open": false, "expect": "/v1/telemetry/events" },
+    { "name": "a discovery event goes to the discovery path", "type": "results_shown", "open": false, "expect": "/v1/discovery/events" }
+  ],
   "wire": [
     {
       "name": "a discovery event keeps its search id and gets the session id in its payload",
@@ -65,6 +81,15 @@
       }
     },
     {
+      "name": "an action carries its catalog name and the session id",
+      "event": { "type": "action_performed", "payload": { "action": "app-shell.tab.select" } },
+      "sessionId": "sess-1", "eventId": "e-9", "occurredAt": "2026-12-10T08:00:08.000Z", "owner": "u-1",
+      "expect": {
+        "type": "action_performed", "payload": { "action": "app-shell.tab.select", "session_id": "sess-1" },
+        "event_id": "e-9", "client_occurred_at": "2026-12-10T08:00:08.000Z"
+      }
+    },
+    {
       "name": "a play start carries its timings and the session id",
       "event": { "type": "play_start", "payload": { "ready_ms": 120 } },
       "sessionId": "sess-1", "eventId": "e-8", "occurredAt": "2026-12-10T08:00:07.000Z", "owner": "u-1",
@@ -77,7 +102,8 @@
   "screenView": [
     { "name": "a screen view carries the screen name and its route", "screen": "search", "expect": { "type": "screen_view", "payload": { "route": "/search", "screen": "search" } } },
     { "name": "a route with parameters is sent as its pattern", "screen": "track", "expect": { "type": "screen_view", "payload": { "route": "/track/:provider/:externalId", "screen": "track" } } },
-    { "name": "a library screen keeps the library prefix in both", "screen": "library_playlist", "expect": { "type": "screen_view", "payload": { "route": "/library/playlists/:playlistId", "screen": "library_playlist" } } }
+    { "name": "a library screen keeps the library prefix in both", "screen": "library_playlist", "expect": { "type": "screen_view", "payload": { "route": "/library/playlists/:playlistId", "screen": "library_playlist" } } },
+    { "name": "a signed-out screen has its own name and route", "screen": "sign_in", "expect": { "type": "screen_view", "payload": { "route": "/sign-in", "screen": "sign_in" } } }
   ],
   "session": [
     { "name": "activity just inside the limit keeps the session", "lastActivityMs": 0, "nowMs": 1800000, "expectRotates": false },

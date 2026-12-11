@@ -315,6 +315,7 @@
     },
     {
       "name": "screen_view",
+      "session": {"none_when": {"field": "screen", "access": "signed_out"}},
       "channel": "operational",
       "status": "live",
       "senders": {"web": "outbox", "ios": "outbox"},
@@ -1957,8 +1958,9 @@
     {
       "name": "action_performed",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"web": "outbox"},
+      "senderReason": "The iOS action wrappers send it when they land in the iOS trace core.",
       "aliases": [],
       "meaning": "The person used a control that has no event of its own, named by its action in a feature file.",
       "fields": {

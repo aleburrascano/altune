@@ -16,10 +16,9 @@ import type {
 } from '@features/library/ports/libraryPorts';
 import type { components } from '@generated/wire.generated';
 import type { ApiClient, ApiQuery } from '@shared/apiClient';
+import { route } from '@shared/apiClient';
 
 type Schemas = components['schemas'];
-
-const PLAYLISTS = '/v1/playlists';
 
 function pageQuery(request: PageRequest): ApiQuery {
   return {
@@ -41,28 +40,24 @@ function scopeQuery(scope: TrackScope): ApiQuery {
   }
 }
 
-function trackPath(trackId: string): string {
-  return `/v1/tracks/${encodeURIComponent(trackId)}`;
-}
-
 export function createHttpLibraryPort(client: ApiClient): LibraryPort {
   return {
     tracks: async (request, signal) =>
       parseTrackPage(
         await client.get(
-          '/v1/tracks',
+          route('/v1/tracks'),
           { ...pageQuery(request), ...scopeQuery(request.scope) },
           signal,
         ),
       ),
     albums: async (request, signal) =>
-      parseAlbumPage(await client.get('/v1/library/albums', pageQuery(request), signal)),
+      parseAlbumPage(await client.get(route('/v1/library/albums'), pageQuery(request), signal)),
     artists: async (request, signal) =>
-      parseArtistPage(await client.get('/v1/library/artists', pageQuery(request), signal)),
+      parseArtistPage(await client.get(route('/v1/library/artists'), pageQuery(request), signal)),
     featuring: async (artist, signal) =>
       parseFeaturing(
         await client.get(
-          '/v1/tracks/featuring',
+          route('/v1/tracks/featuring'),
           {
             name: artist.name ?? undefined,
             mbid: artist.mbid ?? undefined,
@@ -72,16 +67,12 @@ export function createHttpLibraryPort(client: ApiClient): LibraryPort {
         ),
       ),
     deleteTrack: async (trackId) => {
-      await client.send('DELETE', trackPath(trackId));
+      await client.send('DELETE', route('/v1/tracks/{trackId}', { trackId }));
     },
     retryDownload: async (trackId) => {
-      await client.send('POST', `${trackPath(trackId)}/retry`);
+      await client.send('POST', route('/v1/tracks/{trackId}/retry', { trackId }));
     },
   };
-}
-
-function playlistPath(playlistId: string): string {
-  return `${PLAYLISTS}/${encodeURIComponent(playlistId)}`;
 }
 
 export function createHttpPlaylistsPort(client: ApiClient): PlaylistsPort {
@@ -89,7 +80,7 @@ export function createHttpPlaylistsPort(client: ApiClient): PlaylistsPort {
     list: async (request, signal) =>
       parsePlaylistPage(
         await client.get(
-          PLAYLISTS,
+          route('/v1/playlists'),
           {
             sort: request.sort,
             limit: request.limit,
@@ -99,29 +90,39 @@ export function createHttpPlaylistsPort(client: ApiClient): PlaylistsPort {
         ),
       ),
     detail: async (playlistId, signal) =>
-      parsePlaylistDetail(await client.get(playlistPath(playlistId), {}, signal)),
+      parsePlaylistDetail(
+        await client.get(route('/v1/playlists/{playlistId}', { playlistId }), {}, signal),
+      ),
     create: async (name, idempotencyKey) => {
       const body: Schemas['CreatePlaylistRequest'] = { name };
       return parsePlaylist(
-        await client.send('POST', PLAYLISTS, body, { 'Idempotency-Key': idempotencyKey }),
+        await client.send('POST', route('/v1/playlists'), body, {
+          'Idempotency-Key': idempotencyKey,
+        }),
       );
     },
     rename: async (playlistId, name) => {
       const body: Schemas['RenamePlaylistRequest'] = { name };
-      return parsePlaylist(await client.send('PATCH', playlistPath(playlistId), body));
+      return parsePlaylist(
+        await client.send('PATCH', route('/v1/playlists/{playlistId}', { playlistId }), body),
+      );
     },
     remove: async (playlistId) => {
-      await client.send('DELETE', playlistPath(playlistId));
+      await client.send('DELETE', route('/v1/playlists/{playlistId}', { playlistId }));
     },
     addTracks: async (playlistId, trackIds) => {
       const body: Schemas['AddTracksToPlaylistRequest'] = { track_ids: trackIds };
       return parseAddOutcome(
-        await client.send('POST', `${playlistPath(playlistId)}/tracks/batch`, body),
+        await client.send(
+          'POST',
+          route('/v1/playlists/{playlistId}/tracks/batch', { playlistId }),
+          body,
+        ),
       );
     },
     removeTracks: async (playlistId, trackIds) => {
       const body: Schemas['RemoveTracksFromPlaylistRequest'] = { track_ids: trackIds };
-      await client.send('DELETE', `${playlistPath(playlistId)}/tracks`, body);
+      await client.send('DELETE', route('/v1/playlists/{playlistId}/tracks', { playlistId }), body);
     },
   };
 }

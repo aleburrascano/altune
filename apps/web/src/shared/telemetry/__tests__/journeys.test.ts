@@ -1,8 +1,11 @@
 import {
+  beginSearchSubmitted,
   beginSigninSubmitted,
   buildFailureShown,
   buildResultsShown,
   buildScreenView,
+  continueResultsShown,
+  endSearchEnded,
   endSessionEstablished,
   idOf,
   type JourneyEnv,
@@ -14,7 +17,6 @@ const FIRST_TICK_MS = 250.4;
 const STEPPED_BACK_MS = -500;
 const WHOLE_FIRST_TICK_MS = 250;
 const START_MS = 1_000;
-
 interface FakeEnv {
   readonly env: JourneyEnv;
   readonly advance: (ms: number) => void;
@@ -56,6 +58,30 @@ describe('a journey from a start event to its end event', () => {
     const started = beginSigninSubmitted(clock.env);
     clock.advance(STEPPED_BACK_MS);
     expect(endSessionEstablished(started.journey)?.payload).toEqual({ elapsed_ms: 0 });
+  });
+});
+
+describe('an event that ends one journey and starts another', () => {
+  it('sends one event with the first elapsed_ms, and the next journey keeps the correlation id', () => {
+    const clock = fakeEnv();
+    const search = beginSearchSubmitted(clock.env);
+    clock.advance(FIRST_TICK_MS);
+    const shown = continueResultsShown(search.journey, clock.env);
+    const ended = shown && endSearchEnded(shown.journey);
+    expect(shown?.event).toEqual({
+      type: 'results_shown',
+      correlation_id: 'journey-1',
+      payload: { elapsed_ms: WHOLE_FIRST_TICK_MS },
+    });
+    expect(ended?.correlation_id).toBe('journey-1');
+    expect(shown && endSearchEnded(shown.journey)).toBeUndefined();
+  });
+
+  it('sends nothing when the first journey already ended', () => {
+    const clock = fakeEnv();
+    const search = beginSearchSubmitted(clock.env);
+    expect(continueResultsShown(search.journey, clock.env)).toBeDefined();
+    expect(continueResultsShown(search.journey, clock.env)).toBeUndefined();
   });
 });
 

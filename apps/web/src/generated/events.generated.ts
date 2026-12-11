@@ -293,7 +293,13 @@ const SCREEN_NAMES = [
   'library_featuring',
   'settings',
   'not_found',
+  'sign_in',
+  'sign_up',
+  'forgot_password',
   'reset_password',
+  'auth_callback',
+  'auth_confirm',
+  'auth_recovery',
 ] as const;
 export type ScreenName = (typeof SCREEN_NAMES)[number];
 
@@ -311,7 +317,13 @@ const SCREEN_ROUTE: Readonly<Record<ScreenName, string>> = {
   library_featuring: '/library/featuring',
   settings: '/settings',
   not_found: '*',
+  sign_in: '/sign-in',
+  sign_up: '/sign-up',
+  forgot_password: '/forgot-password',
   reset_password: '/reset-password',
+  auth_callback: '/auth/callback',
+  auth_confirm: '/auth/confirm',
+  auth_recovery: '/auth/recovery',
 };
 
 export function routeOfScreen(screen: ScreenName): string {
@@ -331,7 +343,13 @@ export const SCREEN_ROUTE_PATTERNS: readonly string[] = [
   '/library/playlists/:playlistId',
   '/library/featuring',
   '/settings',
+  '/sign-in',
+  '/sign-up',
+  '/forgot-password',
   '/reset-password',
+  '/auth/callback',
+  '/auth/confirm',
+  '/auth/recovery',
 ];
 
 export const WEB_SCREEN_ROUTES: readonly string[] = [
@@ -403,7 +421,10 @@ export function optionalId<K extends IdKind>(
   return value as Id<K>;
 }
 
-export type ActionName = never;
+export type ActionName =
+  | 'app-shell.boundary.retry'
+  | 'app-shell.not-found.go-home'
+  | 'app-shell.tab.select';
 
 export interface ClientEvent<T extends ClientEventType = ClientEventType> {
   readonly type: T;
@@ -452,9 +473,9 @@ export class Journey<S extends ClientEventType> {
   readonly #env: JourneyEnv;
   readonly #startedAtMs: number;
   #ended = false;
-  constructor(start: S, env: JourneyEnv) {
+  constructor(start: S, env: JourneyEnv, correlationId: string = env.newCorrelationId()) {
     this.start = start;
-    this.correlationId = env.newCorrelationId();
+    this.correlationId = correlationId;
     this.#env = env;
     this.#startedAtMs = env.nowMs();
   }
@@ -496,6 +517,19 @@ const SESSION_NONE_WHEN: Readonly<
   Partial<Record<ClientEventType, { readonly field: string; readonly values: readonly string[] }>>
 > = {
   failure_shown: { field: 'area', values: ['signin', 'signup', 'recover', 'link'] },
+  screen_view: {
+    field: 'screen',
+    values: [
+      'sign_in',
+      'sign_up',
+      'forgot_password',
+      'check_email',
+      'link_failure',
+      'auth_callback',
+      'auth_confirm',
+      'auth_recovery',
+    ],
+  },
 };
 
 export function sessionOf(built: ClientEvent): SessionRequirement {
@@ -574,6 +608,25 @@ export function beginResultsShown(
 ): StartedJourney<'results_shown'> {
   const journey = new Journey('results_shown', env);
   return { journey, event: event('results_shown', fields, searchId, journey.correlationId) };
+}
+export function continueResultsShown(
+  journey: Journey<ResultsShownStart>,
+  env: JourneyEnv,
+  fields: ResultsShownFields = {},
+  searchId?: string,
+): StartedJourney<'results_shown'> | undefined {
+  const elapsedMs = journey.finish();
+  if (elapsedMs === undefined) return undefined;
+  const next = new Journey('results_shown', env, journey.correlationId);
+  return {
+    journey: next,
+    event: event(
+      'results_shown',
+      { ...fields, elapsed_ms: Math.min(elapsedMs, RESULTS_SHOWN_ELAPSED_MAX_MS) },
+      searchId,
+      next.correlationId,
+    ),
+  };
 }
 
 export const RESULT_CLICKED_KIND = [
@@ -776,9 +829,17 @@ export const SCREEN_VIEW_SCREEN = [
   'library_featuring',
   'settings',
   'not_found',
+  'sign_in',
+  'sign_up',
+  'forgot_password',
   'reset_password',
+  'check_email',
+  'link_failure',
   'link_failure_in_session',
   'reset_link_expired',
+  'auth_callback',
+  'auth_confirm',
+  'auth_recovery',
 ] as const;
 type ScreenViewScreen = (typeof SCREEN_VIEW_SCREEN)[number];
 type ScreenViewFields = Readonly<{
@@ -1488,6 +1549,24 @@ export function beginAudioAudible(
   const journey = new Journey('audio_audible', env);
   return { journey, event: event('audio_audible', fields, undefined, journey.correlationId) };
 }
+export function continueAudioAudible(
+  journey: Journey<AudioAudibleStart>,
+  env: JourneyEnv,
+  fields: AudioAudibleFields = {},
+): StartedJourney<'audio_audible'> | undefined {
+  const elapsedMs = journey.finish();
+  if (elapsedMs === undefined) return undefined;
+  const next = new Journey('audio_audible', env, journey.correlationId);
+  return {
+    journey: next,
+    event: event(
+      'audio_audible',
+      { ...fields, elapsed_ms: Math.min(elapsedMs, AUDIO_AUDIBLE_ELAPSED_MAX_MS) },
+      undefined,
+      next.correlationId,
+    ),
+  };
+}
 
 export function beginTrackEnded(env: JourneyEnv): StartedJourney<'track_ended'> {
   const journey = new Journey('track_ended', env);
@@ -1730,6 +1809,24 @@ export function beginTrackPlayable(
 ): StartedJourney<'track_playable'> {
   const journey = new Journey('track_playable', env);
   return { journey, event: event('track_playable', fields, undefined, journey.correlationId) };
+}
+export function continueTrackPlayable(
+  journey: Journey<TrackPlayableStart>,
+  env: JourneyEnv,
+  fields: TrackPlayableFields = {},
+): StartedJourney<'track_playable'> | undefined {
+  const elapsedMs = journey.finish();
+  if (elapsedMs === undefined) return undefined;
+  const next = new Journey('track_playable', env, journey.correlationId);
+  return {
+    journey: next,
+    event: event(
+      'track_playable',
+      { ...fields, elapsed_ms: Math.min(elapsedMs, TRACK_PLAYABLE_ELAPSED_MAX_MS) },
+      undefined,
+      next.correlationId,
+    ),
+  };
 }
 
 export const ACQUIRE_FINISHED_FAILURE_REASON = [
@@ -2710,6 +2807,25 @@ export function beginSuggestionsShown(
   const journey = new Journey('suggestions_shown', env);
   return { journey, event: event('suggestions_shown', fields, searchId, journey.correlationId) };
 }
+export function continueSuggestionsShown(
+  journey: Journey<SuggestionsShownStart>,
+  env: JourneyEnv,
+  fields: SuggestionsShownFields = {},
+  searchId?: string,
+): StartedJourney<'suggestions_shown'> | undefined {
+  const elapsedMs = journey.finish();
+  if (elapsedMs === undefined) return undefined;
+  const next = new Journey('suggestions_shown', env, journey.correlationId);
+  return {
+    journey: next,
+    event: event(
+      'suggestions_shown',
+      { ...fields, elapsed_ms: Math.min(elapsedMs, SUGGESTIONS_SHOWN_ELAPSED_MAX_MS) },
+      searchId,
+      next.correlationId,
+    ),
+  };
+}
 
 type SuggestionPickedFields = Readonly<{
   picked?: boolean | null | undefined;
@@ -2842,6 +2958,25 @@ export function beginDetailShown(
   const journey = new Journey('detail_shown', env);
   return { journey, event: event('detail_shown', fields, searchId, journey.correlationId) };
 }
+export function continueDetailShown(
+  journey: Journey<DetailShownStart>,
+  env: JourneyEnv,
+  fields: DetailShownFields = {},
+  searchId?: string,
+): StartedJourney<'detail_shown'> | undefined {
+  const elapsedMs = journey.finish();
+  if (elapsedMs === undefined) return undefined;
+  const next = new Journey('detail_shown', env, journey.correlationId);
+  return {
+    journey: next,
+    event: event(
+      'detail_shown',
+      { ...fields, elapsed_ms: Math.min(elapsedMs, DETAIL_SHOWN_ELAPSED_MAX_MS) },
+      searchId,
+      next.correlationId,
+    ),
+  };
+}
 
 export const DETAIL_SETTLED_CONTENT_STATUS = ['ok', 'empty', 'failed'] as const;
 type DetailSettledContentStatus = (typeof DETAIL_SETTLED_CONTENT_STATUS)[number];
@@ -2944,6 +3079,25 @@ export function beginDiscoverShown(
 ): StartedJourney<'discover_shown'> {
   const journey = new Journey('discover_shown', env);
   return { journey, event: event('discover_shown', fields, searchId, journey.correlationId) };
+}
+export function continueDiscoverShown(
+  journey: Journey<DiscoverShownStart>,
+  env: JourneyEnv,
+  fields: DiscoverShownFields = {},
+  searchId?: string,
+): StartedJourney<'discover_shown'> | undefined {
+  const elapsedMs = journey.finish();
+  if (elapsedMs === undefined) return undefined;
+  const next = new Journey('discover_shown', env, journey.correlationId);
+  return {
+    journey: next,
+    event: event(
+      'discover_shown',
+      { ...fields, elapsed_ms: Math.min(elapsedMs, DISCOVER_SHOWN_ELAPSED_MAX_MS) },
+      searchId,
+      next.correlationId,
+    ),
+  };
 }
 
 export const DISCOVER_LEFT_SECTION = ['top', 'tracks', 'albums', 'artists', 'discover'] as const;

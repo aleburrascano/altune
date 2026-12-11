@@ -36,6 +36,7 @@ const (
 	InteractionTypeAuthFailed
 	InteractionTypeScreenView
 	InteractionTypePlayStart
+	InteractionTypeActionPerformed
 )
 
 var interactionTypeNames = map[InteractionType]string{
@@ -62,6 +63,7 @@ var interactionTypeNames = map[InteractionType]string{
 	InteractionTypeAuthFailed:          "auth_failed",
 	InteractionTypeScreenView:          "screen_view",
 	InteractionTypePlayStart:           "play_start",
+	InteractionTypeActionPerformed:     "action_performed",
 }
 
 func (e InteractionType) String() string {

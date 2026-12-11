@@ -73,9 +73,9 @@ const FIXED_JOURNEY = [
   "readonly #env: JourneyEnv;",
   "readonly #startedAtMs: number;",
   "#ended = false;",
-  "constructor(start: S, env: JourneyEnv) {",
+  "constructor(start: S, env: JourneyEnv, correlationId: string = env.newCorrelationId()) {",
   "this.start = start;",
-  "this.correlationId = env.newCorrelationId();",
+  "this.correlationId = correlationId;",
   "this.#env = env;",
   "this.#startedAtMs = env.nowMs();",
   "}",
@@ -157,7 +157,7 @@ function fieldTypes(event, fields) {
 }
 
 function webScreensTs(catalog) {
-  const screens = catalog.screens.filter((s) => s.access === "signed_in" && s.platforms.includes("web"));
+  const screens = catalog.screens.filter((s) => s.platforms.includes("web"));
   const lines = ["const SCREEN_NAMES = ["];
   for (const screen of screens) lines.push(`${quoted(screen.name)},`);
   lines.push("] as const;", "export type ScreenName = (typeof SCREEN_NAMES)[number];", "");
@@ -216,6 +216,15 @@ function builderTs(event, journeys) {
     lines.push(`export function begin${name}(${[`env: JourneyEnv`, ...fieldParam, ...searchParam].join(", ")}): StartedJourney<${type}> {`);
     lines.push(`const journey = new Journey(${type}, env);`);
     lines.push(`return { journey, event: event(${type}, ${fieldArg}, ${searchArg}, journey.correlationId) };`, "}");
+  }
+  if (ends !== undefined && starts) {
+    const startType = `${name}Start`;
+    const elapsed = suppliesElapsed(journeys, event);
+    lines.push(`export function continue${name}(${[`journey: Journey<${startType}>`, "env: JourneyEnv", ...fieldParam, ...searchParam].join(", ")}): StartedJourney<${type}> | undefined {`);
+    lines.push("const elapsedMs = journey.finish();", "if (elapsedMs === undefined) return undefined;");
+    const payload = elapsed ? `{ ...${fieldArg}, elapsed_ms: Math.min(elapsedMs, ${event.name.toUpperCase()}_ELAPSED_MAX_MS) }` : fieldArg;
+    lines.push(`const next = new Journey(${type}, env, journey.correlationId);`);
+    lines.push(`return { journey: next, event: event(${type}, ${payload}, ${searchArg}, next.correlationId) };`, "}");
   }
   return lines;
 }

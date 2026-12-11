@@ -41,10 +41,16 @@
       "id": "POST /v1/playlists/{playlistId}/tracks/batch"
     },
     {
-      "id": "PATCH /v1/playlists/{playlistId}/tracks/reorder"
+      "id": "PATCH /v1/playlists/{playlistId}/tracks/reorder",
+      "absent": {
+        "web": "the web app has no control to reorder a playlist yet"
+      }
     },
     {
-      "id": "DELETE /v1/playlists/{playlistId}/tracks/{trackId}"
+      "id": "DELETE /v1/playlists/{playlistId}/tracks/{trackId}",
+      "absent": {
+        "web": "the web app removes playlist tracks with one call for a whole selection"
+      }
     }
   ],
   "errors": [

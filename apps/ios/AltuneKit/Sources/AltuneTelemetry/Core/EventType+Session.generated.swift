@@ -29,7 +29,20 @@ extension EventType {
                 "recover",
                 "link",
             ]
-        )
+        ),
+        .screenView: AnonymousWhen(
+            field: "screen",
+            values: [
+                "sign_in",
+                "sign_up",
+                "forgot_password",
+                "check_email",
+                "link_failure",
+                "auth_callback",
+                "auth_confirm",
+                "auth_recovery",
+            ]
+        ),
     ]
 
     public func session(payload: Payload?) -> SessionRequirement {

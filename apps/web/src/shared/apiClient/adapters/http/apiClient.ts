@@ -1,4 +1,7 @@
-import { correlationIdOfReply } from '@shared/apiClient/adapters/http/correlation';
+import {
+  CORRELATION_HEADER,
+  correlationIdOfReply,
+} from '@shared/apiClient/adapters/http/correlation';
 import { fieldsOf, textOrNull } from '@shared/apiClient/core/decode';
 import type {
   AccessToken,
@@ -24,6 +27,7 @@ export interface ApiClientConfig {
 export interface ApiClientParts {
   readonly fetch: ApiFetch;
   readonly accessToken: AccessToken;
+  readonly newCorrelationId: () => string;
 }
 
 function urlFor(baseUrl: string, path: string, query: ApiQuery): string {
@@ -83,11 +87,13 @@ export function createApiClient(config: ApiClientConfig, parts: ApiClientParts):
     url: string,
     init: RequestInit,
     caller: AbortSignal | undefined,
+    correlationId: string | undefined,
   ): Promise<unknown> {
     const headers = new Headers(init.headers);
     for (const [name, value] of Object.entries(await authorizedHeaders(parts.accessToken))) {
       headers.set(name, value);
     }
+    headers.set(CORRELATION_HEADER, correlationId ?? parts.newCorrelationId());
     const deadline = startDeadline(caller, API_TIMEOUT_MS);
     try {
       return await replyOf(await parts.fetch(url, { ...init, headers, signal: deadline.signal }));
@@ -99,9 +105,9 @@ export function createApiClient(config: ApiClientConfig, parts: ApiClientParts):
   }
 
   return {
-    get: (path, query, signal) =>
-      exchange(urlFor(config.baseUrl, path, query), { method: 'GET' }, signal),
-    send: (method: ApiWriteMethod, path, body, headers = NO_HEADERS) =>
+    get: (path, query, signal, correlationId) =>
+      exchange(urlFor(config.baseUrl, path, query), { method: 'GET' }, signal, correlationId),
+    send: (method: ApiWriteMethod, path, body, headers = NO_HEADERS, correlationId) =>
       exchange(
         urlFor(config.baseUrl, path, {}),
         body === undefined
@@ -112,6 +118,7 @@ export function createApiClient(config: ApiClientConfig, parts: ApiClientParts):
               headers: { ...headers, 'Content-Type': JSON_TYPE },
             },
         undefined,
+        correlationId,
       ),
   };
 }

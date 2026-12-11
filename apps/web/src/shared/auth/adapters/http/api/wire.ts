@@ -1,4 +1,5 @@
 import type { components, paths } from '@generated/wire.generated';
+import { route } from '@shared/apiClient';
 import { AuthApiError } from '@shared/auth/core/authTypes';
 import { isRecord, textField } from '@shared/auth/core/fields';
 import type { AuthFetch } from '@shared/auth/ports/fetch';
@@ -135,9 +136,26 @@ function bodyOf(request: AuthApiRequest): string | undefined {
   }
 }
 
+function pathOf(request: AuthApiRequest): string {
+  switch (request.path) {
+    case '/token':
+      return route('/auth/v1/token');
+    case '/logout':
+      return route('/auth/v1/logout');
+    case '/signup':
+      return route('/auth/v1/signup');
+    case '/recover':
+      return route('/auth/v1/recover');
+    case '/verify':
+      return route('/auth/v1/verify');
+    case '/user':
+      return route('/auth/v1/user');
+  }
+}
+
 function urlFor(baseUrl: string, request: AuthApiRequest): string {
   const query = queryOf(request).toString();
-  return `${baseUrl}/auth/v1${request.path}${query === '' ? '' : `?${query}`}`;
+  return `${baseUrl}${pathOf(request)}${query === '' ? '' : `?${query}`}`;
 }
 
 function initFor(request: AuthApiRequest): RequestInit {

@@ -111,7 +111,7 @@ export function createPlayer(deps: PlayerDeps): Player {
   const fastStart = createFastStart({ book, store });
   const tracker = createPlayStartTracker({
     telemetry: deps.telemetry,
-    now: clock.now,
+    now: clock.monotonicNow,
     probes: deps.probes,
   });
   const listeners = new Set<() => void>();
@@ -133,7 +133,7 @@ export function createPlayer(deps: PlayerDeps): Player {
   let rate = NORMAL_RATE;
   let volume = FULL_VOLUME;
   const sleep = createSleepTimer({
-    now: clock.now,
+    now: clock.monotonicNow,
     timers: deps.timers,
     onChange: () => {
       publish();
@@ -340,8 +340,11 @@ export function createPlayer(deps: PlayerDeps): Player {
     positionMs = time;
     tracker.noteProgress(time);
     publish();
-    if (phase === 'playing' && clock.now() - lastPositionSaveAt >= POSITION_SAVE_INTERVAL_MS) {
-      lastPositionSaveAt = clock.now();
+    if (
+      phase === 'playing' &&
+      clock.monotonicNow() - lastPositionSaveAt >= POSITION_SAVE_INTERVAL_MS
+    ) {
+      lastPositionSaveAt = clock.monotonicNow();
       saver.request();
     }
   }

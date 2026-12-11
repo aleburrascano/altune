@@ -106,6 +106,7 @@ func TestInteractionType_String(t *testing.T) {
 		{domain.InteractionTypeOutboxFlushFailed, "outbox_flush_failed"},
 		{domain.InteractionTypeDownloadFailed, "download_failed"},
 		{domain.InteractionTypeAuthFailed, "auth_failed"},
+		{domain.InteractionTypeActionPerformed, "action_performed"},
 	}
 
 	for _, tt := range tests {
@@ -200,6 +201,7 @@ func TestParseInteractionType_RoundTrip(t *testing.T) {
 		domain.InteractionTypeUserAction, domain.InteractionTypeFailureShown,
 		domain.InteractionTypeSseReconnect, domain.InteractionTypeOutboxFlushFailed, domain.InteractionTypeDownloadFailed,
 		domain.InteractionTypeDiscographyObserved, domain.InteractionTypeScreenView, domain.InteractionTypePlayStart,
+		domain.InteractionTypeActionPerformed,
 	}
 	for _, et := range types {
 		t.Run(et.String(), func(t *testing.T) {
@@ -236,6 +238,7 @@ func TestInteractionType_ClientSubmittable(t *testing.T) {
 		{domain.InteractionTypeSseReconnect, true},
 		{domain.InteractionTypeOutboxFlushFailed, true},
 		{domain.InteractionTypeDownloadFailed, true},
+		{domain.InteractionTypeActionPerformed, true},
 		{domain.InteractionTypeDiscographyObserved, false},
 		{domain.InteractionTypeAuthFailed, false},
 		{domain.InteractionTypeScreenView, true},

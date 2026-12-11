@@ -22,7 +22,10 @@
       "id": "DELETE /v1/playback/queue-state"
     },
     {
-      "id": "PUT /v1/playback/queue-state/position"
+      "id": "PUT /v1/playback/queue-state/position",
+      "absent": {
+        "web": "the web player saves its position with the whole queue state"
+      }
     }
   ],
   "cases": [

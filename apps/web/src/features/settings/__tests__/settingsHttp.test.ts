@@ -15,7 +15,11 @@ function wired(replies: readonly ScriptedReply[]) {
   const script = scriptedFetch(replies);
   const client = createApiClient(
     { baseUrl: 'https://api.example.com' },
-    { fetch: script.fetch, accessToken: () => Promise.resolve('tok') },
+    {
+      fetch: script.fetch,
+      accessToken: () => Promise.resolve('tok'),
+      newCorrelationId: () => 'corr-1',
+    },
   );
   return { script, port: createHttpSettingsPort(client) };
 }

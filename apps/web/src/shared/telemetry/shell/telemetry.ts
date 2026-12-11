@@ -1,5 +1,5 @@
 import type { BuiltEvent } from '@shared/telemetry/core/events';
-import { screenViewEvent, withSession } from '@shared/telemetry/core/events';
+import { isOpenEvent, screenViewEvent, withSession } from '@shared/telemetry/core/events';
 import { makeSessionId, sessionRotates } from '@shared/telemetry/core/session';
 import type { Telemetry, TelemetryDeps } from '@shared/telemetry/ports/telemetry';
 import { createClientErrorReporter } from '@shared/telemetry/shell/clientErrors';
@@ -9,6 +9,7 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
   const { clock, lifecycle } = deps;
   let sessionId = makeSessionId(clock.now(), clock.random());
   let lastActivityMs = clock.now();
+  let signedIn = false;
 
   function currentSessionId(): string {
     const nowMs = clock.now();
@@ -20,7 +21,8 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
   const outbox = createOutbox(deps);
 
   function record(event: BuiltEvent): void {
-    outbox.enqueue(withSession(event, currentSessionId()));
+    if (isOpenEvent(event, signedIn)) outbox.enqueue(event, true);
+    else outbox.enqueue(withSession(event, currentSessionId()), false);
   }
 
   const errors = createClientErrorReporter({
@@ -32,6 +34,7 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
 
   const unsubscribes = [
     lifecycle.onHidden(() => {
+      outbox.persist();
       void outbox.flush();
     }),
     lifecycle.onVisible(() => {
@@ -40,14 +43,19 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
   ];
 
   return {
+    journeyEnv: { nowMs: clock.monotonicNow, newCorrelationId: clock.newId },
     record,
     recordScreenView: (screen) => {
       record(screenViewEvent(screen));
     },
     reportClientError: errors.report,
-    setOwner: outbox.setOwner,
+    setOwner: (userId) => {
+      signedIn = userId !== null;
+      outbox.setOwner(userId);
+    },
     signOut: () => {
       outbox.clear();
+      signedIn = false;
       sessionId = makeSessionId(clock.now(), clock.random());
       lastActivityMs = clock.now();
     },

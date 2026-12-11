@@ -23,6 +23,11 @@
     "home",
     "not_found"
   ],
+  "actions": [
+    {"id": "app-shell.tab.select", "screen": "home", "event": "action_performed"},
+    {"id": "app-shell.boundary.retry", "screen": "home", "event": "action_performed"},
+    {"id": "app-shell.not-found.go-home", "screen": "not_found", "event": "action_performed"}
+  ],
   "strings": [
     "app",
     "common"

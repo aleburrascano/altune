@@ -1,5 +1,5 @@
 {
-  "limits": { "maxEntries": 50, "maxDiagnosticEntries": 20, "batchSize": 5, "flushDelayMs": 1000 },
+  "limits": { "maxEntries": 1000, "maxDiagnosticEntries": 100, "batchSize": 5, "flushDelayMs": 10000, "saveDelayMs": 1000 },
   "cap": [
     {
       "name": "an outbox under the cap keeps everything",
@@ -118,6 +118,27 @@
       "entries": [{ "id": "a", "owner": "u1" }, { "id": "c", "owner": null }],
       "expectSendable": ["c"],
       "expectKeptAfterSwitch": ["a", "c"]
+    },
+    {
+      "name": "an open entry is sent whoever is signed in, and survives a switch of owner",
+      "owner": "u1",
+      "entries": [{ "id": "a", "owner": "u1" }, { "id": "b", "owner": "u2" }, { "id": "o", "owner": null, "open": true }],
+      "expectSendable": ["a", "o"],
+      "expectKeptAfterSwitch": ["a", "o"]
+    },
+    {
+      "name": "an open entry is sent before anyone is known",
+      "owner": null,
+      "entries": [{ "id": "a", "owner": "u1" }, { "id": "o", "owner": "u1", "open": true }],
+      "expectSendable": ["o"],
+      "expectKeptAfterSwitch": ["a", "o"]
+    }
+  ],
+  "signOut": [
+    {
+      "name": "signing out drops every entry that belongs to a person and keeps the open ones",
+      "entries": [{ "id": "a", "owner": "u1" }, { "id": "o", "owner": "u1", "open": true }, { "id": "c", "owner": null }],
+      "expectKept": ["o"]
     }
   ]
 }

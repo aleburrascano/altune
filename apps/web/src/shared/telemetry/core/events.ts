@@ -5,17 +5,25 @@ import type {
   EventPayload,
   ScreenName,
 } from '@generated/events.generated';
-import { buildScreenView, channelOf, idOf, routeOfScreen } from '@generated/events.generated';
+import {
+  buildScreenView,
+  channelOf,
+  idOf,
+  routeOfScreen,
+  sessionOf,
+} from '@generated/events.generated';
 
 export type {
   BuiltEvent,
   ClientEvent,
   ClientEventType,
   EventPayload,
+  JourneyEnv,
   PayloadValue,
   Row,
   Scalar,
   ScreenName,
+  SessionRequirement,
 } from '@generated/events.generated';
 export {
   EVENT_TYPES,
@@ -31,15 +39,13 @@ export interface Envelope {
 
 export type WireEvent = ClientEvent & Envelope;
 
-const DISCOVERY_PATH = '/v1/discovery/events';
-const TELEMETRY_PATH = '/v1/telemetry/events';
-
-function isOperational(type: ClientEventType): boolean {
+export function isOperational(type: ClientEventType): boolean {
   return channelOf(type) === 'operational';
 }
 
-export function eventPath(type: ClientEventType): string {
-  return isOperational(type) ? TELEMETRY_PATH : DISCOVERY_PATH;
+export function isOpenEvent(event: ClientEvent, signedIn: boolean): boolean {
+  const requirement = sessionOf(event);
+  return requirement === 'none' || (requirement === 'either' && !signedIn);
 }
 
 function withoutCorrelationId(payload: EventPayload): EventPayload {

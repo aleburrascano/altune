@@ -14,10 +14,40 @@ function clientOver(replies: readonly ScriptedReply[], token: string | null = 't
   const script = scriptedFetch(replies);
   const client: ApiClient = createApiClient(
     { baseUrl: BASE },
-    { fetch: script.fetch, accessToken: () => Promise.resolve(token) },
+    {
+      fetch: script.fetch,
+      accessToken: () => Promise.resolve(token),
+      newCorrelationId: () => 'minted-1',
+    },
   );
   return { client, script };
 }
+
+describe('the correlation id of a call', () => {
+  it('is minted for a read and a write that name none', async () => {
+    const { client, script } = clientOver([emptyReply(), emptyReply()]);
+
+    await client.get('/v1/x', {});
+    await client.send('POST', '/v1/y');
+
+    expect(script.requests.map((request) => request.headers['x-correlation-id'])).toEqual([
+      'minted-1',
+      'minted-1',
+    ]);
+  });
+
+  it('is the one the caller gives, on a read and on a write', async () => {
+    const { client, script } = clientOver([emptyReply(), emptyReply()]);
+
+    await client.get('/v1/x', {}, undefined, 'journey-9');
+    await client.send('PUT', '/v1/y', { a: 1 }, undefined, 'journey-9');
+
+    expect(script.requests.map((request) => request.headers['x-correlation-id'])).toEqual([
+      'journey-9',
+      'journey-9',
+    ]);
+  });
+});
 
 describe('createApiClient', () => {
   it('sends the token and the query, and returns the decoded reply', async () => {

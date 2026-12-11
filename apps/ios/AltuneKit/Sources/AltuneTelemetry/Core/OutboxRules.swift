@@ -9,10 +9,10 @@ public struct OutboxEntry: Codable, Equatable, Sendable {
 }
 
 public enum OutboxLimits {
-    public static let maxEntries = 50
-    public static let maxDiagnosticEntries = 20
+    public static let maxEntries = 1_000
+    public static let maxDiagnosticEntries = 100
     public static let batchSize = 5
-    public static let flushDelayMs = 1_000
+    public static let flushDelayMs = 10_000
 }
 
 public enum OutboxRules {

@@ -3,7 +3,6 @@ import {
   catalogEvents,
   fieldsAt,
   flagAt,
-  load,
   namedCases,
   numberAt,
   resolveRepeats,
@@ -17,7 +16,7 @@ import type {
 } from '@shared/telemetry/core/events';
 import {
   EVENT_TYPES,
-  eventPath,
+  isOpenEvent,
   screenOfRoute,
   screenViewEvent,
   toWire,
@@ -44,19 +43,17 @@ function typeOf(text: string): ClientEventType {
   return found;
 }
 
-describe('the event types and their routes: the event catalog', () => {
-  const paths = fieldsAt(load('events.json'), 'paths');
-  const events = catalogEvents();
-
+describe('the event types: the event catalog', () => {
   it('has every event of the catalog', () => {
-    expect([...EVENT_TYPES]).toEqual(events.map((event) => textAt(event, 'name')));
+    expect([...EVENT_TYPES]).toEqual(catalogEvents().map((event) => textAt(event, 'name')));
   });
+});
 
-  it('sends each event to the path of its channel', () => {
-    for (const event of events) {
-      const channel = textAt(event, 'channel');
-      expect(eventPath(typeOf(textAt(event, 'name')))).toBe(textAt(paths, channel));
-    }
+describe('which events go without a session: the cases shared with the Swift app', () => {
+  it.each(namedCases('events.json', 'open'))('%s', (_name, row) => {
+    const source = fieldsAt(row, 'event');
+    const event: ClientEvent = { ...source, type: typeOf(textAt(source, 'type')) };
+    expect(isOpenEvent(event, flagAt(row, 'signedIn'))).toBe(flagAt(row, 'expectOpen'));
   });
 });
 

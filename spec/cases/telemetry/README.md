@@ -4,11 +4,12 @@ Event bodies use the wire keys of `apps/api/openapi.json` (`DiscoveryEventReques
 
 ## `outbox.json`
 
-- `limits`: `maxEntries`, `maxDiagnosticEntries`, `batchSize` and `flushDelayMs` (how long a first event waits so a burst goes out together).
+- `limits`: `maxEntries`, `maxDiagnosticEntries`, `batchSize`, `flushDelayMs` (how long a first event waits so a burst goes out together) and `saveDelayMs` (the longest the stored copy may lag behind the queue, because the store rewrites the whole list; it is also written when the app is hidden).
 - `cap`: `{ max, maxDiagnostic, entries: [{ id, type }], expectKept }`. Label events (every type but `client_error` and `download_ui`) keep the newest `max`; diagnostic events keep the newest `min(maxDiagnostic, max - labelsKept)`. `expectKept` is the ids, in the original order.
 - `dedupe`: entries with one id collapse to the latest, standing where the first stood.
 - `batch`: `{ size, queue, attempted, expect }`. The next batch is the first `size` queued ids not yet tried in this pass.
-- `owner`: `{ owner, entries: [{ id, owner }], expectSendable, expectKeptAfterSwitch }`. Only entries of the current owner (`null` meaning none) are sent; learning a non-null owner drops the others, learning `null` drops nothing.
+- `owner`: `{ owner, entries: [{ id, owner, open? }], expectSendable, expectKeptAfterSwitch }`. Only entries of the current owner (`null` meaning none) are sent; learning a non-null owner drops the others, learning `null` drops nothing. An `open` entry (an event with no session) belongs to no one: it is always sendable and never dropped by a change of owner.
+- `signOut`: `{ entries: [{ id, owner, open? }], expectKept }`. Signing out drops every entry but the `open` ones.
 
 ## `retry.json`
 
@@ -38,7 +39,9 @@ The events a client builds from what the person did, with Expo's payload keys. A
 
 ## `events.json`
 
-- `paths`: the route of each channel. Which channel a type is on is in `spec/events/catalog.json`, which both suites read.
+- `paths`: the route of each channel, and `open`, the public route of an event with no session. Which channel a type is on is in `spec/events/catalog.json`, which both suites read.
+- `open`: `{ event: { type, payload? }, signedIn, expectOpen }`. Whether an event has no session: the catalog's `session` marker, where `either` means no session while nobody is signed in. An open event carries no `session_id` and no token.
+- `pathOf`: `{ type, open, expect }`. The path a sender posts an event to.
 - `wire`: how an event becomes the request body: session id into the payload, the id and time, the correlation id lifted to the top level of an operational event, and no owner.
 - `screenView`: the event for a route (the pattern, never the address with its ids).
 - `session`: when a quiet gap (over 30 minutes) starts a new session.

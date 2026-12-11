@@ -89,9 +89,17 @@ public enum EventScreenViewScreen: String, EventValue, Sendable {
     case libraryFeaturing = "library_featuring"
     case settings
     case notFound = "not_found"
+    case signIn = "sign_in"
+    case signUp = "sign_up"
+    case forgotPassword = "forgot_password"
     case resetPassword = "reset_password"
+    case checkEmail = "check_email"
+    case linkFailure = "link_failure"
     case linkFailureInSession = "link_failure_in_session"
     case resetLinkExpired = "reset_link_expired"
+    case authCallback = "auth_callback"
+    case authConfirm = "auth_confirm"
+    case authRecovery = "auth_recovery"
 }
 
 public enum EventPlayStartOutcome: String, EventValue, Sendable {

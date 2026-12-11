@@ -322,10 +322,13 @@ function readSession(where, event, raw, problems) {
   const session = raw.session;
   if (SESSIONS.includes(session)) return session;
   const field = isPlainObject(session) && isPlainObject(session.none_when) ? event.fields.find((f) => f.name === session.none_when.field) : undefined;
+  if (field?.type === "enum" && field.from === "screens" && Object.keys(session).length === 1 && Object.keys(session.none_when).length === 2 && session.none_when.access === "signed_out") {
+    return { noneWhen: { field: field.name, access: "signed_out", values: [] } };
+  }
   const valid = field?.type === "enum" && field.from === undefined && Object.keys(session).length === 1 && Object.keys(session.none_when).length === 2;
   const values = valid && Array.isArray(session.none_when.values) ? session.none_when.values : [];
   if (!valid || values.length === 0 || !values.every((v) => field.values.includes(v))) {
-    problems.add(`${where}.session`, `must be one of ${SESSIONS.join(", ")} or {"none_when": {"field": <an enum field with listed values>, "values": [<some of its values>]}}`);
+    problems.add(`${where}.session`, `must be one of ${SESSIONS.join(", ")} or {"none_when": {"field": <an enum field with listed values>, "values": [<some of its values>]}} or {"none_when": {"field": <the screens enum>, "access": "signed_out"}}`);
     return "required";
   }
   return { noneWhen: { field: field.name, values } };
@@ -384,8 +387,10 @@ function readScreens(raw, problems) {
 }
 
 function resolveScreenEnums(events, screens, problems) {
-  const names = screens.filter((screen) => screen.access === "signed_in").map((screen) => screen.name);
+  const names = screens.map((screen) => screen.name);
+  const signedOut = screens.filter((screen) => screen.access === "signed_out").map((screen) => screen.name);
   for (const event of events) {
+    if (typeof event.session === "object" && event.session.noneWhen.access === "signed_out") event.session.noneWhen.values = signedOut;
     for (const field of event.fields.filter((f) => f.from === "screens")) {
       if (event.channel !== "operational" || event.name !== SCREEN_EVENT) problems.add(`events.${event.name}.fields.${field.name}`, `only ${SCREEN_EVENT} takes its enum from screens`);
       field.values = names;

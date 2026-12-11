@@ -4,7 +4,8 @@ import type { ScriptedReply } from '@testing/scriptedFetch';
 import { scriptedFetch, textReply } from '@testing/scriptedFetch';
 import { describe, expect, it } from 'vitest';
 
-const URL_OF_EVENTS = 'https://altune.test/v1/events';
+const ORIGIN = 'https://altune.test';
+const URL_OF_EVENTS = `${ORIGIN}/v1/events`;
 const OK = 200;
 const UTF8_LEAD_BYTE = 195;
 const UNAUTHORIZED = 401;
@@ -13,7 +14,7 @@ const TOO_MANY = 429;
 function openerOver(replies: readonly ScriptedReply[], token: string | null = 'access-1') {
   const wire = scriptedFetch(replies);
   const opener: StreamOpener = createHttpStreamOpener({
-    url: URL_OF_EVENTS,
+    origin: ORIGIN,
     fetch: wire.fetch,
     accessToken: () => Promise.resolve(token),
   });

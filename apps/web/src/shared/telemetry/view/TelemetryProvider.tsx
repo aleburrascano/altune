@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 
 const SILENT_TELEMETRY: Telemetry = {
+  journeyEnv: { nowMs: () => 0, newCorrelationId: () => 'silent' },
   record: () => undefined,
   recordScreenView: () => undefined,
   reportClientError: () => undefined,

@@ -1,3 +1,4 @@
+import { route } from '@shared/apiClient';
 import type { SessionKeeper } from '@shared/auth/adapters/http/api/session';
 import type { AuthApiOutcome, AuthApiSend } from '@shared/auth/adapters/http/api/wire';
 import {
@@ -122,7 +123,7 @@ export function createAccountCalls(parts: AccountParts): AccountCalls {
         redirect_to: landingUrl(origin, 'callback'),
         ...(await startChallenge()),
       });
-      parts.navigate(`${origin}/auth/v1/authorize?${query.toString()}`);
+      parts.navigate(`${origin}${route('/auth/v1/authorize')}?${query.toString()}`);
       return { ok: true };
     },
 

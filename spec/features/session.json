@@ -23,7 +23,10 @@
       "id": "GET /auth/v1/user"
     },
     {
-      "id": "GET /auth/v1/.well-known/jwks.json"
+      "id": "GET /auth/v1/.well-known/jwks.json",
+      "absent": {
+        "web": "only the server checks token signatures; the web app never reads the keys"
+      }
     }
   ],
   "events": [
