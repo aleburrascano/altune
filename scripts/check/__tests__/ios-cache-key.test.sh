@@ -11,8 +11,13 @@ expand() {
   local re='^(.*)\(([^()]*)\)(.*)$' s=$1
   if [[ $s =~ $re ]]; then
     local pre=${BASH_REMATCH[1]} alts=${BASH_REMATCH[2]} post=${BASH_REMATCH[3]} alt
-    local -a parts
-    IFS='|' read -ra parts <<<"$alts"
+    local -a parts=()
+    local rest=$alts
+    while [[ $rest == *'|'* ]]; do
+      parts+=("${rest%%|*}")
+      rest=${rest#*|}
+    done
+    parts+=("$rest")
     for alt in "${parts[@]}"; do
       expand "$pre$alt$post"
     done
@@ -32,12 +37,13 @@ listed=()
 while IFS= read -r p; do
   p=${p%/}
   p=${p//'\.'/.}
+  if [ -z "$p" ]; then fail "changes.sh has an empty alternative in the iOS path filter"; continue; fi
   if grep -qE '[][()*+?{}^$|\\]' <<<"$p"; then
     fail "changes.sh lists $p for the iOS job, which is not a literal path this test can compare"
     continue
   fi
   listed+=("$p")
-done < <(expand "$body" | tr '|' '\n' | sort -u)
+done < <(expand "$body" | tr '|' '\n')
 [ "${#listed[@]}" -gt 0 ] || fail "changes.sh lists no paths for the iOS job"
 
 key=$(grep -F 'key: ios-build-' "$workflow" || true)
