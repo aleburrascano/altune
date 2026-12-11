@@ -658,7 +658,7 @@
       "reason": "string"
     },
     "platforms": ["ios"],
-    "why": "The web sentence names the song and not the playlist, library.playlist.removeTrack.failed"
+    "why": "The web sentence speaks of the song and does not name the playlist, library.playlist.removeTrack.failed"
   },
   "library.playlist.createNamed.failed": {
     "text": "Couldn't create {name}. {reason} Try again.",
