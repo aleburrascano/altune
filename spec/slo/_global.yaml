@@ -25,15 +25,18 @@ kind: AlertNotificationTarget
 metadata:
   name: owner-email
 spec:
-  description: The overseer's existing email notifier.
+  description: The go-api email notifier, which sends to ALERT_EMAIL_TO. The overseer has no notifier and only shows the result.
   target: email
 ---
 apiVersion: openslo/v1
 kind: AlertCondition
 metadata:
   name: budget-burning-fast
+  annotations:
+    altune.app/min-total: "20"
+    altune.app/min-bad: "3"
 spec:
-  description: Two days of budget gone in one hour. Low traffic makes short windows noisy, so this is the only fast alert.
+  description: Budget burning 14.4 times faster than the target allows, so the 4 week budget would be gone in under 2 days. It fires only when both the 1 h and the 5 min window burn that fast and the 1 h window holds at least min-total events, of which at least min-bad are bad. Low traffic makes short windows noisy, so this is the only fast alert.
   severity: page
   condition:
     kind: burnrate
@@ -47,7 +50,7 @@ kind: AlertPolicy
 metadata:
   name: default
 spec:
-  description: Used by every headline SLO; diagnostic and aspirational SLOs never alert.
+  description: Used by every headline SLO; diagnostic and aspirational SLOs never alert. alertWhenNoData means the evaluator is stale or failing, never that no events arrived, so a quiet night stays silent.
   alertWhenNoData: true
   alertWhenResolved: false
   alertWhenBreaching: true
