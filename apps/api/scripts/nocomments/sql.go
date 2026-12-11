@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 
 	pg_query "github.com/pganalyze/pg_query_go/v6"
@@ -18,6 +19,8 @@ var sqlKind = kind{
 	comments: sqlComments,
 	same:     sqlParsesEqual,
 }
+
+var squawkIgnore = regexp.MustCompile(`^-- squawk-ignore [a-z0-9-]+(, ?[a-z0-9-]+)*$`)
 
 var sqlLocationKeys = map[string]bool{"location": true, "stmt_location": true, "stmt_len": true}
 
@@ -44,7 +47,7 @@ func sqlComments(src []byte) ([]span, error) {
 }
 
 func sqlDirective(comment []byte) bool {
-	return bytes.HasPrefix(comment, []byte("-- squawk-ignore ")) || bytes.Equal(comment, []byte("-- migrate:no-transaction"))
+	return squawkIgnore.Match(comment) || bytes.Equal(comment, []byte("-- migrate:no-transaction"))
 }
 
 func sqlCommentSpan(src []byte, start, end int) span {

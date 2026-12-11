@@ -46,13 +46,13 @@ func TestSQLCommentsFindsTopLevelCommentBetweenDollarBodies(t *testing.T) {
 }
 
 func TestSQLCommentsKeepsTheDirectivesOfTheMigrationTools(t *testing.T) {
-	src := "-- migrate:no-transaction\n-- squawk-ignore ban-drop-table\nDROP TABLE x;\n-- a note\n"
+	src := "-- migrate:no-transaction\n-- squawk-ignore ban-drop-table\n-- squawk-ignore ban-drop-table because the owner said so\nDROP TABLE x;\n-- a note\n"
 	spans, err := sqlComments([]byte(src))
 	if err != nil {
 		t.Fatalf("sqlComments: %v", err)
 	}
-	if len(spans) != 1 || spans[0].line != 4 {
-		t.Errorf("spans = %+v, want only the note on line 4", spans)
+	if len(spans) != 2 || spans[0].line != 3 || spans[1].line != 5 {
+		t.Errorf("spans = %+v, want the prose on lines 3 and 5 and no directive", spans)
 	}
 }
 
