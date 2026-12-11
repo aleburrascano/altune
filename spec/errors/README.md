@@ -10,7 +10,7 @@
 
 ## Generated
 
-`node scripts/spec/genspec.mjs` writes `apps/api/shared/apierror/codes.generated.go`, `apps/api/shared/httpserver/kind_status.generated.go`, `apps/api/auth/internal/domain/kinds.generated.go` and `apps/api/auth/internal/adapters/handler/kind_status.generated.go`; `--check` fails when one differs. An auth `Kind` is a struct with an unexported field, so only the generated file can make one; the `Kind` enum of the spec is declared in the auth handler's `dto.go`, and a test fails when it differs from the catalog. `apps/api/openapi.json` stays generated from Go.
+`node scripts/spec/genspec.mjs` writes `apps/api/shared/apierror/codes.generated.go`, `apps/api/shared/httpserver/kind_status.generated.go`, `apps/api/auth/internal/domain/kinds.generated.go` and `apps/api/auth/internal/adapters/handler/kind_status.generated.go`; `--check` fails when one differs. An auth `Kind` is a struct with an unexported field, so no code outside the `domain` package can make one from a string; the `Kind` enum of the spec is declared in the auth handler's `dto.go`, and a test fails when it differs from the catalog. `apps/api/openapi.json` stays generated from Go.
 
 ## Must not
 
