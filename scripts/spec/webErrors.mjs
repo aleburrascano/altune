@@ -4,7 +4,7 @@ export const WEB_ERRORS_TS = "apps/web/src/shared/failure/core/apiErrorCodes.gen
 
 function camel(code) {
   const [first, ...rest] = code.split(/[._]/);
-  return first + rest.map((word) => word[0].toUpperCase() + word.slice(1)).join("");
+  return first + rest.filter((word) => word !== "").map((word) => word[0].toUpperCase() + word.slice(1)).join("");
 }
 
 function quoted(text) {
