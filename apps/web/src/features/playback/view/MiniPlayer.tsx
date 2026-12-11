@@ -1,5 +1,5 @@
-import { failureMessage } from '@features/playback/core/display';
 import type { PlayerSnapshot } from '@features/playback/ports/player';
+import { FailureNotice } from '@features/playback/view/FailureNotice';
 import type { TransportActions } from '@features/playback/view/TransportButtons';
 import { TransportButtons } from '@features/playback/view/TransportButtons';
 import { strings } from '@generated/strings';
@@ -41,14 +41,7 @@ export function MiniPlayer({ snapshot, actions, onOpen }: MiniPlayerProps) {
           value={Math.min(snapshot.positionMs, snapshot.durationMs)}
         />
       )}
-      {failure !== null && (
-        <div role="alert" className="notice">
-          <p className="alert">{failureMessage(failure)}</p>
-          <button type="button" className="button" onClick={actions.retry}>
-            {strings.common.retry.action}
-          </button>
-        </div>
-      )}
+      {failure !== null && <FailureNotice failure={failure} onRetry={actions.retry} />}
     </section>
   );
 }

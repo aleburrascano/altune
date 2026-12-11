@@ -1,6 +1,7 @@
-import { failureMessage, repeatLabel } from '@features/playback/core/display';
+import { repeatLabel } from '@features/playback/core/display';
 import { SHORTCUT_HELP } from '@features/playback/core/shortcuts';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { FailureNotice } from '@features/playback/view/FailureNotice';
 import { LyricsPanel } from '@features/playback/view/LyricsPanel';
 import type { PlayerOptionsActions } from '@features/playback/view/Options';
 import { PlayerOptions } from '@features/playback/view/Options';
@@ -53,14 +54,7 @@ export function NowPlaying({ snapshot, actions, shortcuts, onClose }: NowPlaying
           <span className="muted result-line">{current.artist}</span>
         </div>
       </div>
-      {failure !== null && (
-        <div role="alert" className="notice">
-          <p className="alert">{failureMessage(failure)}</p>
-          <button type="button" className="button" onClick={actions.retry}>
-            {strings.common.retry.action}
-          </button>
-        </div>
-      )}
+      {failure !== null && <FailureNotice failure={failure} onRetry={actions.retry} />}
       <Scrubber
         positionMs={snapshot.positionMs}
         durationMs={snapshot.durationMs}
