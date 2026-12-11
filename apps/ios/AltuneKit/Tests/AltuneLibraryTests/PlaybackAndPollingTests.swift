@@ -238,7 +238,9 @@ struct PlaybackAndPollingTests {
         await tracks.shuffle()
 
         #expect(player.calls == [.shuffle(["t1", "t2"])])
-        #expect(tracks.playback.notice == PlaybackActions.partial)
+        #expect(
+            tracks.playback.notice
+                == "Couldn't load your whole library, so only 2 songs loaded so far will play.")
     }
 
     @Test("the selected tracks go to the queue and the selection ends")

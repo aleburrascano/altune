@@ -123,10 +123,15 @@ extension Strings.Playback.Phase.Failed {
 }
 
 extension Strings.Playback.Play {
+    public enum Error {}
     public enum Unavailable {}
     public static func failed(reason: String) -> String {
         "Couldn't play this song. \(reason) Try again."
     }
+}
+
+extension Strings.Playback.Play.Error {
+    public static let failed = "Playback error"
 }
 
 extension Strings.Playback.Play.Unavailable {
@@ -135,10 +140,15 @@ extension Strings.Playback.Play.Unavailable {
 
 extension Strings.Playback.Player {
     public enum Close {}
+    public enum ComingSoon {}
 }
 
 extension Strings.Playback.Player.Close {
     public static let label = "Close player"
+}
+
+extension Strings.Playback.Player.ComingSoon {
+    public static let status = "The player is coming soon."
 }
 
 extension Strings.Playback.Preview {
@@ -283,17 +293,4 @@ extension Strings.Playback.Sheet {
 
 extension Strings.Playback.Sheet.Done {
     public static let action = "Done"
-}
-
-extension Strings.Playback.Shuffle {
-    public enum Disable {}
-    public enum Enable {}
-}
-
-extension Strings.Playback.Shuffle.Disable {
-    public static let label = "Disable shuffle"
-}
-
-extension Strings.Playback.Shuffle.Enable {
-    public static let label = "Enable shuffle"
 }

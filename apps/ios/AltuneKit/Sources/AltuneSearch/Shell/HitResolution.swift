@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Observation
 
 @MainActor
@@ -53,7 +54,7 @@ public final class HitResolution {
         } catch .cancelled {
             return
         } catch {
-            if hit == nil { phase = .failed(error.message(whileTrying: "load")) }
+            if hit == nil { phase = .failed(Strings.Search.Load.failed(reason: error.reason)) }
         }
     }
 

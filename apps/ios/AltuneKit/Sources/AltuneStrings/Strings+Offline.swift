@@ -13,10 +13,35 @@ extension Strings.Offline {
 
 extension Strings.Offline.Alert {
     public enum Dismiss {}
+    public enum RemoveFailed {}
+    public enum SaveFailed {}
+    public enum StorageFull {}
 }
 
 extension Strings.Offline.Alert.Dismiss {
     public static let action = "OK"
+}
+
+extension Strings.Offline.Alert.RemoveFailed {
+    public static func body(failed: Int, requested: Int) -> String {
+        "\(failed) of \(requested) downloads could not be removed. Try removing them again."
+    }
+    public static let title = "Some downloads remain"
+}
+
+extension Strings.Offline.Alert.SaveFailed {
+    public static func body(failed: Int, requested: Int) -> String {
+        "\(failed) of \(requested) downloads failed. Retry them from each song's menu."
+    }
+    public static let title = "Some downloads failed"
+}
+
+extension Strings.Offline.Alert.StorageFull {
+    public static let body = """
+        Downloads are paused because storage is full. Remove some downloads or free up space, \
+        then try again.
+        """
+    public static let title = "Not enough storage"
 }
 
 extension Strings.Offline.Glyph {
@@ -80,6 +105,7 @@ extension Strings.Offline.Menu.Save {
 extension Strings.Offline.RemoveAll {
     public enum Frees {}
     public enum Leftover {}
+    public enum Partial {}
     public enum Songs {}
 }
 
@@ -93,6 +119,10 @@ extension Strings.Offline.RemoveAll.Leftover {
     public static func body(size: String) -> String {
         "Leftover download files (\(size)) will be deleted from this device."
     }
+}
+
+extension Strings.Offline.RemoveAll.Partial {
+    public static let failed = "Some downloads couldn't be removed — try again."
 }
 
 extension Strings.Offline.RemoveAll.Songs {

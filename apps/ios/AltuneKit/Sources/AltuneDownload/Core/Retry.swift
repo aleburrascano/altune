@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 
 public enum RetryRefusal: Equatable, Sendable, CaseIterable {
     case alreadyRunning
@@ -67,34 +68,17 @@ extension RetryRefusal {
 
     public var message: String {
         switch self {
-        case .alreadyRunning:
-            "This song is already being downloaded. Watch the downloads bar for progress."
-        case .notFailed:
-            "This song is no longer marked as failed, so there is nothing to retry."
-        case .coolingDown:
-            "This song was tried a moment ago and is cooling down. Wait a little, then retry."
-        case .rateLimited:
-            "Too many retries just now. Wait a moment, then retry."
-        case .paused:
-            "Downloads are paused or restarting on the server. Retry later."
-        case .unavailable:
-            "The service is unavailable right now. Retry in a moment."
-        case .notFound:
-            "This song is no longer in your library."
-        case .signedOut:
-            "Your session has ended. Sign in again, then retry."
-        case .offline:
-            """
-            You seem to be offline, so the retry may not have been sent. \
-            Check the connection, then retry.
-            """
-        case .timeout:
-            """
-            The server took too long to answer, so the retry may or may not have started. \
-            Check the downloads bar before retrying again.
-            """
-        case .server, .unknown:
-            "The server could not restart this download. Retry in a moment."
+        case .alreadyRunning: Strings.Download.Retry.AlreadyRunning.failed
+        case .notFailed: Strings.Download.Retry.NotFailed.failed
+        case .coolingDown: Strings.Download.Retry.CoolingDown.failed
+        case .rateLimited: Strings.Download.Retry.RateLimited.failed
+        case .paused: Strings.Download.Retry.Paused.failed
+        case .unavailable: Strings.Download.Retry.Unavailable.failed
+        case .notFound: Strings.Download.Retry.Gone.failed
+        case .signedOut: Strings.Download.Retry.SignedOut.failed
+        case .offline: Strings.Download.Retry.Offline.failed
+        case .timeout: Strings.Download.Retry.Timeout.failed
+        case .server, .unknown: Strings.Download.Retry.Server.failed
         }
     }
 }

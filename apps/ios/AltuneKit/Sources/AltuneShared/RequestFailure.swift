@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum RequestFailure: Error, Equatable, Sendable {
     case offline
     case timedOut
@@ -11,45 +13,28 @@ extension RequestFailure {
         self == .refused(.notFound)
     }
 
-    public func message(whileTrying action: String) -> String {
-        "Couldn't \(action). \(advice)"
-    }
-
-    public var advice: String {
-        "\(reason) Try again."
-    }
-
-    private var reason: String {
+    public var reason: String {
         switch self {
         case .offline:
-            return "You seem to be offline."
-        case .timedOut:
-            return "The server took too long to answer."
-        case .refused(let kind):
-            return Self.reason(for: kind)
+            return Strings.Error.Kind.Offline.body
+        case .timedOut, .refused(.timeout):
+            return Strings.Error.Kind.Timeout.body
         case .unreadableReply:
-            return "Altune sent a reply this app can't read."
+            return Strings.Error.Kind.Unreadable.body
         case .cancelled:
-            return "The request was cancelled."
-        }
-    }
-
-    private static func reason(for kind: FailureKind) -> String {
-        switch kind {
-        case .unauthorized:
-            return "Your session has ended. Sign in again."
-        case .timeout:
-            return "The server took too long to answer."
-        case .rateLimited:
-            return "Too many requests. Wait a moment."
-        case .conflict:
-            return "That is not allowed right now."
-        case .server:
-            return "The server had a problem."
-        case .notFound:
-            return "It could not be found."
-        case .rejected, .unknown:
-            return "Something went wrong."
+            return Strings.Error.Kind.Cancelled.body
+        case .refused(.unauthorized):
+            return Strings.Error.Kind.Unauthorized.body
+        case .refused(.rateLimited):
+            return Strings.Error.Kind.RateLimited.body
+        case .refused(.conflict):
+            return Strings.Error.Kind.NotAllowed.body
+        case .refused(.server):
+            return Strings.Error.Kind.Server.body
+        case .refused(.notFound):
+            return Strings.Error.Kind.NotFound.body
+        case .refused(.rejected), .refused(.unknown):
+            return Strings.Error.Kind.Unknown.body
         }
     }
 }

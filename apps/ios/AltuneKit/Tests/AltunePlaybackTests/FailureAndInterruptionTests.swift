@@ -51,7 +51,7 @@ struct FailureAndInterruptionTests {
 
         #expect(player.snapshot.phase == .failed)
         #expect(player.snapshot.failure == .unplayable)
-        #expect(player.snapshot.failure?.message == "This track can't be played.")
+        #expect(player.snapshot.failure?.message == "This song can't be played.")
         try await rig.recovery.log.waitForCalls(1)
         #expect(rig.engine.loads.count == 1)
     }

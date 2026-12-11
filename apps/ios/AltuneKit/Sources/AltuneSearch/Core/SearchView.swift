@@ -43,7 +43,7 @@ extension SearchView {
         case .idle, .loading:
             return ""
         case .error:
-            return "Search failed"
+            return Strings.Search.Results.Announcement.failed
         case .empty:
             return Strings.Search.Results.None.status
         case .results:

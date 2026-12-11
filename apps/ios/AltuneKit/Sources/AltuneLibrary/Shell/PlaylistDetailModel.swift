@@ -1,10 +1,11 @@
 import AltuneShared
+import AltuneStrings
 import Observation
 
 @MainActor
 @Observable
 public final class PlaylistDetailModel {
-    public static let notLoaded = "The playlist has not loaded yet. Try again in a moment."
+    public static let notLoaded = Strings.Library.Playlist.NotLoaded.failed
 
     public private(set) var state: Load<PlaylistDetail> = .loading
     public let actions: TrackActions

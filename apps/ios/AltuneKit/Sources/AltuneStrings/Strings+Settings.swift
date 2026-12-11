@@ -58,6 +58,7 @@ extension Strings.Settings.Danger {
 
 extension Strings.Settings.Featured {
     public enum Idle {}
+    public enum Incomplete {}
     public enum Retry {}
     public enum Run {}
     public static let action = "Resolve featured artists"
@@ -68,6 +69,12 @@ extension Strings.Settings.Featured {
 
 extension Strings.Settings.Featured.Idle {
     public static let body = "Finds the guest artists on songs you saved earlier."
+}
+
+extension Strings.Settings.Featured.Incomplete {
+    public static func failed(summary: String) -> String {
+        "Couldn't finish updating featured artists. \(summary) Try again."
+    }
 }
 
 extension Strings.Settings.Featured.Retry {

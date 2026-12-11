@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Observation
 
 @MainActor
@@ -86,7 +87,7 @@ public final class ResultsModel {
         } catch .cancelled {
             morePages = .idle
         } catch {
-            morePages = .failed(error.message(whileTrying: "load more results"))
+            morePages = .failed(Strings.Search.LoadMore.failed(reason: error.reason))
         }
     }
 

@@ -46,8 +46,10 @@ public enum LibraryDisplay {
     public static func bulkDeleteFailure(_ result: BulkDeleteResult) -> String? {
         guard !result.cancelled, result.deleted < result.requested else { return nil }
         let left = result.requested - result.deleted
-        let tail = result.dominantFailure.map(\.advice) ?? "Try again."
-        return "\(left) of \(result.requested) tracks could not be removed. \(tail)"
+        guard let failure = result.dominantFailure else {
+            return Strings.Library.Selection.Skipped.failed(count: left)
+        }
+        return Strings.Library.Selection.Delete.failed(count: left, reason: failure.reason)
     }
 }
 

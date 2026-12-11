@@ -21,7 +21,7 @@ struct AddToPlaylistSheet: View {
                     newPlaylistRow
                     PagedBody(
                         list: playlists.list,
-                        action: "load your playlists",
+                        failed: Strings.Library.Playlists.failed(reason:),
                         emptyText: Strings.Library.AddToPlaylist.empty
                     ) { items in
                         ForEach(items) { playlist in

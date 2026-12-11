@@ -14,7 +14,7 @@ struct UnreleasedResultsView: View {
         case .loading:
             LoadingRow(label: Strings.Search.Unreleased.Looking.status)
         case .failed:
-            MutedText("Unreleased tracks aren't available right now.")
+            MutedText(Strings.Search.Unreleased.Unavailable.failed)
         case .loaded(let hits):
             loaded(hits)
         }

@@ -57,7 +57,7 @@ public final class TopMatchModel {
         } catch .cancelled {
             return nil
         } catch {
-            failure = error.message(whileTrying: "search for \(name)")
+            failure = Strings.Search.TopMatch.failed(name: name, reason: error.reason)
             return nil
         }
     }

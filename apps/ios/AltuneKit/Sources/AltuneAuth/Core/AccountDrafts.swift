@@ -1,10 +1,9 @@
+import AltuneStrings
 import Foundation
 
 public enum AccountFormText {
-    public static let passwordRequirementsHint =
-        "Use 8+ characters with upper- and lowercase letters, a number, and a symbol."
-    public static let emailProblem = "Enter a valid email address."
-    public static let confirmProblem = "Passwords don't match."
+    public static let emailProblem = Strings.Account.EmailField.Invalid.failed
+    public static let confirmProblem = Strings.Account.ConfirmPasswordField.Mismatch.failed
 }
 
 private func validEmail(_ raw: String) -> String? {

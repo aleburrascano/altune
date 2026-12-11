@@ -82,14 +82,14 @@ struct FeaturingScreen: View {
 
     @ViewBuilder private var content: some View {
         if model.linkIsIncomplete {
-            MutedText("This link is incomplete, so there is no artist to show.")
+            MutedText(Strings.Library.Featuring.Incomplete.failed)
         } else {
             switch model.state {
             case .loading:
                 LoadingRow(label: Strings.Library.Featuring.Loading.status)
             case .failed(let failure):
                 ErrorNotice(
-                    message: failure.message(whileTrying: "load tracks"),
+                    message: Strings.Library.Featuring.failed(reason: failure.reason),
                     onRetry: { Task { await model.load() } }
                 )
             case .loaded(let list):

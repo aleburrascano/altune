@@ -11,6 +11,7 @@ extension Strings.Account {
     public enum Divider {}
     public enum EmailField {}
     public enum ForgotPassword {}
+    public enum Form {}
     public enum Google {}
     public enum Link {}
     public enum LinkFailed {}
@@ -19,7 +20,9 @@ extension Strings.Account {
     public enum Oauth {}
     public enum PasswordField {}
     public enum PasswordRequirements {}
+    public enum ResetLink {}
     public enum ResetRequest {}
+    public enum Session {}
     public enum SignIn {}
     public enum SignOut {}
     public enum SignUp {}
@@ -28,7 +31,6 @@ extension Strings.Account {
 extension Strings.Account.Auth {
     public enum CredentialsCheck {}
     public enum EmailNotConfirmed {}
-    public enum InvalidCredentials {}
     public enum Network {}
     public enum Refused {}
     public enum ServerTrouble {}
@@ -47,10 +49,6 @@ extension Strings.Account.Auth.CredentialsCheck {
 extension Strings.Account.Auth.EmailNotConfirmed {
     public static let failed =
         "Confirm your email first. Check your inbox for the confirmation link."
-}
-
-extension Strings.Account.Auth.InvalidCredentials {
-    public static let failed = "Email or password is incorrect."
 }
 
 extension Strings.Account.Auth.Network {
@@ -135,6 +133,14 @@ extension Strings.Account.ForgotPassword {
     public static let action = "Forgot password?"
 }
 
+extension Strings.Account.Form {
+    public enum Invalid {}
+}
+
+extension Strings.Account.Form.Invalid {
+    public static let failed = "Check the highlighted fields and try again."
+}
+
 extension Strings.Account.Google {
     public static let action = "Continue with Google"
     public static let title = "Google"
@@ -165,24 +171,20 @@ extension Strings.Account.LinkFailed {
 }
 
 extension Strings.Account.NewPassword {
-    public enum RevokeOthers {}
+    public enum OthersRemain {}
     public static let action = "Update password"
     public static let failed = "Couldn't update your password. Please try again."
     public static let title = "Choose a new password"
 }
 
-extension Strings.Account.NewPassword.RevokeOthers {
-    public static let failed =
-        "We couldn't sign out your other devices. They may still be signed in."
+extension Strings.Account.NewPassword.OthersRemain {
+    public static let status = """
+        Password updated. We couldn't sign out your other devices. They may still be signed in.
+        """
 }
 
 extension Strings.Account.NewPasswordField {
-    public enum Weak {}
     public static let title = "New password"
-}
-
-extension Strings.Account.NewPasswordField.Weak {
-    public static let failed = "That password doesn't meet the requirements."
 }
 
 extension Strings.Account.Oauth {
@@ -191,17 +193,12 @@ extension Strings.Account.Oauth {
 
 extension Strings.Account.PasswordField {
     public enum Hide {}
-    public enum Missing {}
     public enum Show {}
     public static let title = "Password"
 }
 
 extension Strings.Account.PasswordField.Hide {
     public static let label = "Hide password"
-}
-
-extension Strings.Account.PasswordField.Missing {
-    public static let failed = "Enter your password."
 }
 
 extension Strings.Account.PasswordField.Show {
@@ -211,6 +208,14 @@ extension Strings.Account.PasswordField.Show {
 extension Strings.Account.PasswordRequirements {
     public static let body =
         "Use 8+ characters with upper- and lowercase letters, a number, and a symbol."
+}
+
+extension Strings.Account.ResetLink {
+    public enum Expired {}
+}
+
+extension Strings.Account.ResetLink.Expired {
+    public static let failed = "This reset link has expired. Request a new one."
 }
 
 extension Strings.Account.ResetRequest {
@@ -228,11 +233,18 @@ extension Strings.Account.ResetRequest.Sent {
         """
 }
 
+extension Strings.Account.Session {
+    public enum Restore {}
+}
+
+extension Strings.Account.Session.Restore {
+    public static let failed = "Can't restore your session"
+}
+
 extension Strings.Account.SignIn {
     public enum Prompt {}
     public enum Welcome {}
     public static let action = "Sign in"
-    public static let failed = "Couldn't sign you in. Please try again."
 }
 
 extension Strings.Account.SignIn.Prompt {

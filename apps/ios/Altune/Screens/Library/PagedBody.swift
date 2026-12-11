@@ -6,18 +6,18 @@ import SwiftUI
 struct PagedBody<Item: Identifiable & Equatable & Sendable, Content: View>: View
 where Item.ID: Sendable {
     let list: PagedList<Item>
-    let action: String
+    let failed: (String) -> String
     let emptyText: String
     let content: ([Item]) -> Content
 
     init(
         list: PagedList<Item>,
-        action: String,
+        failed: @escaping (String) -> String,
         emptyText: String,
         @ViewBuilder content: @escaping ([Item]) -> Content
     ) {
         self.list = list
-        self.action = action
+        self.failed = failed
         self.emptyText = emptyText
         self.content = content
     }
@@ -28,7 +28,7 @@ where Item.ID: Sendable {
             LoadingRow(label: Strings.Library.Loading.status)
         case .failed(let failure):
             ErrorNotice(
-                message: failure.message(whileTrying: action),
+                message: failed(failure.reason),
                 onRetry: { Task { await list.load() } }
             )
         case .loaded(let items):
@@ -48,7 +48,7 @@ where Item.ID: Sendable {
             LoadingRow(label: Strings.Library.Loading.status)
         } else if let failure = list.moreFailure {
             ErrorNotice(
-                message: failure.message(whileTrying: "load more"),
+                message: Strings.Library.LoadMore.failed(reason: failure.reason),
                 onRetry: { Task { await list.loadMore() } }
             )
         } else if list.hasMore {

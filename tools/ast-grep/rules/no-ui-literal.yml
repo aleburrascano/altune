@@ -387,6 +387,7 @@ files:
   - apps/ios/Altune/App/FixtureLibrary.swift
   - apps/ios/Altune/App/FixtureSearch.swift
   - apps/ios/Altune/App/UserDefaultsAppearanceStore.swift
+  - apps/ios/Altune/Auth/AuthModel.swift
   - apps/ios/Altune/Auth/FormSubmission.swift
   - apps/ios/Altune/Auth/KeychainItem.swift
   - apps/ios/Altune/Auth/KeychainSessionStore.swift
@@ -415,6 +416,7 @@ files:
   - apps/ios/Altune/Screens/Auth/SetNewPasswordView.swift
   - apps/ios/Altune/Screens/Auth/SignInView.swift
   - apps/ios/Altune/Screens/Auth/SignUpView.swift
+  - apps/ios/Altune/Screens/Auth/SignedOutFlow.swift
   - apps/ios/Altune/Screens/Downloads/DownloadsBar.swift
   - apps/ios/Altune/Screens/Downloads/DownloadsComposition.swift
   - apps/ios/Altune/Screens/Downloads/DownloadsEnvironment.swift
@@ -425,6 +427,7 @@ files:
   - apps/ios/Altune/Screens/Library/AddToPlaylistSheet.swift
   - apps/ios/Altune/Screens/Library/AddTracksSheet.swift
   - apps/ios/Altune/Screens/Library/CoverTile.swift
+  - apps/ios/Altune/Screens/Library/FeaturingScreen.swift
   - apps/ios/Altune/Screens/Library/GroupTracksScreen.swift
   - apps/ios/Altune/Screens/Library/LibraryControls.swift
   - apps/ios/Altune/Screens/Library/LibraryRoute.swift
@@ -432,22 +435,28 @@ files:
   - apps/ios/Altune/Screens/Library/NameSheet.swift
   - apps/ios/Altune/Screens/Library/PagedBody.swift
   - apps/ios/Altune/Screens/Library/PlayControls.swift
+  - apps/ios/Altune/Screens/Library/PlaylistScreen.swift
   - apps/ios/Altune/Screens/Library/ReloadsOnLibraryChange.swift
   - apps/ios/Altune/Screens/Library/SelectionBar.swift
   - apps/ios/Altune/Screens/Library/TrackListView.swift
   - apps/ios/Altune/Screens/Library/TrackRow.swift
+  - apps/ios/Altune/Screens/Player/FullPlayerView.swift
+  - apps/ios/Altune/Screens/Player/LyricsSheet.swift
   - apps/ios/Altune/Screens/Player/MiniPlayerView.swift
   - apps/ios/Altune/Screens/Player/PlayerOptionsSheet.swift
   - apps/ios/Altune/Screens/Player/PlayerParts.swift
   - apps/ios/Altune/Screens/Player/PlayerScrubber.swift
   - apps/ios/Altune/Screens/Player/PlayerVolumeView.swift
   - apps/ios/Altune/Screens/Player/QueueSheet.swift
+  - apps/ios/Altune/Screens/RootView.swift
   - apps/ios/Altune/Screens/ScreenScaffold.swift
   - apps/ios/Altune/Screens/Search/Components/Artwork.swift
   - apps/ios/Altune/Screens/Search/Components/IconButton.swift
   - apps/ios/Altune/Screens/Search/Components/Notices.swift
   - apps/ios/Altune/Screens/Search/Components/PillButtonStyle.swift
   - apps/ios/Altune/Screens/Search/Detail/AlbumScreen.swift
+  - apps/ios/Altune/Screens/Search/Detail/ArtistScreen.swift
+  - apps/ios/Altune/Screens/Search/Detail/DetailScaffold.swift
   - apps/ios/Altune/Screens/Search/Detail/HitControls.swift
   - apps/ios/Altune/Screens/Search/Detail/LibraryTracksSection.swift
   - apps/ios/Altune/Screens/Search/Detail/TrackScreen.swift
@@ -459,6 +468,8 @@ files:
   - apps/ios/Altune/Screens/Search/Results/FilterChips.swift
   - apps/ios/Altune/Screens/Search/Results/KindResultsView.swift
   - apps/ios/Altune/Screens/Search/Results/ResultRowView.swift
+  - apps/ios/Altune/Screens/Search/Results/ResultsView.swift
+  - apps/ios/Altune/Screens/Search/Results/UnreleasedResultsView.swift
   - apps/ios/Altune/Screens/Search/SearchDestination.swift
   - apps/ios/Altune/Screens/Search/SearchRoute.swift
   - apps/ios/Altune/Screens/Search/Unreleased/UnreleasedRowView.swift
@@ -486,6 +497,9 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/CryptoKitSha256.swift
   - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/OpenAPIAuthServer+Account.swift
   - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/OpenAPIAuthServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AccountDrafts.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AccountOutcomes.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AuthFailure+Message.swift
   - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AuthFailure.swift
   - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AuthLink.swift
   - apps/ios/AltuneKit/Sources/AltuneAuth/Core/PkcePair.swift
@@ -511,6 +525,7 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/JSONValue.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Lifecycle.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Phase.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Retry.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Signals.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Core/StreamTiming.swift
   - apps/ios/AltuneKit/Sources/AltuneDownload/Ports/Ports.swift
@@ -524,9 +539,12 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/OpenAPIPlaylistsServer.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/WireMapping.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/ChangeWatch.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/Display.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/LibraryView.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/PlaylistRules.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/Types.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/AppearanceStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/LibraryPlayback.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/Servers.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AcquisitionPoll.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AddTracksModel.swift
@@ -535,7 +553,11 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/FeaturingModel.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryFeature.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/MaintenanceModel.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/PagedList.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/PlaybackActions.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/PlaylistDetailModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/PlaylistsModel.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackActions.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackListModel.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackSelection.swift
@@ -544,6 +566,7 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/DiskFileStore.swift
   - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/URLSessionAudioDownloader.swift
   - apps/ios/AltuneKit/Sources/AltuneOffline/Core/AttemptFailure.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/OfflineCopy.swift
   - apps/ios/AltuneKit/Sources/AltuneOffline/Core/OfflineRules.swift
   - apps/ios/AltuneKit/Sources/AltuneOffline/Core/PinnedEntry.swift
   - apps/ios/AltuneKit/Sources/AltuneOffline/Core/PinnedNames.swift
@@ -567,6 +590,8 @@ files:
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/PlayStart.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/PlaybackRate.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/PlaybackVolume.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/PlayerDisplay.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/PlayerSnapshot.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/Presentation.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/Queue.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Core/QueueMenu.swift
@@ -608,12 +633,16 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Enrichment.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/NewTrack.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Ownership.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Paging.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/ResultsFilter.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/RowValues.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/SaveAll.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/SearchQuery.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/SearchView.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedCard.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedQuery.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/PlaybackPort.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/Servers.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumSaver.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ArtistDetailModel.swift
@@ -630,7 +659,9 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/UnreleasedListModel.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/AccessTokenSource.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/FailureKind.swift
+  - apps/ios/AltuneKit/Sources/AltuneShared/RequestFailure.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/WallClock.swift
+  - apps/ios/AltuneKit/Sources/AltuneTelemetry/Adapters/FileOutboxStore.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Adapters/LiveTelemetry.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Adapters/OpenAPIEventSender.swift
   - apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/ClientErrors.swift

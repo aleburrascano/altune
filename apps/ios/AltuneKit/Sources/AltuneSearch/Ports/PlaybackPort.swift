@@ -1,3 +1,4 @@
+import AltuneStrings
 import Foundation
 
 public struct PlayTrack: Equatable, Sendable {
@@ -55,7 +56,7 @@ public protocol PlaybackPort: Sendable {
 }
 
 public struct PlayerComingSoon: PlaybackPort {
-    public static let notice = "The player is coming soon."
+    public static let notice = Strings.Playback.Player.ComingSoon.status
 
     public init() {}
 

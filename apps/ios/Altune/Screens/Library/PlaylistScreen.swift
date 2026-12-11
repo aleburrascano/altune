@@ -85,12 +85,12 @@ struct PlaylistScreen: View {
         if failure.isGone {
             EmptyStateView(
                 icon: Icon.playlist,
-                title: "This playlist no longer exists",
-                message: "It was deleted. Go back to your library."
+                title: Strings.Library.Playlist.Gone.title,
+                message: Strings.Library.Playlist.Gone.body
             )
         } else {
             ErrorNotice(
-                message: failure.message(whileTrying: "load the playlist"),
+                message: Strings.Library.Playlist.Load.failed(reason: failure.reason),
                 onRetry: { Task { await page.load() } }
             )
         }

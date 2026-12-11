@@ -1,5 +1,6 @@
 import AltuneAuth
 import AltuneShared
+import AltuneStrings
 import Foundation
 import Observation
 
@@ -91,7 +92,7 @@ final class AuthModel {
             try await service.signOut()
             phase = .signedOut
         } catch {
-            signOutMessage = "Couldn't sign out. \(error.userMessage)"
+            signOutMessage = Strings.Account.SignOut.failed
         }
     }
 
@@ -133,7 +134,7 @@ enum SignUpResult: Equatable {
 }
 
 extension AuthModel {
-    private static let providerFailure = "Couldn't sign in with that provider. Please try again."
+    private static let providerFailure = Strings.Account.Oauth.failed
 
     func dismissLinkFailure() {
         linkFailure = nil
@@ -207,9 +208,8 @@ extension AuthModel {
         return .failed(message: message)
     }
 
-    private static let othersRemainNotice =
-        "Password updated. We couldn't sign out your other devices. They may still be signed in."
-    private static let invalidForm = "Check the highlighted fields and try again."
+    private static let othersRemainNotice = Strings.Account.NewPassword.OthersRemain.status
+    private static let invalidForm = Strings.Account.Form.Invalid.failed
 
     private func complete(url: URL) async -> (LinkIntent, LinkOutcome)? {
         guard let intent = linkHost.intent(of: url.absoluteString) else { return nil }

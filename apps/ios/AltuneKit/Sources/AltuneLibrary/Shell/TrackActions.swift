@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Foundation
 import Observation
 
@@ -31,7 +32,8 @@ public final class TrackActions {
         } catch {
             guard error.isGone else {
                 if error != .cancelled {
-                    failure = error.message(whileTrying: "remove \(track.title)")
+                    failure = Strings.Library.Track.RemoveNamed.failed(
+                        title: track.title, reason: error.reason)
                 }
                 return false
             }
@@ -48,7 +50,8 @@ public final class TrackActions {
             try await library.retryDownload(trackID: track.id)
         } catch {
             if error != .cancelled {
-                failure = error.message(whileTrying: "retry \(track.title)")
+                failure = Strings.Library.Track.RetryNamed.failed(
+                    title: track.title, reason: error.reason)
             }
             return
         }

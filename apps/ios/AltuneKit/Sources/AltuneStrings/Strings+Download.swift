@@ -142,9 +142,6 @@ extension Strings.Download.Retry {
     public enum Unavailable {}
     public enum Untitled {}
     public static let action = "Retry"
-    public static func failed(reason: String) -> String {
-        "Couldn't retry the download. \(reason) Try again."
-    }
     public static func label(title: String) -> String {
         "Retry downloading \(title)"
     }

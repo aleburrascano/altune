@@ -4,20 +4,25 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct RequestFailureTests {
     @Test(
-        "every kind of failure has words that say what to do next",
+        "every kind of failure has its own reason, with no status code in it",
         arguments: [
-            RequestFailure.offline, .timedOut, .unreadableReply, .cancelled,
-            .refused(.unauthorized), .refused(.notFound), .refused(.timeout),
-            .refused(.rateLimited), .refused(.conflict), .refused(.server),
-            .refused(.rejected), .refused(.unknown),
+            (RequestFailure.offline, "You seem to be offline."),
+            (.timedOut, "The server took too long to answer."),
+            (.unreadableReply, "Altune sent a reply this app can't read."),
+            (.cancelled, "The request was cancelled."),
+            (.refused(.unauthorized), "Your session has ended. Sign in again."),
+            (.refused(.notFound), "It could not be found."),
+            (.refused(.timeout), "The server took too long to answer."),
+            (.refused(.rateLimited), "Too many requests. Wait a moment."),
+            (.refused(.conflict), "That is not allowed right now."),
+            (.refused(.server), "The server had a problem."),
+            (.refused(.rejected), "Something went wrong."),
+            (.refused(.unknown), "Something went wrong."),
         ]
     )
-    func failureWords(failure: RequestFailure) {
-        let text = failure.message(whileTrying: "search")
-
-        #expect(text.hasPrefix("Couldn't search. "))
-        #expect(text.hasSuffix(" Try again."))
-        #expect(!text.contains("500"))
+    func failureWords(failure: RequestFailure, reason: String) {
+        #expect(failure.reason == reason)
+        #expect(!failure.reason.contains("500"))
     }
 
     @Test("a thing that is already gone is told apart from other refusals")

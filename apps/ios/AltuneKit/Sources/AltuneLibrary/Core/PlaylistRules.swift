@@ -23,8 +23,7 @@ public struct CreatedPlaylist: Equatable, Sendable {
 
     public var text: String {
         if addFailed {
-            return
-                "Created \(playlist.name), but the tracks could not be added. Add them from the playlist."
+            return Strings.Library.AddToPlaylist.NotAdded.failed(name: playlist.name)
         }
         let created = Strings.Library.AddToPlaylist.Created.status(name: playlist.name)
         guard let outcome else { return created }
@@ -35,17 +34,15 @@ public struct CreatedPlaylist: Equatable, Sendable {
 public enum PlaylistRules {
     public static let maximumNameBytes = 100
 
-    public static let tooLongMessage =
-        "Use a shorter name, up to \(maximumNameBytes) bytes. "
-        + "Plain letters count as 1; accented, non-Latin and emoji characters count as 2 to 4."
+    public static let tooLongMessage = Strings.Library.Name.TooLong.failed(limit: maximumNameBytes)
 
     public static func checkName(_ raw: String, current: String? = nil) -> NameCheck {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.isEmpty { return .problem("Give the playlist a name.") }
+        if name.isEmpty { return .problem(Strings.Library.Name.Missing.failed) }
         if name.utf8.count > maximumNameBytes {
             return .problem(tooLongMessage)
         }
-        if name == current { return .problem("That is already its name.") }
+        if name == current { return .problem(Strings.Library.Name.Same.failed) }
         return .valid(name)
     }
 

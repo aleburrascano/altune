@@ -82,7 +82,9 @@
     "text": "Couldn't retry the download. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS library says which song it could not retry, library.track.retryNamed.failed"
   },
   "download.retry.alreadyRunning.failed": "This song is already being downloaded. Watch the downloads bar for progress.",
   "download.retry.notFailed.failed": "This song is no longer marked as failed, so there is nothing to retry.",

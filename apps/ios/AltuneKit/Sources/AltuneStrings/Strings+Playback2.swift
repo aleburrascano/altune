@@ -1,3 +1,16 @@
+extension Strings.Playback.Shuffle {
+    public enum Disable {}
+    public enum Enable {}
+}
+
+extension Strings.Playback.Shuffle.Disable {
+    public static let label = "Disable shuffle"
+}
+
+extension Strings.Playback.Shuffle.Enable {
+    public static let label = "Enable shuffle"
+}
+
 extension Strings.Playback.Sleep {
     public enum Cancel {}
     public enum Duration {}

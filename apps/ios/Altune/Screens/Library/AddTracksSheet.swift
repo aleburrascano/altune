@@ -34,7 +34,7 @@ struct AddTracksSheet: View {
                     )
                     PagedBody(
                         list: model.tracks.list,
-                        action: "load your tracks",
+                        failed: Strings.Library.Tracks.failed(reason:),
                         emptyText: Strings.Library.Tracks.NoMatch.empty
                     ) { items in
                         ForEach(items) { track in

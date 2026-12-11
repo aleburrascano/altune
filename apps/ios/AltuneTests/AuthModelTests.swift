@@ -140,6 +140,6 @@ struct AuthModelTests {
         await model.signOut()
 
         #expect(model.phase == .signedIn(user))
-        #expect(model.signOutMessage?.hasPrefix("Couldn't sign out.") == true)
+        #expect(model.signOutMessage?.hasPrefix("Couldn't sign you out.") == true)
     }
 }

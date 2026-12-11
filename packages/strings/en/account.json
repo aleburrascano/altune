@@ -139,11 +139,24 @@
     "why": "The iOS sign-out button shows no pending text"
   },
   "account.signOut.failed": "Couldn't sign you out. Try again.",
-  "account.signIn.failed": "Couldn't sign you in. Please try again.",
+  "account.signIn.failed": {
+    "text": "Couldn't sign you in. Please try again.",
+    "platforms": ["web"],
+    "why": "The iOS sign-in falls back to account.auth.refused.failed when no reason matches"
+  },
   "account.signUp.failed": "Couldn't create your account. Please try again.",
   "account.resetRequest.failed": "Couldn't send the reset email. Please try again.",
   "account.newPassword.failed": "Couldn't update your password. Please try again.",
-  "account.newPassword.revokeOthers.failed": "We couldn't sign out your other devices. They may still be signed in.",
+  "account.newPassword.revokeOthers.failed": {
+    "text": "We couldn't sign out your other devices. They may still be signed in.",
+    "platforms": ["web"],
+    "why": "The iOS notice opens with Password updated, see account.newPassword.othersRemain.status"
+  },
+  "account.newPassword.othersRemain.status": {
+    "text": "Password updated. We couldn't sign out your other devices. They may still be signed in.",
+    "platforms": ["ios"],
+    "why": "The web shows account.passwordUpdated.title as a heading beside account.newPassword.revokeOthers.failed"
+  },
   "account.oauth.failed": "Couldn't sign in with that provider. Please try again.",
   "account.invalidLink.body": {
     "text": "Open the reset link from your email on this device, or request a new one.",
@@ -152,12 +165,24 @@
   },
   "account.passwordRequirements.body": "Use 8+ characters with upper- and lowercase letters, a number, and a symbol.",
   "account.emailField.invalid.failed": "Enter a valid email address.",
-  "account.passwordField.missing.failed": "Enter your password.",
-  "account.newPasswordField.weak.failed": "That password doesn't meet the requirements.",
+  "account.passwordField.missing.failed": {
+    "text": "Enter your password.",
+    "platforms": ["web"],
+    "why": "The iOS password fields show no message of their own"
+  },
+  "account.newPasswordField.weak.failed": {
+    "text": "That password doesn't meet the requirements.",
+    "platforms": ["web"],
+    "why": "The iOS password fields show no message of their own"
+  },
   "account.confirmPasswordField.mismatch.failed": "Passwords don't match.",
   "account.auth.network.failed": "Can't reach the server. Check your connection and try again.",
   "account.auth.tooManyAttempts.failed": "Too many attempts. Wait a moment and try again.",
-  "account.auth.invalidCredentials.failed": "Email or password is incorrect.",
+  "account.auth.invalidCredentials.failed": {
+    "text": "Email or password is incorrect.",
+    "platforms": ["web"],
+    "why": "The iOS sign-in shows account.auth.credentialsCheck.failed, which adds the next step"
+  },
   "account.auth.emailNotConfirmed.failed": "Confirm your email first. Check your inbox for the confirmation link.",
   "account.auth.signUpClosed.failed": "Sign-ups are closed right now.",
   "account.auth.weakPassword.failed": {
@@ -199,6 +224,21 @@
   "account.link.refused.failed": "It may have expired or already been used. Request a new one from the sign-in screen.",
   "account.link.unreachable.failed": "We could not reach the server. Check your connection and open the link again.",
   "account.link.expired.failed": "This link has expired. Request a new one from the sign-in screen.",
+  "account.session.restore.failed": {
+    "text": "Can't restore your session",
+    "platforms": ["ios"],
+    "why": "The web app has no screen for a session that cannot be restored"
+  },
+  "account.resetLink.expired.failed": {
+    "text": "This reset link has expired. Request a new one.",
+    "platforms": ["ios"],
+    "why": "The web reset page has no recovery window that closes while the form is open, and shows account.invalidLink.body instead"
+  },
+  "account.form.invalid.failed": {
+    "text": "Check the highlighted fields and try again.",
+    "platforms": ["ios"],
+    "why": "The web forms show a message under each field and no summary sentence"
+  },
   "account.link.declined.failed": {
     "text": "The sign-in was refused: {description}",
     "args": {

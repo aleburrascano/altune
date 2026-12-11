@@ -5,7 +5,8 @@ extension Strings.Library.Playlist.DeleteNamed {
 }
 
 extension Strings.Library.Playlist.Gone {
-    public static let failed = "This playlist no longer exists."
+    public static let body = "It was deleted. Go back to your library."
+    public static let title = "This playlist no longer exists"
 }
 
 extension Strings.Library.Playlist.Load {
@@ -24,18 +25,24 @@ extension Strings.Library.Playlist.More {
 
 extension Strings.Library.Playlist.New {
     public static let action = "New playlist"
-    public static func failed(reason: String) -> String {
-        "Couldn't create the playlist. \(reason) Try again."
-    }
     public static let title = "New playlist"
 }
 
+extension Strings.Library.Playlist.NotLoaded {
+    public static let failed = "The playlist has not loaded yet. Try again in a moment."
+}
+
 extension Strings.Library.Playlist.RemoveTrack {
+    public enum None {}
     public static let action = "Remove"
     public static func failed(reason: String) -> String {
         "Couldn't remove the song. \(reason) Try again."
     }
     public static let title = "Remove from playlist"
+}
+
+extension Strings.Library.Playlist.RemoveTrack.None {
+    public static let failed = "Choose a song to remove."
 }
 
 extension Strings.Library.Playlist.Rename {
@@ -100,6 +107,7 @@ extension Strings.Library.Selection {
     public enum DeselectAll {}
     public enum SelectAll {}
     public enum Selected {}
+    public enum Skipped {}
 }
 
 extension Strings.Library.Selection.Delete {
@@ -126,6 +134,12 @@ extension Strings.Library.Selection.SelectAll {
 extension Strings.Library.Selection.Selected {
     public static func status(count: Int) -> String {
         "\(count) selected"
+    }
+}
+
+extension Strings.Library.Selection.Skipped {
+    public static func failed(count: Int) -> String {
+        "Couldn't delete \(count) of the songs. Try again."
     }
 }
 
@@ -164,7 +178,6 @@ extension Strings.Library.Sort.Year {
 }
 
 extension Strings.Library.Track {
-    public enum Delete {}
     public enum DeleteDialog {}
     public enum DeleteFromLibrary {}
     public enum Failed {}
@@ -177,12 +190,6 @@ extension Strings.Library.Track {
     public enum Retry {}
     public enum RetryNamed {}
     public enum Working {}
-}
-
-extension Strings.Library.Track.Delete {
-    public static func failed(reason: String) -> String {
-        "Couldn't delete the song. \(reason) Try again."
-    }
 }
 
 extension Strings.Library.Track.DeleteDialog {

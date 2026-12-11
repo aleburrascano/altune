@@ -79,7 +79,7 @@ private struct UnreleasedRail: View {
             case .loading:
                 MutedText(Strings.Search.Unreleased.Checking.status)
             case .failed:
-                MutedText("Unreleased tracks aren't available right now.")
+                MutedText(Strings.Search.Unreleased.Unavailable.failed)
             case .loaded(let list):
                 loaded(list)
             }

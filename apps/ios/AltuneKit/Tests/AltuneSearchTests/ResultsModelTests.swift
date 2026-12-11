@@ -88,7 +88,8 @@ struct ResultsModelTests {
         let model = await results()
 
         #expect(model?.view == .error(failure))
-        #expect(failure.message(whileTrying: "search") == text)
+        #expect(text.hasPrefix("Couldn't search. \(failure.reason)"))
+        #expect(text.hasSuffix(" Try again."))
     }
 
     @Test("a failed search is tried again from the error")

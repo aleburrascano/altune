@@ -86,6 +86,49 @@
     "platforms": ["ios"],
     "why": "The web app keeps no download files on the device"
   },
+  "offline.alert.storageFull.title": {
+    "text": "Not enough storage",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no offline alert"
+  },
+  "offline.alert.storageFull.body": {
+    "text": "Downloads are paused because storage is full. Remove some downloads or free up space, then try again.",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no offline alert"
+  },
+  "offline.alert.saveFailed.title": {
+    "text": "Some downloads failed",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no offline alert"
+  },
+  "offline.alert.saveFailed.body": {
+    "text": "{failed} of {requested} downloads failed. Retry them from each song's menu.",
+    "args": {
+      "failed": "int",
+      "requested": "int"
+    },
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no offline alert"
+  },
+  "offline.alert.removeFailed.title": {
+    "text": "Some downloads remain",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no offline alert"
+  },
+  "offline.alert.removeFailed.body": {
+    "text": "{failed} of {requested} downloads could not be removed. Try removing them again.",
+    "args": {
+      "failed": "int",
+      "requested": "int"
+    },
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no offline alert"
+  },
+  "offline.removeAll.partial.failed": {
+    "text": "Some downloads couldn't be removed — try again.",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no download removal"
+  },
   "offline.alert.dismiss.action": {
     "text": "OK",
     "platforms": ["ios"],

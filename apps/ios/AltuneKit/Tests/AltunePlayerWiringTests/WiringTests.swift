@@ -170,7 +170,7 @@ struct WiringTests {
         rig.engine.emit(.failed(.decode))
         rig.engine.emit(.time(positionMs: 5))
 
-        #expect(reported.facts.map(\.message) == ["This track can't be played."])
+        #expect(reported.facts.map(\.message) == ["This song can't be played."])
     }
 }
 
