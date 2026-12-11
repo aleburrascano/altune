@@ -3,12 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import StyleDictionary from 'style-dictionary';
+import { assertFonts } from './fonts.mjs';
 import { formats } from './formats.mjs';
 import { createTransforms } from './transforms.mjs';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const SOURCES = ['color', 'dimension', 'typography', 'effects'].map((name) => join(PACKAGE_ROOT, 'tokens', `${name}.json`));
+
+const FONTS_DIR = join(PACKAGE_ROOT, 'fonts');
+const TYPOGRAPHY = join(PACKAGE_ROOT, 'tokens', 'typography.json');
 
 export const OUTPUTS = [
   { platform: 'css', path: 'apps/web/src/generated/tokens.css' },
@@ -30,6 +34,7 @@ function platformsFor(outRoot) {
 }
 
 async function buildInto(outRoot) {
+  await assertFonts(FONTS_DIR, TYPOGRAPHY);
   const problems = [];
   const dictionary = new StyleDictionary({
     usesDtcg: true,

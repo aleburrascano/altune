@@ -7,6 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AC00000000000000000000D1 /* Inter_400Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000C1 /* Inter_400Regular.ttf */; };
+		AC00000000000000000000D2 /* Inter_500Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000C2 /* Inter_500Medium.ttf */; };
+		AC00000000000000000000D3 /* Inter_600SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000C3 /* Inter_600SemiBold.ttf */; };
+		AC00000000000000000000D4 /* PlusJakartaSans_600SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000C4 /* PlusJakartaSans_600SemiBold.ttf */; };
+		AC00000000000000000000D5 /* PlusJakartaSans_700Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000C5 /* PlusJakartaSans_700Bold.ttf */; };
+		AC00000000000000000000D6 /* Inter-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000C6 /* Inter-OFL.txt */; };
+		AC00000000000000000000D7 /* PlusJakartaSans-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000C7 /* PlusJakartaSans-OFL.txt */; };
 		AC0000000000000000000006 /* Tokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000005 /* Tokens.swift */; };
 		AC0000000000000000000019 /* AltuneAuth in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000014 /* AltuneAuth */; };
 		AC000000000000000000001A /* AltuneNetworking in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000015 /* AltuneNetworking */; };
@@ -47,6 +54,13 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		AC00000000000000000000C1 /* Inter_400Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Inter_400Regular.ttf; sourceTree = "<group>"; };
+		AC00000000000000000000C2 /* Inter_500Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Inter_500Medium.ttf; sourceTree = "<group>"; };
+		AC00000000000000000000C3 /* Inter_600SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Inter_600SemiBold.ttf; sourceTree = "<group>"; };
+		AC00000000000000000000C4 /* PlusJakartaSans_600SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = PlusJakartaSans_600SemiBold.ttf; sourceTree = "<group>"; };
+		AC00000000000000000000C5 /* PlusJakartaSans_700Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = PlusJakartaSans_700Bold.ttf; sourceTree = "<group>"; };
+		AC00000000000000000000C6 /* Inter-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Inter-OFL.txt"; sourceTree = "<group>"; };
+		AC00000000000000000000C7 /* PlusJakartaSans-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "PlusJakartaSans-OFL.txt"; sourceTree = "<group>"; };
 		AC0000000000000000000005 /* Tokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tokens.swift; sourceTree = "<group>"; };
 		AC0000000000000000000007 /* Altune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Altune.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AC0000000000000000000008 /* AltuneTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AltuneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -122,8 +136,24 @@
 				AC000000000000000000000A /* AltuneTests */,
 				AC0000000000000000000031 /* AltuneUITests */,
 				AC0000000000000000000004 /* Tokens */,
+				AC00000000000000000000C0 /* Fonts */,
 				AC0000000000000000000003 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		AC00000000000000000000C0 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				AC00000000000000000000C1 /* Inter_400Regular.ttf */,
+				AC00000000000000000000C2 /* Inter_500Medium.ttf */,
+				AC00000000000000000000C3 /* Inter_600SemiBold.ttf */,
+				AC00000000000000000000C4 /* PlusJakartaSans_600SemiBold.ttf */,
+				AC00000000000000000000C5 /* PlusJakartaSans_700Bold.ttf */,
+				AC00000000000000000000C6 /* Inter-OFL.txt */,
+				AC00000000000000000000C7 /* PlusJakartaSans-OFL.txt */,
+			);
+			name = Fonts;
+			path = ../../packages/design-tokens/fonts;
 			sourceTree = "<group>";
 		};
 		AC0000000000000000000003 /* Products */ = {
@@ -287,6 +317,13 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AC00000000000000000000D1 /* Inter_400Regular.ttf in Resources */,
+				AC00000000000000000000D2 /* Inter_500Medium.ttf in Resources */,
+				AC00000000000000000000D3 /* Inter_600SemiBold.ttf in Resources */,
+				AC00000000000000000000D4 /* PlusJakartaSans_600SemiBold.ttf in Resources */,
+				AC00000000000000000000D5 /* PlusJakartaSans_700Bold.ttf in Resources */,
+				AC00000000000000000000D6 /* Inter-OFL.txt in Resources */,
+				AC00000000000000000000D7 /* PlusJakartaSans-OFL.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

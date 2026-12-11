@@ -27,11 +27,12 @@ export default defineConfig(({ mode }) => {
         '@features': fromHere('./src/features'),
         '@shared': fromHere('./src/shared'),
         '@generated': fromHere('./src/generated'),
+        '@fonts': fromHere('../../packages/design-tokens/fonts'),
         '@testing': fromHere('./testing'),
         '@': fromHere('./src'),
       },
     },
-    server: { proxy },
+    server: { proxy, fs: { allow: [fromHere('.'), fromHere('../../packages/design-tokens/fonts')] } },
     test: {
       pool: 'threads',
       isolate: false,

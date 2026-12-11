@@ -4,10 +4,8 @@ import UIKit
 @testable import Altune
 
 struct FontRegistryTests {
-    @Test("every font family the design tokens name renders from a bundled font file")
+    @Test("every font family the design tokens name renders from a font the app registers under UIAppFonts")
     func tokenFamiliesRender() {
-        FontRegistry.registerBundledFonts()
-
         for family in FontRegistry.postScriptNames.keys {
             let name = FontRegistry.postScriptName(forFamily: family)
             #expect(UIFont(name: name, size: 16) != nil, "\(family) -> \(name) is unavailable")

@@ -3,37 +3,35 @@
 
 @font-face {
   font-family: "Inter_400Regular";
-  src: url("@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf") format("truetype");
+  src: url("@fonts/Inter_400Regular.ttf") format("truetype");
   font-weight: normal;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Inter_500Medium";
-  src: url("@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf") format("truetype");
+  src: url("@fonts/Inter_500Medium.ttf") format("truetype");
   font-weight: normal;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Inter_600SemiBold";
-  src: url("@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf") format("truetype");
+  src: url("@fonts/Inter_600SemiBold.ttf") format("truetype");
   font-weight: normal;
   font-display: swap;
 }
 
 @font-face {
   font-family: "PlusJakartaSans_600SemiBold";
-  src: url("@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf")
-    format("truetype");
+  src: url("@fonts/PlusJakartaSans_600SemiBold.ttf") format("truetype");
   font-weight: normal;
   font-display: swap;
 }
 
 @font-face {
   font-family: "PlusJakartaSans_700Bold";
-  src: url("@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf")
-    format("truetype");
+  src: url("@fonts/PlusJakartaSans_700Bold.ttf") format("truetype");
   font-weight: normal;
   font-display: swap;
 }

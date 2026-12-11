@@ -7,10 +7,6 @@ struct AltuneApp: App {
     )
     @Environment(\.scenePhase) private var scenePhase
 
-    init() {
-        FontRegistry.registerBundledFonts()
-    }
-
     var body: some Scene {
         WindowGroup {
             RootView(

@@ -22,8 +22,6 @@
     "fallow:rules": "bash -c 'fallow dead-code -c fallow/modules.json --boundary-violations & p1=$!; fallow dead-code -c fallow/parts.json --boundary-violations & p2=$!; fallow dupes --threshold 0.0001 & p3=$!; rc=0; wait $p1 || rc=1; wait $p2 || rc=1; wait $p3 || rc=1; exit $rc'"
   },
   "dependencies": {
-    "@expo-google-fonts/inter": "^0.4.2",
-    "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@tanstack/react-query": "5.101.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
