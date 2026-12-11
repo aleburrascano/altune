@@ -446,7 +446,12 @@ export function readActionsIn(dir, label = FEATURES_DIR) {
     } catch (err) {
       throw new CatalogError([`${label}/${file}: is not valid JSON: ${err.message}`]);
     }
-    if (Array.isArray(feature.actions)) actions.push(...feature.actions.map((action) => ({ ...action, file: `${label}/${file}` })));
+    const listed = feature !== null && typeof feature === "object" ? feature.actions : undefined;
+    if (!Array.isArray(listed)) continue;
+    for (const action of listed) {
+      if (action === null || typeof action !== "object") throw new CatalogError([`${label}/${file}: an action is not an object`]);
+      actions.push({ ...action, file: `${label}/${file}` });
+    }
   }
   return actions;
 }

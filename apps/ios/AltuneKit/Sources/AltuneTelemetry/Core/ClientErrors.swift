@@ -71,7 +71,7 @@ public enum ClientErrors {
             message: trimmed(facts.message, maxMessage),
             stack: facts.stack.map { Optional(trimmed($0, maxStack)) },
             appVersion: EventAppVersionID(appVersion),
-            suppressedRepeats: suppressed > 0 ? suppressed : nil)
+            suppressedRepeats: suppressed > 0 ? .some(suppressed) : .none)
         guard let correlation = facts.correlationID else { return event }
         return event.withPayloadValue("correlation_id", .string(correlation))
     }
