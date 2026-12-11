@@ -1,3 +1,4 @@
+import { buildWrongAlbum } from '@generated/events.generated';
 import type { ApiClient } from '@shared/apiClient';
 import { wrongAlbumPayload } from '@shared/telemetry';
 import type { components } from '@generated/wire.generated';
@@ -85,11 +86,9 @@ function wrongAlbumBody(
   clock: EventClock,
 ): Schemas['DiscoveryEventRequest'] {
   return {
-    type: 'wrong_album',
+    ...buildWrongAlbum(wrongAlbumPayload(report), report.searchId ?? undefined),
     event_id: report.eventId,
     client_occurred_at: new Date(clock.now()).toISOString(),
-    ...(report.searchId === null ? null : { search_id: report.searchId }),
-    payload: wrongAlbumPayload(report),
   };
 }
 

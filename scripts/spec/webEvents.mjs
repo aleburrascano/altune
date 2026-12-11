@@ -1,0 +1,56 @@
+export const WEB_EVENTS_TS = "apps/web/src/generated/events.generated.ts";
+
+function pascal(name) {
+  return name
+    .split("_")
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join("");
+}
+
+function quoted(text) {
+  return `'${text}'`;
+}
+
+const FIXED_TYPES = [
+  "export type Scalar = string | number | boolean | null;",
+  "export type Row = Readonly<Record<string, Scalar>>;",
+  "export type PayloadValue = Scalar | Row | readonly Scalar[] | readonly Row[];",
+  "export type EventPayload = Readonly<Record<string, PayloadValue>>;",
+  "export type EventChannel = 'discovery' | 'operational';",
+];
+
+const FIXED_EVENT = [
+  "export interface ClientEvent {",
+  "readonly type: ClientEventType;",
+  "readonly search_id?: string;",
+  "readonly correlation_id?: string;",
+  "readonly payload?: EventPayload;",
+  "}",
+  "function event(type: ClientEventType, payload?: EventPayload, searchId?: string): ClientEvent {",
+  "return {",
+  "type,",
+  "...(searchId === undefined ? null : { search_id: searchId }),",
+  "...(payload === undefined ? null : { payload }),",
+  "};",
+  "}",
+];
+
+export function webEventsTs(catalog) {
+  const lines = [...FIXED_TYPES, "", "export const EVENT_TYPES = ["];
+  for (const event of catalog.events) lines.push(`${quoted(event.name)},`);
+  lines.push("] as const;", "export type ClientEventType = (typeof EVENT_TYPES)[number];", "");
+  lines.push("const EVENT_CHANNEL: Readonly<Record<ClientEventType, EventChannel>> = {");
+  for (const event of catalog.events) lines.push(`${event.name}: ${quoted(event.channel)},`);
+  lines.push("};", "", "export function channelOf(type: ClientEventType): EventChannel {", "return EVENT_CHANNEL[type];", "}", "");
+  lines.push(...FIXED_EVENT);
+  for (const event of catalog.events.filter((e) => e.status === "live" && e.senders.includes("web"))) {
+    const name = `build${pascal(event.name)}`;
+    if (event.channel === "discovery") {
+      lines.push("", `export function ${name}(payload?: EventPayload, searchId?: string): ClientEvent {`, `return event(${quoted(event.name)}, payload, searchId);`, "}");
+    } else {
+      lines.push("", `export function ${name}(payload?: EventPayload): ClientEvent {`, `return event(${quoted(event.name)}, payload);`, "}");
+    }
+  }
+  lines.push("");
+  return lines.join("\n");
+}

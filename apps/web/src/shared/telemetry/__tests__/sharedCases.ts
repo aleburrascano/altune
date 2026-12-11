@@ -11,6 +11,13 @@ export function load(file: string): Fields {
   return fieldsOf(parsed, file);
 }
 
+const CATALOG_FILE = resolve(process.cwd(), '../../spec/events/catalog.json');
+
+export function catalogEvents(): Fields[] {
+  const parsed: unknown = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'));
+  return listOf(fieldsOf(parsed, 'catalog')['events'], 'catalog.events', fieldsOf);
+}
+
 export function casesOf(file: string, key: string): Fields[] {
   return listOf(load(file)[key], `${file}.${key}`, fieldsOf);
 }

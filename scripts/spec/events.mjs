@@ -10,8 +10,8 @@ export const FIELD_TYPES = ["boolean", "integer", "number", "enum", "id", "diagn
 export const DIAGNOSTIC_EVENT = "client_error";
 
 const TOP_KEYS = ["idKinds", "events"];
-const EVENT_KEYS = ["name", "channel", "status", "senders", "senderReason", "requiresEventId", "aliases", "meaning", "fields", "example"];
-const EVENT_REQUIRED = ["name", "channel", "status", "senders", "requiresEventId", "aliases", "meaning", "fields", "example"];
+const EVENT_KEYS = ["name", "channel", "status", "senders", "senderReason", "aliases", "meaning", "fields", "example"];
+const EVENT_REQUIRED = ["name", "channel", "status", "senders", "aliases", "meaning", "fields", "example"];
 const ID_KIND_KEYS = ["maxLength"];
 const FIELD_KEYS = ["type", "required", "values", "minimum", "maximum", "id", "maxLength"];
 const NAME_PATTERN = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
@@ -241,11 +241,10 @@ function readEvent(raw, index, idKinds, problems) {
   if (typeof raw.name !== "string" || !NAME_PATTERN.test(raw.name)) problems.add(where, "name must be lower snake case");
   if (!CHANNELS.includes(raw.channel)) problems.add(`${where}.channel`, `must be one of ${CHANNELS.join(", ")}`);
   if (!STATUSES.includes(raw.status)) problems.add(`${where}.status`, `must be one of ${STATUSES.join(", ")}`);
-  if (typeof raw.requiresEventId !== "boolean") problems.add(`${where}.requiresEventId`, "must be true or false");
   if (!isText(raw.meaning) || raw.meaning.length > MAX_MEANING_LENGTH) problems.add(`${where}.meaning`, `must be one line of at most ${MAX_MEANING_LENGTH} characters`);
   const aliases = Array.isArray(raw.aliases) && raw.aliases.every((a) => typeof a === "string" && NAME_PATTERN.test(a)) ? raw.aliases : undefined;
   if (aliases === undefined) problems.add(`${where}.aliases`, "must list lower snake case names");
-  const event = { name: raw.name, channel: raw.channel, status: raw.status, requiresEventId: raw.requiresEventId, aliases: aliases ?? [], meaning: raw.meaning };
+  const event = { name: raw.name, channel: raw.channel, status: raw.status, aliases: aliases ?? [], meaning: raw.meaning };
   event.senders = readSenders(where, event, raw, problems);
   if ("senderReason" in raw && isText(raw.senderReason)) event.senderReason = raw.senderReason;
   event.fields = readFields(label, raw.fields, idKinds, problems);

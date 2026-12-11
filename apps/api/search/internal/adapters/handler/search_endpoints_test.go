@@ -178,12 +178,7 @@ func TestHandleRecordEvent_AcceptsEveryRealClientShape(t *testing.T) {
 			"payload":            map[string]any{"result_signature": "sig", "session_id": "s"},
 		}},
 		{"upper-case uuid", map[string]any{"type": "library_add", "event_id": "3F2B8C1E-9A4D-4E6F-B1C2-7D8E9F0A1B2C"}},
-		{"fire-and-forget play without event_id", map[string]any{"type": "play", "payload": map[string]any{"session_id": "s"}}},
-		{"fire-and-forget skip without event_id", map[string]any{"type": "skip", "payload": map[string]any{"dwell_ms": 1200}}},
-		{"fire-and-forget completed without event_id", map[string]any{"type": "completed"}},
 		{"play with a valid event_id", map[string]any{"type": "play", "event_id": mobileOutboxEventID}},
-		{"results_shown without event_id", map[string]any{"type": "results_shown"}},
-		{"search_failed without event_id", map[string]any{"type": "search_failed", "payload": map[string]any{"source": "search"}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -195,6 +190,32 @@ func TestHandleRecordEvent_AcceptsEveryRealClientShape(t *testing.T) {
 			discAssertStatus(t, rec, http.StatusNoContent)
 			if got := len(store.events); got != 1 {
 				t.Errorf("stored %d events, want 1", got)
+			}
+		})
+	}
+}
+
+func TestHandleRecordEvent_RefusesAnEventWithoutEventID(t *testing.T) {
+	cases := []struct {
+		name string
+		body map[string]any
+	}{
+		{"fire-and-forget play", map[string]any{"type": "play", "payload": map[string]any{"session_id": "s"}}},
+		{"fire-and-forget skip", map[string]any{"type": "skip", "payload": map[string]any{"dwell_ms": 1200}}},
+		{"fire-and-forget completed", map[string]any{"type": "completed"}},
+		{"results_shown", map[string]any{"type": "results_shown"}},
+		{"search_failed", map[string]any{"type": "search_failed", "payload": map[string]any{"source": "search"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &recordingEventStore{}
+			router := buildEventRouter(t, store)
+
+			rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, tc.body))
+
+			discAssertStatus(t, rec, http.StatusBadRequest)
+			if got := len(store.events); got != 0 {
+				t.Errorf("stored %d events, want 0", got)
 			}
 		})
 	}
@@ -603,7 +624,7 @@ func TestHandleClearSearchHistory_RepoErrorReturns500(t *testing.T) {
 func TestHandleRecordEvent_StoreErrorReturns500(t *testing.T) {
 	router := buildEventRouter(t, &recordingEventStore{err: errStoreFailed})
 
-	body := map[string]any{"type": "play"}
+	body := map[string]any{"type": "play", "event_id": mobileOutboxEventID}
 	rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 	discAssertStatus(t, rec, http.StatusInternalServerError)
 }
@@ -621,7 +642,7 @@ func TestHandleRecordEvent_ClientOccurredAt(t *testing.T) {
 		store := &recordingEventStore{}
 		router := buildEventRouter(t, store)
 
-		body := map[string]any{"type": "play", "client_occurred_at": "2026-07-24T10:00:00Z"}
+		body := map[string]any{"type": "play", "event_id": mobileOutboxEventID, "client_occurred_at": "2026-07-24T10:00:00Z"}
 		rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 		discAssertStatus(t, rec, http.StatusNoContent)
 
@@ -638,7 +659,7 @@ func TestHandleRecordEvent_ClientOccurredAt(t *testing.T) {
 		store := &recordingEventStore{}
 		router := buildEventRouter(t, store)
 
-		body := map[string]any{"type": "play", "client_occurred_at": "yesterday"}
+		body := map[string]any{"type": "play", "event_id": mobileOutboxEventID, "client_occurred_at": "yesterday"}
 		rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 		discAssertStatus(t, rec, http.StatusNoContent)
 
@@ -669,6 +690,7 @@ func TestHandleRecordEvent_ResultsShownIsClientSubmittable(t *testing.T) {
 
 	body := map[string]any{
 		"type":      "results_shown",
+		"event_id":  mobileOutboxEventID,
 		"search_id": "9f1c2a3e-0000-4000-8000-000000000001",
 		"payload":   map[string]any{"results": []any{}},
 	}
@@ -688,8 +710,9 @@ func TestHandleRecordEvent_SearchFailedIsClientSubmittable(t *testing.T) {
 	router := buildEventRouter(t, store)
 
 	body := map[string]any{
-		"type":    "search_failed",
-		"payload": map[string]any{"source": "suggest", "status": 503, "session_id": "s-1"},
+		"type":     "search_failed",
+		"event_id": mobileOutboxEventID,
+		"payload":  map[string]any{"source": "suggest", "status": 503, "session_id": "s-1"},
 	}
 	rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 	discAssertStatus(t, rec, http.StatusNoContent)
@@ -711,6 +734,7 @@ func TestHandleRecordEvent_SearchDegradedIsClientSubmittable(t *testing.T) {
 
 	body := map[string]any{
 		"type":       "search_degraded",
+		"event_id":   mobileOutboxEventID,
 		"query_norm": "radiohead",
 		"payload": map[string]any{
 			"result_count":       3,
@@ -734,7 +758,8 @@ func TestHandleRecordEvent_PlaybackHealthIsClientSubmittable(t *testing.T) {
 	router := buildEventRouter(t, store)
 
 	body := map[string]any{
-		"type": "playback_health",
+		"type":     "playback_health",
+		"event_id": mobileOutboxEventID,
 		"payload": map[string]any{
 			"prefetch_ok":              20,
 			"prefetch_failed_download": 3,
@@ -759,7 +784,8 @@ func TestHandleRecordEvent_DetailHealthIsClientSubmittable(t *testing.T) {
 	router := buildEventRouter(t, store)
 
 	body := map[string]any{
-		"type": "detail_health",
+		"type":     "detail_health",
+		"event_id": mobileOutboxEventID,
 		"payload": map[string]any{
 			"enrichment_musicbrainz_ok":     12,
 			"enrichment_lastfm_failed":      3,
@@ -1581,7 +1607,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 	}{
 		{
 			name: "user_action tapped, minimal",
-			body: map[string]any{"type": "user_action", "payload": map[string]any{
+			body: map[string]any{"type": "user_action", "event_id": mobileOutboxEventID, "payload": map[string]any{
 				"action": "library.retry", "outcome": "tapped", "session_id": "s-1",
 			}},
 			want:    domain.InteractionTypeUserAction,
@@ -1589,7 +1615,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 		},
 		{
 			name: "user_action failed, every optional field",
-			body: map[string]any{"type": "user_action", "payload": map[string]any{
+			body: map[string]any{"type": "user_action", "event_id": mobileOutboxEventID, "payload": map[string]any{
 				"action": "detail.save", "outcome": "failed", "track_id": "t-1",
 				"status": 503, "correlation_id": "corr-1",
 				"error": strings.Repeat("x", 300), "session_id": "s-1",
@@ -1602,7 +1628,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 		},
 		{
 			name: "user_action under the current action name is stored as sent",
-			body: map[string]any{"type": "user_action", "payload": map[string]any{
+			body: map[string]any{"type": "user_action", "event_id": mobileOutboxEventID, "payload": map[string]any{
 				"action": "search.detail.save", "outcome": "tapped", "session_id": "s-1",
 			}},
 			want:    domain.InteractionTypeUserAction,
@@ -1618,7 +1644,7 @@ func TestHandleRecordEvent_UserTelemetryEnvelopesAreAccepted(t *testing.T) {
 		},
 		{
 			name: "failure_shown with track",
-			body: map[string]any{"type": "failure_shown", "payload": map[string]any{
+			body: map[string]any{"type": "failure_shown", "event_id": mobileOutboxEventID, "payload": map[string]any{
 				"surface": "alert.delete_track", "message": "could not delete",
 				"track_id": "t-2", "session_id": "s-1",
 			}},
@@ -1675,7 +1701,7 @@ func TestHandleRecordEvent_NearMissUserTelemetryTypesAreRejected(t *testing.T) {
 			router := buildEventRouter(t, store)
 
 			rec := discServe(t, router, http.MethodPost, "/discovery/events",
-				discJsonBody(t, map[string]any{"type": typ, "payload": map[string]any{"session_id": "s-1"}}))
+				discJsonBody(t, map[string]any{"type": typ, "event_id": mobileOutboxEventID, "payload": map[string]any{"session_id": "s-1"}}))
 
 			if rec.Code != http.StatusBadRequest {
 				t.Errorf("type %q: status = %d, want 400", typ, rec.Code)
@@ -1731,7 +1757,7 @@ func buildClientEventRouter(t *testing.T, logger *recordingLogger) chi.Router {
 
 func serveClientEvent(t *testing.T, router chi.Router, analytics string) *httptest.ResponseRecorder {
 	t.Helper()
-	body := discJsonBody(t, map[string]any{"type": "play", "payload": map[string]any{"surface": "search"}})
+	body := discJsonBody(t, map[string]any{"type": "play", "event_id": mobileOutboxEventID, "payload": map[string]any{"surface": "search"}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/discovery/events", body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer fake-token")

@@ -1,3 +1,4 @@
+import { buildPlayStart } from '@generated/events.generated';
 import type { ApiClient } from '@shared/apiClient';
 import {
   joinPages,
@@ -92,15 +93,19 @@ export function createHttpQueueStatePort(client: ApiClient): QueueStatePort {
   };
 }
 
-export function createHttpTelemetryPort(client: ApiClient, now: () => number): TelemetryPort {
+export function createHttpTelemetryPort(
+  client: ApiClient,
+  now: () => number,
+  newId: () => string,
+): TelemetryPort {
   return {
     recordPlayStart: async (payload) => {
       await client.send(
         'POST',
         '/v1/telemetry/events',
         {
-          type: 'play_start',
-          payload,
+          ...buildPlayStart(payload),
+          event_id: newId(),
           client_occurred_at: new Date(now()).toISOString(),
         },
         WEB_PLATFORM_HEADERS,

@@ -27,10 +27,3 @@ var legacyEventNames = map[string]string{
 	"acquisition_ui": "download_ui",
 	"detail_health":  "search_detail_health",
 }
-
-var eventNamesRequiringID = map[string]bool{
-	"client_error": true,
-	"download_ui":  true,
-	"library_add":  true,
-	"wrong_album":  true,
-}

@@ -62,11 +62,8 @@ func (e ClientEvent) Validate() error {
 }
 
 func (e ClientEvent) validateEventID() error {
-	switch {
-	case e.EventId == "" && e.Type.RequiresEventID():
+	if e.EventId == "" {
 		return NewInvalidClientEventError(fmt.Sprintf("event_id is required for %q events", e.Type))
-	case e.EventId == "":
-		return nil
 	}
 	if id, err := ids.ParseEntityId(string(e.EventId)); err != nil || id.IsZero() {
 		return NewInvalidClientEventError("event_id must be a non-nil UUID")

@@ -1,3 +1,4 @@
+import { buildResultsShown } from '@generated/events.generated';
 import type { ClientEvent, Row } from '@shared/telemetry/core/events';
 
 export const VISIBLE_FROM = 0.5;
@@ -35,9 +36,5 @@ export function shouldEmitImpression(check: EmitCheck): boolean {
 }
 
 export function impressionEvent(searchId: string, hits: readonly ImpressionHit[]): ClientEvent {
-  return {
-    type: 'results_shown',
-    search_id: searchId,
-    payload: { results: impressionRows(hits) },
-  };
+  return buildResultsShown({ results: impressionRows(hits) }, searchId);
 }

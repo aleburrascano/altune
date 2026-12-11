@@ -22,6 +22,7 @@ import type { ScriptedReply } from '@testing/scriptedFetch';
 const STATUS_OK = 200;
 const BASE = 'https://api.example.com';
 const NOW = Date.parse('2026-06-01T00:00:00Z');
+const PLAY_START_EVENT_ID = '3f2b8c1e-9a4d-4e6f-b1c2-7d8e9f0a1b2c';
 const POSITION_MS = 61_000;
 const SECOND_LINE_MS = 5000;
 
@@ -35,7 +36,11 @@ function wired(replies: readonly ScriptedReply[]) {
     script,
     urls: createHttpAudioUrlsPort(client),
     queue: createHttpQueueStatePort(client),
-    telemetry: createHttpTelemetryPort(client, () => NOW),
+    telemetry: createHttpTelemetryPort(
+      client,
+      () => NOW,
+      () => PLAY_START_EVENT_ID,
+    ),
     lyrics: createHttpLyricsPort(client),
   };
 }
@@ -150,7 +155,7 @@ describe('the queue state port', () => {
 });
 
 describe('the telemetry port', () => {
-  it('sends a play_start event tagged as the web client', async () => {
+  it('sends a play_start event with an event id, tagged as the web client', async () => {
     const { script, telemetry } = wired([emptyReply()]);
 
     await telemetry.recordPlayStart({ cache_hit: true, url_prefetched: false });
@@ -161,6 +166,7 @@ describe('the telemetry port', () => {
       headers: { 'x-altune-platform': 'web' },
       body: {
         type: 'play_start',
+        event_id: PLAY_START_EVENT_ID,
         payload: { cache_hit: true, url_prefetched: false },
         client_occurred_at: new Date(NOW).toISOString(),
       },

@@ -33,13 +33,3 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventScreenView):          ClientEventScreenView,
 	string(ClientEventPlayStart):           ClientEventPlayStart,
 }
-
-func (t ClientEventType) RequiresEventID() bool {
-	switch t {
-	case ClientEventDownloadUi, ClientEventLegacyAcquisitionUi, ClientEventClientError:
-		return true
-	case ClientEventPlaybackHealth, ClientEventSearchDetailHealth, ClientEventLegacyDetailHealth, ClientEventUserAction, ClientEventFailureShown, ClientEventSseReconnect, ClientEventOutboxFlushFailed, ClientEventDownloadFailed, ClientEventScreenView, ClientEventPlayStart:
-		return false
-	}
-	return false
-}

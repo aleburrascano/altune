@@ -11,7 +11,7 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
 event() {
   local name=$1 channel=$2 status=$3 senders=$4 extra=${5:-} fields=${6:-} example=${7:-}
-  printf '{"name":"%s","channel":"%s","status":"%s","senders":%s,"requiresEventId":false,"aliases":[],"meaning":"One line.","fields":{%s},"example":{%s}%s}' \
+  printf '{"name":"%s","channel":"%s","status":"%s","senders":%s,"aliases":[],"meaning":"One line.","fields":{%s},"example":{%s}%s}' \
     "$name" "$channel" "$status" "$senders" "$fields" "$example" "$extra"
 }
 
@@ -68,7 +68,7 @@ mutate() {
 
 expect 0 "the repo's generated files match its catalogs" "match spec/" --check "$repo"
 
-good=$(catalog "$(event screen_view operational live '["web","ios"]'),$(event results_shown discovery live '["web","ios"]')")
+good=$(catalog "$(event screen_view operational live '["web","ios"]'),$(event results_shown discovery live '["web","ios"]'),$(event failure_shown operational planned '["web","ios"]'),$(event user_action operational legacy '[]')")
 root=$(tree good "$good")
 expect 0 "a valid catalog is generated" "wrote apps/api/platform/monitoring/internal/domain/event_types.generated.go" "$root"
 expect 0 "a second generation finds every file current" "were already current" "$root"
@@ -76,6 +76,12 @@ expect 0 "--check passes on fresh files" "match spec/" --check "$root"
 printf '%s\n' "package domain" >"$root/apps/api/search/internal/domain/event_types.generated.go"
 expect 1 "--check fails on a file that was edited" "event_types.generated.go differs from a fresh generation" --check "$root"
 if grep -q 'results_shown' "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go"; then fail "a discovery event leaked into the operational file"; fi
+
+web=$root/apps/web/src/generated/events.generated.ts
+grep -q 'export function buildScreenView' "$web" || fail "a live web event got no builder"
+if grep -q 'buildFailureShown' "$web"; then fail "a planned event got a builder"; fi
+if grep -q 'buildUserAction' "$web"; then fail "a legacy event got a builder"; fi
+grep -q "'user_action'" "$web" || fail "a legacy event is missing from the event types"
 
 root=$(tree empty "$good")
 rm "$root/spec/events/catalog.json"
@@ -145,6 +151,9 @@ expect 1 "a name ending in an underscore is rejected" "name must be lower snake 
 
 root=$(tree double-underscore "$(catalog "$(event a__b operational live '["web","ios"]')")")
 expect 1 "a name with a doubled underscore is rejected" "name must be lower snake case" "$root"
+
+root=$(tree per-event-id "$(catalog "$(event screen_view operational live '["web","ios"]' ',"requiresEventId":true')")")
+expect 1 "a per-event event id flag is rejected" 'unknown field "requiresEventId"' "$root"
 
 root=$(tree dup "$(catalog "$(event screen_view operational live '["web","ios"]'),$(event screen_view operational live '["web","ios"]')")")
 expect 1 "a duplicate name is rejected" 'the name "screen_view" is already used' "$root"

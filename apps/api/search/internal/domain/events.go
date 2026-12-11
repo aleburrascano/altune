@@ -74,10 +74,6 @@ func (e InteractionType) ClientSubmittable() bool {
 	return clientEventNames[e.String()]
 }
 
-func (e InteractionType) RequiresEventID() bool {
-	return eventNamesRequiringID[e.String()]
-}
-
 func ClientSubmittableTypeNames() []string {
 	var names []string
 	for t, name := range interactionTypeNames {

@@ -353,7 +353,7 @@ func TestSpecPayload_TheServerAcceptsEachDocumentedKeyOnlyAsItsDocumentedKind(t 
 		var accepted []string
 		for name, value := range values {
 			router := buildEventRouter(t, &recordingEventStore{})
-			body := map[string]any{"type": "play", "payload": map[string]any{key: value}}
+			body := map[string]any{"type": "play", "event_id": mobileOutboxEventID, "payload": map[string]any{key: value}}
 			rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
 			if rec.Code == http.StatusNoContent {
 				accepted = append(accepted, name)
