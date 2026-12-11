@@ -18,10 +18,8 @@ type AlertSources struct {
 	Sessions         ports.SourceSessions
 	Jobs             ports.JobHealthReader
 	Requests         ports.RequestLatencyReader
-	ClientSLI        ports.ClientSLIReader
 	PostgresHealth   ports.PostgresHealthReader
-	SLODefinitions   []domain.SLODefinition
-	SLOCounts        ports.SLOCountReader
+	SLO              *SLOEvaluator
 	Clock            clock.Func
 }
 
@@ -36,18 +34,15 @@ func AlertConditions(s AlertSources) ([]domain.Condition, error) {
 	if s.Requests == nil {
 		return nil, ErrRequestsRequired
 	}
-	if len(s.SLODefinitions) > 0 && s.SLOCounts == nil {
-		return nil, ErrSLOCountsRequired
-	}
 	gap, queryFailing := coverageConditions(s.Coverage, s.Clock)
 	conditions := []domain.Condition{
 		apiErrorRatioCondition(s.Requests, s.Clock),
 		dependencyCondition(s.DependencyHealth), gap, queryFailing,
 		youTubeCookiesCondition(s.Sessions),
 	}
-	policy := domain.SpecBurnPolicy()
-	conditions = append(conditions, sloBurnConditions(s.Requests, s.ClientSLI, policy, s.Clock)...)
-	conditions = append(conditions, featureBurnConditions(s.SLODefinitions, policy, s.SLOCounts, s.Clock)...)
+	if s.SLO != nil {
+		conditions = append(conditions, s.SLO.Conditions()...)
+	}
 	conditions = append(conditions, postgresConditions(s.PostgresHealth, s.Clock)...)
 	for _, name := range s.Jobs.Alertable() {
 		conditions = append(conditions, jobCondition(name, s.Jobs))

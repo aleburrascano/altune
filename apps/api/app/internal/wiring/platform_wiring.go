@@ -44,6 +44,7 @@ type observeWiring struct {
 	alertMonitor  *monitoring.AlertMonitor
 	eventFeed     *monitoring.EventFeed
 	evalMeter     *monitoring.EvalMeter
+	sloEval       *monitoring.SLOEvaluator
 }
 
 func (a *observeWiring) dependencyHealth(ctx context.Context) monitoring.DependencyHealth {
@@ -54,11 +55,10 @@ const alertCheckInterval = 30 * time.Second
 
 func (a *observeWiring) startAlertMonitor(ctx context.Context) error {
 	notifier := monitoring.NewAlertNotifier(ctx, alertNotifierSettings(a.cfg))
-	clientSLI, err := a.clientSLI()
-	if err != nil {
+	if err := a.startSLOEvaluator(); err != nil {
 		return err
 	}
-	conditions, err := a.alertConditions(monitoringfromsearch.NewCoverageEvents(search.NewPostgresEventStore(a.pool, clock.Now)), clientSLI)
+	conditions, err := a.alertConditions(monitoringfromsearch.NewCoverageEvents(search.NewPostgresEventStore(a.pool, clock.Now)))
 	if err != nil {
 		return err
 	}
@@ -69,6 +69,29 @@ func (a *observeWiring) startAlertMonitor(ctx context.Context) error {
 	a.alertMonitor = monitor
 	a.jobs.Ticker(jobs.AlertMonitor, alertCheckInterval, monitor.Pass)
 	return nil
+}
+
+const sloRollupInterval = time.Hour
+
+func (a *observeWiring) startSLOEvaluator() error {
+	if !a.cfg.Capabilities().HasSLOEval() {
+		return nil
+	}
+	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), clock.Now)
+	if err != nil {
+		return fmt.Errorf("slo eval: %w", err)
+	}
+	a.sloEval = evaluator
+	a.jobs.Ticker(jobs.SLOLive, monitoring.SLOLiveInterval, jobs.WarnOnFailure(jobs.SLOLive, evaluator.Live))
+	a.jobs.Ticker(jobs.SLORollup, sloRollupInterval, jobs.WarnOnFailure(jobs.SLORollup, evaluator.Rollup))
+	return nil
+}
+
+func (a *observeWiring) sloReports() monitoring.SLOReportReader {
+	if a.sloEval == nil {
+		return nil
+	}
+	return a.sloEval
 }
 
 func newAlertMonitor(notifier monitoring.AlertNotifier, interval time.Duration, conditions []monitoring.Condition) (*monitoring.AlertMonitor, error) {
@@ -97,9 +120,9 @@ func (a *observeWiring) postgresHealth() monitoring.PostgresHealthReader {
 	return monitoring.NewPostgresHealthStore(a.pool)
 }
 
-func (a *observeWiring) alertConditions(coverage monitoring.CoverageEvents, clientSLI monitoring.ClientSLIReader) ([]monitoring.Condition, error) {
+func (a *observeWiring) alertConditions(coverage monitoring.CoverageEvents) ([]monitoring.Condition, error) {
 	r0, err := monitoring.AlertConditions(monitoring.AlertSources{
-		ClientSLI:        clientSLI,
+		SLO:              a.sloEval,
 		PostgresHealth:   a.postgresHealth(),
 		DependencyHealth: a.dependencyHealth,
 		Coverage:         coverage,
@@ -134,6 +157,7 @@ func (a *observeWiring) wireObserve(ctx context.Context, r *chi.Mux, verifier au
 	}
 	deps := monitoring.Deps{
 		ClientSLI:   clientSLI,
+		SLOs:        a.sloReports(),
 		Postgres:    a.postgresHealth(),
 		Now:         clock.Now,
 		NewTicker:   clock.NewTicker,

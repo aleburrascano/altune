@@ -54,8 +54,18 @@ type AlertNotifier interface {
 	Silent() bool
 }
 
-type SLOCountReader interface {
-	SLOCounts(ctx context.Context, slo string, since, until time.Time) (domain.WindowCounts, error)
+type SLOStore interface {
+	RunQuery(ctx context.Context, id domain.SLOQueryID, since, until time.Time) ([]domain.SLOQueryRow, error)
+	UpsertDaily(ctx context.Context, day time.Time, rows []domain.SLODailyRow) error
+	DailyTotals(ctx context.Context, since, until time.Time) ([]domain.SLODailyTotal, error)
+}
+
+type SLOBurnReader interface {
+	BurnWindows(slo string) (long, short domain.WindowCounts, err error)
+}
+
+type SLOReportReader interface {
+	SLOReport() domain.SLOReport
 }
 
 type ClientEventStore interface {

@@ -33,6 +33,7 @@ type Deps struct {
 	LiveMetrics LiveMetricsSource
 	Discography ports.DiscographyQualityReader
 	ClientSLI   ports.ClientSLIReader
+	SLOs        ports.SLOReportReader
 	Postgres    ports.PostgresHealthReader
 	Shutdown    <-chan struct{}
 	Streams     StreamBounds
@@ -102,6 +103,14 @@ func (h *Handler) serveClientSLI(w http.ResponseWriter, r *http.Request) {
 		SinceMs: since.UnixMilli(), UntilMs: until.UnixMilli(),
 		PlayAttempt: counts.PlayAttempt, PlayOK: counts.PlayOK, SignInOK: counts.SignInOK, AuthFailed: counts.AuthFailed,
 	})
+}
+
+func (h *Handler) serveSLOs(w http.ResponseWriter, _ *http.Request) {
+	if h.deps.SLOs == nil {
+		httpserver.WriteJSON(w, http.StatusOK, projectSLOs(domain.NotEvaluatingReport(domain.SLOSpecs())))
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, projectSLOs(h.deps.SLOs.SLOReport()))
 }
 
 func (h *Handler) serveHealth(w http.ResponseWriter, r *http.Request) {
@@ -224,6 +233,7 @@ func (h *Handler) registerReads(r chi.Router) {
 		operatorOnly(), unlimited(),
 		apispec.Returns[clientSLIResponse](http.StatusOK),
 		observeErrors(apierror.CodeDiscoveryInvalidParam))
+	apispec.Get(r, "/slos", h.serveSLOs, operatorOnly(), unlimited(), apispec.Returns[slosResponse](http.StatusOK), observeErrors())
 	apispec.Get(r, "/postgres", h.servePostgresHealth, operatorOnly(), unlimited(),
 		apispec.Returns[postgresHealthResponse](http.StatusOK), observeErrors())
 }

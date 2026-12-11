@@ -71,7 +71,7 @@ func TestSLODaily_AddsCountsOnConflictAndRefusesRowsThatCannotBeTrue(t *testing.
 	}
 
 	var rows, good, total int
-	if err := tx.QueryRow(t.Context(), `SELECT count(*), sum(good), sum(total) FROM slo_daily`).Scan(&rows, &good, &total); err != nil {
+	if err := tx.QueryRow(t.Context(), `SELECT count(*), sum(good), sum(total) FROM slo_daily WHERE day = '2026-12-01'`).Scan(&rows, &good, &total); err != nil {
 		t.Fatalf("read back: %v", err)
 	}
 	if rows != 1 || good != 4 || total != 5 {
