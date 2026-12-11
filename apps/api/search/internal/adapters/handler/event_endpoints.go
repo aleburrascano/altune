@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/service"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
+	"altune/api/shared/correlation"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
@@ -41,7 +42,7 @@ func (h *eventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request)
 		Type:             eventType,
 		SearchId:         req.SearchID,
 		EventId:          req.EventID,
-		CorrelationId:    boundedCorrelationID(req.CorrelationID),
+		CorrelationId:    correlation.Lenient(string(req.CorrelationID)),
 		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
 		Platform:         client.Platform,
 		AppVersion:       client.AppVersion,
@@ -56,8 +57,6 @@ func (h *eventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-const maxCorrelationIDLength = 64
-
 func clientPayload(payload domain.EventPayload) map[string]any {
 	out := make(map[string]any, len(payload))
 	for key, raw := range payload {
@@ -69,18 +68,11 @@ func clientPayload(payload domain.EventPayload) map[string]any {
 	return out
 }
 
-func boundedCorrelationID(raw domain.CorrelationID) domain.CorrelationID {
-	if len(raw) > maxCorrelationIDLength {
-		return ""
-	}
-	return raw
-}
-
 func (h *eventHandler) emitClientEvent(r *http.Request, eventType domain.InteractionType, userId ids.UserId, req DiscoveryEventRequest) {
 	h.clientEvents.Emit(r.Context(), telemetry.ClientEvent{
 		Type:          eventType.String(),
 		EventID:       string(req.EventID),
-		CorrelationID: string(boundedCorrelationID(req.CorrelationID)),
+		CorrelationID: correlation.Lenient(string(req.CorrelationID)).String(),
 		AppVersion:    r.Header.Get(telemetry.AppVersionHeader),
 		Platform:      r.Header.Get(telemetry.PlatformHeader),
 		UserID:        userId.String(),

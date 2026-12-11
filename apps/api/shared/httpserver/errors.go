@@ -80,7 +80,7 @@ func newProblem(r *http.Request, code apierror.Code, detail string) Problem {
 		Title:    code.Title(),
 		Status:   statusOf(code.Kind()),
 		Detail:   detail,
-		Instance: logging.CorrelationIDFromContext(r.Context()),
+		Instance: logging.CorrelationIDFromContext(r.Context()).String(),
 		Code:     name,
 	}
 }

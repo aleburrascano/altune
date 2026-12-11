@@ -29,6 +29,7 @@ func RunBudget(interval time.Duration) time.Duration {
 }
 
 func bindRun(ctx context.Context, name string) context.Context {
+	ctx = logging.ContextWithCorrelationID(ctx, logging.CorrelationIDOrNew(ctx))
 	return logging.ContextWithJobRun(ctx, name, ids.Real().String())
 }
 

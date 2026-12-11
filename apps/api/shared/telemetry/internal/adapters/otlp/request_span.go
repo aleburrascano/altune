@@ -40,8 +40,8 @@ func describe(span trace.Span, r *http.Request, o httpserver.Outcome) {
 		attribute.String("app.version", clip(r.Header.Get(AppVersionHeader))),
 		attribute.String("app.platform", clip(r.Header.Get(PlatformHeader))),
 	)
-	if corrID := logging.CorrelationIDFromContext(r.Context()); corrID != "" {
-		span.SetAttributes(attribute.String(logging.KeyCorrelationID, corrID))
+	if corrID := logging.CorrelationIDFromContext(r.Context()); !corrID.IsZero() {
+		span.SetAttributes(attribute.String(logging.KeyCorrelationID, corrID.String()))
 	}
 	if o.Status >= http.StatusInternalServerError {
 		span.SetStatus(codes.Error, http.StatusText(o.Status))

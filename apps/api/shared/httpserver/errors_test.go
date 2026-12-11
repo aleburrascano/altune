@@ -3,6 +3,7 @@ package httpserver_test
 import (
 	"altune/api/shared/apierror"
 	"altune/api/shared/clock"
+	"altune/api/shared/correlation"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
@@ -120,7 +121,7 @@ func decodeProblem(t *testing.T, rec *httptest.ResponseRecorder) httpserver.Prob
 
 func requestWithCorrelationID(t *testing.T, id string) *http.Request {
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/favorites", nil)
-	return r.WithContext(logging.ContextWithCorrelationID(r.Context(), id))
+	return r.WithContext(logging.ContextWithCorrelationID(r.Context(), correlation.Lenient(id)))
 }
 
 func TestHandleServiceError_AnswersACodedErrorWithAProblemCarryingTheCorrelationID(t *testing.T) {

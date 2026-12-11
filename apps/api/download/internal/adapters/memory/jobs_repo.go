@@ -4,6 +4,7 @@ import (
 	"altune/api/download/internal/domain"
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
+	"altune/api/shared/correlation"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"cmp"
@@ -35,7 +36,7 @@ type job struct {
 	leased      bool
 	reenqueued  bool
 
-	correlationID domain.CorrelationID
+	correlationID correlation.ID
 }
 
 var (
@@ -71,7 +72,7 @@ func (q *Queue) Enqueue(ctx context.Context, trackID ids.TrackId, kind domain.Jo
 	}
 	j := q.jobOrNew(trackID)
 	availableAt := q.now().Add(delay)
-	correlationID := domain.CorrelationID(logging.CorrelationIDFromContext(ctx))
+	correlationID := logging.CorrelationIDOrNew(ctx)
 	if held, err := q.enqueueLive(j, kind, availableAt, correlationID); held {
 		return err
 	}
@@ -104,7 +105,7 @@ func (q *Queue) jobOrNew(trackID ids.TrackId) *job {
 	return j
 }
 
-func (q *Queue) enqueueLive(j *job, kind domain.JobKind, availableAt time.Time, correlationID domain.CorrelationID) (held bool, err error) {
+func (q *Queue) enqueueLive(j *job, kind domain.JobKind, availableAt time.Time, correlationID correlation.ID) (held bool, err error) {
 	if !j.leased || !q.now().Before(j.leaseUntil) {
 		return false, nil
 	}

@@ -7,6 +7,7 @@ import (
 	"altune/api/download/internal/service"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
+	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/requestuser"
@@ -384,15 +385,42 @@ func readyTrack(userId ids.UserId) memory.LedgerTrack {
 
 type retryFakeScheduler struct {
 	scheduled []ids.TrackId
+	corrIDs   []string
 	err       error
 }
 
-func (s *retryFakeScheduler) Schedule(_ context.Context, _ ids.UserId, trackId ids.TrackId, _ string) error {
+func (s *retryFakeScheduler) Schedule(ctx context.Context, _ ids.UserId, trackId ids.TrackId, _ string) error {
 	if s.err != nil {
 		return s.err
 	}
 	s.scheduled = append(s.scheduled, trackId)
+	s.corrIDs = append(s.corrIDs, logging.CorrelationIDFromContext(ctx).String())
 	return nil
+}
+
+func TestHandleRetryAcquisition_TheSchedulerSeesTheRequestsCorrelationID(t *testing.T) {
+	track := failedTrack(retryTestUserId)
+	repo := memory.NewLedger()
+	repo.Seed(track)
+	scheduler := &retryFakeScheduler{}
+	h := handler.NewRetryHandler(repo, scheduler, service.NewRetryAdmission(memory.MustNewCooldownStore(clock.Now)))
+	router := chi.NewRouter()
+	router.Use(httpserver.CorrelationID, signedInAs(retryTestUserId))
+	router.Post("/tracks/{trackId}/retry", h.HandleRetryAcquisition)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tracks/"+track.ID.UUID().String()+"/retry", nil)
+	req.Header.Set("Authorization", "Bearer fake-token")
+	req.Header.Set("X-Correlation-ID", "3fa85f64")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	retryAssertStatus(t, rec, http.StatusAccepted)
+	if len(scheduler.corrIDs) != 1 || scheduler.corrIDs[0] != "3fa85f64" {
+		t.Errorf("correlation ids seen by the scheduler = %q, want the request's 3fa85f64", scheduler.corrIDs)
+	}
+	if got := rec.Header().Get("X-Correlation-ID"); got != "3fa85f64" {
+		t.Errorf("reply header = %q, want the request's id echoed", got)
+	}
 }
 
 func retryServe(t *testing.T, router chi.Router, method, path string) *httptest.ResponseRecorder {

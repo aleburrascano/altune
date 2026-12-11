@@ -1,6 +1,7 @@
 package logging_test
 
 import (
+	"altune/api/shared/correlation"
 	"altune/api/shared/logging"
 	"context"
 	"log/slog"
@@ -50,6 +51,19 @@ func TestCorrelationHandler_NoIDLeavesRecordUntagged(t *testing.T) {
 		return
 	}
 	t.Fatal("expected no.correlation captured")
+}
+
+func TestCorrelationIDOrNew_KeepsTheContextsIDAndMintsOneWhenThereIsNone(t *testing.T) {
+	carried := correlation.Lenient("req-1")
+	kept := logging.CorrelationIDOrNew(logging.ContextWithCorrelationID(t.Context(), carried))
+	if kept != carried {
+		t.Errorf("id = %q, want the context's %q", kept, carried)
+	}
+
+	minted := logging.CorrelationIDOrNew(t.Context())
+	if _, err := correlation.Parse(minted.String()); err != nil {
+		t.Errorf("minted id %q does not pass the parser: %v", minted, err)
+	}
 }
 
 func TestCorrelationHandler_StampsTheJobRunAndKeepsAnExplicitJob(t *testing.T) {

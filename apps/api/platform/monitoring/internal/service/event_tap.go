@@ -56,7 +56,7 @@ func (t *EventTap) Publish(ctx context.Context, userId ids.UserId, payload event
 	t.mu.Lock()
 	if t.ch != nil {
 		select {
-		case t.ch <- TapEvent{Type: string(payload.EventType()), Timestamp: t.now().UTC(), User: userId.String(), Subject: tapSubject(payload), CorrID: logging.CorrelationIDFromContext(ctx)}:
+		case t.ch <- TapEvent{Type: string(payload.EventType()), Timestamp: t.now().UTC(), User: userId.String(), Subject: tapSubject(payload), CorrID: logging.CorrelationIDFromContext(ctx).String()}:
 		default:
 			t.dropped.Add(1)
 		}

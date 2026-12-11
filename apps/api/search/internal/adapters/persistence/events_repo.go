@@ -90,9 +90,9 @@ func (r *PostgresEventStore) Append(ctx context.Context, event domain.Interactio
 	eventID := parseEventID(ctx, string(event.EventId))
 
 	var correlationID *string
-	if event.CorrelationId != "" {
-		correlation := string(event.CorrelationId)
-		correlationID = &correlation
+	if !event.CorrelationId.IsZero() {
+		stored := event.CorrelationId.String()
+		correlationID = &stored
 	}
 
 	var clientOccurredAt *time.Time

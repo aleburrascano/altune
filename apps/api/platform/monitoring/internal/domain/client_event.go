@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"altune/api/shared/correlation"
 	"altune/api/shared/eventfields"
 	"altune/api/shared/ids"
 	"bytes"
@@ -19,15 +20,13 @@ func ParseClientEventType(s string) (ClientEventType, bool) {
 
 type ClientEventID string
 
-type ClientCorrelationID string
-
 type Payload map[string]json.RawMessage
 
 type ClientEvent struct {
 	UserId           ids.UserId
 	Type             ClientEventType
 	EventId          ClientEventID
-	CorrelationId    ClientCorrelationID
+	CorrelationId    correlation.ID
 	ClientOccurredAt time.Time
 	OccurredAt       time.Time
 	Platform         string

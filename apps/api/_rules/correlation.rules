@@ -1,0 +1,45 @@
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+func rawCorrelationID(m dsl.Matcher) {
+	m.Match(`correlation.ID($_)`).
+		Where(!m.File().PkgPath.Matches(`/shared/correlation$|test$`)).
+		Report("get a correlation.ID from correlation.Parse, correlation.Lenient or correlation.New, which check the charset and length, and never convert a string to it")
+}
+
+func constCorrelationID(m dsl.Matcher) {
+	m.Match(`$f($_, $id)`).
+		Where(m["f"].Text.Matches(`(^|\.)ContextWithCorrelationID$`) && m["id"].Const && !m.File().PkgPath.Matches(`test$`)).
+		Report("get a correlation.ID from correlation.Parse, correlation.Lenient or correlation.New, which check the charset and length, and never pass a literal")
+}
+
+func correlationHeaderHome(m dsl.Matcher) {
+	m.Match(`$f($*_, "X-Correlation-ID", $*_)`).
+		Where(!m.File().PkgPath.Matches(`/shared/httpserver$|test$`)).
+		Report("read an inbound correlation id only in httpserver.CorrelationID, the one place that parses it, and name the header through httpserver.CorrelationIDHeader")
+}
+
+func correlationMintHome(m dsl.Matcher) {
+	m.Match(`correlation.New()`).
+		Where(!m.File().PkgPath.Matches(`/shared/(correlation|httpserver|background|logging)$|/overseer/internal/adapters/goapi$|test$`)).
+		Report("keep the id the request or job already carries: a new id here cuts the journey in two; mint only where a journey starts (httpserver.CorrelationID, background.RunJob) or take logging.CorrelationIDOrNew(ctx)")
+}
+
+func correlationSetHome(m dsl.Matcher) {
+	m.Match(`logging.ContextWithCorrelationID($*_)`).
+		Where(!m.File().PkgPath.Matches(`/shared/(httpserver|background|logging)$|/download/internal/(service|adapters/persistence)$|test$`)).
+		Report("bind a correlation id to a context only where a journey starts or resumes (httpserver.CorrelationID, background.RunJob, the download job runner and queue); anywhere else it replaces the id the caller carries")
+}
+
+func lostContext(m dsl.Matcher) {
+	m.Match(`func($ctx context.Context) { $*body }`).
+		Where(m["body"].Contains(`context.Background()`) && !m.File().PkgPath.Matches(`test$`)).
+		Report("use the ctx this function takes: a fresh context drops the correlation id and the caller's deadline")
+}
+
+func lostContextTODO(m dsl.Matcher) {
+	m.Match(`func($ctx context.Context) { $*body }`).
+		Where(m["body"].Contains(`context.TODO()`) && !m.File().PkgPath.Matches(`test$`)).
+		Report("use the ctx this function takes: a placeholder context drops the correlation id and the caller's deadline")
+}

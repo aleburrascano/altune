@@ -749,7 +749,7 @@ type writeRecordingRepo struct {
 func (r *writeRecordingRepo) ReplaceFeaturedArtists(ctx context.Context, id domain.TrackId, userId ids.UserId, feats []domain.FeaturedArtist) error {
 	deadline, _ := ctx.Deadline()
 	r.deadlines = append(r.deadlines, deadline)
-	r.corrID = logging.CorrelationIDFromContext(ctx)
+	r.corrID = logging.CorrelationIDFromContext(ctx).String()
 	return errtest.Surface(r.TrackRepo.ReplaceFeaturedArtists(ctx, id, userId, feats))
 }
 

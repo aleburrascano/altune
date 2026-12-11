@@ -29,7 +29,7 @@ func runSweepStagingAudio(cfg *config.Config, mode RunMode) error {
 }
 
 func sweepAudioStore(ctx context.Context, cfg *config.Config, refs library.AudioRefPrefixLister, mode RunMode) error {
-	backend, err := library.NewAudioStore(app.AudioStoreSettings(cfg), slog.Default(), library.NewFSCallMetrics(telemetry.NewRegistry()))
+	backend, err := library.NewAudioStore(ctx, app.AudioStoreSettings(cfg), slog.Default(), library.NewFSCallMetrics(telemetry.NewRegistry()))
 	if err != nil {
 		return fmt.Errorf("call failed: %w", err)
 	}

@@ -31,10 +31,10 @@ var prettyLine = regexp.MustCompile(`^\d{2}:\d{2}:\d{2}\.\d{3} (ERROR|WARN |INFO
 func TestPrettyHandler_WritesOneColoredLinePerRecordWithItsLevel(t *testing.T) {
 	logger, lines := newPrettyLogger(t, "debug")
 
-	logger.Debug("d")
-	logger.Info("i")
-	logger.Warn("w")
-	logger.Error("e")
+	logger.DebugContext(t.Context(), "d")
+	logger.InfoContext(t.Context(), "i")
+	logger.WarnContext(t.Context(), "w")
+	logger.ErrorContext(t.Context(), "e")
 
 	got := lines()
 	want := []string{"DEBUG d", "INFO  i", "WARN  w", "ERROR e"}
@@ -51,7 +51,7 @@ func TestPrettyHandler_WritesOneColoredLinePerRecordWithItsLevel(t *testing.T) {
 func TestPrettyHandler_WritesTheCallerFunctionAndFile(t *testing.T) {
 	logger, lines := newPrettyLogger(t, "info")
 
-	logger.Info("where")
+	logger.InfoContext(t.Context(), "where")
 
 	got := lines()
 	if len(got) != 1 || !strings.Contains(got[0], " @TestPrettyHandler_WritesTheCallerFunctionAndFile logging/pretty_handler_test.go:") {
@@ -62,8 +62,8 @@ func TestPrettyHandler_WritesTheCallerFunctionAndFile(t *testing.T) {
 func TestPrettyHandler_SkipsRecordsBelowItsLevelAndKeepsThoseAtIt(t *testing.T) {
 	logger, lines := newPrettyLogger(t, "warn")
 
-	logger.Info("below")
-	logger.Warn("at")
+	logger.InfoContext(t.Context(), "below")
+	logger.WarnContext(t.Context(), "at")
 
 	got := lines()
 	if len(got) != 1 || !strings.Contains(got[0], "WARN  at") {
@@ -75,7 +75,7 @@ func TestPrettyHandler_WritesAttrsAsKeyValueWithGroupPrefixes(t *testing.T) {
 	logger, lines := newPrettyLogger(t, "info")
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 
-	logger.With("bound", 1).WithGroup("g").With("k", 2).Info("attrs",
+	logger.With("bound", 1).WithGroup("g").With("k", 2).InfoContext(t.Context(), "attrs",
 		"r", 3,
 		slog.Group("p", "n", "x"),
 		slog.Time("at", at),
@@ -96,7 +96,7 @@ func TestPrettyHandler_WritesAttrsAsKeyValueWithGroupPrefixes(t *testing.T) {
 func TestPrettyHandler_EmptyGroupNameAddsNoPrefix(t *testing.T) {
 	logger, lines := newPrettyLogger(t, "info")
 
-	slog.New(logger.Handler().WithGroup("")).Info("ungrouped", "k", 1)
+	slog.New(logger.Handler().WithGroup("")).InfoContext(t.Context(), "ungrouped", "k", 1)
 
 	got := lines()
 	if len(got) != 1 || !strings.Contains(got[0], " k=1") || strings.Contains(got[0], ".k=1") {

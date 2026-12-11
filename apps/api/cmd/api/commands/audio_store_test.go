@@ -31,7 +31,7 @@ func TestNewAudioStoreKeepsCommandsInsideTheKeyPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store, err := library.NewAudioStore(library.AudioStoreSettings{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(t.Context(), library.AudioStoreSettings{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("library.NewAudioStore: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestNewAudioStoreLeavesAnUnprefixedStoreUnscoped(t *testing.T) {
 	if err := os.WriteFile(source, []byte("new audio"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	store, err := library.NewAudioStore(library.AudioStoreSettings{MusicDir: musicDir}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(t.Context(), library.AudioStoreSettings{MusicDir: musicDir}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("library.NewAudioStore: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestNewAudioStoreForwardsAudioAgeListerForSweep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	backend, err := library.NewAudioStore(library.AudioStoreSettings{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	backend, err := library.NewAudioStore(t.Context(), library.AudioStoreSettings{MusicDir: musicDir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("library.NewAudioStore: %v", err)
 	}

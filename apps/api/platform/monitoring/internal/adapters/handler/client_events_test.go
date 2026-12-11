@@ -128,6 +128,36 @@ func TestClientEvents_AnOverlongCorrelationIdIsDroppedNotRejected(t *testing.T) 
 	}
 }
 
+func TestClientEvents_EveryIDAClientHasSentIsStoredAsSent(t *testing.T) {
+	for name, id := range map[string]string{
+		"the old 8-hex server id": "3fa85f64",
+		"an Expo 16-hex id":       "0123456789abcdef",
+		"a UUID":                  "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := &stubRecorder{}
+			h := clientEventsRouter(t, rec, &stubSink{}, handler.DefaultClientEventLimit)
+
+			resp := postClientEvent(t, h, ids.NewUserId(ids.Real()), `{"type":"screen_view","correlation_id":"`+id+`"}`)
+
+			if resp.Code != http.StatusNoContent || len(rec.recorded) != 1 || rec.recorded[0].CorrelationId.String() != id {
+				t.Errorf("status = %d, recorded = %+v, want 204 with %q kept", resp.Code, rec.recorded, id)
+			}
+		})
+	}
+}
+
+func TestClientEvents_ACorrelationIdThatCouldForgeALogLineIsDroppedNotStored(t *testing.T) {
+	rec := &stubRecorder{}
+	h := clientEventsRouter(t, rec, &stubSink{}, handler.DefaultClientEventLimit)
+
+	resp := postClientEvent(t, h, ids.NewUserId(ids.Real()), `{"type":"screen_view","correlation_id":"abc\nlevel=ERROR"}`)
+
+	if resp.Code != http.StatusNoContent || len(rec.recorded) != 1 || !rec.recorded[0].CorrelationId.IsZero() {
+		t.Errorf("status = %d, recorded = %+v, want 204 with the correlation id dropped", resp.Code, rec.recorded)
+	}
+}
+
 func TestClientEvents_ACorrelationIdWithANULIsDroppedNotStored(t *testing.T) {
 	rec := &stubRecorder{}
 	h := clientEventsRouter(t, rec, &stubSink{}, handler.DefaultClientEventLimit)

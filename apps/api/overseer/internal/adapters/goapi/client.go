@@ -3,9 +3,8 @@ package goapi
 import (
 	"altune/api/overseer/internal/domain"
 	"altune/api/platform/outbound"
+	"altune/api/shared/correlation"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -20,33 +19,14 @@ const defaultTimeout = 10 * time.Second
 
 const maxBodyBytes = 1 << 20
 
-const (
-	correlationHeader   = "X-Correlation-ID"
-	maxCorrelationIDLen = 64
-)
+const correlationHeader = "X-Correlation-ID"
 
 func newCorrelationID() string {
-	var b [8]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return ""
-	}
-	return hex.EncodeToString(b[:])
+	return correlation.New().String()
 }
 
 func sanitizeCorrID(id domain.CorrelationID) domain.CorrelationID {
-	if id == "" || len(id) > maxCorrelationIDLen || !isWellFormedCorrID(id) {
-		return ""
-	}
-	return id
-}
-
-func isWellFormedCorrID(id domain.CorrelationID) bool {
-	for _, c := range id {
-		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '-' && c != '_' {
-			return false
-		}
-	}
-	return true
+	return domain.CorrelationID(correlation.Lenient(string(id)))
 }
 
 type Client struct {

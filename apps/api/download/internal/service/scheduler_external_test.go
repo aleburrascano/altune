@@ -394,7 +394,7 @@ type queueCall struct {
 
 func callOf(ctx context.Context) queueCall {
 	_, hasDeadline := ctx.Deadline()
-	return queueCall{corrID: logging.CorrelationIDFromContext(ctx), hasDeadline: hasDeadline, live: ctx.Err() == nil}
+	return queueCall{corrID: logging.CorrelationIDFromContext(ctx).String(), hasDeadline: hasDeadline, live: ctx.Err() == nil}
 }
 
 type callRecordingQueue struct {
@@ -446,7 +446,7 @@ func (a *alwaysPanickingAcquirer) ExecuteReplace(ctx context.Context, job domain
 }
 
 func (a *alwaysPanickingAcquirer) RefuseQueued(ctx context.Context, job domain.AcquisitionJob) {
-	a.refusedCorrID.Store(logging.CorrelationIDFromContext(ctx))
+	a.refusedCorrID.Store(logging.CorrelationIDFromContext(ctx).String())
 	a.refused.Add(1)
 }
 
@@ -584,7 +584,7 @@ type correlationNotingAcquirer struct {
 func (a *correlationNotingAcquirer) Execute(ctx context.Context, job domain.AcquisitionJob) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.corrIDs = append(a.corrIDs, logging.CorrelationIDFromContext(ctx))
+	a.corrIDs = append(a.corrIDs, logging.CorrelationIDFromContext(ctx).String())
 	if len(a.corrIDs) <= a.retries {
 		return service.ErrAcquisitionRetryable
 	}
