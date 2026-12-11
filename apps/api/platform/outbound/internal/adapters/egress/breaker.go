@@ -39,7 +39,7 @@ func NewBreakerTransport(name string, base http.RoundTripper, now clock.Func) ht
 	})}
 }
 
-func (t breakerTransport) RetriesRequests() bool { return transportRetries(t.base) }
+func (t breakerTransport) RetriesRequests() bool { return TransportRetries(t.base) }
 
 func (t breakerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	admission, admitted := t.breaker.Allow(req.Context())

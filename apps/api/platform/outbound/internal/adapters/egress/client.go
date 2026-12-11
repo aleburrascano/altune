@@ -54,7 +54,7 @@ func (p Policy) validate() error {
 
 type retrier interface{ RetriesRequests() bool }
 
-func transportRetries(transport http.RoundTripper) bool {
+func TransportRetries(transport http.RoundTripper) bool {
 	r, ok := transport.(retrier)
 	return ok && r.RetriesRequests()
 }
@@ -71,7 +71,7 @@ func (p Policy) transportFor(name string, transport http.RoundTripper) (http.Rou
 }
 
 func (p Policy) withStatedRetry(transport http.RoundTripper) (http.RoundTripper, error) {
-	retries := transportRetries(transport)
+	retries := TransportRetries(transport)
 	switch {
 	case p.Retry == RetryNone && retries:
 		return nil, ErrTransportRetries

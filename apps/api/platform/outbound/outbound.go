@@ -42,6 +42,7 @@ const (
 
 var (
 	DefaultTransport    = egress.DefaultTransport
+	TransportRetries    = egress.TransportRetries
 	DoCapped            = egress.DoCapped
 	ErrBodyTooLarge     = egress.ErrBodyTooLarge
 	GetBytes            = egress.GetBytes

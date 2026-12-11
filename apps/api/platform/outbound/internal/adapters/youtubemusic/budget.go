@@ -207,8 +207,7 @@ func ReserveSlot(ctx context.Context, client *http.Client) (context.Context, err
 }
 
 func (t budgetTransport) RetriesRequests() bool {
-	r, ok := t.base.(interface{ RetriesRequests() bool })
-	return ok && r.RetriesRequests()
+	return egress.TransportRetries(t.base)
 }
 
 func (t budgetTransport) RoundTrip(req *http.Request) (*http.Response, error) {

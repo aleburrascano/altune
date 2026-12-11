@@ -35,9 +35,16 @@ func sqlComments(src []byte) ([]span, error) {
 		if tok.Token != pg_query.Token_SQL_COMMENT && tok.Token != pg_query.Token_C_COMMENT {
 			continue
 		}
+		if sqlDirective(src[tok.Start:tok.End]) {
+			continue
+		}
 		spans = append(spans, sqlCommentSpan(src, int(tok.Start), int(tok.End)))
 	}
 	return spans, nil
+}
+
+func sqlDirective(comment []byte) bool {
+	return bytes.HasPrefix(comment, []byte("-- squawk-ignore ")) || bytes.Equal(comment, []byte("-- migrate:no-transaction"))
 }
 
 func sqlCommentSpan(src []byte, start, end int) span {

@@ -121,8 +121,7 @@ func NewCountingTransport(base http.RoundTripper, reg *telemetry.Registry) *Coun
 }
 
 func (t *CountingTransport) RetriesRequests() bool {
-	r, ok := t.base.(interface{ RetriesRequests() bool })
-	return ok && r.RetriesRequests()
+	return outbound.TransportRetries(t.base)
 }
 
 func (t *CountingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
