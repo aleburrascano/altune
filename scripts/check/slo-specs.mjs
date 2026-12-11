@@ -89,7 +89,7 @@ function checkFeature(file, docs, names, fail) {
   const feature = basename(file, ".yaml");
   const where = (message) => fail(`${file}: ${message}`);
   const objects = docs.filter(isObject);
-  if (objects.length !== docs.length) where("holds an empty document; put the comments directly before the first document and no leading ---");
+  if (objects.length !== docs.length) where("holds an empty document; a file must not start or end with ---");
 
   const services = objects.filter((doc) => doc.kind === "Service");
   const serviceNames = services.map((doc) => (isObject(doc.metadata) ? doc.metadata.name : undefined));
