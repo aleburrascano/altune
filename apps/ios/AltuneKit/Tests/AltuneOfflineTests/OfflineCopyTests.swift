@@ -104,10 +104,9 @@ struct OfflineCopyTests {
     func removeCopy() {
         let tracks = DownloadStats(readyCount: 3, bytes: 5_242_880)
         #expect(tracks.removeDetail == "Frees 5.0 MB \u{00B7} tracks stay in your library")
-        #expect(
-            tracks.removeConfirmBody
-                == "3 tracks (5.0 MB) will be deleted from this device. They stay in your library and can be downloaded again."
-        )
+        let stays = "They stay in your library and can be downloaded again."
+        let deleted = "3 tracks (5.0 MB) will be deleted from this device."
+        #expect(tracks.removeConfirmBody == "\(deleted) \(stays)")
         let leftover = DownloadStats(readyCount: 0, bytes: 2_048)
         #expect(
             leftover.removeConfirmBody
@@ -121,9 +120,10 @@ struct OfflineCopyTests {
     func alerts() {
         #expect(OfflineAlert.refusal(.storageFull, requested: 4) == .storageFull)
         #expect(OfflineAlert.storageFull.title == "Not enough storage")
+        let paused = "Downloads are paused because storage is full."
         #expect(
             OfflineAlert.storageFull.message
-                == "Downloads are paused because storage is full. Remove some downloads or free up space, then try again."
+                == "\(paused) Remove some downloads or free up space, then try again."
         )
         #expect(OfflineAlert.refusal(nil, requested: 4) == nil)
         #expect(OfflineAlert.refusal(.accepted, requested: 4) == nil)

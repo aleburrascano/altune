@@ -30,9 +30,11 @@ enum OfflineComposition {
             random: { Double.random(in: 0..<1) }
         )
         service.onAttemptFailed = { trackID, failure, willRetry in
+            let reason = failure.rawValue
             logger.warning(
-                "download of \(trackID, privacy: .public) failed: \(failure.rawValue, privacy: .public), will retry: \(willRetry, privacy: .public)"
+                "download of \(trackID, privacy: .public) failed: \(reason, privacy: .public)"
             )
+            logger.debug("will retry: \(willRetry, privacy: .public)")
         }
         return (OfflineControls(service: service), OfflineSession(service: service))
     }

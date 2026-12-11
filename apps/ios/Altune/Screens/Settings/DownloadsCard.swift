@@ -13,7 +13,7 @@ struct DownloadsCard: View {
                 systemImage: "icloud.and.arrow.down",
                 label: stats.usageLabel,
                 detail: stats.usageDetail,
-                tint: stats.count > 0 ? palette.accentText : palette.textSecondary
+                tint: stats.trackCount > 0 ? palette.accentText : palette.textSecondary
             )
             .accessibilityIdentifier("settings-downloads-usage")
         }

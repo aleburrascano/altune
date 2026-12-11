@@ -129,16 +129,16 @@ public struct DownloadStats: Equatable, Sendable {
     public static let partialRemovalMessage =
         "Some downloads couldn't be removed \u{2014} try again."
 
-    public let count: Int
+    public let trackCount: Int
     public let bytes: Int64
 
     public init(readyCount: Int, bytes: Int64) {
-        count = readyCount
+        trackCount = readyCount
         self.bytes = bytes
     }
 
     public var usage: Usage {
-        if count > 0 { return .tracks }
+        if trackCount > 0 { return .tracks }
         return bytes > 0 ? .leftover : .none
     }
 
@@ -147,7 +147,7 @@ public struct DownloadStats: Equatable, Sendable {
     }
 
     public var tracksLabel: String {
-        "\(count) \(count == 1 ? "track" : "tracks")"
+        "\(trackCount) \(trackCount == 1 ? "track" : "tracks")"
     }
 
     public var usageLabel: String {
@@ -167,11 +167,12 @@ public struct DownloadStats: Equatable, Sendable {
     }
 
     public var removeConfirmBody: String {
-        if count == 0 {
-            return "\(Self.leftoverLabel) (\(sizeLabel)) will be deleted from this device."
+        let deleted = "will be deleted from this device."
+        if trackCount == 0 {
+            return "\(Self.leftoverLabel) (\(sizeLabel)) \(deleted)"
         }
         return
-            "\(tracksLabel) (\(sizeLabel)) will be deleted from this device. They stay in your library and can be downloaded again."
+            "\(tracksLabel) (\(sizeLabel)) \(deleted) They stay in your library and can be downloaded again."
     }
 }
 
