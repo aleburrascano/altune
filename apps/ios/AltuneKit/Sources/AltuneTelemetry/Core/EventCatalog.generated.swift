@@ -113,3 +113,67 @@ extension ClientEvent {
         ClientEvent(type: .playStart, payload: payload)
     }
 }
+
+public enum Screen: String, CaseIterable, Sendable {
+    case search
+    case track
+    case album
+    case artist
+    case artistUnreleased = "artist_unreleased"
+    case library
+    case libraryAlbum = "library_album"
+    case libraryArtist = "library_artist"
+    case libraryPlaylist = "library_playlist"
+    case libraryFeaturing = "library_featuring"
+    case settings
+    case signIn = "sign_in"
+    case signUp = "sign_up"
+    case forgotPassword = "forgot_password"
+    case resetPassword = "reset_password"
+    case checkEmail = "check_email"
+    case linkFailure = "link_failure"
+
+    public var route: String {
+        switch self {
+        case .search: return "/search"
+        case .track: return "/track/:provider/:externalId"
+        case .album: return "/album/:provider/:externalId"
+        case .artist: return "/artist/:provider/:externalId"
+        case .artistUnreleased: return "/artist/:provider/:externalId/unreleased"
+        case .library: return "/library"
+        case .libraryAlbum: return "/library/albums/:identityKey"
+        case .libraryArtist: return "/library/artists/:identityKey"
+        case .libraryPlaylist: return "/library/playlists/:playlistId"
+        case .libraryFeaturing: return "/library/featuring"
+        case .settings: return "/settings"
+        case .signIn: return "/sign-in"
+        case .signUp: return "/sign-up"
+        case .forgotPassword: return "/forgot-password"
+        case .resetPassword: return "/reset-password"
+        case .checkEmail: return "/check-email"
+        case .linkFailure: return "/link-failure"
+        }
+    }
+
+    public var isSignedIn: Bool {
+        switch self {
+        case .search: return true
+        case .track: return true
+        case .album: return true
+        case .artist: return true
+        case .artistUnreleased: return true
+        case .library: return true
+        case .libraryAlbum: return true
+        case .libraryArtist: return true
+        case .libraryPlaylist: return true
+        case .libraryFeaturing: return true
+        case .settings: return true
+        case .signIn: return false
+        case .signUp: return false
+        case .forgotPassword: return false
+        case .resetPassword: return true
+        case .checkEmail: return false
+        case .linkFailure: return false
+        }
+    }
+}

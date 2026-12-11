@@ -63,6 +63,7 @@ WITH declared(event_type, field) AS (VALUES
     ('failure_shown', 'session_id'),
     ('failure_shown', 'correlation_id'),
     ('screen_view', 'route'),
+    ('screen_view', 'screen'),
     ('screen_view', 'session_id'),
     ('screen_view', 'correlation_id'),
     ('play_start', 'outcome'),

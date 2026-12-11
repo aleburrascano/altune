@@ -4,6 +4,7 @@ script=$PWD/event-catalog.mjs
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
+SCREEN_JSON='{"name": "search", "route": "/search", "access": "signed_in", "platforms": ["web", "ios"]}'
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
@@ -19,7 +20,7 @@ new_tree() {
   local root=$work/$1
   mkdir -p "$root/spec/events" "$root/spec/cases/telemetry" "$root/apps/web/src/features" "$root/apps/web/src/__tests__" \
     "$root/apps/ios/Altune/Screens" "$root/apps/ios/AltuneKit/Sources/Kit"
-  printf '{"idKinds": {}, "events": [%s]}\n' "$2" >"$root/spec/events/catalog.json"
+  printf '{"idKinds": {}, "screens": [%s], "events": [%s]}\n' "$SCREEN_JSON" "$2" >"$root/spec/events/catalog.json"
   printf '{"wire": [{"expect": {"type": "%s"}}]}\n' "$3" >"$root/spec/cases/telemetry/events.json"
   echo "$root"
 }
@@ -153,7 +154,7 @@ expect 1 "a name only in the input of a case does not show the event" "$root" "n
 
 with_field() {
   local root=$1 payload=$2
-  printf '{"idKinds": {}, "events": [{"name": "skip", "channel": "discovery", "status": "live", "senders": %s, "aliases": [], "meaning": "Moved on.", "fields": {"dwell_ms": {"type": "integer", "minimum": 0, "maximum": 1000}}, "example": {}}]}\n' "$both" >"$root/spec/events/catalog.json"
+  printf '{"idKinds": {}, "screens": [%s], "events": [{"name": "skip", "channel": "discovery", "status": "live", "senders": %s, "aliases": [], "meaning": "Moved on.", "fields": {"dwell_ms": {"type": "integer", "minimum": 0, "maximum": 1000}}, "example": {}}]}\n' "$SCREEN_JSON" "$both" >"$root/spec/events/catalog.json"
   printf '{"wire": [{"expect": {"type": "skip", "payload": %s}}]}\n' "$payload" >"$root/spec/cases/telemetry/events.json"
   web_source "$root" "send(buildSkip(payload));"
   ios_source "$root" "record(ClientEvent.buildSkip(payload: body))"

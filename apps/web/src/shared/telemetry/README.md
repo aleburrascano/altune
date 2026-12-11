@@ -15,7 +15,7 @@ Held to `spec/cases/telemetry/*.json` (`__tests__/sharedCases.ts` loads them), w
 ## Must not
 
 - Send from a screen: a view calls `useTelemetry()` and records; the outbox sends.
-- Put an address with ids or the search text in a `screen_view`: send the route pattern.
+- Put an address with ids or the search text in a `screen_view`: send the catalog screen name, which carries its route pattern (`recordScreenView(screen)`, `ScreenName` from the catalog's `screens`).
 - Block or throw into the page when telemetry fails: a failed send is logged and queued.
 - Hold state at module level: it belongs to one `createTelemetry` instance.
 - Keep a token in the outbox: the sender asks for it when it sends.

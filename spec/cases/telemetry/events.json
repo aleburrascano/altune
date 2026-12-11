@@ -75,8 +75,9 @@
     }
   ],
   "screenView": [
-    { "name": "a screen view carries the route", "route": "/search", "expect": { "type": "screen_view", "payload": { "route": "/search" } } },
-    { "name": "a route with parameters is sent as its pattern", "route": "/track/:provider/:externalId", "expect": { "type": "screen_view", "payload": { "route": "/track/:provider/:externalId" } } }
+    { "name": "a screen view carries the screen name and its route", "screen": "search", "expect": { "type": "screen_view", "payload": { "route": "/search", "screen": "search" } } },
+    { "name": "a route with parameters is sent as its pattern", "screen": "track", "expect": { "type": "screen_view", "payload": { "route": "/track/:provider/:externalId", "screen": "track" } } },
+    { "name": "a library screen keeps the library prefix in both", "screen": "library_playlist", "expect": { "type": "screen_view", "payload": { "route": "/library/playlists/:playlistId", "screen": "library_playlist" } } }
   ],
   "session": [
     { "name": "activity just inside the limit keeps the session", "lastActivityMs": 0, "nowMs": 1800000, "expectRotates": false },

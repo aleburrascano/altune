@@ -9,10 +9,16 @@ import {
   resolveRepeats,
   textAt,
 } from '@shared/telemetry/__tests__/sharedCases';
-import type { BuiltEvent, ClientEvent, ClientEventType } from '@shared/telemetry/core/events';
+import type {
+  BuiltEvent,
+  ClientEvent,
+  ClientEventType,
+  ScreenName,
+} from '@shared/telemetry/core/events';
 import {
   EVENT_TYPES,
   eventPath,
+  SCREEN_NAMES,
   screenViewEvent,
   toWire,
   withSession,
@@ -24,6 +30,12 @@ const EARLY = 1_000;
 const LATE = 2_000;
 const LOW = 0.25;
 const HIGH = 0.75;
+
+function screenNamed(text: string): ScreenName {
+  const found = SCREEN_NAMES.find((name) => name === text);
+  if (found === undefined) throw new Error(`unknown screen ${text}`);
+  return found;
+}
 
 function typeOf(text: string): ClientEventType {
   const found = EVENT_TYPES.find((type) => type === text);
@@ -73,7 +85,7 @@ describe('what the outbox accepts: only what a generated builder returned', () =
 
 describe('screenViewEvent: the cases shared with the Swift app', () => {
   it.each(namedCases('events.json', 'screenView'))('%s', (_name, row) => {
-    expect(screenViewEvent(textAt(row, 'route'))).toEqual(row.expect);
+    expect(screenViewEvent(screenNamed(textAt(row, 'screen')))).toEqual(row.expect);
     expect(resolveRepeats(row.expect)).toEqual(row.expect);
   });
 });

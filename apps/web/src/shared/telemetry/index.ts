@@ -25,7 +25,12 @@ export {
   searchFailedEvent,
   wrongAlbumPayload,
 } from '@shared/telemetry/core/discoveryEvents';
-export type { BuiltEvent, ClientEvent } from '@shared/telemetry/core/events';
+export type { BuiltEvent, ClientEvent, ScreenName } from '@shared/telemetry/core/events';
+export {
+  SCREEN_ROUTE_PATTERNS,
+  screenOfRoute,
+  WEB_SCREEN_ROUTES,
+} from '@shared/telemetry/core/events';
 export type { ImpressionHit } from '@shared/telemetry/core/impressions';
 export {
   impressionEvent,

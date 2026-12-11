@@ -3,8 +3,9 @@ import type {
   ClientEvent,
   ClientEventType,
   EventPayload,
+  ScreenName,
 } from '@generated/events.generated';
-import { buildScreenView, channelOf } from '@generated/events.generated';
+import { buildScreenView, channelOf, routeOfScreen } from '@generated/events.generated';
 
 export type {
   BuiltEvent,
@@ -14,8 +15,14 @@ export type {
   PayloadValue,
   Row,
   Scalar,
+  ScreenName,
 } from '@generated/events.generated';
-export { EVENT_TYPES } from '@generated/events.generated';
+export {
+  EVENT_TYPES,
+  SCREEN_ROUTE_PATTERNS,
+  screenOfRoute,
+  WEB_SCREEN_ROUTES,
+} from '@generated/events.generated';
 
 export interface Envelope {
   readonly event_id: string;
@@ -58,6 +65,6 @@ export function toWire(event: ClientEvent, envelope: Envelope): WireEvent {
   return { ...lifted, ...envelope };
 }
 
-export function screenViewEvent(route: string): BuiltEvent {
-  return buildScreenView({ route });
+export function screenViewEvent(screen: ScreenName): BuiltEvent {
+  return buildScreenView({ route: routeOfScreen(screen), screen });
 }

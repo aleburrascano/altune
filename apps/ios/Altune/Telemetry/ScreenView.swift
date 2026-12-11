@@ -1,5 +1,6 @@
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneTelemetry
 import SwiftUI
 
 private struct TelemetryRecorderKey: EnvironmentKey {
@@ -25,17 +26,17 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func screenView(_ route: String) -> some View {
-        modifier(ScreenViewModifier(route: route))
+    func screenView(_ screen: Screen) -> some View {
+        modifier(ScreenViewModifier(screen: screen))
     }
 }
 
 private struct ScreenViewModifier: ViewModifier {
-    let route: String
+    let screen: Screen
 
     @Environment(\.telemetry) private var telemetry
 
     func body(content: Content) -> some View {
-        content.onAppear { telemetry.screenView(route: route) }
+        content.onAppear { telemetry.screenView(screen) }
     }
 }

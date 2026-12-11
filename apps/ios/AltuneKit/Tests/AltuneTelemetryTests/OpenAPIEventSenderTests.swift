@@ -72,30 +72,46 @@ struct OpenAPIEventSenderTests {
     func screenView() async throws {
         let transport = StubTransport()
         let (telemetry, _) = rig(transport)
-        await telemetry.recordScreenView(route: "/track/:provider/:externalId")
+        await telemetry.recordScreenView(.track)
         await telemetry.flush()
 
         let body = try JSONDecoder().decode(
             JSONValue.self, from: Data(try #require(transport.requests.first).body.utf8))
         #expect(body["type"] == .string("screen_view"))
         #expect(body["payload"]["route"] == .string("/track/:provider/:externalId"))
+        #expect(body["payload"]["screen"] == .string("track"))
     }
 
     @Test("without a session nothing is sent and the event waits")
     func noToken() async throws {
         let transport = StubTransport()
         let (telemetry, store) = rig(transport, token: nil)
-        await telemetry.recordScreenView(route: "/search")
+        await telemetry.recordScreenView(.search)
         await telemetry.flush()
         #expect(transport.requests.isEmpty)
         #expect(await store.entries.count == 1)
+    }
+
+    @Test("an event made with no session is not sent as the person who signs in next")
+    func signedOutEventIsDroppedAtSignIn() async throws {
+        let transport = StubTransport()
+        let (telemetry, store) = rig(transport, token: nil)
+        await telemetry.recordScreenView(.search)
+        await telemetry.flush()
+        #expect(transport.requests.isEmpty)
+        #expect(await store.entries.count == 1)
+
+        await telemetry.setOwner("user-1")
+        #expect(await store.entries.isEmpty)
+        await telemetry.flush()
+        #expect(transport.requests.isEmpty)
     }
 
     @Test("the saved outbox holds the event and not the token")
     func storeHoldsNoToken() async throws {
         let transport = StubTransport(status: 500)
         let (telemetry, store) = rig(transport)
-        await telemetry.recordScreenView(route: "/search")
+        await telemetry.recordScreenView(.search)
         await telemetry.flush()
         let saved = try JSONEncoder().encode(await store.entries)
         let text = try #require(String(bytes: saved, encoding: .utf8))
@@ -107,13 +123,13 @@ struct OpenAPIEventSenderTests {
     func statuses() async throws {
         let refused = StubTransport(status: 400)
         let (first, firstStore) = rig(refused)
-        await first.recordScreenView(route: "/a")
+        await first.recordScreenView(.library)
         await first.flush()
         #expect(await firstStore.entries.isEmpty)
 
         let broken = StubTransport(status: 503)
         let (second, secondStore) = rig(broken)
-        await second.recordScreenView(route: "/a")
+        await second.recordScreenView(.library)
         await second.flush()
         #expect(await secondStore.entries.count == 1)
     }
@@ -140,13 +156,13 @@ struct OpenAPIEventSenderTests {
     func forbiddenAndGatewayTimeout() async throws {
         let forbidden = StubTransport(status: 403)
         let (first, firstStore) = rig(forbidden)
-        await first.recordScreenView(route: "/a")
+        await first.recordScreenView(.library)
         await first.flush()
         #expect(await firstStore.entries.isEmpty)
 
         let gateway = StubTransport(status: 504)
         let (second, secondStore) = rig(gateway)
-        await second.recordScreenView(route: "/a")
+        await second.recordScreenView(.library)
         await second.flush()
         #expect(await secondStore.entries.count == 1)
     }
@@ -155,7 +171,7 @@ struct OpenAPIEventSenderTests {
     func offline() async throws {
         let transport = StubTransport(failing: URLError(.notConnectedToInternet))
         let (telemetry, store) = rig(transport)
-        await telemetry.recordScreenView(route: "/a")
+        await telemetry.recordScreenView(.library)
         await telemetry.flush()
         #expect(await store.entries.count == 1)
     }

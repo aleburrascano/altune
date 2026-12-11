@@ -152,10 +152,12 @@ struct SharedCasesTests {
         }
     }
 
-    @Test("a screen view carries the route pattern")
+    @Test("a screen view carries the screen name and its route pattern")
     func screenView() throws {
         for row in try SharedCases.cases("events.json", "screenView") {
-            let event = ClientEvent.screenView(route: row["route"].text ?? "")
+            let screen = try #require(
+                Screen(rawValue: row["screen"].text ?? ""), Comment(rawValue: row.name))
+            let event = ClientEvent.screenView(screen)
             #expect(event.type == .screenView, Comment(rawValue: row.name))
             #expect(.object(event.payload ?? [:]) == row["expect"]["payload"])
         }

@@ -29,6 +29,18 @@ function builder(event) {
   ];
 }
 
+function iosScreensSwift(catalog) {
+  const screens = catalog.screens.filter((s) => s.platforms.includes("ios"));
+  const lines = ["public enum Screen: String, CaseIterable, Sendable {"];
+  for (const screen of screens) lines.push(enumCase(screen));
+  lines.push("", "    public var route: String {", "        switch self {");
+  for (const screen of screens) lines.push(`        case .${swiftCase(screen.name)}: return "${screen.route}"`);
+  lines.push("        }", "    }", "", "    public var isSignedIn: Bool {", "        switch self {");
+  for (const screen of screens) lines.push(`        case .${swiftCase(screen.name)}: return ${screen.access === "signed_in"}`);
+  lines.push("        }", "    }", "}", "");
+  return lines;
+}
+
 export function iosEventsSwift(catalog) {
   const lines = ["public enum EventType: String, CaseIterable, Codable, Sendable {"];
   for (const event of catalog.events) lines.push(enumCase(event));
@@ -43,5 +55,6 @@ export function iosEventsSwift(catalog) {
     lines.push(...builder(event));
   });
   lines.push("}", "");
+  lines.push(...iosScreensSwift(catalog));
   return lines.join("\n");
 }

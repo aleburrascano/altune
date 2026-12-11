@@ -7,12 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { useScreenViews } from '@/web/view/useScreenViews';
 
 const PLACES = [
-  ['Home', '/', '/'],
-  ['Track', '/track/deezer/100?q=secret+words', '/track/:provider/:externalId'],
-  ['Unreleased', '/artist/deezer/300/unreleased', '/artist/:provider/:externalId/unreleased'],
-  ['Playlist', '/library/playlists/abc', '/library/playlists/:playlistId'],
-  ['Settings', '/settings', '/settings'],
-  ['Nowhere', '/nothing/here', '*'],
+  ['Home', '/', 'home'],
+  ['Track', '/track/deezer/100?q=secret+words', 'track'],
+  ['Unreleased', '/artist/deezer/300/unreleased', 'artist_unreleased'],
+  ['Playlist', '/library/playlists/abc', 'library_playlist'],
+  ['Featuring', '/library/featuring?name=private', 'library_featuring'],
+  ['Settings', '/settings', 'settings'],
+  ['Nowhere', '/nothing/here', 'not_found'],
 ] as const;
 
 function Probe() {
@@ -29,7 +30,7 @@ function Probe() {
 }
 
 describe('screen views', () => {
-  it('records each screen once, by its route pattern and never its address', async () => {
+  it('records each screen once, by its catalog name and never its address', async () => {
     const { telemetry, screenViews } = recordingTelemetry();
     const user = userEvent.setup();
     render(
@@ -42,6 +43,6 @@ describe('screen views', () => {
 
     for (const [name] of PLACES) await user.click(screen.getByRole('link', { name }));
 
-    expect(screenViews).toEqual(['/search', ...PLACES.map(([, , pattern]) => pattern)]);
+    expect(screenViews).toEqual(['search', ...PLACES.map(([, , screenName]) => screenName)]);
   });
 });

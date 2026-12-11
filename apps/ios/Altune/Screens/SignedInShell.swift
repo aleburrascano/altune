@@ -57,7 +57,7 @@ struct SignedInShell: View {
             DiscoverTab(feature: search, library: library, model: discover)
         case .library:
             LibraryTab(feature: library)
-                .screenView("/library")
+                .screenView(.library)
         case .settings:
             stack {
                 SettingsScreen(
@@ -66,7 +66,7 @@ struct SignedInShell: View {
                     maintenance: maintenance,
                     onSignOut: onSignOut
                 )
-                .screenView("/settings")
+                .screenView(.settings)
             }
         }
     }

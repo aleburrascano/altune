@@ -8,6 +8,30 @@
     "surface": {"maxLength": 32},
     "track_id": {"maxLength": 64}
   },
+  "screens": [
+    {"name": "home", "route": "/", "access": "signed_in", "platforms": ["web"], "senderReason": "iOS opens on the Discover tab, which is the search screen"},
+    {"name": "search", "route": "/search", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "track", "route": "/track/:provider/:externalId", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "album", "route": "/album/:provider/:externalId", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "artist", "route": "/artist/:provider/:externalId", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "artist_unreleased", "route": "/artist/:provider/:externalId/unreleased", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "library", "route": "/library", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "library_album", "route": "/library/albums/:identityKey", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "library_artist", "route": "/library/artists/:identityKey", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "library_playlist", "route": "/library/playlists/:playlistId", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "library_featuring", "route": "/library/featuring", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "settings", "route": "/settings", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "not_found", "route": "*", "access": "signed_in", "platforms": ["web"], "senderReason": "iOS has no address a person can mistype"},
+    {"name": "sign_in", "route": "/sign-in", "access": "signed_out", "platforms": ["web", "ios"]},
+    {"name": "sign_up", "route": "/sign-up", "access": "signed_out", "platforms": ["web", "ios"]},
+    {"name": "forgot_password", "route": "/forgot-password", "access": "signed_out", "platforms": ["web", "ios"]},
+    {"name": "reset_password", "route": "/reset-password", "access": "signed_in", "platforms": ["web", "ios"]},
+    {"name": "check_email", "route": "/check-email", "access": "signed_out", "platforms": ["ios"], "senderReason": "the web shows this inside the sign-up and forgot-password pages"},
+    {"name": "link_failure", "route": "/link-failure", "access": "signed_out", "platforms": ["ios"], "senderReason": "the web shows a failed link on its own auth landing pages"},
+    {"name": "auth_callback", "route": "/auth/callback", "access": "signed_out", "platforms": ["web"], "senderReason": "iOS receives the altune:// link in the app and has no landing page"},
+    {"name": "auth_confirm", "route": "/auth/confirm", "access": "signed_out", "platforms": ["web"], "senderReason": "iOS receives the altune:// link in the app and has no landing page"},
+    {"name": "auth_recovery", "route": "/auth/recovery", "access": "signed_out", "platforms": ["web"], "senderReason": "iOS receives the altune:// link in the app and has no landing page"}
+  ],
   "events": [
     {
       "name": "results_shown",
@@ -264,9 +288,10 @@
       "aliases": [],
       "meaning": "A screen came into view.",
       "fields": {
-        "route": {"type": "id", "id": "route"}
+        "route": {"type": "id", "id": "route"},
+        "screen": {"type": "enum", "from": "screens"}
       },
-      "example": {"route": "/search"}
+      "example": {"route": "/search", "screen": "search"}
     },
     {
       "name": "play_start",

@@ -21,6 +21,7 @@ struct RootView: View {
                     actionTitle: model.phase == .signedOut ? "Back to sign in" : "Continue",
                     onBack: model.dismissLinkFailure
                 )
+                .screenView(.linkFailure)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { passwordNotice }

@@ -12,7 +12,7 @@ It is the Swift port of `apps/web/src/shared/telemetry`, with the same endpoints
 - Build one with `LiveTelemetry.make`, passing the bundle version as `appVersion` and a `TelemetryHost` whose store is `try FileOutboxStore.inApplicationSupport()`.
 - Call `flush()` when the scene phase changes to the background (inside a background task, so the send can finish) and when it comes back.
 - Call `setOwner(userID)` as soon as the signed-in user is known, and `signOut()` when they leave: sign-out clears the outbox, here and on disk, and starts a new session.
-- Send a screen's route pattern (`/track/:provider/:externalId`) to `recordScreenView`, never an address with ids or the search text.
+- Send anything but a catalog `Screen` to `recordScreenView`: the case carries its route pattern (`/track/:provider/:externalId`), so an address with ids or the search text has no way in.
 
 Held to `spec/cases/telemetry/*.json`, which the web tests run too; change a rule there first. The sender reports the server's own status (`SendFailure`), not `RequestFailure`, because `FailureKind` folds 403 into `unauthorized` and 504 into a timeout, and the rule needs them apart (403 is dropped, 504 is kept). The fakes and the `OutboxStoreContract` suite are in `AltuneTelemetryTesting`.
 

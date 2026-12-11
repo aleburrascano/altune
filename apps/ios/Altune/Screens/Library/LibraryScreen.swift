@@ -43,7 +43,7 @@ struct LibraryDestination: View {
     let playlists: PlaylistsModel
 
     var body: some View {
-        destination.screenView(route.telemetryRoute)
+        destination.screenView(route.screen)
     }
 
     @ViewBuilder private var destination: some View {
