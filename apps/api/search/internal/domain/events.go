@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"altune/api/shared/correlation"
 	"altune/api/shared/ids"
 	"encoding/json"
 	"fmt"
@@ -127,7 +128,7 @@ type InteractionEvent struct {
 	QueryNorm        string
 	SearchId         SearchID
 	EventId          EventID
-	CorrelationId    CorrelationID
+	CorrelationId    correlation.ID
 	ClientOccurredAt time.Time
 	Platform         string
 	AppVersion       string

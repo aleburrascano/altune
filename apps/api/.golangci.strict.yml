@@ -217,7 +217,7 @@ linters:
     dupl:
       threshold: 150
     sloglint:
-      context: scope
+      context: all
       no-mixed-args: false
     testpackage:
       skip-regexp: (^|/)export_test\.go$

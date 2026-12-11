@@ -24,18 +24,18 @@ func newCaptureLogger(t *testing.T) (*slog.Logger, *logging.RingBuffer) {
 	return logger, ring
 }
 
-func logMessages(logger *slog.Logger, n int) {
+func logMessages(t *testing.T, logger *slog.Logger, n int) {
 	for i := range n {
-		logger.Info(fmt.Sprintf("m%d", i))
+		logger.InfoContext(t.Context(), fmt.Sprintf("m%d", i))
 	}
 }
 
 func TestRingHandler_CapturesAndGroupsByCorrID(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.Info("request.start", logging.KeyCorrelationID, "abc123", logging.KeyPath, "/x")
-	logger.Info("request.complete", logging.KeyCorrelationID, "abc123", logging.KeyStatus, 200)
-	logger.Info("other", logging.KeyCorrelationID, "zzz999")
+	logger.InfoContext(t.Context(), "request.start", logging.KeyCorrelationID, "abc123", logging.KeyPath, "/x")
+	logger.InfoContext(t.Context(), "request.complete", logging.KeyCorrelationID, "abc123", logging.KeyStatus, 200)
+	logger.InfoContext(t.Context(), "other", logging.KeyCorrelationID, "zzz999")
 
 	snap := ring.Snapshot()
 	if len(snap) != 3 {
@@ -57,7 +57,7 @@ func TestRingHandler_RedactsQueryTextAtTheBoundary(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
 	const secret = "taylorswiftsecretdiary"
-	logger.Info("search.v2.start", logging.KeyCorrelationID, "abc123", "query", secret)
+	logger.InfoContext(t.Context(), "search.v2.start", logging.KeyCorrelationID, "abc123", "query", secret)
 
 	snap := ring.Snapshot()
 	if len(snap) != 1 {
@@ -80,7 +80,7 @@ func TestRingHandler_WithAttrsSharesRing(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
 	child := logger.With(logging.KeyCorrelationID, "derived")
-	child.Info("from child")
+	child.InfoContext(t.Context(), "from child")
 
 	snap := ring.Snapshot()
 	if len(snap) != 1 || snap[0].Attrs["corr_id"] != "derived" {
@@ -91,7 +91,7 @@ func TestRingHandler_WithAttrsSharesRing(t *testing.T) {
 func TestRingBuffer_EvictsOldest(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logMessages(logger, ringCapacity+3)
+	logMessages(t, logger, ringCapacity+3)
 
 	snap := ring.Snapshot()
 	if len(snap) != ringCapacity {
@@ -110,7 +110,7 @@ func TestRingBuffer_Subscribe(t *testing.T) {
 	}
 	defer cancel()
 
-	logger.Info("live")
+	logger.InfoContext(t.Context(), "live")
 
 	select {
 	case rec := <-ch:
@@ -131,7 +131,7 @@ func TestRingBuffer_CancelClosesTheSubscription(t *testing.T) {
 
 	cancel()
 	cancel()
-	logger.Info("after cancel")
+	logger.InfoContext(t.Context(), "after cancel")
 
 	if rec, open := <-ch; open {
 		t.Fatalf("cancelled subscription received %+v, want a closed channel", rec)
@@ -149,7 +149,7 @@ func TestRingBuffer_SlowSubscriberDropsNotBlocks(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		for range subscriberBufferSize * 4 {
-			logger.Info("x")
+			logger.InfoContext(t.Context(), "x")
 		}
 		close(done)
 	}()
@@ -169,7 +169,7 @@ func TestRingBuffer_CountsRecordsDroppedForAFullSubscriber(t *testing.T) {
 	defer cancelNeverDrainedSubscriber()
 
 	for range subscriberBufferSize + appendsPastChanCapacity {
-		logger.Info("burst")
+		logger.InfoContext(t.Context(), "burst")
 	}
 
 	if got := ring.Dropped(); got != appendsPastChanCapacity {
@@ -187,7 +187,7 @@ func TestRingBuffer_CountsNoDropWhileTheSubscriberKeepsUp(t *testing.T) {
 	defer cancel()
 
 	for range subscriberBufferSize * 2 {
-		logger.Info("drained")
+		logger.InfoContext(t.Context(), "drained")
 		<-ch
 	}
 
@@ -202,7 +202,7 @@ func TestRingBuffer_ConcurrentAppends(t *testing.T) {
 	for range 8 {
 		wg.Go(t.Context(), func() {
 			for range 150 {
-				logger.Info("c")
+				logger.InfoContext(t.Context(), "c")
 			}
 		})
 	}
@@ -234,7 +234,7 @@ func TestRingBuffer_SubscribeRejectsPastCeiling(t *testing.T) {
 		t.Fatalf("subscribe past ceiling = (%v, %v, %v), want ErrTooManySubscribers and no channel", ch, cancel != nil, err)
 	}
 
-	logger.Info("still-live")
+	logger.InfoContext(t.Context(), "still-live")
 	for i, ch := range chans {
 		select {
 		case rec := <-ch:
@@ -274,8 +274,8 @@ func TestRingHandler_ShortRecordStoredUnchangedAndStdoutGetsFullText(t *testing.
 	logger, ring, stdout := setupLogger(t, "debug")
 	long := strings.Repeat("x", 1<<20)
 
-	logger.Info("short message", "k", "short value")
-	logger.Info(long)
+	logger.InfoContext(t.Context(), "short message", "k", "short value")
+	logger.InfoContext(t.Context(), long)
 
 	snap := ring.Snapshot()
 	if snap[0].Message != "short message" || snap[0].Attrs["k"] != "short value" {
@@ -290,7 +290,7 @@ func TestRingHandler_StoresTextAtTheCapUnmarked(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 	atCap := strings.Repeat("y", ringTextCapBytes)
 
-	logger.Info(atCap)
+	logger.InfoContext(t.Context(), atCap)
 
 	if got := ring.Snapshot()[0].Message; got != atCap {
 		t.Fatalf("message of exactly %d bytes stored as %d bytes, want it unchanged", ringTextCapBytes, len(got))
@@ -301,7 +301,7 @@ func TestRingHandler_TruncatesOnARuneBoundary(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 	offByOne := "a" + strings.Repeat("é", ringTextCapBytes)
 
-	logger.Info(offByOne)
+	logger.InfoContext(t.Context(), offByOne)
 
 	got := ring.Snapshot()[0].Message
 	kept, _, found := strings.Cut(got, "…[truncated ")
@@ -317,7 +317,7 @@ func TestRingHandler_BoundsStoredMessageAndAttrWithMarker(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 	huge := strings.Repeat("é", 512*1024)
 
-	logger.Error(huge, logging.KeyError, huge)
+	logger.ErrorContext(t.Context(), huge, logging.KeyError, huge)
 
 	rec := ring.Snapshot()[0]
 	for name, text := range map[string]string{"msg": rec.Message, "error": rec.Attrs["error"]} {
@@ -336,7 +336,7 @@ func TestRingHandler_BoundsStoredMessageAndAttrWithMarker(t *testing.T) {
 func TestRingHandler_WithGroupPrefixesLaterAttrs(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.WithGroup("g").With("k", 1).Info("grouped", "r", 2)
+	logger.WithGroup("g").With("k", 1).InfoContext(t.Context(), "grouped", "r", 2)
 
 	snap := ring.Snapshot()
 	if len(snap) != 1 {
@@ -354,9 +354,9 @@ func TestRingHandler_WithGroupPrefixesLaterAttrs(t *testing.T) {
 func TestRingHandler_SiblingGroupsWriteDistinctKeys(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.WithGroup("a").With("k", 1).Info("a")
-	logger.WithGroup("b").With("k", 2).Info("b")
-	logger.With("k", 3).Info("plain")
+	logger.WithGroup("a").With("k", 1).InfoContext(t.Context(), "a")
+	logger.WithGroup("b").With("k", 2).InfoContext(t.Context(), "b")
+	logger.With("k", 3).InfoContext(t.Context(), "plain")
 
 	for _, rec := range ring.Snapshot() {
 		switch rec.Message {

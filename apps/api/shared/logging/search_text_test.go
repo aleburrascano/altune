@@ -30,7 +30,7 @@ func TestSearchTextAttr_HidesTextButCorrelates(t *testing.T) {
 func TestSearchTextAttr_SurvivesRingRedaction(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.Info("search", logging.SearchTextAttr("späte private query"))
+	logger.InfoContext(t.Context(), "search", logging.SearchTextAttr("späte private query"))
 
 	snap := ring.Snapshot()
 	if len(snap) != 1 {

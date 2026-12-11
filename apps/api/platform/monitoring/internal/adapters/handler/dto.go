@@ -242,6 +242,8 @@ type liveMetricsResponse struct {
 
 type tapCorrelationID string
 
+type clientEventCorrelationID string
+
 type acquisitionTrackID string
 
 type ignoredID string
@@ -267,11 +269,11 @@ type publicClientEventRequest struct {
 }
 
 type clientEventRequest struct {
-	Type             domain.ClientEventType     `json:"type"`
-	EventID          *domain.ClientEventID      `json:"event_id" minLength:"1"`
-	CorrelationID    domain.ClientCorrelationID `json:"correlation_id"`
-	ClientOccurredAt string                     `json:"client_occurred_at"`
-	Payload          clientEventPayload         `json:"payload"`
-	IgnoredSearchID  ignoredID                  `json:"search_id"`
-	IgnoredQueryNorm string                     `json:"query_norm"`
+	Type             domain.ClientEventType   `json:"type"`
+	EventID          *domain.ClientEventID    `json:"event_id" minLength:"1"`
+	CorrelationID    clientEventCorrelationID `json:"correlation_id"`
+	ClientOccurredAt string                   `json:"client_occurred_at"`
+	Payload          clientEventPayload       `json:"payload"`
+	IgnoredSearchID  ignoredID                `json:"search_id"`
+	IgnoredQueryNorm string                   `json:"query_norm"`
 }

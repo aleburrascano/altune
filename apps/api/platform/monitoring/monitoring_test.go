@@ -289,7 +289,7 @@ func TestEndpoint_TheDetachedCheckIsBoundedAtThreeProbeTimeouts(t *testing.T) {
 func TestEndpoint_TheDetachedCheckKeepsTheRequestsCorrelationID(t *testing.T) {
 	var seen string
 	endpoint := monitoring.NewHealthEndpoint(func(ctx context.Context) monitoring.DependencyHealth {
-		seen = logging.CorrelationIDFromContext(ctx)
+		seen = logging.CorrelationIDFromContext(ctx).String()
 		return monitoring.DependencyHealth{DB: monitoringtest.DepUp}
 	}, "v", clock.Now)
 	ctx, cancel := context.WithCancel(logging.ContextWithCorrelationID(t.Context(), "corr-health-1"))

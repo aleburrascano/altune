@@ -1,41 +1,21 @@
 package httpserver
 
 import (
-	"altune/api/shared/ids"
+	"altune/api/shared/correlation"
 	"altune/api/shared/logging"
 	"net/http"
 )
 
-const (
-	CorrelationIDHeader = "X-Correlation-ID"
-	maxCorrelationIDLen = 64
-)
+const CorrelationIDHeader = "X-Correlation-ID"
 
 func CorrelationID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := inboundCorrelationID(r)
-		if id == "" {
-			id = ids.Real().String()[:8]
+		id, err := correlation.Parse(r.Header.Get(CorrelationIDHeader))
+		if err != nil {
+			id = correlation.New()
 		}
 		ctx := logging.ContextWithCorrelationID(r.Context(), id)
-		w.Header().Set(CorrelationIDHeader, id)
+		w.Header().Set(CorrelationIDHeader, id.String())
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
-}
-
-func inboundCorrelationID(r *http.Request) string {
-	id := r.Header.Get(CorrelationIDHeader)
-	if id == "" || len(id) > maxCorrelationIDLen || !isWellFormedCorrelationID(id) {
-		return ""
-	}
-	return id
-}
-
-func isWellFormedCorrelationID(id string) bool {
-	for _, c := range id {
-		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '-' && c != '_' {
-			return false
-		}
-	}
-	return true
 }

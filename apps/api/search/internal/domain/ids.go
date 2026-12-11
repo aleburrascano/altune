@@ -13,5 +13,3 @@ type GeniusID int
 type SearchID string
 
 type EventID string
-
-type CorrelationID string

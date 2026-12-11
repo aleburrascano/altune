@@ -33,7 +33,7 @@ func (a *libraryWiring) wireCatalog(
 	tap *monitoring.EventTap,
 	disc *search.Module,
 ) (catalogWiring, error) {
-	backend, err := library.NewAudioStore(AudioStoreSettings(a.cfg), slog.Default(), library.NewFSCallMetrics(a.metrics))
+	backend, err := library.NewAudioStore(ctx, AudioStoreSettings(a.cfg), slog.Default(), library.NewFSCallMetrics(a.metrics))
 	if err != nil {
 		return catalogWiring{}, fmt.Errorf("call failed: %w", err)
 	}

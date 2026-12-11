@@ -18,8 +18,8 @@ import (
 func TestRing_CapturesDebugBelowStdoutLevel(t *testing.T) {
 	logger, ring, stdout := setupLogger(t, "info")
 
-	logger.Debug("provider.debug.line", "provider", "deezer")
-	logger.Info("request.complete", logging.KeyStatus, 200)
+	logger.DebugContext(t.Context(), "provider.debug.line", "provider", "deezer")
+	logger.InfoContext(t.Context(), "request.complete", logging.KeyStatus, 200)
 
 	snap := ring.Snapshot()
 	if len(snap) != 2 {
@@ -84,8 +84,8 @@ func TestRingHandler_RedactsSecretQueryParamInURLError(t *testing.T) {
 	defer cancel()
 
 	err := lastfmURLError(t)
-	logger.Warn("provider search failed", "provider", "lastfm", logging.KeyError, err)
-	logger.Error("fetch failed: " + err.Error())
+	logger.WarnContext(t.Context(), "provider search failed", "provider", "lastfm", logging.KeyError, err)
+	logger.ErrorContext(t.Context(), "fetch failed: "+err.Error())
 
 	snap := ring.Snapshot()
 	if len(snap) != 2 {
@@ -113,12 +113,12 @@ func TestRingHandler_RedactsSecretsInGroupsAndWithAttrs(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
 	logger.With("lastfm_api_key", leakedAPIKey, logging.KeyCorrelationID, "c1").
-		Info("call",
+		InfoContext(t.Context(), "call",
 			slog.Group("provider", "api_key", leakedAPIKey, "name", "lastfm"),
 			"url", "https://ws.audioscrobbler.com/2.0/?api_key="+leakedAPIKey,
 			"dsn", "postgres://u:"+leakedAPIKey+"@db:5432/x",
 		)
-	logger.Info("dial postgres://u:" + leakedAPIKey + "@db:5432/x failed")
+	logger.InfoContext(t.Context(), "dial postgres://u:"+leakedAPIKey+"@db:5432/x failed")
 
 	snap := ring.Snapshot()
 	if len(snap) != 2 {
@@ -150,7 +150,7 @@ func TestRingHandler_KeepsWithBoundSecretsOutOfTheStream(t *testing.T) {
 
 	logger.With("lastfm_api_key", leakedAPIKey).
 		With("corr_id", "c1", slog.Group("provider", "access_key", leakedAPIKey, "name", "lastfm")).
-		Info("call")
+		InfoContext(t.Context(), "call")
 
 	out := stream()
 	assertStreamHasNoKey(t, out)
@@ -162,7 +162,7 @@ func TestRingHandler_KeepsWithBoundSecretsOutOfTheStream(t *testing.T) {
 func TestRingHandler_KeepsGroupNestedSecretsOutOfTheStream(t *testing.T) {
 	logger, _, stream := newStreamCaptureLogger(t)
 
-	logger.Info("call",
+	logger.InfoContext(t.Context(), "call",
 		slog.Group("provider", "api_key", leakedAPIKey, "name", "lastfm"),
 		slog.Group("failed", slog.Group("lastfm", "client_secret", leakedAPIKey, "attempt", 2)),
 	)
@@ -178,7 +178,7 @@ func TestRingHandler_StillLogsWhenEveryBoundAttrIsRedacted(t *testing.T) {
 	logger, ring, stream := newStreamCaptureLogger(t)
 
 	logger.With("api_key", leakedAPIKey).WithGroup("provider").
-		Info("call", "password", leakedAPIKey, "name", "lastfm")
+		InfoContext(t.Context(), "call", "password", leakedAPIKey, "name", "lastfm")
 
 	out := stream()
 	assertStreamHasNoKey(t, out)
@@ -196,13 +196,13 @@ func TestRingHandler_KeepsURLErrorSecretsOutOfTheStream(t *testing.T) {
 	err := lastfmURLError(t)
 
 	logger.With("startup_url", "https://ws.audioscrobbler.com/2.0/?api_key="+leakedAPIKey).
-		Warn("provider search failed",
+		WarnContext(t.Context(), "provider search failed",
 			"provider", "lastfm",
 			"error", err,
 			"detail", "fetch failed: "+err.Error(),
 			slog.Group("upstream", "call_url", "https://ws.audioscrobbler.com/2.0/?api_key="+leakedAPIKey),
 			"attempt", 2)
-	logger.Error("fetch failed: " + err.Error())
+	logger.ErrorContext(t.Context(), "fetch failed: "+err.Error())
 
 	out := stream()
 	assertStreamHasNoKey(t, out)
@@ -227,7 +227,7 @@ func (v cleanThenLeakingValue) LogValue() slog.Value {
 func TestRingHandler_ResolvesEachAttrOnce(t *testing.T) {
 	logger, _, stream := newStreamCaptureLogger(t)
 
-	logger.Info("call", "thing", cleanThenLeakingValue{resolves: new(int)})
+	logger.InfoContext(t.Context(), "call", "thing", cleanThenLeakingValue{resolves: new(int)})
 
 	assertStreamHasNoKey(t, stream())
 }
@@ -237,9 +237,9 @@ func TestRingBuffer_EvictsRecordsPastRetention(t *testing.T) {
 		const retention = 30 * time.Minute
 		logger, ring := newCaptureLogger(t)
 
-		logger.Info("old")
+		logger.InfoContext(t.Context(), "old")
 		time.Sleep(retention / 2)
-		logger.Info("mid")
+		logger.InfoContext(t.Context(), "mid")
 		time.Sleep(retention/2 + time.Nanosecond)
 
 		snap := ring.Snapshot()
@@ -252,7 +252,7 @@ func TestRingBuffer_EvictsRecordsPastRetention(t *testing.T) {
 			t.Fatalf("snapshot = %+v, want empty after every record aged out", snap)
 		}
 
-		logMessages(logger, ringCapacity+1)
+		logMessages(t, logger, ringCapacity+1)
 		snap = ring.Snapshot()
 		if len(snap) != ringCapacity || snap[0].Message != "m1" || snap[ringCapacity-1].Message != "m1000" {
 			t.Fatalf("snapshot after refill holds %d records from %q to %q, want %d records m1..m1000",
@@ -282,7 +282,7 @@ func TestRingBuffer_KeepsARecordExactlyAtTheRetentionEdge(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logger, ring := newCaptureLogger(t)
 
-		logger.Info("edge")
+		logger.InfoContext(t.Context(), "edge")
 		time.Sleep(30 * time.Minute)
 
 		if snap := ring.Snapshot(); len(snap) != 1 {

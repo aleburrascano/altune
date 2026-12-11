@@ -108,8 +108,8 @@ func (r *jobRunner) acquisitionRunFor(kind domain.JobKind) acquisitionRun {
 
 func (r *jobRunner) jobContextFor(ctx context.Context, job domain.Job) (context.Context, context.CancelFunc) {
 	jobCtx, cancelJob := context.WithCancel(ctx)
-	if job.CorrelationID != "" {
-		jobCtx = logging.ContextWithCorrelationID(jobCtx, string(job.CorrelationID))
+	if !job.CorrelationID.IsZero() {
+		jobCtx = logging.ContextWithCorrelationID(jobCtx, job.CorrelationID)
 	}
 	return jobCtx, cancelJob
 }

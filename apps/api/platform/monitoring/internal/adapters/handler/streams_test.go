@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/service"
 	"altune/api/shared/clock"
+	"altune/api/shared/correlation"
 	"altune/api/shared/errtest"
 	"altune/api/shared/events"
 	"altune/api/shared/events/eventstest"
@@ -164,7 +165,7 @@ func decodeFrame(t *testing.T, frame string) map[string]json.RawMessage {
 
 func withCorrelation(t *testing.T, id string) context.Context {
 	t.Helper()
-	return logging.ContextWithCorrelationID(t.Context(), id)
+	return logging.ContextWithCorrelationID(t.Context(), correlation.Lenient(id))
 }
 
 func assertCode(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wantCode string) {

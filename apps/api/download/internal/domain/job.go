@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"altune/api/shared/correlation"
 	"altune/api/shared/ids"
 	"time"
 )
@@ -21,7 +22,7 @@ type Job struct {
 	ClaimNumber ClaimNumber
 	Waited      time.Duration
 
-	CorrelationID CorrelationID
+	CorrelationID correlation.ID
 }
 
 type JobRecord struct {

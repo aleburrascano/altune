@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"altune/api/shared/correlation"
 	"altune/api/shared/eventfields"
 	"altune/api/shared/ids"
 	"bytes"
@@ -27,7 +28,7 @@ type ClientEvent struct {
 	UserId           ids.UserId
 	Type             ClientEventType
 	EventId          ClientEventID
-	CorrelationId    ClientCorrelationID
+	CorrelationId    correlation.ID
 	ClientOccurredAt time.Time
 	OccurredAt       time.Time
 	Platform         string

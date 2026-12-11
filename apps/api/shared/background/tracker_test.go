@@ -115,7 +115,7 @@ func TestLaunchWithin_RunsPastTheRequestUnderItsOwnBudget(t *testing.T) {
 	mustLaunch(t, bg, parent, "telemetry.emit", 2*time.Second, func(ctx context.Context) {
 		cancel()
 		deadline, _ := ctx.Deadline()
-		seen <- launchedCtx{deadline: deadline, err: ctx.Err(), corrID: logging.CorrelationIDFromContext(ctx)}
+		seen <- launchedCtx{deadline: deadline, err: ctx.Err(), corrID: logging.CorrelationIDFromContext(ctx).String()}
 	})
 	got := <-seen
 	after := clock.Now()

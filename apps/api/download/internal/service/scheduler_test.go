@@ -748,7 +748,7 @@ type corrCapturingLedger struct {
 
 func (r *corrCapturingLedger) Get(ctx context.Context, id ids.TrackId, userId ids.UserId) (*domain.TrackSnapshot, error) {
 	r.mu.Lock()
-	r.corrID = logging.CorrelationIDFromContext(ctx)
+	r.corrID = logging.CorrelationIDFromContext(ctx).String()
 	r.seen = true
 	r.mu.Unlock()
 	return errtest.SurfaceValue(r.Ledger.Get(ctx, id, userId))

@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
+	"altune/api/shared/correlation"
 	"altune/api/shared/eventfields"
 	"altune/api/shared/ids"
 	"bytes"
@@ -37,7 +38,7 @@ type RecordEventInput struct {
 	Type             domain.InteractionType
 	SearchId         domain.SearchID
 	EventId          domain.EventID
-	CorrelationId    domain.CorrelationID
+	CorrelationId    correlation.ID
 	ClientOccurredAt time.Time
 	Platform         string
 	AppVersion       string

@@ -5,6 +5,7 @@ import (
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
+	"altune/api/shared/correlation"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
 	"altune/api/shared/telemetry"
@@ -12,7 +13,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -20,7 +20,6 @@ import (
 
 const (
 	maxClientEventBodyBytes  = 32 << 10
-	maxCorrelationIDLength   = 64
 	defaultClientEventBudget = 300
 )
 
@@ -90,7 +89,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 		UserId:           userId,
 		Type:             eventType,
 		EventId:          eventID,
-		CorrelationId:    boundedCorrelationID(req.CorrelationID),
+		CorrelationId:    correlation.Lenient(string(req.CorrelationID)),
 		ClientOccurredAt: parseClientTime(req.ClientOccurredAt),
 		Payload:          telemetry.CurrentPayload(payload),
 	}
@@ -102,7 +101,7 @@ func (h *ClientEventHandler) handleRecord(w http.ResponseWriter, r *http.Request
 	h.sink.Emit(r.Context(), telemetry.ClientEvent{
 		Type:          string(eventType),
 		EventID:       string(eventID),
-		CorrelationID: string(event.CorrelationId),
+		CorrelationID: event.CorrelationId.String(),
 		AppVersion:    client.AppVersion,
 		Platform:      client.Platform,
 		UserID:        userId.String(),
@@ -135,13 +134,6 @@ func cleanedPayload(p clientEventPayload) (domain.Payload, error) {
 		out[key] = cleaned
 	}
 	return out, nil
-}
-
-func boundedCorrelationID(raw domain.ClientCorrelationID) domain.ClientCorrelationID {
-	if len(raw) > maxCorrelationIDLength || strings.ContainsRune(string(raw), 0) {
-		return ""
-	}
-	return raw
 }
 
 func sinkPayload(p domain.Payload) map[string]any {

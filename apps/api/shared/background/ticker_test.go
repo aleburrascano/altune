@@ -131,6 +131,51 @@ func TestRunJob_OverBudgetIsCanceledAndCounted(t *testing.T) {
 	}
 }
 
+func TestRunJob_EveryRunMintsItsOwnCorrelationID(t *testing.T) {
+	var jc background.JobControl
+	var seen []string
+	for range 2 {
+		background.RunJob(t.Context(), &jc, clock.Now, "sweep", time.Second, func(ctx context.Context) error {
+			seen = append(seen, logging.CorrelationIDFromContext(ctx).String())
+			return nil
+		})
+	}
+
+	if seen[0] == "" || seen[1] == "" {
+		t.Fatalf("correlation ids inside two runs = %q, want an id in each", seen)
+	}
+	if seen[0] == seen[1] {
+		t.Errorf("two runs share correlation id %q, want one per run", seen[0])
+	}
+}
+
+func TestRunJob_ALogLineInsideARunCarriesTheRunsCorrelationID(t *testing.T) {
+	ring := logging.CaptureRing(t, "info")
+	var jc background.JobControl
+	var inside string
+
+	background.RunJob(t.Context(), &jc, clock.Now, "sweep", time.Second, func(ctx context.Context) error {
+		inside = logging.CorrelationIDFromContext(ctx).String()
+		slog.InfoContext(ctx, "sweep.step")
+		return nil
+	})
+
+	var onLine any
+	found := false
+	for _, r := range ring.Snapshot() {
+		if r.Message == "sweep.step" {
+			found = true
+			onLine = r.Attrs["corr_id"]
+		}
+	}
+	if !found {
+		t.Fatal("expected the sweep.step line to be captured")
+	}
+	if onLine != inside || inside == "" {
+		t.Errorf("corr_id on the line = %v, want the run's %q", onLine, inside)
+	}
+}
+
 func TestRunJob_RefusesAMissingClock(t *testing.T) {
 	var jc background.JobControl
 	var ran atomic.Bool

@@ -266,14 +266,16 @@ func (EventTypeName) JSONSchema() (jsonschema.Schema, error) {
 	return s, nil
 }
 
+type discoveryEventCorrelationID string
+
 type DiscoveryEventRequest struct {
-	Type             EventTypeName        `json:"type"`
-	SearchID         domain.SearchID      `json:"search_id"`
-	EventID          domain.EventID       `json:"event_id"`
-	CorrelationID    domain.CorrelationID `json:"correlation_id"`
-	ClientOccurredAt string               `json:"client_occurred_at"`
-	Payload          EventPayloadDTO      `json:"payload"`
-	IgnoredQueryNorm string               `json:"query_norm"`
+	Type             EventTypeName               `json:"type"`
+	SearchID         domain.SearchID             `json:"search_id"`
+	EventID          domain.EventID              `json:"event_id"`
+	CorrelationID    discoveryEventCorrelationID `json:"correlation_id"`
+	ClientOccurredAt string                      `json:"client_occurred_at"`
+	Payload          EventPayloadDTO             `json:"payload"`
+	IgnoredQueryNorm string                      `json:"query_norm"`
 }
 
 type SuggestionDTO struct {

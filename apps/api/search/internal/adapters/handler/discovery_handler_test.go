@@ -304,6 +304,35 @@ func TestHandleRecordEvent_StoresThePlatformAndAppVersionTheClientSent(t *testin
 	}
 }
 
+func TestHandleRecordEvent_KeepsEveryIDAClientHasSentAndDropsOneThatCouldForgeALogLine(t *testing.T) {
+	for name, tc := range map[string]struct{ sent, want string }{
+		"the old 8-hex server id": {"3fa85f64", "3fa85f64"},
+		"an Expo 16-hex id":       {"0123456789abcdef", "0123456789abcdef"},
+		"a UUID":                  {"3fa85f64-5717-4562-b3fc-2c963f66afa6", "3fa85f64-5717-4562-b3fc-2c963f66afa6"},
+		"a newline":               {"abc\nlevel=ERROR", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := &recordingEventStore{}
+			bg := memory.NewTracker(t)
+			h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+				Search: searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+				Event:  memory.NewRecordEvent(t, store),
+			}), clock.Now)
+			router := chi.NewRouter()
+			router.Use(discAsTestUser)
+			router.Mount("/discovery", h.Routes())
+			body := map[string]any{"type": "skip", "event_id": mobileOutboxEventID, "correlation_id": tc.sent, "payload": map[string]any{"dwell_ms": 1}}
+
+			rec := discServe(t, router, http.MethodPost, "/discovery/events", discJsonBody(t, body))
+
+			discAssertStatus(t, rec, http.StatusNoContent)
+			if len(store.events) != 1 || store.events[0].CorrelationId.String() != tc.want {
+				t.Fatalf("stored %+v, want one event with correlation id %q", store.events, tc.want)
+			}
+		})
+	}
+}
+
 func TestHandleRecordEvent_DropsAnOversizedCorrelationId(t *testing.T) {
 	store := &recordingEventStore{}
 	bg := memory.NewTracker(t)

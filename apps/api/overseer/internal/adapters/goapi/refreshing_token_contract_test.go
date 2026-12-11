@@ -489,7 +489,7 @@ func TestRefreshingNoSecretsInRenderOrLogs(t *testing.T) {
 	}
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
-	logger.Info("wired", "source", src)
+	logger.InfoContext(t.Context(), "wired", "source", src)
 	renders = append(renders, buf.String())
 
 	secrets := []string{rtsSeedRefresh, tok}
@@ -812,7 +812,7 @@ func TestFileRefreshTokenStoreNeverLeaksToken(t *testing.T) {
 
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
-	logger.Info("wired", "source", src)
+	logger.InfoContext(t.Context(), "wired", "source", src)
 	for _, secret := range []string{rtsSeedRefresh, "rotated-refresh-1"} {
 		if strings.Contains(buf.String(), secret) {
 			t.Fatalf("secret %q leaked into log %q", secret, buf.String())

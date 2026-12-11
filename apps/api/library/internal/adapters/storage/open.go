@@ -2,6 +2,7 @@ package storage
 
 import (
 	"altune/api/library/internal/ports"
+	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -25,34 +26,34 @@ func (s Settings) hasOCIS3() bool {
 	return s.OCIS3Endpoint != "" && s.OCIS3AccessKey != "" && s.OCIS3SecretKey != "" && s.OCIS3Bucket != ""
 }
 
-func NewAudioStore(s Settings, logger *slog.Logger, metrics ports.FSCallMetrics) (ports.AudioBackend, error) {
-	backend, err := unscoped(s, logger, metrics)
+func NewAudioStore(ctx context.Context, s Settings, logger *slog.Logger, metrics ports.FSCallMetrics) (ports.AudioBackend, error) {
+	backend, err := unscoped(ctx, s, logger, metrics)
 	if err != nil {
 		return ports.AudioBackend{}, err
 	}
 	if s.AudioKeyPrefix == "" {
 		return backend, nil
 	}
-	logger.Info("audio store: scoped to key prefix", "prefix", s.AudioKeyPrefix)
+	logger.InfoContext(ctx, "audio store: scoped to key prefix", "prefix", s.AudioKeyPrefix)
 	return NewScopedAudioBackend(backend, s.AudioKeyPrefix), nil
 }
 
-func unscoped(s Settings, logger *slog.Logger, metrics ports.FSCallMetrics) (ports.AudioBackend, error) {
+func unscoped(ctx context.Context, s Settings, logger *slog.Logger, metrics ports.FSCallMetrics) (ports.AudioBackend, error) {
 	if missing := missingOCIS3Keys(s); len(missing) > 0 && len(missing) < ociS3ConfigKeys {
 		return ports.AudioBackend{}, missingAudioStoreError(missing)
 	}
 	if s.hasOCIS3() {
-		return newOCIBackend(s, logger)
+		return newOCIBackend(ctx, s, logger)
 	}
 	if s.MusicDir != "" {
-		logger.Info("audio store: filesystem", "dir", s.MusicDir)
+		logger.InfoContext(ctx, "audio store: filesystem", "dir", s.MusicDir)
 		store := newFilesystemAudioStore(s.MusicDir, s.MusicDirTimeout, metrics)
 		return ports.AudioBackend{AudioStore: store, Links: NoAudioLinks{}, Ages: store}, nil
 	}
 	return ports.AudioBackend{}, missingAudioStoreError(nil)
 }
 
-func newOCIBackend(s Settings, logger *slog.Logger) (ports.AudioBackend, error) {
+func newOCIBackend(ctx context.Context, s Settings, logger *slog.Logger) (ports.AudioBackend, error) {
 	store, err := NewObjectStorageAudioStore(ObjectStorageConfig{
 		Endpoint:  s.OCIS3Endpoint,
 		AccessKey: s.OCIS3AccessKey,
@@ -63,7 +64,7 @@ func newOCIBackend(s Settings, logger *slog.Logger) (ports.AudioBackend, error) 
 	if err != nil {
 		return ports.AudioBackend{}, fmt.Errorf("audio store: OCI S3 is configured but failed to initialize: %w", err)
 	}
-	logger.Info("audio store: OCI Object Storage")
+	logger.InfoContext(ctx, "audio store: OCI Object Storage")
 	return ports.AudioBackend{AudioStore: store, Links: store, Ages: store}, nil
 }
 

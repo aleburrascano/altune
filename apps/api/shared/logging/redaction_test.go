@@ -35,7 +35,7 @@ func TestRingHandler_RedactsConfigSecretFields(t *testing.T) {
 		if strings.HasSuffix(key, "url") {
 			val = "postgres://user:" + secret + "@db.internal:5432/altune"
 		}
-		logger.Info("config.loaded", key, val, logging.KeyCorrelationID, "abc123")
+		logger.InfoContext(t.Context(), "config.loaded", key, val, logging.KeyCorrelationID, "abc123")
 	}
 
 	for _, rec := range ring.Snapshot() {
@@ -54,7 +54,7 @@ func TestRingHandler_RedactsCredentialURLInErrorAttr(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
 	const secret = "hunter2pw"
-	logger.Error("redis.dial.failed",
+	logger.ErrorContext(t.Context(), "redis.dial.failed",
 		logging.KeyError, "dial redis://default:"+secret+"@cache:6379: timeout",
 		"attempt", 3,
 	)
@@ -104,7 +104,7 @@ func TestSetup_dropsAuthorizationAndJWTAttrsFromRingAndStdout(t *testing.T) {
 func TestRedaction_KeepsNonSecretLookalikeKeys(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.Info("work",
+	logger.InfoContext(t.Context(), "work",
 		"dedup_key", "abc",
 		"idempotency_key", "def",
 		"favorite_key", "ghi",
@@ -126,7 +126,7 @@ func TestRedaction_KeepsNonSecretLookalikeKeys(t *testing.T) {
 func TestRedaction_MasksPathsInFailureTextOnly(t *testing.T) {
 	logger, ring := newCaptureLogger(t)
 
-	logger.Error("acquire.failed",
+	logger.ErrorContext(t.Context(), "acquire.failed",
 		logging.KeyError, &fs.PathError{Op: "open", Path: "/srv/music/x.flac", Err: errors.New("nope")},
 		logging.KeyPanic, "boom at /home/ubuntu/secret/x.go",
 		logging.KeyStack, "goroutine 1:\n\t/home/ubuntu/secret/x.go:12 +0x1",

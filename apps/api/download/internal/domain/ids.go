@@ -4,8 +4,6 @@ type TrackID string
 
 type UserID string
 
-type CorrelationID string
-
 type SourceFormatID string
 
 type MBID string

@@ -81,7 +81,7 @@ const (
 
 func runSweepFixture(t *testing.T, cfg library.AudioStoreSettings, refs *fakeRefLister, mode sweepMode, now time.Time) stagingsweep.Tally {
 	t.Helper()
-	store, err := library.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(t.Context(), cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("library.NewAudioStore: %v", err)
 	}
@@ -210,7 +210,7 @@ func TestSweepCountsADeleteTheStoreRefusesAsFailedAndKeepsTheObject(t *testing.T
 	const ref = "staging/a.mp3"
 	mtime := clock.Now()
 	cfg, path := newSweepFixture(t, mtime, ref)
-	store, err := library.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := library.NewAudioStore(t.Context(), cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("library.NewAudioStore: %v", err)
 	}

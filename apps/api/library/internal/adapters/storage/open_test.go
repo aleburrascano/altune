@@ -20,7 +20,7 @@ import (
 
 func TestNewAudioStoreScopesKeysWhenPrefixSet(t *testing.T) {
 	dir := t.TempDir()
-	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(t.Context(), storage.Settings{MusicDir: dir, AudioKeyPrefix: "staging/"}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("NewAudioStore: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestNewAudioStoreFailsWhenOCISettingsAreBroken(t *testing.T) {
 		MusicDir:       t.TempDir(),
 	}
 
-	store, err := storage.NewAudioStore(cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(t.Context(), cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err == nil {
 		t.Fatalf("broken OCI config must not fall back to a local store, got %v", store)
 	}
@@ -74,7 +74,7 @@ func TestNewAudioStoreRejectsMisconfiguration(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := storage.NewAudioStore(tt.cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+			_, err := storage.NewAudioStore(t.Context(), tt.cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("want error naming %q, got %v", tt.want, err)
 			}
@@ -84,7 +84,7 @@ func TestNewAudioStoreRejectsMisconfiguration(t *testing.T) {
 
 func TestNewAudioStore_MusicDirTimeoutCapsAStalledOpenWithoutACallerDeadline(t *testing.T) {
 	dir := t.TempDir()
-	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, MusicDirTimeout: 100 * time.Millisecond}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(t.Context(), storage.Settings{MusicDir: dir, MusicDirTimeout: 100 * time.Millisecond}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("NewAudioStore: %v", err)
 	}
@@ -109,7 +109,7 @@ func (m *countingFSCallMetrics) FSCallAbandoned() { m.abandoned.Add(1) }
 func TestNewAudioStore_AStalledMountRefusesNewCallsInsteadOfPilingUpGoroutines(t *testing.T) {
 	dir := t.TempDir()
 	metrics := &countingFSCallMetrics{}
-	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, MusicDirTimeout: 50 * time.Millisecond}, slog.Default(), metrics)
+	store, err := storage.NewAudioStore(t.Context(), storage.Settings{MusicDir: dir, MusicDirTimeout: 50 * time.Millisecond}, slog.Default(), metrics)
 	if err != nil {
 		t.Fatalf("NewAudioStore: %v", err)
 	}
@@ -183,7 +183,7 @@ func fullGateStore(t *testing.T) (ports.AudioStore, *countingFSCallMetrics) {
 	t.Helper()
 	dir := t.TempDir()
 	metrics := &countingFSCallMetrics{}
-	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir, MusicDirTimeout: time.Second}, slog.Default(), metrics)
+	store, err := storage.NewAudioStore(t.Context(), storage.Settings{MusicDir: dir, MusicDirTimeout: time.Second}, slog.Default(), metrics)
 	if err != nil {
 		t.Fatalf("NewAudioStore: %v", err)
 	}
@@ -241,7 +241,7 @@ func TestNewAudioStore_AnUnsetMusicDirTimeoutKeepsTheDefaultCap(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "song.opus"), []byte("audio"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(t.Context(), storage.Settings{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("NewAudioStore: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestNewAudioStore_AMisconfiguredStoreFailsFastNamingWhatIsMissing(t *testin
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store, err := storage.NewAudioStore(tt.cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
+			store, err := storage.NewAudioStore(t.Context(), tt.cfg, slog.Default(), librarytest.DiscardFSCallMetrics())
 			if err == nil {
 				t.Fatalf("expected startup error for misconfigured audio store, got store=%v", store)
 			}
@@ -295,7 +295,7 @@ func TestNewAudioStore_AMisconfiguredStoreFailsFastNamingWhatIsMissing(t *testin
 
 func TestNewAudioStore_AnEmptyKeyPrefixLeavesTheStoreUnscoped(t *testing.T) {
 	dir := t.TempDir()
-	store, err := storage.NewAudioStore(storage.Settings{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
+	store, err := storage.NewAudioStore(t.Context(), storage.Settings{MusicDir: dir}, slog.Default(), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

@@ -20,7 +20,7 @@ const maxPresignTTL = time.Hour
 
 func newObjectStore(t *testing.T, cfg storage.Settings) ports.AudioLinkSigner {
 	t.Helper()
-	backend, err := storage.NewAudioStore(cfg, slog.New(slog.DiscardHandler), librarytest.DiscardFSCallMetrics())
+	backend, err := storage.NewAudioStore(t.Context(), cfg, slog.New(slog.DiscardHandler), librarytest.DiscardFSCallMetrics())
 	if err != nil {
 		t.Fatalf("create store: %v", err)
 	}
