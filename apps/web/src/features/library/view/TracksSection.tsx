@@ -1,7 +1,3 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { strings } from '@generated/strings';
-import { ActionMessages } from '@shared/ui';
 import type { LibrarySort } from '@features/library/core/libraryView';
 import { loadedItems, tracksOptions } from '@features/library/core/queries';
 import type { TrackScope } from '@features/library/ports/libraryPorts';
@@ -13,6 +9,10 @@ import { TrackRows } from '@features/library/view/TrackRows';
 import { usePlayAll } from '@features/library/view/usePlayAll';
 import { useSelection } from '@features/library/view/useSelection';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
+import { strings } from '@generated/strings';
+import { ActionMessages } from '@shared/ui';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 
 interface TracksSectionProps {
   scope: TrackScope;

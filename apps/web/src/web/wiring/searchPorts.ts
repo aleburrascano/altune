@@ -1,12 +1,12 @@
-import type { ApiClient } from '@shared/apiClient';
 import type { Player } from '@features/playback';
+import type { SearchPorts } from '@features/search';
 import {
   createHttpDetailPort,
   createHttpFavoritesPort,
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search';
-import type { SearchPorts } from '@features/search';
+import type { ApiClient } from '@shared/apiClient';
 import { wallNow } from '@shared/timing';
 import { createSearchPlayback } from '@/web/wiring/playbackPorts';
 

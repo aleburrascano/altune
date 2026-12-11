@@ -1,8 +1,8 @@
+import type { AudioUrl } from '@features/playback/core/audioUrls';
+import { isUsable, refreshDelayMs } from '@features/playback/core/audioUrls';
+import type { AudioUrlsPort, ConnectionWarmer } from '@features/playback/ports/playbackPorts';
 import { isAbort } from '@shared/failure';
 import { warn } from '@shared/log';
-import { isUsable, refreshDelayMs } from '@features/playback/core/audioUrls';
-import type { AudioUrl } from '@features/playback/core/audioUrls';
-import type { AudioUrlsPort, ConnectionWarmer } from '@features/playback/ports/playbackPorts';
 
 const MAX_URLS_PER_REQUEST = 25;
 const MAX_HELD_URLS = 200;

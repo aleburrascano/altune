@@ -1,5 +1,5 @@
-import { ContractError } from '@shared/failure';
 import type { BackfillPage, SettingsPort } from '@features/settings/ports/settingsPorts';
+import { ContractError } from '@shared/failure';
 
 export interface BackfillTotal {
   readonly scanned: number;

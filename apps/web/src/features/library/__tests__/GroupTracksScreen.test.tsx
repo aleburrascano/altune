@@ -1,10 +1,10 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { ApiError } from '@shared/failure';
+import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
 import type { TrackRequest } from '@features/library/ports/libraryPorts';
+import { ApiError } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
 import { trackOf, trackPageOf } from '@testing/libraryFakes';
-import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const SERVER_ERROR = 500;
 

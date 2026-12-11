@@ -1,11 +1,4 @@
-import { describe, expect, it } from 'vitest';
-import {
-  VISIBLE_FROM,
-  impressionEvent,
-  isVisible,
-  shouldEmitImpression,
-} from '@shared/telemetry/core/impressions';
-import type { ImpressionHit } from '@shared/telemetry/core/impressions';
+import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
 import {
   flagAt,
   listAt,
@@ -15,7 +8,14 @@ import {
   textAt,
   textOrNullAt,
 } from '@shared/telemetry/__tests__/sharedCases';
-import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
+import type { ImpressionHit } from '@shared/telemetry/core/impressions';
+import {
+  impressionEvent,
+  isVisible,
+  shouldEmitImpression,
+  VISIBLE_FROM,
+} from '@shared/telemetry/core/impressions';
+import { describe, expect, it } from 'vitest';
 
 function firstProvider(result: Fields): string | null {
   const first = listAt(result, 'sources')[0];
@@ -42,7 +42,7 @@ describe('what counts as seen: the cases shared with the Swift app', () => {
 
 describe('impressionRows: the cases shared with the Swift app', () => {
   it.each(namedCases('impressions.json', 'rows'))('%s', (_name, row) => {
-    expect(impressionEvent('search-1', hitsOf(row)).payload?.['results']).toEqual(row['expect']);
+    expect(impressionEvent('search-1', hitsOf(row)).payload?.results).toEqual(row.expect);
   });
 });
 
@@ -61,6 +61,6 @@ describe('shouldEmitImpression: the cases shared with the Swift app', () => {
 
 describe('impressionEvent: the cases shared with the Swift app', () => {
   it.each(namedCases('impressions.json', 'event'))('%s', (_name, row) => {
-    expect(impressionEvent(textAt(row, 'searchId'), hitsOf(row))).toEqual(row['expect']);
+    expect(impressionEvent(textAt(row, 'searchId'), hitsOf(row))).toEqual(row.expect);
   });
 });

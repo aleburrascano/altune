@@ -1,5 +1,5 @@
-import { strings } from '@generated/strings';
 import type { FeaturedArtist } from '@features/library/core/types';
+import { strings } from '@generated/strings';
 
 const NAME_PARAM = 'name';
 const MBID_PARAM = 'mbid';

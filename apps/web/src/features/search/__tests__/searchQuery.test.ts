@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
 import {
-  MAX_QUERY_LENGTH,
   committableQuery,
   isSearchableQuery,
+  MAX_QUERY_LENGTH,
 } from '@features/search/core/searchQuery';
+import { describe, expect, it } from 'vitest';
 
 const WORD_CAP = 32;
 const OVER_WORD_CAP = 40;

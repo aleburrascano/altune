@@ -1,7 +1,7 @@
-import { QueryClient } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
 import { resolveHitOptions } from '@features/search/core/queries';
+import { QueryClient } from '@tanstack/react-query';
 import { fakeSearchPorts, hitOf, pageOf } from '@testing/searchFakes';
+import { describe, expect, it } from 'vitest';
 
 const SAME_QUERY = 'first light ada artist';
 

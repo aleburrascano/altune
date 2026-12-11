@@ -1,11 +1,10 @@
-import { failureKindOf } from '@shared/failure';
-import { warn } from '@shared/log';
 import { isUsable } from '@features/playback/core/audioUrls';
 import type { PlayTrigger } from '@features/playback/core/playStart';
+import type { QueueState, QueueStep } from '@features/playback/core/queue';
 import {
-  EMPTY_QUEUE,
   advance,
   currentKey,
+  EMPTY_QUEUE,
   enqueue,
   jumpTo,
   keyAt,
@@ -14,16 +13,15 @@ import {
   nextRepeat,
   playNext,
   removeEntry,
-  skipNext,
   shuffleQueue,
+  skipNext,
   skipPrevious,
   unshuffleQueue,
 } from '@features/playback/core/queue';
-import type { QueueState, QueueStep } from '@features/playback/core/queue';
-import { NORMAL_RATE, isRate } from '@features/playback/core/rate';
+import { isRate, NORMAL_RATE } from '@features/playback/core/rate';
 import { queueToSave, restoredQueue } from '@features/playback/core/savedQueue';
-import { FULL_VOLUME, toVolume } from '@features/playback/core/volume';
 import type { QueueTrack } from '@features/playback/core/track';
+import { FULL_VOLUME, toVolume } from '@features/playback/core/volume';
 import type {
   AudioEngine,
   AudioStore,
@@ -39,16 +37,18 @@ import type {
   Timers,
 } from '@features/playback/ports/playbackPorts';
 import type {
-  PlayFailure,
   Player,
   PlayerPhase,
   PlayerSnapshot,
+  PlayFailure,
 } from '@features/playback/ports/player';
 import { createFastStart } from '@features/playback/shell/fastStart';
 import { createPlayStartTracker } from '@features/playback/shell/playStartTracker';
 import { createQueueSaver } from '@features/playback/shell/queueSaver';
 import { createSleepTimer } from '@features/playback/shell/sleepTimer';
 import { createUrlBook } from '@features/playback/shell/urlBook';
+import { failureKindOf } from '@shared/failure';
+import { warn } from '@shared/log';
 
 export interface PlayerDeps {
   readonly engine: AudioEngine;

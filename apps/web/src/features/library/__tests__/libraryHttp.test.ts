@@ -1,10 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { createApiClient } from '@shared/apiClient';
-import { ApiError, ContractError } from '@shared/failure';
 import {
   createHttpLibraryPort,
   createHttpPlaylistsPort,
 } from '@features/library/adapters/http/libraryHttp';
+import { createApiClient } from '@shared/apiClient';
+import { ApiError, ContractError } from '@shared/failure';
 import {
   albumGroupFactory,
   artistGroupFactory,
@@ -14,8 +13,9 @@ import {
   playlistResponseFactory,
   trackDtoFactory,
 } from '@testing/factories';
-import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import type { ScriptedReply } from '@testing/scriptedFetch';
+import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
 const STATUS_CREATED = 201;

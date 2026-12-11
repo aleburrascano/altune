@@ -1,20 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { ApiError } from '@shared/failure';
-import {
-  libraryAddEvent,
-  listenEvent,
-  resultClickedEvent,
-  searchDegradedEvent,
-  searchFailedEvent,
-  wrongAlbumPayload,
-} from '@shared/telemetry/core/discoveryEvents';
-import type {
-  ListenSignalType,
-  ListenedTrack,
-  QueryFailureSource,
-  RankedResult,
-  TappedResult,
-} from '@shared/telemetry/core/discoveryEvents';
+import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
 import {
   fieldsAt,
   listAt,
@@ -23,7 +8,22 @@ import {
   textAt,
   textOrNullAt,
 } from '@shared/telemetry/__tests__/sharedCases';
-import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
+import type {
+  ListenedTrack,
+  ListenSignalType,
+  QueryFailureSource,
+  RankedResult,
+  TappedResult,
+} from '@shared/telemetry/core/discoveryEvents';
+import {
+  libraryAddEvent,
+  listenEvent,
+  resultClickedEvent,
+  searchDegradedEvent,
+  searchFailedEvent,
+  wrongAlbumPayload,
+} from '@shared/telemetry/core/discoveryEvents';
+import { describe, expect, it } from 'vitest';
 
 function discoveryCases(key: string): (readonly [string, Fields])[] {
   return namedCases('discovery-events.json', key);
@@ -85,7 +85,7 @@ describe('result_clicked: the cases shared with the Swift app', () => {
       listAt(row, 'ranked').map(rankedOf),
     );
 
-    expect(event).toEqual(row['expect']);
+    expect(event).toEqual(row.expect);
   });
 });
 
@@ -100,7 +100,7 @@ describe('the rank of a tapped result: the cases shared with the Swift app', () 
 
     const event = resultClickedEvent(null, tapped, NOT_FOUND, listAt(row, 'ranked').map(rankedOf));
 
-    expect(event.payload?.['position']).toBe(numberAt(row, 'expect'));
+    expect(event.payload?.position).toBe(numberAt(row, 'expect'));
   });
 });
 
@@ -115,7 +115,7 @@ describe('library_add: the cases shared with the Swift app', () => {
       resultSignature: textOrNullAt(added, 'resultSignature'),
     });
 
-    expect(event).toEqual(row['expect']);
+    expect(event).toEqual(row.expect);
   });
 });
 
@@ -130,7 +130,7 @@ describe('the wrong_album payload: the cases shared with the Swift app', () => {
       resultSignature: textOrNullAt(report, 'resultSignature'),
     });
 
-    expect(payload).toEqual(row['expect']);
+    expect(payload).toEqual(row.expect);
   });
 });
 
@@ -141,7 +141,7 @@ describe('search_failed: the cases shared with the Swift app', () => {
       oneOfList(FAILURE_SOURCES, textAt(row, 'source')),
     );
 
-    expect(event).toEqual(row['expect']);
+    expect(event).toEqual(row.expect);
   });
 });
 
@@ -158,7 +158,7 @@ describe('search_degraded: the cases shared with the Swift app', () => {
       providers,
     );
 
-    expect(event).toEqual(row['expect']);
+    expect(event).toEqual(row.expect);
   });
 });
 
@@ -179,6 +179,6 @@ describe('play, skip and completed: the cases shared with the Swift app', () => 
       numberOrNullAt(row, 'dwellMs'),
     );
 
-    expect(event).toEqual(row['expect']);
+    expect(event).toEqual(row.expect);
   });
 });

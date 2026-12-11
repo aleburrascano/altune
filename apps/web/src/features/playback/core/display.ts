@@ -1,7 +1,7 @@
+import type { RepeatMode } from '@features/playback/core/queue';
+import type { PlayerSnapshot, PlayFailure } from '@features/playback/ports/player';
 import type { IconName } from '@shared/icons';
 import { failureText } from '@shared/ui';
-import type { PlayFailure, PlayerSnapshot } from '@features/playback/ports/player';
-import type { RepeatMode } from '@features/playback/core/queue';
 
 const MS_PER_SECOND = 1000;
 

@@ -1,8 +1,8 @@
+import { TelemetryProvider } from '@shared/telemetry';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { TelemetryProvider } from '@shared/telemetry';
-import { recordingTelemetry } from '@testing/telemetryFakes';
 import { ErrorBoundary } from '@/web/view/ErrorBoundary';
 
 function Broken(): never {

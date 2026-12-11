@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { harnessOf, trackOf } from '@features/playback/__tests__/playerHarness';
 import type { Harness } from '@features/playback/__tests__/playerHarness';
+import { harnessOf, trackOf } from '@features/playback/__tests__/playerHarness';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PROGRESS_STEP_MS = 1000;
 const SETTLE_MS = 6000;

@@ -1,8 +1,8 @@
-import { useId } from 'react';
 import { PLAYBACK_RATES, rateLabel } from '@features/playback/core/rate';
 import { SLEEP_MINUTES, sleepSubtitle } from '@features/playback/core/sleepTimer';
 import { volumeLabel } from '@features/playback/core/volume';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { useId } from 'react';
 
 export type PlayerOptionsActions = Pick<
   Player,

@@ -1,7 +1,7 @@
-import type { ApiClient } from '@shared/apiClient';
-import { createHttpLibraryPort, createHttpPlaylistsPort } from '@features/library';
 import type { LibraryPorts } from '@features/library';
+import { createHttpLibraryPort, createHttpPlaylistsPort } from '@features/library';
 import type { Player } from '@features/playback';
+import type { ApiClient } from '@shared/apiClient';
 import { createLibraryPlayback } from '@/web/wiring/playbackPorts';
 
 export function createLibraryPorts(client: ApiClient, player: Player): LibraryPorts {

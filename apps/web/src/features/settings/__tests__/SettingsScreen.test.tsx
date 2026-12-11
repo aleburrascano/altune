@@ -1,18 +1,18 @@
-import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
-import { ApiError, NetworkFailure } from '@shared/failure';
+import type { BackfillPage, SettingsPort } from '@features/settings';
+import { SettingsProvider, SettingsScreen } from '@features/settings';
 import {
-  DevicePrefsProvider,
   createDevicePrefs,
   createLocalPrefsStorage,
+  DevicePrefsProvider,
 } from '@shared/devicePrefs';
-import { SettingsProvider, SettingsScreen } from '@features/settings';
-import type { BackfillPage, SettingsPort } from '@features/settings';
+import { ApiError, NetworkFailure } from '@shared/failure';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { MapStorage } from '@testing/mapStorage';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
 
 const SHORTCUTS_HINT =
   'Single keys such as K, N, P, J, L, S, R, Q and the space bar control the player. Turn them off if they get in the way of speech input or a screen reader. Saved on this browser only.';
@@ -58,8 +58,8 @@ function renderSettings(patch: PortPatch = noPatch, held: MapStorage = new MapSt
     storage: createLocalPrefsStorage(() => held),
     theme: {
       show: (theme) => {
-        if (theme === 'system') delete root.dataset['theme'];
-        else root.dataset['theme'] = theme;
+        if (theme === 'system') delete root.dataset.theme;
+        else root.dataset.theme = theme;
       },
     },
   });
@@ -144,7 +144,7 @@ describe('the theme', () => {
     await user.click(screen.getByRole('radio', { name: 'Dark' }));
 
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
-    expect(root.dataset['theme']).toBe('dark');
+    expect(root.dataset.theme).toBe('dark');
     expect(browser.getItem('altune-device-theme')).toBe('dark');
   });
 

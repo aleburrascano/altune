@@ -1,6 +1,4 @@
-import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
-import type { ApiFetch } from '@shared/apiClient';
-import { warn } from '@shared/log';
+import type { CacheEntry } from '@features/playback/core/audioCache';
 import {
   admission,
   capFor,
@@ -8,8 +6,10 @@ import {
   withEntry,
   withoutEntries,
 } from '@features/playback/core/audioCache';
-import type { CacheEntry } from '@features/playback/core/audioCache';
 import type { AudioStore } from '@features/playback/ports/playbackPorts';
+import type { ApiFetch } from '@shared/apiClient';
+import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
+import { warn } from '@shared/log';
 
 const AUDIO_CACHE_NAME = 'altune-audio-v1';
 
@@ -56,9 +56,9 @@ function keyFor(trackId: string): string {
 function entryOf(value: unknown, at: string): CacheEntry {
   const fields = fieldsOf(value, at);
   return {
-    trackId: textOf(fields['trackId'], `${at}.trackId`),
-    bytes: numberOf(fields['bytes'], `${at}.bytes`),
-    usedAt: numberOf(fields['usedAt'], `${at}.usedAt`),
+    trackId: textOf(fields.trackId, `${at}.trackId`),
+    bytes: numberOf(fields.bytes, `${at}.bytes`),
+    usedAt: numberOf(fields.usedAt, `${at}.usedAt`),
   };
 }
 

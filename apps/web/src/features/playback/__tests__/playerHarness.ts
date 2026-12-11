@@ -14,8 +14,8 @@ import type {
   TelemetryPort,
   Timers,
 } from '@features/playback/ports/playbackPorts';
-import { createPlayer } from '@features/playback/shell/player';
 import type { Player } from '@features/playback/ports/player';
+import { createPlayer } from '@features/playback/shell/player';
 
 const HOUR_MS = 3_600_000;
 const START = 1_000_000;

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { API_ERROR_CODES, kindOfCode, kindOfStatus } from '@shared/failure';
+import { describe, expect, it } from 'vitest';
 
 const STATUS = {
   ok: 200,

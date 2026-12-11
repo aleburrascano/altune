@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
 import { warn } from '@shared/log';
+import { useRef, useState } from 'react';
 
 export type ActionState<Done> =
   | { readonly kind: 'idle' }

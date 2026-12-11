@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
 import {
   defaultSortOf,
   paramsOf,
-  searchOf,
   searchableText,
+  searchOf,
   sortOptionsOf,
 } from '@features/library/core/libraryView';
+import { describe, expect, it } from 'vitest';
 
 function paramsFrom(text: string) {
   return paramsOf(new URLSearchParams(text));

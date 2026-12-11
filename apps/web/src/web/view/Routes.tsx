@@ -1,5 +1,3 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
-import type { ReactNode } from 'react';
 import {
   ACCOUNT_PATH,
   AuthLinkScreen,
@@ -9,7 +7,15 @@ import {
   SignOutButton,
   SignUpScreen,
 } from '@features/account';
-import { SETTINGS_PATH, SettingsScreen } from '@features/settings';
+import {
+  AlbumLibraryScreen,
+  ArtistLibraryScreen,
+  FeaturingScreen,
+  LIBRARY_PATH,
+  LIBRARY_ROUTE_PATTERNS,
+  LibraryScreen,
+  PlaylistScreen,
+} from '@features/library';
 import {
   AlbumScreen,
   ArtistScreen,
@@ -20,17 +26,11 @@ import {
   TrackScreen,
   UnreleasedScreen,
 } from '@features/search';
-import {
-  AlbumLibraryScreen,
-  ArtistLibraryScreen,
-  FeaturingScreen,
-  LIBRARY_PATH,
-  LIBRARY_ROUTE_PATTERNS,
-  LibraryScreen,
-  PlaylistScreen,
-} from '@features/library';
-import { AUTH_LANDING_PATH, useSession } from '@shared/auth';
+import { SETTINGS_PATH, SettingsScreen } from '@features/settings';
 import type { SessionState } from '@shared/auth';
+import { AUTH_LANDING_PATH, useSession } from '@shared/auth';
+import type { ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppFrame } from '@/web/view/AppFrame';
 import { HomeScreen } from '@/web/view/HomeScreen';
 import { NotFoundScreen } from '@/web/view/NotFoundScreen';

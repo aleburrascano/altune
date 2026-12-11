@@ -1,7 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { ApiError, HTTP_SERVER_ERROR_STATUS, NetworkFailure } from '@shared/failure';
-import { backoffMs, failureOf, flushAllowed, outcomeOfFailure } from '@shared/telemetry/core/retry';
-import type { SendFailure } from '@shared/telemetry/core/retry';
+import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
 import {
   fieldsAt,
   flagAt,
@@ -9,7 +7,9 @@ import {
   numberAt,
   textAt,
 } from '@shared/telemetry/__tests__/sharedCases';
-import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
+import type { SendFailure } from '@shared/telemetry/core/retry';
+import { backoffMs, failureOf, flushAllowed, outcomeOfFailure } from '@shared/telemetry/core/retry';
+import { describe, expect, it } from 'vitest';
 
 function failureOfRow(row: Fields): SendFailure {
   const error = fieldsAt(row, 'error');

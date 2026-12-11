@@ -1,7 +1,7 @@
-import { Dialog, Thumb } from '@shared/ui';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import { phaseLabel } from '@features/download/core/phase';
 import { RetryButton } from '@features/download/view/RetryButton';
+import { Dialog, Thumb } from '@shared/ui';
 
 interface DownloadsSheetProps {
   items: readonly DownloadEntry[];

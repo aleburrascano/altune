@@ -1,9 +1,9 @@
-import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { ICON_SHAPES } from '@generated/icons';
 import type { IconName } from '@generated/icons';
+import { ICON_SHAPES } from '@generated/icons';
 import { Icon } from '@shared/icons';
 import { expectAccessible } from '@testing/axe';
+import { render } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const MULTI_SHAPE_ICONS: readonly IconName[] = ['account', 'addCircle', 'repeatOne'];
 

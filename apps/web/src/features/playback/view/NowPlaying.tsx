@@ -1,17 +1,17 @@
-import { useState } from 'react';
-import type { ShortcutsPreference } from '@shared/devicePrefs';
-import { Dialog, Thumb } from '@shared/ui';
 import { failureMessage, repeatLabel } from '@features/playback/core/display';
 import { SHORTCUT_HELP } from '@features/playback/core/shortcuts';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
 import { LyricsPanel } from '@features/playback/view/LyricsPanel';
-import { PlayerOptions } from '@features/playback/view/Options';
 import type { PlayerOptionsActions } from '@features/playback/view/Options';
-import { QueueList } from '@features/playback/view/QueueList';
+import { PlayerOptions } from '@features/playback/view/Options';
 import type { QueueActions } from '@features/playback/view/QueueList';
+import { QueueList } from '@features/playback/view/QueueList';
 import { Scrubber } from '@features/playback/view/Scrubber';
-import { TransportButtons } from '@features/playback/view/TransportButtons';
 import type { TransportActions } from '@features/playback/view/TransportButtons';
+import { TransportButtons } from '@features/playback/view/TransportButtons';
+import type { ShortcutsPreference } from '@shared/devicePrefs';
+import { Dialog, Thumb } from '@shared/ui';
+import { useState } from 'react';
 
 type NowPlayingActions = TransportActions &
   QueueActions &

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import { allSelected, allToggled, selectedTracks, toggled } from '@features/library/core/selection';
 import { trackOf } from '@testing/libraryFakes';
+import { describe, expect, it } from 'vitest';
 
 const TRACKS = [trackOf({ id: 'a' }), trackOf({ id: 'b' }), trackOf({ id: 'c' })];
 

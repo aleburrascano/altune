@@ -1,5 +1,5 @@
-import { useId } from 'react';
 import type { ShortcutsPreference } from '@shared/devicePrefs';
+import { useId } from 'react';
 
 interface ShortcutsSectionProps {
   shortcuts: ShortcutsPreference;

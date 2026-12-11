@@ -1,15 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { AuthApiError } from '@shared/auth/core/authTypes';
 import type { AuthSession } from '@shared/auth/core/authTypes';
+import { AuthApiError } from '@shared/auth/core/authTypes';
 import {
-  MIN_RENEWAL_DELAY_MS,
   isDefinitiveRefusal,
   isFresh,
   isSameSession,
+  MIN_RENEWAL_DELAY_MS,
   readSession,
   renewalDelayMs,
 } from '@shared/auth/core/session';
 import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
+import { describe, expect, it } from 'vitest';
 
 const MS_PER_SECOND = 1000;
 const NOW_S = 1_800_000_000;

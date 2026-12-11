@@ -1,7 +1,7 @@
-import { createContext, useContext, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
 import type { DevicePrefs } from '@shared/devicePrefs/core/prefs';
 import type { DevicePrefsStore } from '@shared/devicePrefs/ports/devicePorts';
+import type { ReactNode } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 const DevicePrefsContext = createContext<DevicePrefsStore | null>(null);
 

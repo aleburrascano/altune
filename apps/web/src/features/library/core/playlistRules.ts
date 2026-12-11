@@ -1,5 +1,5 @@
-import { strings } from '@generated/strings';
 import type { AddOutcome, CreatedPlaylist } from '@features/library/core/types';
+import { strings } from '@generated/strings';
 
 export const MAX_NAME_BYTES = 100;
 

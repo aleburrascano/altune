@@ -1,7 +1,4 @@
-import type { ApiClient, ApiFetch } from '@shared/apiClient';
-import type { AuthSource } from '@shared/auth';
-import { warn } from '@shared/log';
-import { wallNow } from '@shared/timing';
+import type { AudioCacheStorage, Player } from '@features/playback';
 import {
   bindMediaSession,
   createAudioStore,
@@ -13,7 +10,10 @@ import {
   createPlayer,
   createPreconnectWarmer,
 } from '@features/playback';
-import type { AudioCacheStorage, Player } from '@features/playback';
+import type { ApiClient, ApiFetch } from '@shared/apiClient';
+import type { AuthSource } from '@shared/auth';
+import { warn } from '@shared/log';
+import { wallNow } from '@shared/timing';
 
 const BEARER = 'Bearer';
 

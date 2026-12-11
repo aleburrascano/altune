@@ -1,9 +1,9 @@
+import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
+import { hitOf, pageOf } from '@testing/searchFakes';
+import type { FakeIntersection } from '@testing/telemetryFakes';
+import { installFakeIntersection, recordingTelemetry } from '@testing/telemetryFakes';
 import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { hitOf, pageOf } from '@testing/searchFakes';
-import { installFakeIntersection, recordingTelemetry } from '@testing/telemetryFakes';
-import type { FakeIntersection } from '@testing/telemetryFakes';
-import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
 
 const PATH = '/search?q=first+light';
 const HALF = 0.5;

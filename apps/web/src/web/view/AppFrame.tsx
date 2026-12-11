@@ -1,10 +1,10 @@
-import { NavLink, Outlet } from 'react-router-dom';
 import { SignOutButton } from '@features/account';
 import { DownloadsDock } from '@features/download';
 import { LIBRARY_PATH } from '@features/library';
 import { PlayerBar } from '@features/playback';
 import { SEARCH_PATH } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
+import { NavLink, Outlet } from 'react-router-dom';
 import { StagingBanner } from '@/web/view/StagingBanner';
 import { useScreenViews } from '@/web/view/useScreenViews';
 

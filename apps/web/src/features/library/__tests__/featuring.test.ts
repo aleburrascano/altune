@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { featuredArtistOf, featuringKey, featuringTitle } from '@features/library/core/featuring';
+import { describe, expect, it } from 'vitest';
 
 function artistOf(query: string) {
   return featuredArtistOf(new URLSearchParams(query));

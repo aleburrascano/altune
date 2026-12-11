@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import {
   announcement,
   completenessOf,
@@ -8,6 +7,7 @@ import {
   viewOf,
 } from '@features/search/core/searchView';
 import { hitOf, pageOf } from '@testing/searchFakes';
+import { describe, expect, it } from 'vitest';
 
 const FOUND = pageOf({ results: [hitOf()] });
 const FIVE = 5;

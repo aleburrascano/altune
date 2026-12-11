@@ -1,11 +1,11 @@
-import { act, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
 import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search';
+import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 import type { NewTrack } from '@features/search/core/newTrack';
 import { expectAccessible } from '@testing/axe';
 import { flushPromises } from '@testing/flushPromises';
 import { hitOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
-import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+import { act, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 const POLL_MS = 10_000;
 const TWO_POLLS_MS = 20_000;

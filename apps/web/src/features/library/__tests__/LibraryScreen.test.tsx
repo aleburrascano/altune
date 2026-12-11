@@ -1,8 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import { ApiError, NetworkFailure } from '@shared/failure';
+import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
 import type { PageRequest, TrackRequest } from '@features/library/ports/libraryPorts';
+import { ApiError, NetworkFailure } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import {
@@ -13,7 +11,9 @@ import {
   trackOf,
   trackPageOf,
 } from '@testing/libraryFakes';
-import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
 
 const NOT_FOUND = 404;
 const SERVER_ERROR = 500;

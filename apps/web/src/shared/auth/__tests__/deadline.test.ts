@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchWithinAuthDeadline } from '@shared/auth/adapters/http/deadline';
 import type { AuthFetch } from '@shared/auth';
+import { fetchWithinAuthDeadline } from '@shared/auth/adapters/http/deadline';
 import { flushPromises } from '@testing/flushPromises';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DEADLINE_MS = 10_000;
 const URL_UNDER_TEST = 'https://altune.app/auth/v1/token';

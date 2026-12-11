@@ -15,7 +15,7 @@
     "test": "vitest run -t \"^(?!.*a11y)\"",
     "test:a11y": "vitest run -t a11y",
     "test:rules": "node --test \"eslint/rules/__tests__/*.test.js\" eslint.config.test.js",
-    "format:check": "bash ../../scripts/check/mise-run.sh biome format .",
+    "format:check": "bash ../../scripts/check/mise-run.sh biome check .",
     "gen:wire": "node scripts/genWireTypes.ts",
     "gen:wire:check": "node scripts/genWireTypes.ts --check",
     "fallow:dead-code": "fallow dead-code --fail-on-issues",

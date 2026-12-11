@@ -1,13 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { ApiError } from '@shared/failure';
 import { isTrackGone } from '@features/library/core/errors';
 import {
-  MAX_NAME_BYTES,
   addedText,
   checkName,
   createdText,
+  MAX_NAME_BYTES,
 } from '@features/library/core/playlistRules';
+import { ApiError } from '@shared/failure';
 import { playlistOf } from '@testing/libraryFakes';
+import { describe, expect, it } from 'vitest';
 
 const NOT_FOUND = 404;
 const SERVER_ERROR = 500;

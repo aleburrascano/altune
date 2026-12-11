@@ -1,5 +1,5 @@
-import { screenViewEvent, withSession } from '@shared/telemetry/core/events';
 import type { BuiltEvent } from '@shared/telemetry/core/events';
+import { screenViewEvent, withSession } from '@shared/telemetry/core/events';
 import { makeSessionId, sessionRotates } from '@shared/telemetry/core/session';
 import type { Telemetry, TelemetryDeps } from '@shared/telemetry/ports/telemetry';
 import { createClientErrorReporter } from '@shared/telemetry/shell/clientErrors';

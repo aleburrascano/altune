@@ -1,5 +1,5 @@
-import { isSettled, phaseRank } from '@features/download/core/phase';
 import type { InFlightPhase, Phase } from '@features/download/core/phase';
+import { isSettled, phaseRank } from '@features/download/core/phase';
 
 export type TrackStatus = 'pending' | 'ready' | 'failed';
 

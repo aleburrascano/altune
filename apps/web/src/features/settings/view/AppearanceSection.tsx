@@ -1,5 +1,5 @@
-import { THEME_CHOICES } from '@shared/devicePrefs';
 import type { ThemePreference } from '@shared/devicePrefs';
+import { THEME_CHOICES } from '@shared/devicePrefs';
 
 const THEME_LABELS: Readonly<Record<ThemePreference, string>> = {
   system: 'Match my device',

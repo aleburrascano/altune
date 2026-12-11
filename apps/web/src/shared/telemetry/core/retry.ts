@@ -1,11 +1,11 @@
 import {
   ApiError,
-  NetworkFailure,
   HTTP_CLIENT_ERROR_STATUS,
   HTTP_REQUEST_TIMEOUT,
   HTTP_SERVER_ERROR_STATUS,
   HTTP_TOO_MANY_REQUESTS,
   HTTP_UNAUTHORIZED,
+  NetworkFailure,
 } from '@shared/failure';
 
 const BACKOFF_BASE_MS = 2_000;

@@ -1,14 +1,14 @@
-import type { ReactNode } from 'react';
+import { DownloadsProvider } from '@features/download';
+import type { SettingsPorts } from '@features/settings';
+import { SettingsProvider } from '@features/settings';
 import {
-  DevicePrefsProvider,
   createDevicePrefs,
   createLocalPrefsStorage,
+  DevicePrefsProvider,
 } from '@shared/devicePrefs';
-import { DownloadsProvider } from '@features/download';
-import { SettingsProvider } from '@features/settings';
-import type { SettingsPorts } from '@features/settings';
 import { fakeDownloadsService } from '@testing/downloadFakes';
 import { MapStorage } from '@testing/mapStorage';
+import type { ReactNode } from 'react';
 
 function devicePrefs() {
   return createDevicePrefs({

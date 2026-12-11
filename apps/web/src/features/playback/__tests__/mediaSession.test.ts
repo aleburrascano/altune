@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { bindMediaSession } from '@features/playback/adapters/browser/mediaSession';
-import type { MediaSessionLike } from '@features/playback/adapters/browser/mediaSession';
-import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
 import { trackOf } from '@features/playback/__tests__/playerHarness';
-import { IDLE_SNAPSHOT, fakePlayer } from '@testing/fakePlayer';
+import type { MediaSessionLike } from '@features/playback/adapters/browser/mediaSession';
+import { bindMediaSession } from '@features/playback/adapters/browser/mediaSession';
+import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { fakePlayer, IDLE_SNAPSHOT } from '@testing/fakePlayer';
+import { describe, expect, it } from 'vitest';
 
 const DURATION_MS = 200_000;
 const FAST = 1.5;

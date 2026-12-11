@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
 import type { Enrichment } from '@features/search/core/enrichment';
 import type { Hit } from '@features/search/core/hit';
 import { enrichmentOptions } from '@features/search/core/queries';
 import type { EnrichmentLookup } from '@features/search/ports/searchPorts';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useQuery } from '@tanstack/react-query';
 
 function lookupOf(hit: Hit): EnrichmentLookup | null {
   if (hit.kind !== 'track' && hit.kind !== 'album') return null;

@@ -1,7 +1,7 @@
-import { currentKey, occurrenceIndex, rankAt } from '@features/playback/core/queue';
 import type { QueueState } from '@features/playback/core/queue';
-import type { QueueToSave, SavedQueue, SavedSource } from '@features/playback/ports/playbackPorts';
+import { currentKey, occurrenceIndex, rankAt } from '@features/playback/core/queue';
 import type { QueueTrack } from '@features/playback/core/track';
+import type { QueueToSave, SavedQueue, SavedSource } from '@features/playback/ports/playbackPorts';
 
 const MAX_SAVED_IDS = 10_000;
 

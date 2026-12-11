@@ -1,16 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAuthClient } from '@shared/auth/adapters/http/client';
 import type { AuthChangeEvent, AuthSource } from '@shared/auth';
-import { FIXED_PKCE, authPartsHarness } from '@testing/authParts';
+import { createAuthClient } from '@shared/auth/adapters/http/client';
 import type { AuthPartsHarness } from '@testing/authParts';
+import { authPartsHarness, FIXED_PKCE } from '@testing/authParts';
 import {
   errorBodyFactory,
   identityBodyFactory,
   tokenBodyFactory,
   userBodyFactory,
 } from '@testing/factories';
-import { emptyReply, jsonReply, textReply } from '@testing/scriptedFetch';
 import type { ScriptedFetch, ScriptedReply } from '@testing/scriptedFetch';
+import { emptyReply, jsonReply, textReply } from '@testing/scriptedFetch';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGIN = 'https://altune.app';
 const VERIFIER_KEY = 'altune-auth-session-altune-code-verifier';

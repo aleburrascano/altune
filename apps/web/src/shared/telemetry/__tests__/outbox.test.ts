@@ -1,18 +1,4 @@
-import { describe, expect, it } from 'vitest';
-import { EVENT_TYPES } from '@shared/telemetry/core/events';
-import type { ClientEventType } from '@shared/telemetry/core/events';
-import {
-  BATCH_SIZE,
-  FLUSH_DELAY_MS,
-  MAX_DIAGNOSTIC_ENTRIES,
-  MAX_ENTRIES,
-  capOutbox,
-  dedupeById,
-  isOwnedBy,
-  keepForOwner,
-  nextBatch,
-} from '@shared/telemetry/core/outbox';
-import type { OutboxEntry } from '@shared/telemetry/core/outbox';
+import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
 import {
   fieldsAt,
   listAt,
@@ -23,7 +9,21 @@ import {
   textOrNullAt,
   textsAt,
 } from '@shared/telemetry/__tests__/sharedCases';
-import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
+import type { ClientEventType } from '@shared/telemetry/core/events';
+import { EVENT_TYPES } from '@shared/telemetry/core/events';
+import type { OutboxEntry } from '@shared/telemetry/core/outbox';
+import {
+  BATCH_SIZE,
+  capOutbox,
+  dedupeById,
+  FLUSH_DELAY_MS,
+  isOwnedBy,
+  keepForOwner,
+  MAX_DIAGNOSTIC_ENTRIES,
+  MAX_ENTRIES,
+  nextBatch,
+} from '@shared/telemetry/core/outbox';
+import { describe, expect, it } from 'vitest';
 
 const OCCURRED_AT = '2026-12-10T08:00:00.000Z';
 
@@ -37,7 +37,7 @@ function entryOf(row: Fields): OutboxEntry {
   return {
     owner: textOrNullAt(row, 'owner'),
     event: {
-      type: typeOf(row['type'] === undefined ? 'screen_view' : textAt(row, 'type')),
+      type: typeOf(row.type === undefined ? 'screen_view' : textAt(row, 'type')),
       event_id: textAt(row, 'id'),
       client_occurred_at: OCCURRED_AT,
     },

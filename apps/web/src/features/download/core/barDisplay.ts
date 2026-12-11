@@ -1,6 +1,8 @@
-import { IN_FLIGHT_PHASES, isSettled, phaseLabel, phaseRank } from '@features/download/core/phase';
-import type { Phase } from '@features/download/core/phase';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
+import type { Phase } from '@features/download/core/phase';
+import { IN_FLIGHT_PHASES, isSettled, phaseLabel, phaseRank } from '@features/download/core/phase';
+
+const ORDERED_PHASES: readonly Phase[] = IN_FLIGHT_PHASES;
 
 export interface BarDisplay {
   readonly phase: Phase;
@@ -43,7 +45,7 @@ export function deriveBarDisplay(items: readonly DownloadEntry[]): BarDisplay {
     const heading = settledHeading(failed, items.length);
     return { phase, activeIndex: IN_FLIGHT_PHASES.length, count: items.length, heading, label };
   }
-  const activeIndex = IN_FLIGHT_PHASES.findIndex((name) => name === phase);
+  const activeIndex = ORDERED_PHASES.indexOf(phase);
   return {
     phase,
     activeIndex,

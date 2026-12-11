@@ -1,8 +1,8 @@
-import { strings } from '@generated/strings';
-import { Thumb, formatDuration } from '@shared/ui';
 import { statusText, trackLine } from '@features/library/core/display';
 import type { LibraryTrack } from '@features/library/core/types';
 import type { Selection } from '@features/library/view/useSelection';
+import { strings } from '@generated/strings';
+import { formatDuration, Thumb } from '@shared/ui';
 
 export interface TrackRowActions {
   readonly play: (track: LibraryTrack) => void;

@@ -1,14 +1,14 @@
+import { trackOf } from '@features/playback/__tests__/playerHarness';
+import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { PlayerBar } from '@features/playback/view/PlayerBar';
+import { PlayerProvider } from '@features/playback/view/PlayerProvider';
+import type { ShortcutsPreference } from '@shared/devicePrefs';
+import { createDevicePrefs, DevicePrefsProvider } from '@shared/devicePrefs';
+import { expectAccessible } from '@testing/axe';
+import { fakeLyricsPort, fakePlayer, IDLE_SNAPSHOT } from '@testing/fakePlayer';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { DevicePrefsProvider, createDevicePrefs } from '@shared/devicePrefs';
-import type { ShortcutsPreference } from '@shared/devicePrefs';
-import { PlayerBar } from '@features/playback/view/PlayerBar';
-import { PlayerProvider } from '@features/playback/view/PlayerProvider';
-import { trackOf } from '@features/playback/__tests__/playerHarness';
-import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
-import { expectAccessible } from '@testing/axe';
-import { IDLE_SNAPSHOT, fakeLyricsPort, fakePlayer } from '@testing/fakePlayer';
 
 const PLAYING: PlayerSnapshot = {
   ...IDLE_SNAPSHOT,

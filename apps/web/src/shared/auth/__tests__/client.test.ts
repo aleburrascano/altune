@@ -1,12 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAuthClient } from '@shared/auth/adapters/http/client';
 import type { AuthChangeEvent, AuthSource } from '@shared/auth';
+import { createAuthClient } from '@shared/auth/adapters/http/client';
 import { authPartsHarness } from '@testing/authParts';
 import { errorBodyFactory, tokenBodyFactory } from '@testing/factories';
-import { memoryStorage } from '@testing/memoryStorage';
 import type { MemoryStorage } from '@testing/memoryStorage';
-import { emptyReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
+import { memoryStorage } from '@testing/memoryStorage';
 import type { ScriptedFetch, ScriptedReply } from '@testing/scriptedFetch';
+import { emptyReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGIN = 'https://altune.app';
 const SESSION_KEY = 'altune-auth-session-altune';

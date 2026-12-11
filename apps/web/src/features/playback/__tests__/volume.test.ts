@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { toVolume, volumeLabel } from '@features/playback/core/volume';
+import { describe, expect, it } from 'vitest';
 
 const BELOW = -3;
 const ABOVE = 4;

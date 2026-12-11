@@ -1,5 +1,5 @@
-import type { PlayerPhase } from '@features/playback/ports/player';
 import type { QueueTrack } from '@features/playback/core/track';
+import type { PlayerPhase } from '@features/playback/ports/player';
 
 export type ListenSignalType = 'play' | 'skip' | 'completed';
 

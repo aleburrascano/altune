@@ -1,14 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
-import type { LifecycleEvent, LifecycleState } from '@features/download/core/lifecycle';
-import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
+import type { Fields } from '@features/download/__tests__/sharedCases';
 import {
   eventOf,
   generatedEvents,
   namedCases,
   stateOf,
 } from '@features/download/__tests__/sharedCases';
-import type { Fields } from '@features/download/__tests__/sharedCases';
+import type { LifecycleEvent, LifecycleState } from '@features/download/core/lifecycle';
+import { EMPTY_LIFECYCLE, nextLifecycle } from '@features/download/core/lifecycle';
+import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
+import { describe, expect, it } from 'vitest';
 
 const STATUS_LIMIT = 256;
 const NO_META = { title: null, artist: null };
@@ -46,30 +46,30 @@ function runAll(state: LifecycleState, events: readonly LifecycleEvent[]): Run {
 }
 
 function eventsOf(test: Fields): LifecycleEvent[] {
-  if (test['generate'] !== undefined) return generatedEvents(test['generate'], 'generate');
-  return listOf(test['events'], 'events', eventOf);
+  if (test.generate !== undefined) return generatedEvents(test.generate, 'generate');
+  return listOf(test.events, 'events', eventOf);
 }
 
 describe('nextLifecycle: the cases shared with the Swift app', () => {
   it.each(namedCases('lifecycle.json'))('%s', (_name, test) => {
-    const initial = test['state'] === undefined ? EMPTY_LIFECYCLE : stateOf(test['state'], 'state');
+    const initial = test.state === undefined ? EMPTY_LIFECYCLE : stateOf(test.state, 'state');
     const run = runAll(initial, eventsOf(test));
-    const expected = fieldsOf(test['expect'], 'expect');
+    const expected = fieldsOf(test.expect, 'expect');
 
-    if (expected['dropped'] === true) {
+    if (expected.dropped === true) {
       expect(run.commands).toBeNull();
       return;
     }
-    if (expected['state'] !== undefined) {
-      expect(run.state).toEqual(expected['state']);
-      expect(run.commands).toEqual(expected['commands']);
+    if (expected.state !== undefined) {
+      expect(run.state).toEqual(expected.state);
+      expect(run.commands).toEqual(expected.commands);
     }
-    if (expected['statusCount'] !== undefined) {
+    if (expected.statusCount !== undefined) {
       expect(Object.keys(run.state.statuses)).toHaveLength(
-        numberOf(expected['statusCount'], 'statusCount'),
+        numberOf(expected.statusCount, 'statusCount'),
       );
-      expect(run.state.statuses).toMatchObject(fieldsOf(expected['statusesInclude'], 'include'));
-      listOf(expected['statusesAbsent'], 'absent', textOf).forEach((id) => {
+      expect(run.state.statuses).toMatchObject(fieldsOf(expected.statusesInclude, 'include'));
+      listOf(expected.statusesAbsent, 'absent', textOf).forEach((id) => {
         expect(run.state.statuses[id]).toBeUndefined();
       });
     }
@@ -127,8 +127,8 @@ describe('nextLifecycle: events that move a track', () => {
   it('starts from nothing at finding with the title and artist', () => {
     const step = nextLifecycle(EMPTY_LIFECYCLE, { type: 'started', trackId: 't1', meta: META });
 
-    expect(step?.state.entries['t1']).toEqual({ trackId: 't1', phase: 'finding', ...META });
-    expect(step?.state.statuses['t1']).toBe('pending');
+    expect(step?.state.entries.t1).toEqual({ trackId: 't1', phase: 'finding', ...META });
+    expect(step?.state.statuses.t1).toBe('pending');
   });
 
   it('accepts a repeated start while still finding', () => {
@@ -138,7 +138,7 @@ describe('nextLifecycle: events that move a track', () => {
       meta: NO_META,
     });
 
-    expect(step?.state.entries['t1']?.title).toBe('First Light');
+    expect(step?.state.entries.t1?.title).toBe('First Light');
   });
 
   it('starts again after a failure whose entry is gone, so a retry shows', () => {
@@ -147,7 +147,7 @@ describe('nextLifecycle: events that move a track', () => {
       { type: 'started', trackId: 't1', meta: META },
     );
 
-    expect(step?.state.entries['t1']?.phase).toBe('finding');
+    expect(step?.state.entries.t1?.phase).toBe('finding');
   });
 
   it('moves forward and keeps the known title when progress carries none', () => {
@@ -158,7 +158,7 @@ describe('nextLifecycle: events that move a track', () => {
       meta: NO_META,
     });
 
-    expect(state.entries['t1']).toEqual({ trackId: 't1', phase: 'downloading', ...META });
+    expect(state.entries.t1).toEqual({ trackId: 't1', phase: 'downloading', ...META });
   });
 
   it('lists a track first seen in progress', () => {
@@ -169,7 +169,7 @@ describe('nextLifecycle: events that move a track', () => {
       meta: NO_META,
     });
 
-    expect(state.entries['t9']?.phase).toBe('finishing');
+    expect(state.entries.t9?.phase).toBe('finishing');
   });
 
   it('completes into finishing, then done after the dwell, then leaves after the hold', () => {
@@ -188,22 +188,22 @@ describe('nextLifecycle: events that move a track', () => {
       timer: 'hold',
     });
 
-    expect(completed?.state.entries['t1']?.phase).toBe('finishing');
-    expect(completed?.state.statuses['t1']).toBe('ready');
+    expect(completed?.state.entries.t1?.phase).toBe('finishing');
+    expect(completed?.state.statuses.t1).toBe('ready');
     expect(completed?.commands).toContainEqual({
       kind: 'start',
       trackId: 't1',
       timer: 'dwell',
       ms: 500,
     });
-    expect(done?.state.entries['t1']?.phase).toBe('done');
+    expect(done?.state.entries.t1?.phase).toBe('done');
     expect(done?.commands).toContainEqual({
       kind: 'start',
       trackId: 't1',
       timer: 'hold',
       ms: 1_200,
     });
-    expect(gone?.state.entries['t1']).toBeUndefined();
+    expect(gone?.state.entries.t1).toBeUndefined();
   });
 
   it('shows a replace failure as failed while the track stays ready', () => {
@@ -212,8 +212,8 @@ describe('nextLifecycle: events that move a track', () => {
       trackId: 't1',
     });
 
-    expect(step?.state.entries['t1']?.phase).toBe('failed');
-    expect(step?.state.statuses['t1']).toBe('ready');
+    expect(step?.state.entries.t1?.phase).toBe('failed');
+    expect(step?.state.statuses.t1).toBe('ready');
   });
 
   it('forgets a deleted track entirely', () => {
@@ -225,8 +225,8 @@ describe('nextLifecycle: events that move a track', () => {
   it('restarts a failed entry at finding when a retry is accepted', () => {
     const step = nextLifecycle(stateWith('failed', 'failed'), { type: 'retried', trackId: 't1' });
 
-    expect(step?.state.entries['t1']?.phase).toBe('finding');
-    expect(step?.state.statuses['t1']).toBe('pending');
+    expect(step?.state.entries.t1?.phase).toBe('finding');
+    expect(step?.state.statuses.t1).toBe('pending');
     expect(step?.commands).toEqual([{ kind: 'clear', trackId: 't1' }]);
   });
 
@@ -260,7 +260,7 @@ describe('nextLifecycle: a failed entry lingers', () => {
       trackId: 't1',
     });
 
-    expect(step?.state.entries['t1']?.phase).toBe('failed');
+    expect(step?.state.entries.t1?.phase).toBe('failed');
     expect(step?.commands).toContainEqual({
       kind: 'start',
       trackId: 't1',
@@ -272,7 +272,7 @@ describe('nextLifecycle: a failed entry lingers', () => {
   it('keeps it, and holds again, while another download is running', () => {
     const step = nextLifecycle(twoTracks, { type: 'timer', trackId: 't1', timer: 'hold' });
 
-    expect(step?.state.entries['t1']?.phase).toBe('failed');
+    expect(step?.state.entries.t1?.phase).toBe('failed');
     expect(step?.commands).toContainEqual({
       kind: 'start',
       trackId: 't1',
@@ -285,7 +285,7 @@ describe('nextLifecycle: a failed entry lingers', () => {
     const alone = {
       ...twoTracks,
       entries: {
-        t1: twoTracks.entries['t1'] ?? { trackId: 't1', phase: 'failed' as const, ...META },
+        t1: twoTracks.entries.t1 ?? { trackId: 't1', phase: 'failed' as const, ...META },
       },
     };
 
@@ -310,7 +310,7 @@ describe('nextLifecycle: sign-out and bounds', () => {
     );
 
     expect(Object.keys(state.statuses)).toHaveLength(STATUS_LIMIT);
-    expect(state.statuses['t0']).toBeUndefined();
-    expect(state.statuses['t299']).toBe('ready');
+    expect(state.statuses.t0).toBeUndefined();
+    expect(state.statuses.t299).toBe('ready');
   });
 });

@@ -1,12 +1,12 @@
-import { Link } from 'react-router-dom';
-import type { Hit } from '@features/search/core/hit';
-import { Thumb, formatDuration } from '@shared/ui';
 import { hitLine } from '@features/search/core/display';
+import type { Hit } from '@features/search/core/hit';
 import { libraryCountText } from '@features/search/core/owned';
 import { detailPath } from '@features/search/core/routes';
 import { HitControls } from '@features/search/view/hit/Controls';
-import type { RowActions } from '@features/search/view/useRowActions';
 import type { ResultTap } from '@features/search/view/useDiscoverySignals';
+import type { RowActions } from '@features/search/view/useRowActions';
+import { formatDuration, Thumb } from '@shared/ui';
+import { Link } from 'react-router-dom';
 
 interface ResultRowProps {
   hit: Hit;

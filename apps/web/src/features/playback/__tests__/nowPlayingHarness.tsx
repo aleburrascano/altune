@@ -1,13 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { DevicePrefsProvider, createDevicePrefs } from '@shared/devicePrefs';
+import type { LyricsPort } from '@features/playback';
+import { trackOf } from '@features/playback/__tests__/playerHarness';
+import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
 import { PlayerBar } from '@features/playback/view/PlayerBar';
 import { PlayerProvider } from '@features/playback/view/PlayerProvider';
-import { trackOf } from '@features/playback/__tests__/playerHarness';
-import type { LyricsPort } from '@features/playback';
-import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
-import { IDLE_SNAPSHOT, fakeLyricsPort, fakePlayer } from '@testing/fakePlayer';
+import { createDevicePrefs, DevicePrefsProvider } from '@shared/devicePrefs';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fakeLyricsPort, fakePlayer, IDLE_SNAPSHOT } from '@testing/fakePlayer';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 export const PLAYING: PlayerSnapshot = {
   ...IDLE_SNAPSHOT,

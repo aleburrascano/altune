@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
-import { useAction } from '@features/account/view/useAction';
-import type { Attempt } from '@features/account/view/useAction';
 import { authFailureText } from '@features/account/core/authText';
+import type { Attempt } from '@features/account/view/useAction';
+import { useAction } from '@features/account/view/useAction';
 import { strings } from '@generated/strings';
-import { useAuthSource } from '@shared/auth';
 import type { OAuthProvider } from '@shared/auth';
+import { useAuthSource } from '@shared/auth';
+import { useEffect } from 'react';
 
 const GENERIC_OAUTH_TEXT = "Couldn't sign in with that provider. Please try again.";
 

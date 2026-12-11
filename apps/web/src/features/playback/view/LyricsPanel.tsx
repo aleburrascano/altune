@@ -1,15 +1,15 @@
-import { useEffect, useRef } from 'react';
+import type { Lyrics } from '@features/playback/core/lyrics';
 import {
-  SKELETON_LINE_COUNT,
   activeLineIndex,
   lineLabel,
   lineText,
   lyricsView,
+  SKELETON_LINE_COUNT,
 } from '@features/playback/core/lyrics';
-import type { Lyrics } from '@features/playback/core/lyrics';
-import type { PlayerSnapshot } from '@features/playback/ports/player';
 import type { QueueTrack } from '@features/playback/core/track';
+import type { PlayerSnapshot } from '@features/playback/ports/player';
 import { useLyrics } from '@features/playback/view/useLyrics';
+import { useEffect, useRef } from 'react';
 
 interface LyricsPanelProps {
   track: QueueTrack;
@@ -30,7 +30,7 @@ function SyncedLyrics({ lyrics, positionMs, onSeek }: SyncedLyricsProps) {
   const active = activeLineIndex(lyrics.syncedLines, positionMs);
   const activeRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: 'center' });
+    if (active >= 0) activeRef.current?.scrollIntoView({ block: 'center' });
   }, [active]);
   return (
     <ol className="lyrics-synced" aria-label="Lyrics">

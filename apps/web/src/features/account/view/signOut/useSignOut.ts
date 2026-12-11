@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
 import { useAuthSource } from '@shared/auth';
 import { warn } from '@shared/log';
+import { useRef, useState } from 'react';
 
 type SignOutState = 'idle' | 'pending' | 'failed';
 

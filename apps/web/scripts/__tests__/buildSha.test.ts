@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UNKNOWN_BUILD, resolveBuildSha } from '#scripts/buildSha';
+import { resolveBuildSha, UNKNOWN_BUILD } from '#scripts/buildSha';
 
 const FULL = 'c6ceffe56d1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b';
 const OTHER = '0123456789abcdef0123456789abcdef01234567';

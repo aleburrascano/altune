@@ -1,11 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { AuthApiError } from '@shared/auth';
-import type { LinkReply } from '@shared/auth';
 import type { LinkIntent } from '@features/account/core/authLink';
 import { createLinkCompleter } from '@features/account/core/linkCompleter';
+import type { CurrentSession, LinkReply } from '@shared/auth';
+import { AuthApiError } from '@shared/auth';
 import { tokenBodyFactory } from '@testing/factories';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
-import type { CurrentSession } from '@shared/auth';
+import { describe, expect, it } from 'vitest';
 
 const RECOVERY: LinkIntent = {
   kind: 'hash',

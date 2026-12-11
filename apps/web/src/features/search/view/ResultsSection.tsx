@@ -1,18 +1,13 @@
-import { useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { failureKindOf } from '@shared/failure';
 import { kindPlural } from '@features/search/core/display';
-import { ActionMessages, Loading, RetryNotice, failureText } from '@shared/ui';
 import type { HitSection, SearchPage } from '@features/search/core/hit';
 import { searchResultsOptions, unreleasedSearchOptions } from '@features/search/core/queries';
-import {
-  SECTION_PREVIEW_COUNT,
-  UNRELEASED_PREVIEW_COUNT,
-  filterOfKind,
-  seeAllOffered,
-} from '@features/search/core/resultsFilter';
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
+import {
+  filterOfKind,
+  SECTION_PREVIEW_COUNT,
+  seeAllOffered,
+  UNRELEASED_PREVIEW_COUNT,
+} from '@features/search/core/resultsFilter';
 import { searchPath } from '@features/search/core/routes';
 import {
   announcement,
@@ -26,15 +21,20 @@ import { FilterChips } from '@features/search/view/FilterChips';
 import { HitList } from '@features/search/view/hit/List';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
-import { useImpressions } from '@features/search/view/useImpressions';
+import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import {
   useReportDegradedSearch,
   useReportQueryFailure,
   useResultTap,
 } from '@features/search/view/useDiscoverySignals';
-import type { ResultTap } from '@features/search/view/useDiscoverySignals';
-import { useRowActions } from '@features/search/view/useRowActions';
+import { useImpressions } from '@features/search/view/useImpressions';
 import type { RowActions } from '@features/search/view/useRowActions';
+import { useRowActions } from '@features/search/view/useRowActions';
+import { failureKindOf } from '@shared/failure';
+import { ActionMessages, failureText, Loading, RetryNotice } from '@shared/ui';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 const NO_PAGES: readonly SearchPage[] = [];
 const UNRELEASED_UNAVAILABLE = "Unreleased tracks aren't available right now.";

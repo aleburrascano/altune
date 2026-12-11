@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
 import type { LyricsRequest, LyricsState } from '@features/playback/core/lyrics';
 import { useLyricsPort } from '@features/playback/view/PlayerProvider';
+import { useQuery } from '@tanstack/react-query';
 
 const LYRICS_STALE_MS = 86_400_000;
 

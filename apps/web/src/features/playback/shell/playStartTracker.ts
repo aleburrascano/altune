@@ -1,11 +1,11 @@
-import { warn } from '@shared/log';
-import { sinceMs, stepPayload } from '@features/playback/core/playStart';
 import type { PlayMarks, PlayTrigger } from '@features/playback/core/playStart';
+import { sinceMs, stepPayload } from '@features/playback/core/playStart';
 import type {
-  PlayStartPayload,
   PlayerProbes,
+  PlayStartPayload,
   TelemetryPort,
 } from '@features/playback/ports/playbackPorts';
+import { warn } from '@shared/log';
 
 const GIVE_UP_MS = 60_000;
 const PROGRESS_WINDOW_MS = 5000;

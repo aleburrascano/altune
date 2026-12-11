@@ -1,9 +1,9 @@
-import { render } from '@testing-library/react';
-import type { ReactElement } from 'react';
-import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from '@shared/auth';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 function Where() {
   const location = useLocation();

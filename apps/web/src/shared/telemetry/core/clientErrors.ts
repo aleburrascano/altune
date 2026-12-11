@@ -1,4 +1,4 @@
-import { ApiError, HTTP_UNAUTHORIZED, correlationIdOf, isAbort } from '@shared/failure';
+import { ApiError, correlationIdOf, HTTP_UNAUTHORIZED, isAbort } from '@shared/failure';
 import type { EventPayload } from '@shared/telemetry/core/events';
 
 const MAX_MESSAGE_LENGTH = 500;

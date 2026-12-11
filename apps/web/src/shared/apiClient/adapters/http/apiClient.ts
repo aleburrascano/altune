@@ -1,5 +1,3 @@
-import { ApiError, ContractError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
-import { startDeadline } from '@shared/timing';
 import { correlationIdOfReply } from '@shared/apiClient/adapters/http/correlation';
 import { fieldsOf, textOrNull } from '@shared/apiClient/core/decode';
 import type {
@@ -10,6 +8,8 @@ import type {
   ApiQuery,
   ApiWriteMethod,
 } from '@shared/apiClient/ports/apiClient';
+import { ApiError, ContractError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
+import { startDeadline } from '@shared/timing';
 
 const API_TIMEOUT_MS = 15_000;
 const HTTP_NO_CONTENT = 204;
@@ -48,8 +48,8 @@ async function problemOf(response: Response): Promise<ApiError> {
   const correlationId = correlationIdOfReply(response);
   try {
     const fields = fieldsOf(await readJson(response), 'problem');
-    const detail = textOrNull(fields['detail'], 'detail') ?? response.statusText;
-    const code = textOrNull(fields['code'], 'code') ?? undefined;
+    const detail = textOrNull(fields.detail, 'detail') ?? response.statusText;
+    const code = textOrNull(fields.code, 'code') ?? undefined;
     return new ApiError(response.status, detail, code, correlationId);
   } catch (cause) {
     if (cause instanceof ApiError) throw cause;

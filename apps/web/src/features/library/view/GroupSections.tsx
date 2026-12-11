@@ -1,7 +1,5 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { strings } from '@generated/strings';
-import type { LibrarySort } from '@features/library/core/libraryView';
 import { albumLine, artistLine, playlistLine } from '@features/library/core/display';
+import type { LibrarySort } from '@features/library/core/libraryView';
 import {
   albumsOptions,
   artistsOptions,
@@ -9,9 +7,11 @@ import {
   playlistsOptions,
 } from '@features/library/core/queries';
 import { albumPath, artistPath, playlistPath } from '@features/library/core/routes';
-import { LinkRows } from '@features/library/view/LinkRows';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
+import { LinkRows } from '@features/library/view/LinkRows';
 import { PagedBody } from '@features/library/view/PagedBody';
+import { strings } from '@generated/strings';
+import { useInfiniteQuery } from '@tanstack/react-query';
 
 interface GroupSectionProps {
   q: string;

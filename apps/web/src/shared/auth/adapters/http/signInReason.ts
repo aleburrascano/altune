@@ -1,4 +1,3 @@
-import { AUTH_ERROR, kindOfStatus } from '@shared/failure';
 import type {
   AuthApiError,
   SignInFailureReason,
@@ -6,6 +5,7 @@ import type {
   TransientFailureReason,
   UpdatePasswordFailureReason,
 } from '@shared/auth/core/authTypes';
+import { AUTH_ERROR, kindOfStatus } from '@shared/failure';
 
 const OVER_RATE_LIMIT_CODE = /^over_.*_rate_limit$/;
 const UNREACHABLE_STATUS = 0;

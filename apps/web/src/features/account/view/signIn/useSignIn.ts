@@ -1,8 +1,8 @@
 import { signInFailureText } from '@features/account/core/signIn';
-import { useAction } from '@features/account/view/useAction';
 import type { Attempt } from '@features/account/view/useAction';
-import { useAuthSource } from '@shared/auth';
+import { useAction } from '@features/account/view/useAction';
 import type { Credentials } from '@shared/auth';
+import { useAuthSource } from '@shared/auth';
 
 export function useSignIn() {
   const source = useAuthSource();

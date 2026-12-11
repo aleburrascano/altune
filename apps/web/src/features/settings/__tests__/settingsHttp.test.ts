@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { createHttpSettingsPort } from '@features/settings/adapters/http/settingsHttp';
 import { createApiClient } from '@shared/apiClient';
 import { ApiError, ContractError, NetworkFailure } from '@shared/failure';
-import { createHttpSettingsPort } from '@features/settings/adapters/http/settingsHttp';
 import { backfillFeaturedResponseFactory } from '@testing/factories';
-import { emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import type { ScriptedReply } from '@testing/scriptedFetch';
+import { emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
 const STATUS_TOO_MANY = 429;

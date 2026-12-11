@@ -1,6 +1,6 @@
 import type { AuthEvents } from '@shared/auth/adapters/http/api/events';
-import { unreadableReply } from '@shared/auth/adapters/http/api/wire';
 import type { AuthApiOutcome, AuthApiSend } from '@shared/auth/adapters/http/api/wire';
+import { unreadableReply } from '@shared/auth/adapters/http/api/wire';
 import type {
   AuthApiError,
   AuthChangeEvent,
@@ -8,13 +8,13 @@ import type {
   CurrentSession,
 } from '@shared/auth/core/authTypes';
 import {
-  MIN_RENEWAL_DELAY_MS,
-  SIGNED_OUT_MARK,
   isDefinitiveRefusal,
   isFresh,
   isSameSession,
+  MIN_RENEWAL_DELAY_MS,
   readSession,
   renewalDelayMs,
+  SIGNED_OUT_MARK,
 } from '@shared/auth/core/session';
 import type { AuthStorage } from '@shared/auth/ports/authStorage';
 import { warn } from '@shared/log';

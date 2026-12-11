@@ -4,7 +4,7 @@ export type SignedUpUser = 'awaiting-confirmation' | 'already-registered' | 'unr
 
 export function signedUpUserOf(body: unknown): SignedUpUser {
   if (!isRecord(body) || textField(body, 'id') === undefined) return 'unreadable';
-  const identities = body['identities'];
+  const identities = body.identities;
   if (!Array.isArray(identities)) return 'unreadable';
   return identities.length === 0 ? 'already-registered' : 'awaiting-confirmation';
 }

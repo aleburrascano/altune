@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { createPkcePair } from '@shared/auth/adapters/crypto/pkce';
+import { describe, expect, it } from 'vitest';
 
 const BASE64URL = /^[A-Za-z0-9_-]{43}$/;
 const HEX_VERIFIER = /^[0-9a-f]{64}$/;

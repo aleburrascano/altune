@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { mount } from '@/web';
 import { errorBodyFactory, tokenBodyFactory } from '@testing/factories';
 import { memoryStorage } from '@testing/memoryStorage';
 import { jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { mount } from '@/web';
 
 const ORIGIN = 'https://altune.test';
 const STATUS_OK = 200;

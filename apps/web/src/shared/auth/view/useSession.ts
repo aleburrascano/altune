@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import type { AuthSession } from '@shared/auth/core/authTypes';
 import { useAuthSource } from '@shared/auth/view/AuthProvider';
 import { warn } from '@shared/log';
+import { useEffect, useState } from 'react';
 
 export type SessionState =
   | { readonly status: 'loading' }

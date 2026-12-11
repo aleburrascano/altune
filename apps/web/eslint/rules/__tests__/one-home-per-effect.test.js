@@ -1,5 +1,5 @@
-import { RuleTester } from 'eslint';
 import { describe, it } from 'node:test';
+import { RuleTester } from 'eslint';
 import { parser as tsParser } from 'typescript-eslint';
 import rule from '../one-home-per-effect.js';
 

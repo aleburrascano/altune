@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
 import { createLocalPrefsStorage } from '@shared/devicePrefs/adapters/storage/localPrefsStorage';
-import { DEVICE_PREF_KEYS, shortcutsOf, themeOf } from '@shared/devicePrefs/core/prefs';
 import type { ThemePreference } from '@shared/devicePrefs/core/prefs';
+import { DEVICE_PREF_KEYS, shortcutsOf, themeOf } from '@shared/devicePrefs/core/prefs';
 import { createDevicePrefs } from '@shared/devicePrefs/shell/devicePrefs';
-import { MapStorage } from '@testing/mapStorage';
 import type { MapStorageFaults } from '@testing/mapStorage';
+import { MapStorage } from '@testing/mapStorage';
+import { describe, expect, it } from 'vitest';
 
 const HEARD_BEFORE_UNSUBSCRIBE = 2;
 

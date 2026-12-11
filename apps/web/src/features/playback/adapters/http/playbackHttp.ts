@@ -1,6 +1,4 @@
-import { buildPlayStart } from '@generated/events.generated';
-import type { components } from '@generated/wire.generated';
-import type { ApiClient } from '@shared/apiClient';
+import type { LibraryPage } from '@features/playback/adapters/http/playbackDecode';
 import {
   joinPages,
   parseAudioUrls,
@@ -8,7 +6,6 @@ import {
   parseLyrics,
   parseQueueState,
 } from '@features/playback/adapters/http/playbackDecode';
-import type { LibraryPage } from '@features/playback/adapters/http/playbackDecode';
 import type {
   AudioUrlsPort,
   LyricsPort,
@@ -17,6 +14,9 @@ import type {
   SavedSource,
   TelemetryPort,
 } from '@features/playback/ports/playbackPorts';
+import { buildPlayStart } from '@generated/events.generated';
+import type { components } from '@generated/wire.generated';
+import type { ApiClient } from '@shared/apiClient';
 
 const QUEUE_STATE = '/v1/playback/queue-state';
 const LIBRARY_PAGE_SIZE = 2000;

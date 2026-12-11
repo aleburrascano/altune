@@ -1,14 +1,14 @@
-import { useEffect, useRef } from 'react';
-import type { RefObject } from 'react';
+import type { Hit, SearchPage } from '@features/search/core/hit';
+import type { ImpressionHit } from '@shared/telemetry';
 import {
-  VISIBLE_FROM,
   impressionEvent,
   isVisible,
   shouldEmitImpression,
   useTelemetry,
+  VISIBLE_FROM,
 } from '@shared/telemetry';
-import type { ImpressionHit } from '@shared/telemetry';
-import type { Hit, SearchPage } from '@features/search/core/hit';
+import type { RefObject } from 'react';
+import { useEffect, useRef } from 'react';
 
 const RESULT_ROWS = 'li.result-row:not(.unreleased-row)';
 

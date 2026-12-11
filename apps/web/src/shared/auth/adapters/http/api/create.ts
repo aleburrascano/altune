@@ -1,18 +1,17 @@
 import { createAccountCalls, keepSignedIn } from '@shared/auth/adapters/http/api/account';
 import { createAuthEvents } from '@shared/auth/adapters/http/api/events';
-import type { LogoutQuery } from '@shared/auth/adapters/http/api/wire';
-import type { SignOutReply } from '@shared/auth/core/authTypes';
-import type { CreatePkcePair } from '@shared/auth/ports/pkce';
-import { createSessionKeeper } from '@shared/auth/adapters/http/api/session';
-import { createAuthApiSend } from '@shared/auth/adapters/http/api/wire';
 import type { SessionKeeper } from '@shared/auth/adapters/http/api/session';
+import { createSessionKeeper } from '@shared/auth/adapters/http/api/session';
+import type { LogoutQuery } from '@shared/auth/adapters/http/api/wire';
+import { createAuthApiSend } from '@shared/auth/adapters/http/api/wire';
 import { signInReasonOf } from '@shared/auth/adapters/http/signInReason';
-import type { FailureKind } from '@shared/failure';
-import { HTTP_CLIENT_ERROR_STATUS, kindOfStatus } from '@shared/failure';
-import type { AuthApiError } from '@shared/auth/core/authTypes';
-import type { AuthFetch } from '@shared/auth/ports/fetch';
+import type { AuthApiError, SignOutReply } from '@shared/auth/core/authTypes';
 import type { AuthSource } from '@shared/auth/ports/authSource';
 import type { AuthStorage } from '@shared/auth/ports/authStorage';
+import type { AuthFetch } from '@shared/auth/ports/fetch';
+import type { CreatePkcePair } from '@shared/auth/ports/pkce';
+import type { FailureKind } from '@shared/failure';
+import { HTTP_CLIENT_ERROR_STATUS, kindOfStatus } from '@shared/failure';
 import { warn } from '@shared/log';
 
 const ALREADY_GONE: readonly FailureKind[] = ['unauthorized', 'not-found'];

@@ -1,19 +1,19 @@
-import { describe, expect, it } from 'vitest';
-import { createApiClient } from '@shared/apiClient';
-import { ContractError } from '@shared/failure';
 import {
   createHttpDetailPort,
   createHttpFavoritesPort,
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search/adapters/http/searchHttp';
+import { createApiClient } from '@shared/apiClient';
+import { ContractError } from '@shared/failure';
 import {
   discoverySearchResponseFactory,
   searchResultFactory,
   trackDtoFactory,
 } from '@testing/factories';
-import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import type { ScriptedReply } from '@testing/scriptedFetch';
+import { acceptedReply, emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { describe, expect, it } from 'vitest';
 
 const CLOCK_MS = 1000;
 const STATUS_OK = 200;

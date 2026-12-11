@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { failureKindOf } from '@shared/failure';
-import { failureText } from '@shared/ui';
 import type { Hit } from '@features/search/core/hit';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useOriginId } from '@features/search/view/useOriginId';
+import { failureKindOf } from '@shared/failure';
+import { failureText } from '@shared/ui';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 
 export interface WrongAlbumControl {
   state: 'idle' | 'sending' | 'reported';

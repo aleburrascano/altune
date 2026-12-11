@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import { albumPath, artistPath, playlistPath } from '@features/library/core/routes';
 import { albumOf, artistOf, playlistOf } from '@testing/libraryFakes';
+import { describe, expect, it } from 'vitest';
 
 describe('library addresses', () => {
   it('carries the identity key in the path and the names as a hint, encoded', () => {

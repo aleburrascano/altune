@@ -1,12 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { fieldsOf, flagOf, listOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
-import { libraryQueueTrack } from '@features/playback/core/track';
-import type { QueueTrack } from '@features/playback/core/track';
-import { queueToSave, restoredQueue } from '@features/playback/core/savedQueue';
-import type { QueueState, RepeatMode } from '@features/playback/core/queue';
-import type { SavedQueue } from '@features/playback/ports/playbackPorts';
-import { namedPlaybackRows } from '@features/playback/__tests__/sharedCases';
 import type { CaseRow } from '@features/playback/__tests__/sharedCases';
+import { namedPlaybackRows } from '@features/playback/__tests__/sharedCases';
+import type { QueueState, RepeatMode } from '@features/playback/core/queue';
+import { queueToSave, restoredQueue } from '@features/playback/core/savedQueue';
+import type { QueueTrack } from '@features/playback/core/track';
+import { libraryQueueTrack } from '@features/playback/core/track';
+import type { SavedQueue } from '@features/playback/ports/playbackPorts';
+import { fieldsOf, flagOf, listOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
+import { describe, expect, it } from 'vitest';
 
 const REPEAT_MODES: readonly RepeatMode[] = ['off', 'all', 'one'];
 const MAX_SAVED_IDS = 10_000;
@@ -18,11 +18,11 @@ function keysOf(value: unknown, at: string): string[] {
 function stateOf(value: unknown, at: string): QueueState {
   const fields = fieldsOf(value, at);
   return {
-    order: keysOf(fields['order'], `${at}.order`),
-    natural: keysOf(fields['natural'], `${at}.natural`),
-    current: numberOf(fields['current'], `${at}.current`),
-    repeat: oneOf(fields['repeat'], REPEAT_MODES, 'off'),
-    shuffled: flagOf(fields['shuffled'], `${at}.shuffled`),
+    order: keysOf(fields.order, `${at}.order`),
+    natural: keysOf(fields.natural, `${at}.natural`),
+    current: numberOf(fields.current, `${at}.current`),
+    repeat: oneOf(fields.repeat, REPEAT_MODES, 'off'),
+    shuffled: flagOf(fields.shuffled, `${at}.shuffled`),
   };
 }
 
@@ -47,12 +47,12 @@ function trackFor(trackId: string) {
 function savedOf(value: unknown): SavedQueue {
   const fields = fieldsOf(value, 'saved');
   return {
-    trackIds: keysOf(fields['trackIds'], 'trackIds'),
-    naturalOrder: keysOf(fields['naturalOrder'], 'naturalOrder'),
-    currentIndex: numberOf(fields['currentIndex'], 'currentIndex'),
-    positionMs: numberOf(fields['positionMs'], 'positionMs'),
-    shuffled: flagOf(fields['shuffled'], 'shuffled'),
-    repeat: oneOf(fields['repeat'], REPEAT_MODES, 'off'),
+    trackIds: keysOf(fields.trackIds, 'trackIds'),
+    naturalOrder: keysOf(fields.naturalOrder, 'naturalOrder'),
+    currentIndex: numberOf(fields.currentIndex, 'currentIndex'),
+    positionMs: numberOf(fields.positionMs, 'positionMs'),
+    shuffled: flagOf(fields.shuffled, 'shuffled'),
+    repeat: oneOf(fields.repeat, REPEAT_MODES, 'off'),
     source: null,
     currentTrack: null,
   };
@@ -62,12 +62,12 @@ function savedExpectation(value: unknown) {
   if (value === null) return null;
   const fields = fieldsOf(value, 'expect');
   return {
-    trackIds: keysOf(fields['trackIds'], 'trackIds'),
-    naturalOrder: keysOf(fields['naturalOrder'], 'naturalOrder'),
-    currentIndex: numberOf(fields['currentIndex'], 'currentIndex'),
-    positionMs: numberOf(fields['positionMs'], 'positionMs'),
-    shuffled: flagOf(fields['shuffled'], 'shuffled'),
-    repeat: oneOf(fields['repeat'], REPEAT_MODES, 'off'),
+    trackIds: keysOf(fields.trackIds, 'trackIds'),
+    naturalOrder: keysOf(fields.naturalOrder, 'naturalOrder'),
+    currentIndex: numberOf(fields.currentIndex, 'currentIndex'),
+    positionMs: numberOf(fields.positionMs, 'positionMs'),
+    shuffled: flagOf(fields.shuffled, 'shuffled'),
+    repeat: oneOf(fields.repeat, REPEAT_MODES, 'off'),
     source: null,
   };
 }
@@ -76,8 +76,8 @@ function restoredExpectation(value: unknown) {
   if (value === null) return null;
   const fields = fieldsOf(value, 'expect');
   return {
-    state: stateOf(fields['state'], 'expect.state'),
-    positionMs: numberOf(fields['positionMs'], 'expect.positionMs'),
+    state: stateOf(fields.state, 'expect.state'),
+    positionMs: numberOf(fields.positionMs, 'expect.positionMs'),
   };
 }
 
@@ -88,22 +88,19 @@ function rows(key: string): (readonly [string, CaseRow])[] {
 describe('the shared saved queue cases', () => {
   it.each(rows('toSave'))('saves: %s', (_name, row) => {
     const saved = queueToSave(
-      stateOf(row['state'], 'state'),
-      entriesOf(row['entries']),
-      numberOf(row['positionMs'], 'positionMs'),
+      stateOf(row.state, 'state'),
+      entriesOf(row.entries),
+      numberOf(row.positionMs, 'positionMs'),
       null,
     );
 
-    expect(saved).toEqual(savedExpectation(row['expect']));
+    expect(saved).toEqual(savedExpectation(row.expect));
   });
 
   it.each(rows('restored'))('restores: %s', (_name, row) => {
-    const restored = restoredQueue(
-      savedOf(row['saved']),
-      new Set(keysOf(row['available'], 'available')),
-    );
+    const restored = restoredQueue(savedOf(row.saved), new Set(keysOf(row.available, 'available')));
 
-    expect(restored).toEqual(restoredExpectation(row['expect']));
+    expect(restored).toEqual(restoredExpectation(row.expect));
   });
 });
 

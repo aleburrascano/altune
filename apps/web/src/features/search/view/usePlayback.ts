@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import type { PlayRequest } from '@features/search/ports/searchPorts';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useState } from 'react';
 
 export interface PlaybackControl {
   play(request: PlayRequest): void;

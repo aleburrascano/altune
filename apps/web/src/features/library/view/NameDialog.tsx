@@ -1,8 +1,8 @@
-import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
+import { checkName, MAX_NAME_BYTES } from '@features/library/core/playlistRules';
 import { strings } from '@generated/strings';
 import { Dialog } from '@shared/ui';
-import { MAX_NAME_BYTES, checkName } from '@features/library/core/playlistRules';
+import type { FormEvent } from 'react';
+import { useId, useState } from 'react';
 
 interface NameDialogProps {
   title: string;

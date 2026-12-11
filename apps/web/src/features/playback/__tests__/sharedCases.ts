@@ -19,7 +19,7 @@ export function loadPlayback(file: string): CaseRow {
 
 export function namedPlaybackRows(file: string, key: string): (readonly [string, CaseRow])[] {
   return listOf(loadPlayback(file)[key], `${file}.${key}`, fieldsOf).map(
-    (row) => [textOf(row['name'], 'name'), row] as const,
+    (row) => [textOf(row.name, 'name'), row] as const,
   );
 }
 
@@ -29,6 +29,6 @@ export function numbers(value: unknown, at: string): number[] {
 
 export function namedRows(file: string, key: string): (readonly [string, CaseRow])[] {
   return listOf(load(file)[key], `${file}.${key}`, fieldsOf).map(
-    (row) => [textOf(row['name'], 'name'), row] as const,
+    (row) => [textOf(row.name, 'name'), row] as const,
   );
 }

@@ -1,6 +1,5 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import type { LibrarySort } from '@features/library/core/libraryView';
 import { featuringKey } from '@features/library/core/featuring';
+import type { LibrarySort } from '@features/library/core/libraryView';
 import type { FeaturedArtist, LibraryTrack, TrackPage } from '@features/library/core/types';
 import type {
   LibraryPort,
@@ -8,6 +7,7 @@ import type {
   PlaylistsPort,
   TrackScope,
 } from '@features/library/ports/libraryPorts';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 const PAGE_SIZE = 50;
 const SHEET_PLAYLIST_LIMIT = 200;

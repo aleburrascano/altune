@@ -1,8 +1,8 @@
-import { useId } from 'react';
-import type { FormEvent } from 'react';
-import { strings } from '@generated/strings';
-import { LIBRARY_CHIPS, MAX_QUERY_LENGTH, sortOptionsOf } from '@features/library/core/libraryView';
 import type { LibraryChip, LibrarySort } from '@features/library/core/libraryView';
+import { LIBRARY_CHIPS, MAX_QUERY_LENGTH, sortOptionsOf } from '@features/library/core/libraryView';
+import { strings } from '@generated/strings';
+import type { FormEvent } from 'react';
+import { useId } from 'react';
 
 interface LibraryControlsProps {
   chip: LibraryChip;
@@ -36,37 +36,39 @@ export function LibraryControls({
 
   return (
     <div className="grid gap-3">
-      <form role="search" onSubmit={submit} className="grid gap-1">
-        <label htmlFor={`${ids}-q`} className="sr-only">
-          {strings.library.search.field.label}
-        </label>
-        <div className="search-field">
-          <input
-            id={`${ids}-q`}
-            type="search"
-            className="field"
-            autoComplete="off"
-            enterKeyHint="search"
-            maxLength={MAX_QUERY_LENGTH}
-            placeholder={strings.library.search.placeholder}
-            value={text}
-            aria-describedby={hint === null ? undefined : `${ids}-hint`}
-            onChange={(event) => {
-              onText(event.target.value);
-            }}
-          />
-          {text !== '' && (
-            <button type="button" className="button" onClick={onClear}>
-              {strings.library.search.clear.action}
-            </button>
+      <search>
+        <form onSubmit={submit} className="grid gap-1">
+          <label htmlFor={`${ids}-q`} className="sr-only">
+            {strings.library.search.field.label}
+          </label>
+          <div className="search-field">
+            <input
+              id={`${ids}-q`}
+              type="search"
+              className="field"
+              autoComplete="off"
+              enterKeyHint="search"
+              maxLength={MAX_QUERY_LENGTH}
+              placeholder={strings.library.search.placeholder}
+              value={text}
+              aria-describedby={hint === null ? undefined : `${ids}-hint`}
+              onChange={(event) => {
+                onText(event.target.value);
+              }}
+            />
+            {text !== '' && (
+              <button type="button" className="button" onClick={onClear}>
+                {strings.library.search.clear.action}
+              </button>
+            )}
+          </div>
+          {hint !== null && (
+            <p id={`${ids}-hint`} className="muted result-line">
+              {hint}
+            </p>
           )}
-        </div>
-        {hint !== null && (
-          <p id={`${ids}-hint`} className="muted result-line">
-            {hint}
-          </p>
-        )}
-      </form>
+        </form>
+      </search>
       <ul className="chip-row" aria-label={strings.library.chips.label}>
         {LIBRARY_CHIPS.map((entry) => (
           <li key={entry.chip}>

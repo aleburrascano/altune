@@ -1,7 +1,7 @@
+import type { LinkIntent } from '@features/account/core/authLink';
+import { credentialKeyOf } from '@features/account/core/authLink';
 import type { AuthSource, LinkReply } from '@shared/auth';
 import { warn } from '@shared/log';
-import { credentialKeyOf } from '@features/account/core/authLink';
-import type { LinkIntent } from '@features/account/core/authLink';
 
 export type LinkOutcome = 'landed' | 'refused' | 'unreachable';
 

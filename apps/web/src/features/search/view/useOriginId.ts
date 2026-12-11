@@ -1,5 +1,5 @@
-import { useSearchParams } from 'react-router-dom';
 import { SEARCH_ID_PARAM } from '@features/search/core/routes';
+import { useSearchParams } from 'react-router-dom';
 
 export function useOriginId(): string | null {
   const [params] = useSearchParams();

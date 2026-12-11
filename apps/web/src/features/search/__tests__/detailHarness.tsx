@@ -1,7 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import type {
+  DetailPort,
+  FavoritesPort,
+  Hit,
+  LibraryPort,
+  PlaybackPort,
+  SearchPort,
+  SearchPorts,
+} from '@features/search';
 import {
   AlbumScreen,
   ArtistScreen,
@@ -12,17 +17,12 @@ import {
   TrackScreen,
   UnreleasedScreen,
 } from '@features/search';
-import type {
-  DetailPort,
-  FavoritesPort,
-  Hit,
-  LibraryPort,
-  PlaybackPort,
-  SearchPort,
-  SearchPorts,
-} from '@features/search';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FakePlaylistSheet } from '@testing/playlistSheetFake';
 import { fakeSearchPorts, pageOf } from '@testing/searchFakes';
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 export interface PortPatch {
   readonly search?: Partial<SearchPort>;

@@ -1,9 +1,3 @@
-import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { strings } from '@generated/strings';
-import { failureKindOf } from '@shared/failure';
-import { ActionMessages, ConfirmDialog, Loading, RetryNotice, failureText } from '@shared/ui';
 import { playablesOf, playlistSummary, trackLabel } from '@features/library/core/display';
 import { playlistOptions } from '@features/library/core/queries';
 import { LIBRARY_PATH } from '@features/library/core/routes';
@@ -14,8 +8,14 @@ import { NameDialog } from '@features/library/view/NameDialog';
 import { PlayControls } from '@features/library/view/PlayControls';
 import { TrackRows } from '@features/library/view/TrackRows';
 import { useDeletePlaylist, useRenamePlaylist } from '@features/library/view/usePlaylistMutations';
-import { useTrackActions } from '@features/library/view/useTrackActions';
 import type { DangerAction } from '@features/library/view/useTrackActions';
+import { useTrackActions } from '@features/library/view/useTrackActions';
+import { strings } from '@generated/strings';
+import { failureKindOf } from '@shared/failure';
+import { ActionMessages, ConfirmDialog, failureText, Loading, RetryNotice } from '@shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 
 type OpenDialog = 'rename' | 'delete' | 'add' | null;
 

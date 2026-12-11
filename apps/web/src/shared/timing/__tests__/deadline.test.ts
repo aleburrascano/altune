@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startDeadline } from '@shared/timing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DEADLINE_MS = 1000;
 const JUST_BEFORE_DEADLINE_MS = DEADLINE_MS - 1;

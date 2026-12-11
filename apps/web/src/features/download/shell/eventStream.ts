@@ -1,9 +1,9 @@
-import { warn } from '@shared/log';
-import { parseChunk } from '@features/download/core/frames';
 import type { ParsedBlock, ServerFrame } from '@features/download/core/frames';
-import { reconnectDelayMs, retryAfterMs } from '@features/download/core/stream';
+import { parseChunk } from '@features/download/core/frames';
 import type { StreamState } from '@features/download/core/stream';
+import { reconnectDelayMs, retryAfterMs } from '@features/download/core/stream';
 import type { Scheduler, StreamOpener } from '@features/download/ports/downloadPorts';
+import { warn } from '@shared/log';
 
 const SILENCE_LIMIT_MS = 60_000;
 
@@ -16,9 +16,7 @@ export interface EventStreamDeps {
   readonly onState: (state: StreamState) => void;
 }
 
-function nothing(): void {
-  return undefined;
-}
+function nothing(): void {}
 
 export function startEventStream(deps: EventStreamDeps): () => void {
   let stopped = false;

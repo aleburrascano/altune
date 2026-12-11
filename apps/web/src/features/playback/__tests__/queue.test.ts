@@ -1,7 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { fieldsOf, flagOf, listOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
+import type { QueueState, QueueStep, RepeatMode } from '@features/playback/core/queue';
 import {
   advance,
   enqueue,
@@ -15,7 +14,8 @@ import {
   skipPrevious,
   unshuffleQueue,
 } from '@features/playback/core/queue';
-import type { QueueState, QueueStep, RepeatMode } from '@features/playback/core/queue';
+import { fieldsOf, flagOf, listOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
+import { describe, expect, it } from 'vitest';
 
 const CASES_DIRECTORY = `${resolve(process.cwd(), '../../spec/cases/playback')}/`;
 const REPEAT_MODES: readonly RepeatMode[] = ['off', 'all', 'one'];
@@ -36,34 +36,34 @@ function keysOf(value: unknown, at: string): string[] {
 function stateOf(value: unknown, at: string): QueueState {
   const fields = fieldsOf(value, at);
   return {
-    order: keysOf(fields['order'], `${at}.order`),
-    natural: keysOf(fields['natural'], `${at}.natural`),
-    current: numberOf(fields['current'], `${at}.current`),
-    repeat: oneOf(fields['repeat'], REPEAT_MODES, 'off'),
-    shuffled: flagOf(fields['shuffled'], `${at}.shuffled`),
+    order: keysOf(fields.order, `${at}.order`),
+    natural: keysOf(fields.natural, `${at}.natural`),
+    current: numberOf(fields.current, `${at}.current`),
+    repeat: oneOf(fields.repeat, REPEAT_MODES, 'off'),
+    shuffled: flagOf(fields.shuffled, `${at}.shuffled`),
   };
 }
 
 function playOf(expect: Readonly<Record<string, unknown>>): string | null | undefined {
-  return 'play' in expect ? textOrNull(expect['play'], 'expect.play') : undefined;
+  return 'play' in expect ? textOrNull(expect.play, 'expect.play') : undefined;
 }
 
 function caseOf(value: unknown, at: string): QueueCase {
   const fields = fieldsOf(value, at);
-  const expect = fieldsOf(fields['expect'], `${at}.expect`);
+  const expect = fieldsOf(fields.expect, `${at}.expect`);
   return {
-    name: textOf(fields['name'], `${at}.name`),
-    state: stateOf(fields['state'], `${at}.state`),
-    op: textOf(fields['op'], `${at}.op`),
-    args: fieldsOf(fields['args'], `${at}.args`),
-    expected: stateOf(expect['state'], `${at}.expect.state`),
+    name: textOf(fields.name, `${at}.name`),
+    state: stateOf(fields.state, `${at}.state`),
+    op: textOf(fields.op, `${at}.op`),
+    args: fieldsOf(fields.args, `${at}.args`),
+    expected: stateOf(expect.state, `${at}.expect.state`),
     expectedPlay: playOf(expect),
   };
 }
 
 function casesIn(file: string): QueueCase[] {
   const parsed: unknown = JSON.parse(readFileSync(`${CASES_DIRECTORY}${file}`, 'utf8'));
-  return listOf(fieldsOf(parsed, file)['cases'], `${file}.cases`, caseOf);
+  return listOf(fieldsOf(parsed, file).cases, `${file}.cases`, caseOf);
 }
 
 interface CaseOutcome {
@@ -89,7 +89,7 @@ function run(test: QueueCase): CaseOutcome | QueueStep {
   const { state, args } = test;
   switch (test.op) {
     case 'load':
-      return changed(loadQueue(state, keysOf(args['keys'], 'keys'), numberArg(args, 'start')));
+      return changed(loadQueue(state, keysOf(args.keys, 'keys'), numberArg(args, 'start')));
     case 'shuffle':
       return changed(shuffleQueue(state, numberArg(args, 'seed')));
     case 'unshuffle':

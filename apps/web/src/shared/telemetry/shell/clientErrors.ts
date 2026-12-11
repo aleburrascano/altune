@@ -1,15 +1,15 @@
 import { buildClientError } from '@generated/events.generated';
+import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
 import {
-  DEDUPE_WINDOW_MS,
-  MAX_TRACKED_ERRORS,
   clientErrorPayload,
+  DEDUPE_WINDOW_MS,
   dedupeKey,
   factsOf,
   isInsideWindow,
   isReported,
   kindOfError,
+  MAX_TRACKED_ERRORS,
 } from '@shared/telemetry/core/clientErrors';
-import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
 import type { BuiltEvent, EventPayload } from '@shared/telemetry/core/events';
 import type { Scheduler, TelemetryClock } from '@shared/telemetry/ports/telemetry';
 

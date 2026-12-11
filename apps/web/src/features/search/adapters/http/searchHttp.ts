@@ -1,7 +1,12 @@
-import { buildWrongAlbum } from '@generated/events.generated';
-import type { ApiClient } from '@shared/apiClient';
-import { wrongAlbumPayload } from '@shared/telemetry';
-import type { components } from '@generated/wire.generated';
+import {
+  parseArtistContent,
+  parseDeezer,
+  parseLibraryTrackPage,
+  parseMusicBrainz,
+  parseSavedTrack,
+  parseUnreleasedList,
+  parseUnreleasedSearch,
+} from '@features/search/adapters/http/entityDecode';
 import {
   parseFavorites,
   parseHistory,
@@ -9,15 +14,6 @@ import {
   parseSearchPage,
   parseSuggestions,
 } from '@features/search/adapters/http/hitDecode';
-import {
-  parseDeezer,
-  parseMusicBrainz,
-  parseArtistContent,
-  parseLibraryTrackPage,
-  parseSavedTrack,
-  parseUnreleasedList,
-  parseUnreleasedSearch,
-} from '@features/search/adapters/http/entityDecode';
 import type { FavoriteRef, WrongAlbumReport } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
 import type {
@@ -26,6 +22,10 @@ import type {
   LibraryPort,
   SearchPort,
 } from '@features/search/ports/searchPorts';
+import { buildWrongAlbum } from '@generated/events.generated';
+import type { components } from '@generated/wire.generated';
+import type { ApiClient } from '@shared/apiClient';
+import { wrongAlbumPayload } from '@shared/telemetry';
 
 type Schemas = components['schemas'];
 

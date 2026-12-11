@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react';
-import { useDevicePrefs } from '@shared/devicePrefs';
 import { MiniPlayer } from '@features/playback/view/MiniPlayer';
 import { NowPlaying } from '@features/playback/view/NowPlaying';
 import { usePlayer, usePlayerSnapshot } from '@features/playback/view/PlayerProvider';
 import { useShortcuts } from '@features/playback/view/useShortcuts';
+import { useDevicePrefs } from '@shared/devicePrefs';
+import { useCallback, useState } from 'react';
 
 export function PlayerBar() {
   const player = usePlayer();

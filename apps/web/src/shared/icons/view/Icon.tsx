@@ -1,6 +1,6 @@
-import { createElement } from 'react';
-import { ICON_SHAPES } from '@generated/icons';
 import type { IconName } from '@generated/icons';
+import { ICON_SHAPES } from '@generated/icons';
+import { createElement } from 'react';
 
 export type { IconName };
 

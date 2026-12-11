@@ -1,10 +1,10 @@
-import { useId } from 'react';
-import type { ReactNode } from 'react';
 import { hitKey } from '@features/search/core/display';
-import { Loading, RetryNotice } from '@shared/ui';
-import { ResultRow } from '@features/search/view/ResultRow';
 import type { ListView } from '@features/search/view/listView';
+import { ResultRow } from '@features/search/view/ResultRow';
 import type { RowActions } from '@features/search/view/useRowActions';
+import { Loading, RetryNotice } from '@shared/ui';
+import type { ReactNode } from 'react';
+import { useId } from 'react';
 
 interface HitListSectionProps {
   title: string;

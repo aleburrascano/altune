@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import { toNewTrack } from '@features/search/core/newTrack';
 import { hitOf } from '@testing/searchFakes';
+import { describe, expect, it } from 'vitest';
 
 const FRACTIONAL = 215.9;
 const MANY_SOURCES = 20;

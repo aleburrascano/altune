@@ -1,4 +1,3 @@
-import { warn } from '@shared/log';
 import type { ServerFrame } from '@features/download/core/frames';
 import type { RetryOutcome } from '@features/download/core/retry';
 import { signalOf } from '@features/download/core/signals';
@@ -10,6 +9,7 @@ import type {
 } from '@features/download/ports/downloadPorts';
 import { createDownloadsStore } from '@features/download/shell/downloadsStore';
 import { startEventStream } from '@features/download/shell/eventStream';
+import { warn } from '@shared/log';
 
 const LIBRARY_REFRESH_DELAY_MS = 300;
 

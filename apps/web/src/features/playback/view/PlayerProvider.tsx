@@ -1,7 +1,7 @@
-import { createContext, useContext, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
 import type { LyricsPort } from '@features/playback/ports/playbackPorts';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import type { ReactNode } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 const PlayerContext = createContext<Player | null>(null);
 const LyricsContext = createContext<LyricsPort | null>(null);

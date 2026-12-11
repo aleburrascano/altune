@@ -1,21 +1,21 @@
-import { act, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
-import { DownloadsDock, DownloadsProvider, createDownloadsService } from '@features/download';
 import type { AcquisitionPort } from '@features/download';
+import { createDownloadsService, DownloadsDock, DownloadsProvider } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
-import { deferred } from '@testing/fakeAuthSource';
-import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import type { WireFrame } from '@testing/downloadFakes';
+import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
   acquisitionProgressFrameFactory,
   acquisitionStartedFrameFactory,
 } from '@testing/factories';
+import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
 
 const DOCK_BAR = /Downloading|failed/;
 

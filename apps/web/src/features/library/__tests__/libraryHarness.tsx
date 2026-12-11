@@ -1,7 +1,4 @@
-import { render } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import type { LibraryPort, LibraryPorts, PlaylistsPort } from '@features/library';
 import {
   AlbumLibraryScreen,
   ArtistLibraryScreen,
@@ -12,8 +9,11 @@ import {
   LibraryScreen,
   PlaylistScreen,
 } from '@features/library';
-import type { LibraryPort, LibraryPorts, PlaylistsPort } from '@features/library';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fakeLibraryPorts } from '@testing/libraryFakes';
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 export interface PortPatch {
   readonly library?: Partial<LibraryPort>;

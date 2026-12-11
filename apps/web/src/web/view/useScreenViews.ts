@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
-import { matchPath, useLocation } from 'react-router-dom';
 import { LIBRARY_PATH, LIBRARY_ROUTE_PATTERNS } from '@features/library';
 import { SEARCH_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search';
 import { SETTINGS_PATH } from '@features/settings';
 import { useTelemetry } from '@shared/telemetry';
+import { useEffect } from 'react';
+import { matchPath, useLocation } from 'react-router-dom';
 
 const HOME_PATH = '/';
 const UNKNOWN_ROUTE = '*';

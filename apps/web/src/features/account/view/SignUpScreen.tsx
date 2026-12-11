@@ -1,21 +1,21 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { authFailureText } from '@features/account/core/authText';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import {
-  PASSWORD_REQUIREMENTS_HINT,
   emailProblem,
   newPasswordProblems,
+  PASSWORD_REQUIREMENTS_HINT,
 } from '@features/account/core/validation';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
 import { OAuthButtons } from '@features/account/view/OAuthButtons';
-import { failureTextOf, useAction } from '@features/account/view/useAction';
 import type { Attempt } from '@features/account/view/useAction';
+import { failureTextOf, useAction } from '@features/account/view/useAction';
 import { strings } from '@generated/strings';
-import { useAuthSource } from '@shared/auth';
 import type { Credentials, SignUpReply } from '@shared/auth';
+import { useAuthSource } from '@shared/auth';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 type SignUpOutcome = Extract<SignUpReply, { ok: true }>['outcome'];
 

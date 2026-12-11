@@ -39,7 +39,7 @@ function textOf(value: unknown): string | null {
 }
 
 function metaOf(frame: ServerFrame): Meta {
-  return { title: textOf(frame.data['title']), artist: textOf(frame.data['artist']) };
+  return { title: textOf(frame.data.title), artist: textOf(frame.data.artist) };
 }
 
 function withLifecycle(lifecycle: LifecycleEvent | null): Signal {
@@ -65,7 +65,7 @@ function acquisitionSignal(frame: ServerFrame, trackId: string): Signal {
 
 function progressSignal(frame: ServerFrame, trackId: string): Signal {
   if (frame.event !== 'track_acquisition_progress') return UNKNOWN;
-  const phase = phaseOfStage(frame.data['stage']);
+  const phase = phaseOfStage(frame.data.stage);
   if (phase === null) return IGNORED;
   return {
     recognised: true,
@@ -76,7 +76,7 @@ function progressSignal(frame: ServerFrame, trackId: string): Signal {
 
 export function signalOf(frame: ServerFrame): Signal {
   if (LIBRARY_EVENTS.includes(frame.event)) return LIBRARY_ONLY;
-  const trackId = textOf(frame.data['track_id']);
+  const trackId = textOf(frame.data.track_id);
   if (trackId !== null) return acquisitionSignal(frame, trackId);
   return ACQUISITION_EVENTS.includes(frame.event) ? IGNORED : UNKNOWN;
 }

@@ -6,11 +6,11 @@ import type {
   FeaturedArtist,
   GroupPage,
   LibraryTrack,
-  PlayTrack,
   Playlist,
-  QueueRequest,
   PlaylistDetail,
   PlaylistPage,
+  PlayTrack,
+  QueueRequest,
   TrackPage,
 } from '@features/library/core/types';
 

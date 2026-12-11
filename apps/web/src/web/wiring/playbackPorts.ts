@@ -1,6 +1,6 @@
-import { libraryQueueTrack, previewQueueTrack } from '@features/playback';
-import type { Player } from '@features/playback';
 import type { PlaybackPort as LibraryPlayback, PlayOutcome, PlayRequest } from '@features/library';
+import type { Player } from '@features/playback';
+import { libraryQueueTrack, previewQueueTrack } from '@features/playback';
 import type { PlaybackPort as SearchPlayback } from '@features/search';
 
 const NOTHING_TO_PLAY = 'There is nothing to play yet.';
