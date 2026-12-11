@@ -1412,19 +1412,6 @@ func (f *fakeMBIDIndex) RememberMBID(_ context.Context, _ domain.ResultKind, _, 
 	return nil
 }
 
-type fakeIdentityAwareResolver struct{ url string }
-
-func (r *fakeIdentityAwareResolver) ResolveTagged(_ context.Context, _ domain.ResultKind, _, _, _ string) (string, domain.Provider, error) {
-	return "", "", nil
-}
-
-func (r *fakeIdentityAwareResolver) ResolveWithIdentityTagged(_ context.Context, _ domain.ResultKind, _, _ string, id ports.ArtworkIdentity) (string, domain.Provider, error) {
-	if id.HasLinks() {
-		return r.url, "", nil
-	}
-	return "", "", nil
-}
-
 type panickingArtworkLookup struct{ memory.ArtworkLookup }
 
 func (panickingArtworkLookup) ResolveTagged(context.Context, domain.ResultKind, string, string, string) (string, domain.Provider, error) {
