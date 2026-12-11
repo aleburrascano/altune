@@ -71,18 +71,11 @@ func (e InteractionType) String() string {
 }
 
 func (e InteractionType) ClientSubmittable() bool {
-	switch e {
-	case InteractionTypeResultsShown, InteractionTypeResultClicked, InteractionTypePlay, InteractionTypeSkip,
-		InteractionTypeCompleted, InteractionTypeLibraryAdd, InteractionTypeWrongAlbum, InteractionTypeSearchFailed,
-		InteractionTypeSearchDegraded, InteractionTypePlaybackHealth, InteractionTypeDetailHealth,
-		InteractionTypeAcquisitionUi, InteractionTypeClientError, InteractionTypeUserAction, InteractionTypeFailureShown,
-		InteractionTypeSseReconnect, InteractionTypeOutboxFlushFailed, InteractionTypeDownloadFailed,
-		InteractionTypeScreenView, InteractionTypePlayStart:
-		return true
-	case InteractionTypeUnknown, InteractionTypeSearchPerformed, InteractionTypeDiscographyObserved, InteractionTypeAuthFailed:
-		return false
-	}
-	return false
+	return clientEventNames[e.String()]
+}
+
+func (e InteractionType) RequiresEventID() bool {
+	return eventNamesRequiringID[e.String()]
 }
 
 func ClientSubmittableTypeNames() []string {
@@ -96,14 +89,9 @@ func ClientSubmittableTypeNames() []string {
 	return names
 }
 
-var legacyInteractionNames = map[string]InteractionType{
-	"detail_health":  InteractionTypeDetailHealth,
-	"acquisition_ui": InteractionTypeAcquisitionUi,
-}
-
 func LegacyTypeNames() []string {
-	names := make([]string, 0, len(legacyInteractionNames))
-	for name := range legacyInteractionNames {
+	names := make([]string, 0, len(legacyEventNames))
+	for name := range legacyEventNames {
 		names = append(names, name)
 	}
 	sort.Strings(names)
@@ -111,8 +99,8 @@ func LegacyTypeNames() []string {
 }
 
 func ParseInteractionType(s string) InteractionType {
-	if t, ok := legacyInteractionNames[s]; ok {
-		return t
+	if current, ok := legacyEventNames[s]; ok {
+		s = current
 	}
 	for t, name := range interactionTypeNames {
 		if name == s {

@@ -2,8 +2,71 @@ package domain_test
 
 import (
 	"altune/api/search/internal/domain"
+	"encoding/json"
+	"os"
 	"testing"
 )
+
+type catalogEvent struct {
+	Name            string   `json:"name"`
+	Aliases         []string `json:"aliases"`
+	RequiresEventID bool     `json:"requiresEventId"`
+}
+
+type catalogFile struct {
+	Events []catalogEvent `json:"events"`
+}
+
+func readCatalog(t *testing.T) catalogFile {
+	t.Helper()
+	raw, err := os.ReadFile("../../../../../spec/events/catalog.json")
+	if err != nil {
+		t.Fatalf("read the event catalog: %v", err)
+	}
+	var catalog catalogFile
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		t.Fatalf("parse the event catalog: %v", err)
+	}
+	return catalog
+}
+
+func TestCatalogEvents_AreAcceptedAsTheCatalogDeclares(t *testing.T) {
+	catalog := readCatalog(t)
+	if len(catalog.Events) == 0 {
+		t.Fatal("the event catalog lists no event")
+	}
+	for _, event := range catalog.Events {
+		got := domain.ParseInteractionType(event.Name)
+		if got == domain.InteractionTypeUnknown || !got.ClientSubmittable() {
+			t.Errorf("catalog event %q is not a client-submittable interaction type", event.Name)
+		}
+		if got.RequiresEventID() != event.RequiresEventID {
+			t.Errorf("catalog event %q: RequiresEventID() = %v, the catalog says %v", event.Name, got.RequiresEventID(), event.RequiresEventID)
+		}
+		for _, alias := range event.Aliases {
+			if domain.ParseInteractionType(alias) != got {
+				t.Errorf("catalog alias %q does not resolve to %q", alias, event.Name)
+			}
+		}
+	}
+}
+
+func TestClientSubmittableTypeNames_AreExactlyTheCatalogEvents(t *testing.T) {
+	catalog := readCatalog(t)
+	want := map[string]bool{}
+	for _, event := range catalog.Events {
+		want[event.Name] = true
+	}
+	got := domain.ClientSubmittableTypeNames()
+	if len(got) != len(want) {
+		t.Fatalf("ClientSubmittableTypeNames() has %d names, the catalog lists %d events", len(got), len(want))
+	}
+	for _, name := range got {
+		if !want[name] {
+			t.Errorf("ClientSubmittableTypeNames() holds %q, which the catalog does not list", name)
+		}
+	}
+}
 
 func TestInteractionType_String(t *testing.T) {
 	tests := []struct {

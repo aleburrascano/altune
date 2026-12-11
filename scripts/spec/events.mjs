@@ -1,0 +1,291 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+export const EVENTS_FILE = "spec/events/catalog.json";
+
+export const PLATFORMS = ["web", "ios"];
+export const CHANNELS = ["discovery", "operational"];
+export const STATUSES = ["live", "planned", "legacy"];
+export const FIELD_TYPES = ["boolean", "integer", "number", "enum", "id", "diagnostic"];
+export const DIAGNOSTIC_EVENT = "client_error";
+
+const TOP_KEYS = ["idKinds", "events"];
+const EVENT_KEYS = ["name", "channel", "status", "senders", "senderReason", "requiresEventId", "aliases", "meaning", "fields", "example"];
+const EVENT_REQUIRED = ["name", "channel", "status", "senders", "requiresEventId", "aliases", "meaning", "fields", "example"];
+const ID_KIND_KEYS = ["maxLength"];
+const FIELD_KEYS = ["type", "required", "values", "minimum", "maximum", "id", "maxLength"];
+const NAME_PATTERN = /^[a-z][a-z0-9_]*$/;
+const ENUM_VALUE_PATTERN = /^[!-~]{1,64}$/;
+const ID_PATTERN = /^[A-Za-z0-9_.:~-]+$/;
+const MAX_ID_LENGTH = 128;
+const MAX_DIAGNOSTIC_LENGTH = 4000;
+const MAX_FIELDS = 32;
+const MAX_MEANING_LENGTH = 200;
+
+export class CatalogError extends Error {
+  constructor(problems) {
+    super(problems.join("\n"));
+    this.name = "CatalogError";
+    this.problems = problems;
+  }
+}
+
+function isPlainObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isText(value) {
+  return typeof value === "string" && value.trim() === value && value !== "" && !value.includes("\n");
+}
+
+class Problems {
+  constructor() {
+    this.list = [];
+  }
+
+  add(where, message) {
+    this.list.push(`${EVENTS_FILE}: ${where}: ${message}`);
+  }
+
+  keys(where, value, allowed, required) {
+    if (!isPlainObject(value)) {
+      this.add(where, "must be an object");
+      return false;
+    }
+    for (const key of Object.keys(value)) {
+      if (!allowed.includes(key)) this.add(where, `unknown field "${key}", allowed: ${allowed.join(", ")}`);
+    }
+    for (const key of required) {
+      if (!(key in value)) this.add(where, `missing field "${key}"`);
+    }
+    return true;
+  }
+}
+
+function readIdKinds(raw, problems) {
+  const kinds = new Map();
+  if (!isPlainObject(raw)) {
+    problems.add("idKinds", "must be an object");
+    return kinds;
+  }
+  for (const [name, value] of Object.entries(raw)) {
+    const where = `idKinds.${name}`;
+    if (!NAME_PATTERN.test(name)) problems.add(where, "the id kind name must be lower snake case");
+    if (!problems.keys(where, value, ID_KIND_KEYS, ID_KIND_KEYS)) continue;
+    if (!Number.isInteger(value.maxLength) || value.maxLength < 1 || value.maxLength > MAX_ID_LENGTH) {
+      problems.add(`${where}.maxLength`, `must be an integer from 1 to ${MAX_ID_LENGTH}`);
+    }
+    kinds.set(name, { name, maxLength: value.maxLength });
+  }
+  return kinds;
+}
+
+function readEnumValues(where, field, problems) {
+  if (!Array.isArray(field.values) || field.values.length === 0) {
+    problems.add(`${where}.values`, "an enum field must list its allowed values");
+    return [];
+  }
+  const seen = new Set();
+  for (const value of field.values) {
+    if (typeof value !== "string" || !ENUM_VALUE_PATTERN.test(value)) {
+      problems.add(`${where}.values`, `${JSON.stringify(value)} must be 1 to 64 printable characters with no space`);
+    } else if (seen.has(value)) {
+      problems.add(`${where}.values`, `"${value}" is listed twice`);
+    }
+    seen.add(value);
+  }
+  return field.values;
+}
+
+function readRange(where, field, problems) {
+  const whole = field.type === "integer";
+  for (const key of ["minimum", "maximum"]) {
+    const value = field[key];
+    const ok = typeof value === "number" && Number.isFinite(value) && (!whole || Number.isInteger(value));
+    if (!ok) problems.add(`${where}.${key}`, `a ${field.type} field must declare ${key} as a ${whole ? "whole " : ""}number`);
+  }
+  if (typeof field.minimum === "number" && typeof field.maximum === "number" && field.minimum > field.maximum) {
+    problems.add(where, "minimum is above maximum");
+  }
+}
+
+const TYPE_KEYS = {
+  boolean: ["type", "required"],
+  integer: ["type", "required", "minimum", "maximum"],
+  number: ["type", "required", "minimum", "maximum"],
+  enum: ["type", "required", "values"],
+  id: ["type", "required", "id"],
+  diagnostic: ["type", "required", "maxLength"],
+};
+
+const FREE_TEXT_TYPES = ["string", "text", "any", "object", "array"];
+
+function readField(eventName, name, raw, idKinds, problems) {
+  const where = `events.${eventName}.fields.${name}`;
+  if (!NAME_PATTERN.test(name)) problems.add(where, "the field name must be lower snake case");
+  if (!isPlainObject(raw)) {
+    problems.add(where, "must be an object");
+    return undefined;
+  }
+  if (FREE_TEXT_TYPES.includes(raw.type)) {
+    problems.add(`${where}.type`, `"${raw.type}" would carry free text; a field is a boolean, integer, number, enum or id, and only ${DIAGNOSTIC_EVENT} may declare a diagnostic`);
+    return undefined;
+  }
+  if (!FIELD_TYPES.includes(raw.type)) {
+    problems.add(`${where}.type`, `must be one of ${FIELD_TYPES.join(", ")}`);
+    return undefined;
+  }
+  problems.keys(where, raw, FIELD_KEYS, ["type"]);
+  for (const key of Object.keys(raw)) {
+    if (FIELD_KEYS.includes(key) && !TYPE_KEYS[raw.type].includes(key)) problems.add(where, `"${key}" does not apply to a ${raw.type} field`);
+  }
+  if ("required" in raw && typeof raw.required !== "boolean") problems.add(`${where}.required`, "must be true or false");
+  const field = { name, type: raw.type, required: raw.required === true };
+  if (raw.type === "enum") field.values = readEnumValues(where, raw, problems);
+  if (raw.type === "integer" || raw.type === "number") {
+    readRange(where, raw, problems);
+    field.minimum = raw.minimum;
+    field.maximum = raw.maximum;
+  }
+  if (raw.type === "id") {
+    if (!idKinds.has(raw.id)) problems.add(`${where}.id`, `${JSON.stringify(raw.id)} is not declared in idKinds`);
+    field.id = raw.id;
+  }
+  if (raw.type === "diagnostic") {
+    if (eventName !== DIAGNOSTIC_EVENT) problems.add(`${where}.type`, `a diagnostic field is allowed only on ${DIAGNOSTIC_EVENT}`);
+    if (!Number.isInteger(raw.maxLength) || raw.maxLength < 1 || raw.maxLength > MAX_DIAGNOSTIC_LENGTH) {
+      problems.add(`${where}.maxLength`, `must be an integer from 1 to ${MAX_DIAGNOSTIC_LENGTH}`);
+    }
+    field.maxLength = raw.maxLength;
+  }
+  return field;
+}
+
+function readFields(eventName, raw, idKinds, problems) {
+  const fields = [];
+  if (!isPlainObject(raw)) {
+    problems.add(`events.${eventName}.fields`, "must be an object");
+    return fields;
+  }
+  if (Object.keys(raw).length > MAX_FIELDS) problems.add(`events.${eventName}.fields`, `at most ${MAX_FIELDS} fields, the server's payload key limit`);
+  for (const [name, value] of Object.entries(raw)) {
+    const field = readField(eventName, name, value, idKinds, problems);
+    if (field !== undefined) fields.push(field);
+  }
+  return fields;
+}
+
+export function valueProblem(field, idKinds, value) {
+  switch (field.type) {
+    case "boolean":
+      return typeof value === "boolean" ? undefined : "must be true or false";
+    case "integer":
+    case "number": {
+      const kindOk = field.type === "integer" ? Number.isInteger(value) : typeof value === "number" && Number.isFinite(value);
+      if (!kindOk) return `must be ${field.type === "integer" ? "a whole number" : "a number"}`;
+      return value < field.minimum || value > field.maximum ? `must be from ${field.minimum} to ${field.maximum}` : undefined;
+    }
+    case "enum":
+      return field.values.includes(value) ? undefined : `must be one of ${field.values.join(", ")}`;
+    case "id": {
+      const kind = idKinds.get(field.id);
+      if (typeof value !== "string" || !ID_PATTERN.test(value)) return "must be an id of letters, digits and _ . : ~ -";
+      return value.length > kind.maxLength ? `must be at most ${kind.maxLength} characters` : undefined;
+    }
+    case "diagnostic":
+      return typeof value === "string" && value.length <= field.maxLength ? undefined : `must be text of at most ${field.maxLength} characters`;
+    default:
+      return "has an unknown type";
+  }
+}
+
+function readExample(event, idKinds, problems) {
+  const where = `events.${event.name}.example`;
+  if (!isPlainObject(event.example)) {
+    problems.add(where, "must be an object");
+    return;
+  }
+  const byName = new Map(event.fields.map((field) => [field.name, field]));
+  for (const [key, value] of Object.entries(event.example)) {
+    const field = byName.get(key);
+    if (field === undefined) {
+      problems.add(`${where}.${key}`, "is not a declared field");
+      continue;
+    }
+    const problem = valueProblem(field, idKinds, value);
+    if (problem !== undefined) problems.add(`${where}.${key}`, problem);
+  }
+  for (const field of event.fields) {
+    if (field.required && !(field.name in event.example)) problems.add(where, `is missing the required field "${field.name}"`);
+  }
+}
+
+function readSenders(where, event, raw, problems) {
+  const senders = Array.isArray(raw.senders) ? raw.senders : undefined;
+  if (senders === undefined || senders.some((s) => !PLATFORMS.includes(s)) || new Set(senders).size !== senders.length) {
+    problems.add(`${where}.senders`, `must list each of ${PLATFORMS.join(", ")} at most once`);
+    return [];
+  }
+  if (event.status === "legacy" && senders.length > 0) problems.add(`${where}.senders`, "a legacy event is sent by no web or iOS code, so its senders are empty");
+  if (event.status !== "legacy" && senders.length === 0) problems.add(`${where}.senders`, `a ${event.status} event needs at least one sender`);
+  const needsReason = event.status === "live" && senders.length > 0 && senders.length < PLATFORMS.length;
+  if (needsReason && !isText(raw.senderReason)) problems.add(`${where}.senderReason`, "a live event sent by one platform must say why in senderReason");
+  if (!needsReason && "senderReason" in raw) problems.add(`${where}.senderReason`, "only a live event sent by one platform has a senderReason");
+  return senders;
+}
+
+function readEvent(raw, index, idKinds, problems) {
+  const label = isPlainObject(raw) && typeof raw.name === "string" ? raw.name : `#${index}`;
+  const where = `events.${label}`;
+  if (!problems.keys(where, raw, EVENT_KEYS, EVENT_REQUIRED)) return undefined;
+  if (typeof raw.name !== "string" || !NAME_PATTERN.test(raw.name)) problems.add(where, "name must be lower snake case");
+  if (!CHANNELS.includes(raw.channel)) problems.add(`${where}.channel`, `must be one of ${CHANNELS.join(", ")}`);
+  if (!STATUSES.includes(raw.status)) problems.add(`${where}.status`, `must be one of ${STATUSES.join(", ")}`);
+  if (typeof raw.requiresEventId !== "boolean") problems.add(`${where}.requiresEventId`, "must be true or false");
+  if (!isText(raw.meaning) || raw.meaning.length > MAX_MEANING_LENGTH) problems.add(`${where}.meaning`, `must be one line of at most ${MAX_MEANING_LENGTH} characters`);
+  const aliases = Array.isArray(raw.aliases) && raw.aliases.every((a) => typeof a === "string" && NAME_PATTERN.test(a)) ? raw.aliases : undefined;
+  if (aliases === undefined) problems.add(`${where}.aliases`, "must list lower snake case names");
+  const event = { name: raw.name, channel: raw.channel, status: raw.status, requiresEventId: raw.requiresEventId, aliases: aliases ?? [], meaning: raw.meaning };
+  event.senders = readSenders(where, event, raw, problems);
+  if ("senderReason" in raw && isText(raw.senderReason)) event.senderReason = raw.senderReason;
+  event.fields = readFields(label, raw.fields, idKinds, problems);
+  event.example = raw.example;
+  readExample(event, idKinds, problems);
+  return event;
+}
+
+function checkNames(events, problems) {
+  const owners = new Map();
+  for (const event of events) {
+    for (const name of [event.name, ...event.aliases]) {
+      if (owners.has(name)) problems.add(`events.${event.name}`, `the name "${name}" is already used by ${owners.get(name)}`);
+      owners.set(name, event.name);
+    }
+  }
+}
+
+export function parseEventCatalog(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (err) {
+    throw new CatalogError([`${EVENTS_FILE}: is not valid JSON: ${err.message}`]);
+  }
+  const problems = new Problems();
+  if (!problems.keys("catalog", raw, TOP_KEYS, TOP_KEYS)) throw new CatalogError(problems.list);
+  const idKinds = readIdKinds(raw.idKinds, problems);
+  if (!Array.isArray(raw.events) || raw.events.length === 0) {
+    problems.add("events", "must be a non-empty list");
+    throw new CatalogError(problems.list);
+  }
+  const events = raw.events.map((e, i) => readEvent(e, i, idKinds, problems)).filter((e) => e !== undefined);
+  checkNames(events, problems);
+  if (problems.list.length > 0) throw new CatalogError(problems.list);
+  return { idKinds, events };
+}
+
+export function readEventCatalog(root) {
+  const path = join(root, EVENTS_FILE);
+  if (!existsSync(path)) throw new CatalogError([`${EVENTS_FILE}: is missing`]);
+  return parseEventCatalog(readFileSync(path, "utf8"));
+}

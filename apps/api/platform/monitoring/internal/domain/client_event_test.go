@@ -3,6 +3,7 @@ package domain_test
 import (
 	"altune/api/platform/monitoring/internal/domain"
 	"encoding/json"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -36,6 +37,69 @@ func TestParseClientEventType_OldNamesAreStoredUnderTheNewOnes(t *testing.T) {
 	downloadUI, _ := domain.ParseClientEventType("acquisition_ui")
 	if !downloadUI.RequiresEventID() {
 		t.Error("the renamed download_ui lost its event id requirement")
+	}
+}
+
+type catalogEvent struct {
+	Name            string   `json:"name"`
+	Channel         string   `json:"channel"`
+	Aliases         []string `json:"aliases"`
+	RequiresEventID bool     `json:"requiresEventId"`
+}
+
+type catalogFile struct {
+	Events []catalogEvent `json:"events"`
+}
+
+func readCatalog(t *testing.T) catalogFile {
+	t.Helper()
+	raw, err := os.ReadFile("../../../../../../spec/events/catalog.json")
+	if err != nil {
+		t.Fatalf("read the event catalog: %v", err)
+	}
+	var catalog catalogFile
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		t.Fatalf("parse the event catalog: %v", err)
+	}
+	return catalog
+}
+
+func checkAcceptedAsDeclared(t *testing.T, event catalogEvent) {
+	t.Helper()
+	got, ok := domain.ParseClientEventType(event.Name)
+	if !ok || string(got) != event.Name {
+		t.Errorf("ParseClientEventType(%q) = %q, %v, want it accepted as itself", event.Name, got, ok)
+		return
+	}
+	if got.RequiresEventID() != event.RequiresEventID {
+		t.Errorf("%q: RequiresEventID() = %v, the catalog says %v", event.Name, got.RequiresEventID(), event.RequiresEventID)
+	}
+	for _, alias := range event.Aliases {
+		if aliased, ok := domain.ParseClientEventType(alias); !ok || aliased != got {
+			t.Errorf("ParseClientEventType(%q) = %q, %v, want %q", alias, aliased, ok, got)
+		}
+	}
+}
+
+func checkRefused(t *testing.T, event catalogEvent) {
+	t.Helper()
+	if _, ok := domain.ParseClientEventType(event.Name); ok {
+		t.Errorf("ParseClientEventType(%q) accepted a discovery event", event.Name)
+	}
+}
+
+func TestParseClientEventType_AcceptsEveryOperationalCatalogEvent(t *testing.T) {
+	operational := 0
+	for _, event := range readCatalog(t).Events {
+		if event.Channel != "operational" {
+			checkRefused(t, event)
+			continue
+		}
+		operational++
+		checkAcceptedAsDeclared(t, event)
+	}
+	if operational == 0 {
+		t.Fatal("the event catalog lists no operational event")
 	}
 }
 
