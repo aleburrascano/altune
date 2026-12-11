@@ -1,0 +1,297 @@
+# playback. Tiers and shared rules: _global.yaml.
+apiVersion: openslo/v1
+kind: Service
+metadata:
+  name: playback
+  displayName: Playback
+spec:
+  description: Hearing music. Measured on the device, because only the device knows if sound came out.
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: playback-start-1s
+  displayName: A tapped song is heard within 1 s
+  annotations:
+    altune.app/says: I tap a song and hear it fast
+    altune.app/start: play_requested
+    altune.app/end: audio_audible
+    altune.app/valid: the track is on the server and the tap was not cancelled before audio_audible
+    altune.app/breakdown: tap_to_request, server_first_byte, first_byte_to_audible
+  labels:
+    tier: headline
+spec:
+  service: playback
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: playback-start-within-1s
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+              endWithinMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+  objectives:
+  - displayName: 95% within 1 s
+    target: 0.95
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: playback-start-tail
+  displayName: A tapped song is never slow
+  annotations:
+    altune.app/says: no tap ever leaves me waiting
+    altune.app/start: play_requested
+    altune.app/end: audio_audible
+  labels:
+    tier: headline
+spec:
+  service: playback
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: playback-start-within-2500ms
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+              endWithinMs: 2500
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+  objectives:
+  - displayName: 99.5% within 2.5 s
+    target: 0.995
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: playback-start-instant
+  displayName: Half of taps start as fast as Spotify
+  labels:
+    tier: aspirational
+  annotations:
+    altune.app/says: it feels instant, like Spotify
+    altune.app/start: play_requested
+    altune.app/end: audio_audible
+    altune.app/source: Spotify's published median of 265 ms, https://www.kth.se/social/upload/536a05d8f2765472d425ac0a/kreitzspotify_kth_kista14.pdf
+spec:
+  service: playback
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: playback-start-within-250ms
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+              endWithinMs: 250
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+  objectives:
+  - displayName: half within 250 ms
+    target: 0.5
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: playback-continuous
+  displayName: A track plays through without stopping
+  annotations:
+    altune.app/says: it plays through without stopping
+    altune.app/start: audio_audible
+    altune.app/end: track_left
+    altune.app/valid: every track that became audible
+    altune.app/breakdown: stall_cause (network, decode, auth, other)
+  labels:
+    tier: headline
+spec:
+  service: playback
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: playback-no-error-or-long-stall
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: continuous
+              noError: true
+              maxStallMs: 5000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: continuous
+  objectives:
+  - displayName: 99% play through
+    target: 0.99
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: playback-next
+  displayName: The next song starts right away
+  annotations:
+    altune.app/says: the next song just starts
+    altune.app/start: track_ended
+    altune.app/end: audio_audible (the next track)
+    altune.app/valid: a track ended on its own and the queue had a next track
+    altune.app/breakdown: next_was_prefetched, server_first_byte, first_byte_to_audible
+  labels:
+    tier: headline
+spec:
+  service: playback
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: playback-next-within-1s
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: next
+              endWithinMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: next
+  objectives:
+  - displayName: 98% within 1 s
+    target: 0.98
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: playback-resume
+  displayName: Reopening the app brings back where I was
+  annotations:
+    altune.app/says: I come back and it's where I left it
+    altune.app/start: app_opened
+    altune.app/end: queue_restored
+    altune.app/valid: a queue was saved before the app closed
+    altune.app/breakdown: fetch_saved_queue, load_tracks, seek_to_position
+  labels:
+    tier: headline
+spec:
+  service: playback
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: playback-resume-same-place
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: resume
+              sameTrack: true
+              positionWithinMs: 5000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: resume
+  objectives:
+  - displayName: 99% same place
+    target: 0.99
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: playback-bytes
+  displayName: A play downloads the track about once
+  annotations:
+    altune.app/says: (not felt directly; it is data and battery)
+    altune.app/valid: every track that played to its end
+    altune.app/breakdown: bytes_from_network, bytes_from_cache
+  labels:
+    tier: diagnostic
+spec:
+  service: playback
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: playback-bytes-at-most-1-1x
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: continuous
+              completed: true
+              maxBytesRatio: 1.1
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: continuous
+              completed: true
+  objectives:
+  - displayName: 99% download once
+    target: 0.99

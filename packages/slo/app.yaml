@@ -1,0 +1,797 @@
+# app. Tiers and shared rules: _global.yaml.
+apiVersion: openslo/v1
+kind: Service
+metadata:
+  name: app
+  displayName: App
+spec:
+  description: 'Journeys that belong to no single feature: launch and resume, moving around, staying responsive and not crashing.
+    Measured on the device; the premium rule in _global.yaml is measured here.'
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-cold-usable-1s
+  displayName: A cold launch is usable within 1 s
+  annotations:
+    altune.app/says: I open the app and can use it right away
+    altune.app/start: process_started
+    altune.app/end: app_usable (library list or sign-in form on screen and taps answered)
+    altune.app/valid: a cold start by the person, not a prewarm or a background launch
+    altune.app/breakdown: process_to_js_ready, fonts_and_assets, session_read, first_frame, first_content
+  labels:
+    tier: headline
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-cold-usable-1s-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+              endWithinMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+  objectives:
+  - displayName: 95% within 1 s
+    target: 0.95
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-cold-usable-tail
+  displayName: A cold launch is never slow
+  annotations:
+    altune.app/says: opening the app never leaves me waiting
+    altune.app/start: process_started
+    altune.app/end: app_usable
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-cold-usable-tail-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+              endWithinMs: 2500
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+  objectives:
+  - displayName: 99% within 2.5 s
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-cold-first-frame
+  displayName: Something real is on screen within 400 ms of a cold launch
+  labels:
+    tier: aspirational
+  annotations:
+    altune.app/says: the app appears the instant I tap it
+    altune.app/start: process_started
+    altune.app/end: first_frame
+    altune.app/valid: a cold start by the person
+    altune.app/source: Apple's first-frame goal of 400 ms, https://developer.apple.com/videos/play/wwdc2019/423/
+    altune.app/breakdown: system_setup (about 100 ms), process_to_js_ready, first_render
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-cold-first-frame-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+              firstFrameWithinMs: 400
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+  objectives:
+  - displayName: 90% within 400 ms
+    target: 0.9
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-cold-usable-offline
+  displayName: With no network, a cold launch is still usable within 1 s
+  annotations:
+    altune.app/says: on the train with no signal, my app still opens with my music
+    altune.app/start: process_started
+    altune.app/end: app_usable
+    altune.app/valid: a cold start with no network and a stored session
+    altune.app/breakdown: session_read_from_storage, cached_library_read, first_content
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-cold-usable-offline-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+              offline: true
+              endWithinMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+              offline: true
+  objectives:
+  - displayName: 98% within 1 s
+    target: 0.98
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-update-keeps-launch-working
+  displayName: A new version never stops the app opening
+  annotations:
+    altune.app/says: after an update the app still opens
+    altune.app/start: process_started (first launch on a new update)
+    altune.app/end: app_usable
+    altune.app/valid: the first launch after an over-the-air update or install
+    altune.app/judge: the update log has no error or fatal entry and the launch was not an emergency launch (the existing
+      ota.launch failed report)
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-update-keeps-launch-working-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+              firstLaunchOfUpdate: true
+              usable: true
+              otaFailed: false
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: cold_launch
+              firstLaunchOfUpdate: true
+  objectives:
+  - displayName: 99.9% open after an update
+    target: 0.999
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-resume-1s
+  displayName: Coming back to the app is usable within 1 s
+  annotations:
+    altune.app/says: I switch back to the app and it is ready
+    altune.app/start: app_foregrounded
+    altune.app/end: app_usable
+    altune.app/valid: the app was in the background for any length of time
+    altune.app/breakdown: token_check, stale_data_refetch, repaint
+  labels:
+    tier: headline
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-resume-1s-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: resume
+              endWithinMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: resume
+  objectives:
+  - displayName: 98% within 1 s
+    target: 0.98
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-resume-same-place
+  displayName: Coming back puts me on the screen I left
+  annotations:
+    altune.app/says: I come back and I'm where I was
+    altune.app/start: app_backgrounded
+    altune.app/end: app_usable (next foreground)
+    altune.app/valid: the person was signed in before and after. The queue and position are in playback-resume.
+    altune.app/judge: same tab, same screen and same detail item as when it went to the background
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-resume-same-place-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: resume
+              sameScreen: true
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: resume
+  objectives:
+  - displayName: 99.5% same screen
+    target: 0.995
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-nav-1s
+  displayName: A tapped tab or screen shows its content within 1 s
+  annotations:
+    altune.app/says: I tap a tab or an item and it opens
+    altune.app/start: nav_tapped (tab, row, back)
+    altune.app/end: screen_content_visible
+    altune.app/valid: every tab switch and every push to a detail, player or settings screen. The route pattern is the label,
+      never an id or search text.
+    altune.app/breakdown: tap_to_highlight, route_change, first_paint, data_ready
+  labels:
+    tier: headline
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-nav-1s-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: nav
+              endWithinMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: nav
+  objectives:
+  - displayName: 95% within 1 s
+    target: 0.95
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-nav-tail
+  displayName: Moving around is never slow
+  annotations:
+    altune.app/says: no tap on a tab or item leaves me waiting
+    altune.app/start: nav_tapped
+    altune.app/end: screen_content_visible
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-nav-tail-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: nav
+              endWithinMs: 2500
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: nav
+  objectives:
+  - displayName: 99% within 2.5 s
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-nav-revisit-instant
+  displayName: Going back to a screen I already saw is instant
+  annotations:
+    altune.app/says: going back shows what I just had
+    altune.app/start: nav_tapped (back or a tab already visited)
+    altune.app/end: screen_content_visible
+    altune.app/valid: the screen was shown earlier in this session
+    altune.app/source: Nielsen's 0.1 s limit for feeling instant, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
+    altune.app/breakdown: cache_hit, scroll_restored, background_refetch
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-nav-revisit-instant-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: nav
+              revisit: true
+              endWithinMs: 100
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: nav
+              revisit: true
+  objectives:
+  - displayName: 95% within 100 ms
+    target: 0.95
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-nav-no-duplicate-requests
+  displayName: Opening a screen asks the server for each thing once
+  annotations:
+    altune.app/says: (not felt directly; it is data, battery and server time)
+    altune.app/valid: every screen open
+    altune.app/judge: no endpoint is requested twice with the same parameters while the screen opens
+    altune.app/breakdown: duplicate endpoint
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-nav-no-duplicate-requests-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: nav
+              duplicateRequests: 0
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: nav
+  objectives:
+  - displayName: 99% no duplicates
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-tap-feedback-100ms
+  displayName: Every tap shows a response within 100 ms
+  annotations:
+    altune.app/says: everything I tap answers at once
+    altune.app/start: tap, click or key press
+    altune.app/end: next frame painted
+    altune.app/valid: every discrete interaction on web, iOS and Expo
+    altune.app/source: Apple, a delay under 100 ms in a discrete interaction is rarely noticeable; tools report a hang past
+      250 ms, https://developer.apple.com/documentation/xcode/understanding-hangs-in-your-app
+    altune.app/breakdown: input_delay, handler_time, presentation_delay
+  labels:
+    tier: headline
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-tap-feedback-100ms-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: interaction
+              nextPaintWithinMs: 100
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: interaction
+  objectives:
+  - displayName: 95% within 100 ms
+    target: 0.95
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-web-inp-good
+  displayName: Web pages have good Interaction to Next Paint
+  annotations:
+    altune.app/says: the web app never feels stuck
+    altune.app/start: page load
+    altune.app/end: page unload or hide
+    altune.app/valid: every web page load that had at least one interaction
+    altune.app/source: web.dev, INP is good at 200 ms or less, assessed at the 75th percentile of page loads, https://web.dev/articles/inp
+    altune.app/judge: INP of the page load at or below 200 ms. Google assesses the 75th percentile, which is the same as 75%
+      of page loads being good; this is the published floor, app-tap-feedback-100ms is the premium bar.
+    altune.app/breakdown: input_delay, processing_duration, presentation_delay, long_animation_frame_script
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-web-inp-good-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: web_inp
+              inpWithinMs: 200
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: web_inp
+  objectives:
+  - displayName: 75% of page loads at 200 ms or less
+    target: 0.75
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-ios-no-hang
+  displayName: The iOS app does not freeze for a quarter of a second
+  annotations:
+    altune.app/says: the iPhone app never freezes on me
+    altune.app/start: main run loop busy begins
+    altune.app/end: main run loop returns to waiting
+    altune.app/valid: every foreground hour on iOS
+    altune.app/source: Apple, a delay under 100 ms in a discrete interaction is rarely noticeable; tools report a hang past
+      250 ms, https://developer.apple.com/documentation/xcode/understanding-hangs-in-your-app
+    altune.app/judge: good means no busy period of 250 ms or more in that hour (Apple's tools start reporting a hang there)
+    altune.app/breakdown: hang duration bucket, screen
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-ios-no-hang-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: hang_hour
+              maxHangMs: 249
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: hang_hour
+  objectives:
+  - displayName: 98% of hours without a hang
+    target: 0.98
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-ios-no-long-hang
+  displayName: The iOS app never freezes for a second
+  annotations:
+    altune.app/says: it never locks up
+    altune.app/valid: every foreground hour on iOS
+    altune.app/source: Nielsen's 1 s limit for keeping the person's flow of thought, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
+    altune.app/judge: no busy period of 1 s or more in that hour
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-ios-no-long-hang-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: hang_hour
+              maxHangMs: 999
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: hang_hour
+  objectives:
+  - displayName: 99.9% of hours without a 1 s hang
+    target: 0.999
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-ios-smooth-motion
+  displayName: Scrolling and animation on iOS do not hitch
+  annotations:
+    altune.app/says: scrolling is smooth
+    altune.app/valid: every scroll or animation that lasted more than 1 s on iOS
+    altune.app/source: Apple Xcode Organizer, a hitch rate at or below 10 ms/s is good, https://developer.apple.com/documentation/xcode/understanding-hitches-in-your-app
+    altune.app/judge: hitch rate at or below 10 ms of late frames per second
+    altune.app/breakdown: commit_hitch, render_hitch, screen
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-ios-smooth-motion-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: animation
+              hitchMsPerSecond: 10
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: animation
+  objectives:
+  - displayName: 95% of animations at 10 ms/s or less
+    target: 0.95
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-crash-free-sessions
+  displayName: A session ends without a crash
+  annotations:
+    altune.app/says: the app never crashes on me
+    altune.app/start: session started (foreground)
+    altune.app/end: session ended
+    altune.app/valid: every foreground session on web, iOS and Expo
+    altune.app/judge: a crash is a native crash, an uncaught fatal exception, the full-screen error boundary, or the system
+      killing the app for memory
+    altune.app/source: published median 99.95% crash-free sessions, and 99.9% as the floor most teams aim for, https://www.instabug.com/mobile-app-stability-outlook-2025
+      and https://www.luciq.ai/mobile-app-performance-benchmarks-2026. Both are vendor reports.
+    altune.app/breakdown: crash kind (native, js_fatal, error_boundary, oom), platform, release
+  labels:
+    tier: headline
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-crash-free-sessions-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: session
+              crashed: false
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: session
+  objectives:
+  - displayName: 99.95% crash-free
+    target: 0.9995
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-crash-free-sessions-top
+  displayName: Crash-free like the best apps
+  labels:
+    tier: aspirational
+  annotations:
+    altune.app/says: rock solid
+    altune.app/start: session started
+    altune.app/end: session ended
+    altune.app/source: top quartile 99.99% crash-free sessions, https://www.instabug.com/mobile-app-stability-outlook-2025
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-crash-free-sessions-top-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: session
+              crashed: false
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: session
+  objectives:
+  - displayName: 99.99% crash-free
+    target: 0.9999
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: app-crash-free-user-days
+  displayName: A day of use has no crash
+  annotations:
+    altune.app/says: I use it all day and it never crashes
+    altune.app/start: start of the person's day
+    altune.app/end: end of the day
+    altune.app/valid: every person-day with at least one session; the people here use the app for hours a day
+    altune.app/source: Google Play counts crashes per daily active user and calls 1.09% or more bad behavior, so 98.91% is
+      the floor, https://developer.android.com/topic/performance/vitals. 99.9% is the figure most teams aim for, https://www.luciq.ai/mobile-app-performance-benchmarks-2026
+    altune.app/breakdown: crash kind, platform, release
+  labels:
+    tier: diagnostic
+spec:
+  service: app
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: app-crash-free-user-days-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: user_day
+              crashed: false
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: user_day
+  objectives:
+  - displayName: 99.9% of person-days crash-free
+    target: 0.999

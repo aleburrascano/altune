@@ -1,0 +1,383 @@
+# settings. Tiers and shared rules: _global.yaml.
+apiVersion: openslo/v1
+kind: Service
+metadata:
+  name: settings
+  displayName: Settings
+spec:
+  description: What the settings screens change or clear. Measured on the device. Sign out is entered here but belongs to
+    account; opening the Settings tab belongs to app.
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: settings-clear-history-1s
+  displayName: Clearing my search history is done within 1 s
+  annotations:
+    altune.app/says: I clear my searches and they are gone
+    altune.app/start: clear_history_confirmed
+    altune.app/end: history_cleared_shown
+    altune.app/valid: the person confirmed. Same on web, iOS and Expo.
+    altune.app/breakdown: server_delete, local_cache_clear, repaint
+  labels:
+    tier: diagnostic
+spec:
+  service: settings
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: settings-clear-history-1s-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: clear_history
+              endWithinMs: 1000
+              outcome: cleared
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: clear_history
+  objectives:
+  - displayName: 95% cleared within 1 s
+    target: 0.95
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: settings-clear-history-works
+  displayName: Clearing my search history does not fail
+  annotations:
+    altune.app/says: clearing never says it failed
+    altune.app/start: clear_history_confirmed
+    altune.app/end: history_cleared_shown or failure_shown
+    altune.app/valid: the person confirmed
+    altune.app/breakdown: cause of failure (network, server, session_expired)
+  labels:
+    tier: headline
+spec:
+  service: settings
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: settings-clear-history-works-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: clear_history
+              outcome: cleared
+              endWithinMs: 10000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: clear_history
+  objectives:
+  - displayName: 99.5% cleared
+    target: 0.995
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: settings-clear-history-sticks
+  displayName: Cleared searches stay cleared
+  annotations:
+    altune.app/says: when it says cleared, my old searches do not come back
+    altune.app/start: history_cleared_shown
+    altune.app/end: next search_history_read
+    altune.app/valid: the person did not search again in between, and read the history on any client within 1 h
+    altune.app/judge: any entry that was cleared and reappears in the next read means the clear was only shown, not done.
+      Search owns the history list; settings owns the claim that it is gone.
+  labels:
+    tier: headline
+spec:
+  service: settings
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: settings-clear-history-sticks-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: clear_history
+              reappeared: 0
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: clear_history
+              cleared: true
+  objectives:
+  - displayName: 99.9% stay cleared
+    target: 0.999
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: settings-backfill-result-10s
+  displayName: Resolving featured artists reports a result within 10 s
+  annotations:
+    altune.app/says: I ask it to fix my older songs and it tells me what it did
+    altune.app/start: backfill_tapped
+    altune.app/end: backfill_result_shown (Updated N of M tracks) or failure_shown
+    altune.app/valid: the person tapped Run. The row shows Running within 100 ms (global rule).
+    altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
+    altune.app/breakdown: server_scan, server_resolve_batch, repaint
+  labels:
+    tier: headline
+spec:
+  service: settings
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: settings-backfill-result-10s-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: backfill
+              endWithinMs: 10000
+              outcome: done
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: backfill
+  objectives:
+  - displayName: 95% done within 10 s
+    target: 0.95
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: settings-backfill-rerun-finds-nothing
+  displayName: Running it again finds nothing left to fix
+  annotations:
+    altune.app/says: when it says done, it is done
+    altune.app/start: backfill_tapped
+    altune.app/end: backfill_result_shown
+    altune.app/valid: a run that follows a finished run, with no track added to the library in between
+    altune.app/judge: updated must be 0 on the rerun; anything else means the first run stopped early or the matching is unstable
+  labels:
+    tier: diagnostic
+spec:
+  service: settings
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: settings-backfill-rerun-finds-nothing-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: backfill
+              rerun: true
+              updated: 0
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: backfill
+              rerun: true
+  objectives:
+  - displayName: 99% second run updates nothing
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: settings-backfill-scan-cost
+  displayName: A run looks only at tracks that need it
+  annotations:
+    altune.app/says: (not felt directly; it is server time)
+    altune.app/valid: every run
+    altune.app/judge: tracks scanned over tracks still missing featured artists when the run began; good means 1 or less.
+      A run that rescans the whole library every time wastes server time as the library grows.
+    altune.app/breakdown: scanned, updated, candidates
+  labels:
+    tier: diagnostic
+spec:
+  service: settings
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: settings-backfill-scan-cost-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: backfill
+              scannedOverCandidates: 1.0
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: backfill
+  objectives:
+  - displayName: 99% scan only what is needed
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: settings-downloads-remove-1s
+  displayName: Removing all downloads shows its result within 1 s
+  annotations:
+    altune.app/says: I free the space and I can see it freed
+    altune.app/start: remove_downloads_confirmed
+    altune.app/end: remove_result_shown (removed, or could not remove some)
+    altune.app/valid: the person confirmed. Expo only; web and iOS have no downloads row.
+    altune.app/breakdown: remove_offline_files, update_usage_stats, repaint
+  labels:
+    tier: diagnostic
+spec:
+  service: settings
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: settings-downloads-remove-1s-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: remove_downloads
+              endWithinMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: remove_downloads
+  objectives:
+  - displayName: 95% within 1 s
+    target: 0.95
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: settings-downloads-remove-tail
+  displayName: Removing downloads never takes long
+  annotations:
+    altune.app/says: removing a lot of music still finishes
+    altune.app/start: remove_downloads_confirmed
+    altune.app/end: remove_result_shown
+    altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
+  labels:
+    tier: diagnostic
+spec:
+  service: settings
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: settings-downloads-remove-tail-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: remove_downloads
+              endWithinMs: 10000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: remove_downloads
+  objectives:
+  - displayName: 99% within 10 s
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: settings-downloads-remove-honest
+  displayName: The result shown matches what is left on the device
+  annotations:
+    altune.app/says: if it says removed, the space is back; if it says some stayed, some did
+    altune.app/start: remove_downloads_confirmed
+    altune.app/end: remove_result_shown
+    altune.app/valid: the person confirmed
+    altune.app/judge: 'device usage after the result: removed must mean 0 bytes left, partial must mean more than 0. Files
+      that stayed still take space, so a false Done is worse than a slow one.'
+  labels:
+    tier: diagnostic
+spec:
+  service: settings
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: settings-downloads-remove-honest-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: remove_downloads
+              resultMatchesUsage: true
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: remove_downloads
+  objectives:
+  - displayName: 99.9% honest
+    target: 0.999

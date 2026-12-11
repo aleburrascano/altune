@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: vuln-scan.sh [--osv|--govuln]   run anywhere in the repo; fails when govulncheck finds a reachable vulnerability in go-api, or osv-scanner finds a known vulnerability in a Go module file or a JavaScript lockfile; with no flag runs both, and exits 2 when a scanner could not run"
+usage="usage: vuln-scan.sh [--osv|--govuln]   run anywhere in the repo; fails when govulncheck finds a reachable vulnerability in go-api or the check tools module (scripts/check/tools), or osv-scanner finds a known vulnerability in a Go module file or a JavaScript lockfile; with no flag runs both, and exits 2 when a scanner could not run"
 mode=${1:-all}
 case "$mode" in all | --osv | --govuln) ;; *) echo "$usage" >&2; exit 2 ;; esac
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
@@ -23,18 +23,30 @@ tool() {
 }
 
 scan_modules() {
-  local module=apps/api rc=0 bin
+  local module rc bin patterns
   bin=$(tool govulncheck golang.org/x/vuln/cmd/govulncheck "$govulncheck_version") || {
     echo "vuln-scan: could not build govulncheck $govulncheck_version, so the Go modules were not checked" >&2
     broken=1
     return
   }
-  (cd "$module" && "$bin" ./...) || rc=$?
-  case $rc in
-    0) ;;
-    3) echo "vuln-scan: govulncheck found a reachable vulnerability in $module" >&2; failed=1 ;;
-    *) echo "vuln-scan: govulncheck could not run in $module (exit $rc), so it was not checked" >&2; broken=1 ;;
-  esac
+  for module in apps/api scripts/check/tools; do
+    rc=0
+    patterns=./...
+    if [ "$module" = scripts/check/tools ]; then
+      patterns=$(cd "$module" && go list tool) || {
+        echo "vuln-scan: go list tool failed in $module, so it was not checked" >&2
+        broken=1
+        continue
+      }
+    fi
+    # shellcheck disable=SC2086 # one package path per line, none holds a space
+    (cd "$module" && "$bin" $patterns) || rc=$?
+    case $rc in
+      0) ;;
+      3) echo "vuln-scan: govulncheck found a reachable vulnerability in $module" >&2; failed=1 ;;
+      *) echo "vuln-scan: govulncheck could not run in $module (exit $rc), so it was not checked" >&2; broken=1 ;;
+    esac
+  done
 }
 
 scan_lockfiles() {
@@ -48,6 +60,7 @@ scan_lockfiles() {
     rc=0
     "$bin" scan source \
       --lockfile apps/api/go.mod \
+      --lockfile scripts/check/tools/go.mod \
       --lockfile pnpm-lock.yaml \
       --lockfile apps/expo/package-lock.json \
       --lockfile apps/dashboard/package-lock.json \

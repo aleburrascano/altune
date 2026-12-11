@@ -1,0 +1,886 @@
+# download. Tiers and shared rules: _global.yaml.
+apiVersion: openslo/v1
+kind: Service
+metadata:
+  name: download
+  displayName: Download
+spec:
+  description: Getting a requested song onto the server and into a playable state, with the progress shown. Measured on the
+    device, because only the device knows what the person saw and could play.
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-ready-10s
+  displayName: A song I add is playable within 10 s
+  annotations:
+    altune.app/says: I add a song and soon I can play it
+    altune.app/start: track_save_requested (the add, or a retry tap)
+    altune.app/end: track_playable (status ready and the file is there)
+    altune.app/valid: the request was accepted and the person did not delete the track
+    altune.app/breakdown: queue_wait, search, select, download, verify, tag, store, update_track (stage_ms per step)
+    altune.app/source: 'Nielsen: 10 s is the limit for keeping attention on the task, https://www.nngroup.com/articles/response-times-3-important-limits/'
+  labels:
+    tier: headline
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-ready-10s-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              endWithinMs: 10000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+  objectives:
+  - displayName: 90% playable within 10 s
+    target: 0.9
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-ready-30s
+  displayName: Almost every song is playable within 30 s
+  annotations:
+    altune.app/says: even a hard song is quick enough
+    altune.app/start: track_save_requested
+    altune.app/end: track_playable
+    altune.app/valid: as download-ready-10s
+    altune.app/breakdown: the slowest stage_ms
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-ready-30s-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              endWithinMs: 30000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+  objectives:
+  - displayName: 99% playable within 30 s
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-ready-fast
+  displayName: A song is ready about as I look
+  labels:
+    tier: aspirational
+  annotations:
+    altune.app/says: it is ready almost at once
+    altune.app/start: track_save_requested
+    altune.app/end: track_playable
+    altune.app/valid: as download-ready-10s
+    altune.app/source: 'Nielsen: 1 s keeps the flow of thought, 10 s keeps attention, https://www.nngroup.com/articles/response-times-3-important-limits/;
+      Spotify''s own published median start is 265 ms, https://www.kth.se/social/upload/536a05d8f2765472d425ac0a/kreitzspotify_kth_kista14.pdf
+      (that is streaming from a ready library, so a fetch-and-verify download is held to 3 s, not 250 ms)'
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-ready-fast-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              endWithinMs: 3000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+  objectives:
+  - displayName: a third within 3 s
+    target: 0.33
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-never-stuck
+  displayName: Every request ends
+  annotations:
+    altune.app/says: I am never left not knowing
+    altune.app/start: track_save_requested
+    altune.app/end: track_playable or a failed state shown
+    altune.app/valid: as download-ready-10s
+    altune.app/breakdown: stage the job was in when it passed 60 s
+  labels:
+    tier: headline
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-never-stuck-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              settledWithinMs: 60000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+  objectives:
+  - displayName: 99.9% end as playable or failed within 60 s
+    target: 0.999
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-succeeds
+  displayName: A song I add can be played
+  annotations:
+    altune.app/says: the song I add comes
+    altune.app/start: track_save_requested
+    altune.app/end: track_playable or failed
+    altune.app/valid: as download-ready-10s, minus a track with no source anywhere (reason no_source), which is counted in
+      the failure-reason breakdown but is a real miss
+    altune.app/breakdown: failure_reason (no_source, source_blocked, rejected_all_candidates, timeout, store_error, other),
+      tries
+  labels:
+    tier: headline
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-succeeds-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              playable: true
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+  objectives:
+  - displayName: 98% end playable
+    target: 0.98
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-retry-works
+  displayName: Try again works
+  annotations:
+    altune.app/says: when I tap retry it comes
+    altune.app/start: retry_tapped
+    altune.app/end: track_playable or failed again
+    altune.app/valid: a retry on a failed track
+    altune.app/breakdown: entry_point (library_row, detail, album_row, artist_row, playlist, featuring), reason_before
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-retry-works-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: retry
+              playable: true
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: retry
+  objectives:
+  - displayName: 85% of retries end playable
+    target: 0.85
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-acknowledged-1s
+  displayName: The app says it took my request
+  annotations:
+    altune.app/says: I tap add and it shows downloading
+    altune.app/start: track_save_requested
+    altune.app/end: download_bar_shows_track_name
+    altune.app/valid: every accepted request
+    altune.app/breakdown: tap_to_optimistic_row, response_to_bar
+    altune.app/source: 'Nielsen, progress indicators: looping for about 2-10 s, percent-done for 10 s or more, https://www.nngroup.com/articles/progress-indicators/'
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-acknowledged-1s-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              firstProgressMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+  objectives:
+  - displayName: 99% show the named download within 1 s
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-progress-visible
+  displayName: A long wait shows how far it is
+  annotations:
+    altune.app/says: when it takes a while I can see it moving
+    altune.app/start: track_save_requested
+    altune.app/end: track_playable or failed
+    altune.app/valid: downloads still running at 10 s
+    altune.app/breakdown: stage_change_times, percent_present, interrupt_offered
+    altune.app/source: 'Nielsen, progress indicators: looping for about 2-10 s, percent-done for 10 s or more, https://www.nngroup.com/articles/progress-indicators/;
+      for waits over 10 s add a percent-done indicator and a clear way to interrupt, https://www.nngroup.com/articles/response-times-3-important-limits/;
+      percent-done indicators made people less anxious and more efficient even when imprecise, Myers 1985, https://www.cs.cmu.edu/~bam/papers/percentdoneCHI85.pdf'
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-progress-visible-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              longWait: true
+              progressGapMs: 5000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              longWait: true
+  objectives:
+  - displayName: 99% of waits over 10 s show a step or percent update at least every 5 s
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-progress-true
+  displayName: The bar says what is happening
+  annotations:
+    altune.app/says: the bar is not lying
+    altune.app/start: server_state_changed (server clock)
+    altune.app/end: status_shown
+    altune.app/valid: every status change the device learned of by sse or poll
+    altune.app/breakdown: source (sse, poll, response), lag_ms
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-progress-true-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              shownMatchesServer: true
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+  objectives:
+  - displayName: 99.5% of status changes appear within 1 s of the server's change
+    target: 0.995
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-failure-explained
+  displayName: A failure tells me what to do
+  annotations:
+    altune.app/says: if it fails I know why and can try again
+    altune.app/start: failure_shown
+    altune.app/end: failure_shown
+    altune.app/valid: every failed download
+    altune.app/breakdown: message, retry_offered
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-failure-explained-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              failureShown: true
+              retryOffered: true
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              failed: true
+  objectives:
+  - displayName: 99% of failures show a reason and a retry
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-right-recording
+  displayName: The file is the song I asked for
+  annotations:
+    altune.app/says: it is the right song
+    altune.app/start: track_playable
+    altune.app/end: grade written
+    altune.app/valid: every playable track
+    altune.app/breakdown: grade (A, B, C, D, F), fingerprint_result, source_kind (official art track, upload), measured_seconds,
+      target_seconds
+    altune.app/judge: 'the machine: the audio fingerprint matched the requested recording (grade A or B). Grades C and D mean
+      no fingerprint could confirm it'
+  labels:
+    tier: headline
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-right-recording-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              verified: true
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              playable: true
+  objectives:
+  - displayName: 95% are confirmed by fingerprint or length
+    target: 0.95
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-never-wrong-file
+  displayName: Never a different song
+  annotations:
+    altune.app/says: a wrong song never replaces the right one
+    altune.app/start: track_playable
+    altune.app/end: grade written
+    altune.app/valid: every playable track
+    altune.app/breakdown: fingerprint_result
+    altune.app/judge: 'the machine: grade F is a fingerprint that names a different recording; a stored F is a bug'
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-never-wrong-file-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              contradicted: false
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              playable: true
+  objectives:
+  - displayName: 99.9% are not contradicted by the fingerprint
+    target: 0.999
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-right-version
+  displayName: It is the studio version, not live or a cover
+  annotations:
+    altune.app/says: not the live one, not a cover, not a remix
+    altune.app/start: track_playable
+    altune.app/end: version check
+    altune.app/valid: every playable track
+    altune.app/breakdown: title_labels (live, cover, karaoke, remix, sped up, slowed), measured_seconds_vs_target, mbid_matches_fixed_id
+    altune.app/judge: 'the person, later: a ''wrong song'' report or a replace request on the track; the machine, first: the
+      version words in the chosen source''s title against the requested title, and the fingerprint''s MusicBrainz recording
+      against the fixed mbid. The expected version is the one the add carried (search-add-right-song)'
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-right-version-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              versionOk: true
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              playable: true
+  objectives:
+  - displayName: 98% have no live, cover or other-version signal
+    target: 0.98
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-right-length
+  displayName: The length matches the song
+  annotations:
+    altune.app/says: it is the full song
+    altune.app/start: track_playable
+    altune.app/end: length measured
+    altune.app/valid: tracks whose expected length was known
+    altune.app/breakdown: target_seconds, measured_seconds, margin
+    altune.app/judge: 'the machine: the stored file''s measured length against the known recording length (largest of 15 s
+      or 7%, from domain/length_tolerance.go). Wrong lengths mean a cut, an extended or a looped upload'
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-right-length-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              lengthAgrees: true
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              targetKnown: true
+  objectives:
+  - displayName: 99% are within the loose length margin of the song's length
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-not-reported
+  displayName: No one says it is the wrong song
+  annotations:
+    altune.app/says: nobody has to tell me it is wrong
+    altune.app/start: track_playable
+    altune.app/end: wrong-song report or replace within 7 days
+    altune.app/valid: tracks played for 30 s or more
+    altune.app/breakdown: reported_by_track
+    altune.app/judge: 'the person: a ''wrong song'' action on a track (not in the app today) or a replace request'
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-not-reported-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              wrongSongReported: false
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              playedMs: 30000
+  objectives:
+  - displayName: 99% are not reported wrong or replaced in the next 7 days
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-quality-floor
+  displayName: The file sounds fine
+  annotations:
+    altune.app/says: it does not sound bad
+    altune.app/start: track_playable
+    altune.app/end: source format written
+    altune.app/valid: every playable track
+    altune.app/breakdown: source_codec, source_kbps, muxed_fallback (video-with-sound format 18)
+    altune.app/source: 'Spotify: High is about 160 kbit/s and Very high about 320 kbit/s in the apps, https://support.spotify.com/us/article/audio-quality/'
+  labels:
+    tier: headline
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-quality-floor-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              sourceKbpsMin: 160
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              playable: true
+  objectives:
+  - displayName: 95% of files come from a source at 160 kbps or better
+    target: 0.95
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-quality-best
+  displayName: Premium-level sound
+  labels:
+    tier: aspirational
+  annotations:
+    altune.app/says: it sounds as good as the big apps
+    altune.app/start: track_playable
+    altune.app/end: source format written
+    altune.app/valid: every playable track
+    altune.app/breakdown: source_kbps
+    altune.app/source: Spotify web player Premium plays AAC at 256 kbit/s, https://support.spotify.com/us/article/audio-quality/
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-quality-best-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              sourceKbpsMin: 256
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              playable: true
+  objectives:
+  - displayName: half from a source at 256 kbps or better
+    target: 0.5
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-upgraded
+  displayName: A weak file is replaced
+  annotations:
+    altune.app/says: if the first file is low I get a better one
+    altune.app/start: track_playable below the floor
+    altune.app/end: upgrade job stored a file at or above the floor
+    altune.app/valid: tracks below the floor with a better source known to exist
+    altune.app/breakdown: upgrade_attempts, cooldown_reason
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-upgraded-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: upgrade
+              betterWithinMs: 86400000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: upgrade
+  objectives:
+  - displayName: 90% of below-floor files are upgraded within a day
+    target: 0.9
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-tries
+  displayName: A song takes about one source
+  annotations:
+    altune.app/says: (not felt directly; it is server time, bandwidth and ban risk)
+    altune.app/valid: every playable track
+    altune.app/breakdown: sources_tried, candidates_rejected, bytes_downloaded, bytes_stored
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-tries-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              sourcesDownloaded: 1-2
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              playable: true
+  objectives:
+  - displayName: 95% download at most two sources before the one stored
+    target: 0.95
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-once
+  displayName: One song, one job
+  annotations:
+    altune.app/says: (not felt directly; it is server time)
+    altune.app/valid: every accepted request
+    altune.app/breakdown: jobs_per_track, duplicate_requests_deduped, retries_automatic
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-once-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              jobsPerTrack: 1
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+  objectives:
+  - displayName: 99.5% of tracks run one job per request
+    target: 0.995
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: download-queue-wait
+  displayName: A request starts at once
+  annotations:
+    altune.app/says: (not felt directly; it is waiting in line)
+    altune.app/valid: every accepted request
+    altune.app/breakdown: queue_wait (Job.Waited), concurrent_jobs
+  labels:
+    tier: diagnostic
+spec:
+  service: download
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: download-queue-wait-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+              queueWaitMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: acquire
+  objectives:
+  - displayName: 95% start within 1 s
+    target: 0.95
