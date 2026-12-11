@@ -107,6 +107,12 @@ expect 0 "a single platform with its reason is accepted" "" "$root"
 root=$(tree reason-both "$(catalog "$(event screen_view operational live '["web","ios"]' ',"senderReason":"No need."')")")
 expect 1 "a reason on an event both platforms send is rejected" "only a live event sent by one platform has a senderReason" "$root"
 
+root=$(tree underscore "$(catalog "$(event screen_ operational live '["web","ios"]')")")
+expect 1 "a name ending in an underscore is rejected" "name must be lower snake case" "$root"
+
+root=$(tree double-underscore "$(catalog "$(event a__b operational live '["web","ios"]')")")
+expect 1 "a name with a doubled underscore is rejected" "name must be lower snake case" "$root"
+
 root=$(tree dup "$(catalog "$(event screen_view operational live '["web","ios"]'),$(event screen_view operational live '["web","ios"]')")")
 expect 1 "a duplicate name is rejected" 'the name "screen_view" is already used' "$root"
 
