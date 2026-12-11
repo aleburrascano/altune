@@ -11,7 +11,7 @@ It is the Swift port of `apps/web/src/features/download`, and the same rules as 
 
 ## Shared cases
 
-`packages/test-cases/download/` (`bar-display.json`, `frames.json`, `lifecycle.json`, `signals.json`, `stream.json`) is the one source of the bar, frame, lifecycle, signal and timing rules. The web tests (`features/download/__tests__/barDisplay.test.ts`, `frames.test.ts`, `lifecycle.test.ts`, `signals.test.ts` and `stream.test.ts`, loading through `sharedCases.ts`; `barDisplay.test.ts` also fails when a case file has no test) and `AltuneDownloadTests/SharedCasesTests.swift` run the same files. `audioReplacedTrackID` is Swift's own: the web has no audio cache.
+`spec/cases/download/` (`bar-display.json`, `frames.json`, `lifecycle.json`, `signals.json`, `stream.json`) is the one source of the bar, frame, lifecycle, signal and timing rules. The web tests (`features/download/__tests__/barDisplay.test.ts`, `frames.test.ts`, `lifecycle.test.ts`, `signals.test.ts` and `stream.test.ts`, loading through `sharedCases.ts`; `barDisplay.test.ts` also fails when a case file has no test) and `AltuneDownloadTests/SharedCasesTests.swift` run the same files. `audioReplacedTrackID` is Swift's own: the web has no audio cache.
 
 ## Must not
 

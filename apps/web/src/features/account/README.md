@@ -4,7 +4,7 @@
 
 The routes are in `web/view/Routes.tsx`; the paths are `ACCOUNT_PATH` and, for the three link pages, `AUTH_LANDING_PATH` from `@shared/auth`, which is also where the emailed links are told to land.
 
-Left out of the Expo version because they only exist on a phone: deep links and the native browser session, the recovery unlock store (here the reset page opens only when the link page navigated to it, which the router carries in its history state, stamped with the time; the form closes five minutes after, as Expo's unlock does, and the cases are in `packages/test-cases/account/recovery-window.json`), the sign-in health tally and the failure report to `/v1/public/auth-failures`. Also left out: the client-side attempt lockout, since the server already answers a flood with a 429, which is worded as "Too many attempts". There is no profile, no change-password-while-signed-in and no delete account in the Expo web build, so there is none here.
+Left out of the Expo version because they only exist on a phone: deep links and the native browser session, the recovery unlock store (here the reset page opens only when the link page navigated to it, which the router carries in its history state, stamped with the time; the form closes five minutes after, as Expo's unlock does, and the cases are in `spec/cases/account/recovery-window.json`), the sign-in health tally and the failure report to `/v1/public/auth-failures`. Also left out: the client-side attempt lockout, since the server already answers a flood with a 429, which is worded as "Too many attempts". There is no profile, no change-password-while-signed-in and no delete account in the Expo web build, so there is none here.
 
 ## Must not
 

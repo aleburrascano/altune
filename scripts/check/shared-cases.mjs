@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
-const usage = "usage: shared-cases.mjs [root]   fails when a packages/test-cases/**/*.json is not loaded by both the web tests (apps/web, under __tests__ or *.test.ts[x]) and the Swift tests (apps/ios/AltuneKit/Tests); a file is loaded only when a loader call in comment-stripped test code names it as a literal argument, so a comment or a list of expected names does not count; exit 0 pass, 1 fail, 2 usage or unreadable tree";
+const usage = "usage: shared-cases.mjs [root]   fails when a spec/cases/**/*.json is not loaded by both the web tests (apps/web, under __tests__ or *.test.ts[x]) and the Swift tests (apps/ios/AltuneKit/Tests); a file is loaded only when a loader call in comment-stripped test code names it as a literal argument, so a comment or a list of expected names does not count; exit 0 pass, 1 fail, 2 usage or unreadable tree";
 if (process.argv.length > 3) {
   console.error(usage);
   process.exit(2);
@@ -31,13 +31,13 @@ function walk(dir, keep, out = []) {
   return out;
 }
 
-const caseDir = join(root, "packages/test-cases");
+const caseDir = join(root, "spec/cases");
 const cases = walk(caseDir, (path) => path.endsWith(".json"))
   .map((path) => path.slice(caseDir.length + 1).split("\\").join("/"))
   .sort();
 
 if (cases.length === 0) {
-  console.error("shared-cases: packages/test-cases holds no .json file, so there is nothing to check; the folder moved or the root is wrong");
+  console.error("shared-cases: spec/cases holds no .json file, so there is nothing to check; the folder moved or the root is wrong");
   process.exit(2);
 }
 
@@ -116,7 +116,7 @@ for (const path of cases) {
   if (!web.some((source) => webPattern.test(source))) missing.push("web");
   if (!swift.some((source) => swiftPattern.test(source))) missing.push("swift");
   if (missing.length > 0) {
-    problems.push(`packages/test-cases/${path} is not loaded by the ${missing.join(" and ")} tests; load it with a test that runs every case in it`);
+    problems.push(`spec/cases/${path} is not loaded by the ${missing.join(" and ")} tests; load it with a test that runs every case in it`);
   }
 }
 

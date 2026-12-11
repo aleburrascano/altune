@@ -21,8 +21,8 @@ for name in $readers; do
   [ -n "$inputs" ] || { fail "$name: declares no inputs, so it is never cached and the test proves nothing"; continue; }
   rm -rf "$repo"
   git init -qb main "$repo"
-  mkdir -p "$repo/packages/test-cases/play"
-  printf '%s\n' '{"a":1}' >"$repo/packages/test-cases/play/queue.json"
+  mkdir -p "$repo/spec/cases/play"
+  printf '%s\n' '{"a":1}' >"$repo/spec/cases/play/queue.json"
   for path in $inputs; do
     case $path in
       @*|.) ;;
@@ -31,7 +31,7 @@ for name in $readers; do
   done
   g add -A
   g commit -qm base
-  printf '%s\n' '{"a":2}' >"$repo/packages/test-cases/play/queue.json"
+  printf '%s\n' '{"a":2}' >"$repo/spec/cases/play/queue.json"
   g commit -qam "change a case file"
 
   changed=0
@@ -44,7 +44,7 @@ for name in $readers; do
     esac
     [ "$(g rev-parse "$spec_before" 2>/dev/null)" = "$(g rev-parse "$spec_after" 2>/dev/null)" ] || changed=1
   done
-  [ "$changed" = 1 ] || fail "$name: a change to a packages/test-cases file leaves every input unchanged, so a cached pass is reused (inputs: $inputs)"
+  [ "$changed" = 1 ] || fail "$name: a change to a spec/cases file leaves every input unchanged, so a cached pass is reused (inputs: $inputs)"
 done
 
 [ "$failures" = 0 ] || { echo "case-file-inputs tests: $failures failed"; exit 1; }

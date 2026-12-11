@@ -3,13 +3,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 
-const usage = "usage: doc-paths-exist.mjs   run inside a checkout: fails on a repo path named in a tracked markdown file that is not in the tree (a backticked token, or a relative link target, that starts with apps/ packages/ scripts/ docs/ .gitea/ .github/ or .claude/); URLs, globs (*) and placeholders (<...>, {...}, $, ~, |) are skipped by syntax; exit 0 pass, 1 fail, 2 usage";
+const usage = "usage: doc-paths-exist.mjs   run inside a checkout: fails on a repo path named in a tracked markdown file that is not in the tree (a backticked token, or a relative link target, that starts with apps/ packages/ spec/ scripts/ docs/ .gitea/ .github/ or .claude/); URLs, globs (*) and placeholders (<...>, {...}, $, ~, |) are skipped by syntax; exit 0 pass, 1 fail, 2 usage";
 if (process.argv.length > 2) {
   console.error(usage);
   process.exit(2);
 }
 
-const TOP_DIRS = /^(apps|packages|scripts|docs|\.gitea|\.github|\.claude)\//;
+const TOP_DIRS = /^(apps|packages|spec|scripts|docs|\.gitea|\.github|\.claude)\//;
 const PLACEHOLDER = /[*<>{}$~|]/;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 

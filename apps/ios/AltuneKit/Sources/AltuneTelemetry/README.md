@@ -14,7 +14,7 @@ It is the Swift port of `apps/web/src/shared/telemetry`, with the same endpoints
 - Call `setOwner(userID)` as soon as the signed-in user is known, and `signOut()` when they leave: sign-out clears the outbox, here and on disk, and starts a new session.
 - Send a screen's route pattern (`/track/:provider/:externalId`) to `recordScreenView`, never an address with ids or the search text.
 
-Held to `packages/test-cases/telemetry/*.json`, which the web tests run too; change a rule there first. The sender reports the server's own status (`SendFailure`), not `RequestFailure`, because `FailureKind` folds 403 into `unauthorized` and 504 into a timeout, and the rule needs them apart (403 is dropped, 504 is kept). The fakes and the `OutboxStoreContract` suite are in `AltuneTelemetryTesting`.
+Held to `spec/cases/telemetry/*.json`, which the web tests run too; change a rule there first. The sender reports the server's own status (`SendFailure`), not `RequestFailure`, because `FailureKind` folds 403 into `unauthorized` and 504 into a timeout, and the rule needs them apart (403 is dropped, 504 is kept). The fakes and the `OutboxStoreContract` suite are in `AltuneTelemetryTesting`.
 
 ## Must not
 

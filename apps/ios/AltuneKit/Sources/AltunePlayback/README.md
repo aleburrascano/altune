@@ -11,7 +11,7 @@ The fakes for the screen tests are in `AltunePlaybackTesting` (`FakePlayerEngine
 
 ## The server owns the rules
 
-The queue rules are the JSON cases in `packages/test-cases/playback`, which the web player and this module both run; the saved-queue rules are `saved-queue.json`; the speeds, sleep timer and lyrics rules are `extras/`. A rule changes in the case file first. Nothing here sorts or matches tracks: the library order and the queue the server saved are used as sent.
+The queue rules are the JSON cases in `spec/cases/playback`, which the web player and this module both run; the saved-queue rules are `saved-queue.json`; the speeds, sleep timer and lyrics rules are `extras/`. A rule changes in the case file first. Nothing here sorts or matches tracks: the library order and the queue the server saved are used as sent.
 
 ## How a track starts
 

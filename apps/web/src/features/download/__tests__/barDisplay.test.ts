@@ -8,7 +8,7 @@ import { barEntryOf, namedCases } from '@features/download/__tests__/sharedCases
 
 describe('the shared download case files', () => {
   it('are exactly the ones a web test loads, so a new file fails until a test runs it', () => {
-    const directory = resolve(process.cwd(), '../../packages/test-cases/download');
+    const directory = resolve(process.cwd(), '../../spec/cases/download');
     const files = readdirSync(directory).filter((file) => file.endsWith('.json'));
 
     expect(files.sort()).toEqual([

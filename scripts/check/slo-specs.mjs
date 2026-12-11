@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 
-const usage = "usage: slo-specs.mjs [dir]   checks the repo rules on the OpenSLO files in dir (default packages/slo): one Service per feature file named after the file, SLO names and spec.service tied to the feature, a tier label on every SLO, at most 5 headline SLOs per file, alert policies only on headline SLOs, a 4w rolling window with Occurrences budgeting, and every metricSourceRef and alertPolicyRef naming a document in _global.yaml; exit 0 pass, 1 a rule is broken, 2 usage or unreadable files (oslo validate runs separately, in slo-specs.sh)";
+const usage = "usage: slo-specs.mjs [dir]   checks the repo rules on the OpenSLO files in dir (default spec/slo): one Service per feature file named after the file, SLO names and spec.service tied to the feature, a tier label on every SLO, at most 5 headline SLOs per file, alert policies only on headline SLOs, a 4w rolling window with Occurrences budgeting, and every metricSourceRef and alertPolicyRef naming a document in _global.yaml; exit 0 pass, 1 a rule is broken, 2 usage or unreadable files (oslo validate runs separately, in slo-specs.sh)";
 
 const GLOBAL = "_global.yaml";
 const TIERS = ["headline", "diagnostic", "aspirational"];
@@ -110,7 +110,7 @@ function main() {
     console.error(usage);
     process.exit(2);
   }
-  const dir = args[0] ?? "packages/slo";
+  const dir = args[0] ?? "spec/slo";
 
   let entries;
   try {

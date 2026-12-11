@@ -67,6 +67,18 @@ printf '%s\n' '[bad](apps/api/main.go)' >"$repo/docs/guide.md"
 commit "$repo" "docs"
 expect 1 "a link resolves against its own folder, so a root path written as a link fails" "$repo" "docs/guide.md:1 names apps/api/main.go"
 
+repo=$(new_repo spec-present)
+mkdir -p "$repo/spec/cases"
+printf '%s\n' '{}' >"$repo/spec/cases/queue.json"
+printf '%s\n' "Cases: \`spec/cases/queue.json\`." >"$repo/README.md"
+commit "$repo" "docs"
+expect 0 "a spec path that is in the tree passes" "$repo" "all exist in the tree"
+
+repo=$(new_repo spec-missing)
+printf '%s\n' "Gone: \`spec/cases/gone.json\`." >"$repo/README.md"
+commit "$repo" "docs"
+expect 1 "a spec path that is not in the tree fails" "$repo" "README.md:1 names spec/cases/gone.json"
+
 repo=$(new_repo untracked)
 printf '%s\n' 'package main' >"$repo/apps/api/untracked.go"
 printf '%s\n' "Local only: \`apps/api/untracked.go\`." >"$repo/README.md"
