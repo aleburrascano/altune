@@ -49,6 +49,7 @@ control() {
 
 proof() {
     OUT=$(env \
+        PATH="${STUB_BIN:+$STUB_BIN:}$PATH" STUB_LOG="${STUB_LOG-}" SLO_PROOF_STAGING_URL="${URL_OVERRIDE-${SLO_PROOF_STAGING_URL-}}" \
         SLO_PROOF_SENDER_EMAIL="${SENDER_EMAIL-sender@x}" SLO_PROOF_SENDER_PASSWORD="${SENDER_PASSWORD-pw}" \
         SLO_PROOF_OBSERVE_EMAIL="${OBSERVE_EMAIL-observe@x}" SLO_PROOF_OBSERVE_PASSWORD="${OBSERVE_PASSWORD-pw}" \
         SLO_PROOF_STATE="$WORK/state.json" SLO_PROOF_JOURNEYS="$FIXTURES/journeys.json" SLO_PROOF_CATALOG="$FIXTURES/catalog.json" \
@@ -70,14 +71,7 @@ refuse_case() {
     shift
     begin "$label"
     : >"$WORK/calls.log"
-    (
-        export PATH="$WORK/bin:$PATH" STUB_LOG="$WORK/calls.log"
-        proof "$@"
-        echo "$RC" >"$WORK/rc"
-        echo "$OUT" >"$WORK/out"
-    )
-    RC=$(<"$WORK/rc")
-    OUT=$(<"$WORK/out")
+    STUB_BIN="$WORK/bin" STUB_LOG="$WORK/calls.log" proof "$@"
     expect 2 "refusing"
     [ ! -s "$WORK/calls.log" ] || fail "a tool ran before the refusal: $(cat "$WORK/calls.log")"
 }
@@ -91,14 +85,7 @@ refuse_case "settled on prod is refused" settled prod 1
 
 begin "a prod URL override is refused even on the staging tier"
 : >"$WORK/calls.log"
-(
-    export PATH="$WORK/bin:$PATH" STUB_LOG="$WORK/calls.log" SLO_PROOF_STAGING_URL=https://altune.app
-    proof staging
-    echo "$RC" >"$WORK/rc"
-    echo "$OUT" >"$WORK/out"
-)
-RC=$(<"$WORK/rc")
-OUT=$(<"$WORK/out")
+STUB_BIN="$WORK/bin" STUB_LOG="$WORK/calls.log" URL_OVERRIDE=https://altune.app proof staging
 expect 2 "refusing https://altune.app"
 [ ! -s "$WORK/calls.log" ] || fail "a tool ran before the refusal: $(cat "$WORK/calls.log")"
 
@@ -107,7 +94,7 @@ proof qa
 expect 2 "unknown tier 'qa'"
 
 begin "a missing observe password fails by name and prints no secret"
-OBSERVE_PASSWORD= proof staging
+OBSERVE_PASSWORD='' proof staging
 expect 2 "SLO_PROOF_OBSERVE_PASSWORD is not set"
 
 start_fake
