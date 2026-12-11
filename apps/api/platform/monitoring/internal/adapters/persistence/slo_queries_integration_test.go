@@ -5,7 +5,6 @@ import (
 	"altune/api/shared/dbtest"
 	"encoding/json"
 	"os"
-	"slices"
 	"testing"
 	"time"
 
@@ -150,17 +149,16 @@ func TestSLOQueries_RowsCopiedFromProdDoNotMoveTheCounts(t *testing.T) {
 	journeys := readSynth(t)
 	queries := queriesByID()
 	for _, spec := range domain.SLOSpecs() {
-		if !slices.Contains([]string{"account-signin-1s", "search-results-1s", "search-more-1s"}, spec.Name) {
+		if spec.Shape == "route" {
 			continue
 		}
 		t.Run(spec.Name, func(t *testing.T) {
 			pair := journeys[spec.Name]
 			tx := inTx(t, pool)
-			seedJourney(t, tx, pair.Good, false)
 			seedJourney(t, tx, pair.Bad, false)
 			before, beforeTotal := runQuery(t, tx, queries[spec.Query], spec.Column)
 
-			seedJourney(t, tx, withCorrelation(pair.Good, "copied-good"), true)
+			seedJourney(t, tx, answersEarly(pair.Good, pair.Bad[0].CorrelationID), true)
 			seedJourney(t, tx, withCorrelation(pair.Bad, "copied-bad"), true)
 			after, afterTotal := runQuery(t, tx, queries[spec.Query], spec.Column)
 
@@ -176,6 +174,16 @@ func withCorrelation(events []synthEvent, correlation string) []synthEvent {
 	for i, event := range events {
 		event.CorrelationID = correlation
 		out[i] = event
+	}
+	return out
+}
+
+func answersEarly(events []synthEvent, correlation string) []synthEvent {
+	out := withCorrelation(events, correlation)
+	for i := range out {
+		if i > 0 {
+			out[i].OffsetMs = 1
+		}
 	}
 	return out
 }

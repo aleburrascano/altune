@@ -11,7 +11,7 @@ import { synthModel } from "./sloSynth.mjs";
 
 const SYNTH_JSON = "apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json";
 
-const usage ="usage: genslo.mjs [--check | --synth] [root]   writes the SLO definitions Go file from spec/slo and the event catalog; --check writes nothing and fails when the file differs from a fresh generation; --synth prints, as JSON, one good and one bad journey per SLO; exit 0 ok, 1 an SLO does not resolve against the catalog or the file is stale, 2 usage or a missing tool";
+const usage = "usage: genslo.mjs [--check | --synth] [root]   writes the SLO definitions Go file and the synthetic journeys JSON from spec/slo and the event catalog; --check writes nothing and fails when either file differs from a fresh generation; --synth prints, as JSON, one good and one bad journey per SLO; exit 0 ok, 1 an SLO does not resolve against the catalog or the file is stale, 2 usage or a missing tool";
 
 function gofmt(source) {
   try {

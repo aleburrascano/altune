@@ -124,6 +124,11 @@ mutate "$root/spec/slo/search.yaml" "notStatus: 429" $'notStatus: 429\n'"${inden
 expect 1 "a route key that is not a route rule fails" "a route SLO takes notStatus or notRejectReason besides its route" "$root"
 
 root=$(tree)
+total_route=$'        total:\n          metricSource:\n            metricSourceRef: api-routes\n            spec:\n'"${indent}route: POST /auth/v1/token"
+mutate "$root/spec/slo/search.yaml" "$total_route" "$total_route"$'\n'"${indent}notStatus: 429"
+expect 1 "a route SLO's total takes only the route" "total.notStatus: the total of a route SLO counts every request on the route, so it takes only a route" "$root"
+
+root=$(tree)
 mutate "$root/spec/slo/search.yaml" "notStatus: 429" "notRejectReason: Expired"
 expect 1 "a reject reason that is not lower snake case fails" "must be a reject reason in lower snake case" "$root"
 
