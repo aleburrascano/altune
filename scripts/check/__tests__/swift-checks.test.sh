@@ -215,7 +215,7 @@ expect_out "usage:"
 for step in build format lint api; do
   check=$PWD/checks/swift-$step.sh
   [ -f "$check" ] || { failed "checks/swift-$step.sh does not exist"; continue; }
-  case $step in build | api) tiers='ci' ;; *) tiers='push ci' ;; esac
+  tiers='ci'
   grep -qxF "export tiers=\"$tiers\"" "$check" || failed "checks/swift-$step.sh must run in the tiers $tiers"
   grep -qF "bash scripts/check/swift-checks.sh $step" "$check" || failed "checks/swift-$step.sh must run the $step step"
   grep -qF "$swift_app_dir" "$check" || failed "checks/swift-$step.sh must list $swift_app_dir among its inputs"
