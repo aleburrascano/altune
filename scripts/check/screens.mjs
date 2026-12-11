@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { CatalogError, readEventCatalog } from "../spec/events.mjs";
 import { swiftCase } from "../spec/iosEvents.mjs";
 
-const usage = "usage: screens.mjs [root]   holds the iOS app to the screens of spec/events/catalog.json: every screen that lists ios is named in apps/ios/Altune, either as .screenView(.name) or as a case of a `var <name>: Screen` property, and the app names no other screen; exit 0 pass, 1 a screen is missing or extra, 2 usage or unreadable tree";
+const usage = "usage: screens.mjs [root]   holds the iOS app to the screens of spec/events/catalog.json: every screen that lists ios is named in apps/ios/Altune, either as .screenView(.name) or as a case of a `var <name>: Screen` property that some `.screenView(...)` call passes, and the app names no other screen; exit 0 pass, 1 a screen is missing or extra, 2 usage or unreadable tree";
 
 if (process.argv.length > 3) {
   console.error(usage);
@@ -15,7 +15,8 @@ const root = process.argv[2] ?? process.cwd();
 const APP_DIR = "apps/ios/Altune";
 const SKIP_DIRS = new Set([".build", ".git", "Generated", "generated"]);
 const DIRECT_CALL = /\.screenView\(\s*\.(\w+)\s*\)/g;
-const SCREEN_PROPERTY = /var \w+:\s*Screen\s*\{([\s\S]*?)\n    \}/g;
+const PASSED_PROPERTY = /\.screenView\(\s*(?!\.)(?:\w+\.)*(\w+)\s*\)/g;
+const SCREEN_PROPERTY = /var (\w+):\s*Screen\s*\{([\s\S]*?)\n    \}/g;
 const SCREEN_CASE = /:\s*\.(\w+)\s*$/gm;
 
 function fatal(message) {
@@ -44,11 +45,13 @@ function swiftFiles(dir, out = []) {
 function namedScreens(files) {
   const named = new Map();
   const note = (name, path) => named.set(name, [...(named.get(name) ?? []), path]);
-  for (const path of files) {
-    const text = readFileSync(path, "utf8");
-    for (const call of text.matchAll(DIRECT_CALL)) note(call[1], relative(root, path));
+  const texts = files.map((path) => ({ path: relative(root, path), text: readFileSync(path, "utf8") }));
+  const passed = new Set(texts.flatMap(({ text }) => Array.from(text.matchAll(PASSED_PROPERTY), (call) => call[1])));
+  for (const { path, text } of texts) {
+    for (const call of text.matchAll(DIRECT_CALL)) note(call[1], path);
     for (const property of text.matchAll(SCREEN_PROPERTY)) {
-      for (const row of property[1].matchAll(SCREEN_CASE)) note(row[1], relative(root, path));
+      if (!passed.has(property[1])) continue;
+      for (const row of property[2].matchAll(SCREEN_CASE)) note(row[1], path);
     }
   }
   return named;

@@ -2,6 +2,7 @@ import AltuneIcons
 import AltuneLibrary
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct RootView: View {
@@ -29,8 +30,8 @@ struct RootView: View {
 
     private var linkFailureScreen: Screen {
         switch model.phase {
-        case .signedOut: .linkFailure
-        default: .linkFailureInSession
+        case .signedIn: .linkFailureInSession
+        default: .linkFailure
         }
     }
 
