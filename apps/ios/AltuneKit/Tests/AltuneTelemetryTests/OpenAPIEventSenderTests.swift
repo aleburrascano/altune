@@ -123,8 +123,7 @@ struct OpenAPIEventSenderTests {
         let transport = StubTransport()
         let (telemetry, store) = rig(transport)
         await telemetry.record(
-            ClientEvent(
-                type: .playbackHealth,
+            ClientEvent.buildClientError(
                 payload: ["ratio": .number(.nan), "rows": .array([.number(.infinity)])]))
         let saved = try JSONEncoder().encode(await store.entries)
         #expect(!saved.isEmpty)

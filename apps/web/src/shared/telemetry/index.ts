@@ -10,7 +10,7 @@ export type {
 } from '@shared/telemetry/adapters/browser/windowErrors';
 export { createOutboxStorage } from '@shared/telemetry/adapters/storage/outboxStorage';
 export type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
-export type { ClientEvent } from '@shared/telemetry/core/events';
+export type { BuiltEvent, ClientEvent } from '@shared/telemetry/core/events';
 export {
   libraryAddEvent,
   listenEvent,

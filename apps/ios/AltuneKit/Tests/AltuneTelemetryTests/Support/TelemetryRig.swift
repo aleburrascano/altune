@@ -20,8 +20,8 @@ struct TelemetryRig {
             appVersion: "1.2.3")
     }
 
-    func record(_ count: Int = 1, type: EventType = .screenView) async {
-        for _ in 0..<count { await telemetry.record(ClientEvent(type: type)) }
+    func record(_ count: Int = 1) async {
+        for _ in 0..<count { await telemetry.record(ClientEvent.buildScreenView()) }
     }
 
     func sessionID(_ event: WireEvent) -> String? {

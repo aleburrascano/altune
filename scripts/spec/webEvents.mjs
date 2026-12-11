@@ -28,12 +28,19 @@ const FIXED_EVENT = [
   "readonly correlation_id?: string;",
   "readonly payload?: EventPayload;",
   "}",
-  "function event<T extends ClientEventType>(type: T, payload?: EventPayload, searchId?: string): ClientEvent<T> {",
+  "declare const BUILT: unique symbol;",
+  "type Branded<T extends ClientEventType> = ClientEvent<T> & {",
+  "readonly [BUILT]: T;",
+  "};",
+  "export type BuiltEvent<T extends ClientEventType = ClientEventType> = {",
+  "[K in T]: Branded<K>;",
+  "}[T];",
+  "function event<T extends ClientEventType>(type: T, payload?: EventPayload, searchId?: string): Branded<T> {",
   "return {",
   "type,",
   "...(searchId === undefined ? null : { search_id: searchId }),",
   "...(payload === undefined ? null : { payload }),",
-  "};",
+  "} as Branded<T>;",
   "}",
 ];
 
@@ -48,9 +55,9 @@ export function webEventsTs(catalog) {
   for (const event of catalog.events.filter((e) => e.status === "live" && transportOn(e, "web") !== undefined)) {
     const name = `build${pascal(event.name)}`;
     if (event.channel === "discovery") {
-      lines.push("", `export function ${name}(payload?: EventPayload, searchId?: string): ClientEvent<${quoted(event.name)}> {`, `return event(${quoted(event.name)}, payload, searchId);`, "}");
+      lines.push("", `export function ${name}(payload?: EventPayload, searchId?: string): BuiltEvent<${quoted(event.name)}> {`, `return event(${quoted(event.name)}, payload, searchId);`, "}");
     } else {
-      lines.push("", `export function ${name}(payload?: EventPayload): ClientEvent<${quoted(event.name)}> {`, `return event(${quoted(event.name)}, payload);`, "}");
+      lines.push("", `export function ${name}(payload?: EventPayload): BuiltEvent<${quoted(event.name)}> {`, `return event(${quoted(event.name)}, payload);`, "}");
     }
   }
   lines.push("");

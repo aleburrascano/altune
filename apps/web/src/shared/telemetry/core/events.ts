@@ -1,8 +1,14 @@
 import { buildScreenView, channelOf } from '@generated/events.generated';
-import type { ClientEvent, ClientEventType, EventPayload } from '@generated/events.generated';
+import type {
+  BuiltEvent,
+  ClientEvent,
+  ClientEventType,
+  EventPayload,
+} from '@generated/events.generated';
 
 export { EVENT_TYPES } from '@generated/events.generated';
 export type {
+  BuiltEvent,
   ClientEvent,
   ClientEventType,
   EventPayload,
@@ -43,7 +49,7 @@ function withTopLevelCorrelationId(event: ClientEvent): ClientEvent {
   };
 }
 
-export function withSession(event: ClientEvent, sessionId: string): ClientEvent {
+export function withSession<E extends ClientEvent>(event: E, sessionId: string): E {
   return { ...event, payload: { ...event.payload, session_id: sessionId } };
 }
 
@@ -52,6 +58,6 @@ export function toWire(event: ClientEvent, envelope: Envelope): WireEvent {
   return { ...lifted, ...envelope };
 }
 
-export function screenViewEvent(route: string): ClientEvent {
+export function screenViewEvent(route: string): BuiltEvent {
   return buildScreenView({ route });
 }

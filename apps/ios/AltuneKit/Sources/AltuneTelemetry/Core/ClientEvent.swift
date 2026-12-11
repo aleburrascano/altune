@@ -12,7 +12,7 @@ public struct ClientEvent: Equatable, Sendable {
     public var correlationID: String?
     public var payload: Payload?
 
-    public init(
+    init(
         type: EventType,
         searchID: String? = nil,
         correlationID: String? = nil,

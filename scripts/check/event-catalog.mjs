@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { CatalogError, readEventCatalog, transportOn } from "../spec/events.mjs";
 import { pascal, swiftCase } from "../spec/iosEvents.mjs";
 
-const usage = "usage: event-catalog.mjs [root]   holds the event catalog, spec/events/catalog.json, to the code and the shared cases: an event with the outbox transport is sent only by a generated build<Name> call; an event with the api transport is sent only by a file that also types its request with the generated API client (web: build<Name> and the schema type ['<Channel>EventRequest']; iOS: _type: .name and <Channel>EventRequest); a live event is sent by every platform it lists, in the transport it lists, and by no other; a planned or legacy event is sent by nobody; no iOS code builds a ClientEvent by hand and no web code writes the type of an event with a two-word name as a literal; every live event is named in the expect of a spec/cases/telemetry case; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree";
+const usage = "usage: event-catalog.mjs [root]   holds the event catalog, spec/events/catalog.json, to the code and the shared cases: an event with the outbox transport is sent only by a generated build<Name> call; an event with the api transport is sent only by a file that also types its request with the generated API client (web: build<Name> and the schema type ['<Channel>EventRequest']; iOS: _type: .name and <Channel>EventRequest); a live event is sent by every platform it lists, in the transport it lists, and by no other; a planned or legacy event is sent by nobody; no code inside the iOS AltuneTelemetry module builds a ClientEvent by hand (outside that module, and in web code, the compiler refuses it: ClientEvent's initializer is internal, and the web outbox takes only the BuiltEvent that a generated builder returns); every live event is named in the expect of a spec/cases/telemetry case; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree";
 
 if (process.argv.length > 3) {
   console.error(usage);
@@ -14,6 +14,8 @@ const root = process.argv[2] ?? process.cwd();
 
 const SKIP_DIRS = new Set(["node_modules", ".build", ".git", "dist", "__tests__", "generated", "Generated", "AltuneTelemetryTesting"]);
 const CASES_DIR = "spec/cases/telemetry";
+const IOS_TELEMETRY_MODULE = "AltuneKit/Sources/AltuneTelemetry/";
+const HAND_BUILT_IOS = /\bClientEvent(\.init)?\s*\(\s*type:|(^|[^\w])\.init\(\s*type:/;
 const REQUEST_SCHEMA = { discovery: "DiscoveryEventRequest", operational: "ClientEventRequest" };
 
 function fatal(message) {
@@ -53,13 +55,11 @@ const PLATFORMS = {
     builds: (files, event) => files.filter((f) => new RegExp(`\\bbuild${pascal(event.name)}\\b`).test(f.text)),
     apiTyped: (file, event) => file.text.includes(`['${REQUEST_SCHEMA[event.channel]}']`),
     apiSends: (files, event) => PLATFORMS.web.builds(files, event).filter((f) => PLATFORMS.web.apiTyped(f, event)),
-    handBuilt: (files, event) => (event.name.includes("_") ? files.filter((f) => new RegExp(`\\btype:\\s*['"]${event.name}['"]`).test(f.text)) : []),
   },
   ios: {
     builds: (files, event) => files.filter((f) => new RegExp(`\\bbuild${pascal(event.name)}\\b`).test(f.text)),
     apiSends: (files, event) =>
       files.filter((f) => new RegExp(`\\b_type:\\s*\\.${swiftCase(event.name)}\\b`).test(f.text) && f.text.includes(REQUEST_SCHEMA[event.channel])),
-    handBuilt: (files) => files.filter((f) => /\bClientEvent(\.init)?\s*\(\s*type:/.test(f.text)),
   },
 };
 
@@ -125,15 +125,8 @@ function main() {
   const cased = casedNames();
   const problems = [];
 
-  for (const platform of Object.keys(PLATFORMS)) {
-    const reported = new Set();
-    for (const event of catalog.events) {
-      for (const file of PLATFORMS[platform].handBuilt(files[platform], event)) {
-        const message = `${file.path} builds ${platform === "ios" ? "a ClientEvent" : `the event ${event.name}`} by hand; use its generated build<Name> builder`;
-        if (!reported.has(message)) problems.push(message);
-        reported.add(message);
-      }
-    }
+  for (const file of files.ios.filter((f) => f.path.includes(IOS_TELEMETRY_MODULE) && HAND_BUILT_IOS.test(f.text))) {
+    problems.push(`${file.path} builds a ClientEvent by hand; use its generated build<Name> builder`);
   }
 
   for (const event of catalog.events) {

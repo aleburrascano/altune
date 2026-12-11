@@ -1,4 +1,4 @@
-import type { ClientEvent } from '@shared/telemetry/core/events';
+import type { BuiltEvent } from '@shared/telemetry/core/events';
 import { toWire } from '@shared/telemetry/core/events';
 import {
   BATCH_SIZE,
@@ -31,7 +31,7 @@ interface OutboxDeps {
 }
 
 export interface Outbox {
-  readonly enqueue: (event: ClientEvent) => void;
+  readonly enqueue: (event: BuiltEvent) => void;
   readonly flush: () => Promise<void>;
   readonly setOwner: (owner: string | null) => void;
   readonly clear: () => void;
@@ -148,7 +148,7 @@ export function createOutbox(deps: OutboxDeps): Outbox {
     return flushing;
   }
 
-  function enqueue(event: ClientEvent): void {
+  function enqueue(event: BuiltEvent): void {
     if (disposed) return;
     restore();
     const entry: OutboxEntry = {
