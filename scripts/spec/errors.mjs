@@ -10,7 +10,8 @@ const CODE_KEYS = ["code", "surface", "kind", "namespace", "meaning", "title", "
 const SURFACES = ["problem", "auth"];
 const NAME_PATTERN = /^[a-z][a-z0-9_]*$/;
 const CODE_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/;
-const GO_IDENTIFIER_PATTERN = /^Code[A-Z][A-Za-z0-9]*$/;
+const GO_IDENTIFIER_PATTERNS = { problem: /^Code[A-Z][A-Za-z0-9]*$/, auth: /^Kind[A-Z][A-Za-z0-9]*$/ };
+const GO_IDENTIFIER_PREFIXES = { problem: "Code", auth: "Kind" };
 const OWNER_PATTERN = /^apps\/[a-z0-9_/-]+$/;
 const MIN_ERROR_STATUS = 400;
 const MAX_ERROR_STATUS = 599;
@@ -133,15 +134,16 @@ function namespaceOf(entry, where, known, problems) {
 }
 
 function checkSurfaceFields(entry, where, problems) {
+  const pattern = GO_IDENTIFIER_PATTERNS[entry.surface];
+  if (pattern === undefined) return;
+  if (typeof entry.go !== "string" || !pattern.test(entry.go)) {
+    problems.add(`${where}.go`, `the ${entry.surface} surface needs the Go identifier of each code, starting with ${GO_IDENTIFIER_PREFIXES[entry.surface]} and followed by a capitalised name`);
+  }
   if (entry.surface === "problem") {
     if (!isText(entry.title)) problems.add(`${where}.title`, "a problem code needs a one-line title, the RFC 9457 title the server sends");
-    if (typeof entry.go !== "string" || !GO_IDENTIFIER_PATTERN.test(entry.go)) {
-      problems.add(`${where}.go`, "a problem code needs its Go identifier, Code followed by a capitalised name");
-    }
     return;
   }
   if (entry.title !== undefined) problems.add(`${where}.title`, "an auth code has no title: the auth surface sends error_code and msg");
-  if (entry.go !== undefined) problems.add(`${where}.go`, "an auth code has no problem-surface Go identifier");
 }
 
 function readCodes(raw, kinds, namespaces, legacyPrefixes, problems) {

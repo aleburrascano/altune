@@ -5,12 +5,12 @@
 - `kinds`: each kind has the HTTP `status` it is sent with, and `retryable`: true when the same request, unchanged, can succeed later (after a wait, or once the session is renewed). A code takes both from its kind; a code that needs another status needs a new kind.
 - `namespaces`: each namespace has the `owner` folder that may return its codes. A code with a dot takes its namespace from its prefix; a code without one (`internal`, the `account` codes) names it in `namespace`.
 - `legacyPrefixes`: old prefix to current namespace. The catalog lists current names only; the server still answers old apps with the old spelling until #4234 deletes this table.
-- `codes`: in the order the server lists them in `openapi.json`. `surface` is `problem` (the `/v1` and `/observe` RFC 9457 `code`, with its `title`, and the `go` identifier) or `auth` (the `/auth/v1` `error_code`, a GoTrue wire value that is recorded here and never renamed).
+- `codes`: in the order the server lists them in `openapi.json`. `surface` is `problem` (the `/v1` and `/observe` RFC 9457 `code`, with its `title`, and the `go` identifier) or `auth` (the `/auth/v1` `error_code`, a GoTrue wire value that is recorded here and never renamed). `go` is the Go identifier: `Code...` for a problem code, `Kind...` for an auth code.
 - `meaning` is engineering text for logs and for whoever writes the user-facing text. The user-facing text is not here.
 
 ## Generated
 
-`node scripts/spec/genspec.mjs` writes `apps/api/shared/apierror/codes.generated.go` and `apps/api/shared/httpserver/kind_status.generated.go`; `--check` fails when either differs. `apps/api/openapi.json` stays generated from Go.
+`node scripts/spec/genspec.mjs` writes `apps/api/shared/apierror/codes.generated.go`, `apps/api/shared/httpserver/kind_status.generated.go`, `apps/api/auth/internal/domain/kinds.generated.go` and `apps/api/auth/internal/adapters/handler/kind_status.generated.go`; `--check` fails when one differs. An auth `Kind` is a struct with an unexported field, so no code outside the `domain` package can make one from a string; the `Kind` enum of the spec is declared in the auth handler's `dto.go`, and a test fails when it differs from the catalog. `apps/api/openapi.json` stays generated from Go.
 
 ## Must not
 

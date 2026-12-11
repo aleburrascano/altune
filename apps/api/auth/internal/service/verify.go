@@ -278,12 +278,12 @@ func errorRedirect(target string, r *domain.RejectionError, flow linkFlow) strin
 	}
 	frag := url.Values{}
 	frag.Set("error", name)
-	frag.Set("error_code", string(r.Kind))
+	frag.Set("error_code", r.Kind.String())
 	frag.Set("error_description", r.Message)
 	if flow == flowPKCE {
 		q := u.Query()
 		q.Set("error", name)
-		q.Set("error_code", string(r.Kind))
+		q.Set("error_code", r.Kind.String())
 		q.Set("error_description", r.Message)
 		u.RawQuery = q.Encode()
 	}
