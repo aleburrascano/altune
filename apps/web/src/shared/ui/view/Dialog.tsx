@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { strings } from '@generated/strings';
 import { useDialogFocus } from '@shared/ui/view/useDialogFocus';
 
 interface DialogProps {
@@ -60,10 +61,10 @@ export function ConfirmDialog({
       )}
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose}>
-          Cancel
+          {strings.common.cancel.action}
         </button>
         <button type="button" className="button button-danger" disabled={busy} onClick={onConfirm}>
-          {busy ? 'Working…' : confirmLabel}
+          {busy ? strings.common.working.status : confirmLabel}
         </button>
       </div>
     </Dialog>

@@ -1,4 +1,5 @@
 import AltunePlayback
+import AltuneStrings
 import SwiftUI
 
 struct LyricsSheet: View {
@@ -40,7 +41,7 @@ struct LyricsSheet: View {
                 Text("Couldn't load lyrics.")
                     .textStyle(.body)
                     .foregroundStyle(palette.textSecondary)
-                Button("Try again") { lyrics.retry() }
+                Button(Strings.Common.Retry.action) { lyrics.retry() }
                     .buttonStyle(PillButtonStyle(kind: .secondary))
             }
             .accessibilityIdentifier("lyrics-error")

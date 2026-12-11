@@ -1,5 +1,11 @@
 id: no-banned-noun-tsx
 snapshots:
+  "export function View() { const songTitle = 'x'; return <p>{songTitle}</p>; }\n":
+    labels:
+    - source: songTitle
+      style: primary
+      start: 31
+      end: 40
   "export function View() { return <p>Add song</p>; }\n":
     labels:
     - source: Add song

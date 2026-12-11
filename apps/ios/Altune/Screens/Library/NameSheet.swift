@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltuneStrings
 import SwiftUI
 
 struct NameSheet: View {
@@ -68,7 +69,7 @@ struct NameSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }.disabled(isWorking)
+                    Button(Strings.Common.Cancel.action) { dismiss() }.disabled(isWorking)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isWorking {

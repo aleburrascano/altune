@@ -1,0 +1,66 @@
+id: strings-static-access-ts
+language: typescript
+severity: error
+message: Read the strings by their full path, strings.area.subject.role, so the usage check finds every key. Do not alias, destructure, index or namespace-import them.
+files:
+  - apps/web/src/**/*.ts
+ignores:
+  - '**/__tests__/**'
+  - '**/testing/**'
+  - apps/web/src/generated/**
+rule:
+  any:
+    - kind: import_specifier
+      regex: '^strings\s+as\s'
+    - kind: namespace_import
+      inside:
+        kind: import_statement
+        stopBy: end
+        has:
+          field: source
+          regex: 'generated/strings'
+    - kind: variable_declarator
+      has:
+        field: name
+        kind: object_pattern
+      all:
+        - has:
+            field: value
+            regex: '^strings\b'
+    - kind: subscript_expression
+      has:
+        field: object
+        regex: '^strings\b'
+---
+id: strings-static-access-tsx
+language: tsx
+severity: error
+message: Read the strings by their full path, strings.area.subject.role, so the usage check finds every key. Do not alias, destructure, index or namespace-import them.
+files:
+  - apps/web/src/**/*.tsx
+ignores:
+  - '**/__tests__/**'
+  - '**/testing/**'
+rule:
+  any:
+    - kind: import_specifier
+      regex: '^strings\s+as\s'
+    - kind: namespace_import
+      inside:
+        kind: import_statement
+        stopBy: end
+        has:
+          field: source
+          regex: 'generated/strings'
+    - kind: variable_declarator
+      has:
+        field: name
+        kind: object_pattern
+      all:
+        - has:
+            field: value
+            regex: '^strings\b'
+    - kind: subscript_expression
+      has:
+        field: object
+        regex: '^strings\b'

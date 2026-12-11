@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "AltuneShared", targets: ["AltuneShared"]),
         .library(name: "AltuneIcons", targets: ["AltuneIcons"]),
+        .library(name: "AltuneStrings", targets: ["AltuneStrings"]),
         .library(name: "AltuneAuth", targets: ["AltuneAuth"]),
         .library(name: "AltuneAuthTesting", targets: ["AltuneAuthTesting"]),
         .library(name: "AltuneNetworking", targets: ["AltuneNetworking"]),
@@ -36,6 +37,9 @@ let package = Package(
         ),
         .target(
             name: "AltuneIcons"
+        ),
+        .target(
+            name: "AltuneStrings"
         ),
         .target(
             name: "AltuneAPI",

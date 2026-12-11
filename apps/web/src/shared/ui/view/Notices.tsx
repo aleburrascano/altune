@@ -1,3 +1,5 @@
+import { strings } from '@generated/strings';
+
 interface ActionMessagesProps {
   failure: string | null;
   notice: string | null;
@@ -28,7 +30,7 @@ export function RetryNotice({ text, onRetry }: RetryNoticeProps) {
     <div role="alert" className="notice">
       <p className="alert">{text}</p>
       <button type="button" className="button" onClick={onRetry}>
-        Try again
+        {strings.common.retry.action}
       </button>
     </div>
   );

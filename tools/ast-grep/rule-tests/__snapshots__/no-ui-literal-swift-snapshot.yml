@@ -1,0 +1,115 @@
+id: no-ui-literal-swift
+snapshots:
+  "Button(\"Save\") { go() }\n":
+    labels:
+    - source: "\"Save\""
+      style: primary
+      start: 7
+      end: 13
+    - source: Button
+      style: secondary
+      start: 0
+      end: 6
+    - source: Button("Save") { go() }
+      style: secondary
+      start: 0
+      end: 23
+    - source: ("Save") { go() }
+      style: secondary
+      start: 6
+      end: 23
+    - source: ("Save")
+      style: secondary
+      start: 6
+      end: 14
+    - source: "\"Save\""
+      style: secondary
+      start: 7
+      end: 13
+  "Label(\"x\", systemImage: \"arrow.clockwise\")\n":
+    labels:
+    - source: "\"x\""
+      style: primary
+      start: 6
+      end: 9
+    - source: Label
+      style: secondary
+      start: 0
+      end: 5
+    - source: "Label(\"x\", systemImage: \"arrow.clockwise\")"
+      style: secondary
+      start: 0
+      end: 42
+    - source: "(\"x\", systemImage: \"arrow.clockwise\")"
+      style: secondary
+      start: 5
+      end: 42
+    - source: "(\"x\", systemImage: \"arrow.clockwise\")"
+      style: secondary
+      start: 5
+      end: 42
+    - source: "\"x\""
+      style: secondary
+      start: 6
+      end: 9
+  "Text(\"Hello world\")\n":
+    labels:
+    - source: "\"Hello world\""
+      style: primary
+      start: 5
+      end: 18
+  "Text(\"x\").navigationTitle(\"Library\")\n":
+    labels:
+    - source: "\"x\""
+      style: primary
+      start: 5
+      end: 8
+    - source: Text
+      style: secondary
+      start: 0
+      end: 4
+    - source: Text("x")
+      style: secondary
+      start: 0
+      end: 9
+    - source: ("x")
+      style: secondary
+      start: 4
+      end: 9
+    - source: ("x")
+      style: secondary
+      start: 4
+      end: 9
+    - source: "\"x\""
+      style: secondary
+      start: 5
+      end: 8
+  "TextField(Strings.Common.Cancel.action, text: $query).searchable(text: $q, prompt: \"find\")\n":
+    labels:
+    - source: "\"find\""
+      style: primary
+      start: 83
+      end: 89
+    - source: prompt
+      style: secondary
+      start: 75
+      end: 81
+    - source: "prompt: \"find\""
+      style: secondary
+      start: 75
+      end: 89
+  "let message = \"\"\"\nanything\n\"\"\"\n":
+    labels:
+    - source: |-
+        """
+        anything
+        """
+      style: primary
+      start: 14
+      end: 30
+  "let message = \"Something went wrong.\"\n":
+    labels:
+    - source: "\"Something went wrong.\""
+      style: primary
+      start: 14
+      end: 37

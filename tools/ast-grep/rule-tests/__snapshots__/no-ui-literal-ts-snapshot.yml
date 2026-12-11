@@ -1,0 +1,14 @@
+id: no-ui-literal-ts
+snapshots:
+  "export const text = 'Something went wrong.';\n":
+    labels:
+    - source: Something went wrong.
+      style: primary
+      start: 21
+      end: 42
+  "export const text = `Delete ${name} now`;\n":
+    labels:
+    - source: "Delete "
+      style: primary
+      start: 21
+      end: 28

@@ -41,6 +41,10 @@ expect "a dashboard change adds the overseer job" $'backend=true\nmobile=true\no
 change apps/ios/Altune/App/AltuneApp.swift
 expect "a Swift app change adds the ios job" $'backend=true\nmobile=true\noverseer=true\nios=true' "$base"
 
+before_strings=$(g rev-parse HEAD)
+change packages/strings/en/common.json
+expect "a strings change alone adds the ios job" $'backend=false\nmobile=false\noverseer=false\nios=true' "$before_strings"
+
 expect "no base ref runs every job" $'backend=true\nmobile=true\noverseer=true\nios=true'
 
 expect "an unknown base ref runs every job" $'backend=true\nmobile=true\noverseer=true\nios=true' no-such-ref
