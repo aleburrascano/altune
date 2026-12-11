@@ -46,7 +46,7 @@ const FIXED_EVENT = [
 
 function webScreensTs(catalog) {
   const screens = catalog.screens.filter((s) => s.access === "signed_in" && s.platforms.includes("web"));
-  const lines = ["export const SCREEN_NAMES = ["];
+  const lines = ["const SCREEN_NAMES = ["];
   for (const screen of screens) lines.push(`${quoted(screen.name)},`);
   lines.push("] as const;", "export type ScreenName = (typeof SCREEN_NAMES)[number];", "");
   lines.push("const SCREEN_ROUTE: Readonly<Record<ScreenName, string>> = {");

@@ -3,6 +3,7 @@ import { PlayerProvider } from '@features/playback';
 import { SearchProvider } from '@features/search';
 import type { AuthSession, CurrentSession } from '@shared/auth';
 import { AuthProvider } from '@shared/auth';
+import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
@@ -12,11 +13,21 @@ import { fakeLyricsPort, fakePlayer } from '@testing/fakePlayer';
 import { fakeLibraryPorts } from '@testing/libraryFakes';
 import { fakeSearchPorts } from '@testing/searchFakes';
 import { ShellProviders } from '@testing/shellProviders';
+import { recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { AppRoutes } from '@/web/view/Routes';
+
+const SIGNED_OUT_PLACES = [
+  ['/', 'Sign in'],
+  ['/sign-in', 'Sign in'],
+  ['/sign-up', 'Create your account'],
+  ['/forgot-password', 'Reset your password'],
+  ['/reset-password', 'Sign in'],
+  ['/nowhere', 'Sign in'],
+] as const;
 
 const ONE_HOUR_S = 3600;
 const FAR_FUTURE_EXPIRY_S = 4_102_444_800;
@@ -290,6 +301,32 @@ describe('AppRoutes account pages', () => {
       expect(
         await screen.findByRole('heading', { name: "This link didn't work" }),
       ).toBeInTheDocument();
+    },
+  );
+});
+
+describe('screen views with no session', () => {
+  it.each(SIGNED_OUT_PLACES)(
+    'records nothing for a signed-out person at %s',
+    async (path, heading) => {
+      const { telemetry, screenViews, events } = recordingTelemetry();
+      render(
+        <AuthProvider source={fakeAuthSource({ session: signedOutRead() }).source}>
+          <QueryClientProvider client={new QueryClient()}>
+            <ShellProviders>
+              <TelemetryProvider telemetry={telemetry}>
+                <MemoryRouter initialEntries={[path]}>
+                  <AppRoutes />
+                </MemoryRouter>
+              </TelemetryProvider>
+            </ShellProviders>
+          </QueryClientProvider>
+        </AuthProvider>,
+      );
+
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+      expect(screenViews).toEqual([]);
+      expect(events).toEqual([]);
     },
   );
 });

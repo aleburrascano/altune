@@ -18,9 +18,10 @@ import type {
 import {
   EVENT_TYPES,
   eventPath,
-  SCREEN_NAMES,
+  screenOfRoute,
   screenViewEvent,
   toWire,
+  WEB_SCREEN_ROUTES,
   withSession,
 } from '@shared/telemetry/core/events';
 import { makeSessionId, sessionRotates } from '@shared/telemetry/core/session';
@@ -32,7 +33,7 @@ const LOW = 0.25;
 const HIGH = 0.75;
 
 function screenNamed(text: string): ScreenName {
-  const found = SCREEN_NAMES.find((name) => name === text);
+  const found = WEB_SCREEN_ROUTES.map(screenOfRoute).find((name) => name === text);
   if (found === undefined) throw new Error(`unknown screen ${text}`);
   return found;
 }

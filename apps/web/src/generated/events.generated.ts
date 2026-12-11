@@ -55,7 +55,7 @@ export function channelOf(type: ClientEventType): EventChannel {
   return EVENT_CHANNEL[type];
 }
 
-export const SCREEN_NAMES = [
+const SCREEN_NAMES = [
   'home',
   'search',
   'track',
