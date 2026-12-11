@@ -86,14 +86,28 @@ web_source "$root" "send(buildLibraryAdd(payload));"
 ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
 expect 1 "a platform that sends an event it is not listed for fails" "$root" "does not list ios as a sender, but ios code sends it"
 
-root=$(new_tree planned-sent "$(event_json failure_shown planned "$both")" library_add)
+root=$(new_tree planned-sent "$(event_json failure_shown planned '{}')" library_add)
 web_source "$root" "send(buildFailureShown(payload));"
 expect 1 "a planned event that is sent fails, since it must lose the mark" "$root" "failure_shown is planned, but web code sends it"
 
-root=$(new_tree planned-quiet "$(event_json failure_shown planned "$both")" library_add)
+root=$(new_tree planned-quiet "$(event_json failure_shown planned '{}')" library_add)
 expect 0 "a planned event that nobody sends passes" "$root" ""
 
-root=$(new_tree legacy-sent "$(event_json download_ui legacy '{}')" library_add)
+expo_only='{"expo": "outbox"}'
+root=$(new_tree planned-expo "$(event_json failure_shown planned "$expo_only")" library_add)
+mkdir -p "$root/apps/expo/src"
+printf '%s\n' "recordEvent({ type: 'failure_shown' });" >"$root/apps/expo/src/send.ts"
+expect 0 "a planned event Expo sends passes with expo as its sender" "$root" ""
+
+root=$(new_tree planned-expo-unsent "$(event_json failure_shown planned "$expo_only")" library_add)
+mkdir -p "$root/apps/expo/src"
+printf '%s\n' "recordEvent({ type: 'other' });" >"$root/apps/expo/src/send.ts"
+expect 1 "a planned event Expo does not send fails with expo as its sender" "$root" "failure_shown is planned and lists expo as a sender, but no Expo source names it"
+
+root=$(new_tree planned-expo-gone "$(event_json failure_shown planned "$expo_only")" library_add)
+expect 0 "the expo sender check is skipped once apps/expo is deleted" "$root" ""
+
+root=$(new_tree legacy-sent "$(event_json download_ui legacy "$expo_only")" library_add)
 ios_source "$root" "record(ClientEvent.buildDownloadUi(payload: body))"
 expect 1 "a legacy event that iOS sends fails" "$root" "download_ui is legacy, but ios code sends it; a legacy event has no web or iOS sender"
 

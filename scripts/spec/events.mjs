@@ -4,6 +4,7 @@ import { join } from "node:path";
 export const EVENTS_FILE = "spec/events/catalog.json";
 
 export const PLATFORMS = ["web", "ios"];
+export const EXPO = "expo";
 export const TRANSPORTS = ["outbox", "api"];
 export const CHANNELS = ["discovery", "operational"];
 export const STATUSES = ["live", "planned", "legacy"];
@@ -285,18 +286,27 @@ export function transportOn(event, platform) {
   return event.senders[platform];
 }
 
+export function isSent(event) {
+  return Object.keys(event.senders).length > 0;
+}
+
 function readSenders(where, event, raw, problems) {
+  const senderPlatforms = [...PLATFORMS, EXPO];
   const valid =
     isPlainObject(raw.senders) &&
-    Object.entries(raw.senders).every(([platform, transport]) => PLATFORMS.includes(platform) && TRANSPORTS.includes(transport));
+    Object.entries(raw.senders).every(([platform, transport]) => senderPlatforms.includes(platform) && TRANSPORTS.includes(transport));
   if (!valid) {
-    problems.add(`${where}.senders`, `must map a platform (${PLATFORMS.join(", ")}) to its transport (${TRANSPORTS.join(", ")}), each platform at most once`);
+    problems.add(`${where}.senders`, `must map a platform (${senderPlatforms.join(", ")}) to its transport (${TRANSPORTS.join(", ")}), each platform at most once`);
     return {};
   }
   const senders = raw.senders;
   const count = Object.keys(senders).length;
-  if (event.status === "legacy" && count > 0) problems.add(`${where}.senders`, "a legacy event is sent by no web or iOS code, so its senders are empty");
-  if (event.status !== "legacy" && count === 0) problems.add(`${where}.senders`, `a ${event.status} event needs at least one sender`);
+  const onExpo = EXPO in senders;
+  const onWebOrIos = PLATFORMS.some((platform) => platform in senders);
+  if (onExpo && event.status === "live") problems.add(`${where}.senders`, "a live event is sent by web and iOS, not Expo; Expo is listed only on a legacy event or on a planned event Expo already sends");
+  if (event.status === "legacy" && !(count === 1 && onExpo)) problems.add(`${where}.senders`, "a legacy event is sent by Expo alone, so its senders are exactly expo");
+  if (event.status === "planned" && onWebOrIos) problems.add(`${where}.senders`, "a planned event is sent by no web or iOS code yet; add the sender and make the event live together");
+  if (event.status === "live" && !onWebOrIos) problems.add(`${where}.senders`, "a live event needs at least one web or iOS sender");
   const needsReason = event.status === "live" && count > 0 && count < PLATFORMS.length;
   if (needsReason && !isText(raw.senderReason)) problems.add(`${where}.senderReason`, "a live event sent by one platform must say why in senderReason");
   if (!needsReason && "senderReason" in raw) problems.add(`${where}.senderReason`, "only a live event sent by one platform has a senderReason");

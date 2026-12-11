@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ErrorCatalogError, readErrorCatalog } from "./errors.mjs";
-import { CatalogError, EVENTS_FILE, readEventCatalog } from "./events.mjs";
+import { CatalogError, EVENTS_FILE, isSent, readEventCatalog } from "./events.mjs";
 import { FIELDS_GO, eventFieldsGo } from "./fieldsGo.mjs";
 import { IOS_ERRORS_SWIFT, iosErrorsSwift } from "./iosErrors.mjs";
 import { IOS_EVENTS_SWIFT, iosEventsSwift } from "./iosEvents.mjs";
@@ -49,7 +49,7 @@ function goString(text) {
 }
 
 function operationalConsts(catalog) {
-  const events = catalog.events.filter((event) => event.channel === "operational");
+  const events = catalog.events.filter((event) => event.channel === "operational" && isSent(event));
   const lastAliased = events.findLastIndex((event) => event.aliases.length > 0);
   const consts = [];
   events.forEach((event, index) => {
@@ -78,8 +78,9 @@ function monitoringGo(catalog) {
 }
 
 function searchGo(catalog) {
-  const names = catalog.events.map((event) => event.name).sort();
-  const aliases = catalog.events.flatMap((event) => event.aliases.map((alias) => [alias, event.name])).sort();
+  const sent = catalog.events.filter(isSent);
+  const names = sent.map((event) => event.name).sort();
+  const aliases = sent.flatMap((event) => event.aliases.map((alias) => [alias, event.name])).sort();
   const lines = ["package domain", "", "var clientEventNames = map[string]bool{"];
   for (const name of names) lines.push(`${goString(name)}: true,`);
   lines.push("}", "", "var legacyEventNames = map[string]string{");

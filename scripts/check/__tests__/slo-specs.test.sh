@@ -124,14 +124,14 @@ catalog() {
   "events": [
     {"name": "live_end", "channel": "operational", "status": "live", "senders": {"web": "outbox", "ios": "outbox"}, "aliases": [], "meaning": "x", "fields": {}, "example": {}},
     {"name": "live_start", "channel": "operational", "status": "live", "senders": {"web": "outbox", "ios": "outbox"}, "aliases": [], "meaning": "x", "fields": {}, "example": {}},
-    {"name": "old_one", "channel": "operational", "status": "legacy", "senders": {}, "aliases": [], "meaning": "x", "fields": {}, "example": {}}${1:+,
+    {"name": "old_one", "channel": "operational", "status": "legacy", "senders": {"expo": "outbox"}, "aliases": [], "meaning": "x", "fields": {}, "example": {}}${1:+,
     $1}
   ]
 }
 JSON
 }
 
-PLANNED='{"name": "plan_a", "channel": "operational", "status": "planned", "senders": {"web": "outbox", "ios": "outbox"}, "aliases": [], "meaning": "x", "fields": {}, "example": {}}'
+PLANNED='{"name": "plan_a", "channel": "operational", "status": "planned", "senders": {}, "aliases": [], "meaning": "x", "fields": {}, "example": {}}'
 
 fresh() {
   rm -rf "$work/d"
