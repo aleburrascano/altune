@@ -1,0 +1,5804 @@
+{
+  "slos": [
+    {
+      "name": "account-google-completes",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "oauth_started",
+          "correlation_id": "synth-account-google-completes-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "oauth_finished",
+          "correlation_id": "synth-account-google-completes-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "signed_in": true,
+            "cancelled": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "oauth_started",
+          "correlation_id": "synth-account-google-completes-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "oauth_finished",
+          "correlation_id": "synth-account-google-completes-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "signed_in": false,
+            "cancelled": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-google-return-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "oauth_returned",
+          "correlation_id": "synth-account-google-return-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_established",
+          "correlation_id": "synth-account-google-return-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "validate_form_ms": 250,
+            "token_request_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "oauth_returned",
+          "correlation_id": "synth-account-google-return-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_established",
+          "correlation_id": "synth-account-google-return-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "validate_form_ms": 250,
+            "token_request_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-link-no-false-failure",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "auth_link_opened",
+          "correlation_id": "synth-account-link-no-false-failure-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "link_outcome_shown",
+          "correlation_id": "synth-account-link-no-false-failure-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "outcome": "signed_in",
+            "signed_in_after": true,
+            "failure_shown": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "auth_link_opened",
+          "correlation_id": "synth-account-link-no-false-failure-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "link_outcome_shown",
+          "correlation_id": "synth-account-link-no-false-failure-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "outcome": "signed_in",
+            "signed_in_after": true,
+            "failure_shown": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-link-open-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "auth_link_opened",
+          "correlation_id": "synth-account-link-open-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "link_outcome_shown",
+          "correlation_id": "synth-account-link-open-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "outcome": "signed_in",
+            "signed_in_after": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "auth_link_opened",
+          "correlation_id": "synth-account-link-open-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "link_outcome_shown",
+          "correlation_id": "synth-account-link-open-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "outcome": "signed_in",
+            "signed_in_after": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-mail-handed-off",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "mail_request_sent",
+          "correlation_id": "synth-account-mail-handed-off-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "mail_handoff_reported",
+          "correlation_id": "synth-account-mail-handed-off-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "accepted": true,
+            "queue_wait_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "mail_request_sent",
+          "correlation_id": "synth-account-mail-handed-off-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "mail_handoff_reported",
+          "correlation_id": "synth-account-mail-handed-off-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 10001,
+            "accepted": true,
+            "queue_wait_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-recover-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "recover_submitted",
+          "correlation_id": "synth-account-recover-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "check_email_notice_shown",
+          "correlation_id": "synth-account-recover-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "validate_form_ms": 250,
+            "recover_request_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "recover_submitted",
+          "correlation_id": "synth-account-recover-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "check_email_notice_shown",
+          "correlation_id": "synth-account-recover-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "validate_form_ms": 250,
+            "recover_request_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-refresh-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "refresh_started",
+          "correlation_id": "synth-account-refresh-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "refresh_done",
+          "correlation_id": "synth-account-refresh-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "refresh_request_ms": 250,
+            "server_rotate_token_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "refresh_started",
+          "correlation_id": "synth-account-refresh-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "refresh_done",
+          "correlation_id": "synth-account-refresh-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "refresh_request_ms": 250,
+            "server_rotate_token_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-refresh-cost",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "refresh_done",
+          "correlation_id": "synth-account-refresh-cost-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "refresh_request_ms": 250,
+            "server_rotate_token_ms": 250,
+            "refreshes_per_hour": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "refresh_done",
+          "correlation_id": "synth-account-refresh-cost-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "refresh_request_ms": 250,
+            "server_rotate_token_ms": 250,
+            "refreshes_per_hour": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-refresh-keeps-session",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "refresh_failed",
+          "correlation_id": "synth-account-refresh-keeps-session-good",
+          "offset_ms": 0,
+          "payload": {
+            "transient_failure": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_state",
+          "correlation_id": "synth-account-refresh-keeps-session-good",
+          "offset_ms": 1,
+          "payload": {
+            "session_kept": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "refresh_failed",
+          "correlation_id": "synth-account-refresh-keeps-session-bad",
+          "offset_ms": 0,
+          "payload": {
+            "transient_failure": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_state",
+          "correlation_id": "synth-account-refresh-keeps-session-bad",
+          "offset_ms": 1,
+          "payload": {
+            "session_kept": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-reset-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "password_submitted",
+          "correlation_id": "synth-account-reset-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_established",
+          "correlation_id": "synth-account-reset-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "validate_form_ms": 250,
+            "token_request_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "password_submitted",
+          "correlation_id": "synth-account-reset-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_established",
+          "correlation_id": "synth-account-reset-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "validate_form_ms": 250,
+            "token_request_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-reset-ends-other-sessions",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "password_updated",
+          "correlation_id": "synth-account-reset-ends-other-sessions-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "others_revoke_finished",
+          "correlation_id": "synth-account-reset-ends-other-sessions-good",
+          "offset_ms": 1,
+          "payload": {
+            "others_revoked": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "password_updated",
+          "correlation_id": "synth-account-reset-ends-other-sessions-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "others_revoke_finished",
+          "correlation_id": "synth-account-reset-ends-other-sessions-bad",
+          "offset_ms": 1,
+          "payload": {
+            "others_revoked": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-signin-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "signin_submitted",
+          "correlation_id": "synth-account-signin-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_established",
+          "correlation_id": "synth-account-signin-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "validate_form_ms": 250,
+            "token_request_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "signin_submitted",
+          "correlation_id": "synth-account-signin-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_established",
+          "correlation_id": "synth-account-signin-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "validate_form_ms": 250,
+            "token_request_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-signin-honest-reason",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "failure_shown",
+          "correlation_id": "synth-account-signin-honest-reason-good",
+          "offset_ms": 0,
+          "payload": {
+            "area": "signin",
+            "cause": "invalid_credentials",
+            "reason_matches_cause": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "failure_shown",
+          "correlation_id": "synth-account-signin-honest-reason-bad",
+          "offset_ms": 0,
+          "payload": {
+            "area": "signin",
+            "cause": "invalid_credentials",
+            "reason_matches_cause": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-signin-tail",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "signin_submitted",
+          "correlation_id": "synth-account-signin-tail-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_established",
+          "correlation_id": "synth-account-signin-tail-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "validate_form_ms": 250,
+            "token_request_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "signin_submitted",
+          "correlation_id": "synth-account-signin-tail-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_established",
+          "correlation_id": "synth-account-signin-tail-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 2501,
+            "validate_form_ms": 250,
+            "token_request_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-signout-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "signout_confirmed",
+          "correlation_id": "synth-account-signout-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "signed_out_screen_shown",
+          "correlation_id": "synth-account-signout-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "server_logout_ms": 250,
+            "clear_local_data_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "signout_confirmed",
+          "correlation_id": "synth-account-signout-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "signed_out_screen_shown",
+          "correlation_id": "synth-account-signout-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "server_logout_ms": 250,
+            "clear_local_data_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-signout-works",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "signout_confirmed",
+          "correlation_id": "synth-account-signout-works-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "signout_finished",
+          "correlation_id": "synth-account-signout-works-good",
+          "offset_ms": 1,
+          "payload": {
+            "signed_out": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "signout_confirmed",
+          "correlation_id": "synth-account-signout-works-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "signout_finished",
+          "correlation_id": "synth-account-signout-works-bad",
+          "offset_ms": 1,
+          "payload": {
+            "signed_out": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-signup-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "signup_submitted",
+          "correlation_id": "synth-account-signup-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "signup_result",
+          "correlation_id": "synth-account-signup-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "validate_form_ms": 250,
+            "signup_request_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "signup_submitted",
+          "correlation_id": "synth-account-signup-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "signup_result",
+          "correlation_id": "synth-account-signup-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "validate_form_ms": 250,
+            "signup_request_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "account-stay-signed-in",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-account-stay-signed-in-good",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_resolved",
+          "correlation_id": "synth-account-stay-signed-in-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "signed_in": true,
+            "read_stored_session_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-account-stay-signed-in-bad",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_resolved",
+          "correlation_id": "synth-account-stay-signed-in-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "signed_in": false,
+            "read_stored_session_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-cold-first-frame",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-cold-first-frame-good",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "first_frame",
+          "correlation_id": "synth-app-cold-first-frame-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "first_frame_ms": 0,
+            "system_setup_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-cold-first-frame-bad",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "first_frame",
+          "correlation_id": "synth-app-cold-first-frame-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "first_frame_ms": 401,
+            "system_setup_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-cold-usable-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-cold-usable-1s-good",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-cold-usable-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "usable": true,
+            "ota_failed": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-cold-usable-1s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-cold-usable-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "usable": true,
+            "ota_failed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-cold-usable-offline",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-cold-usable-offline-good",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-cold-usable-offline-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "usable": true,
+            "ota_failed": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-cold-usable-offline-bad",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-cold-usable-offline-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "usable": true,
+            "ota_failed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-cold-usable-tail",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-cold-usable-tail-good",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-cold-usable-tail-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "usable": true,
+            "ota_failed": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-cold-usable-tail-bad",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-cold-usable-tail-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 2501,
+            "usable": true,
+            "ota_failed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-crash-free-sessions",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "session_started",
+          "correlation_id": "synth-app-crash-free-sessions-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_ended",
+          "correlation_id": "synth-app-crash-free-sessions-good",
+          "offset_ms": 1,
+          "payload": {
+            "crashed": false,
+            "crash_kind": "native"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "session_started",
+          "correlation_id": "synth-app-crash-free-sessions-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_ended",
+          "correlation_id": "synth-app-crash-free-sessions-bad",
+          "offset_ms": 1,
+          "payload": {
+            "crashed": true,
+            "crash_kind": "native"
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-crash-free-sessions-top",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "session_started",
+          "correlation_id": "synth-app-crash-free-sessions-top-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_ended",
+          "correlation_id": "synth-app-crash-free-sessions-top-good",
+          "offset_ms": 1,
+          "payload": {
+            "crashed": false,
+            "crash_kind": "native"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "session_started",
+          "correlation_id": "synth-app-crash-free-sessions-top-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "session_ended",
+          "correlation_id": "synth-app-crash-free-sessions-top-bad",
+          "offset_ms": 1,
+          "payload": {
+            "crashed": true,
+            "crash_kind": "native"
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-crash-free-user-days",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "user_day_ended",
+          "correlation_id": "synth-app-crash-free-user-days-good",
+          "offset_ms": 0,
+          "payload": {
+            "crashed": false,
+            "crash_kind": "native"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "user_day_ended",
+          "correlation_id": "synth-app-crash-free-user-days-bad",
+          "offset_ms": 0,
+          "payload": {
+            "crashed": true,
+            "crash_kind": "native"
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-ios-no-hang",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "foreground_hour_counted",
+          "correlation_id": "synth-app-ios-no-hang-good",
+          "offset_ms": 0,
+          "payload": {
+            "max_hang_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "foreground_hour_counted",
+          "correlation_id": "synth-app-ios-no-hang-bad",
+          "offset_ms": 0,
+          "payload": {
+            "max_hang_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-ios-no-long-hang",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "foreground_hour_counted",
+          "correlation_id": "synth-app-ios-no-long-hang-good",
+          "offset_ms": 0,
+          "payload": {
+            "max_hang_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "foreground_hour_counted",
+          "correlation_id": "synth-app-ios-no-long-hang-bad",
+          "offset_ms": 0,
+          "payload": {
+            "max_hang_ms": 1000
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-ios-smooth-motion",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "animation_sampled",
+          "correlation_id": "synth-app-ios-smooth-motion-good",
+          "offset_ms": 0,
+          "payload": {
+            "hitch_ms_per_second": 0,
+            "commit_hitch_ms": 250,
+            "render_hitch_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "animation_sampled",
+          "correlation_id": "synth-app-ios-smooth-motion-bad",
+          "offset_ms": 0,
+          "payload": {
+            "hitch_ms_per_second": 11,
+            "commit_hitch_ms": 250,
+            "render_hitch_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-nav-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "nav_tapped",
+          "correlation_id": "synth-app-nav-1s-good",
+          "offset_ms": 0,
+          "payload": {
+            "revisit": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "screen_content_visible",
+          "correlation_id": "synth-app-nav-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_highlight_ms": 250,
+            "route_change_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "nav_tapped",
+          "correlation_id": "synth-app-nav-1s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "revisit": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "screen_content_visible",
+          "correlation_id": "synth-app-nav-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "tap_to_highlight_ms": 250,
+            "route_change_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-nav-no-duplicate-requests",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "screen_content_visible",
+          "correlation_id": "synth-app-nav-no-duplicate-requests-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "tap_to_highlight_ms": 250,
+            "route_change_ms": 250,
+            "duplicate_requests": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "screen_content_visible",
+          "correlation_id": "synth-app-nav-no-duplicate-requests-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "tap_to_highlight_ms": 250,
+            "route_change_ms": 250,
+            "duplicate_requests": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-nav-revisit-instant",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "nav_tapped",
+          "correlation_id": "synth-app-nav-revisit-instant-good",
+          "offset_ms": 0,
+          "payload": {
+            "revisit": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "screen_content_visible",
+          "correlation_id": "synth-app-nav-revisit-instant-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_highlight_ms": 250,
+            "route_change_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "nav_tapped",
+          "correlation_id": "synth-app-nav-revisit-instant-bad",
+          "offset_ms": 0,
+          "payload": {
+            "revisit": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "screen_content_visible",
+          "correlation_id": "synth-app-nav-revisit-instant-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 101,
+            "tap_to_highlight_ms": 250,
+            "route_change_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-nav-tail",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "nav_tapped",
+          "correlation_id": "synth-app-nav-tail-good",
+          "offset_ms": 0,
+          "payload": {
+            "revisit": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "screen_content_visible",
+          "correlation_id": "synth-app-nav-tail-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_highlight_ms": 250,
+            "route_change_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "nav_tapped",
+          "correlation_id": "synth-app-nav-tail-bad",
+          "offset_ms": 0,
+          "payload": {
+            "revisit": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "screen_content_visible",
+          "correlation_id": "synth-app-nav-tail-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 2501,
+            "tap_to_highlight_ms": 250,
+            "route_change_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-resume-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "app_foregrounded",
+          "correlation_id": "synth-app-resume-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-resume-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "usable": true,
+            "ota_failed": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "app_foregrounded",
+          "correlation_id": "synth-app-resume-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-resume-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "usable": true,
+            "ota_failed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-resume-same-place",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "app_backgrounded",
+          "correlation_id": "synth-app-resume-same-place-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-resume-same-place-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "usable": true,
+            "ota_failed": true,
+            "same_screen": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "app_backgrounded",
+          "correlation_id": "synth-app-resume-same-place-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-resume-same-place-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "usable": true,
+            "ota_failed": true,
+            "same_screen": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-tap-feedback-100ms",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "tap_received",
+          "correlation_id": "synth-app-tap-feedback-100ms-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "next_frame_painted",
+          "correlation_id": "synth-app-tap-feedback-100ms-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "next_paint_ms": 0,
+            "input_delay_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "tap_received",
+          "correlation_id": "synth-app-tap-feedback-100ms-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "next_frame_painted",
+          "correlation_id": "synth-app-tap-feedback-100ms-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "next_paint_ms": 101,
+            "input_delay_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-update-keeps-launch-working",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-update-keeps-launch-working-good",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-update-keeps-launch-working-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "usable": true,
+            "ota_failed": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "process_started",
+          "correlation_id": "synth-app-update-keeps-launch-working-bad",
+          "offset_ms": 0,
+          "payload": {
+            "offline": true,
+            "first_launch_of_update": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "app_usable",
+          "correlation_id": "synth-app-update-keeps-launch-working-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "usable": false,
+            "ota_failed": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "app-web-inp-good",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "page_hidden",
+          "correlation_id": "synth-app-web-inp-good-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "inp_ms": 0,
+            "input_delay_ms": 250,
+            "interacted": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "page_hidden",
+          "correlation_id": "synth-app-web-inp-good-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "inp_ms": 201,
+            "input_delay_ms": 250,
+            "interacted": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-acknowledged-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-acknowledged-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "download_bar_shows_track_name",
+          "correlation_id": "synth-download-acknowledged-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "first_progress_ms": 0,
+            "tap_to_optimistic_row_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-acknowledged-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "download_bar_shows_track_name",
+          "correlation_id": "synth-download-acknowledged-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "first_progress_ms": 1001,
+            "tap_to_optimistic_row_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-failure-explained",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-failure-explained-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "failure_shown": true,
+            "retry_offered": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-failure-explained-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "failure_shown": false,
+            "retry_offered": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-never-stuck",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-never-stuck-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-never-stuck-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "settled_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-never-stuck-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-never-stuck-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "settled_ms": 60001
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-never-wrong-file",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-never-wrong-file-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "grade_written",
+          "correlation_id": "synth-download-never-wrong-file-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "grade": "A",
+            "fingerprint_result": "match",
+            "contradicted": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-never-wrong-file-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "grade_written",
+          "correlation_id": "synth-download-never-wrong-file-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "grade": "A",
+            "fingerprint_result": "match",
+            "contradicted": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-not-reported",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "wrong_track_window_closed",
+          "correlation_id": "synth-download-not-reported-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "wrong_track_reported": false,
+            "played_ms": 30000
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "wrong_track_window_closed",
+          "correlation_id": "synth-download-not-reported-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "wrong_track_reported": true,
+            "played_ms": 30000
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-once",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-once-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "jobs_per_track": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-once-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "jobs_per_track": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-progress-true",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "server_state_changed",
+          "correlation_id": "synth-download-progress-true-good",
+          "offset_ms": 0,
+          "payload": {
+            "source": "sse",
+            "lag_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "status_shown",
+          "correlation_id": "synth-download-progress-true-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "shown_matches_server": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "server_state_changed",
+          "correlation_id": "synth-download-progress-true-bad",
+          "offset_ms": 0,
+          "payload": {
+            "source": "sse",
+            "lag_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "status_shown",
+          "correlation_id": "synth-download-progress-true-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "shown_matches_server": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-progress-visible",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-progress-visible-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-progress-visible-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "long_wait": true,
+            "progress_gap_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-progress-visible-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-progress-visible-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "long_wait": true,
+            "progress_gap_ms": 5001
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-quality-best",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-quality-best-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "source_format_written",
+          "correlation_id": "synth-download-quality-best-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "source_kbps": 256,
+            "source_codec": "aac"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-quality-best-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "source_format_written",
+          "correlation_id": "synth-download-quality-best-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "source_kbps": 0,
+            "source_codec": "aac"
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-quality-floor",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-quality-floor-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "source_format_written",
+          "correlation_id": "synth-download-quality-floor-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "source_kbps": 160,
+            "source_codec": "aac"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-quality-floor-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "source_format_written",
+          "correlation_id": "synth-download-quality-floor-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "source_kbps": 0,
+            "source_codec": "aac"
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-queue-wait",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-queue-wait-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "queue_wait_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-queue-wait-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "queue_wait_ms": 1001
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-ready-10s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-ready-10s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-ready-10s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-ready-10s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-ready-10s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 10001,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-ready-30s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-ready-30s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-ready-30s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-ready-30s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-ready-30s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 30001,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-ready-fast",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-ready-fast-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-ready-fast-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-ready-fast-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-ready-fast-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 3001,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-retry-works",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "retry_tapped",
+          "correlation_id": "synth-download-retry-works-good",
+          "offset_ms": 0,
+          "payload": {
+            "entry_point": "library_row",
+            "reason_before": "no_source"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-retry-works-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "retry_tapped",
+          "correlation_id": "synth-download-retry-works-bad",
+          "offset_ms": 0,
+          "payload": {
+            "entry_point": "library_row",
+            "reason_before": "no_source"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-retry-works-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": false,
+            "failed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-right-length",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-right-length-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "length_measured",
+          "correlation_id": "synth-download-right-length-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "length_agrees": true,
+            "target_known": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-right-length-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "length_measured",
+          "correlation_id": "synth-download-right-length-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "length_agrees": false,
+            "target_known": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-right-recording",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-right-recording-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "grade_written",
+          "correlation_id": "synth-download-right-recording-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "grade": "A",
+            "fingerprint_result": "match",
+            "verified": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-right-recording-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "grade_written",
+          "correlation_id": "synth-download-right-recording-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "grade": "A",
+            "fingerprint_result": "match",
+            "verified": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-right-version",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-right-version-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "version_checked",
+          "correlation_id": "synth-download-right-version-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "version_ok": true,
+            "title_label": "none"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_playable",
+          "correlation_id": "synth-download-right-version-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "queue_wait_ms": 250,
+            "search_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "version_checked",
+          "correlation_id": "synth-download-right-version-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "version_ok": false,
+            "title_label": "none"
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-succeeds",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-succeeds-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-succeeds-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-download-succeeds-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-succeeds-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": false,
+            "failed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-tries",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-tries-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "sources_downloaded": 1
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "acquire_finished",
+          "correlation_id": "synth-download-tries-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "playable": true,
+            "failed": true,
+            "sources_downloaded": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "download-upgraded",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_below_floor",
+          "correlation_id": "synth-download-upgraded-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "upgrade_stored",
+          "correlation_id": "synth-download-upgraded-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "better_ms": 0,
+            "upgrade_attempts": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_below_floor",
+          "correlation_id": "synth-download-upgraded-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "upgrade_stored",
+          "correlation_id": "synth-download-upgraded-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "better_ms": 86400001,
+            "upgrade_attempts": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-correct-counts",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "group_tracks_read",
+          "correlation_id": "synth-library-correct-counts-good",
+          "offset_ms": 0,
+          "payload": {
+            "count_matches_rows": true,
+            "kind": "playlist"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "group_tracks_read",
+          "correlation_id": "synth-library-correct-counts-bad",
+          "offset_ms": 0,
+          "payload": {
+            "count_matches_rows": false,
+            "kind": "playlist"
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-correct-grouping",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "group_opened",
+          "correlation_id": "synth-library-correct-grouping-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "group_session_ended",
+          "correlation_id": "synth-library-correct-grouping-good",
+          "offset_ms": 1,
+          "payload": {
+            "fixed_by_hand": false,
+            "group_kind": "album",
+            "fix_kind": "none"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "group_opened",
+          "correlation_id": "synth-library-correct-grouping-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "group_session_ended",
+          "correlation_id": "synth-library-correct-grouping-bad",
+          "offset_ms": 1,
+          "payload": {
+            "fixed_by_hand": true,
+            "group_kind": "album",
+            "fix_kind": "none"
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-correct-order",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "library_reconciled",
+          "correlation_id": "synth-library-correct-order-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "acked_change_missing": true,
+            "acked_delete_reappeared": true,
+            "order_matches": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "library_reconciled",
+          "correlation_id": "synth-library-correct-order-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "acked_change_missing": true,
+            "acked_delete_reappeared": true,
+            "order_matches": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-cost-bulk-requests",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "selection_action_finished",
+          "correlation_id": "synth-library-cost-bulk-requests-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "all_items_done": true,
+            "items_requested": 250,
+            "requests_per_item": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "selection_action_finished",
+          "correlation_id": "synth-library-cost-bulk-requests-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "all_items_done": true,
+            "items_requested": 250,
+            "requests_per_item": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-cost-idle-polling",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "idle_minute_counted",
+          "correlation_id": "synth-library-cost-idle-polling-good",
+          "offset_ms": 0,
+          "payload": {
+            "requests": 0,
+            "poll_source": "timer"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "idle_minute_counted",
+          "correlation_id": "synth-library-cost-idle-polling-bad",
+          "offset_ms": 0,
+          "payload": {
+            "requests": 1,
+            "poll_source": "timer"
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-cost-open-requests",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "library_first_page_shown",
+          "correlation_id": "synth-library-cost-open-requests-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "cache_read_ms": 250,
+            "fetch_first_page_ms": 250,
+            "requests": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "library_first_page_shown",
+          "correlation_id": "synth-library-cost-open-requests-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "cache_read_ms": 250,
+            "fetch_first_page_ms": 250,
+            "requests": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-durable-deleted-stays-gone",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "library_reconciled",
+          "correlation_id": "synth-library-durable-deleted-stays-gone-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "acked_change_missing": true,
+            "acked_delete_reappeared": false,
+            "checked_delete": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "library_reconciled",
+          "correlation_id": "synth-library-durable-deleted-stays-gone-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "acked_change_missing": true,
+            "acked_delete_reappeared": true,
+            "checked_delete": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-durable-never-lost",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "library_reconciled",
+          "correlation_id": "synth-library-durable-never-lost-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "acked_change_missing": false,
+            "acked_delete_reappeared": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "library_reconciled",
+          "correlation_id": "synth-library-durable-never-lost-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "acked_change_missing": true,
+            "acked_delete_reappeared": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-durable-no-duplicate",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "library_reconciled",
+          "correlation_id": "synth-library-durable-no-duplicate-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "acked_change_missing": true,
+            "acked_delete_reappeared": true,
+            "retried_create": true,
+            "copies": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "library_reconciled",
+          "correlation_id": "synth-library-durable-no-duplicate-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "acked_change_missing": true,
+            "acked_delete_reappeared": true,
+            "retried_create": true,
+            "copies": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-durable-no-silent-drop",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "change_requested",
+          "correlation_id": "synth-library-durable-no-silent-drop-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "change_outcome_known",
+          "correlation_id": "synth-library-durable-no-silent-drop-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "known_outcome_ms": 0,
+            "outcome": "acknowledged"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "change_requested",
+          "correlation_id": "synth-library-durable-no-silent-drop-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "change_outcome_known",
+          "correlation_id": "synth-library-durable-no-silent-drop-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "known_outcome_ms": 60001,
+            "outcome": "acknowledged"
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-next-page-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "list_end_near",
+          "correlation_id": "synth-library-next-page-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "next_page_shown",
+          "correlation_id": "synth-library-next-page-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "fetch_page_ms": 250,
+            "append_and_render_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "list_end_near",
+          "correlation_id": "synth-library-next-page-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "next_page_shown",
+          "correlation_id": "synth-library-next-page-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "fetch_page_ms": 250,
+            "append_and_render_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-open-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "library_opened",
+          "correlation_id": "synth-library-open-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "library_first_page_shown",
+          "correlation_id": "synth-library-open-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "cache_read_ms": 250,
+            "fetch_first_page_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "library_opened",
+          "correlation_id": "synth-library-open-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "library_first_page_shown",
+          "correlation_id": "synth-library-open-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "cache_read_ms": 250,
+            "fetch_first_page_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-open-tail",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "library_opened",
+          "correlation_id": "synth-library-open-tail-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "library_first_page_shown",
+          "correlation_id": "synth-library-open-tail-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "cache_read_ms": 250,
+            "fetch_first_page_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "library_opened",
+          "correlation_id": "synth-library-open-tail-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "library_first_page_shown",
+          "correlation_id": "synth-library-open-tail-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 3001,
+            "cache_read_ms": 250,
+            "fetch_first_page_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-playlist-change-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "playlist_change_requested",
+          "correlation_id": "synth-library-playlist-change-1s-good",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "create"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "playlist_change_finished",
+          "correlation_id": "synth-library-playlist-change-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "succeeded": true,
+            "failure_code": "network"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "playlist_change_requested",
+          "correlation_id": "synth-library-playlist-change-1s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "create"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "playlist_change_finished",
+          "correlation_id": "synth-library-playlist-change-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "succeeded": true,
+            "failure_code": "network"
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-playlist-change-ok",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "playlist_change_requested",
+          "correlation_id": "synth-library-playlist-change-ok-good",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "create"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "playlist_change_finished",
+          "correlation_id": "synth-library-playlist-change-ok-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "succeeded": true,
+            "failure_code": "network"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "playlist_change_requested",
+          "correlation_id": "synth-library-playlist-change-ok-bad",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "create"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "playlist_change_finished",
+          "correlation_id": "synth-library-playlist-change-ok-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "succeeded": false,
+            "failure_code": "network"
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-save-shown-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-library-save-shown-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_row_shown",
+          "correlation_id": "synth-library-save-shown-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_request_ms": 250,
+            "server_commit_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_save_requested",
+          "correlation_id": "synth-library-save-shown-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_row_shown",
+          "correlation_id": "synth-library-save-shown-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "tap_to_request_ms": 250,
+            "server_commit_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-selection-action-10s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "selection_action_confirmed",
+          "correlation_id": "synth-library-selection-action-10s-good",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "delete",
+            "items": 0
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "selection_action_finished",
+          "correlation_id": "synth-library-selection-action-10s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "all_items_done": true,
+            "items_requested": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "selection_action_confirmed",
+          "correlation_id": "synth-library-selection-action-10s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "delete",
+            "items": 0
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "selection_action_finished",
+          "correlation_id": "synth-library-selection-action-10s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 10001,
+            "all_items_done": true,
+            "items_requested": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-selection-action-done",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "selection_action_confirmed",
+          "correlation_id": "synth-library-selection-action-done-good",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "delete",
+            "items": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "selection_action_finished",
+          "correlation_id": "synth-library-selection-action-done-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "all_items_done": true,
+            "items_requested": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "selection_action_confirmed",
+          "correlation_id": "synth-library-selection-action-done-bad",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "delete",
+            "items": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "selection_action_finished",
+          "correlation_id": "synth-library-selection-action-done-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "all_items_done": false,
+            "items_requested": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-sync-5s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "change_acknowledged",
+          "correlation_id": "synth-library-sync-5s-good",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "save",
+            "other_device_online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "change_visible",
+          "correlation_id": "synth-library-sync-5s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "server_commit_ms": 250,
+            "event_push_to_other_device_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "change_acknowledged",
+          "correlation_id": "synth-library-sync-5s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "save",
+            "other_device_online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "change_visible",
+          "correlation_id": "synth-library-sync-5s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 5001,
+            "server_commit_ms": 250,
+            "event_push_to_other_device_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-sync-instant",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "change_acknowledged",
+          "correlation_id": "synth-library-sync-instant-good",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "save",
+            "other_device_online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "change_visible",
+          "correlation_id": "synth-library-sync-instant-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "server_commit_ms": 250,
+            "event_push_to_other_device_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "change_acknowledged",
+          "correlation_id": "synth-library-sync-instant-bad",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "save",
+            "other_device_online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "change_visible",
+          "correlation_id": "synth-library-sync-instant-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "server_commit_ms": 250,
+            "event_push_to_other_device_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "library-sync-tail",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "change_acknowledged",
+          "correlation_id": "synth-library-sync-tail-good",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "save",
+            "other_device_online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "change_visible",
+          "correlation_id": "synth-library-sync-tail-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "server_commit_ms": 250,
+            "event_push_to_other_device_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "change_acknowledged",
+          "correlation_id": "synth-library-sync-tail-bad",
+          "offset_ms": 0,
+          "payload": {
+            "kind": "save",
+            "other_device_online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "change_visible",
+          "correlation_id": "synth-library-sync-tail-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 10001,
+            "server_commit_ms": 250,
+            "event_push_to_other_device_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-correct-audio",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-offline-correct-audio-good",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-offline-correct-audio-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": true,
+            "online": true,
+            "version_current": true,
+            "wrong_track_reported": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-offline-correct-audio-bad",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-offline-correct-audio-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": true,
+            "online": true,
+            "version_current": false,
+            "wrong_track_reported": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-cost-bytes",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "save_finished",
+          "correlation_id": "synth-offline-cost-bytes-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "ready": true,
+            "attempts": 250,
+            "bytes_ratio": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "save_finished",
+          "correlation_id": "synth-offline-cost-bytes-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "ready": true,
+            "attempts": 250,
+            "bytes_ratio": 2.1
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-cost-retry-storm",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "save_finished",
+          "correlation_id": "synth-offline-cost-retry-storm-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "ready": true,
+            "attempts": 250,
+            "first_attempt_failed": true,
+            "attempts_per_session": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "save_finished",
+          "correlation_id": "synth-offline-cost-retry-storm-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "ready": true,
+            "attempts": 250,
+            "first_attempt_failed": true,
+            "attempts_per_session": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-durable-ready-is-real",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-offline-durable-ready-is-real-good",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "saved_verified",
+          "correlation_id": "synth-offline-durable-ready-is-real-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "intact": true,
+            "failure_cause": "file_missing"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-offline-durable-ready-is-real-bad",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "saved_verified",
+          "correlation_id": "synth-offline-durable-ready-is-real-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "intact": false,
+            "failure_cause": "file_missing"
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-durable-survives-updates",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-offline-durable-survives-updates-good",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "saved_verified",
+          "correlation_id": "synth-offline-durable-survives-updates-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "intact": true,
+            "failure_cause": "file_missing"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-offline-durable-survives-updates-bad",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "saved_verified",
+          "correlation_id": "synth-offline-durable-survives-updates-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "intact": false,
+            "failure_cause": "file_missing"
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-open-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-offline-open-1s-good",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "saved_list_shown",
+          "correlation_id": "synth-offline-open-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "index_load_ms": 250,
+            "file_check_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-offline-open-1s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "saved_list_shown",
+          "correlation_id": "synth-offline-open-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "index_load_ms": 250,
+            "file_check_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-play-continuous",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-offline-play-continuous-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": true,
+            "online": false
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_left",
+          "correlation_id": "synth-offline-play-continuous-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "no_error": true,
+            "stall_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-offline-play-continuous-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": true,
+            "online": false
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_left",
+          "correlation_id": "synth-offline-play-continuous-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "no_error": false,
+            "stall_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-play-instant",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-offline-play-instant-good",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-offline-play-instant-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": true,
+            "online": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-offline-play-instant-bad",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-offline-play-instant-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 251,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": true,
+            "online": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-play-no-network",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-offline-play-no-network-good",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-offline-play-no-network-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": true,
+            "online": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-offline-play-no-network-bad",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-play-start-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-offline-play-start-1s-good",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-offline-play-start-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": true,
+            "online": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-offline-play-start-1s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-offline-play-start-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": true,
+            "online": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-save-eventually-ready",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "save_requested",
+          "correlation_id": "synth-offline-save-eventually-ready-good",
+          "offset_ms": 0,
+          "payload": {
+            "save_size": "song"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "save_finished",
+          "correlation_id": "synth-offline-save-eventually-ready-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "ready": true,
+            "attempts": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "save_requested",
+          "correlation_id": "synth-offline-save-eventually-ready-bad",
+          "offset_ms": 0,
+          "payload": {
+            "save_size": "song"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "save_finished",
+          "correlation_id": "synth-offline-save-eventually-ready-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "ready": false,
+            "attempts": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-save-progress-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "save_requested",
+          "correlation_id": "synth-offline-save-progress-1s-good",
+          "offset_ms": 0,
+          "payload": {
+            "save_size": "song"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "save_state_shown",
+          "correlation_id": "synth-offline-save-progress-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "state_shown_ms": 0,
+            "state": "queued"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "save_requested",
+          "correlation_id": "synth-offline-save-progress-1s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "save_size": "song"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "save_state_shown",
+          "correlation_id": "synth-offline-save-progress-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "state_shown_ms": 1001,
+            "state": "queued"
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-save-ready",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "save_requested",
+          "correlation_id": "synth-offline-save-ready-good",
+          "offset_ms": 0,
+          "payload": {
+            "save_size": "song"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "save_ready",
+          "correlation_id": "synth-offline-save-ready-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "queue_wait_ms": 250,
+            "resolve_signed_url_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "save_requested",
+          "correlation_id": "synth-offline-save-ready-bad",
+          "offset_ms": 0,
+          "payload": {
+            "save_size": "song"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "save_ready",
+          "correlation_id": "synth-offline-save-ready-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 10001,
+            "queue_wait_ms": 250,
+            "resolve_signed_url_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-storage-remove-frees",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "remove_requested",
+          "correlation_id": "synth-offline-storage-remove-frees-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "remove_finished",
+          "correlation_id": "synth-offline-storage-remove-frees-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "requested": 250,
+            "removed": 250,
+            "left_behind": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "remove_requested",
+          "correlation_id": "synth-offline-storage-remove-frees-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "remove_finished",
+          "correlation_id": "synth-offline-storage-remove-frees-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "requested": 250,
+            "removed": 250,
+            "left_behind": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-storage-shown-true",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "storage_shown",
+          "correlation_id": "synth-offline-storage-shown-true-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "saved_verified",
+          "correlation_id": "synth-offline-storage-shown-true-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "intact": true,
+            "failure_cause": "file_missing",
+            "error_pct": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "storage_shown",
+          "correlation_id": "synth-offline-storage-shown-true-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "saved_verified",
+          "correlation_id": "synth-offline-storage-shown-true-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "intact": true,
+            "failure_cause": "file_missing",
+            "error_pct": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-storage-told-first",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "save_requested",
+          "correlation_id": "synth-offline-storage-told-first-good",
+          "offset_ms": 0,
+          "payload": {
+            "save_size": "song"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "save_state_shown",
+          "correlation_id": "synth-offline-storage-told-first-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "state_shown_ms": 250,
+            "state": "queued",
+            "failed_late_for_storage": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "save_requested",
+          "correlation_id": "synth-offline-storage-told-first-bad",
+          "offset_ms": 0,
+          "payload": {
+            "save_size": "song"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "save_state_shown",
+          "correlation_id": "synth-offline-storage-told-first-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "state_shown_ms": 250,
+            "state": "queued",
+            "failed_late_for_storage": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "playback-bytes",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_left",
+          "correlation_id": "synth-playback-bytes-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "no_error": true,
+            "stall_ms": 250,
+            "completed": true,
+            "bytes_ratio": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_left",
+          "correlation_id": "synth-playback-bytes-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "no_error": true,
+            "stall_ms": 250,
+            "completed": true,
+            "bytes_ratio": 2.1
+          }
+        }
+      ]
+    },
+    {
+      "name": "playback-continuous",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-continuous-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_left",
+          "correlation_id": "synth-playback-continuous-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "no_error": true,
+            "stall_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-continuous-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "track_left",
+          "correlation_id": "synth-playback-continuous-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "no_error": false,
+            "stall_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "playback-next",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "track_ended",
+          "correlation_id": "synth-playback-next-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-next-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "track_ended",
+          "correlation_id": "synth-playback-next-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-next-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "playback-resume",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-playback-resume-good",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "queue_restored",
+          "correlation_id": "synth-playback-resume-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "same_track": true,
+            "position_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "app_opened",
+          "correlation_id": "synth-playback-resume-bad",
+          "offset_ms": 0,
+          "payload": {
+            "after_change": true,
+            "change_event": "app_update"
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "queue_restored",
+          "correlation_id": "synth-playback-resume-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "same_track": false,
+            "position_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "playback-start-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-playback-start-1s-good",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-start-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-playback-start-1s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-start-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "playback-start-instant",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-playback-start-instant-good",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-start-instant-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-playback-start-instant-bad",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-start-instant-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 251,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "playback-start-tail",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-playback-start-tail-good",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-start-tail-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-playback-start-tail-bad",
+          "offset_ms": 0,
+          "payload": {
+            "saved_offline": true,
+            "online": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-playback-start-tail-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 2501,
+            "tap_to_request_ms": 250,
+            "server_first_byte_ms": 250,
+            "saved_offline": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-add-feedback",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "add_tapped",
+          "correlation_id": "synth-search-add-feedback-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "row_shows_added",
+          "correlation_id": "synth-search-add-feedback-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "tap_to_state_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "add_tapped",
+          "correlation_id": "synth-search-add-feedback-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "row_shows_added",
+          "correlation_id": "synth-search-add-feedback-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 101,
+            "tap_to_state_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-add-right-song",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "add_tapped",
+          "correlation_id": "synth-search-add-right-song-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "track_created_response",
+          "correlation_id": "synth-search-add-right-song-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "confirmed": true,
+            "server_first_byte_ms": 250,
+            "identity_pinned": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "add_tapped",
+          "correlation_id": "synth-search-add-right-song-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "track_created_response",
+          "correlation_id": "synth-search-add-right-song-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "confirmed": true,
+            "server_first_byte_ms": 250,
+            "identity_pinned": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-add-saved",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "add_tapped",
+          "correlation_id": "synth-search-add-saved-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "track_created_response",
+          "correlation_id": "synth-search-add-saved-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "confirmed": true,
+            "server_first_byte_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "add_tapped",
+          "correlation_id": "synth-search-add-saved-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "track_created_response",
+          "correlation_id": "synth-search-add-saved-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "confirmed": false,
+            "server_first_byte_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-correction-right",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-correction-right-good",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "corrected": true
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "correction_resolved",
+          "correlation_id": "synth-search-correction-right-good",
+          "offset_ms": 1,
+          "payload": {
+            "kept_corrected": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-correction-right-bad",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "corrected": true
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "correction_resolved",
+          "correlation_id": "synth-search-correction-right-bad",
+          "offset_ms": 1,
+          "payload": {
+            "kept_corrected": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-detail-1s",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "result_tapped",
+          "correlation_id": "synth-search-detail-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "detail_shown",
+          "correlation_id": "synth-search-detail-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "kind": "track",
+            "handoff_render_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "result_tapped",
+          "correlation_id": "synth-search-detail-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "detail_shown",
+          "correlation_id": "synth-search-detail-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "kind": "track",
+            "handoff_render_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-detail-complete",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "detail_shown",
+          "correlation_id": "synth-search-detail-complete-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "kind": "track",
+            "handoff_render_ms": 250
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "detail_settled",
+          "correlation_id": "synth-search-detail-complete-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "content_status": "ok",
+            "complete": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "detail_shown",
+          "correlation_id": "synth-search-detail-complete-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "kind": "track",
+            "handoff_render_ms": 250
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "detail_settled",
+          "correlation_id": "synth-search-detail-complete-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "content_status": "empty",
+            "complete": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-detail-right-album",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "detail_shown",
+          "correlation_id": "synth-search-detail-right-album-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "kind": "track",
+            "handoff_render_ms": 250
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "detail_left",
+          "correlation_id": "synth-search-detail-right-album-good",
+          "offset_ms": 1,
+          "payload": {
+            "wrong_album_reported": false,
+            "mbid_present": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "detail_shown",
+          "correlation_id": "synth-search-detail-right-album-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "kind": "track",
+            "handoff_render_ms": 250
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "detail_left",
+          "correlation_id": "synth-search-detail-right-album-bad",
+          "offset_ms": 1,
+          "payload": {
+            "wrong_album_reported": true,
+            "mbid_present": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-discover-1s",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "discover_opened",
+          "correlation_id": "synth-search-discover-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "discover_shown",
+          "correlation_id": "synth-search-discover-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "cache_hit": true,
+            "server_first_byte_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "discover_opened",
+          "correlation_id": "synth-search-discover-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "discover_shown",
+          "correlation_id": "synth-search-discover-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "cache_hit": true,
+            "server_first_byte_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-discover-chosen",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "discover_shown",
+          "correlation_id": "synth-search-discover-chosen-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "cache_hit": true,
+            "server_first_byte_ms": 250
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "discover_left",
+          "correlation_id": "synth-search-discover-chosen-good",
+          "offset_ms": 1,
+          "payload": {
+            "viewed_ms": 5000,
+            "picked": true,
+            "section": "top"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "discover_shown",
+          "correlation_id": "synth-search-discover-chosen-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "cache_hit": true,
+            "server_first_byte_ms": 250
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "discover_left",
+          "correlation_id": "synth-search-discover-chosen-bad",
+          "offset_ms": 1,
+          "payload": {
+            "viewed_ms": 5000,
+            "picked": false,
+            "section": "top"
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-fanout-cost",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-fanout-cost-good",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "provider_calls": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-fanout-cost-bad",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "provider_calls": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-more-1s",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "scrolled_to_end_of_page",
+          "correlation_id": "synth-search-more-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "next_page_shown",
+          "correlation_id": "synth-search-more-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "fetch_page_ms": 250,
+            "append_and_render_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "scrolled_to_end_of_page",
+          "correlation_id": "synth-search-more-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "next_page_shown",
+          "correlation_id": "synth-search-more-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "fetch_page_ms": 250,
+            "append_and_render_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-no-failed-search",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "search_submitted",
+          "correlation_id": "synth-search-no-failed-search-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-no-failed-search-good",
+          "offset_ms": 1,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "failed": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "search_submitted",
+          "correlation_id": "synth-search-no-failed-search-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-no-failed-search-bad",
+          "offset_ms": 1,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "failed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-no-refine",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-no-refine-good",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ]
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "search_ended",
+          "correlation_id": "synth-search-no-refine-good",
+          "offset_ms": 1,
+          "payload": {
+            "refined_ms": 0,
+            "no_pick": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-no-refine-bad",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ]
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "search_ended",
+          "correlation_id": "synth-search-no-refine-bad",
+          "offset_ms": 1,
+          "payload": {
+            "refined_ms": 30001,
+            "no_pick": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-requests-per-search",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-requests-per-search-good",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "requests": 1
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-requests-per-search-bad",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "requests": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-results-1s",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "search_submitted",
+          "correlation_id": "synth-search-results-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "elapsed_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "search_submitted",
+          "correlation_id": "synth-search-results-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "elapsed_ms": 1001
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-results-complete",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-complete-good",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "partial": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-complete-bad",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "partial": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-results-instant",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "search_submitted",
+          "correlation_id": "synth-search-results-instant-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-instant-good",
+          "offset_ms": 1,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "elapsed_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "search_submitted",
+          "correlation_id": "synth-search-results-instant-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-instant-bad",
+          "offset_ms": 1,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "elapsed_ms": 101
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-results-tail",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "search_submitted",
+          "correlation_id": "synth-search-results-tail-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-tail-good",
+          "offset_ms": 1,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "elapsed_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "search_submitted",
+          "correlation_id": "synth-search-results-tail-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-tail-bad",
+          "offset_ms": 1,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "elapsed_ms": 3001
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-suggestions-1s",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "suggest_requested",
+          "correlation_id": "synth-search-suggestions-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "suggestions_shown",
+          "correlation_id": "synth-search-suggestions-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "debounce_wait_ms": 250,
+            "server_first_byte_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "suggest_requested",
+          "correlation_id": "synth-search-suggestions-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "suggestions_shown",
+          "correlation_id": "synth-search-suggestions-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "debounce_wait_ms": 250,
+            "server_first_byte_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-suggestions-useful",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "suggestions_shown",
+          "correlation_id": "synth-search-suggestions-useful-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "debounce_wait_ms": 250,
+            "server_first_byte_ms": 250
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "suggestion_picked",
+          "correlation_id": "synth-search-suggestions-useful-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "picked": true,
+            "picked_position": 1
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "suggestions_shown",
+          "correlation_id": "synth-search-suggestions-useful-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "debounce_wait_ms": 250,
+            "server_first_byte_ms": 250
+          }
+        },
+        {
+          "table": "search_events",
+          "event_type": "suggestion_picked",
+          "correlation_id": "synth-search-suggestions-useful-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "picked": true,
+            "picked_position": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-top-result-aspirational",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "result_picked",
+          "correlation_id": "synth-search-top-result-aspirational-good",
+          "offset_ms": 0,
+          "payload": {
+            "position": 0,
+            "kind": "track",
+            "section": "top"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "result_picked",
+          "correlation_id": "synth-search-top-result-aspirational-bad",
+          "offset_ms": 0,
+          "payload": {
+            "position": 2,
+            "kind": "track",
+            "section": "top"
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-top-result-right",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "result_picked",
+          "correlation_id": "synth-search-top-result-right-good",
+          "offset_ms": 0,
+          "payload": {
+            "position": 0,
+            "kind": "track",
+            "section": "top"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "result_picked",
+          "correlation_id": "synth-search-top-result-right-bad",
+          "offset_ms": 0,
+          "payload": {
+            "position": 2,
+            "kind": "track",
+            "section": "top"
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-top-three",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "result_picked",
+          "correlation_id": "synth-search-top-three-good",
+          "offset_ms": 0,
+          "payload": {
+            "position": 0,
+            "kind": "track",
+            "section": "top"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "result_picked",
+          "correlation_id": "synth-search-top-three-bad",
+          "offset_ms": 0,
+          "payload": {
+            "position": 4,
+            "kind": "track",
+            "section": "top"
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-zero-results-rare",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-zero-results-rare-good",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "zero_results": false
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-zero-results-rare-bad",
+          "offset_ms": 0,
+          "payload": {
+            "results": [
+              {
+                "result_signature": "track|first light|ada artist",
+                "position": 0,
+                "provider": "deezer",
+                "confidence": "high"
+              }
+            ],
+            "zero_results": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings-backfill-rerun-finds-nothing",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "backfill_tapped",
+          "correlation_id": "synth-settings-backfill-rerun-finds-nothing-good",
+          "offset_ms": 0,
+          "payload": {
+            "rerun": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "backfill_finished",
+          "correlation_id": "synth-settings-backfill-rerun-finds-nothing-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "outcome": "done",
+            "updated": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "backfill_tapped",
+          "correlation_id": "synth-settings-backfill-rerun-finds-nothing-bad",
+          "offset_ms": 0,
+          "payload": {
+            "rerun": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "backfill_finished",
+          "correlation_id": "synth-settings-backfill-rerun-finds-nothing-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "outcome": "done",
+            "updated": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings-backfill-result-10s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "backfill_tapped",
+          "correlation_id": "synth-settings-backfill-result-10s-good",
+          "offset_ms": 0,
+          "payload": {
+            "rerun": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "backfill_finished",
+          "correlation_id": "synth-settings-backfill-result-10s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "outcome": "done",
+            "updated": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "backfill_tapped",
+          "correlation_id": "synth-settings-backfill-result-10s-bad",
+          "offset_ms": 0,
+          "payload": {
+            "rerun": true
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "backfill_finished",
+          "correlation_id": "synth-settings-backfill-result-10s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 10001,
+            "outcome": "done",
+            "updated": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings-backfill-scan-cost",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "backfill_finished",
+          "correlation_id": "synth-settings-backfill-scan-cost-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "outcome": "done",
+            "updated": 250,
+            "scanned_over_candidates": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "backfill_finished",
+          "correlation_id": "synth-settings-backfill-scan-cost-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 250,
+            "outcome": "done",
+            "updated": 250,
+            "scanned_over_candidates": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings-clear-history-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "clear_history_confirmed",
+          "correlation_id": "synth-settings-clear-history-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "history_clear_finished",
+          "correlation_id": "synth-settings-clear-history-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "outcome": "cleared",
+            "failure_cause": "network"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "clear_history_confirmed",
+          "correlation_id": "synth-settings-clear-history-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "history_clear_finished",
+          "correlation_id": "synth-settings-clear-history-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "outcome": "cleared",
+            "failure_cause": "network"
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings-clear-history-sticks",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "search_history_read",
+          "correlation_id": "synth-settings-clear-history-sticks-good",
+          "offset_ms": 0,
+          "payload": {
+            "reappeared": 0,
+            "after_clear": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "search_history_read",
+          "correlation_id": "synth-settings-clear-history-sticks-bad",
+          "offset_ms": 0,
+          "payload": {
+            "reappeared": 1,
+            "after_clear": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings-clear-history-works",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "clear_history_confirmed",
+          "correlation_id": "synth-settings-clear-history-works-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "history_clear_finished",
+          "correlation_id": "synth-settings-clear-history-works-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "outcome": "cleared",
+            "failure_cause": "network"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "clear_history_confirmed",
+          "correlation_id": "synth-settings-clear-history-works-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "history_clear_finished",
+          "correlation_id": "synth-settings-clear-history-works-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "outcome": "failed",
+            "failure_cause": "network"
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings-downloads-remove-1s",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "remove_downloads_confirmed",
+          "correlation_id": "synth-settings-downloads-remove-1s-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "remove_result_shown",
+          "correlation_id": "synth-settings-downloads-remove-1s-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "result_matches_usage": true,
+            "remove_offline_files_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "remove_downloads_confirmed",
+          "correlation_id": "synth-settings-downloads-remove-1s-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "remove_result_shown",
+          "correlation_id": "synth-settings-downloads-remove-1s-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "result_matches_usage": true,
+            "remove_offline_files_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings-downloads-remove-honest",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "remove_downloads_confirmed",
+          "correlation_id": "synth-settings-downloads-remove-honest-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "remove_result_shown",
+          "correlation_id": "synth-settings-downloads-remove-honest-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "result_matches_usage": true,
+            "remove_offline_files_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "remove_downloads_confirmed",
+          "correlation_id": "synth-settings-downloads-remove-honest-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "remove_result_shown",
+          "correlation_id": "synth-settings-downloads-remove-honest-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 250,
+            "result_matches_usage": false,
+            "remove_offline_files_ms": 250
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings-downloads-remove-tail",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "remove_downloads_confirmed",
+          "correlation_id": "synth-settings-downloads-remove-tail-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "remove_result_shown",
+          "correlation_id": "synth-settings-downloads-remove-tail-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "result_matches_usage": true,
+            "remove_offline_files_ms": 250
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "remove_downloads_confirmed",
+          "correlation_id": "synth-settings-downloads-remove-tail-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "remove_result_shown",
+          "correlation_id": "synth-settings-downloads-remove-tail-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 10001,
+            "result_matches_usage": true,
+            "remove_offline_files_ms": 250
+          }
+        }
+      ]
+    }
+  ]
+}

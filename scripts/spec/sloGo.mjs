@@ -20,6 +20,8 @@ function specLiteral(slo) {
     `Events: ${goStrings(slo.events)}`,
     `Pending: ${goStrings(slo.pending)}`,
     `Route: ${goString(slo.route)}`,
+    `RouteNotStatus: ${slo.routeNotStatus}`,
+    `RouteNotRejectReason: ${goString(slo.routeNotRejectReason)}`,
     `Query: ${goString(slo.query ?? "")}`,
     `Column: ${goString(slo.column ?? "")}`,
   ];
@@ -53,6 +55,8 @@ export function sloDefinitionsGo(model) {
     "Events []string",
     "Pending []string",
     "Route string",
+    "RouteNotStatus int",
+    "RouteNotRejectReason string",
     "Query string",
     "Column string",
     "}",

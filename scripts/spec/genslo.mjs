@@ -9,7 +9,9 @@ import { buildSloModel } from "./sloModel.mjs";
 import { SloSpecError, readSloSpecs } from "./sloSpec.mjs";
 import { synthModel } from "./sloSynth.mjs";
 
-const usage = "usage: genslo.mjs [--check | --synth] [root]   writes the SLO definitions Go file from spec/slo and the event catalog; --check writes nothing and fails when the file differs from a fresh generation; --synth prints, as JSON, one good and one bad journey per SLO; exit 0 ok, 1 an SLO does not resolve against the catalog or the file is stale, 2 usage or a missing tool";
+const SYNTH_JSON = "apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json";
+
+const usage ="usage: genslo.mjs [--check | --synth] [root]   writes the SLO definitions Go file from spec/slo and the event catalog; --check writes nothing and fails when the file differs from a fresh generation; --synth prints, as JSON, one good and one bad journey per SLO; exit 0 ok, 1 an SLO does not resolve against the catalog or the file is stale, 2 usage or a missing tool";
 
 function gofmt(source) {
   try {
@@ -33,13 +35,37 @@ function modelOf(root) {
   }
 }
 
-function synth(model) {
+function synthJson(model) {
   const result = synthModel(model);
   if (result.problems.length > 0) {
     console.error(`genslo: ${result.problems.length} SLO(s) cannot be synthesised:\n${result.problems.join("\n")}`);
     process.exit(1);
   }
-  console.log(JSON.stringify({ slos: result.slos }, null, 2));
+  return `${JSON.stringify({ slos: result.slos }, null, 2)}\n`;
+}
+
+function currentOf(root, path) {
+  const full = join(root, path);
+  return existsSync(full) ? readFileSync(full, "utf8") : undefined;
+}
+
+function check(root, model, outputs) {
+  const stale = outputs.filter((o) => currentOf(root, o.path) !== o.content);
+  for (const o of stale) console.error(`genslo: ${o.path} differs from a fresh generation; run node scripts/spec/genslo.mjs`);
+  if (stale.length > 0) process.exit(1);
+  console.log(`genslo: ${model.slos.length} SLOs and ${model.queries.length} queries match ${outputs.map((o) => o.path).join(" and ")}`);
+}
+
+function write(root, outputs) {
+  for (const o of outputs) {
+    if (currentOf(root, o.path) === o.content) {
+      console.log(`genslo: ${o.path} was already current`);
+      continue;
+    }
+    mkdirSync(dirname(join(root, o.path)), { recursive: true });
+    writeFileSync(join(root, o.path), o.content);
+    console.log(`genslo: wrote ${o.path}`);
+  }
 }
 
 function main(args) {
@@ -51,28 +77,17 @@ function main(args) {
   }
   const root = rest[0] ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..");
   const model = modelOf(root);
+  const journeys = synthJson(model);
   if (mode === "--synth") {
-    synth(model);
+    process.stdout.write(journeys);
     return;
   }
-  const content = gofmt(sloDefinitionsGo(model));
-  const path = join(root, SLO_GO);
-  const current = existsSync(path) ? readFileSync(path, "utf8") : undefined;
-  if (mode === "--check") {
-    if (current !== content) {
-      console.error(`genslo: ${SLO_GO} differs from a fresh generation; run node scripts/spec/genslo.mjs`);
-      process.exit(1);
-    }
-    console.log(`genslo: ${model.slos.length} SLOs and ${model.queries.length} queries match ${SLO_GO}`);
-    return;
-  }
-  if (current === content) {
-    console.log(`genslo: ${SLO_GO} was already current`);
-    return;
-  }
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-  console.log(`genslo: wrote ${SLO_GO}`);
+  const outputs = [
+    { path: SLO_GO, content: gofmt(sloDefinitionsGo(model)) },
+    { path: SYNTH_JSON, content: journeys },
+  ];
+  if (mode === "--check") check(root, model, outputs);
+  else write(root, outputs);
 }
 
 main(process.argv.slice(2));
