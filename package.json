@@ -4,14 +4,13 @@
   "private": true,
   "description": "Altune — music manager. Repo root: git-hook and repo tooling only. The mobile app is a standalone npm package under apps/expo (see ADR-0016); the Go service lives under apps/api.",
   "scripts": {
-    "prepare": "husky",
+    "prepare": "git config core.hooksPath .husky",
     "dev:up": "docker compose -f apps/api/deploy/compose.dev.yml up -d",
     "dev:down": "docker compose -f apps/api/deploy/compose.dev.yml down",
     "dev:reset": "docker compose -f apps/api/deploy/compose.dev.yml down -v",
     "check": "bash scripts/check/run.sh push"
   },
   "devDependencies": {
-    "husky": "^9.1.6",
     "js-yaml": "4.3.2"
   },
   "engines": {

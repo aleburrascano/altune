@@ -6,6 +6,19 @@ FAILURES=0
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
+for hook in pre-commit pre-push; do
+    mode=$(git -C "$HERE" ls-files -s ".husky/$hook" | cut -d' ' -f1)
+    if [ "$mode" != 100755 ]; then
+        printf 'FAIL .husky/%s is mode %s in the index; git skips a hook that is not executable, so it must be 100755\n' "$hook" "${mode:-missing}"
+        FAILURES=$((FAILURES + 1))
+    fi
+done
+prepare=$(node -p 'require(process.argv[1]).scripts.prepare' "$HERE/package.json")
+if [ "$prepare" != "git config core.hooksPath .husky" ]; then
+    printf 'FAIL package.json prepare is "%s"; it must point git at the committed hooks with: git config core.hooksPath .husky\n' "$prepare"
+    FAILURES=$((FAILURES + 1))
+fi
+
 mkdir -p "$WORK/repo/.husky" "$WORK/repo/scripts/check"
 cp "$HERE/.husky/pre-push" "$WORK/repo/.husky/pre-push"
 cat >"$WORK/repo/scripts/check/run.sh" <<STUB

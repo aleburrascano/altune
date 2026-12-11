@@ -175,9 +175,6 @@ importers:
 
   .:
     devDependencies:
-      husky:
-        specifier: ^9.1.6
-        version: 9.1.7
       js-yaml:
         specifier: 4.3.2
         version: 4.3.2
@@ -187,11 +184,6 @@ packages:
   argparse@2.0.1:
     resolution: {integrity: sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q==}
 
-  husky@9.1.7:
-    resolution: {integrity: sha512-5gs5ytaNjBrh5Ow3zrvdUUY+0VxIuWVL4i9irt6friV+BqdCfmV11CQTWMiBYWHbXhco+J1kHfTOUkePhCDvMA==}
-    engines: {node: '>=18'}
-    hasBin: true
-
   js-yaml@4.3.2:
     resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
     hasBin: true
@@ -199,8 +191,6 @@ packages:
 snapshots:
 
   argparse@2.0.1: {}
-
-  husky@9.1.7: {}
 
   js-yaml@4.3.2:
     dependencies:
