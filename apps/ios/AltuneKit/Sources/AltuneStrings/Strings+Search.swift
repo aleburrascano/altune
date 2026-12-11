@@ -92,13 +92,15 @@ extension Strings.Search.CheckAgain {
 
 extension Strings.Search.Detail {
     public enum Missing {}
+    public enum NotInResults {}
 }
 
 extension Strings.Search.Detail.Missing {
-    public static let failed = """
-        This page was opened without enough to find it again, or it is no longer in the results.
-        """
     public static let title = "We couldn't find that"
+}
+
+extension Strings.Search.Detail.NotInResults {
+    public static let failed = "It is no longer in the results. Go back and search for it again."
 }
 
 extension Strings.Search.Discover {

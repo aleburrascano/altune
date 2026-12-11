@@ -138,7 +138,19 @@
     "platforms": ["web"],
     "why": "The iOS sign-out button shows no pending text"
   },
-  "account.signOut.failed": "Couldn't sign you out. Try again.",
+  "account.signOut.failed": {
+    "text": "Couldn't sign you out. Try again.",
+    "platforms": ["web"],
+    "why": "The iOS sign-out failure also says why, account.signOut.reason.failed"
+  },
+  "account.signOut.reason.failed": {
+    "text": "Couldn't sign out. {reason}",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web sign-out prompt shows no reason, account.signOut.failed"
+  },
   "account.signIn.failed": {
     "text": "Couldn't sign you in. Please try again.",
     "platforms": ["web"],

@@ -256,9 +256,15 @@ extension Strings.Account.SignIn.Welcome {
 }
 
 extension Strings.Account.SignOut {
+    public enum Reason {}
     public static let action = "Sign out"
     public static let confirm = "Sign out of Altune?"
-    public static let failed = "Couldn't sign you out. Try again."
+}
+
+extension Strings.Account.SignOut.Reason {
+    public static func failed(reason: String) -> String {
+        "Couldn't sign out. \(reason)"
+    }
 }
 
 extension Strings.Account.SignUp {

@@ -83,7 +83,7 @@ struct FeaturingMaintenanceTests {
             Issue.record("not failed")
             return
         }
-        #expect(text.hasPrefix("Couldn't finish updating featured artists."))
+        #expect(text.hasPrefix("Couldn't finish resolving featured artists."))
     }
 
     @Test("a state says whether it runs, what it reports and whether that is a failure")

@@ -92,7 +92,7 @@ final class AuthModel {
             try await service.signOut()
             phase = .signedOut
         } catch {
-            signOutMessage = Strings.Account.SignOut.failed
+            signOutMessage = Strings.Account.SignOut.Reason.failed(reason: error.userMessage)
         }
     }
 

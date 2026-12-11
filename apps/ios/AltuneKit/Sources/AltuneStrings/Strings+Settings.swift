@@ -73,7 +73,7 @@ extension Strings.Settings.Featured.Idle {
 
 extension Strings.Settings.Featured.Incomplete {
     public static func failed(summary: String) -> String {
-        "Couldn't finish updating featured artists. \(summary) Try again."
+        "Couldn't finish resolving featured artists. \(summary) Try again."
     }
 }
 

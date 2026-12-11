@@ -170,8 +170,7 @@ struct PlaylistsModelTests {
         #expect(
             outcome
                 == .rejected(
-                    "Couldn't add to the playlist. Your session has ended. Sign in again. Try again."
-                ))
+                    "Couldn't add to Road. Your session has ended. Sign in again. Try again."))
     }
 
     @Test("deleting drops the playlist, and one already gone counts as deleted")

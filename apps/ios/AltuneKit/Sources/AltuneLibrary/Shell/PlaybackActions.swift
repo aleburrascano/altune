@@ -55,7 +55,9 @@ public final class PlaybackActions {
     }
 
     private func addPartialNotice(of list: PagedList<LibraryEntry>) {
-        let partial = Strings.Library.PlayAll.Partial.failed(count: Self.ready(list.items).count)
+        let readyCount = Self.ready(list.items).count
+        guard readyCount > 0 else { return }
+        let partial = Strings.Library.PlayAll.Partial.failed(count: readyCount)
         notice = [notice, partial].compactMap { $0 }.joined(separator: " ")
     }
 

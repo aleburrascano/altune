@@ -981,8 +981,8 @@ export const strings = {
       partial: {
         failed: (a: LibraryPlayAllPartialFailedArgs) =>
           a.count === 1
-            ? `Couldn't load your whole library, so only ${a.count} song loaded so far will play.`
-            : `Couldn't load your whole library, so only ${a.count} songs loaded so far will play.`,
+            ? `Couldn't load all the songs here, so only ${a.count} song loaded so far will play.`
+            : `Couldn't load all the songs here, so only ${a.count} songs loaded so far will play.`,
       },
     },
     playlist: {

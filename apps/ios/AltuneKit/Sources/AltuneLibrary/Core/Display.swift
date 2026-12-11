@@ -47,9 +47,11 @@ public enum LibraryDisplay {
         guard !result.cancelled, result.deleted < result.requested else { return nil }
         let left = result.requested - result.deleted
         guard let failure = result.dominantFailure else {
-            return Strings.Library.Selection.Skipped.failed(count: left)
+            return Strings.Library.Selection.Skipped.failed(
+                failed: left, requested: result.requested)
         }
-        return Strings.Library.Selection.Delete.failed(count: left, reason: failure.reason)
+        return Strings.Library.Selection.Partial.failed(
+            failed: left, requested: result.requested, reason: failure.reason)
     }
 }
 

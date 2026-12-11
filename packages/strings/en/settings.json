@@ -149,7 +149,7 @@
     }
   },
   "settings.featured.incomplete.failed": {
-    "text": "Couldn't finish updating featured artists. {summary} Try again.",
+    "text": "Couldn't finish resolving featured artists. {summary} Try again.",
     "args": {
       "summary": "string"
     },

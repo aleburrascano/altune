@@ -112,7 +112,7 @@ struct CoreTests {
         #expect(part.dominantFailure == .refused(.unauthorized))
         #expect(
             LibraryDisplay.bulkDeleteFailure(part)
-                == "Couldn't delete 2 of the songs. Your session has ended. Sign in again. Try again."
+                == "2 of 3 songs could not be removed. Your session has ended. Sign in again. Try again."
         )
         let stopped = BulkDeleteResult(
             requested: 3, deletedIDs: [], failures: [:], cancelled: true)

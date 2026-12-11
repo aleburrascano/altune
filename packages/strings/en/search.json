@@ -477,7 +477,16 @@
   },
   "search.list.source.failed": "Couldn't load this from its source right now. Try again.",
   "search.ownership.download.failed": "The download failed. Press Retry to try again.",
-  "search.detail.missing.failed": "This page was opened without enough to find it again, or it is no longer in the results.",
+  "search.detail.missing.failed": {
+    "text": "This page was opened without enough to find it again, or it is no longer in the results.",
+    "platforms": ["web"],
+    "why": "The iOS page is always opened from a result with its state and has no link, search.detail.notInResults.failed"
+  },
+  "search.detail.notInResults.failed": {
+    "text": "It is no longer in the results. Go back and search for it again.",
+    "platforms": ["ios"],
+    "why": "The web sentence also covers a page opened without state and offers a link, search.detail.missing.failed"
+  },
   "search.loadMore.failed": {
     "text": "Couldn't load more results. {reason} Try again.",
     "args": {

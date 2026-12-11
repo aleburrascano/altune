@@ -64,7 +64,7 @@ struct DetailGate<Content: View>: View {
             EmptyStateView(
                 icon: Icon.notFound,
                 title: Strings.Search.Detail.Missing.title,
-                message: Strings.Search.Detail.Missing.failed
+                message: Strings.Search.Detail.NotInResults.failed
             )
         case .ready(let hit):
             content(hit)

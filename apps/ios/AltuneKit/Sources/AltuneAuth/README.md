@@ -2,7 +2,7 @@
 
 It ports the native (body) flow of `apps/expo/src/shared/auth`: password sign-in, one shared refresh, renewal 90 seconds before the access token expires, and a retry 30 seconds after a refresh the server could not answer.
 
-- `Core/`: the rules and their types, as plain values and functions (`Session`, `AuthFailure`, `RenewalSchedule`, `SignInDraft`). It imports only `AltuneShared` and Foundation.
+- `Core/`: the rules and their types, as plain values and functions (`Session`, `AuthFailure`, `RenewalSchedule`, `SignInDraft`). It imports only `AltuneShared`, `AltuneStrings` and Foundation.
 - `Ports/`: what the service needs from outside, named for the need: `SessionStore` (where the session is kept) and `AuthServer` (what the server answers). The Keychain adapter of `SessionStore` lives in the app target.
 - `Shell/`: `AuthService` connects the core to the ports. It is the only owner of the session: the store holds it, the service decides when it is fresh, renewed or ended.
 - `Adapters/`: the only part that knows the generated client (`AltuneAPI`). `OpenAPIAuthServer` turns responses and transport errors into `Session` or `AuthFailure`.

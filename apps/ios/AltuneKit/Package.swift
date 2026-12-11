@@ -209,6 +209,7 @@ let package = Package(
                 "AltuneTestSupport",
                 "AltuneAuthTesting",
                 "AltuneShared",
+                "AltuneStrings",
                 "AltuneTestCases",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),

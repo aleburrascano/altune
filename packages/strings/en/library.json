@@ -537,7 +537,9 @@
     "text": "Couldn't rename the playlist. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS screen says which playlist it could not rename, library.playlist.renameNamed.failed"
   },
   "library.playlist.delete.failed": {
     "text": "Couldn't delete the playlist. {reason} Try again.",
@@ -551,13 +553,17 @@
     "text": "Couldn't remove the song. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS screen says which playlist it could not remove from, library.playlist.removeFromNamed.failed"
   },
   "library.addToPlaylist.failed": {
     "text": "Couldn't add to the playlist. {reason} Try again.",
     "args": {
       "reason": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS screen says which playlist it could not add to, library.addToPlaylist.named.failed"
   },
   "library.addToPlaylist.notAdded.failed": {
     "text": "Created {name}, but the songs could not be added. Add them from the playlist.",
@@ -578,7 +584,19 @@
     "args": {
       "count": "int",
       "reason": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS sentence also says how many songs were chosen, library.selection.partial.failed"
+  },
+  "library.selection.partial.failed": {
+    "text": "{failed} of {requested} songs could not be removed. {reason} Try again.",
+    "args": {
+      "failed": "int",
+      "requested": "int",
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web bulk delete does not keep how many songs were chosen, library.selection.delete.failed"
   },
   "library.featuring.failed": {
     "text": "Couldn't load songs. {reason} Try again.",
@@ -601,8 +619,8 @@
   },
   "library.name.same.failed": "That is already its name.",
   "library.playAll.partial.failed": {
-    "one": "Couldn't load your whole library, so only {count} song loaded so far will play.",
-    "other": "Couldn't load your whole library, so only {count} songs loaded so far will play.",
+    "one": "Couldn't load all the songs here, so only {count} song loaded so far will play.",
+    "other": "Couldn't load all the songs here, so only {count} songs loaded so far will play.",
     "args": {
       "count": "int"
     }
@@ -614,6 +632,33 @@
     },
     "platforms": ["ios"],
     "why": "The web list shows its own load sentence, such as library.tracks.failed, when a later page fails"
+  },
+  "library.playlist.renameNamed.failed": {
+    "text": "Couldn't rename {name}. {reason} Try again.",
+    "args": {
+      "name": "string",
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web sentence says the playlist with no name, library.playlist.rename.failed"
+  },
+  "library.addToPlaylist.named.failed": {
+    "text": "Couldn't add to {name}. {reason} Try again.",
+    "args": {
+      "name": "string",
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web sentence says the playlist with no name, library.addToPlaylist.failed"
+  },
+  "library.playlist.removeFromNamed.failed": {
+    "text": "Couldn't remove from {name}. {reason} Try again.",
+    "args": {
+      "name": "string",
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web sentence names the song and not the playlist, library.playlist.removeTrack.failed"
   },
   "library.playlist.createNamed.failed": {
     "text": "Couldn't create {name}. {reason} Try again.",
@@ -663,9 +708,10 @@
     "why": "The web playlist actions are drawn from the loaded playlist, so none can run before it loads"
   },
   "library.selection.skipped.failed": {
-    "text": "Couldn't delete {count} of the songs. Try again.",
+    "text": "{failed} of {requested} songs could not be removed. Try again.",
     "args": {
-      "count": "int"
+      "failed": "int",
+      "requested": "int"
     },
     "platforms": ["ios"],
     "why": "The web bulk delete settles every chosen song and always has a failure kind to name"

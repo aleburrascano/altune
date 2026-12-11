@@ -1,3 +1,10 @@
+extension Strings.Library.Playlist.DeleteDialog {
+    public static let body = "The songs stay in your library."
+    public static func title(name: String) -> String {
+        "Delete \(name)?"
+    }
+}
+
 extension Strings.Library.Playlist.DeleteNamed {
     public static func failed(name: String, reason: String) -> String {
         "Couldn't delete \(name). \(reason) Try again."
@@ -32,12 +39,15 @@ extension Strings.Library.Playlist.NotLoaded {
     public static let failed = "The playlist has not loaded yet. Try again in a moment."
 }
 
+extension Strings.Library.Playlist.RemoveFromNamed {
+    public static func failed(name: String, reason: String) -> String {
+        "Couldn't remove from \(name). \(reason) Try again."
+    }
+}
+
 extension Strings.Library.Playlist.RemoveTrack {
     public enum None {}
     public static let action = "Remove"
-    public static func failed(reason: String) -> String {
-        "Couldn't remove the song. \(reason) Try again."
-    }
     public static let title = "Remove from playlist"
 }
 
@@ -47,10 +57,13 @@ extension Strings.Library.Playlist.RemoveTrack.None {
 
 extension Strings.Library.Playlist.Rename {
     public static let action = "Rename"
-    public static func failed(reason: String) -> String {
-        "Couldn't rename the playlist. \(reason) Try again."
-    }
     public static let title = "Rename playlist"
+}
+
+extension Strings.Library.Playlist.RenameNamed {
+    public static func failed(name: String, reason: String) -> String {
+        "Couldn't rename \(name). \(reason) Try again."
+    }
 }
 
 extension Strings.Library.Playlist.Summary {
@@ -102,18 +115,12 @@ extension Strings.Library.Select {
 }
 
 extension Strings.Library.Selection {
-    public enum Delete {}
     public enum DeleteDialog {}
     public enum DeselectAll {}
+    public enum Partial {}
     public enum SelectAll {}
     public enum Selected {}
     public enum Skipped {}
-}
-
-extension Strings.Library.Selection.Delete {
-    public static func failed(count: Int, reason: String) -> String {
-        "Couldn't delete \(count) of the songs. \(reason) Try again."
-    }
 }
 
 extension Strings.Library.Selection.DeleteDialog {
@@ -127,6 +134,12 @@ extension Strings.Library.Selection.DeselectAll {
     public static let action = "Deselect all"
 }
 
+extension Strings.Library.Selection.Partial {
+    public static func failed(failed: Int, requested: Int, reason: String) -> String {
+        "\(failed) of \(requested) songs could not be removed. \(reason) Try again."
+    }
+}
+
 extension Strings.Library.Selection.SelectAll {
     public static let action = "Select all"
 }
@@ -138,8 +151,8 @@ extension Strings.Library.Selection.Selected {
 }
 
 extension Strings.Library.Selection.Skipped {
-    public static func failed(count: Int) -> String {
-        "Couldn't delete \(count) of the songs. Try again."
+    public static func failed(failed: Int, requested: Int) -> String {
+        "\(failed) of \(requested) songs could not be removed. Try again."
     }
 }
 

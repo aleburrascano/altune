@@ -104,8 +104,10 @@ public final class PlaylistsModel {
         case .valid(let checked):
             name = checked
         }
-        return await change(Strings.Library.Playlist.Rename.failed(reason:)) {
-            () throws(RequestFailure) in
+        let failed = {
+            Strings.Library.Playlist.RenameNamed.failed(name: playlist.name, reason: $0)
+        }
+        return await change(failed) { () throws(RequestFailure) in
             try await server.rename(id: playlist.id, to: name)
         }
     }
@@ -134,8 +136,8 @@ public final class PlaylistsModel {
         guard !trackIDs.isEmpty else {
             return .rejected(Strings.Library.AddToPlaylist.None.failed)
         }
-        return await change(Strings.Library.AddToPlaylist.failed(reason:)) {
-            () throws(RequestFailure) in
+        let failed = { Strings.Library.AddToPlaylist.Named.failed(name: playlist.name, reason: $0) }
+        return await change(failed) { () throws(RequestFailure) in
             try await server.addTracks(trackIDs, to: playlist.id)
         }
     }
@@ -147,8 +149,10 @@ public final class PlaylistsModel {
         guard !trackIDs.isEmpty else {
             return .rejected(Strings.Library.Playlist.RemoveTrack.None.failed)
         }
-        return await change(Strings.Library.Playlist.RemoveTrack.failed(reason:)) {
-            () throws(RequestFailure) in
+        let failed = {
+            Strings.Library.Playlist.RemoveFromNamed.failed(name: playlist.name, reason: $0)
+        }
+        return await change(failed) { () throws(RequestFailure) in
             try await server.removeTracks(trackIDs, from: playlist.id)
         }
     }

@@ -35,14 +35,12 @@ extension Strings.Library.AddToPlaylist {
     public enum Added {}
     public enum AlreadyThere {}
     public enum Created {}
+    public enum Named {}
     public enum None {}
     public enum NotAdded {}
     public enum Skipped {}
     public static let action = "Add to playlist"
     public static let empty = "You have no playlists yet. Make one above."
-    public static func failed(reason: String) -> String {
-        "Couldn't add to the playlist. \(reason) Try again."
-    }
     public static let title = "Add to playlist"
 }
 
@@ -61,6 +59,12 @@ extension Strings.Library.AddToPlaylist.AlreadyThere {
 extension Strings.Library.AddToPlaylist.Created {
     public static func status(name: String) -> String {
         "Created \(name)."
+    }
+}
+
+extension Strings.Library.AddToPlaylist.Named {
+    public static func failed(name: String, reason: String) -> String {
+        "Couldn't add to \(name). \(reason) Try again."
     }
 }
 
@@ -252,8 +256,8 @@ extension Strings.Library.PlayAll.NothingReady {
 extension Strings.Library.PlayAll.Partial {
     public static func failed(count: Int) -> String {
         count == 1
-            ? "Couldn't load your whole library, so only \(count) song loaded so far will play."
-            : "Couldn't load your whole library, so only \(count) songs loaded so far will play."
+            ? "Couldn't load all the songs here, so only \(count) song loaded so far will play."
+            : "Couldn't load all the songs here, so only \(count) songs loaded so far will play."
     }
 }
 
@@ -270,8 +274,10 @@ extension Strings.Library.Playlist {
     public enum More {}
     public enum New {}
     public enum NotLoaded {}
+    public enum RemoveFromNamed {}
     public enum RemoveTrack {}
     public enum Rename {}
+    public enum RenameNamed {}
     public enum Summary {}
     public static let empty = "This playlist is empty. Add songs from your library."
 }
@@ -292,11 +298,4 @@ extension Strings.Library.Playlist.CreateNamed {
 
 extension Strings.Library.Playlist.Delete {
     public static let action = "Delete playlist"
-}
-
-extension Strings.Library.Playlist.DeleteDialog {
-    public static let body = "The songs stay in your library."
-    public static func title(name: String) -> String {
-        "Delete \(name)?"
-    }
 }

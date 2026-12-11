@@ -103,7 +103,7 @@ struct SelectionTests {
         #expect(selection.selected == ["b"])
         #expect(
             selection.failure
-                == "Couldn't delete 1 of the songs. The server had a problem. Try again.")
+                == "1 of 3 songs could not be removed. The server had a problem. Try again.")
         #expect(removed.value == ["a", "c"])
         #expect(!selection.isDeleting)
     }
@@ -171,7 +171,7 @@ struct SelectionTests {
         #expect(await rig.library.log.calls.count == 4)
         #expect(selection.selected.count == 6)
         #expect(
-            selection.failure == "Couldn't delete 6 of the songs. Try again.")
+            selection.failure == "6 of 10 songs could not be removed. Try again.")
     }
 
     @Test("deleting nothing sends nothing")
