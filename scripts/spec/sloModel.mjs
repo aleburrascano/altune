@@ -159,7 +159,7 @@ function queriesOf(slos) {
     });
     group.graceMs = graceOf(group.members);
     const sql = group.shape === "timed" ? timedSql(group, goods) : instanceSql(group, goods);
-    return { id: group.id, sql };
+    return { id: group.id, sql, graceMs: group.shape === "timed" ? group.graceMs : 0 };
   });
 }
 
