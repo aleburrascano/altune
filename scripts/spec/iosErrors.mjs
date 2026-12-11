@@ -27,8 +27,8 @@ function enumBlock(entries, typeName) {
       const name = swiftName(spelling);
       if (names.has(name)) throw new ErrorCatalogError([`${spelling} and ${names.get(name)} both make the Swift case ${name}`]);
       names.set(name, spelling);
-      if (SWIFT_KEYWORDS.has(name)) lines.push(`    case \`${name}\``);
-      else lines.push(name === spelling ? `    case ${name}` : `    case ${name} = "${spelling}"`);
+      const declared = SWIFT_KEYWORDS.has(name) ? `\`${name}\`` : name;
+      lines.push(name === spelling ? `    case ${declared}` : `    case ${declared} = "${spelling}"`);
     }
   }
   lines.push("}");

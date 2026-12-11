@@ -62,7 +62,11 @@ expect 1 "an openapi enum with a spelling the catalog lacks fails" "$root" "Prob
 
 root=$(new_tree openapi-order)
 openapi "$root" '"library.track_not_found", "catalog.track_not_found", "internal"'
-expect 1 "an openapi enum in another order fails" "$root" "must be in the same order"
+expect 1 "an openapi enum in another order fails" "$root" "the same, in the same order"
+
+root=$(new_tree openapi-repeat)
+openapi "$root" '"internal", "catalog.track_not_found", "library.track_not_found", "internal"'
+expect 1 "an openapi enum that repeats a spelling fails" "$root" "has internal at position 3 where the catalog has nothing"
 
 root=$(new_tree openapi-none)
 printf '{}\n' >"$root/apps/api/openapi.json"

@@ -82,8 +82,12 @@ function checkOpenapi(catalog, problems) {
   for (const code of missing) problems.push(`${OPENAPI} Problem.code does not list ${code}, which the catalog has; regenerate the spec from Go`);
   for (const code of extra) problems.push(`${OPENAPI} Problem.code lists ${code}, which the catalog does not have; add it to spec/errors/codes.json or stop returning it`);
   if (missing.length === 0 && extra.length === 0) {
-    const at = expected.findIndex((code, index) => listed[index] !== code);
-    if (at !== -1) problems.push(`${OPENAPI} Problem.code lists ${listed[at]} at position ${at} where the catalog has ${expected[at]}; the two lists must be in the same order`);
+    const length = Math.max(listed.length, expected.length);
+    for (let at = 0; at < length; at += 1) {
+      if (listed[at] === expected[at]) continue;
+      problems.push(`${OPENAPI} Problem.code has ${listed[at] ?? "nothing"} at position ${at} where the catalog has ${expected[at] ?? "nothing"}; the two lists must be the same, in the same order`);
+      break;
+    }
   }
 }
 
