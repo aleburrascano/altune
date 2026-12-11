@@ -121,7 +121,7 @@ struct OfflineCopyTests {
                 == "Some songs couldn't be removed from offline \u{2014} try again.")
     }
 
-    @Test("a full store, a failed save and a failed removal are each told in the Expo words")
+    @Test("a full store, a failed save and a failed removal are each told in save-offline words")
     func alerts() {
         #expect(OfflineAlert.refusal(.storageFull, requested: 4) == .storageFull)
         #expect(OfflineAlert.storageFull.title == "Not enough storage")
