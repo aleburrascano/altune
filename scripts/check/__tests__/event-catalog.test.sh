@@ -106,6 +106,12 @@ let other = ClientEvent(
     payload: body)"
 expect 1 "a hand-built event with a type held in a variable fails" "$root" "builds a ClientEvent by hand"
 
+root=$(new_tree hand-built-init "$(event_json library_add live "$both")" library_add)
+web_source "$root" "send(buildLibraryAdd(payload));"
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))
+let other = ClientEvent.init(type: .libraryAdd)"
+expect 1 "a hand-built event spelled with init fails" "$root" "builds a ClientEvent by hand"
+
 root=$(new_tree hand-built-web "$(event_json screen_view live "$both" "" operational)" screen_view)
 web_source "$root" "send(buildScreenView(payload));
 const event = { type: 'screen_view', payload };"

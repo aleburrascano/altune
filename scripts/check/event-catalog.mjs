@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { CatalogError, readEventCatalog, transportOn } from "../spec/events.mjs";
 import { pascal, swiftCase } from "../spec/iosEvents.mjs";
 
@@ -42,7 +42,7 @@ function walk(dir, keep, out = []) {
 function sources(dirs, keep) {
   return dirs
     .flatMap((dir) => walk(join(root, dir), keep))
-    .map((path) => ({ path: path.slice(root.length + 1), text: readFileSync(path, "utf8") }));
+    .map((path) => ({ path: relative(root, path), text: readFileSync(path, "utf8") }));
 }
 
 const isWebSource = (name) => /\.tsx?$/.test(name) && !/\.(test|generated)\.tsx?$/.test(name);
@@ -59,7 +59,7 @@ const PLATFORMS = {
     builds: (files, event) => files.filter((f) => new RegExp(`\\bbuild${pascal(event.name)}\\b`).test(f.text)),
     apiSends: (files, event) =>
       files.filter((f) => new RegExp(`\\b_type:\\s*\\.${swiftCase(event.name)}\\b`).test(f.text) && f.text.includes(REQUEST_SCHEMA[event.channel])),
-    handBuilt: (files) => files.filter((f) => /\bClientEvent\(\s*type:/.test(f.text)),
+    handBuilt: (files) => files.filter((f) => /\bClientEvent(\.init)?\s*\(\s*type:/.test(f.text)),
   },
 };
 
