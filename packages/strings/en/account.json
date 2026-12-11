@@ -8,7 +8,7 @@
   "account.signIn.pending.status": {
     "text": "Signing in…",
     "platforms": ["web"],
-    "why": "The iOS button shows a spinner and no text"
+    "why": "The iOS button keeps its title and shows a spinner beside it"
   },
   "account.signIn.welcome.title": {
     "text": "Welcome back.",
@@ -25,7 +25,7 @@
   "account.signUp.pending.status": {
     "text": "Signing up…",
     "platforms": ["web"],
-    "why": "The iOS button shows a spinner and no text"
+    "why": "The iOS button keeps its title and shows a spinner beside it"
   },
   "account.signUp.pitch.title": {
     "text": "Every song you own, in one place.",
@@ -56,7 +56,7 @@
   "account.resetRequest.pending.status": {
     "text": "Sending…",
     "platforms": ["web"],
-    "why": "The iOS button shows a spinner and no text"
+    "why": "The iOS button keeps its title and shows a spinner beside it"
   },
   "account.resetRequest.sent.body": "If an account exists for that email, we've sent a reset link. Check your email and follow it to choose a new password.",
   "account.checkEmail.title": "Check your email",
@@ -71,7 +71,7 @@
   "account.newPassword.pending.status": {
     "text": "Updating…",
     "platforms": ["web"],
-    "why": "The iOS button shows a spinner and no text"
+    "why": "The iOS button keeps its title and shows a spinner beside it"
   },
   "account.passwordUpdated.title": {
     "text": "Password updated",
