@@ -83,7 +83,7 @@ struct PlayerDisplayTests {
         #expect(snapshot(phase: .ended).miniSubtitle == "Finished")
         #expect(
             snapshot(phase: .failed, failure: .unplayable).miniSubtitle
-                == "This track can't be played.")
+                == "This song can't be played.")
         #expect(snapshot(phase: .failed, failure: nil).miniSubtitle == "Playback error")
         #expect(snapshot(track: nil).miniSubtitle.isEmpty)
         #expect(snapshot().miniDescription == "Now playing: Song A by Ada")

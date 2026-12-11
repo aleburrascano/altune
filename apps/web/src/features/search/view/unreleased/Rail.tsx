@@ -22,7 +22,7 @@ export function ArtistUnreleased({ source, artistName, artistPath }: ArtistUnrel
   if (unreleased.isError) {
     return (
       <p role="status" className="muted">
-        Unreleased tracks aren't available right now.
+        {strings.search.unreleased.unavailable.failed}
       </p>
     );
   }

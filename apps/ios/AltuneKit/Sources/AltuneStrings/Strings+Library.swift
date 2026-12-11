@@ -35,6 +35,9 @@ extension Strings.Library.AddToPlaylist {
     public enum Added {}
     public enum AlreadyThere {}
     public enum Created {}
+    public enum Named {}
+    public enum None {}
+    public enum NotAdded {}
     public enum Skipped {}
     public static let action = "Add to playlist"
     public static let empty = "You have no playlists yet. Make one above."
@@ -56,6 +59,22 @@ extension Strings.Library.AddToPlaylist.AlreadyThere {
 extension Strings.Library.AddToPlaylist.Created {
     public static func status(name: String) -> String {
         "Created \(name)."
+    }
+}
+
+extension Strings.Library.AddToPlaylist.Named {
+    public static func failed(name: String, reason: String) -> String {
+        "Couldn't add to \(name). \(reason) Try again."
+    }
+}
+
+extension Strings.Library.AddToPlaylist.None {
+    public static let failed = "Choose a song to add."
+}
+
+extension Strings.Library.AddToPlaylist.NotAdded {
+    public static func failed(name: String) -> String {
+        "Created \(name), but the songs could not be added. Add them from the playlist."
     }
 }
 
@@ -81,6 +100,9 @@ extension Strings.Library.Album {
 extension Strings.Library.Albums {
     public enum NoMatch {}
     public static let empty = "No albums yet. Save an album to see it."
+    public static func failed(reason: String) -> String {
+        "Couldn't load your albums. \(reason) Try again."
+    }
 }
 
 extension Strings.Library.Albums.NoMatch {
@@ -94,6 +116,9 @@ extension Strings.Library.Artist {
 extension Strings.Library.Artists {
     public enum NoMatch {}
     public static let empty = "No artists yet. Save a song to see its artist."
+    public static func failed(reason: String) -> String {
+        "Couldn't load your artists. \(reason) Try again."
+    }
 }
 
 extension Strings.Library.Artists.NoMatch {
@@ -139,11 +164,15 @@ extension Strings.Library.FeaturedArtists.Updated {
 
 extension Strings.Library.Featuring {
     public enum Explore {}
+    public enum Incomplete {}
     public enum Loading {}
     public enum Searching {}
     public enum ThisArtist {}
     public static func empty(name: String) -> String {
         "Nothing in your library featuring \(name) yet."
+    }
+    public static func failed(reason: String) -> String {
+        "Couldn't load songs. \(reason) Try again."
     }
     public static let title = "Featuring"
 }
@@ -152,6 +181,10 @@ extension Strings.Library.Featuring.Explore {
     public static func action(name: String) -> String {
         "Search for \(name)"
     }
+}
+
+extension Strings.Library.Featuring.Incomplete {
+    public static let failed = "This link is incomplete, so there is no artist to show."
 }
 
 extension Strings.Library.Featuring.Loading {
@@ -168,6 +201,9 @@ extension Strings.Library.Featuring.ThisArtist {
 
 extension Strings.Library.LoadMore {
     public static let action = "Load more"
+    public static func failed(reason: String) -> String {
+        "Couldn't load more. \(reason) Try again."
+    }
 }
 
 extension Strings.Library.Loading {
@@ -177,6 +213,9 @@ extension Strings.Library.Loading {
 extension Strings.Library.Name {
     public enum Create {}
     public enum Field {}
+    public enum Missing {}
+    public enum Same {}
+    public enum TooLong {}
 }
 
 extension Strings.Library.Name.Create {
@@ -187,19 +226,58 @@ extension Strings.Library.Name.Field {
     public static let title = "Playlist name"
 }
 
+extension Strings.Library.Name.Missing {
+    public static let failed = "Give the playlist a name."
+}
+
+extension Strings.Library.Name.Same {
+    public static let failed = "That is already its name."
+}
+
+extension Strings.Library.Name.TooLong {
+    public static func failed(limit: Int) -> String {
+        """
+        Use a shorter name, up to \(limit) bytes. Plain letters count as 1; accented, \
+        non-Latin and emoji characters count as 2 to 4.
+        """
+    }
+}
+
 extension Strings.Library.PlayAll {
+    public enum NothingReady {}
+    public enum Partial {}
     public static let action = "Play all"
+}
+
+extension Strings.Library.PlayAll.NothingReady {
+    public static let status = "Nothing here is ready to play yet."
+}
+
+extension Strings.Library.PlayAll.Partial {
+    public static func failed(count: Int) -> String {
+        count == 1
+            ? "Couldn't load all the songs here, so only \(count) song loaded so far will play."
+            : "Couldn't load all the songs here, so only \(count) songs loaded so far will play."
+    }
 }
 
 extension Strings.Library.Playlist {
     public enum AddTracks {}
+    public enum Busy {}
+    public enum CreateNamed {}
     public enum Delete {}
     public enum DeleteDialog {}
+    public enum DeleteNamed {}
+    public enum Gone {}
+    public enum Load {}
     public enum Loading {}
     public enum More {}
     public enum New {}
+    public enum NotLoaded {}
+    public enum RemoveFromNamed {}
     public enum RemoveTrack {}
     public enum Rename {}
+    public enum RenameNamed {}
     public enum Summary {}
     public static let empty = "This playlist is empty. Add songs from your library."
 }
@@ -208,88 +286,16 @@ extension Strings.Library.Playlist.AddTracks {
     public static let action = "Add songs"
 }
 
+extension Strings.Library.Playlist.Busy {
+    public static let failed = "Another change is still running. Try again in a moment."
+}
+
+extension Strings.Library.Playlist.CreateNamed {
+    public static func failed(name: String, reason: String) -> String {
+        "Couldn't create \(name). \(reason) Try again."
+    }
+}
+
 extension Strings.Library.Playlist.Delete {
     public static let action = "Delete playlist"
-}
-
-extension Strings.Library.Playlist.DeleteDialog {
-    public static let body = "The songs stay in your library."
-    public static func title(name: String) -> String {
-        "Delete \(name)?"
-    }
-}
-
-extension Strings.Library.Playlist.Loading {
-    public static let status = "Loading the playlist…"
-}
-
-extension Strings.Library.Playlist.More {
-    public static let action = "More"
-}
-
-extension Strings.Library.Playlist.New {
-    public static let action = "New playlist"
-    public static let title = "New playlist"
-}
-
-extension Strings.Library.Playlist.RemoveTrack {
-    public static let action = "Remove"
-    public static let title = "Remove from playlist"
-}
-
-extension Strings.Library.Playlist.Rename {
-    public static let action = "Rename"
-    public static let title = "Rename playlist"
-}
-
-extension Strings.Library.Playlist.Summary {
-    public static func body(tracks: String, minutes: Int) -> String {
-        "\(tracks) · \(minutes) min"
-    }
-}
-
-extension Strings.Library.Playlists {
-    public static let empty = "No playlists yet. Make one with New playlist."
-}
-
-extension Strings.Library.Queue {
-    public enum Last {}
-}
-
-extension Strings.Library.Queue.Last {
-    public static let action = "Add to queue"
-}
-
-extension Strings.Library.Screen {
-    public static let title = "Library"
-}
-
-extension Strings.Library.Search {
-    public enum Short {}
-    public static let placeholder = "Search your library"
-}
-
-extension Strings.Library.Search.Short {
-    public static func body(count: Int) -> String {
-        "Type at least \(count) characters to search."
-    }
-}
-
-extension Strings.Library.SearchHistory {
-    public enum Cleared {}
-}
-
-extension Strings.Library.SearchHistory.Cleared {
-    public static let status = "Search history cleared."
-}
-
-extension Strings.Library.Select {
-    public static let action = "Select"
-}
-
-extension Strings.Library.Selection {
-    public enum DeleteDialog {}
-    public enum DeselectAll {}
-    public enum SelectAll {}
-    public enum Selected {}
 }

@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import { API_ERROR, ApiError, failureKindOf } from '@shared/failure';
 
 export type RetryRefusal =
@@ -64,27 +65,27 @@ export function refusalOf(error: unknown): RetryRefusal {
 export function refusalText(refusal: RetryRefusal): string {
   switch (refusal) {
     case 'already-running':
-      return 'This song is already being downloaded. Watch the downloads bar for progress.';
+      return strings.download.retry.alreadyRunning.failed;
     case 'not-failed':
-      return 'This song is no longer marked as failed, so there is nothing to retry.';
+      return strings.download.retry.notFailed.failed;
     case 'cooling-down':
-      return 'This song was tried a moment ago and is cooling down. Wait a little, then retry.';
+      return strings.download.retry.coolingDown.failed;
     case 'rate-limited':
-      return 'Too many retries just now. Wait a moment, then retry.';
+      return strings.download.retry.rateLimited.failed;
     case 'paused':
-      return 'Downloads are paused or restarting on the server. Retry later.';
+      return strings.download.retry.paused.failed;
     case 'unavailable':
-      return 'The service is unavailable right now. Retry in a moment.';
+      return strings.download.retry.unavailable.failed;
     case 'not-found':
-      return 'This song is no longer in your library.';
+      return strings.download.retry.gone.failed;
     case 'signed-out':
-      return 'Your session has ended. Sign in again, then retry.';
+      return strings.download.retry.signedOut.failed;
     case 'offline':
-      return 'You seem to be offline, so the retry may not have been sent. Check the connection, then retry.';
+      return strings.download.retry.offline.failed;
     case 'timeout':
-      return 'The server took too long to answer, so the retry may or may not have started. Check the downloads bar before retrying again.';
+      return strings.download.retry.timeout.failed;
     case 'server':
     case 'unknown':
-      return 'The server could not restart this download. Retry in a moment.';
+      return strings.download.retry.server.failed;
   }
 }

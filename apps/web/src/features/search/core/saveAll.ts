@@ -45,5 +45,5 @@ export async function saveBounded(
 
 export function saveAllText(outcome: SaveAllOutcome): string {
   if (outcome.failed === 0) return strings.search.album.saved.status({ count: outcome.saved });
-  return `Saved ${String(outcome.saved)}, but ${String(outcome.failed)} could not be saved. Try again.`;
+  return strings.search.album.saveAll.failed({ saved: outcome.saved, failed: outcome.failed });
 }

@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Observation
 
 @MainActor
@@ -64,7 +65,9 @@ public final class WrongAlbumModel {
             state = .reported
         } catch {
             state = .idle
-            if error != .cancelled { failure = error.message(whileTrying: "send that") }
+            if error != .cancelled {
+                failure = Strings.Search.WrongAlbum.failed(reason: error.reason)
+            }
         }
     }
 }

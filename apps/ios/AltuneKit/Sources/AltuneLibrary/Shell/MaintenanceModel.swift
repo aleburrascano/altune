@@ -51,7 +51,7 @@ public final class MaintenanceModel {
             do throws(RequestFailure) {
                 page = try await server.backfillFeatured(offset: offset)
             } catch {
-                backfill = .failed(error.message(whileTrying: "update featured artists"))
+                backfill = .failed(Strings.Settings.Featured.failed(reason: error.reason))
                 return
             }
             total = BackfillTotal(
@@ -64,8 +64,8 @@ public final class MaintenanceModel {
             offset = page.nextOffset
         }
         backfill = .failed(
-            "Couldn't finish updating featured artists. "
-                + "\(LibraryDisplay.backfillSummary(total)) Try again.")
+            Strings.Settings.Featured.Incomplete.failed(
+                summary: LibraryDisplay.backfillSummary(total)))
     }
 
     public func clearSearchHistory() async {
@@ -75,7 +75,7 @@ public final class MaintenanceModel {
             try await server.clearSearchHistory()
             history = .done(Strings.Library.SearchHistory.Cleared.status)
         } catch {
-            history = .failed(error.message(whileTrying: "clear the search history"))
+            history = .failed(Strings.Settings.ClearHistory.failed(reason: error.reason))
         }
     }
 }

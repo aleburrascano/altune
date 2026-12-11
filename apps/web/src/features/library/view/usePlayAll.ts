@@ -2,7 +2,7 @@ import { playablesOf } from '@features/library/core/display';
 import { loadedItems } from '@features/library/core/queries';
 import type { LibraryTrack, TrackPage } from '@features/library/core/types';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
-import { countLabel } from '@shared/ui';
+import { strings } from '@generated/strings';
 import { useRef, useState } from 'react';
 
 interface PagesResult {
@@ -58,7 +58,7 @@ export function usePlayAll(query: PagedTracks): PlayAll {
       const outcome = playback[how]({ kind: 'library', tracks });
       const partial = everything.complete
         ? null
-        : `Couldn't load your whole library, so only ${countLabel(tracks.length, 'track')} loaded so far will play.`;
+        : strings.library.playAll.partial.failed({ count: tracks.length });
       setNotice(partial ?? outcome.notice);
     } finally {
       running.current = false;

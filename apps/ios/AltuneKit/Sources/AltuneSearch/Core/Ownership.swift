@@ -48,7 +48,7 @@ public enum SaveState: Equatable, Sendable {
         case .ready, .unknown:
             return Strings.Search.Ownership.Ready.status
         case .failed:
-            return "The download failed. Press Retry to try again."
+            return Strings.Search.Ownership.Download.failed
         }
     }
 }

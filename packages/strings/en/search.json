@@ -396,5 +396,103 @@
     "args": {
       "name": "string"
     }
+  },
+  "search.topMatch.failed": {
+    "text": "Couldn't search for {name}. {reason} Try again.",
+    "args": {
+      "name": "string",
+      "reason": "string"
+    }
+  },
+  "search.load.failed": {
+    "text": "Couldn't load. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "search.results.search.failed": {
+    "text": "Couldn't search. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "search.results.announcement.failed": "Search failed",
+  "search.results.partial.failed": "Some results may be missing. A music source did not answer in time.",
+  "search.unreleased.list.failed": {
+    "text": "Couldn't load unreleased songs. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "search.unreleased.unavailable.failed": "Unreleased songs aren't available right now.",
+  "search.recent.clear.failed": {
+    "text": "Couldn't clear history. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "search.recent.failed": {
+    "text": "Couldn't load your recent searches. Try again.",
+    "platforms": ["web"],
+    "why": "The iOS list words the same failure with the reason, search.recent.load.failed"
+  },
+  "search.recent.load.failed": {
+    "text": "Couldn't load recent searches. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web list shows one fixed sentence with no reason, search.recent.failed"
+  },
+  "search.favorite.failed": {
+    "text": "Couldn't favourite. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "search.save.failed": {
+    "text": "Couldn't save. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "search.save.retry.failed": {
+    "text": "Couldn't retry. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "search.wrongAlbum.failed": {
+    "text": "Couldn't send that. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "search.album.saveAll.failed": {
+    "text": "Saved {saved}, but {failed} could not be saved. Try again.",
+    "args": {
+      "saved": "int",
+      "failed": "int"
+    }
+  },
+  "search.list.source.failed": "Couldn't load this from its source right now. Try again.",
+  "search.ownership.download.failed": "The download failed. Press Retry to try again.",
+  "search.detail.missing.failed": {
+    "text": "This page was opened without enough to find it again, or it is no longer in the results.",
+    "platforms": ["web"],
+    "why": "The iOS page is always opened from a result with its state and has no link, search.detail.notInResults.failed"
+  },
+  "search.detail.notInResults.failed": {
+    "text": "It is no longer in the results. Go back and search for it again.",
+    "platforms": ["ios"],
+    "why": "The web sentence also covers a page opened without state and offers a link, search.detail.missing.failed"
+  },
+  "search.loadMore.failed": {
+    "text": "Couldn't load more results. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web results list shows search.load.failed when a later page fails"
   }
 }

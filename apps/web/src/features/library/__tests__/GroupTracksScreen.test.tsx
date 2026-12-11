@@ -82,7 +82,7 @@ describe('the library page of an album', () => {
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Couldn't load your tracks. The server had a problem. Try again.",
+      "Couldn't load your songs. The server had a problem. Try again.",
     );
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 

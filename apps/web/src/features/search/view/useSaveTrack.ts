@@ -3,10 +3,11 @@ import { toNewTrack } from '@features/search/core/newTrack';
 import { saveStateOf } from '@features/search/core/owned';
 import { searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
 import { libraryAddEvent, useTelemetry } from '@shared/telemetry';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -67,10 +68,9 @@ export function useSaveTrack(searchId: string | null): SaveControl {
       if (!busy.includes(saveKeyOf(hit))) mutation.mutate(hit);
     },
     failure: mutation.isError
-      ? failureText(
-          saveStateOf(mutation.variables) === 'failed' ? 'retry' : 'save',
-          failureKindOf(mutation.error),
-        )
+      ? (saveStateOf(mutation.variables) === 'failed'
+          ? strings.search.save.retry.failed
+          : strings.search.save.failed)({ reason: failureReason(failureKindOf(mutation.error)) })
       : null,
   };
 }

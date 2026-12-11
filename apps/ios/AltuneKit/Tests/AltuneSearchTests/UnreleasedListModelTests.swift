@@ -175,7 +175,7 @@ struct UnreleasedListModelTests {
         let model = try await makeModel()
         await rig.detail.set(unreleased: .failure(.timedOut))
         await model.load()
-        let text = "Couldn't load unreleased tracks. The server took too long to answer. Try again."
+        let text = "Couldn't load unreleased songs. The server took too long to answer. Try again."
         #expect(model.failure == text)
         #expect(model.list == nil)
 

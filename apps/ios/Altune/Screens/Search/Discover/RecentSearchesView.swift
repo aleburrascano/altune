@@ -16,7 +16,7 @@ struct RecentSearchesView: View {
             LoadingRow(label: Strings.Search.Recent.Loading.status)
         case .failed(let failure):
             ErrorNotice(
-                message: failure.message(whileTrying: "load recent searches"),
+                message: Strings.Search.Recent.Load.failed(reason: failure.reason),
                 onRetry: { Task { await model.reload() } }
             )
         case .loaded(let entries):

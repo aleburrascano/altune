@@ -1,10 +1,10 @@
+import AltuneStrings
 import Observation
 
 @MainActor
 @Observable
 public final class PlaybackActions {
-    public static let nothingReady = "Nothing here is ready to play yet."
-    public static let partial = "Some tracks did not load, so only the ones that did are used."
+    public static let nothingReady = Strings.Library.PlayAll.NothingReady.status
 
     public private(set) var notice: String?
     public private(set) var isLoadingAll = false
@@ -45,17 +45,20 @@ public final class PlaybackActions {
     public func playAll(of list: PagedList<LibraryEntry>) async {
         guard let complete = await loadEverything(of: list) else { return }
         playAll(list.items)
-        if !complete { addPartialNotice() }
+        if !complete { addPartialNotice(of: list) }
     }
 
     public func shuffle(of list: PagedList<LibraryEntry>) async {
         guard let complete = await loadEverything(of: list) else { return }
         shuffle(list.items)
-        if !complete { addPartialNotice() }
+        if !complete { addPartialNotice(of: list) }
     }
 
-    private func addPartialNotice() {
-        notice = [notice, Self.partial].compactMap { $0 }.joined(separator: " ")
+    private func addPartialNotice(of list: PagedList<LibraryEntry>) {
+        let readyCount = Self.ready(list.items).count
+        guard readyCount > 0 else { return }
+        let partial = Strings.Library.PlayAll.Partial.failed(count: readyCount)
+        notice = [notice, partial].compactMap { $0 }.joined(separator: " ")
     }
 
     private func loadEverything(of list: PagedList<LibraryEntry>) async -> Bool? {

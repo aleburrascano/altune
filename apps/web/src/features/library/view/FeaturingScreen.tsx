@@ -7,7 +7,7 @@ import { TrackRows } from '@features/library/view/TrackRows';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { ActionMessages, failureText, Loading, RetryNotice } from '@shared/ui';
+import { ActionMessages, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
@@ -73,7 +73,9 @@ function FeaturingBody({ artist, explore }: FeaturingBodyProps) {
   if (query.isError) {
     return (
       <RetryNotice
-        text={failureText('load tracks', failureKindOf(query.error))}
+        text={strings.library.featuring.failed({
+          reason: failureReason(failureKindOf(query.error)),
+        })}
         onRetry={() => {
           void query.refetch();
         }}
@@ -113,7 +115,7 @@ export function FeaturingScreen({ explore }: FeaturingScreenProps) {
         <h1 id="featuring-title">{title ?? strings.library.featuring.unknown.title}</h1>
       </header>
       {artist === null ? (
-        <p className="muted">This link is incomplete, so there is no artist to show.</p>
+        <p className="muted">{strings.library.featuring.incomplete.failed}</p>
       ) : (
         <FeaturingBody artist={artist} explore={explore} />
       )}

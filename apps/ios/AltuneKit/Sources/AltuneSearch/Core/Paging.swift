@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 
 public struct NextPage: Equatable, Sendable {
     public let offset: Int
@@ -41,7 +42,7 @@ extension Load where Value == HitList {
         case .loading:
             return .loading
         case .failed(let failure):
-            return .error(failure.message(whileTrying: "load"))
+            return .error(Strings.Search.Load.failed(reason: failure.reason))
         case .loaded(let list):
             guard list.items.isEmpty else { return .items(list.items) }
             switch list.outcome {

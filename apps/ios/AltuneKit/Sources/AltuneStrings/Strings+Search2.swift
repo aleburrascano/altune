@@ -1,5 +1,33 @@
+extension Strings.Search.Recent.Clear {
+    public static let action = "Clear history"
+    public static let confirm = "Clear recent searches"
+    public static func failed(reason: String) -> String {
+        "Couldn't clear history. \(reason) Try again."
+    }
+}
+
+extension Strings.Search.Recent.ClearDialog {
+    public static let title = "Clear your recent searches?"
+}
+
+extension Strings.Search.Recent.Load {
+    public static func failed(reason: String) -> String {
+        "Couldn't load recent searches. \(reason) Try again."
+    }
+}
+
+extension Strings.Search.Recent.Loading {
+    public static let status = "Loading recent searches…"
+}
+
+extension Strings.Search.Recent.Start {
+    public static let body = "Find songs, albums and artists to play or save."
+    public static let title = "Search for music"
+}
+
 extension Strings.Search.Results {
     public enum Albums {}
+    public enum Announcement {}
     public enum Artists {}
     public enum Corrected {}
     public enum Loading {}
@@ -8,6 +36,7 @@ extension Strings.Search.Results {
     public enum None {}
     public enum Original {}
     public enum Partial {}
+    public enum Search {}
     public enum Top {}
     public enum Tracks {}
     public static func count(count: Int) -> String {
@@ -22,6 +51,10 @@ extension Strings.Search.Results.Albums {
 
 extension Strings.Search.Results.Albums.SeeAll {
     public static let label = "See all albums"
+}
+
+extension Strings.Search.Results.Announcement {
+    public static let failed = "Search failed"
 }
 
 extension Strings.Search.Results.Artists {
@@ -69,6 +102,13 @@ extension Strings.Search.Results.Partial {
             ? "\(count) result. Some results may be missing"
             : "\(count) results. Some results may be missing"
     }
+    public static let failed = "Some results may be missing. A music source did not answer in time."
+}
+
+extension Strings.Search.Results.Search {
+    public static func failed(reason: String) -> String {
+        "Couldn't search. \(reason) Try again."
+    }
 }
 
 extension Strings.Search.Results.Top {
@@ -89,6 +129,9 @@ extension Strings.Search.Save {
     public enum Retry {}
     public enum Saved {}
     public enum Saving {}
+    public static func failed(reason: String) -> String {
+        "Couldn't save. \(reason) Try again."
+    }
 }
 
 extension Strings.Search.Save.Add {
@@ -100,6 +143,9 @@ extension Strings.Search.Save.Add {
 
 extension Strings.Search.Save.Retry {
     public static let action = "Retry"
+    public static func failed(reason: String) -> String {
+        "Couldn't retry. \(reason) Try again."
+    }
     public static func label(title: String) -> String {
         "Retry saving \(title)"
     }
@@ -133,6 +179,9 @@ extension Strings.Search.Suggestion.Query {
 
 extension Strings.Search.TopMatch {
     public enum NoMatch {}
+    public static func failed(name: String, reason: String) -> String {
+        "Couldn't search for \(name). \(reason) Try again."
+    }
 }
 
 extension Strings.Search.TopMatch.NoMatch {
@@ -174,6 +223,7 @@ extension Strings.Search.Unreleased {
     public enum SeeAll {}
     public enum SeeAllCount {}
     public enum StillChecking {}
+    public enum Unavailable {}
     public static let empty = "No unreleased songs found."
     public static let title = "Unreleased"
 }
@@ -195,6 +245,9 @@ extension Strings.Search.Unreleased.List {
     public enum NoMatch {}
     public enum Slow {}
     public static let empty = "No playable songs for this artist."
+    public static func failed(reason: String) -> String {
+        "Couldn't load unreleased songs. \(reason) Try again."
+    }
 }
 
 extension Strings.Search.Unreleased.List.Finding {
@@ -243,56 +296,5 @@ extension Strings.Search.Unreleased.Retry {
     public static let action = "Try saving again"
     public static func label(title: String) -> String {
         "Try saving \(title) again"
-    }
-}
-
-extension Strings.Search.Unreleased.Save {
-    public static let action = "Save to library"
-    public static func label(title: String) -> String {
-        "Save \(title)"
-    }
-}
-
-extension Strings.Search.Unreleased.Saved {
-    public static let status = "Saved to your library"
-}
-
-extension Strings.Search.Unreleased.Screen {
-    public static let title = "Not on streaming"
-}
-
-extension Strings.Search.Unreleased.Search {
-    public static let title = "Search these songs"
-}
-
-extension Strings.Search.Unreleased.SeeAll {
-    public static let label = "See all unreleased"
-}
-
-extension Strings.Search.Unreleased.SeeAllCount {
-    public static func action(count: Int) -> String {
-        "See all (\(count))"
-    }
-}
-
-extension Strings.Search.Unreleased.StillChecking {
-    public static let status = "Still checking for unreleased songs. Check back in a moment."
-}
-
-extension Strings.Search.Versions {
-    public enum Close {}
-    public enum Show {}
-    public static func count(count: Int) -> String {
-        count == 1 ? "\(count) version" : "\(count) versions"
-    }
-}
-
-extension Strings.Search.Versions.Close {
-    public static let action = "Close"
-}
-
-extension Strings.Search.Versions.Show {
-    public static func label(count: Int, title: String) -> String {
-        count == 1 ? "Show \(count) version of \(title)" : "Show \(count) versions of \(title)"
     }
 }

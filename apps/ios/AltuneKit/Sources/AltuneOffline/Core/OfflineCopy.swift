@@ -96,24 +96,21 @@ public struct OfflineAlert: Equatable, Sendable {
     public let message: String
 
     public static let storageFull = OfflineAlert(
-        title: "Not enough storage",
-        message:
-            "Downloads are paused because storage is full. Remove some downloads or free up space, then try again."
+        title: Strings.Offline.Alert.StorageFull.title,
+        message: Strings.Offline.Alert.StorageFull.body
     )
 
     public static func saveFailed(requested: Int, failed: Int) -> OfflineAlert {
         OfflineAlert(
-            title: "Some downloads failed",
-            message:
-                "\(failed) of \(requested) downloads failed. Retry them from each song's menu.")
+            title: Strings.Offline.Alert.SaveFailed.title,
+            message: Strings.Offline.Alert.SaveFailed.body(failed: failed, requested: requested))
     }
 
     public static func removeFailed(requested: Int, failed: Int) -> OfflineAlert? {
         guard failed > 0 else { return nil }
         return OfflineAlert(
-            title: "Some downloads remain",
-            message:
-                "\(failed) of \(requested) downloads could not be removed. Try removing them again."
+            title: Strings.Offline.Alert.RemoveFailed.title,
+            message: Strings.Offline.Alert.RemoveFailed.body(failed: failed, requested: requested)
         )
     }
 
@@ -133,8 +130,7 @@ public struct DownloadStats: Equatable, Sendable {
         case tracks
     }
 
-    public static let partialRemovalMessage =
-        "Some downloads couldn't be removed \u{2014} try again."
+    public static let partialRemovalMessage = Strings.Offline.RemoveAll.Partial.failed
 
     public let trackCount: Int
     public let bytes: Int64

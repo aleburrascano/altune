@@ -1,6 +1,7 @@
 import AltuneSearch
 import AltuneSearchTesting
 import AltuneShared
+import AltuneStrings
 import AltuneTestSupport
 import Foundation
 import Testing
@@ -88,7 +89,7 @@ struct ResultsModelTests {
         let model = await results()
 
         #expect(model?.view == .error(failure))
-        #expect(failure.message(whileTrying: "search") == text)
+        #expect(Strings.Search.Results.Search.failed(reason: failure.reason) == text)
     }
 
     @Test("a failed search is tried again from the error")

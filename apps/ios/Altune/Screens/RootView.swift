@@ -74,7 +74,7 @@ struct RootView: View {
         case .unavailable(let message):
             EmptyStateView(
                 icon: Icon.offline,
-                title: "Can't restore your session",
+                title: Strings.Account.Session.Restore.failed,
                 message: message,
                 actionTitle: Strings.Common.Retry.action,
                 action: { Task { await model.retryRestore() } }

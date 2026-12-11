@@ -76,7 +76,7 @@ describe('what adding tracks tells the person', () => {
       'Created Road trip. Added to Road trip.',
     );
     expect(createdText({ playlist, outcome: null, addFailed: true })).toBe(
-      'Created Road trip, but the tracks could not be added. Add them from the playlist.',
+      'Created Road trip, but the songs could not be added. Add them from the playlist.',
     );
   });
 });

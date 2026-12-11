@@ -1,4 +1,4 @@
-import { PASSWORD_REQUIREMENTS_HINT } from '@features/account/core/validation';
+import { strings } from '@generated/strings';
 import type {
   SignInFailureReason,
   SignUpFailureReason,
@@ -13,17 +13,19 @@ export type AuthFailureReason =
 export function authFailureText(reason: AuthFailureReason, generic: string): string {
   switch (reason) {
     case 'network':
-      return "Can't reach the server. Check your connection and try again.";
+      return strings.account.auth.network.failed;
     case 'too_many_attempts':
-      return 'Too many attempts. Wait a moment and try again.';
+      return strings.account.auth.tooManyAttempts.failed;
     case 'invalid_credentials':
-      return 'Email or password is incorrect.';
+      return strings.account.auth.invalidCredentials.failed;
     case 'email_not_confirmed':
-      return 'Confirm your email first. Check your inbox for the confirmation link.';
+      return strings.account.auth.emailNotConfirmed.failed;
     case 'signup_disabled':
-      return 'Sign-ups are closed right now.';
+      return strings.account.auth.signUpClosed.failed;
     case 'weak_password':
-      return `Choose a stronger password. ${PASSWORD_REQUIREMENTS_HINT}`;
+      return strings.account.auth.weakPassword.failed({
+        requirements: strings.account.passwordRequirements.body,
+      });
     case 'already_registered':
     case 'unknown':
       return generic;

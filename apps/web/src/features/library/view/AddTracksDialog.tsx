@@ -55,7 +55,7 @@ export function AddTracksDialog({ playlist, onClose }: AddTracksDialogProps) {
         <PagedBody
           query={query}
           count={tracks.length}
-          failureNoun="tracks"
+          failed={strings.library.tracks.failed}
           loadingText={strings.library.tracks.loading.status}
           emptyText={
             q === '' ? strings.library.addTracks.empty : strings.library.tracks.noMatch.empty

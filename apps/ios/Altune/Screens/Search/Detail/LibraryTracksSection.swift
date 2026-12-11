@@ -16,7 +16,7 @@ struct LibraryTracksSection: View {
                     LoadingRow(label: Strings.Library.Loading.status)
                 case .failed(let failure):
                     ErrorNotice(
-                        message: failure.message(whileTrying: "load"),
+                        message: Strings.Search.Load.failed(reason: failure.reason),
                         onRetry: { Task { await loader.load() } }
                     )
                 case .loaded(let page):

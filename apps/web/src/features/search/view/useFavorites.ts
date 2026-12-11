@@ -2,9 +2,10 @@ import { favoriteRefOf, isFavorite } from '@features/search/core/favorites';
 import type { FavoriteEntry, Hit } from '@features/search/core/hit';
 import { favoritesOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -76,6 +77,8 @@ export function useFavorites(): FavoritesControl {
       if (entries === undefined || hit.favoriteKey === '') return;
       change.mutate({ hit, wanted: isFavorite(entries, hit) ? 'remove' : 'add' });
     },
-    failure: change.isError ? failureText('favourite', failureKindOf(change.error)) : null,
+    failure: change.isError
+      ? strings.search.favorite.failed({ reason: failureReason(failureKindOf(change.error)) })
+      : null,
   };
 }

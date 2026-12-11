@@ -8,6 +8,7 @@ extension Strings.Playback {
     public enum NowPlaying {}
     public enum Options {}
     public enum Phase {}
+    public enum Play {}
     public enum Player {}
     public enum Preview {}
     public enum Queue {}
@@ -26,6 +27,7 @@ extension Strings.Playback.Lyrics {
     public enum Credits {}
     public enum Instrumental {}
     public enum Line {}
+    public enum Load {}
     public enum Loading {}
     public enum Open {}
     public enum Unavailable {}
@@ -52,6 +54,10 @@ extension Strings.Playback.Lyrics.Line {
 
 extension Strings.Playback.Lyrics.Line.Seek {
     public static let hint = "Seeks playback to this line"
+}
+
+extension Strings.Playback.Lyrics.Load {
+    public static let failed = "Couldn't load lyrics."
 }
 
 extension Strings.Playback.Lyrics.Loading {
@@ -116,12 +122,33 @@ extension Strings.Playback.Phase.Failed {
     public static let status = "Error"
 }
 
+extension Strings.Playback.Play {
+    public enum Error {}
+    public enum Unavailable {}
+    public static func failed(reason: String) -> String {
+        "Couldn't play this song. \(reason) Try again."
+    }
+}
+
+extension Strings.Playback.Play.Error {
+    public static let failed = "Playback error"
+}
+
+extension Strings.Playback.Play.Unavailable {
+    public static let failed = "This song can't be played."
+}
+
 extension Strings.Playback.Player {
     public enum Close {}
+    public enum ComingSoon {}
 }
 
 extension Strings.Playback.Player.Close {
     public static let label = "Close player"
+}
+
+extension Strings.Playback.Player.ComingSoon {
+    public static let status = "The player is coming soon."
 }
 
 extension Strings.Playback.Preview {
@@ -266,34 +293,4 @@ extension Strings.Playback.Sheet {
 
 extension Strings.Playback.Sheet.Done {
     public static let action = "Done"
-}
-
-extension Strings.Playback.Shuffle {
-    public enum Disable {}
-    public enum Enable {}
-}
-
-extension Strings.Playback.Shuffle.Disable {
-    public static let label = "Disable shuffle"
-}
-
-extension Strings.Playback.Shuffle.Enable {
-    public static let label = "Enable shuffle"
-}
-
-extension Strings.Playback.Sleep {
-    public enum Cancel {}
-    public enum Duration {}
-    public enum Pausing {}
-    public static let title = "Sleep timer"
-}
-
-extension Strings.Playback.Sleep.Cancel {
-    public static let action = "Turn off sleep timer"
-}
-
-extension Strings.Playback.Sleep.Duration {
-    public static func title(minutes: Int) -> String {
-        "\(minutes) minutes"
-    }
 }

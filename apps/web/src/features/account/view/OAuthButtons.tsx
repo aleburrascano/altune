@@ -6,8 +6,6 @@ import type { OAuthProvider } from '@shared/auth';
 import { useAuthSource } from '@shared/auth';
 import { useEffect } from 'react';
 
-const GENERIC_OAUTH_TEXT = "Couldn't sign in with that provider. Please try again.";
-
 export function OAuthButtons() {
   const source = useAuthSource();
   const { state, run, reset } = useAction<OAuthProvider, null>(
@@ -15,9 +13,9 @@ export function OAuthButtons() {
       const reply = await source.startOAuth(provider);
       return reply.ok
         ? { ok: true, done: null }
-        : { ok: false, text: authFailureText(reply.reason, GENERIC_OAUTH_TEXT) };
+        : { ok: false, text: authFailureText(reply.reason, strings.account.oauth.failed) };
     },
-    GENERIC_OAUTH_TEXT,
+    strings.account.oauth.failed,
   );
   const pending = state.kind === 'pending';
 

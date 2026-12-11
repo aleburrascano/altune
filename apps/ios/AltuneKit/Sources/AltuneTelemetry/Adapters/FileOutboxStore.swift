@@ -45,7 +45,7 @@ public actor FileOutboxStore: OutboxStore {
                 file: base.appendingPathComponent("Altune", isDirectory: true)
                     .appendingPathComponent("telemetry-outbox.json"))
         } catch {
-            throw OutboxStoreError(reason: "Application Support is not available")
+            throw OutboxStoreError(reason: "the application support folder is not available")
         }
     }
 

@@ -83,7 +83,7 @@ struct FeaturingMaintenanceTests {
             Issue.record("not failed")
             return
         }
-        #expect(text.hasPrefix("Couldn't finish updating featured artists."))
+        #expect(text.hasPrefix("Couldn't finish resolving featured artists."))
     }
 
     @Test("a state says whether it runs, what it reports and whether that is a failure")
@@ -105,7 +105,7 @@ struct FeaturingMaintenanceTests {
         #expect(
             model.backfill
                 == .failed(
-                    "Couldn't update featured artists. The server had a problem. Try again."))
+                    "Couldn't resolve featured artists. The server had a problem. Try again."))
 
         await rig.maintenance.onBackfill { _ in
             .success(BackfillPage(scanned: 1, updated: 1, truncated: false, nextOffset: 0))
@@ -143,7 +143,8 @@ struct FeaturingMaintenanceTests {
         await model.clearSearchHistory()
         #expect(
             model.history
-                == .failed("Couldn't clear the search history. You seem to be offline. Try again."))
+                == .failed(
+                    "Couldn't clear your search history. You seem to be offline. Try again."))
 
         let gate = Gate()
         await rig.maintenance.onClear {

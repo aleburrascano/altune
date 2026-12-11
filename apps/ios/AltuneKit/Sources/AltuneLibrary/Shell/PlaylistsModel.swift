@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Foundation
 import Observation
 
@@ -12,7 +13,7 @@ extension PlaylistOutcome: Equatable where Value: Equatable {}
 
 extension PlaylistOutcome {
     public static var busyText: String {
-        "Another change is still running. Try again in a moment."
+        Strings.Library.Playlist.Busy.failed
     }
 
     public var failureText: String? {
@@ -78,7 +79,8 @@ public final class PlaylistsModel {
         do throws(RequestFailure) {
             playlist = try await server.create(name: name, idempotencyKey: key)
         } catch {
-            return .rejected(error.message(whileTrying: "create \(name)"))
+            return .rejected(
+                Strings.Library.Playlist.CreateNamed.failed(name: name, reason: error.reason))
         }
         pendingCreate = nil
         var created = CreatedPlaylist(playlist: playlist, outcome: nil, addFailed: false)
@@ -102,7 +104,10 @@ public final class PlaylistsModel {
         case .valid(let checked):
             name = checked
         }
-        return await change("rename \(playlist.name)") { () throws(RequestFailure) in
+        let failed = {
+            Strings.Library.Playlist.RenameNamed.failed(name: playlist.name, reason: $0)
+        }
+        return await change(failed) { () throws(RequestFailure) in
             try await server.rename(id: playlist.id, to: name)
         }
     }
@@ -115,7 +120,9 @@ public final class PlaylistsModel {
             try await server.delete(id: playlist.id)
         } catch {
             guard error.isGone else {
-                return .rejected(error.message(whileTrying: "delete \(playlist.name)"))
+                return .rejected(
+                    Strings.Library.Playlist.DeleteNamed.failed(
+                        name: playlist.name, reason: error.reason))
             }
         }
         list.remove(ids: [playlist.id])
@@ -126,8 +133,11 @@ public final class PlaylistsModel {
         _ trackIDs: [String],
         to playlist: Playlist
     ) async -> PlaylistOutcome<AddOutcome> {
-        guard !trackIDs.isEmpty else { return .rejected("Choose a track to add.") }
-        return await change("add to \(playlist.name)") { () throws(RequestFailure) in
+        guard !trackIDs.isEmpty else {
+            return .rejected(Strings.Library.AddToPlaylist.None.failed)
+        }
+        let failed = { Strings.Library.AddToPlaylist.Named.failed(name: playlist.name, reason: $0) }
+        return await change(failed) { () throws(RequestFailure) in
             try await server.addTracks(trackIDs, to: playlist.id)
         }
     }
@@ -136,8 +146,13 @@ public final class PlaylistsModel {
         _ trackIDs: [String],
         from playlist: Playlist
     ) async -> PlaylistOutcome<Void> {
-        guard !trackIDs.isEmpty else { return .rejected("Choose a track to remove.") }
-        return await change("remove from \(playlist.name)") { () throws(RequestFailure) in
+        guard !trackIDs.isEmpty else {
+            return .rejected(Strings.Library.Playlist.RemoveTrack.None.failed)
+        }
+        let failed = {
+            Strings.Library.Playlist.RemoveFromNamed.failed(name: playlist.name, reason: $0)
+        }
+        return await change(failed) { () throws(RequestFailure) in
             try await server.removeTracks(trackIDs, from: playlist.id)
         }
     }
@@ -150,7 +165,7 @@ public final class PlaylistsModel {
     }
 
     private func change<Value: Sendable>(
-        _ action: String,
+        _ failed: (String) -> String,
         _ work: () async throws(RequestFailure) -> Value
     ) async -> PlaylistOutcome<Value> {
         guard !isBusy else { return .busy }
@@ -160,7 +175,7 @@ public final class PlaylistsModel {
         do throws(RequestFailure) {
             value = try await work()
         } catch {
-            return .rejected(error.message(whileTrying: action))
+            return .rejected(failed(error.reason))
         }
         await list.refresh()
         return .done(value)

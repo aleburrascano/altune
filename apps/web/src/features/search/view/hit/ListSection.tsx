@@ -38,12 +38,7 @@ function Body({
         </div>
       );
     case 'failed':
-      return (
-        <RetryNotice
-          text="Couldn't load this from its source right now. Try again."
-          onRetry={onRetry}
-        />
-      );
+      return <RetryNotice text={strings.search.list.source.failed} onRetry={onRetry} />;
     case 'empty':
       return <p className="muted">{emptyText}</p>;
     case 'items':

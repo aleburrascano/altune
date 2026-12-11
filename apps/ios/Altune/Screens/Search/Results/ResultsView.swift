@@ -22,7 +22,7 @@ struct ResultsView: View {
                 LoadingRow(label: Strings.Search.Results.Loading.status)
             case .error(let failure):
                 ErrorNotice(
-                    message: failure.message(whileTrying: "search"),
+                    message: Strings.Search.Results.Search.failed(reason: failure.reason),
                     onRetry: { Task { await model.reload() } }
                 )
             case .empty:
@@ -52,7 +52,7 @@ struct ResultsView: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
             correction
             if model.firstPage?.isPartial == true {
-                MutedText("Some results may be missing. A music source did not answer in time.")
+                MutedText(Strings.Search.Results.Partial.failed)
             }
             FilterChips(filters: chips, selected: model.filter, onSelect: { model.select($0) })
             ActionMessages(failure: actions.failure, notice: actions.notice)

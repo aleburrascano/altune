@@ -16,7 +16,7 @@ struct TrackListView: View {
     var body: some View {
         PagedBody(
             list: tracks.list,
-            action: "load your tracks",
+            failed: Strings.Library.Tracks.failed(reason:),
             emptyText: emptyText
         ) { items in
             ForEach(items) { track in

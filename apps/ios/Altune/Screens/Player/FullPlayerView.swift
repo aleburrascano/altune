@@ -197,7 +197,7 @@ struct FullPlayerView: View {
 
     @ViewBuilder private func failureControls(_ snapshot: PlayerSnapshot) -> some View {
         VStack(spacing: Tokens.Spacing.md) {
-            Text(snapshot.failure?.message ?? "Playback error")
+            Text(snapshot.failure?.message ?? Strings.Playback.Play.Error.failed)
                 .textStyle(.body)
                 .foregroundStyle(palette.danger)
                 .multilineTextAlignment(.center)

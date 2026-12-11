@@ -64,7 +64,7 @@ struct DetailGate<Content: View>: View {
             EmptyStateView(
                 icon: Icon.notFound,
                 title: Strings.Search.Detail.Missing.title,
-                message: "It is no longer in the results. Go back and search for it again."
+                message: Strings.Search.Detail.NotInResults.failed
             )
         case .ready(let hit):
             content(hit)
@@ -96,7 +96,7 @@ struct HitListSection: View {
                 }
             case .failed:
                 ErrorNotice(
-                    message: "Couldn't load this from its source right now. Try again.",
+                    message: Strings.Search.List.Source.failed,
                     onRetry: onRetry
                 )
             case .empty:

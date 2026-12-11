@@ -11,7 +11,7 @@ The "Add to playlist" button on a library track opens the sheet that `SearchProv
 - Record a search in the history unless the person submitted it or picked a suggestion. Typing alone would fill the history with half-typed queries.
 - Send a query the server rejects: `core/searchQuery.ts` owns the minimum length and the word and character caps, and every commit goes through it.
 - Build the player. Playback goes through `PlaybackPort`, which `src/web` fills from the `playback` feature.
-- Show a raw status or error text. `failureText` in `@shared/ui` words every failure and says what to do next.
+- Show a raw status or error text. `failureReason` in `@shared/ui` words why a request failed, and the feature's own `failed` sentence in `packages/strings` says what it was doing and what to do next.
 - Let a save, retry or favourite send twice: its button is disabled while that call is in flight, and a failure keeps the page as it was and can be retried.
 - Show an unknown kind or status as a known one: a result of a kind this client does not know is a plain row with no link, and an unknown acquisition status reads "In library".
 - Sort, filter or split the unreleased list. The full list (`/artist/:provider/:externalId/unreleased`) shows what the server sent in its order; searching inside it sends the server's `q`, and the pending list is re-asked every 10 seconds for 3 minutes.

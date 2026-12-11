@@ -1,3 +1,11 @@
+interface AccountAuthWeakPasswordFailedArgs {
+  readonly requirements: string;
+}
+
+interface AccountLinkDeclinedFailedArgs {
+  readonly description: string;
+}
+
 interface DownloadBarAllFailedTitleArgs {
   readonly count: number;
 }
@@ -20,6 +28,10 @@ interface DownloadBarSummaryLabelArgs {
   readonly phase: string;
 }
 
+interface DownloadRetryFailedArgs {
+  readonly reason: string;
+}
+
 interface DownloadRetryLabelArgs {
   readonly title: string;
 }
@@ -38,6 +50,14 @@ interface LibraryAddToPlaylistCreatedStatusArgs {
   readonly name: string;
 }
 
+interface LibraryAddToPlaylistFailedArgs {
+  readonly reason: string;
+}
+
+interface LibraryAddToPlaylistNotAddedFailedArgs {
+  readonly name: string;
+}
+
 interface LibraryAddToPlaylistOptionActionArgs {
   readonly name: string;
 }
@@ -52,6 +72,14 @@ interface LibraryAddTracksActionArgs {
 
 interface LibraryAddTracksTitleArgs {
   readonly name: string;
+}
+
+interface LibraryAlbumsFailedArgs {
+  readonly reason: string;
+}
+
+interface LibraryArtistsFailedArgs {
+  readonly reason: string;
 }
 
 interface LibraryDocumentTitleArgs {
@@ -75,8 +103,32 @@ interface LibraryFeaturingExploreActionArgs {
   readonly name: string;
 }
 
+interface LibraryFeaturingFailedArgs {
+  readonly reason: string;
+}
+
+interface LibraryNameTooLongFailedArgs {
+  readonly limit: number;
+}
+
+interface LibraryPlayAllPartialFailedArgs {
+  readonly count: number;
+}
+
 interface LibraryPlaylistDeleteConfirmArgs {
   readonly name: string;
+}
+
+interface LibraryPlaylistDeleteFailedArgs {
+  readonly reason: string;
+}
+
+interface LibraryPlaylistLoadFailedArgs {
+  readonly reason: string;
+}
+
+interface LibraryPlaylistNewFailedArgs {
+  readonly reason: string;
 }
 
 interface LibraryPlaylistRemoveTrackConfirmArgs {
@@ -84,13 +136,25 @@ interface LibraryPlaylistRemoveTrackConfirmArgs {
   readonly playlist: string;
 }
 
+interface LibraryPlaylistRemoveTrackFailedArgs {
+  readonly reason: string;
+}
+
 interface LibraryPlaylistRemoveTrackLabelArgs {
   readonly title: string;
+}
+
+interface LibraryPlaylistRenameFailedArgs {
+  readonly reason: string;
 }
 
 interface LibraryPlaylistSummaryBodyArgs {
   readonly tracks: string;
   readonly minutes: number;
+}
+
+interface LibraryPlaylistsFailedArgs {
+  readonly reason: string;
 }
 
 interface LibrarySearchShortBodyArgs {
@@ -99,6 +163,11 @@ interface LibrarySearchShortBodyArgs {
 
 interface LibrarySelectionDeleteConfirmArgs {
   readonly count: number;
+}
+
+interface LibrarySelectionDeleteFailedArgs {
+  readonly count: number;
+  readonly reason: string;
 }
 
 interface LibrarySelectionSelectedStatusArgs {
@@ -111,6 +180,10 @@ interface LibraryTrackAddToPlaylistLabelArgs {
 
 interface LibraryTrackDeleteConfirmArgs {
   readonly track: string;
+}
+
+interface LibraryTrackDeleteFailedArgs {
+  readonly reason: string;
 }
 
 interface LibraryTrackDeleteLabelArgs {
@@ -141,12 +214,20 @@ interface LibraryTracksCountArgs {
   readonly count: number;
 }
 
+interface LibraryTracksFailedArgs {
+  readonly reason: string;
+}
+
 interface PlaybackLyricsCreditsWritersBodyArgs {
   readonly writers: string;
 }
 
 interface PlaybackMiniOpenLabelArgs {
   readonly title: string;
+}
+
+interface PlaybackPlayFailedArgs {
+  readonly reason: string;
 }
 
 interface PlaybackQueueEarlierLabelArgs {
@@ -194,6 +275,11 @@ interface SearchAlbumSaveAllActionArgs {
   readonly count: number;
 }
 
+interface SearchAlbumSaveAllFailedArgs {
+  readonly saved: number;
+  readonly failed: number;
+}
+
 interface SearchAlbumSaveAllLabelArgs {
   readonly count: number;
 }
@@ -204,6 +290,10 @@ interface SearchAlbumSavedStatusArgs {
 
 interface SearchFavoriteAddLabelArgs {
   readonly title: string;
+}
+
+interface SearchFavoriteFailedArgs {
+  readonly reason: string;
 }
 
 interface SearchFavoriteRemoveLabelArgs {
@@ -218,6 +308,10 @@ interface SearchLibraryCountArgs {
   readonly count: number;
 }
 
+interface SearchLoadFailedArgs {
+  readonly reason: string;
+}
+
 interface SearchOwnedCountBodyArgs {
   readonly count: number;
 }
@@ -225,6 +319,10 @@ interface SearchOwnedCountBodyArgs {
 interface SearchOwnedPartialBodyArgs {
   readonly owned: number;
   readonly total: number;
+}
+
+interface SearchRecentClearFailedArgs {
+  readonly reason: string;
 }
 
 interface SearchResultsCorrectedStatusArgs {
@@ -247,8 +345,20 @@ interface SearchResultsPartialCountArgs {
   readonly count: number;
 }
 
+interface SearchResultsSearchFailedArgs {
+  readonly reason: string;
+}
+
 interface SearchSaveAddLabelArgs {
   readonly title: string;
+}
+
+interface SearchSaveFailedArgs {
+  readonly reason: string;
+}
+
+interface SearchSaveRetryFailedArgs {
+  readonly reason: string;
 }
 
 interface SearchSaveRetryLabelArgs {
@@ -261,6 +371,11 @@ interface SearchSaveSavedLabelArgs {
 
 interface SearchSaveSavingLabelArgs {
   readonly title: string;
+}
+
+interface SearchTopMatchFailedArgs {
+  readonly name: string;
+  readonly reason: string;
 }
 
 interface SearchTopMatchNoMatchEmptyArgs {
@@ -277,6 +392,10 @@ interface SearchUnreleasedBackActionArgs {
 
 interface SearchUnreleasedGeniusActionArgs {
   readonly title: string;
+}
+
+interface SearchUnreleasedListFailedArgs {
+  readonly reason: string;
 }
 
 interface SearchUnreleasedListNoMatchEmptyArgs {
@@ -309,8 +428,41 @@ interface SearchVersionsShowLabelArgs {
   readonly title: string;
 }
 
+interface SearchWrongAlbumFailedArgs {
+  readonly reason: string;
+}
+
+interface SettingsClearHistoryFailedArgs {
+  readonly reason: string;
+}
+
+interface SettingsFeaturedFailedArgs {
+  readonly reason: string;
+}
+
 export const strings = {
   account: {
+    auth: {
+      emailNotConfirmed: {
+        failed: 'Confirm your email first. Check your inbox for the confirmation link.',
+      },
+      invalidCredentials: {
+        failed: 'Email or password is incorrect.',
+      },
+      network: {
+        failed: "Can't reach the server. Check your connection and try again.",
+      },
+      signUpClosed: {
+        failed: 'Sign-ups are closed right now.',
+      },
+      tooManyAttempts: {
+        failed: 'Too many attempts. Wait a moment and try again.',
+      },
+      weakPassword: {
+        failed: (a: AccountAuthWeakPasswordFailedArgs) =>
+          `Choose a stronger password. ${a.requirements}`,
+      },
+    },
     backToSignIn: {
       action: 'Back to sign in',
     },
@@ -324,12 +476,18 @@ export const strings = {
       title: 'Confirm new password',
     },
     confirmPasswordField: {
+      mismatch: {
+        failed: "Passwords don't match.",
+      },
       title: 'Confirm password',
     },
     divider: {
       body: 'or',
     },
     emailField: {
+      invalid: {
+        failed: 'Enter a valid email address.',
+      },
       title: 'Email',
     },
     forgotPassword: {
@@ -343,20 +501,46 @@ export const strings = {
     },
     invalidLink: {
       action: 'Request a new link',
+      body: 'Open the reset link from your email on this device, or request a new one.',
       title: "This link isn't valid",
+    },
+    link: {
+      declined: {
+        failed: (a: AccountLinkDeclinedFailedArgs) => `The sign-in was refused: ${a.description}`,
+      },
+      expired: {
+        failed: 'This link has expired. Request a new one from the sign-in screen.',
+      },
+      refused: {
+        failed:
+          'It may have expired or already been used. Request a new one from the sign-in screen.',
+      },
+      unreachable: {
+        failed: 'We could not reach the server. Check your connection and open the link again.',
+      },
     },
     linkFailed: {
       title: "This link didn't work",
     },
     newPassword: {
       action: 'Update password',
+      failed: "Couldn't update your password. Please try again.",
       pending: {
         status: 'Updating…',
+      },
+      revokeOthers: {
+        failed: "We couldn't sign out your other devices. They may still be signed in.",
       },
       title: 'Choose a new password',
     },
     newPasswordField: {
       title: 'New password',
+      weak: {
+        failed: "That password doesn't meet the requirements.",
+      },
+    },
+    oauth: {
+      failed: "Couldn't sign in with that provider. Please try again.",
     },
     oauthLink: {
       status: 'Signing you in…',
@@ -365,7 +549,13 @@ export const strings = {
       label: 'Other ways to sign in',
     },
     passwordField: {
+      missing: {
+        failed: 'Enter your password.',
+      },
       title: 'Password',
+    },
+    passwordRequirements: {
+      body: 'Use 8+ characters with upper- and lowercase letters, a number, and a symbol.',
     },
     passwordUpdated: {
       action: 'Continue to Altune',
@@ -377,6 +567,7 @@ export const strings = {
     resetRequest: {
       action: 'Send reset link',
       body: "Enter your email and we'll send you a link to choose a new password.",
+      failed: "Couldn't send the reset email. Please try again.",
       pending: {
         status: 'Sending…',
       },
@@ -387,6 +578,7 @@ export const strings = {
     },
     signIn: {
       action: 'Sign in',
+      failed: "Couldn't sign you in. Please try again.",
       pending: {
         status: 'Signing in…',
       },
@@ -401,12 +593,14 @@ export const strings = {
       dialog: {
         label: 'Confirm sign out',
       },
+      failed: "Couldn't sign you out. Try again.",
       pending: {
         status: 'Signing out…',
       },
     },
     signUp: {
       action: 'Sign up',
+      failed: "Couldn't create your account. Please try again.",
       pending: {
         status: 'Signing up…',
       },
@@ -420,6 +614,10 @@ export const strings = {
     },
   },
   app: {
+    boundary: {
+      body: 'The page hit a problem. Your changes on the server are safe.',
+      title: 'Something went wrong',
+    },
     frame: {
       brand: {
         title: 'Altune',
@@ -519,12 +717,76 @@ export const strings = {
     },
     retry: {
       action: 'Retry',
+      alreadyRunning: {
+        failed: 'This song is already being downloaded. Watch the downloads bar for progress.',
+      },
+      coolingDown: {
+        failed: 'This song was tried a moment ago and is cooling down. Wait a little, then retry.',
+      },
+      failed: (a: DownloadRetryFailedArgs) => `Couldn't retry the download. ${a.reason} Try again.`,
+      gone: {
+        failed: 'This song is no longer in your library.',
+      },
       label: (a: DownloadRetryLabelArgs) => `Retry downloading ${a.title}`,
+      notFailed: {
+        failed: 'This song is no longer marked as failed, so there is nothing to retry.',
+      },
+      offline: {
+        failed:
+          'You seem to be offline, so the retry may not have been sent. Check the connection, then retry.',
+      },
+      paused: {
+        failed: 'Downloads are paused or restarting on the server. Retry later.',
+      },
       pending: {
         status: 'Retrying…',
       },
+      rateLimited: {
+        failed: 'Too many retries just now. Wait a moment, then retry.',
+      },
+      server: {
+        failed: 'The server could not restart this download. Retry in a moment.',
+      },
+      signedOut: {
+        failed: 'Your session has ended. Sign in again, then retry.',
+      },
+      timeout: {
+        failed:
+          'The server took too long to answer, so the retry may or may not have started. Check the downloads bar before retrying again.',
+      },
+      unavailable: {
+        failed: 'The service is unavailable right now. Retry in a moment.',
+      },
       untitled: {
         label: 'Retry downloading this song',
+      },
+    },
+  },
+  error: {
+    kind: {
+      notAllowed: {
+        body: 'That is not allowed right now.',
+      },
+      notFound: {
+        body: 'It could not be found.',
+      },
+      offline: {
+        body: 'You seem to be offline.',
+      },
+      rateLimited: {
+        body: 'Too many requests. Wait a moment.',
+      },
+      server: {
+        body: 'The server had a problem.',
+      },
+      timeout: {
+        body: 'The server took too long to answer.',
+      },
+      unauthorized: {
+        body: 'Your session has ended. Sign in again.',
+      },
+      unknown: {
+        body: 'Something went wrong.',
       },
     },
   },
@@ -548,8 +810,14 @@ export const strings = {
         action: 'Done',
       },
       empty: 'You have no playlists yet. Make one above.',
+      failed: (a: LibraryAddToPlaylistFailedArgs) =>
+        `Couldn't add to the playlist. ${a.reason} Try again.`,
       loading: {
         status: 'Loading your playlists…',
+      },
+      notAdded: {
+        failed: (a: LibraryAddToPlaylistNotAddedFailedArgs) =>
+          `Created ${a.name}, but the songs could not be added. Add them from the playlist.`,
       },
       option: {
         action: (a: LibraryAddToPlaylistOptionActionArgs) => `Add to ${a.name}`,
@@ -585,6 +853,7 @@ export const strings = {
     },
     albums: {
       empty: 'No albums yet. Save an album to see it.',
+      failed: (a: LibraryAlbumsFailedArgs) => `Couldn't load your albums. ${a.reason} Try again.`,
       loading: {
         status: 'Loading your albums…',
       },
@@ -603,6 +872,7 @@ export const strings = {
     },
     artists: {
       empty: 'No artists yet. Save a song to see its artist.',
+      failed: (a: LibraryArtistsFailedArgs) => `Couldn't load your artists. ${a.reason} Try again.`,
       loading: {
         status: 'Loading your artists…',
       },
@@ -653,6 +923,10 @@ export const strings = {
       explore: {
         action: (a: LibraryFeaturingExploreActionArgs) => `Search for ${a.name}`,
       },
+      failed: (a: LibraryFeaturingFailedArgs) => `Couldn't load songs. ${a.reason} Try again.`,
+      incomplete: {
+        failed: 'This link is incomplete, so there is no artist to show.',
+      },
       loading: {
         status: 'Loading songs…',
       },
@@ -665,6 +939,11 @@ export const strings = {
       title: 'Featuring',
       unknown: {
         title: 'Unknown artist',
+      },
+    },
+    group: {
+      unknown: {
+        failed: "We couldn't tell which one to show.",
       },
     },
     loadMore: {
@@ -683,12 +962,28 @@ export const strings = {
       field: {
         title: 'Playlist name',
       },
+      missing: {
+        failed: 'Give the playlist a name.',
+      },
+      same: {
+        failed: 'That is already its name.',
+      },
       saving: {
         status: 'Saving…',
+      },
+      tooLong: {
+        failed: (a: LibraryNameTooLongFailedArgs) =>
+          `Use a shorter name, up to ${a.limit} bytes. Plain letters count as 1; accented, non-Latin and emoji characters count as 2 to 4.`,
       },
     },
     playAll: {
       action: 'Play all',
+      partial: {
+        failed: (a: LibraryPlayAllPartialFailedArgs) =>
+          a.count === 1
+            ? `Couldn't load all the songs here, so only ${a.count} song loaded so far will play.`
+            : `Couldn't load all the songs here, so only ${a.count} songs loaded so far will play.`,
+      },
     },
     playlist: {
       addTracks: {
@@ -698,25 +993,40 @@ export const strings = {
         action: 'Delete playlist',
         confirm: (a: LibraryPlaylistDeleteConfirmArgs) =>
           `Delete ${a.name}? The songs stay in your library.`,
+        failed: (a: LibraryPlaylistDeleteFailedArgs) =>
+          `Couldn't delete the playlist. ${a.reason} Try again.`,
         title: 'Delete playlist',
       },
       empty: 'This playlist is empty. Add songs from your library.',
+      gone: {
+        failed: 'This playlist no longer exists.',
+      },
+      load: {
+        failed: (a: LibraryPlaylistLoadFailedArgs) =>
+          `Couldn't load the playlist. ${a.reason} Try again.`,
+      },
       loading: {
         status: 'Loading the playlist…',
       },
       new: {
         action: 'New playlist',
+        failed: (a: LibraryPlaylistNewFailedArgs) =>
+          `Couldn't create the playlist. ${a.reason} Try again.`,
         title: 'New playlist',
       },
       removeTrack: {
         action: 'Remove',
         confirm: (a: LibraryPlaylistRemoveTrackConfirmArgs) =>
           `Remove ${a.track} from ${a.playlist}?`,
+        failed: (a: LibraryPlaylistRemoveTrackFailedArgs) =>
+          `Couldn't remove the song. ${a.reason} Try again.`,
         label: (a: LibraryPlaylistRemoveTrackLabelArgs) => `Remove ${a.title}`,
         title: 'Remove from playlist',
       },
       rename: {
         action: 'Rename',
+        failed: (a: LibraryPlaylistRenameFailedArgs) =>
+          `Couldn't rename the playlist. ${a.reason} Try again.`,
         title: 'Rename playlist',
       },
       screen: {
@@ -728,6 +1038,8 @@ export const strings = {
     },
     playlists: {
       empty: 'No playlists yet. Make one with New playlist.',
+      failed: (a: LibraryPlaylistsFailedArgs) =>
+        `Couldn't load your playlists. ${a.reason} Try again.`,
       loading: {
         status: 'Loading your playlists…',
       },
@@ -769,6 +1081,8 @@ export const strings = {
           a.count === 1
             ? `Delete ${a.count} song from your library? This cannot be undone.`
             : `Delete ${a.count} songs from your library? This cannot be undone.`,
+        failed: (a: LibrarySelectionDeleteFailedArgs) =>
+          `Couldn't delete ${a.count} of the songs. ${a.reason} Try again.`,
         title: 'Delete songs',
       },
       deselectAll: {
@@ -808,6 +1122,8 @@ export const strings = {
       delete: {
         confirm: (a: LibraryTrackDeleteConfirmArgs) =>
           `Delete ${a.track} from your library? This cannot be undone.`,
+        failed: (a: LibraryTrackDeleteFailedArgs) =>
+          `Couldn't delete the song. ${a.reason} Try again.`,
         label: (a: LibraryTrackDeleteLabelArgs) => `Delete ${a.title}`,
         title: 'Delete song',
       },
@@ -845,6 +1161,7 @@ export const strings = {
       count: (a: LibraryTracksCountArgs) =>
         a.count === 1 ? `${a.count} song` : `${a.count} songs`,
       empty: 'No songs yet. Search for music and save it.',
+      failed: (a: LibraryTracksFailedArgs) => `Couldn't load your songs. ${a.reason} Try again.`,
       loading: {
         status: 'Loading your songs…',
       },
@@ -871,6 +1188,9 @@ export const strings = {
           title: 'Seek to this line',
         },
       },
+      load: {
+        failed: "Couldn't load lyrics.",
+      },
       loading: {
         label: 'Loading lyrics',
       },
@@ -892,6 +1212,12 @@ export const strings = {
     },
     options: {
       title: 'Player options',
+    },
+    play: {
+      failed: (a: PlaybackPlayFailedArgs) => `Couldn't play this song. ${a.reason} Try again.`,
+      unplayable: {
+        failed: "This song can't be played in this browser.",
+      },
     },
     player: {
       label: 'Player',
@@ -1028,6 +1354,8 @@ export const strings = {
       },
       saveAll: {
         action: (a: SearchAlbumSaveAllActionArgs) => `Save ${a.count}`,
+        failed: (a: SearchAlbumSaveAllFailedArgs) =>
+          `Saved ${a.saved}, but ${a.failed} could not be saved. Try again.`,
         label: (a: SearchAlbumSaveAllLabelArgs) =>
           a.count === 1
             ? `Save ${a.count} song to your library`
@@ -1061,6 +1389,8 @@ export const strings = {
       },
       missing: {
         action: 'Search for it again',
+        failed:
+          'This page was opened without enough to find it again, or it is no longer in the results.',
         title: "We couldn't find that",
       },
     },
@@ -1089,6 +1419,7 @@ export const strings = {
       added: {
         status: 'Favourited',
       },
+      failed: (a: SearchFavoriteFailedArgs) => `Couldn't favourite. ${a.reason} Try again.`,
       remove: {
         label: (a: SearchFavoriteRemoveLabelArgs) => `Remove ${a.title} from favourites`,
       },
@@ -1134,6 +1465,12 @@ export const strings = {
       pending: {
         status: 'Still loading, check back in a moment.',
       },
+      source: {
+        failed: "Couldn't load this from its source right now. Try again.",
+      },
+    },
+    load: {
+      failed: (a: SearchLoadFailedArgs) => `Couldn't load. ${a.reason} Try again.`,
     },
     loadMore: {
       loading: {
@@ -1155,6 +1492,9 @@ export const strings = {
       add: {
         status: 'Not in your library yet. Save it to download it.',
       },
+      download: {
+        failed: 'The download failed. Press Retry to try again.',
+      },
       ready: {
         status: 'In your library.',
       },
@@ -1174,12 +1514,15 @@ export const strings = {
     recent: {
       clear: {
         action: 'Clear history',
+        failed: (a: SearchRecentClearFailedArgs) =>
+          `Couldn't clear history. ${a.reason} Try again.`,
       },
       clearing: {
         status: 'Clearing…',
       },
       empty:
         'Nothing searched yet. Type at least two characters to find songs, albums and artists.',
+      failed: "Couldn't load your recent searches. Try again.",
       loading: {
         status: 'Loading recent searches…',
       },
@@ -1191,6 +1534,9 @@ export const strings = {
         seeAll: {
           label: 'See all albums',
         },
+      },
+      announcement: {
+        failed: 'Search failed',
       },
       artists: {
         empty: 'No artists found.',
@@ -1224,6 +1570,10 @@ export const strings = {
           a.count === 1
             ? `${a.count} result. Some results may be missing`
             : `${a.count} results. Some results may be missing`,
+        failed: 'Some results may be missing. A music source did not answer in time.',
+      },
+      search: {
+        failed: (a: SearchResultsSearchFailedArgs) => `Couldn't search. ${a.reason} Try again.`,
       },
       top: {
         title: 'Top result',
@@ -1240,8 +1590,10 @@ export const strings = {
         action: 'Save',
         label: (a: SearchSaveAddLabelArgs) => `Save ${a.title} to your library`,
       },
+      failed: (a: SearchSaveFailedArgs) => `Couldn't save. ${a.reason} Try again.`,
       retry: {
         action: 'Retry',
+        failed: (a: SearchSaveRetryFailedArgs) => `Couldn't retry. ${a.reason} Try again.`,
         label: (a: SearchSaveRetryLabelArgs) => `Retry saving ${a.title}`,
       },
       saved: {
@@ -1268,6 +1620,8 @@ export const strings = {
       label: 'Suggestions',
     },
     topMatch: {
+      failed: (a: SearchTopMatchFailedArgs) =>
+        `Couldn't search for ${a.name}. ${a.reason} Try again.`,
       noMatch: {
         empty: (a: SearchTopMatchNoMatchEmptyArgs) => `Nothing found for ${a.name}.`,
       },
@@ -1294,6 +1648,8 @@ export const strings = {
       },
       list: {
         empty: 'No playable songs for this artist.',
+        failed: (a: SearchUnreleasedListFailedArgs) =>
+          `Couldn't load unreleased songs. ${a.reason} Try again.`,
         finding: {
           status: 'Still finding more…',
         },
@@ -1338,6 +1694,9 @@ export const strings = {
         status: 'Still checking for unreleased songs. Check back in a moment.',
       },
       title: 'Unreleased',
+      unavailable: {
+        failed: "Unreleased songs aren't available right now.",
+      },
     },
     versions: {
       close: {
@@ -1357,6 +1716,7 @@ export const strings = {
     },
     wrongAlbum: {
       action: 'Wrong album?',
+      failed: (a: SearchWrongAlbumFailedArgs) => `Couldn't send that. ${a.reason} Try again.`,
       thanks: {
         status: 'Thanks, noted',
       },
@@ -1376,6 +1736,8 @@ export const strings = {
         body: 'Your recent searches will be deleted from this device and the server.',
         title: 'Clear search history?',
       },
+      failed: (a: SettingsClearHistoryFailedArgs) =>
+        `Couldn't clear your search history. ${a.reason} Try again.`,
     },
     danger: {
       title: 'Danger zone',
@@ -1383,6 +1745,8 @@ export const strings = {
     featured: {
       action: 'Resolve featured artists',
       body: 'Looks through your library for songs that credit featured artists and links them up.',
+      failed: (a: SettingsFeaturedFailedArgs) =>
+        `Couldn't resolve featured artists. ${a.reason} Try again.`,
       running: {
         status: 'Resolving…',
       },

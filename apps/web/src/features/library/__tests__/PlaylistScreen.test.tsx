@@ -328,7 +328,7 @@ describe('removing a track from a playlist', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      "Couldn't remove the track. The server had a problem. Try again.",
+      "Couldn't remove the song. The server had a problem. Try again.",
     );
     expect(screen.getByText('First Light')).toBeInTheDocument();
   });

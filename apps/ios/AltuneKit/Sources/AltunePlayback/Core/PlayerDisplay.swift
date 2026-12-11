@@ -78,7 +78,7 @@ extension PlayerSnapshot {
 
     public var miniSubtitle: String {
         guard let current else { return "" }
-        if phase == .failed { return failure?.message ?? "Playback error" }
+        if phase == .failed { return failure?.message ?? Strings.Playback.Play.Error.failed }
         if phase == .ended { return statusLabel }
         return current.artist
     }

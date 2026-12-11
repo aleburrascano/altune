@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { LinkType } from '@shared/auth';
 import { AUTH_ERROR } from '@shared/failure';
 
@@ -31,13 +32,6 @@ const OTP_TYPES: Readonly<Record<EmailLinkKind, readonly LinkType[]>> = {
   confirm: ['signup', 'email'],
   recovery: ['recovery'],
 };
-
-const REFUSED_TEXT =
-  'It may have expired or already been used. Request a new one from the sign-in screen.';
-const UNREACHABLE_TEXT =
-  'We could not reach the server. Check your connection and open the link again.';
-const SIGNUP_CLOSED_TEXT = 'Sign-ups are closed right now.';
-const EXPIRED_TEXT = 'This link has expired. Request a new one from the sign-in screen.';
 
 function paramsOf(search: string, hash: string): URLSearchParams {
   if (search.length + hash.length > MAX_LINK_LENGTH) return new URLSearchParams();
@@ -87,14 +81,16 @@ export function credentialKeyOf(intent: LinkIntent): string | null {
 }
 
 function serverRefusalText(errorCode: string | null, description: string | null): string {
-  if (errorCode === AUTH_ERROR.signupDisabled) return SIGNUP_CLOSED_TEXT;
-  if (errorCode === AUTH_ERROR.otpExpired) return EXPIRED_TEXT;
-  if (description === null) return REFUSED_TEXT;
-  return `The sign-in was refused: ${description.slice(0, MAX_DESCRIPTION_LENGTH)}`;
+  if (errorCode === AUTH_ERROR.signupDisabled) return strings.account.auth.signUpClosed.failed;
+  if (errorCode === AUTH_ERROR.otpExpired) return strings.account.link.expired.failed;
+  if (description === null) return strings.account.link.refused.failed;
+  return strings.account.link.declined.failed({
+    description: description.slice(0, MAX_DESCRIPTION_LENGTH),
+  });
 }
 
 export function linkFailureText(intent: LinkIntent, failure: LinkFailure): string {
-  if (failure === 'unreachable') return UNREACHABLE_TEXT;
+  if (failure === 'unreachable') return strings.account.link.unreachable.failed;
   if (intent.kind === 'refused') return serverRefusalText(intent.errorCode, intent.description);
-  return REFUSED_TEXT;
+  return strings.account.link.refused.failed;
 }

@@ -146,7 +146,7 @@ struct SetNewPasswordFlow: View {
                     .screenView(.resetPassword)
             } else {
                 LinkFailureView(
-                    message: "This reset link has expired. Request a new one.",
+                    message: Strings.Account.ResetLink.Expired.failed,
                     actionTitle: Strings.Account.BackToSignIn.action,
                     onBack: { Task { await model.signOut() } }
                 )

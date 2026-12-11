@@ -1,3 +1,33 @@
+extension Strings.Playback.Shuffle {
+    public enum Disable {}
+    public enum Enable {}
+}
+
+extension Strings.Playback.Shuffle.Disable {
+    public static let label = "Disable shuffle"
+}
+
+extension Strings.Playback.Shuffle.Enable {
+    public static let label = "Enable shuffle"
+}
+
+extension Strings.Playback.Sleep {
+    public enum Cancel {}
+    public enum Duration {}
+    public enum Pausing {}
+    public static let title = "Sleep timer"
+}
+
+extension Strings.Playback.Sleep.Cancel {
+    public static let action = "Turn off sleep timer"
+}
+
+extension Strings.Playback.Sleep.Duration {
+    public static func title(minutes: Int) -> String {
+        "\(minutes) minutes"
+    }
+}
+
 extension Strings.Playback.Sleep.Pausing {
     public static func status(minutes: Int) -> String {
         "Pausing in \(minutes) min"

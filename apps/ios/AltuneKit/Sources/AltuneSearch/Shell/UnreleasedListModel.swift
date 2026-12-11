@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Foundation
 import Observation
 
@@ -113,7 +114,7 @@ public final class UnreleasedListModel {
             guard asked == query else { return }
             isLoading = false
             if error != .cancelled {
-                failure = error.message(whileTrying: "load unreleased tracks")
+                failure = Strings.Search.Unreleased.List.failed(reason: error.reason)
             }
         }
     }

@@ -3,9 +3,10 @@ import { libraryKeys } from '@features/library/core/queries';
 import type { LibraryTrack } from '@features/library/core/types';
 import type { Selection } from '@features/library/view/useSelection';
 import { useDeleteDanger } from '@features/library/view/useTrackActions';
+import { strings } from '@generated/strings';
 import type { FailureKind } from '@shared/failure';
 import { failureKindOf } from '@shared/failure';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface Failed {
@@ -48,7 +49,10 @@ export function useBulkDelete(selection: Selection, onDone: () => void): BulkDel
     failure:
       failed === null
         ? null
-        : failureText(`delete ${String(failed.tracks.length)} of the tracks`, failed.kind),
+        : strings.library.selection.delete.failed({
+            count: failed.tracks.length,
+            reason: failureReason(failed.kind),
+          }),
     run: () => {
       if (!mutation.isPending) mutation.mutate(selection.chosen);
     },

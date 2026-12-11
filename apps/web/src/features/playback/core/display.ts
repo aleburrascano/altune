@@ -2,7 +2,7 @@ import type { RepeatMode } from '@features/playback/core/queue';
 import type { PlayerSnapshot, PlayFailure } from '@features/playback/ports/player';
 import { strings } from '@generated/strings';
 import type { IconName } from '@shared/icons';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 
 const MS_PER_SECOND = 1000;
 
@@ -17,8 +17,8 @@ export function repeatLabel(mode: RepeatMode): string {
 }
 
 export function failureMessage(failure: PlayFailure): string {
-  if (failure === 'unplayable') return "This track can't be played in this browser.";
-  return failureText('play this track', failure);
+  if (failure === 'unplayable') return strings.playback.play.unplayable.failed;
+  return strings.playback.play.failed({ reason: failureReason(failure) });
 }
 
 function isActive(snapshot: PlayerSnapshot): boolean {

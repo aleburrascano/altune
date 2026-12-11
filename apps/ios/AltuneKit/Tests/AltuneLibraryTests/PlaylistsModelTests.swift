@@ -101,7 +101,7 @@ struct PlaylistsModelTests {
             return
         }
         #expect(created.addFailed)
-        #expect(created.text.contains("the tracks could not be added"))
+        #expect(created.text.contains("the songs could not be added"))
     }
 
     @Test("a second change while one is in flight sends nothing")
@@ -150,9 +150,9 @@ struct PlaylistsModelTests {
         #expect(added == .done(AddOutcome(added: 2, skipped: 0)))
         #expect(isDone(await playlists.removeTracks(["a", "b"], from: playlist)))
         let noAdd = await playlists.addTracks([], to: playlist)
-        #expect(noAdd == .rejected("Choose a track to add."))
+        #expect(noAdd == .rejected("Choose a song to add."))
         let noRemove = await playlists.removeTracks([], from: playlist)
-        #expect(rejection(noRemove) == "Choose a track to remove.")
+        #expect(rejection(noRemove) == "Choose a song to remove.")
 
         let writes = await rig.playlists.log.calls.filter {
             switch $0 {

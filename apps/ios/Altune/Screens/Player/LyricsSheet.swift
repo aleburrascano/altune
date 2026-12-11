@@ -38,7 +38,7 @@ struct LyricsSheet: View {
                 .accessibilityIdentifier("lyrics-loading")
         case .error:
             VStack(spacing: Tokens.Spacing.md) {
-                Text("Couldn't load lyrics.")
+                Text(Strings.Playback.Lyrics.Load.failed)
                     .textStyle(.body)
                     .foregroundStyle(palette.textSecondary)
                 Button(Strings.Common.Retry.action) { lyrics.retry() }

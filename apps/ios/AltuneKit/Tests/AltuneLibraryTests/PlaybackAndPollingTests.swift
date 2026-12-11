@@ -238,7 +238,25 @@ struct PlaybackAndPollingTests {
         await tracks.shuffle()
 
         #expect(player.calls == [.shuffle(["t1", "t2"])])
-        #expect(tracks.playback.notice == PlaybackActions.partial)
+        #expect(
+            tracks.playback.notice
+                == "Couldn't load all the songs here, so only 2 songs loaded so far will play.")
+    }
+
+    @Test("when a page fails and nothing loaded is ready, only the nothing-ready notice shows")
+    func shuffleNothingReady() async throws {
+        await rig.library.onTracks { _, request in
+            request.offset == 0
+                ? .success(
+                    Fixture.page([Fixture.track("t1", status: .pending)], total: 5, hasMore: true))
+                : .failure(.offline)
+        }
+        let tracks = feature(RecordingLibraryPlayback()).makeTrackList(scope: .all)
+        await tracks.load()
+
+        await tracks.shuffle()
+
+        #expect(tracks.playback.notice == "Nothing here is ready to play yet.")
     }
 
     @Test("the selected tracks go to the queue and the selection ends")

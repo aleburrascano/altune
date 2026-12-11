@@ -33,7 +33,7 @@ The screens ask the player through `LibraryPlayback` (play a track among its lis
 
 ## Failures
 
-A reply that is not a success becomes a `RequestFailure` from `AltuneShared`, the same one `AltuneSearch` uses (`RefusalMiddleware` in the transport, then the adapter). `RequestFailure.message(whileTrying:)` words each one and says what to do next. A call the person left (cancelled) shows nothing.
+A reply that is not a success becomes a `RequestFailure` from `AltuneShared`, the same one `AltuneSearch` uses (`RefusalMiddleware` in the transport, then the adapter). `RequestFailure.reason` words each one, and each action's `*.failed(reason:)` string says what to do next. A call the person left (cancelled) shows nothing.
 
 ## Must not
 

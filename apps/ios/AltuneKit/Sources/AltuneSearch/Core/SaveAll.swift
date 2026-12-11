@@ -11,7 +11,7 @@ public struct SaveAllOutcome: Equatable, Sendable {
 
     public var text: String {
         guard failed > 0 else { return Strings.Search.Album.Saved.status(count: saved) }
-        return "Saved \(saved), but \(failed) could not be saved. Try again."
+        return Strings.Search.Album.SaveAll.failed(saved: saved, failed: failed)
     }
 }
 

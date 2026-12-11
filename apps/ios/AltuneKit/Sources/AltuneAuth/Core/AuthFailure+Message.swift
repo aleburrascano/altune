@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 
 public enum AccountAction: Equatable, Sendable {
     case signUp
@@ -7,22 +8,16 @@ public enum AccountAction: Equatable, Sendable {
 
     public var failureMessage: String {
         switch self {
-        case .signUp: return "Couldn't create your account. Please try again."
-        case .recover: return "Couldn't send the reset email. Please try again."
-        case .updatePassword: return "Couldn't update your password. Please try again."
+        case .signUp: return Strings.Account.SignUp.failed
+        case .recover: return Strings.Account.ResetRequest.failed
+        case .updatePassword: return Strings.Account.NewPassword.failed
         }
     }
 }
 
 extension AuthFailure {
-    private static let fallbackMessage =
-        "Altune refused the request. Check your details and try again."
-
-    private static let weakPasswordMessage =
-        "Choose a stronger password. \(AccountFormText.passwordRequirementsHint)"
-
     public var userMessage: String {
-        message(fallback: Self.fallbackMessage)
+        message(fallback: Strings.Account.Auth.Refused.failed)
     }
 
     public func userMessage(for action: AccountAction) -> String {
@@ -34,28 +29,29 @@ extension AuthFailure {
         case .refused(let status, let code, _):
             return Self.refusalMessage(status: status, code: code, fallback: fallback)
         case .weakPassword:
-            return Self.weakPasswordMessage
+            return Strings.Account.Auth.WeakPassword.failed(
+                requirements: Strings.Account.PasswordRequirements.body)
         case .unreachable:
-            return "Can't reach Altune. Check your connection and try again."
+            return Strings.Account.Auth.Network.failed
         case .unreadableReply:
-            return "Altune sent a reply this app can't read. Try again, or update the app."
+            return Strings.Account.Auth.Unreadable.failed
         case .storage:
-            return "This device couldn't save the session. Try again."
+            return Strings.Account.Auth.Storage.failed
         case .cancelled:
-            return "The request was cancelled."
+            return Strings.Error.Kind.Cancelled.body
         }
     }
 
     private static func refusalMessage(status: Int, code: String?, fallback: String) -> String {
         switch code.flatMap(AuthErrorCode.init(rawValue:)) {
         case .invalidCredentials:
-            return "That email and password don't match. Check them and try again."
+            return Strings.Account.Auth.CredentialsCheck.failed
         case .emailNotConfirmed:
-            return "Confirm your email address from the message we sent, then sign in."
+            return Strings.Account.Auth.EmailNotConfirmed.failed
         case .userBanned:
-            return "This account is suspended."
+            return Strings.Account.Auth.Suspended.failed
         case .signupDisabled:
-            return "Sign-ups are closed right now."
+            return Strings.Account.Auth.SignUpClosed.failed
         default:
             return statusMessage(FailureKind(status: status), fallback: fallback)
         }
@@ -64,9 +60,9 @@ extension AuthFailure {
     private static func statusMessage(_ kind: FailureKind, fallback: String) -> String {
         switch kind {
         case .rateLimited:
-            return "Too many attempts. Wait a minute, then try again."
+            return Strings.Account.Auth.TooManyAttempts.failed
         case .server, .timeout:
-            return "Altune is having trouble right now. Try again in a moment."
+            return Strings.Account.Auth.ServerTrouble.failed
         case .unauthorized, .notFound, .conflict, .rejected, .unknown:
             return fallback
         }

@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Foundation
 
 public enum PlayerPhase: Equatable, Sendable {
@@ -17,9 +18,9 @@ public enum PlayFailure: Equatable, Sendable {
     public var message: String {
         switch self {
         case .unplayable:
-            return "This track can't be played."
+            return Strings.Playback.Play.Unavailable.failed
         case .request(let failure):
-            return failure.message(whileTrying: "play this track")
+            return Strings.Playback.Play.failed(reason: failure.reason)
         }
     }
 }

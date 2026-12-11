@@ -128,7 +128,18 @@ extension Strings.Download.Phase.Finishing {
 }
 
 extension Strings.Download.Retry {
+    public enum AlreadyRunning {}
+    public enum CoolingDown {}
+    public enum Gone {}
+    public enum NotFailed {}
+    public enum Offline {}
+    public enum Paused {}
     public enum Pending {}
+    public enum RateLimited {}
+    public enum Server {}
+    public enum SignedOut {}
+    public enum Timeout {}
+    public enum Unavailable {}
     public enum Untitled {}
     public static let action = "Retry"
     public static func label(title: String) -> String {
@@ -136,8 +147,61 @@ extension Strings.Download.Retry {
     }
 }
 
+extension Strings.Download.Retry.AlreadyRunning {
+    public static let failed =
+        "This song is already being downloaded. Watch the downloads bar for progress."
+}
+
+extension Strings.Download.Retry.CoolingDown {
+    public static let failed =
+        "This song was tried a moment ago and is cooling down. Wait a little, then retry."
+}
+
+extension Strings.Download.Retry.Gone {
+    public static let failed = "This song is no longer in your library."
+}
+
+extension Strings.Download.Retry.NotFailed {
+    public static let failed =
+        "This song is no longer marked as failed, so there is nothing to retry."
+}
+
+extension Strings.Download.Retry.Offline {
+    public static let failed = """
+        You seem to be offline, so the retry may not have been sent. Check the connection, then \
+        retry.
+        """
+}
+
+extension Strings.Download.Retry.Paused {
+    public static let failed = "Downloads are paused or restarting on the server. Retry later."
+}
+
 extension Strings.Download.Retry.Pending {
     public static let status = "Retrying…"
+}
+
+extension Strings.Download.Retry.RateLimited {
+    public static let failed = "Too many retries just now. Wait a moment, then retry."
+}
+
+extension Strings.Download.Retry.Server {
+    public static let failed = "The server could not restart this download. Retry in a moment."
+}
+
+extension Strings.Download.Retry.SignedOut {
+    public static let failed = "Your session has ended. Sign in again, then retry."
+}
+
+extension Strings.Download.Retry.Timeout {
+    public static let failed = """
+        The server took too long to answer, so the retry may or may not have started. Check the \
+        downloads bar before retrying again.
+        """
+}
+
+extension Strings.Download.Retry.Unavailable {
+    public static let failed = "The service is unavailable right now. Retry in a moment."
 }
 
 extension Strings.Download.Retry.Untitled {

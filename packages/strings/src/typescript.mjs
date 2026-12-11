@@ -2,6 +2,7 @@ import { forPlatform, groupTree, splitPlaceholders } from './source.mjs';
 
 const INDENT = '  ';
 const LINE_WIDTH = 100;
+const SHORT_KEY_LENGTH = 4;
 const TS_TYPES = { string: 'string', int: 'number' };
 
 function stringLiteral(text) {
@@ -72,7 +73,7 @@ function leafLines(indent, name, entry) {
     const text = stringLiteral(entry.variants.text);
     const flat = `${indent}${name}: ${text},`;
     const broken = `${indent}${INDENT}${text},`;
-    return flat.length <= LINE_WIDTH || broken.length > LINE_WIDTH ? [flat] : [`${indent}${name}:`, broken];
+    return flat.length <= LINE_WIDTH || name.length <= SHORT_KEY_LENGTH ? [flat] : [`${indent}${name}:`, broken];
   }
   return functionLines(indent, name, entry);
 }

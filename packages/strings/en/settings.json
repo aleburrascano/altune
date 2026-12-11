@@ -141,5 +141,25 @@
     "text": "Remove",
     "platforms": ["ios"],
     "why": "The web settings screen has no offline storage section"
+  },
+  "settings.featured.failed": {
+    "text": "Couldn't resolve featured artists. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "settings.featured.incomplete.failed": {
+    "text": "Couldn't finish resolving featured artists. {summary} Try again.",
+    "args": {
+      "summary": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web backfill has no page limit, so it never stops part way"
+  },
+  "settings.clearHistory.failed": {
+    "text": "Couldn't clear your search history. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
   }
 }

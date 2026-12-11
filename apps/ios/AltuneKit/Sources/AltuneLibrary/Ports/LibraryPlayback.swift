@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public protocol LibraryPlayback: Sendable {
     func play(_ track: LibraryEntry, in tracks: [LibraryEntry]) -> String?
     func play(all tracks: [LibraryEntry]) -> String?
@@ -6,7 +8,7 @@ public protocol LibraryPlayback: Sendable {
 }
 
 public struct NoLibraryPlayback: LibraryPlayback {
-    public static let notice = "The player is coming soon."
+    public static let notice = Strings.Playback.Player.ComingSoon.status
 
     public init() {}
 

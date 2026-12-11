@@ -9,7 +9,7 @@ import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { failureText, Loading, RetryNotice, useDebouncedValue } from '@shared/ui';
+import { failureReason, Loading, RetryNotice, useDebouncedValue } from '@shared/ui';
 import type { QueryKey } from '@tanstack/react-query';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useId, useState, useSyncExternalStore } from 'react';
@@ -67,7 +67,9 @@ function UnreleasedBody({ hit, source }: BodyProps) {
       </div>
       {list.isError && (
         <RetryNotice
-          text={failureText('load unreleased tracks', failureKindOf(list.error))}
+          text={strings.search.unreleased.list.failed({
+            reason: failureReason(failureKindOf(list.error)),
+          })}
           onRetry={() => {
             void list.refetch();
           }}

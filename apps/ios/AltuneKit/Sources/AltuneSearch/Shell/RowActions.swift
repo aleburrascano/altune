@@ -92,7 +92,7 @@ public final class RowActions {
         favoriteFailure = nil
         defer { busyFavorites.remove(key) }
         if favoriteEntries == nil, let failure = await fetchFavorites() {
-            favoriteFailure = Self.message(failure, action: "favourite")
+            favoriteFailure = Self.message(failure, Strings.Search.Favorite.failed(reason:))
             return
         }
         let adding = !isFavorite(hit)
@@ -103,7 +103,7 @@ public final class RowActions {
             if adding { try await favorites.add(ref) } else { try await favorites.remove(ref) }
         } catch {
             apply(hit, adding: !adding)
-            favoriteFailure = Self.message(error, action: "favourite")
+            favoriteFailure = Self.message(error, Strings.Search.Favorite.failed(reason:))
         }
         _ = await fetchFavorites()
     }
@@ -121,7 +121,10 @@ public final class RowActions {
                 _ = try await library.addTrack(NewTrack(hit: hit))
             }
         } catch {
-            saveFailure = Self.message(error, action: retrying ? "retry" : "save")
+            saveFailure =
+                retrying
+                ? Self.message(error, Strings.Search.Save.Retry.failed(reason:))
+                : Self.message(error, Strings.Search.Save.failed(reason:))
         }
         busySaves.remove(key)
         await onLibraryChange?()
@@ -164,8 +167,10 @@ public final class RowActions {
         favoriteEntries = entries
     }
 
-    private static func message(_ failure: RequestFailure, action: String) -> String? {
-        failure == .cancelled ? nil : failure.message(whileTrying: action)
+    private static func message(
+        _ failure: RequestFailure, _ failed: (String) -> String
+    ) -> String? {
+        failure == .cancelled ? nil : failed(failure.reason)
     }
 
     private static func saveKey(_ hit: Hit) -> String {

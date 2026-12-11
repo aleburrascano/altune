@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Observation
 
 @MainActor
@@ -43,7 +44,9 @@ public final class RecentSearchesModel {
             try await search.clearHistory()
         } catch {
             entries = .loaded(before)
-            if error != .cancelled { clearFailure = error.message(whileTrying: "clear history") }
+            if error != .cancelled {
+                clearFailure = Strings.Search.Recent.Clear.failed(reason: error.reason)
+            }
         }
         isClearing = false
         await load()

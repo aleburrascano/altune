@@ -61,7 +61,7 @@ struct CoreTests {
         #expect(text(0, 4) == "All 4 songs were already in Road.")
     }
 
-    @Test("a new playlist says when its tracks could not be added")
+    @Test("a new playlist says when its songs could not be added")
     func createdText() {
         let playlist = Playlist(id: "p", name: "Road", trackCount: 0)
         #expect(
@@ -69,7 +69,7 @@ struct CoreTests {
                 == "Created Road.")
         #expect(
             CreatedPlaylist(playlist: playlist, outcome: nil, addFailed: true).text
-                == "Created Road, but the tracks could not be added. Add them from the playlist.")
+                == "Created Road, but the songs could not be added. Add them from the playlist.")
         #expect(
             CreatedPlaylist(
                 playlist: playlist, outcome: AddOutcome(added: 1, skipped: 0), addFailed: false
@@ -112,7 +112,7 @@ struct CoreTests {
         #expect(part.dominantFailure == .refused(.unauthorized))
         #expect(
             LibraryDisplay.bulkDeleteFailure(part)
-                == "2 of 3 tracks could not be removed. Your session has ended. Sign in again. Try again."
+                == "2 of 3 songs could not be removed. Your session has ended. Sign in again. Try again."
         )
         let stopped = BulkDeleteResult(
             requested: 3, deletedIDs: [], failures: [:], cancelled: true)

@@ -35,7 +35,7 @@ export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps)
       <PagedBody
         query={query}
         count={tracks.length}
-        failureNoun="tracks"
+        failed={strings.library.tracks.failed}
         loadingText={strings.library.tracks.loading.status}
         emptyText={emptyText}
       >

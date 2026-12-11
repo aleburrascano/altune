@@ -404,7 +404,7 @@ describe('the unreleased tracks', () => {
     );
 
     expect(
-      await screen.findByText("Unreleased tracks aren't available right now."),
+      await screen.findByText("Unreleased songs aren't available right now."),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Top result' })).toBeInTheDocument();
