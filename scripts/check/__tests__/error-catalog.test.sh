@@ -100,6 +100,11 @@ printf 'package handler\n\nvar _ = CodeCatalogTrackNotFound\n' >"$root/apps/api/
 expect 1 "a listed module that moved its return elsewhere fails for the old one" "$root" "lists apps/api/library in returnedBy, but apps/api/library never uses"
 expect 1 "a listed module that moved its return elsewhere fails for the new one" "$root" "returned from apps/api/search, which its returnedBy does not list"
 
+root=$(new_tree outside-module-unrelated)
+mkdir -p "$root/apps/api/platform"
+printf 'package platform\n\nvar _ = KindSomethingElse\n' >"$root/apps/api/platform/stray.go"
+expect 0 "a Go file outside any module that holds only a non-catalog Kind passes" "$root" ""
+
 root=$(new_tree outside-module)
 mkdir -p "$root/apps/api/platform"
 printf 'package platform\n\nvar _ = CodeCatalogTrackNotFound\n' >"$root/apps/api/platform/stray.go"
