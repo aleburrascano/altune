@@ -1,4 +1,4 @@
-export const IOS_EVENTS_SWIFT = "apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/EventCatalog.generated.swift";
+export const IOS_EVENTS_DIR = "apps/ios/AltuneKit/Sources/AltuneTelemetry/Core";
 
 import { transportOn } from "./events.mjs";
 
@@ -38,23 +38,45 @@ function iosScreensSwift(catalog) {
   lines.push("        }", "    }", "", "    public var isSignedIn: Bool {", "        switch self {");
   for (const screen of screens) lines.push(`        case .${swiftCase(screen.name)}: return ${screen.access === "signed_in"}`);
   lines.push("        }", "    }", "}", "");
-  return lines;
+  return lines.join("\n");
 }
 
-export function iosEventsSwift(catalog) {
+function iosEventTypeSwift(catalog) {
   const lines = ["public enum EventType: String, CaseIterable, Codable, Sendable {"];
   for (const event of catalog.events) lines.push(enumCase(event));
-  lines.push("", "    public var isOperational: Bool {", "        switch self {");
+  lines.push("}", "");
+  return lines.join("\n");
+}
+
+function iosEventChannelSwift(catalog) {
+  const lines = ["extension EventType {", "    public var isOperational: Bool {", "        switch self {"];
   for (const event of catalog.events) {
     lines.push(`        case .${swiftCase(event.name)}: return ${event.channel === "operational"}`);
   }
-  lines.push("        }", "    }", "}", "", "extension ClientEvent {");
-  const built = catalog.events.filter((e) => e.status === "live" && transportOn(e, "ios") === "outbox");
-  built.forEach((event, index) => {
+  lines.push("        }", "    }", "}", "");
+  return lines.join("\n");
+}
+
+function iosBuildersSwift(events) {
+  const lines = ["extension ClientEvent {"];
+  events.forEach((event, index) => {
     if (index > 0) lines.push("");
     lines.push(...builder(event));
   });
   lines.push("}", "");
-  lines.push(...iosScreensSwift(catalog));
   return lines.join("\n");
+}
+
+export function iosEventFiles(catalog) {
+  const files = [
+    { name: "EventType", content: iosEventTypeSwift(catalog) },
+    { name: "EventType+Channel", content: iosEventChannelSwift(catalog) },
+    { name: "Screen", content: iosScreensSwift(catalog) },
+  ];
+  const built = catalog.events.filter((e) => e.status === "live" && transportOn(e, "ios") === "outbox");
+  for (const channel of [...new Set(built.map((e) => e.channel))]) {
+    const events = built.filter((e) => e.channel === channel);
+    files.push({ name: `ClientEvent+${pascal(channel)}`, content: iosBuildersSwift(events) });
+  }
+  return files.map(({ name, content }) => ({ path: `${IOS_EVENTS_DIR}/${name}.generated.swift`, content }));
 }

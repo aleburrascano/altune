@@ -98,7 +98,7 @@ expect_log "format lint --strict"
 expect_log "$swift_app_dir/AltuneKit/Sources/Kept.swift"
 expect_no_log "Vendored.swift"
 expect_no_log "AltuneAPI/Generated"
-expect_no_log "Written.generated.swift"
+expect_log "Written.generated.swift"
 expect_log "--configuration $swift_app_dir/.swift-format"
 
 STUB_FAIL='format' run_step "$repo" format
@@ -203,7 +203,7 @@ expect_out "swift is not installed"
 
 empty_repo=$work/empty
 new_repo "$empty_repo"
-git -C "$empty_repo" rm -q --cached -r -- "$swift_app_dir/AltuneKit/Sources/Kept.swift"
+git -C "$empty_repo" rm -q --cached -r -- "$swift_app_dir/AltuneKit/Sources/Kept.swift" "$swift_app_dir/AltuneKit/Sources/Written.generated.swift"
 run_step "$empty_repo" format
 expect 1 "no tracked Swift file fails loudly"
 expect_out "tracks no .swift file"
