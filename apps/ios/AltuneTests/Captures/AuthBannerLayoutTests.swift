@@ -1,4 +1,4 @@
-import AltuneAuth
+import AltuneStrings
 import SwiftUI
 import XCTest
 
@@ -10,7 +10,7 @@ final class AuthBannerLayoutTests: XCTestCase {
     private static let screen = CGSize(width: 393, height: 852)
 
     func testTheSentNoticeIsAsTallAsItsTextNotAsTallAsTheScreen() {
-        let banner = AuthBanner(tone: .info, text: AccountFormText.recoverySent)
+        let banner = AuthBanner(tone: .info, text: Strings.Account.ResetRequest.Sent.body)
             .environment(\.palette, .light)
         let fitted = UIHostingController(rootView: banner).sizeThatFits(in: Self.screen)
 

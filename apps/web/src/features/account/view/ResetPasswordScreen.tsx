@@ -10,6 +10,7 @@ import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
 import { failureTextOf, useAction } from '@features/account/view/useAction';
 import type { Attempt } from '@features/account/view/useAction';
+import { strings } from '@generated/strings';
 import { useAuthSource } from '@shared/auth';
 
 const GENERIC_UPDATE_TEXT = "Couldn't update your password. Please try again.";
@@ -35,15 +36,15 @@ function NewPasswordForm({ pending, failure, onSubmit }: NewPasswordFormProps) {
 
   return (
     <AuthForm
-      title="Choose a new password"
-      submitLabel="Update password"
-      pendingLabel="Updating…"
+      title={strings.account.newPassword.title}
+      submitLabel={strings.account.newPassword.action}
+      pendingLabel={strings.account.newPassword.pending.status}
       pending={pending}
       failure={failure}
       onSubmit={submit}
     >
       <FormField
-        label="New password"
+        label={strings.account.newPasswordField.title}
         type="password"
         autoComplete="new-password"
         value={password}
@@ -52,7 +53,7 @@ function NewPasswordForm({ pending, failure, onSubmit }: NewPasswordFormProps) {
         onChange={setPassword}
       />
       <FormField
-        label="Confirm new password"
+        label={strings.account.confirmNewPasswordField.title}
         type="password"
         autoComplete="new-password"
         value={confirm}
@@ -66,9 +67,9 @@ function NewPasswordForm({ pending, failure, onSubmit }: NewPasswordFormProps) {
 function InvalidRecoveryLinkNotice() {
   return (
     <AuthPage>
-      <h1>This link isn&apos;t valid</h1>
+      <h1>{strings.account.invalidLink.title}</h1>
       <p role="alert">Open the reset link from your email on this device, or request a new one.</p>
-      <Link to={ACCOUNT_PATH.forgotPassword}>Request a new link</Link>
+      <Link to={ACCOUNT_PATH.forgotPassword}>{strings.account.invalidLink.action}</Link>
     </AuthPage>
   );
 }
@@ -76,9 +77,9 @@ function InvalidRecoveryLinkNotice() {
 function PasswordUpdatedNotice() {
   return (
     <AuthPage>
-      <h1>Password updated</h1>
+      <h1>{strings.account.passwordUpdated.title}</h1>
       <p role="alert">{OTHERS_NOT_REVOKED_TEXT}</p>
-      <Link to="/">Continue to Altune</Link>
+      <Link to="/">{strings.account.passwordUpdated.action}</Link>
     </AuthPage>
   );
 }

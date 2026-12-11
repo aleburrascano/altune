@@ -4,6 +4,7 @@ import { NO_PROBLEMS, hasProblems, signInProblems } from '@features/account/core
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { FormField } from '@features/account/view/FormField';
+import { strings } from '@generated/strings';
 import type { Credentials } from '@shared/auth';
 
 interface SignInFormProps {
@@ -26,15 +27,15 @@ export function SignInForm({ pending, failure, onSubmit }: SignInFormProps) {
 
   return (
     <AuthForm
-      title="Sign in"
-      submitLabel="Sign in"
-      pendingLabel="Signing in…"
+      title={strings.account.signIn.title}
+      submitLabel={strings.account.signIn.action}
+      pendingLabel={strings.account.signIn.pending.status}
       pending={pending}
       failure={failure}
       onSubmit={submit}
     >
       <FormField
-        label="Email"
+        label={strings.account.emailField.title}
         type="email"
         autoComplete="email"
         value={email}
@@ -42,14 +43,14 @@ export function SignInForm({ pending, failure, onSubmit }: SignInFormProps) {
         onChange={setEmail}
       />
       <FormField
-        label="Password"
+        label={strings.account.passwordField.title}
         type="password"
         autoComplete="current-password"
         value={password}
         problem={problems.password}
         onChange={setPassword}
       />
-      <Link to={ACCOUNT_PATH.forgotPassword}>Forgot password?</Link>
+      <Link to={ACCOUNT_PATH.forgotPassword}>{strings.account.forgotPassword.action}</Link>
     </AuthForm>
   );
 }

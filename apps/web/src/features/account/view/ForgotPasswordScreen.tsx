@@ -8,11 +8,10 @@ import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
 import { failureTextOf, useAction } from '@features/account/view/useAction';
 import type { Attempt } from '@features/account/view/useAction';
+import { strings } from '@generated/strings';
 import { useAuthSource } from '@shared/auth';
 
 const GENERIC_RESET_TEXT = "Couldn't send the reset email. Please try again.";
-const SENT_TEXT =
-  "If an account exists for that email, we've sent a reset link. Check your email and follow it to choose a new password.";
 
 interface ForgotPasswordFormProps {
   pending: boolean;
@@ -32,16 +31,16 @@ function ForgotPasswordForm({ pending, failure, onSubmit }: ForgotPasswordFormPr
 
   return (
     <AuthForm
-      title="Reset your password"
-      intro="Enter your email and we'll send you a link to choose a new password."
-      submitLabel="Send reset link"
-      pendingLabel="Sending…"
+      title={strings.account.resetRequest.title}
+      intro={strings.account.resetRequest.body}
+      submitLabel={strings.account.resetRequest.action}
+      pendingLabel={strings.account.resetRequest.pending.status}
       pending={pending}
       failure={failure}
       onSubmit={submit}
     >
       <FormField
-        label="Email"
+        label={strings.account.emailField.title}
         type="email"
         autoComplete="email"
         value={email}
@@ -65,8 +64,8 @@ export function ForgotPasswordScreen() {
     <AuthPage>
       {sent ? (
         <>
-          <h1>Check your email</h1>
-          <p role="status">{SENT_TEXT}</p>
+          <h1>{strings.account.checkEmail.title}</h1>
+          <p role="status">{strings.account.resetRequest.sent.body}</p>
         </>
       ) : (
         <ForgotPasswordForm
@@ -75,7 +74,7 @@ export function ForgotPasswordScreen() {
           onSubmit={run}
         />
       )}
-      <Link to={ACCOUNT_PATH.signIn}>Back to sign in</Link>
+      <Link to={ACCOUNT_PATH.signIn}>{strings.account.backToSignIn.action}</Link>
     </AuthPage>
   );
 }

@@ -1,4 +1,5 @@
 import AltuneAuth
+import AltuneStrings
 import SwiftUI
 
 struct SignedOutFlow: View {
@@ -42,10 +43,6 @@ struct SignedOutFlow: View {
 }
 
 struct SignUpFlow: View {
-    private static let confirmationNotice =
-        "We've sent you a link to confirm your account. "
-        + "Open it on this device to finish signing up."
-
     let model: AuthModel
     let onSignIn: () -> Void
 
@@ -63,8 +60,8 @@ struct SignUpFlow: View {
     var body: some View {
         if awaitingConfirmation {
             CheckEmailView(
-                tagline: "Almost there.",
-                message: Self.confirmationNotice,
+                tagline: Strings.Account.CheckEmail.Tagline.title,
+                message: Strings.Account.SignUp.Sent.body,
                 onBack: onSignIn
             )
         } else {
@@ -145,7 +142,7 @@ struct SetNewPasswordFlow: View {
             } else {
                 LinkFailureView(
                     message: "This reset link has expired. Request a new one.",
-                    actionTitle: "Back to sign in",
+                    actionTitle: Strings.Account.BackToSignIn.action,
                     onBack: { Task { await model.signOut() } }
                 )
             }

@@ -1,4 +1,5 @@
 import AltuneAuth
+import AltuneStrings
 import SwiftUI
 
 struct SignInView: View {
@@ -18,9 +19,9 @@ struct SignInView: View {
     }
 
     var body: some View {
-        AuthHeroLayout(tagline: "Welcome back.") {
+        AuthHeroLayout(tagline: Strings.Account.SignIn.Welcome.title) {
             AuthTextField(
-                placeholder: "Email",
+                placeholder: Strings.Account.EmailField.title,
                 text: $draft.email,
                 kind: .email,
                 field: .email,
@@ -30,7 +31,7 @@ struct SignInView: View {
                 onReturn: { focus = .password }
             )
             AuthTextField(
-                placeholder: "Password",
+                placeholder: Strings.Account.PasswordField.title,
                 text: $draft.password,
                 kind: .password,
                 field: .password,
@@ -44,7 +45,7 @@ struct SignInView: View {
                 AuthBanner(tone: .danger, text: message)
             }
             AuthPrimaryButton(
-                title: "Sign in",
+                title: Strings.Account.SignIn.action,
                 isLoading: isSubmitting,
                 isEnabled: draft.canSubmit,
                 action: onSubmit
@@ -54,13 +55,16 @@ struct SignInView: View {
                 failure: google.failure,
                 onTap: onGoogle
             )
-            AuthLinkRow(question: "No account?", action: "Sign up", onTap: onSignUp)
+            AuthLinkRow(
+                question: Strings.Account.SignIn.Prompt.body,
+                action: Strings.Account.SignUp.action,
+                onTap: onSignUp)
         }
     }
 
     private var forgotPasswordLink: some View {
         Button(action: onForgotPassword) {
-            Text("Forgot password?")
+            Text(Strings.Account.ForgotPassword.action)
                 .textStyle(.label)
                 .foregroundStyle(palette.accentText)
                 .frame(minHeight: Tokens.Size.touchTarget)

@@ -1,3 +1,4 @@
+import AltuneStrings
 import SwiftUI
 
 struct AuthHeroLayout<Content: View>: View {
@@ -76,7 +77,7 @@ struct Wordmark: View {
     var body: some View {
         let dot = max(4, (size * 0.13).rounded())
         HStack(alignment: .bottom, spacing: 3) {
-            Text("altune")
+            Text(Strings.Common.Brand.title)
                 .font(
                     .custom(
                         FontRegistry.postScriptName(forFamily: Tokens.FontFamily.displaySemiBold),
@@ -89,7 +90,7 @@ struct Wordmark: View {
                 .padding(.bottom, size * 0.2)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("altune")
+        .accessibilityLabel(Strings.Common.Brand.title)
         .accessibilityAddTraits(.isHeader)
     }
 }

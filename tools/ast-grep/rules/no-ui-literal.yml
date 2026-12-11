@@ -4,6 +4,8 @@ severity: error
 message: A word a user reads lives in packages/strings, and code reads it as strings.area.subject.role. Add the text to packages/strings/en/ and run npm run build there.
 files:
   - apps/web/src/shared/ui/view/**/*.ts
+  - apps/web/src/features/account/view/auth/**/*.ts
+  - apps/web/src/features/account/view/signIn/**/*.ts
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -25,6 +27,9 @@ severity: error
 message: A word a user reads lives in packages/strings, and code reads it as strings.area.subject.role. Add the text to packages/strings/en/ and run npm run build there.
 files:
   - apps/web/src/shared/ui/view/**/*.tsx
+  - apps/web/src/features/account/view/auth/**/*.tsx
+  - apps/web/src/features/account/view/signIn/**/*.tsx
+  - apps/web/src/features/account/view/FormField.tsx
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -55,6 +60,15 @@ severity: error
 message: A word a user reads lives in packages/strings, and code reads it as Strings.Area.Subject.role. Add the text to packages/strings/en/ and run npm run build there.
 files:
   - apps/ios/Altune/Screens/Search/Components/Notices.swift
+  - apps/ios/Altune/Screens/Auth/AuthFields.swift
+  - apps/ios/Altune/Screens/Auth/AuthHeroLayout.swift
+  - apps/ios/Altune/Screens/Auth/CheckEmailView.swift
+  - apps/ios/Altune/Screens/Auth/ForgotPasswordView.swift
+  - apps/ios/Altune/Screens/Auth/GoogleSection.swift
+  - apps/ios/Altune/Screens/Auth/LinkFailureView.swift
+  - apps/ios/Altune/Screens/Auth/SetNewPasswordView.swift
+  - apps/ios/Altune/Screens/Auth/SignInView.swift
+  - apps/ios/Altune/Screens/Auth/SignUpView.swift
 rule:
   all:
     - any:

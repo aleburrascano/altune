@@ -7,12 +7,13 @@ import { recoveryEntryAt } from '@features/account/core/recoveryWindow';
 import { wallNow } from '@shared/timing';
 import { createLinkCompleter } from '@features/account/core/linkCompleter';
 import { AuthPage } from '@features/account/view/auth/Page';
+import { strings } from '@generated/strings';
 import { useAuthSource } from '@shared/auth';
 
 const PENDING_TEXT: Readonly<Record<LinkKind, string>> = {
-  oauth: 'Signing you in…',
-  confirm: 'Confirming your email…',
-  recovery: 'Checking your reset link…',
+  oauth: strings.account.oauthLink.status,
+  confirm: strings.account.confirmLink.status,
+  recovery: strings.account.recoveryLink.status,
 };
 
 interface AuthLinkScreenProps {
@@ -56,9 +57,9 @@ export function AuthLinkScreen({ kind }: AuthLinkScreenProps) {
   }
   return (
     <AuthPage>
-      <h1>This link didn&apos;t work</h1>
+      <h1>{strings.account.linkFailed.title}</h1>
       <p role="alert">{linkFailureText(intent, failed)}</p>
-      <Link to={ACCOUNT_PATH.signIn}>Back to sign in</Link>
+      <Link to={ACCOUNT_PATH.signIn}>{strings.account.backToSignIn.action}</Link>
     </AuthPage>
   );
 }

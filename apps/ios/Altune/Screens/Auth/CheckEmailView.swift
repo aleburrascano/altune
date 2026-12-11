@@ -1,3 +1,4 @@
+import AltuneStrings
 import SwiftUI
 
 struct CheckEmailView: View {
@@ -9,12 +10,12 @@ struct CheckEmailView: View {
 
     var body: some View {
         AuthHeroLayout(tagline: tagline) {
-            Text("Check your email")
+            Text(Strings.Account.CheckEmail.title)
                 .textStyle(.title)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             AuthBanner(tone: .info, text: message)
-            AuthLinkRow(action: "Back to sign in", onTap: onBack)
+            AuthLinkRow(action: Strings.Account.BackToSignIn.action, onTap: onBack)
         }
     }
 }

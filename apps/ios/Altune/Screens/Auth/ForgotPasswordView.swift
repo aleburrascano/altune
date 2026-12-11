@@ -1,4 +1,5 @@
 import AltuneAuth
+import AltuneStrings
 import SwiftUI
 
 struct ForgotPasswordView: View {
@@ -17,7 +18,10 @@ struct ForgotPasswordView: View {
 
     var body: some View {
         if isSent {
-            CheckEmailView(tagline: nil, message: AccountFormText.recoverySent, onBack: onBack)
+            CheckEmailView(
+                tagline: nil,
+                message: Strings.Account.ResetRequest.Sent.body,
+                onBack: onBack)
         } else {
             form
         }
@@ -25,16 +29,16 @@ struct ForgotPasswordView: View {
 
     private var form: some View {
         AuthHeroLayout {
-            Text("Reset your password")
+            Text(Strings.Account.ResetRequest.title)
                 .textStyle(.title)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            Text("Enter your email and we'll send you a link to choose a new password.")
+            Text(Strings.Account.ResetRequest.body)
                 .textStyle(.label)
                 .foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             AuthTextField(
-                placeholder: "Email",
+                placeholder: Strings.Account.EmailField.title,
                 text: $draft.email,
                 kind: .email,
                 field: .email,
@@ -48,7 +52,7 @@ struct ForgotPasswordView: View {
                 FieldError(text: problem)
             }
             AuthPrimaryButton(
-                title: "Send reset link",
+                title: Strings.Account.ResetRequest.action,
                 isLoading: submission.isSubmitting,
                 isEnabled: draft.canSubmit,
                 action: onSubmit
@@ -56,7 +60,7 @@ struct ForgotPasswordView: View {
             if let message = submission.failure {
                 AuthBanner(tone: .danger, text: message)
             }
-            AuthLinkRow(action: "Back to sign in", onTap: onBack)
+            AuthLinkRow(action: Strings.Account.BackToSignIn.action, onTap: onBack)
         }
     }
 }

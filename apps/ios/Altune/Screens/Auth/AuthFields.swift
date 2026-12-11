@@ -1,4 +1,5 @@
 import AltuneIcons
+import AltuneStrings
 import SwiftUI
 import UIKit
 
@@ -97,7 +98,10 @@ struct AuthTextField: View {
                 .foregroundStyle(palette.textSecondary)
                 .frame(minWidth: Tokens.Size.touchTarget, minHeight: Tokens.Size.touchTarget)
         }
-        .accessibilityLabel(revealed ? "Hide password" : "Show password")
+        .accessibilityLabel(
+            revealed
+                ? Strings.Account.PasswordField.Hide.label
+                : Strings.Account.PasswordField.Show.label)
     }
 }
 

@@ -5,9 +5,6 @@ public enum AccountFormText {
         "Use 8+ characters with upper- and lowercase letters, a number, and a symbol."
     public static let emailProblem = "Enter a valid email address."
     public static let confirmProblem = "Passwords don't match."
-    public static let recoverySent =
-        "If an account exists for that email, we've sent a reset link. "
-        + "Check your email and follow it to choose a new password."
 }
 
 private func validEmail(_ raw: String) -> String? {
