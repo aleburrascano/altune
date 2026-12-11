@@ -1,4 +1,7 @@
+BEGIN;
+
 SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '30s';
 
 CREATE TABLE IF NOT EXISTS slo_daily (
     slo          TEXT        NOT NULL CHECK (slo ~ '^[a-z][a-z0-9-]{0,127}$'),
@@ -25,3 +28,5 @@ CREATE TABLE IF NOT EXISTS route_outcomes (
 
 ALTER TABLE slo_daily ENABLE ROW LEVEL SECURITY;
 ALTER TABLE route_outcomes ENABLE ROW LEVEL SECURITY;
+
+COMMIT;

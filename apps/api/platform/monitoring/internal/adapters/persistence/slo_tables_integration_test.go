@@ -2,6 +2,7 @@ package persistence_test
 
 import (
 	"altune/api/shared/dbtest"
+	"altune/api/shared/timingtest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,21 +31,25 @@ func rejected(t *testing.T, pool *pgxpool.Pool, why, sql string, args ...any) {
 
 func TestSLOTablesMigration_RunsTwiceAndKeepsWhatItHolds(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	tx := dbtest.Tx(t)
+	pool := dbtest.Pool(t)
 	script := readMigration(t, "069_slo_rollup_tables.sql")
-	if _, err := tx.Exec(t.Context(),
-		`INSERT INTO slo_daily (slo, day, good, total) VALUES ('playback-start-1s', '2026-12-01', 3, 4)`); err != nil {
+	const slo = "migration-rerun-probe"
+	t.Cleanup(func() {
+		_, _ = pool.Exec(timingtest.CleanupContextOf(t.Context(), t), `DELETE FROM slo_daily WHERE slo = $1`, slo)
+	})
+	if _, err := pool.Exec(t.Context(),
+		`INSERT INTO slo_daily (slo, day, good, total) VALUES ($1, '2026-12-01', 3, 4)`, slo); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 
 	for run := 1; run <= 2; run++ {
-		if _, err := tx.Exec(t.Context(), script); err != nil {
+		if _, err := pool.Exec(t.Context(), script); err != nil {
 			t.Fatalf("run %d of the migration: %v", run, err)
 		}
 	}
 
 	var good, total int
-	if err := tx.QueryRow(t.Context(), `SELECT good, total FROM slo_daily WHERE slo = 'playback-start-1s'`).Scan(&good, &total); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT good, total FROM slo_daily WHERE slo = $1`, slo).Scan(&good, &total); err != nil {
 		t.Fatalf("read back: %v", err)
 	}
 	if good != 3 || total != 4 {
