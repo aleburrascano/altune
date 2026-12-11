@@ -1,0 +1,189 @@
+package persistence_test
+
+import (
+	"altune/api/platform/monitoring/internal/domain"
+	"altune/api/shared/dbtest"
+	"encoding/json"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type synthEvent struct {
+	Table         string         `json:"table"`
+	EventType     string         `json:"event_type"`
+	CorrelationID string         `json:"correlation_id"`
+	OffsetMs      int            `json:"offset_ms"`
+	Payload       map[string]any `json:"payload"`
+}
+
+type synthJourneys struct {
+	Name string       `json:"name"`
+	Good []synthEvent `json:"good"`
+	Bad  []synthEvent `json:"bad"`
+}
+
+const synthUser = "00000000-0000-4000-8000-000000000a11"
+
+var (
+	synthBase  = time.Date(2026, 1, 1, 0, 30, 0, 0, time.UTC)
+	synthSince = synthBase.Add(-time.Hour)
+	synthUntil = synthBase.Add(48 * time.Hour)
+)
+
+func readSynth(t *testing.T) map[string]synthJourneys {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/slo_synth.generated.json")
+	if err != nil {
+		t.Fatalf("read the generated journeys: %v", err)
+	}
+	var file struct {
+		SLOs []synthJourneys `json:"slos"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		t.Fatalf("decode the generated journeys: %v", err)
+	}
+	byName := make(map[string]synthJourneys, len(file.SLOs))
+	for _, journeys := range file.SLOs {
+		byName[journeys.Name] = journeys
+	}
+	return byName
+}
+
+func seedJourney(t *testing.T, tx pgx.Tx, events []synthEvent, syncedFromProd bool) {
+	t.Helper()
+	for _, event := range events {
+		payload, err := json.Marshal(event.Payload)
+		if err != nil {
+			t.Fatalf("encode payload: %v", err)
+		}
+		if _, err := tx.Exec(t.Context(),
+			`INSERT INTO `+event.Table+` (user_id, event_type, correlation_id, payload, occurred_at, platform, app_version, synced_from_prod)
+			 VALUES ($1, $2, $3, $4::jsonb, $5, 'web', '1.0', $6)`,
+			synthUser, event.EventType, event.CorrelationID, string(payload),
+			synthBase.Add(time.Duration(event.OffsetMs)*time.Millisecond), syncedFromProd); err != nil {
+			t.Fatalf("seed %s %s: %v", event.Table, event.EventType, err)
+		}
+	}
+}
+
+func runQuery(t *testing.T, tx pgx.Tx, sql, column string) (good, total int64) {
+	t.Helper()
+	rows, err := tx.Query(t.Context(), sql, synthSince, synthUntil)
+	if err != nil {
+		t.Fatalf("run the query: %v", err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowToMap)
+	if err != nil {
+		t.Fatalf("read the query result: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("the query returned %d rows, want 1 (one platform and version)", len(got))
+	}
+	return got[0][column].(int64), got[0]["total"].(int64)
+}
+
+func queriesByID() map[domain.SLOQueryID]string {
+	byID := make(map[domain.SLOQueryID]string)
+	for _, q := range domain.SLOQueries() {
+		byID[q.ID] = q.SQL
+	}
+	return byID
+}
+
+func inTx(t *testing.T, pool *pgxpool.Pool) pgx.Tx {
+	t.Helper()
+	return dbtest.TxOn(t.Context(), t, pool)
+}
+
+func TestSLOQueries_EverySLOCountsOneGoodAndOneBadJourneyOnTheRealSchema(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	journeys := readSynth(t)
+	queries := queriesByID()
+	tablesCovered := map[string]bool{}
+	for _, spec := range domain.SLOSpecs() {
+		if spec.Shape == "route" {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			pair, ok := journeys[spec.Name]
+			if !ok {
+				t.Fatalf("the generated journeys hold none for %s", spec.Name)
+			}
+			markTables(tablesCovered, pair)
+			checkPair(t, inTx(t, pool), spec, pair, queries[spec.Query])
+		})
+	}
+	for _, table := range []string{"client_events", "search_events"} {
+		if !tablesCovered[table] {
+			t.Errorf("no SLO journey was seeded in %s, so its channel is unproven", table)
+		}
+	}
+}
+
+func markTables(covered map[string]bool, pair synthJourneys) {
+	for _, event := range append(append([]synthEvent(nil), pair.Good...), pair.Bad...) {
+		covered[event.Table] = true
+	}
+}
+
+func checkPair(t *testing.T, tx pgx.Tx, spec domain.SLOSpec, pair synthJourneys, sql string) {
+	t.Helper()
+	seedJourney(t, tx, pair.Good, false)
+	seedJourney(t, tx, pair.Bad, false)
+
+	good, total := runQuery(t, tx, sql, spec.Column)
+
+	if good != 1 || total != 2 {
+		t.Errorf("%s counted good=%d total=%d, want good=1 total=2", spec.Name, good, total)
+	}
+}
+
+func TestSLOQueries_RowsCopiedFromProdDoNotMoveTheCounts(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	pool := dbtest.Pool(t)
+	journeys := readSynth(t)
+	queries := queriesByID()
+	for _, spec := range domain.SLOSpecs() {
+		if spec.Shape == "route" {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			pair := journeys[spec.Name]
+			tx := inTx(t, pool)
+			seedJourney(t, tx, pair.Bad, false)
+			before, beforeTotal := runQuery(t, tx, queries[spec.Query], spec.Column)
+
+			seedJourney(t, tx, answersEarly(pair.Good, pair.Bad[0].CorrelationID), true)
+			seedJourney(t, tx, withCorrelation(pair.Bad, "copied-bad"), true)
+			after, afterTotal := runQuery(t, tx, queries[spec.Query], spec.Column)
+
+			if after != before || afterTotal != beforeTotal {
+				t.Errorf("copied rows moved the counts from good=%d total=%d to good=%d total=%d", before, beforeTotal, after, afterTotal)
+			}
+		})
+	}
+}
+
+func withCorrelation(events []synthEvent, correlation string) []synthEvent {
+	out := make([]synthEvent, len(events))
+	for i, event := range events {
+		event.CorrelationID = correlation
+		out[i] = event
+	}
+	return out
+}
+
+func answersEarly(events []synthEvent, correlation string) []synthEvent {
+	out := withCorrelation(events, correlation)
+	for i := range out {
+		if i > 0 {
+			out[i].OffsetMs = 1
+		}
+	}
+	return out
+}

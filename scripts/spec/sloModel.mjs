@@ -3,6 +3,11 @@ import { ROUTE_SOURCE, SloSpecError } from "./sloSpec.mjs";
 
 export const GRACE_MS = 30000;
 const MAX_ROUTE_LENGTH = 200;
+const CHANNEL_TABLES = { operational: "client_events", discovery: "search_events" };
+const ROUTE_KEYS = {
+  notStatus: { holds: (v) => Number.isInteger(v) && v >= 100 && v <= 599, says: "must be an HTTP status from 100 to 599" },
+  notRejectReason: { holds: (v) => typeof v === "string" && /^[a-z][a-z_]{0,31}$/.test(v), says: "must be a reject reason in lower snake case" },
+};
 
 export class Resolution {
   constructor() {
@@ -28,17 +33,24 @@ function eventNamed(catalog, slo, annotation, text, resolution) {
 }
 
 function routeOf(slo, resolution) {
-  const keys = [...slo.good, ...slo.total];
+  const before = resolution.problems.length;
   const route = slo.total.find((entry) => entry.key === "route")?.value;
   if (slo.good.find((entry) => entry.key === "route")?.value !== route) resolution.add(slo, "good and total must name the same route");
-  for (const { key } of keys.filter((entry) => entry.key !== "route")) {
-    resolution.add(slo, `${key}: a route SLO takes only a route; route outcome predicates are not defined yet`);
+  for (const { key } of slo.total.filter((entry) => entry.key !== "route")) {
+    resolution.add(slo, `total.${key}: the total of a route SLO counts every request on the route, so it takes only a route`);
   }
   if (typeof route !== "string" || route === "" || route.length > MAX_ROUTE_LENGTH) {
     resolution.add(slo, `a route SLO needs a route of at most ${MAX_ROUTE_LENGTH} characters on total`);
-    return undefined;
   }
-  return { shape: "route", route, events: [], pending: [] };
+  const found = { notStatus: 0, notRejectReason: "" };
+  for (const { key, value } of slo.good.filter((entry) => entry.key !== "route")) {
+    const rule = ROUTE_KEYS[key];
+    if (rule === undefined) resolution.add(slo, `good.${key}: a route SLO takes ${Object.keys(ROUTE_KEYS).join(" or ")} besides its route`);
+    else if (!rule.holds(value)) resolution.add(slo, `good.${key}: ${rule.says}`);
+    else found[key] = value;
+  }
+  if (resolution.problems.length > before) return undefined;
+  return { shape: "route", route, events: [], pending: [], tables: [], routeNotStatus: found.notStatus, routeNotRejectReason: found.notRejectReason };
 }
 
 function eventSlo(catalog, slo, resolution) {
@@ -57,9 +69,17 @@ function eventSlo(catalog, slo, resolution) {
   const total = resolvePredicates(`${scope}: total`, slo.total, sides, catalog.idKinds, resolution.problems);
   if (resolution.problems.length > before) return undefined;
   const events = hasStart ? [start, end] : [end];
+  const tables = events.map((e) => CHANNEL_TABLES[e.channel]);
+  if (tables.includes(undefined)) {
+    resolution.add(slo, `an event of channel ${events.find((e) => CHANNEL_TABLES[e.channel] === undefined).channel} has no table`);
+    return undefined;
+  }
   return {
     shape: hasStart ? "timed" : "instance",
     route: "",
+    routeNotStatus: 0,
+    routeNotRejectReason: "",
+    tables,
     events: events.map((e) => e.name),
     pending: events.filter((e) => e.status !== "live").map((e) => e.name),
     sides,
@@ -84,11 +104,12 @@ function graceOf(slos) {
 }
 
 function groupKey(slo) {
-  return [slo.shape, ...slo.events, predicatesSql(slo.total)].join("|");
+  return [slo.shape, ...slo.events, ...slo.tables, predicatesSql(slo.total)].join("|");
 }
 
 function timedSql(group, goods) {
   const [start, end] = group.events;
+  const [startTable, endTable] = group.tables;
   const judged = `(e.payload IS NOT NULL OR s.occurred_at < $2::timestamptz - interval '${group.graceMs} milliseconds')`;
   const total = predicatesSql(group.total);
   const startTotal = predicatesSql(group.total.filter((p) => p.role === "start"));
@@ -99,11 +120,11 @@ function timedSql(group, goods) {
     "SELECT COALESCE(s.platform, '') AS platform, COALESCE(s.app_version, '') AS app_version,",
     `count(*) FILTER (WHERE ${judged} AND ${counted}) AS total,`,
     `${columns.join(", ")}`,
-    "FROM client_events s",
-    "LEFT JOIN LATERAL (SELECT x.payload FROM client_events x",
-    `WHERE x.user_id = s.user_id AND x.correlation_id = s.correlation_id AND x.event_type = '${end}'`,
+    `FROM ${startTable} s`,
+    `LEFT JOIN LATERAL (SELECT x.payload FROM ${endTable} x`,
+    `WHERE x.user_id = s.user_id AND x.correlation_id = s.correlation_id AND x.event_type = '${end}' AND NOT x.synced_from_prod`,
     "ORDER BY x.occurred_at, x.id LIMIT 1) e ON TRUE",
-    `WHERE s.event_type = '${start}' AND s.correlation_id IS NOT NULL AND s.occurred_at >= $1::timestamptz AND s.occurred_at < $2::timestamptz`,
+    `WHERE s.event_type = '${start}' AND NOT s.synced_from_prod AND s.correlation_id IS NOT NULL AND s.occurred_at >= $1::timestamptz AND s.occurred_at < $2::timestamptz`,
     "GROUP BY 1, 2",
   ].join(" ");
 }
@@ -115,8 +136,8 @@ function instanceSql(group, goods) {
     "SELECT COALESCE(e.platform, '') AS platform, COALESCE(e.app_version, '') AS app_version,",
     `count(*) FILTER (WHERE ${total}) AS total,`,
     `${columns.join(", ")}`,
-    "FROM client_events e",
-    `WHERE e.event_type = '${group.events[0]}' AND e.occurred_at >= $1::timestamptz AND e.occurred_at < $2::timestamptz`,
+    `FROM ${group.tables[0]} e`,
+    `WHERE e.event_type = '${group.events[0]}' AND NOT e.synced_from_prod AND e.occurred_at >= $1::timestamptz AND e.occurred_at < $2::timestamptz`,
     "GROUP BY 1, 2",
   ].join(" ");
 }
@@ -125,7 +146,7 @@ function queriesOf(slos) {
   const groups = new Map();
   for (const slo of slos.filter((s) => s.shape !== "route")) {
     const key = groupKey(slo);
-    if (!groups.has(key)) groups.set(key, { key, shape: slo.shape, events: slo.events, total: slo.total, members: [] });
+    if (!groups.has(key)) groups.set(key, { key, shape: slo.shape, events: slo.events, tables: slo.tables, total: slo.total, members: [] });
     groups.get(key).members.push(slo);
   }
   const ordered = [...groups.values()].sort((a, b) => a.key.localeCompare(b.key));

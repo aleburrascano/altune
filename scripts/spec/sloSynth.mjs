@@ -32,7 +32,8 @@ function baseOf(event) {
 }
 
 function eventRow(slo, side, payload, outcome, offsetMs) {
-  return { event_type: side.event.name, correlation_id: `synth-${slo.name}-${outcome}`, offset_ms: offsetMs, payload };
+  const table = side.role === "start" ? slo.tables[0] : slo.tables.at(-1);
+  return { table, event_type: side.event.name, correlation_id: `synth-${slo.name}-${outcome}`, offset_ms: offsetMs, payload };
 }
 
 function badSlot(slots) {
@@ -66,6 +67,9 @@ export function synthOf(slo, problems) {
     return undefined;
   }
   const bad = badSlot(slots);
+  if (bad === undefined && slo.shape === "timed") {
+    return { name: slo.name, good: journey(slo, slots, "good"), bad: journey(slo, slots, "bad").slice(0, 1) };
+  }
   if (bad === undefined) {
     problems.push(`${slo.file}: ${slo.name}: good has no predicate beyond total that a value can break, so no bad instance exists`);
     return undefined;

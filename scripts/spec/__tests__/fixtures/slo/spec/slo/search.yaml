@@ -129,6 +129,7 @@ spec:
             metricSourceRef: api-routes
             spec:
               route: POST /auth/v1/token
+              notStatus: 429
         total:
           metricSource:
             metricSourceRef: api-routes
@@ -137,3 +138,107 @@ spec:
   objectives:
   - displayName: 99% answered
     target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: search-suggest-fast
+  annotations:
+    altune.app/start: suggest_requested
+    altune.app/end: suggest_shown
+  labels:
+    tier: diagnostic
+spec:
+  service: search
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: search-suggest-fast-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              endWithinMs: 500
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: probe
+  objectives:
+  - displayName: 90% fast
+    target: 0.9
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: search-page-fast
+  annotations:
+    altune.app/start: page_scrolled
+    altune.app/end: page_shown
+  labels:
+    tier: diagnostic
+spec:
+  service: search
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: search-page-fast-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              endWithinMs: 800
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: probe
+  objectives:
+  - displayName: 90% fast
+    target: 0.9
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: search-suggest-instant
+  annotations:
+    altune.app/end: suggest_shown
+  labels:
+    tier: diagnostic
+spec:
+  service: search
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: search-suggest-instant-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              endWithinMs: 300
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: probe
+  objectives:
+  - displayName: 90% instant
+    target: 0.9
