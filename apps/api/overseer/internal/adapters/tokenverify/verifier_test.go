@@ -106,7 +106,9 @@ func jwksServer(t *testing.T, kid string, key *ecdsa.PrivateKey) *httptest.Serve
 		},
 	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(doc)
+		if err := json.NewEncoder(w).Encode(doc); err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
 	}))
 }
 
@@ -194,7 +196,9 @@ func TestRejectsKeyWhosePointIsOffTheCurve(t *testing.T) {
 		"y": base64.RawURLEncoding.EncodeToString(offCurveY),
 	}}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(doc)
+		if err := json.NewEncoder(w).Encode(doc); err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
 	}))
 	defer srv.Close()
 	v := jwksVerifier(srv)

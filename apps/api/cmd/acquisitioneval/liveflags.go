@@ -68,6 +68,8 @@ func youtubeFlags(track liveTrack, src youtubeSource) []string {
 
 func videoTypeFlags(videoType download.YouTubeMusicVideoType) []string {
 	switch videoType {
+	case download.VideoTypeAudioOnly:
+		return nil
 	case download.VideoTypeOfficialVideo:
 		return []string{"music_video(OMV)"}
 	case download.VideoTypeUserUpload:
