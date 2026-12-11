@@ -9,9 +9,6 @@ const SPEC_URL = new URL('../../api/openapi.json', import.meta.url);
 const OUTPUT_URL = new URL('../src/generated/wire.generated.ts', import.meta.url);
 const OUTPUT_PATH = fileURLToPath(OUTPUT_URL);
 const MISE_RUN_PATH = fileURLToPath(new URL('../../../scripts/check/mise-run.sh', import.meta.url));
-const CODES_URL = new URL('../src/shared/failure/core/apiErrorCodes.generated.ts', import.meta.url);
-const CODES_PATH = fileURLToPath(CODES_URL);
-const PLAIN_KEY = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const REGENERATE = 'npm run gen:wire';
 const EMPTY_TABLES = new Set(['webhooks', '$defs', 'operations']);
 const PROBLEM_CODE_LIST_MIN = 20;
@@ -276,54 +273,6 @@ function usesApiErrorCode(source: string): boolean {
   return new RegExp(`\\b${API_ERROR_CODE}\\b`).test(source);
 }
 
-type Rec = Record<string, unknown>;
-
-function isRec(value: unknown): value is Rec {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function schemaNamed(spec: OpenAPI3, name: string): Rec {
-  const schema: unknown = spec.components?.schemas?.[name];
-  if (!isRec(schema)) throw new Error(`genWireTypes: the spec has no ${name} schema`);
-  return schema;
-}
-
-function problemCodes(spec: OpenAPI3): string[] {
-  const code = schemaNamed(spec, 'Problem').properties;
-  const list = isRec(code) && isRec(code.code) ? code.code.enum : undefined;
-  if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) {
-    throw new Error('genWireTypes: Problem.code is not an enum of strings');
-  }
-  return list;
-}
-
-function codeKinds(spec: OpenAPI3, codes: readonly string[]): Map<string, string> {
-  const properties = schemaNamed(spec, 'ErrorCodeKinds').properties;
-  const kinds = new Map<string, string>();
-  for (const code of codes) {
-    const entry = isRec(properties) ? properties[code] : undefined;
-    if (!isRec(entry) || typeof entry.const !== 'string') {
-      throw new Error(`genWireTypes: ErrorCodeKinds has no kind for ${code}`);
-    }
-    kinds.set(code, entry.const);
-  }
-  return kinds;
-}
-
-function renderErrorCodes(spec: OpenAPI3): string {
-  const codes = problemCodes(spec);
-  const kinds = codeKinds(spec, codes);
-  function key(name: string): string {
-    return PLAIN_KEY.test(name) ? name : `'${name}'`;
-  }
-  const lines = ['export const API_ERROR_CODES = ['];
-  for (const code of codes) lines.push(`  '${code}',`);
-  lines.push('] as const;', '', 'export const API_ERROR_CODE_KINDS = {');
-  for (const code of codes) lines.push(`  ${key(code)}: '${kinds.get(code)}',`);
-  lines.push('} as const satisfies Record<(typeof API_ERROR_CODES)[number], string>;', '');
-  return lines.join('\n');
-}
-
 async function generate(spec: OpenAPI3): Promise<string> {
   const generated = (await openapiTS(spec, { immutable: true })).filter(
     (node) => !isEmptyTable(node),
@@ -361,10 +310,7 @@ async function main(args: readonly string[]): Promise<number> {
     return EXIT_USAGE;
   }
   const spec: OpenAPI3 = JSON.parse(readFileSync(SPEC_URL, 'utf8'));
-  const outputs = [
-    { url: OUTPUT_URL, path: OUTPUT_PATH, text: await generate(spec) },
-    { url: CODES_URL, path: CODES_PATH, text: renderErrorCodes(spec) },
-  ];
+  const outputs = [{ url: OUTPUT_URL, path: OUTPUT_PATH, text: await generate(spec) }];
   if (args.includes('--check')) {
     const stale = outputs.filter((output) => readCurrent(output.url) !== output.text);
     for (const output of stale) {

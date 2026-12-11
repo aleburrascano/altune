@@ -38,36 +38,21 @@ export function kindOfStatus(status: number): FailureKind {
   return 'unknown';
 }
 
-function assertNever(kind: never): FailureKind {
-  throw new Error(`unhandled server error kind ${String(kind)}`);
-}
-
-function kindOfServerKind(kind: ServerErrorKind): FailureKind {
-  switch (kind) {
-    case 'unauthenticated':
-    case 'forbidden':
-      return 'unauthorized';
-    case 'not_found':
-      return 'not-found';
-    case 'conflict':
-      return 'conflict';
-    case 'too_large':
-      return 'limit-reached';
-    case 'rate_limited':
-      return 'rate-limited';
-    case 'timeout':
-      return 'timeout';
-    case 'invalid':
-      return 'rejected';
-    case 'internal':
-    case 'upstream_failed':
-    case 'unavailable':
-      return 'server';
-    default:
-      return assertNever(kind);
-  }
-}
+const FAILURE_KIND_OF_SERVER_KIND = {
+  unauthenticated: 'unauthorized',
+  forbidden: 'unauthorized',
+  not_found: 'not-found',
+  conflict: 'conflict',
+  too_large: 'limit-reached',
+  rate_limited: 'rate-limited',
+  timeout: 'timeout',
+  invalid: 'rejected',
+  unprocessable: 'rejected',
+  internal: 'server',
+  upstream_failed: 'server',
+  unavailable: 'server',
+} as const satisfies Record<ServerErrorKind, FailureKind>;
 
 export function kindOfCode(code: ApiErrorCode): FailureKind {
-  return kindOfServerKind(serverKindOf(code));
+  return FAILURE_KIND_OF_SERVER_KIND[serverKindOf(code)];
 }

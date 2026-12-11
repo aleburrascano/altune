@@ -1,4 +1,4 @@
-import { ApiError, failureKindOf } from '@shared/failure';
+import { API_ERROR, ApiError, failureKindOf } from '@shared/failure';
 
 export type RetryRefusal =
   | 'already-running'
@@ -19,18 +19,18 @@ export type RetryOutcome =
   | { readonly kind: 'refused'; readonly refusal: RetryRefusal };
 
 const CODE_REFUSALS: Readonly<Record<string, RetryRefusal>> = {
-  'acquisition.job_in_flight': 'already-running',
-  'download.job_in_flight': 'already-running',
-  'acquisition.retry_not_failed': 'not-failed',
-  'download.retry_not_failed': 'not-failed',
-  'acquisition.cooldown_active': 'cooling-down',
-  'download.cooldown_active': 'cooling-down',
-  'auth.throttled': 'rate-limited',
-  'acquisition.shutting_down': 'paused',
-  'download.shutting_down': 'paused',
-  'acquisition.paused': 'paused',
-  'download.paused': 'paused',
-  'auth.unavailable': 'unavailable',
+  [API_ERROR.acquisitionJobInFlight]: 'already-running',
+  [API_ERROR.downloadJobInFlight]: 'already-running',
+  [API_ERROR.acquisitionRetryNotFailed]: 'not-failed',
+  [API_ERROR.downloadRetryNotFailed]: 'not-failed',
+  [API_ERROR.acquisitionCooldownActive]: 'cooling-down',
+  [API_ERROR.downloadCooldownActive]: 'cooling-down',
+  [API_ERROR.authThrottled]: 'rate-limited',
+  [API_ERROR.acquisitionShuttingDown]: 'paused',
+  [API_ERROR.downloadShuttingDown]: 'paused',
+  [API_ERROR.acquisitionPaused]: 'paused',
+  [API_ERROR.downloadPaused]: 'paused',
+  [API_ERROR.authUnavailable]: 'unavailable',
 };
 
 function refusalOfKind(error: unknown): RetryRefusal {

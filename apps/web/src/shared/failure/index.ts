@@ -1,4 +1,5 @@
 export { API_ERROR_CODES } from '@shared/failure/core/apiErrorCodes';
+export { API_ERROR, AUTH_ERROR } from '@shared/failure/core/apiErrorCodes.generated';
 export type { ApiErrorCode } from '@shared/failure/core/apiErrorCodes';
 export { kindOfCode, kindOfStatus } from '@shared/failure/core/failureKind';
 export {
