@@ -1,4 +1,3 @@
-/// A search result as the impression sees it.
 public struct ImpressionHit: Equatable, Sendable {
     public let resultSignature: String?
     public let provider: String?
@@ -11,7 +10,6 @@ public struct ImpressionHit: Equatable, Sendable {
     }
 }
 
-/// Held to `packages/test-cases/telemetry/impressions.json`.
 public enum Impressions {
     public static let visibleFrom = 0.5
 
@@ -19,7 +17,6 @@ public enum Impressions {
         ratio >= visibleFrom
     }
 
-    /// One `results_shown` per search id, once something is in view.
     public static func shouldEmit(
         searchID: String?,
         emittedFor: String?,

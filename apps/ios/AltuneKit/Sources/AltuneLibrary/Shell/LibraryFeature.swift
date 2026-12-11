@@ -16,7 +16,6 @@ public struct LibraryServers: Sendable {
     }
 }
 
-/// The one place the screens get their models from.
 public struct LibraryFeature: Sendable {
     let servers: LibraryServers
     let clock: any WallClock
@@ -40,8 +39,6 @@ public struct LibraryFeature: Sendable {
         LibraryModel(feature: self)
     }
 
-    /// The library tracks of one album or artist, from the `identityKey` of its group, or of the
-    /// whole library under a search.
     @MainActor
     public func makeTrackList(scope: TrackScope, query: String = "") -> TrackListModel {
         TrackListModel(
@@ -68,8 +65,6 @@ public struct LibraryFeature: Sendable {
         PlaylistsModel(server: servers.playlists, newKey: newKey)
     }
 
-    /// One playlist's page. `playlists` is the model of the list the person came from, so a
-    /// rename, add, remove or delete shows there too.
     @MainActor
     public func makePlaylistDetail(id: String, playlists: PlaylistsModel) -> PlaylistDetailModel {
         PlaylistDetailModel(

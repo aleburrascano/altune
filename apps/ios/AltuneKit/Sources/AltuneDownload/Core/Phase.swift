@@ -1,5 +1,3 @@
-/// Where one acquisition is. `finding`, `downloading` and `finishing` are in flight, in that
-/// order; `done` and `failed` are settled.
 public enum Phase: String, Equatable, Sendable, CaseIterable {
     case finding
     case downloading
@@ -20,7 +18,6 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
         self == .done || self == .failed
     }
 
-    /// The words the live bar and the downloads list show for this phase.
     public var label: String {
         switch self {
         case .finding: "Finding source…"
@@ -31,8 +28,6 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
         }
     }
 
-    /// The in-flight phase of an acquisition stage the server names, or nil for a stage this app
-    /// does not know (it is ignored, never guessed).
     public static func ofStage(_ stage: String?) -> Phase? {
         switch stage {
         case "search", "select": .finding

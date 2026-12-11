@@ -1,9 +1,6 @@
 import AltuneDownload
 import Foundation
 
-/// A downloads service whose bar is already in one state, for screen captures and previews. The
-/// state is applied through the real lifecycle table, so a fixture cannot show a state the app
-/// could not reach.
 public enum DownloadFixtures {
     public enum Scene: String, CaseIterable, Sendable {
         case idle

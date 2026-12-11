@@ -3,9 +3,6 @@ import AltuneShared
 import Foundation
 import Testing
 
-/// The rules of offline downloads, read from `Cases/*.json` in this test target. They are not in
-/// `packages/test-cases` because that folder holds only what both clients run, and the web has no
-/// offline downloads.
 @Suite(.timeLimit(.minutes(1)))
 struct SharedCasesTests {
     @Test("the offline case directory holds the four case files")

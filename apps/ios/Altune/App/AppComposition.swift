@@ -20,9 +20,7 @@ struct AppServices {
     let lyrics: LyricsModel
     let presentation: PlayerPresentation
     let telemetry: AppTelemetry
-    /// Nil in the fixtures, which have no saved queue to bring back or forget.
     let session: SessionCoordinator?
-    /// Held so the lock screen controls live as long as the app.
     let nowPlaying: NowPlayingCenter?
 }
 

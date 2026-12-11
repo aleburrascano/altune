@@ -1,10 +1,6 @@
 import AltuneShared
 
 extension PlayerController {
-    /// Brings back the saved queue in two steps: the saved current track at once, paused where
-    /// it stopped, so the mini player is not empty; then the whole queue, once the library
-    /// tells which saved tracks are still there. The person starting something else in between
-    /// (`takeOver`) makes this give up.
     func restore(owned: Int) async {
         state.restoring = true
         defer {

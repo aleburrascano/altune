@@ -1,6 +1,5 @@
 import Foundation
 
-/// One PKCE round trip: the server gets `challenge` now and `verifier` when the code is spent.
 public struct PkcePair: Equatable, Sendable {
     public let verifier: String
     public let challenge: String
@@ -23,7 +22,6 @@ public struct PkcePair: Equatable, Sendable {
         return PkcePair(verifier: verifier, challenge: challenge(for: verifier, hashing: sha256))
     }
 
-    /// The S256 challenge: base64url, no padding, of the SHA-256 of the verifier.
     public static func challenge(for verifier: String, hashing sha256: any Sha256Digest) -> String {
         let digest = sha256.digest(Array(verifier.utf8))
         return Data(digest).base64EncodedString()

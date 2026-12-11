@@ -6,10 +6,7 @@ public struct PlayTrack: Equatable, Sendable {
     public let artist: String?
     public let artworkURL: URL?
     public let durationSeconds: Int?
-    /// The result this track was tapped from, for the listen events.
     public let resultSignature: String?
-    /// The search this track was found in, for the listen events. Nil when it was not found by
-    /// searching.
     public let searchID: String?
 
     public init(

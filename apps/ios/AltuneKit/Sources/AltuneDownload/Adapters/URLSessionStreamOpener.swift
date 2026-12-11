@@ -1,12 +1,8 @@
 import AltuneShared
 import Foundation
 
-// `URLSession.bytes` exists on Apple platforms only; swift-corelibs-foundation (Linux) has no
-// `AsyncBytes`. The port keeps the rest of the module building and testing there with a fake.
 #if !canImport(FoundationNetworking)
 
-    /// Opens `GET /v1/events` with `URLSession.bytes` and hands the body over a line at a time.
-    /// A line is a safe cut for UTF-8 text, and the event format ends every field with one.
     public struct URLSessionStreamOpener: StreamOpener {
         private static let unauthorizedStatus = 401
 
@@ -42,7 +38,6 @@ import Foundation
             return .open(chunks: Self.lines(of: bytes))
         }
 
-        /// A line the server sent as invalid UTF-8 reads as empty, which the parser skips.
         private static func text(of line: [UInt8]) -> String {
             String(bytes: line, encoding: .utf8) ?? ""
         }

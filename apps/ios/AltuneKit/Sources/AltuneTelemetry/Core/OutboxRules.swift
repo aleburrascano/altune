@@ -1,5 +1,3 @@
-/// An event waiting to be sent and the signed-in user who made it (`nil` before anyone was known).
-/// It holds no token: the sender asks for one when it sends.
 public struct OutboxEntry: Codable, Equatable, Sendable {
     public let event: WireEvent
     public let owner: String?
@@ -10,7 +8,6 @@ public struct OutboxEntry: Codable, Equatable, Sendable {
     }
 }
 
-/// The limits, held to `packages/test-cases/telemetry/outbox.json`.
 public enum OutboxLimits {
     public static let maxEntries = 50
     public static let maxDiagnosticEntries = 20
@@ -25,8 +22,6 @@ public enum OutboxRules {
         diagnosticTypes.contains(entry.event.type)
     }
 
-    /// Keeps the newest `max` entries. Diagnostic entries give way to the others and are held to
-    /// `maxDiagnostic` and to the room the others leave. Order is kept.
     public static func cap(
         _ entries: [OutboxEntry],
         max: Int,
@@ -39,7 +34,6 @@ public enum OutboxRules {
         return entries.filter { kept.contains($0.event.eventID) }
     }
 
-    /// One entry per id: a later one replaces an earlier one in the earlier place.
     public static func dedupeByID(_ entries: [OutboxEntry]) -> [OutboxEntry] {
         var order: [String] = []
         var byID: [String: OutboxEntry] = [:]
@@ -50,7 +44,6 @@ public enum OutboxRules {
         return order.compactMap { byID[$0] }
     }
 
-    /// The oldest entries not yet tried in this pass.
     public static func nextBatch(
         _ queue: [OutboxEntry],
         attempted: Set<String>,
@@ -63,7 +56,6 @@ public enum OutboxRules {
         entry.owner == owner
     }
 
-    /// A known user keeps only their own entries; before anyone is known nothing is dropped.
     public static func keep(_ entries: [OutboxEntry], for owner: String?) -> [OutboxEntry] {
         guard let owner else { return entries }
         return entries.filter { $0.owner == owner }

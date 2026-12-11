@@ -28,7 +28,6 @@ final class AuthModel {
             recoveryWindow = recoveryPending ? RecoveryWindow(openedAt: clock.now()) : nil
         }
     }
-    /// The five minutes a reset link stays usable after it opened (`RecoveryWindow`).
     private(set) var recoveryWindow: RecoveryWindow?
     private(set) var linkFailure: String?
     private(set) var passwordNotice: String?

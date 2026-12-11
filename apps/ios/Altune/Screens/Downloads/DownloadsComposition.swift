@@ -6,7 +6,6 @@ import os
 enum DownloadsComposition {
     private static let logger = Logger(subsystem: "com.altune.app.native", category: "downloads")
 
-    /// The service of one signed-in account. The library changes it reports go to `invalidator`.
     @MainActor
     static func live(
         baseURL: URL,

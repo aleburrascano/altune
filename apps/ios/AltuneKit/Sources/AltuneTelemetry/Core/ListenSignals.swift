@@ -24,8 +24,6 @@ public enum ListenPhase: Equatable, Sendable {
     case failed
 }
 
-/// The track a listen is counted for: the key tells two tracks apart, the length is the fallback
-/// when the player does not know it yet.
 public struct ListenTrack: Equatable, Sendable {
     public let key: String
     public let durationSeconds: Int?
@@ -80,15 +78,11 @@ public struct ListenStep: Equatable, Sendable {
     public let signals: [ListenSignal]
 }
 
-/// The pure state machine that turns what the player reports into `play`, `skip` and `completed`.
-/// Feed it each snapshot with the state it returned last. Held to
-/// `packages/test-cases/telemetry/listen-signals.json`.
 public enum ListenSignals {
     public static let thresholdMilliseconds = 30_000
     public static let thresholdFraction = 0.5
     public static let completionEpsilonMilliseconds = 2000
 
-    /// How long a track must play to count: half of a short track, else 30 seconds.
     public static func thresholdMs(duration durationMs: Int) -> Double {
         guard durationMs > 0 else { return Double(thresholdMilliseconds) }
         return min(Double(thresholdMilliseconds), Double(durationMs) * thresholdFraction)

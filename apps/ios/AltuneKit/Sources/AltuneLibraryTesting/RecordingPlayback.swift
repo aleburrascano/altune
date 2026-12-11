@@ -1,7 +1,6 @@
 import AltuneLibrary
 import Foundation
 
-/// A player that writes down what it was asked and answers with a fixed notice.
 public final class RecordingLibraryPlayback: LibraryPlayback, @unchecked Sendable {
     public enum Call: Equatable, Sendable {
         case play(String, among: [String])

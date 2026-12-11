@@ -5,7 +5,6 @@ import AltuneTelemetryTesting
 import Foundation
 import Testing
 
-/// The adapter on the generated client: which endpoint, which keys, which token.
 @Suite(.timeLimit(.minutes(1)))
 struct OpenAPIEventSenderTests {
     private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")

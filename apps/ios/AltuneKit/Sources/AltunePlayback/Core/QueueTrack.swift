@@ -1,7 +1,5 @@
 import Foundation
 
-/// What the player needs to know about one queued track. A library track's `key` is its id; a
-/// preview's key is `preview:` and its url, and it has no `trackID`.
 public struct QueueTrack: Equatable, Sendable {
     public let key: String
     public let trackID: String?
@@ -10,8 +8,6 @@ public struct QueueTrack: Equatable, Sendable {
     public let artworkURL: URL?
     public let durationSeconds: Double?
     public let previewURL: URL?
-    /// The search result this track came from, for the listen events. Nil when it did not come
-    /// from a search.
     public let resultSignature: String?
     public let searchID: String?
 

@@ -1,6 +1,5 @@
 import AltuneAuth
 
-/// A `VerifierStore` for tests that can fail on demand and show what it holds.
 public actor InMemoryVerifierStore: VerifierStore {
     private var held: String?
     private var saveFailure: SessionStoreError?

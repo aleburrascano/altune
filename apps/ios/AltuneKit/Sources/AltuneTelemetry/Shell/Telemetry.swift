@@ -1,8 +1,6 @@
 import AltuneShared
 import Foundation
 
-/// The session an event belongs to: new at launch, after sign-out, and after half an hour
-/// without an event.
 actor TelemetrySession {
     private let clock: any WallClock
     private let entropy: any TelemetryEntropy
@@ -38,17 +36,11 @@ actor TelemetrySession {
     }
 }
 
-/// What the app reports to the server, and how it survives a slow or lost connection.
-///
-/// Every call returns quickly and never throws: a failed send is logged and queued. The app calls
-/// `flush()` when the scene goes to the background (and when it comes back), `setOwner` once the
-/// signed-in user is known and `signOut()` when they leave.
 public final class Telemetry: Sendable {
     private let session: TelemetrySession
     private let outbox: Outbox
     private let errors: ClientErrorReporter
 
-    /// - Parameter appVersion: the bundle version, read by the app and passed in.
     public init(
         clock: any WallClock,
         entropy: any TelemetryEntropy,
@@ -71,8 +63,6 @@ public final class Telemetry: Sendable {
         await outbox.enqueue(event.withSession(await session.current()))
     }
 
-    /// `route` is the screen's pattern (`/track/:provider/:externalId`), never an address with ids
-    /// or the search text.
     public func recordScreenView(route: String) async {
         await record(.screenView(route: route))
     }
@@ -88,24 +78,19 @@ public final class Telemetry: Sendable {
         await errors.report(facts, kind: .failure, source: source)
     }
 
-    /// Ties what is waiting and what comes next to this user. Other users' events are kept
-    /// unsent until they sign in, and dropped when this user is known.
     public func setOwner(_ userID: String?) async {
         await outbox.setOwner(userID)
     }
 
-    /// Clears everything waiting and starts a new session.
     public func signOut() async {
         await outbox.clear()
         await session.restart()
     }
 
-    /// Sends what is waiting. Call it when the scene phase changes to the background.
     public func flush() async {
         await outbox.flush()
     }
 
-    /// Stops the timers. Nothing is sent after this.
     public func dispose() async {
         await errors.dispose()
         await outbox.dispose()

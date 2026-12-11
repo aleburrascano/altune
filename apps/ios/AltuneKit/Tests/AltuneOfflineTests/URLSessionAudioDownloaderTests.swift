@@ -11,7 +11,6 @@ private class StubProtocol: URLProtocol {
     enum Reply {
         case answer(status: Int, body: Data)
         case fail(URLError.Code)
-        /// Never answers, as a stalled connection.
         case stall
     }
 

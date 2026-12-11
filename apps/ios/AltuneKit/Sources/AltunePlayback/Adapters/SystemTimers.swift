@@ -1,4 +1,3 @@
-/// The real timers: `Task.sleep` on the main actor.
 public struct SystemTimers: Timers {
     public init() {}
 

@@ -3,7 +3,6 @@ import AltuneShared
 import Foundation
 import Testing
 
-/// The fields the unreleased card and a result's confidence read from the server's replies.
 @Suite(.timeLimit(.minutes(1)))
 struct OpenAPIUnreleasedCardTests {
     private let baseURL = URL(string: "https://api.altune.test") ?? URL(fileURLWithPath: "/")

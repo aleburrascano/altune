@@ -1,6 +1,5 @@
 import Foundation
 
-/// One server-sent event: its id, its event name and its JSON object payload.
 public struct ServerFrame: Equatable, Sendable {
     public let id: String
     public let event: String
@@ -13,8 +12,6 @@ public struct ServerFrame: Equatable, Sendable {
     }
 }
 
-/// A block of the stream: a frame, or one whose payload was not a JSON object. A malformed block
-/// keeps only what is safe to log: its id, its event name and the payload length.
 public enum ParsedBlock: Equatable, Sendable {
     case frame(ServerFrame)
     case malformed(id: String, event: String, length: Int)
@@ -26,8 +23,6 @@ public struct ParsedChunk: Equatable, Sendable {
     public let lastEventID: String
 }
 
-/// Reads the `text/event-stream` format a chunk at a time. Keep `remainder` and `lastEventID`
-/// from one call and pass them to the next.
 public enum FrameParser {
     private static let defaultEvent = "message"
 

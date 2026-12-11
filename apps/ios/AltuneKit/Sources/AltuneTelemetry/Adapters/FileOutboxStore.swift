@@ -1,9 +1,6 @@
 import Foundation
 
-/// Keeps the outbox in one JSON file, in Application Support by default. It holds events only:
-/// no token and no password.
 public actor FileOutboxStore: OutboxStore {
-    /// More than the outbox can ever hold, so a file larger than this is not ours.
     static let maxFileBytes = 2_000_000
     private static let schemaVersion = 1
 
@@ -12,7 +9,6 @@ public actor FileOutboxStore: OutboxStore {
         let entries: [Lossy]
     }
 
-    /// One entry that may not decode: it is skipped, and the others are kept.
     private struct Lossy: Codable {
         let entry: OutboxEntry?
 
@@ -35,7 +31,6 @@ public actor FileOutboxStore: OutboxStore {
         self.file = file
     }
 
-    /// `Application Support/Altune/telemetry-outbox.json`.
     public static func inApplicationSupport(
         fileManager: FileManager = .default
     ) throws(OutboxStoreError) -> FileOutboxStore {

@@ -1,9 +1,6 @@
 import AltuneShared
 import Observation
 
-/// "Save all" on an album: saves the tracks the server does not mark as owned, at most
-/// `SaveAll.maximumInFlight` at a time, then says how many saved and how many failed. It can be
-/// pressed again.
 @MainActor
 @Observable
 public final class AlbumSaver {

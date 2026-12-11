@@ -2,8 +2,6 @@ import AltuneShared
 import Foundation
 import Observation
 
-/// Picks tracks from the whole library to put in one playlist. What is chosen survives a new
-/// search; a search waits until typing has paused, then asks the server for the new list.
 @MainActor
 @Observable
 public final class AddTracksModel {
@@ -36,8 +34,6 @@ public final class AddTracksModel {
         }
     }
 
-    /// Shows the tracks that match `text`. Typing again before the pause ends cancels this call,
-    /// so only the last text is asked for; the same query as the one shown asks for nothing.
     public func search(_ text: String) async {
         if !text.isEmpty {
             let deadline = feature.clock.now().addingTimeInterval(Self.debounce)
@@ -52,8 +48,6 @@ public final class AddTracksModel {
         await next.load()
     }
 
-    /// Adds what is chosen. Returns what to tell the person once it is done; on a failure it
-    /// returns nil, keeps the choice and sets `failure`.
     public func add() async -> String? {
         guard !isAdding, !chosen.isEmpty else { return nil }
         isAdding = true

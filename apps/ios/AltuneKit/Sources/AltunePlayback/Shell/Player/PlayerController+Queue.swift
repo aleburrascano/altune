@@ -38,7 +38,6 @@ extension PlayerController {
         saver.request()
     }
 
-    /// Warms the next track's url while this one plays, unless the server turned that off.
     func prefetchAhead() {
         guard state.phase == .playing, book.allowsPrefetch,
             let nextID = state.nextTrack?.trackID
@@ -46,14 +45,12 @@ extension PlayerController {
         book.warm([nextID])
     }
 
-    /// The queue as the server stores it; nil while a restore is still reading it.
     func queueToSave() -> QueueToSave? {
         guard !state.restoring else { return nil }
         return SavedQueueRules.toSave(
             state.queue, entries: state.entries, positionMs: state.positionMs)
     }
 
-    /// Only a position inside the track is accepted: a remote control can send anything.
     func limitedSeek(_ target: Int) -> Int {
         let upper = state.durationMs > 0 ? state.durationMs : Int.max
         return min(max(target, 0), upper)

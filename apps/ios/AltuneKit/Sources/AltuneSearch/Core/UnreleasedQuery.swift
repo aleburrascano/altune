@@ -8,7 +8,6 @@ public enum UnreleasedQuery {
     public static let pendingBudgetSeconds: TimeInterval = 180
     public static let maximumPendingPolls = Int(pendingBudgetSeconds / pendingPollSeconds)
 
-    /// The text sent as `q`: trimmed, and no longer than the server takes. Empty means no filter.
     public static func normalized(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return String(trimmed.prefix(maximumLength))

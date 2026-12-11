@@ -1,5 +1,3 @@
-/// What one frame means to the app: a lifecycle event for the live bar, a library refresh, and
-/// the track whose audio the server just replaced, so a cached or pinned copy is stale.
 public struct Signal: Equatable, Sendable {
     public let recognised: Bool
     public let lifecycle: LifecycleEvent?
@@ -14,9 +12,6 @@ public struct Signal: Equatable, Sendable {
         recognised: true, lifecycle: nil, libraryChanged: true, audioReplacedTrackID: nil)
 }
 
-/// The table from event names to signals. The shared cases in
-/// `packages/test-cases/download/signals.json` hold web and Swift to the same answers; only
-/// `audioReplacedTrackID` is Swift's own, because the web has no audio cache to invalidate.
 public enum Signals {
     private static let libraryEvents: Set<String> = [
         "track_added_to_library",

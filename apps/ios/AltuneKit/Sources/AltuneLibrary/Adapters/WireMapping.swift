@@ -81,7 +81,6 @@ enum WireMapping {
         value.isFinite && value >= 0 && value < Double(Int32.max) ? Int(value.rounded()) : nil
     }
 
-    /// Only web links are kept, so an odd scheme from the server never reaches an image loader.
     private static func webURL(_ raw: String?) -> URL? {
         guard let raw, let url = URL(string: raw), let scheme = url.scheme?.lowercased(),
             scheme == "https" || scheme == "http", url.host?.isEmpty == false

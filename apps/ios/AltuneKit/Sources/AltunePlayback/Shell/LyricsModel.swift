@@ -2,12 +2,9 @@ import AltuneShared
 import Foundation
 import Observation
 
-/// The lyrics of the track that is playing. Asking for the same title and artist again within a
-/// day answers from memory; a failure is not remembered, so "try again" asks the server again.
 @MainActor
 @Observable
 public final class LyricsModel {
-    /// Nil while no track is chosen.
     public private(set) var state: Load<Lyrics>?
 
     static let cacheLifetime: TimeInterval = 24 * 60 * 60
@@ -24,12 +21,10 @@ public final class LyricsModel {
         self.clock = clock
     }
 
-    /// The lyrics once they have loaded.
     public var loaded: Lyrics? {
         state?.value
     }
 
-    /// Which view the lyrics screen shows.
     public var view: LyricsView {
         LyricsRules.view(
             loading: state?.isLoading == true,
@@ -37,12 +32,10 @@ public final class LyricsModel {
             lyrics: state?.value)
     }
 
-    /// The line being sung at a position, or `-1`.
     public func activeLine(positionMs: Int?) -> Int {
         LyricsRules.activeLine(in: state?.value?.syncedLines ?? [], positionMs: positionMs)
     }
 
-    /// Follows the playing track: loads its lyrics, or clears when nothing plays.
     public func show(for track: QueueTrack?) {
         guard let track else {
             task?.cancel()

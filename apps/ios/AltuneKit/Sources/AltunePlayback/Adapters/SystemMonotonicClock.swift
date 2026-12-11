@@ -1,5 +1,3 @@
-/// The real monotonic clock: `ContinuousClock`, which keeps counting while the device sleeps and
-/// ignores the wall clock being set.
 public struct SystemMonotonicClock: MonotonicClock {
     private let origin = ContinuousClock.now
 

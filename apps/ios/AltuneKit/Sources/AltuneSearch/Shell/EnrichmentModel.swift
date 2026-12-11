@@ -1,8 +1,6 @@
 import AltuneShared
 import Observation
 
-/// MusicBrainz's year and Deezer's guests for one page. A failed call is quietly ignored: the page
-/// does not depend on it.
 @MainActor
 @Observable
 public final class EnrichmentModel {
@@ -34,9 +32,6 @@ extension DetailServer {
     }
 }
 
-/// The "Wrong album?" report: one `wrong_album` event whose id is made once per page and kept
-/// across retries, so the server drops a duplicate. It cannot be sent while sending or after it
-/// was sent.
 @MainActor
 @Observable
 public final class WrongAlbumModel {

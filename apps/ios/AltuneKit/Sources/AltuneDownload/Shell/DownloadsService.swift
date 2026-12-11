@@ -1,9 +1,5 @@
 import Foundation
 
-/// Follows the server's event stream for one signed-in account. It feeds the live bar, asks the
-/// app to refresh the library, tells it when a track's audio was replaced, and retries a failed
-/// download. `connect` starts it and `disconnect` ends it and clears everything, so the next
-/// account starts clean.
 @MainActor
 public final class DownloadsService {
     public struct Dependencies: Sendable {
@@ -11,7 +7,6 @@ public final class DownloadsService {
         public let acquisition: any AcquisitionPort
         public let onLibraryChanged: @MainActor @Sendable () -> Void
         public let onAudioReplaced: @MainActor @Sendable (String) -> Void
-        /// Where the stream's refusals, silences and unreadable or unknown frames are logged.
         public let warn: @MainActor @Sendable (String) -> Void
 
         public init(
@@ -29,7 +24,6 @@ public final class DownloadsService {
         }
     }
 
-    /// Frames of one burst share one refresh, this long after the first.
     public static let libraryRefreshDelayMilliseconds = 300.0
 
     public let store: DownloadsStore
@@ -58,8 +52,6 @@ public final class DownloadsService {
         stream.start()
     }
 
-    /// The app left the foreground: the connection and the refresh timer stop, the bar and the
-    /// position in the stream stay.
     public func pause() {
         guard let stream, !isPaused else { return }
         stream.stop()
@@ -68,9 +60,6 @@ public final class DownloadsService {
         cancelRefresh = nil
     }
 
-    /// The app is back. After a pause the stream reopens from the last frame seen and the
-    /// library is refreshed once, because it may have changed while away. With no stream yet
-    /// (the shell appeared in the background) it connects fresh. Otherwise it does nothing.
     public func resume() {
         guard stream != nil else { return connect() }
         guard isPaused else { return }
@@ -91,8 +80,6 @@ public final class DownloadsService {
         store.reset()
     }
 
-    /// Asks the server to restart a failed track. A second call for the same track while one is
-    /// running shares its answer, so one tap never sends two retries.
     public func retry(trackID: String) async -> RetryOutcome {
         if let running = retrying[trackID] { return await running.value }
         let acquisition = deps.acquisition
@@ -100,7 +87,6 @@ public final class DownloadsService {
         let mine = session
         retrying[trackID] = task
         let outcome = await task.value
-        // `disconnect` ends the session: the account is gone, so the answer changes nothing.
         guard mine == session else { return outcome }
         retrying[trackID] = nil
         switch outcome {

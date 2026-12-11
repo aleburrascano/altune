@@ -1,12 +1,9 @@
 import AltuneShared
 import Foundation
 
-/// What the worker needs to ask of whoever owns the pins.
 @MainActor
 protocol DownloadWorkerDelegate: AnyObject {
-    /// False once the person unpinned the track (or it was wiped): the worker stops its work.
     func isStillDownloading(_ trackID: String) -> Bool
-    /// Marks the track as downloading. False when it is no longer waiting, so it is skipped.
     func downloadStarted(_ trackID: String) -> Bool
     func downloadSettled(_ trackID: String, outcome: Result<FinishedDownload, AttemptFailure>)
     func attemptFailed(_ trackID: String, failure: AttemptFailure, willRetry: Bool)
@@ -18,10 +15,6 @@ struct FinishedDownload: Equatable, Sendable {
     let bytes: Int64
 }
 
-/// Downloads the queued tracks, at most `maxConcurrentDownloads` at a time. A try that fails
-/// for a reason a later try can cure is repeated after a growing, jittered wait, up to
-/// `maxAttempts` tries. Each try asks for a signed url, downloads to `<name>.tmp`, and renames
-/// the file only when it is whole, so a half file is never taken for a track.
 @MainActor
 final class DownloadWorker {
     private let limits: OfflineLimits
@@ -62,18 +55,15 @@ final class DownloadWorker {
         pump()
     }
 
-    /// True while the track is waiting or being downloaded.
     func handles(_ trackID: String) -> Bool {
         queue.contains(trackID) || running[trackID] != nil
     }
 
-    /// Forgets a track: out of the queue, and its running download cancelled.
     func cancel(_ trackID: String) {
         queue.removeAll { $0 == trackID }
         running[trackID]?.cancel()
     }
 
-    /// Cancels everything and returns when every download has ended.
     func stopAll() async {
         queue = []
         let tasks = Array(running.values)
@@ -81,7 +71,6 @@ final class DownloadWorker {
         for task in tasks { await task.value }
     }
 
-    /// Returns when the queue is empty and nothing runs.
     func untilIdle() async {
         while let task = running.values.first {
             await task.value

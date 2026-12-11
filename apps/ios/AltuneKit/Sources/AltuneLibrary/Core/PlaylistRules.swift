@@ -8,8 +8,6 @@ public enum NameCheck: Equatable, Sendable {
     }
 }
 
-/// A playlist just made, and what happened to the tracks that were to go in it. `outcome` is nil
-/// when there were none to add, or when adding them failed (`addFailed`).
 public struct CreatedPlaylist: Equatable, Sendable {
     public let playlist: Playlist
     public let outcome: AddOutcome?
@@ -33,8 +31,6 @@ public struct CreatedPlaylist: Equatable, Sendable {
 }
 
 public enum PlaylistRules {
-    /// The server counts the bytes of the UTF-8 name (`validatePlaylistName` in
-    /// `apps/api/library/internal/domain/playlist.go`), not its characters.
     public static let maximumNameBytes = 100
 
     public static let tooLongMessage =

@@ -2,7 +2,6 @@ import AltuneTelemetry
 import AltuneTestCases
 import Foundation
 
-/// Reads `packages/test-cases/telemetry/*.json`, the same files the web tests run.
 enum SharedCases {
     static let files = [
         "outbox.json", "retry.json", "client-errors.json", "events.json", "impressions.json",
@@ -58,17 +57,14 @@ extension JSONValue {
 
     var name: String { self["name"].text ?? "(unnamed)" }
 
-    /// A case value that is a number, read as a whole number.
     var whole: Int { Int(number ?? 0) }
 
-    /// A text, or the `{repeat, count, suffix}` form the cases use for very long text.
     var expanded: String {
         if let plain = text { return plain }
         let unit = self["repeat"].text ?? ""
         return String(repeating: unit, count: self["count"].whole) + (self["suffix"].text ?? "")
     }
 
-    /// Every `{repeat, count}` text inside, written out.
     var resolved: JSONValue {
         switch self {
         case .array(let values):
@@ -82,7 +78,6 @@ extension JSONValue {
     }
 }
 
-/// Encodes through the wire keys and reads back as plain JSON, to compare with a case's `expect`.
 func asJSON<Value: Encodable>(_ value: Value) throws -> JSONValue {
     try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(value))
 }

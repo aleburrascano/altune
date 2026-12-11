@@ -1,4 +1,3 @@
-/// What a person can do to one upcoming track in the queue sheet.
 public enum QueueMenu {
     public enum Action: Hashable, Sendable {
         case moveToTop
@@ -16,8 +15,6 @@ public enum QueueMenu {
         }
     }
 
-    /// The moves that would change something, then remove. The first upcoming track cannot move
-    /// up and the last cannot move down.
     public static func actions(queueIndex: Int, currentIndex: Int, queueLength: Int) -> [Action] {
         var actions: [Action] = []
         if queueIndex != currentIndex + 1 { actions += [.moveToTop, .moveUp] }
@@ -25,7 +22,6 @@ public enum QueueMenu {
         return actions + [.remove]
     }
 
-    /// Where a move puts the track; nil for remove.
     public static func destination(of action: Action, queueIndex: Int, currentIndex: Int) -> Int? {
         switch action {
         case .moveToTop: currentIndex + 1
@@ -35,8 +31,6 @@ public enum QueueMenu {
         }
     }
 
-    /// The positions of every upcoming track, last first, so removing them one by one never
-    /// shifts the next one to remove.
     public static func upcomingIndices(currentIndex: Int, queueLength: Int) -> [Int] {
         guard queueLength > currentIndex + 1 else { return [] }
         return Array((currentIndex + 1..<queueLength).reversed())

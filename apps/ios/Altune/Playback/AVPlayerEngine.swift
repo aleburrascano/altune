@@ -2,13 +2,6 @@ import AVFoundation
 import AltunePlayback
 import Foundation
 
-/// The `PlayerEngine` on `AVPlayer`: one item at a time, and nothing decided here. It tells the
-/// player what happened (`EngineEvent`) and does what the player asks. What the audio session
-/// says is read by `AudioSessionBridge`; what a failure means by `EngineFailureRules`.
-///
-/// Every callback AVFoundation makes on its own queues comes back to the main actor before it
-/// touches state, and an event from an item that was replaced or released is dropped
-/// (`generation`).
 @MainActor
 final class AVPlayerEngine: PlayerEngine {
     private static let tickSeconds = 0.25
@@ -28,7 +21,6 @@ final class AVPlayerEngine: PlayerEngine {
     private var failedGeneration = -1
     private var position = 0
     private var seeking = false
-    /// The position to start from, held until the item is ready to be moved.
     private var pendingStartMs: Int?
     private var wantsPlay = false
     private var rate = 1.0
@@ -58,7 +50,6 @@ final class AVPlayerEngine: PlayerEngine {
         player.replaceCurrentItem(with: item)
         player.defaultRate = Float(rate)
         if source.startMs > 0 {
-            // A saved position is applied once the item can be moved; play follows it.
             pendingStartMs = source.startMs
         } else if source.autoplay {
             session?.activate()
@@ -112,8 +103,6 @@ final class AVPlayerEngine: PlayerEngine {
         session?.deactivate()
     }
 
-    // MARK: Moving
-
     private func move(toMs target: Int) {
         seeking = true
         let generation = generation
@@ -127,8 +116,6 @@ final class AVPlayerEngine: PlayerEngine {
     private func seekFinished(generation: Int) {
         if generation == self.generation { seeking = false }
     }
-
-    // MARK: Watching
 
     private func observePlayer() {
         playerObservation = Watch.timeControl(of: player) { [weak self] in
@@ -183,8 +170,6 @@ final class AVPlayerEngine: PlayerEngine {
         pendingStartMs = nil
     }
 
-    // MARK: What happened
-
     private func forward(_ event: EngineEvent) {
         pendingPause?.cancel()
         listener?(event)
@@ -236,9 +221,6 @@ final class AVPlayerEngine: PlayerEngine {
         }
     }
 
-    /// The system paused the sound without being asked. An interruption or a route change tells
-    /// the player why a moment later, and says what to do after; only a pause with no such news
-    /// is passed on as the engine pausing by itself.
     private func holdPause() {
         pendingPause?.cancel()
         let generation = generation
@@ -275,7 +257,6 @@ final class AVPlayerEngine: PlayerEngine {
         listener?(.state(.ended))
     }
 
-    /// Both the status and the notification can report one failure; the player hears it once.
     private func itemFailed(_ reason: EngineFailure, generation: Int) {
         guard generation == self.generation, generation != failedGeneration else { return }
         failedGeneration = generation
@@ -285,9 +266,6 @@ final class AVPlayerEngine: PlayerEngine {
 
 }
 
-/// The callbacks AVFoundation makes on queues of its own. They are made here, outside the main
-/// actor, so that the main actor is not asserted when AVFoundation calls them from elsewhere;
-/// each one only passes plain values on.
 private enum Watch {
     private static let maxCauses = 8
 

@@ -7,8 +7,6 @@ import OpenAPIURLSession
 
 public enum AuthTransport {
     public static let requestTimeoutSeconds: TimeInterval = 10
-    /// What the event outbox waits for one send: short, so a send started as the app goes to the
-    /// background ends before iOS stops the app.
     public static let telemetryTimeoutSeconds: TimeInterval = 5
 
     public static func makeSession(

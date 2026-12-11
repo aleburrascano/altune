@@ -1,7 +1,3 @@
-/// How often the app may ask the server to repair one track's audio. A track gets two quick
-/// attempts; after that each attempt waits twice as long as the last (30 s, 60 s, ...) up to
-/// the memory window, so a track that never plays cannot flood the server. A track forgotten
-/// for the whole window starts fresh, and at most 64 tracks are remembered.
 public struct RecoveryBudget: Equatable, Sendable {
     static let freeAttempts = 2
     static let cooldownBaseMs = 30_000
@@ -18,7 +14,6 @@ public struct RecoveryBudget: Equatable, Sendable {
 
     public init() {}
 
-    /// True when the caller may ask the server now; the attempt is counted.
     public mutating func claim(trackID: String, nowMs: Int) -> Bool {
         forgetSettled(nowMs: nowMs)
         let run = runs[trackID]

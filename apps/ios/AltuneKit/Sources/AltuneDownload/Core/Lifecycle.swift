@@ -1,4 +1,3 @@
-/// What the server last said about a track's audio.
 public enum TrackStatus: String, Equatable, Sendable {
     case pending
     case ready
@@ -60,8 +59,6 @@ public struct LifecycleStep: Equatable, Sendable {
     public let commands: [TimerCommand]
 }
 
-/// The tracks on the live bar and the last status of each track. `statuses` remembers at most
-/// `statusLimit` tracks, the newest.
 public struct LifecycleState: Sendable, Equatable {
     public static let empty = LifecycleState()
     public static let statusLimit = 256
@@ -81,13 +78,10 @@ public struct LifecycleState: Sendable, Equatable {
         self.entryOrder = entries.keys.sorted()
     }
 
-    /// The entries in the order they first appeared, which is the order the list shows.
     public var items: [DownloadEntry] {
         entryOrder.compactMap { entries[$0] }
     }
 
-    /// Two states are equal when they show the same entries and statuses; the order in which
-    /// statuses are forgotten is not part of what they say.
     public static func == (left: Self, right: Self) -> Bool {
         left.entries == right.entries && left.statuses == right.statuses
     }
@@ -119,16 +113,11 @@ public struct LifecycleState: Sendable, Equatable {
     }
 }
 
-/// The one table that decides which events are stale, how a finished entry lingers and what
-/// sign-out clears. Web's `core/lifecycle.ts` is the same table; the shared cases in
-/// `packages/test-cases/download/lifecycle.json` hold both to it.
 public enum Lifecycle {
     public static let finishingDwellMilliseconds = 500
     public static let doneHoldMilliseconds = 1_200
     public static let failedHoldMilliseconds = 4_000
 
-    /// The next state and the timer commands for an event, or nil when the event is stale and
-    /// changes nothing.
     public static func next(_ state: LifecycleState, _ event: LifecycleEvent) -> LifecycleStep? {
         switch event {
         case .started(let trackID, let meta):

@@ -2,8 +2,6 @@ import AltuneOffline
 import AltuneShared
 import Foundation
 
-/// A `PinnedAudioURLs` that answers `https://audio.altune.test/<id>.m4a` with version `v1`,
-/// unless a test sets another version or queues failures for a track.
 @MainActor
 public final class FakePinnedAudioURLs: PinnedAudioURLs {
     public private(set) var requested: [String] = []
@@ -23,7 +21,6 @@ public final class FakePinnedAudioURLs: PinnedAudioURLs {
         versions[trackID] = version
     }
 
-    /// The next asks for this track fail with these, one each, in order.
     public func failNext(_ trackID: String, with answers: [RequestFailure]) {
         failures[trackID] = answers
     }

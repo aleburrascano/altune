@@ -1,7 +1,3 @@
-/// Times each play start for the `play_start` event: from the request to sound (`start_ms`), the
-/// url and ready steps on the way, and how long the sound took to move (`progress_ms`). It reads
-/// only the monotonic clock. A start that never reaches sound within a minute is reported as
-/// `never_started`; one that is paused or replaced before it settles is dropped.
 @MainActor
 final class PlayStartTracker {
     private enum Outcome: String {
@@ -101,7 +97,6 @@ final class PlayStartTracker {
         finishProgress(progressMs: nil)
     }
 
-    /// The start is over without sound: paused, replaced or failed.
     func cancel() {
         finishProgress(progressMs: nil)
         discardPending()

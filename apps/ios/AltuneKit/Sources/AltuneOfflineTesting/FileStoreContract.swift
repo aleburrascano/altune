@@ -5,8 +5,6 @@ public struct FileStoreContractViolation: Error, CustomStringConvertible {
     public let description: String
 }
 
-/// What every `FileStore` must do. The in-memory fake and the disk adapter both run it, so a
-/// test against the fake means what it says about the disk.
 public enum FileStoreContract {
     private static let dir = "audio"
     private static let invalidNames = [

@@ -1,8 +1,6 @@
 import AltuneAuthTesting
 import Foundation
 
-/// Records what a fake was asked and lets a test wait for the Nth call. A wait gives up after
-/// five seconds and fails the test instead of hanging.
 public actor CallLog<Call: Sendable & Equatable> {
     public static var timeout: Duration { .seconds(5) }
 
@@ -65,7 +63,6 @@ public actor CallLog<Call: Sendable & Equatable> {
     }
 }
 
-/// Holds every caller of `pass()` until a test calls `open()`.
 public actor Gate {
     private var isOpen = false
     private var waiting: [CheckedContinuation<Void, Never>] = []

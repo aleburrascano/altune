@@ -22,7 +22,6 @@ public struct PlaybackServers: Sendable {
     }
 }
 
-/// The one place the screens get the player and the lyrics model from.
 public struct PlaybackFeature: Sendable {
     let servers: PlaybackServers
     let wallClock: any WallClock

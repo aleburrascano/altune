@@ -1,8 +1,6 @@
 import AltuneShared
 import Observation
 
-/// Finds the page an artist's name leads to: one search for an artist or a track, and the first
-/// hit is the match. The search is not saved to the person's history.
 @MainActor
 @Observable
 public final class TopMatchModel {
@@ -10,9 +8,7 @@ public final class TopMatchModel {
 
     public private(set) var isSearching = false
     public private(set) var failure: String?
-    /// Said, as on the web, when the search found nothing. It is not a failure.
     public private(set) var missing: String?
-    /// The page the last `explore` found, for the screen to open.
     public private(set) var match: DetailTarget?
 
     @ObservationIgnored private let search: any SearchServer
@@ -22,7 +18,6 @@ public final class TopMatchModel {
         self.search = search
     }
 
-    /// Searches for `name` and sets `match` to the page found, unless `cancel()` came first.
     public func explore(_ name: String) {
         guard task == nil else { return }
         match = nil
@@ -36,13 +31,11 @@ public final class TopMatchModel {
         }
     }
 
-    /// Stops a search in flight, such as when the person leaves the page: nothing opens after.
     public func cancel() {
         task?.cancel()
         task = nil
     }
 
-    /// The page to open for `name`, or nil with `failure` or `missing` saying why there is none.
     public func find(_ name: String) async -> DetailTarget? {
         guard !isSearching else { return nil }
         isSearching = true

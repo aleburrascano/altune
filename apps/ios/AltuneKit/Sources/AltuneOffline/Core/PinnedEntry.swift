@@ -7,13 +7,10 @@ public enum PinStatus: String, Equatable, Sendable, CaseIterable {
     case failed
 }
 
-/// One pinned track: waiting, downloading, on the device (`ready`, with its file) or given up.
 public struct PinnedEntry: Equatable, Sendable {
     public let trackID: String
     public let status: PinStatus
-    /// The file name in the pinned folder; set only when `ready`.
     public let file: String?
-    /// The server's version of the audio the file holds, when it said one.
     public let version: String?
     public let bytes: Int64
 
@@ -28,13 +25,11 @@ public struct PinnedEntry: Equatable, Sendable {
             trackID: trackID, status: .ready, file: file, version: version, bytes: bytes)
     }
 
-    /// A track that needs a download: never pinned, or its last try failed.
     static func needsDownload(_ entry: PinnedEntry?) -> Bool {
         entry == nil || entry?.status == .failed
     }
 }
 
-/// What is pinned, and for whom. Kept on disk between launches.
 public struct PinIndex: Equatable, Sendable {
     public var owner: String?
     public var entries: [String: PinnedEntry] = [:]
@@ -61,7 +56,6 @@ public enum PinIndexCodec {
         var bytes: Int64?
     }
 
-    /// Reads one entry or none, so one bad entry cannot hide the rest.
     private struct Lossy: Decodable {
         let entry: WireEntry?
         init(from decoder: any Decoder) throws {
@@ -77,12 +71,9 @@ public enum PinIndexCodec {
 
     public struct Decoded: Equatable, Sendable {
         public let index: PinIndex
-        /// How many entries were left out because they were malformed.
         public let dropped: Int
     }
 
-    /// Nil when the bytes are not an index of this schema; the caller then knows nothing is
-    /// known, which is not the same as nothing being pinned.
     public static func decode(_ data: Data) -> Decoded? {
         guard let wire = try? JSONDecoder().decode(LossyWire.self, from: data),
             wire.schemaVersion == schemaVersion

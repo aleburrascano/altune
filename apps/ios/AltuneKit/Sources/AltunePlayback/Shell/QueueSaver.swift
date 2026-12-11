@@ -1,8 +1,5 @@
 import AltuneShared
 
-/// Saves the queue to the server soon after it changes, and never twice in a row with the same
-/// content. Asking again while a save runs makes one more save after it, so the last change is
-/// never lost. A failed save is remembered and tried again on the next change.
 @MainActor
 final class QueueSaver {
     static let delayMs = 1_500
@@ -24,7 +21,6 @@ final class QueueSaver {
         self.timers = timers
     }
 
-    /// Saves after a short delay; a request while one is waiting joins it.
     func request() {
         guard cancelTimer == nil else { return }
         cancelTimer = timers.after(milliseconds: Self.delayMs) { [weak self] in
@@ -45,13 +41,11 @@ final class QueueSaver {
         }
     }
 
-    /// Saves now and returns when the save, and any save it made necessary, has finished.
     func flushAndWait() async {
         flush()
         await task?.value
     }
 
-    /// Forgets what was saved and abandons a save in flight: the queue belongs to someone else.
     func dispose() {
         stopTimer()
         generation += 1

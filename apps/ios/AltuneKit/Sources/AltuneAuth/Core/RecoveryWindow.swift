@@ -1,10 +1,6 @@
 import AltuneShared
 import Foundation
 
-/// How long a password-reset link page stays usable after it opened: five minutes, read from the
-/// clock port. A clock that moved back before the link opened counts as closed.
-///
-/// The rule is `packages/test-cases/account/recovery-window.json`, which the web app runs too.
 public struct RecoveryWindow: Sendable, Equatable {
     public static let durationMilliseconds = 300_000
 
@@ -14,7 +10,6 @@ public struct RecoveryWindow: Sendable, Equatable {
         openedAtMilliseconds = Self.milliseconds(of: openedAt)
     }
 
-    /// A window that opens now, by the clock.
     public init(openedBy clock: some WallClock) {
         self.init(openedAt: clock.now())
     }

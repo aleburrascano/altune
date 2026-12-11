@@ -1,4 +1,3 @@
-/// Volume is 0 to 1; anything else is limited to that, and not a number is silent.
 public enum PlaybackVolume {
     public static let full = 1.0
 

@@ -2,7 +2,6 @@ import AltuneShared
 import Foundation
 import Observation
 
-/// One page of a list, with the server's word on whether another follows.
 public struct Chunk<Item: Sendable>: Sendable {
     public let items: [Item]
     public let hasMore: Bool
@@ -13,14 +12,12 @@ public struct Chunk<Item: Sendable>: Sendable {
     }
 }
 
-/// A list the server pages through by offset. The order is the server's; this only appends.
 @MainActor
 @Observable
 public final class PagedList<Item: Identifiable & Equatable & Sendable> where Item.ID: Sendable {
     public private(set) var state: Load<[Item]> = .loading
     public private(set) var hasMore = false
     public private(set) var isLoadingMore = false
-    /// Why the last "load more" failed; the items already shown stay.
     public private(set) var moreFailure: RequestFailure?
 
     @ObservationIgnored
@@ -81,7 +78,6 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
         }
     }
 
-    /// Reads every page still to come. False when a page failed, so what is shown is only part.
     public func loadAll() async -> Bool {
         if state.value == nil { await load() }
         while state.value != nil, hasMore {
@@ -92,7 +88,6 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
         return state.value != nil && !hasMore
     }
 
-    /// Reads the pages already shown again, quietly. A failure leaves the list as it was.
     public func refresh() async {
         guard case .loaded(let shown) = state else { return await load() }
         guard !isLoadingMore, !isRefreshing else { return }
@@ -117,7 +112,6 @@ public final class PagedList<Item: Identifiable & Equatable & Sendable> where It
         hasMore = more
     }
 
-    /// Drops rows the person just deleted, so the list does not wait for a reload.
     public func remove(ids: Set<Item.ID>) {
         guard case .loaded(let shown) = state else { return }
         state = .loaded(shown.filter { !ids.contains($0.id) })

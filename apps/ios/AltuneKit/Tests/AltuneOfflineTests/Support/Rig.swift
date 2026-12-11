@@ -5,9 +5,6 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
-/// An offline service on fakes: files in memory, a downloader and a url source a test steers,
-/// and a clock it moves by hand. The retry wait is exact: the random share is always 0, so
-/// retry 1 waits 1 s, retry 2 waits 2 s.
 @MainActor
 struct Rig {
     nonisolated static let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -30,7 +27,6 @@ struct Rig {
         }
     }
 
-    /// A service that starts from the same files, as after the app was closed.
     func relaunched(limits: OfflineLimits = .standard) -> Rig {
         Rig(store: store, limits: limits)
     }
@@ -40,8 +36,6 @@ struct Rig {
         return self
     }
 
-    /// Lets the downloads run until nothing is queued or downloading. It gives up after a fixed
-    /// number of turns, so a download that waits for the manual clock fails the test, not hangs.
     func settle() async throws {
         for _ in 0..<20_000 where !service.isIdle {
             await Task.yield()

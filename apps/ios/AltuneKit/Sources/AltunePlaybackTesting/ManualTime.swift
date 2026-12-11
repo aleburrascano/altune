@@ -1,8 +1,6 @@
 import AltunePlayback
 import Foundation
 
-/// One clock a test moves by hand: it is the monotonic clock and the timers at once, so a timer
-/// fires exactly when the time it was set for has been reached. Nothing waits on real time.
 public final class ManualTime: MonotonicClock, Timers, @unchecked Sendable {
     private struct Job {
         let id: Int
@@ -24,12 +22,10 @@ public final class ManualTime: MonotonicClock, Timers, @unchecked Sendable {
         lock.withLock { current }
     }
 
-    /// How many timers are waiting.
     public var pending: Int {
         lock.withLock { jobs.count }
     }
 
-    /// The delay of every timer ever set, in the order they were set.
     public var requestedDelays: [Int] {
         lock.withLock { delays }
     }
@@ -50,8 +46,6 @@ public final class ManualTime: MonotonicClock, Timers, @unchecked Sendable {
         }
     }
 
-    /// Moves the time on and runs every timer that falls due, in order, including the ones they
-    /// set.
     @MainActor
     public func advance(byMs milliseconds: Int) {
         let target = nowMs() + milliseconds

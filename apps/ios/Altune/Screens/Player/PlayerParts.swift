@@ -2,7 +2,6 @@ import AltunePlayback
 import Observation
 import SwiftUI
 
-/// Whether the full player is open. The mini player opens it, and the shell shows it.
 @MainActor
 @Observable
 final class PlayerPresentation {
@@ -54,7 +53,6 @@ struct PlayerIconButton: View {
     }
 }
 
-/// A track's artwork with its title and artist, as a queue row and the mini player show it.
 struct TrackLine: View {
     let track: QueueTrack
     let artworkSize: CGFloat

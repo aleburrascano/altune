@@ -1,25 +1,18 @@
 import AltuneShared
 
-/// Why the file transfer of one download stopped.
 public enum DownloadFailure: Error, Equatable, Sendable {
-    /// The connection failed or dropped.
     case transport
     case timedOut
-    /// The storage server answered with this status.
     case status(Int)
-    /// The device is out of space.
     case diskFull
     case ioFailure
-    /// The task doing the transfer was cancelled.
     case cancelled
 }
 
-/// What went wrong with one try of a download, in the words the retry rules use.
 public enum AttemptFailure: String, Error, Equatable, Sendable {
     case network
     case timedOut
     case server
-    /// The signed url was refused (it expired); a fresh one is asked for.
     case expiredLink
     case notFound
     case signedOut
@@ -28,7 +21,6 @@ public enum AttemptFailure: String, Error, Equatable, Sendable {
     case disk
     case cancelled
 
-    /// Only a failure that a later try can cure is tried again.
     public var isRetryable: Bool {
         switch self {
         case .network, .timedOut, .server, .expiredLink:

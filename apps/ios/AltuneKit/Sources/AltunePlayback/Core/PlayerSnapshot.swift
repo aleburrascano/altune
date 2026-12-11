@@ -11,9 +11,7 @@ public enum PlayerPhase: Equatable, Sendable {
 }
 
 public enum PlayFailure: Equatable, Sendable {
-    /// The engine cannot play this audio.
     case unplayable
-    /// The audio could not be fetched.
     case request(RequestFailure)
 
     public var message: String {
@@ -26,7 +24,6 @@ public enum PlayFailure: Equatable, Sendable {
     }
 }
 
-/// Everything a player screen draws, as one value.
 public struct PlayerSnapshot: Equatable, Sendable {
     public var current: QueueTrack?
     public var phase: PlayerPhase
@@ -51,7 +48,6 @@ public struct PlayerSnapshot: Equatable, Sendable {
     }
 }
 
-/// What the lock screen and Control Center show, as one value. Nil when nothing is queued.
 public struct NowPlayingSnapshot: Equatable, Sendable {
     public let title: String
     public let artist: String
@@ -59,7 +55,6 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
     public let durationMs: Int
     public let elapsedMs: Int
     public let isPlaying: Bool
-    /// The speed the position advances at: the chosen speed while playing, 0 otherwise.
     public let playbackRate: Double
 
     public init(
@@ -95,7 +90,6 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
     }
 }
 
-/// The lock screen and headphone buttons. Each one is a queue or transport operation.
 public enum RemoteCommand: Equatable, Sendable {
     case play
     case pause

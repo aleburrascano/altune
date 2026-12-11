@@ -1,8 +1,5 @@
 import Foundation
 
-/// What a form checks before it spends a request. The server owns the password rules: a weak
-/// password comes back as `AuthFailure.weakPassword`, so these drafts check only the shape of
-/// the email and that the two password fields agree.
 public enum AccountFormText {
     public static let passwordRequirementsHint =
         "Use 8+ characters with upper- and lowercase letters, a number, and a symbol."

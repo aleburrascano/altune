@@ -52,8 +52,6 @@ enum WireMapping {
         )
     }
 
-    /// The links the server found for an unreleased track: a link with no known provider, no id or
-    /// no address cannot be fetched, so it is left out.
     static func audioLinks(_ wire: [Wire.AudioLinkDTO]) -> [HitSource] {
         wire.compactMap { link in
             guard link.provider != .unknown, !link.externalId.isEmpty, !link.url.isEmpty else {

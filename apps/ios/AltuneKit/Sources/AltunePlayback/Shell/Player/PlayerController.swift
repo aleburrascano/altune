@@ -2,18 +2,11 @@ import AltuneShared
 import Foundation
 import Observation
 
-/// The player: one queue, one engine, one url book. Screens call it and draw `snapshot`; the
-/// AVPlayer adapter is the `PlayerEngine` it drives. The queue rules are `PlayQueue`'s, so the
-/// order of play is never decided here.
-///
-/// Call `start()` once after sign-in to bring back the saved queue, and `reset()` on sign-out.
 @MainActor
 @Observable
 public final class PlayerController {
     public internal(set) var snapshot = PlayerSnapshot.idle
-    /// Set while the last attempt to save the queue failed; the next change tries again.
     public internal(set) var queueSaveFailure: RequestFailure?
-    /// Why the saved queue could not be brought back, if it could not.
     public internal(set) var restoreFailure: RequestFailure?
 
     @ObservationIgnored let engine: any PlayerEngine
@@ -63,16 +56,10 @@ public final class PlayerController {
         NowPlayingSnapshot(snapshot)
     }
 
-    /// Calls `observer` with every snapshot that differs from the one before, for the lock
-    /// screen and the listen events. The observer lives as long as the player.
     public func observe(_ observer: @escaping @MainActor (PlayerSnapshot) -> Void) {
         observers.append(observer)
     }
 
-    // MARK: Starting and stopping
-
-    /// Brings back the queue saved last time, paused where it stopped. Does nothing the second
-    /// time it is called.
     public func start() {
         guard !state.started else { return }
         state.started = true
@@ -80,7 +67,6 @@ public final class PlayerController {
         Task { await restore(owned: owned) }
     }
 
-    /// Sign-out: stops the sound and forgets the queue, the urls, the timer and the settings.
     public func reset() {
         takeOver()
         state.started = false
@@ -100,18 +86,13 @@ public final class PlayerController {
         publish()
     }
 
-    /// Saves the queue now, for when the app goes to the background.
     public func flush() {
         saver.flush()
     }
 
-    /// Saves the queue now and returns once the server has it, so a caller holding a
-    /// background-task assertion knows when it may let go.
     public func flushAndWait() async {
         await saver.flushAndWait()
     }
-
-    // MARK: Queue
 
     public func playTracks(_ tracks: [QueueTrack], startIndex: Int) {
         guard !tracks.isEmpty else { return }
@@ -188,8 +169,6 @@ public final class PlayerController {
         saver.request()
     }
 
-    // MARK: Transport
-
     public func toggle(trigger: PlayTrigger = .resume) {
         if state.phase == .ended {
             startMeasured(.play, startMs: 0)
@@ -227,7 +206,6 @@ public final class PlayerController {
         stepTo(PlayQueue.skipNext(state.queue), trigger: trigger)
     }
 
-    /// Past three seconds into a track, previous restarts it instead of going back.
     public func skipPrevious(trigger: PlayTrigger = .queue) {
         if state.positionMs > Self.restartThresholdMs {
             engine.seek(toMs: 0)
@@ -238,12 +216,10 @@ public final class PlayerController {
         stepTo(PlayQueue.skipPrevious(state.queue), trigger: trigger)
     }
 
-    /// Tries the current track again, from where it stopped.
     public func retry() {
         if state.currentTrack != nil { startMeasured(.play, startMs: state.positionMs) }
     }
 
-    /// The lock screen and headphone buttons.
     public func handle(_ command: RemoteCommand) {
         switch command {
         case .play:
@@ -261,9 +237,6 @@ public final class PlayerController {
         }
     }
 
-    // MARK: Speed, volume and sleep
-
-    /// A speed the app does not offer is ignored.
     public func setRate(_ rate: Double) {
         guard PlaybackRate.isOffered(rate) else { return }
         state.rate = rate
@@ -277,7 +250,6 @@ public final class PlayerController {
         publish()
     }
 
-    /// Pauses after `minutes`. Only the lengths in `SleepRules.minuteOptions` are accepted.
     public func startSleep(minutes: Int) {
         guard SleepRules.minuteOptions.contains(minutes) else { return }
         sleep.start(minutes: minutes)
@@ -287,7 +259,6 @@ public final class PlayerController {
         sleep.cancel()
     }
 
-    /// Asks early for the urls of tracks on screen, so a tap starts fast.
     public func warm(trackIDs: [String]) {
         book.warm(Array(trackIDs.prefix(Self.maxWarmedTracks)))
     }

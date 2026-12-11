@@ -1,8 +1,6 @@
 import AltuneShared
 import Foundation
 
-/// Looks at a list again every five seconds while any of its tracks is still downloading.
-/// It sleeps only through the `WallClock`, so a test drives it with a manual clock.
 @MainActor
 final class AcquisitionPoll {
     static let interval: TimeInterval = 5

@@ -17,8 +17,6 @@ public struct LibraryPlayer: LibraryPlayback {
     private let player: PlayerController
     private let randomStart: @Sendable (Int) -> Int
 
-    /// `randomStart` picks the first track of a shuffle from a list of the given length, because the
-    /// queue keeps the current track first and shuffles only the rest.
     public init(
         player: PlayerController,
         randomStart: @escaping @Sendable (Int) -> Int = { Int.random(in: 0..<$0) }

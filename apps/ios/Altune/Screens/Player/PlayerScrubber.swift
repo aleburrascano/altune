@@ -1,8 +1,6 @@
 import AltunePlayback
 import SwiftUI
 
-/// The position of the track. Dragging shows where it would land and seeks once, when the
-/// finger lifts; VoiceOver's adjustments seek at once.
 struct PlayerScrubber: View {
     let positionMs: Int
     let durationMs: Int

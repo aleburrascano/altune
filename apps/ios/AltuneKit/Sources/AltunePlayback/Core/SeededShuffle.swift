@@ -1,6 +1,3 @@
-/// The shuffle every client shares: mulberry32 draws and one Fisher-Yates swap loop, all on
-/// 32-bit unsigned integers, so the same seed gives the same order on every platform. The
-/// algorithm is written out in `packages/test-cases/playback/README.md`.
 enum SeededShuffle {
     private static let increment: UInt32 = 0x6D2B_79F5
     private static let firstShift: UInt32 = 15

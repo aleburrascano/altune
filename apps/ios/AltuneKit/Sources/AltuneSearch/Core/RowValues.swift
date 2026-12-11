@@ -40,7 +40,6 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
     public let openURL: URL?
     public let openLabel: String?
     public let versions: [VersionRowValue]
-    /// What the card's main action is (`UnreleasedCard`), and the result it acts on.
     public let card: UnreleasedCardState
     public let saveHit: Hit
     public let geniusURL: URL?

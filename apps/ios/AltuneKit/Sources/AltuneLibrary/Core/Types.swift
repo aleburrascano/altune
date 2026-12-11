@@ -1,7 +1,5 @@
 import Foundation
 
-/// An unknown status from the server arrives as `pending` (see `EnumRules`), so the row reads
-/// "Downloading…" and the list looks again.
 public enum AcquisitionStatus: Equatable, Sendable {
     case pending
     case ready
@@ -150,7 +148,6 @@ public struct AddOutcome: Equatable, Sendable {
     }
 }
 
-/// The artist a featuring page is about, as the track row's link carries it.
 public struct FeaturedArtist: Equatable, Hashable, Sendable {
     public let name: String
     public let mbid: String?
@@ -162,7 +159,6 @@ public struct FeaturedArtist: Equatable, Hashable, Sendable {
         self.deezerID = deezerID
     }
 
-    /// A link with no name and no id cannot be asked about.
     public var isIdentified: Bool {
         !name.isEmpty || mbid != nil || deezerID != nil
     }

@@ -1,10 +1,6 @@
 import AltuneShared
 import Foundation
 
-/// The bounded queue of events. It holds at most `OutboxLimits.maxEntries`, sends them in batches
-/// sent together, waits `flushDelayMs` after the first event so a burst leaves together, and
-/// after a failed pass waits a growing time (`SendRetry.backoffMs`). Every change is saved, so
-/// a closed app loses nothing.
 actor Outbox {
     private let clock: any WallClock
     private let entropy: any TelemetryEntropy
@@ -55,8 +51,6 @@ actor Outbox {
         await persist(next)
     }
 
-    /// Sends what is waiting. It returns when the pass is over (not when everything was sent),
-    /// and does nothing while a retry wait is running.
     func flush() async {
         await ensureRestored()
         delayTimer?.cancel()
@@ -81,7 +75,6 @@ actor Outbox {
         await persist(kept)
     }
 
-    /// Forgets everything waiting, here and in the store (sign-out).
     func clear() async {
         restored = true
         stopTimers()
@@ -94,8 +87,6 @@ actor Outbox {
         disposed = true
         stopTimers()
     }
-
-    // MARK: - Passes
 
     private func runPass() async {
         await pass()
@@ -155,8 +146,6 @@ actor Outbox {
         }
     }
 
-    // MARK: - Timers
-
     private func scheduleRetry() {
         retryTimer?.cancel()
         failedPasses += 1
@@ -204,10 +193,6 @@ actor Outbox {
         }
     }
 
-    // MARK: - Storage
-
-    /// Merges what the store holds with what arrived before it was read. Nothing is saved until
-    /// this has run, so a slow read can never be overwritten by a later change.
     private func ensureRestored() async {
         guard !restored else { return }
         let stored = await loadStored()

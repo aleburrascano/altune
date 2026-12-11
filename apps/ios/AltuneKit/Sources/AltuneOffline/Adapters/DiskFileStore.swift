@@ -1,19 +1,13 @@
 import Foundation
 
-/// The file store on the device's disk, under one root folder. Made for Application Support
-/// (`applicationSupport()`): the system never clears it to free space, as it may the caches, and
-/// the root is excluded from the iCloud and iTunes backup, since the audio can be downloaded
-/// again.
 public struct DiskFileStore: FileStore {
     private let root: URL
 
-    /// Makes the root folder if it is not there and marks it as not to be backed up.
     public init(root: URL) throws(FileStoreError) {
         self.root = root.standardizedFileURL
         try Self.makeRootExcludedFromBackup(self.root)
     }
 
-    /// The store under `<Application Support>/<folder>`.
     public static func applicationSupport(
         folder: String = "offline-store"
     ) throws(FileStoreError) -> DiskFileStore {

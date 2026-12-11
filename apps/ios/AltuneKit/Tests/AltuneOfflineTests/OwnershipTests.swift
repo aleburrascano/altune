@@ -36,7 +36,6 @@ struct OwnershipTests {
         #expect(await rig.service.signOut() == .allRemoved)
         #expect(rig.audioFiles.isEmpty)
         #expect(rig.service.entries.isEmpty)
-        // The third was queued, and never starts for the person who left.
         #expect(await rig.downloader.log.calls.count == 2)
     }
 
@@ -71,7 +70,6 @@ struct OwnershipTests {
         first.service.pinMany(["t1", "t2"])
         try await first.settle()
 
-        // The app was killed before it could sign the first person out.
         let second = await first.relaunched().signedIn("user-2")
         #expect(second.service.entries.isEmpty)
         #expect(second.audioFiles.isEmpty)
@@ -118,7 +116,6 @@ struct OwnershipTests {
         #expect(first.service.entries.isEmpty)
 
         first.store.failDeleting([])
-        // Even the same person starts clean: no index says whose the leftover file is.
         let next = await first.relaunched().signedIn("user-1")
         #expect(next.audioFiles.isEmpty)
         #expect(next.service.entries.isEmpty)

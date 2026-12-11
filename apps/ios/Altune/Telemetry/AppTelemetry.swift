@@ -6,13 +6,9 @@ import AltuneTelemetry
 import Foundation
 import OSLog
 
-/// What the app holds of telemetry: the recorder the screens use, and the few moments the app
-/// itself reports (who is signed in, the scene going to the background). Nothing here throws:
-/// telemetry that cannot send queues and carries on.
 @MainActor
 final class AppTelemetry {
     private let telemetry: Telemetry?
-    /// Who is signed in changes the outbox; the changes must happen in the order they came.
     private let ownerChanges = SerialWork()
     let recorder: TelemetryRecorder
 
@@ -25,7 +21,6 @@ final class AppTelemetry {
         }
     }
 
-    /// Sends nothing: the screen captures and previews.
     static func silent() -> AppTelemetry {
         AppTelemetry(telemetry: nil)
     }
@@ -50,7 +45,6 @@ final class AppTelemetry {
             ?? "unknown"
     }
 
-    /// The telemetry steps of a change of who is signed in, in order.
     func apply(_ effects: [SessionEffect]) {
         guard let telemetry else { return }
         let steps = effects
@@ -70,16 +64,11 @@ final class AppTelemetry {
         Task { await telemetry.reportClientError(facts, source: source) }
     }
 
-    /// The scene is active again.
     func flush() {
         guard let telemetry else { return }
         Task { await telemetry.flush() }
     }
 
-    /// The scene is going to the background: the send runs inside a background-task assertion, so
-    /// it can finish after the app is no longer in front. Each send gives up after
-    /// `AuthTransport.telemetryTimeoutSeconds`, and the assertion ends when iOS says time is up.
-    /// `alongside` runs inside the same assertion (the saved queue), so neither is cut short.
     func flushBeforeSuspending(alongside: @escaping @MainActor () async -> Void) {
         let telemetry = telemetry
         let assertion = BackgroundAssertion(name: "altune.background.flush")
@@ -101,7 +90,6 @@ struct OSLogTelemetryLog: TelemetryLog {
     }
 }
 
-/// Holds events until the app closes, when the file in Application Support cannot be had.
 actor VolatileOutboxStore: OutboxStore {
     private var held: [OutboxEntry] = []
 

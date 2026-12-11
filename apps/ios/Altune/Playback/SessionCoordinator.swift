@@ -2,8 +2,6 @@ import AltuneAuth
 import AltunePlayback
 import AltunePlayerWiring
 
-/// Carries out what a change of who is signed in means for the player and telemetry. The rules
-/// are `SessionEffects`; this only runs them.
 @MainActor
 final class SessionCoordinator {
     private let player: PlayerController
@@ -37,7 +35,6 @@ final class SessionCoordinator {
         }
     }
 
-    /// The scene left the front: the queue position is saved and telemetry is sent.
     func sceneEnteredBackground() {
         let player = player
         telemetry.flushBeforeSuspending { await player.flushAndWait() }

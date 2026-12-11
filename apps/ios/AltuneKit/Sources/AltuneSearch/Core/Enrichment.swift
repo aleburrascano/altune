@@ -21,8 +21,6 @@ public struct EnrichmentLookup: Equatable, Sendable {
     }
 }
 
-/// What MusicBrainz and Deezer add to a result. The year is MusicBrainz's, else the result's; the
-/// guests are the result's own, else Deezer's. Nothing is parsed out of a title.
 public struct Enrichment: Equatable, Sendable {
     public static let none = Enrichment(releaseYear: nil, deezerGuests: [])
 

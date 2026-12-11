@@ -3,9 +3,6 @@ import Foundation
 import MediaPlayer
 import UIKit
 
-/// The lock screen, Control Center and the headphone buttons. What the lock screen shows is
-/// `NowPlayingSnapshot`; each button is a `RemoteCommand` for the player. It lives as long as
-/// the app.
 @MainActor
 final class NowPlayingCenter {
     private static let msPerSecond = 1_000.0
@@ -24,8 +21,6 @@ final class NowPlayingCenter {
         player.observe { [weak self] snapshot in self?.refresh(snapshot) }
     }
 
-    // MARK: Buttons
-
     private func registerCommands() {
         let commands = MPRemoteCommandCenter.shared()
         let player = player
@@ -39,8 +34,6 @@ final class NowPlayingCenter {
         Buttons.tap(commands.previousTrackCommand, as: .previous, send: send)
         Buttons.scrub(commands.changePlaybackPositionCommand, send: send)
     }
-
-    // MARK: Screen
 
     private func refresh(_ snapshot: PlayerSnapshot) {
         let commands = MPRemoteCommandCenter.shared()
@@ -104,16 +97,12 @@ final class NowPlayingCenter {
         }
     }
 
-    /// Made outside the main actor: the system asks for the image on a queue of its own.
     nonisolated private static func makeArtwork(from data: Data) -> MPMediaItemArtwork? {
         guard let size = UIImage(data: data)?.size else { return nil }
         return MPMediaItemArtwork(boundsSize: size) { _ in UIImage(data: data) ?? UIImage() }
     }
 }
 
-/// The handlers the system calls from a queue of its own. They are made here, outside the main
-/// actor, so that the main actor is not asserted when the system calls them; each one only
-/// passes the command on.
 private enum Buttons {
     static func tap(
         _ command: MPRemoteCommand,

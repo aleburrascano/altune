@@ -2,8 +2,6 @@ import AltunePlayback
 import AltuneTelemetry
 import Foundation
 
-/// Hands an event to telemetry without the caller waiting or catching anything: telemetry never
-/// throws into the app, and a failed send is queued.
 public struct TelemetryRecorder: Sendable {
     private let send: @Sendable (ClientEvent) -> Void
 
@@ -11,8 +9,6 @@ public struct TelemetryRecorder: Sendable {
         self.send = send
     }
 
-    /// Events reach `telemetry` one at a time, in the order they were recorded: a single task
-    /// reads them from a stream, so a slow event cannot be passed by a later one.
     public init(_ telemetry: Telemetry) {
         let (events, continuation) = AsyncStream.makeStream(of: ClientEvent.self)
         Task {
@@ -21,7 +17,6 @@ public struct TelemetryRecorder: Sendable {
         send = { event in continuation.yield(event) }
     }
 
-    /// Drops every event, for previews and the screen captures.
     public static let silent = TelemetryRecorder { _ in }
 
     public func record(_ event: ClientEvent) {
@@ -33,7 +28,6 @@ public struct TelemetryRecorder: Sendable {
     }
 }
 
-/// Where a finished play start goes: the outbox, as a `play_start` event.
 public struct TelemetryPlayStartSink: PlayStartSink {
     private let recorder: TelemetryRecorder
 
@@ -56,13 +50,9 @@ public struct TelemetryPlayStartSink: PlayStartSink {
     }
 }
 
-/// The player's own events for telemetry: what was listened to, and why playback failed.
 public enum PlayerTelemetry {
     private static let remembered = 8
 
-    /// Sends `play`, `skip` and `completed` as the person listens. The rules are
-    /// `ListenSignals` in `AltuneTelemetry`; this feeds it the player's snapshots and names
-    /// the track in each event.
     @MainActor
     public static func bindListenSignals(player: PlayerController, recorder: TelemetryRecorder) {
         var state = ListenState.idle
@@ -118,7 +108,6 @@ public enum PlayerTelemetry {
             dwellMs: signal.dwellMs.map(Double.init))
     }
 
-    /// Reports each new playback failure once, as a `client_error` from the `playback` source.
     @MainActor
     public static func bindFailures(
         player: PlayerController,

@@ -45,7 +45,6 @@ public actor AuthService {
         return session
     }
 
-    /// Keeps a session the server just issued, arms its renewal and announces it.
     func adopt(_ session: Session) async throws(AuthFailure) {
         try await persist(session)
         scheduleRenewal(for: session)

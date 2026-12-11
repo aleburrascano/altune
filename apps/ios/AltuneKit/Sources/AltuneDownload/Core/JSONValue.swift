@@ -1,5 +1,3 @@
-/// A JSON value of a frame payload. The events carry open-ended objects, so a frame keeps them
-/// whole and the signal table reads only the fields it knows.
 public enum JSONValue: Equatable, Sendable, Decodable {
     case null
     case bool(Bool)
@@ -25,7 +23,6 @@ public enum JSONValue: Equatable, Sendable, Decodable {
         }
     }
 
-    /// The text of a string value, or nil for any other kind.
     public var text: String? {
         if case .string(let value) = self { return value }
         return nil

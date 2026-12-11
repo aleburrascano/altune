@@ -1,8 +1,6 @@
 import MediaPlayer
 import SwiftUI
 
-/// The device volume: the system's own slider, so the hardware buttons and this one are the
-/// same control (the player does not keep a volume of its own).
 struct PlayerVolumeView: View {
     private static let sliderHeight: CGFloat = 34
 

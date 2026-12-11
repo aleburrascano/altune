@@ -3,8 +3,6 @@ import AltuneShared
 import Foundation
 import OpenAPIRuntime
 
-/// What the app lends telemetry: where the outbox lives, where warnings go, and time and luck
-/// (the system's unless a test says otherwise).
 public struct TelemetryHost: Sendable {
     public let store: any OutboxStore
     public let log: any TelemetryLog
@@ -25,9 +23,6 @@ public struct TelemetryHost: Sendable {
 }
 
 public enum LiveTelemetry {
-    /// - Parameters:
-    ///   - appVersion: the bundle version, read by the app.
-    ///   - host: the store (`FileOutboxStore`) and the log.
     public static func make(
         serverURL: URL,
         transport: any ClientTransport,

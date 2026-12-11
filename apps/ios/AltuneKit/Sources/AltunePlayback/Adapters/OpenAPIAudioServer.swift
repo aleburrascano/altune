@@ -12,8 +12,6 @@ struct OpenAPIAudioURLServer: AudioURLServer {
         return AudioURLBatch(urls: urls, prefetchEnabled: wire.prefetchEnabled)
     }
 
-    /// Only https storage links with a real expiry are accepted: the player hands the url to the
-    /// engine as it is.
     private static func audioURL(
         _ wire: Components.Schemas.AudioURLDTO
     ) throws(RequestFailure) -> AudioURL {
@@ -36,7 +34,6 @@ struct OpenAPIAudioRecoveryServer: AudioRecoveryServer {
     }
 }
 
-/// Times the server sends as text: RFC 3339, with or without fractional seconds.
 enum ServerTime {
     static func parse(_ text: String) -> Date? {
         let withFraction = ISO8601DateFormatter()

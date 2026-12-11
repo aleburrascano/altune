@@ -12,8 +12,6 @@ public actor FakeAudioURLServer: AudioURLServer {
     private let expiresAt: Date
     private var reply: Reply<[String], AudioURLBatch>
 
-    /// Answers every request with an `https://audio.altune.test/<id>.m4a` url that expires at
-    /// `expiresAt`, until a test sets its own answer.
     public init(expiresAt: Date) {
         self.expiresAt = expiresAt
         reply = { ids in
@@ -125,7 +123,6 @@ public actor FakeAudioRecoveryServer: AudioRecoveryServer {
     }
 }
 
-/// Keeps every play start it is given.
 public actor RecordingPlayStartSink: PlayStartSink {
     public let log = CallLog<PlayStartPayload>()
 

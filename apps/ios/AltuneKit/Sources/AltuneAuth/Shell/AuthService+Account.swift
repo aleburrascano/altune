@@ -27,8 +27,6 @@ extension AuthService {
         )
     }
 
-    /// Changes the password of the signed-in person, then ends their other sessions. A second
-    /// try at ending them is made before they are reported as left.
     public func updatePassword(
         _ request: NewPasswordRequest
     ) async throws(AuthFailure) -> PasswordUpdateOutcome {
@@ -50,8 +48,6 @@ extension AuthService {
         return .updatedOtherSessionsRemain
     }
 
-    /// The address to open in the browser for Google sign-in. The link that comes back is
-    /// spent through `LinkCompleter`.
     public func googleSignInURL() async throws(AuthFailure) -> URL {
         let pair = try await startChallenge()
         return server.googleAuthorizeURL(

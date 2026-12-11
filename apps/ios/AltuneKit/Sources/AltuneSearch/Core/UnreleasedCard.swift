@@ -1,7 +1,5 @@
 import Foundation
 
-/// What an unreleased track's card offers. The save states are the same ones a result row shows;
-/// the rest are what a track that cannot be saved falls back to.
 public enum UnreleasedCardState: Equatable, Sendable {
     case play
     case add
@@ -13,11 +11,9 @@ public enum UnreleasedCardState: Equatable, Sendable {
     case disabled
 }
 
-/// The rules are `packages/test-cases/search/unreleased-card.json`, which the web app runs too.
 public enum UnreleasedCard {
     public static let albumName = "UNRELEASED"
 
-    /// The result the track is saved as: the best version's title, under the artist.
     public static func asHit(_ track: UnreleasedHit, artistName: String?) -> Hit {
         Hit(
             kind: .track,

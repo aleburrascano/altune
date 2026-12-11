@@ -2,14 +2,10 @@ import AltuneShared
 import Foundation
 import Observation
 
-/// The full unreleased list of one artist. What is shown is what the server sent, in its order;
-/// searching inside it sends the server's `q`. A list that is still pending is asked again every
-/// 10 seconds for 3 minutes, after which the person can check again.
 @MainActor
 @Observable
 public final class UnreleasedListModel {
     public let resolution: HitResolution
-    /// Saves and plays the tracks in the list.
     public let actions: RowActions
     public private(set) var text = ""
     public private(set) var query = ""

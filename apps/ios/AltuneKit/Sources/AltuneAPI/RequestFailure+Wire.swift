@@ -9,7 +9,6 @@ import OpenAPIRuntime
 extension RequestFailure {
     private static let gatewayTimeoutStatus = 504
 
-    /// What a call through the generated client threw, in words a screen can show.
     public init(from error: any Error) {
         if error is CancellationError {
             self = .cancelled

@@ -1,9 +1,6 @@
 import AltuneShared
 import Observation
 
-/// The library tracks an artist is featured on. The server finds them from the artist's name or
-/// ids; a link carrying neither cannot be asked about, so it never calls. A track that is still
-/// downloading is looked at again every five seconds while the page is open.
 @MainActor
 @Observable
 public final class FeaturingModel {
@@ -30,7 +27,6 @@ public final class FeaturingModel {
         actions.onRetried = { [weak self] _ in await self?.refresh() }
     }
 
-    /// True when the link has no name and no id, so there is nothing to look up.
     public var linkIsIncomplete: Bool {
         !artist.isIdentified
     }
@@ -55,7 +51,6 @@ public final class FeaturingModel {
         await load()
     }
 
-    /// Reads it again, keeping what is shown if the read fails.
     public func refresh() async {
         guard state.value != nil else { return await load() }
         if let list = try? await library.featuring(artist) {
@@ -71,7 +66,6 @@ public final class FeaturingModel {
         )
     }
 
-    /// The screen stops the looking when it goes away.
     public func stopPolling() {
         poll.stop()
     }

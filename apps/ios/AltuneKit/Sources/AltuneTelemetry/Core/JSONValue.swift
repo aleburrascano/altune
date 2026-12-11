@@ -1,5 +1,3 @@
-/// A value of an event payload: any JSON, so the payload keys stay the server's and the client
-/// never narrows them.
 public enum JSONValue: Equatable, Sendable {
     case null
     case bool(Bool)
@@ -39,7 +37,6 @@ extension JSONValue: Codable {
         case .bool(let value):
             try single.encode(value)
         case .number(let value):
-            // JSON has no NaN or infinity: like the web, send null rather than fail the save.
             if value.isFinite { try single.encode(value) } else { try single.encodeNil() }
         case .string(let value):
             try single.encode(value)

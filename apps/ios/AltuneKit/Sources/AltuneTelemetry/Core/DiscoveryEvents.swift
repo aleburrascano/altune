@@ -9,7 +9,6 @@ public enum QueryFailureSource: String, CaseIterable, Sendable {
     case clearHistory = "clear_history"
 }
 
-/// A result as the click and rank rules see it.
 public struct RankedResult: Equatable, Sendable {
     public let kind: String
     public let provider: String?
@@ -121,11 +120,7 @@ public struct ListenedTrack: Equatable, Sendable {
     }
 }
 
-/// The discovery events, with the payload keys the server reads. Held to
-/// `packages/test-cases/telemetry/discovery-events.json`.
 public enum DiscoveryEvents {
-    /// Where a tapped result sits in the whole ranked list, or -1. The same kind and source wins;
-    /// otherwise the same signature does. An empty source id or signature never matches.
     public static func rank(of tapped: RankedResult, in ranked: [RankedResult]) -> Int {
         if let bySource = ranked.firstIndex(where: { sameSource($0, tapped) }) { return bySource }
         return ranked.firstIndex(where: { sameSignature(tapped, $0) }) ?? -1
@@ -169,8 +164,6 @@ public enum DiscoveryEvents {
         return payload
     }
 
-    /// Nothing for a cancelled call. `status` and `correlationID` are the refusal's, when the
-    /// failure was an API refusal.
     public static func searchFailed(
         source: QueryFailureSource, kind: ErrorKind, status: Int?, correlationID: String?
     ) -> ClientEvent? {

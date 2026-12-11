@@ -3,7 +3,6 @@ import Foundation
 
 struct StartOptions {
     let trigger: PlayTrigger
-    /// Whether this start is timed for `play_start`.
     let measure: Bool
     let afterRetry: Bool
     let autoplay: Bool
@@ -23,8 +22,6 @@ extension PlayerController {
                 startMs: startMs))
     }
 
-    /// Loads the current track into the engine. The state changes at once; the url arrives
-    /// later, and a newer load makes an older one give up.
     func startCurrent(_ options: StartOptions) {
         guard let track = state.currentTrack else {
             stopAudio()

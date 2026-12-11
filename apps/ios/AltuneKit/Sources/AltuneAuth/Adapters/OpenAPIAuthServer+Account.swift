@@ -179,8 +179,6 @@ extension OpenAPIAuthServer {
         }
     }
 
-    /// A session means signed in; a user with no identities is the server's answer for an address
-    /// that already has an account, so that a sign-up cannot be used to find out who has one.
     private static func outcome(
         from response: Operations.PostAuthV1Signup.Output.Ok
     ) throws(AuthFailure) -> SignUpOutcome {

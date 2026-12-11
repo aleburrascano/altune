@@ -85,8 +85,6 @@ struct ClientErrorsTests {
         #expect(ErrorFacts(Boom()) == ErrorFacts(message: "boom"))
     }
 
-    // MARK: - The dedupe of repeated errors
-
     private func run(_ row: JSONValue) async throws -> [Recorded] {
         let clock = ManualWallClock(start: Self.start)
         let log = CallLog<Recorded>()
@@ -147,7 +145,6 @@ struct ClientErrorsTests {
         }
         await reporter.report(ErrorFacts(message: "failure 0"), kind: .failure, source: .query)
         await reporter.dispose()
-        // The oldest quiet error left to make room, so its repeat is reported as new.
         #expect(await log.calls.count == ClientErrors.maxTracked + 2)
     }
 

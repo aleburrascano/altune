@@ -2,8 +2,6 @@ import AltuneOffline
 import AltuneShared
 import Foundation
 
-/// The JSON shapes of `Cases/*.json`, and the loader for them.
-
 enum OfflineCases {
     struct Missing: Error {
         let name: String
@@ -177,7 +175,6 @@ struct IndexFile: Decodable {
         let raw: String?
         let expect: IndexExpect
 
-        /// The bytes of the saved file the case describes.
         var bytes: Data {
             if let raw { return Data(raw.utf8) }
             return document?.data ?? Data()
@@ -194,7 +191,6 @@ struct IndexFile: Decodable {
     let stale: [Stale]
 }
 
-/// Any JSON value, kept so it can be written out again as the file the case stands for.
 struct RawJSON: Decodable {
     let data: Data
 

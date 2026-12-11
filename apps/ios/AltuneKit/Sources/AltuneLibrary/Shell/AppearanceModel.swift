@@ -18,8 +18,6 @@ public enum AppearancePreference: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Whether the app follows the phone's light or dark setting or keeps one of them. The choice is
-/// kept on the phone; a saved value that is not one of the three is the phone's setting.
 @MainActor
 @Observable
 public final class AppearanceModel {

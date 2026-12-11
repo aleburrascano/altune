@@ -45,7 +45,6 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
         self.init { _ in .failure(error) }
     }
 
-    /// The client may pretty-print its JSON; tests compare it on one line with sorted keys.
     private static func compact(_ data: Data) -> String {
         guard !data.isEmpty,
             let value = try? JSONSerialization.jsonObject(with: data),

@@ -1,13 +1,11 @@
 import Foundation
 
-/// The `type` the server's `verify` endpoint accepts.
 public enum LinkType: String, Equatable, Sendable {
     case signup
     case email
     case recovery
 }
 
-/// What a link is for, and so which path of the app's scheme it arrives on.
 public enum LinkKind: Equatable, Sendable, CaseIterable {
     case oauth
     case confirm
@@ -35,14 +33,12 @@ public enum LinkRefusal: Equatable, Sendable {
     case typeNotAllowedForPath
 }
 
-/// What a link carries. `refused` is a link the server sent back with an error in it.
 public enum LinkIntent: Equatable, Sendable {
     case code(flow: LinkKind, code: String)
     case hash(type: LinkType, tokenHash: String)
     case invalid(LinkRefusal)
     case refused(errorCode: String?)
 
-    /// One credential is spent once: two deliveries of the same link share this key.
     public var credentialKey: String? {
         switch self {
         case .code(_, let code): return "code:\(code)"
@@ -52,7 +48,6 @@ public enum LinkIntent: Equatable, Sendable {
     }
 }
 
-/// The app's own URL scheme, which the redirects of sign-up, recovery and Google sign-in name.
 public struct AuthLinkHost: Equatable, Sendable {
     public static let altune = AuthLinkHost(scheme: "altune")
 
@@ -66,7 +61,6 @@ public struct AuthLinkHost: Equatable, Sendable {
         prefix + kind.path
     }
 
-    /// The intent of an incoming URL, or nil when it is not one of this app's auth links.
     public func intent(of url: String) -> LinkIntent? {
         guard url.utf8.count <= Self.maxLength, url.lowercased().hasPrefix(prefix) else {
             return nil
@@ -103,7 +97,6 @@ public struct AuthLinkHost: Equatable, Sendable {
         path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 
-    /// Query and fragment pairs in one map; a fragment pair wins over a query pair of its name.
     private static func params(query: String, fragment: String) -> [String: String]? {
         let pairs = (query + "&" + fragment).split(separator: "&", omittingEmptySubsequences: true)
         guard pairs.count <= maxPairs else { return nil }

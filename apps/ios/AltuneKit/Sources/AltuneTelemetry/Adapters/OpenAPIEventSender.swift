@@ -3,9 +3,6 @@ import AltuneShared
 import Foundation
 import OpenAPIRuntime
 
-/// Sends an event to its endpoint: a discovery type to `/v1/discovery/events`, every other type
-/// to `/v1/telemetry/events` (`EventType.path`). The generated client's middlewares add the
-/// access token, and a missing one is a 401 here so the event waits for a session.
 struct OpenAPIEventSender: EventSender {
     let client: any APIProtocol
     let tokens: any AccessTokenSource
@@ -29,7 +26,6 @@ struct OpenAPIEventSender: EventSender {
     private static let unauthorized = 401
     private static let badRequest = 400
 
-    /// The server's own status, read before `RequestFailure` folds 403 and 504 into other kinds.
     private static func failure(of error: any Error) -> SendFailure {
         let cause = (error as? ClientError)?.underlyingError ?? error
         switch cause {
