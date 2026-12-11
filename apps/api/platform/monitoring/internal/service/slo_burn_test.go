@@ -15,6 +15,7 @@ import (
 type fakeSLOCounts struct {
 	byWindow map[string]map[time.Duration]domain.WindowCounts
 	err      error
+	errFor   map[string]error
 }
 
 func newFakeSLOCounts() *fakeSLOCounts {
@@ -29,6 +30,9 @@ func (f *fakeSLOCounts) set(slo string, long, short domain.WindowCounts) {
 func (f *fakeSLOCounts) SLOCounts(_ context.Context, slo string, since, until time.Time) (domain.WindowCounts, error) {
 	if f.err != nil {
 		return domain.WindowCounts{}, f.err
+	}
+	if err := f.errFor[slo]; err != nil {
+		return domain.WindowCounts{}, err
 	}
 	return f.byWindow[slo][until.Sub(since)], nil
 }
@@ -105,7 +109,7 @@ func TestFeatureBurn_AFanOutOutageIsOneAlertListingEachBurningSLO(t *testing.T) 
 		t.Errorf("a healthy feature fired: %+v", search)
 	}
 	for _, want := range []string{
-		"A tapped song is heard within 1 s", "playback-start-1s", "18.0x over 1h0m0s", "90 of 100", "18.0x over 5m0s", "9 of 10", "14.4x", "95.0%",
+		"A tapped song is heard within 1 s", "playback-start-1s", "18.0x over 1h0m0s", "90 of 100", "18.0x over 5m0s", "9 of 10", "14.4x", "95.00%",
 		"A song plays without a stall", "playback-no-stall", "80 of 100",
 	} {
 		if !strings.Contains(playback.Message, want) {
@@ -216,6 +220,70 @@ func TestFeatureBurn_AReadFailureKeepsTheStateAndStaysQuietWhenNothingWasFiring(
 	clk.Advance(3 * time.Hour)
 	if cond.Eval(t.Context()) == nil {
 		t.Error("a failed read cleared a firing alert, so its recovery would page again")
+	}
+}
+
+func TestFeatureBurn_ABurningSLOPagesWhateverTheOrderOfAFailingSibling(t *testing.T) {
+	for _, failing := range []string{"playback-no-stall", "playback-start-1s"} {
+		burning := "playback-start-1s"
+		if failing == burning {
+			burning = "playback-no-stall"
+		}
+		t.Run("failing "+failing, func(t *testing.T) {
+			clk := clocktest.NewManual(testNow)
+			counts := newFakeSLOCounts()
+			counts.set(burning, burnCounts(100, 90), burnCounts(10, 9))
+			counts.errFor = map[string]error{failing: errors.New("query timed out")}
+			cond := featureConditions(t, counts, clk)["slo_burn.playback"]
+
+			alert := cond.Eval(t.Context())
+
+			if alert == nil {
+				t.Fatal("one unreadable SLO silenced a burning sibling")
+			}
+			if !strings.Contains(alert.Message, burning) || !strings.Contains(alert.Message, "Could not read: "+failing) {
+				t.Errorf("message = %q, want the burning SLO and the unreadable one named", alert.Message)
+			}
+		})
+	}
+}
+
+func TestFeatureBurn_AnUnreadableSLOKeepsTheLatchInsteadOfClearingIt(t *testing.T) {
+	clk := clocktest.NewManual(testNow)
+	counts := newFakeSLOCounts()
+	counts.set("playback-start-1s", burnCounts(100, 90), burnCounts(10, 9))
+	counts.set("playback-no-stall", burnCounts(100, 0), burnCounts(10, 0))
+	cond := featureConditions(t, counts, clk)["slo_burn.playback"]
+	cond.Eval(t.Context())
+
+	counts.set("playback-start-1s", burnCounts(100, 0), burnCounts(10, 0))
+	counts.errFor = map[string]error{"playback-no-stall": errors.New("query timed out")}
+	clk.Advance(3 * time.Hour)
+	if cond.Eval(t.Context()) == nil {
+		t.Error("an unreadable SLO let the feature clear, so its recovery could not be trusted")
+	}
+
+	counts.errFor = nil
+	if cond.Eval(t.Context()) != nil {
+		t.Error("still firing after every SLO read healthy past the latch")
+	}
+}
+
+func TestFeatureBurn_TheTargetIsPrintedWithTwoDecimalsAndEachSLOGetsItsOwnLine(t *testing.T) {
+	clk := clocktest.NewManual(testNow)
+	counts := newFakeSLOCounts()
+	counts.set("playback-start-1s", burnCounts(100, 90), burnCounts(10, 9))
+	counts.set("playback-no-stall", burnCounts(100, 80), burnCounts(10, 8))
+	alert := featureConditions(t, counts, clk)["slo_burn.playback"].Eval(t.Context())
+
+	if alert == nil {
+		t.Fatal("did not fire")
+	}
+	if !strings.Contains(alert.Message, "99.00% target") {
+		t.Errorf("message = %q, want the 99 percent target written as 99.00%%", alert.Message)
+	}
+	if lines := strings.Split(alert.Message, "\n"); len(lines) != 2 {
+		t.Errorf("message has %d lines, want one per burning SLO (2)", len(lines))
 	}
 }
 

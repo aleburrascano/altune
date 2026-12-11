@@ -54,49 +54,55 @@ func featureBurnConditions(defs []domain.SLODefinition, policy domain.BurnPolicy
 func (f *featureBurn) eval(ctx context.Context) *domain.Alert {
 	now := f.clock().UTC()
 	var burning []burningSLO
+	var unread []string
 	for _, def := range f.defs {
-		long, err := f.counts.SLOCounts(ctx, def.Name, now.Add(-f.policy.Long), now)
+		long, short, err := f.windows(ctx, def, now)
 		if err != nil {
-			return f.readFailed(ctx, def, err)
-		}
-		short, err := f.counts.SLOCounts(ctx, def.Name, now.Add(-f.policy.Short), now)
-		if err != nil {
-			return f.readFailed(ctx, def, err)
+			slog.WarnContext(ctx, "slo burn read failed", "key", domain.FeatureBurnKey(f.feature), "slo", def.Name, logging.KeyError, err)
+			unread = append(unread, def.Name)
+			continue
 		}
 		if f.policy.Burning(long, short, def.Target) {
 			burning = append(burning, burningSLO{def: def, long: long, short: short})
 		}
 	}
 	if len(burning) > 0 {
-		f.last = f.alert(burning)
+		f.last = f.alert(burning, unread)
 		f.latchedUntil = now.Add(f.policy.Latch())
 		return f.last
 	}
-	if now.Before(f.latchedUntil) {
+	if len(unread) > 0 || now.Before(f.latchedUntil) {
 		return f.last
 	}
 	f.last = nil
 	return nil
 }
 
-func (f *featureBurn) readFailed(ctx context.Context, def domain.SLODefinition, err error) *domain.Alert {
-	slog.WarnContext(ctx, "slo burn read failed", "key", domain.FeatureBurnKey(f.feature), "slo", def.Name, logging.KeyError, err)
-	return f.last
+func (f *featureBurn) windows(ctx context.Context, def domain.SLODefinition, now time.Time) (long, short domain.WindowCounts, err error) {
+	long, err = f.counts.SLOCounts(ctx, def.Name, now.Add(-f.policy.Long), now)
+	if err != nil {
+		return long, short, err
+	}
+	short, err = f.counts.SLOCounts(ctx, def.Name, now.Add(-f.policy.Short), now)
+	return long, short, err
 }
 
-func (f *featureBurn) alert(burning []burningSLO) *domain.Alert {
-	parts := make([]string, 0, len(burning))
+func (f *featureBurn) alert(burning []burningSLO, unread []string) *domain.Alert {
+	var parts []string
 	for _, b := range burning {
-		parts = append(parts, fmt.Sprintf("%s (%s) is burning its %d-day error budget at %.1fx over %s (%d of %d bad) and %.1fx over %s (%d of %d bad); "+
-			"the page threshold is %.1fx for a %.1f%% target",
+		parts = append(parts, fmt.Sprintf("%s (%s) is burning its %d-day error budget at %.1fx over %s (%d of %d bad) and %.1fx over %s (%d of %d bad). "+
+			"The page threshold is %.1fx for a %.2f%% target.",
 			b.def.Title, b.def.Name, domain.SLOWindowDays,
 			domain.BurnRate(b.long, b.def.Target), f.policy.Long, b.long.Bad(), b.long.Total,
 			domain.BurnRate(b.short, b.def.Target), f.policy.Short, b.short.Bad(), b.short.Total,
 			f.policy.EffectiveThreshold(b.def.Target), b.def.Target*100))
 	}
+	if len(unread) > 0 {
+		parts = append(parts, "Could not read: "+strings.Join(unread, ", ")+".")
+	}
 	return &domain.Alert{
 		Title:    fmt.Sprintf("altune error budget burning fast: %s", f.feature),
-		Message:  strings.Join(parts, "; "),
+		Message:  strings.Join(parts, "\n"),
 		Severity: domain.SeverityWatch,
 	}
 }
