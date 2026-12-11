@@ -136,7 +136,7 @@
       "title": "string"
     },
     "platforms": ["web"],
-    "why": "The iOS row words this link as Look it up on Genius, and its VoiceOver name must contain the words it shows"
+    "why": "The iOS row words this link as Look it up on Genius, with the song title shown above it; the web link names the song in its own text"
   },
   "search.unreleased.geniusLookup.action": {
     "text": "Look it up on Genius",
@@ -149,7 +149,7 @@
       "title": "string"
     },
     "platforms": ["ios"],
-    "why": "The VoiceOver name of the iOS Look it up on Genius link, which has to contain the words the link shows"
+    "why": "The VoiceOver name of the iOS Look it up on Genius link; the link shows a short action and the name adds the song it is for"
   },
   "search.unreleased.save.action": {
     "text": "Save to library",
@@ -162,7 +162,7 @@
       "title": "string"
     },
     "platforms": ["ios"],
-    "why": "The VoiceOver name of the iOS Save to library button, which has to contain the words the button shows"
+    "why": "The VoiceOver name of the iOS Save to library button; the button shows a short action and the name adds the song it is for"
   },
   "search.unreleased.retry.action": {
     "text": "Try saving again",
@@ -175,7 +175,7 @@
       "title": "string"
     },
     "platforms": ["ios"],
-    "why": "The VoiceOver name of the iOS Try saving again button, which has to contain the words the button shows"
+    "why": "The VoiceOver name of the iOS Try saving again button; the button shows a short action and the name adds the song it is for"
   },
   "search.unreleased.saved.status": {
     "text": "Saved to your library",
