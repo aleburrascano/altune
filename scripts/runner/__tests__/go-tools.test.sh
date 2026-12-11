@@ -11,6 +11,10 @@ if [ "$1" = env ]; then
   echo "$STUB_HOME"
   exit 0
 fi
+if [ "$1" = version ]; then
+  echo "$2: ${STUB_BUILT_GO}"
+  exit 0
+fi
 printf 'go %s\n' "$*" >>"$STUB_LOG"
 n=$(grep -c "^go $*\$" "$STUB_LOG")
 if [ "$n" -le "${STUB_GO_FAILS:-0}" ]; then
@@ -70,6 +74,16 @@ grep -qx 'sleep 30' "$work/log" || { echo "FAIL the third backoff was not 30 sec
 
 t 1 "a go install that always fails exits non-zero and shows the error" "stub go: network is down" STUB_GO_FAILS=99
 t 1 "a go install that always fails names the tool" "govulncheck failed after 4 attempts" STUB_GO_FAILS=99
+
+pinned=$(awk '/^go /{print $2; exit}' "$(dirname "$script")/../../apps/api/go.mod")
+mkdir -p "$work/home/bin"
+printf '#!/usr/bin/env bash\necho "govulncheck@v1.8.0"\n' >"$work/home/bin/govulncheck"
+chmod +x "$work/home/bin/govulncheck"
+t 0 "a govulncheck built with the pinned Go is kept" "" STUB_CURL_FAILS=0 "STUB_BUILT_GO=go$pinned"
+[ "$(count '^go install')" = 0 ] || { echo "FAIL a govulncheck built with the pinned Go was rebuilt: $(cat "$work/log")"; fail=1; }
+t 0 "a govulncheck built with an older Go is rebuilt" "" STUB_CURL_FAILS=0 STUB_BUILT_GO=go1.20.1
+[ "$(count '^go install')" = 1 ] || { echo "FAIL a govulncheck built with an older Go was kept: $(cat "$work/log")"; fail=1; }
+rm -f "$work/home/bin/govulncheck"
 
 t 0 "the backoff can be shortened" "" GO_TOOLS_BACKOFF="0 0 0" STUB_CURL_FAILS=1
 grep -qx 'sleep 0' "$work/log" || { echo "FAIL GO_TOOLS_BACKOFF was ignored: $(cat "$work/log")"; fail=1; }

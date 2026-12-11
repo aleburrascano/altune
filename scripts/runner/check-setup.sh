@@ -32,7 +32,7 @@ wants() {
   return 1
 }
 
-wants needs:golangci-lint needs:govulncheck check:go-guardrail-tests && start go-tools bash scripts/runner/go-tools.sh
+wants needs:golangci-lint needs:govulncheck check:go-guardrail-tests check:script-tests-check && start go-tools bash scripts/runner/go-tools.sh
 wants check:shellcheck check:script-tests-check && start shellcheck bash scripts/check/shellcheck-install.sh
 wants check:swift-lint check:script-tests-check && start swiftlint bash scripts/check/swiftlint-install.sh
 wants deps:. && start root-deps bash -c 'corepack enable && pnpm install --frozen-lockfile'

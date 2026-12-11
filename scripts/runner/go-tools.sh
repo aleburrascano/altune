@@ -6,6 +6,9 @@ golangci_version=v2.16.0
 govulncheck_version=v1.8.0
 
 bin=$(go env GOPATH)/bin
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+go_pin=$(awk '/^go /{print $2; exit}' "$root/apps/api/go.mod")
+go_minor=${go_pin%.*}
 
 attempts=4
 read -r -a backoff <<<"${GO_TOOLS_BACKOFF:-5 15 30}"
@@ -37,10 +40,12 @@ has_golangci() {
 }
 
 has_govulncheck() {
-  local ver
+  local ver built
   [ -x "$bin/govulncheck" ] || return 1
   ver=$("$bin/govulncheck" -version 2>/dev/null || true)
-  grep -qF "govulncheck@${govulncheck_version}" <<<"$ver"
+  grep -qF "govulncheck@${govulncheck_version}" <<<"$ver" || return 1
+  built=$(go version "$bin/govulncheck" 2>/dev/null || true)
+  grep -qF ": go${go_minor}." <<<"$built"
 }
 
 install_golangci() {
@@ -48,7 +53,7 @@ install_golangci() {
 }
 
 has_golangci || retry golangci-lint install_golangci
-has_govulncheck || retry govulncheck go install "golang.org/x/vuln/cmd/govulncheck@${govulncheck_version}"
+has_govulncheck || retry govulncheck env "GOTOOLCHAIN=go${go_pin}" go install "golang.org/x/vuln/cmd/govulncheck@${govulncheck_version}"
 
 if [ -n "${GITHUB_PATH:-}" ]; then
   echo "$bin" >> "$GITHUB_PATH"
