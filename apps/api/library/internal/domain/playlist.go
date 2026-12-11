@@ -81,7 +81,7 @@ func NewPlaylist(userId ids.UserId, name string, now time.Time, source ids.Sourc
 	if err != nil {
 		return nil, err
 	}
-	stamp := now.UTC()
+	stamp := now.UTC().Round(time.Microsecond)
 	return &Playlist{
 		ID:        PlaylistId{source.NewEntityId()},
 		UserId:    userId,

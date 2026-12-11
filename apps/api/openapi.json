@@ -2677,7 +2677,7 @@
           }
         ],
         "x-rate-limit": "audio-urls",
-        "x-idempotency": "natural"
+        "x-idempotency": "no-effect"
       }
     },
     "/v1/discovery/albums/{provider}/{externalId}/tracks": {
@@ -10751,7 +10751,7 @@
           }
         ],
         "x-rate-limit": "client-events",
-        "x-idempotency": "natural"
+        "x-idempotency": "once"
       }
     },
     "/v1/tracks": {
