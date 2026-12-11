@@ -7,22 +7,7 @@ import type {
 } from '@generated/events.generated';
 import { buildScreenView, channelOf, idOf, routeOfScreen } from '@generated/events.generated';
 
-export type {
-  BuiltEvent,
-  ClientEvent,
-  ClientEventType,
-  EventPayload,
-  PayloadValue,
-  Row,
-  Scalar,
-  ScreenName,
-} from '@generated/events.generated';
-export {
-  EVENT_TYPES,
-  SCREEN_ROUTE_PATTERNS,
-  screenOfRoute,
-  WEB_SCREEN_ROUTES,
-} from '@generated/events.generated';
+export * from '@generated/events.generated';
 
 export interface Envelope {
   readonly event_id: string;
