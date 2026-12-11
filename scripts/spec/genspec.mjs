@@ -7,7 +7,7 @@ import { ErrorCatalogError, readErrorCatalog } from "./errors.mjs";
 import { CatalogError, EVENTS_FILE, isSent, readEventCatalog } from "./events.mjs";
 import { FIELDS_GO, eventFieldsGo } from "./fieldsGo.mjs";
 import { IOS_ERRORS_SWIFT, iosErrorsSwift } from "./iosErrors.mjs";
-import { IOS_EVENTS_SWIFT, iosEventsSwift } from "./iosEvents.mjs";
+import { iosEventFiles } from "./iosEvents.mjs";
 import { SloSpecError, readSloSpecs } from "./sloSpec.mjs";
 import { UNDECLARED_SQL, undeclaredFieldsSql } from "./undeclaredSql.mjs";
 import { WEB_ERRORS_TS, webErrorsTs } from "./webErrors.mjs";
@@ -182,7 +182,7 @@ function outputsOf(events, errors) {
     { path: FIELDS_GO, content: gofmt(eventFieldsGo(events)) },
     { path: UNDECLARED_SQL, content: undeclaredFieldsSql(events) },
     { path: WEB_EVENTS_TS, content: biomeFormat(webEventsTs(events), WEB_EVENTS_TS) },
-    { path: IOS_EVENTS_SWIFT, content: iosEventsSwift(events) },
+    ...iosEventFiles(events),
     { path: CODES_GO, content: gofmt(apierrorGo(errors)) },
     { path: KIND_STATUS_GO, content: gofmt(kindStatusGo(errors)) },
     { path: AUTH_KINDS_GO, content: gofmt(authKindsGo(errors)) },

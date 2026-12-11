@@ -90,16 +90,19 @@ if grep -q 'buildFailureShown' "$web"; then fail "a planned event got a builder"
 if grep -q 'buildUserAction' "$web"; then fail "a legacy event got a builder"; fi
 grep -q "'user_action'" "$web" || fail "a legacy event is missing from the event types"
 
-ios=$root/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/EventCatalog.generated.swift
-grep -q 'public static func buildScreenView(' "$ios" || fail "a live iOS event got no builder"
-grep -q 'case userAction = "user_action"' "$ios" || fail "an event name with two words is not a camel case with its wire name"
-grep -q 'case .resultsShown: return false' "$ios" || fail "a discovery event is not marked as not operational"
-grep -q 'case .screenView: return true' "$ios" || fail "an operational event is not marked operational"
-grep -q 'case wrongAlbum = "wrong_album"' "$ios" || fail "an event sent through the OpenAPI client is missing from the iOS event types"
-if grep -q 'buildWrongAlbum' "$ios"; then fail "an event iOS sends through the OpenAPI client got a builder nothing calls"; fi
+ios=$root/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core
+ios_has() { grep -rqF --include='*.generated.swift' -- "$1" "$ios"; }
+ios_has 'public static func buildScreenView(' || fail "a live iOS event got no builder"
+grep -qF 'public static func buildScreenView(' "$ios/ClientEvent+Operational.generated.swift" || fail "an operational builder is not in the operational channel file"
+[ -f "$ios/ClientEvent+Discovery.generated.swift" ] || fail "a discovery builder got no channel file"
+ios_has 'case userAction = "user_action"' || fail "an event name with two words is not a camel case with its wire name"
+ios_has 'case .resultsShown: return false' || fail "a discovery event is not marked as not operational"
+ios_has 'case .screenView: return true' || fail "an operational event is not marked operational"
+ios_has 'case wrongAlbum = "wrong_album"' || fail "an event sent through the OpenAPI client is missing from the iOS event types"
+if ios_has 'buildWrongAlbum'; then fail "an event iOS sends through the OpenAPI client got a builder nothing calls"; fi
 grep -q 'export function buildWrongAlbum' "$web" || fail "the web builder of that event is missing"
-if grep -q 'buildFailureShown' "$ios"; then fail "a planned event got an iOS builder"; fi
-if grep -q 'buildUserAction' "$ios"; then fail "a legacy event got an iOS builder"; fi
+if ios_has 'buildFailureShown'; then fail "a planned event got an iOS builder"; fi
+if ios_has 'buildUserAction'; then fail "a legacy event got an iOS builder"; fi
 
 root=$(tree empty "$good")
 rm "$root/spec/events/catalog.json"
