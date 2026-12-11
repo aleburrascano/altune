@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltunePlayback
 import SwiftUI
 
@@ -140,7 +141,7 @@ struct QueueSheet: View {
                 }
             }
         } label: {
-            Image(systemName: "ellipsis")
+            Image(systemName: Icon.more.systemName)
                 .foregroundStyle(palette.textSecondary)
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
                 .contentShape(Rectangle())

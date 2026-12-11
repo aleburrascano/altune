@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneSearch
 import SwiftUI
 
@@ -20,7 +21,7 @@ struct RecentSearchesView: View {
         case .loaded(let entries):
             if entries.isEmpty {
                 EmptyStateView(
-                    systemImage: "magnifyingglass",
+                    icon: Icon.search,
                     title: "Search for music",
                     message: "Find tracks, albums and artists to play or save."
                 )
@@ -60,7 +61,7 @@ struct RecentSearchesView: View {
             onPick(entry.query)
         } label: {
             HStack(spacing: Tokens.Spacing.md) {
-                Image(systemName: "clock.arrow.circlepath")
+                Image(systemName: Icon.recent.systemName)
                     .foregroundStyle(palette.textSecondary)
                     .accessibilityHidden(true)
                 Text(entry.query)

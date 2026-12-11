@@ -1,3 +1,4 @@
+import AltuneIcons
 import SwiftUI
 
 struct PlayControls: View {
@@ -8,12 +9,12 @@ struct PlayControls: View {
     var body: some View {
         HStack(spacing: Tokens.Spacing.sm) {
             Button(action: onPlayAll) {
-                Label("Play all", systemImage: "play.fill")
+                Label("Play all", systemImage: Icon.play.systemName)
             }
             .buttonStyle(PillButtonStyle(kind: .primary))
             .accessibilityIdentifier("play-all")
             Button(action: onShuffle) {
-                Label("Shuffle", systemImage: "shuffle")
+                Label("Shuffle", systemImage: Icon.shuffle.systemName)
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .accessibilityIdentifier("shuffle")

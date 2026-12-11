@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
 import SwiftUI
@@ -41,7 +42,7 @@ struct SettingsScreen: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.xl) {
                     SettingsCard(label: "Account") {
                         SettingsRow(
-                            systemImage: "person.crop.circle",
+                            icon: Icon.account,
                             label: email ?? "Not signed in",
                             detail: "Signed in"
                         )
@@ -106,7 +107,7 @@ struct SettingsScreen: View {
                 Task { await maintenance.backfillFeatured() }
             } label: {
                 SettingsRow(
-                    systemImage: "sparkles",
+                    icon: Icon.featured,
                     label: "Resolve featured artists",
                     detail: state.message
                         ?? "Finds the guest artists on tracks you saved earlier.",
@@ -130,7 +131,7 @@ struct SettingsScreen: View {
                     isConfirmingClear = true
                 } label: {
                     SettingsRow(
-                        systemImage: "eraser",
+                        icon: Icon.erase,
                         label: "Clear search history",
                         detail: history.message ?? "Deletes your recent searches.",
                         tint: palette.danger,
@@ -147,7 +148,7 @@ struct SettingsScreen: View {
                     isConfirmingSignOut = true
                 } label: {
                     SettingsRow(
-                        systemImage: "rectangle.portrait.and.arrow.right",
+                        icon: Icon.signOut,
                         label: "Sign out",
                         tint: palette.danger,
                         labelColor: palette.danger

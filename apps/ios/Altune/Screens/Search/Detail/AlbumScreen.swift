@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneSearch
 import SwiftUI
 
@@ -71,7 +72,7 @@ private struct AlbumBody: View {
         Button {
             model.playAll()
         } label: {
-            Label(playTitle, systemImage: "play.fill")
+            Label(playTitle, systemImage: Icon.play.systemName)
         }
         .buttonStyle(PillButtonStyle(kind: .primary))
         .disabled(model.playable.isEmpty)

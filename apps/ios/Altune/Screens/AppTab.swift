@@ -1,3 +1,5 @@
+import AltuneIcons
+
 enum AppTab: CaseIterable, Hashable {
     case discover
     case library
@@ -11,11 +13,11 @@ enum AppTab: CaseIterable, Hashable {
         }
     }
 
-    var systemImage: String {
+    var icon: Icon {
         switch self {
-        case .discover: "safari"
-        case .library: "books.vertical"
-        case .settings: "gearshape"
+        case .discover: Icon.discover
+        case .library: Icon.library
+        case .settings: Icon.settings
         }
     }
 }

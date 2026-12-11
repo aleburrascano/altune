@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "AltuneShared", targets: ["AltuneShared"]),
+        .library(name: "AltuneIcons", targets: ["AltuneIcons"]),
         .library(name: "AltuneAuth", targets: ["AltuneAuth"]),
         .library(name: "AltuneAuthTesting", targets: ["AltuneAuthTesting"]),
         .library(name: "AltuneNetworking", targets: ["AltuneNetworking"]),
@@ -32,6 +33,9 @@ let package = Package(
     targets: [
         .target(
             name: "AltuneShared"
+        ),
+        .target(
+            name: "AltuneIcons"
         ),
         .target(
             name: "AltuneAPI",
@@ -154,6 +158,10 @@ let package = Package(
         .testTarget(
             name: "AltuneSharedTests",
             dependencies: ["AltuneShared"]
+        ),
+        .testTarget(
+            name: "AltuneIconsTests",
+            dependencies: ["AltuneIcons"]
         ),
         .testTarget(
             name: "AltuneAPITests",

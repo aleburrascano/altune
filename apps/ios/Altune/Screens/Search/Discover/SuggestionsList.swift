@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneSearch
 import SwiftUI
 
@@ -23,7 +24,7 @@ struct SuggestionsList: View {
 
     private func row(_ suggestion: Suggestion) -> some View {
         HStack(spacing: Tokens.Spacing.md) {
-            Image(systemName: icon(for: suggestion.kind))
+            Image(systemName: icon(for: suggestion.kind).systemName)
                 .foregroundStyle(palette.textSecondary)
                 .frame(width: Tokens.Spacing._2xl)
                 .accessibilityHidden(true)
@@ -43,12 +44,12 @@ struct SuggestionsList: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func icon(for kind: SuggestionKind) -> String {
+    private func icon(for kind: SuggestionKind) -> Icon {
         switch kind {
-        case .artist: "person"
-        case .track: "music.note"
-        case .album: "square.stack"
-        case .query, .other: "magnifyingglass"
+        case .artist: Icon.artist
+        case .track: Icon.track
+        case .album: Icon.album
+        case .query, .other: Icon.search
         }
     }
 }

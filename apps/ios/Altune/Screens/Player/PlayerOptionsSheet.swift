@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltunePlayback
 import SwiftUI
 
@@ -76,7 +77,7 @@ struct PlayerOptionsSheet: View {
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
                 if isSelected {
-                    Image(systemName: "checkmark")
+                    Image(systemName: Icon.check.systemName)
                         .foregroundStyle(palette.accentText)
                         .accessibilityHidden(true)
                 }

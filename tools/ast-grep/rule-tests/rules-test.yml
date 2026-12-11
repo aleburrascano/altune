@@ -190,3 +190,23 @@ invalid:
     interface Track { id: string; }
   - |
     interface Lookup { [k: string]: unknown; }
+---
+id: no-sf-symbol-literal
+valid:
+  - |
+    let image = Image(systemName: Icon.play.systemName)
+  - |
+    let label = Label("play.fill", systemImage: Icon.play.systemName)
+  - |
+    let image = Image(systemName: (isOn ? Icon.favoriteFilled : Icon.favorite).systemName)
+  - |
+    let text = Text("heart.fill")
+invalid:
+  - |
+    let image = Image(systemName: "play.fill")
+  - |
+    let label = Label("Play", systemImage: "play.fill")
+  - |
+    let image = Image(systemName: isOn ? "heart.fill" : "heart")
+  - |
+    let image = Image(systemName: "ellipsis")

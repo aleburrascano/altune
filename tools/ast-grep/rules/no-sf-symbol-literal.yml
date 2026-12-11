@@ -1,0 +1,18 @@
+id: no-sf-symbol-literal
+language: swift
+severity: error
+message: A string literal names an SF Symbol here. Use the Icon enum from packages/icons (Icon.play.systemName), and add the icon to packages/icons/icons.json when it is missing.
+files:
+  - apps/ios/Altune/**/*.swift
+  - apps/ios/AltuneKit/Sources/**/*.swift
+ignores:
+  - apps/ios/AltuneKit/Sources/AltuneIcons/**
+rule:
+  kind: line_string_literal
+  inside:
+    stopBy:
+      kind: value_argument
+    kind: value_argument
+    has:
+      field: name
+      regex: ^(systemName|systemImage)$

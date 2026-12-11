@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltunePlayback
 import SwiftUI
 
@@ -66,12 +67,12 @@ struct MiniPlayerView: View {
     @ViewBuilder
     private func controls(_ snapshot: PlayerSnapshot, _ track: QueueTrack) -> some View {
         let control = snapshot.control
-        PlayerIconButton(systemImage: control.systemImage, label: control.label, size: 22) {
+        PlayerIconButton(icon: control.icon, label: control.label, size: 22) {
             player.perform(control)
         }
         .accessibilityIdentifier("mini-player-control")
         if snapshot.hasNext, !track.isPreview, control != .skip {
-            PlayerIconButton(systemImage: "forward.fill", label: "Next track", size: 18) {
+            PlayerIconButton(icon: Icon.next, label: "Next track", size: 18) {
                 player.skipNext()
             }
         }

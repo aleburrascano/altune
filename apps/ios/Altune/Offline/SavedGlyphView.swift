@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneOffline
 import SwiftUI
 
@@ -11,7 +12,7 @@ struct SavedGlyphView: View {
 
     var body: some View {
         if let glyph = offline?.display(for: trackID).glyph {
-            Image(systemName: symbol(glyph))
+            Image(systemName: symbol(glyph).systemName)
                 .font(.system(size: Self.size))
                 .foregroundStyle(color(glyph))
                 .accessibilityLabel(glyph.label)
@@ -19,11 +20,11 @@ struct SavedGlyphView: View {
         }
     }
 
-    private func symbol(_ glyph: SavedGlyph) -> String {
+    private func symbol(_ glyph: SavedGlyph) -> Icon {
         switch glyph {
-        case .downloaded: "checkmark.circle"
-        case .downloading: "arrow.down.circle"
-        case .failed: "exclamationmark.circle"
+        case .downloaded: Icon.checkCircle
+        case .downloading: Icon.download
+        case .failed: Icon.errorCircle
         }
     }
 

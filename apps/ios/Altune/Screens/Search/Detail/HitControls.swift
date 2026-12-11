@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneSearch
 import SwiftUI
 
@@ -17,7 +18,7 @@ struct HitControls: View {
             Button {
                 actions.play(row.hit)
             } label: {
-                Label(play.text, systemImage: "play.fill")
+                Label(play.text, systemImage: Icon.play.systemName)
             }
             .buttonStyle(PillButtonStyle(kind: .primary))
             .accessibilityLabel(play.label)
@@ -42,7 +43,10 @@ struct FavoriteButton: View {
         Button {
             Task { await actions.toggleFavorite(row.hit) }
         } label: {
-            Label(row.favorite.text, systemImage: row.favorite.isOn ? "heart.fill" : "heart")
+            Label(
+                row.favorite.text,
+                systemImage: (row.favorite.isOn ? Icon.favoriteFilled : Icon.favorite).systemName
+            )
         }
         .buttonStyle(PillButtonStyle(kind: .secondary))
         .disabled(!row.favorite.isEnabled)

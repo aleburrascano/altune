@@ -1,3 +1,4 @@
+import AltuneIcons
 import SwiftUI
 
 struct SearchBox: View {
@@ -11,7 +12,7 @@ struct SearchBox: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.sm) {
-            Image(systemName: "magnifyingglass")
+            Image(systemName: Icon.search.systemName)
                 .foregroundStyle(palette.textSecondary)
                 .accessibilityHidden(true)
             TextField(prompt, text: $text)
@@ -24,7 +25,7 @@ struct SearchBox: View {
                 .onSubmit(onSubmit)
                 .accessibilityIdentifier("search-field")
             if !text.isEmpty {
-                IconButton(systemImage: "xmark.circle.fill", label: "Clear search", action: onClear)
+                IconButton(icon: Icon.cancelCircleFilled, label: "Clear search", action: onClear)
             }
         }
         .padding(.leading, Tokens.Spacing.md)

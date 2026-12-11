@@ -34,6 +34,7 @@
 		AC0000000000000000000042 /* AltuneLibraryTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000044 /* AltuneLibraryTesting */; };
 		AC00000000000000000000B1 /* AltuneOffline in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000B3 /* AltuneOffline */; };
 		AC00000000000000000000B2 /* AltuneOfflineTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000B4 /* AltuneOfflineTesting */; };
+		AC00000000000000000000E1 /* AltuneIcons in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000E2 /* AltuneIcons */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -106,6 +107,7 @@
 				AC0000000000000000000042 /* AltuneLibraryTesting in Frameworks */,
 				AC00000000000000000000B1 /* AltuneOffline in Frameworks */,
 				AC00000000000000000000B2 /* AltuneOfflineTesting in Frameworks */,
+				AC00000000000000000000E1 /* AltuneIcons in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -211,6 +213,7 @@
 				AC0000000000000000000044 /* AltuneLibraryTesting */,
 				AC00000000000000000000B3 /* AltuneOffline */,
 				AC00000000000000000000B4 /* AltuneOfflineTesting */,
+				AC00000000000000000000E2 /* AltuneIcons */,
 			);
 			productName = Altune;
 			productReference = AC0000000000000000000007 /* Altune.app */;
@@ -687,6 +690,10 @@
 		AC00000000000000000000B4 /* AltuneOfflineTesting */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AltuneOfflineTesting;
+		};
+		AC00000000000000000000E2 /* AltuneIcons */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltuneIcons;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
