@@ -161,8 +161,8 @@ func playlistToResponse(p *domain.Playlist, trackCount int, artworkURLs []string
 		Name:               p.Name,
 		TrackCount:         trackCount,
 		PreviewArtworkURLs: artworkURLs,
-		CreatedAt:          p.CreatedAt,
-		UpdatedAt:          p.UpdatedAt,
+		CreatedAt:          p.CreatedAt.UTC(),
+		UpdatedAt:          p.UpdatedAt.UTC(),
 	}
 }
 

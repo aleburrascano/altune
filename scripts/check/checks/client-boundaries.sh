@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 export name="mobile boundaries and duplication (whole tree)"
-export tiers="push ci"
+export tiers="ci"
 export inputs="apps/expo"
 export needs="npm"
 export deps="apps/expo"

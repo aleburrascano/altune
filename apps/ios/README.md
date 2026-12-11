@@ -55,7 +55,7 @@ swift build -Xswiftc -warnings-as-errors
 swift test -Xswiftc -warnings-as-errors
 ```
 
-From the repo root, `bash scripts/check/run.sh push` runs the same through the checks `swift-build`, `swift-format`, `swift-lint` and `swift-api`, all at zero:
+The checks `swift-build`, `swift-format`, `swift-lint` and `swift-api` run the same, all at zero. All four run in CI only, not in the pre-push hook:
 
 - `swift-build`: `swift build` and `swift test` with warnings as errors.
 - `swift-format`: `swift format lint --strict` on every tracked `.swift` file of the app, with `.swift-format`.

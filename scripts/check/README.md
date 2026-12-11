@@ -13,7 +13,7 @@ Repo checks: `run.sh` runs the checks in `checks/` for a tier, and every other s
 
 ## Before you push
 
-The commit hook catches the traps marked commit below; the last five need the whole program, a heavy tool, the CI runner or the PR. The commit tier reads the working tree, so `git add` every file you regenerate or the commit carries the stale copy. Agents never run `run.sh push` or `run.sh ci`; the pre-push hook answers for them, so each trap names the command to run first.
+The commit hook catches the traps marked commit below; the last six need the whole program, a heavy tool, the CI runner or the PR. The commit tier reads the working tree, so `git add` every file you regenerate or the commit carries the stale copy. Agents never run `run.sh push` or `run.sh ci`; the pre-push hook answers for them, so each trap names the command to run first.
 
 | Trap | Caught at | Command or fix |
 | --- | --- | --- |
@@ -24,8 +24,9 @@ The commit hook catches the traps marked commit below; the last five need the wh
 | `spec/`, tokens or icons changed | commit (`generated-fresh`) | `node scripts/spec/genspec.mjs`, `node scripts/spec/genslo.mjs`, `npm run build` in `packages/design-tokens` or `packages/icons`; never format a `generated/` file by hand |
 | A bare `string` or `int` where a domain or dto `*ID` needs a named type | commit (`go-doors-shape`) | give the id a named type in `internal/domain` |
 | A new migration breaks a squawk rule or holds a DO block | commit (`go-migration-safety`) | write the DDL as plain statements; each message names the rule |
-| An unreachable exported func (deadcode) | push only: it needs the whole program, 1 to 2 minutes | `bash ~/.claude/bin/heavy.sh bash scripts/check/go-deadcode.sh`; delete it or call it from shipped code |
-| An unused export in `apps/web` (fallow) | push only | `cd apps/web && bash ~/.claude/bin/heavy.sh npm run --silent fallow:dead-code` |
+| An unreachable exported func (deadcode) | CI only: it needs the whole program, 1 to 2 minutes | delete it or call it from shipped code; to reproduce a CI failure, `bash ~/.claude/bin/heavy.sh bash scripts/check/go-deadcode.sh` |
+| Whole-tree Expo lint, typecheck and boundaries, whole-module Go vet, the ruleguard selftest, every Swift check, web lint, typecheck, accessibility, boundaries and tests, the dashboard, the dependency scan | CI only: on a 3-core box with one heavy slot these held each push for 20 to 35 minutes (owner, 2026-12-11) | run only the targeted test for what you changed; CI runs the rest and blocks merge |
+| An unused export in `apps/web` (fallow) | CI only | `cd apps/web && bash ~/.claude/bin/heavy.sh npm run --silent fallow:dead-code` |
 | Shellcheck on any `.sh` | push only (the first run on a box is slow, later runs are cached per file) | `bash scripts/check/shellcheck.sh` |
 | The CI tier is over its budget | CI only: runner load varies 2x to 3x for the same check | the OVER BUDGET line names the three slowest checks; do not rerun blindly |
 | `PR body review covers <sha>, but the PR head is <sha>` | Gitea `precheck` only; 21 of 22 Gitea failures in a day | after any push that changes the head, run the review skill again and update the `## Review` section with the new `HEAD:` line |

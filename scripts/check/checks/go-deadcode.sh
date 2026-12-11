@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 export name="go-api deadcode"
-export tiers="push ci"
+export tiers="ci"
 export inputs="apps/api scripts/check/go-deadcode.sh"
 export needs="go"
 . "$(dirname "$0")/../lib.sh"

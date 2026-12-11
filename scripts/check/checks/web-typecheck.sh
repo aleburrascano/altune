@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 export name="web typecheck"
-export tiers="push ci"
+export tiers="ci"
 export inputs="apps/web apps/api/openapi.json"
 export needs="npx"
 export deps="apps/web"

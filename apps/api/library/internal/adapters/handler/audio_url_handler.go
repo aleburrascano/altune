@@ -100,7 +100,7 @@ func (h *AudioURLHandler) HandleResolve(w http.ResponseWriter, r *http.Request) 
 
 func (h *AudioURLHandler) Routes(r chi.Router) {
 	apispec.Post(r.With(h.limiter), "/audio-urls", h.HandleResolve, apispec.Body[resolveAudioURLsRequest](),
-		asUser(), apispec.Rate(rateAudioURLs), natural(),
+		asUser(), apispec.Rate(rateAudioURLs), apispec.Write(apispec.WriteNoop),
 		apispec.Returns[resolveAudioURLsResponse](http.StatusOK),
 		bodyErrors(apierror.CodeCatalogAudioRateLimited, apierror.CodeCatalogBatchTooLarge, apierror.CodeCatalogInvalidTrackID))
 }

@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -20,6 +22,7 @@ const (
 	writeOnce      = "once"
 	writeKey       = "key"
 	writeNatural   = "natural"
+	writeNoop      = "no-effect"
 	authPublic     = "public"
 	authUser       = "user"
 	authOperator   = "operator"
@@ -28,12 +31,13 @@ const (
 var pathParam = regexp.MustCompile(`\{[^}]+\}`)
 
 type Operation struct {
-	Method   string
-	Path     string
-	Auth     string
-	Rate     string
-	Write    string
-	Lists401 bool
+	Method    string
+	Path      string
+	Auth      string
+	Rate      string
+	Write     string
+	Lists401  bool
+	Successes []int
 }
 
 type Replay struct {
@@ -67,7 +71,7 @@ func Operations(t T, spec []byte) []Operation {
 			_, lists401 := op.Responses["401"]
 			ops = append(ops, Operation{
 				Method: strings.ToUpper(method), Path: path, Auth: authOf(op.Security),
-				Rate: op.Rate, Write: op.Write, Lists401: lists401,
+				Rate: op.Rate, Write: op.Write, Lists401: lists401, Successes: successesOf(op.Responses),
 			})
 		}
 	}
@@ -81,6 +85,21 @@ func Operations(t T, spec []byte) []Operation {
 		t.Fatalf("the spec holds no operation, so a check over its operations would check nothing")
 	}
 	return ops
+}
+
+func successesOf(responses map[string]json.RawMessage) []int {
+	var codes []int
+	for status := range responses {
+		if code, err := strconv.Atoi(status); err == nil && code >= http.StatusOK && code < http.StatusMultipleChoices {
+			codes = append(codes, code)
+		}
+	}
+	sort.Ints(codes)
+	return codes
+}
+
+func sameReplayedStatus(op Operation, first, second int) bool {
+	return first == second || (slices.Contains(op.Successes, first) && slices.Contains(op.Successes, second))
 }
 
 func authOf(security []map[string][]string) string {
@@ -151,8 +170,8 @@ func ReplaysWrites(t contextT, h http.Handler, spec []byte, replays map[string]R
 func replayOne(t contextT, h http.Handler, op Operation, replay Replay) {
 	t.Helper()
 	id := op.Method + " " + op.Path
-	if op.Write == writeNatural && replay.State == nil {
-		t.Errorf("%s: a natural write needs a State to compare the end state", id)
+	if (op.Write == writeNatural || op.Write == writeNoop) && replay.State == nil {
+		t.Errorf("%s: a %s write needs a State to compare the end state", id, op.Write)
 		return
 	}
 	state := func() string {
@@ -161,13 +180,17 @@ func replayOne(t contextT, h http.Handler, op Operation, replay Replay) {
 		}
 		return replay.State()
 	}
+	before := state()
 	first := send(t, h, op, replay)
 	after1 := state()
+	if op.Write == writeNoop && after1 != before {
+		t.Errorf("%s: declared %s, but the first call changed the state from %q to %q", id, writeNoop, before, after1)
+	}
 	second := send(t, h, op, replay)
 	if first.Code >= http.StatusInternalServerError || second.Code >= http.StatusInternalServerError {
 		t.Errorf("%s: the replay answered %d then %d", id, first.Code, second.Code)
 	}
-	if op.Write == writeKey && (first.Code != second.Code || !bytes.Equal(first.Body.Bytes(), second.Body.Bytes())) {
+	if op.Write == writeKey && (!sameReplayedStatus(op, first.Code, second.Code) || !bytes.Equal(first.Body.Bytes(), second.Body.Bytes())) {
 		t.Errorf("%s: the same key answered %d %q then %d %q, want the same response", id, first.Code, first.Body, second.Code, second.Body)
 	}
 	if after2 := state(); after2 != after1 {

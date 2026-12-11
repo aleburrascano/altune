@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 export name="Swift: every file of the app passes swift format lint --strict"
-export tiers="push ci"
+export tiers="ci"
 export inputs="apps/ios scripts/check/swift-checks.sh scripts/check/swift-app.pin"
 . "$(dirname "$0")/../lib.sh"
 bash scripts/check/swift-checks.sh format
