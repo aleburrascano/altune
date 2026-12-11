@@ -1,11 +1,11 @@
-import { strings } from '@generated/strings';
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { failureKindOf } from '@shared/failure';
-import { failureText } from '@shared/ui';
 import { topMatchOptions } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { strings } from '@generated/strings';
+import { failureKindOf } from '@shared/failure';
+import { failureText } from '@shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 interface TopMatchButtonProps {
   name: string;

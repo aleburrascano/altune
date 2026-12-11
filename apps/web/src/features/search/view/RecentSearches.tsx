@@ -1,5 +1,5 @@
-import { strings } from '@generated/strings';
 import type { HistoryEntry } from '@features/search/core/hit';
+import { strings } from '@generated/strings';
 import { Loading, RetryNotice } from '@shared/ui';
 
 interface RecentSearchesProps {

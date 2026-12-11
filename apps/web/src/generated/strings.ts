@@ -832,7 +832,8 @@ export const strings = {
       clearing: {
         status: 'Clearing…',
       },
-      empty: 'Nothing searched yet. Type at least two characters to find songs, albums and artists.',
+      empty:
+        'Nothing searched yet. Type at least two characters to find songs, albums and artists.',
       loading: {
         status: 'Loading recent searches…',
       },

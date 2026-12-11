@@ -1,8 +1,8 @@
 import { strings } from '@generated/strings';
-import { useEffect } from 'react';
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { Thumb } from '@shared/ui';
+import type { ReactNode } from 'react';
+import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 
 interface DetailHeaderProps {
   title: string;

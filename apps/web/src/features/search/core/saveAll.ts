@@ -1,7 +1,7 @@
-import { strings } from '@generated/strings';
 import type { Hit } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
 import { toNewTrack } from '@features/search/core/newTrack';
+import { strings } from '@generated/strings';
 
 const SAVE_ALL_CONCURRENCY = 4;
 

@@ -1,22 +1,22 @@
-import { strings } from '@generated/strings';
-import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
 import type { Suggestion } from '@features/search/core/hit';
 import { suggestionsOptions } from '@features/search/core/queries';
 import { QUERY_PARAM } from '@features/search/core/routes';
 import {
-  MIN_QUERY_LENGTH,
   committableQuery,
   isSearchableQuery,
+  MIN_QUERY_LENGTH,
 } from '@features/search/core/searchQuery';
+import { SearchBox } from '@features/search/view/QueryBox';
 import { RecentSearches } from '@features/search/view/RecentSearches';
 import { ResultsSection } from '@features/search/view/ResultsSection';
-import { SearchBox } from '@features/search/view/QueryBox';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { useDebouncedValue } from '@shared/ui';
-import { useSearchHistory } from '@features/search/view/useQueryHistory';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
+import { useSearchHistory } from '@features/search/view/useQueryHistory';
+import { strings } from '@generated/strings';
+import { useDebouncedValue } from '@shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SUGGEST_DEBOUNCE_MS = 120;

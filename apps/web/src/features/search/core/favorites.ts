@@ -1,5 +1,5 @@
-import { strings } from '@generated/strings';
 import type { FavoriteEntry, FavoriteRef, Hit } from '@features/search/core/hit';
+import { strings } from '@generated/strings';
 
 export function favoriteRefOf(hit: Hit): FavoriteRef {
   return {

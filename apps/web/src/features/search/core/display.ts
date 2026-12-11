@@ -1,5 +1,5 @@
-import { strings } from '@generated/strings';
 import type { Hit, HitKind, SuggestionKind } from '@features/search/core/hit';
+import { strings } from '@generated/strings';
 
 function kindLabel(kind: HitKind): string {
   switch (kind) {

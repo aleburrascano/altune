@@ -1,6 +1,6 @@
-import { strings } from '@generated/strings';
-import { RESULT_FILTERS } from '@features/search/core/resultsFilter';
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
+import { RESULT_FILTERS } from '@features/search/core/resultsFilter';
+import { strings } from '@generated/strings';
 
 interface FilterChipsProps {
   value: ResultsFilter;

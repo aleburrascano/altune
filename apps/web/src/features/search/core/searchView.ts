@@ -1,6 +1,6 @@
-import { strings } from '@generated/strings';
 import type { Hit, HitKind, SearchPage } from '@features/search/core/hit';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
+import { strings } from '@generated/strings';
 
 export type SearchView = 'idle' | 'loading' | 'error' | 'empty' | 'results';
 

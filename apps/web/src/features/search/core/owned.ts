@@ -1,6 +1,6 @@
-import { strings } from '@generated/strings';
 import type { Hit } from '@features/search/core/hit';
 import type { PlayTrack } from '@features/search/ports/searchPorts';
+import { strings } from '@generated/strings';
 
 export type SaveState = 'add' | 'saving' | 'ready' | 'failed' | 'unknown';
 

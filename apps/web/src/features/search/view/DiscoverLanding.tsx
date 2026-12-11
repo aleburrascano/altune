@@ -1,20 +1,20 @@
-import { strings } from '@generated/strings';
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import type { Suggestion } from '@features/search/core/hit';
 import { suggestionsOptions } from '@features/search/core/queries';
 import { searchPath } from '@features/search/core/routes';
 import {
-  MIN_QUERY_LENGTH,
   committableQuery,
   isSearchableQuery,
+  MIN_QUERY_LENGTH,
 } from '@features/search/core/searchQuery';
 import { SearchBox } from '@features/search/view/QueryBox';
 import { RecentSearches } from '@features/search/view/RecentSearches';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useSearchHistory } from '@features/search/view/useQueryHistory';
+import { strings } from '@generated/strings';
 import { useDebouncedValue } from '@shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 const SUGGEST_DEBOUNCE_MS = 120;
 const NO_SUGGESTIONS: readonly Suggestion[] = [];

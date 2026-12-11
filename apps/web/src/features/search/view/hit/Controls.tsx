@@ -1,6 +1,5 @@
-import { strings } from '@generated/strings';
-import type { Hit } from '@features/search/core/hit';
 import { addFavoriteLabel, removeFavoriteLabel } from '@features/search/core/favorites';
+import type { Hit } from '@features/search/core/hit';
 import {
   playableOf,
   saveActionable,
@@ -9,6 +8,7 @@ import {
   saveText,
 } from '@features/search/core/owned';
 import type { RowActions } from '@features/search/view/useRowActions';
+import { strings } from '@generated/strings';
 
 interface HitControlsProps {
   hit: Hit;

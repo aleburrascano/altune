@@ -1,6 +1,6 @@
+import type { UnreleasedHit } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
 import { Dialog } from '@shared/ui';
-import type { UnreleasedHit } from '@features/search/core/hit';
 
 interface VersionsSheetProps {
   hit: UnreleasedHit;

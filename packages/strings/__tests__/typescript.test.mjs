@@ -30,6 +30,18 @@ test('typescript quotes by the fewer escapes and escapes what a literal cannot h
   assert.equal(renderTypescript(entriesOf({ 'library.abc.title': "Don't" })).includes(`"Don't"`), true);
 });
 
+test('a text too long for its line moves under its key, as the formatter prints it', () => {
+  const text = 'word '.repeat(18).trim();
+  const ts = renderTypescript(entriesOf({ 'library.abc.title': text }));
+  assert.match(ts, new RegExp(`\\n {6}title:\\n {8}'${text}',\\n`));
+});
+
+test('a text too long even on its own line stays beside its key, as the formatter prints it', () => {
+  const text = 'word '.repeat(30).trim();
+  const ts = renderTypescript(entriesOf({ 'library.abc.title': text }));
+  assert.match(ts, new RegExp(`\\n {6}title: '${text}',\\n`));
+});
+
 test('typescript leaves out a key marked for ios only', () => {
   assert.equal(renderTypescript(SAMPLE).includes('Seeks to this line'), false);
 });
