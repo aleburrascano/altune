@@ -35,12 +35,12 @@ public enum PinnedNames {
     }
 
     /// The url without its query, for logs: a signed query is a credential.
-    public static func unsigned(_ url: String) -> String {
+    public static func withoutSignedQuery(_ url: String) -> String {
         String(url.prefix { $0 != "?" })
     }
 
     private static func fileExtension(of url: String) -> String {
-        let segments = unsigned(url).split(separator: "/", omittingEmptySubsequences: false)
+        let segments = withoutSignedQuery(url).split(separator: "/", omittingEmptySubsequences: false)
         guard let last = segments.last, let dot = last.lastIndex(of: ".") else {
             return defaultExtension
         }

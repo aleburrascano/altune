@@ -10,7 +10,7 @@ public struct DiskFileStore: FileStore {
     /// Makes the root folder if it is not there and marks it as not to be backed up.
     public init(root: URL) throws(FileStoreError) {
         self.root = root.standardizedFileURL
-        try Self.prepare(self.root)
+        try Self.makeRootExcludedFromBackup(self.root)
     }
 
     /// The store under `<Application Support>/<folder>`.
@@ -144,7 +144,7 @@ public struct DiskFileStore: FileStore {
         return try folderURL(directory).appendingPathComponent(name, isDirectory: false)
     }
 
-    private static func prepare(_ root: URL) throws(FileStoreError) {
+    private static func makeRootExcludedFromBackup(_ root: URL) throws(FileStoreError) {
         do {
             try FileManager.default.createDirectory(
                 at: root, withIntermediateDirectories: true)

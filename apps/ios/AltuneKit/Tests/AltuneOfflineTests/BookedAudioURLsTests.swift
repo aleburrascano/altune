@@ -15,7 +15,7 @@ struct BookedAudioURLsTests {
     private func booked(_ server: FakeAudioURLServer) -> BookedAudioURLs {
         let book = AudioURLBook(
             server: server, clock: ManualWallClock(start: Self.start), timers: ManualTime())
-        return BookedAudioURLs(book: book)
+        return BookedAudioURLs(dedicatedBook: book)
     }
 
     @Test("the link carries the url and the version the server named")
