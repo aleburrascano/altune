@@ -1,11 +1,10 @@
 package eventfields_test
 
 import (
+	"altune/api/shared/eventfields"
 	"encoding/json"
 	"strings"
 	"testing"
-
-	"altune/api/shared/eventfields"
 )
 
 func payload(t *testing.T, text string) map[string]json.RawMessage {

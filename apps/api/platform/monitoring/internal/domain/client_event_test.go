@@ -1,13 +1,12 @@
 package domain_test
 
 import (
+	"altune/api/platform/monitoring/internal/domain"
 	"encoding/json"
 	"os"
 	"strconv"
 	"strings"
 	"testing"
-
-	"altune/api/platform/monitoring/internal/domain"
 )
 
 func TestParseClientEventType_OnlyOperationalTypesAreOurs(t *testing.T) {
