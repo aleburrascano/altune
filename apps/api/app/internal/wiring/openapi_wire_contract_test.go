@@ -195,6 +195,25 @@ func (w *replayWorld) setStatus(track, status string) {
 	}
 }
 
+func holdEveryAcquisitionJob(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	for _, statement := range []string{
+		`CREATE FUNCTION hold_acquisition_job() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF NEW.available_at IS NOT NULL THEN
+				NEW.available_at := now() + interval '1 day';
+			END IF;
+			RETURN NEW;
+		END $$`,
+		`CREATE TRIGGER hold_acquisition_job BEFORE INSERT OR UPDATE ON download_jobs
+			FOR EACH ROW EXECUTE FUNCTION hold_acquisition_job()`,
+	} {
+		if _, err := pool.Exec(t.Context(), statement); err != nil {
+			t.Fatalf("hold the acquisition jobs so no worker claims one: %v", err)
+		}
+	}
+}
+
 func (w *replayWorld) setReady(track string) {
 	w.t.Helper()
 	if _, err := w.pool.Exec(w.t.Context(), `UPDATE tracks SET acquisition_status = 'ready', audio_ref = 'replay/' || id::text || '.mp3' WHERE id = $1::uuid`, track); err != nil {
@@ -238,7 +257,8 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	dbtest.RequireIntegration(t)
 	fixture := newJWKSFixture(t)
 	fixture.cfg.YtDLPEnabled = true
-	pool := dbtest.Pool(t)
+	pool := migratedDatabasePool(t)
+	holdEveryAcquisitionJob(t, pool)
 	router := assembledRouter(t, fixture.cfg, pool)
 	user := ids.Real()
 	sign := func(who uuid.UUID) string { return signedToken(t, fixture.key, who) }
@@ -263,9 +283,13 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	eraser := w.another()
 	eraser.setup(http.MethodPut, "/v1/playback/queue-state", `{"track_ids":`+ids3(a)+`,"natural_order":`+ids3(a)+`,"current_index":0,"position_ms":0,"repeat_mode":"off","shuffled":false}`)
 
-	catalog := w.mine(`SELECT id::text || ':' || title || ':' || acquisition_status FROM tracks WHERE user_id = $1 ORDER BY id`)
-	jobs := w.mine(`SELECT j.track_id::text || ':' || j.job_kind FROM download_jobs j JOIN tracks t ON t.id = j.track_id WHERE t.user_id = $1 ORDER BY 1`)
-	catalogAndJobs := func() string { return catalog() + "\n" + jobs() }
+	catalog := w.mine(`SELECT row_to_json(t)::text FROM tracks t WHERE t.user_id = $1 ORDER BY t.id`)
+	jobQueue := w.mine(`SELECT row_to_json(j)::text FROM download_jobs j JOIN tracks t ON t.id = j.track_id WHERE t.user_id = $1 ORDER BY 1`)
+	admissions := w.mine(`SELECT row_to_json(c)::text FROM download_cooldowns c JOIN tracks t ON t.id = c.track_id WHERE t.user_id = $1 ORDER BY 1`)
+	outcomes := w.mine(`SELECT row_to_json(o)::text FROM download_outcomes o JOIN tracks t ON t.id::text = o.track_id::text WHERE t.user_id = $1 ORDER BY 1`)
+	catalogAndJobs := func() string {
+		return strings.Join([]string{catalog(), jobQueue(), admissions(), outcomes()}, "\n--\n")
+	}
 	playlistRows := func(id string) func() string {
 		return w.mine(`SELECT p.name || ':' || COALESCE(pt.position::text, '') || ':' || COALESCE(pt.track_id::text, '') FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id WHERE p.user_id = $1 AND p.id = $2::uuid ORDER BY pt.position`, id)
 	}
