@@ -507,14 +507,19 @@ func answersWithAnEmptyOrDegradedDTO(t *testing.T, tc namedEnrichmentCase) {
 		rec := discServe(t, tc.router(failure), http.MethodGet, tc.path+"?kind=album&title=Illmatic&subtitle=Nas", nil)
 
 		discAssertStatus(t, rec, http.StatusOK)
-		var logged []logging.CapturedRecord
-		for _, r := range ring.Snapshot() {
-			if r.Message == "enrichment.degraded" {
-				logged = append(logged, r)
-			}
-		}
-		if len(logged) != 1 || !strings.Contains(logged[0].Attrs["error"], errProviderDown.Error()) {
-			t.Fatalf("enrichment.degraded records = %+v, want exactly one carrying %q", logged, errProviderDown)
-		}
+		assertLoggedOnceWithError(t, ring.Snapshot(), "enrichment.degraded", errProviderDown)
 	})
+}
+
+func assertLoggedOnceWithError(t *testing.T, records []logging.CapturedRecord, message string, want error) {
+	t.Helper()
+	var logged []logging.CapturedRecord
+	for _, r := range records {
+		if r.Message == message {
+			logged = append(logged, r)
+		}
+	}
+	if len(logged) != 1 || !strings.Contains(logged[0].Attrs["error"], want.Error()) {
+		t.Fatalf("%s records = %+v, want exactly one carrying %q", message, logged, want)
+	}
 }
