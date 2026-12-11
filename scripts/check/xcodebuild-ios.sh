@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: xcodebuild-ios.sh [--shard K/N]   run from the repo root on a Mac (the GitHub macos-26 runner, or a developer Mac): xcodebuild build-for-testing, then test-without-building, of the Altune scheme on the newest iOS simulator that has an iPhone, ad-hoc signed (no certificate or team; the simulator Keychain needs the entitlements an ad-hoc signature carries) and with package plugins allowed; the simulator boots after the build and the tests wait for it (booting during the build made the 3-core runner's build 2 to 5 times slower); with no --shard the run covers every test, and --shard K/N (1 <= K <= N) covers one of N parts that together cover every test: shard 1 runs all of AltuneTests, and the UI tests (the XCTest methods of AltuneUITests) are dealt out one by one, the last shard also taking every UI test that no other shard names, so a test the script cannot see still runs; the test run's .xcresult attachments (AltuneUITests screen captures) are exported to DerivedData/Results/screens/shard-K-of-N even when the tests fail, and a shard that runs UI tests but exports no captures fails, so the screens cannot silently stop being produced; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
+usage="usage: xcodebuild-ios.sh [--shard K/N]   run from the repo root on a Mac (the GitHub macos-26 runner, or a developer Mac): xcodebuild build-for-testing, then test-without-building, of the Altune scheme on the newest iOS simulator that has an iPhone, ad-hoc signed (no certificate or team; the simulator Keychain needs the entitlements an ad-hoc signature carries); the simulator boots after the build and the tests wait for it (booting during the build made the 3-core runner's build 2 to 5 times slower); with no --shard the run covers every test, and --shard K/N (1 <= K <= N) covers one of N parts that together cover every test: shard 1 runs all of AltuneTests, and the UI tests (the XCTest methods of AltuneUITests) are dealt out one by one, the last shard also taking every UI test that no other shard names, so a test the script cannot see still runs; the test run's .xcresult attachments (the AltuneTests screen captures, which render each screen in the hosted test process, not by launching the app) are exported to DerivedData/Results/screens/shard-K-of-N even when the tests fail, and a run that includes AltuneTests but exports no captures fails, so the screens cannot silently stop being produced; any failure prints the end of the log and exits 1, and a missing Xcode or simulator fails too, so the PR check goes red instead of passing without running"
 
 shard=1 shards=1
 case $# in
@@ -84,11 +84,11 @@ udid=$(newest_iphone_udid)
 
 filters=()
 while IFS= read -r f; do filters+=("$f"); done < <(shard_filters)
-runs_ui=1
+captures_expected=1
 if [ "$shards" -gt 1 ]; then
   [ "${#filters[@]}" -gt 0 ] \
     || { echo "xcodebuild-ios: shard $shard/$shards has no tests to run (there are too few UI tests for $shards shards); use fewer shards" >&2; exit 1; }
-  case " ${filters[*]} " in *" -only-testing:$ui_target"*) ;; *) runs_ui=0 ;; esac
+  [ "$shard" = 1 ] || captures_expected=0
 fi
 
 shard_name=shard-$shard-of-$shards
@@ -108,7 +108,6 @@ run_action() {
     -destination "id=$udid" \
     -derivedDataPath "$derived" \
     -resultBundlePath "$results/$action.xcresult" \
-    -skipPackagePluginValidation \
     -skipMacroValidation \
     ${1+"$@"} \
     CODE_SIGN_IDENTITY=- \
@@ -122,6 +121,19 @@ run_action() {
   return 1
 }
 
+name_screens() {
+  local out=$1 file name target rows
+  command -v jq >/dev/null 2>&1 || { echo "xcodebuild-ios: jq is not installed, so the exported captures cannot be named after their screens" >&2; return 1; }
+  rows=$(jq -r '.[].attachments[] | [.exportedFileName, (.suggestedHumanReadableName | sub("(_[0-9]+_[0-9A-Fa-f-]{36})?\\.[A-Za-z]+$"; ""))] | @tsv' "$out/manifest.json") \
+    || { echo "xcodebuild-ios: $out/manifest.json is not the manifest xcresulttool writes, so the exported captures cannot be named after their screens" >&2; return 1; }
+  while IFS=$'\t' read -r file name; do
+    [ -n "$file" ] || continue
+    target=$out/$name.${file##*.}
+    [ ! -e "$target" ] || { echo "xcodebuild-ios: two captures are named $name, so one would overwrite the other" >&2; return 1; }
+    mv "$out/$file" "$target" || { echo "xcodebuild-ios: the manifest lists $file, which was not exported, so it cannot be named $name" >&2; return 1; }
+  done <<<"$rows"
+}
+
 export_screens() {
   local bundle=$results/test-without-building.xcresult out=$screens
   [ -d "$bundle" ] || { echo "xcodebuild-ios: no test result bundle, so there are no screen captures"; return 0; }
@@ -130,11 +142,14 @@ export_screens() {
     tail -n "$log_tail_lines" "$results/export.log" >&2
     return 1
   fi
+  if [ -f "$out/manifest.json" ]; then
+    name_screens "$out" || return 1
+  fi
   local count
   count=$(find "$out" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.heic' \) | wc -l | tr -d ' ')
   if [ "$count" = 0 ]; then
-    [ "$runs_ui" = 0 ] && { echo "xcodebuild-ios: this shard runs no UI tests, so it has no screen captures"; return 0; }
-    echo "xcodebuild-ios: the tests attached no screen captures (AltuneUITests should attach one per screen), so $out holds none" >&2
+    [ "$captures_expected" = 0 ] && { echo "xcodebuild-ios: this shard does not run $unit_target, which attaches the screen captures, so it has none"; return 0; }
+    echo "xcodebuild-ios: the tests attached no screen captures ($unit_target should attach one per screen), so $out holds none" >&2
     return 1
   else
     echo "xcodebuild-ios: exported $count screen captures to $out"

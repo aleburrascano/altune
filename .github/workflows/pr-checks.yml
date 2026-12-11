@@ -213,34 +213,35 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Xcode version, for the cache key
         id: xcode
         run: xcodebuild -version | awk 'NR == 1 { v = $2 } NR == 2 { b = $3 } END { print "version=" v "-" b }' | tee -a "$GITHUB_OUTPUT"
-      - name: SwiftPM and DerivedData caches (actions/cache 4.2.3, pinned)
+      - name: SwiftPM dependency checkouts cache (actions/cache 4.2.3, pinned)
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
-            apps/ios/DerivedData/Build
             apps/ios/DerivedData/SourcePackages
-            apps/ios/DerivedData/ModuleCache.noindex
-          key: ios-simulator-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/AltuneKit/Package.resolved', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/Altune.xcodeproj/project.pbxproj') }}
+          key: ios-deps-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/AltuneKit/Package.resolved', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/Altune.xcodeproj/project.pbxproj') }}
           restore-keys: |
-            ios-simulator-${{ steps.xcode.outputs.version }}-
-      - name: build and test one shard of the app on an iOS simulator
-        run: bash scripts/check/xcodebuild-ios.sh --shard ${{ matrix.shard }}/${{ strategy.job-total }}
-      - name: keep the screen captures of this shard
+            ios-deps-${{ steps.xcode.outputs.version }}-
+      - name: build products cache, restored only for these exact sources (actions/cache 4.2.3, pinned)
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            apps/ios/DerivedData/Build
+            apps/ios/DerivedData/ModuleCache.noindex
+          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/**', '!apps/ios/DerivedData/**', 'packages/design-tokens/generated/swift/**', 'apps/api/openapi.json', 'scripts/check/xcodebuild-ios.sh') }}
+      - name: build and test the app on an iOS simulator
+        run: bash scripts/check/xcodebuild-ios.sh
+      - name: keep the screen captures
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: ios-screens-${{ matrix.shard }}
+          name: ios-screens
           path: apps/ios/DerivedData/Results/screens
           if-no-files-found: warn
           retention-days: 14
@@ -248,26 +249,12 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: ios-failure-${{ matrix.shard }}
+          name: ios-failure
           path: |
             apps/ios/DerivedData/Results/*.xcresult
             apps/ios/DerivedData/*.log
           if-no-files-found: warn
           retention-days: 7
-
-  ios-screens:
-    needs: [changes, ios-simulator]
-    if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: merge the shards' screen captures into the ios-screens artifact
-        uses: actions/upload-artifact/merge@v4.6.2
-        with:
-          name: ios-screens
-          pattern: ios-screens-*
-          delete-merged: true
-          retention-days: 14
 
   workflow-lint:
     runs-on: ubuntu-latest
@@ -331,9 +318,10 @@ jobs:
           path: |
             .cache/golangci-lint-*
             apps/ios/AltuneKit/.build
-          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved') }}-${{ github.sha }}
+            apps/ios/Tools/OpenAPIGenerator/.build
+          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-${{ github.sha }}
           restore-keys: |
-            build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved') }}-
+            build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-
             build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-
       - name: pinned CLI tools (jdx/mise-action 5.2.10, pinned)
         uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a
@@ -365,10 +353,11 @@ jobs:
           path: |
             .cache/golangci-lint-*
             apps/ios/AltuneKit/.build
-          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved') }}-${{ github.sha }}
+            apps/ios/Tools/OpenAPIGenerator/.build
+          key: build-caches-${{ matrix.shard }}of${{ strategy.job-total }}-${{ hashFiles('apps/api/_rules/**', 'apps/ios/AltuneKit/Package.swift', 'apps/ios/AltuneKit/Package.resolved', 'apps/ios/Tools/OpenAPIGenerator/Package.resolved') }}-${{ github.sha }}
 
   pr-checks:
-    needs: [changes, backend-tests, mobile-tests, mobile-quality, ios-simulator, ios-screens, workflow-lint, precheck]
+    needs: [changes, backend-tests, mobile-tests, mobile-quality, ios-simulator, workflow-lint, precheck]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

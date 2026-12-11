@@ -4,22 +4,33 @@ import SwiftUI
 struct LibraryTab: View {
     let feature: LibraryFeature
 
-    @State private var model: LibraryModel
-    @State private var path: [LibraryRoute] = []
+    let confirmingDelete: Bool
 
-    init(feature: LibraryFeature) {
+    @State private var model: LibraryModel
+    @State private var path: [LibraryRoute]
+
+    init(
+        feature: LibraryFeature,
+        model: LibraryModel? = nil,
+        path: [LibraryRoute] = [],
+        confirmingDelete: Bool = false
+    ) {
         self.feature = feature
-        _model = State(initialValue: feature.makeLibraryModel())
+        self.confirmingDelete = confirmingDelete
+        _model = State(initialValue: model ?? feature.makeLibraryModel())
+        _path = State(initialValue: path)
     }
 
     var body: some View {
         NavigationStack(path: $path) {
-            LibraryScreen(model: model, onOpen: { path.append($0) })
-                .shellChrome()
-                .navigationDestination(for: LibraryRoute.self) { route in
-                    LibraryDestination(
-                        route: route, feature: feature, playlists: model.playlistsModel)
-                }
+            LibraryScreen(
+                model: model, confirmingDelete: confirmingDelete, onOpen: { path.append($0) }
+            )
+            .shellChrome()
+            .navigationDestination(for: LibraryRoute.self) { route in
+                LibraryDestination(
+                    route: route, feature: feature, playlists: model.playlistsModel)
+            }
         }
     }
 }
@@ -51,6 +62,7 @@ struct LibraryDestination: View {
 
 struct LibraryScreen: View {
     let model: LibraryModel
+    let confirmingDelete: Bool
     let onOpen: (LibraryRoute) -> Void
 
     @State private var text = ""
@@ -87,7 +99,8 @@ struct LibraryScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let tracks = model.tracks, tracks.selection.isSelecting {
                 SelectionBar(
-                    tracks: tracks, playlists: model.playlistsModel, onNotice: { notice = $0 })
+                    tracks: tracks, playlists: model.playlistsModel, onNotice: { notice = $0 },
+                    isConfirming: confirmingDelete)
             }
         }
         .task(id: listIdentity) { await model.loadIfNeeded() }

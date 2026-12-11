@@ -6,10 +6,22 @@ struct SelectionBar: View {
     let playlists: PlaylistsModel
     let onNotice: (String?) -> Void
 
-    @State private var isConfirming = false
+    @State private var isConfirming: Bool
     @State private var isAdding = false
 
     @Environment(\.palette) private var palette
+
+    init(
+        tracks: TrackListModel,
+        playlists: PlaylistsModel,
+        onNotice: @escaping (String?) -> Void,
+        isConfirming: Bool = false
+    ) {
+        self.tracks = tracks
+        self.playlists = playlists
+        self.onNotice = onNotice
+        _isConfirming = State(initialValue: isConfirming)
+    }
 
     var body: some View {
         let selection = tracks.selection

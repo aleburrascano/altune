@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: swift-checks.sh build|format|lint|api   run one Swift check from the repo root: build (swift build with warnings as errors, then swift test, in AltuneKit), format (swift format lint --strict over every tracked .swift file of the app), lint (SwiftLint --strict over the same files), api (the generated API client still follows apps/api/openapi.json: the spec link, the filtered paths, and the plugin regenerating from it). Exit 3 when a tool is not installed"
+usage="usage: swift-checks.sh build|format|lint|api   run one Swift check from the repo root: build (swift build with warnings as errors, then swift test, in AltuneKit), format (swift format lint --strict over every tracked .swift file of the app except the generated API client), lint (SwiftLint --strict over the same files), api (the committed API client still follows apps/api/openapi.json: the spec link, the filtered paths, and a fresh swift-openapi-generator run matching the committed AltuneAPI/Generated files). Exit 3 when a tool is not installed"
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
 step=$1
 
@@ -31,7 +31,7 @@ need_swift() {
 
 swift_files=()
 load_swift_files() {
-  mapfile -d '' -t swift_files < <(git ls-files -z -- "$swift_app_dir/*.swift")
+  mapfile -d '' -t swift_files < <(git ls-files -z -- "$swift_app_dir/*.swift" ":(exclude)$api_target/Generated")
   [ ${#swift_files[@]} -gt 0 ] \
     || { echo "swift-checks: git tracks no .swift file under $swift_app_dir, so there is nothing to check" >&2; exit 1; }
 }
@@ -82,9 +82,7 @@ api() {
     exit 1
   fi
 
-  need_swift
-  (cd "$kit" && heavy swift build --target AltuneAPI --cache-path "$spm_cache" -Xswiftc -warnings-as-errors)
-  echo "swift-checks: the AltuneAPI client regenerates from $openapi_spec and builds"
+  bash "$root/scripts/check/swift-openapi-generate.sh" --check
 }
 
 case $step in

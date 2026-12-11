@@ -41,7 +41,7 @@ struct SignedOutFlow: View {
     }
 }
 
-private struct SignUpFlow: View {
+struct SignUpFlow: View {
     private static let confirmationNotice =
         "We've sent you a link to confirm your account. "
         + "Open it on this device to finish signing up."
@@ -52,7 +52,13 @@ private struct SignUpFlow: View {
     @State private var draft = SignUpDraft()
     @State private var submission = FormSubmission()
     @State private var google = FormSubmission()
-    @State private var awaitingConfirmation = false
+    @State private var awaitingConfirmation: Bool
+
+    init(model: AuthModel, onSignIn: @escaping () -> Void, awaitingConfirmation: Bool = false) {
+        self.model = model
+        self.onSignIn = onSignIn
+        _awaitingConfirmation = State(initialValue: awaitingConfirmation)
+    }
 
     var body: some View {
         if awaitingConfirmation {
@@ -90,13 +96,19 @@ private struct SignUpFlow: View {
     }
 }
 
-private struct ForgotPasswordFlow: View {
+struct ForgotPasswordFlow: View {
     let model: AuthModel
     let onBack: () -> Void
 
     @State private var draft = RecoveryDraft()
     @State private var submission = FormSubmission()
-    @State private var isSent = false
+    @State private var isSent: Bool
+
+    init(model: AuthModel, onBack: @escaping () -> Void, isSent: Bool = false) {
+        self.model = model
+        self.onBack = onBack
+        _isSent = State(initialValue: isSent)
+    }
 
     var body: some View {
         ForgotPasswordView(

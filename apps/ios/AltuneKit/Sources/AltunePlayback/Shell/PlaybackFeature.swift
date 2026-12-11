@@ -30,6 +30,7 @@ public struct PlaybackFeature: Sendable {
     let timers: any Timers
     let probes: PlayProbes
     let newSeed: @Sendable () -> UInt32
+    let throwawayTag: String
 
     public init(
         servers: PlaybackServers,
@@ -37,8 +38,10 @@ public struct PlaybackFeature: Sendable {
         clock: any MonotonicClock,
         timers: any Timers,
         probes: PlayProbes,
-        newSeed: @escaping @Sendable () -> UInt32
+        newSeed: @escaping @Sendable () -> UInt32,
+        throwawayTag: String = ""
     ) {
+        self.throwawayTag = throwawayTag
         self.servers = servers
         self.wallClock = wallClock
         self.clock = clock

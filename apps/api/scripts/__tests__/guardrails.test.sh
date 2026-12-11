@@ -65,7 +65,7 @@ fi
 mkdir -p "$WORK/repo/apps/api/scripts" "$WORK/repo/scripts/runner"
 cp "$SCRIPT" "$WORK/repo/apps/api/scripts/guardrails.sh"
 printf 'golangci_version=v9.9.9\n' >"$WORK/repo/scripts/runner/go-tools.sh"
-printf 'module x\n\ngo 1.26.11\n' >"$WORK/repo/apps/api/go.mod"
+printf 'module x\n\ngo 1.26.12\n' >"$WORK/repo/apps/api/go.mod"
 : >"$WORK/calls.log"
 env -u GOTOOLCHAIN PATH="$WORK/bin:/usr/bin:/bin" bash "$WORK/repo/apps/api/scripts/guardrails.sh" vuln >"$WORK/out.log" 2>&1
 RC=$?
@@ -84,7 +84,7 @@ fi
 [ ! -s "$WORK/calls.log" ] || fail "nothing runs when there is no toolchain to pin: $(cat "$WORK/calls.log")"
 
 : >"$WORK/calls.log"
-GOTOOLCHAIN=go1.26.11 PATH="$WORK/bin:/usr/bin:/bin" bash "$WORK/repo/apps/api/scripts/guardrails.sh" vuln >"$WORK/out.log" 2>&1
+GOTOOLCHAIN=go1.26.12 PATH="$WORK/bin:/usr/bin:/bin" bash "$WORK/repo/apps/api/scripts/guardrails.sh" vuln >"$WORK/out.log" 2>&1
 RC=$?
 [ "$RC" = 0 ] || fail "a caller-set GOTOOLCHAIN needs no go line (exit $RC): $(cat "$WORK/out.log")"
 

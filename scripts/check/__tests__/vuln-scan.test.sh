@@ -56,7 +56,7 @@ logged "--lockfile apps/dashboard/package-lock.json" "the dashboard lockfile is 
 logged "--lockfile packages/design-tokens/package-lock.json" "the design-tokens lockfile is scanned"
 logged "--lockfile apps/web/package-lock.json" "the web lockfile is scanned"
 
-t 0 "tools build with their own toolchain when the job pins one" "" GOTOOLCHAIN=go1.26.11
+t 0 "tools build with their own toolchain when the job pins one" "" GOTOOLCHAIN=go1.26.12
 logged "go install golang.org/x/vuln/cmd/govulncheck@v1.8.0 toolchain=auto" "govulncheck builds under GOTOOLCHAIN=auto"
 logged "go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1 toolchain=auto" "osv-scanner builds under GOTOOLCHAIN=auto"
 

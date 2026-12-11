@@ -9,7 +9,21 @@ struct SettingsScreen: View {
 
     @Environment(\.palette) private var palette
     @State private var isConfirmingSignOut = false
-    @State private var isConfirmingClear = false
+    @State private var isConfirmingClear: Bool
+
+    init(
+        email: String?,
+        signOutMessage: String?,
+        maintenance: MaintenanceModel,
+        isConfirmingClear: Bool = false,
+        onSignOut: @escaping () -> Void
+    ) {
+        self.email = email
+        self.signOutMessage = signOutMessage
+        self.maintenance = maintenance
+        self.onSignOut = onSignOut
+        _isConfirmingClear = State(initialValue: isConfirmingClear)
+    }
 
     private var versionLabel: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
