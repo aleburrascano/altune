@@ -81,6 +81,20 @@ out=$(run push HEAD) || true
 ! grep -qF "alpha passes (cached" <<<"$out" || fail "an input with uncommitted edits must never be served from the cache: $out"
 g checkout -q -- src/a.txt
 
+stub stagedinput "commit input" "commit" "src" "true"
+commit stagedinput
+out=$(run commit) || true
+out=$(run commit) || true
+grep -qF "ok    commit input (cached" <<<"$out" || fail "a clean tree serves a commit-tier check from the cache: $out"
+printf 'staged\n' >"$repo/src/a.txt"
+g add src/a.txt
+out=$(run commit) || true
+! grep -qF "commit input (cached" <<<"$out" || fail "a commit-tier input that is staged must never be served from the cache: $out"
+grep -qF "ok    commit input (" <<<"$out" || fail "a staged commit-tier input reruns the check: $out"
+g checkout -q HEAD -- src/a.txt
+rm "$repo/scripts/check/checks/stagedinput.sh"
+commit unstagedinput
+
 stub headcheck "keyed on head" "ci" "@head" "true"
 commit headcheck
 out=$(run ci HEAD) || true
@@ -105,6 +119,7 @@ rc=0
 out=$(run push HEAD) || rc=$?
 [ "$rc" = 1 ] || fail "a failure is not cached, so it fails again (exit $rc): $out"
 ! grep -qF "alpha passes (cached" <<<"$out" || fail "a failure must never be recorded as a pass: $out"
+grep -qE "^[0-9TZ:-]+	push	alpha passes$" "$cache/failures.tsv" || fail "a red check is appended to failures.tsv with its tier: $(cat "$cache/failures.tsv" 2>&1)"
 
 stub alpha "alpha passes" "push ci" "src" 'exit 0'
 stub delta "delta needs a tool" "push" "src" 'exit 0' 'export needs="no-such-tool-xyz"'
@@ -159,6 +174,7 @@ rc=0
 out=$(run push HEAD) || rc=$?
 [ "$rc" = 0 ] || fail "over budget only warns when the budget is not enforced (exit $rc): $out"
 grep -qF "OVER BUDGET: the push tier took" <<<"$out" || fail "an over-budget run says so: $out"
+grep -qE "^  [0-9]+s  .*burns two seconds" <<<"$out" || fail "an over-budget run names its slowest checks: $out"
 rc=0
 out=$(BUDGET_MODE=enforce run push HEAD) || rc=$?
 [ "$rc" = 1 ] || fail "an over-budget run fails when the budget is enforced (exit $rc): $out"

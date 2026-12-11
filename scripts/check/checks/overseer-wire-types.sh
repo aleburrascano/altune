@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 export name="overseer wire types match the go-api spec (genoverseertypes --check)"
-export tiers="push ci"
+export tiers="commit push ci"
 export inputs="apps/api scripts/check/go-tool.sh"
 export needs="go"
 . "$(dirname "$0")/../lib.sh"

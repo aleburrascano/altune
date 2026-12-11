@@ -149,9 +149,12 @@ async function prettierFindings() {
       const prev = biomeFormatCheck(resolved.bin, file, before);
       if (prev.formatted === false) continue;
     }
+    const generated = /(^|\/)generated\/|\.generated\./.test(shown);
     findings.push({
       shown,
-      text: `${shown}: not Biome-formatted. Fix: biome format --write ${shown}`,
+      text: generated
+        ? `${shown}: is generated and no longer matches its generator, so do not format it by hand; regenerate it with the command the stale-output check prints (see scripts/check/README.md, "Before you push")`
+        : `${shown}: not Biome-formatted. Fix: biome format --write ${shown}`,
     });
   }
   return { findings };

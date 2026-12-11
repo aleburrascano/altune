@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 export name="test files live with their unit"
-export tiers="push ci"
+export tiers="commit push ci"
 export inputs="."
 export needs="node"
 export base_key="1"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 export name="go-api migration safety (squawk, every rule, on added migrations)"
-export tiers="push ci"
+export tiers="commit push ci"
 export inputs="apps/api/migrations apps/api/.squawk.toml scripts/check/migration-banned.sh mise.toml scripts/check/mise-run.sh"
 export base_key="1"
 . "$(dirname "$0")/../lib.sh"
