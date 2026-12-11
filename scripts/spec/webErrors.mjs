@@ -15,8 +15,6 @@ function spellingsOf(code) {
   return code.legacy === undefined ? [code.code] : [code.legacy, code.code];
 }
 
-// A surface the web reads by code and kind (problem) exports its list and kind table; one it only names
-// (auth) keeps its list private and writes no kind table, because fallow fails any export nothing imports.
 function unionType(name, members, exported) {
   return `${exported ? "export " : ""}type ${name} = ${members.map(quoted).join(" | ")};`;
 }
