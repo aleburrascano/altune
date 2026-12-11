@@ -3,10 +3,8 @@ package service
 import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
-	"altune/api/shared/logging"
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 )
 
@@ -48,9 +46,7 @@ func (s *DeezerEnrichmentService) Execute(
 		func(ctx context.Context) (domain.DeezerEnrichment, bool, error) {
 			id, err := s.enricher.ResolveID(ctx, kind, artist, entityTitle)
 			if err != nil {
-				slog.WarnContext(ctx, "deezer_enrichment.failed",
-					"kind", kind.String(), "artist", artist, "title", entityTitle, logging.KeyError, err)
-				return domain.EmptyDeezerEnrichment(), false, err
+				return domain.EmptyDeezerEnrichment(), false, fmt.Errorf("resolve the deezer id of %s %q by %q: %w", kind, entityTitle, artist, err)
 			}
 			if id == "" {
 				return domain.EmptyDeezerEnrichment(), false, nil
@@ -58,9 +54,7 @@ func (s *DeezerEnrichmentService) Execute(
 
 			v, err := s.enricher.Lookup(ctx, kind, id)
 			if err != nil {
-				slog.WarnContext(ctx, "deezer_enrichment.failed",
-					"kind", kind.String(), "artist", artist, "title", entityTitle, logging.KeyError, err)
-				return domain.EmptyDeezerEnrichment(), false, err
+				return domain.EmptyDeezerEnrichment(), false, fmt.Errorf("look up deezer %s %q by %q: %w", kind, entityTitle, artist, err)
 			}
 			if v.IsZero() {
 				return domain.EmptyDeezerEnrichment(), false, nil

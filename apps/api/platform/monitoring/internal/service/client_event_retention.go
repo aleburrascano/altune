@@ -3,7 +3,6 @@ package service
 import (
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/shared/clock"
-	"altune/api/shared/logging"
 	"context"
 	"fmt"
 	"log/slog"
@@ -13,7 +12,6 @@ func PruneClientEvents(pruner ports.ClientEventPruner, clk clock.Func) func(cont
 	return func(ctx context.Context) error {
 		pruned, err := pruner.Prune(ctx, clk.UTC())
 		if err != nil {
-			slog.WarnContext(ctx, "client event retention prune failed", logging.KeyError, err)
 			return fmt.Errorf("prune client events: %w", err)
 		}
 		if pruned > 0 {

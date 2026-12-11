@@ -1,0 +1,29 @@
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+func handlerDecodesBody(m dsl.Matcher) {
+	m.Import("net/http")
+
+	m.Match(`json.NewDecoder($r.Body)`, `io.ReadAll($r.Body)`).
+		Where(m["r"].Type.Is(`*http.Request`) &&
+			m.File().PkgPath.Matches(`(/handler|/handlerDecodesBody/probe)$`) &&
+			!m.File().Name.Matches(`_test\.go$`)).
+		Report("decode a request body through httpserver.DecodeJSON, which bounds it, rejects unknown fields and trailing data, and answers 400")
+}
+
+func handlerReadsQuery(m dsl.Matcher) {
+	m.Import("net/http")
+
+	m.Match(`$r.URL.Query()`, `$r.FormValue($*_)`).
+		Where(m["r"].Type.Is(`*http.Request`) &&
+			m.File().PkgPath.Matches(`(/handler|/handlerReadsQuery/probe)$`) &&
+			!m.File().Name.Matches(`_test\.go$`)).
+		Report("read a query number through httpserver.QueryInt, which answers 400 on a bad value, and a query text through httpserver.QueryString, the one door every handler reads it by")
+}
+
+func handlerReadsPath(m dsl.Matcher) {
+	m.Match(`chi.URLParam($*_)`).
+		Where(m.File().PkgPath.Matches(`(/handler|/handlerReadsPath/probe)$`) && !m.File().Name.Matches(`_test\.go$`)).
+		Report("read a path parameter through httpserver.PathID or httpserver.URLParam, which parse it into a named type and answer 400 on garbage")
+}

@@ -9,11 +9,14 @@ import (
 	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/logging"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -494,6 +497,24 @@ func answersWithAnEmptyOrDegradedDTO(t *testing.T, tc namedEnrichmentCase) {
 		discDecodeJSON(t, rec, &raw)
 		if string(raw["degraded"]) != "true" {
 			t.Errorf("degraded = %s, want true", raw["degraded"])
+		}
+	})
+
+	t.Run(tc.name+" a degraded answer logs the failure once at the edge", func(t *testing.T) {
+		ring := logging.CaptureRing(t, "info")
+		failure := fmt.Errorf("%w: %w", domain.ErrEnrichmentDegraded, errProviderDown)
+
+		rec := discServe(t, tc.router(failure), http.MethodGet, tc.path+"?kind=album&title=Illmatic&subtitle=Nas", nil)
+
+		discAssertStatus(t, rec, http.StatusOK)
+		var logged []logging.CapturedRecord
+		for _, r := range ring.Snapshot() {
+			if r.Message == "enrichment.degraded" {
+				logged = append(logged, r)
+			}
+		}
+		if len(logged) != 1 || !strings.Contains(logged[0].Attrs["error"], errProviderDown.Error()) {
+			t.Fatalf("enrichment.degraded records = %+v, want exactly one carrying %q", logged, errProviderDown)
 		}
 	})
 }

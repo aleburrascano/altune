@@ -156,7 +156,7 @@ func (h *Handler) serveDiscographyQuality(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	groupBy, err := groupByFromQuery(r.URL.Query().Get("by"))
+	groupBy, err := groupByFromQuery(httpserver.QueryString(r, "by"))
 	if err != nil {
 		httpserver.HandleServiceError(w, r, err)
 		return

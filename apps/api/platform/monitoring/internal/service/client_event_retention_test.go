@@ -66,7 +66,7 @@ func TestPruneClientEvents_LogsTheCountOnlyWhenRowsWereRemovedAndSurfacesFailure
 	}{
 		{"rows removed", fixedPruner{rows: 4}, false, `level=INFO msg="client events pruned" rows=4` + "\n"},
 		{"nothing removed", fixedPruner{}, false, ""},
-		{"the prune fails", fixedPruner{err: boom}, true, `level=WARN msg="client event retention prune failed" error=boom` + "\n"},
+		{"the prune fails", fixedPruner{err: boom}, true, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
