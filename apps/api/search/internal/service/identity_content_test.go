@@ -25,11 +25,11 @@ func TestFanOutByIdentity_SlowProviderIsCutOffAtTheTenSecondDeadline(t *testing.
 				return nil, ctx.Err()
 			},
 		}
-		store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1", "itunes": "i1"}}
+		store := memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1", "itunes": "i1"}}
 		svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 			domain.ProviderDeezer: fast,
 			domain.ProviderITunes: slow,
-		}, searchtest.ArtistIdentities(store))
+		}, searchtest.ArtistIdentity(store))
 
 		start := clock.Now()
 		resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)

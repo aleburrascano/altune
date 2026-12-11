@@ -473,8 +473,8 @@ func identityFanOutWithErr(t testing.TB, errFor func(domain.Provider) error, opt
 			},
 		}
 	}
-	store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: xref}
-	return searchtest.NewArtistContent(t, providers, append(opts, searchtest.ArtistIdentities(store))...)
+	store := memory.FixedIdentity{MBID: "mbid-che", Xref: xref}
+	return searchtest.NewArtistContent(t, providers, append(opts, searchtest.ArtistIdentity(store))...)
 }
 
 var everyContentProvider = []domain.Provider{
@@ -569,7 +569,7 @@ func TestIdentityFanOut_ProviderWithoutIDDoesNotMakePartial(t *testing.T) {
 		domain.ProviderDeezer:  answer,
 		domain.ProviderDiscogs: unreachable,
 		domain.ProviderYouTube: unreachable,
-	}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}), searchtest.ArtistBreaker(cb))
+	}, searchtest.ArtistIdentity(memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}), searchtest.ArtistBreaker(cb))
 
 	resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "d1", nil, 10)
 	if err != nil {
@@ -682,11 +682,11 @@ func TestGetAlbums_v2_bestOfMerge(t *testing.T) {
 			}, nil
 		},
 	}
-	store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1", "itunes": "i1"}}
+	store := memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1", "itunes": "i1"}}
 	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer: deezer,
 		domain.ProviderITunes: itunes,
-	}, searchtest.ArtistIdentities(store))
+	}, searchtest.ArtistIdentity(store))
 
 	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 	if err != nil {
@@ -727,7 +727,7 @@ func TestGetAlbums_v2_runsOnSeedWhenStoreHasNoBridge(t *testing.T) {
 			}, nil
 		},
 	}
-	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}))
+	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, searchtest.ArtistIdentity(memory.FixedIdentity{}))
 
 	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "399574001", nil, 50)
 	if err != nil {
@@ -753,11 +753,11 @@ func TestGetAlbums_v2_deterministicAcrossRuns(t *testing.T) {
 			}, nil
 		},
 	}
-	store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1", "itunes": "i1"}}
+	store := memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1", "itunes": "i1"}}
 	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer: deezer,
 		domain.ProviderITunes: itunes,
-	}, searchtest.ArtistIdentities(store))
+	}, searchtest.ArtistIdentity(store))
 
 	for i := 0; i < 25; i++ {
 		resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
@@ -794,8 +794,8 @@ func failOnceThenEmptyProvider() *memory.ArtistContentProvider {
 }
 
 func fallbackPartialService(t testing.TB, p *memory.ArtistContentProvider) *service.GetArtistContentService {
-	store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}
-	return searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistIdentities(store))
+	store := memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}
+	return searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistIdentity(store))
 }
 
 func TestGetAlbums_v2_fallbackKeepsPartialWhenIdentityFanOutFailed(t *testing.T) {
@@ -857,11 +857,11 @@ func TestGetTopTracks_v2_corroboratedFirst(t *testing.T) {
 			return []domain.SearchResult{memory.TrackFrom(domain.ProviderITunes, "i-real", "Real Song", "Che")}, nil
 		},
 	}
-	store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1", "itunes": "i1"}}
+	store := memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1", "itunes": "i1"}}
 	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer: deezer,
 		domain.ProviderITunes: itunes,
-	}, searchtest.ArtistIdentities(store))
+	}, searchtest.ArtistIdentity(store))
 
 	resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "d1", nil, 10)
 	if err != nil {
@@ -959,10 +959,7 @@ func TestNoAnchoring_LeavesTheAnswerAndTheBreakerUntouched(t *testing.T) {
 			return []domain.SearchResult{memory.TrackFrom(pn, id, "Real Song", "Che")}, nil
 		},
 	}
-	identity, err := service.NewStoreIdentity(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}})
-	if err != nil {
-		t.Fatalf("NewStoreIdentity: %v", err)
-	}
+	identity := memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}
 	breaker := service.NewCircuitBreaker(clock.Now)
 	before := breaker.Snapshot(domain.ProviderMusicBrainz)
 	svc, err := service.NewGetArtistContentService(
@@ -1005,7 +1002,7 @@ func anchoredAlbumsService(t testing.TB, anchor stubMBAnchor, extra ...searchtes
 		},
 	}
 	opts := append([]searchtest.ArtistContentPart{
-		searchtest.ArtistIdentities(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}),
+		searchtest.ArtistIdentity(memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}),
 		searchtest.ArtistAnchor(anchor),
 	}, extra...)
 	return searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, opts...)
@@ -1110,7 +1107,7 @@ func anchoredAlbumsServiceWith(t testing.TB, anchor ports.MusicBrainzDiscography
 		},
 	}
 	opts := append([]searchtest.ArtistContentPart{
-		searchtest.ArtistIdentities(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}),
+		searchtest.ArtistIdentity(memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}),
 		searchtest.ArtistAnchor(anchor),
 	}, extra...)
 	return searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, opts...)
@@ -1235,7 +1232,7 @@ func TestGetAlbums_v2_openBreakerAfterCallerLeftIsSilent(t *testing.T) {
 			return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "d-fl", "Fully Loaded", memory.WithReleaseDate("2026-04-01"))}, nil
 		},
 	}
-	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}), searchtest.ArtistAnchor(stubMBAnchor{titles: []string{"Fully Loaded"}}), searchtest.ArtistBreaker(openBreaker))
+	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, searchtest.ArtistIdentity(memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}), searchtest.ArtistAnchor(stubMBAnchor{titles: []string{"Fully Loaded"}}), searchtest.ArtistBreaker(openBreaker))
 	resp, err := svc.GetAlbums(ctx, domain.ProviderDeezer, "d1", nil, 50)
 	if err != nil {
 		t.Fatalf("GetAlbums error = %v", err)
@@ -1312,7 +1309,7 @@ func TestGetAlbums_v2_asksEveryProviderTheSearchCardKnows(t *testing.T) {
 	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer:  albumsByID(t, "d1", memory.AlbumFrom(domain.ProviderDeezer, "d-rib", "REST IN BASS")),
 		domain.ProviderSpotify: albumsByID(t, "sp1", memory.AlbumFrom(domain.ProviderSpotify, "s-rib", "REST IN BASS"), memory.AlbumFrom(domain.ProviderSpotify, "s-fl", "Fully Loaded")),
-	}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}))
+	}, searchtest.ArtistIdentity(memory.FixedIdentity{}))
 
 	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", map[domain.Provider]string{domain.ProviderSpotify: "sp1"}, 50)
 	if err != nil {
@@ -1330,11 +1327,11 @@ func TestGetAlbums_v2_asksEveryProviderTheSearchCardKnows(t *testing.T) {
 }
 
 func TestGetAlbums_v2_savedIdentityWinsOverTheSearchCard(t *testing.T) {
-	store := &memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"spotify": "sp-saved"}}
+	store := memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"spotify": "sp-saved"}}
 	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer:  albumsByID(t, "d1", memory.AlbumFrom(domain.ProviderDeezer, "d-rib", "REST IN BASS")),
 		domain.ProviderSpotify: albumsByID(t, "sp-saved", memory.AlbumFrom(domain.ProviderSpotify, "s-rib", "REST IN BASS")),
-	}, searchtest.ArtistIdentities(store))
+	}, searchtest.ArtistIdentity(store))
 
 	if _, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", map[domain.Provider]string{domain.ProviderSpotify: "sp-card"}, 50); err != nil {
 		t.Fatal(err)
@@ -1345,7 +1342,7 @@ func TestGetAlbums_v2_dropsSoundCloudOnlyReleasesWhenACatalogKnowsTheArtist(t *t
 	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer:     albumsByID(t, "d1", memory.AlbumFrom(domain.ProviderDeezer, "d-nv", "Nevermind")),
 		domain.ProviderSoundCloud: albumsByID(t, "sc1", memory.AlbumFrom(domain.ProviderSoundCloud, "sc-nv", "Nevermind"), memory.AlbumFrom(domain.ProviderSoundCloud, "sc-rc", "Rainbow Chaser")),
-	}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}))
+	}, searchtest.ArtistIdentity(memory.FixedIdentity{}))
 
 	resp, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", map[domain.Provider]string{domain.ProviderSoundCloud: "sc1"}, 50)
 	if err != nil {
@@ -1367,7 +1364,7 @@ func TestGetAlbums_v2_keepsSoundCloudReleasesForAnArtistOnlyOnSoundCloud(t *test
 	}
 	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderSoundCloud: soundcloud,
-	}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}))
+	}, searchtest.ArtistIdentity(memory.FixedIdentity{}))
 
 	resp, err := svc.GetAlbums(t.Context(), domain.ProviderSoundCloud, "sc1", map[domain.Provider]string{domain.ProviderYouTube: "yt1"}, 50)
 	if err != nil {
@@ -1393,7 +1390,7 @@ func TestGetTopTracks_v2_dropsSoundCloudOnlyTracksWhenACatalogKnowsTheArtist(t *
 	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{
 		domain.ProviderDeezer:     topTracks(memory.TrackFrom(domain.ProviderDeezer, "d-l", "Lithium", "Nirvana")),
 		domain.ProviderSoundCloud: topTracks(memory.TrackFrom(domain.ProviderSoundCloud, "sc-r", "Rainbow Chaser", "Nirvana")),
-	}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}))
+	}, searchtest.ArtistIdentity(memory.FixedIdentity{}))
 
 	resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "d1", map[domain.Provider]string{domain.ProviderSoundCloud: "sc1"}, 5)
 	if err != nil {
@@ -1420,7 +1417,7 @@ func countingEmptyProvider(albumCalls, trackCalls *int) *memory.ArtistContentPro
 
 func TestGetArtistContent_v2_anEmptyAnswerIsNotFoundWithoutAskingAgain(t *testing.T) {
 	var albumCalls, trackCalls int
-	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: countingEmptyProvider(&albumCalls, &trackCalls)}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}))
+	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: countingEmptyProvider(&albumCalls, &trackCalls)}, searchtest.ArtistIdentity(memory.FixedIdentity{}))
 
 	albums, err := svc.GetAlbums(t.Context(), domain.ProviderDeezer, "d1", nil, 50)
 	if err != nil {
@@ -1496,7 +1493,7 @@ func TestGetTopTracks_v2_mixedDeezerPageTracksAreFilteredAgainstMB(t *testing.T)
 					return deezerOnly(), nil
 				},
 			}
-			svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}), searchtest.ArtistAnchor(tc.anchor))
+			svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: deezer}, searchtest.ArtistIdentity(memory.FixedIdentity{MBID: "mbid-che", Xref: map[domain.Provider]string{"deezer": "d1"}}), searchtest.ArtistAnchor(tc.anchor))
 
 			resp, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "d1", nil, 10)
 			if err != nil {

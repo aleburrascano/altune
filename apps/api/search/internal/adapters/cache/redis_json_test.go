@@ -55,16 +55,3 @@ func TestCaches_UnreachableRedis_NameKeyedReadsAreCleanMisses(t *testing.T) {
 	}
 }
 
-func TestCaches_UnreachableRedis_IdentityLookupFallsThroughToTheDurableStore(t *testing.T) {
-	inner := &recordingIdentityStore{
-		mbid: "mbid-2", xref: map[domain.Provider]string{"spotify": "s1"}, found: true,
-	}
-	store := built(cache.NewRedisIdentityStore(inner, unreachableRedisClient(t), testSignal()))
-	mbid, _, ok := store.LookupByProviderID(t.Context(), domain.ResultKindAlbum, "spotify", "s1")
-	if !ok || mbid != "mbid-2" {
-		t.Errorf("lookup = (%q,%v), want durable-store fallthrough", mbid, ok)
-	}
-	if inner.calls() != 1 {
-		t.Errorf("durable lookup calls = %d, want 1", inner.calls())
-	}
-}

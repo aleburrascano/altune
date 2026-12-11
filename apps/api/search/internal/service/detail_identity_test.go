@@ -1,15 +1,12 @@
 package service_test
 
 import (
-	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
 	"altune/api/search/internal/service"
 	"altune/api/search/searchtest"
 	"context"
-	"errors"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 )
@@ -33,7 +30,7 @@ func (p artistContentFuncs) GetArtistAlbums(ctx context.Context, provider domain
 	return p.albums(ctx, provider, id)
 }
 
-func topTrackLookups(t *testing.T, store ports.IdentityStore, known map[domain.Provider]string) map[domain.Provider][]string {
+func topTrackLookups(t *testing.T, known map[domain.Provider]string) map[domain.Provider][]string {
 	t.Helper()
 	var mu sync.Mutex
 	asked := map[domain.Provider][]string{}
@@ -46,11 +43,7 @@ func topTrackLookups(t *testing.T, store ports.IdentityStore, known map[domain.P
 			return nil, nil
 		}}
 	}
-	var opts []searchtest.ArtistContentPart
-	if store != nil {
-		opts = append(opts, searchtest.ArtistIdentities(store))
-	}
-	svc := searchtest.NewArtistContent(t, providers, opts...)
+	svc := searchtest.NewArtistContent(t, providers)
 	if _, err := svc.GetTopTracks(t.Context(), domain.ProviderDeezer, "deezer-che", known, 10); err != nil {
 		t.Fatalf("GetTopTracks: %v", err)
 	}
@@ -71,44 +64,38 @@ func assertAsked(t *testing.T, asked map[domain.Provider][]string, want map[doma
 	}
 }
 
-func TestGetTopTracks_BridgedArtistFansOutToEveryBridgedIdPlusTheSeed(t *testing.T) {
-	store := &memory.FakeIdentityStore{
-		Mbid: "mbid-che",
-		Xref: map[domain.Provider]string{
-			"spotify":    "spot-che",
-			"applemusic": "apple-che",
-		},
+func TestGetTopTracks_KnownArtistFansOutToEveryKnownIdPlusTheSeed(t *testing.T) {
+	known := map[domain.Provider]string{
+		domain.ProviderSpotify:    "spot-che",
+		domain.ProviderAppleMusic: "apple-che",
 	}
 
-	assertAsked(t, topTrackLookups(t, store, nil), map[domain.Provider]string{
+	assertAsked(t, topTrackLookups(t, known), map[domain.Provider]string{
 		domain.ProviderDeezer:     "deezer-che",
 		domain.ProviderSpotify:    "spot-che",
 		domain.ProviderAppleMusic: "apple-che",
 	})
 }
 
-func TestGetTopTracks_StoreMissAsksOnlyTheSeedProvider(t *testing.T) {
-	assertAsked(t, topTrackLookups(t, &memory.FakeIdentityStore{}, nil), map[domain.Provider]string{
+func TestGetTopTracks_NoKnownIdsAsksOnlyTheSeedProvider(t *testing.T) {
+	assertAsked(t, topTrackLookups(t, nil), map[domain.Provider]string{
 		domain.ProviderDeezer: "deezer-che",
 	})
 }
 
 func TestGetTopTracks_AppleMusicSharesTheITunesId(t *testing.T) {
-	store := &memory.FakeIdentityStore{
-		Mbid: "mbid-x",
-		Xref: map[domain.Provider]string{"itunes": "it1"},
-	}
+	known := map[domain.Provider]string{domain.ProviderITunes: "it1"}
 
-	assertAsked(t, topTrackLookups(t, store, nil), map[domain.Provider]string{
+	assertAsked(t, topTrackLookups(t, known), map[domain.Provider]string{
 		domain.ProviderDeezer:     "deezer-che",
 		domain.ProviderAppleMusic: "it1",
 	})
 }
 
-func TestGetTopTracks_NoIdentityStoreAsksTheSeedAndTheCallersKnownIds(t *testing.T) {
+func TestGetTopTracks_AsksTheSeedAndTheCallersKnownIds(t *testing.T) {
 	known := map[domain.Provider]string{domain.ProviderDeezer: "deezer-che", domain.ProviderSpotify: "spot-known"}
 
-	assertAsked(t, topTrackLookups(t, nil, known), map[domain.Provider]string{
+	assertAsked(t, topTrackLookups(t, known), map[domain.Provider]string{
 		domain.ProviderDeezer:  "deezer-che",
 		domain.ProviderSpotify: "spot-known",
 	})
@@ -132,43 +119,5 @@ func TestSeedPathIdentity_ServesTheIdentityPathOnlyWithKnownIDs(t *testing.T) {
 	}
 	if got := identity.ProviderIDs; len(got) != 2 || got[domain.ProviderDeezer] != "dz-che" || got[domain.ProviderSpotify] != "sp-che" {
 		t.Errorf("identity = %+v, want the seed id kept and the known spotify id added", identity)
-	}
-}
-
-func TestStoreIdentity_AlwaysServesTheIdentityPath(t *testing.T) {
-	ctx := t.Context()
-	hit, err := service.NewStoreIdentity(&memory.FakeIdentityStore{Mbid: "mbid-che", Xref: map[domain.Provider]string{"spotify": "sp-che"}})
-	if err != nil {
-		t.Fatalf("NewStoreIdentity: %v", err)
-	}
-	miss, err := service.NewStoreIdentity(&memory.FakeIdentityStore{})
-	if err != nil {
-		t.Fatalf("NewStoreIdentity: %v", err)
-	}
-
-	identity, serves := hit.Identify(ctx, domain.ProviderDeezer, "dz-che", nil)
-	if !serves || identity.MBID != "mbid-che" || identity.ProviderIDs[domain.ProviderSpotify] != "sp-che" || identity.ProviderIDs[domain.ProviderDeezer] != "dz-che" {
-		t.Errorf("hit: identity = %+v, serves = %v, want the store's MBID and ids plus the seed", identity, serves)
-	}
-
-	identity, serves = miss.Identify(ctx, domain.ProviderDeezer, "dz-che", nil)
-	if !serves || identity.MBID != "" || len(identity.ProviderIDs) != 1 {
-		t.Errorf("miss: identity = %+v, serves = %v, want the identity path with just the seed", identity, serves)
-	}
-
-	identity, _ = miss.Identify(ctx, domain.ProviderDeezer, "dz-che", map[domain.Provider]string{domain.ProviderSpotify: "sp-known"})
-	if identity.ProviderIDs[domain.ProviderSpotify] != "sp-known" {
-		t.Errorf("miss with known: identity = %+v, want the caller's known spotify id merged in", identity)
-	}
-}
-
-func TestNewStoreIdentity_RefusesAMissingStore(t *testing.T) {
-	identity, err := service.NewStoreIdentity(nil)
-
-	if !errors.Is(err, domain.ErrArtistPageCollaboratorRequired) || identity != nil {
-		t.Fatalf("identity = %v, err = %v, want artistpage.ErrCollaboratorRequired", identity, err)
-	}
-	if !strings.Contains(err.Error(), "identity store") {
-		t.Errorf("err = %q, want it to name the identity store", err)
 	}
 }

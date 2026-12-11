@@ -16,14 +16,10 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 )
 
-const (
-	slateLimit         = 50
-	placeholderArtHash = "d41d8cd98f00b204e9800998ecf8427e"
-)
+const placeholderArtHash = "d41d8cd98f00b204e9800998ecf8427e"
 
 func fillAndSettle(t *testing.T, bg *background.Tracker, f *service.ArtworkFiller, results ...domain.SearchResult) []domain.SearchResult {
 	t.Helper()
@@ -34,16 +30,16 @@ func fillAndSettle(t *testing.T, bg *background.Tracker, f *service.ArtworkFille
 
 func newFiller(t *testing.T, bg *background.Tracker, resolver ports.TaggingArtworkLookup, cache ports.ArtworkCache) *service.ArtworkFiller {
 	t.Helper()
-	f, err := service.NewArtworkFiller(resolver, cache, service.NoIdentities{}, service.NoArtworkMBIDIndex{}, bg)
+	f, err := service.NewArtworkFiller(resolver, cache, service.NoArtworkMBIDIndex{}, bg)
 	if err != nil {
 		t.Fatalf("NewArtworkFiller: %v", err)
 	}
 	return f
 }
 
-func newPendingFiller(t *testing.T, bg *background.Tracker, store ports.IdentityStore) *service.ArtworkFiller {
+func newPendingFiller(t *testing.T, bg *background.Tracker) *service.ArtworkFiller {
 	t.Helper()
-	f, err := service.NewPendingFiller(store, bg)
+	f, err := service.NewPendingFiller(bg)
 	if err != nil {
 		t.Fatalf("NewPendingFiller: %v", err)
 	}
@@ -53,34 +49,29 @@ func newPendingFiller(t *testing.T, bg *background.Tracker, store ports.Identity
 func TestArtworkFiller_RefusesEveryMissingCollaborator(t *testing.T) {
 	bg := memory.NewTracker(t)
 	var (
-		lookup     ports.TaggingArtworkLookup = service.NoLookup{}
-		cache      ports.ArtworkCache         = service.NoArtworkCache{}
-		identities ports.IdentityStore        = service.NoIdentities{}
-		index      ports.MBIDIndex            = service.NoArtworkMBIDIndex{}
+		lookup ports.TaggingArtworkLookup = service.NoLookup{}
+		cache  ports.ArtworkCache         = service.NoArtworkCache{}
+		index  ports.MBIDIndex            = service.NoArtworkMBIDIndex{}
 	)
 	for name, build := range map[string]func() error{
 		"resolver": func() error {
-			_, err := service.NewArtworkFiller(nil, cache, identities, index, bg)
+			_, err := service.NewArtworkFiller(nil, cache, index, bg)
 			return errtest.Surface(err)
 		},
 		"cache": func() error {
-			_, err := service.NewArtworkFiller(lookup, nil, identities, index, bg)
-			return errtest.Surface(err)
-		},
-		"identityStore": func() error {
-			_, err := service.NewArtworkFiller(lookup, cache, nil, index, bg)
+			_, err := service.NewArtworkFiller(lookup, nil, index, bg)
 			return errtest.Surface(err)
 		},
 		"mbidIndex": func() error {
-			_, err := service.NewArtworkFiller(lookup, cache, identities, nil, bg)
+			_, err := service.NewArtworkFiller(lookup, cache, nil, bg)
 			return errtest.Surface(err)
 		},
 		"tracker": func() error {
-			_, err := service.NewArtworkFiller(lookup, cache, identities, index, nil)
+			_, err := service.NewArtworkFiller(lookup, cache, index, nil)
 			return errtest.Surface(err)
 		},
-		"pending store": func() error {
-			_, err := service.NewPendingFiller(nil, bg)
+		"pending tracker": func() error {
+			_, err := service.NewPendingFiller(nil)
 			return errtest.Surface(err)
 		},
 	} {
@@ -108,7 +99,7 @@ func TestPendingFiller_MarksArtworkPendingAndNeverResolvesLive(t *testing.T) {
 	}
 
 	path, ran := liveRan(func(bg *background.Tracker) *service.ArtworkFiller {
-		return newPendingFiller(t, bg, service.NoIdentities{})
+		return newPendingFiller(t, bg)
 	})
 	if path != domain.ArtworkPathPending || ran {
 		t.Errorf("pending filler: path = %q, live resolution ran = %v, want pending and no live resolution", path, ran)
@@ -169,154 +160,9 @@ func TestArtworkFiller_AFailedCacheWriteIsLogged(t *testing.T) {
 	}
 }
 
-type countingIdentityStore struct {
-	mu          sync.Mutex
-	singleCalls int
-}
-
-func (s *countingIdentityStore) LookupByProviderID(_ context.Context, kind domain.ResultKind, provider domain.Provider, externalID string) (string, map[domain.Provider]string, bool) {
-	s.mu.Lock()
-	s.singleCalls++
-	s.mu.Unlock()
-	hit, ok := knownIdentity(ports.IdentityRef{Kind: kind, Provider: provider, ExternalID: externalID})
-	return hit.MBID, hit.Xref, ok
-}
-
-func (s *countingIdentityStore) LookupByProviderIDs(ctx context.Context, refs []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {
-	return lookupEach(ctx, s, refs)
-}
-
-func lookupEach(ctx context.Context, store ports.IdentityStore, refs []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {
-	hits := map[ports.IdentityRef]ports.IdentityHit{}
-	for _, ref := range refs {
-		if mbid, xref, ok := store.LookupByProviderID(ctx, ref.Kind, ref.Provider, ref.ExternalID); ok {
-			hits[ref] = ports.IdentityHit{MBID: mbid, Xref: xref}
-		}
-	}
-	return hits
-}
-
-func knownIdentity(ref ports.IdentityRef) (ports.IdentityHit, bool) {
-	n, err := strconv.Atoi(ref.ExternalID)
-	if err != nil || n%2 != 0 {
-		return ports.IdentityHit{}, false
-	}
-	return ports.IdentityHit{MBID: "mbid-" + ref.ExternalID, Xref: map[domain.Provider]string{"discogs": "d" + ref.ExternalID}}, true
-}
-
-type batchingIdentityStore struct {
-	countingIdentityStore
-	batchCalls int
-	batchRefs  []ports.IdentityRef
-}
-
-func (s *batchingIdentityStore) LookupByProviderIDs(_ context.Context, refs []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.batchCalls++
-	s.batchRefs = append(s.batchRefs, refs...)
-	hits := map[ports.IdentityRef]ports.IdentityHit{}
-	for _, ref := range refs {
-		if hit, ok := knownIdentity(ref); ok {
-			hits[ref] = hit
-		}
-	}
-	return hits
-}
-
-func fiftyArtlessResults() []domain.SearchResult {
-	results := make([]domain.SearchResult, slateLimit)
-	for i := range results {
-		id := strconv.Itoa(i)
-		results[i] = domain.NewProviderResult(domain.ResultKindTrack, "Song "+id, "Artist", "",
-			domain.ProviderLink{Provider: domain.ProviderDeezer, ExternalID: domain.ProviderExternalID(id)}, domain.Extras{})
-	}
-	return results
-}
-
-func assertDurableXrefApplied(t *testing.T, got []domain.SearchResult) {
-	t.Helper()
-	for i, r := range got {
-		want := ""
-		if i%2 == 0 {
-			want = "d" + strconv.Itoa(i)
-		}
-		if r.Xref["discogs"] != want {
-			t.Errorf("result %d xref = %v, want discogs=%q", i, r.Xref, want)
-		}
-	}
-}
-
-func TestArtworkFiller_BatchesDurableIdentityLookups(t *testing.T) {
-	store := &batchingIdentityStore{}
-	bg := memory.NewTracker(t)
-	f := newPendingFiller(t, bg, store)
-
-	got := f.Fill(t.Context(), fiftyArtlessResults())
-
-	if store.batchCalls != 1 {
-		t.Errorf("batch lookups = %d, want 1 for a %d-result slate", store.batchCalls, slateLimit)
-	}
-	if store.singleCalls != 0 {
-		t.Errorf("per-result lookups = %d, want 0 when the store batches", store.singleCalls)
-	}
-	if len(store.batchRefs) != slateLimit {
-		t.Errorf("batched refs = %d, want %d", len(store.batchRefs), slateLimit)
-	}
-	assertDurableXrefApplied(t, got)
-}
-
-func TestArtworkFiller_BatchSkipsResultsThatNeedNoDurableLookup(t *testing.T) {
-	store := &batchingIdentityStore{}
-	bg := memory.NewTracker(t)
-	f := newPendingFiller(t, bg, store)
-	results := fiftyArtlessResults()[:3]
-	results[0].ImageURL = "https://provider/art.jpg"
-	results[1].Xref = map[domain.Provider]string{"spotify": "s1"}
-
-	f.Fill(t.Context(), results)
-
-	want := []ports.IdentityRef{{Kind: domain.ResultKindTrack, Provider: domain.ProviderDeezer, ExternalID: "2"}}
-	if len(store.batchRefs) != 1 || store.batchRefs[0] != want[0] {
-		t.Errorf("batched refs = %v, want only %v", store.batchRefs, want)
-	}
-	if store.singleCalls != 0 {
-		t.Errorf("per-result lookups = %d, want 0", store.singleCalls)
-	}
-}
-
-func TestArtworkFiller_FallsBackToPerResultLookupWithoutBatch(t *testing.T) {
-	store := &countingIdentityStore{}
-	bg := memory.NewTracker(t)
-	f := newPendingFiller(t, bg, store)
-
-	got := f.Fill(t.Context(), fiftyArtlessResults())
-
-	if store.singleCalls != slateLimit {
-		t.Errorf("per-result lookups = %d, want %d for a non-batching store", store.singleCalls, slateLimit)
-	}
-	assertDurableXrefApplied(t, got)
-}
-
 type stageLog struct{ calls []string }
 
 func (l *stageLog) add(s string) { l.calls = append(l.calls, s) }
-
-type scriptedIdentityStore struct {
-	log  *stageLog
-	mbid string
-	xref map[domain.Provider]string
-	ok   bool
-}
-
-func (s *scriptedIdentityStore) LookupByProviderID(_ context.Context, _ domain.ResultKind, provider domain.Provider, externalID string) (string, map[domain.Provider]string, bool) {
-	s.log.add("durable:" + provider.String() + "/" + externalID)
-	return s.mbid, s.xref, s.ok
-}
-
-func (s *scriptedIdentityStore) LookupByProviderIDs(ctx context.Context, refs []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {
-	return lookupEach(ctx, s, refs)
-}
 
 type scriptedMBIDIndex struct {
 	log  *stageLog
@@ -399,17 +245,15 @@ func sortedXrefKeys(m map[domain.Provider]string) []string {
 }
 
 type stages struct {
-	durable *scriptedIdentityStore
-	index   *scriptedMBIDIndex
-	cache   *scriptedArtworkCache
-	live    scriptedResolver
+	index *scriptedMBIDIndex
+	cache *scriptedArtworkCache
+	live  scriptedResolver
 }
 
 type fillStageCase struct {
 	name       string
 	in         domain.SearchResult
 	st         stages
-	noDurable  bool
 	noIndex    bool
 	noCache    bool
 	wantPath   string
@@ -433,7 +277,7 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithImageURL("https://p/a.jpg"),
 				memory.WithSources(deezerSrc),
 			),
-			st:         stages{durable: &scriptedIdentityStore{ok: true, mbid: "d"}, cache: &scriptedArtworkCache{found: true, url: "https://c"}},
+			st:         stages{cache: &scriptedArtworkCache{found: true, url: "https://c"}},
 			wantPath:   "provider",
 			wantURL:    "https://p/a.jpg",
 			wantSource: "deezer",
@@ -462,31 +306,12 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithSources(deezerSrc),
 			),
 			st:        stages{cache: &scriptedArtworkCache{}, live: scriptedResolver{nameURL: "https://n.jpg"}},
-			noDurable: true, noIndex: true,
+			noIndex:   true,
 			wantPath:  "pending",
 			wantCalls: []string{"cache.get:", "resolve.name:", "cache.set:|https://n.jpg|name-src|name"},
 		},
 		{
-			name: "durable hit supplies mbid and xref, skips index, cache hit wins",
-			in: memory.NewResult(
-				domain.ResultKindTrack,
-				"Humble",
-				memory.WithSubtitle("Kendrick Lamar"),
-				memory.WithSources(deezerSrc),
-			),
-			st: stages{
-				durable: &scriptedIdentityStore{ok: true, mbid: "dur", xref: map[domain.Provider]string{"discogs": "1"}},
-				index:   &scriptedMBIDIndex{ok: true, mbid: "idx"},
-				cache:   &scriptedArtworkCache{found: true, url: "https://c.jpg", source: "caa"},
-			},
-			wantPath:   "cache",
-			wantURL:    "https://c.jpg",
-			wantSource: "caa",
-			wantXref:   map[domain.Provider]string{"discogs": "1"},
-			wantCalls:  []string{"durable:deezer/42", "cache.get:dur"},
-		},
-		{
-			name: "result mbid beats durable mbid",
+			name: "result mbid beats index mbid",
 			in: memory.NewResult(
 				domain.ResultKindTrack,
 				"Humble",
@@ -495,16 +320,15 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithSources(deezerSrc),
 			),
 			st: stages{
-				durable: &scriptedIdentityStore{ok: true, mbid: "dur"},
-				index:   &scriptedMBIDIndex{ok: true, mbid: "idx"},
-				cache:   &scriptedArtworkCache{},
-				live:    scriptedResolver{identityURL: "https://id.jpg"},
+				index: &scriptedMBIDIndex{ok: true, mbid: "idx"},
+				cache: &scriptedArtworkCache{},
+				live:  scriptedResolver{identityURL: "https://id.jpg"},
 			},
 			wantPath:  "pending",
-			wantCalls: []string{"durable:deezer/42", "cache.get:own", "resolve.identity:own|", "cache.set:own|https://id.jpg|id-src|identity"},
+			wantCalls: []string{"cache.get:own", "resolve.identity:own|", "cache.set:own|https://id.jpg|id-src|identity"},
 		},
 		{
-			name: "durable hit with empty mbid falls through to index",
+			name: "index hit supplies the mbid",
 			in: memory.NewResult(
 				domain.ResultKindTrack,
 				"Humble",
@@ -512,16 +336,15 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithSources(deezerSrc),
 			),
 			st: stages{
-				durable: &scriptedIdentityStore{ok: true},
-				index:   &scriptedMBIDIndex{ok: true, mbid: "idx"},
-				cache:   &scriptedArtworkCache{},
-				live:    scriptedResolver{identityURL: "https://id.jpg"},
+				index: &scriptedMBIDIndex{ok: true, mbid: "idx"},
+				cache: &scriptedArtworkCache{},
+				live:  scriptedResolver{identityURL: "https://id.jpg"},
 			},
 			wantPath:  "pending",
-			wantCalls: []string{"durable:deezer/42", "index:" + key, "cache.get:idx", "resolve.identity:idx|", "cache.set:idx|https://id.jpg|id-src|identity"},
+			wantCalls: []string{"index:" + key, "cache.get:idx", "resolve.identity:idx|", "cache.set:idx|https://id.jpg|id-src|identity"},
 		},
 		{
-			name: "existing xref skips the durable store",
+			name: "existing xref reaches the identity resolver",
 			in: memory.NewResult(
 				domain.ResultKindTrack,
 				"Humble",
@@ -530,29 +353,27 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithXref(map[domain.Provider]string{"spotify": "s"}),
 			),
 			st: stages{
-				durable: &scriptedIdentityStore{ok: true, mbid: "dur"},
-				index:   &scriptedMBIDIndex{},
-				cache:   &scriptedArtworkCache{},
-				live:    scriptedResolver{identityURL: "https://id.jpg"},
+				index: &scriptedMBIDIndex{},
+				cache: &scriptedArtworkCache{},
+				live:  scriptedResolver{identityURL: "https://id.jpg"},
 			},
 			wantPath:  "pending",
 			wantXref:  map[domain.Provider]string{"spotify": "s"},
 			wantCalls: []string{"index:" + key, "cache.get:", "resolve.identity:|spotify", "cache.set:|https://id.jpg|id-src|identity"},
 		},
 		{
-			name: "no sources skips the durable store",
+			name: "no sources still asks the index",
 			in:   memory.NewResult(domain.ResultKindTrack, "Humble", memory.WithSubtitle("Kendrick Lamar")),
 			st: stages{
-				durable: &scriptedIdentityStore{ok: true, mbid: "dur"},
-				index:   &scriptedMBIDIndex{ok: true, mbid: "idx"},
-				cache:   &scriptedArtworkCache{},
-				live:    scriptedResolver{nameURL: "https://n.jpg"},
+				index: &scriptedMBIDIndex{ok: true, mbid: "idx"},
+				cache: &scriptedArtworkCache{},
+				live:  scriptedResolver{nameURL: "https://n.jpg"},
 			},
 			wantPath:  "pending",
 			wantCalls: []string{"index:" + key, "cache.get:idx", "resolve.identity:idx|", "resolve.name:idx", "cache.set:idx|https://n.jpg|name-src|name"},
 		},
 		{
-			name: "durable miss then index miss leaves mbid empty",
+			name: "index miss leaves mbid empty",
 			in: memory.NewResult(
 				domain.ResultKindTrack,
 				"Humble",
@@ -560,19 +381,18 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithSources(deezerSrc),
 			),
 			st: stages{
-				durable: &scriptedIdentityStore{},
-				index:   &scriptedMBIDIndex{},
-				cache:   &scriptedArtworkCache{},
-				live:    scriptedResolver{nameURL: "https://n.jpg"},
+				index: &scriptedMBIDIndex{},
+				cache: &scriptedArtworkCache{},
+				live:  scriptedResolver{nameURL: "https://n.jpg"},
 			},
 			wantPath:  "pending",
-			wantCalls: []string{"durable:deezer/42", "index:" + key, "cache.get:", "resolve.name:", "cache.set:|https://n.jpg|name-src|name"},
+			wantCalls: []string{"index:" + key, "cache.get:", "resolve.name:", "cache.set:|https://n.jpg|name-src|name"},
 		},
 		{
 			name:      "cached miss settles a non-artist as none",
 			in:        memory.NewResult(domain.ResultKindAlbum, "Humble", memory.WithSubtitle("Kendrick Lamar")),
 			st:        stages{cache: &scriptedArtworkCache{found: true}, live: scriptedResolver{nameURL: "https://n.jpg"}},
-			noDurable: true, noIndex: true,
+			noIndex:   true,
 			wantPath:  "none",
 			wantCalls: []string{"cache.get:"},
 		},
@@ -580,7 +400,7 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 			name:      "cached empty-art hash settles a non-artist as none",
 			in:        memory.NewResult(domain.ResultKindTrack, "Humble", memory.WithSubtitle("Kendrick Lamar")),
 			st:        stages{cache: &scriptedArtworkCache{found: true, url: "https://c/" + placeholderArtHash, source: "caa"}, live: scriptedResolver{nameURL: "https://n.jpg"}},
-			noDurable: true, noIndex: true,
+			noIndex:   true,
 			wantPath:  "none",
 			wantCalls: []string{"cache.get:"},
 		},
@@ -588,7 +408,7 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 			name:      "cached miss for an artist falls through to the live resolver",
 			in:        memory.NewResult(domain.ResultKindArtist, "Kendrick Lamar"),
 			st:        stages{cache: &scriptedArtworkCache{found: true}, live: scriptedResolver{nameURL: "https://n.jpg"}},
-			noDurable: true, noIndex: true,
+			noIndex:   true,
 			wantPath:  "pending",
 			wantCalls: []string{"cache.get:", "resolve.name:", "cache.set:|https://n.jpg|name-src|name"},
 		},
@@ -601,7 +421,7 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithRecordingMBID("own"),
 			),
 			st:        stages{cache: &scriptedArtworkCache{}},
-			noDurable: true, noIndex: true,
+			noIndex:   true,
 			wantPath:  "pending",
 			wantCalls: []string{"cache.get:own", "resolve.identity:own|", "resolve.name:own", "cache.set:own|||none"},
 		},
@@ -614,7 +434,7 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithRecordingMBID("own"),
 			),
 			st:        stages{cache: &scriptedArtworkCache{}, live: scriptedResolver{outage: errors.New("coverartarchive 503")}},
-			noDurable: true, noIndex: true,
+			noIndex:   true,
 			wantPath:  "pending",
 			wantCalls: []string{"cache.get:own", "resolve.identity:own|", "resolve.name:own"},
 		},
@@ -627,7 +447,7 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithRecordingMBID("own"),
 			),
 			st:        stages{cache: &scriptedArtworkCache{}, live: scriptedResolver{nameURL: "https://n.jpg"}},
-			noDurable: true, noIndex: true,
+			noIndex:   true,
 			wantPath:  "pending",
 			wantCalls: []string{"cache.get:own", "resolve.identity:own|", "resolve.name:own", "cache.set:own|https://n.jpg|name-src|name"},
 		},
@@ -640,7 +460,7 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 				memory.WithRecordingMBID("own"),
 			),
 			st:        stages{live: scriptedResolver{nameURL: "https://n.jpg"}},
-			noDurable: true, noIndex: true, noCache: true,
+			noIndex:   true, noCache: true,
 			wantPath:  "pending",
 			wantCalls: nil,
 		},
@@ -659,29 +479,22 @@ func TestArtworkFiller_FillStageCascade(t *testing.T) {
 func newCascadeFiller(t *testing.T, bg *background.Tracker, tc *fillStageCase, log *stageLog) *service.ArtworkFiller {
 	t.Helper()
 	tc.st.live.log = log
-	if tc.st.durable == nil {
-		tc.st.durable = &scriptedIdentityStore{}
-	}
 	if tc.st.index == nil {
 		tc.st.index = &scriptedMBIDIndex{}
 	}
 	if tc.st.cache == nil {
 		tc.st.cache = &scriptedArtworkCache{}
 	}
-	tc.st.durable.log, tc.st.index.log, tc.st.cache.log = log, log, log
+	tc.st.index.log, tc.st.cache.log = log, log
 
-	var store ports.IdentityStore = tc.st.durable
 	var index ports.MBIDIndex = tc.st.index
-	if tc.noDurable {
-		store = service.NoIdentities{}
-	}
 	if tc.noIndex {
 		index = service.NoArtworkMBIDIndex{}
 	}
 	if tc.noCache {
-		return newPendingFiller(t, bg, store)
+		return newPendingFiller(t, bg)
 	}
-	f, err := service.NewArtworkFiller(&tc.st.live, tc.st.cache, store, index, bg)
+	f, err := service.NewArtworkFiller(&tc.st.live, tc.st.cache, index, bg)
 	if err != nil {
 		t.Fatalf("NewArtworkFiller: %v", err)
 	}

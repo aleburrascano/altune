@@ -351,7 +351,7 @@ func TestNew_LogsOneLinePerProviderForAProdLikeConfig(t *testing.T) {
 	assertLines(t, h.logLines("discovery.provider"), []string{
 		`level=INFO msg=discovery.provider name=deezer on=true jobs=search,artist,album,artwork,charts,details,featured,lyrics,similar`,
 		`level=INFO msg=discovery.provider name=applemusic on=true jobs=search,artist,album`,
-		`level=INFO msg=discovery.provider name=musicbrainz on=true jobs=artist,enrichment,featured,recordings`,
+		`level=INFO msg=discovery.provider name=musicbrainz on=true jobs=enrichment,featured,recordings`,
 		`level=INFO msg=discovery.provider name=soundcloud on=true jobs=search,artist,album,related,artwork`,
 		`level=INFO msg=discovery.provider name=youtube on=true jobs=search,artwork`,
 		`level=INFO msg=discovery.provider name=spotify on=true jobs=search,artist,album,artwork`,
@@ -485,7 +485,6 @@ func TestSearchSettings_EachSwitchAddsItsOptionOnlyWhenOn(t *testing.T) {
 		{"Exploration", func(h *harness) { h.deps.Search.Exploration, h.deps.Search.ExplorationRate = true, 0.1 }, "exploration"},
 		{"BehavioralRanking", func(h *harness) { h.deps.Search.BehavioralRanking = true }, "behavioral_ranking"},
 		{"Pool", func(h *harness) { h.deps.Pool = unreachablePool(h.t) }, "favorites"},
-		{"PoolBuildsTheIdentityStore", func(h *harness) { h.deps.Pool = unreachablePool(h.t) }, "identity_store"},
 		{"Redis", func(h *harness) {
 			h.deps.Redis = goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(h.t).Addr()})
 		}, "provider_result_cache"},
@@ -658,9 +657,6 @@ var jobProbes = map[string]func(t *testing.T, provider string) []string{
 		return searchOrder(t, h, h.start())
 	},
 	"artist": func(t *testing.T, provider string) []string {
-		if provider == "musicbrainz" {
-			return anchoredArtistContent(t)
-		}
 		return servedBy(t, "/artists/"+provider+"/1/content")
 	},
 	"album": func(t *testing.T, provider string) []string {
@@ -760,53 +756,6 @@ func TestEveryJobAProviderLogsIsWiredToThatProvider(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func anchoredArtistContent(t *testing.T) []string {
-	t.Helper()
-	h := storedIdentityHarness(t, everyProviderOn())
-	serve(t, h.start(), "/artists/deezer/1/content")
-	if h.transport.askedReleaseGroups() {
-		return []string{"musicbrainz"}
-	}
-	return nil
-}
-
-func storedIdentityHarness(t *testing.T, providers search.ProviderSettings) *harness {
-	t.Helper()
-	pool := dbtest.Pool(t)
-	ctx := t.Context()
-	forget := func() {
-		_, _ = pool.Exec(t.Context(), `DELETE FROM entity_identity WHERE provider = 'deezer' AND external_id = '1' AND kind = 'artist'`)
-	}
-	forget()
-	if _, err := pool.Exec(ctx, `INSERT INTO entity_identity (provider, external_id, kind, mbid, xref) VALUES ('deezer', '1', 'artist', $1, '{"deezer":"1"}')`, probeArtistMBID); err != nil {
-		t.Fatalf("seed identity: %v", err)
-	}
-	t.Cleanup(forget)
-	h := newHarness(t, providers)
-	h.deps.Pool = pool
-	return h
-}
-
-func (rt *recordingTransport) askedReleaseGroups() bool {
-	for _, call := range rt.recorded() {
-		if call.host == "musicbrainz.org" && strings.HasPrefix(call.path, "/ws/2/release-group") {
-			return true
-		}
-	}
-	return false
-}
-
-func TestArtistContent_WithoutMusicBrainzAStoredIdentityIsNotAnchored(t *testing.T) {
-	h := storedIdentityHarness(t, everyProviderOff())
-
-	if code := serve(t, h.start(), "/artists/deezer/1/content"); code >= 500 {
-		t.Errorf("artist content answered %d without MusicBrainz", code)
-	}
-	if h.transport.askedReleaseGroups() {
-		t.Error("artist content asked MusicBrainz for release groups although it is off")
 	}
 }
 

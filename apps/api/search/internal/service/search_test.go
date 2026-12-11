@@ -1086,14 +1086,10 @@ func TestService_Search_CancelledCallerDoesNotFailSharedFanOut(t *testing.T) {
 	})
 }
 
-type panickingIdentityStore struct{}
+type panickingArtworkFill struct{}
 
-func (panickingIdentityStore) LookupByProviderID(context.Context, domain.ResultKind, domain.Provider, string) (string, map[domain.Provider]string, bool) {
-	panic("identity store bug")
-}
-
-func (panickingIdentityStore) LookupByProviderIDs(context.Context, []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {
-	panic("identity store bug")
+func (panickingArtworkFill) Fill(context.Context, []domain.SearchResult) []domain.SearchResult {
+	panic("artwork fill bug")
 }
 
 func TestService_PanicBelowResolveColdDegradesToPartial(t *testing.T) {
@@ -1106,7 +1102,7 @@ func TestService_PanicBelowResolveColdDegradesToPartial(t *testing.T) {
 	cache := memory.NewFakeResultCache()
 	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
 		c.ResultCache = cache
-		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(&memory.ArtworkLookup{}), searchtest.UseIdentityStore(panickingIdentityStore{}))
+		c.Artwork = panickingArtworkFill{}
 	})
 
 	const callers = 2
@@ -1301,47 +1297,6 @@ func TestService_MBIDIndexAttachesMBIDForArtwork(t *testing.T) {
 	}
 	if atomic.LoadInt32(&idx.lookups) == 0 {
 		t.Error("MBID index was never consulted")
-	}
-}
-
-func TestService_IdentityStoreResolvesArtworkWhenMBAbsent(t *testing.T) {
-	bg := memory.NewTracker(t)
-	resolver := &capturingArtworkLookup{url: "https://caa/right-face.jpg"}
-	store := &memory.FakeIdentityStore{Mbid: "durable-mbid", Xref: map[domain.Provider]string{"discogs": "123"}}
-	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(resolver), searchtest.UseArtworkCache(&memory.FakeArtworkCache{Store: map[string]string{}}), searchtest.UseIdentityStore(store))
-	})
-
-	out := runSearch(t, svc, "humble")
-	bg.Wait()
-
-	if atomic.LoadInt32(&store.Lookups) == 0 {
-		t.Error("identity store was never consulted")
-	}
-	if resolver.gotMBID != "durable-mbid" {
-		t.Errorf("resolver got mbid %q, want the durable MBID attached from the store", resolver.gotMBID)
-	}
-	if out.Results[0].Xref["discogs"] != "123" {
-		t.Errorf("xref = %v, want the bridged ids attached from the store", out.Results[0].Xref)
-	}
-}
-
-func TestService_BackgroundArtworkUsesTheDurableIdentity(t *testing.T) {
-	bg := memory.NewTracker(t)
-	resolver := &fakeIdentityAwareResolver{url: "https://caa/right.jpg"}
-	cache := &memory.FakeArtworkCache{Store: map[string]string{}}
-	store := &memory.FakeIdentityStore{Mbid: "durable-mbid", Xref: map[domain.Provider]string{"discogs": "123"}}
-	p := &memory.FakeProvider{Provider: domain.ProviderDeezer, Results: []domain.SearchResult{memory.DeezerTrack("Humble", "Kendrick Lamar", 80)}}
-	svc := searchtest.NewSearchServiceWith(t, bg, []ports.SearchProvider{p}, service.NewCircuitBreaker(clock.Now), func(c *service.Collaborators) {
-		c.Artwork = searchtest.NewArtworkFill(t, bg, searchtest.UseArtworkLookup(resolver), searchtest.UseArtworkCache(cache), searchtest.UseIdentityStore(store))
-	})
-
-	runSearch(t, svc, "humble")
-	bg.Wait()
-
-	if got := cache.Store["Humble"]; got != "https://caa/right.jpg" {
-		t.Errorf("cached artwork = %q, want the identity-resolved image", got)
 	}
 }
 
@@ -1548,7 +1503,7 @@ func TestContentBreaker_SearchTrippedProviderShortCircuitsContent(t *testing.T) 
 					calls.Add(1)
 					return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, nil
 				}}
-				svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}), searchtest.ArtistBreaker(cb))
+				svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistIdentity(memory.FixedIdentity{}), searchtest.ArtistBreaker(cb))
 				return svc.GetAlbums(t.Context(), domain.ProviderDeezer, "42", nil, 10)
 			},
 		},
@@ -1708,7 +1663,7 @@ func assertHalfOpenProbeOutcome(t *testing.T, tc halfOpenProbeCase) {
 		}
 		return []domain.SearchResult{memory.AlbumFrom(domain.ProviderDeezer, "a", "DAMN.")}, tc.err
 	}}
-	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistIdentities(&memory.FakeIdentityStore{}), searchtest.ArtistBreaker(cb))
+	svc := searchtest.NewArtistContent(t, map[domain.Provider]ports.ArtistContentProvider{domain.ProviderDeezer: p}, searchtest.ArtistIdentity(memory.FixedIdentity{}), searchtest.ArtistBreaker(cb))
 
 	_, _ = svc.GetAlbums(ctx, domain.ProviderDeezer, "42", nil, 10)
 

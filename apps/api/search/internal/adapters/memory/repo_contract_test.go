@@ -50,15 +50,3 @@ func TestEventRepo_KeepsTheRepoContract(t *testing.T) {
 		return eventsUnderContract{&memory.EventRepo{}}
 	})
 }
-
-type identityUnderContract struct{ *memory.IdentityRepo }
-
-func (i identityUnderContract) SeedIdentity(_ *testing.T, kind domain.ResultKind, mbid string, xref map[domain.Provider]string) {
-	i.Seed(kind, mbid, xref)
-}
-
-func TestIdentityRepo_KeepsTheRepoContract(t *testing.T) {
-	contracttest.IdentityRepoContract(t, func(*testing.T) contracttest.IdentityRepoUnderTest {
-		return identityUnderContract{&memory.IdentityRepo{}}
-	})
-}

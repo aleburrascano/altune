@@ -2,13 +2,9 @@ package cache_test
 
 import (
 	"altune/api/search/internal/adapters/cache"
-	"altune/api/search/internal/domain"
-	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
-	"context"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -72,36 +68,4 @@ func unreachableRedisClient(t *testing.T) *goredis.Client {
 	})
 	t.Cleanup(func() { _ = client.Close() })
 	return client
-}
-
-type recordingIdentityStore struct {
-	mbid  string
-	xref  map[domain.Provider]string
-	found bool
-
-	mu          sync.Mutex
-	lookupCalls int
-}
-
-func (f *recordingIdentityStore) LookupByProviderID(context.Context, domain.ResultKind, domain.Provider, string) (string, map[domain.Provider]string, bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.lookupCalls++
-	return f.mbid, f.xref, f.found
-}
-
-func (f *recordingIdentityStore) LookupByProviderIDs(ctx context.Context, refs []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {
-	hits := map[ports.IdentityRef]ports.IdentityHit{}
-	for _, ref := range refs {
-		if mbid, xref, ok := f.LookupByProviderID(ctx, ref.Kind, ref.Provider, ref.ExternalID); ok {
-			hits[ref] = ports.IdentityHit{MBID: mbid, Xref: xref}
-		}
-	}
-	return hits
-}
-
-func (f *recordingIdentityStore) calls() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.lookupCalls
 }

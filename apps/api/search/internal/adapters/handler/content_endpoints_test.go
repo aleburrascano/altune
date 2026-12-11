@@ -156,22 +156,6 @@ func TestHandleRelatedTracks_LimitClamping(t *testing.T) {
 	}
 }
 
-type stubIdentityStore struct {
-	xref map[domain.Provider]string
-}
-
-func (s stubIdentityStore) LookupByProviderID(context.Context, domain.ResultKind, domain.Provider, string) (string, map[domain.Provider]string, bool) {
-	return "mbid-artist", s.xref, true
-}
-
-func (s stubIdentityStore) LookupByProviderIDs(_ context.Context, refs []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {
-	hits := map[ports.IdentityRef]ports.IdentityHit{}
-	for _, ref := range refs {
-		hits[ref] = ports.IdentityHit{MBID: "mbid-artist", Xref: s.xref}
-	}
-	return hits
-}
-
 type partialContentProvider struct {
 	provider domain.Provider
 	down     bool
@@ -198,20 +182,30 @@ func (p partialContentProvider) GetArtistAlbums(_ context.Context, _ domain.Prov
 	return p.result(domain.ResultKindAlbum, id)
 }
 
-func identityContentRouter(t testing.TB, down map[domain.Provider]bool) chi.Router {
-	all := []domain.Provider{
+func identityContentProviders() []domain.Provider {
+	return []domain.Provider{
 		domain.ProviderDeezer, domain.ProviderMusicBrainz, domain.ProviderSoundCloud,
 		domain.ProviderITunes, domain.ProviderTheAudioDB,
 		domain.ProviderDiscogs, domain.ProviderYouTube,
 		domain.ProviderAppleMusic, domain.ProviderSpotify,
 	}
+}
+
+func identityContentKnownIDs() string {
+	var entries []string
+	for _, pn := range identityContentProviders() {
+		entries = append(entries, pn.String()+":id-"+pn.String())
+	}
+	return strings.Join(entries, ",")
+}
+
+func identityContentRouter(t testing.TB, down map[domain.Provider]bool) chi.Router {
+	all := identityContentProviders()
 	providers := make(map[domain.Provider]ports.ArtistContentProvider, len(all))
-	xref := make(map[domain.Provider]string, len(all))
 	for _, pn := range all {
 		providers[pn] = partialContentProvider{provider: pn, down: down[pn]}
-		xref[pn] = "id-" + pn.String()
 	}
-	svc := searchtest.NewArtistContent(t, providers, searchtest.ArtistIdentities(stubIdentityStore{xref: xref}))
+	svc := searchtest.NewArtistContent(t, providers)
 	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Artist: svc}), clock.Now)
 	router := chi.NewRouter()
 	router.Use(discAsTestUser)
@@ -270,11 +264,11 @@ func artistContentBodies(t *testing.T, router chi.Router) map[string]json.RawMes
 	t.Helper()
 	bodies := map[string]json.RawMessage{}
 	for _, path := range []string{"top-tracks", "albums"} {
-		rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/"+path+"?name=Artist", nil)
+		rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/"+path+"?name=Artist&ids="+identityContentKnownIDs(), nil)
 		discAssertStatus(t, rec, http.StatusOK)
 		bodies[path] = rec.Body.Bytes()
 	}
-	rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/content?name=Artist", nil)
+	rec := discServe(t, router, http.MethodGet, "/discovery/artists/deezer/id-deezer/content?name=Artist&ids="+identityContentKnownIDs(), nil)
 	discAssertStatus(t, rec, http.StatusOK)
 	var combined map[string]json.RawMessage
 	if err := json.Unmarshal(rec.Body.Bytes(), &combined); err != nil {

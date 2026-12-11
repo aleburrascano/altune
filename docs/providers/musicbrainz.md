@@ -106,8 +106,8 @@ enrichment endpoint — available to the client now. **Merge-use removed:** ADR-
 into `Merge` through a pre-merge `stampIdentities` pass and an `EntityResolutionBridge` tier, but the
 stamp only fired on MusicBrainz search results, and MusicBrainz is no longer a searcher (its
 1 req/s limit cannot answer inside the 1.5s search deadline). With nothing to stamp, the stamper,
-the `IdentityBridge` port and the bridge tier were deleted; the `entity_identity` rows the stamper
-wrote are still read by artist detail and search artwork, and nothing writes new ones.
+the `IdentityBridge` port and the bridge tier were deleted; the `entity_identity` table the stamper
+wrote was dropped, and artist detail and search artwork fall back to the live MusicBrainz lookup.
 
 ### 5. Cover Art Archive — HD MBID-keyed album art — ✅ BUILT on detail-open (`musicbrainz-enrichment`, 2026-06-22)
 `coverartarchive.org/release-group/{mbid}` → front cover at **250/500/1200px** (verified 200 + real

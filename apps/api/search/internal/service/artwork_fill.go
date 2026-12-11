@@ -8,12 +8,10 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/parallel"
 	"altune/api/shared/redact"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -27,12 +25,11 @@ const (
 )
 
 type ArtworkFiller struct {
-	resolver      ports.TaggingArtworkLookup
-	cache         ports.ArtworkCache
-	identityStore ports.IdentityStore
-	mbidIndex     ports.MBIDIndex
-	bg            *background.Tracker
-	live          liveStage
+	resolver  ports.TaggingArtworkLookup
+	cache     ports.ArtworkCache
+	mbidIndex ports.MBIDIndex
+	bg        *background.Tracker
+	live      liveStage
 }
 
 type liveStage interface {
@@ -62,37 +59,34 @@ func (NoFill) Fill(_ context.Context, results []domain.SearchResult) []domain.Se
 func NewArtworkFiller(
 	resolver ports.TaggingArtworkLookup,
 	cache ports.ArtworkCache,
-	identityStore ports.IdentityStore,
 	mbidIndex ports.MBIDIndex,
 	bg *background.Tracker,
 ) (*ArtworkFiller, error) {
-	return newFiller(resolver, cache, identityStore, mbidIndex, bg, backgroundLive{})
+	return newFiller(resolver, cache, mbidIndex, bg, backgroundLive{})
 }
 
-func NewPendingFiller(identityStore ports.IdentityStore, bg *background.Tracker) (*ArtworkFiller, error) {
-	return newFiller(NoLookup{}, NoArtworkCache{}, identityStore, NoArtworkMBIDIndex{}, bg, noLive{})
+func NewPendingFiller(bg *background.Tracker) (*ArtworkFiller, error) {
+	return newFiller(NoLookup{}, NoArtworkCache{}, NoArtworkMBIDIndex{}, bg, noLive{})
 }
 
 func newFiller(
 	resolver ports.TaggingArtworkLookup,
 	cache ports.ArtworkCache,
-	identityStore ports.IdentityStore,
 	mbidIndex ports.MBIDIndex,
 	bg *background.Tracker,
 	live liveStage,
 ) (*ArtworkFiller, error) {
 	for name, missing := range map[string]bool{
-		"resolver":      resolver == nil,
-		"cache":         cache == nil,
-		"identityStore": identityStore == nil,
-		"mbidIndex":     mbidIndex == nil,
-		"tracker":       bg == nil,
+		"resolver":  resolver == nil,
+		"cache":     cache == nil,
+		"mbidIndex": mbidIndex == nil,
+		"tracker":   bg == nil,
 	} {
 		if missing {
 			return nil, fmt.Errorf("%w: %s", domain.ErrArtworkCollaboratorRequired, name)
 		}
 	}
-	return &ArtworkFiller{resolver: resolver, cache: cache, identityStore: identityStore, mbidIndex: mbidIndex, bg: bg, live: live}, nil
+	return &ArtworkFiller{resolver: resolver, cache: cache, mbidIndex: mbidIndex, bg: bg, live: live}, nil
 }
 
 func (a *ArtworkFiller) Fill(ctx context.Context, results []domain.SearchResult) []domain.SearchResult {
@@ -105,9 +99,8 @@ func (a *ArtworkFiller) Fill(ctx context.Context, results []domain.SearchResult)
 	defer cancel()
 
 	top := results[:limit]
-	filler := a.withPrefetchedIdentities(fillCtx, top)
-	filled, live := filler.fillFromCache(ctx, fillCtx, top)
-	filler.resolveLater(ctx, filled, live)
+	filled, live := a.fillFromCache(ctx, fillCtx, top)
+	a.resolveLater(ctx, filled, live)
 	return append(filled, results[limit:]...)
 }
 
@@ -155,53 +148,6 @@ func forEachBounded(ctx context.Context, n int, titleOf func(i int) string, work
 	_ = g.Wait()
 }
 
-func (a *ArtworkFiller) withPrefetchedIdentities(ctx context.Context, results []domain.SearchResult) *ArtworkFiller {
-	refs := durableIdentityRefs(results)
-	if len(refs) == 0 {
-		return a
-	}
-	scoped := *a
-	scoped.identityStore = prefetchedIdentities(a.identityStore.LookupByProviderIDs(ctx, refs))
-	return &scoped
-}
-
-func durableIdentityRefs(results []domain.SearchResult) []ports.IdentityRef {
-	refs := make([]ports.IdentityRef, 0, len(results))
-	for _, r := range results {
-		if usableArtwork(r.ImageURL) || !needsDurableIdentity(r) {
-			continue
-		}
-		refs = append(refs, durableIdentityRef(r))
-	}
-	return refs
-}
-
-func needsDurableIdentity(r domain.SearchResult) bool {
-	return len(r.Xref) == 0 && len(r.Sources) > 0
-}
-
-func durableIdentityRef(r domain.SearchResult) ports.IdentityRef {
-	src := r.Sources[0]
-	return ports.IdentityRef{Kind: r.Kind, Provider: src.Provider, ExternalID: string(src.ExternalID)}
-}
-
-type prefetchedIdentities map[ports.IdentityRef]ports.IdentityHit
-
-func (p prefetchedIdentities) LookupByProviderID(_ context.Context, kind domain.ResultKind, provider domain.Provider, externalID string) (string, map[domain.Provider]string, bool) {
-	hit, ok := p[ports.IdentityRef{Kind: kind, Provider: provider, ExternalID: externalID}]
-	return hit.MBID, maps.Clone(hit.Xref), ok
-}
-
-func (p prefetchedIdentities) LookupByProviderIDs(_ context.Context, refs []ports.IdentityRef) map[ports.IdentityRef]ports.IdentityHit {
-	hits := map[ports.IdentityRef]ports.IdentityHit{}
-	for _, ref := range refs {
-		if hit, ok := p[ref]; ok {
-			hits[ref] = hit
-		}
-	}
-	return hits
-}
-
 type liveArtworkJob struct {
 	pending bool
 	mbid    string
@@ -231,28 +177,10 @@ func defaultArtworkSource(result *domain.SearchResult) {
 }
 
 func (a *ArtworkFiller) lookupMBID(ctx context.Context, result *domain.SearchResult) string {
-	if mbid := cmp.Or(string(result.EntityMBID()), a.lookupDurableIdentity(ctx, result)); mbid != "" {
+	if mbid := string(result.EntityMBID()); mbid != "" {
 		return mbid
 	}
 	return a.lookupMBIDIndex(ctx, *result)
-}
-
-func (a *ArtworkFiller) lookupDurableIdentity(ctx context.Context, result *domain.SearchResult) string {
-	if !needsDurableIdentity(*result) {
-		return ""
-	}
-	ref := durableIdentityRef(*result)
-	mbid, xref, ok := a.identityStore.LookupByProviderID(ctx, ref.Kind, ref.Provider, ref.ExternalID)
-	if !ok {
-		return ""
-	}
-	if len(xref) > 0 {
-		result.Xref = xref
-	}
-	slog.DebugContext(ctx, "identity.durable_resolved",
-		"kind", result.Kind.String(), "provider", ref.Provider.String(),
-		"external_id", ref.ExternalID, "mbid", mbid, "bridged_ids", len(xref))
-	return mbid
 }
 
 func (a *ArtworkFiller) lookupMBIDIndex(ctx context.Context, result domain.SearchResult) string {

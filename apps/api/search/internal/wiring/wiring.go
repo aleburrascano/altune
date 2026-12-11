@@ -148,7 +148,6 @@ type storeSet struct {
 	Events        *persistence.PostgresEventStore
 	History       *persistence.PostgresSearchHistoryRepository
 	SpellingHints ports.SpellingHintsStore
-	Identities    ports.IdentityStore
 }
 
 func newStoreSet(d Deps) (storeSet, error) {
@@ -161,13 +160,6 @@ func newStoreSet(d Deps) (storeSet, error) {
 	if err != nil {
 		return storeSet{}, err
 	}
-	var identities ports.IdentityStore
-	if d.Pool != nil {
-		identities, err = newIdentityStore(d, signal)
-	}
-	if err != nil {
-		return storeSet{}, err
-	}
 	return storeSet{
 		Pool:          d.Pool,
 		Redis:         d.Redis,
@@ -176,16 +168,7 @@ func newStoreSet(d Deps) (storeSet, error) {
 		Events:        persistence.NewPostgresEventStore(d.Pool, clock.Now),
 		History:       persistence.NewPostgresSearchHistoryRepository(d.Pool),
 		SpellingHints: vocabulary,
-		Identities:    identities,
 	}, nil
-}
-
-func newIdentityStore(d Deps, signal *cache.Signal) (ports.IdentityStore, error) {
-	store, err := cache.NewRedisIdentityStore(persistence.NewPostgresIdentityStore(d.Pool), d.Redis, signal)
-	if err != nil {
-		return nil, fmt.Errorf("build the identity store: %w", err)
-	}
-	return store, nil
 }
 
 func newVocabularyStore(redis *goredis.Client, signal *cache.Signal) (ports.SpellingHintsStore, error) {
@@ -523,7 +506,6 @@ func (p provider) catalogSlots() []jobSlot {
 	return []jobSlot{
 		{jobSearch, p.search != nil},
 		{jobArtist, p.artist != nil},
-		{jobArtist, p.artistAnchor != nil},
 		{jobAlbum, p.album != nil},
 		{jobAlbum, p.albumFallback != nil},
 		{jobRelated, p.related != nil},
@@ -863,10 +845,6 @@ func newRelatedService(t *providerTable, breaker *service.CircuitBreaker) (*serv
 }
 
 func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBreaker, bg *background.Tracker) (*service.GetArtistContentService, error) {
-	identity, err := artistIdentity(s)
-	if err != nil {
-		return nil, err
-	}
 	anchoring, err := artistAnchoring(t.named(rowMusicBrainz), breaker)
 	if err != nil {
 		return nil, err
@@ -875,20 +853,9 @@ func newArtistService(t *providerTable, s storeSet, breaker *service.CircuitBrea
 	if err != nil {
 		return nil, fmt.Errorf("build the discography telemetry: %w", err)
 	}
-	r0, err := service.NewGetArtistContentService(t.artistProviders(), t.albumProviders(), identity, anchoring, discographyTelemetry, breaker)
+	r0, err := service.NewGetArtistContentService(t.artistProviders(), t.albumProviders(), service.SeedPathIdentity{}, anchoring, discographyTelemetry, breaker)
 	if err != nil {
 		return r0, fmt.Errorf("new get artist content service: %w", err)
-	}
-	return r0, nil
-}
-
-func artistIdentity(s storeSet) (service.ArtistIdentity, error) {
-	if s.Identities == nil {
-		return service.SeedPathIdentity{}, nil
-	}
-	r0, err := service.NewStoreIdentity(s.Identities)
-	if err != nil {
-		return r0, fmt.Errorf("new store identity: %w", err)
 	}
 	return r0, nil
 }
@@ -978,7 +945,7 @@ func newSearchService(ctx context.Context, w wiring, breaker *service.CircuitBre
 	if err := planArtworkAndRelated(p, w, breaker); err != nil {
 		return nil, err
 	}
-	planIdentityAndFavorites(p, w.stores)
+	planFavorites(p, w.stores)
 	if err := planResultCaches(p, w.deps.Search, w.stores); err != nil {
 		return nil, err
 	}
@@ -1072,12 +1039,8 @@ func newFindRelatedService(t *providerTable, s storeSet, breaker *service.Circui
 
 func newArtworkFiller(w wiring) (*service.ArtworkFiller, error) {
 	s := w.stores
-	var identities ports.IdentityStore = service.NoIdentities{}
-	if s.Identities != nil {
-		identities = s.Identities
-	}
 	if s.Redis == nil {
-		return newPendingArtworkFiller(identities, w)
+		return newPendingArtworkFiller(w)
 	}
 	artworkCache, err := cache.NewRedisArtworkCache(s.Redis, s.Signal)
 	if err != nil {
@@ -1087,28 +1050,25 @@ func newArtworkFiller(w wiring) (*service.ArtworkFiller, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the enrichment cache: %w", err)
 	}
-	r0, err := service.NewArtworkFiller(w.artwork, artworkCache, identities, enrichmentCache, w.deps.Tracker)
+	r0, err := service.NewArtworkFiller(w.artwork, artworkCache, enrichmentCache, w.deps.Tracker)
 	if err != nil {
 		return r0, fmt.Errorf("new artwork filler: %w", err)
 	}
 	return r0, nil
 }
 
-func newPendingArtworkFiller(identities ports.IdentityStore, w wiring) (*service.ArtworkFiller, error) {
-	r0, err := service.NewPendingFiller(identities, w.deps.Tracker)
+func newPendingArtworkFiller(w wiring) (*service.ArtworkFiller, error) {
+	r0, err := service.NewPendingFiller(w.deps.Tracker)
 	if err != nil {
 		return r0, fmt.Errorf("new pending filler: %w", err)
 	}
 	return r0, nil
 }
 
-func planIdentityAndFavorites(p *searchPlan, s storeSet) {
+func planFavorites(p *searchPlan, s storeSet) {
 	if s.Pool != nil {
 		p.collaborators.Favorites = persistence.NewPostgresFavoritesRepository(s.Pool)
 		p.choose("favorites")
-	}
-	if s.Identities != nil {
-		p.choose("identity_store")
 	}
 }
 
