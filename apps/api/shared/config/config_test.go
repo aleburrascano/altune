@@ -2280,6 +2280,37 @@ func TestValidate_UnreleasedSourceIsStoreOrCache(t *testing.T) {
 	}
 }
 
+func TestLoad_SLOEvalIsOffUnlessOn(t *testing.T) {
+	for value, want := range map[string]bool{"unset": false, "off": false, "on": true} {
+		t.Run(value, func(t *testing.T) {
+			overrides := map[string]string{}
+			if value != "unset" {
+				overrides["SLO_EVAL"] = value
+			}
+			setEnv(t, validConfigEnv(overrides))
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatalf("Load = %v", err)
+			}
+			if got := cfg.Capabilities().HasSLOEval(); got != want {
+				t.Errorf("HasSLOEval = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestValidate_SLOEvalRefusesAnythingButOnAndOff(t *testing.T) {
+	for _, value := range []string{"true", "ON", "1", " "} {
+		t.Run(value, func(t *testing.T) {
+			setEnv(t, validConfigEnv(map[string]string{"SLO_EVAL": value}))
+			_, err := config.Load()
+			if err == nil || !strings.Contains(err.Error(), "SLO_EVAL") {
+				t.Errorf("Load err = %v, want an error naming SLO_EVAL", err)
+			}
+		})
+	}
+}
+
 func TestLoad_UnreleasedSourceDefaultsToStore(t *testing.T) {
 	setEnv(t, validConfigEnv(nil))
 	cfg, err := config.Load()

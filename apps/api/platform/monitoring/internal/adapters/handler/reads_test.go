@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
+	"altune/api/platform/monitoring/internal/domain"
 	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/platform/monitoring/internal/service"
 	"altune/api/shared/clock"
@@ -91,6 +92,90 @@ func serveRead(t *testing.T, deps handler.Deps, path string) *httptest.ResponseR
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
 	return rec
+}
+
+type fakeSLOReport struct{ report domain.SLOReport }
+
+func (f fakeSLOReport) SLOReport() domain.SLOReport { return f.report }
+
+func sloReportFixture() domain.SLOReport {
+	evaluated := time.UnixMilli(1796205600000).UTC()
+	return domain.SLOReport{
+		Evaluating: true, LiveInterval: time.Minute, SlowestQuery: "q084", SlowestQueryTook: 12 * time.Millisecond,
+		LastLiveAt: evaluated, LastRollupAt: evaluated.Add(-30 * time.Minute),
+		Statuses: []domain.SLOStatus{
+			{
+				Spec:   domain.SLOSpec{Name: "account-signin-1s", Feature: "account", Tier: "headline", Target: 0.95, WindowDays: 28},
+				Counts: domain.WindowCounts{Good: 90, Total: 100}, Burn1h: 3, Burn24h: 1.5, State: domain.SLOStateBurning, EvaluatedAt: evaluated,
+			},
+			{
+				Spec:  domain.SLOSpec{Name: "offline-save-eventually-ready", Feature: "offline", Tier: "headline", Target: 0.99, WindowDays: 28},
+				State: domain.SLOStatePendingEvents,
+			},
+		},
+	}
+}
+
+func TestContract_SLOsMatchesFixture(t *testing.T) {
+	rec := serveRead(t, handler.Deps{SLOs: fakeSLOReport{report: sloReportFixture()}}, "/slos")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+	}
+	assertMatchesFixture(t, "observe_slos.json", rec.Body.Bytes())
+}
+
+func decodeSLOs(t *testing.T, rec *httptest.ResponseRecorder) (evaluating bool, byName map[string]map[string]any) {
+	t.Helper()
+	var body struct {
+		Evaluating bool             `json:"evaluating"`
+		SLOs       []map[string]any `json:"slos"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	byName = map[string]map[string]any{}
+	for _, s := range body.SLOs {
+		byName[s["name"].(string)] = s
+	}
+	return body.Evaluating, byName
+}
+
+func TestSLOs_WithTheFlagOffEverySLOIsListedAsNotEvaluatingOrPendingAndNothingRuns(t *testing.T) {
+	rec := serveRead(t, handler.Deps{}, "/slos")
+
+	evaluating, byName := decodeSLOs(t, rec)
+
+	if rec.Code != http.StatusOK || evaluating {
+		t.Fatalf("status = %d evaluating = %v, want 200 and not evaluating", rec.Code, evaluating)
+	}
+	if len(byName) != len(domain.SLOSpecs()) {
+		t.Errorf("%d SLOs listed, want all %d generated ones", len(byName), len(domain.SLOSpecs()))
+	}
+	for name, s := range byName {
+		if status := s["status"]; status != "not-evaluating" && status != "pending-events" {
+			t.Errorf("%s status = %v, want not-evaluating or pending-events", name, status)
+		}
+		if s["attainment"] != nil || s["budget_remaining"] != nil {
+			t.Errorf("%s reports an attainment without any count", name)
+		}
+	}
+}
+
+func TestSLOs_AStaleSLOIsReportedStaleWithItsLastCounts(t *testing.T) {
+	report := sloReportFixture()
+	report.Statuses[0].State = domain.SLOStateStale
+
+	rec := serveRead(t, handler.Deps{SLOs: fakeSLOReport{report: report}}, "/slos")
+
+	_, byName := decodeSLOs(t, rec)
+	got := byName["account-signin-1s"]
+	if got["status"] != "stale" || got["good"] != float64(90) || got["total"] != float64(100) {
+		t.Errorf("status = %+v, want stale with 90 of 100 kept", got)
+	}
+	if got["attainment"] != 0.9 {
+		t.Errorf("attainment = %v, want 0.9", got["attainment"])
+	}
 }
 
 func TestReadsMetricsLive_ServesTheSource(t *testing.T) {

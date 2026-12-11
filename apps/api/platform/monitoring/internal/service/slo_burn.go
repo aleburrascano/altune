@@ -6,7 +6,6 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -14,27 +13,24 @@ import (
 	"time"
 )
 
-var ErrSLOCountsRequired = errors.New("alerts: Sources.SLOCounts is required when SLODefinitions is set")
-
 type featureBurn struct {
 	feature      string
-	defs         []domain.SLODefinition
-	policy       domain.BurnPolicy
-	counts       ports.SLOCountReader
+	members      []sloMember
+	windows      ports.SLOBurnReader
 	clock        clock.Func
 	last         *domain.Alert
 	latchedUntil time.Time
 }
 
 type burningSLO struct {
-	def         domain.SLODefinition
+	member      sloMember
 	long, short domain.WindowCounts
 }
 
-func featureBurnConditions(defs []domain.SLODefinition, policy domain.BurnPolicy, counts ports.SLOCountReader, clk clock.Func) []domain.Condition {
-	byFeature := map[string][]domain.SLODefinition{}
-	for _, def := range defs {
-		byFeature[def.Feature] = append(byFeature[def.Feature], def)
+func featureBurnConditions(members []sloMember, windows ports.SLOBurnReader, clk clock.Func) []domain.Condition {
+	byFeature := map[string][]sloMember{}
+	for _, m := range members {
+		byFeature[m.spec.Feature] = append(byFeature[m.spec.Feature], m)
 	}
 	features := make([]string, 0, len(byFeature))
 	for feature := range byFeature {
@@ -43,9 +39,9 @@ func featureBurnConditions(defs []domain.SLODefinition, policy domain.BurnPolicy
 	slices.Sort(features)
 	conditions := make([]domain.Condition, 0, len(features))
 	for _, feature := range features {
-		members := byFeature[feature]
-		slices.SortFunc(members, func(a, b domain.SLODefinition) int { return strings.Compare(a.Name, b.Name) })
-		f := &featureBurn{feature: feature, defs: members, policy: policy, counts: counts, clock: clk}
+		group := byFeature[feature]
+		slices.SortFunc(group, func(a, b sloMember) int { return strings.Compare(a.spec.Name, b.spec.Name) })
+		f := &featureBurn{feature: feature, members: group, windows: windows, clock: clk}
 		conditions = append(conditions, domain.Condition{Key: domain.FeatureBurnKey(feature), Eval: f.eval})
 	}
 	return conditions
@@ -55,20 +51,22 @@ func (f *featureBurn) eval(ctx context.Context) *domain.Alert {
 	now := f.clock().UTC()
 	var burning []burningSLO
 	var unread []string
-	for _, def := range f.defs {
-		long, short, err := f.windows(ctx, def, now)
+	var latch time.Duration
+	for _, m := range f.members {
+		long, short, err := f.windows.BurnWindows(m.spec.Name)
 		if err != nil {
-			slog.WarnContext(ctx, "slo burn read failed", "key", domain.FeatureBurnKey(f.feature), "slo", def.Name, logging.KeyError, err)
-			unread = append(unread, def.Name)
+			slog.WarnContext(ctx, "slo burn read failed", "key", domain.FeatureBurnKey(f.feature), "slo", m.spec.Name, logging.KeyError, err)
+			unread = append(unread, m.spec.Name)
 			continue
 		}
-		if f.policy.Burning(long, short, def.Target) {
-			burning = append(burning, burningSLO{def: def, long: long, short: short})
+		if m.policy.Burning(long, short, m.spec.Target) {
+			burning = append(burning, burningSLO{member: m, long: long, short: short})
+			latch = max(latch, m.policy.Latch())
 		}
 	}
 	if len(burning) > 0 {
 		f.last = f.alert(burning, unread)
-		f.latchedUntil = now.Add(f.policy.Latch())
+		f.latchedUntil = now.Add(latch)
 		return f.last
 	}
 	if len(unread) > 0 || now.Before(f.latchedUntil) {
@@ -78,24 +76,25 @@ func (f *featureBurn) eval(ctx context.Context) *domain.Alert {
 	return nil
 }
 
-func (f *featureBurn) windows(ctx context.Context, def domain.SLODefinition, now time.Time) (long, short domain.WindowCounts, err error) {
-	long, err = f.counts.SLOCounts(ctx, def.Name, now.Add(-f.policy.Long), now)
-	if err != nil {
-		return long, short, err
+func windowWords(d time.Duration) string {
+	if d%time.Hour == 0 {
+		return fmt.Sprintf("%d h", d/time.Hour)
 	}
-	short, err = f.counts.SLOCounts(ctx, def.Name, now.Add(-f.policy.Short), now)
-	return long, short, err
+	return fmt.Sprintf("%d min", d/time.Minute)
 }
 
 func (f *featureBurn) alert(burning []burningSLO, unread []string) *domain.Alert {
 	var parts []string
 	for _, b := range burning {
-		parts = append(parts, fmt.Sprintf("%s (%s) is burning its %d-day error budget at %.1fx over %s (%d of %d bad) and %.1fx over %s (%d of %d bad). "+
-			"The page threshold is %.1fx for a %.2f%% target.",
-			b.def.Title, b.def.Name, domain.SLOWindowDays,
-			domain.BurnRate(b.long, b.def.Target), f.policy.Long, b.long.Bad(), b.long.Total,
-			domain.BurnRate(b.short, b.def.Target), f.policy.Short, b.short.Bad(), b.short.Total,
-			f.policy.EffectiveThreshold(b.def.Target), b.def.Target*100))
+		spec, policy := b.member.spec, b.member.policy
+		parts = append(parts, fmt.Sprintf("%s is failing too often and is using up its %d-day error budget fast. "+
+			"Over the last %s, %d of %d were bad (%.1fx the allowed rate); over the last %s, %d of %d were bad (%.1fx). "+
+			"The page threshold is %.1fx for a %.2f%% target. "+
+			"What to do: open /observe/slos for the 28-day budget, then check recent releases and logs for the %s feature.",
+			spec.Name, spec.WindowDays,
+			windowWords(policy.Long), b.long.Bad(), b.long.Total, domain.BurnRate(b.long, spec.Target),
+			windowWords(policy.Short), b.short.Bad(), b.short.Total, domain.BurnRate(b.short, spec.Target),
+			policy.EffectiveThreshold(spec.Target), spec.Target*100, f.feature))
 	}
 	if len(unread) > 0 {
 		parts = append(parts, "Could not read: "+strings.Join(unread, ", ")+".")

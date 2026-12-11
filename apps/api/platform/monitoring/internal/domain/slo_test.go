@@ -2,42 +2,10 @@ package domain_test
 
 import (
 	"altune/api/platform/monitoring/internal/domain"
-	"os"
-	"path/filepath"
-	"strconv"
-	"strings"
+	"errors"
 	"testing"
+	"time"
 )
-
-func TestBurnTargetsMatchTheRegisterFile(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", ".claude", "slos.tsv"))
-	if err != nil {
-		t.Fatalf("reading the SLO register: %v", err)
-	}
-	targets := map[string]float64{}
-	for _, row := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
-		cols := strings.Split(row, "\t")
-		if len(cols) < 4 {
-			t.Fatalf("register row has %d columns, want at least 4: %q", len(cols), row)
-		}
-		target, err := strconv.ParseFloat(strings.TrimSuffix(cols[3], "%"), 64)
-		if err != nil {
-			t.Fatalf("register target %q: %v", cols[3], err)
-		}
-		targets[cols[0]+"/"+cols[1]] = target / 100
-	}
-
-	for _, slo := range []domain.SLO{domain.SearchAvailabilitySLO, domain.PlayAvailabilitySLO, domain.SignInAvailabilitySLO} {
-		want, ok := targets[slo.Journey+"/"+slo.Kind]
-		if !ok {
-			t.Errorf("%s/%s has a burn alert but no register row", slo.Journey, slo.Kind)
-			continue
-		}
-		if want != slo.Target {
-			t.Errorf("%s/%s burns against %v, the register says %v", slo.Journey, slo.Kind, slo.Target, want)
-		}
-	}
-}
 
 func TestGeneratedSLOsEachNameAKnownQueryAndAlertPolicy(t *testing.T) {
 	queries := make(map[domain.SLOQueryID]bool)
@@ -65,5 +33,79 @@ func TestGeneratedSLOsEachNameAKnownQueryAndAlertPolicy(t *testing.T) {
 		if spec.Policy != "" && !policies[spec.Policy] {
 			t.Errorf("%s names alert policy %s, which is not generated", spec.Name, spec.Policy)
 		}
+	}
+}
+
+func TestGeneratedHeadlineSLOsEachHaveAnAlertPolicy(t *testing.T) {
+	for _, spec := range domain.SLOSpecs() {
+		if domain.IsHeadline(spec) && spec.Policy == "" {
+			t.Errorf("headline SLO %s has no alert policy", spec.Name)
+		}
+	}
+}
+
+func TestPolicyOf_ReadsThresholdWindowsAndFloorsFromTheGeneratedAlert(t *testing.T) {
+	got := domain.PolicyOf(domain.SLOAlertSpec{Name: "x", Threshold: 14.4, LongSeconds: 3600, ShortSeconds: 300, MinTotal: 20, MinBad: 3})
+	want := domain.BurnPolicy{Threshold: 14.4, Long: time.Hour, Short: 5 * time.Minute, MinTotal: 20, MinBad: 3}
+	if got != want {
+		t.Errorf("PolicyOf = %+v, want %+v", got, want)
+	}
+	if policy := domain.BurnPolicies(domain.SLOAlerts())["default"]; policy.Threshold != 14.4 {
+		t.Errorf("the default generated policy threshold = %v, want 14.4 from spec/slo/_global.yaml", policy.Threshold)
+	}
+}
+
+func TestPolicyFor_RefusesAnUnknownPolicy(t *testing.T) {
+	_, err := domain.PolicyFor(domain.BurnPolicies(nil), domain.SLOSpec{Name: "a", Policy: "nope"})
+	if !errors.Is(err, domain.ErrUnknownBurnPolicy) {
+		t.Fatalf("error = %v, want ErrUnknownBurnPolicy", err)
+	}
+}
+
+func TestSLOSpec_OnlyAMeasurableSLOWithLiveEventsIsEvaluable(t *testing.T) {
+	ok := domain.SLOSpec{Shape: "timed", Query: "q1", Column: "good_0"}
+	cases := map[string]domain.SLOSpec{
+		"route":   {Shape: domain.SLOShapeRoute, Query: "q1", Column: "good_0"},
+		"no sql":  {Shape: "timed"},
+		"pending": {Shape: "timed", Query: "q1", Column: "good_0", Pending: []string{"e"}},
+	}
+	if !domain.IsEvaluable(ok) {
+		t.Error("a timed SLO with a query and live events is not evaluable")
+	}
+	for name, spec := range cases {
+		if domain.IsEvaluable(spec) {
+			t.Errorf("%s SLO is evaluable", name)
+		}
+	}
+}
+
+func TestJudgeLag_IsTheQueryGraceInMilliseconds(t *testing.T) {
+	if got := domain.JudgeLag(domain.SLOQuery{GraceMillis: 35000}); got != 35*time.Second {
+		t.Errorf("JudgeLag = %v, want 35s", got)
+	}
+}
+
+func TestAttainmentAndBudget_AreAbsentWithoutEventsAndNegativeWhenOverspent(t *testing.T) {
+	if _, ok := domain.Attainment(domain.WindowCounts{}); ok {
+		t.Error("attainment reported for no events")
+	}
+	if _, ok := domain.BudgetRemaining(domain.WindowCounts{}, 0.99); ok {
+		t.Error("budget reported for no events")
+	}
+	if got, _ := domain.Attainment(domain.WindowCounts{Good: 98, Total: 100}); got != 0.98 {
+		t.Errorf("attainment = %v, want 0.98", got)
+	}
+	if got, _ := domain.BudgetRemaining(domain.WindowCounts{Good: 98, Total: 100}, 0.99); got > -0.99 || got < -1.01 {
+		t.Errorf("budget remaining = %v, want -1 (twice the allowed bad events)", got)
+	}
+}
+
+func TestNotEvaluatingReport_ListsEverySLOAndKeepsPendingEventsVisible(t *testing.T) {
+	report := domain.NotEvaluatingReport([]domain.SLOSpec{{Name: "a"}, {Name: "b", Pending: []string{"e"}}})
+	if report.Evaluating || len(report.Statuses) != 2 {
+		t.Fatalf("report = %+v", report)
+	}
+	if report.Statuses[0].State != domain.SLOStateNotEvaluating || report.Statuses[1].State != domain.SLOStatePendingEvents {
+		t.Errorf("states = %v, %v", report.Statuses[0].State, report.Statuses[1].State)
 	}
 }

@@ -350,6 +350,57 @@ func TestAuth_TheConfiguredVerifierAdmitsTheOperatorAndIsProbedForHealth(t *test
 	}
 }
 
+func sloReport(t *testing.T, sloEval string) (evaluating bool, states map[string]int) {
+	t.Helper()
+	f := newJWKSFixture(t)
+	f.cfg.SLOEval = sloEval
+	h := assembledHandler(t, f.cfg)
+
+	code, body := getAs(t, h, "/observe/slos", signedToken(t, f.key, f.operator))
+
+	if code != http.StatusOK {
+		t.Fatalf("GET /observe/slos = %d, want 200; body %s", code, body)
+	}
+	var got struct {
+		Evaluating bool `json:"evaluating"`
+		SLOs       []struct {
+			Status string `json:"status"`
+		} `json:"slos"`
+	}
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatalf("decode %s: %v", body, err)
+	}
+	states = map[string]int{}
+	for _, s := range got.SLOs {
+		states[s.Status]++
+	}
+	return got.Evaluating, states
+}
+
+func TestSLOEval_OnServesAnEvaluatingReport(t *testing.T) {
+	evaluating, states := sloReport(t, "on")
+
+	if !evaluating {
+		t.Errorf("evaluating = false with SLO_EVAL=on; states %v", states)
+	}
+}
+
+func TestSLOEval_OffServesOnlyNotEvaluatingOrPending(t *testing.T) {
+	evaluating, states := sloReport(t, "off")
+
+	if evaluating {
+		t.Error("evaluating = true with SLO_EVAL=off")
+	}
+	if len(states) == 0 {
+		t.Fatal("the report lists no SLO")
+	}
+	for state, n := range states {
+		if state != "not-evaluating" && state != "pending-events" {
+			t.Errorf("%d SLOs in state %q with SLO_EVAL=off, want only not-evaluating or pending-events", n, state)
+		}
+	}
+}
+
 func TestAuth_RejectionsAndAnUnreachableKeySetReachLiveMetrics(t *testing.T) {
 	f := newJWKSFixture(t)
 	f.keysDown.Store(true)

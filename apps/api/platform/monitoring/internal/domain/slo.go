@@ -1,28 +1,28 @@
 package domain
 
-type SLO struct {
-	Journey string
-	Kind    string
-	Target  float64
-}
+import "time"
 
-var (
-	SearchAvailabilitySLO = SLO{Journey: "find music", Kind: "availability", Target: 0.995}
-	PlayAvailabilitySLO   = SLO{Journey: "play a song", Kind: "availability", Target: 0.95}
-	SignInAvailabilitySLO = SLO{Journey: "sign in", Kind: "availability", Target: 0.95}
+const (
+	SLOTierHeadline = "headline"
+	SLOShapeRoute   = "route"
 )
-
-func (s SLO) AlertKey() string {
-	return "slo_fast_burn:" + s.Journey + "/" + s.Kind
-}
-
-type SLODefinition struct {
-	Name    string
-	Feature string
-	Title   string
-	Target  float64
-}
 
 func FeatureBurnKey(feature string) string {
 	return "slo_burn." + feature
+}
+
+func IsHeadline(s SLOSpec) bool {
+	return s.Tier == SLOTierHeadline
+}
+
+func HasPendingEvents(s SLOSpec) bool {
+	return len(s.Pending) > 0
+}
+
+func IsEvaluable(s SLOSpec) bool {
+	return s.Shape != SLOShapeRoute && s.Query != "" && s.Column != "" && !HasPendingEvents(s)
+}
+
+func JudgeLag(q SLOQuery) time.Duration {
+	return time.Duration(q.GraceMillis) * time.Millisecond
 }

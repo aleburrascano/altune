@@ -1,0 +1,42 @@
+{
+  "evaluating": true,
+  "live_interval_seconds": 60,
+  "live_cadence_lowered": false,
+  "slowest_live_query": "q084",
+  "slowest_live_query_ms": 12,
+  "last_live_ms": 1796205600000,
+  "last_rollup_ms": 1796203800000,
+  "slos": [
+    {
+      "name": "account-signin-1s",
+      "feature": "account",
+      "tier": "headline",
+      "target": 0.95,
+      "window_days": 28,
+      "good": 90,
+      "total": 100,
+      "attainment": 0.9,
+      "budget_remaining": -0.9999999999999984,
+      "burn_1h": 3,
+      "burn_24h": 1.5,
+      "status": "burning",
+      "evaluated_at_ms": 1796205600000
+    },
+    {
+      "name": "offline-save-eventually-ready",
+      "feature": "offline",
+      "tier": "headline",
+      "target": 0.99,
+      "window_days": 28,
+      "good": 0,
+      "total": 0,
+      "attainment": null,
+      "budget_remaining": null,
+      "burn_1h": 0,
+      "burn_24h": 0,
+      "status": "pending-events",
+      "evaluated_at_ms": 0
+    }
+  ]
+}
+
