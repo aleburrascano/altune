@@ -16,7 +16,8 @@ const contractSpec = `{
     "/v1/ops": {"get": {"security": [{"bearerAuth": ["operator"]}], "x-rate-limit": "none", "responses": {"200": {}, "401": {}}}},
     "/v1/notes": {"put": {"security": [{"bearerAuth": []}], "x-rate-limit": "none", "x-idempotency": "natural", "responses": {"204": {}, "401": {}}}},
     "/v1/orders": {"post": {"security": [{"bearerAuth": []}], "x-rate-limit": "none", "x-idempotency": "key", "responses": {"200": {}, "201": {}, "401": {}}}},
-    "/v1/tokens": {"post": {"security": [], "x-rate-limit": "sign-in", "x-idempotency": "once", "responses": {"200": {}}}}
+    "/v1/tokens": {"post": {"security": [], "x-rate-limit": "sign-in", "x-idempotency": "once", "responses": {"200": {}}}},
+    "/v1/peek": {"post": {"security": [{"bearerAuth": []}], "x-rate-limit": "none", "x-idempotency": "no-effect", "responses": {"200": {}, "401": {}}}}
   }
 }`
 
@@ -34,6 +35,7 @@ type shop struct {
 	bad    bool
 
 	repeatStatus int
+	peekWrites   bool
 }
 
 func newShop() *shop { return &shop{notes: map[string]bool{}, orders: map[string]string{}} }
@@ -55,6 +57,11 @@ func (s *shop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/v1/notes":
 		s.notes["a"] = true
 		w.WriteHeader(http.StatusNoContent)
+	case "/v1/peek":
+		if s.peekWrites {
+			s.notes["peek"] = true
+		}
+		w.WriteHeader(http.StatusOK)
 	case "/v1/orders":
 		key := r.Header.Get("Idempotency-Key")
 		if s.bad {
@@ -89,6 +96,7 @@ func TestOperations_ReadsAuthRateAndWriteOfEachOperation(t *testing.T) {
 		"PUT /v1/notes":   "user/none/natural",
 		"POST /v1/orders": "user/none/key",
 		"POST /v1/tokens": "public/sign-in/once",
+		"POST /v1/peek":   "user/none/no-effect",
 	}
 	for id, w := range want {
 		if got[id] != w {
@@ -128,7 +136,7 @@ func TestRefusesWithoutAToken_SkipsAPrefix(t *testing.T) {
 	rec := &recorder{}
 	open := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 
-	apispectest.RefusesWithoutAToken(scoped{rec, t}, open, []byte(contractSpec), "/v1/mine", "/v1/ops", "/v1/notes", "/v1/orders")
+	apispectest.RefusesWithoutAToken(scoped{rec, t}, open, []byte(contractSpec), "/v1/mine", "/v1/ops", "/v1/notes", "/v1/orders", "/v1/peek")
 
 	if len(rec.errs) != 0 {
 		t.Errorf("errors = %v, want none once the token routes are skipped", rec.errs)
@@ -139,6 +147,40 @@ func replays(s *shop) map[string]apispectest.Replay {
 	return map[string]apispectest.Replay{
 		"PUT /v1/notes":   {Header: authed(), State: s.state},
 		"POST /v1/orders": {Header: authed(), State: s.state},
+		"POST /v1/peek":   {Header: authed(), State: s.state},
+	}
+}
+
+func TestReplaysWrites_FailsWhenANoEffectWriteChangesState(t *testing.T) {
+	rec := &recorder{}
+	s := newShop()
+	s.peekWrites = true
+
+	apispectest.ReplaysWrites(scoped{rec, t}, s, []byte(contractSpec), replays(s))
+
+	if got := strings.Join(rec.errs, "\n"); !strings.Contains(got, "POST /v1/peek: declared no-effect, but the first call changed the state") {
+		t.Errorf("errors = %q, want the state change named", got)
+	}
+}
+
+func TestReplaysWrites_ANoEffectWriteNeedsAReplayAndAState(t *testing.T) {
+	rec := &recorder{}
+	s := newShop()
+	given := replays(s)
+	given["POST /v1/peek"] = apispectest.Replay{Header: authed()}
+
+	apispectest.ReplaysWrites(scoped{rec, t}, s, []byte(contractSpec), given)
+
+	if got := strings.Join(rec.errs, "\n"); !strings.Contains(got, "a no-effect write needs a State") {
+		t.Errorf("errors = %q, want the missing State named", got)
+	}
+	rec = &recorder{}
+	delete(given, "POST /v1/peek")
+
+	apispectest.ReplaysWrites(scoped{rec, t}, s, []byte(contractSpec), given)
+
+	if got := strings.Join(rec.errs, "\n"); !strings.Contains(got, "POST /v1/peek: a no-effect write has no replay") {
+		t.Errorf("errors = %q, want the missing replay named", got)
 	}
 }
 

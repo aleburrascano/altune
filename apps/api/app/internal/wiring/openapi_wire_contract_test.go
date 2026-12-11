@@ -11,6 +11,8 @@ import (
 	"altune/api/shared/jsoncontract"
 	"altune/api/shared/timingtest"
 	"encoding/json"
+	"errors"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -117,20 +119,32 @@ type replayWorld struct {
 	seen   map[string][]int
 	sign   func(uuid.UUID) string
 
+	watched map[string]func() string
+	moved   map[string]bool
+
 	openEvent string
 }
 
 func (w *replayWorld) another() *replayWorld {
 	user := ids.Real()
-	next := &replayWorld{t: w.t, router: w.router, pool: w.pool, user: user, token: w.sign(user), seen: w.seen, sign: w.sign}
+	next := &replayWorld{t: w.t, router: w.router, pool: w.pool, user: user, token: w.sign(user), seen: w.seen, sign: w.sign, watched: w.watched, moved: w.moved}
 	w.t.Cleanup(next.forgetUser)
 	return next
 }
 
 func (w *replayWorld) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
+	key := req.Method + " " + req.URL.RequestURI()
+	state, watching := w.watched[key]
+	firstCall := watching && len(w.seen[key]) == 0
+	var before string
+	if firstCall {
+		before = state()
+	}
 	rec := httptest.NewRecorder()
 	w.router.ServeHTTP(rec, req)
-	key := req.Method + " " + req.URL.RequestURI()
+	if firstCall {
+		w.moved[key] = state() != before
+	}
 	w.seen[key] = append(w.seen[key], rec.Code)
 	maps.Copy(rw.Header(), rec.Header())
 	rw.WriteHeader(rec.Code)
@@ -193,6 +207,27 @@ func (w *replayWorld) setStatus(track, status string) {
 	if _, err := w.pool.Exec(w.t.Context(), `UPDATE tracks SET acquisition_status = $2 WHERE id = $1::uuid`, track, status); err != nil {
 		w.t.Fatalf("set the status of track %s: %v", track, err)
 	}
+}
+
+type featuredDeezer struct{}
+
+func (featuredDeezer) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Host != "api.deezer.com" {
+		return nil, errors.New("test transport: provider egress refused")
+	}
+	body := `{"data":[]}`
+	switch {
+	case strings.HasPrefix(req.URL.Path, "/search/"):
+		body = `{"data":[{"id":424242,"title":"Audio","artist":{"id":1,"name":"Replay Artist"},"album":{"id":2,"title":"Replay Album"}}]}`
+	case req.URL.Path == "/track/424242":
+		body = `{"contributors":[{"id":1,"name":"Replay Artist","role":"Main"},{"id":77,"name":"Guest Artist","role":"Featured"}]}`
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(body)),
+		Request:    req,
+	}, nil
 }
 
 func holdEveryAcquisitionJob(t *testing.T, pool *pgxpool.Pool) {
@@ -259,10 +294,10 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	fixture.cfg.YtDLPEnabled = true
 	pool := migratedDatabasePool(t)
 	holdEveryAcquisitionJob(t, pool)
-	router := assembledRouter(t, fixture.cfg, pool)
+	router := assembledRouterOver(t, fixture.cfg, pool, featuredDeezer{})
 	user := ids.Real()
 	sign := func(who uuid.UUID) string { return signedToken(t, fixture.key, who) }
-	w := &replayWorld{t: t, router: router, pool: pool, user: user, token: sign(user), seen: map[string][]int{}, sign: sign}
+	w := &replayWorld{t: t, router: router, pool: pool, user: user, token: sign(user), seen: map[string][]int{}, sign: sign, watched: map[string]func() string{}, moved: map[string]bool{}}
 	spec, err := apispec.Build(router, authtest.ErrorCodes()...)
 	if err != nil {
 		t.Fatalf("Build the spec of the production router: %v", err)
@@ -280,6 +315,7 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	w.setup(http.MethodPut, "/v1/playback/queue-state", `{"track_ids":`+ids3(a, b)+`,"natural_order":`+ids3(a, b)+`,"current_index":0,"position_ms":0,"repeat_mode":"off","shuffled":false}`)
 	w.setStatus(retryTrack, "failed")
 	w.setReady(reacquireTrack)
+	w.setReady(recoverTrack)
 	eraser := w.another()
 	eraser.setup(http.MethodPut, "/v1/playback/queue-state", `{"track_ids":`+ids3(a)+`,"natural_order":`+ids3(a)+`,"current_index":0,"position_ms":0,"repeat_mode":"off","shuffled":false}`)
 
@@ -287,8 +323,9 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	jobQueue := w.mine(`SELECT row_to_json(j)::text FROM download_jobs j JOIN tracks t ON t.id = j.track_id WHERE t.user_id = $1 ORDER BY 1`)
 	admissions := w.mine(`SELECT row_to_json(c)::text FROM download_cooldowns c JOIN tracks t ON t.id = c.track_id WHERE t.user_id = $1 ORDER BY 1`)
 	outcomes := w.mine(`SELECT row_to_json(o)::text FROM download_outcomes o JOIN tracks t ON t.id::text = o.track_id::text WHERE t.user_id = $1 ORDER BY 1`)
+	featured := w.mine(`SELECT row_to_json(x)::text FROM (SELECT f.track_id, a.* FROM track_featured_artists f JOIN featured_artists a ON a.id = f.featured_artist_id JOIN tracks t ON t.id = f.track_id WHERE t.user_id = $1) x ORDER BY 1`)
 	catalogAndJobs := func() string {
-		return strings.Join([]string{catalog(), jobQueue(), admissions(), outcomes()}, "\n--\n")
+		return strings.Join([]string{catalog(), jobQueue(), admissions(), outcomes(), featured()}, "\n--\n")
 	}
 	playlistRows := func(id string) func() string {
 		return w.mine(`SELECT p.name || ':' || COALESCE(pt.position::text, '') || ':' || COALESCE(pt.track_id::text, '') FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id WHERE p.user_id = $1 AND p.id = $2::uuid ORDER BY pt.position`, id)
@@ -336,13 +373,26 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	add(http.MethodPost, "/v1/tracks/{trackId}/retry", "/v1/tracks/"+retryTrack+"/retry", ``, catalogAndJobs)
 	add(http.MethodPatch, "/v1/tracks/{trackId}/track-number", "/v1/tracks/"+numberTrack+"/track-number", `{"track_number":3}`, catalogAndJobs)
 
+	declared := map[string]string{}
+	for _, op := range apispectest.Operations(t, spec) {
+		declared[op.Method+" "+op.Path] = op.Write
+	}
+	for id, replay := range replays {
+		method, _, _ := strings.Cut(id, " ")
+		w.watched[method+" "+replay.Target] = replay.State
+	}
+
 	apispectest.ReplaysWrites(t, w, spec, replays)
 
 	for id, replay := range replays {
 		method, _, _ := strings.Cut(id, " ")
-		first := w.seen[method+" "+replay.Target]
+		key := method + " " + replay.Target
+		first := w.seen[key]
 		if len(first) < 2 || first[0] >= http.StatusMultipleChoices {
 			t.Errorf("%s: the replay answered %v, so the first call did not succeed and the repeat proved nothing", id, first)
+		}
+		if declared[id] != "no-effect" && !w.moved[key] {
+			t.Errorf("%s: the first call changed no state, so comparing the repeat against it proved nothing", id)
 		}
 	}
 }

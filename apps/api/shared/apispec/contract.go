@@ -22,6 +22,7 @@ const (
 	WriteKey     WriteKind = "key"
 	WriteNatural WriteKind = "natural"
 	WriteOnce    WriteKind = "once"
+	WriteNoop    WriteKind = "no-effect"
 )
 
 const (
@@ -99,8 +100,8 @@ func checkWrite(op operation) error {
 	case !isWrite:
 		return nil
 	case op.write == "":
-		return errors.New("is a write and declares no Write, so add Write(WriteKey), Write(WriteNatural) or Write(WriteOnce)")
-	case op.write != WriteKey && op.write != WriteNatural && op.write != WriteOnce:
+		return errors.New("is a write and declares no Write, so add Write(WriteKey), Write(WriteNatural), Write(WriteOnce) or Write(WriteNoop)")
+	case op.write != WriteKey && op.write != WriteNatural && op.write != WriteOnce && op.write != WriteNoop:
 		return fmt.Errorf("declares the unknown write kind %q", op.write)
 	case op.write == WriteKey && op.idempotencyMax == 0:
 		return errors.New("declares Write(WriteKey) but no IdempotencyKey, so the key is never read")

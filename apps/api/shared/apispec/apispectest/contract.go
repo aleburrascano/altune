@@ -22,6 +22,7 @@ const (
 	writeOnce      = "once"
 	writeKey       = "key"
 	writeNatural   = "natural"
+	writeNoop      = "no-effect"
 	authPublic     = "public"
 	authUser       = "user"
 	authOperator   = "operator"
@@ -169,8 +170,8 @@ func ReplaysWrites(t contextT, h http.Handler, spec []byte, replays map[string]R
 func replayOne(t contextT, h http.Handler, op Operation, replay Replay) {
 	t.Helper()
 	id := op.Method + " " + op.Path
-	if op.Write == writeNatural && replay.State == nil {
-		t.Errorf("%s: a natural write needs a State to compare the end state", id)
+	if (op.Write == writeNatural || op.Write == writeNoop) && replay.State == nil {
+		t.Errorf("%s: a %s write needs a State to compare the end state", id, op.Write)
 		return
 	}
 	state := func() string {
@@ -179,8 +180,12 @@ func replayOne(t contextT, h http.Handler, op Operation, replay Replay) {
 		}
 		return replay.State()
 	}
+	before := state()
 	first := send(t, h, op, replay)
 	after1 := state()
+	if op.Write == writeNoop && after1 != before {
+		t.Errorf("%s: declared %s, but the first call changed the state from %q to %q", id, writeNoop, before, after1)
+	}
 	second := send(t, h, op, replay)
 	if first.Code >= http.StatusInternalServerError || second.Code >= http.StatusInternalServerError {
 		t.Errorf("%s: the replay answered %d then %d", id, first.Code, second.Code)

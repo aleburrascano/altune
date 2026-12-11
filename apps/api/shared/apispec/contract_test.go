@@ -32,6 +32,7 @@ func TestBuild_EmitsSecurityRateAndIdempotencyOfEachOperation(t *testing.T) {
 		apispec.Put(r, "/once", noop, asUser, unthrottled, apispec.Write(apispec.WriteOnce), apispec.NoBody(), apispec.Status(http.StatusNoContent))
 		apispec.Put(r, "/key", noop, asUser, unthrottled, apispec.Write(apispec.WriteKey), apispec.IdempotencyKey(64), apispec.NoBody(),
 			apispec.Status(http.StatusNoContent))
+		apispec.Post(r, "/noop", noop, asUser, unthrottled, apispec.Write(apispec.WriteNoop), apispec.NoBody(), apispec.Status(http.StatusNoContent))
 	})
 
 	doc := buildWithAuthCodes(t, r)
@@ -44,6 +45,7 @@ func TestBuild_EmitsSecurityRateAndIdempotencyOfEachOperation(t *testing.T) {
 		{"/v1/ops", "get", `[{"bearerAuth":["operator"]}]`, "none", ""},
 		{"/v1/once", "put", `[{"bearerAuth":[]}]`, "none", "once"},
 		{"/v1/key", "put", `[{"bearerAuth":[]}]`, "none", "key"},
+		{"/v1/noop", "post", `[{"bearerAuth":[]}]`, "none", "no-effect"},
 	}
 	for _, tc := range cases {
 		op := at(t, doc, "paths", tc.path, tc.method).(map[string]any)
@@ -132,6 +134,12 @@ func TestBuild_FailsOnARouteThatLeavesOutPartOfItsContract(t *testing.T) {
 				apispec.Delete(r, "/a", noop, asUser, unthrottled, apispec.Write(apispec.WriteKey), apispec.Status(http.StatusNoContent))
 			},
 			"declares Write(WriteKey) but no IdempotencyKey",
+		},
+		"read with the no-effect kind": {
+			func(r chi.Router) {
+				apispec.Get(r, "/a", noop, asUser, unthrottled, apispec.Write(apispec.WriteNoop), apispec.Status(http.StatusNoContent))
+			},
+			"is a read but declares Write(no-effect)",
 		},
 		"key header on a natural write": {
 			func(r chi.Router) {

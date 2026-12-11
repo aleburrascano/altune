@@ -36,8 +36,13 @@ func productionRouterFor(t *testing.T, cfg *config.Config) *chi.Mux {
 
 func assembledRouter(t *testing.T, cfg *config.Config, pool *pgxpool.Pool) *chi.Mux {
 	t.Helper()
+	return assembledRouterOver(t, cfg, pool, refuseEgress{})
+}
+
+func assembledRouterOver(t *testing.T, cfg *config.Config, pool *pgxpool.Pool, transport http.RoundTripper) *chi.Mux {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
-	assembly, err := wiring.Assemble(ctx, cfg, wiring.Handles{Pool: pool, Transport: refuseEgress{}, Tracker: testTracker(t)})
+	assembly, err := wiring.Assemble(ctx, cfg, wiring.Handles{Pool: pool, Transport: transport, Tracker: testTracker(t)})
 	if err != nil {
 		t.Fatalf("Assemble: %v", err)
 	}
