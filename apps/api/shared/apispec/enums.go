@@ -2,17 +2,26 @@ package apispec
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
+	"go/ast"
 	"go/constant"
+	"go/importer"
+	"go/parser"
 	"go/token"
 	"go/types"
+	"io"
+	"os"
 	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
 )
 
-const externalTestSuffix = "_test"
+const (
+	externalTestSuffix      = "_test"
+	generatedTestMainSuffix = ".test"
+)
 
 type enumConst struct {
 	file  string
@@ -28,23 +37,29 @@ func loadEnums(wanted map[typeKey]bool) (map[typeKey][]any, error) {
 	for key := range wanted {
 		patterns[strings.TrimSuffix(key.pkg, externalTestSuffix)] = true
 	}
-	fset := token.NewFileSet()
 	cfg := &packages.Config{
-		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes |
-			packages.NeedTypesInfo | packages.NeedImports,
-		Fset:  fset,
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports |
+			packages.NeedDeps | packages.NeedExportFile | packages.NeedModule,
 		Tests: true,
 	}
 	loaded, err := packages.Load(cfg, sortedKeys(patterns)...)
 	if err != nil {
 		return nil, fmt.Errorf("load packages for enum values: %w", err)
 	}
+	fset := token.NewFileSet()
 	found := map[typeKey][]enumConst{}
 	for _, pkg := range loaded {
 		if len(pkg.Errors) > 0 {
 			return nil, fmt.Errorf("load package %s for enum values: %w", pkg.PkgPath, pkg.Errors[0])
 		}
-		collectConsts(pkg, fset, wanted, found)
+		if strings.HasSuffix(pkg.PkgPath, generatedTestMainSuffix) {
+			continue
+		}
+		checked, err := typeCheck(fset, pkg)
+		if err != nil {
+			return nil, fmt.Errorf("type-check package %s for enum values: %w", pkg.PkgPath, err)
+		}
+		collectConsts(checked, fset, wanted, found)
 	}
 	enums := map[typeKey][]any{}
 	for key, consts := range found {
@@ -62,11 +77,35 @@ func loadEnums(wanted map[typeKey]bool) (map[typeKey][]any, error) {
 	return enums, nil
 }
 
-func collectConsts(pkg *packages.Package, fset *token.FileSet, wanted map[typeKey]bool, found map[typeKey][]enumConst) {
-	if pkg.Types == nil {
-		return
+func typeCheck(fset *token.FileSet, pkg *packages.Package) (*types.Package, error) {
+	files := make([]*ast.File, len(pkg.CompiledGoFiles))
+	for i, name := range pkg.CompiledGoFiles {
+		file, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			return nil, fmt.Errorf("parse %s: %w", name, err)
+		}
+		files[i] = file
 	}
-	scope := pkg.Types.Scope()
+	var errs []error
+	conf := types.Config{
+		Importer: importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+			imported, ok := pkg.Imports[path]
+			if !ok || imported.ExportFile == "" {
+				return nil, fmt.Errorf("no export data for import %q", path)
+			}
+			return os.Open(imported.ExportFile)
+		}),
+		Error: func(err error) { errs = append(errs, err) },
+	}
+	if pkg.Module != nil && pkg.Module.GoVersion != "" {
+		conf.GoVersion = "go" + pkg.Module.GoVersion
+	}
+	checked, _ := conf.Check(pkg.PkgPath, fset, files, nil)
+	return checked, errors.Join(errs...)
+}
+
+func collectConsts(checked *types.Package, fset *token.FileSet, wanted map[typeKey]bool, found map[typeKey][]enumConst) {
+	scope := checked.Scope()
 	for _, name := range scope.Names() {
 		c, ok := scope.Lookup(name).(*types.Const)
 		if !ok || c.Val().Kind() != constant.String {

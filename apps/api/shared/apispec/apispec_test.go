@@ -3,6 +3,10 @@ package apispec_test
 import (
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
+	"altune/api/shared/events"
+	"altune/api/shared/music"
+	"altune/api/shared/parallel"
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -222,6 +226,41 @@ func TestBuild_DescribesTheShapeTheDTOSends(t *testing.T) {
 	shadeSchema := at(t, doc, "components", "schemas", "Shade").(map[string]any)
 	if got := toStrings(shadeSchema["enum"]); strings.Join(got, ",") != "dark,light,mixed" {
 		t.Errorf("shade enum = %v, want the const block in declared order", got)
+	}
+}
+
+type spreadAcrossPackages struct {
+	Paint paint                       `json:"paint"`
+	State music.AcquisitionStatusName `json:"state"`
+	Code  music.FailureCode           `json:"code"`
+	Event events.EventType            `json:"event"`
+	Stage events.AcquisitionStage     `json:"stage"`
+}
+
+func TestBuild_LoadsEnumValuesOfSeveralPackagesWithoutRacingTheTypeChecker(t *testing.T) {
+	const concurrentBuilds = 6
+	r := v1(t, func(r chi.Router) {
+		apispec.Get(r, "/spread", noop, apispec.Returns[spreadAcrossPackages](http.StatusOK))
+	})
+	docs := make([][]byte, concurrentBuilds)
+	builds := parallel.New("test.apispec_build", concurrentBuilds)
+	for i := range docs {
+		builds.Go(t.Context(), func() {
+			doc, err := apispec.Build(r)
+			if err != nil {
+				t.Errorf("Build %d: %v", i, err)
+			}
+			docs[i] = doc
+		})
+	}
+	if err := builds.Wait(); err != nil {
+		t.Fatalf("wait for the builds: %v", err)
+	}
+
+	for i, doc := range docs {
+		if !bytes.Equal(doc, docs[0]) {
+			t.Errorf("Build %d differs from Build 0", i)
+		}
 	}
 }
 
