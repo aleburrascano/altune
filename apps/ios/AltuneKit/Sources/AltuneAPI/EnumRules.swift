@@ -1,3 +1,5 @@
+import AltuneShared
+
 public enum EnumRules {
     public static let byOperation: [String: [EnumRule]] = [
         Operations.PostAuthV1Token.id: authFamily,
@@ -79,9 +81,11 @@ public enum EnumRules {
         rule(
             "code",
             [
-                "discovery.content_unserved", "discovery.provider_circuit_open",
-                "discovery.provider_error", "discovery.provider_rate_limited",
-                "discovery.provider_timeout",
+                ApiErrorCode.discoveryContentUnserved.rawValue,
+                ApiErrorCode.discoveryProviderCircuitOpen.rawValue,
+                ApiErrorCode.discoveryProviderError.rawValue,
+                ApiErrorCode.discoveryProviderRateLimited.rawValue,
+                ApiErrorCode.discoveryProviderTimeout.rawValue,
             ], .drop),
     ]
 

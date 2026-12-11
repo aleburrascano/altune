@@ -1,3 +1,5 @@
+import AltuneShared
+
 public enum SignUpOutcome: Equatable, Sendable {
     case signedIn(Session)
     case awaitingConfirmation
@@ -37,9 +39,9 @@ extension LinkIntent {
             return Self.unreachableText
         case .refused:
             guard case .refused(let errorCode) = self else { return Self.refusedText }
-            switch errorCode {
-            case "signup_disabled": return Self.signUpClosedText
-            case "otp_expired": return Self.expiredText
+            switch errorCode.flatMap(AuthErrorCode.init(rawValue:)) {
+            case .signupDisabled: return Self.signUpClosedText
+            case .otpExpired: return Self.expiredText
             default: return Self.refusedText
             }
         }

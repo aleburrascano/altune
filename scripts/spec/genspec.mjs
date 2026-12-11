@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ErrorCatalogError, readErrorCatalog } from "./errors.mjs";
 import { CatalogError, readEventCatalog } from "./events.mjs";
+import { IOS_ERRORS_SWIFT, iosErrorsSwift } from "./iosErrors.mjs";
 import { IOS_EVENTS_SWIFT, iosEventsSwift } from "./iosEvents.mjs";
 import { WEB_ERRORS_TS, webErrorsTs } from "./webErrors.mjs";
 import { WEB_EVENTS_TS, webEventsTs } from "./webEvents.mjs";
@@ -181,6 +182,7 @@ function outputsOf(events, errors) {
     { path: AUTH_KINDS_GO, content: gofmt(authKindsGo(errors)) },
     { path: AUTH_STATUS_GO, content: gofmt(authStatusGo(errors)) },
     { path: WEB_ERRORS_TS, content: biomeFormat(webErrorsTs(errors), WEB_ERRORS_TS) },
+    { path: IOS_ERRORS_SWIFT, content: iosErrorsSwift(errors) },
   ];
 }
 

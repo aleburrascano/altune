@@ -1,4 +1,5 @@
 import type { LinkType } from '@shared/auth';
+import { AUTH_ERROR } from '@shared/failure';
 
 export type LinkKind = 'oauth' | 'confirm' | 'recovery';
 
@@ -86,8 +87,8 @@ export function credentialKeyOf(intent: LinkIntent): string | null {
 }
 
 function serverRefusalText(errorCode: string | null, description: string | null): string {
-  if (errorCode === 'signup_disabled') return SIGNUP_CLOSED_TEXT;
-  if (errorCode === 'otp_expired') return EXPIRED_TEXT;
+  if (errorCode === AUTH_ERROR.signupDisabled) return SIGNUP_CLOSED_TEXT;
+  if (errorCode === AUTH_ERROR.otpExpired) return EXPIRED_TEXT;
   if (description === null) return REFUSED_TEXT;
   return `The sign-in was refused: ${description.slice(0, MAX_DESCRIPTION_LENGTH)}`;
 }
