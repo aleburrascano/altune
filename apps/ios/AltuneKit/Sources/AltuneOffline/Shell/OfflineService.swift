@@ -166,6 +166,7 @@ public final class OfflineService: LocalAudioSource {
 
     public func repinIfPinned(_ trackID: String) {
         guard entries[trackID] != nil, unpin(trackID) else { return }
+        urls.forget(trackID: trackID)
         pin(trackID)
     }
 

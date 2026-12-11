@@ -94,6 +94,9 @@ struct SelectionBar: View {
             }
             .accessibilityLabel("Add to playlist")
             .accessibilityIdentifier("selection-add-to-playlist")
+            if let offline {
+                offlineButton(offline)
+            }
             Button {
                 tracks.addSelectedToQueue()
                 onNotice(tracks.playback.notice)
@@ -102,9 +105,6 @@ struct SelectionBar: View {
             }
             .accessibilityLabel("Add to queue")
             .accessibilityIdentifier("selection-add-to-queue")
-            if let offline {
-                offlineButton(offline)
-            }
             if tracks.selection.isDeleting {
                 ProgressView()
                     .frame(minHeight: Tokens.Size.touchTarget)
