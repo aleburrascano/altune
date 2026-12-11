@@ -12899,7 +12899,7 @@
           "grade_written",
           "version_checked",
           "length_measured",
-          "wrong_song_window_closed",
+          "wrong_track_window_closed",
           "source_format_written",
           "track_below_floor",
           "upgrade_stored",

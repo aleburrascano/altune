@@ -386,7 +386,7 @@ extension Components {
             case gradeWritten = "grade_written"
             case versionChecked = "version_checked"
             case lengthMeasured = "length_measured"
-            case wrongSongWindowClosed = "wrong_song_window_closed"
+            case wrongTrackWindowClosed = "wrong_track_window_closed"
             case sourceFormatWritten = "source_format_written"
             case trackBelowFloor = "track_below_floor"
             case upgradeStored = "upgrade_stored"

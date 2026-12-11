@@ -131,7 +131,7 @@ var clientEventNames = map[string]bool{
 	"user_day_ended":                true,
 	"version_checked":               true,
 	"wrong_album":                   true,
-	"wrong_song_window_closed":      true,
+	"wrong_track_window_closed":     true,
 }
 
 var legacyEventNames = map[string]string{

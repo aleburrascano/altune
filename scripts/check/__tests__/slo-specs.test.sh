@@ -265,7 +265,7 @@ fresh; { service feat feat; END=old_one slo feat-a feat diagnostic no 4w true Oc
 expect 1 "a legacy end event fails" "old_one, which is legacy"
 fresh; { service feat feat; START=old_one slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
 expect 1 "a legacy start event fails" "old_one, which is legacy"
-fresh; { service feat feat; END= slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+fresh; { service feat feat; END='' slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
 expect 1 "a client-events SLO with no end fails" 'metadata.annotations "altune.app/end" must name one event of the catalog'
 fresh; { service feat feat; START=live_end slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
 expect 1 "a start equal to its end fails" "a timed pair needs two events"

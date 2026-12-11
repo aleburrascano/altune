@@ -924,7 +924,7 @@
         "file_open_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "decode_to_audible_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "version_current": {"type": "boolean"},
-        "wrong_song_reported": {"type": "boolean"},
+        "wrong_track_reported": {"type": "boolean"},
         "version_matched": {"type": "boolean"},
         "redownloaded_on_mismatch": {"type": "boolean"},
         "played_stale": {"type": "boolean"},
@@ -1249,7 +1249,7 @@
       "example": {"elapsed_ms": 250, "length_agrees": true, "target_known": true}
     },
     {
-      "name": "wrong_song_window_closed",
+      "name": "wrong_track_window_closed",
       "channel": "operational",
       "status": "planned",
       "senders": {"web": "outbox", "ios": "outbox"},
@@ -1257,11 +1257,11 @@
       "meaning": "The seven days in which a saved track could be reported or replaced as the wrong song ended, or it was reported.",
       "fields": {
         "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-        "wrong_song_reported": {"type": "boolean"},
+        "wrong_track_reported": {"type": "boolean"},
         "played_ms": {"type": "integer", "minimum": 0, "maximum": 100000000},
         "reported_by_track": {"type": "boolean"}
       },
-      "example": {"elapsed_ms": 250, "wrong_song_reported": true, "played_ms": 250}
+      "example": {"elapsed_ms": 250, "wrong_track_reported": true, "played_ms": 250}
     },
     {
       "name": "source_format_written",

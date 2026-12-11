@@ -81,7 +81,7 @@ public enum EventType: String, CaseIterable, Codable, Sendable {
     case gradeWritten = "grade_written"
     case versionChecked = "version_checked"
     case lengthMeasured = "length_measured"
-    case wrongSongWindowClosed = "wrong_song_window_closed"
+    case wrongTrackWindowClosed = "wrong_track_window_closed"
     case sourceFormatWritten = "source_format_written"
     case trackBelowFloor = "track_below_floor"
     case upgradeStored = "upgrade_stored"
@@ -215,7 +215,7 @@ public enum EventType: String, CaseIterable, Codable, Sendable {
         case .gradeWritten: return true
         case .versionChecked: return true
         case .lengthMeasured: return true
-        case .wrongSongWindowClosed: return true
+        case .wrongTrackWindowClosed: return true
         case .sourceFormatWritten: return true
         case .trackBelowFloor: return true
         case .upgradeStored: return true

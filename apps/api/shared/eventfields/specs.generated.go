@@ -301,7 +301,7 @@ var specs = map[string][]fieldSpec{
 		{Name: "file_open_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "decode_to_audible_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "version_current", Kind: kindBoolean},
-		{Name: "wrong_song_reported", Kind: kindBoolean},
+		{Name: "wrong_track_reported", Kind: kindBoolean},
 		{Name: "version_matched", Kind: kindBoolean},
 		{Name: "redownloaded_on_mismatch", Kind: kindBoolean},
 		{Name: "played_stale", Kind: kindBoolean},
@@ -443,9 +443,9 @@ var specs = map[string][]fieldSpec{
 		{Name: "measured_seconds", Kind: kindInteger, Min: 0, Max: 100000},
 		{Name: "margin_seconds", Kind: kindInteger, Min: 0, Max: 100000},
 	},
-	"wrong_song_window_closed": {
+	"wrong_track_window_closed": {
 		{Name: "elapsed_ms", Kind: kindInteger, Min: 0, Max: 86400000},
-		{Name: "wrong_song_reported", Kind: kindBoolean},
+		{Name: "wrong_track_reported", Kind: kindBoolean},
 		{Name: "played_ms", Kind: kindInteger, Min: 0, Max: 100000000},
 		{Name: "reported_by_track", Kind: kindBoolean},
 	},

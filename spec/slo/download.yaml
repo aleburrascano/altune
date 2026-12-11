@@ -589,7 +589,7 @@ metadata:
   displayName: No one says it is the wrong song
   annotations:
     altune.app/says: nobody has to tell me it is wrong
-    altune.app/end: wrong_song_window_closed
+    altune.app/end: wrong_track_window_closed
     altune.app/valid: tracks played for 30 s or more
     altune.app/judge: 'the person: a ''wrong song'' action on a track (not in the app today) or a replace request'
   labels:
@@ -611,7 +611,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: acquire
-              wrongSongReported: false
+              wrongTrackReported: false
         total:
           metricSource:
             metricSourceRef: client-events

@@ -454,7 +454,7 @@ spec:
             spec:
               journey: play_saved_online
               versionCurrent: true
-              wrongSongReported: false
+              wrongTrackReported: false
         total:
           metricSource:
             metricSourceRef: client-events

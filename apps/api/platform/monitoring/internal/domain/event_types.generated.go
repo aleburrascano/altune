@@ -78,7 +78,7 @@ const (
 	ClientEventGradeWritten              ClientEventType = "grade_written"
 	ClientEventVersionChecked            ClientEventType = "version_checked"
 	ClientEventLengthMeasured            ClientEventType = "length_measured"
-	ClientEventWrongSongWindowClosed     ClientEventType = "wrong_song_window_closed"
+	ClientEventWrongTrackWindowClosed    ClientEventType = "wrong_track_window_closed"
 	ClientEventSourceFormatWritten       ClientEventType = "source_format_written"
 	ClientEventTrackBelowFloor           ClientEventType = "track_below_floor"
 	ClientEventUpgradeStored             ClientEventType = "upgrade_stored"
@@ -187,7 +187,7 @@ var clientEventTypes = map[string]ClientEventType{
 	string(ClientEventGradeWritten):              ClientEventGradeWritten,
 	string(ClientEventVersionChecked):            ClientEventVersionChecked,
 	string(ClientEventLengthMeasured):            ClientEventLengthMeasured,
-	string(ClientEventWrongSongWindowClosed):     ClientEventWrongSongWindowClosed,
+	string(ClientEventWrongTrackWindowClosed):    ClientEventWrongTrackWindowClosed,
 	string(ClientEventSourceFormatWritten):       ClientEventSourceFormatWritten,
 	string(ClientEventTrackBelowFloor):           ClientEventTrackBelowFloor,
 	string(ClientEventUpgradeStored):             ClientEventUpgradeStored,
