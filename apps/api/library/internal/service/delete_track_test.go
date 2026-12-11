@@ -10,6 +10,7 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/timingtest"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -217,7 +218,7 @@ func TestDeleteTrackService_LogsTheTrack(t *testing.T) {
 	})
 }
 
-func TestDeleteTrackService_OrphanLogNamesTheTrackAndAudio(t *testing.T) {
+func TestDeleteTrackService_OrphanErrorNamesTheTrackAndAudio(t *testing.T) {
 	logs := memory.CaptureAuditLogs(t)
 	userId := librarytest.UserId()
 	repo := memory.NewTrackRepo()
@@ -230,8 +231,10 @@ func TestDeleteTrackService_OrphanLogNamesTheTrackAndAudio(t *testing.T) {
 		t.Fatalf("error = %v, want ErrAudioOrphaned", err)
 	}
 
-	memory.AssertAttrs(t, logs.Find(t, "orphaned audio file after track delete"), map[string]string{
-		"track_id": track.ID().String(),
-	})
+	for _, want := range []string{track.ID().String(), "audio/gone.opus", "s3 down"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not name %q", err, want)
+		}
+	}
 	logs.Find(t, "track deleted from library")
 }

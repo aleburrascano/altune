@@ -206,7 +206,7 @@ func ipKey(r *http.Request) string { return "ip:" + requestuser.ClientKey(r) }
 func accountKey(email string) string { return "acct:" + strings.ToLower(strings.TrimSpace(email)) }
 
 func (h *Handler) token(w http.ResponseWriter, r *http.Request) {
-	switch GrantTypeName(r.URL.Query().Get("grant_type")) {
+	switch GrantTypeName(httpserver.QueryString(r, "grant_type")) {
 	case GrantTypeNamePassword:
 		h.passwordGrant(w, r)
 	case GrantTypeNameRefreshToken:
@@ -283,7 +283,7 @@ func (h *Handler) signUpHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := h.svc.SignUps.SignUp(r.Context(), service.SignUpInput{
-		Email: in.Email, Password: in.Password, Data: domain.Metadata(in.Data), Challenge: challenge, RedirectTo: r.URL.Query().Get("redirect_to"),
+		Email: in.Email, Password: in.Password, Data: domain.Metadata(in.Data), Challenge: challenge, RedirectTo: httpserver.QueryString(r, "redirect_to"),
 	}, clientOf(r))
 	if err != nil {
 		writeError(w, r, err)
@@ -310,7 +310,7 @@ func (h *Handler) recoverHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	if err := h.svc.Recovery.Recover(r.Context(), in.Email, challenge, r.URL.Query().Get("redirect_to")); err != nil {
+	if err := h.svc.Recovery.Recover(r.Context(), in.Email, challenge, httpserver.QueryString(r, "redirect_to")); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -347,7 +347,7 @@ func (h *Handler) putUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
-	scope, err := service.ParseScope(r.URL.Query().Get("scope"))
+	scope, err := service.ParseScope(httpserver.QueryString(r, "scope"))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -369,13 +369,12 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	challenge, err := service.ParseChallenge(q.Get("code_challenge"), q.Get("code_challenge_method"))
+	challenge, err := service.ParseChallenge(httpserver.QueryString(r, "code_challenge"), httpserver.QueryString(r, "code_challenge_method"))
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	target, err := h.svc.OAuth.Authorize(r.Context(), q.Get("provider"), challenge, q.Get("redirect_to"))
+	target, err := h.svc.OAuth.Authorize(r.Context(), httpserver.QueryString(r, "provider"), challenge, httpserver.QueryString(r, "redirect_to"))
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -384,9 +383,11 @@ func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
 	target, err := h.svc.OAuth.Callback(r.Context(), service.CallbackInput{
-		State: q.Get("state"), Code: q.Get("code"), ProviderError: q.Get("error"), ProviderErrorMsg: q.Get("error_description"),
+		State:            httpserver.QueryString(r, "state"),
+		Code:             httpserver.QueryString(r, "code"),
+		ProviderError:    httpserver.QueryString(r, "error"),
+		ProviderErrorMsg: httpserver.QueryString(r, "error_description"),
 	})
 	if err != nil {
 		writeError(w, r, err)
@@ -396,12 +397,13 @@ func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) verifyLink(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
 	if !h.allow(w, h.verify, domain.KindRateLimited, ipKey(r)) {
 		return
 	}
 	result, err := h.svc.Verification.VerifyLink(r.Context(), service.VerifyInput{
-		Type: q.Get("type"), Token: q.Get("token"), RedirectTo: q.Get("redirect_to"),
+		Type:       httpserver.QueryString(r, "type"),
+		Token:      httpserver.QueryString(r, "token"),
+		RedirectTo: httpserver.QueryString(r, "redirect_to"),
 	}, clientOf(r))
 	if err != nil {
 		writeError(w, r, err)

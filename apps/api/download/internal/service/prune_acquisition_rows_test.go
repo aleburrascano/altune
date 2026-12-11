@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 )
@@ -90,15 +89,15 @@ func TestPruneAcquisitionRows_LogsACountOnlyWhenRowsWereRemoved(t *testing.T) {
 	}
 }
 
-func TestPruneAcquisitionRows_EachFailingPruneIsLoggedAndReturned(t *testing.T) {
+func TestPruneAcquisitionRows_EachFailingPruneIsReturnedNamedAndNotLogged(t *testing.T) {
 	boom := errors.New("boom")
 	cases := []struct {
 		name                 string
 		outcomes, rejections stubRetentionPruner
 		want                 string
 	}{
-		{"outcomes", stubRetentionPruner{err: boom}, stubRetentionPruner{}, `level=WARN msg="acquisition outcome prune failed" error=boom` + "\n"},
-		{"rejections", stubRetentionPruner{}, stubRetentionPruner{err: boom}, `level=WARN msg="acquisition rejection prune failed" error=boom` + "\n"},
+		{"outcomes", stubRetentionPruner{err: boom}, stubRetentionPruner{}, "prune acquisition outcomes: boom"},
+		{"rejections", stubRetentionPruner{}, stubRetentionPruner{err: boom}, "prune acquisition rejections: boom"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -107,11 +106,11 @@ func TestPruneAcquisitionRows_EachFailingPruneIsLoggedAndReturned(t *testing.T) 
 				err = service.PruneAcquisitionRows(tc.outcomes, tc.rejections, atPruneNow)(t.Context())
 			})
 
-			if !errors.Is(err, boom) {
-				t.Errorf("run error = %v, want the prune's failure so the job counts it", err)
+			if !errors.Is(err, boom) || err.Error() != tc.want {
+				t.Errorf("run error = %v, want %q so the job runner logs it once", err, tc.want)
 			}
-			if !strings.Contains(logged, tc.want) {
-				t.Errorf("want %q in\n%s", tc.want, logged)
+			if logged != "" {
+				t.Errorf("logged %q, want nothing: the job runner logs the failure", logged)
 			}
 		})
 	}

@@ -68,7 +68,7 @@ func TestGeniusFailsOnAnErrorStatusWithoutTheToken(t *testing.T) {
 
 func TestGeniusProviderNeedsTheToken(t *testing.T) {
 	t.Setenv("GENIUS_ACCESS_TOKEN", "")
-	if _, err := geniusProvider().source(outbound.MustNewClient("providerschema", sourceFetchTimeout, nil)); err == nil {
+	if _, err := geniusProvider().source(outbound.MustNewClient("providerschema", sourceFetchPolicy(), nil)); err == nil {
 		t.Fatal("want an error")
 	}
 }

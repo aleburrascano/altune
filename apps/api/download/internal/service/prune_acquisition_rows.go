@@ -3,7 +3,6 @@ package service
 import (
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
-	"altune/api/shared/logging"
 	"context"
 	"fmt"
 	"log/slog"
@@ -14,12 +13,10 @@ func PruneAcquisitionRows(outcomes, rejections ports.RetentionPruner, clk clock.
 		now := clk.UTC()
 		outcomesPruned, err := outcomes.Prune(ctx, now)
 		if err != nil {
-			slog.WarnContext(ctx, "acquisition outcome prune failed", logging.KeyError, err)
 			return fmt.Errorf("prune acquisition outcomes: %w", err)
 		}
 		rejectionsPruned, err := rejections.Prune(ctx, now)
 		if err != nil {
-			slog.WarnContext(ctx, "acquisition rejection prune failed", logging.KeyError, err)
 			return fmt.Errorf("prune acquisition rejections: %w", err)
 		}
 		if outcomesPruned+rejectionsPruned > 0 {

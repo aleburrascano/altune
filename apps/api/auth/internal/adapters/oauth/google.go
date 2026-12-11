@@ -52,7 +52,7 @@ func NewGoogle(s Settings) (*Google, error) {
 	if s.UserInfoURL == "" {
 		s.UserInfoURL = UserInfoEndpoint
 	}
-	client, err := outbound.NewCappedClient("google-oauth", s.Timeout, s.Transport, responseCap)
+	client, err := outbound.NewCappedClient("google-oauth", outbound.Policy{Timeout: s.Timeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, s.Transport, responseCap)
 	if err != nil {
 		return nil, fmt.Errorf("auth: google client: %w", err)
 	}

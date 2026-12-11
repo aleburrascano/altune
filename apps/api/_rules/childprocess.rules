@@ -7,6 +7,19 @@ func childProcessContext(m dsl.Matcher) {
 		Report("start a child process with a context, through childprocess.RunWithTimeout (shared/childprocess), so cancelling the caller stops it")
 }
 
+func childprocessCallDeadline(m dsl.Matcher) {
+	m.Import("testing")
+
+	m.Match(`childprocess.$f(context.Background(), $*_)`, `childprocess.$f(context.TODO(), $*_)`).
+		Where(m["f"].Text.Matches(`^(Run|RunCapture|RunWithEnv)$`)).
+		Report("give a childprocess call a deadline: use childprocess.RunWithTimeout, or build its context with context.WithTimeout")
+
+	m.Match(`childprocess.$f($t.Context(), $*_)`).
+		Where(m["f"].Text.Matches(`^(Run|RunCapture|RunWithEnv)$`) &&
+			(m["t"].Type.Is(`*testing.T`) || m["t"].Type.Is(`*testing.B`))).
+		Report("give a childprocess call a deadline: use childprocess.RunWithTimeout, or build its context with context.WithTimeout")
+}
+
 func childProcessDeadline(m dsl.Matcher) {
 	m.Import("testing")
 

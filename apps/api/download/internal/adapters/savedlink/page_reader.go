@@ -18,7 +18,7 @@ type HTTPPageReader struct {
 }
 
 func NewHTTPPageReader(transport http.RoundTripper, timeout time.Duration) *HTTPPageReader {
-	client := outbound.MustNewClient("saved-link-page", timeout, transport)
+	client := outbound.MustNewClient("saved-link-page", outbound.Policy{Timeout: timeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, transport)
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return errRedirect }
 	return &HTTPPageReader{client: client}
 }

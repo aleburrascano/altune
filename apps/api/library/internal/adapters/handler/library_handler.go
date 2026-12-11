@@ -27,11 +27,11 @@ func NewLibraryHandler(lenses *service.LibraryViewService) *LibraryHandler {
 }
 
 func libraryQuery(r *http.Request) (domain.LibraryQuery, error) {
-	sort, err := domain.ParseLibrarySort(r.URL.Query().Get("sort"))
+	sort, err := domain.ParseLibrarySort(httpserver.QueryString(r, "sort"))
 	if err != nil {
 		return domain.LibraryQuery{}, fmt.Errorf("parse library sort: %w", err)
 	}
-	search, err := librarySearchTerm(r.URL.Query().Get("q"))
+	search, err := librarySearchTerm(httpserver.QueryString(r, "q"))
 	if err != nil {
 		return domain.LibraryQuery{}, err
 	}
@@ -58,7 +58,7 @@ func libraryQuery(r *http.Request) (domain.LibraryQuery, error) {
 }
 
 func identityKeyParam(r *http.Request, name string) (string, error) {
-	key := strings.TrimSpace(r.URL.Query().Get(name))
+	key := strings.TrimSpace(httpserver.QueryString(r, name))
 	if err := domain.ValidateText(key, name); err != nil {
 		return "", fmt.Errorf("validate text: %w", err)
 	}

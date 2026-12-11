@@ -69,13 +69,12 @@ func (h *FeaturedArtistHandler) handleListFeaturing(w http.ResponseWriter, r *ht
 }
 
 func featuredArtistFromQuery(r *http.Request) (domain.FeaturedArtist, error) {
-	q := r.URL.Query()
 	deezerID, err := parseDeezerID(r)
 	if err != nil {
 		return domain.FeaturedArtist{}, err
 	}
-	name := q.Get("name")
-	mbid := q.Get("mbid")
+	name := httpserver.QueryString(r, "name")
+	mbid := httpserver.QueryString(r, "mbid")
 	if name == "" && mbid == "" && deezerID == 0 {
 		return domain.FeaturedArtist{}, domain.ErrFeaturedArtistKeyRequired
 	}

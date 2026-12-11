@@ -77,14 +77,7 @@ func (s *DeleteTrackService) deleteAudio(ctx context.Context, userId ids.UserId,
 func (s *DeleteTrackService) reportOrphanedAudio(ctx context.Context, userId ids.UserId, trackId domain.TrackId, audioRef string, cause error) error {
 	s.metrics.OrphanedDelete()
 	queued := s.recordOrphan(ctx, userId, trackId, audioRef)
-	slog.ErrorContext(ctx, "orphaned audio file after track delete",
-		"event", "catalog.orphaned_audio",
-		logging.KeyTrackID, trackId.String(),
-		"audio_ref", audioRef,
-		"queued_for_retry", queued,
-		logging.KeyError, cause,
-	)
-	return fmt.Errorf("%w: %w", domain.ErrAudioOrphaned, cause)
+	return fmt.Errorf("%w: track %s audio %q queued for retry %t: %w", domain.ErrAudioOrphaned, trackId, audioRef, queued, cause)
 }
 
 func (s *DeleteTrackService) recordOrphan(ctx context.Context, userId ids.UserId, trackId domain.TrackId, audioRef string) bool {

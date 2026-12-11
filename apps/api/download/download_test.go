@@ -50,8 +50,8 @@ func (verdictSink) RecordInPlaceVerdict(context.Context, ids.TrackId, domain.InP
 	return true, nil
 }
 
-func newClient(_ string, timeout time.Duration, transport http.RoundTripper) *http.Client {
-	return &http.Client{Timeout: timeout, Transport: transport}
+func newClient(_ string, policy outbound.Policy, transport http.RoundTripper) *http.Client {
+	return &http.Client{Timeout: policy.Timeout, Transport: transport}
 }
 
 func offlineDeps(cfg download.Settings, sources downloadtest.SourceOrder) download.Deps {
@@ -470,9 +470,9 @@ func containsSource(list []domain.SourceName, want domain.SourceName) bool {
 
 func TestCanaryYTMClient_BoundsEveryCall(t *testing.T) {
 	var asked []time.Duration
-	recording := func(name string, timeout time.Duration, transport http.RoundTripper) *http.Client {
-		asked = append(asked, timeout)
-		return newClient(name, timeout, transport)
+	recording := func(name string, policy outbound.Policy, transport http.RoundTripper) *http.Client {
+		asked = append(asked, policy.Timeout)
+		return newClient(name, policy, transport)
 	}
 
 	cfg := download.Settings{YtMusicEnabled: true, AcquisitionFileHostPageTimeout: time.Second}
@@ -488,7 +488,7 @@ func TestCanaryYTMClient_BoundsEveryCall(t *testing.T) {
 			t.Errorf("client asked with timeout %s, want a positive bound on every InnerTube call", timeout)
 		}
 	}
-	unbounded := func(_ string, _ time.Duration, transport http.RoundTripper) *http.Client {
+	unbounded := func(_ string, _ outbound.Policy, transport http.RoundTripper) *http.Client {
 		return &http.Client{Transport: transport}
 	}
 	if _, err := download.LiveSources(t.Context(), cfg, nil, outbound.DefaultTransport(), unbounded); err == nil {

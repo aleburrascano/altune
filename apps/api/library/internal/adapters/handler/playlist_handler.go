@@ -75,7 +75,7 @@ func (h *PlaylistHandler) handleCreate(w http.ResponseWriter, r *http.Request) {
 func (h *PlaylistHandler) handleList(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
-	order, err := domain.ParsePlaylistSort(r.URL.Query().Get("sort"))
+	order, err := domain.ParsePlaylistSort(httpserver.QueryString(r, "sort"))
 	if err != nil {
 		HandleError(w, r, err)
 		return

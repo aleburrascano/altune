@@ -79,7 +79,7 @@ type Deps struct {
 	Database  ports.Database
 	Redis     *goredis.Client
 	Events    events.Publisher
-	NewClient func(name string, timeout time.Duration, transport http.RoundTripper) *http.Client
+	NewClient func(name string, policy outbound.Policy, transport http.RoundTripper) *http.Client
 
 	Library         ports.TrackLibrary
 	InPlaceVerdicts ports.InPlaceVerdicts
@@ -193,17 +193,18 @@ func YtDlpSearcher(cfg Settings) *ytdlp.YouTubeAudioSearcher {
 		ytdlp.SearcherSettings{RemoteComponents: cfg.YtDLPRemoteComponents, POTokenURL: cfg.YtDLPPOTokenURL, Environment: cfg.Env})
 }
 
-func innerTubeClient(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, time.Duration, http.RoundTripper) *http.Client) *http.Client {
+func innerTubeClient(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, outbound.Policy, http.RoundTripper) *http.Client) *http.Client {
+	policy := outbound.Policy{Timeout: ytmSearchTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}
 	settings := outbound.YouTubeMusicBudgetSettings{MinInterval: cfg.YtmInnerTubeMinInterval, Cooldown: cfg.YtmInnerTubeCooldown}
 	budget, err := outbound.NewYouTubeMusicBudget(redis, settings, clock.Now, clock.Sleep)
 	if err != nil {
 		slog.WarnContext(ctx, "acquisition: no shared InnerTube budget without redis, pacing through the shared outbound pacer only")
-		return newClient("innertube", ytmSearchTimeout, transport)
+		return newClient("innertube", policy, transport)
 	}
-	return newClient("innertube", ytmSearchTimeout, budget.Transport(transport))
+	return newClient("innertube", policy, budget.Transport(transport))
 }
 
-func LiveSources(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, time.Duration, http.RoundTripper) *http.Client) (ports.SourceOrder, error) {
+func LiveSources(ctx context.Context, cfg Settings, redis *goredis.Client, transport http.RoundTripper, newClient func(string, outbound.Policy, http.RoundTripper) *http.Client) (ports.SourceOrder, error) {
 	searcher := YtDlpSearcher(cfg)
 	var tiers ports.SourceOrder
 	switch {
@@ -350,7 +351,7 @@ func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*s
 		slog.WarnContext(ctx, "acquisition: fingerprint verification disabled", "reason", "ACOUSTID_API_KEY is empty")
 		return service.NewFingerprintHealth(memory.NoopAudioIdentifier()), memory.NoopAudioIdentifier(), memory.NoopStoredAudioReader()
 	}
-	identifier := chromaprint.MustNewIdentifier(ctx, cfg.FFmpegLocation, cfg.AcoustIDAPIKey, d.NewClient("acoustid", acoustIDTimeout, d.Transport), chromaprint.Settings{})
+	identifier := chromaprint.MustNewIdentifier(ctx, cfg.FFmpegLocation, cfg.AcoustIDAPIKey, d.NewClient("acoustid", outbound.Policy{Timeout: acoustIDTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport), chromaprint.Settings{})
 	tools.Fpcalc = identifier.Available()
 	health := service.NewFingerprintHealth(identifier)
 	slog.InfoContext(ctx, "acquisition: fingerprint verification wired", "fpcalc", tools.Fpcalc)
@@ -360,7 +361,7 @@ func fingerprinting(ctx context.Context, d Deps, tools *domain.Verification) (*s
 func upgradePreviewMatcher(d Deps) ports.PreviewMatcher {
 	cfg := d.Settings
 	printer := previewcheck.NewFpcalcPrinter(childprocess.ResolveBinary("fpcalc", cfg.FFmpegLocation))
-	previews := previewcheck.MustNew(d.NewClient("deezer-preview", cfg.AcquisitionDeezerPreviewTimeout, d.Transport), previewcheck.BaseURL, printer, clock.Sleep, clock.Now)
+	previews := previewcheck.MustNew(d.NewClient("deezer-preview", outbound.Policy{Timeout: cfg.AcquisitionDeezerPreviewTimeout, Retry: outbound.RetryByCaller, Breaker: outbound.BreakerNone}, d.Transport), previewcheck.BaseURL, printer, clock.Sleep, clock.Now)
 	return previewcheck.NewMatcher(previews, printer, previewcheck.DefaultMatchMaxBitErrorRate)
 }
 

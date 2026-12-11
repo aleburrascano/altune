@@ -52,21 +52,16 @@ func (o outcomeReporter) settleReplace(ctx context.Context, err error, retry ret
 func (o outcomeReporter) settle(ctx context.Context, job domain.AcquisitionJob, err error, retry retryPolicy, reportTerminal func(error) error) error {
 	timedOut := ownBudgetSpent(ctx)
 	if errors.Is(err, domain.ErrLeaseLost) || (!timedOut && job.CancelledByScheduler(ctx)) {
-		return o.reportSchedulerCancelledWithoutMarkingFailed(ctx, job.UserID, job.TrackID, err)
+		return err
 	}
 	err = ownTimeout(ctx, err)
 	if retry(job, err) {
-		return o.reportRetryableFailure(ctx, job.UserID, job.TrackID, err)
+		return fmt.Errorf("%w: %w", ErrAcquisitionRetryable, err)
 	}
 	return reportTerminal(err)
 }
 
 func (o outcomeReporter) reportReplaceFailure(ctx context.Context, userId ids.UserId, trackId ids.TrackId, err error, ac *AcquisitionContext) error {
-	slog.WarnContext(ctx, "track_acquisition_failed",
-		logging.KeyTrackID, trackId.String(),
-		"replace", true,
-		logging.KeyError, redact.LogError(err),
-	)
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
 	settleCtx, cancel := settleContext(ctx)
 	defer cancel()
@@ -77,34 +72,13 @@ func (o outcomeReporter) reportReplaceFailure(ctx context.Context, userId ids.Us
 	return err
 }
 
-func (o outcomeReporter) reportSchedulerCancelledWithoutMarkingFailed(ctx context.Context, userId ids.UserId, trackId ids.TrackId, err error) error {
-	slog.WarnContext(ctx, "track_acquisition_cancelled",
-		logging.KeyTrackID, trackId.String(),
-		logging.KeyError, redact.LogError(err),
-	)
-	return err
-}
-
-func (o outcomeReporter) reportRetryableFailure(ctx context.Context, userId ids.UserId, trackId ids.TrackId, err error) error {
-	slog.WarnContext(ctx, "track_acquisition_retryable",
-		logging.KeyTrackID, trackId.String(),
-		logging.KeyError, redact.LogError(err),
-	)
-	return fmt.Errorf("%w: %w", ErrAcquisitionRetryable, err)
-}
-
 func (o outcomeReporter) reportAcquireFailure(ctx context.Context, job domain.AcquisitionJob, err error, ac *AcquisitionContext) error {
 	userId, trackId := job.UserID, job.TrackID
-	slog.WarnContext(ctx, "track_acquisition_failed",
-		logging.KeyTrackID, trackId.String(),
-		"replace", false,
-		logging.KeyError, redact.LogError(err),
-	)
 	reason := rejectionAwareReason(ctx, trackId, err, ac)
 	settleCtx, cancel := settleContext(ctx)
 	defer cancel()
-	if persistErr := o.failTrack(settleCtx, job.Claim, trackId, userId, reason); errors.Is(persistErr, domain.ErrLeaseLost) {
-		return errors.Join(err, persistErr)
+	if o.failTrack(settleCtx, job.Claim, trackId, userId, reason) == failLeaseLost {
+		return errors.Join(err, domain.ErrLeaseLost)
 	}
 	o.events.Publish(settleCtx, userId, events.TrackAcquisitionFailed{
 		TrackID: trackId.String(),
@@ -135,27 +109,35 @@ func (o outcomeReporter) completed(ctx context.Context, userId ids.UserId, track
 }
 
 func (o outcomeReporter) markFailed(ctx context.Context, claim domain.ClaimNumber, trackId ids.TrackId, userId ids.UserId, reason string) bool {
-	return o.failTrack(ctx, claim, trackId, userId, reason) == nil
+	return o.failTrack(ctx, claim, trackId, userId, reason) == failPersisted
 }
 
-func (o outcomeReporter) failTrack(ctx context.Context, claim domain.ClaimNumber, trackId ids.TrackId, userId ids.UserId, reason string) error {
+type failResult int
+
+const (
+	failPersisted failResult = iota + 1
+	failAlreadySettled
+	failLeaseLost
+	failNotPersisted
+)
+
+func (o outcomeReporter) failTrack(ctx context.Context, claim domain.ClaimNumber, trackId ids.TrackId, userId ids.UserId, reason string) failResult {
 	err := o.ledger.Fail(ctx, trackId, userId, claim, reason)
-	if errors.Is(err, domain.ErrIllegalTransition) {
+	switch {
+	case err == nil:
+		return failPersisted
+	case errors.Is(err, domain.ErrIllegalTransition):
 		slog.InfoContext(ctx, "mark_failed: track already settled, failure ignored",
 			logging.KeyTrackID, trackId.String(), logging.KeyError, redact.LogError(err))
-		return err
-	}
-	if errors.Is(err, domain.ErrLeaseLost) {
+		return failAlreadySettled
+	case errors.Is(err, domain.ErrLeaseLost):
 		slog.InfoContext(ctx, "mark_failed: lease lost, failure not persisted",
 			logging.KeyTrackID, trackId.String(), logging.KeyError, redact.LogError(err))
-		return err
+		return failLeaseLost
 	}
-	if err != nil {
-		slog.ErrorContext(ctx, "mark_failed: could not persist failure",
-			logging.KeyTrackID, trackId.String(), logging.KeyError, redact.LogError(err))
-		return err
-	}
-	return nil
+	slog.ErrorContext(ctx, "mark_failed: could not persist failure",
+		logging.KeyTrackID, trackId.String(), logging.KeyError, redact.LogError(err))
+	return failNotPersisted
 }
 
 func (o outcomeReporter) refuseQueued(ctx context.Context, job domain.AcquisitionJob) {
