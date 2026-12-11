@@ -5,7 +5,12 @@
     "why": "The web app does not keep songs on the device, so it has no saved glyph"
   },
   "offline.glyph.downloading.label": {
-    "text": "Downloading",
+    "text": "Saving offline",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no saved glyph"
+  },
+  "offline.glyph.failed.label": {
+    "text": "Couldn't save offline",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so it has no saved glyph"
   },
@@ -20,7 +25,7 @@
     "why": "The web app does not keep songs on the device, so its menus have no such item"
   },
   "offline.menu.cancel.action": {
-    "text": "Cancel download",
+    "text": "Cancel saving offline",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so its menus have no such item"
   },
@@ -51,12 +56,12 @@
     "why": "The web app does not keep songs on the device, so its group menus have no such item"
   },
   "offline.usage.leftover.title": {
-    "text": "Leftover download files",
+    "text": "Leftover offline files",
     "platforms": ["ios"],
     "why": "The web app keeps no download files on the device"
   },
   "offline.usage.none.empty": {
-    "text": "No downloads on this device",
+    "text": "Nothing saved offline on this device",
     "platforms": ["ios"],
     "why": "The web app keeps no download files on the device"
   },
@@ -69,7 +74,7 @@
     "why": "The web app keeps no download files on the device"
   },
   "offline.removeAll.leftover.body": {
-    "text": "Leftover download files ({size}) will be deleted from this device.",
+    "text": "Leftover offline files ({size}) will be deleted from this device.",
     "args": {
       "size": "string"
     },
@@ -92,17 +97,17 @@
     "why": "The web app does not keep songs on the device, so it has no offline alert"
   },
   "offline.alert.storageFull.body": {
-    "text": "Downloads are paused because storage is full. Remove some downloads or free up space, then try again.",
+    "text": "Saving offline is paused because storage is full. Remove some songs from offline or free up space, then try again.",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so it has no offline alert"
   },
   "offline.alert.saveFailed.title": {
-    "text": "Some downloads failed",
+    "text": "Some songs couldn't be saved offline",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so it has no offline alert"
   },
   "offline.alert.saveFailed.body": {
-    "text": "{failed} of {requested} downloads failed. Retry them from each song's menu.",
+    "text": "{failed} of {requested} songs couldn't be saved offline. Retry them from each song's menu.",
     "args": {
       "failed": "int",
       "requested": "int"
@@ -111,12 +116,12 @@
     "why": "The web app does not keep songs on the device, so it has no offline alert"
   },
   "offline.alert.removeFailed.title": {
-    "text": "Some downloads remain",
+    "text": "Some songs are still saved offline",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so it has no offline alert"
   },
   "offline.alert.removeFailed.body": {
-    "text": "{failed} of {requested} downloads could not be removed. Try removing them again.",
+    "text": "{failed} of {requested} songs could not be removed from offline. Try removing them again.",
     "args": {
       "failed": "int",
       "requested": "int"
@@ -125,7 +130,7 @@
     "why": "The web app does not keep songs on the device, so it has no offline alert"
   },
   "offline.removeAll.partial.failed": {
-    "text": "Some downloads couldn't be removed — try again.",
+    "text": "Some songs couldn't be removed from offline — try again.",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so it has no download removal"
   },

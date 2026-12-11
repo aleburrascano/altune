@@ -141,7 +141,7 @@ struct OfflineWiringTests {
         let rig = await Rig().signedIn()
         #expect(rig.controls.display(for: "t1").menuLabel == "Save offline")
         rig.controls.toggle("t1")
-        #expect(rig.controls.display(for: "t1").menuLabel == "Cancel download")
+        #expect(rig.controls.display(for: "t1").menuLabel == "Cancel saving offline")
         await rig.service.untilIdle()
         #expect(rig.controls.display(for: "t1").menuLabel == "Remove from offline")
         rig.controls.toggle("t1")
@@ -182,7 +182,7 @@ struct OfflineWiringTests {
     @Test("the downloads row counts saved tracks and the bytes on disk")
     func statsFollowTheFiles() async {
         let rig = await Rig().signedIn()
-        #expect(rig.controls.stats.usageLabel == "No downloads on this device")
+        #expect(rig.controls.stats.usageLabel == "Nothing saved offline on this device")
         rig.controls.save(["t1", "t2"])
         await rig.service.untilIdle()
         rig.controls.refreshBytes()

@@ -18,7 +18,7 @@ struct OfflineCopyTests {
         for waiting in [PinStatus.queued, .downloading] {
             let display = SavedStatusDisplay.of(waiting)
             #expect(display.glyph == .downloading)
-            #expect(display.menuLabel == "Cancel download")
+            #expect(display.menuLabel == "Cancel saving offline")
             #expect(display.menuAction == .remove)
         }
 
@@ -31,8 +31,8 @@ struct OfflineCopyTests {
     @Test("the glyphs are named for a screen reader")
     func glyphLabels() {
         #expect(SavedGlyph.downloaded.label == "Saved offline")
-        #expect(SavedGlyph.downloading.label == "Downloading")
-        #expect(SavedGlyph.failed.label == "Download failed")
+        #expect(SavedGlyph.downloading.label == "Saving offline")
+        #expect(SavedGlyph.failed.label == "Couldn't save offline")
     }
 
     @Test("a group with nothing ready says there is nothing to download")
@@ -85,12 +85,12 @@ struct OfflineCopyTests {
     func usageRow() {
         let none = DownloadStats(readyCount: 0, bytes: 0)
         #expect(none.usage == .none)
-        #expect(none.usageLabel == "No downloads on this device")
+        #expect(none.usageLabel == "Nothing saved offline on this device")
         #expect(none.usageDetail == nil)
 
         let leftover = DownloadStats(readyCount: 0, bytes: 2_048)
         #expect(leftover.usage == .leftover)
-        #expect(leftover.usageLabel == "Leftover download files")
+        #expect(leftover.usageLabel == "Leftover offline files")
         #expect(leftover.usageDetail == "2.0 KB")
 
         let one = DownloadStats(readyCount: 1, bytes: 5_242_880)
@@ -115,32 +115,33 @@ struct OfflineCopyTests {
         let leftover = DownloadStats(readyCount: 0, bytes: 2_048)
         #expect(
             leftover.removeConfirmBody
-                == "Leftover download files (2.0 KB) will be deleted from this device.")
+                == "Leftover offline files (2.0 KB) will be deleted from this device.")
         #expect(
             DownloadStats.partialRemovalMessage
-                == "Some downloads couldn't be removed \u{2014} try again.")
+                == "Some songs couldn't be removed from offline \u{2014} try again.")
     }
 
     @Test("a full store, a failed save and a failed removal are each told in the Expo words")
     func alerts() {
         #expect(OfflineAlert.refusal(.storageFull, requested: 4) == .storageFull)
         #expect(OfflineAlert.storageFull.title == "Not enough storage")
-        let paused = "Downloads are paused because storage is full."
+        let paused = "Saving offline is paused because storage is full."
         #expect(
             OfflineAlert.storageFull.message
-                == "\(paused) Remove some downloads or free up space, then try again."
+                == "\(paused) Remove some songs from offline or free up space, then try again."
         )
         #expect(OfflineAlert.refusal(nil, requested: 4) == nil)
         #expect(OfflineAlert.refusal(.accepted, requested: 4) == nil)
         let refused = OfflineAlert.refusal(.notSignedIn, requested: 4)
-        #expect(refused?.title == "Some downloads failed")
+        #expect(refused?.title == "Some songs couldn't be saved offline")
         #expect(
-            refused?.message == "4 of 4 downloads failed. Retry them from each song's menu.")
+            refused?.message
+                == "4 of 4 songs couldn't be saved offline. Retry them from each song's menu.")
         let remain = OfflineAlert.removeFailed(requested: 5, failed: 2)
-        #expect(remain?.title == "Some downloads remain")
+        #expect(remain?.title == "Some songs are still saved offline")
         #expect(
             remain?.message
-                == "2 of 5 downloads could not be removed. Try removing them again.")
+                == "2 of 5 songs could not be removed from offline. Try removing them again.")
         #expect(OfflineAlert.removeFailed(requested: 5, failed: 0) == nil)
     }
 }

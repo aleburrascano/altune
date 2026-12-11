@@ -10,7 +10,7 @@ public enum SavedGlyph: Equatable, Sendable {
         switch self {
         case .downloaded: Strings.Offline.Glyph.Downloaded.label
         case .downloading: Strings.Offline.Glyph.Downloading.label
-        case .failed: Strings.Library.Track.Failed.status
+        case .failed: Strings.Offline.Glyph.Failed.label
         }
     }
 }

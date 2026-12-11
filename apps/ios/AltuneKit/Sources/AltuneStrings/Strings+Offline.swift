@@ -24,22 +24,28 @@ extension Strings.Offline.Alert.Dismiss {
 
 extension Strings.Offline.Alert.RemoveFailed {
     public static func body(failed: Int, requested: Int) -> String {
-        "\(failed) of \(requested) downloads could not be removed. Try removing them again."
+        """
+        \(failed) of \(requested) songs could not be removed from offline. Try removing them \
+        again.
+        """
     }
-    public static let title = "Some downloads remain"
+    public static let title = "Some songs are still saved offline"
 }
 
 extension Strings.Offline.Alert.SaveFailed {
     public static func body(failed: Int, requested: Int) -> String {
-        "\(failed) of \(requested) downloads failed. Retry them from each song's menu."
+        """
+        \(failed) of \(requested) songs couldn't be saved offline. Retry them from each \
+        song's menu.
+        """
     }
-    public static let title = "Some downloads failed"
+    public static let title = "Some songs couldn't be saved offline"
 }
 
 extension Strings.Offline.Alert.StorageFull {
     public static let body = """
-        Downloads are paused because storage is full. Remove some downloads or free up space, \
-        then try again.
+        Saving offline is paused because storage is full. Remove some songs from offline or free \
+        up space, then try again.
         """
     public static let title = "Not enough storage"
 }
@@ -47,6 +53,7 @@ extension Strings.Offline.Alert.StorageFull {
 extension Strings.Offline.Glyph {
     public enum Downloaded {}
     public enum Downloading {}
+    public enum Failed {}
 }
 
 extension Strings.Offline.Glyph.Downloaded {
@@ -54,7 +61,11 @@ extension Strings.Offline.Glyph.Downloaded {
 }
 
 extension Strings.Offline.Glyph.Downloading {
-    public static let label = "Downloading"
+    public static let label = "Saving offline"
+}
+
+extension Strings.Offline.Glyph.Failed {
+    public static let label = "Couldn't save offline"
 }
 
 extension Strings.Offline.Group {
@@ -91,7 +102,7 @@ extension Strings.Offline.Menu {
 }
 
 extension Strings.Offline.Menu.Cancel {
-    public static let action = "Cancel download"
+    public static let action = "Cancel saving offline"
 }
 
 extension Strings.Offline.Menu.Remove {
@@ -117,12 +128,12 @@ extension Strings.Offline.RemoveAll.Frees {
 
 extension Strings.Offline.RemoveAll.Leftover {
     public static func body(size: String) -> String {
-        "Leftover download files (\(size)) will be deleted from this device."
+        "Leftover offline files (\(size)) will be deleted from this device."
     }
 }
 
 extension Strings.Offline.RemoveAll.Partial {
-    public static let failed = "Some downloads couldn't be removed — try again."
+    public static let failed = "Some songs couldn't be removed from offline — try again."
 }
 
 extension Strings.Offline.RemoveAll.Songs {
@@ -145,9 +156,9 @@ extension Strings.Offline.Usage {
 }
 
 extension Strings.Offline.Usage.Leftover {
-    public static let title = "Leftover download files"
+    public static let title = "Leftover offline files"
 }
 
 extension Strings.Offline.Usage.None {
-    public static let empty = "No downloads on this device"
+    public static let empty = "Nothing saved offline on this device"
 }
