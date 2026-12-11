@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct DetailHeader<Controls: View>: View {
@@ -56,13 +57,13 @@ struct DetailGate<Content: View>: View {
     var body: some View {
         switch resolution.phase {
         case .loading:
-            LoadingRow(label: "Loading…")
+            LoadingRow(label: Strings.Library.Loading.status)
         case .failed(let message):
             ErrorNotice(message: message, onRetry: onRetry)
         case .missing:
             EmptyStateView(
                 icon: Icon.notFound,
-                title: "We couldn't find that",
+                title: Strings.Search.Detail.Missing.title,
                 message: "It is no longer in the results. Go back and search for it again."
             )
         case .ready(let hit):
@@ -84,13 +85,13 @@ struct HitListSection: View {
             SectionTitle(title)
             switch view {
             case .loading:
-                LoadingRow(label: "Loading…")
+                LoadingRow(label: Strings.Library.Loading.status)
             case .error(let message):
                 ErrorNotice(message: message, onRetry: onRetry)
             case .pending:
                 VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-                    MutedText("Still loading, check back in a moment.")
-                    Button("Check again", action: onRetry)
+                    MutedText(Strings.Search.List.Pending.status)
+                    Button(Strings.Search.CheckAgain.action, action: onRetry)
                         .buttonStyle(PillButtonStyle(kind: .secondary))
                 }
             case .failed:

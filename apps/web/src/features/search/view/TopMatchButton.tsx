@@ -1,5 +1,6 @@
 import { topMatchOptions } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { failureText } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -34,7 +35,9 @@ export function TopMatchButton({ name }: TopMatchButtonProps) {
           void open();
         }}
       >
-        {match.isFetching ? 'Searching…' : `Search for ${name}`}
+        {match.isFetching
+          ? strings.library.featuring.searching.status
+          : strings.library.featuring.explore.action({ name })}
       </button>
       {match.isError && (
         <p role="alert" className="alert">
@@ -43,7 +46,7 @@ export function TopMatchButton({ name }: TopMatchButtonProps) {
       )}
       {missing && (
         <p role="status" className="muted">
-          {`Nothing found for ${name}.`}
+          {strings.search.topMatch.noMatch.empty({ name })}
         </p>
       )}
     </div>

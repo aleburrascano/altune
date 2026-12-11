@@ -66,15 +66,15 @@ struct CoreTests {
     @Test(
         "a hit's line names its kind, artist and year",
         arguments: [
-            (Fixture.track("t1"), "Track · Daft Punk"),
+            (Fixture.track("t1"), "Song · Daft Punk"),
             (Fixture.album("a1"), "Album · Daft Punk · 2001"),
             (Fixture.artist("r1"), "Artist"),
             (Hit(kind: .other, title: "x", subtitle: "y"), "Result · y"),
             (
                 Hit(kind: .track, title: "x", subtitle: "A", featuredArtists: ["B", "C"]),
-                "Track · A feat. B, C"
+                "Song · A feat. B, C"
             ),
-            (Hit(kind: .track, title: "x"), "Track"),
+            (Hit(kind: .track, title: "x"), "Song"),
         ]
     )
     func line(hit: Hit, text: String) {
@@ -91,11 +91,12 @@ struct CoreTests {
         #expect(Format.duration(seconds: seconds) == text)
     }
 
-    @Test("counts take a plural except for one")
-    func counts() {
-        #expect(Format.count(0, noun: "track") == "0 tracks")
-        #expect(Format.count(1, noun: "track") == "1 track")
-        #expect(Format.count(2, noun: "track") == "2 tracks")
+    @Test(
+        "a count of results takes a plural except for one",
+        arguments: [(0, "0 results"), (1, "1 result"), (2, "2 results")]
+    )
+    func counts(count: Int, text: String) {
+        #expect(SearchView.results.announcement(count: count, isPartial: false) == text)
     }
 
     @Test("a detail target is the first source with an id and a recovery query of title and artist")
@@ -281,5 +282,18 @@ struct CoreTests {
 
         #expect(row.line == "Daft Punk · Discovery")
         #expect(row.status == "1:05 · Download failed")
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct KindTitleTests {
+    @Test("kinds read as songs, albums and artists")
+    func kindTitles() {
+        #expect(HitKind.track.singularTitle == "Song")
+        #expect(HitKind.track.pluralTitle == "Songs")
+        #expect(HitKind.track.seeAllLabel == "See all songs")
+        #expect(HitKind.other.seeAllLabel == nil)
+        #expect(HitKind.album.noneFoundText == "No albums found.")
+        #expect(HitKind.other.noneFoundText == nil)
     }
 }

@@ -1,6 +1,7 @@
 import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search/core/hit';
 import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
+import { strings } from '@generated/strings';
 
 const UNRELEASED_ALBUM = 'UNRELEASED';
 const MIN_GROUPED_VERSIONS = 2;
@@ -85,7 +86,7 @@ export function detailLine(hit: UnreleasedHit): string {
     hit.artistName,
     hit.releaseDate,
     hit.quality,
-    hit.offStreaming ? 'Not on streaming services' : null,
+    hit.offStreaming ? strings.search.unreleased.offStreaming.status : null,
   ];
   return parts.filter((part) => part !== null && part !== '').join(' · ');
 }

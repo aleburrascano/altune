@@ -55,9 +55,9 @@ describe('TrackScreen', () => {
   it('links each featured artist to the featuring page', async () => {
     renderDetail(PATH, portsResolving(hitOf({ featuredArtists: ['Bo Guest', 'Cy & Co'] })));
 
-    const first = await screen.findByRole('link', { name: 'Tracks featuring Bo Guest' });
+    const first = await screen.findByRole('link', { name: 'Songs featuring Bo Guest' });
     expect(first).toHaveAttribute('href', '/library/featuring?name=Bo+Guest');
-    expect(screen.getByRole('link', { name: 'Tracks featuring Cy & Co' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Songs featuring Cy & Co' })).toHaveAttribute(
       'href',
       '/library/featuring?name=Cy+%26+Co',
     );
@@ -389,7 +389,7 @@ describe('TrackScreen', () => {
     );
 
     expect(await screen.findByText('2019')).toBeVisible();
-    expect(await screen.findByRole('link', { name: 'Tracks featuring Bo Guest' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Songs featuring Bo Guest' })).toBeVisible();
     expect(screen.queryByText('2021')).not.toBeInTheDocument();
   });
 
@@ -411,6 +411,6 @@ describe('TrackScreen', () => {
   it('says there are no related tracks when the source answered with none', async () => {
     renderDetail(PATH, portsResolving(UNOWNED, { detail: relatedOf(hitListOf([])) }));
 
-    expect(await screen.findByText('No related tracks found.')).toBeVisible();
+    expect(await screen.findByText('No related songs found.')).toBeVisible();
   });
 });

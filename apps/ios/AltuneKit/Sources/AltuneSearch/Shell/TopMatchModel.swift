@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Observation
 
 @MainActor
@@ -49,7 +50,7 @@ public final class TopMatchModel {
             guard let hit = page.results.first,
                 let target = DetailTarget(hit: hit, searchID: page.searchID)
             else {
-                missing = "Nothing found for \(name)."
+                missing = Strings.Search.TopMatch.NoMatch.empty(name: name)
                 return nil
             }
             return target

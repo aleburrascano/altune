@@ -1,3 +1,4 @@
+import AltuneStrings
 import Foundation
 
 public enum UnreleasedQuery {
@@ -14,6 +15,8 @@ public enum UnreleasedQuery {
     }
 
     public static func emptyText(for query: String) -> String {
-        query.isEmpty ? "No playable tracks for this artist." : "No matches for “\(query)”."
+        query.isEmpty
+            ? Strings.Search.Unreleased.List.empty
+            : Strings.Search.Unreleased.List.NoMatch.empty(query: query)
     }
 }

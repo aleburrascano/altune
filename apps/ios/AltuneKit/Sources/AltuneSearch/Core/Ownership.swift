@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum SaveState: Equatable, Sendable {
     case add
     case saving
@@ -8,28 +10,28 @@ public enum SaveState: Equatable, Sendable {
     public var text: String {
         switch self {
         case .add:
-            return "Save"
+            return Strings.Search.Save.Add.action
         case .saving:
-            return "Saving…"
+            return Strings.Search.Save.Saving.status
         case .ready:
-            return "Saved"
+            return Strings.Search.Save.Saved.status
         case .failed:
-            return "Retry"
+            return Strings.Search.Save.Retry.action
         case .unknown:
-            return "In library"
+            return Strings.Library.Track.Ready.status
         }
     }
 
     public func label(for title: String) -> String {
         switch self {
         case .add:
-            return "Save \(title) to your library"
+            return Strings.Search.Save.Add.label(title: title)
         case .saving:
-            return "\(title) is downloading"
+            return Strings.Search.Save.Saving.label(title: title)
         case .ready, .unknown:
-            return "\(title) is in your library"
+            return Strings.Search.Save.Saved.label(title: title)
         case .failed:
-            return "Retry saving \(title)"
+            return Strings.Search.Save.Retry.label(title: title)
         }
     }
 
@@ -40,11 +42,11 @@ public enum SaveState: Equatable, Sendable {
     public var explanation: String {
         switch self {
         case .add:
-            return "Not in your library yet. Save it to download it."
+            return Strings.Search.Ownership.Add.status
         case .saving:
-            return "Downloading to your library…"
+            return Strings.Search.Ownership.Saving.status
         case .ready, .unknown:
-            return "In your library."
+            return Strings.Search.Ownership.Ready.status
         case .failed:
             return "The download failed. Press Retry to try again."
         }
@@ -90,9 +92,9 @@ extension Hit {
     public var libraryCountText: String? {
         guard kind != .track, let owned = ownedCount, owned > 0 else { return nil }
         if let count = trackCount, count > 0 {
-            return "\(owned) of \(count) in your library"
+            return Strings.Search.Owned.Partial.body(owned: owned, total: count)
         }
-        return "\(owned) in your library"
+        return Strings.Search.Owned.Count.body(count: owned)
     }
 }
 

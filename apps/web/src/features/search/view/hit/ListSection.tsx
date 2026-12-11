@@ -2,6 +2,7 @@ import { hitKey } from '@features/search/core/display';
 import type { ListView } from '@features/search/view/listView';
 import { ResultRow } from '@features/search/view/ResultRow';
 import type { RowActions } from '@features/search/view/useRowActions';
+import { strings } from '@generated/strings';
 import { Loading, RetryNotice } from '@shared/ui';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
@@ -22,17 +23,17 @@ function Body({
 }: Omit<HitListSectionProps, 'title'>): ReactNode {
   switch (view.kind) {
     case 'loading':
-      return <Loading label="Loading…" />;
+      return <Loading label={strings.library.loading.status} />;
     case 'error':
       return <RetryNotice text={view.text} onRetry={onRetry} />;
     case 'pending':
       return (
         <div className="notice">
           <p role="status" className="muted">
-            Still loading, check back in a moment.
+            {strings.search.list.pending.status}
           </p>
           <button type="button" className="button" onClick={onRetry}>
-            Check again
+            {strings.search.checkAgain.action}
           </button>
         </div>
       );

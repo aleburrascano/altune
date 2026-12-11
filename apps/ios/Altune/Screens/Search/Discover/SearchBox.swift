@@ -1,4 +1,5 @@
 import AltuneIcons
+import AltuneStrings
 import SwiftUI
 
 struct SearchBox: View {
@@ -25,7 +26,11 @@ struct SearchBox: View {
                 .onSubmit(onSubmit)
                 .accessibilityIdentifier("search-field")
             if !text.isEmpty {
-                IconButton(icon: Icon.cancelCircleFilled, label: "Clear search", action: onClear)
+                IconButton(
+                    icon: Icon.cancelCircleFilled,
+                    label: Strings.Search.Query.Clear.label,
+                    action: onClear
+                )
             }
         }
         .padding(.leading, Tokens.Spacing.md)

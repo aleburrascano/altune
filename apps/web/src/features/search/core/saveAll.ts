@@ -1,6 +1,7 @@
 import type { Hit } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
 import { toNewTrack } from '@features/search/core/newTrack';
+import { strings } from '@generated/strings';
 
 const SAVE_ALL_CONCURRENCY = 4;
 
@@ -43,6 +44,6 @@ export async function saveBounded(
 }
 
 export function saveAllText(outcome: SaveAllOutcome): string {
-  if (outcome.failed === 0) return `Saved ${String(outcome.saved)} to your library.`;
+  if (outcome.failed === 0) return strings.search.album.saved.status({ count: outcome.saved });
   return `Saved ${String(outcome.saved)}, but ${String(outcome.failed)} could not be saved. Try again.`;
 }

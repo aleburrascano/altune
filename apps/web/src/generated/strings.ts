@@ -40,6 +40,10 @@ interface LibraryFeaturingEmptyArgs {
   readonly name: string;
 }
 
+interface LibraryFeaturingExploreActionArgs {
+  readonly name: string;
+}
+
 interface LibraryPlaylistDeleteConfirmArgs {
   readonly name: string;
 }
@@ -104,6 +108,133 @@ interface LibraryTrackSelectLabelArgs {
 
 interface LibraryTracksCountArgs {
   readonly count: number;
+}
+
+interface SearchAlbumPlayAllActionArgs {
+  readonly count: number;
+}
+
+interface SearchAlbumReleasedBodyArgs {
+  readonly year: string;
+}
+
+interface SearchAlbumSaveAllActionArgs {
+  readonly count: number;
+}
+
+interface SearchAlbumSaveAllLabelArgs {
+  readonly count: number;
+}
+
+interface SearchAlbumSavedStatusArgs {
+  readonly count: number;
+}
+
+interface SearchFavoriteAddLabelArgs {
+  readonly title: string;
+}
+
+interface SearchFavoriteRemoveLabelArgs {
+  readonly title: string;
+}
+
+interface SearchHitPreviewLabelArgs {
+  readonly title: string;
+}
+
+interface SearchLibraryCountArgs {
+  readonly count: number;
+}
+
+interface SearchOwnedCountBodyArgs {
+  readonly count: number;
+}
+
+interface SearchOwnedPartialBodyArgs {
+  readonly owned: number;
+  readonly total: number;
+}
+
+interface SearchResultsCorrectedStatusArgs {
+  readonly query: string;
+}
+
+interface SearchResultsCountArgs {
+  readonly count: number;
+}
+
+interface SearchResultsNoMatchEmptyArgs {
+  readonly query: string;
+}
+
+interface SearchResultsOriginalActionArgs {
+  readonly query: string;
+}
+
+interface SearchResultsPartialCountArgs {
+  readonly count: number;
+}
+
+interface SearchSaveAddLabelArgs {
+  readonly title: string;
+}
+
+interface SearchSaveRetryLabelArgs {
+  readonly title: string;
+}
+
+interface SearchSaveSavedLabelArgs {
+  readonly title: string;
+}
+
+interface SearchSaveSavingLabelArgs {
+  readonly title: string;
+}
+
+interface SearchTopMatchNoMatchEmptyArgs {
+  readonly name: string;
+}
+
+interface SearchTrackFeaturingLabelArgs {
+  readonly name: string;
+}
+
+interface SearchUnreleasedBackActionArgs {
+  readonly name: string;
+}
+
+interface SearchUnreleasedGeniusActionArgs {
+  readonly title: string;
+}
+
+interface SearchUnreleasedListNoMatchEmptyArgs {
+  readonly query: string;
+}
+
+interface SearchUnreleasedOpenLabelArgs {
+  readonly title: string;
+  readonly host: string;
+}
+
+interface SearchUnreleasedOpenWebLabelArgs {
+  readonly title: string;
+}
+
+interface SearchUnreleasedSeeAllCountActionArgs {
+  readonly count: number;
+}
+
+interface SearchVersionsCountArgs {
+  readonly count: number;
+}
+
+interface SearchVersionsListLabelArgs {
+  readonly title: string;
+}
+
+interface SearchVersionsShowLabelArgs {
+  readonly count: number;
+  readonly title: string;
 }
 
 export const strings = {
@@ -343,8 +474,14 @@ export const strings = {
         title: (a: LibraryFeaturingDocumentTitleArgs) => `Featuring ${a.title} · Altune`,
       },
       empty: (a: LibraryFeaturingEmptyArgs) => `Nothing in your library featuring ${a.name} yet.`,
+      explore: {
+        action: (a: LibraryFeaturingExploreActionArgs) => `Search for ${a.name}`,
+      },
       loading: {
         status: 'Loading songs…',
+      },
+      searching: {
+        status: 'Searching…',
       },
       thisArtist: {
         title: 'this artist',
@@ -532,6 +669,350 @@ export const strings = {
       },
       noMatch: {
         empty: 'No songs match.',
+      },
+    },
+  },
+  search: {
+    album: {
+      playAll: {
+        action: (a: SearchAlbumPlayAllActionArgs) => `Play ${a.count}`,
+      },
+      released: {
+        body: (a: SearchAlbumReleasedBodyArgs) => `Released ${a.year}`,
+      },
+      saveAll: {
+        action: (a: SearchAlbumSaveAllActionArgs) => `Save ${a.count}`,
+        label: (a: SearchAlbumSaveAllLabelArgs) =>
+          a.count === 1
+            ? `Save ${a.count} song to your library`
+            : `Save ${a.count} songs to your library`,
+      },
+      saveToPlay: {
+        body: 'Save songs to your library to play them here.',
+      },
+      saved: {
+        status: (a: SearchAlbumSavedStatusArgs) => `Saved ${a.count} to your library.`,
+      },
+      tracks: {
+        empty: 'No songs found for this album.',
+      },
+    },
+    artist: {
+      albums: {
+        empty: 'No albums found.',
+      },
+      topTracks: {
+        empty: 'No top songs found.',
+        title: 'Top songs',
+      },
+    },
+    checkAgain: {
+      action: 'Check again',
+    },
+    detail: {
+      back: {
+        action: 'Back to search',
+      },
+      missing: {
+        action: 'Search for it again',
+        title: "We couldn't find that",
+      },
+    },
+    discover: {
+      title: 'Discover',
+    },
+    fact: {
+      album: {
+        title: 'Album',
+      },
+      genre: {
+        title: 'Genre',
+      },
+      length: {
+        title: 'Length',
+      },
+      year: {
+        title: 'Year',
+      },
+    },
+    favorite: {
+      add: {
+        action: 'Favourite',
+        label: (a: SearchFavoriteAddLabelArgs) => `Add ${a.title} to favourites`,
+      },
+      added: {
+        status: 'Favourited',
+      },
+      remove: {
+        label: (a: SearchFavoriteRemoveLabelArgs) => `Remove ${a.title} from favourites`,
+      },
+    },
+    filter: {
+      all: {
+        title: 'All',
+      },
+    },
+    filters: {
+      label: 'Filter results',
+    },
+    hit: {
+      preview: {
+        action: 'Preview',
+        label: (a: SearchHitPreviewLabelArgs) => `Play a preview of ${a.title}`,
+      },
+    },
+    kind: {
+      album: {
+        title: 'Album',
+      },
+      artist: {
+        title: 'Artist',
+      },
+      other: {
+        title: 'Result',
+      },
+      track: {
+        title: 'Song',
+      },
+    },
+    library: {
+      count: (a: SearchLibraryCountArgs) =>
+        a.count === 1 ? `${a.count} song in your library` : `${a.count} songs in your library`,
+      empty: 'Nothing from here is in your library yet.',
+      loading: {
+        status: 'Loading your library…',
+      },
+      title: 'In your library',
+    },
+    list: {
+      pending: {
+        status: 'Still loading, check back in a moment.',
+      },
+    },
+    loadMore: {
+      loading: {
+        status: 'Loading more…',
+      },
+      retry: {
+        action: 'Try loading more again',
+      },
+    },
+    owned: {
+      count: {
+        body: (a: SearchOwnedCountBodyArgs) => `${a.count} in your library`,
+      },
+      partial: {
+        body: (a: SearchOwnedPartialBodyArgs) => `${a.owned} of ${a.total} in your library`,
+      },
+    },
+    ownership: {
+      add: {
+        status: 'Not in your library yet. Save it to download it.',
+      },
+      ready: {
+        status: 'In your library.',
+      },
+      saving: {
+        status: 'Downloading to your library…',
+      },
+    },
+    query: {
+      clear: {
+        action: 'Clear',
+      },
+      field: {
+        label: 'Search for songs, albums and artists',
+      },
+      placeholder: 'Search songs, albums, artists',
+    },
+    recent: {
+      clear: {
+        action: 'Clear history',
+      },
+      clearing: {
+        status: 'Clearing…',
+      },
+      empty:
+        'Nothing searched yet. Type at least two characters to find songs, albums and artists.',
+      loading: {
+        status: 'Loading recent searches…',
+      },
+      title: 'Recent searches',
+    },
+    results: {
+      albums: {
+        empty: 'No albums found.',
+        seeAll: {
+          label: 'See all albums',
+        },
+      },
+      artists: {
+        empty: 'No artists found.',
+        seeAll: {
+          label: 'See all artists',
+        },
+      },
+      corrected: {
+        status: (a: SearchResultsCorrectedStatusArgs) => `Showing results for “${a.query}”.`,
+      },
+      count: (a: SearchResultsCountArgs) =>
+        a.count === 1 ? `${a.count} result` : `${a.count} results`,
+      loading: {
+        status: 'Searching…',
+      },
+      more: {
+        title: 'More results',
+      },
+      noMatch: {
+        empty: (a: SearchResultsNoMatchEmptyArgs) =>
+          `No matches for “${a.query}”. Check the spelling or try fewer words.`,
+      },
+      none: {
+        status: 'No matches',
+      },
+      original: {
+        action: (a: SearchResultsOriginalActionArgs) => `Search instead for “${a.query}”`,
+      },
+      partial: {
+        count: (a: SearchResultsPartialCountArgs) =>
+          a.count === 1
+            ? `${a.count} result. Some results may be missing`
+            : `${a.count} results. Some results may be missing`,
+      },
+      top: {
+        title: 'Top result',
+      },
+      tracks: {
+        empty: 'No songs found.',
+        seeAll: {
+          label: 'See all songs',
+        },
+      },
+    },
+    save: {
+      add: {
+        action: 'Save',
+        label: (a: SearchSaveAddLabelArgs) => `Save ${a.title} to your library`,
+      },
+      retry: {
+        action: 'Retry',
+        label: (a: SearchSaveRetryLabelArgs) => `Retry saving ${a.title}`,
+      },
+      saved: {
+        label: (a: SearchSaveSavedLabelArgs) => `${a.title} is in your library`,
+        status: 'Saved',
+      },
+      saving: {
+        label: (a: SearchSaveSavingLabelArgs) => `${a.title} is downloading`,
+        status: 'Saving…',
+      },
+    },
+    screen: {
+      title: 'Search',
+    },
+    seeAll: {
+      action: 'See all',
+    },
+    suggestion: {
+      query: {
+        title: 'Search',
+      },
+    },
+    suggestions: {
+      label: 'Suggestions',
+    },
+    topMatch: {
+      noMatch: {
+        empty: (a: SearchTopMatchNoMatchEmptyArgs) => `Nothing found for ${a.name}.`,
+      },
+    },
+    track: {
+      featuring: {
+        label: (a: SearchTrackFeaturingLabelArgs) => `Songs featuring ${a.name}`,
+      },
+      related: {
+        empty: 'No related songs found.',
+        title: 'Related songs',
+      },
+    },
+    unreleased: {
+      back: {
+        action: (a: SearchUnreleasedBackActionArgs) => `Back to ${a.name}`,
+      },
+      checking: {
+        status: 'Checking for unreleased songs…',
+      },
+      empty: 'No unreleased songs found.',
+      genius: {
+        action: (a: SearchUnreleasedGeniusActionArgs) => `Open ${a.title} on Genius`,
+      },
+      list: {
+        empty: 'No playable songs for this artist.',
+        finding: {
+          status: 'Still finding more…',
+        },
+        loading: {
+          status: 'Loading unreleased songs…',
+        },
+        noMatch: {
+          empty: (a: SearchUnreleasedListNoMatchEmptyArgs) => `No matches for “${a.query}”.`,
+        },
+        slow: {
+          status: 'This is taking longer than usual.',
+        },
+      },
+      looking: {
+        status: 'Looking for unreleased songs…',
+      },
+      noAudio: {
+        status: 'no audio found',
+      },
+      offStreaming: {
+        status: 'Not on streaming services',
+      },
+      open: {
+        label: (a: SearchUnreleasedOpenLabelArgs) => `Open ${a.title} on ${a.host}`,
+      },
+      openWeb: {
+        label: (a: SearchUnreleasedOpenWebLabelArgs) => `Open ${a.title} on the web`,
+      },
+      screen: {
+        title: 'Not on streaming',
+      },
+      search: {
+        title: 'Search these songs',
+      },
+      seeAll: {
+        label: 'See all unreleased',
+      },
+      seeAllCount: {
+        action: (a: SearchUnreleasedSeeAllCountActionArgs) => `See all (${a.count})`,
+      },
+      stillChecking: {
+        status: 'Still checking for unreleased songs. Check back in a moment.',
+      },
+      title: 'Unreleased',
+    },
+    versions: {
+      close: {
+        action: 'Close',
+      },
+      count: (a: SearchVersionsCountArgs) =>
+        a.count === 1 ? `${a.count} version` : `${a.count} versions`,
+      list: {
+        label: (a: SearchVersionsListLabelArgs) => `Versions of ${a.title}`,
+      },
+      show: {
+        label: (a: SearchVersionsShowLabelArgs) =>
+          a.count === 1
+            ? `Show ${a.count} version of ${a.title}`
+            : `Show ${a.count} versions of ${a.title}`,
+      },
+    },
+    wrongAlbum: {
+      action: 'Wrong album?',
+      thanks: {
+        status: 'Thanks, noted',
       },
     },
   },

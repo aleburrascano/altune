@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Foundation
 import Observation
 
@@ -48,8 +49,11 @@ public final class RowActions {
             detail: DetailTarget(hit: hit, searchID: originID()),
             play: hit.canPlay
                 ? ResultRowValue.Play(
-                    text: owned ? "Play" : "Preview",
-                    label: owned ? "Play \(hit.title)" : "Play a preview of \(hit.title)")
+                    text: owned
+                        ? Strings.Library.Track.Play.action : Strings.Search.Hit.Preview.action,
+                    label: owned
+                        ? Strings.Library.Track.Play.label(title: hit.title)
+                        : Strings.Search.Hit.Preview.label(title: hit.title))
                 : nil,
             save: hit.kind == .track
                 ? ResultRowValue.Save(
@@ -58,9 +62,11 @@ public final class RowActions {
                     isEnabled: state.isActionable)
                 : nil,
             favorite: ResultRowValue.Favorite(
-                text: isOn ? "Favourited" : "Favourite",
+                text: isOn
+                    ? Strings.Search.Favorite.Added.status : Strings.Search.Favorite.Add.action,
                 label: isOn
-                    ? "Remove \(hit.title) from favourites" : "Add \(hit.title) to favourites",
+                    ? Strings.Search.Favorite.Remove.label(title: hit.title)
+                    : Strings.Search.Favorite.Add.label(title: hit.title),
                 isOn: isOn,
                 isEnabled: !hit.favoriteKey.isEmpty && !busyFavorites.contains(hit.favoriteKey))
         )

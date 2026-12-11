@@ -1,3 +1,10 @@
+extension Strings.Library.Selection.DeleteDialog {
+    public static let body = "They leave your library. This cannot be undone."
+    public static func title(count: Int) -> String {
+        count == 1 ? "Delete \(count) song?" : "Delete \(count) songs?"
+    }
+}
+
 extension Strings.Library.Selection.DeselectAll {
     public static let action = "Deselect all"
 }
@@ -86,6 +93,9 @@ extension Strings.Library.Track.Pending {
 
 extension Strings.Library.Track.Play {
     public static let action = "Play"
+    public static func label(title: String) -> String {
+        "Play \(title)"
+    }
 }
 
 extension Strings.Library.Track.Ready {

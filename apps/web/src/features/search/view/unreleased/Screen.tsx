@@ -7,8 +7,9 @@ import { DetailGate } from '@features/search/view/detail/Gate';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { countLabel, failureText, Loading, RetryNotice, useDebouncedValue } from '@shared/ui';
+import { failureText, Loading, RetryNotice, useDebouncedValue } from '@shared/ui';
 import type { QueryKey } from '@tanstack/react-query';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useId, useState, useSyncExternalStore } from 'react';
@@ -44,15 +45,15 @@ function UnreleasedBody({ hit, source }: BodyProps) {
     <section aria-labelledby="unreleased-title" className="grid gap-4">
       {artistPath !== null && (
         <Link to={artistPath} className="back-link">
-          {`Back to ${hit.title}`}
+          {strings.search.unreleased.back.action({ name: hit.title })}
         </Link>
       )}
       <header className="grid gap-1">
-        <h1 id="unreleased-title">Not on streaming</h1>
+        <h1 id="unreleased-title">{strings.search.unreleased.screen.title}</h1>
         <p className="muted">{hit.title}</p>
       </header>
       <div className="grid gap-1">
-        <label htmlFor={searchId}>Search these tracks</label>
+        <label htmlFor={searchId}>{strings.search.unreleased.search.title}</label>
         <input
           id={searchId}
           type="search"
@@ -72,7 +73,9 @@ function UnreleasedBody({ hit, source }: BodyProps) {
           }}
         />
       )}
-      {list.data === undefined && !list.isError && <Loading label="Loading unreleased tracks…" />}
+      {list.data === undefined && !list.isError && (
+        <Loading label={strings.search.unreleased.list.loading.status} />
+      )}
       {list.data !== undefined && (
         <Loaded
           found={list.data}
@@ -101,26 +104,28 @@ function Loaded({ found, q, artistName, spent, onCheckAgain }: LoadedProps) {
   return (
     <>
       <p className="muted" aria-live="polite">
-        {countLabel(items.length, 'track')}
+        {strings.library.tracks.count({ count: items.length })}
       </p>
       {items.length === 0 && !pending && (
         <p className="muted">
-          {q === '' ? 'No playable tracks for this artist.' : `No matches for “${q}”.`}
+          {q === ''
+            ? strings.search.unreleased.list.empty
+            : strings.search.unreleased.list.noMatch.empty({ query: q })}
         </p>
       )}
       <UnreleasedList hits={items} artistName={artistName} />
       {pending && !spent && (
         <p role="status" className="muted">
-          Still finding more…
+          {strings.search.unreleased.list.finding.status}
         </p>
       )}
       {spent && (
         <div className="notice">
           <p role="status" className="muted">
-            This is taking longer than usual.
+            {strings.search.unreleased.list.slow.status}
           </p>
           <button type="button" className="button" onClick={onCheckAgain}>
-            Check again
+            {strings.search.checkAgain.action}
           </button>
         </div>
       )}

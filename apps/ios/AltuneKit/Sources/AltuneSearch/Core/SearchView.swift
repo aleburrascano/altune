@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 
 public enum SearchView: Equatable, Sendable {
     case idle
@@ -44,10 +45,11 @@ extension SearchView {
         case .error:
             return "Search failed"
         case .empty:
-            return "No matches"
+            return Strings.Search.Results.None.status
         case .results:
-            let found = Format.count(count, noun: "result")
-            return isPartial ? "\(found). Some results may be missing" : found
+            return isPartial
+                ? Strings.Search.Results.Partial.count(count: count)
+                : Strings.Search.Results.count(count: count)
         }
     }
 }

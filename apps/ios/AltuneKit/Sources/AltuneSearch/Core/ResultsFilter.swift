@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
     case all
     case track
@@ -11,15 +13,15 @@ public enum ResultsFilter: Equatable, Hashable, Sendable, CaseIterable {
     public var title: String {
         switch self {
         case .all:
-            return "All"
+            return Strings.Search.Filter.All.title
         case .track:
-            return "Tracks"
+            return Strings.Library.Chip.Tracks.title
         case .album:
-            return "Albums"
+            return Strings.Library.Chip.Albums.title
         case .artist:
-            return "Artists"
+            return Strings.Library.Chip.Artists.title
         case .unreleased:
-            return "Unreleased"
+            return Strings.Search.Unreleased.title
         }
     }
 

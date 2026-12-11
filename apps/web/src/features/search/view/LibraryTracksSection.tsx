@@ -1,8 +1,9 @@
 import type { LibraryTrack, LibraryTrackPage, OwnedStatus } from '@features/search/core/hit';
 import { libraryTracksOptions } from '@features/search/core/queries';
 import { useOpenPlaylistSheet, useSearchPorts } from '@features/search/view/SearchProvider';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { countLabel, failureText, formatDuration, Loading, RetryNotice } from '@shared/ui';
+import { failureText, formatDuration, Loading, RetryNotice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 
@@ -11,12 +12,12 @@ const NO_IDENTITY = '';
 function statusText(status: OwnedStatus): string {
   switch (status) {
     case 'pending':
-      return 'Downloading…';
+      return strings.library.track.pending.status;
     case 'failed':
-      return 'Download failed';
+      return strings.library.track.failed.status;
     case 'ready':
     case 'unknown':
-      return 'In library';
+      return strings.library.track.ready.status;
   }
 }
 
@@ -40,12 +41,12 @@ function LibraryRow({ track }: LibraryRowProps) {
       <button
         type="button"
         className="button"
-        aria-label={`Add ${track.title} to a playlist`}
+        aria-label={strings.library.track.addToPlaylist.label({ title: track.title })}
         onClick={() => {
           openSheet({ trackIds: [track.id], label: `${track.title} — ${track.artist}` });
         }}
       >
-        Add to playlist
+        {strings.library.addToPlaylist.action}
       </button>
     </li>
   );
@@ -57,11 +58,11 @@ interface LibraryListProps {
 
 function LibraryList({ page }: LibraryListProps) {
   if (page.items.length === 0) {
-    return <p className="muted">Nothing from here is in your library yet.</p>;
+    return <p className="muted">{strings.search.library.empty}</p>;
   }
   return (
     <>
-      <p className="muted">{countLabel(page.total, 'track')} in your library</p>
+      <p className="muted">{strings.search.library.count({ count: page.total })}</p>
       <ul className="result-list">
         {page.items.map((track) => (
           <LibraryRow key={track.id} track={track} />
@@ -87,7 +88,7 @@ export function LibraryTracksSection({ by, identityKey }: LibraryTracksSectionPr
   return (
     <section aria-labelledby={headingId} className="grid gap-2">
       <h2 id={headingId} className="section-title">
-        In your library
+        {strings.search.library.title}
       </h2>
       {library.isError && (
         <RetryNotice
@@ -98,7 +99,7 @@ export function LibraryTracksSection({ by, identityKey }: LibraryTracksSectionPr
         />
       )}
       {library.data === undefined ? (
-        !library.isError && <Loading label="Loading your library…" />
+        !library.isError && <Loading label={strings.search.library.loading.status} />
       ) : (
         <LibraryList page={library.data} />
       )}

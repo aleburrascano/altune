@@ -45,7 +45,7 @@ describe('search impressions', () => {
     intersection = installFakeIntersection();
     const { telemetry, events } = recordingTelemetry();
     renderSearch(portsWith({ search: () => Promise.resolve(page('search-1')) }), PATH, telemetry);
-    await screen.findByRole('heading', { name: 'Tracks' });
+    await screen.findByRole('heading', { name: 'Songs' });
 
     act(() => {
       intersection?.reveal(HALF);
@@ -72,7 +72,7 @@ describe('search impressions', () => {
     intersection = installFakeIntersection();
     const { telemetry, events } = recordingTelemetry();
     renderSearch(portsWith({ search: () => Promise.resolve(page('search-1')) }), PATH, telemetry);
-    await screen.findByRole('heading', { name: 'Tracks' });
+    await screen.findByRole('heading', { name: 'Songs' });
 
     act(() => {
       intersection?.reveal(JUST_UNDER_HALF);
@@ -85,7 +85,7 @@ describe('search impressions', () => {
     intersection = installFakeIntersection();
     const { telemetry } = recordingTelemetry();
     renderSearch(portsWith({ search: () => Promise.resolve(page('search-1')) }), PATH, telemetry);
-    await screen.findByRole('heading', { name: 'Tracks' });
+    await screen.findByRole('heading', { name: 'Songs' });
 
     expect(intersection.observed().every((row) => row.matches('li.result-row'))).toBe(true);
     expect(intersection.observed().length).toBeGreaterThan(0);
@@ -95,7 +95,7 @@ describe('search impressions', () => {
     intersection = installFakeIntersection();
     const { telemetry, events } = recordingTelemetry();
     renderSearch(portsWith({ search: () => Promise.resolve(page(null)) }), PATH, telemetry);
-    await screen.findByRole('heading', { name: 'Tracks' });
+    await screen.findByRole('heading', { name: 'Songs' });
 
     act(() => {
       intersection?.reveal(1);
@@ -108,7 +108,7 @@ describe('search impressions', () => {
     const { telemetry, events } = recordingTelemetry();
     renderSearch(portsWith({ search: () => Promise.resolve(page('search-1')) }), PATH, telemetry);
 
-    expect(await screen.findByRole('heading', { name: 'Tracks' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Songs' })).toBeInTheDocument();
     expect(events).toEqual([]);
   });
 });

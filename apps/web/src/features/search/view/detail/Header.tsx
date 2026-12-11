@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import { Thumb } from '@shared/ui';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
@@ -21,13 +22,13 @@ export function DetailHeader({
   children,
 }: DetailHeaderProps) {
   useEffect(() => {
-    document.title = `${title} · Altune`;
+    document.title = strings.library.document.title({ title });
   }, [title]);
 
   return (
     <header className="grid gap-4">
       <Link to={backTo} className="back-link">
-        Back to search
+        {strings.search.detail.back.action}
       </Link>
       <div className="detail-header">
         <Thumb url={imageUrl} round={shape} />

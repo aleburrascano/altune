@@ -69,7 +69,10 @@ function functionLines(indent, name, entry) {
 
 function leafLines(indent, name, entry) {
   if (entry.args.length === 0) {
-    return [`${indent}${name}: ${stringLiteral(entry.variants.text)},`];
+    const text = stringLiteral(entry.variants.text);
+    const flat = `${indent}${name}: ${text},`;
+    const broken = `${indent}${INDENT}${text},`;
+    return flat.length <= LINE_WIDTH || broken.length > LINE_WIDTH ? [flat] : [`${indent}${name}:`, broken];
   }
   return functionLines(indent, name, entry);
 }

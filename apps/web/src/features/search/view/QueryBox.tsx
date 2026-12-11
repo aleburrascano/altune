@@ -1,6 +1,7 @@
 import { suggestionLabel } from '@features/search/core/display';
 import type { Suggestion } from '@features/search/core/hit';
 import { MAX_QUERY_LENGTH } from '@features/search/core/searchQuery';
+import { strings } from '@generated/strings';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { useId, useState } from 'react';
 
@@ -74,7 +75,7 @@ export function SearchBox({
     <search>
       <form onSubmit={submit} className="search-box grid gap-1">
         <label htmlFor={`${ids}-input`} className="sr-only">
-          Search for tracks, albums and artists
+          {strings.search.query.field.label}
         </label>
         <div className="search-field">
           <input
@@ -91,7 +92,7 @@ export function SearchBox({
             autoComplete="off"
             enterKeyHint="search"
             maxLength={MAX_QUERY_LENGTH}
-            placeholder="Search tracks, albums, artists"
+            placeholder={strings.search.query.placeholder}
             value={value}
             className="field"
             onChange={(event) => {
@@ -114,7 +115,7 @@ export function SearchBox({
                 onClear();
               }}
             >
-              Clear
+              {strings.search.query.clear.action}
             </button>
           )}
         </div>
@@ -124,7 +125,12 @@ export function SearchBox({
           </p>
         )}
         {showing && (
-          <div id={listId} role="listbox" aria-label="Suggestions" className="suggestions">
+          <div
+            id={listId}
+            role="listbox"
+            aria-label={strings.search.suggestions.label}
+            className="suggestions"
+          >
             {suggestions.map((suggestion, index) => (
               <div
                 key={`${suggestion.kind}-${suggestion.text}`}

@@ -1,3 +1,4 @@
+import AltuneStrings
 import Foundation
 
 public struct ResultRowValue: Equatable, Sendable, Identifiable {
@@ -54,17 +55,25 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
         title = hit.title
         details = [
             hit.artistName,
-            hit.releaseDate ?? "Release date not known",
+            hit.releaseDate ?? Strings.Search.Unreleased.NoRelease.status,
             hit.quality,
-            hit.offStreaming ? "Not on streaming services" : nil,
+            hit.offStreaming ? Strings.Search.Unreleased.OffStreaming.status : nil,
         ]
         .compactMap { $0 }
         .filter { !$0.isEmpty }
         .joined(separator: " · ")
         coverURL = hit.coverURL
         openURL = hit.openURL
-        openLabel = hit.openURL == nil ? nil : "Open \(hit.title) on \(hit.openHost ?? "the web")"
+        openLabel = Self.openLabel(for: hit)
         versions = Self.groupedVersions(of: hit)
+    }
+
+    private static func openLabel(for hit: UnreleasedHit) -> String? {
+        guard hit.openURL != nil else { return nil }
+        guard let host = hit.openHost else {
+            return Strings.Search.Unreleased.OpenWeb.label(title: hit.title)
+        }
+        return Strings.Search.Unreleased.Open.label(title: hit.title, host: host)
     }
 
     private static func groupedVersions(of hit: UnreleasedHit) -> [VersionRowValue] {
@@ -75,11 +84,12 @@ public struct UnreleasedRowValue: Equatable, Sendable, Identifiable {
     }
 
     public var versionsText: String? {
-        versions.isEmpty ? nil : Format.count(versions.count, noun: "version")
+        versions.isEmpty ? nil : Strings.Search.Versions.count(count: versions.count)
     }
 
     public var versionsLabel: String? {
-        versionsText.map { "Show \($0) of \(title)" }
+        versions.isEmpty
+            ? nil : Strings.Search.Versions.Show.label(count: versions.count, title: title)
     }
 }
 
@@ -112,11 +122,11 @@ public struct LibraryRowValue: Equatable, Sendable, Identifiable {
     private static func statusText(_ status: OwnedStatus) -> String {
         switch status {
         case .pending:
-            return "Downloading…"
+            return Strings.Library.Track.Pending.status
         case .failed:
-            return "Download failed"
+            return Strings.Library.Track.Failed.status
         case .ready, .unknown:
-            return "In library"
+            return Strings.Library.Track.Ready.status
         }
     }
 }

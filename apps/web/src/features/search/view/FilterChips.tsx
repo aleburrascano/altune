@@ -1,5 +1,6 @@
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
 import { RESULT_FILTERS } from '@features/search/core/resultsFilter';
+import { strings } from '@generated/strings';
 
 interface FilterChipsProps {
   value: ResultsFilter;
@@ -8,7 +9,7 @@ interface FilterChipsProps {
 
 export function FilterChips({ value, onChange }: FilterChipsProps) {
   return (
-    <ul className="chip-row" aria-label="Filter results">
+    <ul className="chip-row" aria-label={strings.search.filters.label}>
       {RESULT_FILTERS.map((chip) => (
         <li key={chip.value}>
           <button

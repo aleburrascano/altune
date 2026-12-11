@@ -40,7 +40,7 @@ struct EnrichmentCoreTests {
             facts == [
                 "Album: RAM", "Year: 2014", "Length: 6:09", "Genre: Disco", "Featuring: Pharrell",
             ])
-        #expect(hit.line(enrichment: enrichment) == "Track · Daft Punk feat. Pharrell")
+        #expect(hit.line(enrichment: enrichment) == "Song · Daft Punk feat. Pharrell")
         #expect(hit.facts.map(\.label) == ["Album", "Year", "Length", "Genre"])
     }
 

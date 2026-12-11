@@ -1,5 +1,6 @@
 import AltuneLibrary
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct TrackScreen: View {
@@ -58,9 +59,9 @@ private struct TrackBody: View {
                 guests: enrichment.guests(of: hit)
             )
             HitListSection(
-                title: "Related tracks",
+                title: Strings.Search.Track.Related.title,
                 view: model.relatedView,
-                emptyText: "No related tracks found.",
+                emptyText: Strings.Search.Track.Related.empty,
                 actions: model.rows,
                 onRetry: { Task { await model.related.load() } }
             )
@@ -75,7 +76,11 @@ private struct WrongAlbumButton: View {
     var body: some View {
         if hit.album != nil {
             VStack(spacing: Tokens.Spacing.sm) {
-                Button(model.state == .reported ? "Thanks, noted" : "Wrong album?") {
+                Button(
+                    model.state == .reported
+                        ? Strings.Search.WrongAlbum.Thanks.status
+                        : Strings.Search.WrongAlbum.action
+                ) {
                     Task { await model.report(hit) }
                 }
                 .buttonStyle(PillButtonStyle(kind: .secondary))
@@ -112,7 +117,7 @@ private struct FactsList: View {
     }
 
     @ViewBuilder private func value(of fact: FactValue) -> some View {
-        if fact.label == "Featuring" {
+        if fact.label == Strings.Library.Featuring.title {
             ForEach(guests, id: \.self) { guest in
                 NavigationLink(value: SearchRoute.featuring(FeaturedArtist(name: guest))) {
                     Text(guest)
@@ -121,7 +126,7 @@ private struct FactsList: View {
                         .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Tracks featuring \(guest)")
+                .accessibilityLabel(Strings.Search.Track.Featuring.label(name: guest))
                 .accessibilityIdentifier("featuring-\(guest)")
             }
         } else {

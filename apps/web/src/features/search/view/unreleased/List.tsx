@@ -13,7 +13,8 @@ import type { PlaybackControl } from '@features/search/view/usePlayback';
 import { usePlayback } from '@features/search/view/usePlayback';
 import type { SaveControl } from '@features/search/view/useSaveTrack';
 import { useSaveTrack } from '@features/search/view/useSaveTrack';
-import { countLabel, Thumb } from '@shared/ui';
+import { strings } from '@generated/strings';
+import { Thumb } from '@shared/ui';
 import { useState } from 'react';
 
 interface UnreleasedCardProps {
@@ -33,20 +34,25 @@ function CardAction({ hit, artistName, saving, playback }: UnreleasedCardProps) 
       <button
         type="button"
         className="button button-primary"
-        aria-label={`Play ${track.title}`}
+        aria-label={strings.library.track.play.label({ title: track.title })}
         onClick={() => {
           playback.play({ kind: 'library', tracks: [playable] });
         }}
       >
-        Play
+        {strings.library.track.play.action}
       </button>
     );
   }
   if (state === 'genius' && hit.geniusUrl !== null) {
     return (
       <a href={hit.geniusUrl} target="_blank" rel="noreferrer noopener" className="result-line">
-        {`Open ${hit.title} on Genius`}
-        {hit.hasMedia === false && <span className="muted"> · no audio found</span>}
+        {strings.search.unreleased.genius.action({ title: hit.title })}
+        {hit.hasMedia === false && (
+          <span className="muted">
+            {' · '}
+            {strings.search.unreleased.noAudio.status}
+          </span>
+        )}
       </a>
     );
   }
@@ -79,19 +85,24 @@ function UnreleasedCard(props: UnreleasedCardProps) {
         <p className="muted result-line">{detailLine(hit)}</p>
         {hit.openUrl !== null && (
           <a href={hit.openUrl} target="_blank" rel="noreferrer noopener" className="result-line">
-            {`Open ${hit.title} on ${hit.openHost ?? 'the web'}`}
+            {hit.openHost === null
+              ? strings.search.unreleased.openWeb.label({ title: hit.title })
+              : strings.search.unreleased.open.label({ title: hit.title, host: hit.openHost })}
           </a>
         )}
         {hasManyVersions(hit) && (
           <button
             type="button"
             className="button"
-            aria-label={`Show ${countLabel(hit.versions.length, 'version')} of ${hit.title}`}
+            aria-label={strings.search.versions.show.label({
+              count: hit.versions.length,
+              title: hit.title,
+            })}
             onClick={() => {
               setShowVersions(true);
             }}
           >
-            {countLabel(hit.versions.length, 'version')}
+            {strings.search.versions.count({ count: hit.versions.length })}
           </button>
         )}
       </div>

@@ -61,7 +61,7 @@ describe('UnreleasedScreen', () => {
         .getAllByRole('listitem')
         .map((item) => item.querySelector('.result-title')?.textContent),
     ).toEqual(['Lost Demo', 'Second Idea']);
-    expect(screen.getByText('2 tracks')).toBeVisible();
+    expect(screen.getByText('2 songs')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to Ada Artist' })).toHaveAttribute(
       'href',
       expect.stringContaining('/artist/deezer/100'),
@@ -83,7 +83,7 @@ describe('UnreleasedScreen', () => {
     );
     await screen.findByText('Lost Demo');
 
-    await user.type(screen.getByLabelText('Search these tracks'), 'zzz');
+    await user.type(screen.getByLabelText('Search these songs'), 'zzz');
 
     expect(await screen.findByText('No matches for “zzz”.')).toBeVisible();
     expect(asked).toEqual(['', 'zzz']);
@@ -103,7 +103,7 @@ describe('UnreleasedScreen', () => {
   it('says there is nothing to show when the artist has no tracks', async () => {
     renderDetail(PATH, portsResolving(ARTIST));
 
-    expect(await screen.findByText('No playable tracks for this artist.')).toBeVisible();
+    expect(await screen.findByText('No playable songs for this artist.')).toBeVisible();
   });
 
   it('keeps the page and offers a retry when the list cannot be loaded', async () => {

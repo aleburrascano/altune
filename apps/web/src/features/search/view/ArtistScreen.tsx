@@ -13,6 +13,7 @@ import { listViewOf } from '@features/search/view/listView';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { ArtistUnreleased } from '@features/search/view/unreleased/Rail';
 import { useRowActions } from '@features/search/view/useRowActions';
+import { strings } from '@generated/strings';
 import { ActionMessages } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 
@@ -44,24 +45,24 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         <ActionMessages failure={failure} notice={notice} />
       </DetailHeader>
       <HitListSection
-        title="Top tracks"
+        title={strings.search.artist.topTracks.title}
         view={listViewOf({
           status: content.status,
           list: content.data?.topTracks,
           error: content.error,
         })}
-        emptyText="No top tracks found."
+        emptyText={strings.search.artist.topTracks.empty}
         actions={actions}
         onRetry={retry}
       />
       <HitListSection
-        title="Albums"
+        title={strings.library.chip.albums.title}
         view={listViewOf({
           status: content.status,
           list: content.data?.albums,
           error: content.error,
         })}
-        emptyText="No albums found."
+        emptyText={strings.search.artist.albums.empty}
         actions={actions}
         onRetry={retry}
       />

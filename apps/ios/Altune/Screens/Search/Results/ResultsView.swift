@@ -1,5 +1,6 @@
 import AltunePlayerWiring
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct ResultsView: View {
@@ -18,7 +19,7 @@ struct ResultsView: View {
             case .idle:
                 EmptyView()
             case .loading:
-                LoadingRow(label: "Searching…")
+                LoadingRow(label: Strings.Search.Results.Loading.status)
             case .error(let failure):
                 ErrorNotice(
                     message: failure.message(whileTrying: "search"),
@@ -42,7 +43,7 @@ struct ResultsView: View {
 
     private var emptyNotice: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.md) {
-            MutedText("No matches for “\(model.query)”. Check the spelling or try fewer words.")
+            MutedText(Strings.Search.Results.NoMatch.empty(query: model.query))
             correction
         }
     }
@@ -69,10 +70,10 @@ struct ResultsView: View {
     @ViewBuilder private var correction: some View {
         if let correction = model.correction {
             VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
-                Text("Showing results for “\(correction.corrected)”.")
+                Text(Strings.Search.Results.Corrected.status(query: correction.corrected))
                     .textStyle(.body)
                     .foregroundStyle(palette.textPrimary)
-                Button("Search instead for “\(correction.original)”") {
+                Button(Strings.Search.Results.Original.action(query: correction.original)) {
                     onSearchInstead(correction.original)
                 }
                 .textStyle(.bodyStrong)

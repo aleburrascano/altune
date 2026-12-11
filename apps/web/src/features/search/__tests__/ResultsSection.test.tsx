@@ -60,14 +60,14 @@ describe('the results', () => {
     reply.resolve(fullPage());
 
     expect(await screen.findByRole('heading', { name: 'Top result' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Tracks' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Songs' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Albums' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Dawn' })).toHaveAttribute(
       'href',
       '/album/deezer/200?q=Dawn+Ada+Artist',
     );
     expect(rowOf('Dawn')).toHaveTextContent('3 of 10 in your library');
-    expect(screen.getByRole('button', { name: 'See all tracks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See all songs' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'See all albums' })).not.toBeInTheDocument();
   });
 
@@ -142,9 +142,9 @@ describe('the results', () => {
   it('opens a kind from See all of its section', async () => {
     const user = renderSearch(portsWith({ search: () => Promise.resolve(fullPage()) }), PATH);
 
-    await user.click(await screen.findByRole('button', { name: 'See all tracks' }));
+    await user.click(await screen.findByRole('button', { name: 'See all songs' }));
 
-    expect(screen.getByRole('button', { name: 'Tracks' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Songs' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('loads more of a kind, and keeps what is shown when the next page fails, then retries', async () => {
@@ -160,7 +160,7 @@ describe('the results', () => {
     ]);
     const user = renderSearch(portsWith({ search: script.search }), PATH);
     await screen.findByRole('heading', { name: 'Top result' });
-    await user.click(screen.getByRole('button', { name: 'Tracks' }));
+    await user.click(screen.getByRole('button', { name: 'Songs' }));
 
     await user.click(screen.getByRole('button', { name: 'Load more' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load.");
