@@ -102,6 +102,24 @@ describe('the mini player', () => {
     expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
   });
 
+  it('draws an icon beside each transport label, pause while playing and play while paused', () => {
+    renderBar(recording(PLAYING).player);
+
+    for (const name of ['Previous', 'Pause', 'Next']) {
+      const icon = screen.getByRole('button', { name }).querySelector('svg');
+      expect(icon).toHaveAttribute('aria-hidden', 'true');
+    }
+    expect(screen.getByRole('button', { name: 'Pause' }).querySelector('rect')).not.toBeNull();
+  });
+
+  it('draws the play icon while paused', () => {
+    renderBar(recording({ ...PLAYING, phase: 'paused' }).player);
+
+    const play = screen.getByRole('button', { name: 'Play' });
+    expect(play.querySelector('rect')).toBeNull();
+    expect(play.querySelector('path')).not.toBeNull();
+  });
+
   it('says what went wrong and lets the person try again', async () => {
     const { player, calls } = recording({ ...PLAYING, phase: 'failed', failure: 'offline' });
     const user = renderBar(player);

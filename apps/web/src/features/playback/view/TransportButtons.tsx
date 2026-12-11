@@ -1,4 +1,5 @@
-import { playButtonLabel } from '@features/playback/core/display';
+import { Icon } from '@shared/icons';
+import { playButtonIcon, playButtonLabel } from '@features/playback/core/display';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
 
 export type TransportActions = Pick<Player, 'toggle' | 'skipNext' | 'skipPrevious'>;
@@ -18,6 +19,7 @@ export function TransportButtons({ snapshot, actions }: TransportButtonsProps) {
           actions.skipPrevious();
         }}
       >
+        <Icon name="previous" size={16} />
         Previous
       </button>
       <button
@@ -27,6 +29,7 @@ export function TransportButtons({ snapshot, actions }: TransportButtonsProps) {
           actions.toggle();
         }}
       >
+        <Icon name={playButtonIcon(snapshot)} size={16} />
         {playButtonLabel(snapshot)}
       </button>
       <button
@@ -36,6 +39,7 @@ export function TransportButtons({ snapshot, actions }: TransportButtonsProps) {
           actions.skipNext();
         }}
       >
+        <Icon name="next" size={16} />
         Next
       </button>
     </div>

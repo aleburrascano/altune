@@ -1,12 +1,19 @@
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseSvg } from './svg.mjs';
+import { typescriptSource } from './typescript.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
-const SOURCE_PATH = 'packages/icons/icons.json';
+const PACKAGE_PATH = 'packages/icons';
+const SOURCE_PATH = `${PACKAGE_PATH}/icons.json`;
+const SVG_DIRECTORY = `${PACKAGE_PATH}/svg`;
+const LICENSE_PATH = `${PACKAGE_PATH}/LICENSE`;
 const SWIFT_PATH = 'apps/ios/AltuneKit/Sources/AltuneIcons/Icon.swift';
+const TYPESCRIPT_PATH = 'apps/web/src/generated/icons.ts';
 const NAME_PATTERN = /^[a-z][a-zA-Z0-9]*$/;
 const SYMBOL_PATTERN = /^[a-z0-9]+(\.[a-z0-9]+)*$/;
+const SVG_FILE_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*\.svg$/;
 const SWIFT_KEYWORDS = new Set([
   'as', 'break', 'case', 'catch', 'class', 'continue', 'default', 'defer', 'deinit', 'do', 'else',
   'enum', 'extension', 'fallthrough', 'false', 'for', 'func', 'guard', 'if', 'import', 'in', 'init',
@@ -15,7 +22,10 @@ const SWIFT_KEYWORDS = new Set([
   'throws', 'true', 'try', 'var', 'where', 'while',
 ]);
 
-export const OUTPUTS = [{ platform: 'swift', path: SWIFT_PATH }];
+export const OUTPUTS = [
+  { platform: 'swift', path: SWIFT_PATH },
+  { platform: 'typescript', path: TYPESCRIPT_PATH },
+];
 
 function problemsOf(icons) {
   const problems = [];
@@ -30,12 +40,14 @@ function problemsOf(icons) {
     const symbol = glyphs?.ios;
     if (typeof symbol !== 'string' || !SYMBOL_PATTERN.test(symbol)) {
       problems.push(`icon "${name}" needs an "ios" SF Symbol name such as "play.fill"`);
-      continue;
-    }
-    if (symbolOwners.has(symbol)) {
+    } else if (symbolOwners.has(symbol)) {
       problems.push(`icons "${symbolOwners.get(symbol)}" and "${name}" both use the SF Symbol "${symbol}"`);
+    } else {
+      symbolOwners.set(symbol, name);
     }
-    symbolOwners.set(symbol, name);
+    if (typeof glyphs?.svg !== 'string' || !SVG_FILE_PATTERN.test(glyphs.svg)) {
+      problems.push(`icon "${name}" needs an "svg" file name such as "play.svg"`);
+    }
   }
   return problems;
 }
@@ -70,17 +82,6 @@ export function swiftSource(icons) {
   ].join('\n');
 }
 
-async function readIcons(repoRoot) {
-  return parseIcons(await readFile(join(repoRoot, SOURCE_PATH), 'utf8'));
-}
-
-export async function build(repoRoot = REPO_ROOT) {
-  const icons = await readIcons(repoRoot);
-  const target = join(repoRoot, SWIFT_PATH);
-  await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, swiftSource(icons));
-}
-
 async function readOrNull(path) {
   try {
     return await readFile(path, 'utf8');
@@ -92,8 +93,68 @@ async function readOrNull(path) {
   }
 }
 
+async function readSvgFiles(repoRoot) {
+  const directory = join(repoRoot, SVG_DIRECTORY);
+  try {
+    return (await readdir(directory)).sort();
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+}
+
+async function readSources(repoRoot) {
+  const icons = parseIcons(await readFile(join(repoRoot, SOURCE_PATH), 'utf8'));
+  const files = await readSvgFiles(repoRoot);
+  const referenced = new Set(Object.values(icons).map(({ svg }) => svg));
+  const problems = [];
+  if ((await readOrNull(join(repoRoot, LICENSE_PATH))) === null) {
+    problems.push(`${LICENSE_PATH} is missing; the Lucide licence notice must ship with the svg files`);
+  }
+  for (const [name, { svg }] of Object.entries(icons)) {
+    if (!files.includes(svg)) {
+      problems.push(`icon "${name}" names ${SVG_DIRECTORY}/${svg}, which does not exist`);
+    }
+  }
+  for (const file of files) {
+    if (!referenced.has(file)) {
+      problems.push(`${SVG_DIRECTORY}/${file} is used by no icon`);
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(problems.join('\n'));
+  }
+  const shapesByFile = new Map();
+  for (const file of referenced) {
+    shapesByFile.set(file, parseSvg(await readFile(join(repoRoot, SVG_DIRECTORY, file), 'utf8'), `${SVG_DIRECTORY}/${file}`));
+  }
+  return { icons, shapesByFile };
+}
+
+function render({ icons, shapesByFile }) {
+  const shapesByName = Object.fromEntries(Object.entries(icons).map(([name, { svg }]) => [name, shapesByFile.get(svg)]));
+  return new Map([
+    [SWIFT_PATH, swiftSource(icons)],
+    [TYPESCRIPT_PATH, typescriptSource(shapesByName)],
+  ]);
+}
+
+export async function build(repoRoot = REPO_ROOT) {
+  for (const [path, text] of render(await readSources(repoRoot))) {
+    const target = join(repoRoot, path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, text);
+  }
+}
+
 export async function stale(repoRoot = REPO_ROOT) {
-  const icons = await readIcons(repoRoot);
-  const committed = await readOrNull(join(repoRoot, SWIFT_PATH));
-  return committed === swiftSource(icons) ? [] : [SWIFT_PATH];
+  const differing = [];
+  for (const [path, text] of render(await readSources(repoRoot))) {
+    if ((await readOrNull(join(repoRoot, path))) !== text) {
+      differing.push(path);
+    }
+  }
+  return differing;
 }

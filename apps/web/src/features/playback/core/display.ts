@@ -1,3 +1,4 @@
+import type { IconName } from '@shared/icons';
 import { failureText } from '@shared/ui';
 import type { PlayFailure, PlayerSnapshot } from '@features/playback/ports/player';
 import type { RepeatMode } from '@features/playback/core/queue';
@@ -25,6 +26,10 @@ function isActive(snapshot: PlayerSnapshot): boolean {
 
 export function playButtonLabel(snapshot: PlayerSnapshot): string {
   return isActive(snapshot) ? 'Pause' : 'Play';
+}
+
+export function playButtonIcon(snapshot: PlayerSnapshot): IconName {
+  return isActive(snapshot) ? 'pause' : 'play';
 }
 
 export function seconds(ms: number): number {
