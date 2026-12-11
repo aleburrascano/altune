@@ -143,3 +143,38 @@ spec:
   objectives:
   - displayName: 90% within 1 min
     target: 0.9
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: play-start-answered
+  annotations:
+    altune.app/start: play_requested
+    altune.app/end: audio_audible
+  labels:
+    tier: diagnostic
+spec:
+  service: play
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: play-start-answered-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+  objectives:
+  - displayName: 99% answered
+    target: 0.99

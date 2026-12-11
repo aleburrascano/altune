@@ -40,8 +40,13 @@ expect() {
 root=$(tree)
 expect 0 "a valid tree is generated" "wrote $generated" "$root"
 expect 0 "a second generation finds the file current" "was already current" "$root"
-expect 0 "--check passes on a fresh file" "8 SLOs and 4 queries" --check "$root"
+expect 0 "--check passes on a fresh file" "12 SLOs and 7 queries" --check "$root"
 file=$root/$generated
+journeys=$root/apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json
+[ -s "$journeys" ] || fail "the generated journeys file is missing or empty"
+printf '%s\n' '{}' >"$journeys"
+expect 1 "--check fails on edited journeys" "slo_synth.generated.json differs from a fresh generation" --check "$root"
+expect 0 "a generation rewrites the journeys file" "wrote apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json" "$root"
 
 printf '%s\n' "package domain" >"$file"
 expect 1 "--check fails on an edited file" "differs from a fresh generation" --check "$root"
@@ -58,11 +63,17 @@ grep -qF 'Pending: []string{"download_queued", "download_done"}' "$file" || fail
 grep -qF 'Name: "play-start-fast", Feature: "play", Tier: "headline", Shape: "timed", Target: 0.95, WindowDays: 28, Policy: "default"' "$file" || fail "a headline SLO lost its fields"
 grep -qF 'WindowDays: 7' "$file" || fail "a one week window is not 7 days"
 grep -qF 'Name: "default", Threshold: 14.4, LongSeconds: 3600, ShortSeconds: 300, MinTotal: 20, MinBad: 3' "$file" || fail "the alert thresholds are not read from _global.yaml"
-grep -qF 'Shape: "route", Target: 0.99, WindowDays: 28, Policy: "", Events: nil, Pending: nil, Route: "POST /auth/v1/token"' "$file" || fail "a route SLO is not carried with its route"
+grep -qF 'Shape: "route", Target: 0.99, WindowDays: 28, Policy: "", Events: nil, Pending: nil, Route: "POST /auth/v1/token", RouteNotStatus: 429, RouteNotRejectReason: ""' "$file" || fail "a route SLO is not carried with its route and its status rule"
+grep -qF "FROM search_events s LEFT JOIN LATERAL (SELECT x.payload FROM search_events x" "$file" || fail "a discovery pair is not read from search_events on both sides"
+grep -qF "FROM search_events s LEFT JOIN LATERAL (SELECT x.payload FROM client_events x" "$file" || fail "a pair that starts in the discovery channel and ends in the operational one does not join across the two tables"
+grep -qF "FROM client_events s LEFT JOIN LATERAL (SELECT x.payload FROM client_events x" "$file" || fail "an operational pair is not read from client_events on both sides"
+grep -qF "NOT s.synced_from_prod" "$file" || fail "a query counts rows copied from prod"
+grep -qF "NOT x.synced_from_prod" "$file" || fail "a query matches an end row copied from prod"
+grep -qF "FROM search_events e WHERE e.event_type = " "$file" || fail "a single discovery event is not read from search_events"
 fast=$(grep -o 'Name: "play-start-fast".*Query: "q[0-9]*"' "$file" | grep -o 'Query: "q[0-9]*"')
 slow=$(grep -o 'Name: "play-start-tail".*Query: "q[0-9]*"' "$file" | grep -o 'Query: "q[0-9]*"')
 if [ -z "$fast" ] || [ "$fast" != "$slow" ]; then fail "two SLOs on one pair with one total filter did not share a query ($fast, $slow)"; fi
-[ "$(grep -c '{ID: "q' "$file")" = 4 ] || fail "the 7 event SLOs should make 4 queries"
+[ "$(grep -c '{ID: "q' "$file")" = 7 ] || fail "the 11 event SLOs should make 7 queries"
 
 module=$work/module
 mkdir -p "$module/domain"
@@ -105,8 +116,16 @@ mutate "$root/spec/slo/search.yaml" "notOutcome: error" "item: abc"
 expect 1 "a field that holds an id cannot be compared" "item is of type id; only boolean, integer, number and enum fields can be compared" "$root"
 
 root=$(tree)
-mutate "$root/spec/slo/search.yaml" "route: POST /auth/v1/token" $'route: POST /auth/v1/token\n'"${indent}notStatus: 429"
-expect 1 "a route predicate fails until the route series defines it" "route outcome predicates are not defined yet" "$root"
+mutate "$root/spec/slo/search.yaml" "notStatus: 429" "notStatus: 99"
+expect 1 "a route status outside HTTP fails" "good.notStatus: must be an HTTP status from 100 to 599" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "notStatus: 429" $'notStatus: 429\n'"${indent}bogus: 1"
+expect 1 "a route key that is not a route rule fails" "a route SLO takes notStatus or notRejectReason besides its route" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "notStatus: 429" "notRejectReason: Expired"
+expect 1 "a reject reason that is not lower snake case fails" "must be a reject reason in lower snake case" "$root"
 
 root=$(tree)
 mutate "$root/spec/slo/search.yaml" "route: POST /auth/v1/token" "route: GET /other"
@@ -156,12 +175,12 @@ expect 1 "a range that starts above its end fails" "the range starts above its e
 
 root=$(tree)
 mutate "$root/spec/slo/search.yaml" "countMax: 4" "countMin: 50"
-expect 0 "an SLO whose predicates cannot all hold still generates" "wrote $generated" "$root"
+expect 1 "generation fails when no value satisfies the predicates" "no value of count satisfies its predicates" "$root"
 expect 1 "--synth fails when no value satisfies the predicates" "no value of count satisfies its predicates" --synth "$root"
 
 root=$(tree)
 mutate "$root/spec/slo/search.yaml" "notOutcome: error" "journey: results"
-expect 0 "an SLO whose good equals its total still generates" "wrote $generated" "$root"
+expect 1 "generation fails when an instance SLO has no bad instance" "search-results-ok: good has no predicate beyond total" "$root"
 expect 1 "--synth fails when no bad instance exists" "search-results-ok: good has no predicate beyond total" --synth "$root"
 
 expect 2 "an unknown option is a usage error" "usage:" --nope

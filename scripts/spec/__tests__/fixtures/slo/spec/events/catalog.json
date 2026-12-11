@@ -46,6 +46,50 @@
       "example": {"count": 3, "failed": false, "outcome": "ok"}
     },
     {
+      "name": "suggest_requested",
+      "channel": "discovery",
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
+      "aliases": [],
+      "meaning": "A person asked for suggestions.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "suggest_shown",
+      "channel": "discovery",
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
+      "aliases": [],
+      "meaning": "Suggestions reached the screen.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 60000, "required": true}
+      },
+      "example": {"elapsed_ms": 100}
+    },
+    {
+      "name": "page_scrolled",
+      "channel": "discovery",
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
+      "aliases": [],
+      "meaning": "A person scrolled to the end of a page.",
+      "fields": {},
+      "example": {}
+    },
+    {
+      "name": "page_shown",
+      "channel": "operational",
+      "status": "live",
+      "senders": {"web": "outbox", "ios": "outbox"},
+      "aliases": [],
+      "meaning": "The next page reached the screen.",
+      "fields": {
+        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 60000, "required": true}
+      },
+      "example": {"elapsed_ms": 100}
+    },
+    {
       "name": "download_queued",
       "channel": "operational",
       "status": "planned",

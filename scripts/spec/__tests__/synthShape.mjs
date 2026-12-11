@@ -8,8 +8,15 @@ function slo(name) {
   return out.slos.find((s) => s.name === name);
 }
 
-if (out.slos.length !== 7) bad.push(`want 7 SLOs, got ${out.slos.length}`);
+const unanswered = new Set(["play-start-answered"]);
+
+if (out.slos.length !== 11) bad.push(`want 11 SLOs, got ${out.slos.length}`);
 for (const item of out.slos) {
+  if (unanswered.has(item.name)) {
+    const only = item.bad.length === 1 && item.bad[0].event_type === item.good[0].event_type;
+    if (!only) bad.push(`${item.name}: the bad journey must be the start alone, an answer that never came`);
+    continue;
+  }
   if (item.good.length !== item.bad.length) bad.push(`${item.name}: journeys differ in length`);
   let differing = 0;
   item.good.forEach((event, i) => {

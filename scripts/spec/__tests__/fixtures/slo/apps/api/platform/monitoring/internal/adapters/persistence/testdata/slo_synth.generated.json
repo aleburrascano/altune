@@ -1,0 +1,410 @@
+{
+  "slos": [
+    {
+      "name": "play-download-fast",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "download_queued",
+          "correlation_id": "synth-play-download-fast-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "download_done",
+          "correlation_id": "synth-play-download-fast-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "download_queued",
+          "correlation_id": "synth-play-download-fast-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "download_done",
+          "correlation_id": "synth-play-download-fast-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 60001
+          }
+        }
+      ]
+    },
+    {
+      "name": "play-ready-cache",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-play-ready-cache-good",
+          "offset_ms": 0,
+          "payload": {
+            "offline": false
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-play-ready-cache-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 900,
+            "source": "cache",
+            "ready": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-play-ready-cache-bad",
+          "offset_ms": 0,
+          "payload": {
+            "offline": false
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-play-ready-cache-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 900,
+            "source": "network",
+            "ready": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "play-start-answered",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-play-start-answered-good",
+          "offset_ms": 0,
+          "payload": {
+            "offline": false
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-play-start-answered-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 900,
+            "source": "network",
+            "ready": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-play-start-answered-bad",
+          "offset_ms": 0,
+          "payload": {
+            "offline": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "play-start-fast",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-play-start-fast-good",
+          "offset_ms": 0,
+          "payload": {
+            "offline": false
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-play-start-fast-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "source": "network",
+            "ready": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-play-start-fast-bad",
+          "offset_ms": 0,
+          "payload": {
+            "offline": false
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-play-start-fast-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 1001,
+            "source": "network",
+            "ready": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "play-start-tail",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-play-start-tail-good",
+          "offset_ms": 0,
+          "payload": {
+            "offline": false
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-play-start-tail-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0,
+            "source": "network",
+            "ready": true
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_requested",
+          "correlation_id": "synth-play-start-tail-bad",
+          "offset_ms": 0,
+          "payload": {
+            "offline": false
+          }
+        },
+        {
+          "table": "client_events",
+          "event_type": "audio_audible",
+          "correlation_id": "synth-play-start-tail-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 5001,
+            "source": "network",
+            "ready": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-page-fast",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "page_scrolled",
+          "correlation_id": "synth-search-page-fast-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "page_shown",
+          "correlation_id": "synth-search-page-fast-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "page_scrolled",
+          "correlation_id": "synth-search-page-fast-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "client_events",
+          "event_type": "page_shown",
+          "correlation_id": "synth-search-page-fast-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 801
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-results-few",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-few-good",
+          "offset_ms": 0,
+          "payload": {
+            "count": 1,
+            "failed": false,
+            "outcome": "ok"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-few-bad",
+          "offset_ms": 0,
+          "payload": {
+            "count": 0,
+            "failed": false,
+            "outcome": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-results-ok",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-ok-good",
+          "offset_ms": 0,
+          "payload": {
+            "count": 3,
+            "failed": false,
+            "outcome": "ok"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-ok-bad",
+          "offset_ms": 0,
+          "payload": {
+            "count": 3,
+            "failed": false,
+            "outcome": "error"
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-results-quirk",
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-quirk-good",
+          "offset_ms": 0,
+          "payload": {
+            "count": 3,
+            "failed": false,
+            "outcome": "o'k"
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "results_shown",
+          "correlation_id": "synth-search-results-quirk-bad",
+          "offset_ms": 0,
+          "payload": {
+            "count": 3,
+            "failed": false,
+            "outcome": "ok"
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-suggest-fast",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "suggest_requested",
+          "correlation_id": "synth-search-suggest-fast-good",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "suggest_shown",
+          "correlation_id": "synth-search-suggest-fast-good",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "suggest_requested",
+          "correlation_id": "synth-search-suggest-fast-bad",
+          "offset_ms": 0,
+          "payload": {}
+        },
+        {
+          "table": "search_events",
+          "event_type": "suggest_shown",
+          "correlation_id": "synth-search-suggest-fast-bad",
+          "offset_ms": 1,
+          "payload": {
+            "elapsed_ms": 501
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-suggest-instant",
+      "good": [
+        {
+          "table": "search_events",
+          "event_type": "suggest_shown",
+          "correlation_id": "synth-search-suggest-instant-good",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 0
+          }
+        }
+      ],
+      "bad": [
+        {
+          "table": "search_events",
+          "event_type": "suggest_shown",
+          "correlation_id": "synth-search-suggest-instant-bad",
+          "offset_ms": 0,
+          "payload": {
+            "elapsed_ms": 301
+          }
+        }
+      ]
+    }
+  ]
+}
