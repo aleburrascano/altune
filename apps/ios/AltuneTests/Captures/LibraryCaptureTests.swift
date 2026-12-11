@@ -69,7 +69,7 @@ final class LibraryCaptureTests: CaptureTestCase {
             let model = await loaded(services, chip: .tracks)
             let tracks = try readyTrack(in: model)
             tracks.selection.select(all: [try XCTUnwrap(tracks.list.items.first).id])
-            return Shot(tab(services, model: model, confirmingDelete: true), settling: .moving)
+            return Shot(tab(services, model: model, confirmingDelete: true), settling: .still)
         }
     }
 
