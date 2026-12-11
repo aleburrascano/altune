@@ -21,8 +21,10 @@ Done when: it prints `land/sync: in sync with gitea/main`.
 ## 2. Prove the change on the rebased tree
 
 Run the checks for what the branch changed, each through the machine's `heavy.sh` slot limiter when it has one:
-- Go, in `apps/api/`: `go test` (with `INTEGRATION=1` when a package touches the database) and `golangci-lint run` on the changed packages, plus `go test -run TestWire_OpenAPISpec ./app/internal/wiring/` when a handler or DTO changed, and `INTEGRATION=1 bash scripts/check/go-mutate.sh <base> apps/api` (mutation on the changed lines, which needs the test database) when a package has integration tests.
-- Client: `npx tsc --noEmit` and `npx jest --findRelatedTests <changed files>` in `apps/expo/`. The full suite runs once, in CI.
+- Go, in `apps/api/`: `go test` (with `INTEGRATION=1` when a package touches the database), plus `go test -run TestWire_OpenAPISpec ./app/internal/wiring/` when a handler or DTO changed.
+- Client: `npx jest --findRelatedTests <changed files>` in `apps/expo/`. The full suite runs once, in CI.
+
+Do not run what the hooks and CI already run: the commit hook runs the strict linters on the changed lines (`run.sh commit`) and the pre-push hook runs the push tier, which holds `tsc`, the narrowed tests and the layout, generated-output and migration checks (`scripts/check/README.md`, "Before you push"). Mutation testing is paused: do not run `go-mutate.sh` or `client-mutate.sh` unless the owner approved that one run.
 
 Run `go test` with no `-count` or `-shuffle`: either flag turns off Go's test cache, so every package reruns, while a cached package returns at once (`./shared/...`: 16 s cold, 0.4 s cached). CI runs the whole suite uncached and shuffled. When a test fails, rerun only that test while you fix it (`go test -run '^TestName$' ./path/`, `npx jest path/to/file.test.ts`), then run the step's whole set once more.
 
