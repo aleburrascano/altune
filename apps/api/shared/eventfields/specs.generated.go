@@ -85,7 +85,7 @@ var specs = map[string][]fieldSpec{
 	},
 	"screen_view": {
 		{Name: "route", Kind: kindID, MaxLength: 128},
-		{Name: "screen", Kind: kindEnum, Values: []string{"home", "search", "track", "album", "artist", "artist_unreleased", "library", "library_album", "library_artist", "library_playlist", "library_featuring", "settings", "not_found", "reset_password", "link_failure_in_session", "reset_link_expired"}},
+		{Name: "screen", Kind: kindEnum, Values: []string{"home", "search", "track", "album", "artist", "artist_unreleased", "library", "library_album", "library_artist", "library_playlist", "library_featuring", "settings", "not_found", "sign_in", "sign_up", "forgot_password", "reset_password", "check_email", "link_failure", "link_failure_in_session", "reset_link_expired", "auth_callback", "auth_confirm", "auth_recovery"}},
 	},
 	"play_start": {
 		{Name: "outcome", Kind: kindEnum, Values: []string{"playing", "never_started"}},
@@ -690,6 +690,6 @@ var specs = map[string][]fieldSpec{
 		{Name: "isrc_present", Kind: kindBoolean},
 	},
 	"action_performed": {
-		{Name: "action", Kind: kindEnum, Values: []string{}},
+		{Name: "action", Kind: kindEnum, Values: []string{"app-shell.password-notice.dismiss", "app-shell.tab.select"}},
 	},
 }

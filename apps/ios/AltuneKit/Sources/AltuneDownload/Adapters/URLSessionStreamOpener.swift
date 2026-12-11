@@ -23,6 +23,8 @@ import Foundation
             var urlRequest = URLRequest(url: baseURL.appendingPathComponent("v1/events"))
             urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             urlRequest.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+            urlRequest.setValue(
+                CorrelationScope.idForRequest(), forHTTPHeaderField: CorrelationScope.headerName)
             if !request.lastEventID.isEmpty {
                 urlRequest.setValue(request.lastEventID, forHTTPHeaderField: "Last-Event-ID")
             }

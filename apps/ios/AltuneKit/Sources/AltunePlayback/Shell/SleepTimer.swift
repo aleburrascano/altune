@@ -1,3 +1,5 @@
+import AltuneShared
+
 @MainActor
 final class SleepTimer {
     var onChange: @MainActor () -> Void = {}

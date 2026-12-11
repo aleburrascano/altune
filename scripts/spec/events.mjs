@@ -384,7 +384,7 @@ function readScreens(raw, problems) {
 }
 
 function resolveScreenEnums(events, screens, problems) {
-  const names = screens.filter((screen) => screen.access === "signed_in").map((screen) => screen.name);
+  const names = screens.map((screen) => screen.name);
   for (const event of events) {
     for (const field of event.fields.filter((f) => f.from === "screens")) {
       if (event.channel !== "operational" || event.name !== SCREEN_EVENT) problems.add(`events.${event.name}.fields.${field.name}`, `only ${SCREEN_EVENT} takes its enum from screens`);

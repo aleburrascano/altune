@@ -41,8 +41,10 @@ struct RootView: View {
         if let notice = model.passwordNotice {
             VStack(alignment: .trailing, spacing: Tokens.Spacing.xs) {
                 AuthBanner(tone: .info, text: notice)
-                Button(
-                    Strings.App.PasswordNotice.Dismiss.action, action: model.dismissPasswordNotice
+                ActionButton(
+                    Strings.App.PasswordNotice.Dismiss.action,
+                    action: .appShellPasswordNoticeDismiss,
+                    perform: model.dismissPasswordNotice
                 )
                 .textStyle(.label)
                 .frame(minHeight: Tokens.Size.touchTarget)

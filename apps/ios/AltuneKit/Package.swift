@@ -68,7 +68,10 @@ let package = Package(
         .target(
             name: "AltuneNetworking",
             dependencies: [
-                .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession")
+                "AltuneShared",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
             ]
         ),
         .target(
@@ -194,7 +197,13 @@ let package = Package(
         ),
         .testTarget(
             name: "AltuneNetworkingTests",
-            dependencies: ["AltuneNetworking"]
+            dependencies: [
+                "AltuneAPI",
+                "AltuneNetworking",
+                "AltuneShared",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+            ]
         ),
         .testTarget(
             name: "AltuneTestCasesTests",

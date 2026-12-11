@@ -403,7 +403,7 @@ export function optionalId<K extends IdKind>(
   return value as Id<K>;
 }
 
-export type ActionName = never;
+export type ActionName = 'app-shell.password-notice.dismiss' | 'app-shell.tab.select';
 
 export interface ClientEvent<T extends ClientEventType = ClientEventType> {
   readonly type: T;
@@ -776,9 +776,17 @@ export const SCREEN_VIEW_SCREEN = [
   'library_featuring',
   'settings',
   'not_found',
+  'sign_in',
+  'sign_up',
+  'forgot_password',
   'reset_password',
+  'check_email',
+  'link_failure',
   'link_failure_in_session',
   'reset_link_expired',
+  'auth_callback',
+  'auth_confirm',
+  'auth_recovery',
 ] as const;
 type ScreenViewScreen = (typeof SCREEN_VIEW_SCREEN)[number];
 type ScreenViewFields = Readonly<{

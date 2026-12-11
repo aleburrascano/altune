@@ -3,31 +3,32 @@ import Foundation
 
 actor TelemetrySession {
     private let clock: any WallClock
+    private let monotonic: any MonotonicClock
     private let entropy: any TelemetryEntropy
     private var id: String
     private var lastActivityMs: Int
 
-    init(clock: any WallClock, entropy: any TelemetryEntropy) {
+    init(clock: any WallClock, monotonic: any MonotonicClock, entropy: any TelemetryEntropy) {
         self.clock = clock
+        self.monotonic = monotonic
         self.entropy = entropy
-        let now = Self.ms(clock.now())
-        id = SessionRules.makeID(nowMs: now, random: entropy.random())
-        lastActivityMs = now
+        id = SessionRules.makeID(nowMs: Self.ms(clock.now()), random: entropy.random())
+        lastActivityMs = monotonic.nowMs()
     }
 
     func current() -> String {
-        let now = Self.ms(clock.now())
+        let now = monotonic.nowMs()
         if SessionRules.rotates(lastActivityMs: lastActivityMs, nowMs: now) { start(at: now) }
         lastActivityMs = now
         return id
     }
 
     func restart() {
-        start(at: Self.ms(clock.now()))
+        start(at: monotonic.nowMs())
     }
 
     private func start(at now: Int) {
-        id = SessionRules.makeID(nowMs: now, random: entropy.random())
+        id = SessionRules.makeID(nowMs: Self.ms(clock.now()), random: entropy.random())
         lastActivityMs = now
     }
 
@@ -40,32 +41,51 @@ public final class Telemetry: Sendable {
     private let session: TelemetrySession
     private let outbox: Outbox
     private let errors: ClientErrorReporter
+    public let journeys: JourneyEnv
 
     public init(
         clock: any WallClock,
+        monotonic: any MonotonicClock,
         entropy: any TelemetryEntropy,
         sender: any EventSender,
         store: any OutboxStore,
         log: any TelemetryLog,
-        appVersion: String
+        appVersion: String,
+        persistWindowMs: Int = OutboxPersistence.windowMs
     ) {
-        let session = TelemetrySession(clock: clock, entropy: entropy)
+        let session = TelemetrySession(clock: clock, monotonic: monotonic, entropy: entropy)
         let outbox = Outbox(
-            clock: clock, entropy: entropy, sender: sender, store: store, log: log)
+            clock: clock, monotonic: monotonic, entropy: entropy, sender: sender, store: store,
+            log: log, persistWindowMs: persistWindowMs)
         self.session = session
         self.outbox = outbox
-        errors = ClientErrorReporter(clock: clock, appVersion: appVersion) { event in
-            await outbox.enqueue(event.withSession(await session.current()))
+        journeys = JourneyEnv(clock: monotonic, newCorrelationID: { entropy.newID() })
+        errors = ClientErrorReporter(
+            clock: clock, monotonic: monotonic, appVersion: appVersion
+        ) { event in
+            await outbox.enqueue(event) { await session.current() }
         }
     }
 
     public func record(_ event: ClientEvent) async {
-        await outbox.enqueue(event.withSession(await session.current()))
+        await outbox.enqueue(event) { await session.current() }
+    }
+
+    public func record(_ event: ClientEvent?) async {
+        guard let event else { return }
+        await record(event)
+    }
+
+    public func begin<Start: JourneyStart>(
+        _ make: (JourneyEnv) -> StartedJourney<Start>
+    ) async -> Journey<Start> {
+        let started = make(journeys)
+        await record(started.event)
+        return started.journey
     }
 
     public func recordScreenView(_ screen: Screen) async {
-        guard let event = ClientEvent.screenView(screen) else { return }
-        await record(event)
+        await record(ClientEvent.screenView(screen))
     }
 
     public func reportClientError(_ error: any Error, source: ClientErrorSource) async {

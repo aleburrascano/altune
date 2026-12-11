@@ -23,6 +23,10 @@
     "home",
     "not_found"
   ],
+  "actions": [
+    {"id": "app-shell.tab.select", "screen": "home", "event": "action_performed"},
+    {"id": "app-shell.password-notice.dismiss", "screen": "home", "event": "action_performed"}
+  ],
   "strings": [
     "app",
     "common"

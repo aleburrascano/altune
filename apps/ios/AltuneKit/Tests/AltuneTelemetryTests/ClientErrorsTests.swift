@@ -91,7 +91,8 @@ struct ClientErrorsTests {
     private func run(_ row: JSONValue) async throws -> [Recorded] {
         let clock = ManualWallClock(start: Self.start)
         let log = CallLog<Recorded>()
-        let reporter = ClientErrorReporter(clock: clock, appVersion: "test") { event in
+        let reporter = ClientErrorReporter(clock: clock, monotonic: clock, appVersion: "test") {
+            event in
             let elapsed = clock.now().timeIntervalSince(Self.start) * 1_000
             await log.record(Recorded(atMs: Int(elapsed.rounded()), payload: event.payload ?? [:]))
         }
@@ -139,7 +140,8 @@ struct ClientErrorsTests {
     func bounded() async throws {
         let clock = ManualWallClock(start: Self.start)
         let log = CallLog<Recorded>()
-        let reporter = ClientErrorReporter(clock: clock, appVersion: "test") { event in
+        let reporter = ClientErrorReporter(clock: clock, monotonic: clock, appVersion: "test") {
+            event in
             await log.record(Recorded(atMs: 0, payload: event.payload ?? [:]))
         }
         for index in 0...ClientErrors.maxTracked {
@@ -155,7 +157,8 @@ struct ClientErrorsTests {
     func cancelledQuery() async {
         let clock = ManualWallClock(start: Self.start)
         let log = CallLog<Recorded>()
-        let reporter = ClientErrorReporter(clock: clock, appVersion: "test") { event in
+        let reporter = ClientErrorReporter(clock: clock, monotonic: clock, appVersion: "test") {
+            event in
             await log.record(Recorded(atMs: 0, payload: event.payload ?? [:]))
         }
         await reporter.report(ErrorFacts(message: "gone"), kind: .cancelled, source: .query)

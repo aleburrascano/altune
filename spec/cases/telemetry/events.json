@@ -1,5 +1,5 @@
 {
-  "paths": { "discovery": "/v1/discovery/events", "operational": "/v1/telemetry/events" },
+  "paths": { "discovery": "/v1/discovery/events", "operational": "/v1/telemetry/events", "open": "/v1/public/telemetry/events" },
   "wire": [
     {
       "name": "a discovery event keeps its search id and gets the session id in its payload",

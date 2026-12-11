@@ -2,7 +2,7 @@ import AltuneShared
 import Foundation
 
 public protocol EventSender: Sendable {
-    func send(_ event: WireEvent) async throws(SendFailure)
+    func send(_ event: WireEvent, open: Bool) async throws(SendFailure)
 }
 
 public struct OutboxStoreError: Error, Equatable, Sendable {

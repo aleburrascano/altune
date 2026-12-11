@@ -409,6 +409,15 @@ ios_end=$(grep -rl 'func endEndIt' "$root/apps/ios/AltuneKit/Sources/AltuneTelem
 grep -q 'EndItStarts' "$ios_end" || fail "the Swift end builder does not require a start that ends here"
 grep -rq 'public enum BeginItStart: JourneyStart' "$root/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core" || fail "a start event got no Swift journey type"
 
+acted=$(catalog "$(event action_performed operational planned '{}' '' '"action":{"type":"enum","from":"actions","required":true}' '"action":"shell.tab-bar.select"')")
+root=$(tree actions "$acted")
+rm -rf "$root/spec/slo" "$root/spec/features"
+mkdir -p "$root/spec/features" "$root/spec/slo"
+: >"$root/spec/slo/_global.yaml"
+printf '%s\n' '{"says":"x","code":{},"actions":[{"id":"shell.tab-bar.select","screen":"home","event":"act"}]}' >"$root/spec/features/shell.json"
+expect 0 "an action id with dots and dashes is generated" "wrote apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/ActionName.generated.swift" "$root"
+grep -q 'case shellTabBarSelect = "shell.tab-bar.select"' "$root/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/ActionName.generated.swift" || fail "an action id is not a Swift case with its id as the wire value"
+
 bad_session=$(catalog "$(event pick operational planned '{}' ',"session":"sometimes"')")
 expect 1 "a session value that is not known is rejected" "session" "$(tree bad-session "$bad_session")"
 
