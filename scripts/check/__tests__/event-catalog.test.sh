@@ -8,11 +8,11 @@ failures=0
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
 event_json() {
-  local name=$1 status=$2 senders=$3 reason=${4:-}
+  local name=$1 status=$2 senders=$3 reason=${4:-} channel=${5:-discovery}
   local extra=""
   [ -z "$reason" ] || extra="\"senderReason\": \"$reason\","
-  printf '{"name": "%s", "channel": "discovery", "status": "%s", "senders": %s, %s "aliases": [], "meaning": "Something happened.", "fields": {}, "example": {}}' \
-    "$name" "$status" "$senders" "$extra"
+  printf '{"name": "%s", "channel": "%s", "status": "%s", "senders": %s, %s "aliases": [], "meaning": "Something happened.", "fields": {}, "example": {}}' \
+    "$name" "$channel" "$status" "$senders" "$extra"
 }
 
 new_tree() {
@@ -34,29 +34,51 @@ expect() {
   [ -z "$pattern" ] || grep -qF -- "$pattern" <<<"$out" || fail "$desc: output lacks '$pattern': $out"
 }
 
-both='["web", "ios"]'
+both='{"web": "outbox", "ios": "outbox"}'
+web_only='{"web": "outbox"}'
+both_api='{"web": "api", "ios": "api"}'
 
 root=$(new_tree ok "$(event_json library_add live "$both")" library_add)
 web_source "$root" "send(buildLibraryAdd(payload));"
 ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
-expect 0 "a live event sent by both and shown in a case passes" "$root" "1 events match"
+expect 0 "a live outbox event sent by both builders and shown in a case passes" "$root" "1 events match"
 
-root=$(new_tree ios-type "$(event_json library_add live "$both")" library_add)
+root=$(new_tree api-ok "$(event_json wrong_album live "$both_api")" wrong_album)
+web_source "$root" "const body: Schemas['DiscoveryEventRequest'] = buildWrongAlbum(payload);"
+ios_source "$root" "let body = Wire.DiscoveryEventRequest(_type: .wrongAlbum)"
+expect 0 "an api event sent with the generated request type passes" "$root" ""
+
+root=$(new_tree api-untyped-ios "$(event_json wrong_album live "$both_api")" wrong_album)
+web_source "$root" "const body: Schemas['DiscoveryEventRequest'] = buildWrongAlbum(payload);"
+ios_source "$root" "let body = Other.Request(_type: .wrongAlbum)"
+expect 1 "an iOS api event not typed with the generated request fails" "$root" "wrong_album has the api transport on ios"
+
+root=$(new_tree api-untyped-web "$(event_json wrong_album live "$both_api")" wrong_album)
+web_source "$root" "send(buildWrongAlbum(payload));"
+ios_source "$root" "let body = Wire.DiscoveryEventRequest(_type: .wrongAlbum)"
+expect 1 "a web api event not typed with the generated request fails" "$root" "wrong_album has the api transport on web"
+
+root=$(new_tree api-wrong-schema "$(event_json play_start live "$both_api" "" operational)" play_start)
+web_source "$root" "const body: Schemas['DiscoveryEventRequest'] = buildPlayStart(payload);"
+ios_source "$root" "let body = Wire.ClientEventRequest(_type: .playStart)"
+expect 1 "a request type of the wrong channel does not count" "$root" "play_start has the api transport on web"
+
+root=$(new_tree outbox-by-api "$(event_json library_add live "$both")" library_add)
 web_source "$root" "send(buildLibraryAdd(payload));"
-ios_source "$root" "let body = Wire.Request(_type: .libraryAdd)"
-expect 0 "an OpenAPI _type counts as an iOS send" "$root" ""
+ios_source "$root" "let body = Wire.DiscoveryEventRequest(_type: .libraryAdd)"
+expect 1 "an outbox event that iOS sends through the API client fails" "$root" "library_add is live with the outbox transport on ios"
 
 root=$(new_tree no-ios "$(event_json library_add live "$both")" library_add)
 web_source "$root" "send(buildLibraryAdd(payload));"
-expect 1 "a live event that a listed sender never sends fails" "$root" "library_add is live and lists ios as a sender"
+expect 1 "a live event that a listed sender never sends fails" "$root" "library_add is live with the outbox transport on ios"
 
-root=$(new_tree one-platform "$(event_json library_add live '["web"]' 'iOS has no such screen')" library_add)
+root=$(new_tree one-platform "$(event_json library_add live "$web_only" 'iOS has no such screen')" library_add)
 web_source "$root" "send(buildLibraryAdd(payload));"
 expect 0 "a live event on one platform passes when the other does not send it" "$root" ""
 
-root=$(new_tree unlisted "$(event_json library_add live '["web"]' 'iOS has no such screen')" library_add)
+root=$(new_tree unlisted "$(event_json library_add live "$web_only" 'iOS has no such screen')" library_add)
 web_source "$root" "send(buildLibraryAdd(payload));"
-ios_source "$root" "record(ClientEvent(type: .libraryAdd, payload: body))"
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
 expect 1 "a platform that sends an event it is not listed for fails" "$root" "does not list ios as a sender, but ios code sends it"
 
 root=$(new_tree planned-sent "$(event_json failure_shown planned "$both")" library_add)
@@ -66,22 +88,46 @@ expect 1 "a planned event that is sent fails, since it must lose the mark" "$roo
 root=$(new_tree planned-quiet "$(event_json failure_shown planned "$both")" library_add)
 expect 0 "a planned event that nobody sends passes" "$root" ""
 
-root=$(new_tree legacy-sent "$(event_json download_ui legacy '[]')" library_add)
-ios_source "$root" "record(ClientEvent(
-    type: .downloadUi,
-    payload: body))"
+root=$(new_tree legacy-sent "$(event_json download_ui legacy '{}')" library_add)
+ios_source "$root" "record(ClientEvent.buildDownloadUi(payload: body))"
 expect 1 "a legacy event that iOS sends fails" "$root" "download_ui is legacy, but ios code sends it; a legacy event has no web or iOS sender"
+
+root=$(new_tree hand-built "$(event_json library_add live "$both")" library_add)
+web_source "$root" "send(buildLibraryAdd(payload));"
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))
+record(ClientEvent(type: .libraryAdd, payload: body))"
+expect 1 "an event built by hand fails even when its builder is also called" "$root" "builds a ClientEvent by hand"
+
+root=$(new_tree hand-built-multiline "$(event_json library_add live "$both")" library_add)
+web_source "$root" "send(buildLibraryAdd(payload));"
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))
+let other = ClientEvent(
+    type: kind,
+    payload: body)"
+expect 1 "a hand-built event with a type held in a variable fails" "$root" "builds a ClientEvent by hand"
+
+root=$(new_tree hand-built-init "$(event_json library_add live "$both")" library_add)
+web_source "$root" "send(buildLibraryAdd(payload));"
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))
+let other = ClientEvent.init(type: .libraryAdd)"
+expect 1 "a hand-built event spelled with init fails" "$root" "builds a ClientEvent by hand"
+
+root=$(new_tree hand-built-web "$(event_json screen_view live "$both" "" operational)" screen_view)
+web_source "$root" "send(buildScreenView(payload));
+const event = { type: 'screen_view', payload };"
+ios_source "$root" "record(ClientEvent.buildScreenView(payload: body))"
+expect 1 "a web event with a two-word name written as a literal fails" "$root" "builds the event screen_view by hand"
 
 root=$(new_tree test-only "$(event_json library_add live "$both")" library_add)
 printf '%s\n' "send(buildLibraryAdd(payload));" >"$root/apps/web/src/__tests__/send.test.ts"
 ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
-expect 1 "a send only in a test does not count" "$root" "web code never sends it"
+expect 1 "a send only in a test does not count" "$root" "library_add is live with the outbox transport on web"
 
 root=$(new_tree generated-only "$(event_json library_add live "$both")" library_add)
 mkdir -p "$root/apps/web/src/generated"
 printf '%s\n' "export function buildLibraryAdd() {}" >"$root/apps/web/src/generated/events.generated.ts"
 ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
-expect 1 "the generated builder itself does not count as a send" "$root" "web code never sends it"
+expect 1 "the generated builder itself does not count as a send" "$root" "library_add is live with the outbox transport on web"
 
 root=$(new_tree not-cased "$(event_json library_add live "$both")" skip)
 web_source "$root" "send(buildLibraryAdd(payload));"
@@ -96,6 +142,9 @@ expect 1 "a name only in the input of a case does not show the event" "$root" "n
 
 root=$(new_tree bad-catalog '{"name": "x"}' library_add)
 expect 2 "an invalid catalog could not be checked" "$root" "is not valid"
+
+root=$(new_tree old-senders "$(event_json library_add live '["web", "ios"]')" library_add)
+expect 2 "senders as a list of platforms without a transport is refused" "$root" "must map a platform"
 
 root=$(new_tree no-cases "$(event_json library_add live "$both")" library_add)
 rm "$root/spec/cases/telemetry/events.json"

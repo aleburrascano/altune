@@ -7,7 +7,7 @@
 | `name` | The wire name, lower snake case. |
 | `channel` | `discovery` (sent to `/v1/discovery/events`) or `operational` (sent to `/v1/telemetry/events`). |
 | `status` | `live`, `planned` or `legacy`, below. |
-| `senders` | The platforms that send it: `web`, `ios`. |
+| `senders` | The platforms that send it, each with its transport: `{"web": "outbox", "ios": "api"}`. `outbox` queues the event and retries it, built only by its generated `build<Name>`. `api` sends it at once through the generated API client, and the request is typed with its schema (`DiscoveryEventRequest` or `ClientEventRequest`). |
 | `senderReason` | Why only one platform sends a `live` event. Required then, and only then. |
 | `aliases` | Old wire names the server still accepts. Only the two legacy events have any, and they are deleted with `apps/expo`. |
 | `meaning` | One line on when the event is sent. |
@@ -26,7 +26,7 @@ Every event carries an `event_id`, a non-nil UUID that the client gives every ou
 - `planned`: an SLO names it and no platform sends it yet. The mark is removed the day the event ships.
 - `legacy`: accepted by the server and sent only by `apps/expo`. No web or iOS code sends it and no SLO names it. Every legacy event is deleted in the same pull request that deletes `apps/expo`. Expo is never required to send anything.
 
-`scripts/check/event-catalog.mjs` holds these rules: a live event is sent (a `build<Name>` call in the web or iOS code, a `ClientEvent(type: .name)` or the OpenAPI `_type: .name` in the iOS code, outside tests and generated files) by every platform it lists and by no other; a planned or legacy event is sent by nobody; every live event is named in the `expect` of a case in `spec/cases/telemetry`. The check has no exception for `apps/expo`, which it never reads.
+`scripts/check/event-catalog.mjs` holds these rules, outside tests and generated files: a live event is sent by every platform it lists, in the transport it lists, and by no other (an `outbox` event by a call of its generated `build<Name>`; an `api` event by a file that also types its request with the generated schema, and on iOS names it as `_type: .name`); no iOS code builds a `ClientEvent` by hand, and no web code writes the type of an event with a two-word name as a literal; a planned or legacy event is sent by nobody; every live event is named in the `expect` of a case in `spec/cases/telemetry`. The check has no exception for `apps/expo`, which it never reads.
 
 ## Fields
 

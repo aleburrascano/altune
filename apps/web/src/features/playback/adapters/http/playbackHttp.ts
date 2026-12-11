@@ -1,4 +1,5 @@
 import { buildPlayStart } from '@generated/events.generated';
+import type { components } from '@generated/wire.generated';
 import type { ApiClient } from '@shared/apiClient';
 import {
   joinPages,
@@ -100,16 +101,12 @@ export function createHttpTelemetryPort(
 ): TelemetryPort {
   return {
     recordPlayStart: async (payload) => {
-      await client.send(
-        'POST',
-        '/v1/telemetry/events',
-        {
-          ...buildPlayStart(payload),
-          event_id: newId(),
-          client_occurred_at: new Date(now()).toISOString(),
-        },
-        WEB_PLATFORM_HEADERS,
-      );
+      const body: components['schemas']['ClientEventRequest'] = {
+        ...buildPlayStart(payload),
+        event_id: newId(),
+        client_occurred_at: new Date(now()).toISOString(),
+      };
+      await client.send('POST', '/v1/telemetry/events', body, WEB_PLATFORM_HEADERS);
     },
   };
 }

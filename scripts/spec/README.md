@@ -9,7 +9,7 @@
 ## Must not
 
 - Parse a catalog anywhere else: a second parser is a second rule set, and the two drift.
-- Build an iOS event for `wrong_album` with a generated builder: iOS sends it through the OpenAPI client, so `IOS_OPENAPI_SENT` in `iosEvents.mjs` keeps a builder nothing calls from being generated.
+- Build an iOS event whose transport is `api` with a generated builder: iOS sends it through the generated OpenAPI client, so the catalog's transport keeps a builder nothing calls from being generated.
 - Edit a `*.generated.*` file by hand: the next generation overwrites it, and `--check` fails.
 - Write a comment or a user-facing text into a generated file.
 - Add a package: the scripts use only `node:` modules and `gofmt`.

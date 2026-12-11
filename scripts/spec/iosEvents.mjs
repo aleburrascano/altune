@@ -1,6 +1,6 @@
 export const IOS_EVENTS_SWIFT = "apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/EventCatalog.generated.swift";
 
-export const IOS_OPENAPI_SENT = new Set(["wrong_album"]);
+import { transportOn } from "./events.mjs";
 
 export function swiftCase(name) {
   const [first, ...rest] = name.split("_");
@@ -37,7 +37,7 @@ export function iosEventsSwift(catalog) {
     lines.push(`        case .${swiftCase(event.name)}: return ${event.channel === "operational"}`);
   }
   lines.push("        }", "    }", "}", "", "extension ClientEvent {");
-  const built = catalog.events.filter((e) => e.status === "live" && e.senders.includes("ios") && !IOS_OPENAPI_SENT.has(e.name));
+  const built = catalog.events.filter((e) => e.status === "live" && transportOn(e, "ios") === "outbox");
   built.forEach((event, index) => {
     if (index > 0) lines.push("");
     lines.push(...builder(event));
