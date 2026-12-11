@@ -91,18 +91,18 @@ extension Strings.Settings.Library {
 
 extension Strings.Settings.Offline {
     public enum RemoveAll {}
-    public static let title = "Offline downloads"
+    public static let title = "Saved offline"
 }
 
 extension Strings.Settings.Offline.RemoveAll {
     public enum Confirm {}
-    public static let action = "Remove all downloads"
+    public static let action = "Remove all from offline"
     public static let failed = "Failed"
 }
 
 extension Strings.Settings.Offline.RemoveAll.Confirm {
     public static let action = "Remove"
-    public static let title = "Remove all downloads?"
+    public static let title = "Remove all from offline?"
 }
 
 extension Strings.Settings.Screen {

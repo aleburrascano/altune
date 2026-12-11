@@ -26,6 +26,7 @@ const NO_ALBUMS = /No albums yet/;
 const NO_ARTISTS = /No artists yet/;
 const PLAY_BUTTON = /Play/;
 const PARTIAL_LOAD = /so only 1 song loaded so far will play/;
+const PARTIAL_LOAD_ANY = /loaded so far will play/;
 
 function rowOf(title: string): HTMLElement {
   const row = screen.getByText(title).closest('li');
@@ -681,6 +682,29 @@ describe('playing the whole library', () => {
 
     expect(await screen.findByText(PARTIAL_LOAD)).toBeInTheDocument();
     expect(playback.requests[0]?.tracks.map((track) => track.trackId)).toEqual(['a']);
+  });
+
+  it('says nothing is ready, not "only 0", when a later page fails and nothing loaded can play', async () => {
+    const playback = recordingLibraryPlayback('Nothing here is ready to play yet.');
+    const ports = portsWith({
+      playback: playback.port,
+      library: {
+        tracks: (request) =>
+          request.offset === 0
+            ? Promise.resolve(
+                trackPageOf([trackOf({ id: 'a', title: 'One', status: 'pending' })], {
+                  hasMore: true,
+                  total: 2,
+                }),
+              )
+            : Promise.reject(new ApiError(SERVER_ERROR, 'boom', undefined)),
+      },
+    });
+    const user = renderLibrary(ports, TRACKS);
+    await user.click(await screen.findByRole('button', { name: 'Play all' }));
+
+    expect(await screen.findByText('Nothing here is ready to play yet.')).toBeInTheDocument();
+    expect(screen.queryByText(PARTIAL_LOAD_ANY)).not.toBeInTheDocument();
   });
 
   it('offers neither when there are no tracks', async () => {

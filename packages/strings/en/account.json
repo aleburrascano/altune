@@ -195,7 +195,7 @@
     "platforms": ["web"],
     "why": "The iOS sign-in shows account.auth.credentialsCheck.failed, which adds the next step"
   },
-  "account.auth.emailNotConfirmed.failed": "Confirm your email first. Check your inbox for the confirmation link.",
+  "account.auth.emailNotConfirmed.failed": "Confirm your email first. Check your inbox for the confirmation link, then sign in.",
   "account.auth.signUpClosed.failed": "Sign-ups are closed right now.",
   "account.auth.weakPassword.failed": {
     "text": "Choose a stronger password. {requirements}",

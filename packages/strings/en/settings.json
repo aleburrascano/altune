@@ -118,12 +118,12 @@
     "why": "The web settings screen does not show the app version"
   },
   "settings.offline.title": {
-    "text": "Offline downloads",
+    "text": "Saved offline",
     "platforms": ["ios"],
     "why": "The web settings screen has no offline storage section"
   },
   "settings.offline.removeAll.action": {
-    "text": "Remove all downloads",
+    "text": "Remove all from offline",
     "platforms": ["ios"],
     "why": "The web settings screen has no offline storage section"
   },
@@ -133,7 +133,7 @@
     "why": "The web settings screen has no offline storage section"
   },
   "settings.offline.removeAll.confirm.title": {
-    "text": "Remove all downloads?",
+    "text": "Remove all from offline?",
     "platforms": ["ios"],
     "why": "The web settings screen has no offline storage section"
   },

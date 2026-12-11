@@ -50,7 +50,7 @@ extension Strings.Offline.Glyph {
 }
 
 extension Strings.Offline.Glyph.Downloaded {
-    public static let label = "Downloaded"
+    public static let label = "Saved offline"
 }
 
 extension Strings.Offline.Glyph.Downloading {
@@ -65,22 +65,22 @@ extension Strings.Offline.Group {
 }
 
 extension Strings.Offline.Group.Nothing {
-    public static let empty = "Nothing to download yet"
+    public static let empty = "Nothing to save offline yet"
 }
 
 extension Strings.Offline.Group.RemoveAll {
-    public static let action = "Remove downloads"
+    public static let action = "Remove all from offline"
 }
 
 extension Strings.Offline.Group.SaveAll {
     public static func action(remaining: Int) -> String {
-        "Download all (\(remaining))"
+        "Save all offline (\(remaining))"
     }
 }
 
 extension Strings.Offline.Group.SaveRest {
     public static func action(remaining: Int) -> String {
-        "Download rest (\(remaining))"
+        "Save rest offline (\(remaining))"
     }
 }
 
@@ -95,11 +95,11 @@ extension Strings.Offline.Menu.Cancel {
 }
 
 extension Strings.Offline.Menu.Remove {
-    public static let action = "Remove download"
+    public static let action = "Remove from offline"
 }
 
 extension Strings.Offline.Menu.Save {
-    public static let action = "Download"
+    public static let action = "Save offline"
 }
 
 extension Strings.Offline.RemoveAll {
@@ -130,11 +130,11 @@ extension Strings.Offline.RemoveAll.Songs {
         count == 1
             ? """
             \(count) song (\(size)) will be deleted from this device. It stays in your library \
-            and can be downloaded again.
+            and can be saved offline again.
             """
             : """
             \(count) songs (\(size)) will be deleted from this device. They stay in your library \
-            and can be downloaded again.
+            and can be saved offline again.
             """
     }
 }

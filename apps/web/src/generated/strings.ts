@@ -444,7 +444,8 @@ export const strings = {
   account: {
     auth: {
       emailNotConfirmed: {
-        failed: 'Confirm your email first. Check your inbox for the confirmation link.',
+        failed:
+          'Confirm your email first. Check your inbox for the confirmation link, then sign in.',
       },
       invalidCredentials: {
         failed: 'Email or password is incorrect.',
