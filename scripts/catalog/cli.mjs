@@ -50,6 +50,7 @@ function parseArgs(argv) {
 function validate(dir, configFile) {
   const config = readConfig(configFile ?? join(dirname(resolvePath(dir)), "catalog.config.json"));
   const { features, problems } = loadFeatures(dir, config.platforms);
+  if (features.size === 0 && problems.length === 0) throw new Unreadable(`${dir} holds no feature file, so nothing was checked`);
   if (problems.length > 0) {
     for (const problem of problems) console.error(problem);
     console.error(`features: ${problems.length} problem(s) in ${dir}`);
@@ -110,6 +111,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } catch (err) {
     if (err instanceof Unreadable) fail(`features: ${err.message}`, 2);
     if (err?.name === "CatalogProblems") fail(err.problems.join("\n"), 2);
-    throw err;
+    fail(`features: an unexpected error stopped the check, so nothing was checked: ${err?.stack ?? err}`, 2);
   }
 }

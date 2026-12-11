@@ -38,7 +38,10 @@ function checkClaims(kind, claimsByFeature, universe, derived, source, problems)
         continue;
       }
       const decided = matched.filter((id) => winners(kind, claimsByFeature, id).includes(featureId));
-      const redundant = decided.length > 0 && decided.every((id) => derived.get(id)?.size === 1 && derived.get(id).has(featureId));
+      const without = new Map(claimsByFeature).set(featureId, claims.filter((other) => other !== claim));
+      const redundant =
+        decided.length > 0 &&
+        decided.every((id) => derived.get(id)?.size === 1 && derived.get(id).has(featureId) && winners(kind, without, id).every((owner) => owner === featureId));
       if (redundant) problems.push(problem(featureId, kind.name, CLAIM, `${kind.field}: ${JSON.stringify(claim)} is already derived to this feature from ${kind.derivedFrom}; remove the claim`));
     }
   }

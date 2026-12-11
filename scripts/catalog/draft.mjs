@@ -4,7 +4,7 @@ import { Unreadable } from "./files.mjs";
 import { parseFeature } from "./model.mjs";
 import { CLAIM, CODE, OWNER, resolve } from "./resolve.mjs";
 
-const FIELD_ORDER = ["says", "absent", "code", "screens", "routes", "events", "errors", "strings", "cases"];
+const FIELD_ORDER = ["says", "absent", "code", "screens", "routes", "events", "errors", "strings", "cases", "actions", "usecases", "server"];
 
 function globToRegExp(glob) {
   const escaped = glob.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");

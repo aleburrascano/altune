@@ -85,6 +85,19 @@ feature "$root" "$GOOD"
 feature "$root" '{"says": "y", "code": {"web": ["apps/web/src/features/feat"], "ios": ["apps/ios/Altune/Feat"], "server": ["apps/api/feat"]}, "screens": ["home"]}' other
 expect 1 "a screen claimed twice fails" "claimed by feat and other" --root "$root"
 
+root=$(new_tree broader-claim)
+printf '{"namespaces": {"x": {"owner": "apps/api/feat"}}, "codes": [{"code": "x.a", "namespace": "x", "returnedBy": ["apps/api/feat"]}]}\n' >"$root/spec/errors/codes.json"
+feature "$root" "${GOOD%\}}, \"errors\": [\"x.a\"]}"
+feature "$root" '{"says": "y", "absent": {"server": "none"}, "code": {"web": ["apps/web/src/features/feat"], "ios": ["apps/ios/Altune/Feat"]}, "errors": ["x.*"]}' other
+expect 0 "a narrow claim a broader claim of another feature would take over is not redundant" "" --root "$root"
+feature "$root" "${GOOD%\}}, \"errors\": [\"x.a\"]}" other
+expect 1 "the same claim in two features is refused" "claimed by feat and other" --root "$root"
+
+root=$(new_tree redundant-error)
+printf '{"namespaces": {"x": {"owner": "apps/api/feat"}}, "codes": [{"code": "x.a", "namespace": "x", "returnedBy": ["apps/api/feat"]}]}\n' >"$root/spec/errors/codes.json"
+feature "$root" "${GOOD%\}}, \"errors\": [\"x.a\"]}"
+expect 1 "an error claim the module derivation already makes fails" "already derived to this feature" --root "$root"
+
 root=$(new_tree unwired-ios)
 feature "$root" "$GOOD"
 printf 'struct Feat {}\n' >"$root/apps/ios/Altune/Feat/Feat.swift"

@@ -63,7 +63,7 @@ export default defineKind({
       }
       if (platform === "ios") {
         const name = iosOperation(method, path);
-        if (!clientFunctions(ctx).has(name)) problems.push(`the route ${id} is declared but the iOS client generates no ${name}; add it to the openapi generator filter, or declare ios absent for it`);
+        if (!clientFunctions(ctx).has(name)) problems.push(`the route ${id} is declared but the iOS client generates no ${name}; add it to the openapi generator filter, or drop the route from this feature`);
         else if (!iosCalls(ctx, feature, name)) problems.push(`the route ${id} is declared but no file under ${(feature.code.ios ?? []).join(", ") || "its code"} calls ${name}; call it, or add ios to absent with a reason`);
       }
       if (platform === "server") {
