@@ -1,7 +1,7 @@
 id: no-banned-noun-ts
 language: typescript
 severity: error
-message: The word 'song'/'songs' is banned; the domain noun is Track.
+message: The word 'song'/'songs' is banned in identifiers; the domain noun is Track.
 files:
   - apps/web/src/**/*.ts
   - apps/expo/src/**/*.ts
@@ -13,13 +13,12 @@ rule:
     - kind: identifier
     - kind: property_identifier
     - kind: type_identifier
-    - kind: string_fragment
   regex: '(?i)(^|[^a-z])songs?($|[^a-z])|([a-z0-9])Songs?($|[^a-z])|^songs?[A-Z]'
 ---
 id: no-banned-noun-tsx
 language: tsx
 severity: error
-message: The word 'song'/'songs' is banned; the domain noun is Track.
+message: The word 'song'/'songs' is banned in identifiers; the domain noun is Track.
 files:
   - apps/web/src/**/*.tsx
   - apps/expo/src/**/*.tsx
@@ -31,6 +30,4 @@ rule:
     - kind: identifier
     - kind: property_identifier
     - kind: type_identifier
-    - kind: string_fragment
-    - kind: jsx_text
   regex: '(?i)(^|[^a-z])songs?($|[^a-z])|([a-z0-9])Songs?($|[^a-z])|^songs?[A-Z]'

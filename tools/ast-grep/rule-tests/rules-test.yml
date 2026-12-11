@@ -108,10 +108,10 @@ invalid:
 id: no-banned-noun-tsx
 valid:
   - |
-    export function View() { return <p>Add track</p>; }
+    export function View() { return <p>Add song</p>; }
 invalid:
   - |
-    export function View() { return <p>Add song</p>; }
+    export function View() { const songTitle = 'x'; return <p>{songTitle}</p>; }
 ---
 id: one-alias-per-folder-ts
 valid:
@@ -173,13 +173,13 @@ valid:
     export const trackCount = 1;
   - |
     export const personGroup = 'ok';
+  - |
+    export const label = 'Add song';
 invalid:
   - |
     export const songCount = 1;
   - |
     export const favoriteSongs = [];
-  - |
-    export const label = 'Add song';
 ---
 id: readonly-wire-properties
 valid:
@@ -210,3 +210,81 @@ invalid:
     let image = Image(systemName: isOn ? "heart.fill" : "heart")
   - |
     let image = Image(systemName: "ellipsis")
+---
+id: no-ui-literal-ts
+valid:
+  - |
+    export const key = 'retry-after';
+  - |
+    throw new Error('Something went wrong');
+  - |
+    export const header = 'Authorization-Token';
+invalid:
+  - |
+    export const text = 'Something went wrong.';
+  - |
+    export const text = `Delete ${name} now`;
+---
+id: no-ui-literal-tsx
+valid:
+  - |
+    export function View() { return <button type="button" className="button">{strings.common.cancel.action}</button>; }
+  - |
+    export function View() { return <input aria-label={strings.common.cancel.action} />; }
+invalid:
+  - |
+    export function View() { return <button type="button">Cancel</button>; }
+  - |
+    export function View() { return <input aria-label="Close" />; }
+  - |
+    export function View() { return <p>{busy ? 'Working…' : label}</p>; }
+---
+id: no-ui-literal-swift
+valid:
+  - |
+    Text(Strings.Common.Cancel.action)
+  - |
+    Button(Strings.Common.Retry.action) { retry() }
+  - |
+    Image(systemName: "play.fill")
+  - |
+    fatalError("Something is wrong")
+invalid:
+  - |
+    Text("Hello world")
+  - |
+    Button("Save") { go() }
+  - |
+    Text("x").navigationTitle("Library")
+  - |
+    let message = "Something went wrong."
+---
+id: strings-static-access-ts
+valid:
+  - |
+    import { strings } from '@generated/strings';
+    export const text = strings.common.cancel.action;
+invalid:
+  - |
+    import { strings as s } from '@generated/strings';
+  - |
+    import * as all from '@generated/strings';
+  - |
+    const { common } = strings;
+  - |
+    export const text = strings.common[key];
+---
+id: strings-static-access-tsx
+valid:
+  - |
+    import { strings } from '@generated/strings';
+    export function View() { return <p>{strings.common.cancel.action}</p>; }
+invalid:
+  - |
+    import { strings as s } from '@generated/strings';
+    export function View() { return <p>{s.common.cancel.action}</p>; }
+  - |
+    const { common } = strings;
+    export function View() { return <p>{common.cancel.action}</p>; }
+  - |
+    export function View() { return <p>{strings.common[key]}</p>; }

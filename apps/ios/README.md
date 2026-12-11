@@ -6,6 +6,7 @@ Nothing under this folder names its own path. The places that name `apps/ios` fo
 
 - `AltuneKit/`: the Swift package. Swift 6 language mode, strict concurrency, iOS 17 and macOS 14. Every module builds and tests on Linux, so nothing in it imports SwiftUI, Security or AVFoundation.
   - `AltuneShared`: the failure kind of an HTTP status, and the `WallClock` port.
+  - `AltuneStrings`: the words a user reads, `Strings.Area.Subject.role`, written by `packages/strings` into `Strings.swift`. It has no dependency, so a core can import it. A view or core never writes a user-facing literal.
   - `AltuneAPI`: the client generated from `apps/api/openapi.json` (see below), plus the bearer-token middleware.
   - `AltuneAuth`: who is signed in. See `AltuneKit/Sources/AltuneAuth/README.md`.
   - `AltuneAuthTesting`: the in-memory session store, the fake auth server, the manual clock, `SessionStoreContract` and `VerifierStoreContract`, the suites every `SessionStore` and `VerifierStore` must pass. The package tests and the app tests both use them.

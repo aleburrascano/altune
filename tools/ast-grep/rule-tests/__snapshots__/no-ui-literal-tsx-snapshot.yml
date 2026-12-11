@@ -1,0 +1,28 @@
+id: no-ui-literal-tsx
+snapshots:
+  "export function View() { return <button type=\"button\">Cancel</button>; }\n":
+    labels:
+    - source: Cancel
+      style: primary
+      start: 54
+      end: 60
+  "export function View() { return <input aria-label=\"Close\" />; }\n":
+    labels:
+    - source: Close
+      style: primary
+      start: 51
+      end: 56
+    - source: aria-label
+      style: secondary
+      start: 39
+      end: 49
+    - source: aria-label="Close"
+      style: secondary
+      start: 39
+      end: 57
+  "export function View() { return <p>{busy ? 'Working…' : label}</p>; }\n":
+    labels:
+    - source: Working…
+      style: primary
+      start: 44
+      end: 54

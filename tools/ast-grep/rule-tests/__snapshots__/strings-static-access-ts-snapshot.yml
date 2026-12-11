@@ -1,0 +1,46 @@
+id: strings-static-access-ts
+snapshots:
+  "const { common } = strings;\n":
+    labels:
+    - source: "{ common } = strings"
+      style: primary
+      start: 6
+      end: 26
+    - source: strings
+      style: secondary
+      start: 19
+      end: 26
+    - source: "{ common }"
+      style: secondary
+      start: 6
+      end: 16
+  "export const text = strings.common[key];\n":
+    labels:
+    - source: strings.common[key]
+      style: primary
+      start: 20
+      end: 39
+    - source: strings.common
+      style: secondary
+      start: 20
+      end: 34
+  "import * as all from '@generated/strings';\n":
+    labels:
+    - source: "* as all"
+      style: primary
+      start: 7
+      end: 15
+    - source: "'@generated/strings'"
+      style: secondary
+      start: 21
+      end: 41
+    - source: import * as all from '@generated/strings';
+      style: secondary
+      start: 0
+      end: 42
+  "import { strings as s } from '@generated/strings';\n":
+    labels:
+    - source: strings as s
+      style: primary
+      start: 9
+      end: 21

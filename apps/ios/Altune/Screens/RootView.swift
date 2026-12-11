@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct RootView: View {
@@ -62,7 +63,7 @@ struct RootView: View {
                 icon: Icon.offline,
                 title: "Can't restore your session",
                 message: message,
-                actionTitle: "Try again",
+                actionTitle: Strings.Common.Retry.action,
                 action: { Task { await model.retryRestore() } }
             )
         }

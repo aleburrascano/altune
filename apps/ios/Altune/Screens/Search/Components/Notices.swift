@@ -1,3 +1,4 @@
+import AltuneStrings
 import SwiftUI
 
 struct ErrorNotice: View {
@@ -13,7 +14,7 @@ struct ErrorNotice: View {
                 .foregroundStyle(palette.danger)
                 .fixedSize(horizontal: false, vertical: true)
             if let onRetry {
-                Button("Try again", action: onRetry)
+                Button(Strings.Common.Retry.action, action: onRetry)
                     .buttonStyle(PillButtonStyle(kind: .secondary))
             }
         }

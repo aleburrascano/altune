@@ -1,0 +1,16 @@
+{
+  "name": "@altune/strings",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The words a user reads, one JSON source per area, built into a TypeScript module for the web app and a Swift enum for the iOS app.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "usage": "node build.mjs --usage",
+    "test": "node --test \"__tests__/*.test.mjs\""
+  }
+}

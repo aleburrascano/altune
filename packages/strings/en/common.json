@@ -1,0 +1,9 @@
+{
+  "common.cancel.action": "Cancel",
+  "common.retry.action": "Try again",
+  "common.working.status": {
+    "text": "Working…",
+    "platforms": ["web"],
+    "why": "The iOS dialogs show a spinner and no text"
+  }
+}

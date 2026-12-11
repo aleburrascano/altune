@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltuneStrings
 import SwiftUI
 
 struct AddTracksSheet: View {
@@ -59,7 +60,7 @@ struct AddTracksSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(Strings.Common.Cancel.action) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.isAdding {

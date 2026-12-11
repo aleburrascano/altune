@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
+import AltuneStrings
 import SwiftUI
 
 struct SelectionBar: View {
@@ -41,7 +42,7 @@ struct SelectionBar: View {
                 .textStyle(.label)
                 .frame(minHeight: Tokens.Size.touchTarget)
                 .disabled(selection.isDeleting)
-                Button("Cancel") { selection.clear() }
+                Button(Strings.Common.Cancel.action) { selection.clear() }
                     .textStyle(.label)
                     .frame(minHeight: Tokens.Size.touchTarget)
                     .disabled(selection.isDeleting)

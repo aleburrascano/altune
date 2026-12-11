@@ -1,0 +1,32 @@
+id: strings-static-access-tsx
+snapshots:
+  "const { common } = strings;\nexport function View() { return <p>{common.cancel.action}</p>; }\n":
+    labels:
+    - source: "{ common } = strings"
+      style: primary
+      start: 6
+      end: 26
+    - source: strings
+      style: secondary
+      start: 19
+      end: 26
+    - source: "{ common }"
+      style: secondary
+      start: 6
+      end: 16
+  "export function View() { return <p>{strings.common[key]}</p>; }\n":
+    labels:
+    - source: strings.common[key]
+      style: primary
+      start: 36
+      end: 55
+    - source: strings.common
+      style: secondary
+      start: 36
+      end: 50
+  "import { strings as s } from '@generated/strings';\nexport function View() { return <p>{s.common.cancel.action}</p>; }\n":
+    labels:
+    - source: strings as s
+      style: primary
+      start: 9
+      end: 21

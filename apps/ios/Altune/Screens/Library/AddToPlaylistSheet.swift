@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneLibrary
+import AltuneStrings
 import SwiftUI
 
 struct AddToPlaylistSheet: View {
@@ -41,7 +42,7 @@ struct AddToPlaylistSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(Strings.Common.Cancel.action) { dismiss() }
                 }
             }
             .task { await playlists.list.loadIfNeeded() }
