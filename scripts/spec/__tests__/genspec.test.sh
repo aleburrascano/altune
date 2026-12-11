@@ -5,42 +5,55 @@ repo=$(git rev-parse --show-toplevel)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
+counter=0
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
-new_tree() {
-  local root=$work/$1
-  mkdir -p "$root/spec/errors" "$root/spec/events"
+event() {
+  local name=$1 channel=$2 status=$3 senders=$4 extra=${5:-} fields=${6:-} example=${7:-}
+  printf '{"name":"%s","channel":"%s","status":"%s","senders":%s,"requiresEventId":false,"aliases":[],"meaning":"One line.","fields":{%s},"example":{%s}%s}' \
+    "$name" "$channel" "$status" "$senders" "$fields" "$example" "$extra"
+}
+
+copy_errors() {
+  local root=$1
+  mkdir -p "$root/spec/errors"
   cp "$repo/spec/errors/codes.json" "$root/spec/errors/codes.json"
-  cp "$repo/spec/events/catalog.json" "$root/spec/events/catalog.json"
   grep -o '"owner": "[^"]*"' "$repo/spec/errors/codes.json" | cut -d'"' -f4 | while read -r owner; do
     mkdir -p "$root/$owner"
   done
+}
+
+tree() {
+  counter=$((counter + 1))
+  local root=$work/t$counter
+  mkdir -p "$root/spec/events"
+  printf '%s\n' "$2" >"$root/spec/events/catalog.json"
+  copy_errors "$root"
   echo "$root"
 }
 
+errors_tree() {
+  counter=$((counter + 1))
+  local root=$work/t$counter
+  mkdir -p "$root/spec/events"
+  cp "$repo/spec/events/catalog.json" "$root/spec/events/catalog.json"
+  copy_errors "$root"
+  echo "$root"
+}
+
+catalog() {
+  printf '{"idKinds":{"track_id":{"maxLength":64}},"events":[%s]}' "$1"
+}
+
 expect() {
-  local want=$1 desc=$2 pattern=$3 out code=0
+  local want=$1 desc=$2 pattern=$3
   shift 3
+  local out code=0
   out=$(node "$script" "$@" 2>&1) || code=$?
   [ "$code" = "$want" ] || { fail "$desc: want exit $want, got $code: $out"; return; }
   [ -z "$pattern" ] || grep -qF -- "$pattern" <<<"$out" || fail "$desc: output lacks '$pattern': $out"
 }
-
-expect 0 "the repo's generated files match its catalog" "match spec/" --check "$repo"
-
-root=$(new_tree fresh)
-node "$script" "$root" >/dev/null
-expect 0 "a tree generated from the catalog passes the check" "match spec/" --check "$root"
-expect 0 "a second write changes nothing" "4 of 4 generated files were already current" "$root"
-
-go_file=$root/apps/api/shared/apierror/codes.generated.go
-printf '%s\n' "package apierror" >"$go_file"
-expect 1 "a hand-edited generated file fails the check, naming it" "codes.generated.go differs" --check "$root"
-[ "$(cat "$go_file")" = "package apierror" ] || fail "--check wrote a file"
-
-root=$(new_tree missing-file)
-expect 1 "a tree with no generated file fails the check" "differs from a fresh generation" --check "$root"
 
 mutate() {
   local root=$1 from=$2 to=$3
@@ -50,34 +63,125 @@ mutate() {
     const text = fs.readFileSync(file, "utf8");
     if (!text.includes(from)) process.exit(3);
     fs.writeFileSync(file, text.replace(from, to));
-  ' "$root/spec/errors/codes.json" "$from" "$to" || fail "test setup: '$from' is not in the catalog"
+  ' "$root/spec/errors/codes.json" "$from" "$to" || fail "test setup: '$from' is not in the error catalog"
 }
 
-root=$(new_tree unknown-kind)
+expect 0 "the repo's generated files match its catalogs" "match spec/" --check "$repo"
+
+good=$(catalog "$(event screen_view operational live '["web","ios"]'),$(event results_shown discovery live '["web","ios"]')")
+root=$(tree good "$good")
+expect 0 "a valid catalog is generated" "wrote apps/api/platform/monitoring/internal/domain/event_types.generated.go" "$root"
+expect 0 "a second generation finds every file current" "were already current" "$root"
+expect 0 "--check passes on fresh files" "match spec/" --check "$root"
+printf '%s\n' "package domain" >"$root/apps/api/search/internal/domain/event_types.generated.go"
+expect 1 "--check fails on a file that was edited" "event_types.generated.go differs from a fresh generation" --check "$root"
+if grep -q 'results_shown' "$root/apps/api/platform/monitoring/internal/domain/event_types.generated.go"; then fail "a discovery event leaked into the operational file"; fi
+
+root=$(tree empty "$good")
+rm "$root/spec/events/catalog.json"
+expect 1 "a missing catalog fails" "spec/events/catalog.json: is missing" "$root"
+
+root=$(tree json "not json")
+expect 1 "invalid JSON fails" "is not valid JSON" "$root"
+
+expect 2 "an unknown option is a usage error" "usage:" --nope
+
+root=$(tree unknown "$(catalog "$(event screen_view operational live '["web","ios"]' ',"owner":"x"')")")
+expect 1 "an unknown event key fails, naming the key" 'unknown field "owner"' "$root"
+
+root=$(tree free "$(catalog "$(event client_error operational live '["web","ios"]' '' '"title":{"type":"string"}')")")
+expect 1 "a free-text field is rejected" "would carry free text" "$root"
+
+root=$(tree diag-elsewhere "$(catalog "$(event screen_view operational live '["web","ios"]' '' '"note":{"type":"diagnostic","maxLength":10}')")")
+expect 1 "a diagnostic field outside client_error is rejected" "a diagnostic field is allowed only on client_error" "$root"
+
+root=$(tree diag-ok "$(catalog "$(event client_error operational live '["web","ios"]' '' '"message":{"type":"diagnostic","maxLength":500,"required":true}' '"message":"boom"')")")
+expect 0 "a diagnostic field on client_error is accepted" "" "$root"
+
+root=$(tree diag-long "$(catalog "$(event client_error operational live '["web","ios"]' '' '"message":{"type":"diagnostic","maxLength":99999}')")")
+expect 1 "a diagnostic without a sane cap is rejected" "message.maxLength" "$root"
+
+root=$(tree enum-empty "$(catalog "$(event screen_view operational live '["web","ios"]' '' '"source":{"type":"enum","values":[]}')")")
+expect 1 "an enum without values is rejected" "must list its allowed values" "$root"
+
+root=$(tree enum-space "$(catalog "$(event screen_view operational live '["web","ios"]' '' '"source":{"type":"enum","values":["a b"]}')")")
+expect 1 "an enum value with a space is rejected" "no space" "$root"
+
+root=$(tree int-range "$(catalog "$(event screen_view operational live '["web","ios"]' '' '"count":{"type":"integer","minimum":0}')")")
+expect 1 "an integer without a maximum is rejected" "count.maximum" "$root"
+
+root=$(tree id-unknown "$(catalog "$(event screen_view operational live '["web","ios"]' '' '"item":{"type":"id","id":"release_id"}')")")
+expect 1 "an id of an undeclared kind is rejected" '"release_id" is not declared in idKinds' "$root"
+
+root=$(tree id-ok "$(catalog "$(event screen_view operational live '["web","ios"]' '' '"item":{"type":"id","id":"track_id","required":true}' '"item":"t-1"')")")
+expect 0 "an id of a declared kind is accepted" "" "$root"
+
+root=$(tree id-bad-example "$(catalog "$(event screen_view operational live '["web","ios"]' '' '"item":{"type":"id","id":"track_id"}' '"item":"two words"')")")
+expect 1 "an example id with a space is rejected" "must be an id" "$root"
+
+root=$(tree example-missing "$(catalog "$(event screen_view operational live '["web","ios"]' '' '"item":{"type":"id","id":"track_id","required":true}')")")
+expect 1 "an example without a required field is rejected" 'missing the required field "item"' "$root"
+
+root=$(tree example-extra "$(catalog "$(event screen_view operational live '["web","ios"]' '' '' '"item":"t-1"')")")
+expect 1 "an example with an undeclared field is rejected" "is not a declared field" "$root"
+
+root=$(tree legacy-sender "$(catalog "$(event user_action operational legacy '["web"]')")")
+expect 1 "a legacy event with a sender is rejected" "a legacy event is sent by no web or iOS code" "$root"
+
+root=$(tree live-none "$(catalog "$(event screen_view operational live '[]')")")
+expect 1 "a live event with no sender is rejected" "needs at least one sender" "$root"
+
+root=$(tree one-platform "$(catalog "$(event screen_view operational live '["ios"]')")")
+expect 1 "a live event sent by one platform needs a reason" "must say why in senderReason" "$root"
+
+root=$(tree one-platform-ok "$(catalog "$(event screen_view operational live '["ios"]' ',"senderReason":"Only iOS has this screen."')")")
+expect 0 "a single platform with its reason is accepted" "" "$root"
+
+root=$(tree reason-both "$(catalog "$(event screen_view operational live '["web","ios"]' ',"senderReason":"No need."')")")
+expect 1 "a reason on an event both platforms send is rejected" "only a live event sent by one platform has a senderReason" "$root"
+
+root=$(tree underscore "$(catalog "$(event screen_ operational live '["web","ios"]')")")
+expect 1 "a name ending in an underscore is rejected" "name must be lower snake case" "$root"
+
+root=$(tree double-underscore "$(catalog "$(event a__b operational live '["web","ios"]')")")
+expect 1 "a name with a doubled underscore is rejected" "name must be lower snake case" "$root"
+
+root=$(tree dup "$(catalog "$(event screen_view operational live '["web","ios"]'),$(event screen_view operational live '["web","ios"]')")")
+expect 1 "a duplicate name is rejected" 'the name "screen_view" is already used' "$root"
+
+root=$(errors_tree fresh)
+node "$script" "$root" >/dev/null
+go_file=$root/apps/api/shared/apierror/codes.generated.go
+printf '%s\n' "package apierror" >"$go_file"
+expect 1 "a hand-edited error file fails the check, naming it" "codes.generated.go differs" --check "$root"
+[ "$(cat "$go_file")" = "package apierror" ] || fail "--check wrote a file"
+
+root=$(errors_tree unknown-kind)
 mutate "$root" '"kind": "not_found", "go": "CodeCatalogTrackNotFound"' '"kind": "gone", "go": "CodeCatalogTrackNotFound"'
 expect 1 "an undeclared kind is refused with the entry and field" "codes[30] (library.track_not_found).kind" "$root"
 
-root=$(new_tree unknown-field)
+root=$(errors_tree unknown-field)
 mutate "$root" '"title": "Track not found"' '"title": "Track not found", "status": 404'
 expect 1 "a field of its own, such as a status on a code, is refused" 'unknown field "status"' "$root"
 
-root=$(new_tree duplicate)
+root=$(errors_tree duplicate)
 mutate "$root" '"code": "library.playlist_not_found"' '"code": "library.track_not_found"'
 expect 1 "a duplicate code is refused" "already used by library.track_not_found" "$root"
 
-root=$(new_tree missing-owner)
+root=$(errors_tree missing-owner)
 rmdir "$root/apps/api/library"
 expect 1 "an owner folder that does not exist is refused" "apps/api/library does not exist" "$root"
 
-root=$(new_tree auth-title)
+root=$(errors_tree auth-title)
 mutate "$root" '"code": "bad_json", "surface": "auth"' '"code": "bad_json", "title": "Bad", "surface": "auth"'
 expect 1 "an auth code with a title is refused" "an auth code has no title" "$root"
 
-root=$(new_tree no-meaning)
+root=$(errors_tree no-meaning)
 mutate "$root" '"meaning": "The request body is not valid JSON; nothing was changed."' '"meaning": ""'
 expect 1 "an empty meaning is refused" ".meaning" "$root"
 
-expect 2 "a stray flag is a usage error" "usage:" --nope
-
-[ "$failures" = 0 ] || exit 1
+if [ "$failures" -gt 0 ]; then
+  echo "$failures failure(s)"
+  exit 1
+fi
 echo "genspec: all cases passed"

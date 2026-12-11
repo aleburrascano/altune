@@ -10,4 +10,5 @@
 
 - Parse a catalog anywhere else: a second parser is a second rule set, and the two drift.
 - Edit a `*.generated.*` file by hand: the next generation overwrites it, and `--check` fails.
+- Write a comment or a user-facing text into a generated file.
 - Add a package: the scripts use only `node:` modules and `gofmt`.
