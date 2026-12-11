@@ -9,7 +9,7 @@ import {
 } from '@generated/events.generated';
 import { ApiError, correlationIdOf } from '@shared/failure';
 import { kindOfError } from '@shared/telemetry/core/clientErrors';
-import type { ClientEvent, EventPayload, Row } from '@shared/telemetry/core/events';
+import type { BuiltEvent, EventPayload, Row } from '@shared/telemetry/core/events';
 
 export type QueryFailureSource =
   | 'search'
@@ -105,7 +105,7 @@ export function resultClickedEvent(
   tapped: TappedResult,
   rowPosition: number,
   ranked: readonly RankedResult[],
-): ClientEvent {
+): BuiltEvent {
   const rank = resultRank(ranked, tapped);
   return buildResultClicked(
     {
@@ -121,7 +121,7 @@ export function resultClickedEvent(
   );
 }
 
-export function libraryAddEvent(searchId: string | null, added: LibraryAdd): ClientEvent {
+export function libraryAddEvent(searchId: string | null, added: LibraryAdd): BuiltEvent {
   return buildLibraryAdd(
     {
       title: added.title,
@@ -144,7 +144,7 @@ export function wrongAlbumPayload(report: WrongAlbum): EventPayload {
   };
 }
 
-export function searchFailedEvent(error: unknown, source: QueryFailureSource): ClientEvent | null {
+export function searchFailedEvent(error: unknown, source: QueryFailureSource): BuiltEvent | null {
   if (kindOfError(error) === 'cancelled') return null;
   const correlationId = correlationIdOf(error);
   return buildSearchFailed({
@@ -158,7 +158,7 @@ export function searchDegradedEvent(
   searchId: string | null,
   resultCount: number,
   providers: readonly ProviderOutcome[],
-): ClientEvent {
+): BuiltEvent {
   const degraded: Row[] = providers
     .filter(({ status }) => status !== 'ok')
     .map(({ provider, status }) => ({ provider, status }));
@@ -169,7 +169,7 @@ export function searchDegradedEvent(
 }
 
 const LISTEN_BUILDERS: Readonly<
-  Record<ListenSignalType, (payload?: EventPayload, searchId?: string) => ClientEvent>
+  Record<ListenSignalType, (payload?: EventPayload, searchId?: string) => BuiltEvent>
 > = {
   play: buildPlay,
   skip: buildSkip,
@@ -180,7 +180,7 @@ export function listenEvent(
   type: ListenSignalType,
   track: ListenedTrack,
   dwellMs: number | null,
-): ClientEvent {
+): BuiltEvent {
   return LISTEN_BUILDERS[type](
     {
       title: track.title,

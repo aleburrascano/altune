@@ -26,6 +26,10 @@ new_tree() {
 
 web_source() { printf '%s\n' "$2" >"$1/apps/web/src/features/send.ts"; }
 ios_source() { printf '%s\n' "$2" >"$1/apps/ios/AltuneKit/Sources/Kit/Send.swift"; }
+telemetry_source() {
+  mkdir -p "$1/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core"
+  printf '%s\n' "$2" >"$1/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/Built.swift"
+}
 
 expect() {
   local want=$1 desc=$2 root=$3 pattern=$4 out code=0
@@ -94,29 +98,36 @@ expect 1 "a legacy event that iOS sends fails" "$root" "download_ui is legacy, b
 
 root=$(new_tree hand-built "$(event_json library_add live "$both")" library_add)
 web_source "$root" "send(buildLibraryAdd(payload));"
-ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))
-record(ClientEvent(type: .libraryAdd, payload: body))"
-expect 1 "an event built by hand fails even when its builder is also called" "$root" "builds a ClientEvent by hand"
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
+telemetry_source "$root" "record(ClientEvent(type: .libraryAdd, payload: body))"
+expect 1 "an event built by hand inside the telemetry module fails even when its builder is also called" "$root" "builds a ClientEvent by hand"
 
 root=$(new_tree hand-built-multiline "$(event_json library_add live "$both")" library_add)
 web_source "$root" "send(buildLibraryAdd(payload));"
-ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))
-let other = ClientEvent(
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
+telemetry_source "$root" "let other = ClientEvent(
     type: kind,
     payload: body)"
 expect 1 "a hand-built event with a type held in a variable fails" "$root" "builds a ClientEvent by hand"
 
 root=$(new_tree hand-built-init "$(event_json library_add live "$both")" library_add)
 web_source "$root" "send(buildLibraryAdd(payload));"
-ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))
-let other = ClientEvent.init(type: .libraryAdd)"
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
+telemetry_source "$root" "let other = ClientEvent.init(type: .libraryAdd)"
 expect 1 "a hand-built event spelled with init fails" "$root" "builds a ClientEvent by hand"
 
-root=$(new_tree hand-built-web "$(event_json screen_view live "$both" "" operational)" screen_view)
-web_source "$root" "send(buildScreenView(payload));
-const event = { type: 'screen_view', payload };"
-ios_source "$root" "record(ClientEvent.buildScreenView(payload: body))"
-expect 1 "a web event with a two-word name written as a literal fails" "$root" "builds the event screen_view by hand"
+root=$(new_tree hand-built-inferred "$(event_json library_add live "$both")" library_add)
+web_source "$root" "send(buildLibraryAdd(payload));"
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
+telemetry_source "$root" "let other: ClientEvent = .init(type: .libraryAdd)"
+expect 1 "a hand-built event with an inferred type fails" "$root" "builds a ClientEvent by hand"
+
+root=$(new_tree hand-built-outside "$(event_json library_add live "$both")" library_add)
+web_source "$root" "send(buildLibraryAdd(payload));
+const event = { type: 'library_add', payload };"
+ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))
+record(ClientEvent(type: .libraryAdd, payload: body))"
+expect 0 "outside the telemetry module the compilers refuse a hand-built event, so the check leaves it to them" "$root" ""
 
 root=$(new_tree test-only "$(event_json library_add live "$both")" library_add)
 printf '%s\n' "send(buildLibraryAdd(payload));" >"$root/apps/web/src/__tests__/send.test.ts"

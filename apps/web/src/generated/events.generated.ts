@@ -61,83 +61,84 @@ export interface ClientEvent<T extends ClientEventType = ClientEventType> {
   readonly correlation_id?: string;
   readonly payload?: EventPayload;
 }
+declare const BUILT: unique symbol;
+export type BuiltEvent<T extends ClientEventType = ClientEventType> = ClientEvent<T> & {
+  readonly [BUILT]: true;
+};
 function event<T extends ClientEventType>(
   type: T,
   payload?: EventPayload,
   searchId?: string,
-): ClientEvent<T> {
+): BuiltEvent<T> {
   return {
     type,
     ...(searchId === undefined ? null : { search_id: searchId }),
     ...(payload === undefined ? null : { payload }),
-  };
+  } as BuiltEvent<T>;
 }
 
 export function buildResultsShown(
   payload?: EventPayload,
   searchId?: string,
-): ClientEvent<'results_shown'> {
+): BuiltEvent<'results_shown'> {
   return event('results_shown', payload, searchId);
 }
 
 export function buildResultClicked(
   payload?: EventPayload,
   searchId?: string,
-): ClientEvent<'result_clicked'> {
+): BuiltEvent<'result_clicked'> {
   return event('result_clicked', payload, searchId);
 }
 
-export function buildPlay(payload?: EventPayload, searchId?: string): ClientEvent<'play'> {
+export function buildPlay(payload?: EventPayload, searchId?: string): BuiltEvent<'play'> {
   return event('play', payload, searchId);
 }
 
-export function buildSkip(payload?: EventPayload, searchId?: string): ClientEvent<'skip'> {
+export function buildSkip(payload?: EventPayload, searchId?: string): BuiltEvent<'skip'> {
   return event('skip', payload, searchId);
 }
 
-export function buildCompleted(
-  payload?: EventPayload,
-  searchId?: string,
-): ClientEvent<'completed'> {
+export function buildCompleted(payload?: EventPayload, searchId?: string): BuiltEvent<'completed'> {
   return event('completed', payload, searchId);
 }
 
 export function buildLibraryAdd(
   payload?: EventPayload,
   searchId?: string,
-): ClientEvent<'library_add'> {
+): BuiltEvent<'library_add'> {
   return event('library_add', payload, searchId);
 }
 
 export function buildWrongAlbum(
   payload?: EventPayload,
   searchId?: string,
-): ClientEvent<'wrong_album'> {
+): BuiltEvent<'wrong_album'> {
   return event('wrong_album', payload, searchId);
 }
 
 export function buildSearchFailed(
   payload?: EventPayload,
   searchId?: string,
-): ClientEvent<'search_failed'> {
+): BuiltEvent<'search_failed'> {
   return event('search_failed', payload, searchId);
 }
 
 export function buildSearchDegraded(
   payload?: EventPayload,
   searchId?: string,
-): ClientEvent<'search_degraded'> {
+): BuiltEvent<'search_degraded'> {
   return event('search_degraded', payload, searchId);
 }
 
-export function buildClientError(payload?: EventPayload): ClientEvent<'client_error'> {
+export function buildClientError(payload?: EventPayload): BuiltEvent<'client_error'> {
   return event('client_error', payload);
 }
 
-export function buildScreenView(payload?: EventPayload): ClientEvent<'screen_view'> {
+export function buildScreenView(payload?: EventPayload): BuiltEvent<'screen_view'> {
   return event('screen_view', payload);
 }
 
-export function buildPlayStart(payload?: EventPayload): ClientEvent<'play_start'> {
+export function buildPlayStart(payload?: EventPayload): BuiltEvent<'play_start'> {
   return event('play_start', payload);
 }

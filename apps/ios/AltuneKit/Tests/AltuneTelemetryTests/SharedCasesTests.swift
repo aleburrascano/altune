@@ -1,8 +1,9 @@
 import AltuneShared
-import AltuneTelemetry
 import AltuneTestCases
 import Foundation
 import Testing
+
+@testable import AltuneTelemetry
 
 @Suite(.timeLimit(.minutes(1)))
 struct SharedCasesTests {

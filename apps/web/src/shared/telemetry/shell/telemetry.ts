@@ -1,5 +1,5 @@
 import { screenViewEvent, withSession } from '@shared/telemetry/core/events';
-import type { ClientEvent } from '@shared/telemetry/core/events';
+import type { BuiltEvent } from '@shared/telemetry/core/events';
 import { makeSessionId, sessionRotates } from '@shared/telemetry/core/session';
 import type { Telemetry, TelemetryDeps } from '@shared/telemetry/ports/telemetry';
 import { createClientErrorReporter } from '@shared/telemetry/shell/clientErrors';
@@ -19,7 +19,7 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
 
   const outbox = createOutbox(deps);
 
-  function record(event: ClientEvent): void {
+  function record(event: BuiltEvent): void {
     outbox.enqueue(withSession(event, currentSessionId()));
   }
 

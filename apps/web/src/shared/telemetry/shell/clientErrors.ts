@@ -10,14 +10,14 @@ import {
   kindOfError,
 } from '@shared/telemetry/core/clientErrors';
 import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
-import type { ClientEvent, EventPayload } from '@shared/telemetry/core/events';
+import type { BuiltEvent, EventPayload } from '@shared/telemetry/core/events';
 import type { Scheduler, TelemetryClock } from '@shared/telemetry/ports/telemetry';
 
 interface ReporterDeps {
   readonly clock: TelemetryClock;
   readonly scheduler: Scheduler;
   readonly appVersion: string;
-  readonly enqueue: (event: ClientEvent) => void;
+  readonly enqueue: (event: BuiltEvent) => void;
 }
 
 interface Seen {
