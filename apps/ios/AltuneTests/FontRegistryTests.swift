@@ -4,7 +4,7 @@ import UIKit
 @testable import Altune
 
 struct FontRegistryTests {
-    @Test("every font family the design tokens name renders from a font the app registers under UIAppFonts")
+    @Test("every font family the design tokens name renders from a UIAppFonts font")
     func tokenFamiliesRender() {
         for family in FontRegistry.postScriptNames.keys {
             let name = FontRegistry.postScriptName(forFamily: family)
