@@ -37,17 +37,44 @@ public struct TelemetryPlayStartSink: PlayStartSink {
     }
 
     public func record(_ payload: PlayStartPayload) async {
-        recorder.record(ClientEvent.buildPlayStart(payload: Self.body(payload)))
+        recorder.record(Self.event(payload))
     }
 
-    static func body(_ payload: PlayStartPayload) -> Payload {
-        payload.mapValues { value in
-            switch value {
-            case .number(let number): .int(number)
-            case .flag(let flag): .bool(flag)
-            case .text(let text): .string(text)
-            }
-        }
+    static func event(_ payload: PlayStartPayload) -> ClientEvent {
+        ClientEvent.buildPlayStart(
+            outcome: payload.text("outcome", EventPlayStartOutcome.init(rawValue:)),
+            route: payload.text("route", EventRouteID.init),
+            startMs: payload.number("start_ms"),
+            urlsMs: payload.number("urls_ms"),
+            readyMs: payload.number("ready_ms"),
+            progressMs: payload.number("progress_ms"),
+            acquireMs: payload.number("acquire_ms"),
+            sinceLaunchMs: payload.number("since_launch_ms"),
+            prefetched: payload.flag("prefetched"),
+            local: payload.flag("local"),
+            cacheHit: payload.flag("cache_hit"),
+            urlPrefetched: payload.flag("url_prefetched"),
+            acquired: payload.flag("acquired"),
+            firstPlaySinceLaunch: payload.flag("first_play_since_launch"),
+            sessionRestoring: payload.flag("session_restoring"),
+            setupNeeded: payload.flag("setup_needed"))
+    }
+}
+
+extension [String: PlayStartValue] {
+    fileprivate func number(_ key: String) -> Int?? {
+        guard case .number(let value)? = self[key] else { return nil }
+        return .some(value)
+    }
+
+    fileprivate func flag(_ key: String) -> Bool?? {
+        guard case .flag(let value)? = self[key] else { return nil }
+        return .some(value)
+    }
+
+    fileprivate func text<Value>(_ key: String, _ make: (String) -> Value?) -> Value?? {
+        guard case .text(let value)? = self[key] else { return nil }
+        return .some(make(value))
     }
 }
 

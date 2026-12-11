@@ -689,4 +689,7 @@ var specs = map[string][]fieldSpec{
 		{Name: "catalog_sources_count", Kind: kindInteger, Min: 0, Max: 100},
 		{Name: "isrc_present", Kind: kindBoolean},
 	},
+	"action_performed": {
+		{Name: "action", Kind: kindEnum, Values: []string{}},
+	},
 }

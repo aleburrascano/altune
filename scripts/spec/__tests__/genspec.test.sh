@@ -32,6 +32,8 @@ tree() {
   mkdir -p "$root/spec/events"
   printf '%s\n' "$2" >"$root/spec/events/catalog.json"
   copy_errors "$root"
+  mkdir -p "$root/spec/slo"
+  : >"$root/spec/slo/_global.yaml"
   echo "$root"
 }
 
@@ -40,6 +42,7 @@ errors_tree() {
   local root=$work/t$counter
   mkdir -p "$root/spec/events"
   cp "$repo/spec/events/catalog.json" "$root/spec/events/catalog.json"
+  cp -r "$repo/spec/slo" "$root/spec/slo"
   copy_errors "$root"
   echo "$root"
 }
@@ -86,22 +89,22 @@ if grep -q 'results_shown' "$root/apps/api/platform/monitoring/internal/domain/e
 
 web=$root/apps/web/src/generated/events.generated.ts
 grep -q 'export function buildScreenView' "$web" || fail "a live web event got no builder"
-if grep -q 'buildFailureShown' "$web"; then fail "a planned event got a builder"; fi
+grep -q 'export function buildFailureShown' "$web" || fail "a planned event got no builder"
 if grep -q 'buildUserAction' "$web"; then fail "a legacy event got a builder"; fi
 grep -q "'user_action'" "$web" || fail "a legacy event is missing from the event types"
 
 ios=$root/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core
 ios_has() { grep -rqF --include='*.generated.swift' -- "$1" "$ios"; }
 ios_has 'public static func buildScreenView(' || fail "a live iOS event got no builder"
-grep -qF 'public static func buildScreenView(' "$ios/ClientEvent+Operational.generated.swift" || fail "an operational builder is not in the operational channel file"
-[ -f "$ios/ClientEvent+Discovery.generated.swift" ] || fail "a discovery builder got no channel file"
+grep -qF 'public static func buildScreenView(' "$ios/ClientEvent+Core.generated.swift" || fail "a builder with no SLO area is not in the core file"
+grep -qF 'public static func buildResultsShown(' "$ios/ClientEvent+Core.generated.swift" || fail "a discovery builder is not in the core file"
 ios_has 'case userAction = "user_action"' || fail "an event name with two words is not a camel case with its wire name"
 ios_has 'case .resultsShown: return false' || fail "a discovery event is not marked as not operational"
 ios_has 'case .screenView: return true' || fail "an operational event is not marked operational"
 ios_has 'case wrongAlbum = "wrong_album"' || fail "an event sent through the OpenAPI client is missing from the iOS event types"
-if ios_has 'buildWrongAlbum'; then fail "an event iOS sends through the OpenAPI client got a builder nothing calls"; fi
+ios_has 'public static func buildWrongAlbum(' || fail "an event sent through the OpenAPI client got no typed builder"
 grep -q 'export function buildWrongAlbum' "$web" || fail "the web builder of that event is missing"
-if ios_has 'buildFailureShown'; then fail "a planned event got an iOS builder"; fi
+ios_has 'public static func buildFailureShown(' || fail "a planned event got no iOS builder"
 if ios_has 'buildUserAction'; then fail "a legacy event got an iOS builder"; fi
 
 root=$(tree empty "$good")
@@ -355,6 +358,64 @@ mkdir -p "$root/spec/events"
 printf '%s\n' "$good" >"$root/spec/events/catalog.json"
 expect 1 "--uses without a spec/slo folder says so" "spec/slo: is missing" --uses results_shown "$root"
 expect 2 "--uses with an option for an event is a usage error" "usage:" --uses --check
+
+mode='"mode":{"type":"enum","values":["fast","slow"]}'
+typed=$(catalog "$(event pick operational planned '{}' '' "$mode,"'"count":{"type":"integer","minimum":0,"maximum":9}' '"mode":"fast"'),$(event begin_it operational planned '{}' ',"session":"none"'),$(event end_it operational planned '{}' '' '"elapsed_ms":{"type":"integer","minimum":0,"maximum":5000}' '"elapsed_ms":1'),$(event area_it operational planned '{}' ',"session":{"none_when":{"field":"mode","values":["fast"]}}' "$mode" '"mode":"fast"')")
+write_slo() {
+  rm -f "$1"/spec/slo/*.yaml
+  : >"$1/spec/slo/_global.yaml"
+  cat >"$1/spec/slo/account.yaml" <<YAML
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: it-ends
+  annotations:
+    altune.app/start: $2
+    altune.app/end: $3
+  labels:
+    tier: headline
+spec:
+  service: account
+  objectives:
+    - target: 0.9
+  timeWindow:
+    - duration: 4w
+  indicator:
+    spec:
+      ratioMetric:
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec: {}
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec: {}
+YAML
+}
+root=$(tree typed "$typed")
+write_slo "$root" begin_it end_it
+expect 0 "a catalog with typed fields, a session marker and a journey is generated" "wrote apps/web/src/generated/events.generated.ts" "$root"
+web=$root/apps/web/src/generated/events.generated.ts
+grep -q "type PickMode = (typeof PICK_MODE)\[number\]" "$web" || fail "an enum field has no union of its values"
+grep -q 'count?: number | null | undefined' "$web" || fail "an optional integer field is not typed as a number"
+grep -q 'export function beginBeginIt(' "$web" || fail "a start event got no begin builder"
+grep -q 'export function endEndIt(journey: Journey<EndItStart>' "$web" || fail "an end event got no end builder that takes its journey"
+grep -q "type EndItStart = 'begin_it'" "$web" || fail "an end event does not name its start events"
+grep -q "const END_IT_ELAPSED_MAX_MS = 5000;" "$web" && grep -q "elapsed_ms: Math.min(elapsedMs, END_IT_ELAPSED_MAX_MS)" "$web" || fail "the journey does not supply elapsed_ms"
+grep -q 'readonly elapsed_ms' "$web" && fail "a journey end still takes elapsed_ms by hand"
+grep -q "begin_it: 'none'" "$web" || fail "the session marker is not generated"
+ios_end=$(grep -rl 'func endEndIt' "$root/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core")
+grep -q 'EndItStarts' "$ios_end" || fail "the Swift end builder does not require a start that ends here"
+grep -rq 'public enum BeginItStart: JourneyStart' "$root/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core" || fail "a start event got no Swift journey type"
+
+bad_session=$(catalog "$(event pick operational planned '{}' ',"session":"sometimes"')")
+expect 1 "a session value that is not known is rejected" "session" "$(tree bad-session "$bad_session")"
+
+unknown_start=$(catalog "$(event end_it operational planned '{}')")
+root=$(tree unknown-start "$unknown_start")
+write_slo "$root" no_such_event end_it
+expect 1 "an SLO that names an event the catalog lacks is rejected" "not a live or planned event" "$root"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"

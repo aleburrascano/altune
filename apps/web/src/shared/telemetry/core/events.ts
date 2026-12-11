@@ -5,7 +5,7 @@ import type {
   EventPayload,
   ScreenName,
 } from '@generated/events.generated';
-import { buildScreenView, channelOf, routeOfScreen } from '@generated/events.generated';
+import { buildScreenView, channelOf, idOf, routeOfScreen } from '@generated/events.generated';
 
 export type {
   BuiltEvent,
@@ -66,5 +66,5 @@ export function toWire(event: ClientEvent, envelope: Envelope): WireEvent {
 }
 
 export function screenViewEvent(screen: ScreenName): BuiltEvent {
-  return buildScreenView({ route: routeOfScreen(screen), screen });
+  return buildScreenView({ route: idOf('route', routeOfScreen(screen)), screen });
 }

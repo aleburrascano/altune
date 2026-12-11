@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const EVENTS_FILE = "spec/events/catalog.json";
@@ -11,6 +11,10 @@ export const STATUSES = ["live", "planned", "legacy"];
 export const FIELD_TYPES = ["boolean", "integer", "number", "enum", "id", "server_key", "diagnostic", "rows"];
 export const DIAGNOSTIC_EVENT = "client_error";
 export const SCREEN_EVENT = "screen_view";
+export const ACTION_EVENT = "action_performed";
+export const FEATURES_DIR = "spec/features";
+export const SESSIONS = ["required", "none", "either"];
+export const ENUM_SOURCES = ["screens", "actions"];
 const ROUTE_PATTERN = /^\/[A-Za-z0-9_.:~/()[\]*-]*$/;
 const MAX_SCREEN_ROUTE_LENGTH = 128;
 export const IMPLICIT_FIELDS = ["session_id", "correlation_id"];
@@ -19,7 +23,7 @@ const TOP_KEYS = ["idKinds", "screens", "events"];
 const SCREEN_KEYS = ["name", "route", "access", "platforms", "senderReason"];
 const SCREEN_REQUIRED = ["name", "route", "access", "platforms"];
 export const ACCESS = ["signed_in", "signed_out"];
-const EVENT_KEYS = ["name", "channel", "status", "senders", "senderReason", "aliases", "meaning", "fields", "example"];
+const EVENT_KEYS = ["name", "session", "channel", "status", "senders", "senderReason", "aliases", "meaning", "fields", "example"];
 const EVENT_REQUIRED = ["name", "channel", "status", "senders", "aliases", "meaning", "fields", "example"];
 const ID_KIND_KEYS = ["maxLength"];
 const FIELD_KEYS = ["type", "required", "values", "from", "minimum", "maximum", "id", "maxLength", "maxRows", "fields"];
@@ -161,7 +165,7 @@ function readField(parent, eventName, name, raw, idKinds, problems, inRow) {
   if ("required" in raw && typeof raw.required !== "boolean") problems.add(`${where}.required`, "must be true or false");
   const field = { name, type: raw.type, required: raw.required === true };
   if (raw.type === "enum" && "from" in raw) {
-    if (raw.from !== "screens" || "values" in raw) problems.add(`${where}.from`, 'an enum lists its "values" or takes them from "screens", never both');
+    if (!ENUM_SOURCES.includes(raw.from) || "values" in raw) problems.add(`${where}.from`, `an enum lists its "values" or takes them from ${ENUM_SOURCES.map((s) => `"${s}"`).join(" or ")}, never both`);
     field.values = [];
     field.from = raw.from;
   } else if (raw.type === "enum") {
@@ -275,7 +279,7 @@ function readExample(event, idKinds, problems) {
       continue;
     }
     const problem = value === null && !field.required ? undefined : valueProblem(field, idKinds, value);
-    if (problem !== undefined) problems.add(`${where}.${key}`, problem);
+    if (problem !== undefined && field.from !== "actions") problems.add(`${where}.${key}`, problem);
   }
   for (const field of event.fields) {
     if (field.required && !(field.name in event.example)) problems.add(where, `is missing the required field "${field.name}"`);
@@ -313,6 +317,20 @@ function readSenders(where, event, raw, problems) {
   return senders;
 }
 
+function readSession(where, event, raw, problems) {
+  if (!("session" in raw)) return "required";
+  const session = raw.session;
+  if (SESSIONS.includes(session)) return session;
+  const field = isPlainObject(session) && isPlainObject(session.none_when) ? event.fields.find((f) => f.name === session.none_when.field) : undefined;
+  const valid = field?.type === "enum" && field.from === undefined && Object.keys(session).length === 1 && Object.keys(session.none_when).length === 2;
+  const values = valid && Array.isArray(session.none_when.values) ? session.none_when.values : [];
+  if (!valid || values.length === 0 || !values.every((v) => field.values.includes(v))) {
+    problems.add(`${where}.session`, `must be one of ${SESSIONS.join(", ")} or {"none_when": {"field": <an enum field with listed values>, "values": [<some of its values>]}}`);
+    return "required";
+  }
+  return { noneWhen: { field: field.name, values } };
+}
+
 function readEvent(raw, index, idKinds, problems) {
   const label = isPlainObject(raw) && typeof raw.name === "string" ? raw.name : `#${index}`;
   const where = `events.${label}`;
@@ -327,6 +345,7 @@ function readEvent(raw, index, idKinds, problems) {
   event.senders = readSenders(where, event, raw, problems);
   if ("senderReason" in raw && isText(raw.senderReason)) event.senderReason = raw.senderReason;
   event.fields = readFields(label, raw.fields, idKinds, problems);
+  event.session = readSession(where, event, raw, problems);
   event.example = raw.example;
   return event;
 }
@@ -374,6 +393,15 @@ function resolveScreenEnums(events, screens, problems) {
   }
 }
 
+function resolveActionEnums(events, actionIds, problems) {
+  for (const event of events) {
+    for (const field of event.fields.filter((f) => f.from === "actions")) {
+      if (event.name !== ACTION_EVENT) problems.add(`events.${event.name}.fields.${field.name}`, `only ${ACTION_EVENT} takes its enum from actions`);
+      field.values = actionIds;
+    }
+  }
+}
+
 function checkNames(events, problems) {
   const owners = new Map();
   for (const event of events) {
@@ -384,7 +412,7 @@ function checkNames(events, problems) {
   }
 }
 
-export function parseEventCatalog(text) {
+export function parseEventCatalog(text, actionIds = []) {
   let raw;
   try {
     raw = JSON.parse(text);
@@ -402,13 +430,38 @@ export function parseEventCatalog(text) {
   const events = raw.events.map((e, i) => readEvent(e, i, idKinds, problems)).filter((e) => e !== undefined);
   checkNames(events, problems);
   resolveScreenEnums(events, screens, problems);
+  resolveActionEnums(events, actionIds, problems);
   for (const event of events) readExample(event, idKinds, problems);
   if (problems.list.length > 0) throw new CatalogError(problems.list);
   return { idKinds, screens, events };
 }
 
+export function readActionsIn(dir, label = FEATURES_DIR) {
+  if (!existsSync(dir)) return [];
+  const actions = [];
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
+    let feature;
+    try {
+      feature = JSON.parse(readFileSync(join(dir, file), "utf8"));
+    } catch (err) {
+      throw new CatalogError([`${label}/${file}: is not valid JSON: ${err.message}`]);
+    }
+    if (Array.isArray(feature.actions)) actions.push(...feature.actions.map((action) => ({ ...action, file: `${label}/${file}` })));
+  }
+  return actions;
+}
+
+export function actionEvents(actions) {
+  return new Set([ACTION_EVENT, ...actions.map((action) => action.event)]);
+}
+
+export function readActionIds(root) {
+  const ids = readActionsIn(join(root, FEATURES_DIR)).map((a) => a?.id).filter((id) => typeof id === "string");
+  return [...new Set(ids)].sort();
+}
+
 export function readEventCatalog(root) {
   const path = join(root, EVENTS_FILE);
   if (!existsSync(path)) throw new CatalogError([`${EVENTS_FILE}: is missing`]);
-  return parseEventCatalog(readFileSync(path, "utf8"));
+  return parseEventCatalog(readFileSync(path, "utf8"), readActionIds(root));
 }

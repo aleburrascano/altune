@@ -64,19 +64,22 @@ struct ClientErrorsTests {
                 message: error["message"].expanded,
                 stack: error["stack"].isNull ? nil : error["stack"].expanded,
                 correlationID: error["correlationId"].text)
-            let body = ClientErrors.payload(
+            let event = ClientErrors.event(
                 source: try source(row["source"].text), facts: facts,
-                appVersion: row["appVersion"].text ?? "")
-            #expect(.object(body) == row["expect"].resolved, Comment(rawValue: row.name))
+                appVersion: row["appVersion"].text ?? "", suppressed: 0)
+            #expect(
+                .object(event.payload ?? [:]) == row["expect"].resolved,
+                Comment(rawValue: row.name))
         }
     }
 
     @Test("a message is counted in UTF-16 units and never cut through a character")
     func astral() {
         let message = String(repeating: "😀", count: 300)
-        let body = ClientErrors.payload(
-            source: .uncaught, facts: ErrorFacts(message: message), appVersion: "1")
-        #expect(body["message"] == .string(String(repeating: "😀", count: 250) + "…"))
+        let body = ClientErrors.event(
+            source: .uncaught, facts: ErrorFacts(message: message), appVersion: "1", suppressed: 0
+        ).payload
+        #expect(body?["message"] == .string(String(repeating: "😀", count: 250) + "…"))
     }
 
     @Test("an error read from a thrown value has a message and no stack")

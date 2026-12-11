@@ -1,3 +1,4 @@
+export * from '@generated/events.generated';
 export {
   createBrowserScheduler,
   createPageLifecycle,

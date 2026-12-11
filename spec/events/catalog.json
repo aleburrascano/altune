@@ -270,6 +270,7 @@
     },
     {
       "name": "failure_shown",
+      "session": {"none_when": {"field": "area", "values": ["signin", "signup", "recover", "link"]}},
       "channel": "operational",
       "status": "planned",
       "senders": {"expo": "outbox"},
@@ -354,6 +355,7 @@
     },
     {
       "name": "signin_submitted",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -390,6 +392,7 @@
     },
     {
       "name": "oauth_started",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -400,6 +403,7 @@
     },
     {
       "name": "oauth_returned",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -410,6 +414,7 @@
     },
     {
       "name": "oauth_finished",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -425,6 +430,7 @@
     },
     {
       "name": "signup_submitted",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -435,6 +441,7 @@
     },
     {
       "name": "signup_result",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -451,6 +458,7 @@
     },
     {
       "name": "mail_request_sent",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -461,6 +469,7 @@
     },
     {
       "name": "mail_handoff_reported",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -477,6 +486,7 @@
     },
     {
       "name": "recover_submitted",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -487,6 +497,7 @@
     },
     {
       "name": "check_email_notice_shown",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -502,6 +513,7 @@
     },
     {
       "name": "auth_link_opened",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -512,6 +524,7 @@
     },
     {
       "name": "link_outcome_shown",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -532,6 +545,7 @@
     },
     {
       "name": "password_submitted",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -577,6 +591,7 @@
     },
     {
       "name": "session_resolved",
+      "session": "either",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -655,6 +670,7 @@
     },
     {
       "name": "signed_out_screen_shown",
+      "session": "none",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -682,6 +698,7 @@
     },
     {
       "name": "process_started",
+      "session": "either",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -695,6 +712,7 @@
     },
     {
       "name": "app_usable",
+      "session": "either",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -720,6 +738,7 @@
     },
     {
       "name": "first_frame",
+      "session": "either",
       "channel": "operational",
       "status": "planned",
       "senders": {},
@@ -1934,6 +1953,18 @@
         "isrc_present": {"type": "boolean"}
       },
       "example": {"elapsed_ms": 250, "confirmed": true, "server_first_byte_ms": 250}
+    },
+    {
+      "name": "action_performed",
+      "channel": "operational",
+      "status": "planned",
+      "senders": {},
+      "aliases": [],
+      "meaning": "The person used a control that has no event of its own, named by its action in a feature file.",
+      "fields": {
+        "action": {"type": "enum", "from": "actions", "required": true}
+      },
+      "example": {"action": "sign-in.form.submit"}
     }
   ]
 }

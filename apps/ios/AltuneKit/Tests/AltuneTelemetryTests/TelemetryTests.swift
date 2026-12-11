@@ -250,7 +250,7 @@ struct TelemetryTests {
     func correlationID() async throws {
         let rig = Rig()
         await rig.telemetry.record(
-            ClientEvent.buildClientError(payload: ["correlation_id": .string("c-1")]))
+            ClientEvent.buildClientError().withPayloadValue("correlation_id", .string("c-1")))
         let sent = try #require(await rig.store.entries.first?.event)
         #expect(sent.correlationID == "c-1")
         #expect(sent.payload?["correlation_id"] == nil)

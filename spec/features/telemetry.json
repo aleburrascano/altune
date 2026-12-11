@@ -18,6 +18,7 @@
     }
   ],
   "events": [
+    "action_performed",
     "client_error",
     "screen_view",
     "user_action",
