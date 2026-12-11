@@ -138,7 +138,7 @@ do_settled() {
     jq -e 'has("after")' "$state" >/dev/null || die "state at $state has no passing verify: run 'staging-proof.sh verify staging' until it passes"
     local full rolled now moved
     full=$(observe "$(signin "$SLO_PROOF_OBSERVE_EMAIL" "$SLO_PROOF_OBSERVE_PASSWORD")")
-    rolled=$(jq -r '.last_rollup_ms' <<<"$full")
+    rolled=$(jq -er '.last_rollup_ms | numbers' <<<"$full") || die "GET /observe/slos has no numeric last_rollup_ms, so a rollup after the sync cannot be shown" 1
     if [ "$rolled" -lt "$sync_done" ]; then
         die "the last rollup (${rolled} ms) is older than the sync (${sync_done} ms), so the totals have not been recounted since it; run settled again after the next hourly rollup" 3
     fi
