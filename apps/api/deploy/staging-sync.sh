@@ -227,7 +227,8 @@ swap_sql() {
     for table in $(tables_with_rule user) $(tables_with_rule reset); do
         only_copies=
         case ",${TABLE_COLUMNS[$table]:-}," in
-            *'"synced_from_prod"'*) only_copies=' AND synced_from_prod' ;;
+            *'"synced_from_prod"'*)
+                only_copies=$(printf ' AND (synced_from_prod OR id IN (SELECT id FROM %s.%s))' "$IMPORT_SCHEMA" "$table") ;;
         esac
         printf 'DELETE FROM public.%s WHERE user_id IN (SELECT staging_id FROM %s.user_map)%s;\n' \
             "$table" "$IMPORT_SCHEMA" "$only_copies"
