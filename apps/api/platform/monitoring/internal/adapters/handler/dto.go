@@ -252,6 +252,20 @@ func (clientEventPayload) JSONSchemaBytes() ([]byte, error) {
 	return []byte(`{"type":["object","null"],"additionalProperties":true}`), nil
 }
 
+type publicEventPayload domain.Payload
+
+func (publicEventPayload) JSONSchemaBytes() ([]byte, error) {
+	return []byte(`{"type":["object","null"],"maxProperties":12,"additionalProperties":{"type":["string","number","boolean","null"]}}`), nil
+}
+
+type publicClientEventRequest struct {
+	Type             domain.OpenEventType       `json:"type"`
+	EventID          domain.ClientEventID       `json:"event_id" format:"uuid"`
+	CorrelationID    domain.ClientCorrelationID `json:"correlation_id" format:"uuid"`
+	ClientOccurredAt string                     `json:"client_occurred_at" format:"date-time"`
+	Payload          publicEventPayload         `json:"payload"`
+}
+
 type clientEventRequest struct {
 	Type             domain.ClientEventType     `json:"type"`
 	EventID          *domain.ClientEventID      `json:"event_id" minLength:"1"`

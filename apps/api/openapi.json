@@ -9893,6 +9893,156 @@
         }
       }
     },
+    "/v1/public/telemetry/events": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicClientEventRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.invalid_body",
+                            "search.invalid_body",
+                            "discovery.invalid_event_type",
+                            "search.invalid_event_type",
+                            "discovery.invalid_event",
+                            "search.invalid_event"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request.too_large"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "discovery.rate_limited",
+                            "search.rate_limited"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "service.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/telemetry/events": {
       "post": {
         "requestBody": {
@@ -14821,6 +14971,31 @@
         "additionalProperties": true,
         "type": "object"
       },
+      "OpenEventType": {
+        "enum": [
+          "signin_submitted",
+          "screen_view",
+          "failure_shown",
+          "oauth_started",
+          "oauth_returned",
+          "oauth_finished",
+          "signup_submitted",
+          "signup_result",
+          "mail_request_sent",
+          "mail_handoff_reported",
+          "recover_submitted",
+          "check_email_notice_shown",
+          "auth_link_opened",
+          "link_outcome_shown",
+          "password_submitted",
+          "signed_out_screen_shown",
+          "process_started",
+          "first_frame",
+          "app_usable",
+          "session_resolved"
+        ],
+        "type": "string"
+      },
       "PlaylistCreated": {
         "required": [
           "playlist_id",
@@ -15350,6 +15525,44 @@
           "pending"
         ],
         "type": "string"
+      },
+      "PublicClientEventRequest": {
+        "properties": {
+          "client_occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PublicEventPayload"
+          },
+          "type": {
+            "$ref": "#/components/schemas/OpenEventType"
+          }
+        },
+        "type": "object"
+      },
+      "PublicEventPayload": {
+        "maxProperties": 12,
+        "additionalProperties": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "type": [
+          "object",
+          "null"
+        ]
       },
       "QueueSourceDTO": {
         "oneOf": [

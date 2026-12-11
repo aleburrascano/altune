@@ -175,8 +175,9 @@ func sample(doc, schema specNode, depth int) any {
 }
 
 type probeShape struct {
-	query url.Values
-	body  string
+	query   url.Values
+	body    string
+	headers map[string]string
 }
 
 func pathValue(name string) string {
@@ -205,6 +206,7 @@ func shapeOverrides(now time.Time) map[string]probeShape {
 		"PUT /v1/playback/queue-state/position": {body: `{"current_index":0,"current_track_id":"` + probeUUID + `","position_ms":0}`},
 		"GET /observe/slis/client":              {query: url.Values{"since_ms": {strconv.FormatInt(now.Add(-time.Hour).UnixMilli(), 10)}}},
 		"POST /v1/telemetry/events":             {body: `{"type":"screen_view","event_id":"` + probeUUID + `","correlation_id":"` + probeUUID + `","client_occurred_at":"2026-01-02T03:04:05Z","payload":{}}`},
+		"POST /v1/public/telemetry/events":      {headers: map[string]string{"X-Altune-Platform": "web", "X-Altune-App-Version": "1.2.3"}},
 		"POST /v1/discovery/events":             {body: `{"type":"play","event_id":"` + probeUUID + `","correlation_id":"` + probeUUID + `","client_occurred_at":"2026-01-02T03:04:05Z","search_id":"` + probeUUID + `","payload":{}}`},
 		"GET /auth/v1/authorize":                {query: url.Values{"provider": {"google"}, "code_challenge": {strings.Repeat("a", 43)}, "code_challenge_method": {"s256"}}},
 		"POST /auth/v1/token":                   {query: url.Values{"grant_type": {"password"}}, body: `{"email":"probe@example.com","password":"correct-horse-battery"}`},
@@ -246,6 +248,9 @@ func requestFor(t *testing.T, doc specNode, o specOperation, now time.Time, toke
 	req.RemoteAddr = "192.0.2.1:1234"
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
+	for name, value := range override.headers {
+		req.Header.Set(name, value)
+	}
 	return req
 }
 

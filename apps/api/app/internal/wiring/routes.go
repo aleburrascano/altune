@@ -36,6 +36,7 @@ func (a *routing) mountRoutes(
 	playbackRoutes playback.Routes,
 	discovery *search.Module,
 	clientEventRoutes http.Handler,
+	openEventRoutes http.Handler,
 ) (*chi.Mux, error) {
 	r, err := a.newRouter(apiWriteTimeout)
 	if err != nil {
@@ -60,6 +61,7 @@ func (a *routing) mountRoutes(
 	server.MountV1(r, apiRequestTimeout, server.V1Routes{
 		Bounded: func(r chi.Router) {
 			discovery.PublicRoutes(r)
+			r.Mount("/public/telemetry", openEventRoutes)
 
 			r.Group(func(r chi.Router) {
 				r.Use(requireAuth)

@@ -56,6 +56,7 @@ type Module struct {
 	eventBus      *events.InProcessBus
 	eventTap      *monitoring.EventTap
 	clientEvents  monitoring.ClientEventStore
+	openEvents    monitoring.OpenClientEventStore
 	logRing       *logging.RingBuffer
 	lifecycleDone <-chan struct{}
 
@@ -73,7 +74,7 @@ type Module struct {
 func (a *Module) bindFeatures() {
 	a.authWiring = &authWiring{infra: a.infra, probes: &a.probes}
 	a.downloadWiring = &downloadWiring{infra: a.infra}
-	a.jobStarter = &jobStarter{infra: a.infra, clientEvents: a.clientEvents}
+	a.jobStarter = &jobStarter{infra: a.infra, clientEvents: a.clientEvents, openEvents: a.openEvents}
 	a.libraryWiring = &libraryWiring{infra: a.infra, downloadWiring: a.downloadWiring}
 	a.playbackWiring = &playbackWiring{infra: a.infra}
 	a.searchWiring = &searchWiring{infra: a.infra}
@@ -195,6 +196,7 @@ func (s *composed) Shutdown(ctx context.Context) []shutdown.Outcome {
 func (a *Module) attach(ctx context.Context, h handles) {
 	a.pool = h.Pool
 	a.clientEvents = monitoring.NewPostgresClientEventStore(h.Pool)
+	a.openEvents = monitoring.NewPostgresOpenClientEventStore(h.Pool)
 	a.probes.DB = h.Pool.Ping
 	a.redisClient = h.Redis
 	if h.Redis != nil {
@@ -228,7 +230,11 @@ func (a *Module) compose(ctx context.Context, transport http.RoundTripper) (http
 	if err != nil {
 		return nil, fmt.Errorf("client events: %w", err)
 	}
-	r, err := a.routing.mountRoutes(verifier, f.catalog, f.playback.Routes(), f.discovery, clientEventRoutes)
+	openEventRoutes, err := monitoring.NewOpenEventRoutes(a.openEvents, clock.Now)
+	if err != nil {
+		return nil, fmt.Errorf("open client events: %w", err)
+	}
+	r, err := a.routing.mountRoutes(verifier, f.catalog, f.playback.Routes(), f.discovery, clientEventRoutes, openEventRoutes)
 	if err != nil {
 		return nil, err
 	}

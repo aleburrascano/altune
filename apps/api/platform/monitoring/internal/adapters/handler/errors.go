@@ -14,6 +14,17 @@ func mapClientEventError(err error) error {
 	return err
 }
 
+func mapOpenEventError(err error) error {
+	var full *domain.OpenEventsFullError
+	if errors.As(err, &full) {
+		return apierror.NewError(apierror.CodeDiscoveryRateLimited, "too many requests, try again later").WithRetryAfter(full.RetryAfter)
+	}
+	if errors.Is(err, domain.ErrOpenEventNotAccepted) {
+		return apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type")
+	}
+	return mapClientEventError(err)
+}
+
 var (
 	errPrincipalRequired         = apierror.NewError(apierror.CodeObservePrincipalRequired, "overseer principal required")
 	errDiscographyQualityTimeout = apierror.NewError(apierror.CodeObserveQualityTimeout, "discography quality query timed out")
