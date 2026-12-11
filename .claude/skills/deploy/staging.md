@@ -27,7 +27,7 @@ Nothing done on staging is kept. Every night prod's data replaces the matched ac
 
 ## Data from prod
 
-`staging-sync.yml` (Gitea, 08:00 UTC nightly, or on demand from Actions: staging-sync, Run workflow) runs `deploy/staging-sync.sh` on the VM under the same lock as the deploys. It replaces matched accounts' staging data with prod's, one way, in one transaction. Accounts are matched by email. Synced tracks play from prod's keys.
+`staging-sync.yml` (Gitea, 08:00 UTC nightly, or on demand from Actions: staging-sync, Run workflow) runs `deploy/staging-sync.sh` on the VM under the same lock as the deploys. It replaces matched accounts' staging data with prod's, one way, in one transaction. The event tables (`client_events`, `search_events`) are the exception: only rows a sync copied (`synced_from_prod`) are replaced, and staging's own events are kept so the SLO numbers count what staging received itself. Accounts are matched by email. Synced tracks play from prod's keys.
 
 Staging downloads land at `staging/<staging user uuid>/...` and are temporary. After a successful replace, `sweep-staging-audio --execute` runs in the staging container (`docker ps --filter name=^altune-staging-go-api-`). It deletes `staging/` objects that no staging track references and that are over an hour old. A sweep failure only warns.
 

@@ -175,3 +175,59 @@ func TestClientEventsCorrelationIndex_IsPartialOnUserAndCorrelationAndBuiltWitho
 		}
 	}
 }
+
+func TestEventOriginMigration_RunsTwiceAndMarksNoExistingRowAsCopied(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	tx := dbtest.Tx(t)
+	script := readMigration(t, "071_event_origin_and_search_client.sql")
+	const user = "00000000-0000-4000-8000-000000000071"
+	for _, table := range []string{"client_events", "search_events"} {
+		if _, err := tx.Exec(t.Context(),
+			`INSERT INTO `+table+` (user_id, event_type, occurred_at) VALUES ($1, 'probe', now())`, user); err != nil {
+			t.Fatalf("seed %s: %v", table, err)
+		}
+	}
+
+	for run := 1; run <= 2; run++ {
+		if _, err := tx.Exec(t.Context(), script); err != nil {
+			t.Fatalf("run %d of the migration: %v", run, err)
+		}
+	}
+
+	for _, table := range []string{"client_events", "search_events"} {
+		var rows, copied int
+		if err := tx.QueryRow(t.Context(),
+			`SELECT count(*), count(*) FILTER (WHERE synced_from_prod) FROM `+table+` WHERE user_id = $1`, user).Scan(&rows, &copied); err != nil {
+			t.Fatalf("read back %s: %v", table, err)
+		}
+		if rows != 1 || copied != 0 {
+			t.Errorf("%s holds %d rows of which %d are flagged as copied, want 1 and 0", table, rows, copied)
+		}
+	}
+}
+
+func TestSearchEventsCorrelationIndex_IsPartialOnUserAndCorrelationAndBuiltWithoutALock(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	tx := dbtest.Tx(t)
+	script := readMigration(t, "072_search_events_correlation_index.sql")
+	if !strings.Contains(script, "CREATE INDEX CONCURRENTLY IF NOT EXISTS") {
+		t.Fatalf("the index must be built CONCURRENTLY and IF NOT EXISTS so it cannot lock writes to search_events:\n%s", script)
+	}
+	inline := strings.ReplaceAll(script, "CONCURRENTLY ", "")
+	for run := 1; run <= 2; run++ {
+		if _, err := tx.Exec(t.Context(), inline); err != nil {
+			t.Fatalf("run %d of the migration: %v", run, err)
+		}
+	}
+
+	var def string
+	if err := tx.QueryRow(t.Context(),
+		`SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'idx_search_events_user_correlation'`).Scan(&def); err != nil {
+		t.Fatalf("the index is missing: %v", err)
+	}
+	for _, part := range []string{"(user_id, correlation_id)", "WHERE (correlation_id IS NOT NULL)"} {
+		if !strings.Contains(def, part) {
+			t.Errorf("index definition %q lacks %q", def, part)
+		}
+	}
+}

@@ -289,6 +289,53 @@ test_skip_tables_are_never_touched() {
     check "skipped outcomes keep only staging's rows" "from-staging" "$(staging_value "SELECT string_agg(reason, ',') FROM download_outcomes")"
 }
 
+test_copied_events_are_flagged_and_staging_own_events_are_not() {
+    reset_databases
+    write_env
+    sql prod -c "INSERT INTO client_events (user_id, event_type, occurred_at) VALUES ('$P1', 'from_prod', now())" \
+        -c "INSERT INTO search_events (user_id, event_type, occurred_at) VALUES ('$P1', 'from_prod', now())"
+    sql staging -c "INSERT INTO client_events (user_id, event_type, occurred_at) VALUES ('$S2', 'staging_own', now())" \
+        -c "INSERT INTO search_events (user_id, event_type, occurred_at) VALUES ('$S2', 'staging_own', now())"
+    run_sync
+    check "a sync with event tables exits 0" 0 "$?"
+    check "client events copied from prod are flagged" "t" "$(staging_value "SELECT synced_from_prod FROM client_events WHERE event_type = 'from_prod'")"
+    check "search events copied from prod are flagged" "t" "$(staging_value "SELECT synced_from_prod FROM search_events WHERE event_type = 'from_prod'")"
+    check "a client event staging received itself stays unflagged" "f" "$(staging_value "SELECT synced_from_prod FROM client_events WHERE event_type = 'staging_own'")"
+    check "a search event staging received itself stays unflagged" "f" "$(staging_value "SELECT synced_from_prod FROM search_events WHERE event_type = 'staging_own'")"
+    check "prod's own rows are never flagged" "0" "$(sql prod -c "SELECT count(*) FROM client_events WHERE synced_from_prod")"
+    check "prod's own search rows are never flagged" "0" "$(sql prod -c "SELECT count(*) FROM search_events WHERE synced_from_prod")"
+}
+
+test_a_matched_account_keeps_its_own_events_across_syncs() {
+    reset_databases
+    write_env
+    sql prod -c "INSERT INTO client_events (user_id, event_type, occurred_at) VALUES ('$P1', 'from_prod', now())" \
+        -c "INSERT INTO search_events (user_id, event_type, occurred_at) VALUES ('$P1', 'from_prod', now())"
+    sql staging -c "INSERT INTO client_events (user_id, event_type, occurred_at) VALUES ('$S1', 'staging_own', now())" \
+        -c "INSERT INTO search_events (user_id, event_type, occurred_at) VALUES ('$S1', 'staging_own', now())"
+    run_sync
+    check "a first sync exits 0" 0 "$?"
+    run_sync
+    check "a second sync exits 0" 0 "$?"
+    check "a matched account keeps its own client event" "1" "$(staging_value "SELECT count(*) FROM client_events WHERE event_type = 'staging_own' AND NOT synced_from_prod")"
+    check "a matched account keeps its own search event" "1" "$(staging_value "SELECT count(*) FROM search_events WHERE event_type = 'staging_own' AND NOT synced_from_prod")"
+    check "the prod client event is copied exactly once" "1" "$(staging_value "SELECT count(*) FROM client_events WHERE event_type = 'from_prod' AND synced_from_prod")"
+    check "the prod search event is copied exactly once" "1" "$(staging_value "SELECT count(*) FROM search_events WHERE event_type = 'from_prod' AND synced_from_prod")"
+}
+
+test_a_copy_made_before_the_flag_existed_is_replaced_not_duplicated() {
+    reset_databases
+    write_env
+    sql prod -c "INSERT INTO client_events (id, user_id, event_id, event_type, occurred_at) VALUES ('91000000-0000-4000-8000-000000000001', '$P1', '90000000-0000-4000-8000-000000000001', 'from_prod', now())" \
+        -c "INSERT INTO search_events (id, user_id, event_id, event_type, occurred_at) VALUES ('91000000-0000-4000-8000-000000000002', '$P1', '90000000-0000-4000-8000-000000000002', 'from_prod', now())"
+    sql staging -c "INSERT INTO client_events (id, user_id, event_id, event_type, occurred_at) VALUES ('91000000-0000-4000-8000-000000000001', '$S1', '90000000-0000-4000-8000-000000000001', 'from_prod', now())" \
+        -c "INSERT INTO search_events (id, user_id, event_id, event_type, occurred_at) VALUES ('91000000-0000-4000-8000-000000000002', '$S1', '90000000-0000-4000-8000-000000000002', 'from_prod', now())"
+    run_sync
+    check "a sync over pre-flag copies exits 0" 0 "$?"
+    check "a pre-flag client event copy ends up once and flagged" "1 true" "$(staging_value "SELECT count(*) || ' ' || bool_and(synced_from_prod) FROM client_events WHERE event_type = 'from_prod'")"
+    check "a pre-flag search event copy ends up once and flagged" "1 true" "$(staging_value "SELECT count(*) || ' ' || bool_and(synced_from_prod) FROM search_events WHERE event_type = 'from_prod'")"
+}
+
 test_sync_copies_rejections_of_synced_tracks() {
     reset_databases
     write_env
@@ -707,6 +754,9 @@ test_manifest_line_for_a_table_on_neither_tier_aborts_sync
 test_commented_out_line_is_not_a_rule
 test_manifest_with_comments_blank_lines_and_tabs_syncs
 test_skip_tables_are_never_touched
+test_copied_events_are_flagged_and_staging_own_events_are_not
+test_a_matched_account_keeps_its_own_events_across_syncs
+test_a_copy_made_before_the_flag_existed_is_replaced_not_duplicated
 test_sync_copies_rejections_of_synced_tracks
 test_reset_clears_only_matched_users_orphaned_audio
 test_manifest_rule_for_a_table_on_one_tier_only_syncs

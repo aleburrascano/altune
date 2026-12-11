@@ -129,6 +129,8 @@ type InteractionEvent struct {
 	EventId          EventID
 	CorrelationId    CorrelationID
 	ClientOccurredAt time.Time
+	Platform         string
+	AppVersion       string
 	Payload          EventPayload
 }
 

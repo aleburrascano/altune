@@ -39,6 +39,8 @@ type RecordEventInput struct {
 	EventId          domain.EventID
 	CorrelationId    domain.CorrelationID
 	ClientOccurredAt time.Time
+	Platform         string
+	AppVersion       string
 	Payload          domain.EventPayload
 }
 
@@ -181,6 +183,8 @@ func (s *RecordEventService) Execute(ctx context.Context, userId ids.UserId, inp
 		EventId:          input.EventId,
 		CorrelationId:    input.CorrelationId,
 		ClientOccurredAt: input.ClientOccurredAt,
+		Platform:         input.Platform,
+		AppVersion:       input.AppVersion,
 		Payload:          input.Payload,
 	}
 	if err := s.eventStore.Append(ctx, event); err != nil {

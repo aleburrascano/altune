@@ -13,6 +13,7 @@ import (
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/requestuser"
+	"altune/api/shared/telemetry"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -274,6 +275,32 @@ func TestHandleRecordEvent_StoresTheCorrelationId(t *testing.T) {
 	discAssertStatus(t, rec, http.StatusNoContent)
 	if len(store.events) != 1 || store.events[0].CorrelationId != "corr-1" {
 		t.Fatalf("stored %+v, want one event carrying correlation id corr-1", store.events)
+	}
+}
+
+func TestHandleRecordEvent_StoresThePlatformAndAppVersionTheClientSent(t *testing.T) {
+	store := &recordingEventStore{}
+	bg := memory.NewTracker(t)
+	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
+		Search: searchtest.NewSearchService(t, bg, nil, service.NewCircuitBreaker(clock.Now)),
+		Event:  memory.NewRecordEvent(t, store),
+	}), clock.Now)
+	router := chi.NewRouter()
+	router.Use(discAsTestUser)
+	router.Mount("/discovery", h.Routes())
+	body := map[string]any{"type": "skip", "event_id": mobileOutboxEventID, "payload": map[string]any{"dwell_ms": 1500}}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/discovery/events", discJsonBody(t, body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer fake-token")
+	req.Header.Set(telemetry.PlatformHeader, " iOS ")
+	req.Header.Set(telemetry.AppVersionHeader, "1.4.2")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	discAssertStatus(t, rec, http.StatusNoContent)
+	if len(store.events) != 1 || store.events[0].Platform != "ios" || store.events[0].AppVersion != "1.4.2" {
+		t.Fatalf("stored %+v, want one event for platform ios at version 1.4.2", store.events)
 	}
 }
 
