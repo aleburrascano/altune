@@ -20,7 +20,9 @@ A key under `metricSource.spec` names a field of the end event (or of the start 
 - `journey` is prose for people and selects nothing.
 - Every value is checked against the field's type, `minimum`, `maximum` or enum `values`, and only boolean, integer, number and enum fields can be compared, so no id or text reaches a query.
 - `altune.app/start` and `altune.app/end` name catalog events exactly; an SLO with both is a timed pair, with only `end` an instance, and on `api-routes` a route.
-- A route SLO takes only `route` until the route outcomes series defines more.
+- In a timed pair, `endWithinMs` reads the end event's `elapsed_ms` only. A `total` predicate on an end field never drops a start that got no end: such a start still counts once it is older than the largest limit plus 30 s.
+- A start with no `correlation_id` is not counted at all, so a client that stops sending the id makes its SLO quiet; PR 4's integration test and the scoreboard must show the start count beside it.
+- A route SLO takes only `route`, the same on good and total, until the route outcomes series defines more.
 
 ## Must not
 

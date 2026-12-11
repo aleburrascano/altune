@@ -20,7 +20,7 @@ const FORMS = [
 ];
 
 function candidates(key) {
-  if (key === "endWithinMs") return [{ field: "elapsed_ms", op: "<=" }];
+  if (key === "endWithinMs") return [{ field: "elapsed_ms", op: "<=", role: "end" }];
   const found = [];
   for (const [pattern, op, toField] of FORMS) {
     const match = pattern.exec(key);
@@ -66,7 +66,7 @@ function resolveKey(where, key, value, sides, idKinds, problems) {
   const tried = [];
   for (const candidate of candidates(key)) {
     tried.push(candidate.field);
-    for (const side of sides) {
+    for (const side of sides.filter((s) => candidate.role === undefined || s.role === candidate.role)) {
       const field = side.event.fields.find((f) => f.name === candidate.field);
       if (field !== undefined) return typed(`${where}.${key}`, key, field, candidate.op, side.role, value, idKinds, problems);
     }

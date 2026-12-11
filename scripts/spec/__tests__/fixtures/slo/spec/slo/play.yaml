@@ -105,6 +105,7 @@ spec:
             metricSourceRef: client-events
             spec:
               ready: true
+              offline: false
   objectives:
   - displayName: 90% from cache
     target: 0.9

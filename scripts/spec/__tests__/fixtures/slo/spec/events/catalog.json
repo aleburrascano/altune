@@ -11,8 +11,10 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A person asked to play a track.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "offline": {"type": "boolean"}
+      },
+      "example": {"offline": false}
     },
     {
       "name": "audio_audible",

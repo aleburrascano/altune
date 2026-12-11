@@ -28,7 +28,10 @@ if (!(goodEnd.elapsed_ms <= 5000 && goodEnd.source === "network")) bad.push("pla
 if (badEnd.elapsed_ms !== 5001) bad.push(`play-start-tail: the bad end should be one over the limit, got ${badEnd.elapsed_ms}`);
 if (tail.good[0].event_type !== "play_requested" || tail.good[1].event_type !== "audio_audible") bad.push("play-start-tail: a timed journey must start with its start event");
 
-const quirk = slo("search-results-quirk");
+const ready = slo("play-ready-cache");
+if (ready.good[0].event_type !== "play_requested" || ready.good[0].payload.offline !== false) bad.push("play-ready-cache: the start row does not hold its start-side predicate");
+
+const quirk =slo("search-results-quirk");
 if (quirk.good[0].payload.outcome !== `o${quote}k` || quirk.good[0].payload.failed !== false) bad.push("search-results-quirk: the good row does not hold its literals");
 
 const few = slo("search-results-few");

@@ -53,6 +53,7 @@ if grep -qE '^\s*//|/\*' "$file"; then fail "the generated file holds a comment"
 grep -qF "'o''k'" "$file" || fail "an enum value with a quote was not doubled in the SQL"
 grep -qF "interval '35000 milliseconds'" "$file" || fail "the grace of a query is not its largest limit plus 30 s"
 grep -qF "interval '90000 milliseconds'" "$file" || fail "the grace of a query with another limit is not that limit plus 30 s"
+grep -qF "((s.payload->>'offline')::boolean = false) AND (e.payload IS NULL OR ((e.payload->>'ready')::boolean = true))" "$file" || fail "a start-side total predicate, or an end-side one that must still count an unanswered start, is not rendered as expected"
 grep -qF 'Pending: []string{"download_queued", "download_done"}' "$file" || fail "an SLO on planned events is not marked pending"
 grep -qF 'Name: "play-start-fast", Feature: "play", Tier: "headline", Shape: "timed", Target: 0.95, WindowDays: 28, Policy: "default"' "$file" || fail "a headline SLO lost its fields"
 grep -qF 'WindowDays: 7' "$file" || fail "a one week window is not 7 days"
@@ -106,6 +107,14 @@ expect 1 "a field that holds an id cannot be compared" "item is of type id; only
 root=$(tree)
 mutate "$root/spec/slo/search.yaml" "route: POST /auth/v1/token" $'route: POST /auth/v1/token\n'"${indent}notStatus: 429"
 expect 1 "a route predicate fails until the route series defines it" "route outcome predicates are not defined yet" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/search.yaml" "route: POST /auth/v1/token" "route: GET /other"
+expect 1 "a route SLO whose good and total name different routes fails" "good and total must name the same route" "$root"
+
+root=$(tree)
+mutate "$root/spec/slo/play.yaml" "metricSourceRef: client-events" "metricSourceRef: client-event"
+expect 1 "a metricSourceRef that is not a known source fails" "metricSourceRef must be client-events or api-routes" "$root"
 
 root=$(tree)
 mutate "$root/spec/slo/play.yaml" "altune.app/start: play_requested" "altune.app/start: audio_audible"

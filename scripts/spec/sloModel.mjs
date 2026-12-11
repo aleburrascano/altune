@@ -30,6 +30,7 @@ function eventNamed(catalog, slo, annotation, text, resolution) {
 function routeOf(slo, resolution) {
   const keys = [...slo.good, ...slo.total];
   const route = slo.total.find((entry) => entry.key === "route")?.value;
+  if (slo.good.find((entry) => entry.key === "route")?.value !== route) resolution.add(slo, "good and total must name the same route");
   for (const { key } of keys.filter((entry) => entry.key !== "route")) {
     resolution.add(slo, `${key}: a route SLO takes only a route; route outcome predicates are not defined yet`);
   }
@@ -77,7 +78,8 @@ function resolveSlo(catalog, slo, resolution) {
 }
 
 function graceOf(slos) {
-  const limits = slos.flatMap((s) => s.good).filter((p) => p.field.name === "elapsed_ms" && p.op === "<=").map((p) => p.value);
+  const elapsed = slos.flatMap((s) => s.good).filter((p) => p.field.name === "elapsed_ms");
+  const limits = elapsed.filter((p) => p.op === "<=" || p.op === "between").map((p) => [p.value].flat().at(-1));
   return Math.max(0, ...limits) + GRACE_MS;
 }
 
@@ -89,10 +91,13 @@ function timedSql(group, goods) {
   const [start, end] = group.events;
   const judged = `(e.payload IS NOT NULL OR s.occurred_at < $2::timestamptz - interval '${group.graceMs} milliseconds')`;
   const total = predicatesSql(group.total);
+  const startTotal = predicatesSql(group.total.filter((p) => p.role === "start"));
+  const endTotal = predicatesSql(group.total.filter((p) => p.role === "end"));
+  const counted = `${startTotal} AND (e.payload IS NULL OR ${endTotal})`;
   const columns = goods.map((good, i) => `count(*) FILTER (WHERE e.payload IS NOT NULL AND ${total} AND ${good}) AS good_${i}`);
   return [
     "SELECT COALESCE(s.platform, '') AS platform, COALESCE(s.app_version, '') AS app_version,",
-    `count(*) FILTER (WHERE ${judged} AND ${total}) AS total,`,
+    `count(*) FILTER (WHERE ${judged} AND ${counted}) AS total,`,
     `${columns.join(", ")}`,
     "FROM client_events s",
     "LEFT JOIN LATERAL (SELECT x.payload FROM client_events x",

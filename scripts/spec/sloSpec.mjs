@@ -106,6 +106,7 @@ function readSlo(file, doc, problems) {
   const good = readSide(`${where}: good`, ratio.good, problems);
   const total = readSide(`${where}: total`, ratio.total, problems);
   if (good !== undefined && total !== undefined && good.ref !== total.ref) problems.push(`${where}: good and total must read the same metricSourceRef`);
+  if (good !== undefined && ![EVENT_SOURCE, ROUTE_SOURCE].includes(good.ref)) problems.push(`${where}: metricSourceRef must be ${EVENT_SOURCE} or ${ROUTE_SOURCE}, got ${JSON.stringify(good.ref)}`);
 
   if (problems.length > before) return undefined;
   return {
