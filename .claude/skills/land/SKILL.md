@@ -22,7 +22,7 @@ Done when: it prints `land/sync: in sync with gitea/main`.
 
 Run only what no hook or CI job runs for you, through the machine's `heavy.sh` slot limiter when it has one:
 - Go, in `apps/api/`: `INTEGRATION=1 go test` on the packages that touch the database. The push tier sets no `INTEGRATION`, so nothing else runs these tests before CI.
-- Go, when the branch deletes Go code: `golangci-lint run` on the changed packages, because the commit hook lints only changed lines and the whole-module `go-lint` runs only in CI (an unexported function left unused is first caught there).
+- Go, when the branch deletes Go code: `golangci-lint run` on the changed packages, because the commit hook lints only changed lines and the whole-module `go-lint` runs only in CI (an unexported function left unused is first caught there), and `bash scripts/check/go-deadcode.sh` from the repo root, because an exported function left unreachable is otherwise first caught in CI too.
 
 Do not run the rest by hand. The commit hook runs the strict linters on the changed lines and the generated-output, layout and migration checks (`run.sh commit`). The pre-push hook runs the push tier: the narrowed Go tests (`go-test-shard.sh --related`, which includes the wiring tests when a handler or DTO changed) and the narrowed jest (`--findRelatedTests`). The whole-tree lint, vet and typecheck, the Swift build and the full suites run once, in CI. See `scripts/check/README.md`, "Before you push".
 
