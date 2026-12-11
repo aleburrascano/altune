@@ -1,5 +1,5 @@
-public enum ActionName: EventValue, Sendable {
-    var json: JSONValue {
-        switch self {}
-    }
+public struct ActionName: EventValue, Sendable {
+    private let rawValue: String
+
+    var json: JSONValue { .string(rawValue) }
 }

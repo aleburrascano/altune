@@ -99,7 +99,7 @@ function iosIdsSwift(catalog) {
 
 function iosActionsSwift(catalog) {
   const ids = [...new Set(catalog.events.flatMap((event) => event.fields.filter((f) => f.from === "actions").flatMap((f) => f.values)))];
-  if (ids.length === 0) return ["public enum ActionName: EventValue, Sendable {", "    var json: JSONValue {", "        switch self {}", "    }", "}", ""].join("\n");
+  if (ids.length === 0) return ["public struct ActionName: EventValue, Sendable {", "    private let rawValue: String", "", "    var json: JSONValue { .string(rawValue) }", "}", ""].join("\n");
   const lines = ["public enum ActionName: String, CaseIterable, EventValue, Sendable {"];
   for (const id of ids) lines.push(valueCase(id));
   lines.push("}", "");
