@@ -59,6 +59,7 @@ type Module struct {
 	openEvents    monitoring.OpenClientEventStore
 	logRing       *logging.RingBuffer
 	lifecycleDone <-chan struct{}
+	election      jobs.Election
 
 	authWiring     *authWiring
 	downloadWiring *downloadWiring
@@ -151,6 +152,8 @@ type handles struct {
 	Tracker   *background.Tracker
 	LogRing   *logging.RingBuffer
 	Metrics   *telemetry.Registry
+	Election  jobs.Election
+	NewTicker clock.TickerFunc
 }
 
 func NewTracker(cfg *config.Config) (*background.Tracker, error) {
@@ -203,6 +206,10 @@ func (a *Module) attach(ctx context.Context, h handles) {
 		a.probes.Redis = func(ctx context.Context) error { return h.Redis.Ping(ctx).Err() }
 	}
 	a.background = h.Tracker
+	a.election = h.Election
+	if h.NewTicker != nil {
+		a.jobs.NewTicker = h.NewTicker
+	}
 	if h.Metrics != nil {
 		a.metrics = h.Metrics
 	}
@@ -246,12 +253,23 @@ func (a *Module) compose(ctx context.Context, transport http.RoundTripper) (http
 	}
 	a.jobStarter.startCatalogJobs(ctx, f.catalog, f.playback, f.discovery)
 
+	election, err := a.backgroundElection()
+	if err != nil {
+		return nil, err
+	}
+	a.jobs.Lead(ctx, election)
+	return a.authWiring.withAuth(ctx, r, transport)
+}
+
+func (a *Module) backgroundElection() (jobs.Election, error) {
+	if a.election != nil {
+		return a.election, nil
+	}
 	election, err := jobs.NewElection(leader.AdaptLocks(database.NewAdvisoryLocks(a.pool).Acquire))
 	if err != nil {
 		return nil, fmt.Errorf("background election: %w", err)
 	}
-	a.jobs.Lead(ctx, election)
-	return a.authWiring.withAuth(ctx, r, transport)
+	return election, nil
 }
 
 func (a *Module) openEventBus(ctx context.Context) error {
