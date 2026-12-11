@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/logging"
+	"altune/api/shared/redact"
 	"context"
 	"errors"
 	"log/slog"
@@ -57,6 +58,9 @@ func (r *jobRunner) runClaimedJob(ctx context.Context, job domain.Job) {
 
 	work := r.startClaimedJob(job)
 	jobErr := r.execClaimedJob(jobCtx, run, work)
+	if jobErr != nil && !errors.Is(jobErr, errJobPanicked) {
+		slog.WarnContext(jobCtx, "acquisition.job_ended_with_error", logging.KeyTrackID, job.TrackID.String(), "kind", string(job.Kind), logging.KeyError, redact.LogError(jobErr))
+	}
 	end := jobEnd{err: jobErr, shutdown: ctx.Err() != nil}
 	r.finisher.completeClaimedJob(jobCtx, job.TrackID, end)
 	r.stopClaimedJob(cancelJob, heartbeatDone)

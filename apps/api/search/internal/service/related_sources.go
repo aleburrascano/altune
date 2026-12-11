@@ -4,10 +4,8 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
-	"altune/api/shared/logging"
 	"context"
 	"fmt"
-	"log/slog"
 )
 
 func required(name string) error {
@@ -44,8 +42,7 @@ func (s libraryMatchesSource) dispatch(ctx context.Context, fan *relatedFanOut, 
 	fan.fetchRelatedGroup(ctx, lookup, func(ctx context.Context) ([]domain.SearchResult, error) {
 		matches, err := s.querier.FindRelatedByAlbumArtist(ctx, userId, album, result.Subtitle, relatedPerGroup)
 		if err != nil {
-			slog.DebugContext(ctx, "related.library_lookup_failed", logging.KeyError, err)
-			return nil, err
+			return nil, fmt.Errorf("find library matches of album %q: %w", album, err)
 		}
 		return fan.memoize(lookup, matchesToSearchResults(matches)), nil
 	})

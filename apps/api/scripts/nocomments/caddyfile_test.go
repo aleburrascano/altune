@@ -20,14 +20,14 @@ func requireDocker(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker unavailable")
 	}
-	if err := exec.CommandContext(t.Context(), "docker", "info").Run(); err != nil {
+	if err := exec.CommandContext(childContext(t), "docker", "info").Run(); err != nil {
 		t.Skip("docker daemon unreachable")
 	}
 }
 
 func repoFile(t *testing.T, rel string) []byte {
 	t.Helper()
-	rootOut, err := exec.CommandContext(t.Context(), "git", "rev-parse", "--show-toplevel").Output()
+	rootOut, err := exec.CommandContext(childContext(t), "git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		t.Skip("git rev-parse --show-toplevel unavailable")
 	}

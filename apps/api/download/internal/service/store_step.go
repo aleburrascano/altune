@@ -161,7 +161,5 @@ func (s *StoreStep) deleteWithRetry(ctx context.Context, audioRef string) error 
 			break
 		}
 	}
-	slog.ErrorContext(ctx, "orphaned audio file after rollback",
-		"audio_ref", audioRef, logging.KeyError, err)
-	return fmt.Errorf("rollback delete audio %q: %w", audioRef, err)
+	return fmt.Errorf("orphaned audio file after rollback: delete audio %q: %w", audioRef, err)
 }

@@ -23,6 +23,7 @@ func New(d Deps) (http.RoundTripper, error) {
 type (
 	BadPayloadError            = egress.BadPayloadError
 	PersistentAuthError        = egress.PersistentAuthError
+	Policy                     = egress.Policy
 	ReqOption                  = egress.ReqOption
 	StatusError                = egress.StatusError
 	TransportOptions           = egress.TransportOptions
@@ -30,6 +31,11 @@ type (
 )
 
 const (
+	BreakerByCaller       = egress.BreakerByCaller
+	BreakerNone           = egress.BreakerNone
+	RetryByCaller         = egress.RetryByCaller
+	RetryByTransport      = egress.RetryByTransport
+	RetryNone             = egress.RetryNone
 	BodyCap               = egress.BodyCap
 	YouTubeMusicBaseURL   = youtubemusic.MusicURL
 	YouTubeMusicUserAgent = youtubemusic.UserAgent

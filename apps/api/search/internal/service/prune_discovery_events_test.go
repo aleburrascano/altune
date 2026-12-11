@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"strings"
 	"testing"
 	"time"
 )
@@ -71,40 +70,26 @@ func (f failingPruner) PruneEvents(context.Context, time.Time) (int64, error) {
 	return 0, f.evtErr
 }
 
-func TestPruneDiscoveryEvents_LogsTheOldTextOnEachFailurePath(t *testing.T) {
+func TestPruneDiscoveryEvents_ReturnsTheFailureNamedAndLogsNothingOnEachFailurePath(t *testing.T) {
 	boom := errors.New("boom")
 	cases := []struct {
-		name       string
-		pruner     failingPruner
-		wantFailed string
-		notWant    string
+		name    string
+		pruner  failingPruner
+		wantErr string
 	}{
-		{
-			name:       "discography prune fails",
-			pruner:     failingPruner{discographyErr: boom},
-			wantFailed: `level=WARN msg="discography event prune failed" error=boom` + "\n",
-			notWant:    "discovery event retention prune failed",
-		},
-		{
-			name:       "event prune fails",
-			pruner:     failingPruner{evtErr: boom},
-			wantFailed: `level=WARN msg="discovery event retention prune failed" error=boom` + "\n",
-			notWant:    "discography event prune failed",
-		},
+		{name: "discography prune fails", pruner: failingPruner{discographyErr: boom}, wantErr: "prune discography events: boom"},
+		{name: "event prune fails", pruner: failingPruner{evtErr: boom}, wantErr: "prune discovery events: boom"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
 			logged := logsOf(t, func() { err = service.PruneDiscoveryEvents(tc.pruner, atTestNow)(t.Context()) })
 
-			if !errors.Is(err, boom) {
-				t.Errorf("run error = %v, want the prune's failure so the job counts it", err)
+			if !errors.Is(err, boom) || err.Error() != tc.wantErr {
+				t.Errorf("run error = %v, want %q so the job runner logs it once", err, tc.wantErr)
 			}
-			if !strings.Contains(logged, tc.wantFailed) {
-				t.Errorf("want %q in\n%s", tc.wantFailed, logged)
-			}
-			if strings.Contains(logged, tc.notWant) {
-				t.Errorf("unexpected %q in\n%s", tc.notWant, logged)
+			if logged != "" {
+				t.Errorf("logged %q, want nothing: the job runner logs the failure", logged)
 			}
 		})
 	}

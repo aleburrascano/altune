@@ -8,11 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func tokenUserDirs(t *testing.T) []string {
 	t.Helper()
-	out, _, err := childprocess.Run(t.Context(), "go", "list", "-f", "{{.Dir}}", "altune/api/overseer/internal/service", "altune/api/overseer/internal/adapters/env")
+	out, _, err := childprocess.RunWithTimeout(t.Context(), 2*time.Minute, "go", "list", "-f", "{{.Dir}}", "altune/api/overseer/internal/service", "altune/api/overseer/internal/adapters/env")
 	if err != nil {
 		t.Fatalf("go list service and env: %v", err)
 	}

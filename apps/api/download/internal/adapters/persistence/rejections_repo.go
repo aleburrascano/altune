@@ -177,14 +177,22 @@ func pruneInBatches(ctx context.Context, pool *pgxpool.Pool, sql string, args ..
 }
 
 func (s *PostgresRejectionStore) Prune(ctx context.Context, now time.Time) (int64, error) {
-	pruned, err := pruneInBatches(ctx, s.pool, pruneRejectionsSQL, now.UTC().Add(-RejectionRetention))
+	pruned, err := s.pruneExpired(ctx, now)
 	if err == nil {
 		var orphans int64
-		orphans, err = pruneInBatches(ctx, s.pool, pruneOrphanRejectionsSQL)
+		orphans, err = s.pruneOrphans(ctx)
 		pruned += orphans
 	}
 	if err != nil {
 		return pruned, fmt.Errorf("prune acquisition rejections: %w", err)
 	}
 	return pruned, nil
+}
+
+func (s *PostgresRejectionStore) pruneExpired(ctx context.Context, now time.Time) (int64, error) {
+	return pruneInBatches(ctx, s.pool, pruneRejectionsSQL, now.UTC().Add(-RejectionRetention))
+}
+
+func (s *PostgresRejectionStore) pruneOrphans(ctx context.Context) (int64, error) {
+	return pruneInBatches(ctx, s.pool, pruneOrphanRejectionsSQL)
 }

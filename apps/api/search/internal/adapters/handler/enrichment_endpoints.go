@@ -5,9 +5,11 @@ import (
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/logging"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -30,7 +32,7 @@ func (UnconfiguredEnrichment) Execute(context.Context, domain.ResultKind, string
 }
 
 func parseKindParam(w http.ResponseWriter, r *http.Request) (domain.ResultKind, bool) {
-	kindStr := strings.TrimSpace(r.URL.Query().Get("kind"))
+	kindStr := strings.TrimSpace(httpserver.QueryString(r, "kind"))
 	if kindStr == "" {
 		httpserver.HandleServiceError(w, r, invalidParam("kind is required"))
 		return 0, false
@@ -69,8 +71,9 @@ func titleAndSubtitle(w http.ResponseWriter, r *http.Request) (string, string, b
 	return title, subtitle, true
 }
 
-func splitDegraded(err error) (bool, error) {
+func splitDegraded(ctx context.Context, err error) (bool, error) {
 	if errors.Is(err, domain.ErrEnrichmentDegraded) {
+		slog.WarnContext(ctx, "enrichment.degraded", logging.KeyError, err)
 		return true, nil
 	}
 	return false, err
@@ -79,7 +82,7 @@ func splitDegraded(err error) (bool, error) {
 func degradedCall[E, D any](exec func(context.Context) (E, error), toDTO func(E) D, stamp func(*D, bool)) func(context.Context) (any, error) {
 	return func(ctx context.Context) (any, error) {
 		e, err := exec(ctx)
-		degraded, err := splitDegraded(err)
+		degraded, err := splitDegraded(ctx, err)
 		if err != nil {
 			return nil, err
 		}

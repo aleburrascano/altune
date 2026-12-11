@@ -3,10 +3,8 @@ package service
 import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
-	"altune/api/shared/logging"
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 )
 
@@ -38,18 +36,14 @@ func (s *LyricsService) Execute(ctx context.Context, title, subtitle string) (do
 		func(ctx context.Context) (domain.DeezerLyrics, bool, error) {
 			trackID, err := s.provider.ResolveTrackID(ctx, artist, track)
 			if err != nil {
-				slog.WarnContext(ctx, "lyrics.resolve_failed",
-					"artist", artist, "title", track, logging.KeyError, err)
-				return domain.EmptyDeezerLyrics(), false, err
+				return domain.EmptyDeezerLyrics(), false, fmt.Errorf("resolve the deezer track of %q by %q: %w", track, artist, err)
 			}
 			if trackID == "" {
 				return domain.EmptyDeezerLyrics(), false, nil
 			}
 			l, err := s.provider.Lookup(ctx, trackID)
 			if err != nil {
-				slog.WarnContext(ctx, "lyrics.lookup_failed",
-					logging.KeyTrackID, trackID, "title", track, logging.KeyError, err)
-				return domain.EmptyDeezerLyrics(), false, err
+				return domain.EmptyDeezerLyrics(), false, fmt.Errorf("look up the lyrics of deezer track %s (%q): %w", trackID, track, err)
 			}
 			if l.IsZero() {
 				return domain.EmptyDeezerLyrics(), false, nil

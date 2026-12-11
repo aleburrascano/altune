@@ -301,6 +301,32 @@ func TestRunJob_PanicIsOneFailureLoggedWithTheJobAndItsContext(t *testing.T) {
 	}
 }
 
+func TestRunJob_AFailedRunIsLoggedOnceWithTheJobAndTheError(t *testing.T) {
+	ring := captureLogsAt(t, "info")
+	var jc background.JobControl
+
+	background.RunJob(t.Context(), &jc, clock.Now, "prune", time.Second, func(context.Context) error { return errors.New("prune events: disk full") })
+
+	rec := onlyRecord(t, ring, "background job run failed")
+	if rec.Attrs["job"] != "prune" || rec.Attrs["error"] != "prune events: disk full" {
+		t.Errorf("record attrs job=%q error=%q, want the job name and the error", rec.Attrs["job"], rec.Attrs["error"])
+	}
+	if got := jc.ConsecutiveFailures(); got != 1 {
+		t.Errorf("ConsecutiveFailures = %d, want 1", got)
+	}
+}
+
+func TestRunJob_ASuccessfulRunLogsNoFailure(t *testing.T) {
+	ring := captureLogsAt(t, "info")
+	var jc background.JobControl
+
+	background.RunJob(t.Context(), &jc, clock.Now, "prune", time.Second, func(context.Context) error { return nil })
+
+	if n := len(ring.Snapshot()); n != 0 {
+		t.Errorf("a clean run logged %d records, want 0", n)
+	}
+}
+
 func TestRunJob_EveryLogInARunCarriesTheJobAndAFreshRunID(t *testing.T) {
 	ring := captureLogsAt(t, "info")
 	var jc background.JobControl

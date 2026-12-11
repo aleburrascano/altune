@@ -73,6 +73,10 @@ func URLParam(r *http.Request, name string) string {
 	return chi.URLParam(r, name)
 }
 
+func QueryString(r *http.Request, name string) string {
+	return r.URL.Query().Get(name)
+}
+
 func QueryInt(w http.ResponseWriter, r *http.Request, name string, def, lo, hi int, invalidCode apierror.Code) (int, bool) {
 	value, err := ParseQueryInt(r, name, def, lo, hi, invalidCode)
 	if err != nil {

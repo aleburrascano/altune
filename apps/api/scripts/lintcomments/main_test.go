@@ -1,12 +1,16 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+const gitBudget = 30 * time.Second
 
 func TestRunAllFlagsCommentsAndNamesFileLine(t *testing.T) {
 	cases := map[string]struct {
@@ -187,7 +191,9 @@ func gitCmd(t *testing.T, dir string, args ...string) {
 
 func gitOutput(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", args...)
+	ctx, cancel := context.WithTimeout(t.Context(), gitBudget)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {

@@ -117,8 +117,7 @@ func (c *Client) artistRows(ctx context.Context, sheetID string) ([]trackerRow, 
 	}
 	released, err := c.tabRows(ctx, sheetID, tabs.released, parseReleased)
 	if err != nil {
-		slog.WarnContext(ctx, "trackers.released_tab_failed", "sheet_id", sheetID, logging.KeyError, err)
-		return unreleased, fmt.Errorf("%w: released tab: %w", domain.ErrTrackerPartial, err)
+		return unreleased, fmt.Errorf("%w: released tab of sheet %s: %w", domain.ErrTrackerPartial, sheetID, err)
 	}
 	return append(unreleased, released...), nil
 }

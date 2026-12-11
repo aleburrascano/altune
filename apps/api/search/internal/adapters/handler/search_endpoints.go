@@ -65,7 +65,7 @@ func (h *searchHandler) handleSuggest(w http.ResponseWriter, r *http.Request) {
 func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
-	q := r.URL.Query().Get("q")
+	q := httpserver.QueryString(r, "q")
 	if strings.TrimSpace(q) == "" {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryQueryRequired, "q parameter is required"))
 		return
@@ -81,14 +81,14 @@ func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	kinds, err := parseKinds(r.URL.Query().Get("kinds"))
+	kinds, err := parseKinds(httpserver.QueryString(r, "kinds"))
 	if err != nil {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidKind, err.Error()))
 		return
 	}
 
 	execute := h.searchSvc.ExecutePageRecorded
-	if r.URL.Query().Get("save_history") == "false" {
+	if httpserver.QueryString(r, "save_history") == "false" {
 		execute = h.searchSvc.ExecutePage
 	}
 
@@ -233,7 +233,7 @@ func anyProviderAnswered(statuses []domain.ProviderSearchResponse) bool {
 }
 
 func parseContinuedSearchId(w http.ResponseWriter, r *http.Request) (ids.EntityId, bool) {
-	raw := strings.TrimSpace(r.URL.Query().Get("search_id"))
+	raw := strings.TrimSpace(httpserver.QueryString(r, "search_id"))
 	if raw == "" {
 		return ids.EntityId{}, true
 	}
