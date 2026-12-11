@@ -1,0 +1,25 @@
+{
+  "says": "I keep songs on my phone and play them with no network",
+  "absent": {
+    "web": "offline saving is iOS only, as in the Expo web build",
+    "server": "saved songs live on the device"
+  },
+  "code": {
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneOffline",
+      "apps/ios/Altune/Offline"
+    ]
+  },
+  "events": [
+    "saved_verified"
+  ],
+  "strings": [
+    "offline.glyph",
+    "offline.menu",
+    "offline.group",
+    "offline.alert"
+  ],
+  "cases": [
+    "apps/ios/AltuneKit/Tests/AltuneOfflineTests/Cases"
+  ]
+}

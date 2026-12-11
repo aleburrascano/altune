@@ -1,0 +1,63 @@
+{
+  "says": "I make playlists and add, remove and reorder songs in them",
+  "code": {
+    "web": [
+      "apps/web/src/features/library"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneLibrary",
+      "apps/ios/Altune/Screens/Library"
+    ],
+    "server": [
+      "apps/api/library"
+    ]
+  },
+  "screens": [
+    "library_playlist"
+  ],
+  "routes": [
+    {
+      "id": "GET /v1/playlists"
+    },
+    {
+      "id": "POST /v1/playlists"
+    },
+    {
+      "id": "GET /v1/playlists/{playlistId}"
+    },
+    {
+      "id": "DELETE /v1/playlists/{playlistId}"
+    },
+    {
+      "id": "PATCH /v1/playlists/{playlistId}"
+    },
+    {
+      "id": "POST /v1/playlists/{playlistId}/tracks"
+    },
+    {
+      "id": "DELETE /v1/playlists/{playlistId}/tracks"
+    },
+    {
+      "id": "POST /v1/playlists/{playlistId}/tracks/batch"
+    },
+    {
+      "id": "PATCH /v1/playlists/{playlistId}/tracks/reorder"
+    },
+    {
+      "id": "DELETE /v1/playlists/{playlistId}/tracks/{trackId}"
+    }
+  ],
+  "errors": [
+    "library.playlist_not_found",
+    "library.playlist_full",
+    "library.too_many_playlists",
+    "library.track_already_in_playlist"
+  ],
+  "strings": [
+    "library.playlist",
+    "library.playlists",
+    "library.addToPlaylist",
+    "library.addTracks",
+    "library.name"
+  ]
+}

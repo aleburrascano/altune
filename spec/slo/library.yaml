@@ -18,6 +18,7 @@ metadata:
     altune.app/end: library_first_page_shown
     altune.app/valid: signed in, and the person did not leave before the first page
   labels:
+    feature: library-browse
     tier: headline
 spec:
   service: library
@@ -59,6 +60,7 @@ metadata:
     altune.app/end: library_first_page_shown
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -98,6 +100,7 @@ metadata:
     altune.app/end: next_page_shown
     altune.app/valid: the list had a next page
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -137,6 +140,7 @@ metadata:
     altune.app/end: track_row_shown
     altune.app/valid: the server accepted the save
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -176,6 +180,7 @@ metadata:
     altune.app/end: playlist_change_finished
     altune.app/valid: the server accepted the change
   labels:
+    feature: playlists
     tier: diagnostic
 spec:
   service: library
@@ -216,6 +221,7 @@ metadata:
     altune.app/valid: the device had a connection when the change was requested; busy refusals (one change at a time) are
       not counted
   labels:
+    feature: playlists
     tier: headline
 spec:
   service: library
@@ -257,6 +263,7 @@ metadata:
     altune.app/end: selection_action_finished
     altune.app/valid: the person confirmed and did not cancel the run
   labels:
+    feature: library-selection
     tier: diagnostic
 spec:
   service: library
@@ -297,6 +304,7 @@ metadata:
     altune.app/valid: the selection was 50 songs or fewer
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
   labels:
+    feature: library-selection
     tier: diagnostic
 spec:
   service: library
@@ -339,6 +347,7 @@ metadata:
     altune.app/valid: a second device of the same person was open and online at the start. A device that opens later is covered
       by library-open-1s.
   labels:
+    feature: library-browse
     tier: headline
 spec:
   service: library
@@ -381,6 +390,7 @@ metadata:
     altune.app/end: change_visible
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -416,6 +426,7 @@ metadata:
   name: library-sync-instant
   displayName: Half of my changes show on my other device in a second
   labels:
+    feature: library-browse
     tier: aspirational
   annotations:
     altune.app/says: it feels like one library, not two
@@ -461,6 +472,7 @@ metadata:
     altune.app/valid: every acknowledged change that was not later undone by the person. Sampled on every full read, not just
       at reconcile time of the device that made it.
   labels:
+    feature: library-browse
     tier: headline
 spec:
   service: library
@@ -502,6 +514,7 @@ metadata:
     altune.app/valid: every acknowledged delete that the person did not undo by saving the same song or playlist again. A
       delete the server says was already done counts as acknowledged.
   labels:
+    feature: library-browse
     tier: headline
 spec:
   service: library
@@ -545,6 +558,7 @@ metadata:
     altune.app/valid: every write the person started and did not cancel, including those where the app was closed or lost
       its connection before the answer
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -584,6 +598,7 @@ metadata:
     altune.app/valid: 'every create that was sent more than once (retry or double tap). Judge: the next full read holds one
       playlist or one track for that idempotency key.'
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -626,6 +641,7 @@ metadata:
     altune.app/judge: the device checks the shown rows against the sort key it asked for, and against the order the person
       last made (the position the person dropped or appended each track at). No later user action is needed; the rule is checkable.
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -665,6 +681,7 @@ metadata:
     altune.app/valid: the person opened the group or playlist
     altune.app/judge: the count shown against the number of rows read in full
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -707,6 +724,7 @@ metadata:
       the window.
     altune.app/valid: every group opened
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -745,6 +763,7 @@ metadata:
     altune.app/end: library_first_page_shown
     altune.app/valid: every library open
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -783,6 +802,7 @@ metadata:
     altune.app/end: idle_minute_counted
     altune.app/valid: every minute the library or a playlist was open, in view, with no track downloading and no change made
   labels:
+    feature: library-browse
     tier: diagnostic
 spec:
   service: library
@@ -821,6 +841,7 @@ metadata:
     altune.app/end: selection_action_finished
     altune.app/valid: every bulk action
   labels:
+    feature: library-selection
     tier: diagnostic
 spec:
   service: library

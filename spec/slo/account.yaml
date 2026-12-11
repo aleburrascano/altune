@@ -18,6 +18,7 @@ metadata:
     altune.app/end: session_established
     altune.app/valid: the credentials were right and the device was online
   labels:
+    feature: sign-in
     tier: headline
 spec:
   service: account
@@ -58,6 +59,7 @@ metadata:
     altune.app/start: signin_submitted
     altune.app/end: session_established
   labels:
+    feature: sign-in
     tier: diagnostic
 spec:
   service: account
@@ -99,6 +101,7 @@ metadata:
       wording is only right for invalid_credentials; any other cause worded as a wrong password sends the person to reset
       a password that is fine.
   labels:
+    feature: sign-in
     tier: diagnostic
 spec:
   service: account
@@ -139,6 +142,7 @@ metadata:
     altune.app/judge: the server alone knows if it answered 429; a legitimate person rarely makes 10 sign-in attempts in a
       minute
   labels:
+    feature: sign-in
     tier: diagnostic
 spec:
   service: account
@@ -178,6 +182,7 @@ metadata:
     altune.app/end: session_established
     altune.app/valid: the redirect carried a code that was not used before
   labels:
+    feature: sign-in
     tier: diagnostic
 spec:
   service: account
@@ -217,6 +222,7 @@ metadata:
     altune.app/end: oauth_finished
     altune.app/valid: every start that the person did not cancel
   labels:
+    feature: sign-in
     tier: headline
 spec:
   service: account
@@ -259,6 +265,7 @@ metadata:
     altune.app/end: signup_result
     altune.app/valid: the form passed local checks and the device was online
   labels:
+    feature: sign-up
     tier: diagnostic
 spec:
   service: account
@@ -299,6 +306,7 @@ metadata:
     altune.app/valid: the address belongs to an account, or is being signed up
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
   labels:
+    feature: sign-up
     tier: diagnostic
 spec:
   service: account
@@ -340,6 +348,7 @@ metadata:
     altune.app/valid: the email passed local checks and the device was online. The answer is the same whether or not the address
       has an account.
   labels:
+    feature: password-recovery
     tier: diagnostic
 spec:
   service: account
@@ -379,6 +388,7 @@ metadata:
     altune.app/end: link_outcome_shown
     altune.app/valid: the link was unexpired and not used before
   labels:
+    feature: auth-links
     tier: diagnostic
 spec:
   service: account
@@ -420,6 +430,7 @@ metadata:
       the same link, or the browser and the app both receiving it, counts)
     altune.app/judge: a failure notice shown to a person who is signed in as the link's user is a false failure
   labels:
+    feature: auth-links
     tier: diagnostic
 spec:
   service: account
@@ -461,6 +472,7 @@ metadata:
     altune.app/end: session_established
     altune.app/valid: the recovery window was open and the password passed local checks
   labels:
+    feature: password-recovery
     tier: diagnostic
 spec:
   service: account
@@ -501,6 +513,7 @@ metadata:
     altune.app/valid: every password change
     altune.app/judge: the server's answer to ending the other sessions
   labels:
+    feature: password-recovery
     tier: diagnostic
 spec:
   service: account
@@ -542,6 +555,7 @@ metadata:
       session revoked)
     altune.app/judge: good means the person saw the app, not the sign-in screen and not a session-expired notice
   labels:
+    feature: session
     tier: headline
 spec:
   service: account
@@ -583,6 +597,7 @@ metadata:
     altune.app/end: refresh_done
     altune.app/valid: every renewal
   labels:
+    feature: session
     tier: diagnostic
 spec:
   service: account
@@ -623,6 +638,7 @@ metadata:
     altune.app/valid: the failure was a server error, a rate limit or a timeout (not a refusal of the token)
     altune.app/judge: good means the session was still held afterwards and the person was not sent to sign in
   labels:
+    feature: session
     tier: diagnostic
 spec:
   service: account
@@ -665,6 +681,7 @@ metadata:
       revoked). Expired means the client did not renew in time.
     altune.app/breakdown: reject reason
   labels:
+    feature: session
     tier: headline
 spec:
   service: account
@@ -707,6 +724,7 @@ metadata:
     altune.app/judge: the access token lives 1 h (JWT_EXP default) and the client renews 90 s before it ends, so about one
       renewal per hour is the design. More than two means a loop or a missed schedule.
   labels:
+    feature: session
     tier: diagnostic
 spec:
   service: account
@@ -746,6 +764,7 @@ metadata:
     altune.app/end: signed_out_screen_shown
     altune.app/valid: the person confirmed. Reached from the settings screen on every client; settings only hosts the entry.
   labels:
+    feature: session
     tier: diagnostic
 spec:
   service: account
@@ -786,6 +805,7 @@ metadata:
     altune.app/valid: the person confirmed
     altune.app/judge: a failed sign-out is shown as failed, and still counts as bad here
   labels:
+    feature: session
     tier: headline
 spec:
   service: account

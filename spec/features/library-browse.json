@@ -1,0 +1,43 @@
+{
+  "says": "I browse my songs, albums and artists, sorted and paged",
+  "code": {
+    "web": [
+      "apps/web/src/features/library"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneLibrary",
+      "apps/ios/Altune/Screens/Library"
+    ],
+    "server": [
+      "apps/api/library"
+    ]
+  },
+  "screens": [
+    "library",
+    "library_album",
+    "library_artist"
+  ],
+  "routes": [
+    {
+      "id": "GET /v1/library/albums"
+    },
+    {
+      "id": "GET /v1/library/artists"
+    },
+    {
+      "id": "GET /v1/tracks"
+    },
+    {
+      "id": "DELETE /v1/tracks/{trackId}"
+    },
+    {
+      "id": "PATCH /v1/tracks/{trackId}/track-number"
+    }
+  ],
+  "errors": [
+    "library.*"
+  ],
+  "strings": [
+    "library"
+  ]
+}

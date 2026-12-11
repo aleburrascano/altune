@@ -18,6 +18,7 @@ metadata:
     altune.app/end: history_clear_finished
     altune.app/valid: the person confirmed. Same on web, iOS and Expo.
   labels:
+    feature: settings
     tier: diagnostic
 spec:
   service: settings
@@ -58,6 +59,7 @@ metadata:
     altune.app/end: history_clear_finished
     altune.app/valid: the person confirmed
   labels:
+    feature: settings
     tier: headline
 spec:
   service: settings
@@ -101,6 +103,7 @@ metadata:
     altune.app/judge: any entry that was cleared and reappears in the next read means the clear was only shown, not done.
       Search owns the history list; settings owns the claim that it is gone.
   labels:
+    feature: settings
     tier: headline
 spec:
   service: settings
@@ -144,6 +147,7 @@ metadata:
     altune.app/valid: the person tapped Run. The row shows Running within 100 ms (global rule).
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
   labels:
+    feature: settings
     tier: headline
 spec:
   service: settings
@@ -187,6 +191,7 @@ metadata:
     altune.app/valid: a run that follows a finished run, with no track added to the library in between
     altune.app/judge: updated must be 0 on the rerun; anything else means the first run stopped early or the matching is unstable
   labels:
+    feature: settings
     tier: diagnostic
 spec:
   service: settings
@@ -229,6 +234,7 @@ metadata:
     altune.app/judge: tracks scanned over tracks still missing featured artists when the run began; good means 1 or less.
       A run that rescans the whole library every time wastes server time as the library grows.
   labels:
+    feature: settings
     tier: diagnostic
 spec:
   service: settings
@@ -268,6 +274,7 @@ metadata:
     altune.app/end: remove_result_shown
     altune.app/valid: the person confirmed. Expo only; web and iOS have no downloads row.
   labels:
+    feature: offline-downloads
     tier: diagnostic
 spec:
   service: settings
@@ -307,6 +314,7 @@ metadata:
     altune.app/end: remove_result_shown
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
   labels:
+    feature: offline-downloads
     tier: diagnostic
 spec:
   service: settings
@@ -348,6 +356,7 @@ metadata:
     altune.app/judge: 'device usage after the result: removed must mean 0 bytes left, partial must mean more than 0. Files
       that stayed still take space, so a false Done is worse than a slow one.'
   labels:
+    feature: offline-downloads
     tier: diagnostic
 spec:
   service: settings

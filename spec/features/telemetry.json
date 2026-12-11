@@ -1,0 +1,29 @@
+{
+  "says": "The app records what I do and what goes wrong so the team can see it",
+  "code": {
+    "web": [
+      "apps/web/src/shared/telemetry"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneTelemetry",
+      "apps/ios/Altune/Telemetry"
+    ],
+    "server": [
+      "apps/api/shared/telemetry"
+    ]
+  },
+  "routes": [
+    {
+      "id": "POST /v1/telemetry/events"
+    }
+  ],
+  "events": [
+    "client_error",
+    "screen_view",
+    "user_action",
+    "outbox_flush_failed"
+  ],
+  "cases": [
+    "spec/cases/telemetry"
+  ]
+}

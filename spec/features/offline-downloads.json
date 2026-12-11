@@ -1,0 +1,19 @@
+{
+  "says": "I see how much space my saved songs use and remove them all",
+  "absent": {
+    "web": "offline saving is iOS only, as in the Expo web build",
+    "server": "saved songs live on the device"
+  },
+  "code": {
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneOffline",
+      "apps/ios/Altune/Offline",
+      "apps/ios/Altune/Screens/Settings"
+    ]
+  },
+  "strings": [
+    "offline.usage",
+    "offline.removeAll",
+    "settings.offline"
+  ]
+}

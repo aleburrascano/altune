@@ -1,0 +1,26 @@
+{
+  "says": "I open an album and see its tracks",
+  "code": {
+    "web": [
+      "apps/web/src/features/search"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneSearch",
+      "apps/ios/Altune/Screens/Search/Detail"
+    ],
+    "server": [
+      "apps/api/search"
+    ]
+  },
+  "screens": [
+    "album"
+  ],
+  "routes": [
+    {
+      "id": "GET /v1/discovery/albums/{provider}/{externalId}/tracks"
+    }
+  ],
+  "strings": [
+    "search.album"
+  ]
+}

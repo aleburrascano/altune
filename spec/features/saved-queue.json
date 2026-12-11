@@ -1,0 +1,31 @@
+{
+  "says": "My queue is back where I left it when I reopen the app",
+  "code": {
+    "web": [
+      "apps/web/src/features/playback"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltunePlayback"
+    ],
+    "server": [
+      "apps/api/playback"
+    ]
+  },
+  "routes": [
+    {
+      "id": "GET /v1/playback/queue-state"
+    },
+    {
+      "id": "PUT /v1/playback/queue-state"
+    },
+    {
+      "id": "DELETE /v1/playback/queue-state"
+    },
+    {
+      "id": "PUT /v1/playback/queue-state/position"
+    }
+  ],
+  "cases": [
+    "spec/cases/playback/saved-queue.json"
+  ]
+}

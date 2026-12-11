@@ -1,0 +1,34 @@
+{
+  "says": "I see an artist's unreleased songs and search through them",
+  "code": {
+    "web": [
+      "apps/web/src/features/search"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneSearch",
+      "apps/ios/Altune/Screens/Search/Unreleased"
+    ],
+    "server": [
+      "apps/api/search"
+    ]
+  },
+  "screens": [
+    "artist_unreleased"
+  ],
+  "routes": [
+    {
+      "id": "GET /v1/discovery/artists/{provider}/{externalId}/unreleased"
+    },
+    {
+      "id": "GET /v1/discovery/unreleased/search"
+    }
+  ],
+  "strings": [
+    "search.unreleased",
+    "search.seeAll",
+    "search.versions"
+  ],
+  "cases": [
+    "spec/cases/search/unreleased-card.json"
+  ]
+}

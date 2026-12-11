@@ -1,0 +1,52 @@
+{
+  "says": "I open a link from an email or from Google and land signed in",
+  "code": {
+    "web": [
+      "apps/web/src/features/account"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneAuth",
+      "apps/ios/Altune/Auth",
+      "apps/ios/Altune/Screens/Auth"
+    ],
+    "server": [
+      "apps/api/auth"
+    ]
+  },
+  "screens": [
+    "link_failure",
+    "link_failure_in_session",
+    "auth_callback",
+    "auth_confirm",
+    "auth_recovery"
+  ],
+  "routes": [
+    {
+      "id": "GET /auth/v1/authorize"
+    },
+    {
+      "id": "GET /auth/v1/callback"
+    },
+    {
+      "id": "GET /auth/v1/verify"
+    },
+    {
+      "id": "POST /auth/v1/verify"
+    }
+  ],
+  "errors": [
+    "flow_state_not_found",
+    "flow_state_expired",
+    "bad_code_verifier",
+    "bad_oauth_state",
+    "bad_oauth_callback",
+    "oauth_provider_not_supported"
+  ],
+  "strings": [
+    "account.linkFailed",
+    "account.invalidLink",
+    "account.oauthLink",
+    "account.confirmLink",
+    "account.recoveryLink"
+  ]
+}

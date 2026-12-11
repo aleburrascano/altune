@@ -17,6 +17,7 @@ metadata:
     altune.app/end: audio_audible
     altune.app/valid: the track is on the server and the tap was not cancelled before audio_audible
   labels:
+    feature: fast-start
     tier: headline
 spec:
   service: playback
@@ -58,6 +59,7 @@ metadata:
     altune.app/start: play_requested
     altune.app/end: audio_audible
   labels:
+    feature: fast-start
     tier: headline
 spec:
   service: playback
@@ -95,6 +97,7 @@ metadata:
   name: playback-start-instant
   displayName: Half of taps start as fast as Spotify
   labels:
+    feature: fast-start
     tier: aspirational
   annotations:
     altune.app/says: it feels instant, like Spotify
@@ -140,6 +143,7 @@ metadata:
     altune.app/end: track_left
     altune.app/valid: every track that became audible
   labels:
+    feature: queue
     tier: headline
 spec:
   service: playback
@@ -182,6 +186,7 @@ metadata:
     altune.app/end: audio_audible
     altune.app/valid: a track ended on its own and the queue had a next track
   labels:
+    feature: queue
     tier: headline
 spec:
   service: playback
@@ -223,6 +228,7 @@ metadata:
     altune.app/end: queue_restored
     altune.app/valid: a queue was saved before the app closed
   labels:
+    feature: saved-queue
     tier: headline
 spec:
   service: playback
@@ -264,6 +270,7 @@ metadata:
     altune.app/end: track_left
     altune.app/valid: every track that played to its end
   labels:
+    feature: fast-start
     tier: diagnostic
 spec:
   service: playback

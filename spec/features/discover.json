@@ -1,0 +1,58 @@
+{
+  "says": "I search, see results and add a song to my library",
+  "code": {
+    "web": [
+      "apps/web/src/features/search"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneSearch",
+      "apps/ios/Altune/Screens/Search"
+    ],
+    "server": [
+      "apps/api/search"
+    ]
+  },
+  "screens": [
+    "search"
+  ],
+  "routes": [
+    {
+      "id": "GET /v1/discovery/search"
+    },
+    {
+      "id": "GET /v1/discovery/suggest"
+    },
+    {
+      "id": "GET /v1/discovery/search-history"
+    },
+    {
+      "id": "POST /v1/discovery/search-history"
+    },
+    {
+      "id": "GET /v1/discovery/favorites"
+    },
+    {
+      "id": "PUT /v1/discovery/favorites"
+    },
+    {
+      "id": "DELETE /v1/discovery/favorites"
+    },
+    {
+      "id": "POST /v1/discovery/events"
+    }
+  ],
+  "events": [
+    "result_clicked",
+    "library_add",
+    "search_failed",
+    "search_degraded",
+    "next_page_shown"
+  ],
+  "errors": [
+    "search.*",
+    "auth_failure.*"
+  ],
+  "strings": [
+    "search"
+  ]
+}

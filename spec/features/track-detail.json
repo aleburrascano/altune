@@ -1,0 +1,32 @@
+{
+  "says": "I open a song and see its details and related songs",
+  "code": {
+    "web": [
+      "apps/web/src/features/search"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneSearch",
+      "apps/ios/Altune/Screens/Search/Detail"
+    ],
+    "server": [
+      "apps/api/search"
+    ]
+  },
+  "screens": [
+    "track"
+  ],
+  "routes": [
+    {
+      "id": "GET /v1/discovery/tracks/{provider}/{externalId}/related"
+    }
+  ],
+  "events": [
+    "search_detail_health",
+    "detail_shown"
+  ],
+  "strings": [
+    "search.track",
+    "search.detail",
+    "search.fact"
+  ]
+}

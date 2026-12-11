@@ -5,6 +5,9 @@ real=$(cd ../.. && pwd)/spec/slo
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
+mkdir -p "$work/features"
+printf '{}\n' >"$work/features/feat.json"
+printf '{}\n' >"$work/features/other.json"
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
@@ -75,8 +78,9 @@ YAML
     printf '  annotations:\n    altune.app/end: %s\n' "${END-live_end}"
     [ -z "${START-}" ] || printf '    altune.app/start: %s\n' "$START"
   fi
+  printf '  labels:\n'
+  [ -z "${LABEL-feat}" ] || printf '    feature: %s\n' "${LABEL-feat}"
   cat <<YAML
-  labels:
     tier: $3
 spec:
   service: $2
@@ -203,6 +207,13 @@ expect 1 "an SLO whose spec.service is another feature fails" 'spec.service is "
 fresh; { service feat feat; slo feat-a feat gold no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
 expect 1 "an unknown tier fails" 'metadata.labels.tier is "gold"'
 
+fresh; { service feat feat; LABEL='' slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 1 "an SLO with no feature label fails" "metadata.labels.feature is undefined"
+fresh; { service feat feat; LABEL=ghost slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 1 "a feature label with no feature file fails" 'metadata.labels.feature is "ghost"'
+fresh; { service feat feat; LABEL=other slo feat-a feat diagnostic no 4w true Occurrences client-events default 0.95; } >"$work/d/feat.yaml"
+expect 0 "a feature label naming another feature file passes" ""
+
 fresh
 { service feat feat; for i in 1 2 3 4 5 6; do slo "feat-h$i" feat headline yes 4w true Occurrences client-events default 0.95; done; } >"$work/d/feat.yaml"
 expect 1 "six headline SLOs fail" "has 6 headline SLOs, at most 5 are allowed"
@@ -249,6 +260,10 @@ expect 2 "a directory with no feature file could not be checked" "holds no featu
 good feat
 rm "$work/d/_global.yaml"
 expect 2 "a directory with no _global.yaml could not be checked" "_global.yaml is missing"
+mv "$work/features" "$work/features.gone"
+fresh; good feat
+expect 2 "a missing features directory could not be checked" "cannot read the features directory"
+mv "$work/features.gone" "$work/features"
 out=$(bash "$script" "$work/none" 2>&1) && code=0 || code=$?
 [ "$code" = 2 ] || fail "a missing directory exits 2, got $code: $out"
 out=$(bash "$script" a b 2>&1) && code=0 || code=$?

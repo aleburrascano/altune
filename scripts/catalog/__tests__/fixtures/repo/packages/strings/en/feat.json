@@ -1,0 +1,7 @@
+{
+  "feat.title": {
+    "text": "Title",
+    "platforms": ["web"],
+    "why": "Only the web shows it"
+  }
+}

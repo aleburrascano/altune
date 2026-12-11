@@ -1,0 +1,32 @@
+{
+  "says": "I play, skip and reorder what plays next",
+  "absent": {
+    "server": "the queue lives on the device; only the saved copy reaches the server"
+  },
+  "code": {
+    "web": [
+      "apps/web/src/features/playback"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltunePlayback",
+      "apps/ios/AltuneKit/Sources/AltunePlayerWiring",
+      "apps/ios/Altune/Playback",
+      "apps/ios/Altune/Screens/Player"
+    ]
+  },
+  "events": [
+    "play",
+    "skip",
+    "completed",
+    "track_left"
+  ],
+  "strings": [
+    "playback.queue"
+  ],
+  "cases": [
+    "spec/cases/playback/insert.json",
+    "spec/cases/playback/navigation.json",
+    "spec/cases/playback/remove.json",
+    "spec/cases/playback/reorder.json"
+  ]
+}

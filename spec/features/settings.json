@@ -1,0 +1,25 @@
+{
+  "says": "I pick a theme, clear my search history and rebuild featured artists",
+  "code": {
+    "web": [
+      "apps/web/src/features/settings"
+    ],
+    "ios": [
+      "apps/ios/Altune/Screens/Settings"
+    ],
+    "server": [
+      "apps/api/search"
+    ]
+  },
+  "screens": [
+    "settings"
+  ],
+  "routes": [
+    {
+      "id": "DELETE /v1/discovery/search-history"
+    }
+  ],
+  "strings": [
+    "settings"
+  ]
+}

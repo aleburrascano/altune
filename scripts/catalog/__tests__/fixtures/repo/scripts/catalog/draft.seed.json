@@ -1,0 +1,19 @@
+{
+  "codeSets": {
+    "feat": {
+      "web": ["apps/web/src/features/feat"],
+      "ios": ["apps/ios/Altune/Feat"],
+      "server": ["apps/api/feat"]
+    }
+  },
+  "features": {
+    "feat": {
+      "says": "I do the thing",
+      "code": "feat",
+      "screens": ["home"],
+      "routes": ["GET /v1/*"],
+      "strings": ["feat"],
+      "cases": ["spec/cases/feat"]
+    }
+  }
+}

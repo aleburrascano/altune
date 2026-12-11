@@ -1,0 +1,16 @@
+{
+  "says": "The app learns about changes on the server as they happen",
+  "code": {
+    "server": [
+      "apps/api/platform/eventstream"
+    ]
+  },
+  "routes": [
+    {
+      "id": "GET /v1/events"
+    }
+  ],
+  "events": [
+    "sse_reconnect"
+  ]
+}

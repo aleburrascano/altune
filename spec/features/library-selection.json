@@ -1,0 +1,19 @@
+{
+  "says": "I select songs in my library and act on them together",
+  "code": {
+    "web": [
+      "apps/web/src/features/library"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneLibrary",
+      "apps/ios/Altune/Screens/Library"
+    ],
+    "server": [
+      "apps/api/library"
+    ]
+  },
+  "strings": [
+    "library.selection",
+    "library.select"
+  ]
+}

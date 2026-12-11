@@ -1,0 +1,30 @@
+{
+  "says": "The app opens fast, shows where I am and gets me around",
+  "absent": {
+    "server": "the shell is client code, the server has no part of it"
+  },
+  "code": {
+    "web": [
+      "apps/web/src/web",
+      "apps/web/src/shared/ui",
+      "apps/web/src/shared/icons",
+      "apps/web/src/shared/timing",
+      "apps/web/src/shared/devicePrefs"
+    ],
+    "ios": [
+      "apps/ios/Altune/App",
+      "apps/ios/Altune/Theme",
+      "apps/ios/Altune/Screens",
+      "apps/ios/AltuneKit/Sources/AltuneIcons",
+      "apps/ios/AltuneKit/Sources/AltuneStrings"
+    ]
+  },
+  "screens": [
+    "home",
+    "not_found"
+  ],
+  "strings": [
+    "app",
+    "common"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "says": "I shuffle my queue and repeat a song or the whole queue",
+  "absent": {
+    "server": "shuffle and repeat are decided on the device"
+  },
+  "code": {
+    "web": [
+      "apps/web/src/features/playback"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltunePlayback",
+      "apps/ios/AltuneKit/Sources/AltunePlayerWiring",
+      "apps/ios/Altune/Playback",
+      "apps/ios/Altune/Screens/Player"
+    ]
+  },
+  "strings": [
+    "playback.shuffle",
+    "playback.repeatMode"
+  ],
+  "cases": [
+    "spec/cases/playback/shuffle.json"
+  ]
+}
