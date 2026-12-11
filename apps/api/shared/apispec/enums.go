@@ -52,14 +52,9 @@ func loadEnums(wanted map[typeKey]bool) (map[typeKey][]any, error) {
 		if len(pkg.Errors) > 0 {
 			return nil, fmt.Errorf("load package %s for enum values: %w", pkg.PkgPath, pkg.Errors[0])
 		}
-		if strings.HasSuffix(pkg.PkgPath, generatedTestMainSuffix) {
-			continue
+		if err := collectPackage(fset, pkg, wanted, found); err != nil {
+			return nil, err
 		}
-		checked, err := typeCheck(fset, pkg)
-		if err != nil {
-			return nil, fmt.Errorf("type-check package %s for enum values: %w", pkg.PkgPath, err)
-		}
-		collectConsts(checked, fset, wanted, found)
 	}
 	enums := map[typeKey][]any{}
 	for key, consts := range found {
@@ -75,6 +70,18 @@ func loadEnums(wanted map[typeKey]bool) (map[typeKey][]any, error) {
 		}
 	}
 	return enums, nil
+}
+
+func collectPackage(fset *token.FileSet, pkg *packages.Package, wanted map[typeKey]bool, found map[typeKey][]enumConst) error {
+	if strings.HasSuffix(pkg.PkgPath, generatedTestMainSuffix) {
+		return nil
+	}
+	checked, err := typeCheck(fset, pkg)
+	if err != nil {
+		return fmt.Errorf("type-check package %s for enum values: %w", pkg.PkgPath, err)
+	}
+	collectConsts(checked, fset, wanted, found)
+	return nil
 }
 
 func typeCheck(fset *token.FileSet, pkg *packages.Package) (*types.Package, error) {

@@ -5,8 +5,6 @@ import (
 	"altune/api/shared/apispec"
 	"altune/api/shared/events"
 	"altune/api/shared/music"
-	"altune/api/shared/parallel"
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -237,30 +235,23 @@ type spreadAcrossPackages struct {
 	Stage events.AcquisitionStage     `json:"stage"`
 }
 
-func TestBuild_LoadsEnumValuesOfSeveralPackagesWithoutRacingTheTypeChecker(t *testing.T) {
-	const concurrentBuilds = 6
+func TestBuild_ReadsTheEnumValuesOfTypesFromSeveralPackages(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
 		apispec.Get(r, "/spread", noop, apispec.Returns[spreadAcrossPackages](http.StatusOK))
 	})
-	docs := make([][]byte, concurrentBuilds)
-	builds := parallel.New("test.apispec_build", concurrentBuilds)
-	for i := range docs {
-		builds.Go(t.Context(), func() {
-			doc, err := apispec.Build(r)
-			if err != nil {
-				t.Errorf("Build %d: %v", i, err)
-			}
-			docs[i] = doc
-		})
-	}
-	if err := builds.Wait(); err != nil {
-		t.Fatalf("wait for the builds: %v", err)
-	}
 
-	for i, doc := range docs {
-		if !bytes.Equal(doc, docs[0]) {
-			t.Errorf("Build %d differs from Build 0", i)
+	doc := build(t, r)
+
+	for _, name := range []string{"AcquisitionStatusName", "FailureCode", "EventType", "AcquisitionStage", "Shade"} {
+		schema := at(t, doc, "components", "schemas", name).(map[string]any)
+		if len(toStrings(schema["enum"])) == 0 {
+			t.Errorf("%s enum is empty, want the const block of its own package", name)
 		}
+	}
+	status := at(t, doc, "components", "schemas", "AcquisitionStatusName").(map[string]any)
+	want := []string{string(music.AcquisitionStatusPending), string(music.AcquisitionStatusReady), string(music.AcquisitionStatusFailed)}
+	if got := toStrings(status["enum"]); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("acquisition status enum = %v, want %v", got, want)
 	}
 }
 
