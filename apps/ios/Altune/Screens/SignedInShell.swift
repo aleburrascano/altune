@@ -44,6 +44,7 @@ struct SignedInShell: View {
             }
         }
         .downloadsSession()
+        .offlineAlerts()
         .fullScreenCover(isPresented: $presentation.isFullPlayerOpen) {
             FullPlayerView()
                 .themed()

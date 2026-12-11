@@ -48,6 +48,26 @@ struct BookedAudioURLsTests {
         #expect(await server.log.calls == [["t1"], ["t1"]])
     }
 
+    @Test("a replaced audio is asked for again, not taken from the held link")
+    func replacedAudioAsksAgain() async throws {
+        let server = FakeAudioURLServer(expiresAt: Self.start.addingTimeInterval(3_600))
+        let store = InMemoryFileStore()
+        let downloader = FakeAudioDownloader()
+        let service = OfflineService(
+            store: store, urls: booked(server), downloader: downloader,
+            clock: ManualWallClock(start: Self.start), random: { 0 })
+        await service.signIn(userID: "user-1")
+        service.pin("t1")
+        await service.untilIdle()
+        #expect(await server.log.calls == [["t1"]])
+
+        service.repinIfPinned("t1")
+        await service.untilIdle()
+
+        #expect(await server.log.calls == [["t1"], ["t1"]])
+        #expect(service.entries["t1"]?.status == .ready)
+    }
+
     @Test("clearing drops every held link")
     func clearAsksAgain() async throws {
         let server = FakeAudioURLServer(expiresAt: Self.start.addingTimeInterval(3_600))

@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltuneOffline
 import SwiftUI
 
 struct SelectionBar: View {
@@ -10,6 +11,7 @@ struct SelectionBar: View {
     @State private var isAdding = false
 
     @Environment(\.palette) private var palette
+    @Environment(\.offline) private var offline
 
     init(
         tracks: TrackListModel,
@@ -44,36 +46,10 @@ struct SelectionBar: View {
                     .disabled(selection.isDeleting)
                     .accessibilityIdentifier("selection-cancel")
             }
-            HStack(spacing: Tokens.Spacing.sm) {
-                Button {
-                    isAdding = true
-                } label: {
-                    Label("Playlist", systemImage: "text.badge.plus")
-                }
-                .accessibilityLabel("Add to playlist")
-                .accessibilityIdentifier("selection-add-to-playlist")
-                Button {
-                    tracks.addSelectedToQueue()
-                    onNotice(tracks.playback.notice)
-                } label: {
-                    Label("Queue", systemImage: "list.bullet")
-                }
-                .accessibilityLabel("Add to queue")
-                .accessibilityIdentifier("selection-add-to-queue")
-                if selection.isDeleting {
-                    ProgressView()
-                        .frame(minHeight: Tokens.Size.touchTarget)
-                } else {
-                    Button(role: .destructive) {
-                        isConfirming = true
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                    .accessibilityIdentifier("selection-delete")
-                }
+            ScrollView(.horizontal, showsIndicators: false) {
+                actionRow
             }
-            .buttonStyle(PillButtonStyle(kind: .secondary))
-            .disabled(selection.isDeleting)
+            .scrollBounceBehavior(.basedOnSize)
             if let failure = selection.failure {
                 Text(failure)
                     .textStyle(.label)
@@ -107,5 +83,57 @@ struct SelectionBar: View {
                 selection.clear()
             }
         }
+    }
+
+    private var actionRow: some View {
+        HStack(spacing: Tokens.Spacing.sm) {
+            Button {
+                isAdding = true
+            } label: {
+                Label("Playlist", systemImage: "text.badge.plus")
+            }
+            .accessibilityLabel("Add to playlist")
+            .accessibilityIdentifier("selection-add-to-playlist")
+            if let offline {
+                offlineButton(offline)
+            }
+            Button {
+                tracks.addSelectedToQueue()
+                onNotice(tracks.playback.notice)
+            } label: {
+                Label("Queue", systemImage: "list.bullet")
+            }
+            .accessibilityLabel("Add to queue")
+            .accessibilityIdentifier("selection-add-to-queue")
+            if tracks.selection.isDeleting {
+                ProgressView()
+                    .frame(minHeight: Tokens.Size.touchTarget)
+            } else {
+                Button(role: .destructive) {
+                    isConfirming = true
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                .accessibilityIdentifier("selection-delete")
+            }
+        }
+        .buttonStyle(PillButtonStyle(kind: .secondary))
+        .disabled(tracks.selection.isDeleting)
+    }
+
+    private func offlineButton(_ offline: OfflineControls) -> some View {
+        let eligibility = offline.eligibility(of: tracks.selectedTracks)
+        return Button {
+            Task {
+                await offline.apply(eligibility)
+                tracks.selection.clear()
+            }
+        } label: {
+            Label(
+                eligibility.selectionLabel,
+                systemImage: eligibility.allSaved ? "xmark.circle" : "arrow.down.circle")
+        }
+        .disabled(eligibility.downloadableIDs.isEmpty)
+        .accessibilityIdentifier("selection-offline")
     }
 }

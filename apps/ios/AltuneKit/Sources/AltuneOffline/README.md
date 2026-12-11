@@ -3,6 +3,7 @@
 It is the Swift port of `apps/expo/src/features/offline` (offline downloads are iOS only; the web has none). The app target holds the controls and the settings card (PR A7); they take the observable `OfflineService`.
 
 - `Core/`: plain values and functions: `OfflineLimits`, `StorageRules`, `RetrySchedule`, `AttemptFailure` (what a failed try is called, and whether another try can cure it), `VersionRule`, `PinnedNames`, `PinnedEntry` and the index codec. Imports only `AltuneShared` and Foundation.
+- `Core/OfflineCopy.swift`: the words and numbers the screens show, as plain values the Expo app's copy is pinned to: the glyph and menu item of each pin state (`SavedStatusDisplay`), what a group of tracks offers (`OfflineEligibility`), the alerts (`OfflineAlert`), the downloads row and the remove-all texts (`DownloadStats`) and `ByteSize`. The user-facing word is "download" (as in Expo), never "pin".
 - `Ports/`: `FileStore` (two levels, plain names only, synchronous), `AudioDownloader` (one url into the store) and `PinnedAudioURLs` (signed urls).
 - `Shell/`: `OfflineService` (observable; pin, unpin, sign in, sign out, reconcile, `localURL`), `DownloadWorker` (the queue), and the small `PinnedFiles` and `PinIndexStore` over the file store.
 - `Adapters/`: `DiskFileStore` (the real files), `URLSessionAudioDownloader` and `BookedAudioURLs` (the player's `AudioURLBook` as the url source).

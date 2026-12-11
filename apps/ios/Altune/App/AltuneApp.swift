@@ -30,11 +30,14 @@ struct AltuneApp: App {
             .onOpenURL { url in Task { await services.authModel.handle(url: url) } }
             .onChange(of: services.authModel.phase, initial: true) { _, phase in
                 services.session?.phaseChanged(to: phase)
+                services.offlineSession?.phaseChanged(to: phase)
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .background: services.session?.sceneEnteredBackground()
-                case .active: services.session?.sceneBecameActive()
+                case .active:
+                    services.session?.sceneBecameActive()
+                    services.offlineSession?.sceneBecameActive()
                 default: break
                 }
             }

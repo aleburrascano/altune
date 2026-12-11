@@ -1,0 +1,141 @@
+import AltuneOffline
+import Testing
+
+@Suite(.timeLimit(.minutes(1)))
+struct OfflineCopyTests {
+    @Test("each pin state shows the glyph and menu item the Expo app shows")
+    func statusDisplay() {
+        let never = SavedStatusDisplay.of(nil)
+        #expect(never.glyph == nil)
+        #expect(never.menuLabel == "Download")
+        #expect(never.menuAction == .save)
+
+        let ready = SavedStatusDisplay.of(.ready)
+        #expect(ready.glyph == .downloaded)
+        #expect(ready.menuLabel == "Remove download")
+        #expect(ready.menuAction == .remove)
+
+        for waiting in [PinStatus.queued, .downloading] {
+            let display = SavedStatusDisplay.of(waiting)
+            #expect(display.glyph == .downloading)
+            #expect(display.menuLabel == "Cancel download")
+            #expect(display.menuAction == .remove)
+        }
+
+        let failed = SavedStatusDisplay.of(.failed)
+        #expect(failed.glyph == .failed)
+        #expect(failed.menuLabel == "Retry download")
+        #expect(failed.menuAction == .save)
+    }
+
+    @Test("the glyphs are named for a screen reader")
+    func glyphLabels() {
+        #expect(SavedGlyph.downloaded.label == "Downloaded")
+        #expect(SavedGlyph.downloading.label == "Downloading")
+        #expect(SavedGlyph.failed.label == "Download failed")
+    }
+
+    @Test("a group with nothing ready says there is nothing to download")
+    func nothingToDownload() {
+        let none = OfflineEligibility(readyIDs: []) { _ in nil }
+        #expect(none.groupAction == .nothing)
+        #expect(none.groupAction.label == "Nothing to download yet")
+        #expect(!none.allSaved)
+    }
+
+    @Test("a group offers all, then the rest, then removal as its tracks are saved")
+    func groupLabels() {
+        let ids = ["a", "b", "c"]
+        let fresh = OfflineEligibility(readyIDs: ids) { _ in nil }
+        #expect(fresh.groupAction.label == "Download all (3)")
+        #expect(fresh.selectionLabel == "Download")
+
+        let partial = OfflineEligibility(readyIDs: ids) { $0 == "a" ? .ready : .queued }
+        #expect(partial.groupAction.label == "Download rest (2)")
+        #expect(partial.savedCount == 1)
+        #expect(partial.selectionLabel == "Download")
+
+        let saved = OfflineEligibility(readyIDs: ids) { _ in .ready }
+        #expect(saved.groupAction == .removeAll)
+        #expect(saved.groupAction.label == "Remove downloads")
+        #expect(saved.selectionLabel == "Remove download")
+    }
+
+    @Test("a failed save still counts as remaining")
+    func failedRemains() {
+        let group = OfflineEligibility(readyIDs: ["a", "b"]) { $0 == "a" ? .ready : .failed }
+        #expect(group.remaining == 1)
+        #expect(group.groupAction.label == "Download rest (1)")
+    }
+
+    @Test("sizes read as the Expo app reads them")
+    func byteSizes() {
+        #expect(ByteSize.label(0) == "0 B")
+        #expect(ByteSize.label(1_023) == "1023 B")
+        #expect(ByteSize.label(1_024) == "1.0 KB")
+        #expect(ByteSize.label(1_536) == "1.5 KB")
+        #expect(ByteSize.label(10 * 1_024) == "10 KB")
+        #expect(ByteSize.label(5_242_880) == "5.0 MB")
+        #expect(ByteSize.label(250 * 1_048_576) == "250 MB")
+        #expect(ByteSize.label(3 * 1_073_741_824) == "3.0 GB")
+        #expect(ByteSize.label(2_048 * 1_073_741_824) == "2048 GB")
+    }
+
+    @Test("the downloads row says what is on the device")
+    func usageRow() {
+        let none = DownloadStats(readyCount: 0, bytes: 0)
+        #expect(none.usage == .none)
+        #expect(none.usageLabel == "No downloads on this device")
+        #expect(none.usageDetail == nil)
+
+        let leftover = DownloadStats(readyCount: 0, bytes: 2_048)
+        #expect(leftover.usage == .leftover)
+        #expect(leftover.usageLabel == "Leftover download files")
+        #expect(leftover.usageDetail == "2.0 KB")
+
+        let one = DownloadStats(readyCount: 1, bytes: 5_242_880)
+        #expect(one.usage == .tracks)
+        #expect(one.usageLabel == "1 track")
+        #expect(one.usageDetail == "5.0 MB")
+        #expect(DownloadStats(readyCount: 12, bytes: 1).usageLabel == "12 tracks")
+    }
+
+    @Test("removing all says what goes and what stays")
+    func removeCopy() {
+        let tracks = DownloadStats(readyCount: 3, bytes: 5_242_880)
+        #expect(tracks.removeDetail == "Frees 5.0 MB \u{00B7} tracks stay in your library")
+        let stays = "They stay in your library and can be downloaded again."
+        let deleted = "3 tracks (5.0 MB) will be deleted from this device."
+        #expect(tracks.removeConfirmBody == "\(deleted) \(stays)")
+        let leftover = DownloadStats(readyCount: 0, bytes: 2_048)
+        #expect(
+            leftover.removeConfirmBody
+                == "Leftover download files (2.0 KB) will be deleted from this device.")
+        #expect(
+            DownloadStats.partialRemovalMessage
+                == "Some downloads couldn't be removed \u{2014} try again.")
+    }
+
+    @Test("a full store, a failed save and a failed removal are each told in the Expo words")
+    func alerts() {
+        #expect(OfflineAlert.refusal(.storageFull, requested: 4) == .storageFull)
+        #expect(OfflineAlert.storageFull.title == "Not enough storage")
+        let paused = "Downloads are paused because storage is full."
+        #expect(
+            OfflineAlert.storageFull.message
+                == "\(paused) Remove some downloads or free up space, then try again."
+        )
+        #expect(OfflineAlert.refusal(nil, requested: 4) == nil)
+        #expect(OfflineAlert.refusal(.accepted, requested: 4) == nil)
+        let refused = OfflineAlert.refusal(.notSignedIn, requested: 4)
+        #expect(refused?.title == "Some downloads failed")
+        #expect(
+            refused?.message == "4 of 4 downloads failed. Retry them from each track's menu.")
+        let remain = OfflineAlert.removeFailed(requested: 5, failed: 2)
+        #expect(remain?.title == "Some downloads remain")
+        #expect(
+            remain?.message
+                == "2 of 5 downloads could not be removed. Try removing them again.")
+        #expect(OfflineAlert.removeFailed(requested: 5, failed: 0) == nil)
+    }
+}

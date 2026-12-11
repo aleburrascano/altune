@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltuneOffline
 import AltuneShared
 import SwiftUI
 
@@ -14,6 +15,7 @@ struct PlaylistScreen: View {
     @State private var failure: String?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.offline) private var offline
 
     init(id: String, feature: LibraryFeature, playlists: PlaylistsModel) {
         self.feature = feature
@@ -103,7 +105,7 @@ struct PlaylistScreen: View {
             if !detail.tracks.isEmpty {
                 PlayControls(isLoading: false, onPlayAll: page.playAll, onShuffle: page.shuffle)
             }
-            manage
+            manage(tracks: detail.tracks)
             ActionMessages(
                 failure: failure ?? page.actions.failure, notice: notice ?? page.playback.notice)
         }
@@ -118,7 +120,7 @@ struct PlaylistScreen: View {
         }
     }
 
-    private var manage: some View {
+    private func manage(tracks: [LibraryEntry]) -> some View {
         HStack(spacing: Tokens.Spacing.sm) {
             Button {
                 isAddingTracks = true
@@ -128,6 +130,9 @@ struct PlaylistScreen: View {
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .accessibilityIdentifier("playlist-add-tracks")
             Menu {
+                if let offline {
+                    offlineAction(offline, tracks: tracks)
+                }
                 Button {
                     isRenaming = true
                 } label: {
@@ -145,6 +150,20 @@ struct PlaylistScreen: View {
             .accessibilityIdentifier("playlist-more")
         }
         .disabled(page.isBusy)
+    }
+
+    private func offlineAction(_ offline: OfflineControls, tracks: [LibraryEntry]) -> some View {
+        let eligibility = offline.eligibility(of: tracks)
+        let action = eligibility.groupAction
+        return Button {
+            Task { await offline.apply(eligibility) }
+        } label: {
+            Label(
+                action.label,
+                systemImage: eligibility.allSaved ? "xmark.circle" : "arrow.down.circle")
+        }
+        .disabled(action == .nothing)
+        .accessibilityIdentifier("playlist-offline")
     }
 
     private func row(_ track: LibraryEntry, among tracks: [LibraryEntry]) -> some View {
