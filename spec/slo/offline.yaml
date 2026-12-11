@@ -295,6 +295,8 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: play_offline_continuous
+              savedOffline: true
+              online: false
   objectives:
   - displayName: 99.9% play through
     target: 0.999

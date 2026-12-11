@@ -526,6 +526,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: reconcile
+              checkedDelete: true
   objectives:
   - displayName: 99.99% stay gone
     target: 0.9999

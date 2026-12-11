@@ -819,7 +819,7 @@
       "status": "planned",
       "senders": {"web": "outbox"},
       "aliases": [],
-      "meaning": "The web page was unloaded or hidden, with its worst interaction time.",
+      "meaning": "The web page was unloaded, sent once per page load, with its worst interaction time.",
       "fields": {
         "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "interacted": {"type": "boolean"},
@@ -837,7 +837,7 @@
       "status": "planned",
       "senders": {"ios": "outbox"},
       "aliases": [],
-      "meaning": "One foreground hour on iOS ended, with the longest hang inside it; zero when there was none.",
+      "meaning": "One foreground hour on iOS ended, with the longest hang inside it; zero when there was none. The running maximum is saved, so an hour that ended in a kill is sent at the next launch.",
       "fields": {
         "max_hang_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
       },
@@ -927,7 +927,9 @@
         "wrong_song_reported": {"type": "boolean"},
         "version_matched": {"type": "boolean"},
         "redownloaded_on_mismatch": {"type": "boolean"},
-        "played_stale": {"type": "boolean"}
+        "played_stale": {"type": "boolean"},
+        "saved_offline": {"type": "boolean"},
+        "online": {"type": "boolean"}
       },
       "example": {"elapsed_ms": 250, "tap_to_request_ms": 250, "server_first_byte_ms": 250}
     },
@@ -1010,7 +1012,7 @@
       "status": "planned",
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
-      "meaning": "The search history was read, with how many cleared entries came back.",
+      "meaning": "The search history was read, with how many cleared entries came back; after_clear is true for the first read within an hour after a clear, with no search in between.",
       "fields": {
         "reappeared": {"type": "integer", "minimum": 0, "maximum": 100000},
         "after_clear": {"type": "boolean"}
@@ -1466,7 +1468,7 @@
       "status": "planned",
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
-      "meaning": "A full read of the library list, on any device, at least a minute after a change.",
+      "meaning": "A full read of the library list, on any device, at least a minute after a change; checked_delete says the read covered at least one acknowledged delete.",
       "fields": {
         "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "acked_change_missing": {"type": "boolean"},
@@ -1478,7 +1480,8 @@
         "retried_create": {"type": "boolean"},
         "copies": {"type": "integer", "minimum": 0, "maximum": 1000},
         "attempts_sent": {"type": "integer", "minimum": 0, "maximum": 1000},
-        "reappear_cause": {"type": "enum", "values": ["none", "stale_device", "event_replayed", "retry_after_delete", "unknown"]}
+        "reappear_cause": {"type": "enum", "values": ["none", "stale_device", "event_replayed", "retry_after_delete", "unknown"]},
+        "checked_delete": {"type": "boolean"}
       },
       "example": {"elapsed_ms": 250, "acked_change_missing": true, "acked_delete_reappeared": true}
     },

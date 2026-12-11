@@ -305,6 +305,8 @@ var specs = map[string][]fieldSpec{
 		{Name: "version_matched", Kind: kindBoolean},
 		{Name: "redownloaded_on_mismatch", Kind: kindBoolean},
 		{Name: "played_stale", Kind: kindBoolean},
+		{Name: "saved_offline", Kind: kindBoolean},
+		{Name: "online", Kind: kindBoolean},
 	},
 	"track_ended": {},
 	"track_left": {
@@ -532,6 +534,7 @@ var specs = map[string][]fieldSpec{
 		{Name: "copies", Kind: kindInteger, Min: 0, Max: 1000},
 		{Name: "attempts_sent", Kind: kindInteger, Min: 0, Max: 1000},
 		{Name: "reappear_cause", Kind: kindEnum, Values: []string{"none", "stale_device", "event_replayed", "retry_after_delete", "unknown"}},
+		{Name: "checked_delete", Kind: kindBoolean},
 	},
 	"change_requested": {},
 	"change_outcome_known": {
