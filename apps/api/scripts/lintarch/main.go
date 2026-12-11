@@ -476,7 +476,55 @@ func takesTx(fn *ast.FuncType) bool {
 	return false
 }
 
+type writeCounter struct {
+	l      *linter
+	dir    string
+	seen   map[string]bool
+	locals map[string]bool
+}
+
 func (l *linter) countWrites(dir string, root ast.Node) int {
+	return (&writeCounter{l: l, dir: dir, seen: map[string]bool{}, locals: localNames(root)}).count(root)
+}
+
+func localNames(root ast.Node) map[string]bool {
+	names := map[string]bool{}
+	ast.Inspect(root, func(node ast.Node) bool {
+		for _, id := range declaredIdents(node) {
+			names[id.Name] = true
+		}
+		return true
+	})
+	return names
+}
+
+func declaredIdents(node ast.Node) []*ast.Ident {
+	switch v := node.(type) {
+	case *ast.AssignStmt:
+		if v.Tok == token.DEFINE {
+			return identsOf(v.Lhs)
+		}
+	case *ast.ValueSpec:
+		return v.Names
+	case *ast.RangeStmt:
+		if v.Tok == token.DEFINE {
+			return identsOf([]ast.Expr{v.Key, v.Value})
+		}
+	}
+	return nil
+}
+
+func identsOf(exprs []ast.Expr) []*ast.Ident {
+	var ids []*ast.Ident
+	for _, e := range exprs {
+		if id, ok := e.(*ast.Ident); ok {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func (c *writeCounter) count(root ast.Node) int {
 	n := 0
 	ast.Inspect(root, func(node ast.Node) bool {
 		switch v := node.(type) {
@@ -484,35 +532,52 @@ func (l *linter) countWrites(dir string, root ast.Node) int {
 			if !isInTx(v) {
 				return true
 			}
-			n += l.countOutsideClosures(dir, v.Args)
+			n += c.outsideClosures(v.Args)
 			return false
 		case *ast.FuncLit:
 			return !takesTx(v.Type)
+		case *ast.SelectorExpr:
+			n += c.count(v.X)
+			return false
+		case *ast.KeyValueExpr:
+			n += c.count(v.Value)
+			return false
 		default:
-			n += l.literalWrites(dir, node)
+			n += c.literalWrites(node)
 		}
 		return true
 	})
 	return n
 }
 
-func (l *linter) literalWrites(dir string, node ast.Node) int {
+func (c *writeCounter) literalWrites(node ast.Node) int {
 	switch v := node.(type) {
 	case *ast.BasicLit:
 		if text, ok := constText(v); ok {
-			return l.statementCount(text)
+			return c.l.statementCount(text)
 		}
 	case *ast.Ident:
-		return l.statementCount(l.consts[dir][v.Name])
+		return c.namedConstWrites(v)
 	}
 	return 0
 }
 
-func (l *linter) countOutsideClosures(dir string, args []ast.Expr) int {
+func (c *writeCounter) namedConstWrites(id *ast.Ident) int {
+	if c.locals[id.Name] || c.seen[id.Name] {
+		return 0
+	}
+	n := c.l.statementCount(c.l.consts[c.dir][id.Name])
+	if n > 0 {
+		c.seen[id.Name] = true
+	}
+	return n
+}
+
+func (c *writeCounter) outsideClosures(args []ast.Expr) int {
 	n := 0
 	for _, arg := range args {
 		if _, closure := arg.(*ast.FuncLit); !closure {
-			n += l.countWrites(dir, arg)
+			n += c.count(arg)
 		}
 	}
 	return n
