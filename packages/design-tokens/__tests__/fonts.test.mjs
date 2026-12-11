@@ -36,6 +36,22 @@ test('a font file with no OFL text beside it is refused, naming the file and the
   });
 });
 
+test('a font with its license beside it is accepted whatever its file type', async () => {
+  await inFontsDir(['Inter.otf', 'Inter_500Medium.woff', 'Inter_600SemiBold.woff2', 'Inter-OFL.txt'], async (dir) => {
+    assert.deepEqual(await fontProblems(dir, []), []);
+  });
+});
+
+test('an .otf, .woff or .woff2 with no OFL text beside it is refused, naming the file', async () => {
+  await inFontsDir(['Inter_400Regular.otf', 'Inter_500Medium.woff', 'Inter_600SemiBold.woff2'], async (dir) => {
+    const problems = await fontProblems(dir, []);
+    assert.equal(problems.length, 3);
+    assert.match(problems[0], /Inter_400Regular\.otf has no Inter-OFL\.txt beside it/);
+    assert.match(problems[1], /Inter_500Medium\.woff has no Inter-OFL\.txt beside it/);
+    assert.match(problems[2], /Inter_600SemiBold\.woff2 has no Inter-OFL\.txt beside it/);
+  });
+});
+
 test('a fontFamily token that names no file is refused, naming the token', async () => {
   await inFontsDir(['Inter_400Regular.ttf', 'Inter-OFL.txt'], async (dir) => {
     const problems = await fontProblems(dir, ['Inter_400Regular', 'Inter_900Black']);

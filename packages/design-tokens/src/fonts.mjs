@@ -1,10 +1,12 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 
-const FONT_EXTENSION = '.ttf';
+const FONT_EXTENSIONS = ['.ttf', '.otf', '.woff', '.woff2'];
+const FAMILY_EXTENSION = '.ttf';
 
 export function licenseFor(fontFile) {
-  return `${fontFile.split('_')[0]}-OFL.txt`;
+  const stem = basename(fontFile, extname(fontFile));
+  return `${stem.split('_')[0]}-OFL.txt`;
 }
 
 export async function familiesIn(typographyPath) {
@@ -16,7 +18,7 @@ export async function familiesIn(typographyPath) {
 
 export async function fontProblems(fontsDir, families) {
   const present = new Set(await readdir(fontsDir));
-  const fontFiles = [...present].filter((file) => file.endsWith(FONT_EXTENSION));
+  const fontFiles = [...present].filter((file) => FONT_EXTENSIONS.includes(extname(file)));
   const problems = [];
   for (const file of fontFiles) {
     const license = licenseFor(file);
@@ -25,8 +27,8 @@ export async function fontProblems(fontsDir, families) {
     }
   }
   for (const family of families) {
-    if (!present.has(`${family}${FONT_EXTENSION}`)) {
-      problems.push(`the fontFamily token ${family} names no file; expected ${family}${FONT_EXTENSION} in ${fontsDir}`);
+    if (!present.has(`${family}${FAMILY_EXTENSION}`)) {
+      problems.push(`the fontFamily token ${family} names no file; expected ${family}${FAMILY_EXTENSION} in ${fontsDir}`);
     }
   }
   return problems;
