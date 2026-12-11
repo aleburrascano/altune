@@ -111,12 +111,12 @@ test('a key written twice in one file is refused, because JSON would keep only t
 
 test('every problem is reported at once', () => {
   const message = refusal('library', {
-    'library.a.title': 'Hi {x}',
-    'library.b.button': 'y',
+    'library.abc.title': 'Hi {x}',
+    'library.bcd.button': 'y',
   });
   assert.match(message, /2 problem\(s\)|3 problem\(s\)/);
-  assert.match(message, /library\.a\.title/);
-  assert.match(message, /library\.b\.button/);
+  assert.match(message, /library\.abc\.title/);
+  assert.match(message, /library\.bcd\.button/);
 });
 
 test('invalid JSON and a non-object file are refused with the file name', () => {

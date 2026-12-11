@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 web_out=apps/web/src/generated/strings.ts
-ios_out=apps/ios/AltuneKit/Sources/AltuneStrings/Strings.swift
+ios_out=apps/ios/AltuneKit/Sources/AltuneStrings/Strings+Common.swift
 
 fresh_copy() {
   local copy=$work/$1
@@ -15,6 +15,7 @@ fresh_copy() {
   cp -r "$real/packages/strings" "$copy/packages/strings"
   cp -r "$real/apps/web/src" "$copy/apps/web/src"
   cp -r "$real/apps/ios/Altune" "$copy/apps/ios/Altune"
+  cp "$real/apps/ios/.swift-format" "$copy/apps/ios/.swift-format"
   mkdir -p "$copy/apps/ios/AltuneKit"
   cp -r "$real/apps/ios/AltuneKit/Sources" "$copy/apps/ios/AltuneKit/Sources"
   echo "$copy"
@@ -34,7 +35,7 @@ expect_out() {
 copy=$(fresh_copy clean)
 run_check "$copy"
 expect 0 "committed outputs match the source and every key is used"
-expect_out "2 outputs match the source"
+expect_out "the outputs match the source"
 expect_out "keys are used as declared"
 
 for output in $web_out $ios_out; do
@@ -51,6 +52,12 @@ rm "$copy/$ios_out"
 run_check "$copy"
 expect 1 "a missing output fails the check"
 expect_out "$ios_out is stale"
+
+copy=$(fresh_copy stray)
+printf 'extension Strings {}\n' >"$copy/apps/ios/AltuneKit/Sources/AltuneStrings/Strings+Gone.swift"
+run_check "$copy"
+expect 1 "a Swift output no area owns fails the check"
+expect_out "Strings+Gone.swift is stale"
 
 copy=$(fresh_copy text-changed)
 sed 's/"Cancel"/"Stop"/' "$real/packages/strings/en/common.json" >"$copy/packages/strings/en/common.json"

@@ -1,4 +1,6 @@
-import { OUTPUTS, build, stale, usage } from './src/build.mjs';
+import { build, stale, usage } from './src/build.mjs';
+
+const OUTPUT_COUNT_NOTE = 'the web module and one Swift file per area';
 
 const REGENERATE = 'npm run build';
 const FLAGS = ['--check', '--usage'];
@@ -19,7 +21,7 @@ try {
       );
       process.exit(1);
     }
-    console.log(`strings: ${OUTPUTS.length} outputs match the source`);
+    console.log(`strings: the outputs match the source (${OUTPUT_COUNT_NOTE})`);
   } else if (flags.includes('--usage')) {
     const { count, problems } = await usage();
     if (problems.length > 0) {
@@ -28,8 +30,8 @@ try {
     }
     console.log(`strings: all ${count} keys are used as declared`);
   } else {
-    const count = await build();
-    console.log(`strings: wrote ${count} keys to ${OUTPUTS.map(({ path }) => path).join(', ')}`);
+    const { keys, files } = await build();
+    console.log(`strings: wrote ${keys} keys to ${files.join(', ')}`);
   }
 } catch (error) {
   console.error(`strings: ${error.message}`);

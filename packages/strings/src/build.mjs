@@ -1,6 +1,7 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { formatSwift } from './format.mjs';
 import { parseSource } from './source.mjs';
 import { renderSwift } from './swift.mjs';
 import { renderTypescript } from './typescript.mjs';
@@ -8,18 +9,13 @@ import { sourceFilter, usageProblems } from './usage.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const SOURCE_DIR = 'packages/strings/en';
+const WEB_OUTPUT = 'apps/web/src/generated/strings.ts';
+const SWIFT_DIR = 'apps/ios/AltuneKit/Sources/AltuneStrings';
+const SWIFT_FORMAT_CONFIG = 'apps/ios/.swift-format';
+const SWIFT_OUTPUT = /^Strings(\+[A-Za-z0-9]+)?\.swift$/;
 const SCANNED = [
   { platform: 'web', root: 'apps/web/src' },
   { platform: 'ios', root: 'apps/ios' },
-];
-
-export const OUTPUTS = [
-  { platform: 'web', path: 'apps/web/src/generated/strings.ts', render: renderTypescript },
-  {
-    platform: 'ios',
-    path: 'apps/ios/AltuneKit/Sources/AltuneStrings/Strings.swift',
-    render: renderSwift,
-  },
 ];
 
 export async function readEntries(repoRoot = REPO_ROOT) {
@@ -34,13 +30,40 @@ export async function readEntries(repoRoot = REPO_ROOT) {
   return parseSource(files);
 }
 
+export function outputsOf(entries, repoRoot = REPO_ROOT) {
+  const outputs = new Map([[WEB_OUTPUT, renderTypescript(entries)]]);
+  const configuration = join(repoRoot, SWIFT_FORMAT_CONFIG);
+  for (const [name, text] of renderSwift(entries)) {
+    outputs.set(`${SWIFT_DIR}/${name}`, formatSwift(text, configuration));
+  }
+  return outputs;
+}
+
+async function swiftOnDisk(repoRoot) {
+  try {
+    const names = await readdir(join(repoRoot, SWIFT_DIR));
+    return names.filter((name) => SWIFT_OUTPUT.test(name)).map((name) => `${SWIFT_DIR}/${name}`);
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+}
+
 export async function build(repoRoot = REPO_ROOT) {
   const entries = await readEntries(repoRoot);
-  for (const { path, render } of OUTPUTS) {
-    await mkdir(dirname(join(repoRoot, path)), { recursive: true });
-    await writeFile(join(repoRoot, path), render(entries));
+  const outputs = outputsOf(entries, repoRoot);
+  for (const path of await swiftOnDisk(repoRoot)) {
+    if (!outputs.has(path)) {
+      await rm(join(repoRoot, path));
+    }
   }
-  return entries.length;
+  for (const [path, text] of outputs) {
+    await mkdir(dirname(join(repoRoot, path)), { recursive: true });
+    await writeFile(join(repoRoot, path), text);
+  }
+  return { keys: entries.length, files: [...outputs.keys()] };
 }
 
 async function readOrNull(path) {
@@ -55,14 +78,19 @@ async function readOrNull(path) {
 }
 
 export async function stale(repoRoot = REPO_ROOT) {
-  const entries = await readEntries(repoRoot);
+  const outputs = outputsOf(await readEntries(repoRoot), repoRoot);
   const differing = [];
-  for (const { path, render } of OUTPUTS) {
-    if (render(entries) !== (await readOrNull(join(repoRoot, path)))) {
+  for (const [path, text] of outputs) {
+    if (text !== (await readOrNull(join(repoRoot, path)))) {
       differing.push(path);
     }
   }
-  return differing;
+  for (const path of await swiftOnDisk(repoRoot)) {
+    if (!outputs.has(path)) {
+      differing.push(path);
+    }
+  }
+  return differing.sort();
 }
 
 async function sourceFiles({ platform, root }, repoRoot) {

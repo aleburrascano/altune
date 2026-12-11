@@ -28,9 +28,9 @@ Both are committed and never edited by hand.
 | Output                                                         | Shape                                                                                                      |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `apps/web/src/generated/strings.ts`                            | `strings.library.delete.confirm.title({ title })`; a plain key is a string constant                        |
-| `apps/ios/AltuneKit/Sources/AltuneStrings/Strings.swift`       | `Strings.Library.Delete.Confirm.title(title:)`; the `AltuneStrings` target has no dependency, so cores can use it |
+| `apps/ios/AltuneKit/Sources/AltuneStrings/Strings.swift` and `Strings+<Area>.swift` | `Strings.Library.Delete.Confirm.title(title:)`; one file per area (split again past 300 lines), each group an `extension` so nothing nests deeper than SwiftLint allows; the `AltuneStrings` target has no dependency, so cores can use it |
 
-`Strings.swift` is left out of `swift format` and SwiftLint, as the generated API client is; the check below holds it.
+The build pipes each Swift file through `swift format` with `apps/ios/.swift-format`, so the output passes `swift-format` and SwiftLint with no exclusion. A text too long for a line is written as a multi-line literal with `\` continuations. This needs the Swift toolchain (`~/.local/share/swiftly` is found without setup).
 
 ## Checks
 

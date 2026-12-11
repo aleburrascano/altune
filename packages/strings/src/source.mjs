@@ -20,6 +20,8 @@ const ARG_NAME = /^[a-z][a-zA-Z0-9]*$/;
 const PLACEHOLDER = /\{([^{}]*)\}/g;
 const OBJECT_PROPERTIES = ['text', 'one', 'other', 'args', 'platforms', 'why'];
 const COUNT_ARG = 'count';
+const MIN_SEGMENT = 3;
+const MAX_SEGMENT = 40;
 const SWIFT_RESERVED = new Set([
   'any',
   'as',
@@ -106,6 +108,9 @@ function checkKey(key, area, problems) {
     if (SWIFT_RESERVED.has(segment.toLowerCase())) {
       problems.push(`${key}: "${segment}" is a reserved word in Swift`);
     }
+    if (segment.length < MIN_SEGMENT || segment.length > MAX_SEGMENT) {
+      problems.push(`${key}: "${segment}" is not ${MIN_SEGMENT} to ${MAX_SEGMENT} characters, the length SwiftLint allows a type name`);
+    }
   }
   return true;
 }
@@ -138,6 +143,9 @@ function checkVariants(key, variants, args, problems) {
     if (typeof text !== 'string' || text.length === 0) {
       problems.push(`${key}: ${variant} must be a non-empty string`);
       continue;
+    }
+    if (text !== text.trim()) {
+      problems.push(`${key}: ${variant} starts or ends with a space`);
     }
     for (const placeholder of placeholdersOf(text)) {
       used.add(placeholder);
