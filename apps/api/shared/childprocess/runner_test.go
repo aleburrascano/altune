@@ -2,6 +2,7 @@ package childprocess_test
 
 import (
 	"altune/api/shared/childprocess"
+	"altune/api/shared/clock"
 	"context"
 	"fmt"
 	"testing"
@@ -22,6 +23,30 @@ func TestRunWithEnv_GivesTheChildExactlyTheEnvironmentItWasHanded(t *testing.T) 
 
 	if err != nil || stdout != "yes|" {
 		t.Fatalf("got %q err %v, want the given variable and none of the parent's", stdout, err)
+	}
+}
+
+func TestWithDefaultTimeout_BoundsAContextWithNoDeadline(t *testing.T) {
+	ctx, cancel := childprocess.WithDefaultTimeout(t.Context())
+	defer cancel()
+
+	deadline, bounded := ctx.Deadline()
+
+	if !bounded || deadline.Sub(clock.Now()) > childprocess.DefaultTimeout {
+		t.Fatalf("deadline = %v bounded = %v, want one within %v", deadline, bounded, childprocess.DefaultTimeout)
+	}
+}
+
+func TestWithDefaultTimeout_KeepsAnEarlierDeadline(t *testing.T) {
+	parent, cancelParent := context.WithTimeout(t.Context(), time.Minute)
+	defer cancelParent()
+	want, _ := parent.Deadline()
+
+	ctx, cancel := childprocess.WithDefaultTimeout(parent)
+	defer cancel()
+
+	if got, _ := ctx.Deadline(); !got.Equal(want) {
+		t.Fatalf("deadline = %v, want the caller's %v", got, want)
 	}
 }
 
