@@ -160,6 +160,21 @@ expect 1 "a field every event already carries is rejected" "is on every event al
 root=$(tree null-required "$(catalog "$(event screen_view operational live "$both" '' '"item":{"type":"id","id":"track_id","required":true}' '"item":null')")")
 expect 1 "a null for a required field is rejected" "item" "$root"
 
+root=$(tree key-ok "$(catalog "$(event screen_view operational live "$both" '' '"key":{"type":"server_key","maxLength":40}' '"key":"track|owned song (remix)|ada ünï"')")")
+expect 0 "a server key may hold spaces, bars and accents" "" "$root"
+
+root=$(tree key-control "$(catalog "$(event screen_view operational live "$both" '' '"key":{"type":"server_key","maxLength":40}' '"key":"a\nb"')")")
+expect 1 "a server key with a control character is rejected" "without control characters" "$root"
+
+root=$(tree key-long "$(catalog "$(event screen_view operational live "$both" '' '"key":{"type":"server_key","maxLength":4}' '"key":"abcde"')")")
+expect 1 "a server key over its length is rejected" "at most 4 characters" "$root"
+
+root=$(tree key-uncapped "$(catalog "$(event screen_view operational live "$both" '' '"key":{"type":"server_key"}')")")
+expect 1 "a server key without a length is rejected" "key.maxLength" "$root"
+
+root=$(tree id-route "$(catalog "$(event screen_view operational live "$both" '' '"item":{"type":"id","id":"track_id"}' '"item":"/(tabs)/library/playlist/[id]"')")")
+expect 0 "an id may hold the brackets and stars of a route pattern" "" "$root"
+
 root=$(tree id-slash "$(catalog "$(event screen_view operational live "$both" '' '"item":{"type":"id","id":"track_id"}' '"item":"/library/albums"')")")
 expect 0 "an id may hold a slash, so a route pattern is one" "" "$root"
 

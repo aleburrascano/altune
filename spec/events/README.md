@@ -35,7 +35,8 @@ A field describes how something happened, never what the person listened to or t
 - `boolean`;
 - `integer` or `number`, with `minimum` and `maximum`;
 - `enum`, with its `values`, for example a `source` of search, library or queue;
-- `id`, naming a kind in `idKinds` (`track_id`, `provider`, `route`), which sets its `maxLength`. An id holds letters, digits and `_ . : ~ / -`, so a route pattern is one, and an empty id means none;
+- `id`, naming a kind in `idKinds` (`track_id`, `provider`, `route`), which sets its `maxLength`. An id holds letters, digits and `_ . : ~ / ( ) [ ] * -`, so a route pattern is one, and an empty id means none;
+- `server_key`, a key the server issued in its own results and the client echoes back verbatim, never builds (`result_signature`). It is any text of at most `maxLength` characters with no control character, since the server decides its shape (today `kind|normalized title|normalized subtitle`). Making it an opaque hash is a later server change, and then it becomes an `id`;
 - `diagnostic`, text that code produced with a `maxLength`, allowed only on `client_error`;
 - `rows`, a list of at most `maxRows` rows, each holding the `fields` it declares, which are scalars: a row has no rows or diagnostic inside.
 

@@ -8,6 +8,7 @@ const (
 	Number
 	Enum
 	ID
+	ServerKey
 	Diagnostic
 	Rows
 )

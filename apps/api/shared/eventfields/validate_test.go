@@ -20,12 +20,18 @@ func payload(t *testing.T, text string) map[string]json.RawMessage {
 
 func TestCheckAcceptsWhatTheCatalogDeclares(t *testing.T) {
 	cases := map[string][2]string{
-		"rows with an empty signature": {"results_shown", `{"results":[{"result_signature":"","position":0,"provider":"deezer","confidence":"high"}]}`},
-		"null for an optional field":   {"play", `{"dwell_ms":null,"track_id":"t-1"}`},
-		"an undeclared field":          {"result_clicked", `{"title":"anything","kind":"track"}`},
-		"an event with no declaration": {"not_in_catalog", `{"x":"y"}`},
-		"an id with a slash":           {"screen_view", `{"route":"/library/albums"}`},
-		"the implicit correlation id":  {"play_start", `{"correlation_id":"c0ffee01"}`},
+		"rows with an empty signature":                       {"results_shown", `{"results":[{"result_signature":"","position":0,"provider":"deezer","confidence":"high"}]}`},
+		"null for an optional field":                         {"play", `{"dwell_ms":null,"track_id":"t-1"}`},
+		"an undeclared field":                                {"result_clicked", `{"title":"anything","kind":"track"}`},
+		"an event with no declaration":                       {"not_in_catalog", `{"x":"y"}`},
+		"an Expo route with groups":                          {"screen_view", `{"route":"/(tabs)/home"}`},
+		"an Expo route with a segment":                       {"screen_view", `{"route":"/(tabs)/library/playlist/[id]"}`},
+		"the web route for no match":                         {"screen_view", `{"route":"*"}`},
+		"a server key in the shape the search module issues": {"play", `{"result_signature":"track|owned song|ada artist"}`},
+		"a server key with accents":                          {"play", `{"result_signature":"album|ünïcode record|ada"}`},
+		"since launch beyond a day":                          {"play_start", `{"since_launch_ms":90000000}`},
+		"an id with a slash":                                 {"screen_view", `{"route":"/library/albums"}`},
+		"the implicit correlation id":                        {"play_start", `{"correlation_id":"c0ffee01"}`},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

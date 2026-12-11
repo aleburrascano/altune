@@ -4,7 +4,6 @@
     "external_id": {"maxLength": 128},
     "provider": {"maxLength": 32},
     "provider_status": {"maxLength": 32},
-    "result_signature": {"maxLength": 128},
     "route": {"maxLength": 128},
     "surface": {"maxLength": 32},
     "track_id": {"maxLength": 64}
@@ -22,7 +21,7 @@
           "type": "rows",
           "maxRows": 200,
           "fields": {
-            "result_signature": {"type": "id", "id": "result_signature"},
+            "result_signature": {"type": "server_key", "maxLength": 512},
             "position": {"type": "integer", "minimum": 0, "maximum": 1000},
             "provider": {"type": "id", "id": "provider"},
             "confidence": {"type": "enum", "values": ["low", "medium", "high"]}
@@ -41,11 +40,11 @@
       "aliases": [],
       "meaning": "The person opened one search result.",
       "fields": {
-        "kind": {"type": "enum", "values": ["track", "album", "artist", "other"]},
+        "kind": {"type": "enum", "values": ["track", "album", "artist", "playlist", "unknown", "other"]},
         "confidence": {"type": "enum", "values": ["low", "medium", "high"]},
         "provider": {"type": "id", "id": "provider"},
         "external_id": {"type": "id", "id": "external_id"},
-        "result_signature": {"type": "id", "id": "result_signature"},
+        "result_signature": {"type": "server_key", "maxLength": 512},
         "position": {"type": "integer", "minimum": 0, "maximum": 1000}
       },
       "example": {"kind": "track", "confidence": "high", "provider": "deezer", "external_id": "100", "result_signature": "sig-a", "position": 0}
@@ -61,7 +60,7 @@
         "source_kind": {"type": "enum", "values": ["library", "preview"]},
         "track_id": {"type": "id", "id": "track_id"},
         "surface": {"type": "id", "id": "surface"},
-        "result_signature": {"type": "id", "id": "result_signature"},
+        "result_signature": {"type": "server_key", "maxLength": 512},
         "dwell_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
       },
       "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "sig-a"}
@@ -77,7 +76,7 @@
         "source_kind": {"type": "enum", "values": ["library", "preview"]},
         "track_id": {"type": "id", "id": "track_id"},
         "surface": {"type": "id", "id": "surface"},
-        "result_signature": {"type": "id", "id": "result_signature"},
+        "result_signature": {"type": "server_key", "maxLength": 512},
         "dwell_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
       },
       "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "sig-a", "dwell_ms": 4000}
@@ -93,7 +92,7 @@
         "source_kind": {"type": "enum", "values": ["library", "preview"]},
         "track_id": {"type": "id", "id": "track_id"},
         "surface": {"type": "id", "id": "surface"},
-        "result_signature": {"type": "id", "id": "result_signature"},
+        "result_signature": {"type": "server_key", "maxLength": 512},
         "dwell_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
       },
       "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "sig-a", "dwell_ms": 180000}
@@ -108,7 +107,7 @@
       "fields": {
         "provider": {"type": "id", "id": "provider"},
         "external_id": {"type": "id", "id": "external_id"},
-        "result_signature": {"type": "id", "id": "result_signature"},
+        "result_signature": {"type": "server_key", "maxLength": 512},
         "year": {"type": "integer", "minimum": 0, "maximum": 3000}
       },
       "example": {"provider": "deezer", "external_id": "100", "result_signature": "sig-a", "year": 2024}
@@ -121,10 +120,10 @@
       "aliases": [],
       "meaning": "The person reported that a result sits under the wrong album.",
       "fields": {
-        "kind": {"type": "enum", "values": ["track", "album", "artist", "other"]},
+        "kind": {"type": "enum", "values": ["track", "album", "artist", "playlist", "unknown", "other"]},
         "provider": {"type": "id", "id": "provider"},
         "external_id": {"type": "id", "id": "external_id"},
-        "result_signature": {"type": "id", "id": "result_signature"}
+        "result_signature": {"type": "server_key", "maxLength": 512}
       },
       "example": {"kind": "track", "provider": "deezer", "external_id": "100", "result_signature": "sig-a"}
     },
@@ -284,7 +283,7 @@
         "ready_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "progress_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "acquire_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-        "since_launch_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "since_launch_ms": {"type": "integer", "minimum": 0, "maximum": 31536000000},
         "prefetched": {"type": "boolean"},
         "local": {"type": "boolean"},
         "cache_hit": {"type": "boolean"},

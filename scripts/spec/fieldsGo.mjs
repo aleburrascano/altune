@@ -6,6 +6,7 @@ const KIND_NAMES = {
   number: "Number",
   enum: "Enum",
   id: "ID",
+  server_key: "ServerKey",
   diagnostic: "Diagnostic",
   rows: "Rows",
 };
@@ -19,7 +20,7 @@ function fieldLiteral(field, idKinds) {
   if (field.type === "integer" || field.type === "number") parts.push(`Min: ${field.minimum}`, `Max: ${field.maximum}`);
   if (field.type === "enum") parts.push(`Values: []string{${field.values.map(goString).join(", ")}}`);
   if (field.type === "id") parts.push(`MaxLength: ${idKinds.get(field.id).maxLength}`);
-  if (field.type === "diagnostic") parts.push(`MaxLength: ${field.maxLength}`);
+  if (field.type === "diagnostic" || field.type === "server_key") parts.push(`MaxLength: ${field.maxLength}`);
   if (field.type === "rows") {
     parts.push(`MaxRows: ${field.maxRows}`, `Rows: []Field{${field.fields.map((sub) => fieldLiteral(sub, idKinds)).join(", ")}}`);
   }

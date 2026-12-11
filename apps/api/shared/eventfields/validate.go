@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -43,12 +45,14 @@ func Check(event string, payload map[string]json.RawMessage) error {
 }
 
 func lookup(declared []Field, key string) (Field, bool) {
-	for _, field := range declared {
-		if field.Name == key {
-			return field, true
-		}
+	if field, found := declaredField(declared, key); found {
+		return field, true
 	}
-	for _, field := range implicitFields {
+	return declaredField(implicitFields, key)
+}
+
+func declaredField(fields []Field, key string) (Field, bool) {
+	for _, field := range fields {
 		if field.Name == key {
 			return field, true
 		}
@@ -80,6 +84,8 @@ func problemWith(field Field, raw []byte) string {
 		return enumProblem(field, raw)
 	case ID:
 		return idProblem(field, raw)
+	case ServerKey:
+		return serverKeyProblem(field, raw)
 	case Diagnostic:
 		return diagnosticProblem(field, raw)
 	case Rows:
@@ -109,9 +115,13 @@ func numberProblem(field Field, raw []byte) string {
 		return "must be a whole number"
 	}
 	if value < field.Min || value > field.Max {
-		return fmt.Sprintf("must be from %v to %v", field.Min, field.Max)
+		return fmt.Sprintf("must be from %s to %s", plain(field.Min), plain(field.Max))
 	}
 	return ""
+}
+
+func plain(value float64) string {
+	return strconv.FormatFloat(value, 'f', -1, 64)
 }
 
 func enumProblem(field Field, raw []byte) string {
@@ -132,7 +142,7 @@ func idProblem(field Field, raw []byte) string {
 	}
 	for i := range len(value) {
 		if !idByte(value[i]) {
-			return "must hold only letters, digits and _ . : ~ / -"
+			return "must hold only letters, digits and _ . : ~ / ( ) [ ] * -"
 		}
 	}
 	return ""
@@ -143,7 +153,18 @@ func idByte(b byte) bool {
 	case b >= 'a' && b <= 'z', b >= 'A' && b <= 'Z', b >= '0' && b <= '9':
 		return true
 	}
-	return b == '_' || b == '.' || b == ':' || b == '~' || b == '/' || b == '-'
+	return strings.IndexByte("_.:~/()[]*-", b) >= 0
+}
+
+func serverKeyProblem(field Field, raw []byte) string {
+	var value string
+	if json.Unmarshal(raw, &value) != nil || strings.ContainsFunc(value, unicode.IsControl) {
+		return "must be text without control characters"
+	}
+	if utf8.RuneCountInString(value) > field.MaxLength {
+		return fmt.Sprintf("must be at most %d characters", field.MaxLength)
+	}
+	return ""
 }
 
 func diagnosticProblem(field Field, raw []byte) string {
@@ -184,7 +205,7 @@ func checkRow(field Field, path string, raw json.RawMessage) error {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		sub, found := lookup(field.Rows, key)
+		sub, found := declaredField(field.Rows, key)
 		if !found {
 			continue
 		}

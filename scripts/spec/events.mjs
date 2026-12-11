@@ -7,7 +7,7 @@ export const PLATFORMS = ["web", "ios"];
 export const TRANSPORTS = ["outbox", "api"];
 export const CHANNELS = ["discovery", "operational"];
 export const STATUSES = ["live", "planned", "legacy"];
-export const FIELD_TYPES = ["boolean", "integer", "number", "enum", "id", "diagnostic", "rows"];
+export const FIELD_TYPES = ["boolean", "integer", "number", "enum", "id", "server_key", "diagnostic", "rows"];
 export const DIAGNOSTIC_EVENT = "client_error";
 export const IMPLICIT_FIELDS = ["session_id", "correlation_id"];
 
@@ -18,7 +18,9 @@ const ID_KIND_KEYS = ["maxLength"];
 const FIELD_KEYS = ["type", "required", "values", "minimum", "maximum", "id", "maxLength", "maxRows", "fields"];
 const NAME_PATTERN = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const ENUM_VALUE_PATTERN = /^[!-~]{1,64}$/;
-const ID_PATTERN = /^[A-Za-z0-9_.:~/-]+$/;
+const ID_PATTERN = /^[A-Za-z0-9_.:~/()[\]*-]+$/;
+const CONTROL_PATTERN = /\p{Cc}/u;
+const MAX_SERVER_KEY_LENGTH = 512;
 const MAX_ID_LENGTH = 128;
 const MAX_DIAGNOSTIC_LENGTH = 4001;
 const MAX_ROWS = 1000;
@@ -118,6 +120,7 @@ const TYPE_KEYS = {
   number: ["type", "required", "minimum", "maximum"],
   enum: ["type", "required", "values"],
   id: ["type", "required", "id"],
+  server_key: ["type", "required", "maxLength"],
   diagnostic: ["type", "required", "maxLength"],
   rows: ["type", "required", "maxRows", "fields"],
 };
@@ -164,6 +167,12 @@ function readField(parent, eventName, name, raw, idKinds, problems, inRow) {
     if (eventName !== DIAGNOSTIC_EVENT) problems.add(`${where}.type`, `a diagnostic field is allowed only on ${DIAGNOSTIC_EVENT}`);
     if (!Number.isInteger(raw.maxLength) || raw.maxLength < 1 || raw.maxLength > MAX_DIAGNOSTIC_LENGTH) {
       problems.add(`${where}.maxLength`, `must be an integer from 1 to ${MAX_DIAGNOSTIC_LENGTH}`);
+    }
+    field.maxLength = raw.maxLength;
+  }
+  if (raw.type === "server_key") {
+    if (!Number.isInteger(raw.maxLength) || raw.maxLength < 1 || raw.maxLength > MAX_SERVER_KEY_LENGTH) {
+      problems.add(`${where}.maxLength`, `must be an integer from 1 to ${MAX_SERVER_KEY_LENGTH}`);
     }
     field.maxLength = raw.maxLength;
   }
@@ -224,9 +233,12 @@ export function valueProblem(field, idKinds, value) {
       return field.values.includes(value) ? undefined : `must be one of ${field.values.join(", ")}`;
     case "id": {
       const kind = idKinds.get(field.id);
-      if (typeof value !== "string" || (value !== "" && !ID_PATTERN.test(value))) return "must be an id of letters, digits and _ . : ~ / -";
+      if (typeof value !== "string" || (value !== "" && !ID_PATTERN.test(value))) return "must be an id of letters, digits and _ . : ~ / ( ) [ ] * -";
       return value.length > kind.maxLength ? `must be at most ${kind.maxLength} characters` : undefined;
     }
+    case "server_key":
+      if (typeof value !== "string" || CONTROL_PATTERN.test(value)) return "must be text without control characters";
+      return [...value].length > field.maxLength ? `must be at most ${field.maxLength} characters` : undefined;
     case "diagnostic":
       return typeof value === "string" && value.length <= field.maxLength ? undefined : `must be text of at most ${field.maxLength} characters`;
     case "rows":

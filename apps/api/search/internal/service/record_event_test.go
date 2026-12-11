@@ -203,6 +203,45 @@ func TestRecordEventService_Execute_HoldsADeclaredFieldToTheCatalog(t *testing.T
 	}
 }
 
+func TestRecordEventService_Execute_AcceptsTheSignatureTheServerIssues(t *testing.T) {
+	signature := domain.ResultSignature(memory.NewResult(
+		domain.ResultKindTrack, "Owned Song (Remix) – Ünïcode / Live!",
+		memory.WithSubtitle("Ada Artist & Friends"),
+	))
+	for _, eventType := range []domain.InteractionType{
+		domain.InteractionTypeResultClicked, domain.InteractionTypePlay,
+		domain.InteractionTypeSkip, domain.InteractionTypeCompleted, domain.InteractionTypeLibraryAdd,
+	} {
+		t.Run(eventType.String(), func(t *testing.T) {
+			store := &memory.FakeEventStore{}
+			svc := memory.NewRecordEvent(t, store)
+
+			err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
+				Type:    eventType,
+				EventId: newEventID(),
+				Payload: memory.Payload(map[string]any{"result_signature": signature}),
+			})
+
+			if err != nil || len(store.Recorded()) != 1 {
+				t.Fatalf("signature %q: want the event stored, got err %v and %d stored", signature, err, len(store.Recorded()))
+			}
+		})
+	}
+}
+
+func TestRecordEventService_Execute_RefusesAControlCharacterInASignature(t *testing.T) {
+	store := &memory.FakeEventStore{}
+	svc := memory.NewRecordEvent(t, store)
+
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
+		Type:    domain.InteractionTypePlay,
+		EventId: newEventID(),
+		Payload: memory.Payload(map[string]any{"result_signature": "track|a\nb|c"}),
+	})
+
+	assertRejected400(t, store, err)
+}
+
 func TestRecordEventService_Execute_RejectsNonBooleanZeroResult(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)

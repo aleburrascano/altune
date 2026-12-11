@@ -37,6 +37,17 @@
         "type": "result_clicked",
         "payload": { "kind": "track", "confidence": "low", "provider": "deezer", "external_id": "5", "result_signature": "sig-q", "position": 2 }
       }
+    },
+    {
+      "name": "the signature the server issued is sent back as it came, spaces, bars and accents included",
+      "searchId": null,
+      "tapped": { "kind": "track", "confidence": "high", "provider": "deezer", "externalId": "7", "resultSignature": "track|owned song (remix) – ünïcode|ada artist" },
+      "rowPosition": 0,
+      "ranked": [],
+      "expect": {
+        "type": "result_clicked",
+        "payload": { "kind": "track", "confidence": "high", "provider": "deezer", "external_id": "7", "result_signature": "track|owned song (remix) – ünïcode|ada artist", "position": 0 }
+      }
     }
   ],
   "rank": [
