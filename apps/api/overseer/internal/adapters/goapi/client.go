@@ -4,6 +4,7 @@ import (
 	"altune/api/overseer/internal/domain"
 	"altune/api/platform/outbound"
 	"altune/api/shared/correlation"
+	"altune/api/shared/httpserver"
 	"context"
 	"errors"
 	"fmt"
@@ -18,8 +19,6 @@ import (
 const defaultTimeout = 10 * time.Second
 
 const maxBodyBytes = 1 << 20
-
-const correlationHeader = "X-Correlation-ID"
 
 func newCorrelationID() string {
 	return correlation.New().String()
@@ -124,7 +123,7 @@ func (c *Client) getPublicOnce(ctx context.Context, path string, out any, readab
 }
 
 func (c *Client) doRead(op string, req *http.Request, out any, readableStatus []int) error {
-	sent := domain.CorrelationID(req.Header.Get(correlationHeader))
+	sent := domain.CorrelationID(req.Header.Get(httpserver.CorrelationIDHeader))
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return &domain.SourceDownError{Op: op, Err: err, CorrID: sent}
@@ -170,7 +169,7 @@ func (c *Client) newPublicRequest(ctx context.Context, path string) (*http.Reque
 	}
 	req.Header.Set("Accept", "application/json")
 	if id := newCorrelationID(); id != "" {
-		req.Header.Set(correlationHeader, id)
+		req.Header.Set(httpserver.CorrelationIDHeader, id)
 	}
 	return req, nil
 }
@@ -187,7 +186,7 @@ func bearerRequest(ctx context.Context, tokens domain.TokenSource, reqURL, accep
 	req.Header.Set("Authorization", bearerPrefix+token)
 	req.Header.Set("Accept", accept)
 	if id := newCorrelationID(); id != "" {
-		req.Header.Set(correlationHeader, id)
+		req.Header.Set(httpserver.CorrelationIDHeader, id)
 	}
 	return req, nil
 }
@@ -209,7 +208,7 @@ func refuseRedirect(*http.Request, []*http.Request) error {
 }
 
 func echoedCorrID(sent domain.CorrelationID, resp *http.Response) domain.CorrelationID {
-	if echoed := sanitizeCorrID(domain.CorrelationID(resp.Header.Get(correlationHeader))); echoed != "" {
+	if echoed := sanitizeCorrID(domain.CorrelationID(resp.Header.Get(httpserver.CorrelationIDHeader))); echoed != "" {
 		return echoed
 	}
 	return sent

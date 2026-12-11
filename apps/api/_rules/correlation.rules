@@ -3,6 +3,7 @@ package gorules
 import "github.com/quasilyte/go-ruleguard/dsl"
 
 func rawCorrelationID(m dsl.Matcher) {
+	m.Import("altune/api/shared/correlation")
 	m.Match(`correlation.ID($_)`).
 		Where(!m.File().PkgPath.Matches(`/shared/correlation$|test$`)).
 		Report("get a correlation.ID from correlation.Parse, correlation.Lenient or correlation.New, which check the charset and length, and never convert a string to it")
@@ -21,6 +22,7 @@ func correlationHeaderHome(m dsl.Matcher) {
 }
 
 func correlationMintHome(m dsl.Matcher) {
+	m.Import("altune/api/shared/correlation")
 	m.Match(`correlation.New()`).
 		Where(!m.File().PkgPath.Matches(`/shared/(correlation|httpserver|background|logging)$|/overseer/internal/adapters/goapi$|test$`)).
 		Report("keep the id the request or job already carries: a new id here cuts the journey in two; mint only where a journey starts (httpserver.CorrelationID, background.RunJob) or take logging.CorrelationIDOrNew(ctx)")
