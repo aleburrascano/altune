@@ -219,11 +219,19 @@ valid:
     throw new Error('Something went wrong');
   - |
     export const header = 'Authorization-Token';
+  - |
+    export const authorization = `Bearer ${token}`;
+  - |
+    export const route = { kind: 'Settings', path: '/settings' };
 invalid:
   - |
     export const text = 'Something went wrong.';
   - |
     export const text = `Delete ${name} now`;
+  - |
+    export const tab = { label: 'Settings', path: '/settings' };
+  - |
+    export const field = { placeholder: 'Email' };
 ---
 id: no-ui-literal-tsx
 valid:
@@ -231,7 +239,21 @@ valid:
     export function View() { return <button type="button" className="button">{strings.common.cancel.action}</button>; }
   - |
     export function View() { return <input aria-label={strings.common.cancel.action} />; }
+  - |
+    export function View() { return <p>{busy ? strings.common.working.status : strings.common.cancel.action}</p>; }
+  - |
+    export function View() { return <p className={busy ? 'is-busy' : 'is-idle'}>{label}</p>; }
+  - |
+    export const authorization = `Bearer ${token}`;
 invalid:
+  - |
+    export function View() { return <p>{busy ? 'Save' : 'Saved'}</p>; }
+  - |
+    export function View() { return <input aria-label={busy ? 'Save' : 'Saved'} />; }
+  - |
+    export function View() { return <p>{busy ? ('Save') : (other ? 'Saved' : 'Done')}</p>; }
+  - |
+    export const tab = { label: 'Settings', path: '/settings' };
   - |
     export function View() { return <button type="button">Cancel</button>; }
   - |
@@ -255,7 +277,29 @@ valid:
     Text(Strings.Common.Cancel.action, tableName: "main")
   - |
     logger.error("Something failed")
+  - |
+    os_log("Something failed", log: log, type: .error)
+  - |
+    print("Something failed")
+  - |
+    debugPrint("Something failed")
+  - |
+    Text(flag ? Strings.Common.Cancel.action : Strings.Common.Retry.action)
+  - |
+    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 invalid:
+  - |
+    Text(flag ? "Open" : "Close")
+  - |
+    Text(outer ? (inner ? "Open" : "Close") : Strings.Common.Cancel.action)
+  - |
+    Button(isOn ? "Remove" : Strings.Common.Cancel.action) { go() }
+  - |
+    SearchBox(placeholder: "Email")
+  - |
+    SearchBox(placeholder: flag ? "Email" : "Name")
+  - |
+    Text("Bearer token is shown")
   - |
     Text("Hello world")
   - |

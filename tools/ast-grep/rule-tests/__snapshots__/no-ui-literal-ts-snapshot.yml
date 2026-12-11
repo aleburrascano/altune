@@ -1,5 +1,41 @@
 id: no-ui-literal-ts
 snapshots:
+  "export const field = { placeholder: 'Email' };\n":
+    labels:
+    - source: Email
+      style: primary
+      start: 37
+      end: 42
+    - source: placeholder
+      style: secondary
+      start: 23
+      end: 34
+    - source: "placeholder: 'Email'"
+      style: secondary
+      start: 23
+      end: 43
+    - source: "'Email'"
+      style: secondary
+      start: 36
+      end: 43
+  "export const tab = { label: 'Settings', path: '/settings' };\n":
+    labels:
+    - source: Settings
+      style: primary
+      start: 29
+      end: 37
+    - source: label
+      style: secondary
+      start: 21
+      end: 26
+    - source: "label: 'Settings'"
+      style: secondary
+      start: 21
+      end: 38
+    - source: "'Settings'"
+      style: secondary
+      start: 28
+      end: 38
   "export const text = 'Something went wrong.';\n":
     labels:
     - source: Something went wrong.

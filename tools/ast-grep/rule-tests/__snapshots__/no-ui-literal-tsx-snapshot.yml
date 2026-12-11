@@ -1,5 +1,23 @@
 id: no-ui-literal-tsx
 snapshots:
+  "export const tab = { label: 'Settings', path: '/settings' };\n":
+    labels:
+    - source: Settings
+      style: primary
+      start: 29
+      end: 37
+    - source: label
+      style: secondary
+      start: 21
+      end: 26
+    - source: "label: 'Settings'"
+      style: secondary
+      start: 21
+      end: 38
+    - source: "'Settings'"
+      style: secondary
+      start: 28
+      end: 38
   "export function View() { return <button type=\"button\">Cancel</button>; }\n":
     labels:
     - source: Cancel
@@ -20,9 +38,39 @@ snapshots:
       style: secondary
       start: 39
       end: 57
+  "export function View() { return <input aria-label={busy ? 'Save' : 'Saved'} />; }\n":
+    labels:
+    - source: Save
+      style: primary
+      start: 59
+      end: 63
+    - source: "{busy ? 'Save' : 'Saved'}"
+      style: secondary
+      start: 50
+      end: 75
+  "export function View() { return <p>{busy ? 'Save' : 'Saved'}</p>; }\n":
+    labels:
+    - source: Save
+      style: primary
+      start: 44
+      end: 48
+    - source: "{busy ? 'Save' : 'Saved'}"
+      style: secondary
+      start: 35
+      end: 60
   "export function View() { return <p>{busy ? 'Working…' : label}</p>; }\n":
     labels:
     - source: Working…
       style: primary
       start: 44
       end: 54
+  "export function View() { return <p>{busy ? ('Save') : (other ? 'Saved' : 'Done')}</p>; }\n":
+    labels:
+    - source: Save
+      style: primary
+      start: 45
+      end: 49
+    - source: "{busy ? ('Save') : (other ? 'Saved' : 'Done')}"
+      style: secondary
+      start: 35
+      end: 81

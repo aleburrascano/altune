@@ -3,11 +3,18 @@ language: typescript
 severity: error
 message: A word a user reads lives in packages/strings, and code reads it as strings.area.subject.role. Add the text to packages/strings/en/ and run npm run build there.
 files:
-  - apps/web/src/shared/ui/view/**/*.ts
-  - apps/web/src/features/account/view/auth/**/*.ts
+  - apps/web/src/features/account/core/linkCompleter.ts
+  - apps/web/src/features/account/core/paths.ts
+  - apps/web/src/features/account/core/recoveryWindow.ts
+  - apps/web/src/features/account/core/revokeOthers.ts
+  - apps/web/src/features/account/index.ts
   - apps/web/src/features/account/view/signIn/**/*.ts
+  - apps/web/src/features/account/view/signOut/useSignOut.ts
+  - apps/web/src/features/account/view/useAction.ts
+  - apps/web/src/features/account/view/useRecoveryOpen.ts
   - apps/web/src/features/download/adapters/browser/scheduler.ts
   - apps/web/src/features/download/adapters/http/acquisitionHttp.ts
+  - apps/web/src/features/download/adapters/http/streamHttp.ts
   - apps/web/src/features/download/core/barDisplay.ts
   - apps/web/src/features/download/core/frames.ts
   - apps/web/src/features/download/core/lifecycle.ts
@@ -19,6 +26,8 @@ files:
   - apps/web/src/features/download/shell/downloadsService.ts
   - apps/web/src/features/download/shell/downloadsStore.ts
   - apps/web/src/features/download/shell/eventStream.ts
+  - apps/web/src/features/library/adapters/http/libraryDecode.ts
+  - apps/web/src/features/library/adapters/http/libraryHttp.ts
   - apps/web/src/features/library/core/bounded.ts
   - apps/web/src/features/library/core/display.ts
   - apps/web/src/features/library/core/errors.ts
@@ -28,6 +37,8 @@ files:
   - apps/web/src/features/library/core/routes.ts
   - apps/web/src/features/library/core/selection.ts
   - apps/web/src/features/library/core/types.ts
+  - apps/web/src/features/library/index.ts
+  - apps/web/src/features/library/ports/libraryPorts.ts
   - apps/web/src/features/library/view/useBulkDelete.ts
   - apps/web/src/features/library/view/usePlaylistMutations.ts
   - apps/web/src/features/library/view/useSelection.ts
@@ -99,6 +110,69 @@ files:
   - apps/web/src/features/settings/ports/settingsPorts.ts
   - apps/web/src/features/settings/view/useBackfill.ts
   - apps/web/src/features/settings/view/useClearHistory.ts
+  - apps/web/src/shared/apiClient/adapters/http/apiClient.ts
+  - apps/web/src/shared/apiClient/adapters/http/correlation.ts
+  - apps/web/src/shared/apiClient/core/decode.ts
+  - apps/web/src/shared/apiClient/index.ts
+  - apps/web/src/shared/apiClient/ports/apiClient.ts
+  - apps/web/src/shared/auth/adapters/crypto/pkce.ts
+  - apps/web/src/shared/auth/adapters/http/api/account.ts
+  - apps/web/src/shared/auth/adapters/http/api/create.ts
+  - apps/web/src/shared/auth/adapters/http/api/events.ts
+  - apps/web/src/shared/auth/adapters/http/api/session.ts
+  - apps/web/src/shared/auth/adapters/http/api/wire.ts
+  - apps/web/src/shared/auth/adapters/http/client.ts
+  - apps/web/src/shared/auth/adapters/http/deadline.ts
+  - apps/web/src/shared/auth/adapters/http/signInReason.ts
+  - apps/web/src/shared/auth/adapters/storage/authStorage.ts
+  - apps/web/src/shared/auth/core/authTypes.ts
+  - apps/web/src/shared/auth/core/fields.ts
+  - apps/web/src/shared/auth/core/landing.ts
+  - apps/web/src/shared/auth/core/session.ts
+  - apps/web/src/shared/auth/core/signUp.ts
+  - apps/web/src/shared/auth/index.ts
+  - apps/web/src/shared/auth/ports/authSource.ts
+  - apps/web/src/shared/auth/ports/authStorage.ts
+  - apps/web/src/shared/auth/ports/fetch.ts
+  - apps/web/src/shared/auth/ports/pkce.ts
+  - apps/web/src/shared/auth/view/useSession.ts
+  - apps/web/src/shared/devicePrefs/adapters/browser/themeRoot.ts
+  - apps/web/src/shared/devicePrefs/adapters/storage/localPrefsStorage.ts
+  - apps/web/src/shared/devicePrefs/core/prefs.ts
+  - apps/web/src/shared/devicePrefs/index.ts
+  - apps/web/src/shared/devicePrefs/ports/devicePorts.ts
+  - apps/web/src/shared/devicePrefs/shell/devicePrefs.ts
+  - apps/web/src/shared/failure/core/apiErrorCodes.ts
+  - apps/web/src/shared/failure/core/failureKind.ts
+  - apps/web/src/shared/failure/core/failures.ts
+  - apps/web/src/shared/failure/core/httpStatus.ts
+  - apps/web/src/shared/failure/index.ts
+  - apps/web/src/shared/icons/index.ts
+  - apps/web/src/shared/log/index.ts
+  - apps/web/src/shared/log/shell/log.ts
+  - apps/web/src/shared/telemetry/adapters/browser/pageLifecycle.ts
+  - apps/web/src/shared/telemetry/adapters/browser/windowErrors.ts
+  - apps/web/src/shared/telemetry/adapters/http/eventSender.ts
+  - apps/web/src/shared/telemetry/adapters/storage/outboxStorage.ts
+  - apps/web/src/shared/telemetry/core/clientErrors.ts
+  - apps/web/src/shared/telemetry/core/discoveryEvents.ts
+  - apps/web/src/shared/telemetry/core/events.ts
+  - apps/web/src/shared/telemetry/core/impressions.ts
+  - apps/web/src/shared/telemetry/core/outbox.ts
+  - apps/web/src/shared/telemetry/core/retry.ts
+  - apps/web/src/shared/telemetry/core/session.ts
+  - apps/web/src/shared/telemetry/index.ts
+  - apps/web/src/shared/telemetry/ports/telemetry.ts
+  - apps/web/src/shared/telemetry/shell/clientErrors.ts
+  - apps/web/src/shared/telemetry/shell/outbox.ts
+  - apps/web/src/shared/telemetry/shell/telemetry.ts
+  - apps/web/src/shared/timing/core/deadline.ts
+  - apps/web/src/shared/timing/core/wallClock.ts
+  - apps/web/src/shared/timing/index.ts
+  - apps/web/src/shared/ui/core/format.ts
+  - apps/web/src/shared/ui/core/webUrl.ts
+  - apps/web/src/shared/ui/index.ts
+  - apps/web/src/shared/ui/view/**/*.ts
   - apps/web/src/web/index.ts
   - apps/web/src/web/view/useScreenViews.ts
   - apps/web/src/web/wiring/buildVersion.ts
@@ -115,24 +189,35 @@ ignores:
   - apps/web/src/generated/**
 rule:
   kind: string_fragment
-  regex: "^[A-Z][a-z']+[ ,.!?…:]"
+  any:
+    - regex: "^[A-Z][a-z']+[ ,.!?…:]"
+    - regex: '^[A-Z]'
+      inside:
+        kind: string
+        inside:
+          kind: pair
+          has:
+            field: key
+            regex: '^(label|title|heading|placeholder|description|caption|subtitle|message|text|hint|tooltip|alt)$'
   not:
-    inside:
-      kind: new_expression
-      stopBy: end
-      has:
-        field: constructor
-        regex: 'Error$'
+    any:
+      - regex: '^Bearer $'
+      - inside:
+          kind: new_expression
+          stopBy: end
+          has:
+            field: constructor
+            regex: 'Error$'
 ---
 id: no-ui-literal-tsx
 language: tsx
 severity: error
 message: A word a user reads lives in packages/strings, and code reads it as strings.area.subject.role. Add the text to packages/strings/en/ and run npm run build there.
 files:
-  - apps/web/src/shared/ui/view/**/*.tsx
+  - apps/web/src/features/account/view/FormField.tsx
   - apps/web/src/features/account/view/auth/**/*.tsx
   - apps/web/src/features/account/view/signIn/**/*.tsx
-  - apps/web/src/features/account/view/FormField.tsx
+  - apps/web/src/features/account/view/signOut/Button.tsx
   - apps/web/src/features/download/view/DownloadsDock.tsx
   - apps/web/src/features/download/view/DownloadsProvider.tsx
   - apps/web/src/features/download/view/ListSheet.tsx
@@ -152,6 +237,7 @@ files:
   - apps/web/src/features/library/view/TrackRows.tsx
   - apps/web/src/features/library/view/TracksSection.tsx
   - apps/web/src/features/library/view/useTrackActions.tsx
+  - apps/web/src/features/playback/view/FailureNotice.tsx
   - apps/web/src/features/playback/view/MiniPlayer.tsx
   - apps/web/src/features/playback/view/NowPlaying.tsx
   - apps/web/src/features/playback/view/Options.tsx
@@ -182,6 +268,12 @@ files:
   - apps/web/src/features/settings/view/SettingsProvider.tsx
   - apps/web/src/features/settings/view/SettingsScreen.tsx
   - apps/web/src/features/settings/view/ShortcutsSection.tsx
+  - apps/web/src/main.tsx
+  - apps/web/src/shared/auth/view/AuthProvider.tsx
+  - apps/web/src/shared/devicePrefs/view/DevicePrefsProvider.tsx
+  - apps/web/src/shared/icons/view/Icon.tsx
+  - apps/web/src/shared/telemetry/view/TelemetryProvider.tsx
+  - apps/web/src/shared/ui/view/**/*.tsx
   - apps/web/src/web/view/App.tsx
   - apps/web/src/web/view/AppFrame.tsx
   - apps/web/src/web/view/HomeScreen.tsx
@@ -198,14 +290,34 @@ rule:
     - kind: jsx_text
       regex: '[A-Za-z]'
     - kind: string_fragment
-      regex: "^[A-Z][a-z']+[ ,.!?…:]"
+      any:
+        - regex: "^[A-Z][a-z']+[ ,.!?…:]"
+        - regex: '^[A-Z]'
+          inside:
+            kind: jsx_expression
+            stopBy:
+              not:
+                any:
+                  - kind: string
+                  - kind: ternary_expression
+                  - kind: parenthesized_expression
+        - regex: '^[A-Z]'
+          inside:
+            kind: string
+            inside:
+              kind: pair
+              has:
+                field: key
+                regex: '^(label|title|heading|placeholder|description|caption|subtitle|message|text|hint|tooltip|alt)$'
       not:
-        inside:
-          kind: new_expression
-          stopBy: end
-          has:
-            field: constructor
-            regex: 'Error$'
+        any:
+          - regex: '^Bearer $'
+          - inside:
+              kind: new_expression
+              stopBy: end
+              has:
+                field: constructor
+                regex: 'Error$'
     - kind: string_fragment
       inside:
         kind: jsx_attribute
@@ -217,9 +329,56 @@ rule:
 id: no-ui-literal-swift
 language: swift
 severity: error
+utils:
+  ui-first-argument:
+    kind: value_argument
+    nthChild: 1
+    inside:
+      kind: value_arguments
+      inside:
+        kind: call_suffix
+        inside:
+          kind: call_expression
+          any:
+            - has:
+                kind: simple_identifier
+                regex: '^(Text|Button|Label|Toggle|TextField|SecureField|Section|Link|Menu|Picker|LabeledContent|ProgressView)$'
+            - has:
+                kind: navigation_expression
+                has:
+                  kind: navigation_suffix
+                  has:
+                    kind: simple_identifier
+                    regex: '^(navigationTitle|accessibilityLabel|accessibilityHint|accessibilityValue|alert|confirmationDialog|help)$'
 message: A word a user reads lives in packages/strings, and code reads it as Strings.Area.Subject.role. Add the text to packages/strings/en/ and run npm run build there.
 files:
-  - apps/ios/Altune/Screens/Search/Components/Notices.swift
+  - apps/ios/Altune/App/AltuneApp.swift
+  - apps/ios/Altune/App/AppComposition.swift
+  - apps/ios/Altune/App/AppConfig.swift
+  - apps/ios/Altune/App/AppEnvironment.swift
+  - apps/ios/Altune/App/FixtureAuth.swift
+  - apps/ios/Altune/App/FixtureLibrary.swift
+  - apps/ios/Altune/App/FixtureSearch.swift
+  - apps/ios/Altune/App/UserDefaultsAppearanceStore.swift
+  - apps/ios/Altune/Auth/FormSubmission.swift
+  - apps/ios/Altune/Auth/KeychainItem.swift
+  - apps/ios/Altune/Auth/KeychainSessionStore.swift
+  - apps/ios/Altune/Auth/KeychainVerifierStore.swift
+  - apps/ios/Altune/Auth/ScriptedWebAuthenticator.swift
+  - apps/ios/Altune/Auth/WebAuthenticator.swift
+  - apps/ios/Altune/Offline/FixtureOffline.swift
+  - apps/ios/Altune/Offline/OfflineAlerts.swift
+  - apps/ios/Altune/Offline/OfflineComposition.swift
+  - apps/ios/Altune/Offline/OfflineControls.swift
+  - apps/ios/Altune/Offline/OfflineEnvironment.swift
+  - apps/ios/Altune/Offline/OfflineSession.swift
+  - apps/ios/Altune/Offline/SavedGlyphView.swift
+  - apps/ios/Altune/Playback/AVPlayerEngine.swift
+  - apps/ios/Altune/Playback/AudioSessionBridge.swift
+  - apps/ios/Altune/Playback/NowPlayingCenter.swift
+  - apps/ios/Altune/Playback/SessionCoordinator.swift
+  - apps/ios/Altune/Screens/ActivityDock.swift
+  - apps/ios/Altune/Screens/AppTab.swift
   - apps/ios/Altune/Screens/Auth/AuthFields.swift
   - apps/ios/Altune/Screens/Auth/AuthHeroLayout.swift
   - apps/ios/Altune/Screens/Auth/CheckEmailView.swift
@@ -229,6 +388,13 @@ files:
   - apps/ios/Altune/Screens/Auth/SetNewPasswordView.swift
   - apps/ios/Altune/Screens/Auth/SignInView.swift
   - apps/ios/Altune/Screens/Auth/SignUpView.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsBar.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsComposition.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsEnvironment.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsSession.swift
+  - apps/ios/Altune/Screens/Downloads/DownloadsSheet.swift
+  - apps/ios/Altune/Screens/Downloads/FixtureDownloads.swift
+  - apps/ios/Altune/Screens/EmptyStateView.swift
   - apps/ios/Altune/Screens/Library/AddToPlaylistSheet.swift
   - apps/ios/Altune/Screens/Library/AddTracksSheet.swift
   - apps/ios/Altune/Screens/Library/CoverTile.swift
@@ -243,27 +409,22 @@ files:
   - apps/ios/Altune/Screens/Library/SelectionBar.swift
   - apps/ios/Altune/Screens/Library/TrackListView.swift
   - apps/ios/Altune/Screens/Library/TrackRow.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/ChangeWatch.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/LibraryView.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/Types.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AcquisitionPoll.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AddTracksModel.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/BulkDelete.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/FeaturingModel.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryFeature.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryModel.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/PagedList.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackActions.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackListModel.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackSelection.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/AppearanceStore.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/Servers.swift
+  - apps/ios/Altune/Screens/Player/MiniPlayerView.swift
+  - apps/ios/Altune/Screens/Player/PlayerOptionsSheet.swift
+  - apps/ios/Altune/Screens/Player/PlayerParts.swift
+  - apps/ios/Altune/Screens/Player/PlayerScrubber.swift
+  - apps/ios/Altune/Screens/Player/PlayerVolumeView.swift
+  - apps/ios/Altune/Screens/Player/QueueSheet.swift
+  - apps/ios/Altune/Screens/ScreenScaffold.swift
   - apps/ios/Altune/Screens/Search/Components/Artwork.swift
   - apps/ios/Altune/Screens/Search/Components/IconButton.swift
+  - apps/ios/Altune/Screens/Search/Components/Notices.swift
   - apps/ios/Altune/Screens/Search/Components/PillButtonStyle.swift
   - apps/ios/Altune/Screens/Search/Detail/AlbumScreen.swift
   - apps/ios/Altune/Screens/Search/Detail/HitControls.swift
+  - apps/ios/Altune/Screens/Search/Detail/LibraryTracksSection.swift
   - apps/ios/Altune/Screens/Search/Detail/TrackScreen.swift
+  - apps/ios/Altune/Screens/Search/Discover/RecentSearchesView.swift
   - apps/ios/Altune/Screens/Search/Discover/SearchBox.swift
   - apps/ios/Altune/Screens/Search/Discover/SuggestionsList.swift
   - apps/ios/Altune/Screens/Search/DiscoverScreen.swift
@@ -276,34 +437,95 @@ files:
   - apps/ios/Altune/Screens/Search/Unreleased/UnreleasedRowView.swift
   - apps/ios/Altune/Screens/Search/Unreleased/UnreleasedScreen.swift
   - apps/ios/Altune/Screens/Search/Unreleased/VersionsSheet.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/LiveSearch.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPIDetailServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPISearchServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/WireMapping.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Catalog.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/DetailTarget.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Display.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Enrichment.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/NewTrack.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/ResultsFilter.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/RowValues.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/SearchQuery.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedCard.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedQuery.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/Servers.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumSaver.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ArtistDetailModel.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/DetailModels.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/Loader.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchFeature.swift
-  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchModel.swift
-  - apps/ios/Altune/Screens/Player/MiniPlayerView.swift
-  - apps/ios/Altune/Screens/Player/PlayerOptionsSheet.swift
-  - apps/ios/Altune/Screens/Player/PlayerParts.swift
-  - apps/ios/Altune/Screens/Player/PlayerScrubber.swift
-  - apps/ios/Altune/Screens/Player/PlayerVolumeView.swift
-  - apps/ios/Altune/Screens/Player/QueueSheet.swift
+  - apps/ios/Altune/Screens/Settings/AppearanceCard.swift
+  - apps/ios/Altune/Screens/Settings/DownloadsCard.swift
+  - apps/ios/Altune/Screens/Settings/SettingsParts.swift
+  - apps/ios/Altune/Screens/Settings/SettingsScreen.swift
+  - apps/ios/Altune/Screens/ShellChrome.swift
+  - apps/ios/Altune/Screens/SignedInShell.swift
+  - apps/ios/Altune/Telemetry/AppTelemetry.swift
+  - apps/ios/Altune/Telemetry/BackgroundAssertion.swift
+  - apps/ios/Altune/Telemetry/ScreenView.swift
+  - apps/ios/Altune/Theme/AppearanceEnvironment.swift
+  - apps/ios/Altune/Theme/FontRegistry.swift
+  - apps/ios/Altune/Theme/Palette.swift
+  - apps/ios/Altune/Theme/TextStyle.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/AccessTokenMiddleware.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/BearerTokenMiddleware.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/EnumFallbackMiddleware.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/EnumRules.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/RefusalMiddleware.swift
+  - apps/ios/AltuneKit/Sources/AltuneAPI/RequestFailure+Wire.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/CryptoKitSha256.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/OpenAPIAuthServer+Account.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/OpenAPIAuthServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AuthFailure.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AuthLink.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/PkcePair.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/RecoveryWindow.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/RenewalSchedule.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/Session.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/SessionRead.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/SignInDraft.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/AuthServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/SessionStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/Sha256Digest.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/VerifierStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService+AccessToken.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService+Account.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService.swift
+  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/LinkCompleter.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/SystemScheduler.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/URLSessionAcquisition.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/URLSessionStreamOpener.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/AltuneDownload.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/BarDisplay.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Frames.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/JSONValue.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Lifecycle.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Phase.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Signals.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/StreamTiming.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Ports/Ports.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsService.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/EventStream.swift
+  - apps/ios/AltuneKit/Sources/AltuneIcons/Icon.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LibraryAPI.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LiveLibrary.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/OpenAPILibraryServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/OpenAPIPlaylistsServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/WireMapping.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/ChangeWatch.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/LibraryView.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/Types.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/AppearanceStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/Servers.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AcquisitionPoll.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AddTracksModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AppearanceModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/BulkDelete.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/FeaturingModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryFeature.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/PagedList.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackActions.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackListModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackSelection.swift
+  - apps/ios/AltuneKit/Sources/AltuneNetworking/AuthTransport.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/BookedAudioURLs.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/DiskFileStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/URLSessionAudioDownloader.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/AttemptFailure.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/OfflineRules.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/PinnedEntry.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/PinnedNames.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Ports/FileStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Ports/Ports.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/DownloadWorker.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/OfflineService.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/PinIndexStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/PinnedFiles.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/LivePlayback.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/OpenAPIAudioServer.swift
   - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/OpenAPILyricsServer.swift
@@ -349,119 +571,34 @@ files:
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SerialWork.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SessionEffects.swift
   - apps/ios/AltuneKit/Sources/AltunePlayerWiring/TelemetryWiring.swift
-  - apps/ios/Altune/App/AltuneApp.swift
-  - apps/ios/Altune/App/AppComposition.swift
-  - apps/ios/Altune/App/AppConfig.swift
-  - apps/ios/Altune/App/AppEnvironment.swift
-  - apps/ios/Altune/App/FixtureAuth.swift
-  - apps/ios/Altune/App/FixtureLibrary.swift
-  - apps/ios/Altune/App/FixtureSearch.swift
-  - apps/ios/Altune/App/UserDefaultsAppearanceStore.swift
-  - apps/ios/Altune/Auth/FormSubmission.swift
-  - apps/ios/Altune/Auth/KeychainItem.swift
-  - apps/ios/Altune/Auth/KeychainSessionStore.swift
-  - apps/ios/Altune/Auth/KeychainVerifierStore.swift
-  - apps/ios/Altune/Auth/ScriptedWebAuthenticator.swift
-  - apps/ios/Altune/Auth/WebAuthenticator.swift
-  - apps/ios/Altune/Offline/FixtureOffline.swift
-  - apps/ios/Altune/Offline/OfflineAlerts.swift
-  - apps/ios/Altune/Offline/OfflineComposition.swift
-  - apps/ios/Altune/Offline/OfflineControls.swift
-  - apps/ios/Altune/Offline/OfflineEnvironment.swift
-  - apps/ios/Altune/Offline/OfflineSession.swift
-  - apps/ios/Altune/Offline/SavedGlyphView.swift
-  - apps/ios/Altune/Playback/AVPlayerEngine.swift
-  - apps/ios/Altune/Playback/AudioSessionBridge.swift
-  - apps/ios/Altune/Playback/NowPlayingCenter.swift
-  - apps/ios/Altune/Playback/SessionCoordinator.swift
-  - apps/ios/Altune/Screens/ActivityDock.swift
-  - apps/ios/Altune/Screens/AppTab.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsBar.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsComposition.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsEnvironment.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsSession.swift
-  - apps/ios/Altune/Screens/Downloads/DownloadsSheet.swift
-  - apps/ios/Altune/Screens/Downloads/FixtureDownloads.swift
-  - apps/ios/Altune/Screens/EmptyStateView.swift
-  - apps/ios/Altune/Screens/ScreenScaffold.swift
-  - apps/ios/Altune/Screens/Search/Detail/LibraryTracksSection.swift
-  - apps/ios/Altune/Screens/Search/Discover/RecentSearchesView.swift
-  - apps/ios/Altune/Screens/Settings/AppearanceCard.swift
-  - apps/ios/Altune/Screens/Settings/DownloadsCard.swift
-  - apps/ios/Altune/Screens/Settings/SettingsParts.swift
-  - apps/ios/Altune/Screens/Settings/SettingsScreen.swift
-  - apps/ios/Altune/Screens/ShellChrome.swift
-  - apps/ios/Altune/Screens/SignedInShell.swift
-  - apps/ios/Altune/Telemetry/AppTelemetry.swift
-  - apps/ios/Altune/Telemetry/BackgroundAssertion.swift
-  - apps/ios/Altune/Telemetry/ScreenView.swift
-  - apps/ios/Altune/Theme/AppearanceEnvironment.swift
-  - apps/ios/Altune/Theme/FontRegistry.swift
-  - apps/ios/Altune/Theme/Palette.swift
-  - apps/ios/Altune/Theme/TextStyle.swift
-  - apps/ios/AltuneKit/Sources/AltuneAPI/EnumFallbackMiddleware.swift
-  - apps/ios/AltuneKit/Sources/AltuneAPI/EnumRules.swift
-  - apps/ios/AltuneKit/Sources/AltuneAPI/RefusalMiddleware.swift
-  - apps/ios/AltuneKit/Sources/AltuneAPI/RequestFailure+Wire.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/CryptoKitSha256.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/OpenAPIAuthServer+Account.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Adapters/OpenAPIAuthServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AuthFailure.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/AuthLink.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/PkcePair.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/RecoveryWindow.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/RenewalSchedule.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/Session.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/SessionRead.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Core/SignInDraft.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/AuthServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/SessionStore.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/Sha256Digest.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Ports/VerifierStore.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService+AccessToken.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService+Account.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/AuthService.swift
-  - apps/ios/AltuneKit/Sources/AltuneAuth/Shell/LinkCompleter.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Adapters/SystemScheduler.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/AltuneDownload.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/BarDisplay.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Frames.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/JSONValue.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Lifecycle.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Phase.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/Signals.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Core/StreamTiming.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Ports/Ports.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsService.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/DownloadsStore.swift
-  - apps/ios/AltuneKit/Sources/AltuneDownload/Shell/EventStream.swift
-  - apps/ios/AltuneKit/Sources/AltuneIcons/Icon.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LibraryAPI.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/LiveLibrary.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/OpenAPILibraryServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/OpenAPIPlaylistsServer.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Adapters/WireMapping.swift
-  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AppearanceModel.swift
-  - apps/ios/AltuneKit/Sources/AltuneNetworking/AuthTransport.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/BookedAudioURLs.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/DiskFileStore.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Adapters/URLSessionAudioDownloader.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/AttemptFailure.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/OfflineRules.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/PinnedEntry.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Core/PinnedNames.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Ports/FileStore.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Ports/Ports.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/DownloadWorker.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/OfflineService.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/PinIndexStore.swift
-  - apps/ios/AltuneKit/Sources/AltuneOffline/Shell/PinnedFiles.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/LiveSearch.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPIDetailServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPISearchServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/WireMapping.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Catalog.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/DetailTarget.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Display.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Enrichment.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/NewTrack.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Paging.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/ResultsFilter.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/RowValues.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/SearchQuery.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedCard.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedQuery.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/Servers.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumSaver.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ArtistDetailModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/DetailModels.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/EnrichmentModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/HitResolution.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/Loader.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/RecentSearchesModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ResultsModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/RowActions.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchFeature.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/TopMatchModel.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/UnreleasedListModel.swift
   - apps/ios/AltuneKit/Sources/AltuneShared/AccessTokenSource.swift
@@ -491,30 +628,24 @@ rule:
           any:
             - regex: "^\"[A-Z][a-z']+[ ,.!?…:]"
             - inside:
-                kind: value_argument
-                nthChild: 1
-                inside:
-                  kind: value_arguments
-                  inside:
-                    kind: call_suffix
-                    inside:
-                      kind: call_expression
-                      any:
-                        - has:
-                            kind: simple_identifier
-                            regex: '^(Text|Button|Label|Toggle|TextField|SecureField|Section|Link|Menu|Picker|LabeledContent|ProgressView)$'
-                        - has:
-                            kind: navigation_expression
-                            has:
-                              kind: navigation_suffix
-                              has:
-                                kind: simple_identifier
-                                regex: '^(navigationTitle|accessibilityLabel|accessibilityHint|accessibilityValue|alert|confirmationDialog|help)$'
+                matches: ui-first-argument
+                stopBy:
+                  not:
+                    any:
+                      - kind: ternary_expression
+                      - kind: tuple_expression
             - inside:
                 kind: value_argument
                 has:
                   kind: value_argument_label
-                  regex: '^prompt$'
+                  regex: '^(prompt|placeholder)$'
+                stopBy:
+                  not:
+                    any:
+                      - kind: ternary_expression
+                      - kind: tuple_expression
+    - not:
+        regex: '^"Bearer \\\('
     - not:
         inside:
           kind: call_expression
@@ -522,7 +653,7 @@ rule:
           any:
             - has:
                 kind: simple_identifier
-                regex: '^(fatalError|precondition|preconditionFailure|assertionFailure|assert)$'
+                regex: '^(fatalError|precondition|preconditionFailure|assertionFailure|assert|os_log|print|debugPrint|dump)$'
             - has:
                 kind: navigation_expression
                 regex: '^(logger|log|Logger)\.'
