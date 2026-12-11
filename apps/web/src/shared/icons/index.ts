@@ -1,2 +1,2 @@
-export type { IconName } from '@generated/icons';
 export { Icon } from '@shared/icons/view/Icon';
+export type { IconName } from '@shared/icons/view/Icon';

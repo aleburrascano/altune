@@ -2,6 +2,8 @@ import { createElement } from 'react';
 import { ICON_SHAPES } from '@generated/icons';
 import type { IconName } from '@generated/icons';
 
+export type { IconName };
+
 const DEFAULT_SIZE_PX = 24;
 
 interface IconProps {
