@@ -73,7 +73,7 @@ cache_dir=${CHECK_CACHE_DIR:-${HOME:-/nonexistent}/.cache/altune-check}
 cache_days=14
 cache_on=$use_cache
 [ "${CHECK_NO_CACHE:-}" != 1 ] || cache_on=0
-[ "$tier" != commit ] || cache_on=0
+failure_log=$cache_dir/failures.tsv
 
 work=$(mktemp -d) || exit 3
 failed=0
@@ -214,6 +214,7 @@ run_job() {
   bash "$file" >"$log" 2>&1
   rc=$?
   secs=$((SECONDS - start))
+  printf '%s\t%s\n' "$secs" "$name" >"$work/$id.secs"
   case $rc in
     0)
       echo "ok    $name (${secs}s)"
@@ -228,6 +229,8 @@ run_job() {
       echo "FAIL  $name   (${secs}s, exit $rc: bash ${file#"$root"/})"
       log_tail "$log" | sed 's/^/      /'
       record_fail "$name" "$rc" "$(log_tail "$log")"
+      { mkdir -p "$cache_dir" && printf '%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$tier" "$name" >>"$failure_log"; } 2>/dev/null \
+        || echo "run: could not record this failure in $failure_log, so it is not counted"
       failed=1
       ;;
   esac
@@ -402,6 +405,7 @@ fi
 [ $missing = 1 ] && { echo "run: incomplete, see SKIP lines"; exit 3; }
 echo "run: $tier green, $selected checks in ${SECONDS}s (budget ${budget}s)"
 if [ "$SECONDS" -gt "$budget" ]; then
-  echo "run: OVER BUDGET: the $tier tier took ${SECONDS}s and its budget is ${budget}s (scripts/check/budgets). Move the slowest check above to a slower tier or make it faster."
+  echo "run: OVER BUDGET: the $tier tier took ${SECONDS}s and its budget is ${budget}s (scripts/check/budgets). Make the slowest check faster or move it to a slower tier (its tiers= line in scripts/check/checks/); the slowest this run:"
+  cat "$work"/*.secs 2>/dev/null | sort -t "$(printf '\t')" -k1,1nr | head -n 3 | awk -F '\t' '{ printf "  %ss  %s\n", $1, $2 }'
   [ "${CHECK_BUDGET:-}" != enforce ] || exit 1
 fi

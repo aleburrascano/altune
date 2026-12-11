@@ -105,6 +105,7 @@ rc=0
 out=$(run push HEAD) || rc=$?
 [ "$rc" = 1 ] || fail "a failure is not cached, so it fails again (exit $rc): $out"
 ! grep -qF "alpha passes (cached" <<<"$out" || fail "a failure must never be recorded as a pass: $out"
+grep -qE "^[0-9TZ:-]+	push	alpha passes$" "$cache/failures.tsv" || fail "a red check is appended to failures.tsv with its tier: $(cat "$cache/failures.tsv" 2>&1)"
 
 stub alpha "alpha passes" "push ci" "src" 'exit 0'
 stub delta "delta needs a tool" "push" "src" 'exit 0' 'export needs="no-such-tool-xyz"'
@@ -159,6 +160,7 @@ rc=0
 out=$(run push HEAD) || rc=$?
 [ "$rc" = 0 ] || fail "over budget only warns when the budget is not enforced (exit $rc): $out"
 grep -qF "OVER BUDGET: the push tier took" <<<"$out" || fail "an over-budget run says so: $out"
+grep -qE "^  [0-9]+s  .*burns two seconds" <<<"$out" || fail "an over-budget run names its slowest checks: $out"
 rc=0
 out=$(BUDGET_MODE=enforce run push HEAD) || rc=$?
 [ "$rc" = 1 ] || fail "an over-budget run fails when the budget is enforced (exit $rc): $out"
