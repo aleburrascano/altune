@@ -297,6 +297,10 @@ invalid:
   - |
     SearchBox(placeholder: "Email")
   - |
+    SearchBox(placeholder: flag ? "Email" : "Name")
+  - |
+    Text("Bearer token is shown")
+  - |
     Text("Hello world")
   - |
     Label("x", systemImage: "arrow.clockwise")

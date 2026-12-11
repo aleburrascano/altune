@@ -8,7 +8,6 @@ files:
   - apps/web/src/features/account/core/recoveryWindow.ts
   - apps/web/src/features/account/core/revokeOthers.ts
   - apps/web/src/features/account/index.ts
-  - apps/web/src/features/account/view/auth/**/*.ts
   - apps/web/src/features/account/view/signIn/**/*.ts
   - apps/web/src/features/account/view/signOut/useSignOut.ts
   - apps/web/src/features/account/view/useAction.ts
@@ -640,8 +639,13 @@ rule:
                 has:
                   kind: value_argument_label
                   regex: '^(prompt|placeholder)$'
+                stopBy:
+                  not:
+                    any:
+                      - kind: ternary_expression
+                      - kind: tuple_expression
     - not:
-        regex: '^"Bearer '
+        regex: '^"Bearer \\\('
     - not:
         inside:
           kind: call_expression
