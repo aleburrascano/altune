@@ -13,7 +13,7 @@ export const SHAPE_TAGS = ['circle', 'ellipse', 'line', 'path', 'polygon', 'poly
 const ROOT_PATTERN = /^\s*<svg\s+([^>]*)>([\s\S]*)<\/svg>\s*$/;
 const ATTRIBUTE_PATTERN = /([a-zA-Z0-9:-]+)="([^"]*)"/g;
 const SHAPE_PATTERN = /<([a-z]+)\s+([^<>]*?)\s*\/>/g;
-const ATTRIBUTE_NAME_PATTERN = /^[a-z][a-z0-9]*$/;
+const GEOMETRY_ATTRIBUTES = ['d', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'points'];
 const ATTRIBUTE_VALUE_PATTERN = /^[-0-9a-zA-Z .,+]*$/;
 
 function attributesOf(text) {
@@ -37,9 +37,12 @@ export function parseSvg(text, file) {
       throw new Error(`${file} uses <${tag}>, which the icon component does not draw`);
     }
     for (const [name, value] of Object.entries(attrs)) {
-      if (!ATTRIBUTE_NAME_PATTERN.test(name) || !ATTRIBUTE_VALUE_PATTERN.test(value)) {
+      if (!GEOMETRY_ATTRIBUTES.includes(name) || !ATTRIBUTE_VALUE_PATTERN.test(value)) {
         throw new Error(`${file} has an attribute the icon component does not accept: ${name}="${value}"`);
       }
+    }
+    if (attributeText.replace(ATTRIBUTE_PATTERN, '').trim() !== '') {
+      throw new Error(`${file} has an attribute that is not written name="value": ${attributeText}`);
     }
     return { tag, attrs };
   });

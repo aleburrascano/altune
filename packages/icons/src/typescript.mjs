@@ -47,6 +47,15 @@ function print(value, depth, used) {
   return `{\n${lines.join('\n')}\n${close}}`;
 }
 
+function iconNameType(names) {
+  const members = names.map((name) => `'${name}'`);
+  const oneLine = `export type IconName = ${members.join(' | ')};`;
+  if (oneLine.length <= LINE_WIDTH) {
+    return oneLine;
+  }
+  return `export type IconName =\n${members.map((member) => `  | ${member}`).join('\n')};`;
+}
+
 export function typescriptSource(shapesByName) {
   const names = Object.keys(shapesByName).sort();
   const sorted = Object.fromEntries(names.map((name) => [name, shapesByName[name]]));
@@ -59,9 +68,7 @@ export function typescriptSource(shapesByName) {
     '  readonly attrs: Readonly<Record<string, string>>;',
     '}',
     '',
-    `const ICON_NAMES = ${print(names, 0, 'const ICON_NAMES = '.length)} as const;`,
-    '',
-    'export type IconName = (typeof ICON_NAMES)[number];',
+    iconNameType(names),
     '',
     `${shapesHead}${print(sorted, 0, shapesHead.length)};`,
     '',

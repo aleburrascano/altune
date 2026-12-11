@@ -5,65 +5,62 @@ export interface IconShape {
   readonly attrs: Readonly<Record<string, string>>;
 }
 
-const ICON_NAMES = [
-  'account',
-  'add',
-  'addCircle',
-  'addCircleFilled',
-  'addToQueue',
-  'album',
-  'artist',
-  'artistFilled',
-  'cancelCircle',
-  'cancelCircleFilled',
-  'check',
-  'checkCircle',
-  'checkCircleFilled',
-  'chevronDown',
-  'chevronUp',
-  'circle',
-  'cloudDownload',
-  'delete',
-  'discover',
-  'download',
-  'erase',
-  'errorCircle',
-  'favorite',
-  'favoriteFilled',
-  'featured',
-  'hide',
-  'library',
-  'lyrics',
-  'more',
-  'next',
-  'notFound',
-  'offline',
-  'pause',
-  'play',
-  'playlist',
-  'previous',
-  'queue',
-  'recent',
-  'removeCircle',
-  'rename',
-  'repeatAll',
-  'repeatOne',
-  'replay',
-  'retry',
-  'retryCircle',
-  'search',
-  'settings',
-  'show',
-  'shuffle',
-  'signOut',
-  'sort',
-  'theme',
-  'track',
-  'volumeHigh',
-  'volumeLow',
-] as const;
-
-export type IconName = (typeof ICON_NAMES)[number];
+export type IconName =
+  | 'account'
+  | 'add'
+  | 'addCircle'
+  | 'addCircleFilled'
+  | 'addToQueue'
+  | 'album'
+  | 'artist'
+  | 'artistFilled'
+  | 'cancelCircle'
+  | 'cancelCircleFilled'
+  | 'check'
+  | 'checkCircle'
+  | 'checkCircleFilled'
+  | 'chevronDown'
+  | 'chevronUp'
+  | 'circle'
+  | 'cloudDownload'
+  | 'delete'
+  | 'discover'
+  | 'download'
+  | 'erase'
+  | 'errorCircle'
+  | 'favorite'
+  | 'favoriteFilled'
+  | 'featured'
+  | 'hide'
+  | 'library'
+  | 'lyrics'
+  | 'more'
+  | 'next'
+  | 'notFound'
+  | 'offline'
+  | 'pause'
+  | 'play'
+  | 'playlist'
+  | 'previous'
+  | 'queue'
+  | 'recent'
+  | 'removeCircle'
+  | 'rename'
+  | 'repeatAll'
+  | 'repeatOne'
+  | 'replay'
+  | 'retry'
+  | 'retryCircle'
+  | 'search'
+  | 'settings'
+  | 'show'
+  | 'shuffle'
+  | 'signOut'
+  | 'sort'
+  | 'theme'
+  | 'track'
+  | 'volumeHigh'
+  | 'volumeLow';
 
 export const ICON_SHAPES: Readonly<Record<IconName, readonly IconShape[]>> = {
   account: [

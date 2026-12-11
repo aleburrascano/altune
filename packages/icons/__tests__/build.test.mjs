@@ -120,9 +120,7 @@ test('the typescript output lists the names, then the shapes of each, in the for
       '  readonly attrs: Readonly<Record<string, string>>;',
       '}',
       '',
-      "const ICON_NAMES = ['dot', 'play'] as const;",
-      '',
-      'export type IconName = (typeof ICON_NAMES)[number];',
+      "export type IconName = 'dot' | 'play';",
       '',
       'export const ICON_SHAPES: Readonly<Record<IconName, readonly IconShape[]>> = {',
       '  dot: [',
@@ -134,6 +132,14 @@ test('the typescript output lists the names, then the shapes of each, in the for
       '',
     ].join('\n'),
   );
+});
+
+test('a long list of names becomes a union with one member per line', () => {
+  const names = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima'];
+  const shapes = Object.fromEntries(names.map((name) => [name, [{ tag: 'path', attrs: { d: 'M1 1' } }]]));
+  const text = typescriptSource(shapes);
+  assert.ok(text.includes("export type IconName =\n  | 'alpha'\n  | 'bravo'\n"), text);
+  assert.ok(text.includes("\n  | 'lima';\n"), text);
 });
 
 test('a shape that does not fit in 100 columns is broken over lines', () => {
@@ -199,6 +205,10 @@ test('an svg that is not a plain Lucide drawing is refused', () => {
     [svgOf('<image href="x" />'), /uses <image>/],
     [svgOf('<path d="M1 1" onclick="x()" />'), /attribute the icon component does not accept: onclick="x\(\)"/],
     [svgOf('<path d="M1 1&quot;" />'), /attribute the icon component does not accept/],
+    [svgOf('<path d="M1 1" style="color:red" />'), /attribute the icon component does not accept: style=/],
+    [svgOf('<path d="M1 1" href="x" />'), /attribute the icon component does not accept: href=/],
+    [svgOf("<path d=\"M1 1\" onload='x' />"), /not written name="value"/],
+    [svgOf('<path d="M1 1" onload=x />'), /not written name="value"/],
     [svgOf(''), /holds markup other than self-closing shapes/],
     ['<div></div>', /must be a Lucide svg/],
   ];
