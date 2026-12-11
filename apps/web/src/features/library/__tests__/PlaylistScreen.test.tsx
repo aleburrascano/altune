@@ -16,7 +16,7 @@ const NOT_FOUND = 404;
 const SERVER_ERROR = 500;
 const PATH = '/library/playlists/playlist-1';
 const PLAYER_NOTICE = 'Player coming soon';
-const ADD_TWO = /Add 2 tracks/;
+const ADD_TWO = /Add 2 songs/;
 const FIRST_LIGHT = /First Light/;
 const THIRD_SONG = /Third Song/;
 const FOURTH_SONG = /Fourth Song/;
@@ -59,7 +59,7 @@ describe('the playlist page', () => {
     reply.resolve(morning());
 
     expect(await screen.findByRole('heading', { name: 'Morning' })).toBeInTheDocument();
-    expect(screen.getByText('2 tracks · 10 min')).toBeInTheDocument();
+    expect(screen.getByText('2 songs · 10 min')).toBeInTheDocument();
     expect(
       screen
         .getAllByRole('listitem')
@@ -95,7 +95,7 @@ describe('the playlist page', () => {
     );
 
     expect(await screen.findByText(EMPTY_PLAYLIST)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add tracks' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add songs' })).toBeInTheDocument();
   });
 
   it('says a missing playlist no longer exists, with a way back', async () => {
@@ -214,7 +214,7 @@ describe('deleting a playlist', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Delete playlist' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete playlist' });
-    expect(dialog).toHaveTextContent('Delete Morning? The tracks stay in your library.');
+    expect(dialog).toHaveTextContent('Delete Morning? The songs stay in your library.');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
     expect(removed).toEqual([]);
@@ -309,7 +309,7 @@ describe('removing a track from a playlist', () => {
     expect(dialog).toHaveTextContent('Remove First Light — Ada Artist from Morning?');
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
-    expect(await screen.findByText('1 track · 10 min')).toBeInTheDocument();
+    expect(await screen.findByText('1 song · 10 min')).toBeInTheDocument();
     expect(screen.queryByText('First Light')).not.toBeInTheDocument();
     expect(calls).toEqual([['a']]);
   });
@@ -363,12 +363,12 @@ describe('adding library tracks to a playlist', () => {
       PATH,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Add tracks' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add tracks to Morning' });
+    await user.click(await screen.findByRole('button', { name: 'Add songs' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add songs to Morning' });
     expect(await within(dialog).findByLabelText(FIRST_LIGHT)).toBeDisabled();
     expect(within(dialog).getByLabelText(FIRST_LIGHT)).toBeChecked();
     expect(dialog).toHaveTextContent('In playlist');
-    expect(within(dialog).getByRole('button', { name: 'Add 0 tracks' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Add 0 songs' })).toBeDisabled();
     await user.click(within(dialog).getByLabelText(THIRD_SONG));
     await user.click(within(dialog).getByLabelText(FOURTH_SONG));
     await user.click(within(dialog).getByRole('button', { name: ADD_TWO }));
@@ -392,11 +392,11 @@ describe('adding library tracks to a playlist', () => {
       }),
       PATH,
     );
-    await user.click(await screen.findByRole('button', { name: 'Add tracks' }));
+    await user.click(await screen.findByRole('button', { name: 'Add songs' }));
     const dialog = screen.getByRole('dialog');
     await user.click(await within(dialog).findByLabelText(THIRD_SONG));
 
-    await user.click(within(dialog).getByRole('button', { name: 'Add 1 track' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add 1 song' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       "Couldn't add to the playlist. The server had a problem. Try again.",

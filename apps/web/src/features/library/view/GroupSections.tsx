@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { strings } from '@generated/strings';
 import type { LibrarySort } from '@features/library/core/libraryView';
 import { albumLine, artistLine, playlistLine } from '@features/library/core/display';
 import {
@@ -22,7 +23,13 @@ export function AlbumsSection({ q, sort }: GroupSectionProps) {
   const query = useInfiniteQuery(albumsOptions(library, q, sort));
   const albums = loadedItems(query.data);
   return (
-    <PagedBody query={query} count={albums.length} noun="albums" emptyText="No albums yet.">
+    <PagedBody
+      query={query}
+      count={albums.length}
+      failureNoun="albums"
+      loadingText={strings.library.albums.loading.status}
+      emptyText={q === '' ? strings.library.albums.empty : strings.library.albums.noMatch.empty}
+    >
       <LinkRows
         shape="square"
         items={albums.map((album) => ({
@@ -42,7 +49,13 @@ export function ArtistsSection({ q, sort }: GroupSectionProps) {
   const query = useInfiniteQuery(artistsOptions(library, q, sort));
   const artists = loadedItems(query.data);
   return (
-    <PagedBody query={query} count={artists.length} noun="artists" emptyText="No artists yet.">
+    <PagedBody
+      query={query}
+      count={artists.length}
+      failureNoun="artists"
+      loadingText={strings.library.artists.loading.status}
+      emptyText={q === '' ? strings.library.artists.empty : strings.library.artists.noMatch.empty}
+    >
       <LinkRows
         shape="round"
         items={artists.map((artist) => ({
@@ -69,8 +82,9 @@ export function PlaylistsSection({ sort }: PlaylistsSectionProps) {
     <PagedBody
       query={query}
       count={items.length}
-      noun="playlists"
-      emptyText="No playlists yet. Create one to get started."
+      failureNoun="playlists"
+      loadingText={strings.library.playlists.loading.status}
+      emptyText={strings.library.playlists.empty}
     >
       <LinkRows
         shape="square"

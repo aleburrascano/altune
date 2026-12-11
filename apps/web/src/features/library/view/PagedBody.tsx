@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { failureKindOf } from '@shared/failure';
+import { strings } from '@generated/strings';
 import { Loading, RetryNotice, failureText } from '@shared/ui';
 
 interface PagedQuery {
@@ -15,7 +16,8 @@ interface PagedQuery {
 interface PagedBodyProps {
   query: PagedQuery;
   count: number;
-  noun: string;
+  failureNoun: string;
+  loadingText: string;
   emptyText: string;
   children: ReactNode;
 }
@@ -24,12 +26,19 @@ function loadFailureText(error: unknown, noun: string): string {
   return failureText(`load your ${noun}`, failureKindOf(error));
 }
 
-export function PagedBody({ query, count, noun, emptyText, children }: PagedBodyProps) {
-  if (query.status === 'pending') return <Loading label={`Loading your ${noun}…`} />;
+export function PagedBody({
+  query,
+  count,
+  failureNoun,
+  loadingText,
+  emptyText,
+  children,
+}: PagedBodyProps) {
+  if (query.status === 'pending') return <Loading label={loadingText} />;
   if (query.status === 'error' && count === 0) {
     return (
       <RetryNotice
-        text={loadFailureText(query.error, noun)}
+        text={loadFailureText(query.error, failureNoun)}
         onRetry={() => {
           void query.refetch();
         }}
@@ -42,7 +51,7 @@ export function PagedBody({ query, count, noun, emptyText, children }: PagedBody
       {children}
       {query.isFetchNextPageError && (
         <RetryNotice
-          text={loadFailureText(query.error, noun)}
+          text={loadFailureText(query.error, failureNoun)}
           onRetry={() => {
             void query.fetchNextPage();
           }}
@@ -57,7 +66,9 @@ export function PagedBody({ query, count, noun, emptyText, children }: PagedBody
             void query.fetchNextPage();
           }}
         >
-          {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
+          {query.isFetchingNextPage
+            ? strings.library.loading.status
+            : strings.library.loadMore.action}
         </button>
       )}
     </>

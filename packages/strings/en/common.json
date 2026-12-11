@@ -9,6 +9,6 @@
   "common.working.status": {
     "text": "Working…",
     "platforms": ["web"],
-    "why": "The iOS dialogs show a spinner and no text"
+    "why": "The iOS name and add sheets swap their button for a spinner, and the system dialogs have no busy state"
   }
 }

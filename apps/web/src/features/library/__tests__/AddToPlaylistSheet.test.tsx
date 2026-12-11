@@ -13,7 +13,7 @@ const SERVER_ERROR = 500;
 const TWO_TRACKS = ['t-1', 't-2'];
 const ADD_TO_MORNING = /Add to Morning/;
 const ADD_TO_NIGHT = /Add to Night/;
-const NO_PLAYLISTS = /No playlists yet/;
+const NO_PLAYLISTS = /You have no playlists yet/;
 
 function renderSheet(ports: LibraryPorts, trackIds: readonly string[] = ['t-1']) {
   const closed: string[] = [];

@@ -6,6 +6,18 @@ files:
   - apps/web/src/shared/ui/view/**/*.ts
   - apps/web/src/features/account/view/auth/**/*.ts
   - apps/web/src/features/account/view/signIn/**/*.ts
+  - apps/web/src/features/library/core/bounded.ts
+  - apps/web/src/features/library/core/display.ts
+  - apps/web/src/features/library/core/errors.ts
+  - apps/web/src/features/library/core/featuring.ts
+  - apps/web/src/features/library/core/libraryView.ts
+  - apps/web/src/features/library/core/queries.ts
+  - apps/web/src/features/library/core/routes.ts
+  - apps/web/src/features/library/core/selection.ts
+  - apps/web/src/features/library/core/types.ts
+  - apps/web/src/features/library/view/useBulkDelete.ts
+  - apps/web/src/features/library/view/usePlaylistMutations.ts
+  - apps/web/src/features/library/view/useSelection.ts
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -30,6 +42,20 @@ files:
   - apps/web/src/features/account/view/auth/**/*.tsx
   - apps/web/src/features/account/view/signIn/**/*.tsx
   - apps/web/src/features/account/view/FormField.tsx
+  - apps/web/src/features/library/view/AddToPlaylistSheet.tsx
+  - apps/web/src/features/library/view/AddTracksDialog.tsx
+  - apps/web/src/features/library/view/Controls.tsx
+  - apps/web/src/features/library/view/GroupSections.tsx
+  - apps/web/src/features/library/view/LibraryProvider.tsx
+  - apps/web/src/features/library/view/LibraryScreen.tsx
+  - apps/web/src/features/library/view/LinkRows.tsx
+  - apps/web/src/features/library/view/NameDialog.tsx
+  - apps/web/src/features/library/view/PagedBody.tsx
+  - apps/web/src/features/library/view/PlayControls.tsx
+  - apps/web/src/features/library/view/SelectionBar.tsx
+  - apps/web/src/features/library/view/TrackRows.tsx
+  - apps/web/src/features/library/view/TracksSection.tsx
+  - apps/web/src/features/library/view/useTrackActions.tsx
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -69,6 +95,35 @@ files:
   - apps/ios/Altune/Screens/Auth/SetNewPasswordView.swift
   - apps/ios/Altune/Screens/Auth/SignInView.swift
   - apps/ios/Altune/Screens/Auth/SignUpView.swift
+  - apps/ios/Altune/Screens/Library/AddToPlaylistSheet.swift
+  - apps/ios/Altune/Screens/Library/AddTracksSheet.swift
+  - apps/ios/Altune/Screens/Library/CoverTile.swift
+  - apps/ios/Altune/Screens/Library/GroupTracksScreen.swift
+  - apps/ios/Altune/Screens/Library/LibraryControls.swift
+  - apps/ios/Altune/Screens/Library/LibraryRoute.swift
+  - apps/ios/Altune/Screens/Library/LibraryScreen.swift
+  - apps/ios/Altune/Screens/Library/NameSheet.swift
+  - apps/ios/Altune/Screens/Library/PagedBody.swift
+  - apps/ios/Altune/Screens/Library/PlayControls.swift
+  - apps/ios/Altune/Screens/Library/ReloadsOnLibraryChange.swift
+  - apps/ios/Altune/Screens/Library/SelectionBar.swift
+  - apps/ios/Altune/Screens/Library/TrackListView.swift
+  - apps/ios/Altune/Screens/Library/TrackRow.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/ChangeWatch.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/LibraryView.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/Types.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AcquisitionPoll.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AddTracksModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/BulkDelete.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/FeaturingModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryFeature.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/PagedList.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackActions.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackListModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackSelection.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/AppearanceStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/Servers.swift
 rule:
   all:
     - any:

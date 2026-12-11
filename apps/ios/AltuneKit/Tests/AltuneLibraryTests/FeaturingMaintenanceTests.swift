@@ -65,7 +65,7 @@ struct FeaturingMaintenanceTests {
 
         await model.backfillFeatured()
 
-        #expect(model.backfill == .done("Updated 15 of 140 tracks."))
+        #expect(model.backfill == .done("Updated 15 of 140 songs."))
         #expect(await rig.maintenance.log.calls == [.backfill(0), .backfill(100)])
     }
 
@@ -111,7 +111,7 @@ struct FeaturingMaintenanceTests {
             .success(BackfillPage(scanned: 1, updated: 1, truncated: false, nextOffset: 0))
         }
         await model.backfillFeatured()
-        #expect(model.backfill == .done("Updated 1 of 1 tracks."))
+        #expect(model.backfill == .done("Updated 1 of 1 songs."))
     }
 
     @Test("a backfill already running is not started twice")

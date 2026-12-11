@@ -61,11 +61,11 @@ describe('what adding tracks tells the person', () => {
   it('says what was added and what was already there', () => {
     expect(addedText({ added: 1, skipped: 0 }, 'Morning')).toBe('Added to Morning.');
     expect(addedText({ added: ADDED_THREE, skipped: 1 }, 'Morning')).toBe(
-      'Added 3 tracks to Morning. 1 already there.',
+      'Added 3 songs to Morning. 1 already there.',
     );
     expect(addedText({ added: 0, skipped: 1 }, 'Morning')).toBe('Already in Morning.');
     expect(addedText({ added: 0, skipped: 2 }, 'Morning')).toBe(
-      'All 2 tracks were already in Morning.',
+      'All 2 songs were already in Morning.',
     );
   });
 

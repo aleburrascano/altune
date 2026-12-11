@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ActionMessages, countLabel } from '@shared/ui';
+import { strings } from '@generated/strings';
+import { ActionMessages } from '@shared/ui';
 import type { LibrarySort } from '@features/library/core/libraryView';
 import { loadedItems, tracksOptions } from '@features/library/core/queries';
 import type { TrackScope } from '@features/library/ports/libraryPorts';
@@ -31,10 +32,16 @@ export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps)
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   return (
     <div className="grid gap-3">
-      <PagedBody query={query} count={tracks.length} noun="tracks" emptyText={emptyText}>
+      <PagedBody
+        query={query}
+        count={tracks.length}
+        failureNoun="tracks"
+        loadingText={strings.library.tracks.loading.status}
+        emptyText={emptyText}
+      >
         <div className="title-row">
           <p className="muted" aria-live="polite">
-            {countLabel(total, 'track')}
+            {strings.library.tracks.count({ count: total })}
           </p>
           {!selection.selecting && (
             <div className="hit-controls">
@@ -44,7 +51,7 @@ export function TracksSection({ scope, q, sort, emptyText }: TracksSectionProps)
                 onShuffle={playAll.shuffle}
               />
               <button type="button" className="button" onClick={selection.begin}>
-                Select
+                {strings.library.select.action}
               </button>
             </div>
           )}

@@ -3,6 +3,7 @@ import AltuneStrings
 import SwiftUI
 
 struct AddTracksSheet: View {
+    let playlistName: String
     let onFinished: (String) -> Void
 
     @State private var model: AddTracksModel
@@ -16,6 +17,7 @@ struct AddTracksSheet: View {
         page: PlaylistDetailModel,
         onFinished: @escaping (String) -> Void
     ) {
+        playlistName = page.playlist?.name ?? ""
         self.onFinished = onFinished
         _model = State(initialValue: feature.makeAddTracks(to: page))
     }
@@ -25,7 +27,7 @@ struct AddTracksSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.md) {
                     SearchBox(
-                        prompt: "Search your library",
+                        prompt: Strings.Library.Search.placeholder,
                         text: $text,
                         onSubmit: {},
                         onClear: { text = "" }
@@ -33,7 +35,7 @@ struct AddTracksSheet: View {
                     PagedBody(
                         list: model.tracks.list,
                         action: "load your tracks",
-                        emptyText: "No tracks match."
+                        emptyText: Strings.Library.Tracks.NoMatch.empty
                     ) { items in
                         ForEach(items) { track in
                             TrackRow(
@@ -56,7 +58,7 @@ struct AddTracksSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(palette.canvas)
-            .navigationTitle("Add tracks")
+            .navigationTitle(Strings.Library.AddTracks.title(name: playlistName))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -66,9 +68,11 @@ struct AddTracksSheet: View {
                     if model.isAdding {
                         ProgressView()
                     } else {
-                        Button("Add \(model.chosen.count)", action: add)
-                            .disabled(model.chosen.isEmpty)
-                            .accessibilityIdentifier("add-tracks-submit")
+                        Button(
+                            Strings.Library.AddTracks.action(count: model.chosen.count), action: add
+                        )
+                        .disabled(model.chosen.isEmpty)
+                        .accessibilityIdentifier("add-tracks-submit")
                     }
                 }
             }

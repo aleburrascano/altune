@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { ActionMessages, ConfirmDialog, Loading, RetryNotice, failureText } from '@shared/ui';
 import { playablesOf, playlistSummary, trackLabel } from '@features/library/core/display';
@@ -25,10 +26,15 @@ interface PlaylistBodyProps {
 function useRemoveDanger(playlist: PlaylistDetail): DangerAction {
   const { playlists } = useLibraryPorts();
   return {
-    label: 'Remove',
-    title: 'Remove from playlist',
-    confirmLabel: 'Remove',
-    messageFor: (track) => `Remove ${trackLabel(track)} from ${playlist.name}?`,
+    label: strings.library.playlist.removeTrack.action,
+    labelFor: (track) => strings.library.playlist.removeTrack.label({ title: track.title }),
+    title: strings.library.playlist.removeTrack.title,
+    confirmLabel: strings.library.playlist.removeTrack.action,
+    messageFor: (track) =>
+      strings.library.playlist.removeTrack.confirm({
+        track: trackLabel(track),
+        playlist: playlist.name,
+      }),
     failureAction: 'remove the track',
     run: (track) => playlists.removeTracks(playlist.id, [track.id]),
   };
@@ -44,7 +50,7 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
   const actions = useTrackActions(playlist.tracks, useRemoveDanger(playlist));
 
   useEffect(() => {
-    document.title = `${playlist.name} · Altune`;
+    document.title = strings.library.document.title({ title: playlist.name });
   }, [playlist.name]);
 
   function close(): void {
@@ -84,7 +90,7 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
               setOpen('add');
             }}
           >
-            Add tracks
+            {strings.library.playlist.addTracks.action}
           </button>
           <button
             type="button"
@@ -93,7 +99,7 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
               setOpen('rename');
             }}
           >
-            Rename
+            {strings.library.playlist.rename.action}
           </button>
           <button
             type="button"
@@ -102,12 +108,12 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
               setOpen('delete');
             }}
           >
-            Delete playlist
+            {strings.library.playlist.delete.action}
           </button>
         </div>
       </header>
       {playlist.tracks.length === 0 ? (
-        <p className="muted">This playlist is empty. Add tracks from your library.</p>
+        <p className="muted">{strings.library.playlist.empty}</p>
       ) : (
         <TrackRows tracks={playlist.tracks} actions={actions.rows} />
       )}
@@ -115,9 +121,9 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
       {actions.overlay}
       {open === 'rename' && (
         <NameDialog
-          title="Rename playlist"
+          title={strings.library.playlist.rename.title}
           initial={playlist.name}
-          submitLabel="Rename"
+          submitLabel={strings.library.playlist.rename.action}
           busy={rename.busy}
           failure={rename.failure}
           onSubmit={(name) => {
@@ -128,9 +134,9 @@ function PlaylistBody({ playlist }: PlaylistBodyProps) {
       )}
       {open === 'delete' && (
         <ConfirmDialog
-          title="Delete playlist"
-          message={`Delete ${playlist.name}? The tracks stay in your library.`}
-          confirmLabel="Delete playlist"
+          title={strings.library.playlist.delete.title}
+          message={strings.library.playlist.delete.confirm({ name: playlist.name })}
+          confirmLabel={strings.library.playlist.delete.action}
           busy={remove.busy}
           failure={remove.failure}
           onConfirm={() => {
@@ -155,9 +161,9 @@ export function PlaylistScreen() {
   });
 
   return (
-    <section aria-label="Playlist" className="grid gap-4">
+    <section aria-label={strings.library.playlist.screen.label} className="grid gap-4">
       <Link to={LIBRARY_PATH} className="back-link">
-        Back to library
+        {strings.library.backToLibrary.action}
       </Link>
       {query.isError && failureKindOf(query.error) === 'not-found' && (
         <p role="alert" className="alert">
@@ -173,7 +179,7 @@ export function PlaylistScreen() {
         />
       )}
       {query.data === undefined ? (
-        query.isPending && <Loading label="Loading the playlist…" />
+        query.isPending && <Loading label={strings.library.playlist.loading.status} />
       ) : (
         <PlaylistBody playlist={query.data} />
       )}

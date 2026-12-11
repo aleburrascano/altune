@@ -56,9 +56,9 @@ struct CoreTests {
             return PlaylistRules.addedText(outcome, playlistName: "Road")
         }
         #expect(text(1, 0) == "Added to Road.")
-        #expect(text(3, 2) == "Added 3 tracks to Road. 2 already there.")
+        #expect(text(3, 2) == "Added 3 songs to Road. 2 already there.")
         #expect(text(0, 1) == "Already in Road.")
-        #expect(text(0, 4) == "All 4 tracks were already in Road.")
+        #expect(text(0, 4) == "All 4 songs were already in Road.")
     }
 
     @Test("a new playlist says when its tracks could not be added")
@@ -83,11 +83,11 @@ struct CoreTests {
         #expect(LibraryDisplay.line(withAlbum) == "Artist \u{00B7} Disc")
         let album = AlbumGroup(
             key: "k", identityKey: "i", album: "Disc", artist: "Artist", year: 2001, trackCount: 1)
-        #expect(LibraryDisplay.line(album) == "Artist \u{00B7} 2001 \u{00B7} 1 track")
-        #expect(LibraryDisplay.summary(trackCount: 2, totalDurationSeconds: 20) == "2 tracks")
+        #expect(LibraryDisplay.line(album) == "Artist \u{00B7} 2001 \u{00B7} 1 song")
+        #expect(LibraryDisplay.summary(trackCount: 2, totalDurationSeconds: 20) == "2 songs")
         #expect(
             LibraryDisplay.summary(trackCount: 2, totalDurationSeconds: 600)
-                == "2 tracks \u{00B7} 10 min")
+                == "2 songs \u{00B7} 10 min")
         #expect(AcquisitionStatus.pending.text == "Downloading\u{2026}")
         #expect(AcquisitionStatus.failed.text == "Download failed")
         #expect(AcquisitionStatus.ready.text == "In library")

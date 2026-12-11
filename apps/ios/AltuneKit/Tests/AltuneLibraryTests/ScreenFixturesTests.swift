@@ -61,7 +61,7 @@ struct LibraryScreenFixturesTests {
 
         let maintenance = feature.makeMaintenanceModel()
         await maintenance.backfillFeatured()
-        #expect(maintenance.backfill == .done("Updated 2 of 5 tracks."))
+        #expect(maintenance.backfill == .done("Updated 2 of 5 songs."))
         await maintenance.clearSearchHistory()
         #expect(maintenance.history == .done("Search history cleared."))
     }

@@ -1,20 +1,17 @@
 import AltuneShared
+import AltuneStrings
 
 extension AcquisitionStatus {
     public var text: String {
         switch self {
-        case .pending: return "Downloading\u{2026}"
-        case .failed: return "Download failed"
-        case .ready: return "In library"
+        case .pending: return Strings.Library.Track.Pending.status
+        case .failed: return Strings.Library.Track.Failed.status
+        case .ready: return Strings.Library.Track.Ready.status
         }
     }
 }
 
 public enum LibraryDisplay {
-    public static func countLabel(_ count: Int, _ noun: String) -> String {
-        "\(count) \(noun)\(count == 1 ? "" : "s")"
-    }
-
     public static func line(_ track: LibraryEntry) -> String {
         track.album.map { "\(track.artist) \u{00B7} \($0)" } ?? track.artist
     }
@@ -22,26 +19,28 @@ public enum LibraryDisplay {
     public static func line(_ album: AlbumGroup) -> String {
         var parts = [album.artist]
         if let year = album.year { parts.append(String(year)) }
-        parts.append(countLabel(album.trackCount, "track"))
+        parts.append(Strings.Library.Tracks.count(count: album.trackCount))
         return parts.joined(separator: " \u{00B7} ")
     }
 
     public static func line(_ artist: ArtistGroup) -> String {
-        countLabel(artist.trackCount, "track")
+        Strings.Library.Tracks.count(count: artist.trackCount)
     }
 
     public static func line(_ playlist: Playlist) -> String {
-        countLabel(playlist.trackCount, "track")
+        Strings.Library.Tracks.count(count: playlist.trackCount)
     }
 
     public static func summary(trackCount: Int, totalDurationSeconds: Int) -> String {
-        let tracks = countLabel(trackCount, "track")
+        let tracks = Strings.Library.Tracks.count(count: trackCount)
         let minutes = Int((Double(totalDurationSeconds) / 60).rounded())
-        return minutes < 1 ? tracks : "\(tracks) \u{00B7} \(minutes) min"
+        return minutes < 1
+            ? tracks : Strings.Library.Playlist.Summary.body(tracks: tracks, minutes: minutes)
     }
 
     public static func backfillSummary(_ total: BackfillTotal) -> String {
-        "Updated \(total.updated) of \(total.scanned) tracks."
+        Strings.Library.FeaturedArtists.Updated.status(
+            updated: total.updated, scanned: total.scanned)
     }
 
     public static func bulkDeleteFailure(_ result: BulkDeleteResult) -> String? {

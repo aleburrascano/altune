@@ -1,4 +1,5 @@
 import AltuneShared
+import AltuneStrings
 import Observation
 
 public enum MaintenanceState: Equatable, Sendable {
@@ -72,7 +73,7 @@ public final class MaintenanceModel {
         history = .running
         do throws(RequestFailure) {
             try await server.clearSearchHistory()
-            history = .done("Search history cleared.")
+            history = .done(Strings.Library.SearchHistory.Cleared.status)
         } catch {
             history = .failed(error.message(whileTrying: "clear the search history"))
         }

@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { AddOutcome, CreatedPlaylist } from '@features/library/core/types';
 
 export const MAX_NAME_BYTES = 100;
@@ -25,18 +26,22 @@ export function checkName(raw: string, current: string | null): NameCheck {
 
 export function addedText(outcome: AddOutcome, playlistName: string): string {
   if (outcome.added === 0) {
-    return outcome.skipped === 1
-      ? `Already in ${playlistName}.`
-      : `All ${String(outcome.skipped)} tracks were already in ${playlistName}.`;
+    return strings.library.addToPlaylist.alreadyThere.status({
+      count: outcome.skipped,
+      name: playlistName,
+    });
   }
-  const added = outcome.added === 1 ? 'Added to' : `Added ${String(outcome.added)} tracks to`;
-  const skipped = outcome.skipped === 0 ? '' : ` ${String(outcome.skipped)} already there.`;
-  return `${added} ${playlistName}.${skipped}`;
+  const added = strings.library.addToPlaylist.added.status({
+    count: outcome.added,
+    name: playlistName,
+  });
+  if (outcome.skipped === 0) return added;
+  return `${added} ${strings.library.addToPlaylist.skipped.status({ count: outcome.skipped })}`;
 }
 
 export function createdText({ playlist, outcome }: CreatedPlaylist): string {
   if (outcome === null) {
     return `Created ${playlist.name}, but the tracks could not be added. Add them from the playlist.`;
   }
-  return `Created ${playlist.name}. ${addedText(outcome, playlist.name)}`;
+  return `${strings.library.addToPlaylist.created.status({ name: playlist.name })} ${addedText(outcome, playlist.name)}`;
 }

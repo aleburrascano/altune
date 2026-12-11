@@ -1,4 +1,4 @@
-import { countLabel } from '@shared/ui';
+import { strings } from '@generated/strings';
 import type {
   AcquisitionStatus,
   AlbumGroup,
@@ -13,12 +13,12 @@ const SECONDS_PER_MINUTE = 60;
 export function statusText(status: AcquisitionStatus): string {
   switch (status) {
     case 'pending':
-      return 'Downloading…';
+      return strings.library.track.pending.status;
     case 'failed':
-      return 'Download failed';
+      return strings.library.track.failed.status;
     case 'ready':
     case 'unknown':
-      return 'In library';
+      return strings.library.track.ready.status;
   }
 }
 
@@ -27,23 +27,23 @@ export function trackLine(track: LibraryTrack): string {
 }
 
 export function albumLine(album: AlbumGroup): string {
-  const parts = [album.artist, countLabel(album.trackCount, 'track')];
+  const parts = [album.artist, strings.library.tracks.count({ count: album.trackCount })];
   if (album.year !== null) parts.splice(1, 0, String(album.year));
   return parts.join(' · ');
 }
 
 export function artistLine(artist: ArtistGroup): string {
-  return countLabel(artist.trackCount, 'track');
+  return strings.library.tracks.count({ count: artist.trackCount });
 }
 
 export function playlistLine(playlist: Playlist): string {
-  return countLabel(playlist.trackCount, 'track');
+  return strings.library.tracks.count({ count: playlist.trackCount });
 }
 
 export function playlistSummary(trackCount: number, totalDurationSeconds: number): string {
-  const tracks = countLabel(trackCount, 'track');
+  const tracks = strings.library.tracks.count({ count: trackCount });
   const minutes = Math.round(totalDurationSeconds / SECONDS_PER_MINUTE);
-  return minutes < 1 ? tracks : `${tracks} · ${String(minutes)} min`;
+  return minutes < 1 ? tracks : strings.library.playlist.summary.body({ tracks, minutes });
 }
 
 const WARM_LIMIT = 10;

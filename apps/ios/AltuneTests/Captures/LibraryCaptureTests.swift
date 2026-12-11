@@ -132,7 +132,7 @@ final class LibraryCaptureTests: CaptureTestCase {
             let maintenance = services.library.makeMaintenanceModel()
             await maintenance.backfillFeatured()
             let message = try XCTUnwrap(maintenance.backfill.message, "the backfill said nothing")
-            XCTAssertTrue(message.contains("Updated 2 of 5 tracks."), message)
+            XCTAssertTrue(message.contains("Updated 2 of 5 songs."), message)
             return Shot(settings(services, maintenance: maintenance))
         }
         try await capture("settings-clear-confirm") { _ in

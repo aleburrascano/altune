@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { strings } from '@generated/strings';
 import { useDebouncedValue } from '@shared/ui';
 import {
   MIN_QUERY_LENGTH,
@@ -22,7 +23,7 @@ import { useCreatePlaylist } from '@features/library/view/usePlaylistMutations';
 
 const QUERY_DEBOUNCE_MS = 300;
 const ALL_TRACKS = { by: 'all' } as const;
-const SHORT_HINT = `Type at least ${String(MIN_QUERY_LENGTH)} characters to search.`;
+const SHORT_HINT = strings.library.search.short.body({ count: MIN_QUERY_LENGTH });
 
 interface SectionProps {
   params: LibraryParams;
@@ -39,7 +40,7 @@ function Section({ params }: SectionProps) {
           q={params.q}
           sort={params.sort}
           emptyText={
-            params.q === '' ? 'No tracks yet. Search for music and save it.' : 'No tracks match.'
+            params.q === '' ? strings.library.tracks.empty : strings.library.tracks.noMatch.empty
           }
         />
       );
@@ -81,7 +82,7 @@ export function LibraryScreen() {
   return (
     <section aria-labelledby="library-title" className="grid gap-4">
       <div className="title-row">
-        <h1 id="library-title">Library</h1>
+        <h1 id="library-title">{strings.library.screen.title}</h1>
         <button
           type="button"
           className="button button-primary"
@@ -90,7 +91,7 @@ export function LibraryScreen() {
             setCreating(true);
           }}
         >
-          New playlist
+          {strings.library.playlist.new.action}
         </button>
       </div>
       <LibraryControls
@@ -116,9 +117,9 @@ export function LibraryScreen() {
       <Section params={params} />
       {creating && (
         <NameDialog
-          title="New playlist"
+          title={strings.library.playlist.new.title}
           initial=""
-          submitLabel="Create"
+          submitLabel={strings.library.name.create.action}
           busy={create.busy}
           failure={create.failure}
           onSubmit={(name) => {

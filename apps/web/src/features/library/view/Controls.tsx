@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { FormEvent } from 'react';
+import { strings } from '@generated/strings';
 import { LIBRARY_CHIPS, MAX_QUERY_LENGTH, sortOptionsOf } from '@features/library/core/libraryView';
 import type { LibraryChip, LibrarySort } from '@features/library/core/libraryView';
 
@@ -37,7 +38,7 @@ export function LibraryControls({
     <div className="grid gap-3">
       <form role="search" onSubmit={submit} className="grid gap-1">
         <label htmlFor={`${ids}-q`} className="sr-only">
-          Search your library
+          {strings.library.search.field.label}
         </label>
         <div className="search-field">
           <input
@@ -47,7 +48,7 @@ export function LibraryControls({
             autoComplete="off"
             enterKeyHint="search"
             maxLength={MAX_QUERY_LENGTH}
-            placeholder="Search your library"
+            placeholder={strings.library.search.placeholder}
             value={text}
             aria-describedby={hint === null ? undefined : `${ids}-hint`}
             onChange={(event) => {
@@ -56,7 +57,7 @@ export function LibraryControls({
           />
           {text !== '' && (
             <button type="button" className="button" onClick={onClear}>
-              Clear
+              {strings.library.search.clear.action}
             </button>
           )}
         </div>
@@ -66,7 +67,7 @@ export function LibraryControls({
           </p>
         )}
       </form>
-      <ul className="chip-row" aria-label="Library sections">
+      <ul className="chip-row" aria-label={strings.library.chips.label}>
         {LIBRARY_CHIPS.map((entry) => (
           <li key={entry.chip}>
             <button
@@ -83,7 +84,7 @@ export function LibraryControls({
         ))}
       </ul>
       <div className="sort-control">
-        <label htmlFor={`${ids}-sort`}>Sort by</label>
+        <label htmlFor={`${ids}-sort`}>{strings.library.sort.field.title}</label>
         <select
           id={`${ids}-sort`}
           className="field"

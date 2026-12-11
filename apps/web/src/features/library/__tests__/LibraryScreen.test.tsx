@@ -21,7 +21,9 @@ const TOTAL_TRACKS = 60;
 const PAGE_SIZE = 50;
 const PLAYER_NOTICE = 'Player coming soon';
 const NO_PLAYLISTS = /No playlists yet/;
-const NO_TRACKS = /No tracks yet/;
+const NO_TRACKS = /No songs yet/;
+const NO_ALBUMS = /No albums yet/;
+const NO_ARTISTS = /No artists yet/;
 const PLAY_BUTTON = /Play/;
 const PARTIAL_LOAD = /so only 1 track loaded so far will play/;
 
@@ -105,7 +107,7 @@ describe('the library playlists', () => {
 
     const link = await screen.findByRole('link', { name: 'Morning' });
     expect(link).toHaveAttribute('href', '/library/playlists/p%201');
-    expect(rowOf('Morning')).toHaveTextContent('2 tracks');
+    expect(rowOf('Morning')).toHaveTextContent('2 songs');
     expect(asked).toEqual(['recent']);
     expect(screen.getByRole('button', { name: 'Playlists' })).toHaveAttribute(
       'aria-pressed',
@@ -253,7 +255,7 @@ describe('the library tracks', () => {
     expect(rowOf('First Light')).toHaveTextContent('3:35 · In library');
     expect(rowOf('Slow Tide')).toHaveTextContent('Downloading…');
     expect(rowOf('Odd One')).toHaveTextContent('In library');
-    expect(screen.getByText('3 tracks')).toBeInTheDocument();
+    expect(screen.getByText('3 songs')).toBeInTheDocument();
     expect(screen.getByLabelText('Sort by')).toHaveValue('year');
   });
 
@@ -303,11 +305,33 @@ describe('the library tracks', () => {
   it('says nothing matched a search, and offers the whole library back', async () => {
     const user = renderLibrary(portsWith({}), '/library?view=tracks&q=zzz');
 
-    expect(await screen.findByText('No tracks match.')).toBeInTheDocument();
+    expect(await screen.findByText('No songs match.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear' }));
 
     expect(await screen.findByText(NO_TRACKS)).toBeInTheDocument();
     expect(locationText()).toBe('/library?view=tracks');
+  });
+
+  it('says no albums matched a search, and not that there are none', async () => {
+    renderLibrary(portsWith({}), '/library?view=albums&q=zzz');
+
+    expect(await screen.findByText('No albums match.')).toBeInTheDocument();
+    expect(screen.queryByText(NO_ALBUMS)).not.toBeInTheDocument();
+  });
+
+  it('says no artists matched a search, and not that there are none', async () => {
+    renderLibrary(portsWith({}), '/library?view=artists&q=zzz');
+
+    expect(await screen.findByText('No artists match.')).toBeInTheDocument();
+    expect(screen.queryByText(NO_ARTISTS)).not.toBeInTheDocument();
+  });
+
+  it('says there are no albums or artists yet when nothing was searched for', async () => {
+    renderLibrary(portsWith({}), '/library?view=albums');
+    expect(await screen.findByText(NO_ALBUMS)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Artists' }));
+    expect(await screen.findByText(NO_ARTISTS)).toBeInTheDocument();
   });
 
   it('loads the next page from where the last one ended and keeps the first', async () => {
@@ -532,7 +556,7 @@ describe('deleting a track', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Delete Doomed' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete track' });
+    const dialog = screen.getByRole('dialog', { name: 'Delete song' });
     expect(dialog).toHaveTextContent('Delete Doomed — Ada Artist from your library?');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
@@ -752,8 +776,8 @@ describe('selecting several tracks', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Select Two' }));
 
     await user.click(screen.getByRole('button', { name: 'Delete' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete tracks' });
-    expect(dialog).toHaveTextContent('Delete 2 tracks from your library?');
+    const dialog = screen.getByRole('dialog', { name: 'Delete songs' });
+    expect(dialog).toHaveTextContent('Delete 2 songs from your library?');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
     expect(deleted).toEqual([]);
@@ -852,7 +876,7 @@ describe('the library albums and artists', () => {
     const link = await screen.findByRole('link', { name: 'Dawn' });
 
     expect(link).toHaveAttribute('href', '/library/albums/alb%2F1?title=Dawn&by=Ada+Artist');
-    expect(rowOf('Dawn')).toHaveTextContent('Ada Artist · 1999 · 3 tracks');
+    expect(rowOf('Dawn')).toHaveTextContent('Ada Artist · 1999 · 3 songs');
     expect(asked[0]).toMatchObject({ sort: 'az', q: '', offset: 0 });
   });
 
@@ -879,9 +903,9 @@ describe('the library albums and artists', () => {
 
     await user.click(screen.getByRole('button', { name: 'Albums' }));
 
-    expect(await screen.findByText('No albums yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No albums yet. Save an album to see it.')).toBeInTheDocument();
     expect(locationText()).toBe('/library?view=albums');
-    await user.click(screen.getByRole('button', { name: 'Tracks' }));
+    await user.click(screen.getByRole('button', { name: 'Songs' }));
     expect(await screen.findByText(NO_TRACKS)).toBeInTheDocument();
     expect(locationText()).toBe('/library?view=tracks');
   });

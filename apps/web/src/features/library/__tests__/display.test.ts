@@ -24,8 +24,8 @@ describe('library display', () => {
   it('describes a track by artist and album, and an album by artist, year and size', () => {
     expect(trackLine(trackOf())).toBe('Ada Artist · Dawn');
     expect(trackLine(trackOf({ album: null }))).toBe('Ada Artist');
-    expect(albumLine(albumOf())).toBe('Ada Artist · 1999 · 3 tracks');
-    expect(albumLine(albumOf({ year: null, trackCount: 1 }))).toBe('Ada Artist · 1 track');
+    expect(albumLine(albumOf())).toBe('Ada Artist · 1999 · 3 songs');
+    expect(albumLine(albumOf({ year: null, trackCount: 1 }))).toBe('Ada Artist · 1 song');
   });
 
   it('plays only a track that has finished downloading', () => {
@@ -56,9 +56,9 @@ describe('library display', () => {
   });
 
   it('summarises a playlist by count and rounded minutes, leaving out a length under half a minute', () => {
-    expect(playlistSummary(TWO_TRACKS, TEN_MINUTES)).toBe('2 tracks · 10 min');
-    expect(playlistSummary(1, SECONDS_PER_HOUR)).toBe('1 track · 60 min');
-    expect(playlistSummary(1, TWENTY_SECONDS)).toBe('1 track');
-    expect(playlistSummary(0, 0)).toBe('0 tracks');
+    expect(playlistSummary(TWO_TRACKS, TEN_MINUTES)).toBe('2 songs · 10 min');
+    expect(playlistSummary(1, SECONDS_PER_HOUR)).toBe('1 song · 60 min');
+    expect(playlistSummary(1, TWENTY_SECONDS)).toBe('1 song');
+    expect(playlistSummary(0, 0)).toBe('0 songs');
   });
 });

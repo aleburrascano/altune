@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum LibraryChip: String, CaseIterable, Equatable, Sendable {
     case playlists
     case tracks
@@ -6,10 +8,10 @@ public enum LibraryChip: String, CaseIterable, Equatable, Sendable {
 
     public var label: String {
         switch self {
-        case .playlists: return "Playlists"
-        case .tracks: return "Tracks"
-        case .albums: return "Albums"
-        case .artists: return "Artists"
+        case .playlists: return Strings.Library.Chip.Playlists.title
+        case .tracks: return Strings.Library.Chip.Tracks.title
+        case .albums: return Strings.Library.Chip.Albums.title
+        case .artists: return Strings.Library.Chip.Artists.title
         }
     }
 
@@ -35,9 +37,9 @@ public enum LibrarySort: String, Equatable, Sendable {
 
     public var label: String {
         switch self {
-        case .recent: return "Recent"
-        case .alphabetical: return "A\u{2013}Z"
-        case .year: return "Year"
+        case .recent: return Strings.Library.Sort.Recent.title
+        case .alphabetical: return Strings.Library.Sort.Alphabetical.title
+        case .year: return Strings.Library.Sort.Year.title
         }
     }
 }
