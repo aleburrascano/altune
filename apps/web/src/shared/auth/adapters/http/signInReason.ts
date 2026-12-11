@@ -1,4 +1,4 @@
-import { kindOfStatus } from '@shared/failure';
+import { AUTH_ERROR, kindOfStatus } from '@shared/failure';
 import type {
   AuthApiError,
   SignInFailureReason,
@@ -34,24 +34,24 @@ export function transientReasonOf(error: AuthApiError): TransientFailureReason {
 export function signUpReasonOf(error: AuthApiError): SignUpFailureReason {
   const transient = transientReasonOf(error);
   if (transient !== 'unknown') return transient;
-  if (error.code === 'weak_password') return 'weak_password';
-  if (error.code === 'user_already_exists' || error.code === 'email_exists') {
+  if (error.code === AUTH_ERROR.weakPassword) return 'weak_password';
+  if (error.code === AUTH_ERROR.userAlreadyExists || error.code === AUTH_ERROR.emailExists) {
     return 'already_registered';
   }
-  if (error.code === 'signup_disabled') return 'signup_disabled';
+  if (error.code === AUTH_ERROR.signupDisabled) return 'signup_disabled';
   return 'unknown';
 }
 
 export function updatePasswordReasonOf(error: AuthApiError): UpdatePasswordFailureReason {
   const transient = transientReasonOf(error);
-  if (transient === 'unknown' && error.code === 'weak_password') return 'weak_password';
+  if (transient === 'unknown' && error.code === AUTH_ERROR.weakPassword) return 'weak_password';
   return transient;
 }
 
 export function signInReasonOf(error: AuthApiError): SignInFailureReason {
   const transient = transientReasonOf(error);
   if (transient !== 'unknown') return transient;
-  if (error.code === 'email_not_confirmed') return 'email_not_confirmed';
-  if (error.code === 'invalid_credentials') return 'invalid_credentials';
+  if (error.code === AUTH_ERROR.emailNotConfirmed) return 'email_not_confirmed';
+  if (error.code === AUTH_ERROR.invalidCredentials) return 'invalid_credentials';
   return 'unknown';
 }

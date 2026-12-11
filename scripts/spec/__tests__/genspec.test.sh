@@ -176,6 +176,14 @@ printf '%s\n' "package apierror" >"$go_file"
 expect 1 "a hand-edited error file fails the check, naming it" "codes.generated.go differs" --check "$root"
 [ "$(cat "$go_file")" = "package apierror" ] || fail "--check wrote a file"
 
+web_errors=$root/apps/web/src/shared/failure/core/apiErrorCodes.generated.ts
+grep -q "^export const API_ERROR = {" "$web_errors" || fail "the web error file has no API_ERROR constants"
+grep -q "^export const AUTH_ERROR = {" "$web_errors" || fail "the web error file has no AUTH_ERROR constants"
+
+root=$(errors_tree name-collision)
+mutate "$root" '"code": "library.playlist_not_found"' '"code": "library.track_not__found"'
+expect 1 "two codes that make one TypeScript name are refused" "both make the TypeScript name catalogTrackNotFound" "$root"
+
 root=$(errors_tree unknown-kind)
 mutate "$root" '"kind": "not_found", "go": "CodeCatalogTrackNotFound"' '"kind": "gone", "go": "CodeCatalogTrackNotFound"'
 expect 1 "an undeclared kind is refused with the entry and field" "codes[30] (library.track_not_found).kind" "$root"
