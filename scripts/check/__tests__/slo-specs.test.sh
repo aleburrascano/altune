@@ -34,6 +34,11 @@ apiVersion: openslo/v1
 kind: AlertCondition
 metadata:
   name: budget-burning-fast
+YAML
+  if [ -n "${2:-}" ]; then
+    printf '  annotations:\n    altune.app/min-total: %s\n    altune.app/min-bad: %s\n' "$1" "$2"
+  fi
+  cat <<'YAML'
 spec:
   severity: page
   condition:
@@ -107,7 +112,12 @@ service() {
 fresh() {
   rm -rf "$work/d"
   mkdir -p "$work/d"
-  global >"$work/d/_global.yaml"
+  global '"20"' '"3"' >"$work/d/_global.yaml"
+}
+
+fresh_floor() {
+  fresh
+  global "$@" >"$work/d/_global.yaml"
 }
 
 good() {
@@ -192,6 +202,19 @@ fresh; { service feat feat; slo feat-a feat diagnostic no 4w true Occurrences no
 expect 1 "a metricSourceRef missing from _global.yaml fails" 'metricSourceRef "nowhere" is not a DataSource in _global.yaml'
 fresh; { service feat feat; slo feat-a feat headline yes 4w true Occurrences client-events nowhere 0.95; } >"$work/d/feat.yaml"
 expect 1 "an alertPolicyRef missing from _global.yaml fails" 'alertPolicyRef "nowhere" is not a AlertPolicy in _global.yaml'
+
+fresh_floor; good feat
+expect 1 "an alert condition with no evidence floor fails" 'altune.app/min-total" must be a positive whole number'
+fresh_floor 20 3; good feat
+expect 1 "an evidence floor written as a number, not a string, fails" 'altune.app/min-total" must be a positive whole number written as a string'
+fresh_floor '"0"' '"3"'; good feat
+expect 1 "a zero min-total fails" 'altune.app/min-total" must be a positive whole number'
+fresh_floor '"20"' '"x"'; good feat
+expect 1 "a non-numeric min-bad fails" 'altune.app/min-bad" must be a positive whole number'
+fresh_floor '"3"' '"20"'; good feat
+expect 1 "a min-bad above min-total fails" "must not exceed altune.app/min-total"
+fresh_floor '"20"' '"20"'; good feat
+expect 0 "a min-bad equal to min-total passes" ""
 
 fresh
 expect 2 "a directory with no feature file could not be checked" "holds no feature file"

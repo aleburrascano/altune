@@ -37,13 +37,21 @@ OpenSLO allows any prefixed key, and the feature files use these:
 | `altune.app/judge` | What makes an event good, and why. |
 | `altune.app/source` | Where the threshold comes from, with a link when there is one. |
 
+## Alerts
+
+`_global.yaml` is the one source of every alert number. The go-api email notifier sends the alert to `ALERT_EMAIL_TO`; the overseer has no notifier and only shows the result.
+
+- `budget-burning-fast` fires when the burn rate is at least `threshold` (14.4, which is 2% of a 30 day budget and 2.14% of this 4 week window) over both `lookbackWindow` (1 h) and `alertAfter` (5 min).
+- The evidence floor keeps one person's handful of events from paging: the long window needs at least `altune.app/min-total` events, and at least `altune.app/min-bad` of them bad. Both are annotations on the condition, written as strings.
+- `alertWhenNoData: true` means the evaluator is stale or failing. It never means that no events arrived: nobody uses the app for 8 hours a night, so a quiet night stays silent.
+
 ## Check
 
 ```bash
 bash scripts/check/slo-specs.sh
 ```
 
-It runs in the `push` and `ci` tiers of `scripts/check/run.sh` and fails when `oslo validate` rejects a file, or when a repo rule in `scripts/check/slo-specs.mjs` is broken: one Service named after the file, SLO names and `spec.service` tied to the feature, a tier on every SLO, at most 5 headline SLOs, alert policies on headline SLOs only, a 4 week rolling window with `Occurrences`, and every `metricSourceRef` and `alertPolicyRef` naming a document in `_global.yaml`. `oslo` is the OpenSLO CLI, pinned in `scripts/check/tools/go.mod` and built by `scripts/check/go-tool.sh`. A file must not start with `---`, since oslo rejects the empty document it makes.
+It runs in the `push` and `ci` tiers of `scripts/check/run.sh` and fails when `oslo validate` rejects a file, or when a repo rule in `scripts/check/slo-specs.mjs` is broken: one Service named after the file, SLO names and `spec.service` tied to the feature, a tier on every SLO, at most 5 headline SLOs, alert policies on headline SLOs only, the evidence floor annotations on every alert condition, a 4 week rolling window with `Occurrences`, and every `metricSourceRef` and `alertPolicyRef` naming a document in `_global.yaml`. `oslo` is the OpenSLO CLI, pinned in `scripts/check/tools/go.mod` and built by `scripts/check/go-tool.sh`. A file must not start with `---`, since oslo rejects the empty document it makes.
 
 ## Add a feature
 
