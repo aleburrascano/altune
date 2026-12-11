@@ -36,7 +36,7 @@ public struct TelemetryPlayStartSink: PlayStartSink {
     }
 
     public func record(_ payload: PlayStartPayload) async {
-        recorder.record(ClientEvent(type: .playStart, payload: Self.body(payload)))
+        recorder.record(ClientEvent.buildPlayStart(payload: Self.body(payload)))
     }
 
     static func body(_ payload: PlayStartPayload) -> Payload {

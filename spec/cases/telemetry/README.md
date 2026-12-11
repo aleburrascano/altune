@@ -38,7 +38,7 @@ The events a client builds from what the person did, with Expo's payload keys. A
 
 ## `events.json`
 
-- `discoveryTypes`, `operationalTypes` and `paths`: which route each type takes.
+- `paths`: the route of each channel. Which channel a type is on is in `spec/events/catalog.json`, which both suites read.
 - `wire`: how an event becomes the request body: session id into the payload, the id and time, the correlation id lifted to the top level of an operational event, and no owner.
 - `screenView`: the event for a route (the pattern, never the address with its ids).
 - `session`: when a quiet gap (over 30 minutes) starts a new session.

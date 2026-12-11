@@ -1,38 +1,6 @@
 public typealias Payload = [String: JSONValue]
 
-public enum EventType: String, CaseIterable, Codable, Sendable {
-    case resultsShown = "results_shown"
-    case resultClicked = "result_clicked"
-    case play
-    case skip
-    case completed
-    case libraryAdd = "library_add"
-    case wrongAlbum = "wrong_album"
-    case searchFailed = "search_failed"
-    case searchDegraded = "search_degraded"
-
-    case playbackHealth = "playback_health"
-    case searchDetailHealth = "search_detail_health"
-    case downloadUI = "download_ui"
-    case clientError = "client_error"
-    case userAction = "user_action"
-    case failureShown = "failure_shown"
-    case sseReconnect = "sse_reconnect"
-    case outboxFlushFailed = "outbox_flush_failed"
-    case downloadFailed = "download_failed"
-    case screenView = "screen_view"
-    case playStart = "play_start"
-
-    public var isOperational: Bool {
-        switch self {
-        case .resultsShown, .resultClicked, .play, .skip, .completed, .libraryAdd, .wrongAlbum,
-            .searchFailed, .searchDegraded:
-            return false
-        default:
-            return true
-        }
-    }
-
+extension EventType {
     public var path: String {
         isOperational ? "/v1/telemetry/events" : "/v1/discovery/events"
     }
@@ -57,7 +25,7 @@ public struct ClientEvent: Equatable, Sendable {
     }
 
     public static func screenView(route: String) -> ClientEvent {
-        ClientEvent(type: .screenView, payload: ["route": .string(route)])
+        buildScreenView(payload: ["route": .string(route)])
     }
 
     public func withSession(_ sessionID: String) -> ClientEvent {

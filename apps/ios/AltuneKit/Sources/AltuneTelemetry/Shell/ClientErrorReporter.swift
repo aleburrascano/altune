@@ -110,7 +110,7 @@ public actor ClientErrorReporter {
     private func event(_ payload: Payload, suppressed: Int) -> ClientEvent {
         var body = payload
         if suppressed > 0 { body["suppressed_repeats"] = .int(suppressed) }
-        return ClientEvent(type: .clientError, payload: body)
+        return ClientEvent.buildClientError(payload: body)
     }
 
     private func timer(

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export name="files generated from spec/ equal a fresh generation (spec-generated)"
 export tiers="push ci"
-export inputs="spec scripts/spec apps/api/platform/monitoring/internal/domain apps/api/search/internal/domain apps/api/shared/apierror apps/api/shared/httpserver apps/api/auth/internal apps/api/go.mod apps/web/src/generated mise.toml"
+export inputs="spec scripts/spec apps/api/platform/monitoring/internal/domain apps/api/search/internal/domain apps/api/shared/apierror apps/api/shared/httpserver apps/api/auth/internal apps/api/go.mod apps/web/src/generated apps/ios/AltuneKit/Sources/AltuneTelemetry/Core mise.toml"
 export needs="node go mise"
 . "$(dirname "$0")/../lib.sh"
 go_pin
