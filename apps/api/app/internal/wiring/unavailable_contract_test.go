@@ -15,7 +15,6 @@ import (
 	"net/url"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -190,7 +189,7 @@ func pathValue(name string) string {
 	return probeUUID
 }
 
-func shapeOverrides(now time.Time) map[string]probeShape {
+func shapeOverrides() map[string]probeShape {
 	favorite := `{"kind":"track","title":"Song","subtitle":"Artist","image_url":"https://example.com/a.jpg"}`
 	return map[string]probeShape{
 		"PUT /v1/discovery/favorites":           {body: favorite},
@@ -204,7 +203,6 @@ func shapeOverrides(now time.Time) map[string]probeShape {
 		"PUT /v1/playback/queue-state":          {body: `{"track_ids":[],"repeat_mode":"off","source_id":"library"}`},
 		"POST /v1/public/auth-failures":         {body: `{"reason":"unknown","app_version":"1.0.0"}`},
 		"PUT /v1/playback/queue-state/position": {body: `{"current_index":0,"current_track_id":"` + probeUUID + `","position_ms":0}`},
-		"GET /observe/slis/client":              {query: url.Values{"since_ms": {strconv.FormatInt(now.Add(-time.Hour).UnixMilli(), 10)}}},
 		"POST /v1/telemetry/events":             {body: `{"type":"screen_view","event_id":"` + probeUUID + `","correlation_id":"` + probeUUID + `","client_occurred_at":"2026-01-02T03:04:05Z","payload":{}}`},
 		"POST /v1/public/telemetry/events":      {headers: map[string]string{"X-Altune-Platform": "web", "X-Altune-App-Version": "1.2.3"}},
 		"POST /v1/discovery/events":             {body: `{"type":"play","event_id":"` + probeUUID + `","correlation_id":"` + probeUUID + `","client_occurred_at":"2026-01-02T03:04:05Z","search_id":"` + probeUUID + `","payload":{}}`},
@@ -218,9 +216,9 @@ func shapeOverrides(now time.Time) map[string]probeShape {
 	}
 }
 
-func requestFor(t *testing.T, doc specNode, o specOperation, now time.Time, token string) *http.Request {
+func requestFor(t *testing.T, doc specNode, o specOperation, token string) *http.Request {
 	t.Helper()
-	override := shapeOverrides(now)[o.name()]
+	override := shapeOverrides()[o.name()]
 	path := o.path
 	query := url.Values{}
 	for _, p := range asList(o.op["parameters"]) {
@@ -438,7 +436,7 @@ func TestWire_EveryRouteThatReachesTheDatabaseAnswers503WithItsModulesCodeWhileI
 					token = authToken
 				}
 				touched := &atomic.Bool{}
-				req := requestFor(t, doc, o, now, token)
+				req := requestFor(t, doc, o, token)
 				req = req.WithContext(context.WithValue(req.Context(), touchKey{}, touched))
 				rec := httptest.NewRecorder()
 

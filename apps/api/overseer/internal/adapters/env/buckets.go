@@ -110,7 +110,7 @@ func domainQuality(ctx context.Context, api goAPI, clk Clock) *service.DomainQua
 	deps := service.DomainQualityDeps{Now: clk.Now}
 	if c := api.client(ctx, "domainquality: invalid OVERSEER_GOAPI_URL, degrading to source-down"); c != nil {
 		deps.Reader = c
-		deps.ClientSLI = c
+		deps.SLOs = c
 	}
 	return service.NewDomainQualityBucket(deps)
 }

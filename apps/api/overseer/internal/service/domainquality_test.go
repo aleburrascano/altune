@@ -544,47 +544,102 @@ func (r *togglingReader) AdminAcquisition(ctx context.Context) (domain.Acquisiti
 	return r.domainQualityFakeReader.AdminAcquisition(ctx)
 }
 
-func TestAcquisitionSLOCountsCompletionsBetweenPolls(t *testing.T) {
-	reader := &steppingAcqReader{
-		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval(), disco: domain.DiscographyQuality{SuspectRate: 0.01}},
-		acqs: []domain.AcquisitionStatus{
-			{Succeeded: 500, Failed: 500},
-			{Succeeded: 585, Failed: 515},
+type fakeSLOReader struct {
+	report domain.SLOReport
+	err    error
+	calls  int
+}
+
+func (f *fakeSLOReader) AdminSLOs(context.Context) (domain.SLOReport, error) {
+	f.calls++
+	return f.report, f.err
+}
+
+func sloBucket(slos *fakeSLOReader) *service.DomainQualityBucket {
+	return service.NewDomainQualityBucket(service.DomainQualityDeps{
+		Now:    clock.Now,
+		Reader: domainQualityFakeReader{eval: scoredEval(), disco: domain.DiscographyQuality{SuspectRate: 0.01}},
+		SLOs:   slos,
+	})
+}
+
+func twoSLOReport() domain.SLOReport {
+	attained := 0.9
+	return domain.SLOReport{
+		Evaluating: true,
+		Statuses: []domain.SLOStatus{
+			{Name: "account-signin-1s", Feature: "account", Tier: "headline", Target: 0.95, WindowDays: 28, Good: 90, Total: 100, Attainment: &attained, State: "burning"},
+			{Name: "offline-save-eventually-ready", Feature: "offline", Tier: "headline", Target: 0.99, WindowDays: 28, State: "pending-events"},
 		},
-	}
-	b := domainQualityNewBucket(reader)
-
-	collectN(t, b, 1)
-	if got := domainQualitySnapData(t, b.Snapshot()).SLOs; len(got) != 1 || got[0].Measured {
-		t.Fatalf("SLOs after the baseline poll = %+v, want one unmeasured", got)
-	}
-
-	collectN(t, b, 1)
-	got := domainQualitySnapData(t, b.Snapshot()).SLOs
-	if len(got) != 1 {
-		t.Fatalf("SLOs = %+v, want exactly one", got)
-	}
-	slo := got[0]
-	if slo.Journey != "get a song" || slo.Good != 85 || slo.Total != 100 || slo.Met {
-		t.Fatalf("SLO = %+v, want 85 of the 100 new completions and a miss of the 90%% target", slo)
 	}
 }
 
-func TestAcquisitionSLOTreatsACounterResetAsFreshCounts(t *testing.T) {
-	reader := &steppingAcqReader{
-		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval(), disco: domain.DiscographyQuality{SuspectRate: 0.01}},
-		acqs: []domain.AcquisitionStatus{
-			{Succeeded: 900, Failed: 100},
-			{Succeeded: 10, Failed: 0},
-		},
+func TestSLOsFromGoAPIReachTheSnapshotAsServed(t *testing.T) {
+	b := sloBucket(&fakeSLOReader{report: twoSLOReport()})
+
+	collectN(t, b, 1)
+	d := domainQualitySnapData(t, b.Snapshot())
+
+	if len(d.SLOs) != 2 || d.SLOs[0].Name != "account-signin-1s" || d.SLOs[0].State != "burning" || d.SLOs[1].Attainment != nil {
+		t.Fatalf("SLOs = %+v, want the two served statuses unchanged", d.SLOs)
 	}
-	b := domainQualityNewBucket(reader)
-	collectN(t, b, 2)
+	if !d.SLOEvaluated || d.SLOStale {
+		t.Errorf("evaluated = %v stale = %v, want evaluated and fresh", d.SLOEvaluated, d.SLOStale)
+	}
+}
 
-	slo := domainQualitySnapData(t, b.Snapshot()).SLOs[0]
+func TestSLOsKeepTheLastReportAndGoStaleWhenTheReadFails(t *testing.T) {
+	slos := &fakeSLOReader{report: twoSLOReport()}
+	b := sloBucket(slos)
+	collectN(t, b, 1)
 
-	if slo.Good != 10 || slo.Total != 10 || slo.Measured {
-		t.Fatalf("SLO = %+v, want the 10 completions since the restart tallied and still below the minimum count", slo)
+	slos.err = &domain.SourceDownError{Op: "GET /observe/slos", Err: errors.New("down")}
+	collectN(t, b, 1)
+	d := domainQualitySnapData(t, b.Snapshot())
+
+	if len(d.SLOs) != 2 || !d.SLOStale {
+		t.Fatalf("SLOs = %d stale = %v, want the last two statuses kept and marked stale", len(d.SLOs), d.SLOStale)
+	}
+
+	slos.err = nil
+	collectN(t, b, 1)
+	if domainQualitySnapData(t, b.Snapshot()).SLOStale {
+		t.Error("SLOs still stale after a good read")
+	}
+}
+
+func TestSLOsAreEmptyAndStaleWhenTheFirstReadFails(t *testing.T) {
+	b := sloBucket(&fakeSLOReader{err: &domain.SourceDownError{Op: "GET /observe/slos", Err: errors.New("down")}})
+
+	collectN(t, b, 1)
+	d := domainQualitySnapData(t, b.Snapshot())
+
+	if len(d.SLOs) != 0 || !d.SLOStale || d.SLOEvaluated {
+		t.Fatalf("SLOs = %+v stale = %v evaluated = %v, want none, stale, not evaluated", d.SLOs, d.SLOStale, d.SLOEvaluated)
+	}
+}
+
+func TestSLOsAreAbsentWithoutAnSLOReader(t *testing.T) {
+	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), disco: domain.DiscographyQuality{SuspectRate: 0.01}})
+
+	collectN(t, b, 1)
+	d := domainQualitySnapData(t, b.Snapshot())
+
+	if len(d.SLOs) != 0 || d.SLOStale || d.SLOEvaluated {
+		t.Fatalf("SLOs = %+v stale = %v evaluated = %v, want nothing", d.SLOs, d.SLOStale, d.SLOEvaluated)
+	}
+}
+
+func TestAnEvaluatorThatIsOffIsReportedAsNotEvaluating(t *testing.T) {
+	report := twoSLOReport()
+	report.Evaluating = false
+	b := sloBucket(&fakeSLOReader{report: report})
+
+	collectN(t, b, 1)
+	d := domainQualitySnapData(t, b.Snapshot())
+
+	if d.SLOEvaluated || len(d.SLOs) != 2 {
+		t.Fatalf("evaluated = %v SLOs = %d, want not evaluated with the two statuses listed", d.SLOEvaluated, len(d.SLOs))
 	}
 }
 

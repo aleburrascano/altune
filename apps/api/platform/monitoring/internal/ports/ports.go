@@ -78,18 +78,6 @@ type ClientEventStore interface {
 	Prune(ctx context.Context, now time.Time) (int64, error)
 }
 
-type ClientHealthReader interface {
-	HealthTotals(ctx context.Context, eventType domain.ClientEventType, keys []string, since, until time.Time) (map[string]uint64, error)
-}
-
-type AuthFailureCounter interface {
-	AuthFailureTotal(ctx context.Context, since, until time.Time) (uint64, error)
-}
-
-type ClientSLIReader interface {
-	ClientSLI(ctx context.Context, since, until time.Time) (domain.ClientSLICounts, error)
-}
-
 type PostgresHealthReader interface {
 	PostgresHealth(ctx context.Context) (domain.PostgresHealth, error)
 }

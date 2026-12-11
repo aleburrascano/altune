@@ -1833,7 +1833,7 @@ var readOnlyMethods = map[string]bool{
 	"AdminMetricsLive":        true,
 	"AdminProviderUsage":      true,
 	"AdminDiscographyQuality": true,
-	"AdminClientSLI":          true,
+	"AdminSLOs":               true,
 	"AdminPgHealth":           true,
 }
 

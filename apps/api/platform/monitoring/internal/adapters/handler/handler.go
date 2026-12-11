@@ -32,7 +32,6 @@ type Deps struct {
 	Acquisition ports.AcquisitionReader
 	LiveMetrics LiveMetricsSource
 	Discography ports.DiscographyQualityReader
-	ClientSLI   ports.ClientSLIReader
 	SLOs        ports.SLOReportReader
 	Postgres    ports.PostgresHealthReader
 	Shutdown    <-chan struct{}
@@ -68,41 +67,6 @@ func positiveOr(d, fallback time.Duration) time.Duration {
 		return d
 	}
 	return fallback
-}
-
-func (h *Handler) serveClientSLI(w http.ResponseWriter, r *http.Request) {
-	if h.deps.ClientSLI == nil {
-		httpserver.WriteJSON(w, http.StatusOK, clientSLIResponse{})
-		return
-	}
-	now := h.now().UTC()
-	sinceMs, err := httpserver.ParseQueryInt(r, "since_ms", 0, 1, maxUnixMilliseconds, apierror.CodeDiscoveryInvalidParam)
-	if err == nil && sinceMs == 0 {
-		err = apierror.NewError(apierror.CodeDiscoveryInvalidParam, "since_ms is required")
-	}
-	untilMs, untilErr := httpserver.ParseQueryInt(r, "until_ms", int(now.UnixMilli()), 1, maxUnixMilliseconds, apierror.CodeDiscoveryInvalidParam)
-	if err == nil {
-		err = untilErr
-	}
-	since, until := time.UnixMilli(int64(sinceMs)).UTC(), time.UnixMilli(int64(untilMs)).UTC()
-	if err == nil && (!until.After(since) || until.Sub(since) > maxClientSLISpan) {
-		err = apierror.NewError(apierror.CodeDiscoveryInvalidParam, "until_ms must be after since_ms by at most 24 hours")
-	}
-	if err != nil {
-		httpserver.HandleServiceError(w, r, err)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), clientSLITimeout)
-	defer cancel()
-	counts, err := h.deps.ClientSLI.ClientSLI(ctx, since, until)
-	if err != nil {
-		httpserver.HandleServiceError(w, r, err)
-		return
-	}
-	httpserver.WriteJSON(w, http.StatusOK, clientSLIResponse{
-		SinceMs: since.UnixMilli(), UntilMs: until.UnixMilli(),
-		PlayAttempt: counts.PlayAttempt, PlayOK: counts.PlayOK, SignInOK: counts.SignInOK, AuthFailed: counts.AuthFailed,
-	})
 }
 
 func (h *Handler) serveSLOs(w http.ResponseWriter, _ *http.Request) {
@@ -229,10 +193,6 @@ func (h *Handler) registerReads(r chi.Router) {
 		operatorOnly(), unlimited(),
 		apispec.Returns[discographyQualityResponse](http.StatusOK),
 		observeErrors(apierror.CodeObserveInvalidGroupBy, apierror.CodeObserveInvalidWindowDays, apierror.CodeObserveQualityTimeout))
-	apispec.Get(r, "/slis/client", h.serveClientSLI, apispec.Query[clientSLIQuery](),
-		operatorOnly(), unlimited(),
-		apispec.Returns[clientSLIResponse](http.StatusOK),
-		observeErrors(apierror.CodeDiscoveryInvalidParam))
 	apispec.Get(r, "/slos", h.serveSLOs, operatorOnly(), unlimited(), apispec.Returns[slosResponse](http.StatusOK), observeErrors())
 	apispec.Get(r, "/postgres", h.servePostgresHealth, operatorOnly(), unlimited(),
 		apispec.Returns[postgresHealthResponse](http.StatusOK), observeErrors())

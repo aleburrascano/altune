@@ -112,17 +112,6 @@ func newAlertMonitor(notifier monitoring.AlertNotifier, interval time.Duration, 
 	return monitor, nil
 }
 
-func (a *observeWiring) clientSLI() (monitoring.ClientSLIReader, error) {
-	reader, err := monitoring.NewClientSLI(
-		monitoring.NewPostgresClientEventStore(a.pool),
-		monitoringfromsearch.NewAuthFailures(search.NewPostgresEventStore(a.pool, clock.Now)),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("client SLI: %w", err)
-	}
-	return reader, nil
-}
-
 func (a *observeWiring) postgresHealth() monitoring.PostgresHealthReader {
 	if !a.cfg.PostgresHealthEnabled {
 		return nil
@@ -161,12 +150,7 @@ func (a *observeWiring) wireObserve(ctx context.Context, r *chi.Mux, verifier au
 	if err := a.startObserveSources(ctx, tap); err != nil {
 		return err
 	}
-	clientSLI, err := a.clientSLI()
-	if err != nil {
-		return err
-	}
 	deps := monitoring.Deps{
-		ClientSLI:   clientSLI,
 		SLOs:        a.sloReports(),
 		Postgres:    a.postgresHealth(),
 		Now:         clock.Now,

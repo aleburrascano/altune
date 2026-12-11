@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -267,13 +266,12 @@ func (c *Client) AdminAcquisition(ctx context.Context) (domain.AcquisitionStatus
 	return fromAcquisitionStatus(out), nil
 }
 
-func (c *Client) AdminClientSLI(ctx context.Context, since, until time.Time) (domain.ClientSLICounts, error) {
-	var out ClientSLIResponse
-	query := url.Values{"since_ms": {strconv.FormatInt(since.UnixMilli(), 10)}, "until_ms": {strconv.FormatInt(until.UnixMilli(), 10)}}
-	if err := c.get(ctx, observeClientSLIPath+"?"+query.Encode(), &out); err != nil {
-		return domain.ClientSLICounts{}, err
+func (c *Client) AdminSLOs(ctx context.Context) (domain.SLOReport, error) {
+	var out SlosResponse
+	if err := c.get(ctx, observeSLOsPath, &out); err != nil {
+		return domain.SLOReport{}, err
 	}
-	return fromClientSLI(out), nil
+	return fromSLOs(out), nil
 }
 
 func (c *Client) AdminDiscographyQuality(ctx context.Context) (domain.DiscographyQuality, error) {
