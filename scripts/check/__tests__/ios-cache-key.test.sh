@@ -43,7 +43,7 @@ while IFS= read -r p; do
     continue
   fi
   listed+=("$p")
-done < <(expand "$body" | tr '|' '\n')
+done < <(expand "$body" | tr '|' '\n' | sort -u)
 [ "${#listed[@]}" -gt 0 ] || fail "changes.sh lists no paths for the iOS job"
 
 key=$(grep -F 'key: ios-build-' "$workflow" || true)
