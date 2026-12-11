@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 const DOCK_BAR = /Downloading|failed/;
+const SUMMARY_THEN_INSTRUCTION = /Finding source…\s*\. Open the downloads list\./;
 
 interface RetryPort {
   readonly port: AcquisitionPort;
@@ -102,6 +103,16 @@ describe('DownloadsDock', () => {
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(wire.requests).toHaveLength(1);
+  });
+
+  it('ends the bar summary before the instruction to open the list', async () => {
+    const { receive } = setup();
+
+    await receive(acquisitionStartedFrameFactory.build());
+
+    expect(screen.getByRole('button', { name: isFirstLightBar })).toHaveAccessibleName(
+      SUMMARY_THEN_INSTRUCTION,
+    );
   });
 
   it('shows the live bar as a button and announces progress politely', async () => {
