@@ -2,7 +2,6 @@ package correlation_test
 
 import (
 	"altune/api/shared/correlation"
-	"errors"
 	"strings"
 	"testing"
 
@@ -48,8 +47,8 @@ func TestParseRefusesWhatCouldForgeALogLine(t *testing.T) {
 	for name, raw := range cases {
 		t.Run(name, func(t *testing.T) {
 			id, err := correlation.Parse(raw)
-			if !errors.Is(err, correlation.ErrInvalid) {
-				t.Fatalf("Parse(%q) error = %v, want ErrInvalid", raw, err)
+			if err == nil {
+				t.Fatalf("Parse(%q) accepted it, want a refusal", raw)
 			}
 			if !id.IsZero() {
 				t.Errorf("Parse(%q) = %q, want the zero id on refusal", raw, id)

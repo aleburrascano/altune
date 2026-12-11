@@ -7,7 +7,7 @@ import (
 
 const MaxLen = 64
 
-var ErrInvalid = errors.New("invalid correlation id")
+var errInvalid = errors.New("invalid correlation id")
 
 type ID string
 
@@ -17,11 +17,11 @@ func New() ID {
 
 func Parse(raw string) (ID, error) {
 	if raw == "" || len(raw) > MaxLen {
-		return "", ErrInvalid
+		return "", errInvalid
 	}
 	for i := 0; i < len(raw); i++ {
 		if !wellFormedByte(raw[i]) {
-			return "", ErrInvalid
+			return "", errInvalid
 		}
 	}
 	return ID(raw), nil
