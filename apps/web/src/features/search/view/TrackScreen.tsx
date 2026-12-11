@@ -1,38 +1,39 @@
+import { strings } from '@generated/strings';
+import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { ActionMessages, formatDuration } from '@shared/ui';
 import { hitLine } from '@features/search/core/display';
-import type { Enrichment } from '@features/search/core/enrichment';
 import { guestsOf, releasedYear } from '@features/search/core/enrichment';
-import type { Hit, HitSource } from '@features/search/core/hit';
-import type { SaveState } from '@features/search/core/owned';
-import { saveStateOf } from '@features/search/core/owned';
-import { relatedTracksOptions } from '@features/search/core/queries';
+import type { Enrichment } from '@features/search/core/enrichment';
+import { useEnrichment } from '@features/search/view/useEnrichment';
+import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
 import { featuringPath } from '@features/search/core/routes';
+import type { Hit, HitSource } from '@features/search/core/hit';
+import { saveStateOf } from '@features/search/core/owned';
+import type { SaveState } from '@features/search/core/owned';
+import { relatedTracksOptions } from '@features/search/core/queries';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
-import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { listViewOf } from '@features/search/view/listView';
-import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { useEnrichment } from '@features/search/view/useEnrichment';
+import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { useRowActions } from '@features/search/view/useRowActions';
-import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
-import { ActionMessages, formatDuration } from '@shared/ui';
-import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
 
 function ownershipText(state: SaveState): string {
   switch (state) {
     case 'add':
-      return 'Not in your library yet. Save it to download it.';
+      return strings.search.ownership.add.status;
     case 'saving':
-      return 'Downloading to your library…';
+      return strings.search.ownership.saving.status;
     case 'ready':
-      return 'In your library.';
+      return strings.search.ownership.ready.status;
     case 'failed':
       return 'The download failed. Press Retry to try again.';
     case 'unknown':
-      return 'In your library.';
+      return strings.search.ownership.ready.status;
   }
 }
 
@@ -51,7 +52,10 @@ function FeaturedLinks({ names }: FeaturedLinksProps) {
       {names.map((name, index) => (
         <span key={`${String(index)}:${name}`}>
           {index > 0 && ', '}
-          <Link to={featuringPath(name)} aria-label={`Tracks featuring ${name}`}>
+          <Link
+            to={featuringPath(name)}
+            aria-label={strings.search.track.featuring.label({ name })}
+          >
             {name}
           </Link>
         </span>
@@ -64,14 +68,17 @@ function factsOf(hit: Hit, enrichment: Enrichment): readonly Fact[] {
   const facts: Fact[] = [];
   const year = releasedYear(hit, enrichment);
   const guests = guestsOf(hit, enrichment);
-  if (hit.album !== null) facts.push({ label: 'Album', value: hit.album });
-  if (year !== null) facts.push({ label: 'Year', value: String(year) });
+  if (hit.album !== null) facts.push({ label: strings.search.fact.album.title, value: hit.album });
+  if (year !== null) facts.push({ label: strings.search.fact.year.title, value: String(year) });
   if (hit.durationSeconds !== null) {
-    facts.push({ label: 'Length', value: formatDuration(hit.durationSeconds) });
+    facts.push({
+      label: strings.search.fact.length.title,
+      value: formatDuration(hit.durationSeconds),
+    });
   }
-  if (hit.genre !== null) facts.push({ label: 'Genre', value: hit.genre });
+  if (hit.genre !== null) facts.push({ label: strings.search.fact.genre.title, value: hit.genre });
   if (guests.length > 0) {
-    facts.push({ label: 'Featuring', value: <FeaturedLinks names={guests} /> });
+    facts.push({ label: strings.library.featuring.title, value: <FeaturedLinks names={guests} /> });
   }
   return facts;
 }
@@ -109,7 +116,9 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
               disabled={wrongAlbum.state !== 'idle'}
               onClick={wrongAlbum.report}
             >
-              {wrongAlbum.state === 'reported' ? 'Thanks, noted' : 'Wrong album?'}
+              {wrongAlbum.state === 'reported'
+                ? strings.search.wrongAlbum.thanks.status
+                : strings.search.wrongAlbum.action}
             </button>
           </div>
         )}
@@ -130,9 +139,9 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
         </dl>
       )}
       <HitListSection
-        title="Related tracks"
+        title={strings.search.track.related.title}
         view={listViewOf({ status: related.status, list: related.data, error: related.error })}
-        emptyText="No related tracks found."
+        emptyText={strings.search.track.related.empty}
         actions={actions}
         onRetry={() => {
           void related.refetch();

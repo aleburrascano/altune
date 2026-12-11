@@ -121,7 +121,7 @@ describe('discovery events from the search screen', () => {
       PATH,
       telemetry,
     );
-    await screen.findByRole('heading', { name: 'Tracks' });
+    await screen.findByRole('heading', { name: 'Songs' });
 
     const degraded = events.filter((event) => event.type === 'search_degraded');
     expect(degraded).toEqual([
@@ -139,7 +139,7 @@ describe('discovery events from the search screen', () => {
   it('sends nothing about degradation when every source answered', async () => {
     const { telemetry, events } = recordingTelemetry();
     renderSearch(portsWith({ search: () => Promise.resolve(page()) }), PATH, telemetry);
-    await screen.findByRole('heading', { name: 'Tracks' });
+    await screen.findByRole('heading', { name: 'Songs' });
 
     expect(events.filter((event) => event.type === 'search_degraded')).toEqual([]);
   });

@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { Hit } from '@features/search/core/hit';
 import type { PlayTrack } from '@features/search/ports/searchPorts';
 
@@ -21,30 +22,30 @@ export function saveStateOf(hit: Hit): SaveState {
 export function saveText(state: SaveState): string {
   switch (state) {
     case 'add':
-      return 'Save';
+      return strings.search.save.add.action;
     case 'saving':
-      return 'Saving…';
+      return strings.search.save.saving.status;
     case 'ready':
-      return 'Saved';
+      return strings.search.save.saved.status;
     case 'failed':
-      return 'Retry';
+      return strings.search.save.retry.action;
     case 'unknown':
-      return 'In library';
+      return strings.library.track.ready.status;
   }
 }
 
 export function saveLabel(state: SaveState, title: string): string {
   switch (state) {
     case 'add':
-      return `Save ${title} to your library`;
+      return strings.search.save.add.label({ title });
     case 'saving':
-      return `${title} is downloading`;
+      return strings.search.save.saving.label({ title });
     case 'ready':
-      return `${title} is in your library`;
+      return strings.search.save.saved.label({ title });
     case 'failed':
-      return `Retry saving ${title}`;
+      return strings.search.save.retry.label({ title });
     case 'unknown':
-      return `${title} is in your library`;
+      return strings.search.save.saved.label({ title });
   }
 }
 
@@ -78,7 +79,7 @@ export function playableTracks(hits: readonly Hit[]): readonly PlayTrack[] {
 export function libraryCountText(hit: Hit): string | null {
   if (hit.kind === 'track' || hit.ownedCount === null || hit.ownedCount === 0) return null;
   if (hit.trackCount !== null && hit.trackCount > 0) {
-    return `${String(hit.ownedCount)} of ${String(hit.trackCount)} in your library`;
+    return strings.search.owned.partial.body({ owned: hit.ownedCount, total: hit.trackCount });
   }
-  return `${String(hit.ownedCount)} in your library`;
+  return strings.search.owned.count.body({ count: hit.ownedCount });
 }

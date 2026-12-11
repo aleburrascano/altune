@@ -18,6 +18,35 @@ files:
   - apps/web/src/features/library/view/useBulkDelete.ts
   - apps/web/src/features/library/view/usePlaylistMutations.ts
   - apps/web/src/features/library/view/useSelection.ts
+  - apps/web/src/features/search/adapters/http/entityDecode.ts
+  - apps/web/src/features/search/adapters/http/hitDecode.ts
+  - apps/web/src/features/search/adapters/http/searchHttp.ts
+  - apps/web/src/features/search/core/display.ts
+  - apps/web/src/features/search/core/enrichment.ts
+  - apps/web/src/features/search/core/favorites.ts
+  - apps/web/src/features/search/core/hit.ts
+  - apps/web/src/features/search/core/newTrack.ts
+  - apps/web/src/features/search/core/owned.ts
+  - apps/web/src/features/search/core/queries.ts
+  - apps/web/src/features/search/core/resultsFilter.ts
+  - apps/web/src/features/search/core/routes.ts
+  - apps/web/src/features/search/core/searchQuery.ts
+  - apps/web/src/features/search/core/unreleased.ts
+  - apps/web/src/features/search/index.ts
+  - apps/web/src/features/search/ports/searchPorts.ts
+  - apps/web/src/features/search/view/detail/useDetailHit.ts
+  - apps/web/src/features/search/view/listView.ts
+  - apps/web/src/features/search/view/useDiscoverySignals.ts
+  - apps/web/src/features/search/view/useEnrichment.ts
+  - apps/web/src/features/search/view/useFavorites.ts
+  - apps/web/src/features/search/view/useImpressions.ts
+  - apps/web/src/features/search/view/useOriginId.ts
+  - apps/web/src/features/search/view/usePlayback.ts
+  - apps/web/src/features/search/view/useQueryHistory.ts
+  - apps/web/src/features/search/view/useRowActions.ts
+  - apps/web/src/features/search/view/useSaveAll.ts
+  - apps/web/src/features/search/view/useSaveTrack.ts
+  - apps/web/src/features/search/view/useWrongAlbum.ts
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'
@@ -56,6 +85,22 @@ files:
   - apps/web/src/features/library/view/TrackRows.tsx
   - apps/web/src/features/library/view/TracksSection.tsx
   - apps/web/src/features/library/view/useTrackActions.tsx
+  - apps/web/src/features/search/view/AlbumScreen.tsx
+  - apps/web/src/features/search/view/ArtistScreen.tsx
+  - apps/web/src/features/search/view/DiscoverLanding.tsx
+  - apps/web/src/features/search/view/FilterChips.tsx
+  - apps/web/src/features/search/view/LibraryTracksSection.tsx
+  - apps/web/src/features/search/view/QueryBox.tsx
+  - apps/web/src/features/search/view/ResultRow.tsx
+  - apps/web/src/features/search/view/SearchProvider.tsx
+  - apps/web/src/features/search/view/SearchScreen.tsx
+  - apps/web/src/features/search/view/TopMatchButton.tsx
+  - apps/web/src/features/search/view/detail/Header.tsx
+  - apps/web/src/features/search/view/hit/Controls.tsx
+  - apps/web/src/features/search/view/hit/List.tsx
+  - apps/web/src/features/search/view/unreleased/List.tsx
+  - apps/web/src/features/search/view/unreleased/Screen.tsx
+  - apps/web/src/features/search/view/unreleased/VersionsSheet.tsx
 ignores:
   - '**/__tests__/**'
   - '**/testing/**'

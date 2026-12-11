@@ -39,11 +39,7 @@
     }
   },
   "library.loading.status": "Loading…",
-  "library.loadMore.action": {
-    "text": "Load more",
-    "platforms": ["web"],
-    "why": "iOS loads the next page as the list scrolls"
-  },
+  "library.loadMore.action": "Load more",
   "library.back.action": {
     "text": "Back",
     "platforms": ["web"],
@@ -157,9 +153,7 @@
     "text": "Play {title}",
     "args": {
       "title": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS row has one More actions menu instead of a button per action"
+    }
   },
   "library.track.playNext.label": {
     "text": "Play {title} next",
@@ -462,15 +456,9 @@
     "text": "Search for {name}",
     "args": {
       "name": "string"
-    },
-    "platforms": ["ios"],
-    "why": "The web featuring screen shows this button from the search feature, which has not moved to strings yet"
+    }
   },
-  "library.featuring.searching.status": {
-    "text": "Searching…",
-    "platforms": ["ios"],
-    "why": "The web featuring screen shows this text from the search feature, which has not moved to strings yet"
-  },
+  "library.featuring.searching.status": "Searching…",
   "library.featuring.loading.status": "Loading songs…",
   "library.featuring.empty": {
     "text": "Nothing in your library featuring {name} yet.",

@@ -137,7 +137,7 @@ describe('AlbumScreen', () => {
     renderDetail(PATH, ports);
 
     expect(await screen.findByRole('button', { name: 'Play' })).toBeDisabled();
-    expect(screen.getByText('Save tracks to your library to play them here.')).toBeVisible();
+    expect(screen.getByText('Save songs to your library to play them here.')).toBeVisible();
   });
 
   it('lists the library tracks asked for with the identity key of the album', async () => {
@@ -152,7 +152,7 @@ describe('AlbumScreen', () => {
     });
     renderDetail(PATH, ports);
 
-    expect(await screen.findByText('2 tracks in your library')).toBeVisible();
+    expect(await screen.findByText('2 songs in your library')).toBeVisible();
     expect(asked).toEqual([{ by: 'album', identityKey: 'album-key-1' }]);
     expect(screen.getByText('Downloading…', { exact: false })).toBeVisible();
     expect(screen.getByText('1:01 · In library')).toBeVisible();
@@ -220,11 +220,11 @@ describe('AlbumScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('2 tracks in your library')).toBeVisible();
+    expect(await screen.findByText('2 songs in your library')).toBeVisible();
   });
 
   describe('save all', () => {
-    const SAVE_ALL = 'Save 2 tracks to your library';
+    const SAVE_ALL = 'Save 2 songs to your library';
     const FIRST = hitOf({ title: 'Opening', identityKey: 'k1' });
     const SECOND = hitOf({
       title: 'Closing',
@@ -311,7 +311,7 @@ describe('AlbumScreen', () => {
 
       expect(screen.queryByRole('button', { name: SAVE_ALL })).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('button', { name: 'Save 1 track to your library' }),
+        screen.queryByRole('button', { name: 'Save 1 song to your library' }),
       ).not.toBeInTheDocument();
     });
   });

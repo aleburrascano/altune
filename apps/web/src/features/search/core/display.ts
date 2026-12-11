@@ -1,42 +1,67 @@
+import { strings } from '@generated/strings';
 import type { Hit, HitKind, SuggestionKind } from '@features/search/core/hit';
 
 function kindLabel(kind: HitKind): string {
   switch (kind) {
     case 'track':
-      return 'Track';
+      return strings.search.kind.track.title;
     case 'album':
-      return 'Album';
+      return strings.search.kind.album.title;
     case 'artist':
-      return 'Artist';
+      return strings.search.kind.artist.title;
     case 'other':
-      return 'Result';
+      return strings.search.kind.other.title;
   }
 }
 
 export function kindPlural(kind: HitKind): string {
   switch (kind) {
     case 'track':
-      return 'Tracks';
+      return strings.library.chip.tracks.title;
     case 'album':
-      return 'Albums';
+      return strings.library.chip.albums.title;
     case 'artist':
-      return 'Artists';
+      return strings.library.chip.artists.title;
     case 'other':
-      return 'More results';
+      return strings.search.results.more.title;
+  }
+}
+
+export function seeAllLabel(kind: HitKind): string | null {
+  switch (kind) {
+    case 'track':
+      return strings.search.results.tracks.seeAll.label;
+    case 'album':
+      return strings.search.results.albums.seeAll.label;
+    case 'artist':
+      return strings.search.results.artists.seeAll.label;
+    case 'other':
+      return null;
+  }
+}
+
+export function noneFoundText(kind: Exclude<HitKind, 'other'>): string {
+  switch (kind) {
+    case 'track':
+      return strings.search.results.tracks.empty;
+    case 'album':
+      return strings.search.results.albums.empty;
+    case 'artist':
+      return strings.search.results.artists.empty;
   }
 }
 
 export function suggestionLabel(kind: SuggestionKind): string {
   switch (kind) {
     case 'artist':
-      return 'Artist';
+      return strings.search.kind.artist.title;
     case 'track':
-      return 'Track';
+      return strings.search.kind.track.title;
     case 'album':
-      return 'Album';
+      return strings.search.kind.album.title;
     case 'query':
     case 'other':
-      return 'Search';
+      return strings.search.suggestion.query.title;
   }
 }
 

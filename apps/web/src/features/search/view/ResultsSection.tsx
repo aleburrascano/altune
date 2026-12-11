@@ -1,13 +1,19 @@
-import { kindPlural } from '@features/search/core/display';
+import { strings } from '@generated/strings';
+import { useState } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { failureKindOf } from '@shared/failure';
+import { kindPlural, noneFoundText, seeAllLabel } from '@features/search/core/display';
+import { ActionMessages, Loading, RetryNotice, failureText } from '@shared/ui';
 import type { HitSection, SearchPage } from '@features/search/core/hit';
 import { searchResultsOptions, unreleasedSearchOptions } from '@features/search/core/queries';
-import type { ResultsFilter } from '@features/search/core/resultsFilter';
 import {
-  filterOfKind,
   SECTION_PREVIEW_COUNT,
-  seeAllOffered,
   UNRELEASED_PREVIEW_COUNT,
+  filterOfKind,
+  seeAllOffered,
 } from '@features/search/core/resultsFilter';
+import type { ResultsFilter } from '@features/search/core/resultsFilter';
 import { searchPath } from '@features/search/core/routes';
 import {
   announcement,
@@ -21,20 +27,15 @@ import { FilterChips } from '@features/search/view/FilterChips';
 import { HitList } from '@features/search/view/hit/List';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { UnreleasedList } from '@features/search/view/unreleased/List';
-import type { ResultTap } from '@features/search/view/useDiscoverySignals';
+import { useImpressions } from '@features/search/view/useImpressions';
 import {
   useReportDegradedSearch,
   useReportQueryFailure,
   useResultTap,
 } from '@features/search/view/useDiscoverySignals';
-import { useImpressions } from '@features/search/view/useImpressions';
-import type { RowActions } from '@features/search/view/useRowActions';
+import type { ResultTap } from '@features/search/view/useDiscoverySignals';
 import { useRowActions } from '@features/search/view/useRowActions';
-import { failureKindOf } from '@shared/failure';
-import { ActionMessages, failureText, Loading, RetryNotice } from '@shared/ui';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import type { RowActions } from '@features/search/view/useRowActions';
 
 const NO_PAGES: readonly SearchPage[] = [];
 const UNRELEASED_UNAVAILABLE = "Unreleased tracks aren't available right now.";
@@ -49,20 +50,21 @@ interface SectionBlockProps {
 function SectionBlock({ section, actions, tap, onSeeAll }: SectionBlockProps) {
   const filter = filterOfKind(section.kind);
   const title = kindPlural(section.kind);
+  const seeAll = seeAllLabel(section.kind);
   return (
     <section aria-label={title} className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="section-title">{title}</h2>
-        {filter !== null && seeAllOffered(section) && (
+        {filter !== null && seeAll !== null && seeAllOffered(section) && (
           <button
             type="button"
             className="button"
-            aria-label={`See all ${title.toLowerCase()}`}
+            aria-label={seeAll}
             onClick={() => {
               onSeeAll(filter);
             }}
           >
-            See all
+            {strings.search.seeAll.action}
           </button>
         )}
       </div>
@@ -82,26 +84,26 @@ function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
   const unreleased = useQuery(unreleasedSearchOptions(search, query));
   useReportQueryFailure(unreleased.error, 'unreleased_search');
   if (unreleased.isError) return <p className="muted">{UNRELEASED_UNAVAILABLE}</p>;
-  if (unreleased.isPending) return <Loading label="Looking for unreleased tracks…" />;
+  if (unreleased.isPending) return <Loading label={strings.search.unreleased.looking.status} />;
   const hits = unreleased.data;
   if (hits.length === 0) {
-    return preview === 'full' ? <p className="muted">No unreleased tracks found.</p> : null;
+    return preview === 'full' ? <p className="muted">{strings.search.unreleased.empty}</p> : null;
   }
   if (preview === 'full') return <UnreleasedList hits={hits} artistName={null} />;
   return (
-    <section aria-label="Unreleased" className="grid gap-2">
+    <section aria-label={strings.search.unreleased.title} className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="section-title">Unreleased</h2>
+        <h2 className="section-title">{strings.search.unreleased.title}</h2>
         {hits.length > UNRELEASED_PREVIEW_COUNT && (
           <button
             type="button"
             className="button"
-            aria-label="See all unreleased"
+            aria-label={strings.search.unreleased.seeAll.label}
             onClick={() => {
               onSeeAll('unreleased');
             }}
           >
-            See all
+            {strings.search.seeAll.action}
           </button>
         )}
       </div>
@@ -116,8 +118,8 @@ interface NextPageState {
 }
 
 function loadMoreLabel({ fetching, failed }: NextPageState): string {
-  if (fetching) return 'Loading more…';
-  return failed ? 'Try loading more again' : 'Load more';
+  if (fetching) return strings.search.loadMore.loading.status;
+  return failed ? strings.search.loadMore.retry.action : strings.library.loadMore.action;
 }
 
 interface ResultsSectionProps {
@@ -161,15 +163,13 @@ export function ResultsSection({ query }: ResultsSectionProps) {
       <p aria-live="polite" className="sr-only">
         {announcement(view, all.length, completenessOf(first))}
       </p>
-      {view === 'loading' && <Loading label="Searching…" />}
-      {view === 'empty' && (
-        <p>{`No matches for “${query}”. Check the spelling or try fewer words.`}</p>
-      )}
+      {view === 'loading' && <Loading label={strings.search.results.loading.status} />}
+      {view === 'empty' && <p>{strings.search.results.noMatch.empty({ query })}</p>}
       {correction !== null && (
         <p className="notice">
-          {`Showing results for “${correction.corrected}”.`}
+          {strings.search.results.corrected.status({ query: correction.corrected })}
           <Link to={searchPath(correction.original)}>
-            {`Search instead for “${correction.original}”`}
+            {strings.search.results.original.action({ query: correction.original })}
           </Link>
         </p>
       )}
@@ -183,8 +183,8 @@ export function ResultsSection({ query }: ResultsSectionProps) {
       {view !== 'loading' && filter === 'all' && (
         <>
           {first?.topResult != null && (
-            <section aria-label="Top result" className="grid gap-2">
-              <h2 className="section-title">Top result</h2>
+            <section aria-label={strings.search.results.top.title} className="grid gap-2">
+              <h2 className="section-title">{strings.search.results.top.title}</h2>
               <HitList hits={[first.topResult]} actions={actions} tap={tap} />
             </section>
           )}
@@ -206,7 +206,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
       {kind !== null && (
         <section aria-label={kindPlural(kind)} className="grid gap-2">
           {ofKind(all, kind).length === 0 ? (
-            <p className="muted">{`No ${kindPlural(kind).toLowerCase()} found.`}</p>
+            <p className="muted">{noneFoundText(kind)}</p>
           ) : (
             <HitList hits={ofKind(all, kind)} actions={actions} tap={tap} />
           )}

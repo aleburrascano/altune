@@ -142,7 +142,7 @@ describe('ArtistScreen', () => {
     });
     renderDetail(PATH, ports);
 
-    expect(await screen.findByText('1 track in your library')).toBeVisible();
+    expect(await screen.findByText('1 song in your library')).toBeVisible();
     expect(screen.getByText('Download failed')).toBeVisible();
     expect(asked).toEqual([{ by: 'artist', identityKey: 'artist-key-1' }]);
   });
@@ -209,7 +209,7 @@ describe('ArtistScreen', () => {
     renderDetail(PATH, ports);
 
     expect(
-      await screen.findByText('Still checking for unreleased tracks. Check back in a moment.'),
+      await screen.findByText('Still checking for unreleased songs. Check back in a moment.'),
     ).toBeVisible();
   });
 });

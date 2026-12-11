@@ -27,7 +27,7 @@ const SUGGESTIONS: readonly Suggestion[] = [
 ];
 
 function searchInput(): HTMLElement {
-  return screen.getByRole('combobox', { name: 'Search for tracks, albums and artists' });
+  return screen.getByRole('combobox', { name: 'Search for songs, albums and artists' });
 }
 
 async function expectLocation(path: string): Promise<void> {

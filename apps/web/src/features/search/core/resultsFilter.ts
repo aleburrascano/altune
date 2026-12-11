@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { HitKind, HitSection } from '@features/search/core/hit';
 
 export type ResultsFilter = 'all' | 'track' | 'album' | 'artist' | 'unreleased';
@@ -8,11 +9,11 @@ export interface FilterChip {
 }
 
 export const RESULT_FILTERS: readonly FilterChip[] = [
-  { value: 'all', label: 'All' },
-  { value: 'track', label: 'Tracks' },
-  { value: 'album', label: 'Albums' },
-  { value: 'artist', label: 'Artists' },
-  { value: 'unreleased', label: 'Unreleased' },
+  { value: 'all', label: strings.search.filter.all.title },
+  { value: 'track', label: strings.library.chip.tracks.title },
+  { value: 'album', label: strings.library.chip.albums.title },
+  { value: 'artist', label: strings.library.chip.artists.title },
+  { value: 'unreleased', label: strings.search.unreleased.title },
 ];
 
 export const SECTION_PREVIEW_COUNT = 5;

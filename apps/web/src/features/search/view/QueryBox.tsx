@@ -1,8 +1,9 @@
-import { suggestionLabel } from '@features/search/core/display';
-import type { Suggestion } from '@features/search/core/hit';
-import { MAX_QUERY_LENGTH } from '@features/search/core/searchQuery';
-import type { FormEvent, KeyboardEvent } from 'react';
+import { strings } from '@generated/strings';
 import { useId, useState } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
+import type { Suggestion } from '@features/search/core/hit';
+import { suggestionLabel } from '@features/search/core/display';
+import { MAX_QUERY_LENGTH } from '@features/search/core/searchQuery';
 
 const NO_ACTIVE_OPTION = -1;
 
@@ -71,85 +72,88 @@ export function SearchBox({
   }
 
   return (
-    <search>
-      <form onSubmit={submit} className="search-box grid gap-1">
-        <label htmlFor={`${ids}-input`} className="sr-only">
-          Search for tracks, albums and artists
-        </label>
-        <div className="search-field">
-          <input
-            id={`${ids}-input`}
-            type="text"
-            role="combobox"
-            aria-expanded={showing}
-            aria-controls={showing ? listId : undefined}
-            aria-autocomplete="list"
-            aria-activedescendant={
-              showing && active >= 0 ? `${ids}-option-${String(active)}` : undefined
-            }
-            aria-describedby={hint === null ? undefined : hintId}
-            autoComplete="off"
-            enterKeyHint="search"
-            maxLength={MAX_QUERY_LENGTH}
-            placeholder="Search tracks, albums, artists"
-            value={value}
-            className="field"
-            onChange={(event) => {
-              setOpen(true);
-              setActive(NO_ACTIVE_OPTION);
-              onChange(event.target.value);
+    <form role="search" onSubmit={submit} className="search-box grid gap-1">
+      <label htmlFor={`${ids}-input`} className="sr-only">
+        {strings.search.query.field.label}
+      </label>
+      <div className="search-field">
+        <input
+          id={`${ids}-input`}
+          type="text"
+          role="combobox"
+          aria-expanded={showing}
+          aria-controls={showing ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={
+            showing && active >= 0 ? `${ids}-option-${String(active)}` : undefined
+          }
+          aria-describedby={hint === null ? undefined : hintId}
+          autoComplete="off"
+          enterKeyHint="search"
+          maxLength={MAX_QUERY_LENGTH}
+          placeholder={strings.search.query.placeholder}
+          value={value}
+          className="field"
+          onChange={(event) => {
+            setOpen(true);
+            setActive(NO_ACTIVE_OPTION);
+            onChange(event.target.value);
+          }}
+          onFocus={() => {
+            setOpen(true);
+          }}
+          onBlur={close}
+          onKeyDown={onKeyDown}
+        />
+        {value !== '' && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              close();
+              onClear();
             }}
-            onFocus={() => {
-              setOpen(true);
-            }}
-            onBlur={close}
-            onKeyDown={onKeyDown}
-          />
-          {value !== '' && (
-            <button
-              type="button"
-              className="button"
+          >
+            {strings.search.query.clear.action}
+          </button>
+        )}
+      </div>
+      {hint !== null && (
+        <p id={hintId} className="muted result-line">
+          {hint}
+        </p>
+      )}
+      {showing && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={strings.search.suggestions.label}
+          className="suggestions"
+        >
+          {suggestions.map((suggestion, index) => (
+            <li
+              key={`${suggestion.kind}-${suggestion.text}`}
+              id={`${ids}-option-${String(index)}`}
+              role="option"
+              aria-selected={index === active}
+              tabIndex={-1}
+              className="suggestion"
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
               onClick={() => {
-                close();
-                onClear();
+                pick(suggestion.text);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') pick(suggestion.text);
               }}
             >
-              Clear
-            </button>
-          )}
-        </div>
-        {hint !== null && (
-          <p id={hintId} className="muted result-line">
-            {hint}
-          </p>
-        )}
-        {showing && (
-          <div id={listId} role="listbox" aria-label="Suggestions" className="suggestions">
-            {suggestions.map((suggestion, index) => (
-              <div
-                key={`${suggestion.kind}-${suggestion.text}`}
-                id={`${ids}-option-${String(index)}`}
-                role="option"
-                aria-selected={index === active}
-                tabIndex={-1}
-                className="suggestion"
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                }}
-                onClick={() => {
-                  pick(suggestion.text);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') pick(suggestion.text);
-                }}
-              >
-                <span>{suggestion.text}</span>
-                <span className="muted result-line">{suggestionLabel(suggestion.kind)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </form>
-    </search>
+              <span>{suggestion.text}</span>
+              <span className="muted result-line">{suggestionLabel(suggestion.kind)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
   );
 }

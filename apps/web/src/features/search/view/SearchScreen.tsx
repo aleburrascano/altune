@@ -1,22 +1,27 @@
+import { strings } from '@generated/strings';
+import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import type { Suggestion } from '@features/search/core/hit';
 import { suggestionsOptions } from '@features/search/core/queries';
 import { QUERY_PARAM } from '@features/search/core/routes';
-import { committableQuery, isSearchableQuery } from '@features/search/core/searchQuery';
-import { SearchBox } from '@features/search/view/QueryBox';
+import {
+  MIN_QUERY_LENGTH,
+  committableQuery,
+  isSearchableQuery,
+} from '@features/search/core/searchQuery';
 import { RecentSearches } from '@features/search/view/RecentSearches';
 import { ResultsSection } from '@features/search/view/ResultsSection';
+import { SearchBox } from '@features/search/view/QueryBox';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
-import { useSearchHistory } from '@features/search/view/useQueryHistory';
 import { useDebouncedValue } from '@shared/ui';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchHistory } from '@features/search/view/useQueryHistory';
+import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SUGGEST_DEBOUNCE_MS = 120;
 const NO_SUGGESTIONS: readonly Suggestion[] = [];
-const TOO_SHORT_HINT = 'Type at least 2 characters to search.';
+const TOO_SHORT_HINT = strings.library.search.short.body({ count: MIN_QUERY_LENGTH });
 
 type CommitMode = 'push' | 'replace';
 
@@ -73,7 +78,7 @@ export function SearchScreen() {
 
   return (
     <section aria-labelledby="search-title" className="grid gap-4">
-      <h1 id="search-title">Search</h1>
+      <h1 id="search-title">{strings.search.screen.title}</h1>
       <SearchBox
         value={text}
         hint={tooShort ? TOO_SHORT_HINT : null}

@@ -13,6 +13,7 @@ extension Strings.Library {
     public enum Delete {}
     public enum FeaturedArtists {}
     public enum Featuring {}
+    public enum LoadMore {}
     public enum Loading {}
     public enum Name {}
     public enum PlayAll {}
@@ -165,6 +166,10 @@ extension Strings.Library.Featuring.ThisArtist {
     public static let title = "this artist"
 }
 
+extension Strings.Library.LoadMore {
+    public static let action = "Load more"
+}
+
 extension Strings.Library.Loading {
     public static let status = "Loading…"
 }
@@ -287,11 +292,4 @@ extension Strings.Library.Selection {
     public enum DeselectAll {}
     public enum SelectAll {}
     public enum Selected {}
-}
-
-extension Strings.Library.Selection.DeleteDialog {
-    public static let body = "They leave your library. This cannot be undone."
-    public static func title(count: Int) -> String {
-        count == 1 ? "Delete \(count) song?" : "Delete \(count) songs?"
-    }
 }

@@ -12,7 +12,7 @@ describe('display', () => {
   });
 
   it('describes a track with its guests, an album with its year and an artist alone', () => {
-    expect(hitLine(hitOf({ featuredArtists: ['Bo'] }))).toBe('Track · Ada Artist feat. Bo');
+    expect(hitLine(hitOf({ featuredArtists: ['Bo'] }))).toBe('Song · Ada Artist feat. Bo');
     expect(hitLine(hitOf({ kind: 'album', title: 'Dawn', year: 1999 }))).toBe(
       'Album · Ada Artist · 1999',
     );

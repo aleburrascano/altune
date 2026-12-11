@@ -1,6 +1,6 @@
+import { strings } from '@generated/strings';
 import type { Hit, HitKind, SearchPage } from '@features/search/core/hit';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
-import { countLabel } from '@shared/ui';
 
 export type SearchView = 'idle' | 'loading' | 'error' | 'empty' | 'results';
 
@@ -52,10 +52,10 @@ export function announcement(view: SearchView, count: number, completeness: Comp
     case 'error':
       return 'Search failed';
     case 'empty':
-      return 'No matches';
+      return strings.search.results.none.status;
     case 'results':
       return completeness === 'incomplete'
-        ? `${countLabel(count, 'result')}. Some results may be missing`
-        : countLabel(count, 'result');
+        ? strings.search.results.partial.count({ count })
+        : strings.search.results.count({ count });
   }
 }

@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { FavoriteEntry, FavoriteRef, Hit } from '@features/search/core/hit';
 
 export function favoriteRefOf(hit: Hit): FavoriteRef {
@@ -14,9 +15,9 @@ export function isFavorite(favorites: readonly FavoriteEntry[], hit: Hit): boole
 }
 
 export function addFavoriteLabel(title: string): string {
-  return `Add ${title} to favourites`;
+  return strings.search.favorite.add.label({ title });
 }
 
 export function removeFavoriteLabel(title: string): string {
-  return `Remove ${title} from favourites`;
+  return strings.search.favorite.remove.label({ title });
 }

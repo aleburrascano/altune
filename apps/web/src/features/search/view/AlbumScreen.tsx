@@ -1,23 +1,24 @@
+import { strings } from '@generated/strings';
+import { useQuery } from '@tanstack/react-query';
 import { hitLine } from '@features/search/core/display';
-import { guestsOf, releasedYear } from '@features/search/core/enrichment';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { libraryCountText, playableTracks } from '@features/search/core/owned';
 import { albumTracksOptions } from '@features/search/core/queries';
 import type { PlayTrack } from '@features/search/ports/searchPorts';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
-import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
-import { listViewOf } from '@features/search/view/listView';
-import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { ActionMessages } from '@shared/ui';
+import { guestsOf, releasedYear } from '@features/search/core/enrichment';
 import { useEnrichment } from '@features/search/view/useEnrichment';
+import { useSaveAll } from '@features/search/view/useSaveAll';
+import { listViewOf } from '@features/search/view/listView';
+import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { usePlayback } from '@features/search/view/usePlayback';
 import { useRowActions } from '@features/search/view/useRowActions';
-import { useSaveAll } from '@features/search/view/useSaveAll';
-import { ActionMessages, countLabel } from '@shared/ui';
-import { useQuery } from '@tanstack/react-query';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
 
 const NO_PLAYABLE: readonly PlayTrack[] = [];
 const NO_TRACKS: readonly Hit[] = [];
@@ -59,7 +60,9 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
               playback.play({ kind: 'library', tracks: playable });
             }}
           >
-            {playable.length === 0 ? 'Play' : `Play ${String(playable.length)}`}
+            {playable.length === 0
+              ? strings.library.track.play.action
+              : strings.search.album.playAll.action({ count: playable.length })}
           </button>
           <HitControls hit={hit} actions={actions} />
           {saveAll.unsaved > 0 && (
@@ -67,26 +70,26 @@ function AlbumBody({ hit, source, backTo }: AlbumBodyProps) {
               type="button"
               className="button"
               disabled={saveAll.saving}
-              aria-label={`Save ${countLabel(saveAll.unsaved, 'track')} to your library`}
+              aria-label={strings.search.album.saveAll.label({ count: saveAll.unsaved })}
               onClick={saveAll.saveAll}
             >
-              {saveAll.saving ? 'Saving…' : `Save ${String(saveAll.unsaved)}`}
+              {saveAll.saving
+                ? strings.search.save.saving.status
+                : strings.search.album.saveAll.action({ count: saveAll.unsaved })}
             </button>
           )}
         </div>
         {year !== null && year !== hit.year && (
-          <p className="muted">{`Released ${String(year)}`}</p>
+          <p className="muted">{strings.search.album.released.body({ year: String(year) })}</p>
         )}
         {saveAll.message !== null && <p role="status">{saveAll.message}</p>}
-        {playable.length === 0 && (
-          <p className="muted">Save tracks to your library to play them here.</p>
-        )}
+        {playable.length === 0 && <p className="muted">{strings.search.album.saveToPlay.body}</p>}
         <ActionMessages failure={failure} notice={playback.notice ?? notice} />
       </DetailHeader>
       <HitListSection
-        title="Tracks"
+        title={strings.library.chip.tracks.title}
         view={listViewOf({ status: tracks.status, list: tracks.data, error: tracks.error })}
-        emptyText="No tracks found for this album."
+        emptyText={strings.search.album.tracks.empty}
         actions={actions}
         onRetry={() => {
           void tracks.refetch();

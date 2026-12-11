@@ -1,20 +1,21 @@
+import { strings } from '@generated/strings';
+import { useQuery } from '@tanstack/react-query';
 import { hitLine } from '@features/search/core/display';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { libraryCountText } from '@features/search/core/owned';
 import { artistContentOptions } from '@features/search/core/queries';
 import { detailPath } from '@features/search/core/routes';
+import { ArtistUnreleased } from '@features/search/view/unreleased/Rail';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
-import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { LibraryTracksSection } from '@features/search/view/LibraryTracksSection';
-import { listViewOf } from '@features/search/view/listView';
-import { useSearchPorts } from '@features/search/view/SearchProvider';
-import { ArtistUnreleased } from '@features/search/view/unreleased/Rail';
-import { useRowActions } from '@features/search/view/useRowActions';
 import { ActionMessages } from '@shared/ui';
-import { useQuery } from '@tanstack/react-query';
+import { listViewOf } from '@features/search/view/listView';
+import { useDetailHit } from '@features/search/view/detail/useDetailHit';
+import { useRowActions } from '@features/search/view/useRowActions';
+import { useSearchPorts } from '@features/search/view/SearchProvider';
 
 interface ArtistBodyProps {
   hit: Hit;
@@ -44,24 +45,24 @@ function ArtistBody({ hit, source, backTo }: ArtistBodyProps) {
         <ActionMessages failure={failure} notice={notice} />
       </DetailHeader>
       <HitListSection
-        title="Top tracks"
+        title={strings.search.artist.topTracks.title}
         view={listViewOf({
           status: content.status,
           list: content.data?.topTracks,
           error: content.error,
         })}
-        emptyText="No top tracks found."
+        emptyText={strings.search.artist.topTracks.empty}
         actions={actions}
         onRetry={retry}
       />
       <HitListSection
-        title="Albums"
+        title={strings.library.chip.albums.title}
         view={listViewOf({
           status: content.status,
           list: content.data?.albums,
           error: content.error,
         })}
-        emptyText="No albums found."
+        emptyText={strings.search.artist.albums.empty}
         actions={actions}
         onRetry={retry}
       />

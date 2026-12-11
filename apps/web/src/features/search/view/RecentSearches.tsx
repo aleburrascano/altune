@@ -1,3 +1,4 @@
+import { strings } from '@generated/strings';
 import type { HistoryEntry } from '@features/search/core/hit';
 import { Loading, RetryNotice } from '@shared/ui';
 
@@ -22,7 +23,7 @@ export function RecentSearches({
   onClear,
   onReload,
 }: RecentSearchesProps) {
-  if (loading) return <Loading label="Loading recent searches…" />;
+  if (loading) return <Loading label={strings.search.recent.loading.status} />;
   if (loadFailed) {
     return <RetryNotice text="Couldn't load your recent searches. Try again." onRetry={onReload} />;
   }
@@ -30,11 +31,11 @@ export function RecentSearches({
     <section aria-labelledby="recent-title" className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="recent-title" className="section-title">
-          Recent searches
+          {strings.search.recent.title}
         </h2>
         {items.length > 0 && (
           <button type="button" className="button" disabled={clearing} onClick={onClear}>
-            {clearing ? 'Clearing…' : 'Clear history'}
+            {clearing ? strings.search.recent.clearing.status : strings.search.recent.clear.action}
           </button>
         )}
       </div>
@@ -44,9 +45,7 @@ export function RecentSearches({
         </p>
       )}
       {items.length === 0 ? (
-        <p className="muted">
-          Nothing searched yet. Type at least two characters to find tracks, albums and artists.
-        </p>
+        <p className="muted">{strings.search.recent.empty}</p>
       ) : (
         <ul className="result-list">
           {items.map((item) => (

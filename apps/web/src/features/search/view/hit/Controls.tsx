@@ -1,5 +1,6 @@
-import { addFavoriteLabel, removeFavoriteLabel } from '@features/search/core/favorites';
+import { strings } from '@generated/strings';
 import type { Hit } from '@features/search/core/hit';
+import { addFavoriteLabel, removeFavoriteLabel } from '@features/search/core/favorites';
 import {
   playableOf,
   saveActionable,
@@ -28,7 +29,7 @@ function FavoriteToggle({ hit, actions }: HitControlsProps) {
         actions.toggleFavorite(hit);
       }}
     >
-      {favorite ? 'Favourited' : 'Favourite'}
+      {favorite ? strings.search.favorite.added.status : strings.search.favorite.add.action}
     </button>
   );
 }
@@ -36,17 +37,18 @@ function FavoriteToggle({ hit, actions }: HitControlsProps) {
 function SaveButton({ hit, actions }: HitControlsProps) {
   const state = saveStateOf(hit);
   const busy = actions.saveBusy(hit);
+  const shown = busy ? 'saving' : state;
   return (
     <button
       type="button"
       className="button button-primary"
-      aria-label={saveLabel(busy ? 'saving' : state, hit.title)}
+      aria-label={saveLabel(shown, hit.title)}
       disabled={busy || !saveActionable(state)}
       onClick={() => {
         actions.save(hit);
       }}
     >
-      {saveText(busy ? 'saving' : state)}
+      {saveText(shown)}
     </button>
   );
 }
@@ -56,12 +58,12 @@ function PlaylistButton({ hit, actions }: HitControlsProps) {
     <button
       type="button"
       className="button"
-      aria-label={`Add ${hit.title} to a playlist`}
+      aria-label={strings.library.track.addToPlaylist.label({ title: hit.title })}
       onClick={() => {
         actions.addToPlaylist(hit);
       }}
     >
-      Add to playlist
+      {strings.library.addToPlaylist.action}
     </button>
   );
 }
@@ -72,12 +74,16 @@ function PlayButton({ hit, actions }: HitControlsProps) {
     <button
       type="button"
       className="button"
-      aria-label={owned ? `Play ${hit.title}` : `Play a preview of ${hit.title}`}
+      aria-label={
+        owned
+          ? strings.library.track.play.label({ title: hit.title })
+          : strings.search.hit.preview.label({ title: hit.title })
+      }
       onClick={() => {
         actions.play(hit);
       }}
     >
-      {owned ? 'Play' : 'Preview'}
+      {owned ? strings.library.track.play.action : strings.search.hit.preview.action}
     </button>
   );
 }

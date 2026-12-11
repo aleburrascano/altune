@@ -1,0 +1,324 @@
+{
+  "search.screen.title": {
+    "text": "Search",
+    "platforms": ["web"],
+    "why": "The iOS search results share the Discover screen, which has no Search title"
+  },
+  "search.discover.title": "Discover",
+  "search.query.placeholder": "Search songs, albums, artists",
+  "search.query.field.label": {
+    "text": "Search for songs, albums and artists",
+    "platforms": ["web"],
+    "why": "The iOS field is named by its prompt"
+  },
+  "search.query.clear.action": {
+    "text": "Clear",
+    "platforms": ["web"],
+    "why": "The iOS clear button is an icon named Clear search, not a text button"
+  },
+  "search.suggestions.label": {
+    "text": "Suggestions",
+    "platforms": ["web"],
+    "why": "The iOS suggestion rows are not grouped under a label"
+  },
+  "search.suggestion.query.title": "Search",
+  "search.kind.track.title": "Song",
+  "search.kind.album.title": "Album",
+  "search.kind.artist.title": "Artist",
+  "search.kind.other.title": "Result",
+  "search.results.more.title": "More results",
+  "search.filter.all.title": "All",
+  "search.filters.label": {
+    "text": "Filter results",
+    "platforms": ["web"],
+    "why": "The iOS chip row has no group label"
+  },
+  "search.unreleased.title": "Unreleased",
+  "search.results.top.title": "Top result",
+  "search.seeAll.action": "See all",
+  "search.results.tracks.seeAll.label": "See all songs",
+  "search.results.albums.seeAll.label": "See all albums",
+  "search.results.artists.seeAll.label": "See all artists",
+  "search.unreleased.seeAll.label": "See all unreleased",
+  "search.results.tracks.empty": "No songs found.",
+  "search.results.albums.empty": "No albums found.",
+  "search.results.artists.empty": "No artists found.",
+  "search.results.loading.status": "Searching…",
+  "search.results.noMatch.empty": {
+    "text": "No matches for “{query}”. Check the spelling or try fewer words.",
+    "args": {
+      "query": "string"
+    }
+  },
+  "search.results.corrected.status": {
+    "text": "Showing results for “{query}”.",
+    "args": {
+      "query": "string"
+    }
+  },
+  "search.results.original.action": {
+    "text": "Search instead for “{query}”",
+    "args": {
+      "query": "string"
+    }
+  },
+  "search.results.count": {
+    "one": "{count} result",
+    "other": "{count} results",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.results.partial.count": {
+    "one": "{count} result. Some results may be missing",
+    "other": "{count} results. Some results may be missing",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.results.none.status": "No matches",
+  "search.loadMore.loading.status": "Loading more…",
+  "search.loadMore.retry.action": "Try loading more again",
+  "search.unreleased.looking.status": "Looking for unreleased songs…",
+  "search.unreleased.empty": "No unreleased songs found.",
+  "search.unreleased.checking.status": "Checking for unreleased songs…",
+  "search.unreleased.stillChecking.status": "Still checking for unreleased songs. Check back in a moment.",
+  "search.unreleased.seeAllCount.action": {
+    "text": "See all ({count})",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.unreleased.back.action": {
+    "text": "Back to {name}",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["web"],
+    "why": "iOS goes back with the system navigation bar"
+  },
+  "search.unreleased.screen.title": "Not on streaming",
+  "search.unreleased.search.title": "Search these songs",
+  "search.unreleased.list.loading.status": "Loading unreleased songs…",
+  "search.unreleased.list.empty": "No playable songs for this artist.",
+  "search.unreleased.list.noMatch.empty": {
+    "text": "No matches for “{query}”.",
+    "args": {
+      "query": "string"
+    }
+  },
+  "search.unreleased.list.finding.status": "Still finding more…",
+  "search.unreleased.list.slow.status": "This is taking longer than usual.",
+  "search.checkAgain.action": "Check again",
+  "search.list.pending.status": "Still loading, check back in a moment.",
+  "search.unreleased.offStreaming.status": "Not on streaming services",
+  "search.unreleased.open.label": {
+    "text": "Open {title} on {host}",
+    "args": {
+      "title": "string",
+      "host": "string"
+    }
+  },
+  "search.unreleased.openWeb.label": {
+    "text": "Open {title} on the web",
+    "args": {
+      "title": "string"
+    }
+  },
+  "search.unreleased.genius.action": {
+    "text": "Open {title} on Genius",
+    "args": {
+      "title": "string"
+    }
+  },
+  "search.unreleased.noAudio.status": {
+    "text": "no audio found",
+    "platforms": ["web"],
+    "why": "The iOS row does not say when a song has no audio"
+  },
+  "search.versions.count": {
+    "one": "{count} version",
+    "other": "{count} versions",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.versions.show.label": {
+    "one": "Show {count} version of {title}",
+    "other": "Show {count} versions of {title}",
+    "args": {
+      "count": "int",
+      "title": "string"
+    }
+  },
+  "search.versions.list.label": {
+    "text": "Versions of {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS version list has no label of its own"
+  },
+  "search.versions.close.action": "Close",
+  "search.recent.title": "Recent searches",
+  "search.recent.loading.status": "Loading recent searches…",
+  "search.recent.clear.action": "Clear history",
+  "search.recent.clearing.status": {
+    "text": "Clearing…",
+    "platforms": ["web"],
+    "why": "The iOS history is cleared from a confirmation dialog, which has no busy state"
+  },
+  "search.recent.empty": {
+    "text": "Nothing searched yet. Type at least two characters to find songs, albums and artists.",
+    "platforms": ["web"],
+    "why": "The iOS empty state has a title and a shorter message"
+  },
+  "search.hit.preview.action": "Preview",
+  "search.hit.preview.label": {
+    "text": "Play a preview of {title}",
+    "args": {
+      "title": "string"
+    }
+  },
+  "search.favorite.add.action": "Favourite",
+  "search.favorite.added.status": "Favourited",
+  "search.favorite.add.label": {
+    "text": "Add {title} to favourites",
+    "args": {
+      "title": "string"
+    }
+  },
+  "search.favorite.remove.label": {
+    "text": "Remove {title} from favourites",
+    "args": {
+      "title": "string"
+    }
+  },
+  "search.save.add.action": "Save",
+  "search.save.saving.status": "Saving…",
+  "search.save.saved.status": "Saved",
+  "search.save.retry.action": "Retry",
+  "search.save.add.label": {
+    "text": "Save {title} to your library",
+    "args": {
+      "title": "string"
+    }
+  },
+  "search.save.saving.label": {
+    "text": "{title} is downloading",
+    "args": {
+      "title": "string"
+    }
+  },
+  "search.save.saved.label": {
+    "text": "{title} is in your library",
+    "args": {
+      "title": "string"
+    }
+  },
+  "search.save.retry.label": {
+    "text": "Retry saving {title}",
+    "args": {
+      "title": "string"
+    }
+  },
+  "search.ownership.add.status": "Not in your library yet. Save it to download it.",
+  "search.ownership.saving.status": "Downloading to your library…",
+  "search.ownership.ready.status": "In your library.",
+  "search.fact.album.title": "Album",
+  "search.fact.year.title": "Year",
+  "search.fact.length.title": "Length",
+  "search.fact.genre.title": "Genre",
+  "search.track.featuring.label": {
+    "text": "Songs featuring {name}",
+    "args": {
+      "name": "string"
+    }
+  },
+  "search.wrongAlbum.action": "Wrong album?",
+  "search.wrongAlbum.thanks.status": "Thanks, noted",
+  "search.track.related.title": "Related songs",
+  "search.track.related.empty": "No related songs found.",
+  "search.album.playAll.action": {
+    "text": "Play {count}",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.album.saveAll.action": {
+    "text": "Save {count}",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.album.saveAll.label": {
+    "one": "Save {count} song to your library",
+    "other": "Save {count} songs to your library",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.album.released.body": {
+    "text": "Released {year}",
+    "args": {
+      "year": "string"
+    },
+    "platforms": ["web"],
+    "why": "The iOS album screen has no release year line"
+  },
+  "search.album.saveToPlay.body": "Save songs to your library to play them here.",
+  "search.album.tracks.empty": "No songs found for this album.",
+  "search.album.saved.status": {
+    "text": "Saved {count} to your library.",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.artist.topTracks.title": "Top songs",
+  "search.artist.topTracks.empty": "No top songs found.",
+  "search.artist.albums.empty": "No albums found.",
+  "search.library.title": "In your library",
+  "search.library.empty": "Nothing from here is in your library yet.",
+  "search.library.count": {
+    "one": "{count} song in your library",
+    "other": "{count} songs in your library",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.library.loading.status": {
+    "text": "Loading your library…",
+    "platforms": ["web"],
+    "why": "iOS shows a plain Loading… row for every list"
+  },
+  "search.owned.partial.body": {
+    "text": "{owned} of {total} in your library",
+    "args": {
+      "owned": "int",
+      "total": "int"
+    }
+  },
+  "search.owned.count.body": {
+    "text": "{count} in your library",
+    "args": {
+      "count": "int"
+    }
+  },
+  "search.detail.missing.title": "We couldn't find that",
+  "search.detail.missing.action": {
+    "text": "Search for it again",
+    "platforms": ["web"],
+    "why": "The iOS message tells the person to go back and search again, with no link"
+  },
+  "search.detail.back.action": {
+    "text": "Back to search",
+    "platforms": ["web"],
+    "why": "iOS goes back with the system navigation bar"
+  },
+  "search.topMatch.noMatch.empty": {
+    "text": "Nothing found for {name}.",
+    "args": {
+      "name": "string"
+    }
+  }
+}
