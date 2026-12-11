@@ -103,6 +103,12 @@ extension PlayerController {
     /// One more try with a fresh url, then the failure shows and the server is asked to repair
     /// the audio (within the recovery budget).
     private func onFailed(_ reason: EngineFailure) {
+        if let loaded = state.loaded, loaded.isLocal, let trackID = loaded.trackID {
+            // The kept file is bad, not the server's audio: stream this track instead.
+            localAudio?.markUnplayable(trackID: trackID)
+            resumeWithFreshSource(loaded)
+            return
+        }
         if let loaded = state.loaded, !loaded.retried, reason != .decode {
             resumeWithFreshSource(loaded)
             return

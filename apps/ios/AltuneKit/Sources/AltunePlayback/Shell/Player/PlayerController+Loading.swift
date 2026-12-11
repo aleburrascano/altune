@@ -71,6 +71,12 @@ extension PlayerController {
                 url: preview, source: LoadedSource(trackID: nil, expiresAt: nil, retried: false))
         }
         guard let trackID = track.trackID else { return .failed(.unplayable) }
+        if let file = localAudio?.localURL(for: trackID) {
+            return .ready(
+                url: file,
+                source: LoadedSource(
+                    trackID: trackID, expiresAt: nil, retried: false, isLocal: true))
+        }
         do throws(RequestFailure) {
             let taken = try await book.take(trackID)
             if seq == state.loadSeq {

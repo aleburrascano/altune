@@ -1,0 +1,21 @@
+{
+  "standard": {
+    "maxPinnedBytes": 8589934592,
+    "minFreeBytes": 536870912,
+    "maxAttempts": 3,
+    "retryBaseMs": 2000,
+    "downloadTimeoutSeconds": 120,
+    "maxConcurrentDownloads": 2
+  },
+  "storageFull": [
+    { "name": "nothing pinned, plenty free", "pinnedBytes": 0, "freeBytes": 100000000000, "full": false },
+    { "name": "one byte under the cap", "pinnedBytes": 8589934591, "freeBytes": 100000000000, "full": false },
+    { "name": "exactly at the cap", "pinnedBytes": 8589934592, "freeBytes": 100000000000, "full": true },
+    { "name": "over the cap", "pinnedBytes": 9000000000, "freeBytes": 100000000000, "full": true },
+    { "name": "one byte under the free reserve", "pinnedBytes": 0, "freeBytes": 536870911, "full": true },
+    { "name": "exactly the free reserve", "pinnedBytes": 0, "freeBytes": 536870912, "full": false },
+    { "name": "no space left", "pinnedBytes": 0, "freeBytes": 0, "full": true },
+    { "name": "free space unknown is not full", "pinnedBytes": 1000, "freeBytes": null, "full": false },
+    { "name": "free space unknown but at the cap", "pinnedBytes": 8589934592, "freeBytes": null, "full": true }
+  ]
+}

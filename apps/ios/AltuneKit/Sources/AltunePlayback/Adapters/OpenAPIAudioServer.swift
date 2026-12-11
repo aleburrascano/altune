@@ -20,7 +20,8 @@ struct OpenAPIAudioURLServer: AudioURLServer {
         guard let url = URL(string: wire.url), url.scheme?.lowercased() == "https",
             url.host?.isEmpty == false, let expiresAt = ServerTime.parse(wire.expiresAt)
         else { throw RequestFailure.unreadableReply }
-        return AudioURL(trackID: wire.trackId, url: url, expiresAt: expiresAt)
+        return AudioURL(
+            trackID: wire.trackId, url: url, expiresAt: expiresAt, version: wire.version)
     }
 }
 

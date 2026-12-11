@@ -49,4 +49,4 @@ The AVPlayer adapter, the Now Playing and remote-command adapter and the screens
 
 ## Not ported yet
 
-The device audio cache and offline pins (`AltuneOffline`), the streaming fallback when a presigned url cannot be had, and the listen events (`play`, `skip`, `completed`), which come from the shared state machine in `AltuneTelemetry`.
+Offline pins are `AltuneOffline`'s: `LocalAudioSource` is the one hook, given as `PlaybackFeature(localAudio:)`, and the player asks it before the url book (a file it cannot play is dropped and the track streams). Not here: the streaming fallback when a presigned url cannot be had, and the listen events (`play`, `skip`, `completed`), which come from the shared state machine in `AltuneTelemetry`.

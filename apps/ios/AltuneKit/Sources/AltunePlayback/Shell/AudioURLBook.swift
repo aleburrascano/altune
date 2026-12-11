@@ -12,6 +12,7 @@ public final class AudioURLBook {
         public let expiresAt: Date
         /// True when the url was already held or on its way, so the person did not wait for it.
         public let prefetched: Bool
+        public let version: String?
     }
 
     static let maxPerRequest = 25
@@ -43,16 +44,20 @@ public final class AudioURLBook {
 
     public func take(_ trackID: String) async throws(RequestFailure) -> Resolved {
         if let ready = freshEntry(trackID) {
-            return Resolved(url: ready.url, expiresAt: ready.expiresAt, prefetched: true)
+            return Self.resolved(ready, prefetched: true)
         }
         if let started = inflight[trackID] {
-            let entry = try await started.task.value.get()
-            return Resolved(url: entry.url, expiresAt: entry.expiresAt, prefetched: true)
+            return Self.resolved(try await started.task.value.get(), prefetched: true)
         }
         request([trackID])
         guard let requested = inflight[trackID] else { throw RequestFailure.unreadableReply }
-        let entry = try await requested.task.value.get()
-        return Resolved(url: entry.url, expiresAt: entry.expiresAt, prefetched: false)
+        return Self.resolved(try await requested.task.value.get(), prefetched: false)
+    }
+
+    private static func resolved(_ entry: AudioURL, prefetched: Bool) -> Resolved {
+        Resolved(
+            url: entry.url, expiresAt: entry.expiresAt, prefetched: prefetched,
+            version: entry.version)
     }
 
     /// Asks early for the urls of tracks the person is likely to play. Failures are not shown:

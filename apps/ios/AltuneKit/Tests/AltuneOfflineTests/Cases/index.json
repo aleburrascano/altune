@@ -1,0 +1,72 @@
+{
+  "narrow": [
+    {
+      "name": "every status is kept",
+      "document": {
+        "schemaVersion": 1,
+        "owner": "u1",
+        "entries": {
+          "a": { "status": "ready", "file": "a.m4a", "version": "v1", "bytes": 10 },
+          "b": { "status": "queued" },
+          "c": { "status": "downloading" },
+          "d": { "status": "failed" }
+        }
+      },
+      "expect": { "readable": true, "owner": "u1", "statuses": { "a": "ready", "b": "queued", "c": "downloading", "d": "failed" }, "dropped": 0 }
+    },
+    {
+      "name": "a missing owner is none",
+      "document": { "schemaVersion": 1, "entries": { "b": { "status": "queued" } } },
+      "expect": { "readable": true, "owner": null, "statuses": { "b": "queued" }, "dropped": 0 }
+    },
+    {
+      "name": "ready without a file is dropped",
+      "document": { "schemaVersion": 1, "owner": "u1", "entries": { "a": { "status": "ready" }, "b": { "status": "queued" } } },
+      "expect": { "readable": true, "owner": "u1", "statuses": { "b": "queued" }, "dropped": 1 }
+    },
+    {
+      "name": "a ready file of another track is dropped",
+      "document": { "schemaVersion": 1, "owner": "u1", "entries": { "a": { "status": "ready", "file": "zzz.m4a" } } },
+      "expect": { "readable": true, "owner": "u1", "statuses": {}, "dropped": 1 }
+    },
+    {
+      "name": "a ready file that leaves the folder is dropped",
+      "document": { "schemaVersion": 1, "owner": "u1", "entries": { "a": { "status": "ready", "file": "../a.m4a" } } },
+      "expect": { "readable": true, "owner": "u1", "statuses": {}, "dropped": 1 }
+    },
+    {
+      "name": "an unknown status is dropped",
+      "document": { "schemaVersion": 1, "owner": "u1", "entries": { "a": { "status": "paused" } } },
+      "expect": { "readable": true, "owner": "u1", "statuses": {}, "dropped": 1 }
+    },
+    {
+      "name": "an unsafe id is dropped",
+      "document": { "schemaVersion": 1, "owner": "u1", "entries": { "a/b": { "status": "queued" } } },
+      "expect": { "readable": true, "owner": "u1", "statuses": {}, "dropped": 1 }
+    },
+    {
+      "name": "an entry that is not an object is dropped, the rest stay",
+      "document": { "schemaVersion": 1, "owner": "u1", "entries": { "a": 7, "b": { "status": "failed" } } },
+      "expect": { "readable": true, "owner": "u1", "statuses": { "b": "failed" }, "dropped": 1 }
+    },
+    {
+      "name": "another schema version is unreadable",
+      "document": { "schemaVersion": 2, "owner": "u1", "entries": {} },
+      "expect": { "readable": false }
+    },
+    {
+      "name": "text that is not json is unreadable",
+      "raw": "not json",
+      "expect": { "readable": false }
+    }
+  ],
+  "stale": [
+    { "kept": "v1", "expected": "v1", "stale": false },
+    { "kept": "v1", "expected": "v2", "stale": true },
+    { "kept": "v1", "expected": null, "stale": false },
+    { "kept": "v1", "expected": "", "stale": false },
+    { "kept": null, "expected": "v2", "stale": true },
+    { "kept": null, "expected": null, "stale": false },
+    { "kept": null, "expected": "", "stale": false }
+  ]
+}
