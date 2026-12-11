@@ -13,6 +13,8 @@ const MONITORING_GO = "apps/api/platform/monitoring/internal/domain/event_types.
 const SEARCH_GO = "apps/api/search/internal/domain/event_types.generated.go";
 const CODES_GO = "apps/api/shared/apierror/codes.generated.go";
 const KIND_STATUS_GO = "apps/api/shared/httpserver/kind_status.generated.go";
+const AUTH_KINDS_GO = "apps/api/auth/internal/domain/kinds.generated.go";
+const AUTH_STATUS_GO = "apps/api/auth/internal/adapters/handler/kind_status.generated.go";
 
 const GO_STATUS_NAMES = new Map([
   [400, "StatusBadRequest"],
@@ -109,10 +111,36 @@ function apierrorGo(catalog) {
 function kindStatusGo(catalog) {
   const lines = ["package httpserver", "", "import (", '"altune/api/shared/apierror"', '"net/http"', ")", "", "var kindStatus = map[apierror.Kind]int{"];
   for (const kind of catalog.kinds) {
-    const status = GO_STATUS_NAMES.get(kind.status);
-    if (status === undefined) throw new ErrorCatalogError([`kinds.${kind.name}.status: ${kind.status} has no net/http constant; add it to GO_STATUS_NAMES in scripts/spec/genspec.mjs`]);
-    lines.push(`apierror.${kindIdentifier(kind.name)}: http.${status},`);
+    lines.push(`apierror.${kindIdentifier(kind.name)}: http.${statusName(catalog, kind.name, `kinds.${kind.name}`)},`);
   }
+  lines.push("}", "");
+  return lines.join("\n");
+}
+
+function authCodes(catalog) {
+  return catalog.codes.filter((c) => c.surface === "auth");
+}
+
+function authKindsGo(catalog) {
+  const kinds = authCodes(catalog);
+  const lines = ["package domain", "", "type Kind struct{ name string }", "", "func (k Kind) String() string { return k.name }", "", "var ("];
+  for (const kind of kinds) lines.push(`${kind.go} = Kind{name: ${goString(kind.code)}}`);
+  lines.push(")", "", "func Kinds() []Kind {", "return []Kind{");
+  for (const kind of kinds) lines.push(`${kind.go},`);
+  lines.push("}", "}", "");
+  return lines.join("\n");
+}
+
+function statusName(catalog, kindName, where) {
+  const kind = catalog.kinds.find((k) => k.name === kindName);
+  const status = GO_STATUS_NAMES.get(kind.status);
+  if (status === undefined) throw new ErrorCatalogError([`${where}: status ${kind.status} has no net/http constant; add it to GO_STATUS_NAMES in scripts/spec/genspec.mjs`]);
+  return status;
+}
+
+function authStatusGo(catalog) {
+  const lines = ["package handler", "", "import (", '"altune/api/auth/internal/domain"', '"net/http"', ")", "", "var statusByKind = map[domain.Kind]int{"];
+  for (const kind of authCodes(catalog)) lines.push(`domain.${kind.go}: http.${statusName(catalog, kind.kind, kind.code)},`);
   lines.push("}", "");
   return lines.join("\n");
 }
@@ -147,6 +175,8 @@ function outputsOf(events, errors) {
     { path: WEB_EVENTS_TS, content: biomeFormat(webEventsTs(events), WEB_EVENTS_TS) },
     { path: CODES_GO, content: gofmt(apierrorGo(errors)) },
     { path: KIND_STATUS_GO, content: gofmt(kindStatusGo(errors)) },
+    { path: AUTH_KINDS_GO, content: gofmt(authKindsGo(errors)) },
+    { path: AUTH_STATUS_GO, content: gofmt(authStatusGo(errors)) },
   ];
 }
 

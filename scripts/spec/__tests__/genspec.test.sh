@@ -185,6 +185,14 @@ root=$(errors_tree auth-title)
 mutate "$root" '"code": "bad_json", "surface": "auth"' '"code": "bad_json", "title": "Bad", "surface": "auth"'
 expect 1 "an auth code with a title is refused" "an auth code has no title" "$root"
 
+root=$(errors_tree auth-no-go)
+mutate "$root" '"surface": "auth", "go": "KindBadJSON",' '"surface": "auth",'
+expect 1 "an auth code without its Go identifier is refused" "the auth surface needs the Go identifier of each code, starting with Kind" "$root"
+
+root=$(errors_tree auth-code-prefix)
+mutate "$root" '"go": "KindBadJSON"' '"go": "CodeBadJSON"'
+expect 1 "an auth code with a Code identifier is refused" "the auth surface needs the Go identifier of each code, starting with Kind" "$root"
+
 root=$(errors_tree no-meaning)
 mutate "$root" '"meaning": "The request body is not valid JSON; nothing was changed."' '"meaning": ""'
 expect 1 "an empty meaning is refused" ".meaning" "$root"

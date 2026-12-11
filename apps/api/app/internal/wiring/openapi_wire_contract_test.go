@@ -3,12 +3,14 @@ package wiring_test
 import (
 	authsurface "altune/api/auth/authtest"
 	"altune/api/platform/auth/authtest"
+	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/jsoncontract"
 	"encoding/json"
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -47,6 +49,49 @@ func buildProductionSpec(t *testing.T, r chi.Router) []byte {
 		t.Fatalf("Build the spec of the production router: %v", err)
 	}
 	return spec
+}
+
+type errorCodeEnums struct {
+	Components struct {
+		Schemas map[string]struct {
+			Enum       []string `json:"enum"`
+			Properties map[string]struct {
+				Enum []string `json:"enum"`
+			} `json:"properties"`
+		} `json:"schemas"`
+	} `json:"components"`
+}
+
+func TestWire_EveryErrorCodeTheSpecDeclaresIsInTheCatalog(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile(openAPISpecPath)
+	if err != nil {
+		t.Fatalf("read the spec: %v", err)
+	}
+	var doc errorCodeEnums
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("decode the spec: %v", err)
+	}
+	spellings := map[string]bool{}
+	for _, code := range apierror.Catalog() {
+		for _, spelling := range code.Spellings() {
+			spellings[spelling] = true
+		}
+	}
+	enums := map[string][]string{
+		"Problem.code":     doc.Components.Schemas["Problem"].Properties["code"].Enum,
+		"ContentFetchCode": doc.Components.Schemas["ContentFetchCode"].Enum,
+	}
+	for name, values := range enums {
+		if len(values) == 0 {
+			t.Errorf("%s lists no code, so this check would pass without checking anything", name)
+		}
+		for _, value := range values {
+			if !spellings[value] {
+				t.Errorf("%s lists %q, which is no spelling of a catalog code", name, value)
+			}
+		}
+	}
 }
 
 type specDocument struct {
