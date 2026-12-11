@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fieldsOf, listOf, numberOf, textOf } from '@shared/apiClient';
 
-const PLAYBACK_DIRECTORY = `${resolve(process.cwd(), '../../packages/test-cases/playback')}/`;
+const PLAYBACK_DIRECTORY = `${resolve(process.cwd(), '../../spec/cases/playback')}/`;
 const CASES_DIRECTORY = `${PLAYBACK_DIRECTORY}extras/`;
 
 export type CaseRow = Readonly<Record<string, unknown>>;

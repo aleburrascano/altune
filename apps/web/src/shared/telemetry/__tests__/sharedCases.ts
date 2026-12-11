@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fieldsOf, flagOf, listOf, numberOf, textOf, textOrNull } from '@shared/apiClient';
 
-const CASES_DIRECTORY = `${resolve(process.cwd(), '../../packages/test-cases/telemetry')}/`;
+const CASES_DIRECTORY = `${resolve(process.cwd(), '../../spec/cases/telemetry')}/`;
 
 export type Fields = Readonly<Record<string, unknown>>;
 

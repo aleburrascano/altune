@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: slo-specs.sh [dir]   checks the OpenSLO files in dir (default packages/slo): fails when oslo validate rejects a file, or when slo-specs.mjs finds a repo rule broken; runs both and reports both; OSLO_BIN names the oslo binary, else go-tool.sh builds the pinned one; exit 0 pass, 1 a file fails, 2 the check could not run"
+usage="usage: slo-specs.sh [dir]   checks the OpenSLO files in dir (default spec/slo): fails when oslo validate rejects a file, or when slo-specs.mjs finds a repo rule broken; runs both and reports both; OSLO_BIN names the oslo binary, else go-tool.sh builds the pinned one; exit 0 pass, 1 a file fails, 2 the check could not run"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=${CHECK_ROOT:-$(cd "$here/../.." && pwd)}
-dir=${1:-$root/packages/slo}
+dir=${1:-$root/spec/slo}
 [ -d "$dir" ] || { echo "slo-specs: $dir is not a directory, so nothing was checked" >&2; exit 2; }
 
 oslo=${OSLO_BIN:-}

@@ -57,7 +57,7 @@ expect "a docs change runs no job" $'backend=false\nmobile=false\noverseer=false
 change scripts/runner/node-deps.sh
 expect "a runner script the jobs use runs them all but ios" $'backend=true\nmobile=true\noverseer=true\nios=false' "$base"
 
-for path in packages/design-tokens/src/tokens.ts packages/test-cases/telemetry/events.json apps/api/openapi.json scripts/check/xcodebuild-ios.sh scripts/check/swift-app.pin; do
+for path in packages/design-tokens/src/tokens.ts spec/cases/telemetry/events.json apps/api/openapi.json scripts/check/xcodebuild-ios.sh scripts/check/swift-app.pin; do
   repo=$work/ios-$(tr '/.' '__' <<<"$path")
   git init -qb main "$repo"
   g commit -q --allow-empty -m base

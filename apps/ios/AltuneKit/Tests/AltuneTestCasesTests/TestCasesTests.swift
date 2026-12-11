@@ -18,7 +18,7 @@ private struct CaseFile: Decodable {
 
 @Suite(.timeLimit(.minutes(1)))
 struct TestCasesTests {
-    @Test("a case file is read by its path below packages/test-cases")
+    @Test("a case file is read by its path below spec/cases")
     func decodesByPath() throws {
         let file = try TestCases.decode(CaseFile.self, at: "playback/insert.json")
 

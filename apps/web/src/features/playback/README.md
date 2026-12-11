@@ -1,6 +1,6 @@
 `playback` owns what plays, in what order, and how fast it starts: the queue (play now, play next, add to queue, reorder, shuffle, repeat), the one audio element, the mini player and the now-playing view, keyboard shortcuts, the Media Session, the saved queue, and the `play_start` telemetry.
 
-The web port of the Expo player. The queue is a plain model over string keys (`core/queue.ts`); its rules are the JSON cases in `packages/test-cases/playback/`, which `__tests__/queue.test.ts` loads by path and which the Swift client runs too. The shuffle is seeded (mulberry32, then a Fisher-Yates swap loop) so both clients agree; the README there defines it. `src/web` builds the player at mount, before anyone taps, and gives `search` and `library` a `PlaybackPort` over it.
+The web port of the Expo player. The queue is a plain model over string keys (`core/queue.ts`); its rules are the JSON cases in `spec/cases/playback/`, which `__tests__/queue.test.ts` loads by path and which the Swift client runs too. The shuffle is seeded (mulberry32, then a Fisher-Yates swap loop) so both clients agree; the README there defines it. `src/web` builds the player at mount, before anyone taps, and gives `search` and `library` a `PlaybackPort` over it.
 
 ## Fast start
 
@@ -17,7 +17,7 @@ The web port of the Expo player. The queue is a plain model over string keys (`c
 - Wait for a whole file before playing, unless the bytes are going into the cache.
 - Fetch a presigned storage url from script. Only the audio element reads it.
 - Keep another user's audio: sign out clears the queue, the url book and the cache bucket.
-- Compare the JSON cases by hand. Change a queue rule by changing the case first, in `packages/test-cases/playback/`.
+- Compare the JSON cases by hand. Change a queue rule by changing the case first, in `spec/cases/playback/`.
 - Not built: gapless playback, an offline pin, queue buttons on search rows.
 
 ## Player extras
@@ -30,4 +30,4 @@ The now-playing dialog carries the Expo player's extras, in memory only (like Ex
 - Volume is the audio element's volume, 0 to 1. Sign out puts speed and volume back to 1x and full, as it clears the sleep timer.
 - The Media Session reports metadata with artwork, playback state, position, duration and speed (at most once a second), clears them when nothing is queued, and answers play, pause, previous, next and seek.
 
-The speed list, sleep lengths, active-line rule, lyrics view choice and minutes-left rules are the JSON cases in `packages/test-cases/playback/extras/`, read by `__tests__/lyrics.test.ts`, `rate.test.ts` and `sleepTimer.test.ts`.
+The speed list, sleep lengths, active-line rule, lyrics view choice and minutes-left rules are the JSON cases in `spec/cases/playback/extras/`, read by `__tests__/lyrics.test.ts`, `rate.test.ts` and `sleepTimer.test.ts`.

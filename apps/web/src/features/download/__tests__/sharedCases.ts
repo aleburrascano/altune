@@ -12,7 +12,7 @@ import type {
 } from '@features/download/core/lifecycle';
 import type { Phase } from '@features/download/core/phase';
 
-const CASES_DIRECTORY = `${resolve(process.cwd(), '../../packages/test-cases/download')}/`;
+const CASES_DIRECTORY = `${resolve(process.cwd(), '../../spec/cases/download')}/`;
 
 export type Fields = Readonly<Record<string, unknown>>;
 

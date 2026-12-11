@@ -10,7 +10,7 @@
 - Window: 4 weeks rolling, reviewed weekly ([Google SRE workbook](https://sre.google/workbook/implementing-slos/)), with `Occurrences` budgeting.
 - Targets only go up, and only after a full window held at the new level.
 - Policy: a spent budget opens an issue for that feature, and it goes ahead of new features. An `aspirational` SLO is tracked but does not trigger the policy until it has been met for a full window.
-- Every client (web, iOS, later desktop) sends the same events at the same moments, by one rule in `packages/test-cases`.
+- Every client (web, iOS, later desktop) sends the same events at the same moments, by one rule in `spec/cases`.
 - Release blockers have zero tolerance, so they get no budget and no SLO. A lab test on every client must pass before any release: nothing of the previous person is left after sign-out (account), and the next person on a device never sees another's downloads (offline).
 
 ## Tiers

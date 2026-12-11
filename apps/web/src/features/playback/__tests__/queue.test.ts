@@ -17,7 +17,7 @@ import {
 } from '@features/playback/core/queue';
 import type { QueueState, QueueStep, RepeatMode } from '@features/playback/core/queue';
 
-const CASES_DIRECTORY = `${resolve(process.cwd(), '../../packages/test-cases/playback')}/`;
+const CASES_DIRECTORY = `${resolve(process.cwd(), '../../spec/cases/playback')}/`;
 const REPEAT_MODES: readonly RepeatMode[] = ['off', 'all', 'one'];
 
 interface QueueCase {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
 script=$PWD/slo-specs.sh
-real=$(cd ../.. && pwd)/packages/slo
+real=$(cd ../.. && pwd)/spec/slo
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
@@ -137,7 +137,7 @@ expect 2 "a subdirectory would get no rule check, so it could not be checked" "n
 rmdir "$work/d/sub"
 rm "$work/d/README.md"
 
-out=$(bash "$script" "$real" 2>&1) || fail "the real packages/slo files must pass: $out"
+out=$(bash "$script" "$real" 2>&1) || fail "the real spec/slo files must pass: $out"
 echo "real files: $(tail -n 1 <<<"$out")"
 
 fresh; good feat

@@ -10,7 +10,7 @@ Every event goes through one bounded outbox (`shell/outbox.ts`), which the page 
 
 `core/discoveryEvents.ts` builds the rest of Expo's discovery events with Expo's payload keys: `result_clicked`, `library_add`, `search_failed`, `search_degraded`, the `wrong_album` payload and the `play`, `skip` and `completed` listen events (`surface` is always `null`: the web player has no queue source). A `client_error` carries the `X-Correlation-ID` the server stamped on a refused reply (`ApiError.correlationId`), and the app version is the build's commit sha (`__BUILD_SHA__`, set by Vite from `ALTUNE_BUILD_SHA`, `GITHUB_SHA` or the checked-out commit, else `dev`).
 
-Held to `packages/test-cases/telemetry/*.json` (`__tests__/sharedCases.ts` loads them), which the Swift app runs too; change a rule there first.
+Held to `spec/cases/telemetry/*.json` (`__tests__/sharedCases.ts` loads them), which the Swift app runs too; change a rule there first.
 
 ## Must not
 

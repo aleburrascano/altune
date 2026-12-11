@@ -9,8 +9,8 @@ fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
 new_tree() {
   local root=$work/$1
-  mkdir -p "$root/packages/test-cases/play" "$root/apps/web/src/__tests__" "$root/apps/ios/AltuneKit/Tests/PlayTests"
-  printf '%s\n' '{}' >"$root/packages/test-cases/play/queue.json"
+  mkdir -p "$root/spec/cases/play" "$root/apps/web/src/__tests__" "$root/apps/ios/AltuneKit/Tests/PlayTests"
+  printf '%s\n' '{}' >"$root/spec/cases/play/queue.json"
   echo "$root"
 }
 
@@ -30,7 +30,7 @@ swift_test "$root" 'let file = try TestCases.decode(File.self, at: "play/queue.j
 expect 0 "a case file loaded by both sides passes" "$root" "all 1 case files"
 
 root=$(new_tree none)
-expect 1 "a case file nobody loads fails" "$root" "packages/test-cases/play/queue.json is not loaded by the web and swift tests"
+expect 1 "a case file nobody loads fails" "$root" "spec/cases/play/queue.json is not loaded by the web and swift tests"
 
 root=$(new_tree web-only)
 web_test "$root" "const cases = namedCases('queue.json', 'rows');"
@@ -59,8 +59,8 @@ swift_test "$root" 'TestCases.data("play/queue.json")'
 expect 1 "a loader call outside a test file does not count" "$root" "not loaded by the web tests"
 
 root=$(new_tree dup)
-mkdir -p "$root/packages/test-cases/other"
-printf '%s\n' '{}' >"$root/packages/test-cases/other/queue.json"
+mkdir -p "$root/spec/cases/other"
+printf '%s\n' '{}' >"$root/spec/cases/other/queue.json"
 expect 1 "two case files with one name fail, since a loader call must name one" "$root" "give each case file a unique name"
 
 root=$work/empty

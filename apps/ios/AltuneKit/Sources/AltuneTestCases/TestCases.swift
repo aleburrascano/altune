@@ -11,7 +11,7 @@ public enum TestCases {
         var directory = URL(fileURLWithPath: file).deletingLastPathComponent()
         while true {
             let candidate = directory.appendingPathComponent(
-                "packages/test-cases", isDirectory: true)
+                "spec/cases", isDirectory: true)
             var isDirectory: ObjCBool = false
             let exists = FileManager.default.fileExists(
                 atPath: candidate.path, isDirectory: &isDirectory)

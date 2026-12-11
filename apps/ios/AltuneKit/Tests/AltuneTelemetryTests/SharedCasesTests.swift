@@ -8,7 +8,7 @@ import Testing
 struct SharedCasesTests {
     private static let occurredAt = "2026-12-10T08:00:00.000Z"
 
-    @Test("every file under test-cases/telemetry is run here")
+    @Test("every file under spec/cases/telemetry is run here")
     func everyFileIsRun() throws {
         let paths = try TestCases.jsonPaths(in: "telemetry")
         let names = paths.map { String($0.dropFirst("telemetry/".count)) }
