@@ -468,6 +468,7 @@ func newJobWorld(t *testing.T) *jobWorld {
 	cfg := f.cfg
 	cfg.YtMusicEnabled, cfg.YtDLPEnabled = true, true
 	cfg.BehavioralRankingEnabled = true
+	cfg.SLOEval = "on"
 	cfg.AcquisitionUpgradePerHour = 30
 	cfg.AcquisitionUpgradeMaxTries = 3
 	cfg.AcquisitionUpgradeVerifyPerHour = 60
@@ -564,6 +565,8 @@ func jobProofs(w *jobWorld, rig *jobRig) map[jobs.Name]jobProof {
 		jobs.AcquisitionSourceCanary:  {state: canaryState(rig), shows: []string{"ok=true"}, hidden: []string{"ok=false"}},
 		jobs.AlertMonitor:             {seed: w.seedZeroResultSearches, state: alertState(rig), shows: []string{"coverage_zero_result fired=1"}},
 		jobs.EvalMeter:                {state: evalState(rig), shows: []string{"ran=true"}},
+		jobs.SLOLive:                  {state: w.sloState(rig), shows: []string{"evaluating=true live=true"}},
+		jobs.SLORollup:                {seed: w.seedGoodSearch, state: w.sloState(rig), shows: []string{"rollup=true", "search-fanout-cost=1/1", "search-zero-results-rare=1/1"}},
 	}
 }
 
@@ -843,6 +846,35 @@ func evalState(rig *jobRig) func(t *testing.T) string {
 		}
 		state, _ := status["state"].(string)
 		return fmt.Sprintf("ran=%t status=%s", state == "ok" || state == "regression", encoded)
+	}
+}
+
+const sloProofVersion = "slo-proof"
+
+func (w *jobWorld) seedGoodSearch(t *testing.T) {
+	t.Helper()
+	mustExec(t, w.pool, `INSERT INTO search_events (user_id, event_type, query_norm, payload, occurred_at, platform, app_version)
+		VALUES ($1, 'results_shown', 'seed query', '{"provider_calls":1,"requests":1,"partial":false,"zero_results":false}'::jsonb, now() - interval '1 hour', 'ios', $2)`,
+		w.upgradeOwner.UUID(), sloProofVersion)
+}
+
+func (w *jobWorld) sloState(rig *jobRig) func(t *testing.T) string {
+	return func(t *testing.T) string {
+		t.Helper()
+		code, body := getAs(t, rig.handler(), "/observe/slos", rig.operator)
+		if code != http.StatusOK {
+			t.Fatalf("GET /observe/slos = %d: %s", code, body)
+		}
+		var report struct {
+			Evaluating   bool  `json:"evaluating"`
+			LastLiveMs   int64 `json:"last_live_ms"`
+			LastRollupMs int64 `json:"last_rollup_ms"`
+		}
+		if err := json.Unmarshal(body, &report); err != nil {
+			t.Fatalf("decode the slo report: %v", err)
+		}
+		return fmt.Sprintf("evaluating=%t live=%t rollup=%t daily=[%s]", report.Evaluating, report.LastLiveMs > 0, report.LastRollupMs > 0,
+			rowsAsText(t, w.pool, `SELECT slo || '=' || good || '/' || total FROM slo_daily WHERE app_version = $1 ORDER BY 1`, sloProofVersion))
 	}
 }
 
