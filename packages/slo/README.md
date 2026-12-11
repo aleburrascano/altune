@@ -8,11 +8,11 @@
 
 Every SLO has `metadata.labels.tier`:
 
-| Tier           | Meaning                                                                             | Alerts                 |
-| -------------- | ----------------------------------------------------------------------------------- | ---------------------- |
-| `headline`     | A journey the person feels. At most 5 per file.                                     | `alertPolicyRef: default` |
-| `diagnostic`   | Breakdowns, costs and finer correctness; explains a headline miss in the weekly review. | none               |
-| `aspirational` | A best-in-class bar, tracked; becomes headline once held for a full window.          | none                   |
+| Tier | Meaning | Alerts |
+| --- | --- | --- |
+| `headline` | A journey the person feels. At most 5 per file. | `alertPolicyRef: default` |
+| `diagnostic` | Breakdowns, costs and finer correctness; explains a headline miss in the weekly review. | none |
+| `aspirational` | A best-in-class bar, tracked; becomes headline once held for a full window. | none |
 
 ## Check
 

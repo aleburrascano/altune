@@ -14,10 +14,16 @@ if [ -z "$oslo" ]; then
   oslo=$(bash "$here/go-tool.sh" oslo) || { echo "slo-specs: could not build oslo, so nothing was checked" >&2; exit 2; }
 fi
 
+files=()
+for file in "$dir"/*.yaml; do
+  [ -f "$file" ] && files+=(-f "$file")
+done
+[ ${#files[@]} -gt 0 ] || { echo "slo-specs: $dir holds no .yaml file, so nothing was checked" >&2; exit 2; }
+
 rc=0
-echo "slo-specs: oslo validate -R -f $dir"
+echo "slo-specs: oslo validate on $((${#files[@]} / 2)) files in $dir"
 oslo_rc=0
-"$oslo" validate -R -f "$dir" || oslo_rc=$?
+"$oslo" validate "${files[@]}" || oslo_rc=$?
 [ "$oslo_rc" = 0 ] || { echo "slo-specs: oslo validate failed (exit $oslo_rc)" >&2; rc=1; }
 
 rules_rc=0

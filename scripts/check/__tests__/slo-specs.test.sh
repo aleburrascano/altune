@@ -130,6 +130,16 @@ expect() {
 fresh; good feat
 expect 0 "a good feature passes both oslo and the rules" "feature files follow the repo rules"
 
+printf '# Notes\n\n@: not yaml\n' >"$work/d/README.md"
+expect 0 "a README next to the specs is not handed to oslo" "feature files follow the repo rules"
+cp "$work/d/feat.yaml" "$work/d/other.yml"
+expect 2 "a .yml spec would get no rule check, so it could not be checked" "not a .yaml spec file"
+rm "$work/d/other.yml"
+mkdir "$work/d/sub"
+expect 2 "a subdirectory would get no rule check, so it could not be checked" "not a .yaml spec file"
+rmdir "$work/d/sub"
+rm "$work/d/README.md"
+
 # the real files
 out=$(bash "$script" "$real" 2>&1) || fail "the real packages/slo files must pass: $out"
 echo "real files: $(tail -n 1 <<<"$out")"
@@ -198,6 +208,7 @@ expect 1 "an alertPolicyRef missing from _global.yaml fails" 'alertPolicyRef "no
 # a check that cannot run is not a pass
 fresh
 expect 2 "a directory with no feature file could not be checked" "holds no feature file"
+good feat
 rm "$work/d/_global.yaml"
 expect 2 "a directory with no _global.yaml could not be checked" "_global.yaml is missing"
 out=$(bash "$script" "$work/none" 2>&1) && code=0 || code=$?

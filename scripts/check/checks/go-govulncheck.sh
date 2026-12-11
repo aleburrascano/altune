@@ -7,5 +7,6 @@ export needs="go govulncheck"
 go_pin
 (cd apps/api && heavy govulncheck ./...)
 cd scripts/check/tools
-mapfile -t tool_packages < <(go list tool)
+tool_list=$(go list tool)
+mapfile -t tool_packages <<<"$tool_list"
 heavy govulncheck "${tool_packages[@]}"

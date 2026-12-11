@@ -119,6 +119,8 @@ function main() {
     fatal(`cannot read ${dir}, so nothing was checked: ${err.message}`);
   }
   if (!entries.includes(GLOBAL)) fatal(`${dir}/${GLOBAL} is missing, so no reference can be checked`);
+  const stray = entries.filter((entry) => entry.endsWith(".yml") || !entry.includes("."));
+  if (stray.length > 0) fatal(`${dir} holds ${stray.join(", ")}, which is not a .yaml spec file and would get no rule check; rename or move it`);
   const features = entries.filter((file) => file.endsWith(".yaml") && file !== GLOBAL).sort();
   if (features.length === 0) fatal(`${dir} holds no feature file, so there is nothing to check`);
 
