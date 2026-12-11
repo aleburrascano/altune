@@ -1,0 +1,46 @@
+{
+  "says": "I stay signed in, and I sign out when I choose",
+  "code": {
+    "web": [
+      "apps/web/src/features/account",
+      "apps/web/src/shared/auth"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneAuth",
+      "apps/ios/Altune/Auth",
+      "apps/ios/Altune/Screens/Auth"
+    ],
+    "server": [
+      "apps/api/auth",
+      "apps/api/platform/auth"
+    ]
+  },
+  "routes": [
+    {
+      "id": "POST /auth/v1/logout"
+    },
+    {
+      "id": "GET /auth/v1/user"
+    },
+    {
+      "id": "GET /auth/v1/.well-known/jwks.json"
+    }
+  ],
+  "events": [
+    "app_opened"
+  ],
+  "errors": [
+    "refresh_token_not_found",
+    "refresh_token_already_used",
+    "session_expired",
+    "session_not_found",
+    "bad_jwt",
+    "no_authorization",
+    "bad_json",
+    "unexpected_failure",
+    "validation_failed"
+  ],
+  "strings": [
+    "account.signOut"
+  ]
+}

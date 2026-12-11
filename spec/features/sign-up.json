@@ -1,0 +1,35 @@
+{
+  "says": "I create an account with my email and a password",
+  "code": {
+    "web": [
+      "apps/web/src/features/account"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneAuth",
+      "apps/ios/Altune/Auth",
+      "apps/ios/Altune/Screens/Auth"
+    ],
+    "server": [
+      "apps/api/auth"
+    ]
+  },
+  "screens": [
+    "sign_up"
+  ],
+  "routes": [
+    {
+      "id": "POST /auth/v1/signup"
+    }
+  ],
+  "errors": [
+    "user_already_exists",
+    "weak_password",
+    "signup_disabled",
+    "email_exists",
+    "over_email_send_rate_limit"
+  ],
+  "strings": [
+    "account.signUp",
+    "account.confirmPasswordField"
+  ]
+}

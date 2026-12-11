@@ -1,0 +1,25 @@
+{
+  "says": "I change playback speed, set a sleep timer and set the volume",
+  "absent": {
+    "server": "these settings stay on the device"
+  },
+  "code": {
+    "web": [
+      "apps/web/src/features/playback"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltunePlayback",
+      "apps/ios/AltuneKit/Sources/AltunePlayerWiring",
+      "apps/ios/Altune/Playback",
+      "apps/ios/Altune/Screens/Player"
+    ]
+  },
+  "strings": [
+    "playback.rate",
+    "playback.sleep",
+    "playback.volume"
+  ],
+  "cases": [
+    "spec/cases/playback/extras/sleep-timer.json"
+  ]
+}

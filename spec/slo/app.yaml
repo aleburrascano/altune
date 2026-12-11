@@ -18,6 +18,7 @@ metadata:
     altune.app/end: app_usable
     altune.app/valid: a cold start by the person, not a prewarm or a background launch
   labels:
+    feature: app-shell
     tier: headline
 spec:
   service: app
@@ -58,6 +59,7 @@ metadata:
     altune.app/start: process_started
     altune.app/end: app_usable
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -92,6 +94,7 @@ metadata:
   name: app-cold-first-frame
   displayName: Something real is on screen within 400 ms of a cold launch
   labels:
+    feature: app-shell
     tier: aspirational
   annotations:
     altune.app/says: the app appears the instant I tap it
@@ -137,6 +140,7 @@ metadata:
     altune.app/end: app_usable
     altune.app/valid: a cold start with no network and a stored session
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -180,6 +184,7 @@ metadata:
     altune.app/judge: the update log has no error or fatal entry and the launch was not an emergency launch (the existing
       ota.launch failed report)
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -222,6 +227,7 @@ metadata:
     altune.app/end: app_usable
     altune.app/valid: the app was in the background for any length of time
   labels:
+    feature: app-shell
     tier: headline
 spec:
   service: app
@@ -264,6 +270,7 @@ metadata:
     altune.app/valid: the person was signed in before and after. The queue and position are in playback-resume.
     altune.app/judge: same tab, same screen and same detail item as when it went to the background
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -304,6 +311,7 @@ metadata:
     altune.app/valid: every tab switch and every push to a detail, player or settings screen. The route pattern is the label,
       never an id or search text.
   labels:
+    feature: app-shell
     tier: headline
 spec:
   service: app
@@ -344,6 +352,7 @@ metadata:
     altune.app/start: nav_tapped
     altune.app/end: screen_content_visible
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -384,6 +393,7 @@ metadata:
     altune.app/valid: the screen was shown earlier in this session
     altune.app/source: Nielsen's 0.1 s limit for feeling instant, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -425,6 +435,7 @@ metadata:
     altune.app/valid: every screen open
     altune.app/judge: no endpoint is requested twice with the same parameters while the screen opens
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -466,6 +477,7 @@ metadata:
     altune.app/source: Apple, a delay under 100 ms in a discrete interaction is rarely noticeable; tools report a hang past
       250 ms, https://developer.apple.com/documentation/xcode/understanding-hangs-in-your-app
   labels:
+    feature: app-shell
     tier: headline
 spec:
   service: app
@@ -509,6 +521,7 @@ metadata:
     altune.app/judge: INP of the page load at or below 200 ms. Google assesses the 75th percentile, which is the same as 75%
       of page loads being good; this is the published floor, app-tap-feedback-100ms is the premium bar.
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -551,6 +564,7 @@ metadata:
       250 ms, https://developer.apple.com/documentation/xcode/understanding-hangs-in-your-app
     altune.app/judge: good means no busy period of 250 ms or more in that hour (Apple's tools start reporting a hang there)
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -591,6 +605,7 @@ metadata:
     altune.app/source: Nielsen's 1 s limit for keeping the person's flow of thought, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
     altune.app/judge: no busy period of 1 s or more in that hour
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -631,6 +646,7 @@ metadata:
     altune.app/source: Apple Xcode Organizer, a hitch rate at or below 10 ms/s is good, https://developer.apple.com/documentation/xcode/understanding-hitches-in-your-app
     altune.app/judge: hitch rate at or below 10 ms of late frames per second
   labels:
+    feature: app-shell
     tier: diagnostic
 spec:
   service: app
@@ -674,6 +690,7 @@ metadata:
     altune.app/source: published median 99.95% crash-free sessions, and 99.9% as the floor most teams aim for, https://www.instabug.com/mobile-app-stability-outlook-2025
       and https://www.luciq.ai/mobile-app-performance-benchmarks-2026. Both are vendor reports.
   labels:
+    feature: telemetry
     tier: headline
 spec:
   service: app
@@ -710,6 +727,7 @@ metadata:
   name: app-crash-free-sessions-top
   displayName: Crash-free like the best apps
   labels:
+    feature: telemetry
     tier: aspirational
   annotations:
     altune.app/says: rock solid
@@ -755,6 +773,7 @@ metadata:
     altune.app/source: Google Play counts crashes per daily active user and calls 1.09% or more bad behavior, so 98.91% is
       the floor, https://developer.android.com/topic/performance/vitals. 99.9% is the figure most teams aim for, https://www.luciq.ai/mobile-app-performance-benchmarks-2026
   labels:
+    feature: telemetry
     tier: diagnostic
 spec:
   service: app

@@ -1,0 +1,25 @@
+{
+  "says": "I read the lyrics of the song that is playing",
+  "code": {
+    "web": [
+      "apps/web/src/features/playback"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltunePlayback"
+    ],
+    "server": [
+      "apps/api/search"
+    ]
+  },
+  "routes": [
+    {
+      "id": "GET /v1/discovery/lyrics"
+    }
+  ],
+  "strings": [
+    "playback.lyrics"
+  ],
+  "cases": [
+    "spec/cases/playback/extras/lyrics.json"
+  ]
+}

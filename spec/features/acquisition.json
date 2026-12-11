@@ -1,0 +1,41 @@
+{
+  "says": "A song I save is fetched, shows its progress and can be retried",
+  "code": {
+    "web": [
+      "apps/web/src/features/download"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneDownload",
+      "apps/ios/Altune/Screens/Downloads"
+    ],
+    "server": [
+      "apps/api/download",
+      "apps/api/library"
+    ]
+  },
+  "routes": [
+    {
+      "id": "POST /v1/tracks"
+    },
+    {
+      "id": "GET /v1/tracks/{trackId}/status"
+    },
+    {
+      "id": "POST /v1/tracks/{trackId}/retry"
+    },
+    {
+      "id": "POST /v1/tracks/{trackId}/reacquire"
+    }
+  ],
+  "events": [
+    "download_ui",
+    "download_failed",
+    "track_save_requested"
+  ],
+  "strings": [
+    "download"
+  ],
+  "cases": [
+    "spec/cases/download"
+  ]
+}

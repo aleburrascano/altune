@@ -20,6 +20,7 @@ metadata:
       of it was idle. A song waiting behind others starts counting when its download starts (download_started).
     altune.app/source: Nielsen's 10 s limit for keeping attention, https://www.nngroup.com/videos/3-response-time-limits-interaction-design/
   labels:
+    feature: offline-saves
     tier: headline
 spec:
   service: offline
@@ -62,6 +63,7 @@ metadata:
     altune.app/valid: not removed from offline by the person, and the app was opened at least once in the next 24 h so the
       queue could run
   labels:
+    feature: offline-saves
     tier: headline
 spec:
   service: offline
@@ -104,6 +106,7 @@ metadata:
     altune.app/end: save_state_shown
     altune.app/valid: every save offline request
   labels:
+    feature: offline-saves
     tier: diagnostic
 spec:
   service: offline
@@ -144,6 +147,7 @@ metadata:
     altune.app/valid: the track is ready in the saved offline index, and the device had no usable network at the tap (airplane
       mode, no signal, or the server unreachable)
   labels:
+    feature: offline-saves
     tier: headline
 spec:
   service: offline
@@ -186,6 +190,7 @@ metadata:
     altune.app/end: audio_audible
     altune.app/valid: as offline-play-no-network
   labels:
+    feature: offline-saves
     tier: headline
 spec:
   service: offline
@@ -224,6 +229,7 @@ metadata:
   name: offline-play-instant
   displayName: A saved offline song starts as fast as Spotify's median
   labels:
+    feature: offline-saves
     tier: aspirational
   annotations:
     altune.app/says: a file on my phone should be instant
@@ -270,6 +276,7 @@ metadata:
     altune.app/end: track_left
     altune.app/valid: a saved offline track that became audible with no network
   labels:
+    feature: offline-saves
     tier: diagnostic
 spec:
   service: offline
@@ -312,6 +319,7 @@ metadata:
     altune.app/end: saved_list_shown
     altune.app/valid: no usable network at open, and at least one song is ready
   labels:
+    feature: offline-saves
     tier: diagnostic
 spec:
   service: offline
@@ -351,6 +359,7 @@ metadata:
     altune.app/end: saved_verified
     altune.app/valid: every ready entry on the device
   labels:
+    feature: offline-saves
     tier: headline
 spec:
   service: offline
@@ -392,6 +401,7 @@ metadata:
     altune.app/end: saved_verified
     altune.app/valid: ready entries that existed before the update or restart
   labels:
+    feature: offline-saves
     tier: diagnostic
 spec:
   service: offline
@@ -435,6 +445,7 @@ metadata:
       back to download, not play the old file. Also a "wrong song" report on a played saved offline track counts against it.
     altune.app/valid: ready saved offline tracks played while online (offline plays cannot compare)
   labels:
+    feature: offline-saves
     tier: diagnostic
 spec:
   service: offline
@@ -480,6 +491,7 @@ metadata:
       by the owner).
     altune.app/valid: every save offline request
   labels:
+    feature: offline-saves
     tier: diagnostic
 spec:
   service: offline
@@ -520,6 +532,7 @@ metadata:
     altune.app/valid: every time the storage figure is shown
     altune.app/judge: the figure shown against the sum of the real file sizes, within 1 percent
   labels:
+    feature: offline-downloads
     tier: diagnostic
 spec:
   service: offline
@@ -561,6 +574,7 @@ metadata:
     altune.app/judge: after finish, no file of the removed from offline songs is left in the saved offline folder, and the
       person is told when some could not be removed
   labels:
+    feature: offline-downloads
     tier: diagnostic
 spec:
   service: offline
@@ -599,6 +613,7 @@ metadata:
     altune.app/end: save_finished
     altune.app/valid: every save offline that became ready
   labels:
+    feature: offline-saves
     tier: diagnostic
 spec:
   service: offline
@@ -639,6 +654,7 @@ metadata:
     altune.app/end: save_finished
     altune.app/valid: every save offline that did not become ready on its first attempt
   labels:
+    feature: offline-saves
     tier: diagnostic
 spec:
   service: offline

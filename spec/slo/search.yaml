@@ -18,6 +18,7 @@ metadata:
     altune.app/end: results_shown
     altune.app/valid: the query passed the client length rules and was not replaced by a newer query before results_shown
   labels:
+    feature: discover
     tier: headline
 spec:
   service: search
@@ -59,6 +60,7 @@ metadata:
     altune.app/end: results_shown
     altune.app/valid: the query passed the client length rules and was not replaced before results_shown
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -93,6 +95,7 @@ metadata:
   name: search-results-instant
   displayName: Results feel instant
   labels:
+    feature: discover
     tier: aspirational
   annotations:
     altune.app/says: results appear as I finish typing
@@ -138,6 +141,7 @@ metadata:
     altune.app/end: suggestions_shown
     altune.app/valid: the keystroke text was still the input text when the answer arrived
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -180,6 +184,7 @@ metadata:
       (summary page; detail is paywalled)'
     altune.app/judge: 'the person: a pick in rows 1-3 versus rows 4+ or a pick followed by an immediate refine'
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -222,6 +227,7 @@ metadata:
     altune.app/judge: 'the person: the position they tapped or added. A pick on result 1 is right; a pick lower down is a
       miss the ranking should fix; a refine within 30 s with no pick is also a miss'
   labels:
+    feature: discover
     tier: headline
 spec:
   service: search
@@ -262,6 +268,7 @@ metadata:
     altune.app/end: result_picked
     altune.app/valid: as search-top-result-right
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -296,6 +303,7 @@ metadata:
   name: search-top-result-aspirational
   displayName: Nearly always first
   labels:
+    feature: discover
     tier: aspirational
   annotations:
     altune.app/says: it is always the first one
@@ -342,6 +350,7 @@ metadata:
     altune.app/judge: 'the person: a new query that shares words with the last, within 30 s, with no pick between, means the
       first results missed. Good = not refined'
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -384,6 +393,7 @@ metadata:
     altune.app/judge: 'the person: a tap on ''Search for <original>'' (the CorrectionBanner link) means the correction was
       wrong'
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -425,6 +435,7 @@ metadata:
     altune.app/judge: 'the person: none. A zero is a miss only when the same text is later found (a refine that picks); the
       refine ratio is in search-no-refine'
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -465,6 +476,7 @@ metadata:
     altune.app/judge: 'the server: partial is true when a provider timed out, was rate limited or its breaker was open. The
       person sees the ''Some results may be missing'' banner'
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -504,6 +516,7 @@ metadata:
     altune.app/end: results_shown
     altune.app/valid: every submitted query that was not aborted
   labels:
+    feature: discover
     tier: headline
 spec:
   service: search
@@ -545,6 +558,7 @@ metadata:
     altune.app/end: next_page_shown
     altune.app/valid: there was a next page (has_more)
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -584,6 +598,7 @@ metadata:
     altune.app/end: detail_shown
     altune.app/valid: the page was not left before detail_shown
   labels:
+    feature: track-detail
     tier: headline
 spec:
   service: search
@@ -628,6 +643,7 @@ metadata:
       MusicBrainz release groups) and shown_count is what the page lists. A page below expected_count, or with a degraded
       status, is not complete'
   labels:
+    feature: track-detail
     tier: diagnostic
 spec:
   service: search
@@ -669,6 +685,7 @@ metadata:
     altune.app/valid: every track page seen for 3 s or more
     altune.app/judge: 'the person: the ''Wrong album?'' menu item on the track page (wrong_album event)'
   labels:
+    feature: album-detail
     tier: diagnostic
 spec:
   service: search
@@ -709,6 +726,7 @@ metadata:
     altune.app/end: discover_shown
     altune.app/valid: the tab was kept open until discover_shown
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -749,6 +767,7 @@ metadata:
     altune.app/valid: Discover was on screen 5 s or more
     altune.app/judge: 'the person: a tap or add from a Discover row'
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -790,6 +809,7 @@ metadata:
     altune.app/valid: every add tap on a track result
     altune.app/source: 'Nielsen: 0.1 s feels instantaneous, https://www.nngroup.com/articles/response-times-3-important-limits/'
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -829,6 +849,7 @@ metadata:
     altune.app/end: track_created_response
     altune.app/valid: every add that was not a duplicate of an owned track
   labels:
+    feature: discover
     tier: headline
 spec:
   service: search
@@ -873,6 +894,7 @@ metadata:
     altune.app/judge: 'the machine: the save request carries the recording''s mbid or catalog sources so download can fetch
       that recording and not a lookalike. Whether it was then the right recording is judged in the download file'
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -911,6 +933,7 @@ metadata:
     altune.app/end: results_shown
     altune.app/valid: every submitted query
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search
@@ -949,6 +972,7 @@ metadata:
     altune.app/end: results_shown
     altune.app/valid: every server search that was not a cache hit
   labels:
+    feature: discover
     tier: diagnostic
 spec:
   service: search

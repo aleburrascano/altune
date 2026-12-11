@@ -1,0 +1,43 @@
+{
+  "says": "The operator sees how the service is doing, live",
+  "absent": {
+    "web": "operators use the dashboard app, not the web app",
+    "ios": "operators use the dashboard app, not the iOS app"
+  },
+  "code": {
+    "server": [
+      "apps/api/platform/monitoring",
+      "apps/api/platform/requestmetrics",
+      "apps/api/overseer"
+    ]
+  },
+  "routes": [
+    {
+      "id": "GET /observe/acquisition"
+    },
+    {
+      "id": "GET /observe/eval"
+    },
+    {
+      "id": "GET /observe/events/stream"
+    },
+    {
+      "id": "GET /observe/health"
+    },
+    {
+      "id": "GET /observe/logs/stream"
+    },
+    {
+      "id": "GET /observe/metrics/live"
+    },
+    {
+      "id": "GET /observe/postgres"
+    },
+    {
+      "id": "GET /observe/quality/discography"
+    },
+    {
+      "id": "GET /observe/slis/client"
+    }
+  ]
+}

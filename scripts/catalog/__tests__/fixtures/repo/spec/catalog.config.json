@@ -1,0 +1,28 @@
+{
+  "platforms": ["web", "ios", "server"],
+  "featuresDir": "spec/features",
+  "kinds": ["screens", "events", "actions", "routes", "errors", "strings", "cases", "slos", "icons"],
+  "sources": {
+    "screens": "spec/events/catalog.json",
+    "events": "spec/events/catalog.json",
+    "actions": "spec/features",
+    "routes": "apps/api/openapi.json",
+    "errors": "spec/errors/codes.json",
+    "strings": "packages/strings/en",
+    "cases": "spec/cases",
+    "slos": "spec/slo",
+    "icons": "packages/icons/icons.json",
+    "draft": "scripts/catalog/draft.seed.json"
+  },
+  "roots": {
+    "web": {
+      "source": "apps/web/src"
+    },
+    "ios": {
+      "app": "apps/ios/Altune",
+      "client": "apps/ios/AltuneKit/Sources/AltuneAPI/Generated/Client.swift",
+      "tests": ["apps/ios/AltuneKit/Tests"],
+      "onlyCases": "apps/ios/AltuneKit/Tests/AltuneOfflineTests/Cases"
+    }
+  }
+}

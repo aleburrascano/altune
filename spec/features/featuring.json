@@ -1,0 +1,36 @@
+{
+  "says": "I see the songs where an artist features",
+  "code": {
+    "web": [
+      "apps/web/src/features/library"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneLibrary",
+      "apps/ios/Altune/Screens/Library"
+    ],
+    "server": [
+      "apps/api/library"
+    ]
+  },
+  "screens": [
+    "library_featuring"
+  ],
+  "routes": [
+    {
+      "id": "GET /v1/tracks/featuring"
+    },
+    {
+      "id": "POST /v1/tracks/featured-backfill"
+    }
+  ],
+  "errors": [
+    "library.featured_artist_key_required",
+    "library.invalid_deezer_id",
+    "library.backfill_cooling_down",
+    "library.backfill_in_progress"
+  ],
+  "strings": [
+    "library.featuring",
+    "library.featuredArtists"
+  ]
+}

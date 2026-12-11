@@ -1,0 +1,31 @@
+{
+  "says": "I control playback from a mini player and a full player",
+  "absent": {
+    "server": "the player is client code"
+  },
+  "code": {
+    "web": [
+      "apps/web/src/features/playback"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltunePlayback",
+      "apps/ios/AltuneKit/Sources/AltunePlayerWiring",
+      "apps/ios/Altune/Playback",
+      "apps/ios/Altune/Screens/Player"
+    ]
+  },
+  "strings": [
+    "playback.player",
+    "playback.mini",
+    "playback.nowPlaying",
+    "playback.preview",
+    "playback.progress",
+    "playback.sheet",
+    "playback.phase",
+    "playback.track",
+    "playback.transport",
+    "playback.scrubber",
+    "playback.options",
+    "playback.shortcuts"
+  ]
+}

@@ -19,6 +19,7 @@ metadata:
     altune.app/valid: the request was accepted and the person did not delete the track
     altune.app/source: 'Nielsen: 10 s is the limit for keeping attention on the task, https://www.nngroup.com/articles/response-times-3-important-limits/'
   labels:
+    feature: acquisition
     tier: headline
 spec:
   service: download
@@ -60,6 +61,7 @@ metadata:
     altune.app/end: track_playable
     altune.app/valid: as download-ready-10s
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -94,6 +96,7 @@ metadata:
   name: download-ready-fast
   displayName: A song is ready about as I look
   labels:
+    feature: acquisition
     tier: aspirational
   annotations:
     altune.app/says: it is ready almost at once
@@ -141,6 +144,7 @@ metadata:
     altune.app/end: acquire_finished
     altune.app/valid: as download-ready-10s
   labels:
+    feature: acquisition
     tier: headline
 spec:
   service: download
@@ -183,6 +187,7 @@ metadata:
     altune.app/valid: as download-ready-10s, minus a track with no source anywhere (reason no_source), which is counted in
       the failure-reason breakdown but is a real miss
   labels:
+    feature: acquisition
     tier: headline
 spec:
   service: download
@@ -224,6 +229,7 @@ metadata:
     altune.app/end: acquire_finished
     altune.app/valid: a retry on a failed track
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -264,6 +270,7 @@ metadata:
     altune.app/valid: every accepted request
     altune.app/source: 'Nielsen, progress indicators: looping for about 2-10 s, percent-done for 10 s or more, https://www.nngroup.com/articles/progress-indicators/'
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -306,6 +313,7 @@ metadata:
       for waits over 10 s add a percent-done indicator and a clear way to interrupt, https://www.nngroup.com/articles/response-times-3-important-limits/;
       percent-done indicators made people less anxious and more efficient even when imprecise, Myers 1985, https://www.cs.cmu.edu/~bam/papers/percentdoneCHI85.pdf'
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -347,6 +355,7 @@ metadata:
     altune.app/end: status_shown
     altune.app/valid: every status change the device learned of by sse or poll
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -385,6 +394,7 @@ metadata:
     altune.app/end: acquire_finished
     altune.app/valid: every failed download
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -428,6 +438,7 @@ metadata:
     altune.app/judge: 'the machine: the audio fingerprint matched the requested recording (grade A or B). Grades C and D mean
       no fingerprint could confirm it'
   labels:
+    feature: acquisition
     tier: headline
 spec:
   service: download
@@ -470,6 +481,7 @@ metadata:
     altune.app/valid: every playable track
     altune.app/judge: 'the machine: grade F is a fingerprint that names a different recording; a stored F is a bug'
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -512,6 +524,7 @@ metadata:
       version words in the chosen source''s title against the requested title, and the fingerprint''s MusicBrainz recording
       against the fixed mbid. The expected version is the one the add carried (search-add-right-song)'
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -553,6 +566,7 @@ metadata:
     altune.app/judge: 'the machine: the stored file''s measured length against the known recording length (largest of 15 s
       or 7%, from domain/length_tolerance.go). Wrong lengths mean a cut, an extended or a looped upload'
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -593,6 +607,7 @@ metadata:
     altune.app/valid: tracks played for 30 s or more
     altune.app/judge: 'the person: a ''wrong song'' action on a track (not in the app today) or a replace request'
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -634,6 +649,7 @@ metadata:
     altune.app/valid: every playable track
     altune.app/source: 'Spotify: High is about 160 kbit/s and Very high about 320 kbit/s in the apps, https://support.spotify.com/us/article/audio-quality/'
   labels:
+    feature: acquisition
     tier: headline
 spec:
   service: download
@@ -670,6 +686,7 @@ metadata:
   name: download-quality-best
   displayName: Premium-level sound
   labels:
+    feature: acquisition
     tier: aspirational
   annotations:
     altune.app/says: it sounds as good as the big apps
@@ -715,6 +732,7 @@ metadata:
     altune.app/end: upgrade_stored
     altune.app/valid: tracks below the floor with a better source known to exist
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -753,6 +771,7 @@ metadata:
     altune.app/end: acquire_finished
     altune.app/valid: every playable track
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -792,6 +811,7 @@ metadata:
     altune.app/end: acquire_finished
     altune.app/valid: every accepted request
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download
@@ -830,6 +850,7 @@ metadata:
     altune.app/end: acquire_finished
     altune.app/valid: every accepted request
   labels:
+    feature: acquisition
     tier: diagnostic
 spec:
   service: download

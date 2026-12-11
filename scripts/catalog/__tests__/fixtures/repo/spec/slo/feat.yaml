@@ -1,0 +1,9 @@
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: feat-a
+  annotations:
+    altune.app/end: plan_a
+  labels:
+    feature: feat
+    tier: diagnostic

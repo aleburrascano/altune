@@ -1,0 +1,32 @@
+{
+  "says": "A song I tap starts fast, and recovers when its link has expired",
+  "code": {
+    "web": [
+      "apps/web/src/features/playback"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltunePlayback",
+      "apps/ios/AltuneKit/Sources/AltunePlayerWiring"
+    ],
+    "server": [
+      "apps/api/library"
+    ]
+  },
+  "routes": [
+    {
+      "id": "POST /v1/audio-urls"
+    },
+    {
+      "id": "GET /v1/tracks/{trackId}/audio"
+    },
+    {
+      "id": "POST /v1/tracks/{trackId}/audio/recover"
+    }
+  ],
+  "events": [
+    "play_start",
+    "playback_health",
+    "play_requested",
+    "audio_audible"
+  ]
+}

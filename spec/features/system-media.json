@@ -1,0 +1,17 @@
+{
+  "says": "I control playback from the lock screen and the media keys",
+  "absent": {
+    "server": "the system controls are client code"
+  },
+  "code": {
+    "web": [
+      "apps/web/src/features/playback"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltunePlayback",
+      "apps/ios/AltuneKit/Sources/AltunePlayerWiring",
+      "apps/ios/Altune/Playback",
+      "apps/ios/Altune/Screens/Player"
+    ]
+  }
+}

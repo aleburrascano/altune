@@ -1,0 +1,18 @@
+{
+  "says": "When something fails I am told what went wrong and whether to try again",
+  "code": {
+    "web": [
+      "apps/web/src/shared/failure",
+      "apps/web/src/shared/apiClient"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneNetworking",
+      "apps/ios/AltuneKit/Sources/AltuneAPI",
+      "apps/ios/AltuneKit/Sources/AltuneShared"
+    ],
+    "server": [
+      "apps/api/shared/apierror",
+      "apps/api/shared/httpserver"
+    ]
+  }
+}

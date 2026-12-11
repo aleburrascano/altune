@@ -1,0 +1,45 @@
+{
+  "says": "I open an artist and see top songs, albums and background",
+  "code": {
+    "web": [
+      "apps/web/src/features/search"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneSearch",
+      "apps/ios/Altune/Screens/Search/Detail"
+    ],
+    "server": [
+      "apps/api/search"
+    ]
+  },
+  "screens": [
+    "artist"
+  ],
+  "routes": [
+    {
+      "id": "GET /v1/discovery/artists/{provider}/{externalId}/albums"
+    },
+    {
+      "id": "GET /v1/discovery/artists/{provider}/{externalId}/content"
+    },
+    {
+      "id": "GET /v1/discovery/artists/{provider}/{externalId}/top-tracks"
+    },
+    {
+      "id": "GET /v1/discovery/enrichment"
+    },
+    {
+      "id": "GET /v1/discovery/enrichment/deezer"
+    }
+  ],
+  "events": [
+    "wrong_album"
+  ],
+  "errors": [
+    "enrichment_unavailable"
+  ],
+  "strings": [
+    "search.artist",
+    "search.wrongAlbum"
+  ]
+}

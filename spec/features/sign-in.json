@@ -1,0 +1,46 @@
+{
+  "says": "I sign in with my email and password or with Google",
+  "code": {
+    "web": [
+      "apps/web/src/features/account"
+    ],
+    "ios": [
+      "apps/ios/AltuneKit/Sources/AltuneAuth",
+      "apps/ios/Altune/Auth",
+      "apps/ios/Altune/Screens/Auth"
+    ],
+    "server": [
+      "apps/api/auth"
+    ]
+  },
+  "screens": [
+    "sign_in"
+  ],
+  "routes": [
+    {
+      "id": "POST /auth/v1/token"
+    },
+    {
+      "id": "POST /v1/public/auth-failures"
+    }
+  ],
+  "events": [
+    "session_established"
+  ],
+  "errors": [
+    "invalid_credentials",
+    "email_not_confirmed",
+    "user_banned",
+    "over_request_rate_limit",
+    "insufficient_aal",
+    "provider_email_needs_verification"
+  ],
+  "strings": [
+    "account.signIn",
+    "account.emailField",
+    "account.passwordField",
+    "account.google",
+    "account.otherWays",
+    "account.divider"
+  ]
+}
