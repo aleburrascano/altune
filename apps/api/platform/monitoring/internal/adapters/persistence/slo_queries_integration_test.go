@@ -87,8 +87,8 @@ func runQuery(t *testing.T, tx pgx.Tx, sql, column string) (good, total int64) {
 	return got[0][column].(int64), got[0]["total"].(int64)
 }
 
-func queriesByID() map[string]string {
-	byID := make(map[string]string)
+func queriesByID() map[domain.SLOQueryID]string {
+	byID := make(map[domain.SLOQueryID]string)
 	for _, q := range domain.SLOQueries() {
 		byID[q.ID] = q.SQL
 	}

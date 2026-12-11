@@ -1,5 +1,7 @@
 package domain
 
+type SLOQueryID string
+
 type SLOSpec struct {
 	Name                 string
 	Feature              string
@@ -13,12 +15,12 @@ type SLOSpec struct {
 	Route                string
 	RouteNotStatus       int
 	RouteNotRejectReason string
-	Query                string
+	Query                SLOQueryID
 	Column               string
 }
 
 type SLOQuery struct {
-	ID  string
+	ID  SLOQueryID
 	SQL string
 }
 
