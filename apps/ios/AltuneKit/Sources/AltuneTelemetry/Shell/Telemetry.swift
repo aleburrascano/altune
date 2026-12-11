@@ -63,8 +63,9 @@ public final class Telemetry: Sendable {
         await outbox.enqueue(event.withSession(await session.current()))
     }
 
-    public func recordScreenView(route: String) async {
-        await record(.screenView(route: route))
+    public func recordScreenView(_ screen: Screen) async {
+        guard let event = ClientEvent.screenView(screen) else { return }
+        await record(event)
     }
 
     public func reportClientError(_ error: any Error, source: ClientErrorSource) async {

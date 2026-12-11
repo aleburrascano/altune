@@ -2,6 +2,7 @@ import AltuneIcons
 import AltuneLibrary
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct RootView: View {
@@ -21,9 +22,17 @@ struct RootView: View {
                     actionTitle: model.phase == .signedOut ? "Back to sign in" : "Continue",
                     onBack: model.dismissLinkFailure
                 )
+                .screenView(linkFailureScreen)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { passwordNotice }
+    }
+
+    private var linkFailureScreen: Screen {
+        switch model.phase {
+        case .signedIn: .linkFailureInSession
+        default: .linkFailure
+        }
     }
 
     @ViewBuilder private var passwordNotice: some View {

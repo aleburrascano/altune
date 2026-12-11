@@ -1,5 +1,6 @@
 import AltuneLibrary
 import AltuneSearch
+import AltuneTelemetry
 
 enum SearchRoute: Hashable {
     case track(DetailTarget)
@@ -8,13 +9,13 @@ enum SearchRoute: Hashable {
     case unreleased(DetailTarget)
     case featuring(FeaturedArtist)
 
-    var telemetryRoute: String {
+    var screen: Screen {
         switch self {
-        case .track: "/track/:provider/:externalId"
-        case .album: "/album/:provider/:externalId"
-        case .artist: "/artist/:provider/:externalId"
-        case .unreleased: "/artist/:provider/:externalId/unreleased"
-        case .featuring: "/library/featuring"
+        case .track: .track
+        case .album: .album
+        case .artist: .artist
+        case .unreleased: .artistUnreleased
+        case .featuring: .libraryFeaturing
         }
     }
 

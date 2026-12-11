@@ -44,7 +44,7 @@ errors_tree() {
 }
 
 catalog() {
-  printf '{"idKinds":{"track_id":{"maxLength":64}},"events":[%s]}' "$1"
+  printf '{"idKinds":{"track_id":{"maxLength":64}},"screens":[{"name":"search","route":"/search","access":"signed_in","platforms":["web","ios"]}],"events":[%s]}' "$1"
 }
 
 expect() {
@@ -290,6 +290,39 @@ expect 1 "a module listed twice in returnedBy is refused" "apps/api/auth is list
 root=$(errors_tree no-meaning)
 mutate "$root" '"meaning": "The request body is not valid JSON; nothing was changed."' '"meaning": ""'
 expect 1 "an empty meaning is refused" ".meaning" "$root"
+
+screens_catalog() {
+  printf '{"idKinds":{},"screens":%s,"events":[%s]}' "$1" "$2"
+}
+from_screens='"screen":{"type":"enum","from":"screens"}'
+good_screen='{"name":"search","route":"/search","access":"signed_in","platforms":["web","ios"]}'
+
+root=$(tree screens-ok "$(screens_catalog "[$good_screen]" "$(event screen_view operational live "$both" '' "$from_screens" '"screen":"search"')")")
+expect 0 "an enum that takes its values from the screens is accepted" "" "$root"
+
+root=$(tree screens-twice "$(screens_catalog "[$good_screen,$good_screen]" "$(event screen_view operational live "$both")")")
+expect 1 "a screen name listed twice is rejected" '"search" is listed twice' "$root"
+
+root=$(tree screens-route-twice "$(screens_catalog "[$good_screen,{\"name\":\"find\",\"route\":\"/search\",\"access\":\"signed_in\",\"platforms\":[\"web\",\"ios\"]}]" "$(event screen_view operational live "$both")")")
+expect 1 "a route used by two screens is rejected" 'is used by another screen' "$root"
+
+root=$(tree screens-route "$(screens_catalog '[{"name":"search","route":"search?q=x","access":"signed_in","platforms":["web","ios"]}]' "$(event screen_view operational live "$both")")")
+expect 1 "a route that is an address with a query is rejected" 'must be a route pattern' "$root"
+
+root=$(tree screens-access "$(screens_catalog '[{"name":"search","route":"/search","access":"anyone","platforms":["web","ios"]}]' "$(event screen_view operational live "$both")")")
+expect 1 "an unknown access is rejected" 'must be one of signed_in, signed_out' "$root"
+
+root=$(tree screens-one "$(screens_catalog '[{"name":"search","route":"/search","access":"signed_in","platforms":["web"]}]' "$(event screen_view operational live "$both")")")
+expect 1 "a screen on one platform must say why" 'must say why in senderReason' "$root"
+
+root=$(tree screens-none "$(screens_catalog '[]' "$(event screen_view operational live "$both")")")
+expect 1 "an empty screen list is rejected" 'screens: must be a non-empty list' "$root"
+
+root=$(tree screens-elsewhere "$(screens_catalog "[$good_screen]" "$(event client_error operational live "$both" '' "$from_screens")")")
+expect 1 "an enum that takes screens on another event is rejected" 'only screen_view takes its enum from screens' "$root"
+
+root=$(tree screens-both "$(screens_catalog "[$good_screen]" "$(event screen_view operational live "$both" '' '"screen":{"type":"enum","from":"screens","values":["a"]}')")")
+expect 1 "an enum with values and from is rejected" 'never both' "$root"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"

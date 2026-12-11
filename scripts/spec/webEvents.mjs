@@ -44,6 +44,22 @@ const FIXED_EVENT = [
   "}",
 ];
 
+function webScreensTs(catalog) {
+  const screens = catalog.screens.filter((s) => s.access === "signed_in" && s.platforms.includes("web"));
+  const lines = ["const SCREEN_NAMES = ["];
+  for (const screen of screens) lines.push(`${quoted(screen.name)},`);
+  lines.push("] as const;", "export type ScreenName = (typeof SCREEN_NAMES)[number];", "");
+  lines.push("const SCREEN_ROUTE: Readonly<Record<ScreenName, string>> = {");
+  for (const screen of screens) lines.push(`${screen.name}: ${quoted(screen.route)},`);
+  lines.push("};", "", "export function routeOfScreen(screen: ScreenName): string {", "return SCREEN_ROUTE[screen];", "}", "");
+  lines.push("export const SCREEN_ROUTE_PATTERNS: readonly string[] = [");
+  for (const screen of screens.filter((s) => s.route !== "*")) lines.push(`${quoted(screen.route)},`);
+  lines.push("];", "", "export const WEB_SCREEN_ROUTES: readonly string[] = [");
+  for (const screen of catalog.screens.filter((s) => s.platforms.includes("web"))) lines.push(`${quoted(screen.route)},`);
+  lines.push("];", "", "export function screenOfRoute(pattern: string): ScreenName | undefined {", "return SCREEN_NAMES.find((screen) => SCREEN_ROUTE[screen] === pattern);", "}", "");
+  return lines;
+}
+
 export function webEventsTs(catalog) {
   const lines = [...FIXED_TYPES, "", "export const EVENT_TYPES = ["];
   for (const event of catalog.events) lines.push(`${quoted(event.name)},`);
@@ -51,6 +67,7 @@ export function webEventsTs(catalog) {
   lines.push("const EVENT_CHANNEL: Readonly<Record<ClientEventType, EventChannel>> = {");
   for (const event of catalog.events) lines.push(`${event.name}: ${quoted(event.channel)},`);
   lines.push("};", "", "export function channelOf(type: ClientEventType): EventChannel {", "return EVENT_CHANNEL[type];", "}", "");
+  lines.push(...webScreensTs(catalog));
   lines.push(...FIXED_EVENT);
   for (const event of catalog.events.filter((e) => e.status === "live" && transportOn(e, "web") !== undefined)) {
     const name = `build${pascal(event.name)}`;

@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
 const FIRST_RETRY_MS = 1_000;
 const SECOND_RETRY_MS = 2_000;
 const BAD_REQUEST = 400;
+const UNAUTHORIZED = 401;
+const FIVE_MINUTES_MS = 300_000;
 const SERVER_ERROR = 500;
 const BURST = 12;
 const OVER_THE_CAP = 60;
@@ -92,7 +94,7 @@ describe('the telemetry outbox', () => {
   it('waits a moment so a burst leaves together, then sends the event with its envelope', async () => {
     const { telemetry, sent, time } = rig();
     telemetry.setOwner('user-1');
-    telemetry.recordScreenView('/search');
+    telemetry.recordScreenView('search');
 
     await time.advanceBy(FLUSH_DELAY_MS - 1);
     expect(sent).toHaveLength(0);
@@ -103,7 +105,7 @@ describe('the telemetry outbox', () => {
       type: 'screen_view',
       event_id: 'id-1',
       client_occurred_at: new Date(0).toISOString(),
-      payload: { route: '/search' },
+      payload: { route: '/search', screen: 'search' },
     });
     expect(sent[0]?.payload?.session_id).toEqual(expect.any(String));
   });
@@ -111,13 +113,13 @@ describe('the telemetry outbox', () => {
   it('sends a burst in batches that go out together, oldest first, and empties the store', async () => {
     const { telemetry, sent, stored, peak, time } = rig();
     telemetry.setOwner('user-1');
-    for (let index = 0; index < BURST; index += 1) telemetry.recordScreenView(`/${String(index)}`);
+    for (let index = 0; index < BURST; index += 1) telemetry.recordScreenView('search');
 
     await time.advanceBy(FLUSH_DELAY_MS);
     await telemetry.flush();
 
-    expect(sent.map((event) => event.payload?.route)).toEqual(
-      Array.from({ length: BURST }, (_unused, index) => `/${String(index)}`),
+    expect(sent.map((event) => event.event_id)).toEqual(
+      Array.from({ length: BURST }, (_unused, index) => `id-${String(index + 1)}`),
     );
     expect(peak()).toBe(BATCH_SIZE);
     expect(stored()).toEqual([]);
@@ -127,7 +129,7 @@ describe('the telemetry outbox', () => {
     const { telemetry, sent, stored, time, failWith } = rig();
     telemetry.setOwner('user-1');
     failWith(new NetworkFailure('unreachable', 'offline'));
-    telemetry.recordScreenView('/search');
+    telemetry.recordScreenView('search');
 
     await time.advanceBy(FLUSH_DELAY_MS);
     expect(stored()).toHaveLength(1);
@@ -145,7 +147,7 @@ describe('the telemetry outbox', () => {
     const { telemetry, stored, time, failWith, warnings } = rig();
     telemetry.setOwner('user-1');
     failWith(new ApiError(SERVER_ERROR, 'down', undefined));
-    telemetry.recordScreenView('/search');
+    telemetry.recordScreenView('search');
     await time.advanceBy(FLUSH_DELAY_MS);
 
     expect(stored()).toHaveLength(1);
@@ -154,18 +156,42 @@ describe('the telemetry outbox', () => {
     );
   });
 
+  it('retries an event made with no signed-in user at a growing wait, then drops it at sign-in', async () => {
+    const { telemetry, sent, stored, time, failWith, warnings } = rig();
+    failWith(new ApiError(UNAUTHORIZED, 'no session', undefined));
+    telemetry.recordScreenView('search');
+    await time.advanceBy(FLUSH_DELAY_MS);
+    await time.advanceBy(FIRST_RETRY_MS);
+    await time.advanceBy(SECOND_RETRY_MS);
+
+    const waits = warnings.filter((line) => line.includes('retry'));
+    expect(waits.some((line) => line.includes(`retry 1 in ${String(FIRST_RETRY_MS)}ms`))).toBe(
+      true,
+    );
+    expect(waits.some((line) => line.includes(`retry 2 in ${String(SECOND_RETRY_MS)}ms`))).toBe(
+      true,
+    );
+    expect(stored()).toHaveLength(1);
+
+    failWith(null);
+    telemetry.setOwner('user-1');
+    expect(stored()).toEqual([]);
+    await time.advanceBy(FIVE_MINUTES_MS);
+    expect(sent).toEqual([]);
+  });
+
   it('drops an event the server refuses for good, and keeps going', async () => {
     const { telemetry, sent, stored, time, failWith } = rig();
     telemetry.setOwner('user-1');
     failWith(new ApiError(BAD_REQUEST, 'bad', undefined));
-    telemetry.recordScreenView('/search');
+    telemetry.recordScreenView('search');
     await time.advanceBy(FLUSH_DELAY_MS);
 
     expect(stored()).toEqual([]);
     failWith(null);
-    telemetry.recordScreenView('/library');
+    telemetry.recordScreenView('library');
     await time.advanceBy(FLUSH_DELAY_MS);
-    expect(sent.map((event) => event.payload?.route)).toEqual(['/library']);
+    expect(sent.map((event) => event.payload?.screen)).toEqual(['library']);
   });
 
   it('holds at most the capped number of events', async () => {
@@ -173,55 +199,55 @@ describe('the telemetry outbox', () => {
     telemetry.setOwner('user-1');
     failWith(new NetworkFailure('unreachable', 'offline'));
     for (let index = 0; index < OVER_THE_CAP; index += 1) {
-      telemetry.recordScreenView(`/${String(index)}`);
+      telemetry.recordScreenView('search');
     }
     expect(stored()).toHaveLength(MAX_ENTRIES);
-    expect(stored()[0]?.event.payload?.route).toBe(`/${String(OVER_THE_CAP - MAX_ENTRIES)}`);
+    expect(stored()[0]?.event.event_id).toBe(`id-${String(OVER_THE_CAP - MAX_ENTRIES + 1)}`);
   });
 
   it('sends what a closed page left behind, but only for the signed-in user', async () => {
     const first = rig();
     first.failWith(new NetworkFailure('unreachable', 'offline'));
     first.telemetry.setOwner('user-1');
-    first.telemetry.recordScreenView('/mine');
+    first.telemetry.recordScreenView('track');
     const left = first.stored();
 
     const second = rig(left);
     second.telemetry.setOwner('user-2');
-    second.telemetry.recordScreenView('/theirs');
+    second.telemetry.recordScreenView('album');
     await second.time.advanceBy(FLUSH_DELAY_MS);
-    expect(second.sent.map((event) => event.payload?.route)).toEqual(['/theirs']);
+    expect(second.sent.map((event) => event.payload?.screen)).toEqual(['album']);
 
     const third = rig(left);
     third.telemetry.setOwner('user-1');
     await third.telemetry.flush();
-    expect(third.sent.map((event) => event.payload?.route)).toEqual(['/mine']);
+    expect(third.sent.map((event) => event.payload?.screen)).toEqual(['track']);
   });
 
   it('flushes at once when the page is hidden and when it comes back', async () => {
     const { telemetry, sent, hide, show, time, failWith } = rig();
     telemetry.setOwner('user-1');
-    telemetry.recordScreenView('/one');
+    telemetry.recordScreenView('home');
     hide();
     await flushPromises();
     expect(sent).toHaveLength(1);
 
     failWith(new ApiError(SERVER_ERROR, 'down', undefined));
-    telemetry.recordScreenView('/two');
+    telemetry.recordScreenView('search');
     await time.advanceBy(FLUSH_DELAY_MS);
     failWith(null);
     await time.advanceBy(FIRST_RETRY_MS);
-    telemetry.recordScreenView('/three');
+    telemetry.recordScreenView('library');
     show();
     await flushPromises();
-    expect(sent.map((event) => event.payload?.route)).toEqual(['/one', '/two', '/three']);
+    expect(sent.map((event) => event.payload?.screen)).toEqual(['home', 'search', 'library']);
   });
 
   it('forgets everything and starts a new session on sign-out', async () => {
     const { telemetry, sent, stored, time, failWith } = rig();
     telemetry.setOwner('user-1');
     failWith(new NetworkFailure('unreachable', 'offline'));
-    telemetry.recordScreenView('/before');
+    telemetry.recordScreenView('home');
     const before = stored()[0]?.event.payload?.session_id;
 
     await time.advanceBy(1);
@@ -231,7 +257,7 @@ describe('the telemetry outbox', () => {
 
     failWith(null);
     telemetry.setOwner('user-2');
-    telemetry.recordScreenView('/after');
+    telemetry.recordScreenView('settings');
     await time.advanceBy(FLUSH_DELAY_MS);
     expect(sent[0]?.payload?.session_id).not.toBe(before);
   });
@@ -252,7 +278,7 @@ describe('the telemetry outbox', () => {
     const { telemetry, sent, time } = rig();
     telemetry.setOwner('user-1');
     telemetry.dispose();
-    telemetry.recordScreenView('/search');
+    telemetry.recordScreenView('search');
     await time.advanceBy(FLUSH_DELAY_MS);
     expect(sent).toEqual([]);
   });

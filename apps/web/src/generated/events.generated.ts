@@ -55,6 +55,88 @@ export function channelOf(type: ClientEventType): EventChannel {
   return EVENT_CHANNEL[type];
 }
 
+const SCREEN_NAMES = [
+  'home',
+  'search',
+  'track',
+  'album',
+  'artist',
+  'artist_unreleased',
+  'library',
+  'library_album',
+  'library_artist',
+  'library_playlist',
+  'library_featuring',
+  'settings',
+  'not_found',
+  'reset_password',
+] as const;
+export type ScreenName = (typeof SCREEN_NAMES)[number];
+
+const SCREEN_ROUTE: Readonly<Record<ScreenName, string>> = {
+  home: '/',
+  search: '/search',
+  track: '/track/:provider/:externalId',
+  album: '/album/:provider/:externalId',
+  artist: '/artist/:provider/:externalId',
+  artist_unreleased: '/artist/:provider/:externalId/unreleased',
+  library: '/library',
+  library_album: '/library/albums/:identityKey',
+  library_artist: '/library/artists/:identityKey',
+  library_playlist: '/library/playlists/:playlistId',
+  library_featuring: '/library/featuring',
+  settings: '/settings',
+  not_found: '*',
+  reset_password: '/reset-password',
+};
+
+export function routeOfScreen(screen: ScreenName): string {
+  return SCREEN_ROUTE[screen];
+}
+
+export const SCREEN_ROUTE_PATTERNS: readonly string[] = [
+  '/',
+  '/search',
+  '/track/:provider/:externalId',
+  '/album/:provider/:externalId',
+  '/artist/:provider/:externalId',
+  '/artist/:provider/:externalId/unreleased',
+  '/library',
+  '/library/albums/:identityKey',
+  '/library/artists/:identityKey',
+  '/library/playlists/:playlistId',
+  '/library/featuring',
+  '/settings',
+  '/reset-password',
+];
+
+export const WEB_SCREEN_ROUTES: readonly string[] = [
+  '/',
+  '/search',
+  '/track/:provider/:externalId',
+  '/album/:provider/:externalId',
+  '/artist/:provider/:externalId',
+  '/artist/:provider/:externalId/unreleased',
+  '/library',
+  '/library/albums/:identityKey',
+  '/library/artists/:identityKey',
+  '/library/playlists/:playlistId',
+  '/library/featuring',
+  '/settings',
+  '*',
+  '/sign-in',
+  '/sign-up',
+  '/forgot-password',
+  '/reset-password',
+  '/auth/callback',
+  '/auth/confirm',
+  '/auth/recovery',
+];
+
+export function screenOfRoute(pattern: string): ScreenName | undefined {
+  return SCREEN_NAMES.find((screen) => SCREEN_ROUTE[screen] === pattern);
+}
+
 export interface ClientEvent<T extends ClientEventType = ClientEventType> {
   readonly type: T;
   readonly search_id?: string;

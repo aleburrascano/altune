@@ -9,13 +9,19 @@ export const CHANNELS = ["discovery", "operational"];
 export const STATUSES = ["live", "planned", "legacy"];
 export const FIELD_TYPES = ["boolean", "integer", "number", "enum", "id", "server_key", "diagnostic", "rows"];
 export const DIAGNOSTIC_EVENT = "client_error";
+export const SCREEN_EVENT = "screen_view";
+const ROUTE_PATTERN = /^\/[A-Za-z0-9_.:~/()[\]*-]*$/;
+const MAX_SCREEN_ROUTE_LENGTH = 128;
 export const IMPLICIT_FIELDS = ["session_id", "correlation_id"];
 
-const TOP_KEYS = ["idKinds", "events"];
+const TOP_KEYS = ["idKinds", "screens", "events"];
+const SCREEN_KEYS = ["name", "route", "access", "platforms", "senderReason"];
+const SCREEN_REQUIRED = ["name", "route", "access", "platforms"];
+export const ACCESS = ["signed_in", "signed_out"];
 const EVENT_KEYS = ["name", "channel", "status", "senders", "senderReason", "aliases", "meaning", "fields", "example"];
 const EVENT_REQUIRED = ["name", "channel", "status", "senders", "aliases", "meaning", "fields", "example"];
 const ID_KIND_KEYS = ["maxLength"];
-const FIELD_KEYS = ["type", "required", "values", "minimum", "maximum", "id", "maxLength", "maxRows", "fields"];
+const FIELD_KEYS = ["type", "required", "values", "from", "minimum", "maximum", "id", "maxLength", "maxRows", "fields"];
 const NAME_PATTERN = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const ENUM_VALUE_PATTERN = /^[!-~]{1,64}$/;
 const ID_PATTERN = /^[A-Za-z0-9_.:~/()[\]*-]+$/;
@@ -118,7 +124,7 @@ const TYPE_KEYS = {
   boolean: ["type", "required"],
   integer: ["type", "required", "minimum", "maximum"],
   number: ["type", "required", "minimum", "maximum"],
-  enum: ["type", "required", "values"],
+  enum: ["type", "required", "values", "from"],
   id: ["type", "required", "id"],
   server_key: ["type", "required", "maxLength"],
   diagnostic: ["type", "required", "maxLength"],
@@ -153,7 +159,13 @@ function readField(parent, eventName, name, raw, idKinds, problems, inRow) {
   }
   if ("required" in raw && typeof raw.required !== "boolean") problems.add(`${where}.required`, "must be true or false");
   const field = { name, type: raw.type, required: raw.required === true };
-  if (raw.type === "enum") field.values = readEnumValues(where, raw, problems);
+  if (raw.type === "enum" && "from" in raw) {
+    if (raw.from !== "screens" || "values" in raw) problems.add(`${where}.from`, 'an enum lists its "values" or takes them from "screens", never both');
+    field.values = [];
+    field.from = raw.from;
+  } else if (raw.type === "enum") {
+    field.values = readEnumValues(where, raw, problems);
+  }
   if (raw.type === "integer" || raw.type === "number") {
     readRange(where, raw, problems);
     field.minimum = raw.minimum;
@@ -306,8 +318,50 @@ function readEvent(raw, index, idKinds, problems) {
   if ("senderReason" in raw && isText(raw.senderReason)) event.senderReason = raw.senderReason;
   event.fields = readFields(label, raw.fields, idKinds, problems);
   event.example = raw.example;
-  readExample(event, idKinds, problems);
   return event;
+}
+
+function readScreens(raw, problems) {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    problems.add("screens", "must be a non-empty list");
+    return [];
+  }
+  const screens = [];
+  const names = new Set();
+  const routes = new Set();
+  raw.forEach((entry, index) => {
+    const label = isPlainObject(entry) && typeof entry.name === "string" ? entry.name : `#${index}`;
+    const where = `screens.${label}`;
+    if (!problems.keys(where, entry, SCREEN_KEYS, SCREEN_REQUIRED)) return;
+    if (typeof entry.name !== "string" || !NAME_PATTERN.test(entry.name)) problems.add(where, "name must be lower snake case");
+    if (names.has(entry.name)) problems.add(where, `the name "${entry.name}" is listed twice`);
+    names.add(entry.name);
+    if (typeof entry.route !== "string" || entry.route.length > MAX_SCREEN_ROUTE_LENGTH || (entry.route !== "*" && !ROUTE_PATTERN.test(entry.route))) {
+      problems.add(`${where}.route`, "must be a route pattern that starts with / (or *), such as /library/albums/:identityKey");
+    }
+    if (routes.has(entry.route)) problems.add(`${where}.route`, `the route "${entry.route}" is used by another screen`);
+    routes.add(entry.route);
+    if (!ACCESS.includes(entry.access)) problems.add(`${where}.access`, `must be one of ${ACCESS.join(", ")}`);
+    const platforms = Array.isArray(entry.platforms) && entry.platforms.length > 0 && entry.platforms.every((p) => PLATFORMS.includes(p)) && new Set(entry.platforms).size === entry.platforms.length ? entry.platforms : undefined;
+    if (platforms === undefined) problems.add(`${where}.platforms`, `must list each of ${PLATFORMS.join(", ")} at most once, and at least one`);
+    const single = platforms !== undefined && platforms.length < PLATFORMS.length;
+    if (single && !isText(entry.senderReason)) problems.add(`${where}.senderReason`, "a screen on one platform must say why in senderReason");
+    if (!single && "senderReason" in entry) problems.add(`${where}.senderReason`, "only a screen on one platform has a senderReason");
+    const screen = { name: entry.name, route: entry.route, access: entry.access, platforms: platforms ?? [] };
+    if (isText(entry.senderReason)) screen.senderReason = entry.senderReason;
+    screens.push(screen);
+  });
+  return screens;
+}
+
+function resolveScreenEnums(events, screens, problems) {
+  const names = screens.filter((screen) => screen.access === "signed_in").map((screen) => screen.name);
+  for (const event of events) {
+    for (const field of event.fields.filter((f) => f.from === "screens")) {
+      if (event.channel !== "operational" || event.name !== SCREEN_EVENT) problems.add(`events.${event.name}.fields.${field.name}`, `only ${SCREEN_EVENT} takes its enum from screens`);
+      field.values = names;
+    }
+  }
 }
 
 function checkNames(events, problems) {
@@ -334,10 +388,13 @@ export function parseEventCatalog(text) {
     problems.add("events", "must be a non-empty list");
     throw new CatalogError(problems.list);
   }
+  const screens = readScreens(raw.screens, problems);
   const events = raw.events.map((e, i) => readEvent(e, i, idKinds, problems)).filter((e) => e !== undefined);
   checkNames(events, problems);
+  resolveScreenEnums(events, screens, problems);
+  for (const event of events) readExample(event, idKinds, problems);
   if (problems.list.length > 0) throw new CatalogError(problems.list);
-  return { idKinds, events };
+  return { idKinds, screens, events };
 }
 
 export function readEventCatalog(root) {

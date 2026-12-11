@@ -16,6 +16,22 @@
 
 Which SLO names an event is not stored here. It is read from `spec/slo`.
 
+## Screens
+
+`screens` lists every screen of the web and iOS apps, and `screen_view` carries the one that came into view as its `screen` field, an `enum` that takes its values from this list (`"from": "screens"`) instead of listing them again.
+
+| Key | Holds |
+| --- | --- |
+| `name` | The screen name, lower snake case. The wire value, and the case name in the generated Swift `Screen` enum. |
+| `route` | The route pattern, such as `/library/albums/:identityKey`, never an address with ids or a query. `*` is the screen for a path that matches none. |
+| `access` | `signed_in` (shown to a person with a session) or `signed_out`. |
+| `platforms` | `web`, `ios` or both. |
+| `senderReason` | Why only one platform has the screen. Required then, and only then. |
+
+Only a `signed_in` screen sends `screen_view`: the telemetry endpoint answers 401 without a session, and the outbox holds an event for the user who made it. A `signed_out` screen is listed and held to the same check, so a catalog screen the app never names, or a name the catalog lacks, fails; it sends nothing. A screen an app shows is `signed_out` or `signed_in` by the state it is shown in, so a view shown in both states has one catalog screen for each (`link_failure` and `link_failure_in_session`). A screen that must be counted before sign-in needs an endpoint that takes no session, which is a separate decision.
+
+The web names its screens in `Routes.tsx` and the iOS app in `apps/ios/Altune`. A web test (`apps/web/src/web/__tests__/Routes.test.ts`) holds the web routes to the web screens here, and `scripts/check/screens.mjs` holds every iOS screen to a `.screenView(.name)` call or a `var <name>: Screen` property. So a screen added in one place and not here, or here and not in the app, fails.
+
 ## Event id
 
 Every event carries an `event_id`, a non-nil UUID that the client gives every outbox entry. The server refuses an event without one and stores a repeated id once, so a retried send is safe. There is no per-event exception.

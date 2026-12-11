@@ -23,8 +23,9 @@ public struct TelemetryRecorder: Sendable {
         send(event)
     }
 
-    public func screenView(route: String) {
-        send(.screenView(route: route))
+    public func screenView(_ screen: Screen) {
+        guard let event = ClientEvent.screenView(screen) else { return }
+        send(event)
     }
 }
 

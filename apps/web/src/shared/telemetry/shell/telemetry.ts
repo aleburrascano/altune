@@ -41,8 +41,8 @@ export function createTelemetry(deps: TelemetryDeps): Telemetry {
 
   return {
     record,
-    recordScreenView: (route) => {
-      record(screenViewEvent(route));
+    recordScreenView: (screen) => {
+      record(screenViewEvent(screen));
     },
     reportClientError: errors.report,
     setOwner: outbox.setOwner,

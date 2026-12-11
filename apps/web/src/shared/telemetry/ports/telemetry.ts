@@ -1,5 +1,5 @@
 import type { ClientErrorSource } from '@shared/telemetry/core/clientErrors';
-import type { BuiltEvent, WireEvent } from '@shared/telemetry/core/events';
+import type { BuiltEvent, ScreenName, WireEvent } from '@shared/telemetry/core/events';
 import type { OutboxEntry } from '@shared/telemetry/core/outbox';
 
 export interface TelemetryClock {
@@ -32,7 +32,7 @@ export interface TelemetryLog {
 
 export interface Telemetry {
   readonly record: (event: BuiltEvent) => void;
-  readonly recordScreenView: (route: string) => void;
+  readonly recordScreenView: (screen: ScreenName) => void;
   readonly reportClientError: (error: unknown, source: ClientErrorSource) => void;
   readonly setOwner: (userId: string | null) => void;
   readonly signOut: () => void;

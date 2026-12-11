@@ -24,8 +24,12 @@ public struct ClientEvent: Equatable, Sendable {
         self.payload = payload
     }
 
-    public static func screenView(route: String) -> ClientEvent {
-        buildScreenView(payload: ["route": .string(route)])
+    public static func screenView(_ screen: Screen) -> ClientEvent? {
+        guard screen.isSignedIn else { return nil }
+        return buildScreenView(payload: [
+            "route": .string(screen.route),
+            "screen": .string(screen.rawValue),
+        ])
     }
 
     public func withSession(_ sessionID: String) -> ClientEvent {

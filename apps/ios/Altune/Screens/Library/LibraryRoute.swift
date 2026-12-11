@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltuneTelemetry
 import Foundation
 
 struct GroupTarget: Hashable {
@@ -27,11 +28,11 @@ enum LibraryRoute: Hashable {
     case album(GroupTarget)
     case artist(GroupTarget)
 
-    var telemetryRoute: String {
+    var screen: Screen {
         switch self {
-        case .playlist: "/library/playlists/:playlistId"
-        case .album: "/library/albums/:identityKey"
-        case .artist: "/library/artists/:identityKey"
+        case .playlist: .libraryPlaylist
+        case .album: .libraryAlbum
+        case .artist: .libraryArtist
         }
     }
 }

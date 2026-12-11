@@ -10,7 +10,8 @@ import { failureTextOf, useAction } from '@features/account/view/useAction';
 import { useRecoveryOpen } from '@features/account/view/useRecoveryOpen';
 import { strings } from '@generated/strings';
 import { useAuthSource } from '@shared/auth';
-import { useState } from 'react';
+import { useTelemetry } from '@shared/telemetry';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 
 const GENERIC_UPDATE_TEXT = "Couldn't update your password. Please try again.";
@@ -108,5 +109,9 @@ function ChooseNewPassword() {
 export function ResetPasswordScreen() {
   const location = useLocation();
   const open = useRecoveryOpen(location.state);
+  const telemetry = useTelemetry();
+  useEffect(() => {
+    telemetry.recordScreenView('reset_password');
+  }, [telemetry]);
   return open ? <ChooseNewPassword /> : <InvalidRecoveryLinkNotice />;
 }

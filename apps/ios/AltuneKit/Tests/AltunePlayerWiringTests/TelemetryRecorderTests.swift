@@ -4,6 +4,7 @@ import AltuneTelemetry
 import AltuneTelemetryTesting
 import AltuneTestSupport
 import Foundation
+import Synchronization
 import Testing
 
 private actor SlowFirstLoadStore: OutboxStore {
@@ -30,6 +31,22 @@ private actor SlowFirstLoadStore: OutboxStore {
 
 @Suite(.timeLimit(.minutes(1)))
 struct TelemetryRecorderTests {
+    @Test("a screen shown with no session is never enqueued, and a signed-in screen is")
+    func screensRecordOnlyWithASession() {
+        let seen = Mutex<[ClientEvent]>([])
+        let recorder = TelemetryRecorder { event in seen.withLock { $0.append(event) } }
+
+        for screen in Screen.allCases { recorder.screenView(screen) }
+
+        let recorded = seen.withLock { $0 }.compactMap { event -> String? in
+            guard case .string(let name)? = event.payload?["screen"] else { return nil }
+            return name
+        }
+        #expect(recorded == Screen.allCases.filter(\.isSignedIn).map(\.rawValue))
+        #expect(Screen.allCases.contains { !$0.isSignedIn })
+        #expect(!recorded.contains("sign_in"))
+    }
+
     @Test("events reach the outbox in the order they were recorded, even when the first is slow")
     func keepsOrder() async throws {
         let sender = FakeEventSender()
@@ -40,7 +57,7 @@ struct TelemetryRecorderTests {
             appVersion: "1.2.3")
         let recorder = TelemetryRecorder(telemetry)
 
-        for route in ["/a", "/b", "/c"] { recorder.screenView(route: route) }
+        for screen in [Screen.search, .library, .settings] { recorder.screenView(screen) }
         for _ in 0..<200 { await Task.yield() }
         await store.open()
         while await store.saved.count < 3 { await Task.yield() }
@@ -49,6 +66,6 @@ struct TelemetryRecorderTests {
             guard case .string(let route)? = entry.event.payload?["route"] else { return nil }
             return route
         }
-        #expect(routes == ["/a", "/b", "/c"])
+        #expect(routes == ["/search", "/library", "/settings"])
     }
 }

@@ -24,6 +24,7 @@ struct SignedOutFlow: View {
                 onSignUp: { path.append(.signUp) },
                 onForgotPassword: { path.append(.forgotPassword) }
             )
+            .screenView(.signIn)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 destination(route)
@@ -64,6 +65,7 @@ struct SignUpFlow: View {
                 message: Strings.Account.SignUp.Sent.body,
                 onBack: onSignIn
             )
+            .screenView(.checkEmail)
         } else {
             SignUpView(
                 draft: $draft,
@@ -73,6 +75,7 @@ struct SignUpFlow: View {
                 onGoogle: { Task { await google.run { await model.continueWithGoogle() } } },
                 onSignIn: onSignIn
             )
+            .screenView(.signUp)
         }
     }
 
@@ -115,6 +118,7 @@ struct ForgotPasswordFlow: View {
             onSubmit: submit,
             onBack: onBack
         )
+        .screenView(.forgotPassword)
     }
 
     private func submit() {
@@ -139,12 +143,14 @@ struct SetNewPasswordFlow: View {
         Group {
             if isOpen {
                 SetNewPasswordView(draft: $draft, submission: submission, onSubmit: submit)
+                    .screenView(.resetPassword)
             } else {
                 LinkFailureView(
                     message: "This reset link has expired. Request a new one.",
                     actionTitle: Strings.Account.BackToSignIn.action,
                     onBack: { Task { await model.signOut() } }
                 )
+                .screenView(.resetLinkExpired)
             }
         }
         .task { await closeWhenTheWindowEnds() }
