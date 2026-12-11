@@ -23,7 +23,7 @@ tool() {
 }
 
 scan_modules() {
-  local module rc bin patterns
+  local module rc bin tool_list patterns
   bin=$(tool govulncheck golang.org/x/vuln/cmd/govulncheck "$govulncheck_version") || {
     echo "vuln-scan: could not build govulncheck $govulncheck_version, so the Go modules were not checked" >&2
     broken=1
@@ -31,16 +31,16 @@ scan_modules() {
   }
   for module in apps/api scripts/check/tools; do
     rc=0
-    patterns=./...
+    patterns=(./...)
     if [ "$module" = scripts/check/tools ]; then
-      patterns=$(cd "$module" && go list tool) || {
+      tool_list=$(cd "$module" && go list tool) || {
         echo "vuln-scan: go list tool failed in $module, so it was not checked" >&2
         broken=1
         continue
       }
+      mapfile -t patterns <<<"$tool_list"
     fi
-    # shellcheck disable=SC2086 # one package path per line, none holds a space
-    (cd "$module" && "$bin" $patterns) || rc=$?
+    (cd "$module" && "$bin" "${patterns[@]}") || rc=$?
     case $rc in
       0) ;;
       3) echo "vuln-scan: govulncheck found a reachable vulnerability in $module" >&2; failed=1 ;;

@@ -1,4 +1,3 @@
-# playback. Tiers and shared rules: _global.yaml.
 apiVersion: openslo/v1
 kind: Service
 metadata:
