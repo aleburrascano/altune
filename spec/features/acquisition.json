@@ -19,19 +19,13 @@
       "id": "POST /v1/tracks"
     },
     {
-      "id": "GET /v1/tracks/{trackId}/status",
-      "absent": {
-        "web": "the web app learns a track's state from the event stream; no web caller reads the status route yet"
-      }
+      "id": "GET /v1/tracks/{trackId}/status"
     },
     {
       "id": "POST /v1/tracks/{trackId}/retry"
     },
     {
-      "id": "POST /v1/tracks/{trackId}/reacquire",
-      "absent": {
-        "web": "the web app has no re-download control yet"
-      }
+      "id": "POST /v1/tracks/{trackId}/reacquire"
     }
   ],
   "events": [

@@ -20,10 +20,7 @@
       "id": "GET /v1/tracks/{trackId}/audio"
     },
     {
-      "id": "POST /v1/tracks/{trackId}/audio/recover",
-      "absent": {
-        "web": "no web caller recovers a track's audio yet"
-      }
+      "id": "POST /v1/tracks/{trackId}/audio/recover"
     }
   ],
   "events": [

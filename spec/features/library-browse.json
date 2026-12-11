@@ -31,10 +31,7 @@
       "id": "DELETE /v1/tracks/{trackId}"
     },
     {
-      "id": "PATCH /v1/tracks/{trackId}/track-number",
-      "absent": {
-        "web": "the web app has no control to set a track number yet"
-      }
+      "id": "PATCH /v1/tracks/{trackId}/track-number"
     }
   ],
   "errors": [

@@ -24,7 +24,7 @@
     {
       "id": "POST /v1/public/auth-failures",
       "absent": {
-        "web": "only the Expo app calls this route, and it goes away with Expo"
+        "web": "the client sign-in attempt lockout is dropped on every client (parity decision of 2026-12-10); the server returns 429"
       }
     }
   ],
