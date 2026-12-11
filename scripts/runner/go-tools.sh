@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-golangci_version=v2.13.2
+golangci_version=v2.16.0
 govulncheck_version=v1.8.0
 
 bin=$(go env GOPATH)/bin

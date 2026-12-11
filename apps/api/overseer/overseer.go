@@ -13,6 +13,7 @@ import (
 	"altune/api/shared/logging"
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -108,7 +109,7 @@ type httpServer struct {
 }
 
 func (s *httpServer) Serve() error {
-	if err := s.srv.ListenAndServe(); err != nil {
+	if err := s.srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("overseer serve: %w", err)
 	}
 	return nil

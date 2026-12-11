@@ -803,20 +803,7 @@ func (s *shapeScan) collectChanged(f *ast.File, pkgDir string, pkgs map[string]*
 	}
 	marker := &writeMarker{pkgDir: pkgDir, own: own, imported: s.importedDirs(f, pkgs), changed: changed}
 	ast.Inspect(f, func(n ast.Node) bool {
-		switch x := n.(type) {
-		case *ast.AssignStmt:
-			if x.Tok != token.DEFINE {
-				for _, l := range x.Lhs {
-					marker.mark(l)
-				}
-			}
-		case *ast.IncDecStmt:
-			marker.mark(x.X)
-		case *ast.CallExpr:
-			if fun, ok := x.Fun.(*ast.Ident); ok && (fun.Name == "delete" || fun.Name == "clear") && len(x.Args) > 0 {
-				marker.mark(x.Args[0])
-			}
-		}
+		marker.markWrite(n)
 		return true
 	})
 }
@@ -826,6 +813,23 @@ type writeMarker struct {
 	own      map[string]*ast.ValueSpec
 	imported map[string]string
 	changed  map[string]map[string]bool
+}
+
+func (m *writeMarker) markWrite(n ast.Node) {
+	switch x := n.(type) {
+	case *ast.AssignStmt:
+		if x.Tok != token.DEFINE {
+			for _, l := range x.Lhs {
+				m.mark(l)
+			}
+		}
+	case *ast.IncDecStmt:
+		m.mark(x.X)
+	case *ast.CallExpr:
+		if fun, ok := x.Fun.(*ast.Ident); ok && (fun.Name == "delete" || fun.Name == "clear") && len(x.Args) > 0 {
+			m.mark(x.Args[0])
+		}
+	}
 }
 
 func (m *writeMarker) importedTarget(sel *ast.SelectorExpr) (string, bool) {

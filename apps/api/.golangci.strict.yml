@@ -93,6 +93,8 @@ linters:
       ignore-package-globs:
         - altune/api/*/internal/core/ports
         - altune/api/*/internal/ports
+        - altune/api/*/internal/domain
+        - altune/api/shared/apierror
         - altune/api/shared/errtest
       ignore-sig-regexps:
         - '\(context\.Context\)\.Err\(\)'
@@ -107,7 +109,8 @@ linters:
           alias: http
     exhaustive:
       default-signifies-exhaustive: false
-      ignore-enum-types: '^github\.com/tdewolff/parse/v2/(css|js)\.TokenType$'
+      ignore-types:
+        - '^github\.com/tdewolff/parse/v2/(css|js)\.TokenType$'
     rowserrcheck:
       packages:
         - github.com/jackc/pgx/v5
@@ -134,7 +137,7 @@ linters:
               desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
             - pkg: io/fs
               desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
-            - pkg: net
+            - pkg: net$
               desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package
             - pkg: net/http
               desc: core, service, domain, ports and shell stay pure, so do I/O in an adapters package

@@ -68,6 +68,7 @@ type (
 )
 
 const (
+	VideoTypeAudioOnly     = ytmsearch.VideoTypeAudioOnly
 	VideoTypeOfficialVideo = ytmsearch.VideoTypeOfficialVideo
 	VideoTypeUserUpload    = ytmsearch.VideoTypeUserUpload
 )

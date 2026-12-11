@@ -105,9 +105,9 @@ func (a *Collector) Run(ctx context.Context) error {
 
 	shutdownCtx, shutdownCancel := background.Detach(ctx, a.shutdownBudget())
 	defer shutdownCancel()
-	err := a.deps.Server.Shutdown(shutdownCtx)
-	<-served
-	return err
+	shutdownErr := a.deps.Server.Shutdown(shutdownCtx)
+	serveErr := <-served
+	return errors.Join(shutdownErr, serveErr)
 }
 
 func (a *Collector) shutdownBudget() time.Duration {

@@ -69,7 +69,9 @@ var ownerSigner = sync.OnceValues(func() (*ecdsa.PrivateKey, string) {
 		"y": base64.RawURLEncoding.EncodeToString(pub[1+coord : 1+2*coord]),
 	}}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(doc)
+		if err := json.NewEncoder(w).Encode(doc); err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
 	}))
 	return key, srv.URL
 })
@@ -855,9 +857,56 @@ func TestAnUnsetBudgetWaitsForAWedgedTickLoopInsteadOfGivingUpAtOnce(t *testing.
 
 type testServer struct{ srv *http.Server }
 
-func (s testServer) Serve() error { return errtest.Surface(s.srv.ListenAndServe()) }
+func (s testServer) Serve() error {
+	if err := s.srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return errtest.Surface(err)
+	}
+	return nil
+}
 
 func (s testServer) Shutdown(ctx context.Context) error { return errtest.Surface(s.srv.Shutdown(ctx)) }
+
+type failingServer struct {
+	stopped  chan struct{}
+	serveErr error
+}
+
+func (s failingServer) Serve() error {
+	<-s.stopped
+	return s.serveErr
+}
+
+func (s failingServer) Shutdown(context.Context) error {
+	close(s.stopped)
+	return nil
+}
+
+func TestRunReturnsTheServeErrorThatArrivesDuringShutdown(t *testing.T) {
+	cfg := newConfig(t)
+	errServe := errors.New("serve failed while stopping")
+	ctx, cancel := context.WithCancel(t.Context())
+	collector := service.NewCollector(service.CollectorDeps{
+		Registry:       domain.NewRegistry(),
+		History:        history.Open(ctx, cfg.HistoryPath, clock.Now, clock.NewTicker, history.Settings{SchemaTimeout: cfg.HistorySchemaTimeout}),
+		Server:         failingServer{stopped: make(chan struct{}), serveErr: errServe},
+		BucketTimeout:  cfg.BucketTimeout,
+		TickInterval:   cfg.TickInterval,
+		ShutdownBudget: cfg.ShutdownBudget,
+		Now:            clock.Now,
+		NewTicker:      clock.NewTicker,
+	})
+	done := make(chan error, 1)
+	go func() { done <- collector.Run(ctx) }()
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, errServe) {
+			t.Fatalf("Run returned %v, want the serve error %v", err, errServe)
+		}
+	case <-timingtest.After(stopWait):
+		t.Fatal("Run did not return after its context was cancelled")
+	}
+}
 
 func newApp(ctx context.Context, cfg *env.Config, buckets []domain.Bucket) *service.Collector {
 	credentials := goapi.SelectTokenSource(ctx, dbtest.Getenv, goapi.Clock{Now: clock.Now, NewTimer: clock.NewTimer})
