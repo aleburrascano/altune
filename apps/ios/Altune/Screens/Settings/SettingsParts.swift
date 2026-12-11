@@ -1,3 +1,4 @@
+import AltuneIcons
 import SwiftUI
 
 struct SettingsCard<Content: View>: View {
@@ -26,7 +27,7 @@ struct SettingsCard<Content: View>: View {
 }
 
 struct SettingsRow: View {
-    let systemImage: String
+    let icon: Icon
     let label: String
     var detail: String?
     var status: String?
@@ -40,7 +41,7 @@ struct SettingsRow: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.md) {
-            Image(systemName: systemImage)
+            Image(systemName: icon.systemName)
                 .font(.title3)
                 .foregroundStyle(tint ?? palette.accentText)
                 .frame(width: Tokens.Spacing._2xl)

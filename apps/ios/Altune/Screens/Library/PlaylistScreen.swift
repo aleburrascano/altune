@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
 import AltuneShared
@@ -82,7 +83,7 @@ struct PlaylistScreen: View {
     @ViewBuilder private func failed(_ failure: RequestFailure) -> some View {
         if failure.isGone {
             EmptyStateView(
-                systemImage: "music.note.list",
+                icon: Icon.playlist,
                 title: "This playlist no longer exists",
                 message: "It was deleted. Go back to your library."
             )
@@ -125,7 +126,7 @@ struct PlaylistScreen: View {
             Button {
                 isAddingTracks = true
             } label: {
-                Label("Add tracks", systemImage: "plus")
+                Label("Add tracks", systemImage: Icon.add.systemName)
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .accessibilityIdentifier("playlist-add-tracks")
@@ -136,15 +137,15 @@ struct PlaylistScreen: View {
                 Button {
                     isRenaming = true
                 } label: {
-                    Label("Rename", systemImage: "pencil")
+                    Label("Rename", systemImage: Icon.rename.systemName)
                 }
                 Button(role: .destructive) {
                     isDeleting = true
                 } label: {
-                    Label("Delete playlist", systemImage: "trash")
+                    Label("Delete playlist", systemImage: Icon.delete.systemName)
                 }
             } label: {
-                Label("More", systemImage: "ellipsis")
+                Label("More", systemImage: Icon.more.systemName)
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .accessibilityIdentifier("playlist-more")
@@ -160,7 +161,7 @@ struct PlaylistScreen: View {
         } label: {
             Label(
                 action.label,
-                systemImage: eligibility.allSaved ? "xmark.circle" : "arrow.down.circle")
+                systemImage: (eligibility.allSaved ? Icon.cancelCircle : Icon.download).systemName)
         }
         .disabled(action == .nothing)
         .accessibilityIdentifier("playlist-offline")
@@ -179,7 +180,7 @@ struct PlaylistScreen: View {
                     playback: page.playback,
                     actions: page.actions,
                     removal: TrackMenuItems.Removal(
-                        title: "Remove from playlist", systemImage: "minus.circle",
+                        title: "Remove from playlist", icon: Icon.removeCircle,
                         action: { removing = track })
                 )
             }

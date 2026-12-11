@@ -1,3 +1,4 @@
+import AltuneIcons
 import SwiftUI
 import UIKit
 
@@ -92,7 +93,7 @@ struct AuthTextField: View {
         Button {
             revealed.toggle()
         } label: {
-            Image(systemName: revealed ? "eye.slash" : "eye")
+            Image(systemName: (revealed ? Icon.hide : Icon.show).systemName)
                 .foregroundStyle(palette.textSecondary)
                 .frame(minWidth: Tokens.Size.touchTarget, minHeight: Tokens.Size.touchTarget)
         }

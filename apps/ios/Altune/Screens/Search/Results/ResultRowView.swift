@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneSearch
 import SwiftUI
 
@@ -61,12 +62,12 @@ struct ResultRowView: View {
                 SaveButton(hit: row.hit, actions: actions, isDisabled: savesDisabled)
             }
             if let play = row.play {
-                IconButton(systemImage: "play.fill", label: play.label) {
+                IconButton(icon: Icon.play, label: play.label) {
                     actions.play(row.hit)
                 }
             }
             IconButton(
-                systemImage: row.favorite.isOn ? "heart.fill" : "heart",
+                icon: row.favorite.isOn ? Icon.favoriteFilled : Icon.favorite,
                 label: row.favorite.label,
                 isActive: row.favorite.isOn
             ) {
@@ -95,13 +96,13 @@ struct SaveButton: View {
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
                 .accessibilityLabel(state.label(for: hit.title))
         case .ready, .unknown:
-            Image(systemName: "checkmark.circle.fill")
+            Image(systemName: Icon.checkCircleFilled.systemName)
                 .foregroundStyle(palette.accentText)
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
                 .accessibilityLabel(state.label(for: hit.title))
         case .add, .failed:
             IconButton(
-                systemImage: state == .failed ? "arrow.clockwise.circle" : "plus.circle",
+                icon: state == .failed ? Icon.retryCircle : Icon.addCircle,
                 label: state.label(for: hit.title)
             ) {
                 Task { await actions.save(hit) }

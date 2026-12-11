@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
 import SwiftUI
@@ -90,7 +91,7 @@ struct SelectionBar: View {
             Button {
                 isAdding = true
             } label: {
-                Label("Playlist", systemImage: "text.badge.plus")
+                Label("Playlist", systemImage: Icon.addToQueue.systemName)
             }
             .accessibilityLabel("Add to playlist")
             .accessibilityIdentifier("selection-add-to-playlist")
@@ -101,7 +102,7 @@ struct SelectionBar: View {
                 tracks.addSelectedToQueue()
                 onNotice(tracks.playback.notice)
             } label: {
-                Label("Queue", systemImage: "list.bullet")
+                Label("Queue", systemImage: Icon.queue.systemName)
             }
             .accessibilityLabel("Add to queue")
             .accessibilityIdentifier("selection-add-to-queue")
@@ -112,7 +113,7 @@ struct SelectionBar: View {
                 Button(role: .destructive) {
                     isConfirming = true
                 } label: {
-                    Label("Delete", systemImage: "trash")
+                    Label("Delete", systemImage: Icon.delete.systemName)
                 }
                 .accessibilityIdentifier("selection-delete")
             }
@@ -131,7 +132,7 @@ struct SelectionBar: View {
         } label: {
             Label(
                 eligibility.selectionLabel,
-                systemImage: eligibility.allSaved ? "xmark.circle" : "arrow.down.circle")
+                systemImage: (eligibility.allSaved ? Icon.cancelCircle : Icon.download).systemName)
         }
         .disabled(eligibility.downloadableIDs.isEmpty)
         .accessibilityIdentifier("selection-offline")

@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneLibrary
 import SwiftUI
 
@@ -124,7 +125,7 @@ struct LibraryScreen: View {
             Button {
                 isCreating = true
             } label: {
-                Label("New playlist", systemImage: "plus")
+                Label("New playlist", systemImage: Icon.add.systemName)
             }
             .buttonStyle(PillButtonStyle(kind: .primary))
             .accessibilityIdentifier("new-playlist")
@@ -210,7 +211,7 @@ struct PlaylistsGrid: View {
                     NavigationLink(value: LibraryRoute.playlist(playlist.id)) {
                         CoverTile(
                             url: playlist.artworkURLs.first,
-                            placeholderImage: "music.note.list",
+                            icon: Icon.playlist,
                             title: playlist.name,
                             line: LibraryDisplay.line(playlist)
                         )
@@ -241,7 +242,7 @@ struct AlbumsGrid: View {
                     NavigationLink(value: LibraryRoute.album(GroupTarget(album))) {
                         CoverTile(
                             url: album.artworkURL,
-                            placeholderImage: "music.note",
+                            icon: Icon.track,
                             title: album.album,
                             line: albumLine(album)
                         )
@@ -277,7 +278,7 @@ struct ArtistsGrid: View {
                     NavigationLink(value: LibraryRoute.artist(GroupTarget(artist))) {
                         CoverTile(
                             url: artist.artworkURL,
-                            placeholderImage: "person.fill",
+                            icon: Icon.artistFilled,
                             title: artist.artist,
                             line: nil,
                             isRound: true

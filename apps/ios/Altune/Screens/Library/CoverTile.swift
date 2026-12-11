@@ -1,8 +1,9 @@
+import AltuneIcons
 import SwiftUI
 
 struct CoverTile: View {
     let url: URL?
-    let placeholderImage: String
+    let icon: Icon
     let title: String
     let line: String?
     var isRound = false
@@ -57,7 +58,7 @@ struct CoverTile: View {
     private var placeholder: some View {
         ZStack {
             palette.surface
-            Image(systemName: placeholderImage)
+            Image(systemName: icon.systemName)
                 .font(.system(size: 32))
                 .foregroundStyle(palette.textSecondary)
         }

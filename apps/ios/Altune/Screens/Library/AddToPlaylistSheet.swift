@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneLibrary
 import SwiftUI
 
@@ -57,7 +58,7 @@ struct AddToPlaylistSheet: View {
         Button {
             isCreating = true
         } label: {
-            row(systemImage: "plus.circle.fill", title: "New playlist", line: nil)
+            row(icon: Icon.addCircleFilled, title: "New playlist", line: nil)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("add-new-playlist")
@@ -68,7 +69,7 @@ struct AddToPlaylistSheet: View {
             Task { await add(to: playlist) }
         } label: {
             row(
-                systemImage: "music.note.list", title: playlist.name,
+                icon: Icon.playlist, title: playlist.name,
                 line: LibraryDisplay.line(playlist))
         }
         .buttonStyle(.plain)
@@ -76,9 +77,9 @@ struct AddToPlaylistSheet: View {
         .accessibilityIdentifier("add-to-\(playlist.name)")
     }
 
-    private func row(systemImage: String, title: String, line: String?) -> some View {
+    private func row(icon: Icon, title: String, line: String?) -> some View {
         HStack(spacing: Tokens.Spacing.md) {
-            Image(systemName: systemImage)
+            Image(systemName: icon.systemName)
                 .font(.system(size: 22))
                 .foregroundStyle(palette.accentText)
                 .frame(width: Tokens.Size.touchTarget)

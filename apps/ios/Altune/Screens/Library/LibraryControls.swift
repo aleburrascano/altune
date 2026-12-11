@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneLibrary
 import SwiftUI
 
@@ -56,7 +57,7 @@ struct LibraryControls: View {
                 }
             }
         } label: {
-            Label("Sort: \(model.sort.label)", systemImage: "arrow.up.arrow.down")
+            Label("Sort: \(model.sort.label)", systemImage: Icon.sort.systemName)
                 .textStyle(.label)
                 .foregroundStyle(palette.accentText)
                 .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)

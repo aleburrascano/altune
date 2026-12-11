@@ -1,0 +1,58 @@
+id: no-sf-symbol-literal
+snapshots:
+  "let image = Image(systemName: \"ellipsis\")\n":
+    labels:
+    - source: "\"ellipsis\""
+      style: primary
+      start: 30
+      end: 40
+    - source: systemName
+      style: secondary
+      start: 18
+      end: 28
+    - source: "systemName: \"ellipsis\""
+      style: secondary
+      start: 18
+      end: 40
+  "let image = Image(systemName: \"play.fill\")\n":
+    labels:
+    - source: "\"play.fill\""
+      style: primary
+      start: 30
+      end: 41
+    - source: systemName
+      style: secondary
+      start: 18
+      end: 28
+    - source: "systemName: \"play.fill\""
+      style: secondary
+      start: 18
+      end: 41
+  "let image = Image(systemName: isOn ? \"heart.fill\" : \"heart\")\n":
+    labels:
+    - source: "\"heart.fill\""
+      style: primary
+      start: 37
+      end: 49
+    - source: systemName
+      style: secondary
+      start: 18
+      end: 28
+    - source: "systemName: isOn ? \"heart.fill\" : \"heart\""
+      style: secondary
+      start: 18
+      end: 59
+  "let label = Label(\"Play\", systemImage: \"play.fill\")\n":
+    labels:
+    - source: "\"play.fill\""
+      style: primary
+      start: 39
+      end: 50
+    - source: systemImage
+      style: secondary
+      start: 26
+      end: 37
+    - source: "systemImage: \"play.fill\""
+      style: secondary
+      start: 26
+      end: 50
