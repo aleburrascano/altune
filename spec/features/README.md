@@ -27,6 +27,10 @@ SLOs carry the link the other way: each SLO in `spec/slo` has `metadata.labels.f
 
 An item is owned in this order. A claim names it, else it is derived from another catalog (an event from the SLOs that name it, an error code from the module that owns its namespace, an SLO from its label, an icon from the code that draws it). A claim that the derivation already makes is redundant and fails. For strings, cases and error prefixes the longest matching claim wins, so a feature can narrow a prefix another feature holds.
 
+## Kinds
+
+Each kind of item has one adapter in `scripts/catalog/kinds`, named in `spec/catalog.config.json`: `scripts/catalog/kinds/screens.mjs`, `scripts/catalog/kinds/events.mjs`, `scripts/catalog/kinds/actions.mjs`, `scripts/catalog/kinds/routes.mjs`, `scripts/catalog/kinds/errors.mjs`, `scripts/catalog/kinds/strings.mjs`, `scripts/catalog/kinds/cases.mjs`, `scripts/catalog/kinds/slos.mjs` and `scripts/catalog/kinds/icons.mjs`.
+
 ## Checks
 
 - `node scripts/catalog/cli.mjs --validate spec/features` checks that each file is well formed. It runs in CI.
