@@ -237,7 +237,7 @@ type spreadAcrossPackages struct {
 
 func TestBuild_ReadsTheEnumValuesOfTypesFromSeveralPackages(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Get(r, "/spread", noop, apispec.Returns[spreadAcrossPackages](http.StatusOK))
+		apispec.Get(r, "/spread", noop, asUser, unthrottled, apispec.Returns[spreadAcrossPackages](http.StatusOK))
 	})
 
 	doc := build(t, r)
