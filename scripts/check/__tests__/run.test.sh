@@ -90,6 +90,7 @@ printf 'staged\n' >"$repo/src/a.txt"
 g add src/a.txt
 out=$(run commit) || true
 ! grep -qF "commit input (cached" <<<"$out" || fail "a commit-tier input that is staged must never be served from the cache: $out"
+grep -qF "ok    commit input (" <<<"$out" || fail "a staged commit-tier input reruns the check: $out"
 g checkout -q HEAD -- src/a.txt
 rm "$repo/scripts/check/checks/stagedinput.sh"
 commit unstagedinput

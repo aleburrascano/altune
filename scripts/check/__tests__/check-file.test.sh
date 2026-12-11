@@ -105,7 +105,7 @@ commit "a formatted generated ts file"
 printf 'export const   messy = 2;\n' >>"$generated_file"
 run "$generated_file"; check 1 "unformatting a generated file fails"
 expect_out "is generated" "a generated file's failure says to regenerate"
-! grep -qF "biome format --write" <<<"$OUT" || fail "a generated file is never told to be formatted by hand: $OUT"
+! grep -qF "biome format --write" <<<"$OUT" || { echo "FAIL a generated file is never told to be formatted by hand"; printf '    %s\n' "$OUT"; fail=1; }
 
 printf '// says what the next line does\nexport const remarked = 1;\n' >"$ts_dir/zzCheckfileRemark.ts"
 run "$ts_dir/zzCheckfileRemark.ts"; check 1 "a new comment in a TS file fails the ast-grep rule"
