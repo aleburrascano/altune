@@ -120,6 +120,7 @@ let package = Package(
             dependencies: [
                 "AltuneAPI",
                 "AltuneShared",
+                "AltuneStrings",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
             ],
             exclude: ["README.md"]
@@ -150,6 +151,7 @@ let package = Package(
                 "AltuneSearch",
                 "AltuneTelemetry",
                 "AltuneShared",
+                "AltuneStrings",
             ]
         ),
         .target(

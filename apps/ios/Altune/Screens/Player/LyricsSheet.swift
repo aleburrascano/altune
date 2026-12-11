@@ -13,11 +13,11 @@ struct LyricsSheet: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(palette.canvas)
-                .navigationTitle(player.snapshot.current?.title ?? "Lyrics")
+                .navigationTitle(player.snapshot.current?.title ?? Strings.Playback.Lyrics.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+                        Button(Strings.Playback.Sheet.Done.action) { dismiss() }
                             .accessibilityIdentifier("lyrics-close")
                     }
                 }
@@ -34,7 +34,7 @@ struct LyricsSheet: View {
     @ViewBuilder private var content: some View {
         switch lyrics.view {
         case .loading:
-            LoadingRow(label: "Loading lyrics…")
+            LoadingRow(label: Strings.Playback.Lyrics.Loading.status)
                 .accessibilityIdentifier("lyrics-loading")
         case .error:
             VStack(spacing: Tokens.Spacing.md) {
@@ -46,7 +46,7 @@ struct LyricsSheet: View {
             }
             .accessibilityIdentifier("lyrics-error")
         case .unavailable:
-            Text("No lyrics for this track.")
+            Text(Strings.Playback.Lyrics.Unavailable.empty)
                 .textStyle(.body)
                 .foregroundStyle(palette.textSecondary)
                 .accessibilityIdentifier("lyrics-unavailable")
@@ -101,7 +101,7 @@ private struct SyncedLyrics: View {
                         .buttonStyle(.plain)
                         .id(index)
                         .accessibilityLabel(line.accessibilityLabel)
-                        .accessibilityHint("Seeks playback to this line")
+                        .accessibilityHint(Strings.Playback.Lyrics.Line.Seek.hint)
                         .accessibilityAddTraits(index == active ? .isSelected : [])
                     }
                     LyricsCredits(lyrics: lyrics.loaded)
@@ -130,7 +130,9 @@ private struct LyricsCredits: View {
         if let lyrics, !lyrics.writers.isEmpty || !lyrics.copyright.isEmpty {
             VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
                 if !lyrics.writers.isEmpty {
-                    Text("Written by \(lyrics.writers.joined(separator: ", "))")
+                    Text(
+                        Strings.Playback.Lyrics.Credits.Writers.body(
+                            writers: lyrics.writers.joined(separator: ", ")))
                 }
                 if !lyrics.copyright.isEmpty {
                     Text(lyrics.copyright)

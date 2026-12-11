@@ -1,4 +1,5 @@
 import AltuneIcons
+import AltuneStrings
 import MediaPlayer
 import SwiftUI
 
@@ -14,7 +15,7 @@ struct PlayerVolumeView: View {
                 .accessibilityHidden(true)
             SystemVolumeSlider(tint: palette.accent)
                 .frame(height: Self.sliderHeight)
-                .accessibilityLabel("Volume")
+                .accessibilityLabel(Strings.Playback.Volume.title)
                 .accessibilityIdentifier("player-volume")
             Image(systemName: Icon.volumeHigh.systemName)
                 .foregroundStyle(palette.textTertiary)

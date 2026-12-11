@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltunePlayback
+import AltuneStrings
 import SwiftUI
 
 private enum PlayerSheet: String, Identifiable {
@@ -45,7 +46,9 @@ struct FullPlayerView: View {
 
     private func header(_ snapshot: PlayerSnapshot) -> some View {
         HStack(spacing: Tokens.Spacing.md) {
-            PlayerIconButton(icon: Icon.chevronDown, label: "Close player", size: 22) {
+            PlayerIconButton(
+                icon: Icon.chevronDown, label: Strings.Playback.Player.Close.label, size: 22
+            ) {
                 presentation.isFullPlayerOpen = false
             }
             .accessibilityIdentifier("player-close")
@@ -55,17 +58,23 @@ struct FullPlayerView: View {
                 .foregroundStyle(statusColor(snapshot.statusTone))
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: Tokens.Spacing.xs) {
-                PlayerIconButton(icon: Icon.lyrics, label: "View lyrics", size: 18) {
+                PlayerIconButton(
+                    icon: Icon.lyrics, label: Strings.Playback.Lyrics.Open.label, size: 18
+                ) {
                     sheet = .lyrics
                 }
                 .accessibilityIdentifier("player-lyrics")
                 if snapshot.queue.count > 1 {
-                    PlayerIconButton(icon: Icon.queue, label: "View queue", size: 18) {
+                    PlayerIconButton(
+                        icon: Icon.queue, label: Strings.Playback.Queue.Open.label, size: 18
+                    ) {
                         sheet = .queue
                     }
                     .accessibilityIdentifier("player-queue")
                 }
-                PlayerIconButton(icon: Icon.more, label: "Player options", size: 18) {
+                PlayerIconButton(
+                    icon: Icon.more, label: Strings.Playback.Options.title, size: 18
+                ) {
                     sheet = .options
                 }
                 .accessibilityIdentifier("player-options")
@@ -135,21 +144,25 @@ struct FullPlayerView: View {
             HStack(spacing: Tokens.Spacing.md) {
                 PlayerIconButton(
                     icon: Icon.shuffle,
-                    label: snapshot.shuffled ? "Disable shuffle" : "Enable shuffle",
+                    label: snapshot.shuffled
+                        ? Strings.Playback.Shuffle.Disable.label
+                        : Strings.Playback.Shuffle.Enable.label,
                     color: snapshot.shuffled ? palette.accent : palette.textTertiary
                 ) {
                     player.toggleShuffle()
                 }
                 .accessibilityIdentifier("player-shuffle")
                 PlayerIconButton(
-                    icon: Icon.previous, label: "Previous track", size: 24,
+                    icon: Icon.previous, label: Strings.Playback.Transport.PreviousTrack.action,
+                    size: 24,
                     color: snapshot.canGoPrevious ? palette.textPrimary : palette.textTertiary
                 ) {
                     player.skipPrevious()
                 }
                 playButton(snapshot.control)
                 PlayerIconButton(
-                    icon: Icon.next, label: "Next track", size: 24,
+                    icon: Icon.next, label: Strings.Playback.Transport.NextTrack.action,
+                    size: 24,
                     color: snapshot.hasNext ? palette.textPrimary : palette.textTertiary
                 ) {
                     player.skipNext()
@@ -157,7 +170,7 @@ struct FullPlayerView: View {
                 .disabled(!snapshot.hasNext)
                 PlayerIconButton(
                     icon: snapshot.repeatMode == .one ? Icon.repeatOne : Icon.repeatAll,
-                    label: "Repeat: \(snapshot.repeatMode.rawValue)",
+                    label: snapshot.repeatMode.label,
                     color: snapshot.repeatMode == .off ? palette.textTertiary : palette.accent
                 ) {
                     player.cycleRepeat()

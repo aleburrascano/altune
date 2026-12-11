@@ -87,8 +87,8 @@ struct PresentationTests {
         #expect(QueueMenu.upcomingIndices(currentIndex: 1, queueLength: 5) == [4, 3, 2])
         #expect(QueueMenu.upcomingIndices(currentIndex: 4, queueLength: 5).isEmpty)
         #expect(QueueMenu.upcomingIndices(currentIndex: -1, queueLength: 0).isEmpty)
-        #expect(QueueMenu.upNextLabel(count: 1) == "Up next · 1 track")
-        #expect(QueueMenu.upNextLabel(count: 3) == "Up next · 3 tracks")
+        #expect(QueueMenu.upNextLabel(count: 1) == "Up next · 1 song")
+        #expect(QueueMenu.upNextLabel(count: 3) == "Up next · 3 songs")
     }
 
     @Test("the lock screen's scrubber becomes a seek in whole milliseconds")

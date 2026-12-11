@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum QueueMenu {
     public enum Action: Hashable, Sendable {
         case moveToTop
@@ -8,10 +10,10 @@ public enum QueueMenu {
 
     public static func title(_ action: Action) -> String {
         switch action {
-        case .moveToTop: "Move to Top"
-        case .moveUp: "Move Up"
-        case .moveDown: "Move Down"
-        case .remove: "Remove from Queue"
+        case .moveToTop: Strings.Playback.Queue.MoveToTop.action
+        case .moveUp: Strings.Playback.Queue.MoveUp.action
+        case .moveDown: Strings.Playback.Queue.MoveDown.action
+        case .remove: Strings.Playback.Queue.RemoveFromQueue.action
         }
     }
 
@@ -37,6 +39,6 @@ public enum QueueMenu {
     }
 
     public static func upNextLabel(count: Int) -> String {
-        "Up next · \(count) \(count == 1 ? "track" : "tracks")"
+        Strings.Playback.Queue.UpNext.count(count: count)
     }
 }

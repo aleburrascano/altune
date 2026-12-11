@@ -1,5 +1,6 @@
 import AltuneLibrary
 import AltunePlayback
+import AltuneStrings
 import Foundation
 
 extension QueueTrack {
@@ -54,7 +55,9 @@ public struct LibraryPlayer: LibraryPlayback {
         MainActor.assumeIsolated {
             player.enqueue(tracks.map(QueueTrack.init))
             let count = tracks.count
-            return count == 1 ? "Added to your queue." : "Added \(count) tracks to your queue."
+            return count == 1
+                ? Strings.Playback.Queue.Added.status
+                : Strings.Playback.Queue.AddedMany.status(count: count)
         }
     }
 }

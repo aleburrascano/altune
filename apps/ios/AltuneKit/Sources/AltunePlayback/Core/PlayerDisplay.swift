@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum PlayerControl: Equatable, Sendable {
     case pause
     case play
@@ -7,11 +9,21 @@ public enum PlayerControl: Equatable, Sendable {
 
     public var label: String {
         switch self {
-        case .pause: "Pause"
-        case .play: "Play"
-        case .replay: "Play again"
-        case .retry: "Retry"
-        case .skip: "Skip track"
+        case .pause: Strings.Playback.Transport.Pause.action
+        case .play: Strings.Playback.Transport.Play.action
+        case .replay: Strings.Playback.Transport.Replay.action
+        case .retry: Strings.Playback.Transport.Retry.action
+        case .skip: Strings.Playback.Transport.Skip.action
+        }
+    }
+}
+
+extension RepeatMode {
+    public var label: String {
+        switch self {
+        case .off: Strings.Playback.RepeatMode.Off.action
+        case .all: Strings.Playback.RepeatMode.All.label
+        case .one: Strings.Playback.RepeatMode.One.label
         }
     }
 }
@@ -46,9 +58,13 @@ extension PlayerSnapshot {
     public var statusLabel: String {
         let preview = current?.isPreview == true
         switch phase {
-        case .failed: return "Error"
-        case .ended: return preview ? "Preview ended" : "Finished"
-        default: return preview ? "Preview" : "Now Playing"
+        case .failed: return Strings.Playback.Phase.Failed.status
+        case .ended:
+            return preview
+                ? Strings.Playback.Phase.EndedPreview.status : Strings.Playback.Phase.Ended.status
+        default:
+            return preview
+                ? Strings.Playback.Preview.title : Strings.Playback.NowPlaying.Header.title
         }
     }
 
@@ -69,8 +85,12 @@ extension PlayerSnapshot {
 
     public var miniDescription: String {
         guard let current else { return "" }
-        let kind = current.isPreview ? "Preview" : "Now playing"
-        return "\(kind): \(current.title) by \(current.artist)"
+        if current.isPreview {
+            return Strings.Playback.Preview.Described.label(
+                title: current.title, artist: current.artist)
+        }
+        return Strings.Playback.NowPlaying.Described.label(
+            title: current.title, artist: current.artist)
     }
 
     public var upNext: [QueueEntry] {

@@ -239,6 +239,57 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/Loader.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchFeature.swift
   - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchModel.swift
+  - apps/ios/Altune/Screens/Player/MiniPlayerView.swift
+  - apps/ios/Altune/Screens/Player/PlayerOptionsSheet.swift
+  - apps/ios/Altune/Screens/Player/PlayerParts.swift
+  - apps/ios/Altune/Screens/Player/PlayerScrubber.swift
+  - apps/ios/Altune/Screens/Player/PlayerVolumeView.swift
+  - apps/ios/Altune/Screens/Player/QueueSheet.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/LivePlayback.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/OpenAPIAudioServer.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/OpenAPILyricsServer.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/OpenAPIQueueStateServer.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/PlaybackAPI.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/SystemMonotonicClock.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Adapters/SystemTimers.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/AudioSessionSignals.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/AudioURL.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/Interruption.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/Lyrics.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/PlayStart.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/PlaybackRate.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/PlaybackVolume.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/Presentation.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/Queue.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/QueueMenu.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/QueueTrack.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/RecoveryBudget.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/SavedQueue.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/SeededShuffle.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Core/SleepRules.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Ports/Clocks.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Ports/LocalAudio.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Ports/PlayerEngine.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Ports/Servers.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/AudioRecovery.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/AudioURLBook.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/LyricsModel.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/PlayStartTracker.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/PlaybackFeature.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/Player/PlayerController+EngineEvents.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/Player/PlayerController+Loading.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/Player/PlayerController+Queue.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/Player/PlayerController+Restore.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/Player/PlayerController.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/Player/PlayerState.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/QueueSaver.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayback/Shell/SleepTimer.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayerWiring/LibraryPlayer.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayerWiring/ResultClicks.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SearchPlayback.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SerialWork.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayerWiring/SessionEffects.swift
+  - apps/ios/AltuneKit/Sources/AltunePlayerWiring/TelemetryWiring.swift
 rule:
   all:
     - any:

@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum SleepRules {
     public static let minuteOptions = [15, 30, 45, 60]
     private static let msPerMinute = 60_000
@@ -21,6 +23,6 @@ public enum SleepRules {
     }
 
     public static func subtitle(minutesLeft: Int?) -> String? {
-        minutesLeft.map { "Pausing in \($0) min" }
+        minutesLeft.map { Strings.Playback.Sleep.Pausing.status(minutes: $0) }
     }
 }
