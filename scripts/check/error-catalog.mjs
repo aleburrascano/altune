@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ErrorCatalogError, readErrorCatalog } from "../spec/errors.mjs";
 
-const usage = "usage: error-catalog.mjs [root]   holds the error catalog, spec/errors/codes.json, to the code: every code's Go identifier is used outside generated and test files; the openapi Problem.code enum is the catalog's problem spellings in the same order; no web or iOS source compares a code to a string literal; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree";
+const usage = "usage: error-catalog.mjs [root]   holds the error catalog, spec/errors/codes.json, to the code: every code's Go identifier is used outside generated and test files by exactly the modules its returnedBy lists; the openapi Problem.code enum is the catalog's problem spellings in the same order; no web or iOS source compares a code to a string literal; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree";
 
 if (process.argv.length > 3) {
   console.error(usage);
@@ -45,22 +45,38 @@ const isGoSource = (name) => name.endsWith(".go") && !name.endsWith(".generated.
 const isWebSource = (name) => /\.tsx?$/.test(name) && !/\.(test|generated)\.tsx?$/.test(name);
 const isSwiftSource = (name) => name.endsWith(".swift") && !name.endsWith(".generated.swift");
 
-function goReferences() {
+function moduleOf(path) {
+  const [, , first, second] = path.split("/").slice(0, -1);
+  const grouped = first === "platform" || first === "shared";
+  if (first === undefined || (grouped && second === undefined)) fatal(`${path} is not inside a module folder, so its use of an error code cannot be attributed to a module; move it into one`);
+  return grouped ? `apps/api/${first}/${second}` : `apps/api/${first}`;
+}
+
+function goReferences(identifiers) {
   const found = new Map();
   for (const path of walk("apps/api", isGoSource)) {
     for (const match of read(path).matchAll(/\b(?:Code|Kind)[A-Za-z0-9]+\b/g)) {
+      if (!identifiers.has(match[0])) continue;
       if (!found.has(match[0])) found.set(match[0], new Set());
-      found.get(match[0]).add(path);
+      found.get(match[0]).add(moduleOf(path));
     }
   }
   return found;
 }
 
 function checkGo(catalog, problems) {
-  const references = goReferences();
+  const references = goReferences(new Set(catalog.codes.map((entry) => entry.go)));
   for (const entry of catalog.codes) {
-    if (!references.has(entry.go)) {
+    const actual = references.get(entry.go);
+    if (actual === undefined) {
       problems.push(`${entry.code} (${entry.go}) is never used outside generated and test files, so the server cannot return it; remove it from spec/errors/codes.json or return it`);
+      continue;
+    }
+    for (const folder of [...actual].sort()) {
+      if (!entry.returnedBy.includes(folder)) problems.push(`${entry.code} (${entry.go}) is returned from ${folder}, which its returnedBy does not list; add it to spec/errors/codes.json, or stop returning the code there`);
+    }
+    for (const folder of entry.returnedBy) {
+      if (!actual.has(folder)) problems.push(`${entry.code} lists ${folder} in returnedBy, but ${folder} never uses ${entry.go} outside generated and test files; remove it from returnedBy`);
     }
   }
 }

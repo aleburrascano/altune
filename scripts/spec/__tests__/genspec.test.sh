@@ -227,6 +227,22 @@ root=$(errors_tree auth-code-prefix)
 mutate "$root" '"go": "KindBadJSON"' '"go": "CodeBadJSON"'
 expect 1 "an auth code with a Code identifier is refused" "the auth surface needs the Go identifier of each code, starting with Kind" "$root"
 
+root=$(errors_tree returned-by-missing)
+mutate "$root" 'The request body is not valid JSON; nothing was changed.", "returnedBy": ["apps/api/auth"]' 'The request body is not valid JSON; nothing was changed."'
+expect 1 "a code without returnedBy is refused" "bad_json): missing" "$root"
+
+root=$(errors_tree returned-by-empty)
+mutate "$root" 'nothing was changed.", "returnedBy": ["apps/api/auth"]' 'nothing was changed.", "returnedBy": []'
+expect 1 "an empty returnedBy is refused" "must list the modules that return the code" "$root"
+
+root=$(errors_tree returned-by-path)
+mutate "$root" 'nothing was changed.", "returnedBy": ["apps/api/auth"]' 'nothing was changed.", "returnedBy": ["auth"]'
+expect 1 "a returnedBy entry that is not a module folder is refused" "is not a module folder" "$root"
+
+root=$(errors_tree returned-by-twice)
+mutate "$root" 'nothing was changed.", "returnedBy": ["apps/api/auth"]' 'nothing was changed.", "returnedBy": ["apps/api/auth", "apps/api/auth"]'
+expect 1 "a module listed twice in returnedBy is refused" "apps/api/auth is listed twice" "$root"
+
 root=$(errors_tree no-meaning)
 mutate "$root" '"meaning": "The request body is not valid JSON; nothing was changed."' '"meaning": ""'
 expect 1 "an empty meaning is refused" ".meaning" "$root"
