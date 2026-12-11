@@ -27,7 +27,7 @@ All three are committed and are never edited by hand.
 | `apps/web/src/generated/tokens.css`                         | The web app. Custom properties on `:root`, each color once as `light-dark(light, dark)`: the page follows the system scheme (`color-scheme: light dark`) unless `data-theme="light"` or `data-theme="dark"` forces one. |
 | `packages/design-tokens/generated/swift/Tokens.swift`       | The future Swift app. `Tokens.Color.Dark.canvas`, `Tokens.Spacing._2xs` (a name that starts with a digit gets a leading underscore). Not yet compiled by any build. |
 
-Font families are the Expo font asset names (`Inter_400Regular`), so a client must register fonts under those names.
+Font families are the Expo font asset names (`Inter_400Regular`), so a client must register fonts under those names. The files are in `fonts/`, one `<family>.ttf` per `fontFamily` token, each with its `<Typeface>-OFL.txt` beside it. The build fails when a font has no license text or a token names no file. The web app loads them through the `@fonts` Vite alias and the iOS project lists them under `UIAppFonts`.
 
 ## Change a token
 

@@ -19,7 +19,7 @@ fresh_copy() {
     mkdir -p "$copy/$(dirname "$file")"
     cp "$real/$file" "$copy/$file"
   done
-  for entry in package.json build.mjs src tokens __tests__; do
+  for entry in package.json build.mjs src tokens fonts __tests__; do
     cp -r "$real/packages/design-tokens/$entry" "$copy/packages/design-tokens/$entry"
   done
   ln -s "$real/packages/design-tokens/node_modules" "$copy/packages/design-tokens/node_modules"
