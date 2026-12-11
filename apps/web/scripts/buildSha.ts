@@ -15,8 +15,8 @@ function shaOrNull(text: string | undefined): string | null {
 
 export function resolveBuildSha(env: Env, gitHead: () => string | undefined): string {
   return (
-    shaOrNull(env['ALTUNE_BUILD_SHA']) ??
-    shaOrNull(env['GITHUB_SHA']) ??
+    shaOrNull(env.ALTUNE_BUILD_SHA) ??
+    shaOrNull(env.GITHUB_SHA) ??
     shaOrNull(gitHead()) ??
     UNKNOWN_BUILD
   );

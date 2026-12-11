@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
-import type { ShortcutsPreference } from '@shared/devicePrefs';
-import { commandForKey, SEEK_STEP_MS } from '@features/playback/core/shortcuts';
 import type { KeyTarget, PlayerCommand } from '@features/playback/core/shortcuts';
+import { commandForKey, SEEK_STEP_MS } from '@features/playback/core/shortcuts';
 import type { Player } from '@features/playback/ports/player';
+import type { ShortcutsPreference } from '@shared/devicePrefs';
+import { useEffect } from 'react';
 
 const EDITABLE_TAGS: readonly string[] = ['INPUT', 'TEXTAREA', 'SELECT'];
 const CONTROL_TAGS: readonly string[] = ['BUTTON', 'A', 'SUMMARY'];

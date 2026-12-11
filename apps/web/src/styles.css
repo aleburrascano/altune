@@ -177,6 +177,12 @@ label {
   background-color: var(--color-surface1);
 }
 
+.hit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
 .result-row .hit-controls {
   grid-column: 1 / -1;
 }
@@ -210,12 +216,6 @@ label {
 
 .owned-note {
   color: var(--color-success);
-}
-
-.hit-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-sm);
 }
 
 .thumb {

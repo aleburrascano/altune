@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { countLabel, formatDuration } from '@shared/ui/core/format';
 import { failureText } from '@shared/ui/core/failureText';
+import { countLabel, formatDuration } from '@shared/ui/core/format';
+import { describe, expect, it } from 'vitest';
 
 const SECONDS = 185;
 const FRACTIONAL = 215.9;

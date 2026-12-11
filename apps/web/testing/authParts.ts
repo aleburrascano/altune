@@ -1,8 +1,8 @@
 import type { AuthClientParts, PkcePair } from '@shared/auth';
-import { memoryStorage } from '@testing/memoryStorage';
 import type { MemoryStorage } from '@testing/memoryStorage';
-import { scriptedFetch } from '@testing/scriptedFetch';
+import { memoryStorage } from '@testing/memoryStorage';
 import type { ScriptedFetch, ScriptedReply } from '@testing/scriptedFetch';
+import { scriptedFetch } from '@testing/scriptedFetch';
 
 export const FIXED_PKCE: PkcePair = {
   verifier: 'verifier-0123456789012345678901234567890123456789',

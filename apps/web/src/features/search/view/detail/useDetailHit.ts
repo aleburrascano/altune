@@ -1,13 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
-import { useParams, useSearchParams } from 'react-router-dom';
-import { failureKindOf } from '@shared/failure';
-import { failureText } from '@shared/ui';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import { resolveHitOptions } from '@features/search/core/queries';
-import { QUERY_PARAM, searchPath } from '@features/search/core/routes';
 import type { DetailKind } from '@features/search/core/routes';
+import { QUERY_PARAM, searchPath } from '@features/search/core/routes';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { failureKindOf } from '@shared/failure';
+import { failureText } from '@shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useParams, useSearchParams } from 'react-router-dom';
 
 const NO_SOURCE: HitSource = { provider: '', externalId: '' };
 

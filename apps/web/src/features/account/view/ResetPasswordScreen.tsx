@@ -1,17 +1,17 @@
-import { useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
 import { authFailureText } from '@features/account/core/authText';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
-import { useRecoveryOpen } from '@features/account/view/useRecoveryOpen';
-import { PASSWORD_REQUIREMENTS_HINT, newPasswordProblems } from '@features/account/core/validation';
 import { revokeOtherSessions } from '@features/account/core/revokeOthers';
+import { newPasswordProblems, PASSWORD_REQUIREMENTS_HINT } from '@features/account/core/validation';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
-import { failureTextOf, useAction } from '@features/account/view/useAction';
 import type { Attempt } from '@features/account/view/useAction';
+import { failureTextOf, useAction } from '@features/account/view/useAction';
+import { useRecoveryOpen } from '@features/account/view/useRecoveryOpen';
 import { strings } from '@generated/strings';
 import { useAuthSource } from '@shared/auth';
+import { useState } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 
 const GENERIC_UPDATE_TEXT = "Couldn't update your password. Please try again.";
 const OTHERS_NOT_REVOKED_TEXT =

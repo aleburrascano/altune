@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
 import { Thumb } from '@shared/ui';
+import { Link } from 'react-router-dom';
 
 interface LinkRowItem {
   readonly key: string;

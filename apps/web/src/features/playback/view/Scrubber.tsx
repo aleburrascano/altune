@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { formatDuration } from '@shared/ui';
 import { seconds } from '@features/playback/core/display';
+import { formatDuration } from '@shared/ui';
+import { useState } from 'react';
 
 interface ScrubberProps {
   positionMs: number;

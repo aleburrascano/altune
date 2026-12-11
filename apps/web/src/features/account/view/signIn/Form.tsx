@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { NO_PROBLEMS, hasProblems, signInProblems } from '@features/account/core/signIn';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
+import { hasProblems, NO_PROBLEMS, signInProblems } from '@features/account/core/signIn';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { FormField } from '@features/account/view/FormField';
 import { strings } from '@generated/strings';
 import type { Credentials } from '@shared/auth';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 interface SignInFormProps {
   pending: boolean;

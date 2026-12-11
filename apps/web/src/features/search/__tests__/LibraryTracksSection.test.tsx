@@ -1,7 +1,7 @@
+import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+import { hitOf, libraryPageOf } from '@testing/searchFakes';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { hitOf, libraryPageOf } from '@testing/searchFakes';
-import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 
 const ALBUM = hitOf({
   kind: 'album',

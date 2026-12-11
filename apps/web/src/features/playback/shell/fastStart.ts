@@ -1,8 +1,8 @@
+import type { QueueTrack } from '@features/playback/core/track';
+import type { AudioStore } from '@features/playback/ports/playbackPorts';
+import type { UrlBook } from '@features/playback/shell/urlBook';
 import { isAbort } from '@shared/failure';
 import { warn } from '@shared/log';
-import type { AudioStore } from '@features/playback/ports/playbackPorts';
-import type { QueueTrack } from '@features/playback/core/track';
-import type { UrlBook } from '@features/playback/shell/urlBook';
 
 export interface FastStart {
   afterPlaying(current: QueueTrack | null, next: QueueTrack | null): void;

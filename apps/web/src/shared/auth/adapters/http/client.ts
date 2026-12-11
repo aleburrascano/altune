@@ -1,11 +1,11 @@
+import { createPkcePair } from '@shared/auth/adapters/crypto/pkce';
 import { createAuthApi } from '@shared/auth/adapters/http/api/create';
 import { fetchWithinAuthDeadline } from '@shared/auth/adapters/http/deadline';
-import { createPkcePair } from '@shared/auth/adapters/crypto/pkce';
-import type { CreatePkcePair } from '@shared/auth/ports/pkce';
 import { createAuthStorage } from '@shared/auth/adapters/storage/authStorage';
-import type { AuthFetch } from '@shared/auth/ports/fetch';
 import type { AuthSource } from '@shared/auth/ports/authSource';
 import type { AuthStorage } from '@shared/auth/ports/authStorage';
+import type { AuthFetch } from '@shared/auth/ports/fetch';
+import type { CreatePkcePair } from '@shared/auth/ports/pkce';
 
 const FIRST_DOT_ONWARD = /\..*$/;
 

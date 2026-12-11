@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { linkFailureText, linkIntentOf } from '@features/account/core/authLink';
 import type { LinkFailure, LinkKind } from '@features/account/core/authLink';
+import { linkFailureText, linkIntentOf } from '@features/account/core/authLink';
+import { createLinkCompleter } from '@features/account/core/linkCompleter';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { recoveryEntryAt } from '@features/account/core/recoveryWindow';
-import { wallNow } from '@shared/timing';
-import { createLinkCompleter } from '@features/account/core/linkCompleter';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { strings } from '@generated/strings';
 import { useAuthSource } from '@shared/auth';
+import { wallNow } from '@shared/timing';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 const PENDING_TEXT: Readonly<Record<LinkKind, string>> = {
   oauth: strings.account.oauthLink.status,

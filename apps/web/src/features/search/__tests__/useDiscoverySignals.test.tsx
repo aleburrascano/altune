@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
 import { ApiError } from '@shared/failure';
 import { hitOf, pageOf } from '@testing/searchFakes';
 import { recordingTelemetry } from '@testing/telemetryFakes';
-import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
+import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 const PATH = '/search?q=first+light';
 const SERVER_ERROR = 503;

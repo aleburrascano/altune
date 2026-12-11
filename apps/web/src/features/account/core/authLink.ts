@@ -42,9 +42,9 @@ const EXPIRED_TEXT = 'This link has expired. Request a new one from the sign-in 
 function paramsOf(search: string, hash: string): URLSearchParams {
   if (search.length + hash.length > MAX_LINK_LENGTH) return new URLSearchParams();
   const params = new URLSearchParams(search);
-  new URLSearchParams(hash.replace(LEADING_HASH_PATTERN, '')).forEach((value, name) =>
-    params.set(name, value),
-  );
+  new URLSearchParams(hash.replace(LEADING_HASH_PATTERN, '')).forEach((value, name) => {
+    params.set(name, value);
+  });
   return params;
 }
 

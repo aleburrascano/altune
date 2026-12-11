@@ -1,6 +1,6 @@
-import { Icon } from '@shared/icons';
 import { playButtonIcon, playButtonLabel } from '@features/playback/core/display';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { Icon } from '@shared/icons';
 
 export type TransportActions = Pick<Player, 'toggle' | 'skipNext' | 'skipPrevious'>;
 

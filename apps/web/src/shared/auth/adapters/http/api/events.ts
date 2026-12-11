@@ -29,7 +29,9 @@ export function createAuthEvents(): AuthEvents {
       };
     },
     emit(event, session) {
-      [...listeners].forEach((listener) => tell(listener, event, session));
+      [...listeners].forEach((listener) => {
+        tell(listener, event, session);
+      });
     },
     notify: tell,
   };

@@ -1,15 +1,15 @@
 import js from '@eslint/js';
-import globals from 'globals';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
+import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import house from './eslint/house.js';
 import noBooleanFlagParameter from './eslint/rules/boolean-flag-parameter.js';
 import noHandwrittenWireLiterals from './eslint/rules/handwritten-wire-literals.js';
-import noTypeAssertions from './eslint/rules/type-assertions.js';
 import oneHomePerEffect from './eslint/rules/one-home-per-effect.js';
 import readonlyArrayInputs from './eslint/rules/readonly-array-inputs.js';
 import testImportsThroughDoors from './eslint/rules/test-imports-through-doors.js';
+import noTypeAssertions from './eslint/rules/type-assertions.js';
 
 const tsPlugin = tseslint.plugin;
 const tsParser = tseslint.parser;

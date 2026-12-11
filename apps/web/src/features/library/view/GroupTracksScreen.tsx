@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { strings } from '@generated/strings';
 import { CHIP_PARAM } from '@features/library/core/libraryView';
 import { LIBRARY_PATH, SUBTITLE_PARAM, TITLE_PARAM } from '@features/library/core/routes';
 import type { TrackScope } from '@features/library/ports/libraryPorts';
 import { TracksSection } from '@features/library/view/TracksSection';
+import { strings } from '@generated/strings';
+import { useEffect } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 type GroupKind = 'album' | 'artist';
 

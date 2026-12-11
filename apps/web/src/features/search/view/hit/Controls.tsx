@@ -1,5 +1,5 @@
-import type { Hit } from '@features/search/core/hit';
 import { addFavoriteLabel, removeFavoriteLabel } from '@features/search/core/favorites';
+import type { Hit } from '@features/search/core/hit';
 import {
   playableOf,
   saveActionable,

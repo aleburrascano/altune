@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { failureKindOf } from '@shared/failure';
-import { warn } from '@shared/log';
 import { favoriteRefOf, isFavorite } from '@features/search/core/favorites';
-import { failureText } from '@shared/ui';
 import type { FavoriteEntry, Hit } from '@features/search/core/hit';
 import { favoritesOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { failureKindOf } from '@shared/failure';
+import { warn } from '@shared/log';
+import { failureText } from '@shared/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
 const NO_ENTRIES: readonly FavoriteEntry[] = [];
 const NO_KEYS: readonly string[] = [];

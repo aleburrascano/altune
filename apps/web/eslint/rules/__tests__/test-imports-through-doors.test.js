@@ -1,7 +1,7 @@
 import path from 'node:path';
+import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { RuleTester } from 'eslint';
-import { describe, it } from 'node:test';
 import { parser as tsParser } from 'typescript-eslint';
 import rule from '../test-imports-through-doors.js';
 

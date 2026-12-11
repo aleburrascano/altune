@@ -1,7 +1,7 @@
-import { useId, useRef } from 'react';
-import type { ReactNode } from 'react';
 import { strings } from '@generated/strings';
 import { useDialogFocus } from '@shared/ui/view/useDialogFocus';
+import type { ReactNode } from 'react';
+import { useId, useRef } from 'react';
 
 interface DialogProps {
   title: string;

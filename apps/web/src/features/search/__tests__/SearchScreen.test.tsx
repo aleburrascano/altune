@@ -1,10 +1,10 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HistoryEntry, Suggestion } from '@features/search';
+import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { hitOf, pageOf } from '@testing/searchFakes';
-import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const DEBOUNCE_MS = 300;
 const HALF_DEBOUNCE_MS = 150;

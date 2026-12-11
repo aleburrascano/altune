@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { fieldsOf, listOf, numberOf, textOf, textOrNull } from '@shared/apiClient';
-import type { Fields } from '@shared/apiClient';
-import { IDLE_LISTEN, nextListenStep } from '@features/playback/core/listenSignals';
 import type { ListenSignal, ListenSnapshot } from '@features/playback/core/listenSignals';
-import type { PlayerPhase } from '@features/playback/ports/player';
+import { IDLE_LISTEN, nextListenStep } from '@features/playback/core/listenSignals';
 import { libraryQueueTrack } from '@features/playback/core/track';
+import type { PlayerPhase } from '@features/playback/ports/player';
+import type { Fields } from '@shared/apiClient';
+import { fieldsOf, listOf, numberOf, textOf, textOrNull } from '@shared/apiClient';
 import { loadCases, namedRows } from '@testing/testCases';
+import { describe, expect, it } from 'vitest';
 
 const CASES = loadCases('telemetry', 'listen-signals.json');
 const PHASES: readonly PlayerPhase[] = ['idle', 'loading', 'playing', 'paused', 'ended', 'failed'];
@@ -17,7 +17,7 @@ function phaseOf(text: string): PlayerPhase {
 }
 
 function snapshotOf(step: Fields): ListenSnapshot {
-  const key = textOrNull(step['track'], 'track');
+  const key = textOrNull(step.track, 'track');
   return {
     track:
       key === null
@@ -29,9 +29,9 @@ function snapshotOf(step: Fields): ListenSnapshot {
             artworkUrl: null,
             durationSeconds: null,
           }),
-    phase: phaseOf(textOf(step['phase'], 'phase')),
-    positionMs: numberOf(step['positionMs'], 'positionMs'),
-    durationMs: numberOf(step['durationMs'], 'durationMs'),
+    phase: phaseOf(textOf(step.phase, 'phase')),
+    positionMs: numberOf(step.positionMs, 'positionMs'),
+    durationMs: numberOf(step.durationMs, 'durationMs'),
   };
 }
 
@@ -57,8 +57,8 @@ function playingAt(positionMs: number, durationMs: number): Fields {
 
 describe('the listen threshold: the cases shared with the Swift app', () => {
   it.each(namedRows(CASES, 'threshold'))('%s', (_name, row) => {
-    const durationMs = numberOf(row['durationMs'], 'durationMs');
-    const thresholdMs = numberOf(row['expectMs'], 'expectMs');
+    const durationMs = numberOf(row.durationMs, 'durationMs');
+    const thresholdMs = numberOf(row.expectMs, 'expectMs');
     const before = signalsOf([playingAt(0, durationMs), playingAt(thresholdMs - 1, durationMs)]);
     const reached = signalsOf([playingAt(0, durationMs), playingAt(thresholdMs, durationMs)]);
 
@@ -69,7 +69,7 @@ describe('the listen threshold: the cases shared with the Swift app', () => {
 
 describe('play, skip and completed from the player: the cases shared with the Swift app', () => {
   it.each(namedRows(CASES, 'sequences'))('%s', (_name, row) => {
-    const steps = listOf(row['steps'], 'steps', fieldsOf);
+    const steps = listOf(row.steps, 'steps', fieldsOf);
 
     const seen = signalsOf(steps).map(({ at, signal }) => ({
       at,
@@ -78,6 +78,6 @@ describe('play, skip and completed from the player: the cases shared with the Sw
       dwellMs: signal.dwellMs,
     }));
 
-    expect(seen).toEqual(listOf(row['expect'], 'expect', fieldsOf));
+    expect(seen).toEqual(listOf(row.expect, 'expect', fieldsOf));
   });
 });

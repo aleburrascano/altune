@@ -1,11 +1,11 @@
+import type { AuthSession, CurrentSession } from '@shared/auth';
+import { AuthProvider, useSession } from '@shared/auth';
+import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
+import type { FakeAuthSource } from '@testing/fakeAuthSource';
+import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { AuthProvider, useSession } from '@shared/auth';
-import type { AuthSession, CurrentSession } from '@shared/auth';
-import { deferred, fakeAuthSource, signedOutRead } from '@testing/fakeAuthSource';
-import type { FakeAuthSource } from '@testing/fakeAuthSource';
-import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
 
 const ONE_HOUR_S = 3600;
 const FAR_FUTURE_EXPIRY_S = 4_102_444_800;
@@ -22,10 +22,11 @@ interface WrapperProps {
 }
 
 function renderSession(fake: FakeAuthSource) {
-  function Wrapper({ children }: WrapperProps) {
-    return <AuthProvider source={fake.source}>{children}</AuthProvider>;
-  }
-  return renderHook(() => useSession(), { wrapper: Wrapper });
+  return renderHook(() => useSession(), {
+    wrapper: ({ children }: WrapperProps) => (
+      <AuthProvider source={fake.source}>{children}</AuthProvider>
+    ),
+  });
 }
 
 describe('useSession', () => {

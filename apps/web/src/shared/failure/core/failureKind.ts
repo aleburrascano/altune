@@ -1,4 +1,4 @@
-import { serverKindOf, type ApiErrorCode } from '@shared/failure/core/apiErrorCodes';
+import { type ApiErrorCode, serverKindOf } from '@shared/failure/core/apiErrorCodes';
 import type { ServerErrorKind } from '@shared/failure/core/apiErrorCodes.generated';
 import {
   HTTP_CLIENT_ERROR_STATUS,

@@ -1,7 +1,7 @@
-import { API_ERROR_CODES } from '@shared/failure/core/apiErrorCodes';
 import type { ApiErrorCode } from '@shared/failure/core/apiErrorCodes';
-import { kindOfCode, kindOfStatus } from '@shared/failure/core/failureKind';
+import { API_ERROR_CODES } from '@shared/failure/core/apiErrorCodes';
 import type { FailureKind } from '@shared/failure/core/failureKind';
+import { kindOfCode, kindOfStatus } from '@shared/failure/core/failureKind';
 
 export class ApiError extends Error {
   readonly status: number;

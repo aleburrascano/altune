@@ -1,7 +1,6 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { ApiError, NetworkFailure } from '@shared/failure';
 import type { PlaylistDetail } from '@features/library';
+import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import { ApiError, NetworkFailure } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import {
@@ -10,7 +9,8 @@ import {
   trackOf,
   trackPageOf,
 } from '@testing/libraryFakes';
-import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const NOT_FOUND = 404;
 const SERVER_ERROR = 500;

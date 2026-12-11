@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
 import { isRecoveryOpen, recoveryRemainingMs } from '@features/account/core/recoveryWindow';
 import { wallNow } from '@shared/timing';
+import { useEffect, useState } from 'react';
 
 export function useRecoveryOpen(state: unknown): boolean {
   const [now, setNow] = useState(wallNow);

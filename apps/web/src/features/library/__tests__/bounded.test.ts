@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import { BULK_DELETE_CONCURRENCY, settleBounded } from '@features/library/core/bounded';
 import { flushPromises } from '@testing/flushPromises';
+import { describe, expect, it } from 'vitest';
 
 const TEN = Array.from({ length: 10 }, (_, at) => at);
 const EVERY_THIRD = 3;

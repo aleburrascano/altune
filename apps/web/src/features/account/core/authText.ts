@@ -1,9 +1,9 @@
+import { PASSWORD_REQUIREMENTS_HINT } from '@features/account/core/validation';
 import type {
   SignInFailureReason,
   SignUpFailureReason,
   UpdatePasswordFailureReason,
 } from '@shared/auth';
-import { PASSWORD_REQUIREMENTS_HINT } from '@features/account/core/validation';
 
 export type AuthFailureReason =
   | SignInFailureReason

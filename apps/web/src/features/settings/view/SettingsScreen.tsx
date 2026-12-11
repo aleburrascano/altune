@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { useDevicePrefs, useDevicePrefsStore } from '@shared/devicePrefs';
 import { AppearanceSection } from '@features/settings/view/AppearanceSection';
 import { DangerSection } from '@features/settings/view/DangerSection';
 import { LibrarySection } from '@features/settings/view/LibrarySection';
 import { ShortcutsSection } from '@features/settings/view/ShortcutsSection';
+import { useDevicePrefs, useDevicePrefsStore } from '@shared/devicePrefs';
+import type { ReactNode } from 'react';
 
 interface SettingsScreenProps {
   email: string | undefined;

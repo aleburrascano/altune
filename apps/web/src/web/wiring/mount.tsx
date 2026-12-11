@@ -1,18 +1,18 @@
+import { bindListenSignals, createHttpLyricsPort } from '@features/playback';
+import type { AuthClientParts } from '@shared/auth';
+import { appAuthParts, createAuthClient } from '@shared/auth';
+import { createDevicePrefs, createLocalPrefsStorage, createThemeRoot } from '@shared/devicePrefs';
+import { installWindowErrorReporting } from '@shared/telemetry';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
-import { installWindowErrorReporting } from '@shared/telemetry';
-import { appAuthParts, createAuthClient } from '@shared/auth';
-import type { AuthClientParts } from '@shared/auth';
-import { createDevicePrefs, createLocalPrefsStorage, createThemeRoot } from '@shared/devicePrefs';
-import { bindListenSignals, createHttpLyricsPort } from '@features/playback';
-import { createSettingsPorts } from '@/web/wiring/settingsPorts';
+import { App } from '@/web/view/App';
+import { createClient, createClientTelemetry } from '@/web/wiring/client';
 import { createAppDownloads } from '@/web/wiring/downloadPorts';
 import { createLibraryPorts } from '@/web/wiring/libraryPorts';
-import { createClient, createClientTelemetry } from '@/web/wiring/client';
 import { createAppPlayer } from '@/web/wiring/playerParts';
 import { createSearchPorts } from '@/web/wiring/searchPorts';
-import { App } from '@/web/view/App';
+import { createSettingsPorts } from '@/web/wiring/settingsPorts';
 
 export function mount(
   container: HTMLElement,

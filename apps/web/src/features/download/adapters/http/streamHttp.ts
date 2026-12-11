@@ -1,7 +1,7 @@
+import type { StreamOpener } from '@features/download/ports/downloadPorts';
 import type { AccessToken, ApiFetch } from '@shared/apiClient';
 import { HTTP_UNAUTHORIZED, isAbort } from '@shared/failure';
 import { warn } from '@shared/log';
-import type { StreamOpener } from '@features/download/ports/downloadPorts';
 
 export interface StreamHttpConfig {
   readonly url: string;

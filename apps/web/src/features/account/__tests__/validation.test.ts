@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { emailProblem, newPasswordProblems } from '@features/account/core/validation';
+import { describe, expect, it } from 'vitest';
 
 const STRONG = 'Correct-horse-1';
 

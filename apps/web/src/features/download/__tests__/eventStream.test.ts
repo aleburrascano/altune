@@ -1,14 +1,14 @@
-import { describe, expect, it } from 'vitest';
 import type { ServerFrame } from '@features/download/core/frames';
 import type { StreamState } from '@features/download/core/stream';
 import { startEventStream } from '@features/download/shell/eventStream';
-import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import type { OpenStep } from '@testing/downloadFakes';
+import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
-  acquisitionStartedFrameFactory,
   acquisitionProgressFrameFactory,
+  acquisitionStartedFrameFactory,
 } from '@testing/factories';
 import { flushPromises } from '@testing/flushPromises';
+import { describe, expect, it } from 'vitest';
 
 const ONE = 1;
 const TWO = 2;

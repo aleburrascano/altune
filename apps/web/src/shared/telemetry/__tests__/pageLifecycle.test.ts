@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { createPageLifecycle } from '@shared/telemetry';
+import { describe, expect, it } from 'vitest';
 
 const ONE_VISIBILITY_AND_ONE_PAGEHIDE = 2;
 

@@ -1,9 +1,9 @@
-import type { QueryClient } from '@tanstack/react-query';
-import type { ApiClient } from '@shared/apiClient';
 import { libraryKeys } from '@features/library';
 import { searchKeys } from '@features/search';
-import { createHttpSettingsPort } from '@features/settings';
 import type { SettingsPorts } from '@features/settings';
+import { createHttpSettingsPort } from '@features/settings';
+import type { ApiClient } from '@shared/apiClient';
+import type { QueryClient } from '@tanstack/react-query';
 
 export function createSettingsPorts(client: ApiClient, queries: QueryClient): SettingsPorts {
   return {

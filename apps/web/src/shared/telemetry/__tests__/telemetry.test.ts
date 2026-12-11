@@ -1,12 +1,12 @@
-import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkFailure } from '@shared/failure';
-import { createTelemetry } from '@shared/telemetry';
 import type { Telemetry } from '@shared/telemetry';
-import { BATCH_SIZE, FLUSH_DELAY_MS, MAX_ENTRIES } from '@shared/telemetry/core/outbox';
-import type { OutboxEntry } from '@shared/telemetry/core/outbox';
+import { createTelemetry } from '@shared/telemetry';
 import type { WireEvent } from '@shared/telemetry/core/events';
+import type { OutboxEntry } from '@shared/telemetry/core/outbox';
+import { BATCH_SIZE, FLUSH_DELAY_MS, MAX_ENTRIES } from '@shared/telemetry/core/outbox';
 import { flushPromises } from '@testing/flushPromises';
 import { manualTime } from '@testing/manualTime';
+import { describe, expect, it } from 'vitest';
 
 const FIRST_RETRY_MS = 1_000;
 const SECOND_RETRY_MS = 2_000;
@@ -75,8 +75,16 @@ function rig(preloaded: readonly OutboxEntry[] = []): Rig {
     failWith: (error) => {
       failure = error;
     },
-    hide: () => hidden.forEach((listener) => listener()),
-    show: () => visible.forEach((listener) => listener()),
+    hide: () => {
+      hidden.forEach((listener) => {
+        listener();
+      });
+    },
+    show: () => {
+      visible.forEach((listener) => {
+        listener();
+      });
+    },
   };
 }
 
@@ -97,7 +105,7 @@ describe('the telemetry outbox', () => {
       client_occurred_at: new Date(0).toISOString(),
       payload: { route: '/search' },
     });
-    expect(sent[0]?.payload?.['session_id']).toEqual(expect.any(String));
+    expect(sent[0]?.payload?.session_id).toEqual(expect.any(String));
   });
 
   it('sends a burst in batches that go out together, oldest first, and empties the store', async () => {
@@ -108,7 +116,7 @@ describe('the telemetry outbox', () => {
     await time.advanceBy(FLUSH_DELAY_MS);
     await telemetry.flush();
 
-    expect(sent.map((event) => event.payload?.['route'])).toEqual(
+    expect(sent.map((event) => event.payload?.route)).toEqual(
       Array.from({ length: BURST }, (_unused, index) => `/${String(index)}`),
     );
     expect(peak()).toBe(BATCH_SIZE);
@@ -157,7 +165,7 @@ describe('the telemetry outbox', () => {
     failWith(null);
     telemetry.recordScreenView('/library');
     await time.advanceBy(FLUSH_DELAY_MS);
-    expect(sent.map((event) => event.payload?.['route'])).toEqual(['/library']);
+    expect(sent.map((event) => event.payload?.route)).toEqual(['/library']);
   });
 
   it('holds at most the capped number of events', async () => {
@@ -168,7 +176,7 @@ describe('the telemetry outbox', () => {
       telemetry.recordScreenView(`/${String(index)}`);
     }
     expect(stored()).toHaveLength(MAX_ENTRIES);
-    expect(stored()[0]?.event.payload?.['route']).toBe(`/${String(OVER_THE_CAP - MAX_ENTRIES)}`);
+    expect(stored()[0]?.event.payload?.route).toBe(`/${String(OVER_THE_CAP - MAX_ENTRIES)}`);
   });
 
   it('sends what a closed page left behind, but only for the signed-in user', async () => {
@@ -182,12 +190,12 @@ describe('the telemetry outbox', () => {
     second.telemetry.setOwner('user-2');
     second.telemetry.recordScreenView('/theirs');
     await second.time.advanceBy(FLUSH_DELAY_MS);
-    expect(second.sent.map((event) => event.payload?.['route'])).toEqual(['/theirs']);
+    expect(second.sent.map((event) => event.payload?.route)).toEqual(['/theirs']);
 
     const third = rig(left);
     third.telemetry.setOwner('user-1');
     await third.telemetry.flush();
-    expect(third.sent.map((event) => event.payload?.['route'])).toEqual(['/mine']);
+    expect(third.sent.map((event) => event.payload?.route)).toEqual(['/mine']);
   });
 
   it('flushes at once when the page is hidden and when it comes back', async () => {
@@ -206,7 +214,7 @@ describe('the telemetry outbox', () => {
     telemetry.recordScreenView('/three');
     show();
     await flushPromises();
-    expect(sent.map((event) => event.payload?.['route'])).toEqual(['/one', '/two', '/three']);
+    expect(sent.map((event) => event.payload?.route)).toEqual(['/one', '/two', '/three']);
   });
 
   it('forgets everything and starts a new session on sign-out', async () => {
@@ -214,7 +222,7 @@ describe('the telemetry outbox', () => {
     telemetry.setOwner('user-1');
     failWith(new NetworkFailure('unreachable', 'offline'));
     telemetry.recordScreenView('/before');
-    const before = stored()[0]?.event.payload?.['session_id'];
+    const before = stored()[0]?.event.payload?.session_id;
 
     await time.advanceBy(1);
     time.setRandom(HALF);
@@ -225,7 +233,7 @@ describe('the telemetry outbox', () => {
     telemetry.setOwner('user-2');
     telemetry.recordScreenView('/after');
     await time.advanceBy(FLUSH_DELAY_MS);
-    expect(sent[0]?.payload?.['session_id']).not.toBe(before);
+    expect(sent[0]?.payload?.session_id).not.toBe(before);
   });
 
   it('reports a client error as an operational event with the app version', async () => {

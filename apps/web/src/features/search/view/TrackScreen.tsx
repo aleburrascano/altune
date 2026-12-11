@@ -1,25 +1,25 @@
-import type { ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { ActionMessages, formatDuration } from '@shared/ui';
 import { hitLine } from '@features/search/core/display';
-import { guestsOf, releasedYear } from '@features/search/core/enrichment';
 import type { Enrichment } from '@features/search/core/enrichment';
-import { useEnrichment } from '@features/search/view/useEnrichment';
-import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
-import { featuringPath } from '@features/search/core/routes';
+import { guestsOf, releasedYear } from '@features/search/core/enrichment';
 import type { Hit, HitSource } from '@features/search/core/hit';
-import { saveStateOf } from '@features/search/core/owned';
 import type { SaveState } from '@features/search/core/owned';
+import { saveStateOf } from '@features/search/core/owned';
 import { relatedTracksOptions } from '@features/search/core/queries';
+import { featuringPath } from '@features/search/core/routes';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
+import { useDetailHit } from '@features/search/view/detail/useDetailHit';
 import { HitControls } from '@features/search/view/hit/Controls';
 import { HitListSection } from '@features/search/view/hit/ListSection';
 import { listViewOf } from '@features/search/view/listView';
-import { useDetailHit } from '@features/search/view/detail/useDetailHit';
-import { useRowActions } from '@features/search/view/useRowActions';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { useEnrichment } from '@features/search/view/useEnrichment';
+import { useRowActions } from '@features/search/view/useRowActions';
+import { useWrongAlbum } from '@features/search/view/useWrongAlbum';
+import { ActionMessages, formatDuration } from '@shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 function ownershipText(state: SaveState): string {
   switch (state) {

@@ -1,8 +1,8 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 import { expectAccessible } from '@testing/axe';
 import { hitOf, pageOf } from '@testing/searchFakes';
-import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const PATH = '/top-match';
 const ARTIST = hitOf({

@@ -1,6 +1,6 @@
-import { createContext, useContext } from 'react';
-import type { ReactNode } from 'react';
 import type { Telemetry } from '@shared/telemetry/ports/telemetry';
+import type { ReactNode } from 'react';
+import { createContext, useContext } from 'react';
 
 const SILENT_TELEMETRY: Telemetry = {
   record: () => undefined,

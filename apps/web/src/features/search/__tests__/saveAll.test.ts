@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { albumTrack, saveAllText, saveBounded, unsavedTracks } from '@features/search/core/saveAll';
 import type { NewTrack } from '@features/search/core/newTrack';
+import { albumTrack, saveAllText, saveBounded, unsavedTracks } from '@features/search/core/saveAll';
 import { hitOf } from '@testing/searchFakes';
+import { describe, expect, it } from 'vitest';
 
 const ALBUM_YEAR = 2020;
 const TRACK_YEAR = 2018;

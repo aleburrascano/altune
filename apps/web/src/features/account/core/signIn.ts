@@ -1,6 +1,6 @@
-import type { SignInFailureReason } from '@shared/auth';
 import { authFailureText } from '@features/account/core/authText';
 import { emailProblem } from '@features/account/core/validation';
+import type { SignInFailureReason } from '@shared/auth';
 
 const PASSWORD_PROBLEM = 'Enter your password.';
 const GENERIC_SIGN_IN_TEXT = "Couldn't sign you in. Please try again.";

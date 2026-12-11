@@ -1,15 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { fieldsOf, numberOf } from '@shared/apiClient';
+import type { Harness } from '@features/playback/__tests__/playerHarness';
+import { harnessOf, trackOf } from '@features/playback/__tests__/playerHarness';
+import { load, namedRows, numbers } from '@features/playback/__tests__/sharedCases';
 import {
-  SLEEP_MINUTES as OFFERED_SLEEP_MINUTES,
   minutesLeft,
   nextCheckMs,
+  SLEEP_MINUTES as OFFERED_SLEEP_MINUTES,
   sleepSubtitle,
 } from '@features/playback/core/sleepTimer';
-import { harnessOf, trackOf } from '@features/playback/__tests__/playerHarness';
-import type { Harness } from '@features/playback/__tests__/playerHarness';
-import { load, namedRows, numbers } from '@features/playback/__tests__/sharedCases';
+import { fieldsOf, numberOf } from '@shared/apiClient';
 import { flushPromises } from '@testing/flushPromises';
+import { describe, expect, it } from 'vitest';
 
 const NOW = 1_000_000;
 
@@ -30,21 +30,21 @@ async function playing(): Promise<Harness> {
 
 describe('the shared sleep timer cases', () => {
   it('offers the same sleep lengths as every client', () => {
-    const options = fieldsOf(load('sleep-timer.json')['options'], 'options');
+    const options = fieldsOf(load('sleep-timer.json').options, 'options');
 
-    expect(OFFERED_SLEEP_MINUTES).toEqual(numbers(options['sleepMinutes'], 'sleepMinutes'));
+    expect(OFFERED_SLEEP_MINUTES).toEqual(numbers(options.sleepMinutes, 'sleepMinutes'));
   });
 
   it.each(namedRows('sleep-timer.json', 'minutesLeft'))('minutes left: %s', (_name, row) => {
-    const remaining = numberOf(row['remainingMs'], 'remainingMs');
+    const remaining = numberOf(row.remainingMs, 'remainingMs');
 
-    expect(minutesLeft(NOW + remaining, NOW)).toBe(numberOf(row['expect'], 'expect'));
+    expect(minutesLeft(NOW + remaining, NOW)).toBe(numberOf(row.expect, 'expect'));
   });
 
   it.each(namedRows('sleep-timer.json', 'nextCheckMs'))('next check: %s', (_name, row) => {
-    const remaining = numberOf(row['remainingMs'], 'remainingMs');
+    const remaining = numberOf(row.remainingMs, 'remainingMs');
 
-    expect(nextCheckMs(NOW + remaining, NOW)).toBe(numberOf(row['expect'], 'expect'));
+    expect(nextCheckMs(NOW + remaining, NOW)).toBe(numberOf(row.expect, 'expect'));
   });
 
   it('says how much is left', () => {

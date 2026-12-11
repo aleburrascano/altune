@@ -1,15 +1,15 @@
-import { StrictMode } from 'react';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
 import { AuthLinkScreen } from '@features/account';
 import type { LinkKind } from '@features/account/core/authLink';
-import { AuthProvider } from '@shared/auth';
 import type { LinkReply } from '@shared/auth';
+import { AuthProvider } from '@shared/auth';
 import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory } from '@testing/factories';
-import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
+import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
+import { render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
 
 const RESET_PAGE_OPENED_NOW = /\/reset-password\|\{"recovery":true,"openedAt":\d+\}/;
 const LANDED: LinkReply = { ok: true, session: tokenBodyFactory.build() };

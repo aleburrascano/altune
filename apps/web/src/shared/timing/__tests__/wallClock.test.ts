@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { wallNow } from '@shared/timing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const FIXED_INSTANT_MS = Date.parse('2026-12-06T12:00:00Z');
 const ONE_MINUTE_MS = 60_000;

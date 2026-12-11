@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { credentialKeyOf, linkFailureText, linkIntentOf } from '@features/account/core/authLink';
+import { describe, expect, it } from 'vitest';
 
 const LONGER_THAN_ANY_LINK = 5000;
 

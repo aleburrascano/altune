@@ -1,14 +1,4 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
 import { buildScreenView } from '@generated/events.generated';
-import {
-  EVENT_TYPES,
-  eventPath,
-  screenViewEvent,
-  toWire,
-  withSession,
-} from '@shared/telemetry/core/events';
-import type { BuiltEvent, ClientEvent, ClientEventType } from '@shared/telemetry/core/events';
-import { makeSessionId, sessionRotates } from '@shared/telemetry/core/session';
 import {
   catalogEvents,
   fieldsAt,
@@ -19,6 +9,16 @@ import {
   resolveRepeats,
   textAt,
 } from '@shared/telemetry/__tests__/sharedCases';
+import type { BuiltEvent, ClientEvent, ClientEventType } from '@shared/telemetry/core/events';
+import {
+  EVENT_TYPES,
+  eventPath,
+  screenViewEvent,
+  toWire,
+  withSession,
+} from '@shared/telemetry/core/events';
+import { makeSessionId, sessionRotates } from '@shared/telemetry/core/session';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 const EARLY = 1_000;
 const LATE = 2_000;
@@ -56,7 +56,7 @@ describe('the request body of an event: the cases shared with the Swift app', ()
       event_id: textAt(row, 'eventId'),
       client_occurred_at: textAt(row, 'occurredAt'),
     });
-    expect(wire).toEqual(row['expect']);
+    expect(wire).toEqual(row.expect);
   });
 });
 
@@ -73,8 +73,8 @@ describe('what the outbox accepts: only what a generated builder returned', () =
 
 describe('screenViewEvent: the cases shared with the Swift app', () => {
   it.each(namedCases('events.json', 'screenView'))('%s', (_name, row) => {
-    expect(screenViewEvent(textAt(row, 'route'))).toEqual(row['expect']);
-    expect(resolveRepeats(row['expect'])).toEqual(row['expect']);
+    expect(screenViewEvent(textAt(row, 'route'))).toEqual(row.expect);
+    expect(resolveRepeats(row.expect)).toEqual(row.expect);
   });
 });
 

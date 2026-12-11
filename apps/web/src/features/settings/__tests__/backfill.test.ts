@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { ContractError } from '@shared/failure';
 import { backfillSummary, backfillWholeLibrary } from '@features/settings/core/backfill';
 import type { BackfillPage, SettingsPort } from '@features/settings/ports/settingsPorts';
+import { ContractError } from '@shared/failure';
+import { describe, expect, it } from 'vitest';
 
 const FIRST_PAGE: BackfillPage = { scanned: 500, updated: 4, truncated: true, nextOffset: 500 };
 const LAST_PAGE: BackfillPage = { scanned: 30, updated: 1, truncated: false, nextOffset: 530 };

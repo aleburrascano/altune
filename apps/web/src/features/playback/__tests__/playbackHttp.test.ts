@@ -1,12 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { createApiClient } from '@shared/apiClient';
-import { ContractError } from '@shared/failure';
 import {
   createHttpAudioUrlsPort,
   createHttpLyricsPort,
   createHttpQueueStatePort,
   createHttpTelemetryPort,
 } from '@features/playback/adapters/http/playbackHttp';
+import { createApiClient } from '@shared/apiClient';
+import { ContractError } from '@shared/failure';
 import {
   audioUrlFactory,
   listTracksResponseFactory,
@@ -16,8 +15,9 @@ import {
   syncedLineFactory,
   trackDtoFactory,
 } from '@testing/factories';
-import { emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import type { ScriptedReply } from '@testing/scriptedFetch';
+import { emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
 const BASE = 'https://api.example.com';

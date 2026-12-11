@@ -1,14 +1,14 @@
+import { SignInScreen } from '@features/account';
+import type { SignInFailureReason, SignInReply } from '@shared/auth';
+import { AuthProvider } from '@shared/auth';
+import { expectAccessible } from '@testing/axe';
+import { tokenBodyFactory } from '@testing/factories';
+import type { FakeAuthSource } from '@testing/fakeAuthSource';
+import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { SignInScreen } from '@features/account';
-import { AuthProvider } from '@shared/auth';
-import type { SignInFailureReason, SignInReply } from '@shared/auth';
-import { expectAccessible } from '@testing/axe';
-import { tokenBodyFactory } from '@testing/factories';
-import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
-import type { FakeAuthSource } from '@testing/fakeAuthSource';
 
 const ONE_HOUR_S = 3600;
 const FAR_FUTURE_EXPIRY_S = 4_102_444_800;

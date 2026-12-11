@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { createApiClient } from '@shared/apiClient';
 import type { ApiClient } from '@shared/apiClient';
-import { ApiError, ContractError, NetworkFailure, failureKindOf, isAbort } from '@shared/failure';
-import { emptyReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
+import { createApiClient } from '@shared/apiClient';
+import { ApiError, ContractError, failureKindOf, isAbort, NetworkFailure } from '@shared/failure';
 import type { ScriptedReply } from '@testing/scriptedFetch';
+import { emptyReply, jsonReply, scriptedFetch, textReply } from '@testing/scriptedFetch';
+import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
 const STATUS_BAD_REQUEST = 400;
@@ -27,7 +27,7 @@ describe('createApiClient', () => {
 
     expect(reply).toEqual({ ok: true });
     expect(script.requests[0]?.url).toBe(`${BASE}/v1/x?q=a+b&limit=5`);
-    expect(script.requests[0]?.headers['authorization']).toBe('Bearer tok-1');
+    expect(script.requests[0]?.headers.authorization).toBe('Bearer tok-1');
   });
 
   it('sends a JSON body and answers null for an empty reply', async () => {
@@ -48,7 +48,7 @@ describe('createApiClient', () => {
     expect(script.requests[0]).toMatchObject({ method: 'PATCH', body: { name: 'n' } });
     expect(script.requests[0]?.headers['idempotency-key']).toBe('key-1');
     expect(script.requests[0]?.headers['content-type']).toBe('application/json');
-    expect(script.requests[0]?.headers['authorization']).toBe('Bearer tok-1');
+    expect(script.requests[0]?.headers.authorization).toBe('Bearer tok-1');
   });
 
   it('sends a header on a call with no body', async () => {

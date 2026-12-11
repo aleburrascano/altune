@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import {
   albumLine,
   playlistSummary,
@@ -7,6 +6,7 @@ import {
   trackLine,
 } from '@features/library/core/display';
 import { albumOf, trackOf } from '@testing/libraryFakes';
+import { describe, expect, it } from 'vitest';
 
 const SECONDS_PER_HOUR = 3600;
 const TEN_MINUTES = 600;

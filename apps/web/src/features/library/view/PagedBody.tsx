@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import { failureKindOf } from '@shared/failure';
 import { strings } from '@generated/strings';
-import { Loading, RetryNotice, failureText } from '@shared/ui';
+import { failureKindOf } from '@shared/failure';
+import { failureText, Loading, RetryNotice } from '@shared/ui';
+import type { ReactNode } from 'react';
 
 interface PagedQuery {
   readonly status: 'pending' | 'error' | 'success';

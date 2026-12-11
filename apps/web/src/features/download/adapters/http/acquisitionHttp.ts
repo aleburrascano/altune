@@ -1,6 +1,6 @@
-import type { ApiClient } from '@shared/apiClient';
 import { refusalOf } from '@features/download/core/retry';
 import type { AcquisitionPort } from '@features/download/ports/downloadPorts';
+import type { ApiClient } from '@shared/apiClient';
 
 export function createHttpAcquisitionPort(client: ApiClient): AcquisitionPort {
   return {

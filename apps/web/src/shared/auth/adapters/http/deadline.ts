@@ -1,6 +1,6 @@
 import type { AuthFetch } from '@shared/auth/ports/fetch';
-import { startDeadline } from '@shared/timing';
 import type { Deadline } from '@shared/timing';
+import { startDeadline } from '@shared/timing';
 
 const AUTH_FETCH_TIMEOUT_MS = 10_000;
 

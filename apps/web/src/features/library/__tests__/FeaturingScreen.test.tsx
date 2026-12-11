@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { ApiError } from '@shared/failure';
 import type { FeaturedArtist } from '@features/library';
+import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import { ApiError } from '@shared/failure';
 import { expectAccessible } from '@testing/axe';
 import { trackOf } from '@testing/libraryFakes';
-import { portsWith, renderLibrary } from '@features/library/__tests__/libraryHarness';
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const SERVER_ERROR = 500;
 const NOTHING_FEATURING = /Nothing in your library featuring Guest Star/;

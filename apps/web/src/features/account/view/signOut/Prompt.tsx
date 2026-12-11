@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { strings } from '@generated/strings';
+import { useState } from 'react';
 
 interface SignOutPromptProps {
   pending: boolean;
@@ -29,8 +29,7 @@ export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps
   }
 
   return (
-    <div
-      role="group"
+    <fieldset
       aria-label={strings.account.signOut.dialog.label}
       className="flex flex-wrap items-center gap-2"
     >
@@ -53,6 +52,6 @@ export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps
           {SIGN_OUT_FAILURE_TEXT}
         </p>
       )}
-    </div>
+    </fieldset>
   );
 }

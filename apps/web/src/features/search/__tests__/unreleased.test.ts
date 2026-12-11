@@ -1,17 +1,17 @@
-import { describe, expect, it } from 'vitest';
 import { guestsOf, releasedYear } from '@features/search/core/enrichment';
-import { artistUnreleasedPath } from '@features/search/core/routes';
 import type { OwnedStatus } from '@features/search/core/hit';
+import { artistUnreleasedPath } from '@features/search/core/routes';
 import {
   pendingPollInterval,
   pollBudgetSpent,
   unreleasedAsHit,
   unreleasedCardState,
 } from '@features/search/core/unreleased';
-import { fieldsOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
 import type { Fields } from '@shared/apiClient';
+import { fieldsOf, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
 import { hitOf, unreleasedHitOf } from '@testing/searchFakes';
 import { loadCases, namedRows } from '@testing/testCases';
+import { describe, expect, it } from 'vitest';
 
 const OWNED: readonly OwnedStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 
@@ -46,7 +46,7 @@ function textOrNullIn(fields: Fields, key: string): string | null {
 }
 
 function cardTrack(spec: Fields) {
-  const links = Array.from({ length: numberOf(spec['audioLinks'], 'audioLinks') }, (_, index) => ({
+  const links = Array.from({ length: numberOf(spec.audioLinks, 'audioLinks') }, (_, index) => ({
     provider: 'youtube',
     externalId: `v${String(index)}`,
   }));
@@ -62,33 +62,33 @@ function cardTrack(spec: Fields) {
 
 describe('the unreleased card: the cases shared with the Swift app', () => {
   it.each(namedRows(CARD_CASES, 'state'))('%s', (_name, row) => {
-    const track = cardTrack(fieldsOf(row['track'], 'track'));
+    const track = cardTrack(fieldsOf(row.track, 'track'));
 
     expect(unreleasedCardState(track, textOrNullIn(row, 'artistName'))).toBe(
-      textOf(row['expect'], 'expect'),
+      textOf(row.expect, 'expect'),
     );
   });
 
   it.each(namedRows(CARD_CASES, 'asResult'))('%s', (_name, row) => {
-    const spec = fieldsOf(row['track'], 'track');
+    const spec = fieldsOf(row.track, 'track');
     const track = unreleasedHitOf({
-      title: textOf(spec['title'], 'title'),
+      title: textOf(spec.title, 'title'),
       bestVersionTitle: textOrNullIn(spec, 'bestVersionTitle'),
-      identityKey: textOf(spec['identityKey'], 'identityKey'),
+      identityKey: textOf(spec.identityKey, 'identityKey'),
       coverUrl: textOrNullIn(spec, 'coverUrl'),
     });
-    const expected = fieldsOf(row['expect'], 'expect');
+    const expected = fieldsOf(row.expect, 'expect');
 
     const saved = unreleasedAsHit(track, textOrNullIn(row, 'artistName'));
 
     expect(saved).toMatchObject({
-      kind: textOf(expected['kind'], 'kind'),
-      title: textOf(expected['title'], 'title'),
+      kind: textOf(expected.kind, 'kind'),
+      title: textOf(expected.title, 'title'),
       subtitle: textOrNullIn(expected, 'subtitle'),
-      album: textOf(expected['album'], 'album'),
-      identityKey: textOf(expected['identityKey'], 'identityKey'),
+      album: textOf(expected.album, 'album'),
+      identityKey: textOf(expected.identityKey, 'identityKey'),
       imageUrl: textOrNullIn(expected, 'imageUrl'),
-      confidence: textOf(expected['confidence'], 'confidence'),
+      confidence: textOf(expected.confidence, 'confidence'),
     });
   });
 });

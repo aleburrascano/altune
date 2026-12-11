@@ -1,19 +1,19 @@
 import type { BuiltEvent } from '@shared/telemetry/core/events';
 import { toWire } from '@shared/telemetry/core/events';
+import type { OutboxEntry } from '@shared/telemetry/core/outbox';
 import {
   BATCH_SIZE,
-  FLUSH_DELAY_MS,
-  MAX_DIAGNOSTIC_ENTRIES,
-  MAX_ENTRIES,
   capOutbox,
   dedupeById,
+  FLUSH_DELAY_MS,
   isOwnedBy,
   keepForOwner,
+  MAX_DIAGNOSTIC_ENTRIES,
+  MAX_ENTRIES,
   nextBatch,
 } from '@shared/telemetry/core/outbox';
-import type { OutboxEntry } from '@shared/telemetry/core/outbox';
-import { backoffMs, failureOf, flushAllowed, outcomeOfFailure } from '@shared/telemetry/core/retry';
 import type { SendOutcome } from '@shared/telemetry/core/retry';
+import { backoffMs, failureOf, flushAllowed, outcomeOfFailure } from '@shared/telemetry/core/retry';
 import type {
   EventSender,
   OutboxStore,

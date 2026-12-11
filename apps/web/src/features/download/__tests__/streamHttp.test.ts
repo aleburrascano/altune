@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { createHttpStreamOpener } from '@features/download';
 import type { StreamOpener } from '@features/download';
-import { scriptedFetch, textReply } from '@testing/scriptedFetch';
+import { createHttpStreamOpener } from '@features/download';
 import type { ScriptedReply } from '@testing/scriptedFetch';
+import { scriptedFetch, textReply } from '@testing/scriptedFetch';
+import { describe, expect, it } from 'vitest';
 
 const URL_OF_EVENTS = 'https://altune.test/v1/events';
 const OK = 200;

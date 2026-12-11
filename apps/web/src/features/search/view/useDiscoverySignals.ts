@@ -1,12 +1,12 @@
-import { useEffect, useRef } from 'react';
+import type { Hit, SearchPage } from '@features/search/core/hit';
+import type { QueryFailureSource, RankedResult } from '@shared/telemetry';
 import {
   resultClickedEvent,
   searchDegradedEvent,
   searchFailedEvent,
   useTelemetry,
 } from '@shared/telemetry';
-import type { QueryFailureSource, RankedResult } from '@shared/telemetry';
-import type { Hit, SearchPage } from '@features/search/core/hit';
+import { useEffect, useRef } from 'react';
 
 const NO_RANKED: readonly RankedResult[] = [];
 

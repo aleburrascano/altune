@@ -1,9 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { signalOf } from '@features/download/core/signals';
-import type { ServerFrame } from '@features/download/core/frames';
-import { serverFrameOf } from '@testing/downloadFakes';
-import { fieldsOf } from '@shared/apiClient';
 import { frameOf, namedCases } from '@features/download/__tests__/sharedCases';
+import type { ServerFrame } from '@features/download/core/frames';
+import { signalOf } from '@features/download/core/signals';
+import { fieldsOf } from '@shared/apiClient';
+import { serverFrameOf } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -13,10 +12,11 @@ import {
   resyncFrameFactory,
   trackDeletedFrameFactory,
 } from '@testing/factories';
+import { describe, expect, it } from 'vitest';
 
 describe('signalOf: the cases shared with the Swift app', () => {
   it.each(namedCases('signals.json'))('%s', (_name, test) => {
-    expect(signalOf(frameOf(test['frame'], 'frame'))).toEqual(fieldsOf(test['expect'], 'expect'));
+    expect(signalOf(frameOf(test.frame, 'frame'))).toEqual(fieldsOf(test.expect, 'expect'));
   });
 });
 

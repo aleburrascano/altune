@@ -1,10 +1,3 @@
-import { useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { strings } from '@generated/strings';
-import { failureKindOf } from '@shared/failure';
-import { ActionMessages, Loading, RetryNotice, failureText } from '@shared/ui';
 import { featuredArtistOf, featuringTitle } from '@features/library/core/featuring';
 import { featuringOptions } from '@features/library/core/queries';
 import { LIBRARY_PATH } from '@features/library/core/routes';
@@ -12,6 +5,13 @@ import type { FeaturedArtist, LibraryTrack } from '@features/library/core/types'
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
 import { TrackRows } from '@features/library/view/TrackRows';
 import { useDeleteDanger, useTrackActions } from '@features/library/view/useTrackActions';
+import { strings } from '@generated/strings';
+import { failureKindOf } from '@shared/failure';
+import { ActionMessages, failureText, Loading, RetryNotice } from '@shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useEffect } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 type ExploreSlot = (name: string) => ReactNode;
 

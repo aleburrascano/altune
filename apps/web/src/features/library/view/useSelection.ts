@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { allSelected, allToggled, selectedTracks, toggled } from '@features/library/core/selection';
 import type { LibraryTrack } from '@features/library/core/types';
+import { useState } from 'react';
 
 export interface Selection {
   readonly selecting: boolean;

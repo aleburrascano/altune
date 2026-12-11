@@ -1,8 +1,8 @@
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
 import type { DownloadEntry } from '@features/download/core/lifecycle';
 import type { StreamState } from '@features/download/core/stream';
 import type { DownloadsService } from '@features/download/ports/downloadPorts';
+import type { ReactNode } from 'react';
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
 
 const DownloadsContext = createContext<DownloadsService | null>(null);
 

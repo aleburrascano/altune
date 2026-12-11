@@ -1,5 +1,5 @@
-import { warn } from '@shared/log';
 import type { QueueStatePort, QueueToSave } from '@features/playback/ports/playbackPorts';
+import { warn } from '@shared/log';
 
 const SAVE_DELAY_MS = 1500;
 

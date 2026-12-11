@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
 import { createAuthStorage } from '@shared/auth/adapters/storage/authStorage';
 import { MapStorage } from '@testing/mapStorage';
+import { afterEach, describe, expect, it } from 'vitest';
 
 const KEY = 'altune-auth-session-altune-signed-out';
 

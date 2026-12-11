@@ -1,9 +1,9 @@
-import { act, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
 import { SignInScreen } from '@features/account';
+import { renderAccount } from '@features/account/__tests__/renderAccount';
 import type { TransientFailureReason, TransientReply } from '@shared/auth';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
-import { renderAccount } from '@features/account/__tests__/renderAccount';
+import { act, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 describe('Continue with Google', () => {
   it('starts the Google sign-in once however often it is pressed, and says it is working', async () => {

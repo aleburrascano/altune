@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
 import { createOutboxStorage } from '@shared/telemetry';
 import type { OutboxEntry } from '@shared/telemetry/core/outbox';
 import { RESULTS_SHOWN_EVENT, SCREEN_VIEW_EVENT } from '@testing/telemetryFakes';
+import { describe, expect, it } from 'vitest';
 
 const STORAGE_KEY = 'altune-telemetry-outbox';
 

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import { detailPath, sameSource, searchPath } from '@features/search/core/routes';
 import { hitOf } from '@testing/searchFakes';
+import { describe, expect, it } from 'vitest';
 
 describe('routes', () => {
   it('keeps the query in the address and drops it when empty', () => {

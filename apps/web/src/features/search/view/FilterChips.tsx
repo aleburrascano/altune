@@ -1,5 +1,5 @@
-import { RESULT_FILTERS } from '@features/search/core/resultsFilter';
 import type { ResultsFilter } from '@features/search/core/resultsFilter';
+import { RESULT_FILTERS } from '@features/search/core/resultsFilter';
 
 interface FilterChipsProps {
   value: ResultsFilter;

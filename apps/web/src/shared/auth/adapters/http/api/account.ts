@@ -5,9 +5,6 @@ import {
   transientReasonOf,
   updatePasswordReasonOf,
 } from '@shared/auth/adapters/http/signInReason';
-import { landingUrl } from '@shared/auth/core/landing';
-import { readSession } from '@shared/auth/core/session';
-import { signedUpUserOf, verifierOf } from '@shared/auth/core/signUp';
 import type {
   AuthApiError,
   AuthSession,
@@ -16,9 +13,12 @@ import type {
   LinkRequest,
   SignUpReply,
 } from '@shared/auth/core/authTypes';
+import { landingUrl } from '@shared/auth/core/landing';
+import { readSession } from '@shared/auth/core/session';
+import { signedUpUserOf, verifierOf } from '@shared/auth/core/signUp';
 import type { AuthSource } from '@shared/auth/ports/authSource';
-import type { CreatePkcePair } from '@shared/auth/ports/pkce';
 import type { AuthStorage } from '@shared/auth/ports/authStorage';
+import type { CreatePkcePair } from '@shared/auth/ports/pkce';
 import { wallNow } from '@shared/timing';
 
 const CHALLENGE_METHOD = 'S256';

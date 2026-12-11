@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import { hasProblems, signInFailureText, signInProblems } from '@features/account/core/signIn';
 import type { SignInFailureReason } from '@shared/auth';
+import { describe, expect, it } from 'vitest';
 
 const REASONS: readonly SignInFailureReason[] = [
   'invalid_credentials',

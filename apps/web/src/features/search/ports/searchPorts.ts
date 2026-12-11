@@ -1,8 +1,6 @@
 import type {
-  DeezerEnrichment,
-  MusicBrainzEnrichment,
-  WrongAlbumReport,
   ArtistContent,
+  DeezerEnrichment,
   FavoriteEntry,
   FavoriteRef,
   HistoryEntry,
@@ -10,11 +8,13 @@ import type {
   HitList,
   HitSource,
   LibraryTrackPage,
+  MusicBrainzEnrichment,
   SavedTrack,
   SearchPage,
   Suggestion,
   UnreleasedHit,
   UnreleasedList,
+  WrongAlbumReport,
 } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
 

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { installWindowErrorReporting } from '@shared/telemetry';
 import type { ClientErrorSource, ErrorEventLike, RejectionEventLike } from '@shared/telemetry';
+import { installWindowErrorReporting } from '@shared/telemetry';
+import { describe, expect, it } from 'vitest';
 
 interface Handlers {
   error: ((event: ErrorEventLike) => void) | null;

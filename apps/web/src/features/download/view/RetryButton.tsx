@@ -1,9 +1,9 @@
-import { useMutation } from '@tanstack/react-query';
+import type { DownloadEntry } from '@features/download/core/lifecycle';
+import { refusalText } from '@features/download/core/retry';
+import { useDownloadsService } from '@features/download/view/DownloadsProvider';
 import { failureKindOf } from '@shared/failure';
 import { failureText } from '@shared/ui';
-import { refusalText } from '@features/download/core/retry';
-import type { DownloadEntry } from '@features/download/core/lifecycle';
-import { useDownloadsService } from '@features/download/view/DownloadsProvider';
+import { useMutation } from '@tanstack/react-query';
 
 interface RetryButtonProps {
   entry: DownloadEntry;

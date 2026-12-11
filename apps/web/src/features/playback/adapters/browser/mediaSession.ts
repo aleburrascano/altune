@@ -1,5 +1,5 @@
-import { warn } from '@shared/log';
 import type { Player, PlayerSnapshot } from '@features/playback/ports/player';
+import { warn } from '@shared/log';
 
 const MS_PER_SECOND = 1000;
 const SEEK_STEP_MS = 10_000;

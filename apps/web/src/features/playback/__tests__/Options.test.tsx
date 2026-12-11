@@ -1,7 +1,7 @@
+import { openNowPlaying, PLAYING, recording } from '@features/playback/__tests__/nowPlayingHarness';
+import { expectAccessible } from '@testing/axe';
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { PLAYING, openNowPlaying, recording } from '@features/playback/__tests__/nowPlayingHarness';
-import { expectAccessible } from '@testing/axe';
 
 const FAST = 1.5;
 const FIFTEEN = 15;

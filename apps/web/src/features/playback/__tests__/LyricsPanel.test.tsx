@@ -1,9 +1,9 @@
+import type { Lyrics, LyricsPort } from '@features/playback';
+import { openLyrics, PLAYING, recording } from '@features/playback/__tests__/nowPlayingHarness';
+import { expectAccessible } from '@testing/axe';
+import { fakeLyricsPort, NO_LYRICS } from '@testing/fakePlayer';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { PLAYING, openLyrics, recording } from '@features/playback/__tests__/nowPlayingHarness';
-import type { Lyrics, LyricsPort } from '@features/playback';
-import { expectAccessible } from '@testing/axe';
-import { NO_LYRICS, fakeLyricsPort } from '@testing/fakePlayer';
 
 const SYNCED: Lyrics = {
   plain: 'one\ntwo\nthree',

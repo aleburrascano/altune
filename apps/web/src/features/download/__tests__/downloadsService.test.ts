@@ -1,9 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { createDownloadsService } from '@features/download';
 import type { AcquisitionPort } from '@features/download';
+import { createDownloadsService } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
-import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import type { WireFrame } from '@testing/downloadFakes';
+import { fakeOpener, fakeScheduler, sseText } from '@testing/downloadFakes';
 import {
   acquisitionCompletedFrameFactory,
   acquisitionFailedFrameFactory,
@@ -13,6 +12,7 @@ import {
   trackDeletedFrameFactory,
 } from '@testing/factories';
 import { flushPromises } from '@testing/flushPromises';
+import { describe, expect, it } from 'vitest';
 
 const DWELL_MS = 500;
 const DONE_HOLD_MS = 1_200;

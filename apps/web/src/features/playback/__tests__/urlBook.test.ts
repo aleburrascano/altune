@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createUrlBook } from '@features/playback/shell/urlBook';
 import type { AudioUrlsPort } from '@features/playback/ports/playbackPorts';
+import { createUrlBook } from '@features/playback/shell/urlBook';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;

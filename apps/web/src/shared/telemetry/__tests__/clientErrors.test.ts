@@ -1,18 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import {
-  DEDUPE_WINDOW_MS,
-  MAX_TRACKED_ERRORS,
-  clientErrorPayload,
-  factsOf,
-  isReported,
-  kindOfError,
-} from '@shared/telemetry/core/clientErrors';
-import type { ClientErrorSource, ErrorKind } from '@shared/telemetry/core/clientErrors';
-import { ApiError, HTTP_UNAUTHORIZED } from '@shared/failure';
 import { fieldsOf } from '@shared/apiClient';
-import { createClientErrorReporter } from '@shared/telemetry/shell/clientErrors';
-import type { ClientEvent } from '@shared/telemetry/core/events';
-import { manualTime } from '@testing/manualTime';
+import { ApiError, HTTP_UNAUTHORIZED } from '@shared/failure';
+import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
 import {
   fieldsAt,
   flagAt,
@@ -20,12 +8,24 @@ import {
   load,
   namedCases,
   numberAt,
-  resolveRepeats,
   resolvedAt,
+  resolveRepeats,
   textAt,
   textOrNullAt,
 } from '@shared/telemetry/__tests__/sharedCases';
-import type { Fields } from '@shared/telemetry/__tests__/sharedCases';
+import type { ClientErrorSource, ErrorKind } from '@shared/telemetry/core/clientErrors';
+import {
+  clientErrorPayload,
+  DEDUPE_WINDOW_MS,
+  factsOf,
+  isReported,
+  kindOfError,
+  MAX_TRACKED_ERRORS,
+} from '@shared/telemetry/core/clientErrors';
+import type { ClientEvent } from '@shared/telemetry/core/events';
+import { createClientErrorReporter } from '@shared/telemetry/shell/clientErrors';
+import { manualTime } from '@testing/manualTime';
+import { describe, expect, it } from 'vitest';
 
 const SOURCES: readonly ClientErrorSource[] = [
   'uncaught',
@@ -83,13 +83,13 @@ describe('the client_error payload: the cases shared with the Swift app', () => 
       sourceOf(textAt(row, 'source')),
       {
         message: resolvedAt(error, 'message'),
-        stack: error['stack'] === undefined ? undefined : resolvedAt(error, 'stack'),
+        stack: error.stack === undefined ? undefined : resolvedAt(error, 'stack'),
         correlationId:
-          error['correlationId'] === undefined ? undefined : textAt(error, 'correlationId'),
+          error.correlationId === undefined ? undefined : textAt(error, 'correlationId'),
       },
       textAt(row, 'appVersion'),
     );
-    expect(payload).toEqual(resolveRepeats(row['expect']));
+    expect(payload).toEqual(resolveRepeats(row.expect));
   });
 });
 
@@ -103,7 +103,7 @@ describe('the correlation id of an error: the cases shared with the Swift app', 
             numberAt(spec, 'status'),
             message,
             undefined,
-            spec['correlationId'] === undefined ? undefined : textAt(spec, 'correlationId'),
+            spec.correlationId === undefined ? undefined : textAt(spec, 'correlationId'),
           )
         : new Error(message);
     expect(factsOf(error).correlationId ?? null).toBe(textOrNullAt(row, 'expectCorrelationId'));
@@ -112,7 +112,7 @@ describe('the correlation id of an error: the cases shared with the Swift app', 
 
 function errorOf(step: Fields): Error {
   const error = new Error(resolvedAt(step, 'message'));
-  if (step['stack'] === undefined) delete error.stack;
+  if (step.stack === undefined) delete error.stack;
   else error.stack = resolvedAt(step, 'stack');
   return error;
 }

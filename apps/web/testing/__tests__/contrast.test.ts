@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { colorTokens, contrastRatio, generatedTokensCss } from '@testing/contrast';
 import type { Theme } from '@testing/contrast';
+import { colorTokens, contrastRatio, generatedTokensCss } from '@testing/contrast';
+import { describe, expect, it } from 'vitest';
 
 const THEMES: readonly Theme[] = ['light', 'dark'];
 const TEXT_MIN_RATIO = 4.5;
@@ -24,14 +24,14 @@ const TEXT_ON_FILL = [
 
 const tokens = colorTokens(generatedTokensCss());
 
-function valueOf(name: string, theme: Theme): string {
+function tokenValueOf(name: string, theme: Theme): string {
   const token = tokens.get(name);
   if (token === undefined) throw new Error(`design token color-${name} does not exist`);
   return token[theme];
 }
 
 function ratioOf(text: string, fill: string, theme: Theme): number {
-  return contrastRatio(valueOf(text, theme), valueOf(fill, theme));
+  return contrastRatio(tokenValueOf(text, theme), tokenValueOf(fill, theme));
 }
 
 interface TextPair {

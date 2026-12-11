@@ -15,7 +15,7 @@ const CATALOG_FILE = resolve(process.cwd(), '../../spec/events/catalog.json');
 
 export function catalogEvents(): Fields[] {
   const parsed: unknown = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'));
-  return listOf(fieldsOf(parsed, 'catalog')['events'], 'catalog.events', fieldsOf);
+  return listOf(fieldsOf(parsed, 'catalog').events, 'catalog.events', fieldsOf);
 }
 
 export function casesOf(file: string, key: string): Fields[] {
@@ -23,7 +23,7 @@ export function casesOf(file: string, key: string): Fields[] {
 }
 
 export function namedCases(file: string, key: string): (readonly [string, Fields])[] {
-  return casesOf(file, key).map((row) => [textOf(row['name'], 'name'), row] as const);
+  return casesOf(file, key).map((row) => [textOf(row.name, 'name'), row] as const);
 }
 
 export function numberAt(row: Fields, key: string): number {
@@ -57,10 +57,8 @@ export function textsAt(row: Fields, key: string): string[] {
 function resolveText(value: unknown, at: string): string {
   if (typeof value === 'string') return value;
   const spec = fieldsOf(value, at);
-  const suffix = spec['suffix'] === undefined ? '' : textOf(spec['suffix'], `${at}.suffix`);
-  return (
-    textOf(spec['repeat'], `${at}.repeat`).repeat(numberOf(spec['count'], `${at}.count`)) + suffix
-  );
+  const suffix = spec.suffix === undefined ? '' : textOf(spec.suffix, `${at}.suffix`);
+  return textOf(spec.repeat, `${at}.repeat`).repeat(numberOf(spec.count, `${at}.count`)) + suffix;
 }
 
 export function resolvedAt(row: Fields, key: string): string {
@@ -73,7 +71,7 @@ export function resolveRepeats(value: unknown, at = 'value'): unknown {
   }
   if (typeof value !== 'object' || value === null) return value;
   const fields = fieldsOf(value, at);
-  if (fields['repeat'] !== undefined) return resolveText(fields, at);
+  if (fields.repeat !== undefined) return resolveText(fields, at);
   return Object.fromEntries(
     Object.entries(fields).map(([key, inner]) => [key, resolveRepeats(inner, `${at}.${key}`)]),
   );

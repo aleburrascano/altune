@@ -1,8 +1,8 @@
-import { Thumb } from '@shared/ui';
 import { failureMessage } from '@features/playback/core/display';
 import type { PlayerSnapshot } from '@features/playback/ports/player';
-import { TransportButtons } from '@features/playback/view/TransportButtons';
 import type { TransportActions } from '@features/playback/view/TransportButtons';
+import { TransportButtons } from '@features/playback/view/TransportButtons';
+import { Thumb } from '@shared/ui';
 
 interface MiniPlayerActions extends TransportActions {
   retry: () => void;

@@ -1,24 +1,24 @@
-import { describe, expect, it } from 'vitest';
-import { numberOf, textOrNull } from '@shared/apiClient';
-import { reconnectDelayMs, retryAfterMs } from '@features/download/core/stream';
 import { namedCases } from '@features/download/__tests__/sharedCases';
+import { reconnectDelayMs, retryAfterMs } from '@features/download/core/stream';
+import { numberOf, textOrNull } from '@shared/apiClient';
+import { describe, expect, it } from 'vitest';
 
 describe('reconnectDelayMs: the cases shared with the Swift app', () => {
   it.each(namedCases('stream.json', 'reconnectDelay'))('%s', (_name, test) => {
     expect(
       reconnectDelayMs(
-        numberOf(test['attempt'], 'attempt'),
-        numberOf(test['minimumMs'], 'minimumMs'),
-        numberOf(test['random'], 'random'),
+        numberOf(test.attempt, 'attempt'),
+        numberOf(test.minimumMs, 'minimumMs'),
+        numberOf(test.random, 'random'),
       ),
-    ).toBe(numberOf(test['expectMs'], 'expectMs'));
+    ).toBe(numberOf(test.expectMs, 'expectMs'));
   });
 });
 
 describe('retryAfterMs: the cases shared with the Swift app', () => {
   it.each(namedCases('stream.json', 'retryAfter'))('%s', (_name, test) => {
-    expect(
-      retryAfterMs(textOrNull(test['header'], 'header'), numberOf(test['nowMs'], 'nowMs')),
-    ).toBe(numberOf(test['expectMs'], 'expectMs'));
+    expect(retryAfterMs(textOrNull(test.header, 'header'), numberOf(test.nowMs, 'nowMs'))).toBe(
+      numberOf(test.expectMs, 'expectMs'),
+    );
   });
 });

@@ -1,5 +1,3 @@
-import type { ApiClient, ApiQuery } from '@shared/apiClient';
-import type { components } from '@generated/wire.generated';
 import {
   parseAddOutcome,
   parseAlbumPage,
@@ -16,6 +14,8 @@ import type {
   PlaylistsPort,
   TrackScope,
 } from '@features/library/ports/libraryPorts';
+import type { components } from '@generated/wire.generated';
+import type { ApiClient, ApiQuery } from '@shared/apiClient';
 
 type Schemas = components['schemas'];
 

@@ -1,7 +1,9 @@
+export type { ApiClientConfig, ApiClientParts } from '@shared/apiClient/adapters/http/apiClient';
 export { createApiClient } from '@shared/apiClient/adapters/http/apiClient';
 export { correlationIdOfReply } from '@shared/apiClient/adapters/http/correlation';
-export type { ApiClientConfig, ApiClientParts } from '@shared/apiClient/adapters/http/apiClient';
+export type { Fields } from '@shared/apiClient/core/decode';
 export {
+  fieldsOf,
   flagOf,
   flagOrNull,
   listOf,
@@ -9,11 +11,9 @@ export {
   numberOf,
   numberOrNull,
   oneOf,
-  fieldsOf,
   textOf,
   textOrNull,
 } from '@shared/apiClient/core/decode';
-export type { Fields } from '@shared/apiClient/core/decode';
 export type {
   AccessToken,
   ApiClient,

@@ -1,9 +1,8 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { HitKind, HitList, HitSource, SearchPage } from '@features/search/core/hit';
 import { anyAcquiring } from '@features/search/core/owned';
 import { detailPath, sameSource } from '@features/search/core/routes';
-import { pendingPollInterval } from '@features/search/core/unreleased';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
+import { pendingPollInterval } from '@features/search/core/unreleased';
 import type {
   DetailPort,
   EnrichmentLookup,
@@ -12,6 +11,7 @@ import type {
   LibraryFilter,
   SearchPort,
 } from '@features/search/ports/searchPorts';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 const SEARCH_PAGE_SIZE = 20;
 const MAX_SEARCH_PAGES = 25;

@@ -1,6 +1,6 @@
-import { importSourceVisitors, stringLiteralValue } from '../importSources.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { importSourceVisitors, stringLiteralValue } from '../importSources.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_ROOT = path.resolve(__dirname, '..', '..');

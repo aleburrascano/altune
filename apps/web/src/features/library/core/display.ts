@@ -1,12 +1,12 @@
-import { strings } from '@generated/strings';
 import type {
   AcquisitionStatus,
   AlbumGroup,
   ArtistGroup,
   LibraryTrack,
-  PlayTrack,
   Playlist,
+  PlayTrack,
 } from '@features/library/core/types';
+import { strings } from '@generated/strings';
 
 const SECONDS_PER_MINUTE = 60;
 

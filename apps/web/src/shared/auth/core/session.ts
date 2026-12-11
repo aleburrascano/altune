@@ -1,7 +1,7 @@
-import { kindOfStatus } from '@shared/failure';
-import type { FailureKind } from '@shared/failure';
 import type { AuthApiError, AuthSession, AuthUser } from '@shared/auth/core/authTypes';
 import { isRecord, numberField, textField } from '@shared/auth/core/fields';
+import type { FailureKind } from '@shared/failure';
+import { kindOfStatus } from '@shared/failure';
 
 const EXPIRY_MARGIN_S = 90;
 const MS_PER_SECOND = 1000;
@@ -27,7 +27,7 @@ function readUser(value: unknown): AuthUser | null {
 export function readSession(value: unknown, nowMs: number): AuthSession | null {
   if (!isRecord(value)) return null;
   const accessToken = textField(value, 'access_token');
-  const user = readUser(value['user']);
+  const user = readUser(value.user);
   if (accessToken === undefined || user === null) return null;
   const expiresIn = numberField(value, 'expires_in') ?? 0;
   return {

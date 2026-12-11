@@ -1,9 +1,9 @@
-import { ApiError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
-import { correlationIdOfReply } from '@shared/apiClient';
 import type { AccessToken, ApiFetch } from '@shared/apiClient';
-import { startDeadline } from '@shared/timing';
+import { correlationIdOfReply } from '@shared/apiClient';
+import { ApiError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
 import { eventPath } from '@shared/telemetry/core/events';
 import type { EventSender } from '@shared/telemetry/ports/telemetry';
+import { startDeadline } from '@shared/timing';
 
 const SEND_TIMEOUT_MS = 15_000;
 

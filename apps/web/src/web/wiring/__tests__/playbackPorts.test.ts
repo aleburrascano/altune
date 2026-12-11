@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { fakePlayer } from '@testing/fakePlayer';
+import { describe, expect, it } from 'vitest';
 import { createLibraryPlayback } from '@/web/wiring/playbackPorts';
 
 function recordingPlayer() {

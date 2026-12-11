@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { axeFindings, expectAccessible } from '@testing/axe';
+import { describe, expect, it } from 'vitest';
 
 async function rulesFound(html: string): Promise<readonly string[]> {
   const host = document.createElement('div');
@@ -44,6 +44,6 @@ describe('the a11y check (axe, WCAG 2.2 AA tags) catches a planted violation', (
 
   it('a11y: expectAccessible leaves no theme set on the page', async () => {
     await expectAccessible();
-    expect(document.documentElement.dataset['theme']).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 });

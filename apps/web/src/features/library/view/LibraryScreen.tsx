@@ -1,25 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { strings } from '@generated/strings';
-import { useDebouncedValue } from '@shared/ui';
-import {
-  MIN_QUERY_LENGTH,
-  defaultSortOf,
-  paramsOf,
-  searchOf,
-  searchableText,
-} from '@features/library/core/libraryView';
 import type { LibraryParams } from '@features/library/core/libraryView';
+import {
+  defaultSortOf,
+  MIN_QUERY_LENGTH,
+  paramsOf,
+  searchableText,
+  searchOf,
+} from '@features/library/core/libraryView';
 import { playlistPath } from '@features/library/core/routes';
+import { LibraryControls } from '@features/library/view/Controls';
 import {
   AlbumsSection,
   ArtistsSection,
   PlaylistsSection,
 } from '@features/library/view/GroupSections';
-import { LibraryControls } from '@features/library/view/Controls';
 import { NameDialog } from '@features/library/view/NameDialog';
 import { TracksSection } from '@features/library/view/TracksSection';
 import { useCreatePlaylist } from '@features/library/view/usePlaylistMutations';
+import { strings } from '@generated/strings';
+import { useDebouncedValue } from '@shared/ui';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 const QUERY_DEBOUNCE_MS = 300;
 const ALL_TRACKS = { by: 'all' } as const;

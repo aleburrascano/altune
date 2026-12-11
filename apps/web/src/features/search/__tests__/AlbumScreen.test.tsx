@@ -1,15 +1,15 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
 import type { Hit, HitSource, LibraryTrackPage, SavedTrack, SearchPorts } from '@features/search';
-import { expectAccessible } from '@testing/axe';
-import { deferred } from '@testing/fakeAuthSource';
-import type { NewTrack } from '@features/search/core/newTrack';
-import { hitListOf, hitOf, libraryPageOf, recordingPlayback } from '@testing/searchFakes';
 import {
   PLAYER_NOTICE,
   portsResolving,
   renderDetail,
 } from '@features/search/__tests__/detailHarness';
+import type { NewTrack } from '@features/search/core/newTrack';
+import { expectAccessible } from '@testing/axe';
+import { deferred } from '@testing/fakeAuthSource';
+import { hitListOf, hitOf, libraryPageOf, recordingPlayback } from '@testing/searchFakes';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const PATH = '/album/deezer/100?q=dawn+ada+artist';
 const OWNED_TRACKS = 3;

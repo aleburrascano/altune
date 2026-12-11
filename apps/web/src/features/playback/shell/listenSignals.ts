@@ -1,9 +1,9 @@
-import { listenEvent } from '@shared/telemetry';
-import type { ListenedTrack, Telemetry } from '@shared/telemetry';
-import { IDLE_LISTEN, nextListenStep } from '@features/playback/core/listenSignals';
 import type { ListenState } from '@features/playback/core/listenSignals';
-import type { Player } from '@features/playback/ports/player';
+import { IDLE_LISTEN, nextListenStep } from '@features/playback/core/listenSignals';
 import type { QueueTrack } from '@features/playback/core/track';
+import type { Player } from '@features/playback/ports/player';
+import type { ListenedTrack, Telemetry } from '@shared/telemetry';
+import { listenEvent } from '@shared/telemetry';
 
 function listenedOf(track: QueueTrack): ListenedTrack {
   return {

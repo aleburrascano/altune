@@ -1,21 +1,21 @@
-import { describe, expect, it } from 'vitest';
-import { flagOf, numberOf } from '@shared/apiClient';
 import {
   isRecoveryOpen,
   recoveryEntryAt,
   recoveryRemainingMs,
 } from '@features/account/core/recoveryWindow';
+import { flagOf, numberOf } from '@shared/apiClient';
 import { loadCases, namedRows } from '@testing/testCases';
+import { describe, expect, it } from 'vitest';
 
 const CASES = loadCases('account', 'recovery-window.json');
 
 describe('the recovery window: the cases shared with the Swift app', () => {
   it.each(namedRows(CASES, 'remaining'))('%s', (_name, row) => {
-    const entry = recoveryEntryAt(numberOf(row['openedAtMs'], 'openedAtMs'));
-    const now = numberOf(row['nowMs'], 'nowMs');
+    const entry = recoveryEntryAt(numberOf(row.openedAtMs, 'openedAtMs'));
+    const now = numberOf(row.nowMs, 'nowMs');
 
-    expect(recoveryRemainingMs(entry, now)).toBe(numberOf(row['expectMs'], 'expectMs'));
-    expect(isRecoveryOpen(entry, now)).toBe(flagOf(row['expectOpen'], 'expectOpen'));
+    expect(recoveryRemainingMs(entry, now)).toBe(numberOf(row.expectMs, 'expectMs'));
+    expect(isRecoveryOpen(entry, now)).toBe(flagOf(row.expectOpen, 'expectOpen'));
   });
 });
 

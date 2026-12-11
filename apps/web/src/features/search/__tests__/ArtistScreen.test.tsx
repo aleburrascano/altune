@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
 import type { ArtistContent, Hit, UnreleasedList } from '@features/search';
+import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
 import { expectAccessible } from '@testing/axe';
 import { hitListOf, hitOf, libraryPageOf, unreleasedHitOf } from '@testing/searchFakes';
-import { portsResolving, renderDetail } from '@features/search/__tests__/detailHarness';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const PATH = '/artist/deezer/100?q=ada+artist';
 const OWNED_TRACKS = 5;

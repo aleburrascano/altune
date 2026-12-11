@@ -1,5 +1,4 @@
 import type { PrefsStorage } from '@shared/devicePrefs';
-import { EVENT_TYPES } from '@shared/telemetry/core/events';
 import type {
   ClientEventType,
   EventPayload,
@@ -7,6 +6,7 @@ import type {
   Row,
   Scalar,
 } from '@shared/telemetry/core/events';
+import { EVENT_TYPES } from '@shared/telemetry/core/events';
 import type { OutboxEntry } from '@shared/telemetry/core/outbox';
 import type { OutboxStore, TelemetryLog } from '@shared/telemetry/ports/telemetry';
 
@@ -50,20 +50,20 @@ function textOrUndefined(value: unknown): string | undefined {
 }
 
 function entryOf(value: unknown): OutboxEntry | undefined {
-  if (!isRecord(value) || !isRecord(value['event'])) return undefined;
+  if (!isRecord(value) || !isRecord(value.event)) return undefined;
   const { event, owner } = value;
-  const type = typeOf(event['type']);
-  const id = event['event_id'];
-  const at = event['client_occurred_at'];
+  const type = typeOf(event.type);
+  const id = event.event_id;
+  const at = event.client_occurred_at;
   if (type === undefined || typeof id !== 'string' || id === '' || typeof at !== 'string') {
     return undefined;
   }
   if (owner !== null && typeof owner !== 'string') return undefined;
-  const body = event['payload'];
+  const body = event.payload;
   const payload = isRecord(body) ? payloadOf(body) : undefined;
   if (body !== undefined && payload === undefined) return undefined;
-  const searchId = textOrUndefined(event['search_id']);
-  const correlationId = textOrUndefined(event['correlation_id']);
+  const searchId = textOrUndefined(event.search_id);
+  const correlationId = textOrUndefined(event.correlation_id);
   return {
     owner,
     event: {
@@ -79,7 +79,7 @@ function entryOf(value: unknown): OutboxEntry | undefined {
 
 function rowsOf(text: string): readonly unknown[] {
   const parsed: unknown = JSON.parse(text);
-  const rows = isRecord(parsed) ? parsed['entries'] : undefined;
+  const rows = isRecord(parsed) ? parsed.entries : undefined;
   if (!Array.isArray(rows)) throw new Error('the stored outbox has no entries list');
   return rows;
 }

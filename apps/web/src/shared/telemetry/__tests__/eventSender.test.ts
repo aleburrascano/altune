@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
 import { ApiError, HTTP_UNAUTHORIZED, NetworkFailure } from '@shared/failure';
 import { createHttpEventSender } from '@shared/telemetry';
 import { emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import { RESULTS_SHOWN_EVENT, SCREEN_VIEW_EVENT } from '@testing/telemetryFakes';
+import { describe, expect, it } from 'vitest';
 
 const ORIGIN = 'https://api.example.test';
 const SERVER_ERROR = 503;

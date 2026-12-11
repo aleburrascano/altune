@@ -1,5 +1,5 @@
-import { Dialog } from '@shared/ui';
 import type { UnreleasedHit } from '@features/search/core/hit';
+import { Dialog } from '@shared/ui';
 
 interface VersionsSheetProps {
   hit: UnreleasedHit;

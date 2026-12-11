@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import type { ReactNode } from 'react';
-import { ActionMessages, ConfirmDialog } from '@shared/ui';
 import { useClearHistory } from '@features/settings/view/useClearHistory';
+import { ActionMessages, ConfirmDialog } from '@shared/ui';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
 
 interface DangerSectionProps {
   signOut: ReactNode;

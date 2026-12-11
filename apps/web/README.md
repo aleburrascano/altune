@@ -27,7 +27,7 @@ npm run dev
 | `npm test`                 | vitest and Testing Library, except the tests titled `a11y: ...`        |
 | `npm run test:a11y`        | axe-core over every screen, and the token contrast pairs               |
 | `npm run test:rules`       | the tests of the lint rules and of `eslint.config.js`                  |
-| `npm run format:check`     | biome format                                                           |
+| `npm run format:check`     | biome check: format, import order and lint                             |
 | `npm run fallow:dead-code` | dead code                                                              |
 | `npm run fallow:rules`     | module and part boundaries, duplication                                |
 | `npm run gen:wire`         | rewrite `src/generated/wire.generated.ts` from `apps/api/openapi.json` |

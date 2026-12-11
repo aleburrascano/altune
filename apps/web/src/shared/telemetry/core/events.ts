@@ -1,12 +1,11 @@
-import { buildScreenView, channelOf } from '@generated/events.generated';
 import type {
   BuiltEvent,
   ClientEvent,
   ClientEventType,
   EventPayload,
 } from '@generated/events.generated';
+import { buildScreenView, channelOf } from '@generated/events.generated';
 
-export { EVENT_TYPES } from '@generated/events.generated';
 export type {
   BuiltEvent,
   ClientEvent,
@@ -16,6 +15,7 @@ export type {
   Row,
   Scalar,
 } from '@generated/events.generated';
+export { EVENT_TYPES } from '@generated/events.generated';
 
 export interface Envelope {
   readonly event_id: string;
@@ -40,7 +40,7 @@ function withoutCorrelationId(payload: EventPayload): EventPayload {
 }
 
 function withTopLevelCorrelationId(event: ClientEvent): ClientEvent {
-  const inner = event.payload?.['correlation_id'];
+  const inner = event.payload?.correlation_id;
   if (event.payload === undefined || typeof inner !== 'string' || inner === '') return event;
   return {
     ...event,

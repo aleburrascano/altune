@@ -1,7 +1,7 @@
-import { Component } from 'react';
-import type { ReactNode } from 'react';
-import { useTelemetry } from '@shared/telemetry';
 import type { Telemetry } from '@shared/telemetry';
+import { useTelemetry } from '@shared/telemetry';
+import type { ReactNode } from 'react';
+import { Component } from 'react';
 
 interface CatcherProps {
   reportClientError: Telemetry['reportClientError'];

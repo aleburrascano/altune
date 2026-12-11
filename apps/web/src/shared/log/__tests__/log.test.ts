@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { consoleLogger, entryOf } from '@shared/log';
+import { describe, expect, it } from 'vitest';
 
 interface RecordedCall {
   level: 'warn' | 'error';

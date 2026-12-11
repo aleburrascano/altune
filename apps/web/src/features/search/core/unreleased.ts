@@ -1,6 +1,6 @@
 import type { Hit, UnreleasedHit, UnreleasedList } from '@features/search/core/hit';
-import { saveStateOf } from '@features/search/core/owned';
 import type { SaveState } from '@features/search/core/owned';
+import { saveStateOf } from '@features/search/core/owned';
 
 const UNRELEASED_ALBUM = 'UNRELEASED';
 const MIN_GROUPED_VERSIONS = 2;

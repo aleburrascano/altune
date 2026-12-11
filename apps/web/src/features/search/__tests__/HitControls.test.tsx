@@ -1,7 +1,7 @@
+import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
+import { hitOf, pageOf } from '@testing/searchFakes';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { hitOf, pageOf } from '@testing/searchFakes';
-import { portsWith, renderSearch } from '@features/search/__tests__/searchHarness';
 
 const PATH = '/search?q=first+light';
 const OWNED = hitOf({ ownedTrackId: 'lib-1', ownedStatus: 'ready' });

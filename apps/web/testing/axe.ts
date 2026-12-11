@@ -28,13 +28,13 @@ export async function expectAccessible(root: Element = document.body): Promise<v
   const html = document.documentElement;
   try {
     for (const theme of THEMES) {
-      html.dataset['theme'] = theme;
+      html.dataset.theme = theme;
       const found = describeFindings(await axeFindings(root));
       if (found.length > 0) {
         throw new Error(`axe findings in the ${theme} theme:\n${found.join('\n')}`);
       }
     }
   } finally {
-    delete html.dataset['theme'];
+    delete html.dataset.theme;
   }
 }

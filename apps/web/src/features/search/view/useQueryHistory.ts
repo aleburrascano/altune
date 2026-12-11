@@ -1,11 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { failureKindOf } from '@shared/failure';
-import { warn } from '@shared/log';
-import { failureText } from '@shared/ui';
 import type { HistoryEntry } from '@features/search/core/hit';
 import { historyOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
+import { failureKindOf } from '@shared/failure';
+import { warn } from '@shared/log';
+import { failureText } from '@shared/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 const NO_ENTRIES: readonly HistoryEntry[] = [];
 

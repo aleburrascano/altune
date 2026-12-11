@@ -1,7 +1,7 @@
-import type { FailureKind } from '@shared/failure';
 import type { PlayTrigger } from '@features/playback/core/playStart';
 import type { RepeatMode } from '@features/playback/core/queue';
 import type { QueueTrack } from '@features/playback/core/track';
+import type { FailureKind } from '@shared/failure';
 
 export type PlayerPhase = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'failed';
 

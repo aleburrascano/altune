@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '@shared/apiClient';
-import type { ApiFetch } from '@shared/apiClient';
 import { createHttpAcquisitionPort } from '@features/download';
 import type { RetryRefusal } from '@features/download/core/retry';
-import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import type { ApiFetch } from '@shared/apiClient';
+import { createApiClient } from '@shared/apiClient';
 import type { ScriptedReply } from '@testing/scriptedFetch';
+import { acceptedReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGIN = 'https://altune.test';
 const CONFLICT = 409;

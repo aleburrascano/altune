@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import type { SignInFailureReason } from '@shared/auth';
 import { signInReasonOf } from '@shared/auth/adapters/http/signInReason';
 import { AuthApiError } from '@shared/auth/core/authTypes';
-import type { SignInFailureReason } from '@shared/auth';
+import { describe, expect, it } from 'vitest';
 
 const STATUS_BAD_REQUEST = 400;
 const STATUS_TOO_MANY_REQUESTS = 429;

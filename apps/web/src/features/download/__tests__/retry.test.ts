@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { ApiError, NetworkFailure } from '@shared/failure';
-import { refusalOf, refusalText } from '@features/download/core/retry';
 import type { RetryRefusal } from '@features/download/core/retry';
+import { refusalOf, refusalText } from '@features/download/core/retry';
+import { ApiError, NetworkFailure } from '@shared/failure';
+import { describe, expect, it } from 'vitest';
 
 const CONFLICT = 409;
 const UNAVAILABLE = 503;

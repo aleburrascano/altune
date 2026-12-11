@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
 import type { FavoriteEntry, SavedTrack } from '@features/search';
+import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
 import { hitOf, pageOf, recordingPlayback, unreleasedHitOf } from '@testing/searchFakes';
-import { portsWith, renderSearch, scriptedSearch } from '@features/search/__tests__/searchHarness';
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const PATH = '/search?q=first+light';
 const SEARCH_FAILED = "Couldn't search.";

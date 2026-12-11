@@ -1,10 +1,10 @@
+import type { DevicePrefs } from '@shared/devicePrefs/core/prefs';
 import {
   DEFAULT_DEVICE_PREFS,
   DEVICE_PREF_KEYS,
   shortcutsOf,
   themeOf,
 } from '@shared/devicePrefs/core/prefs';
-import type { DevicePrefs } from '@shared/devicePrefs/core/prefs';
 import type {
   DevicePrefsStore,
   PrefsStorage,

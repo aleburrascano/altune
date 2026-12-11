@@ -1,11 +1,11 @@
+import { SignOutButton } from '@features/account';
+import type { SignOutReply } from '@shared/auth';
+import { AuthApiError, AuthProvider } from '@shared/auth';
+import type { FakeAuthSource } from '@testing/fakeAuthSource';
+import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { SignOutButton } from '@features/account';
-import { AuthApiError, AuthProvider } from '@shared/auth';
-import type { SignOutReply } from '@shared/auth';
-import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
-import type { FakeAuthSource } from '@testing/fakeAuthSource';
 
 const STATUS_SERVER_ERROR = 500;
 const TWO_SIGN_OUTS = 2;

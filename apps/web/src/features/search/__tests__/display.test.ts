@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import { hitKey, hitLine, kindPlural } from '@features/search/core/display';
 import { hitOf } from '@testing/searchFakes';
+import { describe, expect, it } from 'vitest';
 
 const THIRD_ROW = 2;
 

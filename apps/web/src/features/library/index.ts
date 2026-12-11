@@ -1,10 +1,3 @@
-export { LibraryScreen } from '@features/library/view/LibraryScreen';
-export { AlbumLibraryScreen, ArtistLibraryScreen } from '@features/library/view/GroupTracksScreen';
-export { FeaturingScreen } from '@features/library/view/FeaturingScreen';
-export { PlaylistScreen } from '@features/library/view/PlaylistScreen';
-export { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
-export type { AddToPlaylistSheetProps } from '@features/library/view/AddToPlaylistSheet';
-export { LibraryProvider } from '@features/library/view/LibraryProvider';
 export {
   createHttpLibraryPort,
   createHttpPlaylistsPort,
@@ -27,7 +20,14 @@ export type {
   LibraryPort,
   LibraryPorts,
   PlaybackPort,
+  PlaylistsPort,
   PlayOutcome,
   PlayRequest,
-  PlaylistsPort,
 } from '@features/library/ports/libraryPorts';
+export type { AddToPlaylistSheetProps } from '@features/library/view/AddToPlaylistSheet';
+export { AddToPlaylistSheet } from '@features/library/view/AddToPlaylistSheet';
+export { FeaturingScreen } from '@features/library/view/FeaturingScreen';
+export { AlbumLibraryScreen, ArtistLibraryScreen } from '@features/library/view/GroupTracksScreen';
+export { LibraryProvider } from '@features/library/view/LibraryProvider';
+export { LibraryScreen } from '@features/library/view/LibraryScreen';
+export { PlaylistScreen } from '@features/library/view/PlaylistScreen';

@@ -1,6 +1,6 @@
 import type { Hit } from '@features/search/core/hit';
-import { toNewTrack } from '@features/search/core/newTrack';
 import type { NewTrack } from '@features/search/core/newTrack';
+import { toNewTrack } from '@features/search/core/newTrack';
 
 const SAVE_ALL_CONCURRENCY = 4;
 

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { createHtmlAudioEngine } from '@features/playback/adapters/audio/htmlAudio';
+import { describe, expect, it } from 'vitest';
 
 const FAST = 1.5;
 const QUIET = 0.3;

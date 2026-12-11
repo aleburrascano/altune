@@ -1,6 +1,6 @@
+import type { Hit, HitList } from '@features/search/core/hit';
 import { failureKindOf } from '@shared/failure';
 import { failureText } from '@shared/ui';
-import type { Hit, HitList } from '@features/search/core/hit';
 
 export type ListView =
   | { readonly kind: 'loading' }

@@ -1,15 +1,15 @@
+import { ResetPasswordScreen } from '@features/account';
+import { recoveryEntryAt } from '@features/account/core/recoveryWindow';
+import type { PasswordUpdateReply, UpdatePasswordFailureReason } from '@shared/auth';
+import { AuthProvider } from '@shared/auth';
+import { wallNow } from '@shared/timing';
+import { expectAccessible } from '@testing/axe';
+import type { FakeAuthSource } from '@testing/fakeAuthSource';
+import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { ResetPasswordScreen } from '@features/account';
-import { recoveryEntryAt } from '@features/account/core/recoveryWindow';
-import { wallNow } from '@shared/timing';
-import { AuthProvider } from '@shared/auth';
-import type { PasswordUpdateReply, UpdatePasswordFailureReason } from '@shared/auth';
-import { expectAccessible } from '@testing/axe';
-import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
-import type { FakeAuthSource } from '@testing/fakeAuthSource';
 
 const RECOVERY_WINDOW_MS = 300_000;
 const STRONG = 'New-password-2';

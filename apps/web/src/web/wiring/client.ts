@@ -1,8 +1,9 @@
-import { createApiClient } from '@shared/apiClient';
 import type { ApiClient, ApiFetch } from '@shared/apiClient';
+import { createApiClient } from '@shared/apiClient';
 import type { AuthSource } from '@shared/auth';
 import { createLocalPrefsStorage } from '@shared/devicePrefs';
 import { warn } from '@shared/log';
+import type { Telemetry } from '@shared/telemetry';
 import {
   createBrowserScheduler,
   createHttpEventSender,
@@ -10,7 +11,6 @@ import {
   createPageLifecycle,
   createTelemetry,
 } from '@shared/telemetry';
-import type { Telemetry } from '@shared/telemetry';
 import { wallNow } from '@shared/timing';
 import { APP_VERSION } from '@/web/wiring/buildVersion';
 

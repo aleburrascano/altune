@@ -1,14 +1,14 @@
-import type { QueryClient } from '@tanstack/react-query';
-import type { ApiClient, ApiFetch } from '@shared/apiClient';
-import type { AuthSource } from '@shared/auth';
-import { wallNow } from '@shared/timing';
+import type { DownloadsService } from '@features/download';
 import {
   createBrowserScheduler,
   createDownloadsService,
   createHttpAcquisitionPort,
   createHttpStreamOpener,
 } from '@features/download';
-import type { DownloadsService } from '@features/download';
+import type { ApiClient, ApiFetch } from '@shared/apiClient';
+import type { AuthSource } from '@shared/auth';
+import { wallNow } from '@shared/timing';
+import type { QueryClient } from '@tanstack/react-query';
 import { accessTokenOf } from '@/web/wiring/client';
 
 export function createAppDownloads(

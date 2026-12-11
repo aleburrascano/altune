@@ -108,7 +108,7 @@ function headersFor(request: AuthApiRequest): Record<string, string> {
     [SESSION_MODE_HEADER]: SESSION_MODE_COOKIE,
   };
   if (request.path === '/logout' || request.path === '/user') {
-    headers['Authorization'] = `Bearer ${request.accessToken}`;
+    headers.Authorization = `Bearer ${request.accessToken}`;
   }
   return headers;
 }

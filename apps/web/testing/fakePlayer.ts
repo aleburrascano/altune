@@ -23,9 +23,7 @@ export const IDLE_SNAPSHOT: PlayerSnapshot = {
   sleepMinutesLeft: null,
 };
 
-function nothing(): void {
-  return undefined;
-}
+function nothing(): void {}
 
 export function fakePlayer(snapshot: PlayerSnapshot = IDLE_SNAPSHOT): Player {
   return {

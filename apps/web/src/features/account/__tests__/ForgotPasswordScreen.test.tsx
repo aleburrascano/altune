@@ -1,10 +1,10 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
 import { ForgotPasswordScreen } from '@features/account';
+import { renderAccount } from '@features/account/__tests__/renderAccount';
 import type { TransientFailureReason, TransientReply } from '@shared/auth';
 import { expectAccessible } from '@testing/axe';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
-import { renderAccount } from '@features/account/__tests__/renderAccount';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const EMAIL = 'ada@example.com';
 

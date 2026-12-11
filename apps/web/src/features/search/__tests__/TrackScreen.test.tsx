@@ -1,15 +1,15 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
 import type { FavoriteEntry, HitList, SavedTrack, WrongAlbumReport } from '@features/search';
-import { expectAccessible } from '@testing/axe';
-import { deferred } from '@testing/fakeAuthSource';
-import { flushPromises } from '@testing/flushPromises';
-import { hitListOf, hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
 import {
   PLAYER_NOTICE,
   portsResolving,
   renderDetail,
 } from '@features/search/__tests__/detailHarness';
+import { expectAccessible } from '@testing/axe';
+import { deferred } from '@testing/fakeAuthSource';
+import { flushPromises } from '@testing/flushPromises';
+import { hitListOf, hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 const PATH = '/track/deezer/100?q=first+light';
 const TRACK_ID = 'owned-1';
