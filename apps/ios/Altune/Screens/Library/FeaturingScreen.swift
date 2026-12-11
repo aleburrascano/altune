@@ -2,6 +2,7 @@ import AltuneIcons
 import AltuneLibrary
 import AltuneSearch
 import AltuneShared
+import AltuneStrings
 import SwiftUI
 
 struct FeaturingScreen: View {
@@ -30,13 +31,13 @@ struct FeaturingScreen: View {
     }
 
     private var name: String {
-        model.artist.name.isEmpty ? "this artist" : model.artist.name
+        model.artist.name.isEmpty ? Strings.Library.Featuring.ThisArtist.title : model.artist.name
     }
 
     var body: some View {
         DetailPage {
             VStack(alignment: .leading, spacing: Tokens.Spacing._2xs) {
-                Text("Featuring")
+                Text(Strings.Library.Featuring.title)
                     .textStyle(.label)
                     .foregroundStyle(palette.textSecondary)
                 Text(name)
@@ -57,16 +58,16 @@ struct FeaturingScreen: View {
             topMatch.cancel()
         }
         .confirmationDialog(
-            "Delete \(removing?.title ?? "this track")?",
+            Strings.Library.Track.Delete.title,
             isPresented: isRemoving,
             titleVisibility: .visible,
             presenting: removing
         ) { track in
-            Button("Delete", role: .destructive) {
+            Button(Strings.Library.Delete.action, role: .destructive) {
                 Task { await model.actions.delete(track) }
             }
-        } message: { _ in
-            Text("It leaves your library. This cannot be undone.")
+        } message: { track in
+            Text(Strings.Library.Track.Delete.confirm(track: track.title))
         }
         .sheet(isPresented: $isAdding) {
             AddToPlaylistSheet(playlists: playlists, trackIDs: adding) { text in
@@ -85,7 +86,7 @@ struct FeaturingScreen: View {
         } else {
             switch model.state {
             case .loading:
-                LoadingRow(label: "Loading tracks\u{2026}")
+                LoadingRow(label: Strings.Library.Featuring.Loading.status)
             case .failed(let failure):
                 ErrorNotice(
                     message: failure.message(whileTrying: "load tracks"),
@@ -101,7 +102,7 @@ struct FeaturingScreen: View {
         if list.items.isEmpty {
             empty
         } else {
-            MutedText(LibraryDisplay.countLabel(list.items.count, "track"))
+            MutedText(Strings.Library.Tracks.count(count: list.items.count))
             PlayControls(
                 isLoading: false,
                 onPlayAll: { model.playback.playAll(list.items) },
@@ -118,7 +119,7 @@ struct FeaturingScreen: View {
     }
 
     @ViewBuilder private var empty: some View {
-        MutedText("None of your library features \(name) yet.")
+        MutedText(Strings.Library.Featuring.empty(name: name))
         if !model.artist.name.isEmpty {
             Button(exploreLabel, action: explore)
                 .buttonStyle(PillButtonStyle(kind: .primary))
@@ -137,7 +138,9 @@ struct FeaturingScreen: View {
     }
 
     private var exploreLabel: String {
-        topMatch.isSearching ? "Searching\u{2026}" : "Search for \(name)"
+        topMatch.isSearching
+            ? Strings.Library.Featuring.Searching.status
+            : Strings.Library.Featuring.Explore.action(name: name)
     }
 
     private func explore() {
@@ -161,7 +164,7 @@ struct FeaturingScreen: View {
                         isAdding = true
                     },
                     removal: TrackMenuItems.Removal(
-                        title: "Delete from library", icon: Icon.delete,
+                        title: Strings.Library.Delete.action, icon: Icon.delete,
                         action: { removing = track })
                 )
             }

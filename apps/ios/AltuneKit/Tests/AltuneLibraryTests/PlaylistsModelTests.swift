@@ -86,7 +86,7 @@ struct PlaylistsModelTests {
             Issue.record("not created")
             return
         }
-        #expect(created.text == "Created Road. Added 2 tracks to Road. 1 already there.")
+        #expect(created.text == "Created Road. Added 2 songs to Road. 1 already there.")
     }
 
     @Test("a playlist is still made when adding its tracks fails, and the person is told")

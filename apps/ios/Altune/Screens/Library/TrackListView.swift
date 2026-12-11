@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneLibrary
+import AltuneStrings
 import SwiftUI
 
 struct TrackListView: View {
@@ -26,16 +27,16 @@ struct TrackListView: View {
             tracks.startPolling()
         }
         .confirmationDialog(
-            "Delete \(removing?.title ?? "this track")?",
+            Strings.Library.Track.Delete.title,
             isPresented: isRemoving,
             titleVisibility: .visible,
             presenting: removing
         ) { track in
-            Button("Delete", role: .destructive) {
+            Button(Strings.Library.Delete.action, role: .destructive) {
                 Task { await tracks.actions.delete(track) }
             }
-        } message: { _ in
-            Text("It leaves your library. This cannot be undone.")
+        } message: { track in
+            Text(Strings.Library.Track.Delete.confirm(track: track.title))
         }
         .sheet(isPresented: $isAdding) {
             AddToPlaylistSheet(playlists: playlists, trackIDs: adding) { text in
@@ -74,7 +75,7 @@ struct TrackListView: View {
                         isAdding = true
                     },
                     removal: TrackMenuItems.Removal(
-                        title: "Delete from library", icon: Icon.delete,
+                        title: Strings.Library.Delete.action, icon: Icon.delete,
                         action: { removing = track })
                 )
             }

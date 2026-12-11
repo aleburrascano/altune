@@ -22,7 +22,7 @@ struct AddToPlaylistSheet: View {
                     PagedBody(
                         list: playlists.list,
                         action: "load your playlists",
-                        emptyText: "You have no playlists yet. Make one above."
+                        emptyText: Strings.Library.AddToPlaylist.empty
                     ) { items in
                         ForEach(items) { playlist in
                             pickRow(playlist)
@@ -38,7 +38,7 @@ struct AddToPlaylistSheet: View {
                 .padding(Tokens.Spacing.lg)
             }
             .background(palette.canvas)
-            .navigationTitle("Add to playlist")
+            .navigationTitle(Strings.Library.AddToPlaylist.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -47,7 +47,10 @@ struct AddToPlaylistSheet: View {
             }
             .task { await playlists.list.loadIfNeeded() }
             .sheet(isPresented: $isCreating) {
-                NameSheet(title: "New playlist", initial: "", submitLabel: "Create") { name in
+                NameSheet(
+                    title: Strings.Library.Playlist.New.title, initial: "",
+                    submitLabel: Strings.Library.Name.Create.action
+                ) { name in
                     await create(named: name)
                 }
             }
@@ -59,7 +62,7 @@ struct AddToPlaylistSheet: View {
         Button {
             isCreating = true
         } label: {
-            row(icon: Icon.addCircleFilled, title: "New playlist", line: nil)
+            row(icon: Icon.addCircleFilled, title: Strings.Library.Playlist.New.action, line: nil)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("add-new-playlist")

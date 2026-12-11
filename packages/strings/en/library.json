@@ -10,6 +10,14 @@
     "why": "The iOS section chips have no group label"
   },
   "library.sort.field.title": "Sort by",
+  "library.sort.current.title": {
+    "text": "Sort: {sort}",
+    "args": {
+      "sort": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web sort control is a labelled select, which shows its current value as its selection"
+  },
   "library.sort.recent.title": "Recent",
   "library.sort.alphabetical.title": "A–Z",
   "library.sort.year.title": "Year",
@@ -120,12 +128,22 @@
     "why": "iOS shows a plain Loading… row for every list"
   },
   "library.albums.empty": "No albums yet. Save an album to see it.",
+  "library.albums.noMatch.empty": {
+    "text": "No albums match.",
+    "platforms": ["ios"],
+    "why": "The web albums list shows its empty text for a search with no match too"
+  },
   "library.albums.loading.status": {
     "text": "Loading your albums…",
     "platforms": ["web"],
     "why": "iOS shows a plain Loading… row for every list"
   },
   "library.artists.empty": "No artists yet. Save a song to see its artist.",
+  "library.artists.noMatch.empty": {
+    "text": "No artists match.",
+    "platforms": ["ios"],
+    "why": "The web artists list shows its empty text for a search with no match too"
+  },
   "library.artists.loading.status": {
     "text": "Loading your artists…",
     "platforms": ["web"],
@@ -176,6 +194,22 @@
     "platforms": ["web"],
     "why": "The iOS screen shows a spinner instead"
   },
+  "library.track.working.label": {
+    "text": "Working on {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web row has no spinner to name; its retry button changes its own text"
+  },
+  "library.track.more.label": {
+    "text": "More actions for {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web row has a button per action, so it has no menu to name"
+  },
   "library.track.addToPlaylist.label": {
     "text": "Add {title} to a playlist",
     "args": {
@@ -201,17 +235,13 @@
     "why": "The iOS row has one More actions menu instead of a button per action"
   },
   "library.track.delete.title": {
-    "text": "Delete song",
-    "platforms": ["web"],
-    "why": "The iOS dialog is titled with the song name"
+    "text": "Delete song"
   },
   "library.track.delete.confirm": {
     "text": "Delete {track} from your library? This cannot be undone.",
     "args": {
       "track": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS dialog splits this into a title with the song name and a body"
+    }
   },
   "library.track.pending.status": "Downloading…",
   "library.track.failed.status": "Download failed",
@@ -230,37 +260,34 @@
     "why": "The iOS selection bar has no landmark label"
   },
   "library.selection.delete.title": {
-    "text": "Delete songs",
-    "platforms": ["web"],
-    "why": "The iOS dialog is titled with the song count"
+    "text": "Delete songs"
   },
   "library.selection.delete.confirm": {
     "one": "Delete {count} song from your library? This cannot be undone.",
     "other": "Delete {count} songs from your library? This cannot be undone.",
     "args": {
       "count": "int"
-    },
-    "platforms": ["web"],
-    "why": "The iOS dialog splits this into a title with the song count and a body"
+    }
   },
   "library.playlist.new.action": "New playlist",
   "library.playlist.new.title": "New playlist",
   "library.playlist.rename.action": "Rename",
   "library.playlist.rename.title": "Rename playlist",
+  "library.playlist.more.action": {
+    "text": "More",
+    "platforms": ["ios"],
+    "why": "The web playlist header has a button per action, so it has no menu"
+  },
   "library.playlist.addTracks.action": "Add songs",
   "library.playlist.delete.action": "Delete playlist",
   "library.playlist.delete.title": {
-    "text": "Delete playlist",
-    "platforms": ["web"],
-    "why": "The iOS dialog is titled with the playlist name"
+    "text": "Delete playlist"
   },
   "library.playlist.delete.confirm": {
     "text": "Delete {name}? The songs stay in your library.",
     "args": {
       "name": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS dialog splits this into a title with the playlist name and a body"
+    }
   },
   "library.playlist.removeTrack.action": "Remove",
   "library.playlist.removeTrack.title": "Remove from playlist",
@@ -269,9 +296,7 @@
     "args": {
       "track": "string",
       "playlist": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS dialog is titled with the song name and has a separate body"
+    }
   },
   "library.playlist.removeTrack.label": {
     "text": "Remove {title}",
@@ -369,6 +394,19 @@
     "why": "The iOS header falls back to this artist"
   },
   "library.featuring.thisArtist.title": "this artist",
+  "library.featuring.explore.action": {
+    "text": "Search for {name}",
+    "args": {
+      "name": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web featuring screen shows this button from the search feature, which has not moved to strings yet"
+  },
+  "library.featuring.searching.status": {
+    "text": "Searching…",
+    "platforms": ["ios"],
+    "why": "The web featuring screen shows this text from the search feature, which has not moved to strings yet"
+  },
   "library.featuring.loading.status": "Loading songs…",
   "library.featuring.empty": {
     "text": "Nothing in your library featuring {name} yet.",
@@ -391,5 +429,19 @@
     },
     "platforms": ["web"],
     "why": "iOS has no browser tab title"
+  },
+  "library.featuredArtists.updated.status": {
+    "text": "Updated {updated} of {scanned} songs.",
+    "args": {
+      "updated": "int",
+      "scanned": "int"
+    },
+    "platforms": ["ios"],
+    "why": "The web settings screen words this itself until the settings area moves to strings"
+  },
+  "library.searchHistory.cleared.status": {
+    "text": "Search history cleared.",
+    "platforms": ["ios"],
+    "why": "The web settings screen words this itself until the settings area moves to strings"
   }
 }

@@ -1,5 +1,6 @@
 import AltuneLibrary
 import AltuneShared
+import AltuneStrings
 import SwiftUI
 
 struct PagedBody<Item: Identifiable & Equatable & Sendable, Content: View>: View
@@ -24,7 +25,7 @@ where Item.ID: Sendable {
     var body: some View {
         switch list.state {
         case .loading:
-            LoadingRow(label: "Loading\u{2026}")
+            LoadingRow(label: Strings.Library.Loading.status)
         case .failed(let failure):
             ErrorNotice(
                 message: failure.message(whileTrying: action),
@@ -44,7 +45,7 @@ where Item.ID: Sendable {
 
     @ViewBuilder private var footer: some View {
         if list.isLoadingMore {
-            LoadingRow(label: "Loading more\u{2026}")
+            LoadingRow(label: Strings.Library.Loading.status)
         } else if let failure = list.moreFailure {
             ErrorNotice(
                 message: failure.message(whileTrying: "load more"),

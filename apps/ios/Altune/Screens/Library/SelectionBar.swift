@@ -31,12 +31,16 @@ struct SelectionBar: View {
         let selection = tracks.selection
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             HStack(spacing: Tokens.Spacing.sm) {
-                Text("\(selection.count) selected")
+                Text(Strings.Library.Selection.Selected.status(count: selection.count))
                     .textStyle(.bodyStrong)
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityIdentifier("selected-count")
                 Spacer(minLength: 0)
-                Button(tracks.isEverythingSelected ? "Deselect all" : "Select all") {
+                Button(
+                    tracks.isEverythingSelected
+                        ? Strings.Library.Selection.DeselectAll.action
+                        : Strings.Library.Selection.SelectAll.action
+                ) {
                     tracks.toggleSelectAll()
                 }
                 .textStyle(.label)
@@ -65,17 +69,15 @@ struct SelectionBar: View {
         .overlay(alignment: .top) { Rectangle().fill(palette.border).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .confirmationDialog(
-            "Delete \(LibraryDisplay.countLabel(selection.count, "track"))?",
+            Strings.Library.Selection.Delete.title,
             isPresented: $isConfirming,
             titleVisibility: .visible
         ) {
-            Button(
-                "Delete \(LibraryDisplay.countLabel(selection.count, "track"))", role: .destructive
-            ) {
+            Button(Strings.Library.Delete.action, role: .destructive) {
                 Task { await selection.deleteSelected() }
             }
         } message: {
-            Text("They leave your library. This cannot be undone.")
+            Text(Strings.Library.Selection.Delete.confirm(count: selection.count))
         }
         .sheet(isPresented: $isAdding) {
             AddToPlaylistSheet(
@@ -92,9 +94,8 @@ struct SelectionBar: View {
             Button {
                 isAdding = true
             } label: {
-                Label("Playlist", systemImage: Icon.addToQueue.systemName)
+                Label(Strings.Library.AddToPlaylist.action, systemImage: Icon.addToQueue.systemName)
             }
-            .accessibilityLabel("Add to playlist")
             .accessibilityIdentifier("selection-add-to-playlist")
             if let offline {
                 offlineButton(offline)
@@ -103,9 +104,8 @@ struct SelectionBar: View {
                 tracks.addSelectedToQueue()
                 onNotice(tracks.playback.notice)
             } label: {
-                Label("Queue", systemImage: Icon.queue.systemName)
+                Label(Strings.Library.Queue.Last.action, systemImage: Icon.queue.systemName)
             }
-            .accessibilityLabel("Add to queue")
             .accessibilityIdentifier("selection-add-to-queue")
             if tracks.selection.isDeleting {
                 ProgressView()
@@ -114,7 +114,7 @@ struct SelectionBar: View {
                 Button(role: .destructive) {
                     isConfirming = true
                 } label: {
-                    Label("Delete", systemImage: Icon.delete.systemName)
+                    Label(Strings.Library.Delete.action, systemImage: Icon.delete.systemName)
                 }
                 .accessibilityIdentifier("selection-delete")
             }

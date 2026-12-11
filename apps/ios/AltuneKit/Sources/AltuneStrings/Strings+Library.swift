@@ -11,6 +11,7 @@ extension Strings.Library {
     public enum Artists {}
     public enum Chip {}
     public enum Delete {}
+    public enum FeaturedArtists {}
     public enum Featuring {}
     public enum Loading {}
     public enum Name {}
@@ -20,6 +21,7 @@ extension Strings.Library {
     public enum Queue {}
     public enum Screen {}
     public enum Search {}
+    public enum SearchHistory {}
     public enum Select {}
     public enum Selection {}
     public enum Shuffle {}
@@ -76,7 +78,12 @@ extension Strings.Library.Album {
 }
 
 extension Strings.Library.Albums {
+    public enum NoMatch {}
     public static let empty = "No albums yet. Save an album to see it."
+}
+
+extension Strings.Library.Albums.NoMatch {
+    public static let empty = "No albums match."
 }
 
 extension Strings.Library.Artist {
@@ -84,7 +91,12 @@ extension Strings.Library.Artist {
 }
 
 extension Strings.Library.Artists {
+    public enum NoMatch {}
     public static let empty = "No artists yet. Save a song to see its artist."
+}
+
+extension Strings.Library.Artists.NoMatch {
+    public static let empty = "No artists match."
 }
 
 extension Strings.Library.Chip {
@@ -114,8 +126,20 @@ extension Strings.Library.Delete {
     public static let action = "Delete"
 }
 
+extension Strings.Library.FeaturedArtists {
+    public enum Updated {}
+}
+
+extension Strings.Library.FeaturedArtists.Updated {
+    public static func status(updated: Int, scanned: Int) -> String {
+        "Updated \(updated) of \(scanned) songs."
+    }
+}
+
 extension Strings.Library.Featuring {
+    public enum Explore {}
     public enum Loading {}
+    public enum Searching {}
     public enum ThisArtist {}
     public static func empty(name: String) -> String {
         "Nothing in your library featuring \(name) yet."
@@ -123,8 +147,18 @@ extension Strings.Library.Featuring {
     public static let title = "Featuring"
 }
 
+extension Strings.Library.Featuring.Explore {
+    public static func action(name: String) -> String {
+        "Search for \(name)"
+    }
+}
+
 extension Strings.Library.Featuring.Loading {
     public static let status = "Loading songs…"
+}
+
+extension Strings.Library.Featuring.Searching {
+    public static let status = "Searching…"
 }
 
 extension Strings.Library.Featuring.ThisArtist {
@@ -156,6 +190,7 @@ extension Strings.Library.Playlist {
     public enum AddTracks {}
     public enum Delete {}
     public enum Loading {}
+    public enum More {}
     public enum New {}
     public enum RemoveTrack {}
     public enum Rename {}
@@ -169,10 +204,18 @@ extension Strings.Library.Playlist.AddTracks {
 
 extension Strings.Library.Playlist.Delete {
     public static let action = "Delete playlist"
+    public static func confirm(name: String) -> String {
+        "Delete \(name)? The songs stay in your library."
+    }
+    public static let title = "Delete playlist"
 }
 
 extension Strings.Library.Playlist.Loading {
     public static let status = "Loading the playlist…"
+}
+
+extension Strings.Library.Playlist.More {
+    public static let action = "More"
 }
 
 extension Strings.Library.Playlist.New {
@@ -182,6 +225,9 @@ extension Strings.Library.Playlist.New {
 
 extension Strings.Library.Playlist.RemoveTrack {
     public static let action = "Remove"
+    public static func confirm(track: String, playlist: String) -> String {
+        "Remove \(track) from \(playlist)?"
+    }
     public static let title = "Remove from playlist"
 }
 
@@ -223,77 +269,34 @@ extension Strings.Library.Search.Short {
     }
 }
 
+extension Strings.Library.SearchHistory {
+    public enum Cleared {}
+}
+
+extension Strings.Library.SearchHistory.Cleared {
+    public static let status = "Search history cleared."
+}
+
 extension Strings.Library.Select {
     public static let action = "Select"
 }
 
 extension Strings.Library.Selection {
+    public enum Delete {}
     public enum DeselectAll {}
     public enum SelectAll {}
     public enum Selected {}
 }
 
+extension Strings.Library.Selection.Delete {
+    public static func confirm(count: Int) -> String {
+        count == 1
+            ? "Delete \(count) song from your library? This cannot be undone."
+            : "Delete \(count) songs from your library? This cannot be undone."
+    }
+    public static let title = "Delete songs"
+}
+
 extension Strings.Library.Selection.DeselectAll {
     public static let action = "Deselect all"
-}
-
-extension Strings.Library.Selection.SelectAll {
-    public static let action = "Select all"
-}
-
-extension Strings.Library.Selection.Selected {
-    public static func status(count: Int) -> String {
-        "\(count) selected"
-    }
-}
-
-extension Strings.Library.Shuffle {
-    public static let action = "Shuffle"
-}
-
-extension Strings.Library.Sort {
-    public enum Alphabetical {}
-    public enum Field {}
-    public enum Recent {}
-    public enum Year {}
-}
-
-extension Strings.Library.Sort.Alphabetical {
-    public static let title = "A–Z"
-}
-
-extension Strings.Library.Sort.Field {
-    public static let title = "Sort by"
-}
-
-extension Strings.Library.Sort.Recent {
-    public static let title = "Recent"
-}
-
-extension Strings.Library.Sort.Year {
-    public static let title = "Year"
-}
-
-extension Strings.Library.Track {
-    public enum Failed {}
-    public enum Pending {}
-    public enum Play {}
-    public enum Ready {}
-    public enum Retry {}
-}
-
-extension Strings.Library.Track.Failed {
-    public static let status = "Download failed"
-}
-
-extension Strings.Library.Track.Pending {
-    public static let status = "Downloading…"
-}
-
-extension Strings.Library.Track.Play {
-    public static let action = "Play"
-}
-
-extension Strings.Library.Track.Ready {
-    public static let status = "In library"
 }

@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneLibrary
+import AltuneStrings
 import SwiftUI
 
 struct LibraryControls: View {
@@ -17,14 +18,14 @@ struct LibraryControls: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.md) {
             if model.isSearchable {
                 SearchBox(
-                    prompt: "Search your library",
+                    prompt: Strings.Library.Search.placeholder,
                     text: $text,
                     onSubmit: { model.setQuery(text) },
                     onClear: { text = "" }
                 )
                 if isTooShort {
                     MutedText(
-                        "Type at least \(LibraryText.minimumQueryLength) characters to search.")
+                        Strings.Library.Search.Short.body(count: LibraryText.minimumQueryLength))
                 }
             }
             chips
@@ -49,7 +50,7 @@ struct LibraryControls: View {
     private var sortMenu: some View {
         Menu {
             Picker(
-                "Sort by",
+                Strings.Library.Sort.Field.title,
                 selection: Binding(get: { model.sort }, set: { model.setSort($0) })
             ) {
                 ForEach(model.sortOptions, id: \.self) { option in
@@ -57,10 +58,13 @@ struct LibraryControls: View {
                 }
             }
         } label: {
-            Label("Sort: \(model.sort.label)", systemImage: Icon.sort.systemName)
-                .textStyle(.label)
-                .foregroundStyle(palette.accentText)
-                .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
+            Label(
+                Strings.Library.Sort.Current.title(sort: model.sort.label),
+                systemImage: Icon.sort.systemName
+            )
+            .textStyle(.label)
+            .foregroundStyle(palette.accentText)
+            .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
         }
         .accessibilityIdentifier("library-sort")
     }

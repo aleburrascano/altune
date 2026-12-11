@@ -44,7 +44,7 @@ struct NameSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: Tokens.Spacing.md) {
-                TextField("Playlist name", text: $name)
+                TextField(Strings.Library.Name.Field.title, text: $name)
                     .textStyle(.body)
                     .foregroundStyle(palette.textPrimary)
                     .submitLabel(.done)

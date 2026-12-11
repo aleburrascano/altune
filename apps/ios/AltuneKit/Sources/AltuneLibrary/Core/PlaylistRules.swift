@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum NameCheck: Equatable, Sendable {
     case valid(String)
     case problem(String)
@@ -24,9 +26,9 @@ public struct CreatedPlaylist: Equatable, Sendable {
             return
                 "Created \(playlist.name), but the tracks could not be added. Add them from the playlist."
         }
-        guard let outcome else { return "Created \(playlist.name)." }
-        return
-            "Created \(playlist.name). \(PlaylistRules.addedText(outcome, playlistName: playlist.name))"
+        let created = Strings.Library.AddToPlaylist.Created.status(name: playlist.name)
+        guard let outcome else { return created }
+        return "\(created) \(PlaylistRules.addedText(outcome, playlistName: playlist.name))"
     }
 }
 
@@ -49,12 +51,12 @@ public enum PlaylistRules {
 
     public static func addedText(_ outcome: AddOutcome, playlistName: String) -> String {
         if outcome.added == 0 {
-            return outcome.skipped == 1
-                ? "Already in \(playlistName)."
-                : "All \(outcome.skipped) tracks were already in \(playlistName)."
+            return Strings.Library.AddToPlaylist.AlreadyThere.status(
+                count: outcome.skipped, name: playlistName)
         }
-        let added = outcome.added == 1 ? "Added to" : "Added \(outcome.added) tracks to"
-        let skipped = outcome.skipped == 0 ? "" : " \(outcome.skipped) already there."
-        return "\(added) \(playlistName).\(skipped)"
+        let added = Strings.Library.AddToPlaylist.Added.status(
+            count: outcome.added, name: playlistName)
+        guard outcome.skipped > 0 else { return added }
+        return "\(added) \(Strings.Library.AddToPlaylist.Skipped.status(count: outcome.skipped))"
     }
 }

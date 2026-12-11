@@ -95,6 +95,35 @@ files:
   - apps/ios/Altune/Screens/Auth/SetNewPasswordView.swift
   - apps/ios/Altune/Screens/Auth/SignInView.swift
   - apps/ios/Altune/Screens/Auth/SignUpView.swift
+  - apps/ios/Altune/Screens/Library/AddToPlaylistSheet.swift
+  - apps/ios/Altune/Screens/Library/AddTracksSheet.swift
+  - apps/ios/Altune/Screens/Library/CoverTile.swift
+  - apps/ios/Altune/Screens/Library/GroupTracksScreen.swift
+  - apps/ios/Altune/Screens/Library/LibraryControls.swift
+  - apps/ios/Altune/Screens/Library/LibraryRoute.swift
+  - apps/ios/Altune/Screens/Library/LibraryScreen.swift
+  - apps/ios/Altune/Screens/Library/NameSheet.swift
+  - apps/ios/Altune/Screens/Library/PagedBody.swift
+  - apps/ios/Altune/Screens/Library/PlayControls.swift
+  - apps/ios/Altune/Screens/Library/ReloadsOnLibraryChange.swift
+  - apps/ios/Altune/Screens/Library/SelectionBar.swift
+  - apps/ios/Altune/Screens/Library/TrackListView.swift
+  - apps/ios/Altune/Screens/Library/TrackRow.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/ChangeWatch.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/LibraryView.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Core/Types.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AcquisitionPoll.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/AddTracksModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/BulkDelete.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/FeaturingModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryFeature.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/LibraryModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/PagedList.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackActions.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackListModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackSelection.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/AppearanceStore.swift
+  - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/Servers.swift
 rule:
   all:
     - any:

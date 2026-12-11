@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltuneStrings
 import SwiftUI
 
 struct GroupTracksScreen: View {
@@ -41,7 +42,7 @@ struct GroupTracksScreen: View {
             TrackListView(
                 tracks: tracks,
                 playlists: playlists,
-                emptyText: "Nothing from this \(isArtist ? "artist" : "album") is in your library.",
+                emptyText: isArtist ? Strings.Library.Artist.empty : Strings.Library.Album.empty,
                 onNotice: { notice = $0 }
             )
         }

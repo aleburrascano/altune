@@ -87,6 +87,7 @@ let package = Package(
             dependencies: [
                 "AltuneAPI",
                 "AltuneShared",
+                "AltuneStrings",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
             ],

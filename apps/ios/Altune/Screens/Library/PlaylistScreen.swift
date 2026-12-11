@@ -2,6 +2,7 @@ import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
 import AltuneShared
+import AltuneStrings
 import SwiftUI
 
 struct PlaylistScreen: View {
@@ -27,7 +28,7 @@ struct PlaylistScreen: View {
         DetailPage {
             switch page.state {
             case .loading:
-                LoadingRow(label: "Loading the playlist\u{2026}")
+                LoadingRow(label: Strings.Library.Playlist.Loading.status)
             case .failed(let failure):
                 failed(failure)
             case .loaded(let detail):
@@ -40,8 +41,8 @@ struct PlaylistScreen: View {
         .onDisappear { page.stopPolling() }
         .sheet(isPresented: $isRenaming) {
             NameSheet(
-                title: "Rename playlist", initial: page.playlist?.name ?? "",
-                submitLabel: "Rename"
+                title: Strings.Library.Playlist.Rename.title, initial: page.playlist?.name ?? "",
+                submitLabel: Strings.Library.Playlist.Rename.action
             ) { name in
                 await page.rename(to: name).failureText
             }
@@ -52,27 +53,31 @@ struct PlaylistScreen: View {
             }
         }
         .confirmationDialog(
-            "Delete \(page.playlist?.name ?? "this playlist")?",
+            Strings.Library.Playlist.Delete.title,
             isPresented: $isDeleting,
             titleVisibility: .visible
         ) {
-            Button("Delete playlist", role: .destructive) {
+            Button(Strings.Library.Playlist.Delete.action, role: .destructive) {
                 Task { await delete() }
             }
         } message: {
-            Text("The tracks stay in your library.")
+            if let name = page.playlist?.name {
+                Text(Strings.Library.Playlist.Delete.confirm(name: name))
+            }
         }
         .confirmationDialog(
-            "Remove \(removing?.title ?? "this track")?",
+            Strings.Library.Playlist.RemoveTrack.title,
             isPresented: isRemoving,
             titleVisibility: .visible,
             presenting: removing
         ) { track in
-            Button("Remove", role: .destructive) {
+            Button(Strings.Library.Playlist.RemoveTrack.action, role: .destructive) {
                 Task { failure = await page.remove(track).failureText }
             }
-        } message: { _ in
-            Text("It stays in your library.")
+        } message: { track in
+            Text(
+                Strings.Library.Playlist.RemoveTrack.confirm(
+                    track: track.title, playlist: page.playlist?.name ?? ""))
         }
     }
 
@@ -111,7 +116,7 @@ struct PlaylistScreen: View {
                 failure: failure ?? page.actions.failure, notice: notice ?? page.playback.notice)
         }
         if detail.tracks.isEmpty {
-            MutedText("This playlist is empty. Add tracks from your library.")
+            MutedText(Strings.Library.Playlist.empty)
         } else {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                 ForEach(detail.tracks) { track in
@@ -126,7 +131,7 @@ struct PlaylistScreen: View {
             Button {
                 isAddingTracks = true
             } label: {
-                Label("Add tracks", systemImage: Icon.add.systemName)
+                Label(Strings.Library.Playlist.AddTracks.action, systemImage: Icon.add.systemName)
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .accessibilityIdentifier("playlist-add-tracks")
@@ -137,15 +142,17 @@ struct PlaylistScreen: View {
                 Button {
                     isRenaming = true
                 } label: {
-                    Label("Rename", systemImage: Icon.rename.systemName)
+                    Label(
+                        Strings.Library.Playlist.Rename.action, systemImage: Icon.rename.systemName)
                 }
                 Button(role: .destructive) {
                     isDeleting = true
                 } label: {
-                    Label("Delete playlist", systemImage: Icon.delete.systemName)
+                    Label(
+                        Strings.Library.Playlist.Delete.action, systemImage: Icon.delete.systemName)
                 }
             } label: {
-                Label("More", systemImage: Icon.more.systemName)
+                Label(Strings.Library.Playlist.More.action, systemImage: Icon.more.systemName)
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .accessibilityIdentifier("playlist-more")
@@ -180,7 +187,7 @@ struct PlaylistScreen: View {
                     playback: page.playback,
                     actions: page.actions,
                     removal: TrackMenuItems.Removal(
-                        title: "Remove from playlist", icon: Icon.removeCircle,
+                        title: Strings.Library.Playlist.RemoveTrack.title, icon: Icon.removeCircle,
                         action: { removing = track })
                 )
             }

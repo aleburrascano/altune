@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
+import AltuneStrings
 import SwiftUI
 
 struct TrackRow<MenuItems: View>: View {
@@ -80,7 +81,7 @@ struct TrackRow<MenuItems: View>: View {
         if isBusy {
             ProgressView()
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
-                .accessibilityLabel("Working on \(track.title)")
+                .accessibilityLabel(Strings.Library.Track.Working.label(title: track.title))
         } else if mode == .browsing {
             Menu {
                 menuItems
@@ -91,7 +92,7 @@ struct TrackRow<MenuItems: View>: View {
                     .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("More actions for \(track.title)")
+            .accessibilityLabel(Strings.Library.Track.More.label(title: track.title))
             .accessibilityIdentifier("track-menu-\(track.title)")
         }
     }
@@ -119,17 +120,17 @@ struct TrackMenuItems: View {
             Button {
                 playback.play(track, in: among)
             } label: {
-                Label("Play", systemImage: Icon.play.systemName)
+                Label(Strings.Library.Track.Play.action, systemImage: Icon.play.systemName)
             }
             Button {
                 playback.addToQueue([track])
             } label: {
-                Label("Add to queue", systemImage: Icon.addToQueue.systemName)
+                Label(Strings.Library.Queue.Last.action, systemImage: Icon.addToQueue.systemName)
             }
         }
         if let onAddToPlaylist {
             Button(action: onAddToPlaylist) {
-                Label("Add to playlist", systemImage: Icon.addCircle.systemName)
+                Label(Strings.Library.AddToPlaylist.action, systemImage: Icon.addCircle.systemName)
             }
         }
         if track.status == .ready, let offline {
@@ -146,14 +147,14 @@ struct TrackMenuItems: View {
         }
         if let onSelect {
             Button(action: onSelect) {
-                Label("Select", systemImage: Icon.checkCircle.systemName)
+                Label(Strings.Library.Select.action, systemImage: Icon.checkCircle.systemName)
             }
         }
         if track.status == .failed {
             Button {
                 Task { await actions.retry(track) }
             } label: {
-                Label("Retry download", systemImage: Icon.retry.systemName)
+                Label(Strings.Library.Track.Retry.action, systemImage: Icon.retry.systemName)
             }
         }
         Button(role: .destructive, action: removal.action) {

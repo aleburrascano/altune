@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneLibrary
+import AltuneStrings
 import SwiftUI
 
 struct LibraryTab: View {
@@ -109,7 +110,10 @@ struct LibraryScreen: View {
         .reloadsOnLibraryChange { await model.refresh() }
         .onDisappear { model.stopPolling() }
         .sheet(isPresented: $isCreating) {
-            NameSheet(title: "New playlist", initial: "", submitLabel: "Create") { name in
+            NameSheet(
+                title: Strings.Library.Playlist.New.title, initial: "",
+                submitLabel: Strings.Library.Name.Create.action
+            ) { name in
                 await create(named: name)
             }
         }
@@ -117,7 +121,7 @@ struct LibraryScreen: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: Tokens.Spacing.md) {
-            Text("Library")
+            Text(Strings.Library.Screen.title)
                 .textStyle(.displayL)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
@@ -125,7 +129,7 @@ struct LibraryScreen: View {
             Button {
                 isCreating = true
             } label: {
-                Label("New playlist", systemImage: Icon.add.systemName)
+                Label(Strings.Library.Playlist.New.action, systemImage: Icon.add.systemName)
             }
             .buttonStyle(PillButtonStyle(kind: .primary))
             .accessibilityIdentifier("new-playlist")
@@ -175,7 +179,7 @@ struct LibraryScreen: View {
             tracks: tracks,
             playlists: model.playlistsModel,
             emptyText: model.query.isEmpty
-                ? "No tracks yet. Search for music and save it." : "No tracks match.",
+                ? Strings.Library.Tracks.empty : Strings.Library.Tracks.NoMatch.empty,
             onNotice: { notice = $0 }
         )
     }
@@ -201,7 +205,7 @@ struct PlaylistsGrid: View {
         PagedBody(
             list: list,
             action: "load your playlists",
-            emptyText: "No playlists yet. Make one with New playlist."
+            emptyText: Strings.Library.Playlists.empty
         ) { items in
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 140), spacing: Tokens.Spacing.md)],
@@ -232,7 +236,8 @@ struct AlbumsGrid: View {
         PagedBody(
             list: list,
             action: "load your albums",
-            emptyText: isSearching ? "No albums match." : "No albums yet. Save an album to see it."
+            emptyText: isSearching
+                ? Strings.Library.Albums.NoMatch.empty : Strings.Library.Albums.empty
         ) { items in
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 140), spacing: Tokens.Spacing.md)],
@@ -268,7 +273,7 @@ struct ArtistsGrid: View {
             list: list,
             action: "load your artists",
             emptyText: isSearching
-                ? "No artists match." : "No artists yet. Save a track to see its artist."
+                ? Strings.Library.Artists.NoMatch.empty : Strings.Library.Artists.empty
         ) { items in
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 100), spacing: Tokens.Spacing.md)],

@@ -58,7 +58,7 @@ public final class AddTracksModel {
             failure = outcome.failureText
             return nil
         }
-        return PlaylistRules.addedText(result, playlistName: page.playlist?.name ?? "the playlist")
+        return PlaylistRules.addedText(result, playlistName: page.playlist?.name ?? "")
     }
 
     public func stopPolling() {
