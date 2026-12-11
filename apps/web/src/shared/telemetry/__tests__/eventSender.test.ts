@@ -6,6 +6,7 @@ import {
   load,
   namedCases,
   textAt,
+  textsAt,
 } from '@shared/telemetry/__tests__/sharedCases';
 import { emptyReply, jsonReply, scriptedFetch } from '@testing/scriptedFetch';
 import { RESULTS_SHOWN_EVENT, SCREEN_VIEW_EVENT } from '@testing/telemetryFakes';
@@ -27,6 +28,7 @@ function senderOf(replies: Parameters<typeof scriptedFetch>[0], token: string | 
     origin: ORIGIN,
     fetch: script.fetch,
     accessToken: () => Promise.resolve(token),
+    appVersion: 'abc1234',
   });
   return { script, sender };
 }
@@ -87,6 +89,18 @@ describe('the event sender for an event with no session', () => {
       body: SIGNED_OUT_EVENT,
     });
     expect(script.requests[0]?.headers.authorization).toBeUndefined();
+  });
+
+  it('names its platform and build in the headers the public route requires', async () => {
+    const { script, sender } = senderOf([emptyReply()]);
+    await sender.send(SIGNED_OUT_EVENT, 'open');
+    const names = textsAt(load('events.json'), 'openHeaders');
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+      expect(script.requests[0]?.headers[name.toLowerCase()]).toBeTruthy();
+    }
+    expect(script.requests[0]?.headers['x-altune-platform']).toBe('web');
+    expect(script.requests[0]?.headers['x-altune-app-version']).toBe('abc1234');
   });
 
   it('sends with no token when none exists', async () => {

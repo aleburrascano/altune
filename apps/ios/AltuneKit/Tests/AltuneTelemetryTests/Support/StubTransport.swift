@@ -17,6 +17,7 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
         let path: String
         let body: String
         let authorization: String?
+        let headers: [String: String]
     }
 
     private let lock = NSLock()
@@ -54,7 +55,10 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
             method: request.method.rawValue,
             path: request.path ?? "",
             body: Self.compact(data),
-            authorization: request.headerFields[.authorization]
+            authorization: request.headerFields[.authorization],
+            headers: Dictionary(
+                request.headerFields.map { ($0.name.canonicalName, $0.value) },
+                uniquingKeysWith: { first, _ in first })
         )
         lock.withLock { sent.append(record) }
         if let failure { throw failure }

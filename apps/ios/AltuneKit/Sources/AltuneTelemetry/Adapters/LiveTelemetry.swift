@@ -47,7 +47,8 @@ public enum LiveTelemetry {
             entropy: host.entropy,
             sender: OpenAPIEventSender(
                 client: client, tokens: tokens,
-                openPoster: OpenEventPoster(transport: transport, serverURL: serverURL)),
+                openPoster: OpenEventPoster(
+                    transport: transport, serverURL: serverURL, appVersion: appVersion)),
             store: host.store,
             log: host.log,
             appVersion: appVersion

@@ -45,7 +45,12 @@ export function createClientTelemetry(
       newId: () => crypto.randomUUID(),
     },
     scheduler: createBrowserScheduler(),
-    sender: createHttpEventSender({ origin, fetch, accessToken: () => accessTokenOf(source) }),
+    sender: createHttpEventSender({
+      origin,
+      fetch,
+      accessToken: () => accessTokenOf(source),
+      appVersion: APP_VERSION,
+    }),
     store: createOutboxStorage(createLocalPrefsStorage(), log),
     lifecycle: createPageLifecycle({ document: page.document, window: page }),
     log,

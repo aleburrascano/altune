@@ -41,6 +41,7 @@ The events a client builds from what the person did, with Expo's payload keys. A
 ## `events.json`
 
 - `paths`: the route of each channel, and `open`, the public route that takes an open event (see `open` in `outbox.json`) with no token and no `session_id` in its payload. Which channel a type is on is in `spec/events/catalog.json`, which both suites read.
+- `openHeaders`: the headers every request to the open path carries, because the server takes the platform (`web` or `ios`) and the build from them and refuses an event without them.
 - `pathOf`: `{ type, open, expect }`. The path a sender posts an event to.
 - `wire`: how an event becomes the request body: session id into the payload, the id and time, the correlation id lifted to the top level of an operational event, and no owner.
 - `screenView`: the event for a route (the pattern, never the address with its ids). A signed-out screen builds the same event; it is sent to the public path (see `open` in `outbox.json`).

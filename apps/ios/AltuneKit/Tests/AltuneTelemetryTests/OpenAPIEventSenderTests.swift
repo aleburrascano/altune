@@ -110,6 +110,23 @@ struct OpenAPIEventSenderTests {
         #expect(await store.entries.isEmpty)
     }
 
+    @Test("an open event names its platform and build in the headers the server requires")
+    func openEventNamesItsClient() async throws {
+        let transport = StubTransport()
+        let (telemetry, _) = rig(transport, token: nil)
+        await telemetry.recordScreenView(.signIn)
+        await telemetry.flush()
+
+        let sent = try #require(transport.requests.first)
+        let required = try SharedCases.load("events.json")["openHeaders"].texts
+        #expect(!required.isEmpty)
+        for name in required {
+            #expect(sent.headers[name.lowercased()]?.isEmpty == false, Comment(rawValue: name))
+        }
+        #expect(sent.headers["x-altune-platform"] == "ios")
+        #expect(sent.headers["x-altune-app-version"] == "9.9")
+    }
+
     @Test("an open event is sent with no session at all")
     func openEventNeedsNoSession() async throws {
         let transport = StubTransport()

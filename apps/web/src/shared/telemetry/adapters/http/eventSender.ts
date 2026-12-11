@@ -12,6 +12,7 @@ interface EventSenderParts {
   readonly origin: string;
   readonly fetch: ApiFetch;
   readonly accessToken: AccessToken;
+  readonly appVersion: string;
 }
 
 function pathOf(type: ClientEventType, access: SendAccess): string {
@@ -24,7 +25,9 @@ async function headersOf(
   access: SendAccess,
 ): Promise<Record<string, string>> {
   const base = { Accept: 'application/json', 'Content-Type': 'application/json' };
-  if (access === 'open') return base;
+  if (access === 'open') {
+    return { ...base, 'X-Altune-Platform': 'web', 'X-Altune-App-Version': parts.appVersion };
+  }
   const token = await parts.accessToken();
   if (token === null) throw new ApiError(HTTP_UNAUTHORIZED, 'no signed-in session', undefined);
   return { ...base, Authorization: `Bearer ${token}` };
