@@ -22,4 +22,4 @@ It is committed and never edited by hand. `npm run build` rewrites it, `npm run 
 
 ## Using an icon
 
-Swift code never writes an SF Symbol name. It writes `Image(systemName: Icon.play.systemName)`, or takes an `Icon` as a parameter. The ast-grep rule `no-sf-symbol-literal` fails on a string literal passed as `systemName:` or `systemImage:`. A new icon is one line in `icons.json` and a `npm run build`.
+Swift code does not pass an SF Symbol name as a string. It writes `Image(systemName: Icon.play.systemName)`, or takes an `Icon` as a parameter. The ast-grep rule `no-sf-symbol-literal` fails on a string literal passed as `systemName:` or `systemImage:`. A new icon is one line in `icons.json` and a `npm run build`.
