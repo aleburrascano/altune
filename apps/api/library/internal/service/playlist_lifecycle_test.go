@@ -325,9 +325,9 @@ func TestPlaylistLifecycleService_Create_RefusesAMalformedKey(t *testing.T) {
 func TestPlaylistLifecycleService_Create_StampsWallClockInUTC(t *testing.T) {
 	svc := service.MustNewPlaylistLifecycleService(memory.NewPlaylistRepo(), events.NoopPublisher(), clock.Now, ids.Real)
 
-	before := clock.Now()
+	before := clock.Now().Round(time.Microsecond)
 	pl, _, err := svc.Create(t.Context(), librarytest.UserId(), "Clocked", nil)
-	after := clock.Now()
+	after := clock.Now().Round(time.Microsecond)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
