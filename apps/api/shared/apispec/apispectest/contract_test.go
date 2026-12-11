@@ -67,17 +67,23 @@ func (s *shop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if s.bad {
 			key += string(rune('a' + len(s.orders)))
 		}
-		status := http.StatusCreated
-		if _, seen := s.orders[key]; !seen {
-			s.orders[key] = "order-" + key
-		} else if s.repeatStatus != 0 {
-			status = s.repeatStatus
-		}
+		status := s.placeOrder(key)
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(s.orders[key]))
 	default:
 		w.WriteHeader(http.StatusOK)
 	}
+}
+
+func (s *shop) placeOrder(key string) int {
+	_, seen := s.orders[key]
+	if !seen {
+		s.orders[key] = "order-" + key
+	}
+	if seen && s.repeatStatus != 0 {
+		return s.repeatStatus
+	}
+	return http.StatusCreated
 }
 
 func authed() http.Header { return http.Header{"Authorization": {"Bearer x"}} }
