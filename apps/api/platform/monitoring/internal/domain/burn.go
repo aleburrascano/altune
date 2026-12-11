@@ -6,12 +6,8 @@ import (
 )
 
 const (
-	SLOWindowDays       = 28
-	FastBurnLongWindow  = time.Hour
-	FastBurnShortWindow = FastBurnLongWindow / 12
-	FastBurnBudgetShare = 0.02
-	FastBurnMinTotal    = 20
-	burnRounding        = 1e-9
+	SLOWindowDays = 28
+	burnRounding  = 1e-9
 )
 
 type WindowCounts struct {
@@ -30,15 +26,30 @@ func BurnRate(c WindowCounts, target float64) float64 {
 	return float64(c.Bad()) / float64(c.Total) / (1 - target)
 }
 
-func FastBurnThreshold(target float64) float64 {
-	workbook := FastBurnBudgetShare * SLOWindowDays * 24 * float64(time.Hour) / float64(FastBurnLongWindow)
-	return math.Min(workbook, 1/(1-target))
+type BurnPolicy struct {
+	Threshold float64
+	Long      time.Duration
+	Short     time.Duration
+	MinTotal  uint64
+	MinBad    uint64
 }
 
-func FastBurning(long, short WindowCounts, target float64) bool {
-	if long.Total < FastBurnMinTotal || short.Total == 0 {
+func (p BurnPolicy) EffectiveThreshold(target float64) float64 {
+	return math.Min(p.Threshold, 1/(1-target))
+}
+
+func (p BurnPolicy) Latch() time.Duration {
+	return p.Long
+}
+
+func (p BurnPolicy) SampleRetention() time.Duration {
+	return p.Long + time.Minute
+}
+
+func (p BurnPolicy) Burning(long, short WindowCounts, target float64) bool {
+	if long.Total < p.MinTotal || long.Bad() < p.MinBad || short.Total == 0 {
 		return false
 	}
-	threshold := FastBurnThreshold(target)
+	threshold := p.EffectiveThreshold(target)
 	return BurnRate(long, target)+burnRounding >= threshold && BurnRate(short, target)+burnRounding >= threshold
 }

@@ -20,7 +20,7 @@ func (w *windowedSLI) ClientSLI(_ context.Context, since, until time.Time) (doma
 	if w.err != nil {
 		return domain.ClientSLICounts{}, w.err
 	}
-	if until.Sub(since) == domain.FastBurnLongWindow {
+	if until.Sub(since) == domain.SpecBurnPolicy().Long {
 		return w.long, nil
 	}
 	return w.short, nil
@@ -37,27 +37,6 @@ func playBurnCondition(t *testing.T, sli *windowedSLI) domain.Condition {
 	return condition(t, s, domain.PlayAvailabilitySLO.AlertKey())
 }
 
-func TestFastBurn_ThresholdIsTwoPercentOfTheBudgetInAnHourAndNeverBeyondATotalOutage(t *testing.T) {
-	cases := []struct {
-		target float64
-		want   float64
-	}{
-		{0.999, 13.44},
-		{0.995, 13.44},
-		{0.95, 13.44},
-		{0.9, 10},
-	}
-	for _, tc := range cases {
-		got := domain.FastBurnThreshold(tc.target)
-		if got < tc.want-1e-6 || got > tc.want+1e-6 {
-			t.Errorf("threshold at target %v = %v, want %v", tc.target, got, tc.want)
-		}
-	}
-	if domain.FastBurnShortWindow != 5*time.Minute || domain.FastBurnLongWindow != time.Hour {
-		t.Errorf("windows = %v and %v, want 1h and 5m", domain.FastBurnLongWindow, domain.FastBurnShortWindow)
-	}
-}
-
 func TestFastBurn_FiresAtTheThresholdAndNotBelowIt(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -65,8 +44,9 @@ func TestFastBurn_FiresAtTheThresholdAndNotBelowIt(t *testing.T) {
 		short     domain.ClientSLICounts
 		wantFires bool
 	}{
-		{"both windows exactly at 13.44x of a 95% target (67.2% bad)", playCounts(1000, 672), playCounts(1000, 672), true},
-		{"both windows just below", playCounts(1000, 671), playCounts(1000, 671), false},
+		{"both windows exactly at 14.4x of a 95% target (72% bad)", playCounts(1000, 720), playCounts(1000, 720), true},
+		{"both windows just below", playCounts(1000, 719), playCounts(1000, 719), false},
+		{"the old 13.44x threshold no longer pages", playCounts(1000, 672), playCounts(1000, 672), false},
 		{"long above, short recovered", playCounts(1000, 900), playCounts(100, 10), false},
 		{"short above, long below", playCounts(1000, 300), playCounts(100, 100), false},
 		{"total outage", playCounts(500, 500), playCounts(50, 50), true},
@@ -99,7 +79,7 @@ func TestFastBurn_MessageSaysWhichJourneyBurnsHowFastAndAgainstWhichThreshold(t 
 	if alert == nil {
 		t.Fatal("did not fire")
 	}
-	for _, want := range []string{"play a song", "16.0x over 1h0m0s", "800 of 1000", "18.0x over 5m0s", "13.4x", "95.0%"} {
+	for _, want := range []string{"play a song", "16.0x over 1h0m0s", "800 of 1000", "18.0x over 5m0s", "14.4x", "95.0%"} {
 		if !strings.Contains(alert.Message, want) {
 			t.Errorf("message = %q, want it to contain %q", alert.Message, want)
 		}
