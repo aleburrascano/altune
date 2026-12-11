@@ -29,24 +29,13 @@ export interface RankedResult {
 }
 
 export interface TappedResult extends RankedResult {
-  readonly title: string;
-  readonly subtitle: string | null;
   readonly confidence: string | null;
 }
 
 export interface LibraryAdd {
-  readonly title: string;
-  readonly artist: string;
-  readonly album: string | null;
+  readonly provider: string | null;
+  readonly externalId: string | null;
   readonly year: number | null;
-  readonly resultSignature: string | null;
-}
-
-export interface WrongAlbum {
-  readonly kind: string;
-  readonly title: string;
-  readonly subtitle: string | null;
-  readonly album: string | null;
   readonly resultSignature: string | null;
 }
 
@@ -56,8 +45,6 @@ export interface ProviderOutcome {
 }
 
 export interface ListenedTrack {
-  readonly title: string;
-  readonly artist: string;
   readonly sourceKind: 'library' | 'preview';
   readonly trackId: string | null;
   readonly surface: string | null;
@@ -110,10 +97,9 @@ export function resultClickedEvent(
   return buildResultClicked(
     {
       kind: tapped.kind,
-      title: tapped.title,
-      subtitle: tapped.subtitle,
       confidence: tapped.confidence,
       provider: tapped.provider,
+      external_id: tapped.externalId,
       ...signatureField(tapped.resultSignature),
       position: rank >= 0 ? rank : rowPosition,
     },
@@ -124,9 +110,8 @@ export function resultClickedEvent(
 export function libraryAddEvent(searchId: string | null, added: LibraryAdd): BuiltEvent {
   return buildLibraryAdd(
     {
-      title: added.title,
-      artist: added.artist,
-      album: added.album,
+      provider: added.provider,
+      external_id: added.externalId,
       year: added.year,
       ...signatureField(added.resultSignature),
     },
@@ -134,12 +119,11 @@ export function libraryAddEvent(searchId: string | null, added: LibraryAdd): Bui
   );
 }
 
-export function wrongAlbumPayload(report: WrongAlbum): EventPayload {
+export function wrongAlbumPayload(report: RankedResult): EventPayload {
   return {
     kind: report.kind,
-    title: report.title,
-    subtitle: report.subtitle,
-    album: report.album,
+    provider: report.provider,
+    external_id: report.externalId,
     ...signatureField(report.resultSignature),
   };
 }
@@ -150,7 +134,7 @@ export function searchFailedEvent(error: unknown, source: QueryFailureSource): B
   return buildSearchFailed({
     source,
     ...(error instanceof ApiError ? { status: error.status } : null),
-    ...(correlationId === undefined ? null : { correlationId }),
+    ...(correlationId === undefined ? null : { correlation_id: correlationId }),
   });
 }
 
@@ -183,8 +167,6 @@ export function listenEvent(
 ): BuiltEvent {
   return LISTEN_BUILDERS[type](
     {
-      title: track.title,
-      artist: track.artist,
       source_kind: track.sourceKind,
       track_id: track.trackId,
       surface: track.surface,

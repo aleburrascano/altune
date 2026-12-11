@@ -7,8 +7,6 @@ import type { QueueTrack } from '@features/playback/core/track';
 
 function listenedOf(track: QueueTrack): ListenedTrack {
   return {
-    title: track.title,
-    artist: track.artist,
     sourceKind: track.trackId === null ? 'preview' : 'library',
     trackId: track.trackId,
     surface: null,

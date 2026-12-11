@@ -57,8 +57,6 @@ function rankedOf(row: Fields): RankedResult {
 function tappedOf(row: Fields): TappedResult {
   return {
     ...rankedOf(row),
-    title: textAt(row, 'title'),
-    subtitle: textOrNullAt(row, 'subtitle'),
     confidence: textOrNullAt(row, 'confidence'),
   };
 }
@@ -111,9 +109,8 @@ describe('library_add: the cases shared with the Swift app', () => {
     const added = fieldsAt(row, 'added');
 
     const event = libraryAddEvent(textOrNullAt(row, 'searchId'), {
-      title: textAt(added, 'title'),
-      artist: textAt(added, 'artist'),
-      album: textOrNullAt(added, 'album'),
+      provider: textOrNullAt(added, 'provider'),
+      externalId: textOrNullAt(added, 'externalId'),
       year: numberOrNullAt(added, 'year'),
       resultSignature: textOrNullAt(added, 'resultSignature'),
     });
@@ -128,9 +125,8 @@ describe('the wrong_album payload: the cases shared with the Swift app', () => {
 
     const payload = wrongAlbumPayload({
       kind: textAt(report, 'kind'),
-      title: textAt(report, 'title'),
-      subtitle: textOrNullAt(report, 'subtitle'),
-      album: textOrNullAt(report, 'album'),
+      provider: textOrNullAt(report, 'provider'),
+      externalId: textOrNullAt(report, 'externalId'),
       resultSignature: textOrNullAt(report, 'resultSignature'),
     });
 
@@ -170,8 +166,6 @@ describe('play, skip and completed: the cases shared with the Swift app', () => 
   it.each(discoveryCases('listen'))('%s', (_name, row) => {
     const spec = fieldsAt(row, 'track');
     const track: ListenedTrack = {
-      title: textAt(spec, 'title'),
-      artist: textAt(spec, 'artist'),
       sourceKind: textAt(spec, 'sourceKind') === 'preview' ? 'preview' : 'library',
       trackId: textOrNullAt(spec, 'trackId'),
       surface: textOrNullAt(spec, 'surface'),

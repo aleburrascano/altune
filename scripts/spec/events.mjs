@@ -7,19 +7,23 @@ export const PLATFORMS = ["web", "ios"];
 export const TRANSPORTS = ["outbox", "api"];
 export const CHANNELS = ["discovery", "operational"];
 export const STATUSES = ["live", "planned", "legacy"];
-export const FIELD_TYPES = ["boolean", "integer", "number", "enum", "id", "diagnostic"];
+export const FIELD_TYPES = ["boolean", "integer", "number", "enum", "id", "server_key", "diagnostic", "rows"];
 export const DIAGNOSTIC_EVENT = "client_error";
+export const IMPLICIT_FIELDS = ["session_id", "correlation_id"];
 
 const TOP_KEYS = ["idKinds", "events"];
 const EVENT_KEYS = ["name", "channel", "status", "senders", "senderReason", "aliases", "meaning", "fields", "example"];
 const EVENT_REQUIRED = ["name", "channel", "status", "senders", "aliases", "meaning", "fields", "example"];
 const ID_KIND_KEYS = ["maxLength"];
-const FIELD_KEYS = ["type", "required", "values", "minimum", "maximum", "id", "maxLength"];
+const FIELD_KEYS = ["type", "required", "values", "minimum", "maximum", "id", "maxLength", "maxRows", "fields"];
 const NAME_PATTERN = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const ENUM_VALUE_PATTERN = /^[!-~]{1,64}$/;
-const ID_PATTERN = /^[A-Za-z0-9_.:~-]+$/;
+const ID_PATTERN = /^[A-Za-z0-9_.:~/()[\]*-]+$/;
+const CONTROL_PATTERN = /\p{Cc}/u;
+const MAX_SERVER_KEY_LENGTH = 4096;
 const MAX_ID_LENGTH = 128;
-const MAX_DIAGNOSTIC_LENGTH = 4000;
+const MAX_DIAGNOSTIC_LENGTH = 4001;
+const MAX_ROWS = 1000;
 const MAX_FIELDS = 32;
 const MAX_MEANING_LENGTH = 200;
 
@@ -116,14 +120,21 @@ const TYPE_KEYS = {
   number: ["type", "required", "minimum", "maximum"],
   enum: ["type", "required", "values"],
   id: ["type", "required", "id"],
+  server_key: ["type", "required", "maxLength"],
   diagnostic: ["type", "required", "maxLength"],
+  rows: ["type", "required", "maxRows", "fields"],
 };
 
 const FREE_TEXT_TYPES = ["string", "text", "any", "object", "array"];
 
-function readField(eventName, name, raw, idKinds, problems) {
-  const where = `events.${eventName}.fields.${name}`;
+function readField(parent, eventName, name, raw, idKinds, problems, inRow) {
+  const where = `${parent}.${name}`;
   if (!NAME_PATTERN.test(name)) problems.add(where, "the field name must be lower snake case");
+  if (!inRow && IMPLICIT_FIELDS.includes(name)) problems.add(where, `${name} is on every event already; do not declare it`);
+  if (inRow && (raw?.type === "rows" || raw?.type === "diagnostic")) {
+    problems.add(`${where}.type`, `a row field cannot be ${raw.type}`);
+    return undefined;
+  }
   if (!isPlainObject(raw)) {
     problems.add(where, "must be an object");
     return undefined;
@@ -159,21 +170,53 @@ function readField(eventName, name, raw, idKinds, problems) {
     }
     field.maxLength = raw.maxLength;
   }
+  if (raw.type === "server_key") {
+    if (!Number.isInteger(raw.maxLength) || raw.maxLength < 1 || raw.maxLength > MAX_SERVER_KEY_LENGTH) {
+      problems.add(`${where}.maxLength`, `must be an integer from 1 to ${MAX_SERVER_KEY_LENGTH}`);
+    }
+    field.maxLength = raw.maxLength;
+  }
+  if (raw.type === "rows") {
+    if (!Number.isInteger(raw.maxRows) || raw.maxRows < 1 || raw.maxRows > MAX_ROWS) {
+      problems.add(`${where}.maxRows`, `must be an integer from 1 to ${MAX_ROWS}`);
+    }
+    field.maxRows = raw.maxRows;
+    field.fields = readFieldMap(`${where}.fields`, eventName, raw.fields, idKinds, problems, true);
+  }
   return field;
 }
 
-function readFields(eventName, raw, idKinds, problems) {
+function readFieldMap(parent, eventName, raw, idKinds, problems, inRow) {
   const fields = [];
   if (!isPlainObject(raw)) {
-    problems.add(`events.${eventName}.fields`, "must be an object");
+    problems.add(parent, "must be an object");
     return fields;
   }
-  if (Object.keys(raw).length > MAX_FIELDS) problems.add(`events.${eventName}.fields`, `at most ${MAX_FIELDS} fields, the server's payload key limit`);
+  if (Object.keys(raw).length > MAX_FIELDS) problems.add(parent, `at most ${MAX_FIELDS} fields, the server's payload key limit`);
   for (const [name, value] of Object.entries(raw)) {
-    const field = readField(eventName, name, value, idKinds, problems);
+    const field = readField(parent, eventName, name, value, idKinds, problems, inRow);
     if (field !== undefined) fields.push(field);
   }
   return fields;
+}
+
+function readFields(eventName, raw, idKinds, problems) {
+  return readFieldMap(`events.${eventName}.fields`, eventName, raw, idKinds, problems, false);
+}
+
+function rowsProblem(field, idKinds, value) {
+  if (!Array.isArray(value) || value.length > field.maxRows) return `must be a list of at most ${field.maxRows} rows`;
+  const byName = new Map(field.fields.map((sub) => [sub.name, sub]));
+  for (const [index, row] of value.entries()) {
+    if (!isPlainObject(row)) return `row ${index} must be an object`;
+    for (const [key, inner] of Object.entries(row)) {
+      const sub = byName.get(key);
+      if (sub === undefined) return `row ${index} holds "${key}", which is not a declared row field`;
+      const problem = inner === null ? undefined : valueProblem(sub, idKinds, inner);
+      if (problem !== undefined) return `row ${index} ${key} ${problem}`;
+    }
+  }
+  return undefined;
 }
 
 export function valueProblem(field, idKinds, value) {
@@ -190,11 +233,16 @@ export function valueProblem(field, idKinds, value) {
       return field.values.includes(value) ? undefined : `must be one of ${field.values.join(", ")}`;
     case "id": {
       const kind = idKinds.get(field.id);
-      if (typeof value !== "string" || !ID_PATTERN.test(value)) return "must be an id of letters, digits and _ . : ~ -";
+      if (typeof value !== "string" || (value !== "" && !ID_PATTERN.test(value))) return "must be an id of letters, digits and _ . : ~ / ( ) [ ] * -";
       return value.length > kind.maxLength ? `must be at most ${kind.maxLength} characters` : undefined;
     }
+    case "server_key":
+      if (typeof value !== "string" || CONTROL_PATTERN.test(value)) return "must be text without control characters";
+      return [...value].length > field.maxLength ? `must be at most ${field.maxLength} characters` : undefined;
     case "diagnostic":
       return typeof value === "string" && value.length <= field.maxLength ? undefined : `must be text of at most ${field.maxLength} characters`;
+    case "rows":
+      return rowsProblem(field, idKinds, value);
     default:
       return "has an unknown type";
   }
@@ -213,7 +261,7 @@ function readExample(event, idKinds, problems) {
       problems.add(`${where}.${key}`, "is not a declared field");
       continue;
     }
-    const problem = valueProblem(field, idKinds, value);
+    const problem = value === null && !field.required ? undefined : valueProblem(field, idKinds, value);
     if (problem !== undefined) problems.add(`${where}.${key}`, problem);
   }
   for (const field of event.fields) {

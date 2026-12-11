@@ -4,6 +4,7 @@
 
 - `events.mjs` reads `spec/events/catalog.json` into typed entries and fails with the file, the entry and the field. It is the only parser of that file.
 - `errors.mjs` does the same for `spec/errors/codes.json`.
+- `fieldsGo.mjs` and `undeclaredSql.mjs` write what the catalog's fields become: the Go table that `apps/api/shared/eventfields` checks a payload against, and the ops query that counts the keys no event declares.
 - `genspec.mjs` writes the generated files. `--check` writes nothing and fails when a file differs from a fresh generation; `scripts/check/checks/spec-generated.sh` runs it, with its self-test in `__tests__/genspec.test.sh`.
 
 ## Must not

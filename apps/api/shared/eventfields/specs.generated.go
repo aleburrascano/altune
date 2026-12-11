@@ -1,0 +1,85 @@
+package eventfields
+
+var specs = map[string][]fieldSpec{
+	"results_shown": {
+		{Name: "results", Kind: kindRows, MaxRows: 200, Rows: []fieldSpec{{Name: "result_signature", Kind: kindServerKey, MaxLength: 4096}, {Name: "position", Kind: kindInteger, Min: 0, Max: 1000}, {Name: "provider", Kind: kindID, MaxLength: 32}, {Name: "confidence", Kind: kindEnum, Values: []string{"low", "medium", "high"}}}},
+	},
+	"result_clicked": {
+		{Name: "kind", Kind: kindEnum, Values: []string{"track", "album", "artist", "playlist", "unknown", "other"}},
+		{Name: "confidence", Kind: kindEnum, Values: []string{"low", "medium", "high"}},
+		{Name: "provider", Kind: kindID, MaxLength: 32},
+		{Name: "external_id", Kind: kindID, MaxLength: 128},
+		{Name: "result_signature", Kind: kindServerKey, MaxLength: 4096},
+		{Name: "position", Kind: kindInteger, Min: 0, Max: 1000},
+	},
+	"play": {
+		{Name: "source_kind", Kind: kindEnum, Values: []string{"library", "preview"}},
+		{Name: "track_id", Kind: kindID, MaxLength: 64},
+		{Name: "surface", Kind: kindID, MaxLength: 32},
+		{Name: "result_signature", Kind: kindServerKey, MaxLength: 4096},
+		{Name: "dwell_ms", Kind: kindInteger, Min: 0, Max: 86400000},
+	},
+	"skip": {
+		{Name: "source_kind", Kind: kindEnum, Values: []string{"library", "preview"}},
+		{Name: "track_id", Kind: kindID, MaxLength: 64},
+		{Name: "surface", Kind: kindID, MaxLength: 32},
+		{Name: "result_signature", Kind: kindServerKey, MaxLength: 4096},
+		{Name: "dwell_ms", Kind: kindInteger, Min: 0, Max: 86400000},
+	},
+	"completed": {
+		{Name: "source_kind", Kind: kindEnum, Values: []string{"library", "preview"}},
+		{Name: "track_id", Kind: kindID, MaxLength: 64},
+		{Name: "surface", Kind: kindID, MaxLength: 32},
+		{Name: "result_signature", Kind: kindServerKey, MaxLength: 4096},
+		{Name: "dwell_ms", Kind: kindInteger, Min: 0, Max: 86400000},
+	},
+	"library_add": {
+		{Name: "provider", Kind: kindID, MaxLength: 32},
+		{Name: "external_id", Kind: kindID, MaxLength: 128},
+		{Name: "result_signature", Kind: kindServerKey, MaxLength: 4096},
+		{Name: "year", Kind: kindInteger, Min: 0, Max: 3000},
+	},
+	"wrong_album": {
+		{Name: "kind", Kind: kindEnum, Values: []string{"track", "album", "artist", "playlist", "unknown", "other"}},
+		{Name: "provider", Kind: kindID, MaxLength: 32},
+		{Name: "external_id", Kind: kindID, MaxLength: 128},
+		{Name: "result_signature", Kind: kindServerKey, MaxLength: 4096},
+	},
+	"search_failed": {
+		{Name: "source", Kind: kindEnum, Values: []string{"search", "unreleased_search", "suggest", "history", "record_history", "clear_history"}},
+		{Name: "status", Kind: kindInteger, Min: 100, Max: 599},
+	},
+	"search_degraded": {
+		{Name: "result_count", Kind: kindInteger, Min: 0, Max: 100000},
+		{Name: "degraded_providers", Kind: kindRows, MaxRows: 32, Rows: []fieldSpec{{Name: "provider", Kind: kindID, MaxLength: 32}, {Name: "status", Kind: kindID, MaxLength: 32}}},
+	},
+	"client_error": {
+		{Name: "source", Kind: kindEnum, Values: []string{"uncaught", "unhandled_rejection", "boundary", "query", "mutation", "playback"}},
+		{Name: "message", Kind: kindDiagnostic, MaxLength: 501},
+		{Name: "stack", Kind: kindDiagnostic, MaxLength: 4001},
+		{Name: "app_version", Kind: kindID, MaxLength: 64},
+		{Name: "suppressed_repeats", Kind: kindInteger, Min: 1, Max: 1000000},
+	},
+	"failure_shown": {},
+	"screen_view": {
+		{Name: "route", Kind: kindID, MaxLength: 128},
+	},
+	"play_start": {
+		{Name: "outcome", Kind: kindEnum, Values: []string{"playing", "never_started"}},
+		{Name: "route", Kind: kindID, MaxLength: 128},
+		{Name: "start_ms", Kind: kindInteger, Min: 0, Max: 86400000},
+		{Name: "urls_ms", Kind: kindInteger, Min: 0, Max: 86400000},
+		{Name: "ready_ms", Kind: kindInteger, Min: 0, Max: 86400000},
+		{Name: "progress_ms", Kind: kindInteger, Min: 0, Max: 86400000},
+		{Name: "acquire_ms", Kind: kindInteger, Min: 0, Max: 86400000},
+		{Name: "since_launch_ms", Kind: kindInteger, Min: 0, Max: 31536000000},
+		{Name: "prefetched", Kind: kindBoolean},
+		{Name: "local", Kind: kindBoolean},
+		{Name: "cache_hit", Kind: kindBoolean},
+		{Name: "url_prefetched", Kind: kindBoolean},
+		{Name: "acquired", Kind: kindBoolean},
+		{Name: "first_play_since_launch", Kind: kindBoolean},
+		{Name: "session_restoring", Kind: kindBoolean},
+		{Name: "setup_needed", Kind: kindBoolean},
+	},
+}

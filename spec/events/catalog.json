@@ -1,5 +1,13 @@
 {
-  "idKinds": {},
+  "idKinds": {
+    "app_version": {"maxLength": 64},
+    "external_id": {"maxLength": 128},
+    "provider": {"maxLength": 32},
+    "provider_status": {"maxLength": 32},
+    "route": {"maxLength": 128},
+    "surface": {"maxLength": 32},
+    "track_id": {"maxLength": 64}
+  },
   "events": [
     {
       "name": "results_shown",
@@ -8,8 +16,21 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A page of search results was on screen long enough to count as seen.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "results": {
+          "type": "rows",
+          "maxRows": 200,
+          "fields": {
+            "result_signature": {"type": "server_key", "maxLength": 4096},
+            "position": {"type": "integer", "minimum": 0, "maximum": 1000},
+            "provider": {"type": "id", "id": "provider"},
+            "confidence": {"type": "enum", "values": ["low", "medium", "high"]}
+          }
+        }
+      },
+      "example": {
+        "results": [{"result_signature": "track|first light|ada artist", "position": 0, "provider": "deezer", "confidence": "high"}]
+      }
     },
     {
       "name": "result_clicked",
@@ -18,8 +39,15 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The person opened one search result.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "kind": {"type": "enum", "values": ["track", "album", "artist", "playlist", "unknown", "other"]},
+        "confidence": {"type": "enum", "values": ["low", "medium", "high"]},
+        "provider": {"type": "id", "id": "provider"},
+        "external_id": {"type": "id", "id": "external_id"},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
+        "position": {"type": "integer", "minimum": 0, "maximum": 1000}
+      },
+      "example": {"kind": "track", "confidence": "high", "provider": "deezer", "external_id": "100", "result_signature": "track|first light|ada artist", "position": 0}
     },
     {
       "name": "play",
@@ -28,8 +56,14 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A track was listened to long enough to count as a play.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "source_kind": {"type": "enum", "values": ["library", "preview"]},
+        "track_id": {"type": "id", "id": "track_id"},
+        "surface": {"type": "id", "id": "surface"},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
+        "dwell_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "track|first light|ada artist"}
     },
     {
       "name": "skip",
@@ -38,8 +72,14 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The person moved on from a track before it counted as played.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "source_kind": {"type": "enum", "values": ["library", "preview"]},
+        "track_id": {"type": "id", "id": "track_id"},
+        "surface": {"type": "id", "id": "surface"},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
+        "dwell_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "track|first light|ada artist", "dwell_ms": 4000}
     },
     {
       "name": "completed",
@@ -48,8 +88,14 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A track played to its end.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "source_kind": {"type": "enum", "values": ["library", "preview"]},
+        "track_id": {"type": "id", "id": "track_id"},
+        "surface": {"type": "id", "id": "surface"},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
+        "dwell_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      },
+      "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "track|first light|ada artist", "dwell_ms": 180000}
     },
     {
       "name": "library_add",
@@ -58,8 +104,13 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The person added a song from the search results to the library.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "provider": {"type": "id", "id": "provider"},
+        "external_id": {"type": "id", "id": "external_id"},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
+        "year": {"type": "integer", "minimum": 0, "maximum": 3000}
+      },
+      "example": {"provider": "deezer", "external_id": "100", "result_signature": "track|first light|ada artist", "year": 2024}
     },
     {
       "name": "wrong_album",
@@ -68,8 +119,13 @@
       "senders": {"web": "api", "ios": "api"},
       "aliases": [],
       "meaning": "The person reported that a result sits under the wrong album.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "kind": {"type": "enum", "values": ["track", "album", "artist", "playlist", "unknown", "other"]},
+        "provider": {"type": "id", "id": "provider"},
+        "external_id": {"type": "id", "id": "external_id"},
+        "result_signature": {"type": "server_key", "maxLength": 4096}
+      },
+      "example": {"kind": "track", "provider": "deezer", "external_id": "100", "result_signature": "track|first light|ada artist"}
     },
     {
       "name": "search_failed",
@@ -78,8 +134,11 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A search request or one of its companion requests failed.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "source": {"type": "enum", "values": ["search", "unreleased_search", "suggest", "history", "record_history", "clear_history"]},
+        "status": {"type": "integer", "minimum": 100, "maximum": 599}
+      },
+      "example": {"source": "search", "status": 503}
     },
     {
       "name": "search_degraded",
@@ -88,8 +147,18 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A search answered, but some providers did not.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "result_count": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "degraded_providers": {
+          "type": "rows",
+          "maxRows": 32,
+          "fields": {
+            "provider": {"type": "id", "id": "provider"},
+            "status": {"type": "id", "id": "provider_status"}
+          }
+        }
+      },
+      "example": {"result_count": 7, "degraded_providers": [{"provider": "qobuz", "status": "timeout"}]}
     },
     {
       "name": "playback_health",
@@ -128,8 +197,14 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The app caught an error that the person did not cause on purpose.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "source": {"type": "enum", "values": ["uncaught", "unhandled_rejection", "boundary", "query", "mutation", "playback"]},
+        "message": {"type": "diagnostic", "maxLength": 501},
+        "stack": {"type": "diagnostic", "maxLength": 4001},
+        "app_version": {"type": "id", "id": "app_version"},
+        "suppressed_repeats": {"type": "integer", "minimum": 1, "maximum": 1000000}
+      },
+      "example": {"source": "query", "message": "Network request failed", "app_version": "1.2.3"}
     },
     {
       "name": "user_action",
@@ -188,8 +263,10 @@
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A screen came into view.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "route": {"type": "id", "id": "route"}
+      },
+      "example": {"route": "/search"}
     },
     {
       "name": "play_start",
@@ -198,8 +275,25 @@
       "senders": {"web": "api", "ios": "outbox"},
       "aliases": [],
       "meaning": "Playback of a track began, with the time each startup step took.",
-      "fields": {},
-      "example": {}
+      "fields": {
+        "outcome": {"type": "enum", "values": ["playing", "never_started"]},
+        "route": {"type": "id", "id": "route"},
+        "start_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "urls_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "ready_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "progress_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "acquire_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
+        "since_launch_ms": {"type": "integer", "minimum": 0, "maximum": 31536000000},
+        "prefetched": {"type": "boolean"},
+        "local": {"type": "boolean"},
+        "cache_hit": {"type": "boolean"},
+        "url_prefetched": {"type": "boolean"},
+        "acquired": {"type": "boolean"},
+        "first_play_since_launch": {"type": "boolean"},
+        "session_restoring": {"type": "boolean"},
+        "setup_needed": {"type": "boolean"}
+      },
+      "example": {"outcome": "playing", "route": "unknown", "start_ms": 420, "ready_ms": 380, "cache_hit": false}
     }
   ]
 }

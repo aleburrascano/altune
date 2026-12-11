@@ -140,9 +140,8 @@ export interface WrongAlbumReport {
   readonly eventId: string;
   readonly searchId: string | null;
   readonly kind: HitKind;
-  readonly title: string;
-  readonly subtitle: string | null;
-  readonly album: string | null;
+  readonly provider: string | null;
+  readonly externalId: string | null;
   readonly resultSignature: string | null;
 }
 

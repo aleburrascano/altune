@@ -151,6 +151,30 @@ web_source "$root" "send(buildLibraryAdd(payload));"
 ios_source "$root" "record(ClientEvent.buildLibraryAdd(payload: body))"
 expect 1 "a name only in the input of a case does not show the event" "$root" "no expect in spec/cases/telemetry names it"
 
+with_field() {
+  local root=$1 payload=$2
+  printf '{"idKinds": {}, "events": [{"name": "skip", "channel": "discovery", "status": "live", "senders": %s, "aliases": [], "meaning": "Moved on.", "fields": {"dwell_ms": {"type": "integer", "minimum": 0, "maximum": 1000}}, "example": {}}]}\n' "$both" >"$root/spec/events/catalog.json"
+  printf '{"wire": [{"expect": {"type": "skip", "payload": %s}}]}\n' "$payload" >"$root/spec/cases/telemetry/events.json"
+  web_source "$root" "send(buildSkip(payload));"
+  ios_source "$root" "record(ClientEvent.buildSkip(payload: body))"
+}
+
+root=$(new_tree case-ok "" skip)
+with_field "$root" '{"dwell_ms": 40, "correlation_id": "c1"}'
+expect 0 "a case payload with declared fields of the right type passes" "$root" ""
+
+root=$(new_tree case-undeclared "" skip)
+with_field "$root" '{"dwell_ms": 40, "title": "First Light"}'
+expect 1 "a case payload holding an undeclared field fails" "$root" 'skip payload holds "title", which the catalog does not declare'
+
+root=$(new_tree case-wrong-type "" skip)
+with_field "$root" '{"dwell_ms": "40"}'
+expect 1 "a case payload with a field of the wrong type fails" "$root" "skip payload.dwell_ms"
+
+root=$(new_tree case-over-bound "" skip)
+with_field "$root" '{"dwell_ms": 1001}'
+expect 1 "a case payload over a declared bound fails" "$root" "skip payload.dwell_ms"
+
 root=$(new_tree bad-catalog '{"name": "x"}' library_add)
 expect 2 "an invalid catalog could not be checked" "$root" "is not valid"
 

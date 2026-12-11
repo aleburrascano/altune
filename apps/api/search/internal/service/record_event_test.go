@@ -168,6 +168,102 @@ func TestRecordEventService_Execute_RejectsNonNumericDwell(t *testing.T) {
 	assertRejected400(t, store, err)
 }
 
+func TestRecordEventService_Execute_HoldsADeclaredFieldToTheCatalog(t *testing.T) {
+	cases := map[string]struct {
+		eventType domain.InteractionType
+		payload   map[string]any
+		rejected  bool
+	}{
+		"an id with a space":             {domain.InteractionTypeResultClicked, map[string]any{"provider": "deez er"}, true},
+		"an unlisted confidence":         {domain.InteractionTypeResultClicked, map[string]any{"confidence": "certain"}, true},
+		"a row with a negative position": {domain.InteractionTypeResultsShown, map[string]any{"results": []any{map[string]any{"position": -1}}}, true},
+		"an undeclared title is stored":  {domain.InteractionTypeResultClicked, map[string]any{"title": "First Light", "kind": "track"}, false},
+		"a null for a declared field":    {domain.InteractionTypeResultClicked, map[string]any{"provider": nil}, false},
+		"a valid row":                    {domain.InteractionTypeResultsShown, map[string]any{"results": []any{map[string]any{"result_signature": "", "position": 0, "provider": "deezer", "confidence": "high"}}}, false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			store := &memory.FakeEventStore{}
+			svc := memory.NewRecordEvent(t, store)
+
+			err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
+				Type:    tc.eventType,
+				EventId: newEventID(),
+				Payload: memory.Payload(tc.payload),
+			})
+
+			if tc.rejected {
+				assertRejected400(t, store, err)
+				return
+			}
+			if err != nil || len(store.Recorded()) != 1 {
+				t.Fatalf("want the event stored, got err %v and %d stored", err, len(store.Recorded()))
+			}
+		})
+	}
+}
+
+func TestRecordEventService_Execute_AcceptsTheSignatureTheServerIssues(t *testing.T) {
+	signature := domain.ResultSignature(memory.NewResult(
+		domain.ResultKindTrack, "Owned Song (Remix) – Ünïcode / Live!",
+		memory.WithSubtitle("Ada Artist & Friends"),
+	))
+	for _, eventType := range []domain.InteractionType{
+		domain.InteractionTypeResultClicked, domain.InteractionTypePlay,
+		domain.InteractionTypeSkip, domain.InteractionTypeCompleted, domain.InteractionTypeLibraryAdd,
+	} {
+		t.Run(eventType.String(), func(t *testing.T) {
+			store := &memory.FakeEventStore{}
+			svc := memory.NewRecordEvent(t, store)
+
+			err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
+				Type:    eventType,
+				EventId: newEventID(),
+				Payload: memory.Payload(map[string]any{"result_signature": signature}),
+			})
+
+			if err != nil || len(store.Recorded()) != 1 {
+				t.Fatalf("signature %q: want the event stored, got err %v and %d stored", signature, err, len(store.Recorded()))
+			}
+		})
+	}
+}
+
+func TestRecordEventService_Execute_AcceptsALongSignatureTheServerIssues(t *testing.T) {
+	signature := domain.ResultSignature(memory.NewResult(
+		domain.ResultKindAlbum, strings.Repeat("a long title ", 25),
+		memory.WithSubtitle(strings.Repeat("a long subtitle ", 20)),
+	))
+	if len(signature) < 600 {
+		t.Fatalf("test setup: the signature has %d bytes, want a real one of at least 600", len(signature))
+	}
+	store := &memory.FakeEventStore{}
+	svc := memory.NewRecordEvent(t, store)
+
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
+		Type:    domain.InteractionTypePlay,
+		EventId: newEventID(),
+		Payload: memory.Payload(map[string]any{"result_signature": signature}),
+	})
+
+	if err != nil || len(store.Recorded()) != 1 {
+		t.Fatalf("a %d byte signature: want the event stored, got err %v and %d stored", len(signature), err, len(store.Recorded()))
+	}
+}
+
+func TestRecordEventService_Execute_RefusesAControlCharacterInASignature(t *testing.T) {
+	store := &memory.FakeEventStore{}
+	svc := memory.NewRecordEvent(t, store)
+
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
+		Type:    domain.InteractionTypePlay,
+		EventId: newEventID(),
+		Payload: memory.Payload(map[string]any{"result_signature": "track|a\nb|c"}),
+	})
+
+	assertRejected400(t, store, err)
+}
+
 func TestRecordEventService_Execute_RejectsNonBooleanZeroResult(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)

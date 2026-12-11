@@ -5,9 +5,7 @@ public enum ResultClicks {
     public static func event(tapped hit: Hit, among hits: [Hit], searchID: String?) -> ClientEvent {
         DiscoveryEvents.resultClicked(
             searchID: searchID,
-            tapped: TappedResult(
-                result: ranked(hit), title: hit.title, subtitle: hit.subtitle,
-                confidence: hit.confidence?.rawValue),
+            tapped: TappedResult(result: ranked(hit), confidence: hit.confidence?.rawValue),
             rowPosition: 0,
             ranked: hits.map(ranked))
     }

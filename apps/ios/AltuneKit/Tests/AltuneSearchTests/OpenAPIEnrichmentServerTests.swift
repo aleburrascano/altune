@@ -55,7 +55,8 @@ struct OpenAPIEnrichmentServerTests {
     func wrongAlbum() async throws {
         let transport = StubTransport(status: 204, json: "")
         let hit = Hit(
-            kind: .track, title: "Get Lucky", subtitle: "Daft Punk", album: "Wrong One",
+            kind: .track, title: "Get Lucky",
+            sources: [HitSource(provider: "deezer", externalID: "100")],
             resultSignature: "sig-1")
         let report = WrongAlbumReport(
             eventID: "0a1b2c3d-0000-4000-8000-000000000001",
@@ -74,8 +75,8 @@ struct OpenAPIEnrichmentServerTests {
         let payload = try #require(body["payload"] as? [String: String])
         #expect(
             payload == [
-                "kind": "track", "title": "Get Lucky", "subtitle": "Daft Punk",
-                "album": "Wrong One", "result_signature": "sig-1",
+                "kind": "track", "provider": "deezer", "external_id": "100",
+                "result_signature": "sig-1",
             ])
         #expect(sent.authorization == "Bearer tok-1")
     }

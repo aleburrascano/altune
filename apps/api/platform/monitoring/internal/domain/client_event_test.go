@@ -109,6 +109,10 @@ func TestClientEvent_Validate(t *testing.T) {
 		"a payload at the key limit is fine":       {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: manyKeys(domain.MaxClientEventPayloadKeys)}, ""},
 		"a NUL in a payload string is refused":     {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: domain.Payload{"k": json.RawMessage(`"a\u0000b"`)}}, "valid UTF-8 without NUL"},
 		"invalid UTF-8 in a nested key is refused": {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: domain.Payload{"k": json.RawMessage("{\"\xff\":1}")}}, "valid UTF-8 without NUL"},
+		"a route pattern is a fine screen view":    {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: domain.Payload{"route": json.RawMessage(`"/library/albums"`)}}, ""},
+		"typed text in a route is refused":         {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: domain.Payload{"route": json.RawMessage(`"Taylor Swift"`)}}, "payload.route"},
+		"an undeclared field is stored":            {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: domain.Payload{"title": json.RawMessage(`"First Light"`)}}, ""},
+		"a play start time of text is refused":     {domain.ClientEvent{Type: domain.ClientEventPlayStart, EventId: eventID, Payload: domain.Payload{"start_ms": json.RawMessage(`"fast"`)}}, "payload.start_ms"},
 		"an oversized payload is refused":          {domain.ClientEvent{Type: domain.ClientEventScreenView, EventId: eventID, Payload: domain.Payload{"k": json.RawMessage(`"` + strings.Repeat("x", domain.MaxClientEventPayloadBytes) + `"`)}}, "at most 8192 bytes"},
 	}
 	for name, tc := range cases {

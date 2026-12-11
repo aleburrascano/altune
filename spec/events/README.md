@@ -35,11 +35,23 @@ A field describes how something happened, never what the person listened to or t
 - `boolean`;
 - `integer` or `number`, with `minimum` and `maximum`;
 - `enum`, with its `values`, for example a `source` of search, library or queue;
-- `id`, naming a kind in `idKinds` (`track_id`, `release_id`, `search_id`), which the server already holds and can join on;
-- `diagnostic`, text that code produced with a `maxLength`, allowed only on `client_error`.
+- `id`, naming a kind in `idKinds` (`track_id`, `provider`, `route`), which sets its `maxLength`. An id holds letters, digits and `_ . : ~ / ( ) [ ] * -`, so a route pattern is one, and an empty id means none;
+- `server_key`, a key the server issued in its own results and the client echoes back verbatim, never builds (`result_signature`). It is any text of at most `maxLength` characters with no control character, since the server decides its shape (today `kind|normalized title|normalized subtitle`). Making it an opaque hash is a later server change, and then it becomes an `id`;
+- `diagnostic`, text that code produced with a `maxLength`, allowed only on `client_error`;
+- `rows`, a list of at most `maxRows` rows, each holding the `fields` it declares, which are scalars: a row has no rows or diagnostic inside.
 
-A title, an artist, an album or a query is never a field. Name the item by its id.
+A field that is not `required` may be null. `session_id` and `correlation_id` are on every event, so none declares them.
+
+A title, an artist, an album, a subtitle or a query is never a field. Name the item by its id: `provider` and `external_id`, `track_id` or `result_signature`.
 
 ## Server strictness
 
-The server stores a field the catalog does not declare. Rejecting undeclared fields comes with the deletion of `apps/expo`, which still sends the old fields to production, and only after 14 days in which production `client_events` holds no undeclared key.
+Both servers hold a payload to the declarations in this file, through `apps/api/shared/eventfields` (`specs.generated.go`, written from the catalog). A declared field of the wrong type, outside its bounds, with an enum value that is not listed, or an id that is too long or holds a character outside the set above, is a 400 that names the field. A null is accepted, and so is a field the catalog does not declare: it is stored unchanged.
+
+`undeclared-event-fields.sh` (`apps/api/deploy/ops`, written from the catalog too) counts the undeclared keys that stored events carry. Rejecting them comes with the deletion of `apps/expo`, which still sends the old fields to production, and only after 14 days in which that report is empty.
+
+An old build keeps working: it still sends the undeclared keys, which are stored, and a declared field it sends with a valid value passes. The one change for it is a declared field with a value outside the bounds above, which is now a 400 where it used to be stored.
+
+## Checks
+
+`scripts/check/event-catalog.mjs` also holds every payload that a `spec/cases/telemetry` case expects for a live event to the declarations: no undeclared field, and each value of its type and bounds. So a field that is dropped or retyped here fails until the shared cases, and with them the web and iOS builders, follow.

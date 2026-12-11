@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/domain"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
+	"altune/api/shared/eventfields"
 	"altune/api/shared/ids"
 	"bytes"
 	"context"
@@ -167,6 +168,9 @@ func (s *RecordEventService) Execute(ctx context.Context, userId ids.UserId, inp
 	}
 	if err := validatePayloadTypes(input.Payload); err != nil {
 		return err
+	}
+	if err := eventfields.Check(input.Type.String(), input.Payload); err != nil {
+		return domain.NewInvalidEventError(err.Error())
 	}
 
 	event := domain.InteractionEvent{

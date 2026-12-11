@@ -52,10 +52,9 @@ describe('discovery events from the search screen', () => {
       search_id: 'search-1',
       payload: {
         kind: 'album',
-        title: 'Dawn',
-        subtitle: 'Ada Artist',
         confidence: 'low',
         provider: 'itunes',
+        external_id: '200',
         result_signature: 'sig-2',
         position: 1,
       },
@@ -95,9 +94,8 @@ describe('discovery events from the search screen', () => {
         type: 'library_add',
         search_id: 'search-1',
         payload: {
-          title: 'First Light',
-          artist: 'Ada Artist',
-          album: null,
+          provider: 'deezer',
+          external_id: '100',
           year: null,
           result_signature: 'sig-1',
         },
@@ -159,7 +157,7 @@ describe('discovery events from the search screen', () => {
 
     expect(events).toContainEqual({
       type: 'search_failed',
-      payload: { source: 'search', status: SERVER_ERROR, correlationId: 'c0ffee01' },
+      payload: { source: 'search', status: SERVER_ERROR, correlation_id: 'c0ffee01' },
     });
   });
 });

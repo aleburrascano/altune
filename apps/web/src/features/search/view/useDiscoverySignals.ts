@@ -54,12 +54,7 @@ export function useResultTap(page: SearchPage | undefined): ResultTap {
   return {
     searchId,
     onTap: (hit, position) => {
-      const tapped = {
-        ...rankedOf(hit),
-        title: hit.title,
-        subtitle: hit.subtitle,
-        confidence: hit.confidence,
-      };
+      const tapped = { ...rankedOf(hit), confidence: hit.confidence };
       const ranked = page === undefined ? NO_RANKED : page.results.map(rankedOf);
       telemetry.record(resultClickedEvent(searchId, tapped, position, ranked));
     },

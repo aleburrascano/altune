@@ -28,9 +28,7 @@ struct DiscoveryEventsTests {
         #expect(!rows.isEmpty)
         for row in rows {
             let tapped = TappedResult(
-                result: ranked(row["tapped"]), title: row["tapped"]["title"].text ?? "",
-                subtitle: row["tapped"]["subtitle"].text,
-                confidence: row["tapped"]["confidence"].text)
+                result: ranked(row["tapped"]), confidence: row["tapped"]["confidence"].text)
             let event = DiscoveryEvents.resultClicked(
                 searchID: row["searchId"].text, tapped: tapped,
                 rowPosition: row["rowPosition"].whole, ranked: rankedList(row["ranked"]))
@@ -58,8 +56,8 @@ struct DiscoveryEventsTests {
             let event = DiscoveryEvents.libraryAdd(
                 searchID: row["searchId"].text,
                 added: LibraryAdd(
-                    title: added["title"].text ?? "", artist: added["artist"].text ?? "",
-                    album: added["album"].text, year: added["year"].number.map { Int($0) },
+                    provider: added["provider"].text, externalID: added["externalId"].text,
+                    year: added["year"].number.map { Int($0) },
                     resultSignature: added["resultSignature"].text))
             #expect(json(event) == row["expect"], Comment(rawValue: row.name))
         }
@@ -70,12 +68,7 @@ struct DiscoveryEventsTests {
         let rows = try SharedCases.cases("discovery-events.json", "wrongAlbum")
         #expect(!rows.isEmpty)
         for row in rows {
-            let report = row["report"]
-            let payload = DiscoveryEvents.wrongAlbumPayload(
-                WrongAlbum(
-                    kind: report["kind"].text ?? "", title: report["title"].text ?? "",
-                    subtitle: report["subtitle"].text, album: report["album"].text,
-                    resultSignature: report["resultSignature"].text))
+            let payload = DiscoveryEvents.wrongAlbumPayload(ranked(row["report"]))
             #expect(.object(payload) == row["expect"], Comment(rawValue: row.name))
         }
     }
@@ -119,7 +112,6 @@ struct DiscoveryEventsTests {
             let track = row["track"]
             let type = try #require(ListenSignalType(rawValue: row["type"].text ?? ""))
             let listened = ListenedTrack(
-                title: track["title"].text ?? "", artist: track["artist"].text ?? "",
                 sourceKind: track["sourceKind"].text == "preview" ? .preview : .library,
                 trackID: track["trackId"].text, surface: track["surface"].text,
                 resultSignature: track["resultSignature"].text, searchID: track["searchId"].text)
