@@ -21,7 +21,7 @@
           "type": "rows",
           "maxRows": 200,
           "fields": {
-            "result_signature": {"type": "server_key", "maxLength": 512},
+            "result_signature": {"type": "server_key", "maxLength": 4096},
             "position": {"type": "integer", "minimum": 0, "maximum": 1000},
             "provider": {"type": "id", "id": "provider"},
             "confidence": {"type": "enum", "values": ["low", "medium", "high"]}
@@ -29,7 +29,7 @@
         }
       },
       "example": {
-        "results": [{"result_signature": "sig-a", "position": 0, "provider": "deezer", "confidence": "high"}]
+        "results": [{"result_signature": "track|first light|ada artist", "position": 0, "provider": "deezer", "confidence": "high"}]
       }
     },
     {
@@ -44,10 +44,10 @@
         "confidence": {"type": "enum", "values": ["low", "medium", "high"]},
         "provider": {"type": "id", "id": "provider"},
         "external_id": {"type": "id", "id": "external_id"},
-        "result_signature": {"type": "server_key", "maxLength": 512},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
         "position": {"type": "integer", "minimum": 0, "maximum": 1000}
       },
-      "example": {"kind": "track", "confidence": "high", "provider": "deezer", "external_id": "100", "result_signature": "sig-a", "position": 0}
+      "example": {"kind": "track", "confidence": "high", "provider": "deezer", "external_id": "100", "result_signature": "track|first light|ada artist", "position": 0}
     },
     {
       "name": "play",
@@ -60,10 +60,10 @@
         "source_kind": {"type": "enum", "values": ["library", "preview"]},
         "track_id": {"type": "id", "id": "track_id"},
         "surface": {"type": "id", "id": "surface"},
-        "result_signature": {"type": "server_key", "maxLength": 512},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
         "dwell_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
       },
-      "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "sig-a"}
+      "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "track|first light|ada artist"}
     },
     {
       "name": "skip",
@@ -76,10 +76,10 @@
         "source_kind": {"type": "enum", "values": ["library", "preview"]},
         "track_id": {"type": "id", "id": "track_id"},
         "surface": {"type": "id", "id": "surface"},
-        "result_signature": {"type": "server_key", "maxLength": 512},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
         "dwell_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
       },
-      "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "sig-a", "dwell_ms": 4000}
+      "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "track|first light|ada artist", "dwell_ms": 4000}
     },
     {
       "name": "completed",
@@ -92,10 +92,10 @@
         "source_kind": {"type": "enum", "values": ["library", "preview"]},
         "track_id": {"type": "id", "id": "track_id"},
         "surface": {"type": "id", "id": "surface"},
-        "result_signature": {"type": "server_key", "maxLength": 512},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
         "dwell_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
       },
-      "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "sig-a", "dwell_ms": 180000}
+      "example": {"source_kind": "library", "track_id": "t-1", "result_signature": "track|first light|ada artist", "dwell_ms": 180000}
     },
     {
       "name": "library_add",
@@ -107,10 +107,10 @@
       "fields": {
         "provider": {"type": "id", "id": "provider"},
         "external_id": {"type": "id", "id": "external_id"},
-        "result_signature": {"type": "server_key", "maxLength": 512},
+        "result_signature": {"type": "server_key", "maxLength": 4096},
         "year": {"type": "integer", "minimum": 0, "maximum": 3000}
       },
-      "example": {"provider": "deezer", "external_id": "100", "result_signature": "sig-a", "year": 2024}
+      "example": {"provider": "deezer", "external_id": "100", "result_signature": "track|first light|ada artist", "year": 2024}
     },
     {
       "name": "wrong_album",
@@ -123,9 +123,9 @@
         "kind": {"type": "enum", "values": ["track", "album", "artist", "playlist", "unknown", "other"]},
         "provider": {"type": "id", "id": "provider"},
         "external_id": {"type": "id", "id": "external_id"},
-        "result_signature": {"type": "server_key", "maxLength": 512}
+        "result_signature": {"type": "server_key", "maxLength": 4096}
       },
-      "example": {"kind": "track", "provider": "deezer", "external_id": "100", "result_signature": "sig-a"}
+      "example": {"kind": "track", "provider": "deezer", "external_id": "100", "result_signature": "track|first light|ada artist"}
     },
     {
       "name": "search_failed",

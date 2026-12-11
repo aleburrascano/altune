@@ -44,21 +44,23 @@ func TestCheckAcceptsWhatTheCatalogDeclares(t *testing.T) {
 
 func TestCheckRefusesADeclaredFieldOfTheWrongShape(t *testing.T) {
 	cases := map[string][3]string{
-		"a string for a number":   {"play", `{"dwell_ms":"4000"}`, "payload.dwell_ms"},
-		"a fraction for integer":  {"play", `{"dwell_ms":1.5}`, "whole number"},
-		"a negative number":       {"play", `{"dwell_ms":-1}`, "payload.dwell_ms"},
-		"a number over the cap":   {"play_start", `{"start_ms":86400001}`, "payload.start_ms"},
-		"a string for a boolean":  {"play_start", `{"cache_hit":"yes"}`, "payload.cache_hit"},
-		"an enum value unknown":   {"result_clicked", `{"confidence":"certain"}`, "payload.confidence"},
-		"an id with a space":      {"result_clicked", `{"provider":"deez er"}`, "letters, digits"},
-		"an id with text":         {"screen_view", `{"route":"Taylor Swift"}`, "payload.route"},
-		"an id too long":          {"result_clicked", `{"provider":"` + strings.Repeat("a", 33) + `"}`, "at most 32"},
-		"a diagnostic too long":   {"client_error", `{"message":"` + strings.Repeat("m", 502) + `"}`, "at most 501"},
-		"too many rows":           {"search_degraded", `{"degraded_providers":[` + strings.Repeat(`{"provider":"a"},`, 32) + `{"provider":"a"}]}`, "at most 32 rows"},
-		"a row that is a string":  {"results_shown", `{"results":["x"]}`, "payload.results[0]"},
-		"a bad value in a row":    {"results_shown", `{"results":[{"position":-3}]}`, "payload.results[0].position"},
-		"rows that are an object": {"results_shown", `{"results":{}}`, "must be a list"},
-		"a bad implicit id":       {"play", `{"correlation_id":"a b"}`, "payload.correlation_id"},
+		"a string for a number":        {"play", `{"dwell_ms":"4000"}`, "payload.dwell_ms"},
+		"a fraction for integer":       {"play", `{"dwell_ms":1.5}`, "whole number"},
+		"a negative number":            {"play", `{"dwell_ms":-1}`, "payload.dwell_ms"},
+		"a number over the cap":        {"play_start", `{"start_ms":86400001}`, "payload.start_ms"},
+		"a string for a boolean":       {"play_start", `{"cache_hit":"yes"}`, "payload.cache_hit"},
+		"an enum value unknown":        {"result_clicked", `{"confidence":"certain"}`, "payload.confidence"},
+		"an id with a space":           {"result_clicked", `{"provider":"deez er"}`, "letters, digits"},
+		"an id with text":              {"screen_view", `{"route":"Taylor Swift"}`, "payload.route"},
+		"an id too long":               {"result_clicked", `{"provider":"` + strings.Repeat("a", 33) + `"}`, "at most 32"},
+		"a diagnostic too long":        {"client_error", `{"message":"` + strings.Repeat("m", 502) + `"}`, "at most 501"},
+		"too many rows":                {"search_degraded", `{"degraded_providers":[` + strings.Repeat(`{"provider":"a"},`, 32) + `{"provider":"a"}]}`, "at most 32 rows"},
+		"a row that is a string":       {"results_shown", `{"results":["x"]}`, "payload.results[0]"},
+		"a bad value in a row":         {"results_shown", `{"results":[{"position":-3}]}`, "payload.results[0].position"},
+		"rows that are an object":      {"results_shown", `{"results":{}}`, "must be a list"},
+		"a server key over its cap":    {"play", `{"result_signature":"` + strings.Repeat("a", 4097) + `"}`, "at most 4096"},
+		"a control character in a key": {"play", `{"result_signature":"a\u0085b"}`, "payload.result_signature"},
+		"a bad implicit id":            {"play", `{"correlation_id":"a b"}`, "payload.correlation_id"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

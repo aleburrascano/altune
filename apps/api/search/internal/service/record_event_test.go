@@ -229,6 +229,28 @@ func TestRecordEventService_Execute_AcceptsTheSignatureTheServerIssues(t *testin
 	}
 }
 
+func TestRecordEventService_Execute_AcceptsALongSignatureTheServerIssues(t *testing.T) {
+	signature := domain.ResultSignature(memory.NewResult(
+		domain.ResultKindAlbum, strings.Repeat("a long title ", 25),
+		memory.WithSubtitle(strings.Repeat("a long subtitle ", 20)),
+	))
+	if len(signature) < 600 {
+		t.Fatalf("test setup: the signature has %d bytes, want a real one of at least 600", len(signature))
+	}
+	store := &memory.FakeEventStore{}
+	svc := memory.NewRecordEvent(t, store)
+
+	err := svc.Execute(t.Context(), ids.NewUserId(ids.Real()), service.RecordEventInput{
+		Type:    domain.InteractionTypePlay,
+		EventId: newEventID(),
+		Payload: memory.Payload(map[string]any{"result_signature": signature}),
+	})
+
+	if err != nil || len(store.Recorded()) != 1 {
+		t.Fatalf("a %d byte signature: want the event stored, got err %v and %d stored", len(signature), err, len(store.Recorded()))
+	}
+}
+
 func TestRecordEventService_Execute_RefusesAControlCharacterInASignature(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := memory.NewRecordEvent(t, store)

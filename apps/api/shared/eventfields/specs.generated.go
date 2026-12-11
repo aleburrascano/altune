@@ -2,48 +2,48 @@ package eventfields
 
 var specs = map[string][]Field{
 	"results_shown": {
-		{Name: "results", Kind: Rows, MaxRows: 200, Rows: []Field{{Name: "result_signature", Kind: ServerKey, MaxLength: 512}, {Name: "position", Kind: Integer, Min: 0, Max: 1000}, {Name: "provider", Kind: ID, MaxLength: 32}, {Name: "confidence", Kind: Enum, Values: []string{"low", "medium", "high"}}}},
+		{Name: "results", Kind: Rows, MaxRows: 200, Rows: []Field{{Name: "result_signature", Kind: ServerKey, MaxLength: 4096}, {Name: "position", Kind: Integer, Min: 0, Max: 1000}, {Name: "provider", Kind: ID, MaxLength: 32}, {Name: "confidence", Kind: Enum, Values: []string{"low", "medium", "high"}}}},
 	},
 	"result_clicked": {
 		{Name: "kind", Kind: Enum, Values: []string{"track", "album", "artist", "playlist", "unknown", "other"}},
 		{Name: "confidence", Kind: Enum, Values: []string{"low", "medium", "high"}},
 		{Name: "provider", Kind: ID, MaxLength: 32},
 		{Name: "external_id", Kind: ID, MaxLength: 128},
-		{Name: "result_signature", Kind: ServerKey, MaxLength: 512},
+		{Name: "result_signature", Kind: ServerKey, MaxLength: 4096},
 		{Name: "position", Kind: Integer, Min: 0, Max: 1000},
 	},
 	"play": {
 		{Name: "source_kind", Kind: Enum, Values: []string{"library", "preview"}},
 		{Name: "track_id", Kind: ID, MaxLength: 64},
 		{Name: "surface", Kind: ID, MaxLength: 32},
-		{Name: "result_signature", Kind: ServerKey, MaxLength: 512},
+		{Name: "result_signature", Kind: ServerKey, MaxLength: 4096},
 		{Name: "dwell_ms", Kind: Integer, Min: 0, Max: 86400000},
 	},
 	"skip": {
 		{Name: "source_kind", Kind: Enum, Values: []string{"library", "preview"}},
 		{Name: "track_id", Kind: ID, MaxLength: 64},
 		{Name: "surface", Kind: ID, MaxLength: 32},
-		{Name: "result_signature", Kind: ServerKey, MaxLength: 512},
+		{Name: "result_signature", Kind: ServerKey, MaxLength: 4096},
 		{Name: "dwell_ms", Kind: Integer, Min: 0, Max: 86400000},
 	},
 	"completed": {
 		{Name: "source_kind", Kind: Enum, Values: []string{"library", "preview"}},
 		{Name: "track_id", Kind: ID, MaxLength: 64},
 		{Name: "surface", Kind: ID, MaxLength: 32},
-		{Name: "result_signature", Kind: ServerKey, MaxLength: 512},
+		{Name: "result_signature", Kind: ServerKey, MaxLength: 4096},
 		{Name: "dwell_ms", Kind: Integer, Min: 0, Max: 86400000},
 	},
 	"library_add": {
 		{Name: "provider", Kind: ID, MaxLength: 32},
 		{Name: "external_id", Kind: ID, MaxLength: 128},
-		{Name: "result_signature", Kind: ServerKey, MaxLength: 512},
+		{Name: "result_signature", Kind: ServerKey, MaxLength: 4096},
 		{Name: "year", Kind: Integer, Min: 0, Max: 3000},
 	},
 	"wrong_album": {
 		{Name: "kind", Kind: Enum, Values: []string{"track", "album", "artist", "playlist", "unknown", "other"}},
 		{Name: "provider", Kind: ID, MaxLength: 32},
 		{Name: "external_id", Kind: ID, MaxLength: 128},
-		{Name: "result_signature", Kind: ServerKey, MaxLength: 512},
+		{Name: "result_signature", Kind: ServerKey, MaxLength: 4096},
 	},
 	"search_failed": {
 		{Name: "source", Kind: Enum, Values: []string{"search", "unreleased_search", "suggest", "history", "record_history", "clear_history"}},
