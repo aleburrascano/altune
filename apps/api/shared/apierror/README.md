@@ -1,4 +1,4 @@
-Contracts: `apierror` owns the one catalog of error codes a feature hands back to a client.
+Contracts: `apierror` owns the Go form of the error codes a feature hands back to a client; the list itself is `spec/errors/codes.json`.
 
 ## Must not
 

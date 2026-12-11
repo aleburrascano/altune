@@ -1,5 +1,7 @@
 package apierror
 
+import "strconv"
+
 type Kind int
 
 const (
@@ -30,6 +32,13 @@ var kindNames = map[Kind]string{
 	KindUnavailable:     "unavailable",
 	KindTimeout:         "timeout",
 	KindUnprocessable:   "unprocessable",
+}
+
+func (k Kind) String() string {
+	if name, ok := kindNames[k]; ok {
+		return name
+	}
+	return "kind(" + strconv.Itoa(int(k)) + ")"
 }
 
 var (

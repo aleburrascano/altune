@@ -1,16 +1,6 @@
 package apierror
 
-import (
-	"strconv"
-	"time"
-)
-
-func (k Kind) String() string {
-	if name, ok := kindNames[k]; ok {
-		return name
-	}
-	return "kind(" + strconv.Itoa(int(k)) + ")"
-}
+import "time"
 
 type Spelling int
 
