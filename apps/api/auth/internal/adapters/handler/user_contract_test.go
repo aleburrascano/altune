@@ -1,9 +1,18 @@
 package handler_test
 
 import (
+	"altune/api/auth/authtest"
+	"altune/api/shared/apispec"
+	"altune/api/shared/apispec/apispectest"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/go-chi/chi/v5"
 )
 
 func bearerOf(r reply, t *testing.T) []string {
@@ -64,6 +73,57 @@ func TestUser_ChangingThePasswordEndsTheOtherSessions(t *testing.T) {
 	assertError(t, h.refresh(str(t, other.body, "refresh_token")), http.StatusBadRequest, "refresh_token_not_found")
 	if h.refresh(str(t, keep.body, "refresh_token")).status != http.StatusOK {
 		t.Error("the session that changed the password was ended")
+	}
+}
+
+type statusLog struct {
+	next http.Handler
+	seen map[string][]int
+}
+
+func (s statusLog) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	rec := httptest.NewRecorder()
+	s.next.ServeHTTP(rec, r)
+	key := r.Method + " " + r.URL.RequestURI()
+	s.seen[key] = append(s.seen[key], rec.Code)
+	maps.Copy(w.Header(), rec.Header())
+	w.WriteHeader(rec.Code)
+	_, _ = w.Write(rec.Body.Bytes())
+}
+
+func TestWrites_LogoutAndPutUserGiveTheSameResultWhenRepeated(t *testing.T) {
+	h := newHarness(t, options{})
+	h.seedUser(testEmail, oldHash)
+	keep := h.signIn()
+	h.signIn()
+	surface := chi.NewRouter()
+	surface.Mount("/auth/v1", authtest.SpecRoutes())
+	spec, err := apispec.Build(surface)
+	if err != nil {
+		t.Fatalf("Build the auth spec: %v", err)
+	}
+	state := func() string {
+		var out string
+		h.store.Inspect(func(s authtest.Snapshot) {
+			out = fmt.Sprintf("sessions=%d tokens=%d users=%v", s.Sessions(), len(s.Tokens()), s.Users())
+		})
+		return out
+	}
+	header := http.Header{"Authorization": {"Bearer " + str(t, keep.body, "access_token")}, "Content-Type": {"application/json"}}
+	replays := map[string]apispectest.Replay{
+		"POST /auth/v1/logout": {Target: "/auth/v1/logout?scope=others", Header: header, State: state},
+		"PUT /auth/v1/user":    {Target: "/auth/v1/user", Header: header, Body: []byte(`{"data":{"nickname":"ally"}}`), State: state},
+	}
+	seen := map[string][]int{}
+
+	apispectest.ReplaysWrites(t, statusLog{next: h.srv.Config.Handler, seen: seen}, spec, replays)
+
+	for id, replay := range replays {
+		method, _, _ := strings.Cut(id, " ")
+		got := seen[method+" "+replay.Target]
+		if len(got) != 2 || got[0] >= http.StatusMultipleChoices || got[1] >= http.StatusMultipleChoices {
+			t.Errorf("%s answered %v, want two successes so the repeat proved something", id, got)
+		}
 	}
 }
 

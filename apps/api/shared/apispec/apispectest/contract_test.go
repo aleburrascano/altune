@@ -15,7 +15,7 @@ const contractSpec = `{
     "/v1/mine": {"get": {"security": [{"bearerAuth": []}], "x-rate-limit": "none", "responses": {"200": {}, "401": {}}}},
     "/v1/ops": {"get": {"security": [{"bearerAuth": ["operator"]}], "x-rate-limit": "none", "responses": {"200": {}, "401": {}}}},
     "/v1/notes": {"put": {"security": [{"bearerAuth": []}], "x-rate-limit": "none", "x-idempotency": "natural", "responses": {"204": {}, "401": {}}}},
-    "/v1/orders": {"post": {"security": [{"bearerAuth": []}], "x-rate-limit": "none", "x-idempotency": "key", "responses": {"201": {}, "401": {}}}},
+    "/v1/orders": {"post": {"security": [{"bearerAuth": []}], "x-rate-limit": "none", "x-idempotency": "key", "responses": {"200": {}, "201": {}, "401": {}}}},
     "/v1/tokens": {"post": {"security": [], "x-rate-limit": "sign-in", "x-idempotency": "once", "responses": {"200": {}}}}
   }
 }`
@@ -32,6 +32,8 @@ type shop struct {
 	notes  map[string]bool
 	orders map[string]string
 	bad    bool
+
+	repeatStatus int
 }
 
 func newShop() *shop { return &shop{notes: map[string]bool{}, orders: map[string]string{}} }
@@ -58,10 +60,13 @@ func (s *shop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if s.bad {
 			key += string(rune('a' + len(s.orders)))
 		}
+		status := http.StatusCreated
 		if _, seen := s.orders[key]; !seen {
 			s.orders[key] = "order-" + key
+		} else if s.repeatStatus != 0 {
+			status = s.repeatStatus
 		}
-		w.WriteHeader(http.StatusCreated)
+		w.WriteHeader(status)
 		_, _ = w.Write([]byte(s.orders[key]))
 	default:
 		w.WriteHeader(http.StatusOK)
@@ -158,6 +163,30 @@ func TestReplaysWrites_FailsWhenARepeatedKeyMakesAnotherRow(t *testing.T) {
 	got := strings.Join(rec.errs, "\n")
 	if !strings.Contains(got, "POST /v1/orders: the same key answered") || !strings.Contains(got, "POST /v1/orders: the end state after a repeat") {
 		t.Errorf("errors = %q, want the order replay to fail on response and state", got)
+	}
+}
+
+func TestReplaysWrites_AKeyedRepeatMayAnswerAnotherDeclaredSuccessStatus(t *testing.T) {
+	rec := &recorder{}
+	s := newShop()
+	s.repeatStatus = http.StatusOK
+
+	apispectest.ReplaysWrites(scoped{rec, t}, s, []byte(contractSpec), replays(s))
+
+	if len(rec.errs) != 0 {
+		t.Errorf("errors = %v, want none for a 201 then a declared 200 with the same body", rec.errs)
+	}
+}
+
+func TestReplaysWrites_AKeyedRepeatMayNotAnswerAStatusTheSpecDoesNotDeclareAsSuccess(t *testing.T) {
+	rec := &recorder{}
+	s := newShop()
+	s.repeatStatus = http.StatusConflict
+
+	apispectest.ReplaysWrites(scoped{rec, t}, s, []byte(contractSpec), replays(s))
+
+	if got := strings.Join(rec.errs, "\n"); !strings.Contains(got, "POST /v1/orders: the same key answered") {
+		t.Errorf("errors = %q, want the 409 repeat refused", got)
 	}
 }
 

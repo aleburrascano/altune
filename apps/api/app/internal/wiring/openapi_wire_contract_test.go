@@ -6,10 +6,14 @@ import (
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
 	"altune/api/shared/apispec/apispectest"
+	"altune/api/shared/dbtest"
+	"altune/api/shared/ids"
 	"altune/api/shared/jsoncontract"
+	"altune/api/shared/timingtest"
 	"encoding/json"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"regexp"
 	"slices"
@@ -17,6 +21,9 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const openAPISpecPath = "../../../openapi.json"
@@ -99,6 +106,221 @@ func TestWire_EveryOperationTheSpecSaysNeedsAuthRefusesARequestWithNoToken(t *te
 	r := acquisitionRouter(t)
 
 	apispectest.RefusesWithoutAToken(t, r, buildProductionSpec(t, r), authMount+"/")
+}
+
+type replayWorld struct {
+	t      *testing.T
+	router http.Handler
+	pool   *pgxpool.Pool
+	token  string
+	user   uuid.UUID
+	seen   map[string][]int
+	sign   func(uuid.UUID) string
+
+	openEvent string
+}
+
+func (w *replayWorld) another() *replayWorld {
+	user := ids.Real()
+	next := &replayWorld{t: w.t, router: w.router, pool: w.pool, user: user, token: w.sign(user), seen: w.seen, sign: w.sign}
+	w.t.Cleanup(next.forgetUser)
+	return next
+}
+
+func (w *replayWorld) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
+	rec := httptest.NewRecorder()
+	w.router.ServeHTTP(rec, req)
+	key := req.Method + " " + req.URL.RequestURI()
+	w.seen[key] = append(w.seen[key], rec.Code)
+	maps.Copy(rw.Header(), rec.Header())
+	rw.WriteHeader(rec.Code)
+	_, _ = rw.Write(rec.Body.Bytes())
+}
+
+func (w *replayWorld) headers() http.Header {
+	return http.Header{
+		"Authorization":        {"Bearer " + w.token},
+		"Content-Type":         {"application/json"},
+		"X-Altune-Platform":    {"web"},
+		"X-Altune-App-Version": {"1.2.3"},
+	}
+}
+
+func (w *replayWorld) setup(method, path, body string) map[string]any {
+	w.t.Helper()
+	req := httptest.NewRequestWithContext(w.t.Context(), method, path, strings.NewReader(body))
+	req.Header = w.headers()
+	rec := httptest.NewRecorder()
+	w.router.ServeHTTP(rec, req)
+	if rec.Code >= http.StatusMultipleChoices {
+		w.t.Fatalf("setup %s %s = %d %s", method, path, rec.Code, rec.Body)
+	}
+	var out map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	return out
+}
+
+func (w *replayWorld) track(title string) string {
+	w.t.Helper()
+	made := w.setup(http.MethodPost, "/v1/tracks", `{"title":"`+title+`","artist":"Replay Artist"}`)
+	id, _ := made["id"].(string)
+	if id == "" {
+		w.t.Fatalf("created track %q has no id: %v", title, made)
+	}
+	return id
+}
+
+func (w *replayWorld) mine(query string, args ...any) func() string {
+	return w.state(query, append([]any{w.user}, args...)...)
+}
+
+func (w *replayWorld) state(query string, args ...any) func() string {
+	return func() string {
+		rows, err := w.pool.Query(w.t.Context(), query, args...)
+		if err != nil {
+			w.t.Fatalf("read state %q: %v", query, err)
+		}
+		lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			w.t.Fatalf("collect state %q: %v", query, err)
+		}
+		return strings.Join(lines, "\n")
+	}
+}
+
+func (w *replayWorld) setStatus(track, status string) {
+	w.t.Helper()
+	if _, err := w.pool.Exec(w.t.Context(), `UPDATE tracks SET acquisition_status = $2 WHERE id = $1::uuid`, track, status); err != nil {
+		w.t.Fatalf("set the status of track %s: %v", track, err)
+	}
+}
+
+func (w *replayWorld) setReady(track string) {
+	w.t.Helper()
+	if _, err := w.pool.Exec(w.t.Context(), `UPDATE tracks SET acquisition_status = 'ready', audio_ref = 'replay/' || id::text || '.mp3' WHERE id = $1::uuid`, track); err != nil {
+		w.t.Fatalf("make track %s ready: %v", track, err)
+	}
+}
+
+func (w *replayWorld) forgetUser() {
+	ctx := timingtest.CleanupContext(w.t)
+	for _, statement := range []string{
+		`DELETE FROM search_events WHERE user_id = $1`,
+		`DELETE FROM search_history WHERE user_id = $1`,
+		`DELETE FROM search_history_cleared WHERE user_id = $1`,
+		`DELETE FROM search_favorites WHERE user_id = $1`,
+		`DELETE FROM playback_queue_state WHERE user_id = $1`,
+		`DELETE FROM client_events WHERE user_id = $1`,
+		`DELETE FROM playlists WHERE user_id = $1`,
+		`DELETE FROM tracks WHERE user_id = $1`,
+	} {
+		if _, err := w.pool.Exec(ctx, statement, w.user); err != nil {
+			w.t.Errorf("clean up %q: %v", statement, err)
+		}
+	}
+	if w.openEvent == "" {
+		return
+	}
+	if _, err := w.pool.Exec(ctx, `DELETE FROM open_client_events WHERE event_id = $1::uuid`, w.openEvent); err != nil {
+		w.t.Errorf("clean up the open event: %v", err)
+	}
+}
+
+func (w *replayWorld) replay(target, body string, state func() string) apispectest.Replay {
+	return apispectest.Replay{Target: target, Header: w.headers(), Body: []byte(body), State: state}
+}
+
+func ids3(a ...string) string {
+	return `["` + strings.Join(a, `","`) + `"]`
+}
+
+func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	fixture := newJWKSFixture(t)
+	fixture.cfg.YtDLPEnabled = true
+	pool := dbtest.Pool(t)
+	router := assembledRouter(t, fixture.cfg, pool)
+	user := ids.Real()
+	sign := func(who uuid.UUID) string { return signedToken(t, fixture.key, who) }
+	w := &replayWorld{t: t, router: router, pool: pool, user: user, token: sign(user), seen: map[string][]int{}, sign: sign}
+	spec, err := apispec.Build(router, authtest.ErrorCodes()...)
+	if err != nil {
+		t.Fatalf("Build the spec of the production router: %v", err)
+	}
+	t.Cleanup(func() { w.forgetUser() })
+
+	audioTrack, deleteTrack, numberTrack, recoverTrack, reacquireTrack, retryTrack := w.track("Audio"), w.track("Delete"), w.track("Number"), w.track("Recover"), w.track("Reacquire"), w.track("Retry")
+	a, b, c, d, e := w.track("A"), w.track("B"), w.track("C"), w.track("D"), w.track("E")
+	deletePlaylist := w.setup(http.MethodPost, "/v1/playlists", `{"name":"Delete me"}`)["id"].(string)
+	renamePlaylist := w.setup(http.MethodPost, "/v1/playlists", `{"name":"Rename me"}`)["id"].(string)
+	tracksPlaylist := w.setup(http.MethodPost, "/v1/playlists", `{"name":"Tracks"}`)["id"].(string)
+	w.setup(http.MethodPost, "/v1/playlists/"+tracksPlaylist+"/tracks/batch", `{"track_ids":`+ids3(a, b, c)+`}`)
+	w.setup(http.MethodPut, "/v1/discovery/favorites", `{"kind":"artist","title":"Delete Me"}`)
+	w.setup(http.MethodPost, "/v1/discovery/search-history", `{"query":"seed query"}`)
+	w.setup(http.MethodPut, "/v1/playback/queue-state", `{"track_ids":`+ids3(a, b)+`,"natural_order":`+ids3(a, b)+`,"current_index":0,"position_ms":0,"repeat_mode":"off","shuffled":false}`)
+	w.setStatus(retryTrack, "failed")
+	w.setReady(reacquireTrack)
+	eraser := w.another()
+	eraser.setup(http.MethodPut, "/v1/playback/queue-state", `{"track_ids":`+ids3(a)+`,"natural_order":`+ids3(a)+`,"current_index":0,"position_ms":0,"repeat_mode":"off","shuffled":false}`)
+
+	catalog := w.mine(`SELECT id::text || ':' || title || ':' || acquisition_status FROM tracks WHERE user_id = $1 ORDER BY id`)
+	jobs := w.mine(`SELECT j.track_id::text || ':' || j.job_kind FROM download_jobs j JOIN tracks t ON t.id = j.track_id WHERE t.user_id = $1 ORDER BY 1`)
+	catalogAndJobs := func() string { return catalog() + "\n" + jobs() }
+	playlistRows := func(id string) func() string {
+		return w.mine(`SELECT p.name || ':' || COALESCE(pt.position::text, '') || ':' || COALESCE(pt.track_id::text, '') FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id WHERE p.user_id = $1 AND p.id = $2::uuid ORDER BY pt.position`, id)
+	}
+	eventID, correlationID := ids.Real().String(), ids.Real().String()
+	w.openEvent = eventID
+	telemetryBody := func(kind string) string {
+		return `{"type":"` + kind + `","event_id":"` + eventID + `","correlation_id":"` + correlationID + `","payload":{}}`
+	}
+	open := w.replay("/v1/public/telemetry/events", telemetryBody("signin_submitted"), w.state(`SELECT count(*)::text FROM open_client_events WHERE event_id = $1::uuid`, eventID))
+	open.Header = http.Header{"Content-Type": {"application/json"}, "X-Altune-Platform": {"web"}, "X-Altune-App-Version": {"1.2.3"}}
+
+	replays := map[string]apispectest.Replay{}
+	add := func(method, template, target, body string, state func() string) {
+		replays[method+" "+template] = w.replay(target, body, state)
+	}
+	favorites := w.mine(`SELECT title FROM search_favorites WHERE user_id = $1 ORDER BY title`)
+	history := w.mine(`SELECT query FROM search_history WHERE user_id = $1 ORDER BY query`)
+	queue := w.mine(`SELECT track_ids::text || current_idx || ':' || position_ms || repeat_mode FROM playback_queue_state WHERE user_id = $1 AND erased_at IS NULL`)
+	playlists := w.mine(`SELECT name FROM playlists WHERE user_id = $1 ORDER BY name`)
+	tracksPath := "/v1/playlists/" + tracksPlaylist + "/tracks"
+	add(http.MethodPost, "/v1/audio-urls", "/v1/audio-urls", `{"track_ids":`+ids3(audioTrack)+`}`, catalogAndJobs)
+	add(http.MethodPost, "/v1/discovery/events", "/v1/discovery/events", `{"type":"search_failed","event_id":"`+ids.Real().String()+`","payload":{}}`, w.mine(`SELECT count(*)::text FROM search_events WHERE user_id = $1`))
+	add(http.MethodDelete, "/v1/discovery/favorites", "/v1/discovery/favorites", `{"kind":"artist","title":"Delete Me"}`, favorites)
+	add(http.MethodPut, "/v1/discovery/favorites", "/v1/discovery/favorites", `{"kind":"artist","title":"Add Me"}`, favorites)
+	add(http.MethodDelete, "/v1/discovery/search-history", "/v1/discovery/search-history", ``, history)
+	add(http.MethodPost, "/v1/discovery/search-history", "/v1/discovery/search-history", `{"query":"replay query"}`, history)
+	replays["DELETE /v1/playback/queue-state"] = eraser.replay("/v1/playback/queue-state", ``, eraser.mine(`SELECT track_ids::text || ':' || (erased_at IS NULL)::text FROM playback_queue_state WHERE user_id = $1`))
+	add(http.MethodPut, "/v1/playback/queue-state", "/v1/playback/queue-state", `{"track_ids":`+ids3(c, d)+`,"natural_order":`+ids3(c, d)+`,"current_index":1,"position_ms":10,"repeat_mode":"off","shuffled":false}`, queue)
+	add(http.MethodPut, "/v1/playback/queue-state/position", "/v1/playback/queue-state/position", `{"current_index":1,"current_track_id":"`+d+`","position_ms":20}`, queue)
+	add(http.MethodPost, "/v1/playlists", "/v1/playlists", `{"name":"Keyed"}`, playlists)
+	add(http.MethodDelete, "/v1/playlists/{playlistId}", "/v1/playlists/"+deletePlaylist, ``, playlists)
+	add(http.MethodPatch, "/v1/playlists/{playlistId}", "/v1/playlists/"+renamePlaylist, `{"name":"Renamed"}`, playlists)
+	add(http.MethodDelete, "/v1/playlists/{playlistId}/tracks", tracksPath, `{"track_ids":`+ids3(a)+`}`, playlistRows(tracksPlaylist))
+	add(http.MethodPost, "/v1/playlists/{playlistId}/tracks", tracksPath, `{"track_id":"`+d+`"}`, playlistRows(tracksPlaylist))
+	add(http.MethodPost, "/v1/playlists/{playlistId}/tracks/batch", tracksPath+"/batch", `{"track_ids":`+ids3(e)+`}`, playlistRows(tracksPlaylist))
+	add(http.MethodPatch, "/v1/playlists/{playlistId}/tracks/reorder", tracksPath+"/reorder", `{"track_ids":`+ids3(e, d, c, b)+`}`, playlistRows(tracksPlaylist))
+	add(http.MethodDelete, "/v1/playlists/{playlistId}/tracks/{trackId}", tracksPath+"/"+b, ``, playlistRows(tracksPlaylist))
+	replays["POST /v1/public/telemetry/events"] = open
+	add(http.MethodPost, "/v1/tracks", "/v1/tracks", `{"title":"Created Once","artist":"Replay Artist"}`, catalogAndJobs)
+	add(http.MethodPost, "/v1/tracks/featured-backfill", "/v1/tracks/featured-backfill?limit=10&offset=0", ``, catalogAndJobs)
+	add(http.MethodDelete, "/v1/tracks/{trackId}", "/v1/tracks/"+deleteTrack, ``, catalogAndJobs)
+	add(http.MethodPost, "/v1/tracks/{trackId}/audio/recover", "/v1/tracks/"+recoverTrack+"/audio/recover", ``, catalogAndJobs)
+	add(http.MethodPost, "/v1/tracks/{trackId}/reacquire", "/v1/tracks/"+reacquireTrack+"/reacquire", ``, catalogAndJobs)
+	add(http.MethodPost, "/v1/tracks/{trackId}/retry", "/v1/tracks/"+retryTrack+"/retry", ``, catalogAndJobs)
+	add(http.MethodPatch, "/v1/tracks/{trackId}/track-number", "/v1/tracks/"+numberTrack+"/track-number", `{"track_number":3}`, catalogAndJobs)
+
+	apispectest.ReplaysWrites(t, w, spec, replays)
+
+	for id, replay := range replays {
+		method, _, _ := strings.Cut(id, " ")
+		first := w.seen[method+" "+replay.Target]
+		if len(first) < 2 || first[0] >= http.StatusMultipleChoices {
+			t.Errorf("%s: the replay answered %v, so the first call did not succeed and the repeat proved nothing", id, first)
+		}
+	}
 }
 
 func collectRefs(node any, refs map[string]bool) {
