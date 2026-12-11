@@ -11,6 +11,7 @@ const endOf = new Map(journeys.map((s) => [s.name, { good: s.good.at(-1).event_t
 const pending = new Set(journeys.filter((s) => [...s.good, ...s.bad].some((e) => !live.has(e.event_type))).map((s) => s.name));
 const hidden = new Map(journeys.map((s) => [s.name, { good: 0, total: 0 }]));
 let visible = structuredClone(Object.fromEntries(hidden));
+let lastRollup = 0;
 const flags = {};
 const received = [];
 
@@ -64,10 +65,11 @@ createServer((req, res) => {
     if (url.pathname === "/v1/discovery/events") return record(req, res, "search_events", body);
     if (url.pathname === "/observe/slos") {
       if (tokenOf(req) !== "tok-observe@x") return reply(res, 403, { code: "observe.principal_required" });
-      return reply(res, 200, { slos: slos() });
+      return reply(res, 200, { slos: slos(), last_rollup_ms: lastRollup });
     }
     if (url.pathname === "/__rollup") {
       visible = structuredClone(Object.fromEntries(hidden));
+      lastRollup = Date.now();
       return reply(res, 204);
     }
     if (url.pathname === "/__copy") {

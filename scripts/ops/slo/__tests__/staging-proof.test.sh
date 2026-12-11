@@ -87,7 +87,7 @@ refuse_case "prod tier is refused whatever its case" PROD
 refuse_case "production tier is refused" production
 refuse_case "send on prod is refused" send prod
 refuse_case "verify on prod is refused" verify prod
-refuse_case "settled on prod is refused" settled prod
+refuse_case "settled on prod is refused" settled prod 1
 
 begin "a prod URL override is refused even on the staging tier"
 : >"$WORK/calls.log"
@@ -129,13 +129,22 @@ received=$(curl -s "$SLO_PROOF_STAGING_URL/__received")
 [ "$(jq '[.[] | select(.type == "oauth_started")] | length' <<<"$received")" = 0 ] || fail "a planned event was sent: $received"
 
 begin "settled passes when nothing moved"
-proof settled staging
+proof settled staging 1
 expect 0 "settled: no SLO total moved"
 
-begin "settled fails when copied rows moved a total"
-control "copy?slo=search-fixture-live"
-control rollup
+begin "settled without the sync end time is a usage error"
 proof settled staging
+expect 2 "settled needs the epoch milliseconds"
+
+begin "settled does not pass before a rollup recounted after the sync"
+sync_done=$(date +%s%3N)
+control "copy?slo=search-fixture-live"
+proof settled staging "$sync_done"
+expect 3 "older than the sync"
+
+begin "settled fails when copied rows moved a total"
+control rollup
+proof settled staging "$sync_done"
 expect 1 "search-fixture-live: total 2 -> 3" "synced_from_prod"
 
 begin "verify fails when a driven SLO reports a stale evaluator"
