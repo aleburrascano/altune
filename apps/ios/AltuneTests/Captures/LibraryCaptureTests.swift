@@ -20,10 +20,14 @@ final class LibraryCaptureTests: CaptureTestCase {
     private func tab(
         _ services: AppServices,
         model: LibraryModel,
-        path: [LibraryRoute] = []
+        path: [LibraryRoute] = [],
+        confirmingDelete: Bool = false
     ) -> some View {
-        LibraryTab(feature: services.library, model: model, path: path)
-            .appEnvironment(services)
+        LibraryTab(
+            feature: services.library, model: model, path: path,
+            confirmingDelete: confirmingDelete
+        )
+        .appEnvironment(services)
     }
 
     private func readyTrack(in model: LibraryModel) throws -> TrackListModel {
@@ -65,11 +69,7 @@ final class LibraryCaptureTests: CaptureTestCase {
             let model = await loaded(services, chip: .tracks)
             let tracks = try readyTrack(in: model)
             tracks.selection.select(all: [try XCTUnwrap(tracks.list.items.first).id])
-            let bar = SelectionBar(
-                tracks: tracks, playlists: model.playlistsModel, onNotice: { _ in },
-                isConfirming: true)
-            let pinned = bar.frame(maxHeight: .infinity, alignment: .bottom)
-            return Shot(Backdrop(content: pinned).appEnvironment(services))
+            return Shot(tab(services, model: model, confirmingDelete: true), settling: .moving)
         }
     }
 

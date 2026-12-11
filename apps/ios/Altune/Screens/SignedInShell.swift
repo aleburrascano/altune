@@ -7,6 +7,7 @@ struct SignedInShell: View {
     let signOutMessage: String?
     let search: SearchFeature
     let library: LibraryFeature
+    let discover: SearchModel?
     let onSignOut: () -> Void
 
     @State private var selection: AppTab
@@ -19,12 +20,14 @@ struct SignedInShell: View {
         search: SearchFeature,
         library: LibraryFeature,
         initialTab: AppTab = .discover,
+        discover: SearchModel? = nil,
         onSignOut: @escaping () -> Void
     ) {
         self.email = email
         self.signOutMessage = signOutMessage
         self.search = search
         self.library = library
+        self.discover = discover
         self.onSignOut = onSignOut
         _selection = State(initialValue: initialTab)
         _maintenance = State(initialValue: library.makeMaintenanceModel())
@@ -50,7 +53,7 @@ struct SignedInShell: View {
     @ViewBuilder private func screen(for tab: AppTab) -> some View {
         switch tab {
         case .discover:
-            DiscoverTab(feature: search, library: library)
+            DiscoverTab(feature: search, library: library, model: discover)
         case .library:
             LibraryTab(feature: library)
                 .screenView("/library")

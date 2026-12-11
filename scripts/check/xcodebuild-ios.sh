@@ -121,6 +121,19 @@ run_action() {
   return 1
 }
 
+name_screens() {
+  local out=$1 file name target rows
+  command -v jq >/dev/null 2>&1 || { echo "xcodebuild-ios: jq is not installed, so the exported captures cannot be named after their screens" >&2; return 1; }
+  rows=$(jq -r '.[].attachments[] | [.exportedFileName, (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-Fa-f-]{36}\\.[A-Za-z]+$"; ""))] | @tsv' "$out/manifest.json") \
+    || { echo "xcodebuild-ios: $out/manifest.json is not the manifest xcresulttool writes, so the exported captures cannot be named after their screens" >&2; return 1; }
+  while IFS=$'\t' read -r file name; do
+    [ -n "$file" ] || continue
+    target=$out/$name.${file##*.}
+    [ ! -e "$target" ] || { echo "xcodebuild-ios: two captures are named $name, so one would overwrite the other" >&2; return 1; }
+    mv "$out/$file" "$target"
+  done <<<"$rows"
+}
+
 export_screens() {
   local bundle=$results/test-without-building.xcresult out=$screens
   [ -d "$bundle" ] || { echo "xcodebuild-ios: no test result bundle, so there are no screen captures"; return 0; }
@@ -128,6 +141,9 @@ export_screens() {
     echo "xcodebuild-ios: exporting the screen captures FAILED:" >&2
     tail -n "$log_tail_lines" "$results/export.log" >&2
     return 1
+  fi
+  if [ -f "$out/manifest.json" ]; then
+    name_screens "$out" || return 1
   fi
   local count
   count=$(find "$out" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.heic' \) | wc -l | tr -d ' ')

@@ -1,3 +1,4 @@
+import AltuneSearch
 import SwiftUI
 import UniformTypeIdentifiers
 import XCTest
@@ -68,16 +69,27 @@ enum CaptureFixtures {
         return AppComposition.makeServices(environment: environment)
     }
 
-    static func shell(_ services: AppServices, tab: AppTab = .discover) -> some View {
-        SignedInShell(
+    static func shell(
+        _ services: AppServices,
+        tab: AppTab = .discover,
+        settling: Settling = .still,
+        ready: @escaping @MainActor () -> Bool = { true }
+    ) async -> Shot {
+        let discover = services.search.makeSearchModel()
+        await discover.appear()
+        let view = SignedInShell(
             email: FixtureAuth.email,
             signOutMessage: nil,
             search: services.search,
             library: services.library,
             initialTab: tab,
+            discover: discover,
             onSignOut: {}
         )
         .appEnvironment(services)
+        return Shot(
+            view, settling: settling,
+            ready: { discover.recent.entries.value != nil && ready() })
     }
 
     static func isPlaying(_ services: AppServices) -> Bool {

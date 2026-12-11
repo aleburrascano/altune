@@ -18,7 +18,7 @@ final class ShellCaptureTests: CaptureTestCase {
         for (index, tab) in AppTab.allCases.enumerated() {
             try await capture("\(index + 1)-\(tab.title.lowercased())") { _ in
                 let services = CaptureFixtures.services()
-                return Shot(CaptureFixtures.shell(services, tab: tab))
+                return await CaptureFixtures.shell(services, tab: tab)
             }
         }
     }
@@ -26,9 +26,8 @@ final class ShellCaptureTests: CaptureTestCase {
     func testCapturesTheMiniPlayer() async throws {
         try await capture("player-mini") { _ in
             let services = CaptureFixtures.services(playing: true)
-            return Shot(
-                CaptureFixtures.shell(services),
-                ready: { CaptureFixtures.isPlaying(services) })
+            return await CaptureFixtures.shell(
+                services, ready: { CaptureFixtures.isPlaying(services) })
         }
     }
 
@@ -40,7 +39,7 @@ final class ShellCaptureTests: CaptureTestCase {
                 XCTAssertFalse(items.isEmpty, "the \(scene) scene has no download to show")
                 let display = BarDisplay(items)
                 XCTAssertEqual("\(display.heading). \(display.label)", spoken)
-                return Shot(CaptureFixtures.shell(services), settling: .moving)
+                return await CaptureFixtures.shell(services, settling: .moving)
             }
         }
     }

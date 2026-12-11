@@ -36,6 +36,15 @@ if [ "$1" = xcresulttool ]; then
   out=""
   for arg in "$@"; do [ "$prev" = --output-path ] && out=$arg; prev=$arg; done
   for name in $STUB_SCREENS; do : >"$out/$name"; done
+  if [ -n "${STUB_ATTACH:-}" ]; then
+    entries=""
+    for pair in $STUB_ATTACH; do
+      : >"$out/${pair%%=*}"
+      entries="$entries{\"exportedFileName\":\"${pair%%=*}\",\"suggestedHumanReadableName\":\"${pair#*=}\"},"
+    done
+    printf '[{"testIdentifier":"T","attachments":[%s]}]\n' "${entries%,}" >"$out/manifest.json"
+  fi
+  [ "${STUB_BAD_MANIFEST:-}" = 1 ] && echo "not json" >"$out/manifest.json"
   exit 0
 fi
 if [ "$2" = bootstatus ]; then
@@ -110,8 +119,12 @@ run_script "$repo"
 expect 1 "a run with no screen captures fails"
 expect_out "attached no screen captures"
 
-STUB_SCREENS="Home-light.png Home-dark.png manifest.json" run_script "$repo"
+uuid=01234567-89AB-CDEF-0123-456789ABCDEF
+STUB_ATTACH="AAA.png=Home-light_0_$uuid.png BBB.png=Home-dark_0_$uuid.png" run_script "$repo"
 expect 0 "build and test pass"
+screens_dir=$repo/$swift_app_dir/DerivedData/Results/screens/shard-1-of-1
+[ -f "$screens_dir/Home-light.png" ] && [ -f "$screens_dir/Home-dark.png" ] && [ ! -e "$screens_dir/AAA.png" ] \
+  || failed "the exported captures are named after their screens, not by a random id: $(ls "$screens_dir")"
 expect_out "the Altune app builds and its tests pass"
 expect_log "build-for-testing -project $swift_app_dir/Altune.xcodeproj -scheme Altune -destination id=DDDDDDDD-0000-0000-0000-000000000004"
 expect_log "test-without-building -project $swift_app_dir/Altune.xcodeproj"
@@ -126,6 +139,14 @@ expect_out "to $repo/$swift_app_dir/DerivedData/Results/screens/shard-1-of-1"
 expect_log "simctl bootstatus DDDDDDDD-0000-0000-0000-000000000004 -b"
 [ "$(grep -n -E '^(simctl|build-for-testing|test-without-building) ' "$work/log" | cut -d: -f2 | cut -d' ' -f1 | tr '\n' ' ')" = "build-for-testing simctl test-without-building " ] \
   || failed "the simulator is warmed after the build and before the test: $(cat "$work/log")"
+
+STUB_ATTACH="AAA.png=Home-light_0_$uuid.png BBB.png=Home-light_0_$uuid.png" run_script "$repo"
+expect 1 "two captures with one name fail the run"
+expect_out "two captures are named Home-light"
+
+STUB_SCREENS="a.png" STUB_BAD_MANIFEST=1 run_script "$repo"
+expect 1 "a manifest that is not xcresulttool's fails the run"
+expect_out "cannot be named after their screens"
 
 STUB_BOOT_FAIL=1 STUB_SCREENS="a.png" run_script "$repo"
 expect 1 "a simulator that never boots fails the run"
