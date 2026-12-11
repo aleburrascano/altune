@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct VersionsSheet: View {
@@ -33,7 +34,7 @@ struct VersionsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Close") { dismiss() }
+                    Button(Strings.Search.Versions.Close.action) { dismiss() }
                         .accessibilityIdentifier("versions-close")
                 }
             }

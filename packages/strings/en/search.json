@@ -16,6 +16,11 @@
     "platforms": ["web"],
     "why": "The iOS clear button is an icon named Clear search, not a text button"
   },
+  "search.query.clear.label": {
+    "text": "Clear search",
+    "platforms": ["ios"],
+    "why": "The iOS clear button is an icon with no visible text, so VoiceOver reads this name; the web button shows Clear"
+  },
   "search.suggestions.label": {
     "text": "Suggestions",
     "platforms": ["web"],
@@ -129,7 +134,58 @@
     "text": "Open {title} on Genius",
     "args": {
       "title": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS row words this link as Look it up on Genius, and its VoiceOver name must contain the words it shows"
+  },
+  "search.unreleased.geniusLookup.action": {
+    "text": "Look it up on Genius",
+    "platforms": ["ios"],
+    "why": "The iOS row already shows the song title above the link, so the link text does not repeat it; the web link says Open {title} on Genius"
+  },
+  "search.unreleased.geniusLookup.label": {
+    "text": "Look up {title} on Genius",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The VoiceOver name of the iOS Look it up on Genius link, which has to contain the words the link shows"
+  },
+  "search.unreleased.save.action": {
+    "text": "Save to library",
+    "platforms": ["ios"],
+    "why": "The iOS unreleased row names where the song goes; the web row uses the generic Save button"
+  },
+  "search.unreleased.save.label": {
+    "text": "Save {title}",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The VoiceOver name of the iOS Save to library button, which has to contain the words the button shows"
+  },
+  "search.unreleased.retry.action": {
+    "text": "Try saving again",
+    "platforms": ["ios"],
+    "why": "The iOS unreleased row says what failed; the web row uses the generic Retry button"
+  },
+  "search.unreleased.retry.label": {
+    "text": "Try saving {title} again",
+    "args": {
+      "title": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The VoiceOver name of the iOS Try saving again button, which has to contain the words the button shows"
+  },
+  "search.unreleased.saved.status": {
+    "text": "Saved to your library",
+    "platforms": ["ios"],
+    "why": "The iOS unreleased row says where the saved song went; the web row uses the short In library"
+  },
+  "search.unreleased.noRelease.status": {
+    "text": "Release date not known",
+    "platforms": ["ios"],
+    "why": "The web row leaves the release date out when the server sends none"
   },
   "search.unreleased.noAudio.status": {
     "text": "no audio found",
@@ -172,6 +228,26 @@
     "text": "Nothing searched yet. Type at least two characters to find songs, albums and artists.",
     "platforms": ["web"],
     "why": "The iOS empty state has a title and a shorter message"
+  },
+  "search.recent.start.title": {
+    "text": "Search for music",
+    "platforms": ["ios"],
+    "why": "The iOS empty state is an icon, a title and a message; the web state is one line"
+  },
+  "search.recent.start.body": {
+    "text": "Find songs, albums and artists to play or save.",
+    "platforms": ["ios"],
+    "why": "The iOS empty state is an icon, a title and a message; the web state is one line"
+  },
+  "search.recent.clearDialog.title": {
+    "text": "Clear your recent searches?",
+    "platforms": ["ios"],
+    "why": "The iOS Clear history button opens a confirmation dialog; the web button clears at once"
+  },
+  "search.recent.clear.confirm": {
+    "text": "Clear recent searches",
+    "platforms": ["ios"],
+    "why": "The iOS Clear history button opens a confirmation dialog; the web button clears at once"
   },
   "search.hit.preview.action": "Preview",
   "search.hit.preview.label": {

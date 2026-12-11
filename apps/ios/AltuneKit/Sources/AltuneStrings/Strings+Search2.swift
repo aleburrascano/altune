@@ -1,3 +1,34 @@
+extension Strings.Search.Results {
+    public enum Albums {}
+    public enum Artists {}
+    public enum Corrected {}
+    public enum Loading {}
+    public enum More {}
+    public enum NoMatch {}
+    public enum None {}
+    public enum Original {}
+    public enum Partial {}
+    public enum Top {}
+    public enum Tracks {}
+    public static func count(count: Int) -> String {
+        count == 1 ? "\(count) result" : "\(count) results"
+    }
+}
+
+extension Strings.Search.Results.Albums {
+    public enum SeeAll {}
+    public static let empty = "No albums found."
+}
+
+extension Strings.Search.Results.Albums.SeeAll {
+    public static let label = "See all albums"
+}
+
+extension Strings.Search.Results.Artists {
+    public enum SeeAll {}
+    public static let empty = "No artists found."
+}
+
 extension Strings.Search.Results.Artists.SeeAll {
     public static let label = "See all artists"
 }
@@ -128,12 +159,16 @@ extension Strings.Search.Track.Related {
 
 extension Strings.Search.Unreleased {
     public enum Checking {}
-    public enum Genius {}
+    public enum GeniusLookup {}
     public enum List {}
     public enum Looking {}
+    public enum NoRelease {}
     public enum OffStreaming {}
     public enum Open {}
     public enum OpenWeb {}
+    public enum Retry {}
+    public enum Save {}
+    public enum Saved {}
     public enum Screen {}
     public enum Search {}
     public enum SeeAll {}
@@ -147,9 +182,10 @@ extension Strings.Search.Unreleased.Checking {
     public static let status = "Checking for unreleased songs…"
 }
 
-extension Strings.Search.Unreleased.Genius {
-    public static func action(title: String) -> String {
-        "Open \(title) on Genius"
+extension Strings.Search.Unreleased.GeniusLookup {
+    public static let action = "Look it up on Genius"
+    public static func label(title: String) -> String {
+        "Look up \(title) on Genius"
     }
 }
 
@@ -183,6 +219,10 @@ extension Strings.Search.Unreleased.Looking {
     public static let status = "Looking for unreleased songs…"
 }
 
+extension Strings.Search.Unreleased.NoRelease {
+    public static let status = "Release date not known"
+}
+
 extension Strings.Search.Unreleased.OffStreaming {
     public static let status = "Not on streaming services"
 }
@@ -197,6 +237,24 @@ extension Strings.Search.Unreleased.OpenWeb {
     public static func label(title: String) -> String {
         "Open \(title) on the web"
     }
+}
+
+extension Strings.Search.Unreleased.Retry {
+    public static let action = "Try saving again"
+    public static func label(title: String) -> String {
+        "Try saving \(title) again"
+    }
+}
+
+extension Strings.Search.Unreleased.Save {
+    public static let action = "Save to library"
+    public static func label(title: String) -> String {
+        "Save \(title)"
+    }
+}
+
+extension Strings.Search.Unreleased.Saved {
+    public static let status = "Saved to your library"
 }
 
 extension Strings.Search.Unreleased.Screen {
@@ -237,13 +295,4 @@ extension Strings.Search.Versions.Show {
     public static func label(count: Int, title: String) -> String {
         count == 1 ? "Show \(count) version of \(title)" : "Show \(count) versions of \(title)"
     }
-}
-
-extension Strings.Search.WrongAlbum {
-    public enum Thanks {}
-    public static let action = "Wrong album?"
-}
-
-extension Strings.Search.WrongAlbum.Thanks {
-    public static let status = "Thanks, noted"
 }

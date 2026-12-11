@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct UnreleasedScreen: View {
@@ -35,7 +36,7 @@ private struct UnreleasedBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
             VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
-                Text("Not on streaming")
+                Text(Strings.Search.Unreleased.Screen.title)
                     .textStyle(.displayL)
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
@@ -44,7 +45,7 @@ private struct UnreleasedBody: View {
                     .foregroundStyle(palette.textSecondary)
             }
             SearchBox(
-                prompt: "Search these tracks",
+                prompt: Strings.Search.Unreleased.Search.title,
                 text: Binding(get: { model.text }, set: { model.edit($0) }),
                 onSubmit: {},
                 onClear: { model.edit("") }
@@ -58,7 +59,7 @@ private struct UnreleasedBody: View {
         if let failure = model.failure {
             ErrorNotice(message: failure, onRetry: { Task { await model.retry() } })
         } else if model.list == nil {
-            LoadingRow(label: "Loading unreleased tracks…")
+            LoadingRow(label: Strings.Search.Unreleased.List.Loading.status)
         } else {
             loaded
         }
@@ -66,7 +67,7 @@ private struct UnreleasedBody: View {
 
     @ViewBuilder private var loaded: some View {
         let rows = model.rows
-        Text(Format.count(rows.count, noun: "track"))
+        Text(Strings.Library.Tracks.count(count: rows.count))
             .textStyle(.label)
             .foregroundStyle(palette.textSecondary)
             .accessibilityAddTraits(.updatesFrequently)
@@ -77,12 +78,12 @@ private struct UnreleasedBody: View {
             UnreleasedRowView(row: row, actions: model.actions)
         }
         if model.isStillFinding {
-            MutedText("Still finding more…")
+            MutedText(Strings.Search.Unreleased.List.Finding.status)
         }
         if model.isBudgetSpent {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-                MutedText("This is taking longer than usual.")
-                Button("Check again") { Task { await model.checkAgain() } }
+                MutedText(Strings.Search.Unreleased.List.Slow.status)
+                Button(Strings.Search.CheckAgain.action) { Task { await model.checkAgain() } }
                     .buttonStyle(PillButtonStyle(kind: .secondary))
             }
         }

@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct AlbumScreen: View {
@@ -50,9 +51,9 @@ private struct AlbumBody: View {
                 notes
             }
             HitListSection(
-                title: "Tracks",
+                title: Strings.Library.Chip.Tracks.title,
                 view: model.tracksView,
-                emptyText: "No tracks found for this album.",
+                emptyText: Strings.Search.Album.Tracks.empty,
                 actions: model.rows,
                 savesDisabled: model.saver.isSaving,
                 onRetry: { Task { await model.tracks?.load() } }
@@ -82,7 +83,7 @@ private struct AlbumBody: View {
                 .buttonStyle(PillButtonStyle(kind: .secondary))
                 .disabled(model.saver.isSaving)
                 .accessibilityLabel(
-                    "Save \(Format.count(model.unsavedTracks.count, noun: "track")) to your library"
+                    Strings.Search.Album.SaveAll.label(count: model.unsavedTracks.count)
                 )
                 .accessibilityIdentifier("save-all")
         }
@@ -98,7 +99,7 @@ private struct AlbumBody: View {
                 .accessibilityAddTraits(.updatesFrequently)
         }
         if model.playable.isEmpty {
-            Text("Save tracks to your library to play them here.")
+            Text(Strings.Search.Album.SaveToPlay.body)
                 .textStyle(.label)
                 .foregroundStyle(palette.textSecondary)
                 .multilineTextAlignment(.center)
@@ -107,10 +108,14 @@ private struct AlbumBody: View {
     }
 
     private var playTitle: String {
-        model.playable.isEmpty ? "Play" : "Play \(model.playable.count)"
+        model.playable.isEmpty
+            ? Strings.Library.Track.Play.action
+            : Strings.Search.Album.PlayAll.action(count: model.playable.count)
     }
 
     private var saveAllTitle: String {
-        model.saver.isSaving ? "Saving…" : "Save \(model.unsavedTracks.count)"
+        model.saver.isSaving
+            ? Strings.Search.Save.Saving.status
+            : Strings.Search.Album.SaveAll.action(count: model.unsavedTracks.count)
     }
 }

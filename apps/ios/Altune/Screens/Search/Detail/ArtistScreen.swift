@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct ArtistScreen: View {
@@ -47,16 +48,16 @@ private struct ArtistBody: View {
                 ActionMessages(failure: model.rows.failure, notice: model.rows.notice)
             }
             HitListSection(
-                title: "Top tracks",
+                title: Strings.Search.Artist.TopTracks.title,
                 view: model.topTracks,
-                emptyText: "No top tracks found.",
+                emptyText: Strings.Search.Artist.TopTracks.empty,
                 actions: model.rows,
                 onRetry: { Task { await model.content.load() } }
             )
             HitListSection(
-                title: "Albums",
+                title: Strings.Library.Chip.Albums.title,
                 view: model.albums,
-                emptyText: "No albums found.",
+                emptyText: Strings.Search.Artist.Albums.empty,
                 actions: model.rows,
                 onRetry: { Task { await model.content.load() } }
             )
@@ -76,7 +77,7 @@ private struct UnreleasedRail: View {
         if let loader = model.unreleased {
             switch loader.state {
             case .loading:
-                MutedText("Checking for unreleased tracks…")
+                MutedText(Strings.Search.Unreleased.Checking.status)
             case .failed:
                 MutedText("Unreleased tracks aren't available right now.")
             case .loaded(let list):
@@ -88,13 +89,13 @@ private struct UnreleasedRail: View {
     @ViewBuilder private func loaded(_ list: UnreleasedList) -> some View {
         if list.items.isEmpty {
             if list.isPending {
-                MutedText("Still checking for unreleased tracks. Check back in a moment.")
+                MutedText(Strings.Search.Unreleased.StillChecking.status)
             }
         } else {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-                SectionTitle("Unreleased")
+                SectionTitle(Strings.Search.Unreleased.title)
                 NavigationLink(value: SearchRoute.unreleased(target)) {
-                    Text("See all (\(model.unreleasedTotal))")
+                    Text(Strings.Search.Unreleased.SeeAllCount.action(count: model.unreleasedTotal))
                         .textStyle(.bodyStrong)
                         .foregroundStyle(palette.accentText)
                         .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)

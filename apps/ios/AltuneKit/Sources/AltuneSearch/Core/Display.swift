@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum Format {
     private static let secondsPerMinute = 60
 
@@ -5,10 +7,6 @@ public enum Format {
         let whole = max(0, seconds)
         let rest = whole % secondsPerMinute
         return "\(whole / secondsPerMinute):\(rest < 10 ? "0" : "")\(rest)"
-    }
-
-    public static func count(_ count: Int, noun: String) -> String {
-        count == 1 ? "\(count) \(noun)" : "\(count) \(noun)s"
     }
 
     public static func featuring(_ artist: String, guests: [String]) -> String {
@@ -20,26 +18,52 @@ extension HitKind {
     public var singularTitle: String {
         switch self {
         case .track:
-            return "Track"
+            return Strings.Search.Kind.Track.title
         case .album:
-            return "Album"
+            return Strings.Search.Kind.Album.title
         case .artist:
-            return "Artist"
+            return Strings.Search.Kind.Artist.title
         case .other:
-            return "Result"
+            return Strings.Search.Kind.Other.title
         }
     }
 
     public var pluralTitle: String {
         switch self {
         case .track:
-            return "Tracks"
+            return Strings.Library.Chip.Tracks.title
         case .album:
-            return "Albums"
+            return Strings.Library.Chip.Albums.title
         case .artist:
-            return "Artists"
+            return Strings.Library.Chip.Artists.title
         case .other:
-            return "More results"
+            return Strings.Search.Results.More.title
+        }
+    }
+
+    public var seeAllLabel: String? {
+        switch self {
+        case .track:
+            return Strings.Search.Results.Tracks.SeeAll.label
+        case .album:
+            return Strings.Search.Results.Albums.SeeAll.label
+        case .artist:
+            return Strings.Search.Results.Artists.SeeAll.label
+        case .other:
+            return nil
+        }
+    }
+
+    public var noneFoundText: String? {
+        switch self {
+        case .track:
+            return Strings.Search.Results.Tracks.empty
+        case .album:
+            return Strings.Search.Results.Albums.empty
+        case .artist:
+            return Strings.Search.Results.Artists.empty
+        case .other:
+            return nil
         }
     }
 }
@@ -48,13 +72,13 @@ extension SuggestionKind {
     public var label: String {
         switch self {
         case .artist:
-            return "Artist"
+            return Strings.Search.Kind.Artist.title
         case .track:
-            return "Track"
+            return Strings.Search.Kind.Track.title
         case .album:
-            return "Album"
+            return Strings.Search.Kind.Album.title
         case .query, .other:
-            return "Search"
+            return Strings.Search.Suggestion.Query.title
         }
     }
 }

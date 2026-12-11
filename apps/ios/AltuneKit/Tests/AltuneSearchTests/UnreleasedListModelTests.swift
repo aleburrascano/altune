@@ -100,7 +100,7 @@ struct UnreleasedListModelTests {
 
         #expect(UnreleasedQuery.normalized(long).count == UnreleasedQuery.maximumLength)
         #expect(UnreleasedQuery.normalized("  x\n") == "x")
-        #expect(UnreleasedQuery.emptyText(for: "") == "No playable tracks for this artist.")
+        #expect(UnreleasedQuery.emptyText(for: "") == "No playable songs for this artist.")
     }
 
     @Test("an answer for a text that was replaced is not shown")

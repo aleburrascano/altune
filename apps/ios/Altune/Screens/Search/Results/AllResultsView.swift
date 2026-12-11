@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct AllResultsView: View {
@@ -10,7 +11,7 @@ struct AllResultsView: View {
             if let page = model.firstPage {
                 if let top = page.topResult {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-                        SectionLabel("Top result")
+                        SectionLabel(Strings.Search.Results.Top.title)
                         ResultRowView(row: actions.row(for: top, at: 0), actions: actions)
                     }
                 }
@@ -39,11 +40,13 @@ private struct SectionBlock: View {
                 SectionTitle(section.kind.pluralTitle)
                 Spacer()
                 if let filter = section.seeAllFilter {
-                    Button("See all") { onSeeAll(filter) }
+                    Button(Strings.Search.SeeAll.action) { onSeeAll(filter) }
                         .textStyle(.bodyStrong)
                         .foregroundStyle(palette.accentText)
                         .frame(minHeight: Tokens.Size.touchTarget)
-                        .accessibilityLabel("See all \(section.kind.pluralTitle.lowercased())")
+                        .accessibilityLabel(
+                            section.kind.seeAllLabel ?? Strings.Search.SeeAll.action
+                        )
                         .accessibilityIdentifier("see-all-\(section.kind.rawValue)")
                 }
             }

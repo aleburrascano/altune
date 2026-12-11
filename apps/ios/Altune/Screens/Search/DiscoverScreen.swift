@@ -1,5 +1,6 @@
 import AltuneLibrary
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct DiscoverTab: View {
@@ -38,11 +39,11 @@ struct DiscoverScreen: View {
     let model: SearchModel
 
     var body: some View {
-        ScreenScaffold(title: "Discover") {
+        ScreenScaffold(title: Strings.Search.Discover.title) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
                     SearchBox(
-                        prompt: "Search artists, albums, tracks",
+                        prompt: Strings.Search.Query.placeholder,
                         text: Binding(get: { model.text }, set: { model.edit($0) }),
                         onSubmit: { Task { await model.submit(model.text) } },
                         onClear: { model.clear() }

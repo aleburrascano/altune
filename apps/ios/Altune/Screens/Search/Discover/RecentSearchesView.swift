@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct RecentSearchesView: View {
@@ -12,7 +13,7 @@ struct RecentSearchesView: View {
     var body: some View {
         switch model.entries {
         case .loading:
-            LoadingRow(label: "Loading recent searches…")
+            LoadingRow(label: Strings.Search.Recent.Loading.status)
         case .failed(let failure):
             ErrorNotice(
                 message: failure.message(whileTrying: "load recent searches"),
@@ -22,8 +23,8 @@ struct RecentSearchesView: View {
             if entries.isEmpty {
                 EmptyStateView(
                     icon: Icon.search,
-                    title: "Search for music",
-                    message: "Find tracks, albums and artists to play or save."
+                    title: Strings.Search.Recent.Start.title,
+                    message: Strings.Search.Recent.Start.body
                 )
             } else {
                 list(entries)
@@ -34,9 +35,9 @@ struct RecentSearchesView: View {
     private func list(_ entries: [HistoryEntry]) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             HStack {
-                SectionTitle("Recent searches")
+                SectionTitle(Strings.Search.Recent.title)
                 Spacer()
-                Button("Clear") { confirmingClear = true }
+                Button(Strings.Search.Recent.Clear.action) { confirmingClear = true }
                     .textStyle(.bodyStrong)
                     .foregroundStyle(palette.accentText)
                     .frame(minHeight: Tokens.Size.touchTarget)
@@ -49,8 +50,10 @@ struct RecentSearchesView: View {
                 row(entry)
             }
         }
-        .confirmationDialog("Clear your recent searches?", isPresented: $confirmingClear) {
-            Button("Clear recent searches", role: .destructive) {
+        .confirmationDialog(
+            Strings.Search.Recent.ClearDialog.title, isPresented: $confirmingClear
+        ) {
+            Button(Strings.Search.Recent.Clear.confirm, role: .destructive) {
                 Task { await model.clear() }
             }
         }

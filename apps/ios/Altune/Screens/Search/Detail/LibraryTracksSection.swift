@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct LibraryTracksSection: View {
@@ -9,10 +10,10 @@ struct LibraryTracksSection: View {
     var body: some View {
         if let loader {
             VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-                SectionTitle("In your library")
+                SectionTitle(Strings.Search.Library.title)
                 switch loader.state {
                 case .loading:
-                    LoadingRow(label: "Loading…")
+                    LoadingRow(label: Strings.Library.Loading.status)
                 case .failed(let failure):
                     ErrorNotice(
                         message: failure.message(whileTrying: "load"),
@@ -27,9 +28,9 @@ struct LibraryTracksSection: View {
 
     @ViewBuilder private func loaded(_ page: LibraryTrackPage) -> some View {
         if page.items.isEmpty {
-            MutedText("Nothing from here is in your library yet.")
+            MutedText(Strings.Search.Library.empty)
         } else {
-            Text("\(Format.count(page.total, noun: "track")) in your library")
+            Text(Strings.Search.Library.count(count: page.total))
                 .textStyle(.label)
                 .foregroundStyle(palette.textSecondary)
             ForEach(page.items.map(LibraryRowValue.init)) { row in

@@ -1,3 +1,4 @@
+import AltuneStrings
 import Foundation
 
 public struct EnrichmentLookup: Equatable, Sendable {
@@ -45,17 +46,25 @@ extension Hit {
     public func facts(enrichment: Enrichment) -> [FactValue] {
         var facts: [FactValue] = []
         let guests = enrichment.guests(of: self)
-        if let album { facts.append(FactValue(label: "Album", value: album)) }
+        if let album {
+            facts.append(FactValue(label: Strings.Search.Fact.Album.title, value: album))
+        }
         if let year = enrichment.year(of: self) {
-            facts.append(FactValue(label: "Year", value: String(year)))
+            facts.append(FactValue(label: Strings.Search.Fact.Year.title, value: String(year)))
         }
         if let durationSeconds {
             facts.append(
-                FactValue(label: "Length", value: Format.duration(seconds: durationSeconds)))
+                FactValue(
+                    label: Strings.Search.Fact.Length.title,
+                    value: Format.duration(seconds: durationSeconds)))
         }
-        if let genre { facts.append(FactValue(label: "Genre", value: genre)) }
+        if let genre {
+            facts.append(FactValue(label: Strings.Search.Fact.Genre.title, value: genre))
+        }
         if !guests.isEmpty {
-            facts.append(FactValue(label: "Featuring", value: guests.joined(separator: ", ")))
+            facts.append(
+                FactValue(
+                    label: Strings.Library.Featuring.title, value: guests.joined(separator: ", ")))
         }
         return facts
     }

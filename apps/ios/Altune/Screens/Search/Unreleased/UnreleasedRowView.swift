@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct UnreleasedRowView: View {
@@ -48,36 +49,42 @@ struct UnreleasedRowView: View {
     @ViewBuilder private var cardAction: some View {
         switch cardState {
         case .play:
-            Button("Play") { actions.play(row.saveHit) }
+            Button(Strings.Library.Track.Play.action) { actions.play(row.saveHit) }
                 .buttonStyle(PillButtonStyle(kind: .primary))
-                .accessibilityLabel("Play \(row.title)")
+                .accessibilityLabel(Strings.Library.Track.Play.label(title: row.title))
                 .accessibilityIdentifier("unreleased-play-\(row.title)")
         case .add, .failed:
-            Button(cardState == .failed ? "Try saving again" : "Save to library") {
+            Button(
+                cardState == .failed
+                    ? Strings.Search.Unreleased.Retry.action : Strings.Search.Unreleased.Save.action
+            ) {
                 Task { await actions.save(row.saveHit) }
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))
             .accessibilityLabel(
-                cardState == .failed ? "Try saving \(row.title) again" : "Save \(row.title)"
+                cardState == .failed
+                    ? Strings.Search.Unreleased.Retry.label(title: row.title)
+                    : Strings.Search.Unreleased.Save.label(title: row.title)
             )
             .accessibilityIdentifier("unreleased-save-\(row.title)")
         case .saving:
             HStack(spacing: Tokens.Spacing.sm) {
                 ProgressView()
-                MutedText("Saving…")
+                MutedText(Strings.Search.Save.Saving.status)
             }
             .frame(minHeight: Tokens.Size.touchTarget)
             .accessibilityElement(children: .combine)
         case .unknown:
-            MutedText("Saved to your library")
+            MutedText(Strings.Search.Unreleased.Saved.status)
                 .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
         case .genius:
             if let url = row.geniusURL {
-                Link("Look it up on Genius", destination: url)
+                Link(Strings.Search.Unreleased.GeniusLookup.action, destination: url)
                     .textStyle(.label)
                     .foregroundStyle(palette.accentText)
                     .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
-                    .accessibilityLabel("Look up \(row.title) on Genius")
+                    .accessibilityLabel(
+                        Strings.Search.Unreleased.GeniusLookup.label(title: row.title))
             }
         case .open, .disabled:
             EmptyView()

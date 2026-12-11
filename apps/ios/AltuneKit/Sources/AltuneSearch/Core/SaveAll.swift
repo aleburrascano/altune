@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public struct SaveAllOutcome: Equatable, Sendable {
     public let saved: Int
     public let failed: Int
@@ -8,7 +10,7 @@ public struct SaveAllOutcome: Equatable, Sendable {
     }
 
     public var text: String {
-        guard failed > 0 else { return "Saved \(saved) to your library." }
+        guard failed > 0 else { return Strings.Search.Album.Saved.status(count: saved) }
         return "Saved \(saved), but \(failed) could not be saved. Try again."
     }
 }

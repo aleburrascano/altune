@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct KindResultsView: View {
@@ -9,16 +10,14 @@ struct KindResultsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.md) {
             if hits.isEmpty {
-                MutedText("No \(title.lowercased()) found.")
+                if let none = filter.kind?.noneFoundText {
+                    MutedText(none)
+                }
             } else {
                 HitRows(hits: hits, actions: actions)
             }
             morePages
         }
-    }
-
-    private var title: String {
-        filter.title
     }
 
     private var hits: [Hit] {
@@ -40,9 +39,9 @@ struct KindResultsView: View {
 
     private var loadMoreTitle: String {
         switch model.morePages {
-        case .loading: "Loading more…"
-        case .failed: "Try loading more again"
-        case .idle: "Load more"
+        case .loading: Strings.Search.LoadMore.Loading.status
+        case .failed: Strings.Search.LoadMore.Retry.action
+        case .idle: Strings.Library.LoadMore.action
         }
     }
 }

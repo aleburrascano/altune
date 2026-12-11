@@ -251,50 +251,36 @@ extension Strings.Search.Ownership.Saving {
 }
 
 extension Strings.Search.Query {
+    public enum Clear {}
     public static let placeholder = "Search songs, albums, artists"
+}
+
+extension Strings.Search.Query.Clear {
+    public static let label = "Clear search"
 }
 
 extension Strings.Search.Recent {
     public enum Clear {}
+    public enum ClearDialog {}
     public enum Loading {}
+    public enum Start {}
     public static let title = "Recent searches"
 }
 
 extension Strings.Search.Recent.Clear {
     public static let action = "Clear history"
+    public static let confirm = "Clear recent searches"
+}
+
+extension Strings.Search.Recent.ClearDialog {
+    public static let title = "Clear your recent searches?"
 }
 
 extension Strings.Search.Recent.Loading {
     public static let status = "Loading recent searches…"
 }
 
-extension Strings.Search.Results {
-    public enum Albums {}
-    public enum Artists {}
-    public enum Corrected {}
-    public enum Loading {}
-    public enum More {}
-    public enum NoMatch {}
-    public enum None {}
-    public enum Original {}
-    public enum Partial {}
-    public enum Top {}
-    public enum Tracks {}
-    public static func count(count: Int) -> String {
-        count == 1 ? "\(count) result" : "\(count) results"
-    }
-}
-
-extension Strings.Search.Results.Albums {
-    public enum SeeAll {}
-    public static let empty = "No albums found."
-}
-
-extension Strings.Search.Results.Albums.SeeAll {
-    public static let label = "See all albums"
-}
-
-extension Strings.Search.Results.Artists {
-    public enum SeeAll {}
-    public static let empty = "No artists found."
+extension Strings.Search.Recent.Start {
+    public static let body = "Find songs, albums and artists to play or save."
+    public static let title = "Search for music"
 }

@@ -1,4 +1,5 @@
 import AltuneSearch
+import AltuneStrings
 import SwiftUI
 
 struct UnreleasedResultsView: View {
@@ -11,7 +12,7 @@ struct UnreleasedResultsView: View {
     var body: some View {
         switch model.unreleased.state {
         case .loading:
-            LoadingRow(label: "Looking for unreleased tracks…")
+            LoadingRow(label: Strings.Search.Unreleased.Looking.status)
         case .failed:
             MutedText("Unreleased tracks aren't available right now.")
         case .loaded(let hits):
@@ -21,7 +22,7 @@ struct UnreleasedResultsView: View {
 
     @ViewBuilder private func loaded(_ hits: [UnreleasedHit]) -> some View {
         if hits.isEmpty {
-            if !isPreview { MutedText("No unreleased tracks found.") }
+            if !isPreview { MutedText(Strings.Search.Unreleased.empty) }
         } else if isPreview {
             preview(hits)
         } else {
@@ -32,14 +33,14 @@ struct UnreleasedResultsView: View {
     private func preview(_ hits: [UnreleasedHit]) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             HStack {
-                SectionTitle("Unreleased")
+                SectionTitle(Strings.Search.Unreleased.title)
                 Spacer()
                 if hits.count > model.unreleasedPreviewCount {
-                    Button("See all") { model.select(.unreleased) }
+                    Button(Strings.Search.SeeAll.action) { model.select(.unreleased) }
                         .textStyle(.bodyStrong)
                         .foregroundStyle(palette.accentText)
                         .frame(minHeight: Tokens.Size.touchTarget)
-                        .accessibilityLabel("See all unreleased")
+                        .accessibilityLabel(Strings.Search.Unreleased.SeeAll.label)
                         .accessibilityIdentifier("see-all-unreleased")
                 }
             }

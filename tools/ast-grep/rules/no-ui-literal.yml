@@ -169,6 +169,46 @@ files:
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Shell/TrackSelection.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/AppearanceStore.swift
   - apps/ios/AltuneKit/Sources/AltuneLibrary/Ports/Servers.swift
+  - apps/ios/Altune/Screens/Search/Components/Artwork.swift
+  - apps/ios/Altune/Screens/Search/Components/IconButton.swift
+  - apps/ios/Altune/Screens/Search/Components/PillButtonStyle.swift
+  - apps/ios/Altune/Screens/Search/Detail/AlbumScreen.swift
+  - apps/ios/Altune/Screens/Search/Detail/HitControls.swift
+  - apps/ios/Altune/Screens/Search/Detail/TrackScreen.swift
+  - apps/ios/Altune/Screens/Search/Discover/SearchBox.swift
+  - apps/ios/Altune/Screens/Search/Discover/SuggestionsList.swift
+  - apps/ios/Altune/Screens/Search/DiscoverScreen.swift
+  - apps/ios/Altune/Screens/Search/Results/AllResultsView.swift
+  - apps/ios/Altune/Screens/Search/Results/FilterChips.swift
+  - apps/ios/Altune/Screens/Search/Results/KindResultsView.swift
+  - apps/ios/Altune/Screens/Search/Results/ResultRowView.swift
+  - apps/ios/Altune/Screens/Search/SearchDestination.swift
+  - apps/ios/Altune/Screens/Search/SearchRoute.swift
+  - apps/ios/Altune/Screens/Search/Unreleased/UnreleasedRowView.swift
+  - apps/ios/Altune/Screens/Search/Unreleased/UnreleasedScreen.swift
+  - apps/ios/Altune/Screens/Search/Unreleased/VersionsSheet.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/LiveSearch.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPIDetailServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/OpenAPISearchServer.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Adapters/WireMapping.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Catalog.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/DetailTarget.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Display.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Enrichment.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/Hit.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/NewTrack.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/ResultsFilter.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/RowValues.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/SearchQuery.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedCard.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Core/UnreleasedQuery.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Ports/Servers.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/AlbumSaver.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/ArtistDetailModel.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/DetailModels.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/Loader.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchFeature.swift
+  - apps/ios/AltuneKit/Sources/AltuneSearch/Shell/SearchModel.swift
 rule:
   all:
     - any:
