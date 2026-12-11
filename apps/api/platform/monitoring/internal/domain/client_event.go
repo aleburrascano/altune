@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"altune/api/shared/eventfields"
 	"altune/api/shared/ids"
 	"bytes"
 	"encoding/json"
@@ -57,6 +58,9 @@ func (e ClientEvent) Validate() error {
 	}
 	if len(stored) > MaxClientEventPayloadBytes {
 		return NewInvalidClientEventError(fmt.Sprintf("payload must serialize to at most %d bytes", MaxClientEventPayloadBytes))
+	}
+	if err := eventfields.Check(string(e.Type), e.Payload); err != nil {
+		return NewInvalidClientEventError(err.Error())
 	}
 	return nil
 }

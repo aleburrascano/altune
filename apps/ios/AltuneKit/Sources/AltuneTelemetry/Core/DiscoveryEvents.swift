@@ -25,54 +25,24 @@ public struct RankedResult: Equatable, Sendable {
 
 public struct TappedResult: Equatable, Sendable {
     public let result: RankedResult
-    public let title: String
-    public let subtitle: String?
     public let confidence: String?
 
-    public init(result: RankedResult, title: String, subtitle: String?, confidence: String?) {
+    public init(result: RankedResult, confidence: String?) {
         self.result = result
-        self.title = title
-        self.subtitle = subtitle
         self.confidence = confidence
     }
 }
 
 public struct LibraryAdd: Equatable, Sendable {
-    public let title: String
-    public let artist: String
-    public let album: String?
+    public let provider: String?
+    public let externalID: String?
     public let year: Int?
     public let resultSignature: String?
 
-    public init(
-        title: String,
-        artist: String,
-        album: String?,
-        year: Int?,
-        resultSignature: String?
-    ) {
-        self.title = title
-        self.artist = artist
-        self.album = album
+    public init(provider: String?, externalID: String?, year: Int?, resultSignature: String?) {
+        self.provider = provider
+        self.externalID = externalID
         self.year = year
-        self.resultSignature = resultSignature
-    }
-}
-
-public struct WrongAlbum: Equatable, Sendable {
-    public let kind: String
-    public let title: String
-    public let subtitle: String?
-    public let album: String?
-    public let resultSignature: String?
-
-    public init(
-        kind: String, title: String, subtitle: String?, album: String?, resultSignature: String?
-    ) {
-        self.kind = kind
-        self.title = title
-        self.subtitle = subtitle
-        self.album = album
         self.resultSignature = resultSignature
     }
 }
@@ -93,8 +63,6 @@ public enum ListenSourceKind: String, Sendable {
 }
 
 public struct ListenedTrack: Equatable, Sendable {
-    public let title: String
-    public let artist: String
     public let sourceKind: ListenSourceKind
     public let trackID: String?
     public let surface: String?
@@ -102,16 +70,12 @@ public struct ListenedTrack: Equatable, Sendable {
     public let searchID: String?
 
     public init(
-        title: String,
-        artist: String,
         sourceKind: ListenSourceKind,
         trackID: String?,
         surface: String?,
         resultSignature: String?,
         searchID: String?
     ) {
-        self.title = title
-        self.artist = artist
         self.sourceKind = sourceKind
         self.trackID = trackID
         self.surface = surface
@@ -132,10 +96,9 @@ public enum DiscoveryEvents {
         let rank = rank(of: tapped.result, in: ranked)
         var payload: Payload = [
             "kind": .string(tapped.result.kind),
-            "title": .string(tapped.title),
-            "subtitle": text(tapped.subtitle),
             "confidence": text(tapped.confidence),
             "provider": text(tapped.result.provider),
+            "external_id": text(tapped.result.externalID),
             "position": .int(rank >= 0 ? rank : rowPosition),
         ]
         addSignature(tapped.result.resultSignature, to: &payload)
@@ -144,21 +107,19 @@ public enum DiscoveryEvents {
 
     public static func libraryAdd(searchID: String?, added: LibraryAdd) -> ClientEvent {
         var payload: Payload = [
-            "title": .string(added.title),
-            "artist": .string(added.artist),
-            "album": text(added.album),
+            "provider": text(added.provider),
+            "external_id": text(added.externalID),
             "year": added.year.map(JSONValue.int) ?? .null,
         ]
         addSignature(added.resultSignature, to: &payload)
         return ClientEvent.buildLibraryAdd(searchID: present(searchID), payload: payload)
     }
 
-    public static func wrongAlbumPayload(_ report: WrongAlbum) -> Payload {
+    public static func wrongAlbumPayload(_ report: RankedResult) -> Payload {
         var payload: Payload = [
             "kind": .string(report.kind),
-            "title": .string(report.title),
-            "subtitle": text(report.subtitle),
-            "album": text(report.album),
+            "provider": text(report.provider),
+            "external_id": text(report.externalID),
         ]
         addSignature(report.resultSignature, to: &payload)
         return payload
@@ -170,7 +131,7 @@ public enum DiscoveryEvents {
         guard kind != .cancelled else { return nil }
         var payload: Payload = ["source": .string(source.rawValue)]
         if let status { payload["status"] = .int(status) }
-        if let correlationID { payload["correlationId"] = .string(correlationID) }
+        if let correlationID { payload["correlation_id"] = .string(correlationID) }
         return ClientEvent.buildSearchFailed(payload: payload)
     }
 
@@ -189,8 +150,6 @@ public enum DiscoveryEvents {
         _ type: ListenSignalType, track: ListenedTrack, dwellMs: Double?
     ) -> ClientEvent {
         var payload: Payload = [
-            "title": .string(track.title),
-            "artist": .string(track.artist),
             "source_kind": .string(track.sourceKind.rawValue),
             "track_id": text(track.trackID),
             "surface": text(track.surface),

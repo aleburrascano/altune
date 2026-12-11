@@ -270,9 +270,8 @@ describe('the detail port over HTTP', () => {
       eventId: 'event-1',
       searchId: 's-1',
       kind: 'track',
-      title: 'Dawn',
-      subtitle: 'Ada',
-      album: 'Wrong One',
+      provider: 'deezer',
+      externalId: '100',
       resultSignature: 'sig-1',
     });
 
@@ -284,9 +283,8 @@ describe('the detail port over HTTP', () => {
       search_id: 's-1',
       payload: {
         kind: 'track',
-        title: 'Dawn',
-        subtitle: 'Ada',
-        album: 'Wrong One',
+        provider: 'deezer',
+        external_id: '100',
         result_signature: 'sig-1',
       },
     });
@@ -299,9 +297,8 @@ describe('the detail port over HTTP', () => {
       eventId: 'event-2',
       searchId: null,
       kind: 'track',
-      title: 'Dawn',
-      subtitle: null,
-      album: null,
+      provider: null,
+      externalId: null,
       resultSignature: null,
     });
 
@@ -309,7 +306,7 @@ describe('the detail port over HTTP', () => {
       type: 'wrong_album',
       event_id: 'event-2',
       client_occurred_at: '1970-01-01T00:00:01.000Z',
-      payload: { kind: 'track', title: 'Dawn', subtitle: null, album: null },
+      payload: { kind: 'track', provider: null, external_id: null },
     });
   });
 });

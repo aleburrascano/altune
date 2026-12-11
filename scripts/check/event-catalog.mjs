@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { CatalogError, readEventCatalog, transportOn } from "../spec/events.mjs";
+import { CatalogError, IMPLICIT_FIELDS, readEventCatalog, transportOn, valueProblem } from "../spec/events.mjs";
 import { pascal, swiftCase } from "../spec/iosEvents.mjs";
 
-const usage = "usage: event-catalog.mjs [root]   holds the event catalog, spec/events/catalog.json, to the code and the shared cases: an event with the outbox transport is sent only by a generated build<Name> call; an event with the api transport is sent only by a file that also types its request with the generated API client (web: build<Name> and the schema type ['<Channel>EventRequest']; iOS: _type: .name and <Channel>EventRequest); a live event is sent by every platform it lists, in the transport it lists, and by no other; a planned or legacy event is sent by nobody; no code inside the iOS AltuneTelemetry module builds a ClientEvent by hand (outside that module, and in web code, the compiler refuses it: ClientEvent's initializer is internal, and the web outbox takes only the BuiltEvent that a generated builder returns); every live event is named in the expect of a spec/cases/telemetry case; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree";
+const usage = "usage: event-catalog.mjs [root]   holds the event catalog, spec/events/catalog.json, to the code and the shared cases: an event with the outbox transport is sent only by a generated build<Name> call; an event with the api transport is sent only by a file that also types its request with the generated API client (web: build<Name> and the schema type ['<Channel>EventRequest']; iOS: _type: .name and <Channel>EventRequest); a live event is sent by every platform it lists, in the transport it lists, and by no other; a planned or legacy event is sent by nobody; no code inside the iOS AltuneTelemetry module builds a ClientEvent by hand (outside that module, and in web code, the compiler refuses it: ClientEvent's initializer is internal, and the web outbox takes only the BuiltEvent that a generated builder returns); every live event is named in the expect of a spec/cases/telemetry case; every payload a case expects for a live event holds only declared fields, each of the declared type and bounds; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree";
 
 if (process.argv.length > 3) {
   console.error(usage);
@@ -73,19 +73,44 @@ function namesInExpect(value, inside, out) {
   }
 }
 
-function casedNames() {
-  const out = new Set();
+function payloadProblems(catalog, value, where, out) {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => payloadProblems(catalog, item, `${where}[${index}]`, out));
+  } else if (value !== null && typeof value === "object") {
+    const event = typeof value.type === "string" ? catalog.events.find((e) => e.name === value.type && e.status === "live") : undefined;
+    if (event !== undefined && value.payload !== null && typeof value.payload === "object" && !Array.isArray(value.payload)) {
+      const declared = new Map(event.fields.map((field) => [field.name, field]));
+      for (const [key, item] of Object.entries(value.payload)) {
+        const field = declared.get(key);
+        if (field === undefined) {
+          if (!IMPLICIT_FIELDS.includes(key)) out.push(`${where} ${event.name} payload holds "${key}", which the catalog does not declare`);
+          continue;
+        }
+        const problem = item === null && !field.required ? undefined : valueProblem(field, catalog.idKinds, item);
+        if (problem !== undefined) out.push(`${where} ${event.name} payload.${key} ${problem}`);
+      }
+    }
+    for (const [key, item] of Object.entries(value)) payloadProblems(catalog, item, `${where}.${key}`, out);
+  }
+}
+
+function readCases(catalog) {
+  const names = new Set();
+  const problems = [];
   const dir = join(root, CASES_DIR);
   const files = walk(dir, (name) => name.endsWith(".json"));
   if (files.length === 0) fatal(`${CASES_DIR} holds no .json file, so no live event can be matched to a case; the folder moved or the root is wrong`);
   for (const file of files) {
+    let parsed;
     try {
-      namesInExpect(JSON.parse(readFileSync(file, "utf8")), false, out);
+      parsed = JSON.parse(readFileSync(file, "utf8"));
     } catch (err) {
       fatal(`${file} is not valid JSON, so nothing was checked: ${err.message}`);
     }
+    namesInExpect(parsed, false, names);
+    payloadProblems(catalog, parsed, file.slice(root.length + 1), problems);
   }
-  return out;
+  return { names, problems };
 }
 
 function sendProblems(event, platform, files) {
@@ -122,8 +147,8 @@ function main() {
     web: sources(["apps/web/src"], isWebSource),
     ios: sources(["apps/ios/Altune", "apps/ios/AltuneKit/Sources"], isSwiftSource),
   };
-  const cased = casedNames();
-  const problems = [];
+  const { names: cased, problems: caseProblems } = readCases(catalog);
+  const problems = [...caseProblems];
 
   for (const file of files.ios.filter((f) => f.path.includes(IOS_TELEMETRY_MODULE) && HAND_BUILT_IOS.test(f.text))) {
     problems.push(`${file.path} builds a ClientEvent by hand; use its generated build<Name> builder`);

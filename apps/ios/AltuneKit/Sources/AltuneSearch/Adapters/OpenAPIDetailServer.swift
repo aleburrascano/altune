@@ -129,9 +129,8 @@ struct OpenAPIDetailServer: DetailServer {
     ) throws(RequestFailure) -> OpenAPIObjectContainer {
         let fields: [String: String?] = [
             "kind": report.kind.rawValue,
-            "title": report.title,
-            "subtitle": report.subtitle,
-            "album": report.album,
+            "provider": report.provider,
+            "external_id": report.externalID,
         ]
         do {
             return try OpenAPIObjectContainer(unvalidatedValue: fields.compactMapValues { $0 })

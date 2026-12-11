@@ -295,9 +295,8 @@ describe('TrackScreen', () => {
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatchObject({
       kind: 'track',
-      title: 'First Light',
-      subtitle: 'Ada Artist',
-      album: 'Wrong One',
+      provider: 'deezer',
+      externalId: '100',
       resultSignature: 'sig-1',
     });
     expect(reports[0]?.eventId).not.toBe('');

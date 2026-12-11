@@ -98,8 +98,6 @@ public enum PlayerTelemetry {
         DiscoveryEvents.listen(
             signal.type,
             track: ListenedTrack(
-                title: track.title,
-                artist: track.artist,
                 sourceKind: track.trackID == nil ? .preview : .library,
                 trackID: track.trackID,
                 surface: nil,

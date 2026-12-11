@@ -69,18 +69,16 @@ public struct WrongAlbumReport: Equatable, Sendable {
     public let eventID: String
     public let occurredAt: Date
     public let kind: HitKind
-    public let title: String
-    public let subtitle: String?
-    public let album: String?
+    public let provider: String?
+    public let externalID: String?
     public let resultSignature: String?
 
     public init(eventID: String, occurredAt: Date, hit: Hit) {
         self.eventID = eventID
         self.occurredAt = occurredAt
         kind = hit.kind
-        title = hit.title
-        subtitle = hit.subtitle
-        album = hit.album
+        provider = hit.sources.first?.provider
+        externalID = hit.sources.first?.externalID
         resultSignature = hit.resultSignature
     }
 }

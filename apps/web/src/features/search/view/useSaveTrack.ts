@@ -42,9 +42,8 @@ export function useSaveTrack(searchId: string | null): SaveControl {
       await library.addTrack(track);
       telemetry.record(
         libraryAddEvent(searchId, {
-          title: track.title,
-          artist: track.artist,
-          album: track.album,
+          provider: hit.sources[0]?.provider ?? null,
+          externalId: hit.sources[0]?.externalId ?? null,
           year: track.year,
           resultSignature: hit.resultSignature,
         }),

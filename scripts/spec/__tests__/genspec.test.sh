@@ -134,6 +134,35 @@ expect 1 "an id of an undeclared kind is rejected" '"release_id" is not declared
 root=$(tree id-ok "$(catalog "$(event screen_view operational live "$both" '' '"item":{"type":"id","id":"track_id","required":true}' '"item":"t-1"')")")
 expect 0 "an id of a declared kind is accepted" "" "$root"
 
+row='"rows":{"type":"rows","maxRows":3,"fields":{"item":{"type":"id","id":"track_id"},"at":{"type":"integer","minimum":0,"maximum":9}}}'
+
+root=$(tree rows-ok "$(catalog "$(event screen_view operational live "$both" '' "$row" '"rows":[{"item":"t-1","at":2},{"item":null}]')")")
+expect 0 "a rows field whose rows hold declared fields is accepted, null included" "" "$root"
+
+root=$(tree rows-extra "$(catalog "$(event screen_view operational live "$both" '' "$row" '"rows":[{"title":"x"}]')")")
+expect 1 "a row holding an undeclared field is rejected" 'row 0 holds "title"' "$root"
+
+root=$(tree rows-bad-value "$(catalog "$(event screen_view operational live "$both" '' "$row" '"rows":[{"at":10}]')")")
+expect 1 "a row field over its bound is rejected" "row 0 at" "$root"
+
+root=$(tree rows-too-many "$(catalog "$(event screen_view operational live "$both" '' "$row" '"rows":[{},{},{},{}]')")")
+expect 1 "more rows than maxRows is rejected" "at most 3 rows" "$root"
+
+root=$(tree rows-nested "$(catalog "$(event screen_view operational live "$both" '' '"rows":{"type":"rows","maxRows":2,"fields":{"inner":{"type":"rows","maxRows":2,"fields":{}}}}')")")
+expect 1 "rows inside a row are rejected" "a row field cannot be rows" "$root"
+
+root=$(tree rows-no-cap "$(catalog "$(event screen_view operational live "$both" '' '"rows":{"type":"rows","fields":{}}')")")
+expect 1 "rows without a maxRows are rejected" "rows.maxRows" "$root"
+
+root=$(tree implicit-declared "$(catalog "$(event screen_view operational live "$both" '' '"correlation_id":{"type":"id","id":"track_id"}')")")
+expect 1 "a field every event already carries is rejected" "is on every event already" "$root"
+
+root=$(tree null-required "$(catalog "$(event screen_view operational live "$both" '' '"item":{"type":"id","id":"track_id","required":true}' '"item":null')")")
+expect 1 "a null for a required field is rejected" "item" "$root"
+
+root=$(tree id-slash "$(catalog "$(event screen_view operational live "$both" '' '"item":{"type":"id","id":"track_id"}' '"item":"/library/albums"')")")
+expect 0 "an id may hold a slash, so a route pattern is one" "" "$root"
+
 root=$(tree id-bad-example "$(catalog "$(event screen_view operational live "$both" '' '"item":{"type":"id","id":"track_id"}' '"item":"two words"')")")
 expect 1 "an example id with a space is rejected" "must be an id" "$root"
 

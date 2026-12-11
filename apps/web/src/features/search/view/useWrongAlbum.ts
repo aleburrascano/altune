@@ -22,9 +22,8 @@ export function useWrongAlbum(hit: Hit): WrongAlbumControl {
         eventId,
         searchId,
         kind: hit.kind,
-        title: hit.title,
-        subtitle: hit.subtitle,
-        album: hit.album,
+        provider: hit.sources[0]?.provider ?? null,
+        externalId: hit.sources[0]?.externalId ?? null,
         resultSignature: hit.resultSignature,
       }),
   });

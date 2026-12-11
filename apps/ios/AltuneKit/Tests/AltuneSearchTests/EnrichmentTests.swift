@@ -182,7 +182,8 @@ struct WrongAlbumModelTests {
         #expect(sent.count == 1)
         #expect(sent.first?.eventID == Rig.eventID)
         #expect(sent.first?.occurredAt == Rig.start)
-        #expect(sent.first?.album == "Discovery")
+        #expect(sent.first?.provider == Fixture.provider)
+        #expect(sent.first?.externalID == "t1")
         #expect(sent.first?.kind == .track)
     }
 
