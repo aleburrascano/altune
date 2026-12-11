@@ -1,7 +1,8 @@
+import AltuneIcons
 import SwiftUI
 
 struct EmptyStateView: View {
-    let systemImage: String
+    let icon: Icon
     let title: String
     let message: String
     var actionTitle: String?
@@ -11,7 +12,7 @@ struct EmptyStateView: View {
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.md) {
-            Image(systemName: systemImage)
+            Image(systemName: icon.systemName)
                 .font(.largeTitle)
                 .foregroundStyle(palette.textSecondary)
                 .accessibilityHidden(true)

@@ -1,3 +1,4 @@
+import AltuneIcons
 import MediaPlayer
 import SwiftUI
 
@@ -8,14 +9,14 @@ struct PlayerVolumeView: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.sm) {
-            Image(systemName: "speaker.fill")
+            Image(systemName: Icon.volumeLow.systemName)
                 .foregroundStyle(palette.textTertiary)
                 .accessibilityHidden(true)
             SystemVolumeSlider(tint: palette.accent)
                 .frame(height: Self.sliderHeight)
                 .accessibilityLabel("Volume")
                 .accessibilityIdentifier("player-volume")
-            Image(systemName: "speaker.wave.3.fill")
+            Image(systemName: Icon.volumeHigh.systemName)
                 .foregroundStyle(palette.textTertiary)
                 .accessibilityHidden(true)
         }

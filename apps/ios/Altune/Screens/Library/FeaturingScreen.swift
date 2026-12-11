@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneLibrary
 import AltuneSearch
 import AltuneShared
@@ -160,7 +161,7 @@ struct FeaturingScreen: View {
                         isAdding = true
                     },
                     removal: TrackMenuItems.Removal(
-                        title: "Delete from library", systemImage: "trash",
+                        title: "Delete from library", icon: Icon.delete,
                         action: { removing = track })
                 )
             }

@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
 import SwiftUI
@@ -36,7 +37,7 @@ struct TrackRow<MenuItems: View>: View {
     private var label: some View {
         HStack(spacing: Tokens.Spacing.md) {
             if case .choosing(let isChosen) = mode {
-                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                Image(systemName: (isChosen ? Icon.checkCircleFilled : Icon.circle).systemName)
                     .font(.system(size: 22))
                     .foregroundStyle(isChosen ? palette.accentText : palette.textSecondary)
                     .accessibilityHidden(true)
@@ -84,7 +85,7 @@ struct TrackRow<MenuItems: View>: View {
             Menu {
                 menuItems
             } label: {
-                Image(systemName: "ellipsis")
+                Image(systemName: Icon.more.systemName)
                     .font(.system(size: 18))
                     .foregroundStyle(palette.textSecondary)
                     .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
@@ -99,7 +100,7 @@ struct TrackRow<MenuItems: View>: View {
 struct TrackMenuItems: View {
     struct Removal {
         let title: String
-        let systemImage: String
+        let icon: Icon
         let action: () -> Void
     }
 
@@ -118,17 +119,17 @@ struct TrackMenuItems: View {
             Button {
                 playback.play(track, in: among)
             } label: {
-                Label("Play", systemImage: "play.fill")
+                Label("Play", systemImage: Icon.play.systemName)
             }
             Button {
                 playback.addToQueue([track])
             } label: {
-                Label("Add to queue", systemImage: "text.badge.plus")
+                Label("Add to queue", systemImage: Icon.addToQueue.systemName)
             }
         }
         if let onAddToPlaylist {
             Button(action: onAddToPlaylist) {
-                Label("Add to playlist", systemImage: "plus.circle")
+                Label("Add to playlist", systemImage: Icon.addCircle.systemName)
             }
         }
         if track.status == .ready, let offline {
@@ -138,24 +139,25 @@ struct TrackMenuItems: View {
             } label: {
                 Label(
                     display.menuLabel,
-                    systemImage: display.menuAction == .save ? "arrow.down.circle" : "xmark.circle")
+                    systemImage: (display.menuAction == .save ? Icon.download : Icon.cancelCircle)
+                        .systemName)
             }
             .accessibilityIdentifier("track-offline-\(track.title)")
         }
         if let onSelect {
             Button(action: onSelect) {
-                Label("Select", systemImage: "checkmark.circle")
+                Label("Select", systemImage: Icon.checkCircle.systemName)
             }
         }
         if track.status == .failed {
             Button {
                 Task { await actions.retry(track) }
             } label: {
-                Label("Retry download", systemImage: "arrow.clockwise")
+                Label("Retry download", systemImage: Icon.retry.systemName)
             }
         }
         Button(role: .destructive, action: removal.action) {
-            Label(removal.title, systemImage: removal.systemImage)
+            Label(removal.title, systemImage: removal.icon.systemName)
         }
     }
 }

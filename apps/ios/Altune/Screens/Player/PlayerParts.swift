@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltunePlayback
 import Observation
 import SwiftUI
@@ -9,12 +10,12 @@ final class PlayerPresentation {
 }
 
 extension PlayerControl {
-    var systemImage: String {
+    var icon: Icon {
         switch self {
-        case .pause: "pause.fill"
-        case .play: "play.fill"
-        case .replay, .retry: "arrow.counterclockwise"
-        case .skip: "forward.fill"
+        case .pause: Icon.pause
+        case .play: Icon.play
+        case .replay, .retry: Icon.replay
+        case .skip: Icon.next
         }
     }
 }
@@ -32,7 +33,7 @@ extension PlayerController {
 }
 
 struct PlayerIconButton: View {
-    let systemImage: String
+    let icon: Icon
     let label: String
     var size: CGFloat = 20
     var color: Color?
@@ -42,7 +43,7 @@ struct PlayerIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
+            Image(systemName: icon.systemName)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(color ?? palette.textPrimary)
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)

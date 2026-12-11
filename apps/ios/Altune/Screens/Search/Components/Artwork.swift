@@ -1,3 +1,4 @@
+import AltuneIcons
 import SwiftUI
 
 struct Artwork: View {
@@ -35,7 +36,7 @@ struct Artwork: View {
     private var placeholder: some View {
         ZStack {
             palette.surface
-            Image(systemName: isRound ? "person.fill" : "music.note")
+            Image(systemName: (isRound ? Icon.artistFilled : Icon.track).systemName)
                 .font(.system(size: size / 3))
                 .foregroundStyle(palette.textSecondary)
         }

@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneSearch
 import SwiftUI
 
@@ -60,7 +61,7 @@ struct DetailGate<Content: View>: View {
             ErrorNotice(message: message, onRetry: onRetry)
         case .missing:
             EmptyStateView(
-                systemImage: "questionmark.circle",
+                icon: Icon.notFound,
                 title: "We couldn't find that",
                 message: "It is no longer in the results. Go back and search for it again."
             )

@@ -36,6 +36,18 @@ printf 'planted.ts\n' >"$repo/apps/web/.gitignore"
 run apps/web
 check 1 "a tracked file named in a .gitignore file is still scanned"
 
+rm "$repo/apps/web/.ignore" "$repo/apps/web/.gitignore" "$repo/apps/web/src/planted.ts"
+mkdir -p "$repo/apps/ios/Altune"
+printf 'let image = Image(systemName: Icon.play.systemName)\n' >"$repo/apps/ios/Altune/Clean.swift"
+git -C "$repo" add -A
+run apps/ios
+check 0 "a Swift file that uses the Icon enum passes"
+
+printf 'let image = Image(systemName: "play.fill")\n' >"$repo/apps/ios/Altune/Planted.swift"
+git -C "$repo" add -A
+run apps/ios
+check 1 "a Swift file with an SF Symbol literal fails"
+
 run apps/missing
 check 1 "a path without tracked source files fails"
 

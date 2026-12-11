@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltunePlayback
 import SwiftUI
 
@@ -44,7 +45,7 @@ struct FullPlayerView: View {
 
     private func header(_ snapshot: PlayerSnapshot) -> some View {
         HStack(spacing: Tokens.Spacing.md) {
-            PlayerIconButton(systemImage: "chevron.down", label: "Close player", size: 22) {
+            PlayerIconButton(icon: Icon.chevronDown, label: "Close player", size: 22) {
                 presentation.isFullPlayerOpen = false
             }
             .accessibilityIdentifier("player-close")
@@ -54,17 +55,17 @@ struct FullPlayerView: View {
                 .foregroundStyle(statusColor(snapshot.statusTone))
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: Tokens.Spacing.xs) {
-                PlayerIconButton(systemImage: "text.quote", label: "View lyrics", size: 18) {
+                PlayerIconButton(icon: Icon.lyrics, label: "View lyrics", size: 18) {
                     sheet = .lyrics
                 }
                 .accessibilityIdentifier("player-lyrics")
                 if snapshot.queue.count > 1 {
-                    PlayerIconButton(systemImage: "list.bullet", label: "View queue", size: 18) {
+                    PlayerIconButton(icon: Icon.queue, label: "View queue", size: 18) {
                         sheet = .queue
                     }
                     .accessibilityIdentifier("player-queue")
                 }
-                PlayerIconButton(systemImage: "ellipsis", label: "Player options", size: 18) {
+                PlayerIconButton(icon: Icon.more, label: "Player options", size: 18) {
                     sheet = .options
                 }
                 .accessibilityIdentifier("player-options")
@@ -133,7 +134,7 @@ struct FullPlayerView: View {
         } else {
             HStack(spacing: Tokens.Spacing.md) {
                 PlayerIconButton(
-                    systemImage: "shuffle",
+                    icon: Icon.shuffle,
                     label: snapshot.shuffled ? "Disable shuffle" : "Enable shuffle",
                     color: snapshot.shuffled ? palette.accent : palette.textTertiary
                 ) {
@@ -141,21 +142,21 @@ struct FullPlayerView: View {
                 }
                 .accessibilityIdentifier("player-shuffle")
                 PlayerIconButton(
-                    systemImage: "backward.fill", label: "Previous track", size: 24,
+                    icon: Icon.previous, label: "Previous track", size: 24,
                     color: snapshot.canGoPrevious ? palette.textPrimary : palette.textTertiary
                 ) {
                     player.skipPrevious()
                 }
                 playButton(snapshot.control)
                 PlayerIconButton(
-                    systemImage: "forward.fill", label: "Next track", size: 24,
+                    icon: Icon.next, label: "Next track", size: 24,
                     color: snapshot.hasNext ? palette.textPrimary : palette.textTertiary
                 ) {
                     player.skipNext()
                 }
                 .disabled(!snapshot.hasNext)
                 PlayerIconButton(
-                    systemImage: snapshot.repeatMode == .one ? "repeat.1" : "repeat",
+                    icon: snapshot.repeatMode == .one ? Icon.repeatOne : Icon.repeatAll,
                     label: "Repeat: \(snapshot.repeatMode.rawValue)",
                     color: snapshot.repeatMode == .off ? palette.textTertiary : palette.accent
                 ) {
@@ -170,7 +171,7 @@ struct FullPlayerView: View {
         Button {
             player.perform(control)
         } label: {
-            Image(systemName: control.systemImage)
+            Image(systemName: control.icon.systemName)
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(palette.onAccent)
                 .frame(width: Self.playButtonSize, height: Self.playButtonSize)

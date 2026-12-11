@@ -1,4 +1,5 @@
 import AltuneDownload
+import AltuneIcons
 import SwiftUI
 
 struct DownloadsBar: View {
@@ -70,7 +71,7 @@ private struct DownloadsBarButton: View {
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "chevron.up")
+                        Image(systemName: Icon.chevronUp.systemName)
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(palette.textSecondary)
                     }

@@ -1,0 +1,15 @@
+{
+  "name": "@altune/icons",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The icon names both apps share, built into a Swift enum for iOS.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node --test \"__tests__/*.test.mjs\""
+  }
+}

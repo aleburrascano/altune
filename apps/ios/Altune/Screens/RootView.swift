@@ -1,3 +1,4 @@
+import AltuneIcons
 import AltuneLibrary
 import AltuneSearch
 import SwiftUI
@@ -58,7 +59,7 @@ struct RootView: View {
             }
         case .unavailable(let message):
             EmptyStateView(
-                systemImage: "wifi.exclamationmark",
+                icon: Icon.offline,
                 title: "Can't restore your session",
                 message: message,
                 actionTitle: "Try again",

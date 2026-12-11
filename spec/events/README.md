@@ -26,7 +26,7 @@ Every event carries an `event_id`, a non-nil UUID that the client gives every ou
 - `planned`: an SLO names it and no platform sends it yet. The mark is removed the day the event ships.
 - `legacy`: accepted by the server and sent only by `apps/expo`. No web or iOS code sends it and no SLO names it. Every legacy event is deleted in the same pull request that deletes `apps/expo`. Expo is never required to send anything.
 
-The checks that hold these rules are added with the pull requests that make them pass at zero.
+`scripts/check/event-catalog.mjs` holds these rules: a live event is sent (a `build<Name>` call in the web or iOS code, a `ClientEvent(type: .name)` or the OpenAPI `_type: .name` in the iOS code, outside tests and generated files) by every platform it lists and by no other; a planned or legacy event is sent by nobody; every live event is named in the `expect` of a case in `spec/cases/telemetry`. The check has no exception for `apps/expo`, which it never reads.
 
 ## Fields
 

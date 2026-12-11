@@ -40,6 +40,15 @@ public enum TestCases {
         try JSONDecoder().decode(type, from: data(path, from: file))
     }
 
+    public static func eventCatalog(from file: String = #filePath) throws -> Data {
+        let url = try root(from: file).deletingLastPathComponent()
+            .appendingPathComponent("events/catalog.json")
+        guard let data = FileManager.default.contents(atPath: url.path) else {
+            throw Failure.missing("spec/events/catalog.json")
+        }
+        return data
+    }
+
     public static func jsonPaths(
         in directory: String,
         from file: String = #filePath

@@ -39,7 +39,7 @@ struct SignedInShell: View {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 screen(for: tab)
                     .safeAreaInset(edge: .bottom, spacing: 0) { ActivityDock() }
-                    .tabItem { Label(tab.title, systemImage: tab.systemImage) }
+                    .tabItem { Label(tab.title, systemImage: tab.icon.systemName) }
                     .tag(tab)
             }
         }
