@@ -1,3 +1,4 @@
+import AltuneStrings
 import SwiftUI
 
 private struct OfflineAlerts: ViewModifier {
@@ -12,7 +13,7 @@ private struct OfflineAlerts: ViewModifier {
             ),
             presenting: offline?.alert
         ) { _ in
-            Button("OK", role: .cancel) {}
+            Button(Strings.Offline.Alert.Dismiss.action, role: .cancel) {}
         } message: { alert in
             Text(alert.message)
         }

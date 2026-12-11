@@ -186,7 +186,7 @@ struct OfflineWiringTests {
         rig.controls.save(["t1", "t2"])
         await rig.service.untilIdle()
         rig.controls.refreshBytes()
-        #expect(rig.controls.stats.usageLabel == "2 tracks")
+        #expect(rig.controls.stats.usageLabel == "2 songs")
         #expect(rig.controls.stats.bytes == Int64(FakeAudioDownloader.audio.count * 2))
     }
 

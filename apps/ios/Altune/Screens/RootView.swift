@@ -19,7 +19,9 @@ struct RootView: View {
             if let message = model.linkFailure {
                 LinkFailureView(
                     message: message,
-                    actionTitle: model.phase == .signedOut ? "Back to sign in" : "Continue",
+                    actionTitle: model.phase == .signedOut
+                        ? Strings.Account.BackToSignIn.action
+                        : Strings.App.LinkFailure.Proceed.action,
                     onBack: model.dismissLinkFailure
                 )
                 .screenView(linkFailureScreen)
@@ -39,9 +41,11 @@ struct RootView: View {
         if let notice = model.passwordNotice {
             VStack(alignment: .trailing, spacing: Tokens.Spacing.xs) {
                 AuthBanner(tone: .info, text: notice)
-                Button("Dismiss", action: model.dismissPasswordNotice)
-                    .textStyle(.label)
-                    .frame(minHeight: Tokens.Size.touchTarget)
+                Button(
+                    Strings.App.PasswordNotice.Dismiss.action, action: model.dismissPasswordNotice
+                )
+                .textStyle(.label)
+                .frame(minHeight: Tokens.Size.touchTarget)
             }
             .padding(.horizontal, Tokens.Spacing.lg)
         }
@@ -50,7 +54,7 @@ struct RootView: View {
     @ViewBuilder private var content: some View {
         switch model.phase {
         case .restoring:
-            ProgressView("Restoring your session")
+            ProgressView(Strings.App.Restoring.status)
                 .textStyle(.body)
                 .foregroundStyle(palette.textSecondary)
         case .signedOut:

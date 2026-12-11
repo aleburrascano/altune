@@ -1,3 +1,5 @@
+import AltuneStrings
+
 public enum Phase: String, Equatable, Sendable, CaseIterable {
     case finding
     case downloading
@@ -20,11 +22,11 @@ public enum Phase: String, Equatable, Sendable, CaseIterable {
 
     public var label: String {
         switch self {
-        case .finding: "Finding source…"
-        case .downloading: "Downloading…"
-        case .finishing: "Finishing up…"
-        case .done: "Done"
-        case .failed: "Failed"
+        case .finding: Strings.Download.Phase.Finding.status
+        case .downloading: Strings.Download.Phase.Downloading.status
+        case .finishing: Strings.Download.Phase.Finishing.status
+        case .done: Strings.Download.Phase.Done.status
+        case .failed: Strings.Download.Phase.Failed.status
         }
     }
 

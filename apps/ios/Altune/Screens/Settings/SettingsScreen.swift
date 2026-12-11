@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltuneLibrary
 import AltuneOffline
+import AltuneStrings
 import SwiftUI
 
 struct SettingsScreen: View {
@@ -33,18 +34,18 @@ struct SettingsScreen: View {
 
     private var versionLabel: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
-        return "Altune \(version as? String ?? "")"
+        return Strings.Settings.Version.title(version: version as? String ?? "")
     }
 
     var body: some View {
-        ScreenScaffold(title: "Settings") {
+        ScreenScaffold(title: Strings.Settings.Screen.title) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.xl) {
-                    SettingsCard(label: "Account") {
+                    SettingsCard(label: Strings.Settings.Account.title) {
                         SettingsRow(
                             icon: Icon.account,
-                            label: email ?? "Not signed in",
-                            detail: "Signed in"
+                            label: email ?? Strings.Settings.Account.SignedOut.body,
+                            detail: Strings.Settings.Account.SignedIn.body
                         )
                     }
                     AppearanceCard()
@@ -65,27 +66,28 @@ struct SettingsScreen: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .confirmationDialog(
-                "Sign out of Altune?", isPresented: $isConfirmingSignOut,
+                Strings.Account.SignOut.confirm, isPresented: $isConfirmingSignOut,
                 titleVisibility: .visible
             ) {
-                Button("Sign out", role: .destructive, action: onSignOut)
+                Button(Strings.Account.SignOut.action, role: .destructive, action: onSignOut)
             }
         }
         .confirmationDialog(
-            "Clear your search history?", isPresented: $isConfirmingClear,
+            Strings.Settings.ClearHistory.Sheet.title, isPresented: $isConfirmingClear,
             titleVisibility: .visible
         ) {
-            Button("Clear history", role: .destructive) {
+            Button(Strings.Settings.ClearHistory.Sheet.action, role: .destructive) {
                 Task { await maintenance.clearSearchHistory() }
             }
         } message: {
-            Text("Your recent searches are deleted. This cannot be undone.")
+            Text(Strings.Settings.ClearHistory.Sheet.body)
         }
         .confirmationDialog(
-            "Remove all downloads?", isPresented: $isConfirmingRemoveDownloads,
+            Strings.Settings.Offline.RemoveAll.Confirm.title,
+            isPresented: $isConfirmingRemoveDownloads,
             titleVisibility: .visible
         ) {
-            Button("Remove", role: .destructive) {
+            Button(Strings.Settings.Offline.RemoveAll.Confirm.action, role: .destructive) {
                 Task { await offline?.removeAll() }
             }
         } message: {
@@ -102,16 +104,15 @@ struct SettingsScreen: View {
 
     private var libraryCard: some View {
         let state = maintenance.backfill
-        return SettingsCard(label: "Library") {
+        return SettingsCard(label: Strings.Settings.Library.title) {
             Button {
                 Task { await maintenance.backfillFeatured() }
             } label: {
                 SettingsRow(
                     icon: Icon.featured,
-                    label: "Resolve featured artists",
-                    detail: state.message
-                        ?? "Finds the guest artists on tracks you saved earlier.",
-                    status: state.isFailure ? "Retry" : (state.isRunning ? nil : "Run"),
+                    label: Strings.Settings.Featured.action,
+                    detail: state.message ?? Strings.Settings.Featured.Idle.body,
+                    status: featuredStatus(state),
                     detailColor: state.isFailure ? palette.danger : nil,
                     isBusy: state.isRunning
                 )
@@ -122,18 +123,23 @@ struct SettingsScreen: View {
         }
     }
 
+    private func featuredStatus(_ state: MaintenanceState) -> String? {
+        if state.isFailure { return Strings.Settings.Featured.Retry.status }
+        return state.isRunning ? nil : Strings.Settings.Featured.Run.status
+    }
+
     private var dangerCard: some View {
         let history = maintenance.history
         return VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-            SettingsCard(label: "Danger zone") {
+            SettingsCard(label: Strings.Settings.Danger.title) {
                 removeDownloadsRow
                 Button {
                     isConfirmingClear = true
                 } label: {
                     SettingsRow(
                         icon: Icon.erase,
-                        label: "Clear search history",
-                        detail: history.message ?? "Deletes your recent searches.",
+                        label: Strings.Settings.ClearHistory.action,
+                        detail: history.message ?? Strings.Settings.ClearHistory.Idle.body,
                         tint: palette.danger,
                         labelColor: palette.danger,
                         detailColor: history.isFailure ? palette.danger : nil,
@@ -149,7 +155,7 @@ struct SettingsScreen: View {
                 } label: {
                     SettingsRow(
                         icon: Icon.signOut,
-                        label: "Sign out",
+                        label: Strings.Account.SignOut.action,
                         tint: palette.danger,
                         labelColor: palette.danger
                     )

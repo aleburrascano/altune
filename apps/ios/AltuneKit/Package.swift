@@ -108,7 +108,7 @@ let package = Package(
         ),
         .target(
             name: "AltuneDownload",
-            dependencies: ["AltuneShared"],
+            dependencies: ["AltuneShared", "AltuneStrings"],
             exclude: ["README.md"]
         ),
         .target(
@@ -156,7 +156,7 @@ let package = Package(
         ),
         .target(
             name: "AltuneOffline",
-            dependencies: ["AltunePlayback", "AltuneShared"],
+            dependencies: ["AltunePlayback", "AltuneShared", "AltuneStrings"],
             exclude: ["README.md"]
         ),
         .target(

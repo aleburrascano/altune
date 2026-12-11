@@ -1,0 +1,94 @@
+{
+  "offline.glyph.downloaded.label": {
+    "text": "Downloaded",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no saved glyph"
+  },
+  "offline.glyph.downloading.label": {
+    "text": "Downloading",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no saved glyph"
+  },
+  "offline.menu.save.action": {
+    "text": "Download",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so its menus have no such item"
+  },
+  "offline.menu.remove.action": {
+    "text": "Remove download",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so its menus have no such item"
+  },
+  "offline.menu.cancel.action": {
+    "text": "Cancel download",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so its menus have no such item"
+  },
+  "offline.group.saveAll.action": {
+    "text": "Download all ({remaining})",
+    "args": {
+      "remaining": "int"
+    },
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so its group menus have no such item"
+  },
+  "offline.group.saveRest.action": {
+    "text": "Download rest ({remaining})",
+    "args": {
+      "remaining": "int"
+    },
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so its group menus have no such item"
+  },
+  "offline.group.removeAll.action": {
+    "text": "Remove downloads",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so its group menus have no such item"
+  },
+  "offline.group.nothing.empty": {
+    "text": "Nothing to download yet",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so its group menus have no such item"
+  },
+  "offline.usage.leftover.title": {
+    "text": "Leftover download files",
+    "platforms": ["ios"],
+    "why": "The web app keeps no download files on the device"
+  },
+  "offline.usage.none.empty": {
+    "text": "No downloads on this device",
+    "platforms": ["ios"],
+    "why": "The web app keeps no download files on the device"
+  },
+  "offline.removeAll.frees.body": {
+    "text": "Frees {size} · songs stay in your library",
+    "args": {
+      "size": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web app keeps no download files on the device"
+  },
+  "offline.removeAll.leftover.body": {
+    "text": "Leftover download files ({size}) will be deleted from this device.",
+    "args": {
+      "size": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web app keeps no download files on the device"
+  },
+  "offline.removeAll.songs.body": {
+    "one": "{count} song ({size}) will be deleted from this device. It stays in your library and can be downloaded again.",
+    "other": "{count} songs ({size}) will be deleted from this device. They stay in your library and can be downloaded again.",
+    "args": {
+      "count": "int",
+      "size": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web app keeps no download files on the device"
+  },
+  "offline.alert.dismiss.action": {
+    "text": "OK",
+    "platforms": ["ios"],
+    "why": "The web app does not keep songs on the device, so it has no offline alert to dismiss"
+  }
+}

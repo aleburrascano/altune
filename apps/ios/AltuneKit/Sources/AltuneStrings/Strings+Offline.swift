@@ -1,0 +1,123 @@
+extension Strings {
+    public enum Offline {}
+}
+
+extension Strings.Offline {
+    public enum Alert {}
+    public enum Glyph {}
+    public enum Group {}
+    public enum Menu {}
+    public enum RemoveAll {}
+    public enum Usage {}
+}
+
+extension Strings.Offline.Alert {
+    public enum Dismiss {}
+}
+
+extension Strings.Offline.Alert.Dismiss {
+    public static let action = "OK"
+}
+
+extension Strings.Offline.Glyph {
+    public enum Downloaded {}
+    public enum Downloading {}
+}
+
+extension Strings.Offline.Glyph.Downloaded {
+    public static let label = "Downloaded"
+}
+
+extension Strings.Offline.Glyph.Downloading {
+    public static let label = "Downloading"
+}
+
+extension Strings.Offline.Group {
+    public enum Nothing {}
+    public enum RemoveAll {}
+    public enum SaveAll {}
+    public enum SaveRest {}
+}
+
+extension Strings.Offline.Group.Nothing {
+    public static let empty = "Nothing to download yet"
+}
+
+extension Strings.Offline.Group.RemoveAll {
+    public static let action = "Remove downloads"
+}
+
+extension Strings.Offline.Group.SaveAll {
+    public static func action(remaining: Int) -> String {
+        "Download all (\(remaining))"
+    }
+}
+
+extension Strings.Offline.Group.SaveRest {
+    public static func action(remaining: Int) -> String {
+        "Download rest (\(remaining))"
+    }
+}
+
+extension Strings.Offline.Menu {
+    public enum Cancel {}
+    public enum Remove {}
+    public enum Save {}
+}
+
+extension Strings.Offline.Menu.Cancel {
+    public static let action = "Cancel download"
+}
+
+extension Strings.Offline.Menu.Remove {
+    public static let action = "Remove download"
+}
+
+extension Strings.Offline.Menu.Save {
+    public static let action = "Download"
+}
+
+extension Strings.Offline.RemoveAll {
+    public enum Frees {}
+    public enum Leftover {}
+    public enum Songs {}
+}
+
+extension Strings.Offline.RemoveAll.Frees {
+    public static func body(size: String) -> String {
+        "Frees \(size) · songs stay in your library"
+    }
+}
+
+extension Strings.Offline.RemoveAll.Leftover {
+    public static func body(size: String) -> String {
+        "Leftover download files (\(size)) will be deleted from this device."
+    }
+}
+
+extension Strings.Offline.RemoveAll.Songs {
+    public static func body(count: Int, size: String) -> String {
+        count == 1
+            ? """
+            \(count) song (\(size)) will be deleted from this device. It stays in your library \
+            and can be downloaded again.
+            """
+            : """
+            \(count) songs (\(size)) will be deleted from this device. They stay in your library \
+            and can be downloaded again.
+            """
+    }
+}
+
+extension Strings.Offline.Usage {
+    public enum Leftover {}
+    public enum None {}
+}
+
+extension Strings.Offline.Usage.Leftover {
+    public static let title = "Leftover download files"
+}
+
+extension Strings.Offline.Usage.None {
+    public static let empty = "No downloads on this device"
+}

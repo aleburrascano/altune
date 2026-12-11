@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneLibrary
+import AltuneStrings
 import SwiftUI
 
 struct AppearanceCard: View {
@@ -7,10 +8,10 @@ struct AppearanceCard: View {
 
     var body: some View {
         if let appearance {
-            SettingsCard(label: "Appearance") {
-                SettingsRow(icon: Icon.theme, label: "Theme")
+            SettingsCard(label: Strings.Settings.Appearance.title) {
+                SettingsRow(icon: Icon.theme, label: Strings.Settings.Theme.title)
                 Picker(
-                    "Theme",
+                    Strings.Settings.Theme.title,
                     selection: Binding(
                         get: { appearance.preference },
                         set: { appearance.select($0) }

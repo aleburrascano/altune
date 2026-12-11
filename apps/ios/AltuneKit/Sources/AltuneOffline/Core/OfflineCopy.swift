@@ -1,3 +1,4 @@
+import AltuneStrings
 import Foundation
 
 public enum SavedGlyph: Equatable, Sendable {
@@ -7,9 +8,9 @@ public enum SavedGlyph: Equatable, Sendable {
 
     public var label: String {
         switch self {
-        case .downloaded: "Downloaded"
-        case .downloading: "Downloading"
-        case .failed: "Download failed"
+        case .downloaded: Strings.Offline.Glyph.Downloaded.label
+        case .downloading: Strings.Offline.Glyph.Downloading.label
+        case .failed: Strings.Library.Track.Failed.status
         }
     }
 }
@@ -27,15 +28,19 @@ public struct SavedStatusDisplay: Equatable, Sendable {
     public static func of(_ status: PinStatus?) -> SavedStatusDisplay {
         switch status {
         case nil:
-            SavedStatusDisplay(glyph: nil, menuLabel: "Download", menuAction: .save)
+            SavedStatusDisplay(
+                glyph: nil, menuLabel: Strings.Offline.Menu.Save.action, menuAction: .save)
         case .ready:
             SavedStatusDisplay(
-                glyph: .downloaded, menuLabel: "Remove download", menuAction: .remove)
+                glyph: .downloaded, menuLabel: Strings.Offline.Menu.Remove.action,
+                menuAction: .remove)
         case .queued, .downloading:
             SavedStatusDisplay(
-                glyph: .downloading, menuLabel: "Cancel download", menuAction: .remove)
+                glyph: .downloading, menuLabel: Strings.Offline.Menu.Cancel.action,
+                menuAction: .remove)
         case .failed:
-            SavedStatusDisplay(glyph: .failed, menuLabel: "Retry download", menuAction: .save)
+            SavedStatusDisplay(
+                glyph: .failed, menuLabel: Strings.Library.Track.Retry.action, menuAction: .save)
         }
     }
 }
@@ -58,14 +63,17 @@ public struct OfflineEligibility: Equatable, Sendable {
     }
 
     public var selectionLabel: String {
-        allSaved ? "Remove download" : "Download"
+        allSaved ? Strings.Offline.Menu.Remove.action : Strings.Offline.Menu.Save.action
     }
 
     public var groupAction: GroupAction {
         if downloadableIDs.isEmpty { return .nothing }
         if allSaved { return .removeAll }
-        let word = savedCount > 0 ? "rest" : "all"
-        return .saveRemaining(label: "Download \(word) (\(remaining))")
+        let label =
+            savedCount > 0
+            ? Strings.Offline.Group.SaveRest.action(remaining: remaining)
+            : Strings.Offline.Group.SaveAll.action(remaining: remaining)
+        return .saveRemaining(label: label)
     }
 
     public enum GroupAction: Equatable, Sendable {
@@ -75,8 +83,8 @@ public struct OfflineEligibility: Equatable, Sendable {
 
         public var label: String {
             switch self {
-            case .nothing: "Nothing to download yet"
-            case .removeAll: "Remove downloads"
+            case .nothing: Strings.Offline.Group.Nothing.empty
+            case .removeAll: Strings.Offline.Group.RemoveAll.action
             case .saveRemaining(let label): label
             }
         }
@@ -97,7 +105,7 @@ public struct OfflineAlert: Equatable, Sendable {
         OfflineAlert(
             title: "Some downloads failed",
             message:
-                "\(failed) of \(requested) downloads failed. Retry them from each track's menu.")
+                "\(failed) of \(requested) downloads failed. Retry them from each song's menu.")
     }
 
     public static func removeFailed(requested: Int, failed: Int) -> OfflineAlert? {
@@ -125,7 +133,6 @@ public struct DownloadStats: Equatable, Sendable {
         case tracks
     }
 
-    public static let leftoverLabel = "Leftover download files"
     public static let partialRemovalMessage =
         "Some downloads couldn't be removed \u{2014} try again."
 
@@ -147,14 +154,14 @@ public struct DownloadStats: Equatable, Sendable {
     }
 
     public var tracksLabel: String {
-        "\(trackCount) \(trackCount == 1 ? "track" : "tracks")"
+        Strings.Library.Tracks.count(count: trackCount)
     }
 
     public var usageLabel: String {
         switch usage {
         case .tracks: tracksLabel
-        case .leftover: Self.leftoverLabel
-        case .none: "No downloads on this device"
+        case .leftover: Strings.Offline.Usage.Leftover.title
+        case .none: Strings.Offline.Usage.None.empty
         }
     }
 
@@ -163,16 +170,14 @@ public struct DownloadStats: Equatable, Sendable {
     }
 
     public var removeDetail: String {
-        "Frees \(sizeLabel) \u{00B7} tracks stay in your library"
+        Strings.Offline.RemoveAll.Frees.body(size: sizeLabel)
     }
 
     public var removeConfirmBody: String {
-        let deleted = "will be deleted from this device."
         if trackCount == 0 {
-            return "\(Self.leftoverLabel) (\(sizeLabel)) \(deleted)"
+            return Strings.Offline.RemoveAll.Leftover.body(size: sizeLabel)
         }
-        return
-            "\(tracksLabel) (\(sizeLabel)) \(deleted) They stay in your library and can be downloaded again."
+        return Strings.Offline.RemoveAll.Songs.body(count: trackCount, size: sizeLabel)
     }
 }
 

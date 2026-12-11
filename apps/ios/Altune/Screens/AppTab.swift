@@ -1,4 +1,5 @@
 import AltuneIcons
+import AltuneStrings
 
 enum AppTab: CaseIterable, Hashable {
     case discover
@@ -7,9 +8,9 @@ enum AppTab: CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .discover: "Discover"
-        case .library: "Library"
-        case .settings: "Settings"
+        case .discover: Strings.Search.Discover.title
+        case .library: Strings.Library.Screen.title
+        case .settings: Strings.Settings.Screen.title
         }
     }
 
