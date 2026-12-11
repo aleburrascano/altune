@@ -234,7 +234,7 @@ jobs:
           path: |
             apps/ios/DerivedData/Build
             apps/ios/DerivedData/ModuleCache.noindex
-          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/**', '!apps/ios/DerivedData/**', 'packages/design-tokens/generated/swift/**', 'packages/design-tokens/fonts/**', 'spec/cases/**', 'apps/api/openapi.json', 'scripts/check/xcodebuild-ios.sh') }}
+          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/**', '!apps/ios/DerivedData/**', 'packages/design-tokens/**', 'packages/icons/**', 'packages/strings/**', 'spec/cases/**', 'apps/api/openapi.json', '.github/workflows/pr-checks.yml', 'scripts/check/changes.sh', 'scripts/check/swift-app.pin', 'scripts/check/xcodebuild-ios.sh') }}
       - name: build and test the app on an iOS simulator
         run: bash scripts/check/xcodebuild-ios.sh
       - name: keep the screen captures
