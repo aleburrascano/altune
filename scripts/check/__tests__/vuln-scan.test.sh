@@ -4,12 +4,16 @@ script=$PWD/vuln-scan.sh
 fail=0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/scripts/check" "$work/apps/api" "$work/scripts/check/tools" "$work/bin"
+mkdir -p "$work/scripts/check" "$work/scripts/runner" "$work/apps/api" "$work/scripts/check/tools" "$work/bin"
 cp "$script" "$work/scripts/check/"
+cp "$PWD/../runner/go-tools.sh" "$work/scripts/runner/"
+govuln_version=$(awk -F= '$1 == "govulncheck_version" { print $2; exit }' "$work/scripts/runner/go-tools.sh")
 git -C "$work" init -q
 cat >"$work/bin/go" <<'SH'
 #!/usr/bin/env bash
 printf 'go %s toolchain=%s\n' "$*" "${GOTOOLCHAIN:-}" >>"$STUB_LOG"
+if [ "$1" = env ]; then echo "${STUB_CURRENT_GO:-go1.26.6}"; exit 0; fi
+if [ "$1" = version ]; then [ -e "$2" ] || exit 1; echo "$2: ${STUB_BUILT_GO:-go1.26.6}"; exit 0; fi
 if [ "$1 $2" = "list tool" ]; then
   [ "${STUB_LIST_RC:-0}" = 0 ] || exit "$STUB_LIST_RC"
   echo example.com/tool/cmd/oslo
@@ -32,6 +36,11 @@ chmod +x "$work/bin/go"
 
 run() {
   rm -rf "$work/tools"
+  if [ -n "${PLANT_OLD:-}" ]; then
+    mkdir -p "$work/tools/$govuln_version"
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$work/tools/$govuln_version/govulncheck"
+    chmod +x "$work/tools/$govuln_version/govulncheck"
+  fi
   (cd "$work/apps" && PATH="$work/bin:$PATH" VULN_SCAN_TOOLS="$work/tools" WORK="$(cd "$work" && pwd -P)" STUB_LOG="$work/go.log" "$@" bash "$work/scripts/check/vuln-scan.sh" "${ARGS[@]}" 2>&1)
 }
 t() {
@@ -64,8 +73,14 @@ logged "--lockfile packages/design-tokens/package-lock.json" "the design-tokens 
 logged "--lockfile apps/web/package-lock.json" "the web lockfile is scanned"
 
 t 0 "tools build with their own toolchain when the job pins one" "" GOTOOLCHAIN=go1.26.12
-logged "go install golang.org/x/vuln/cmd/govulncheck@v1.8.0 toolchain=auto" "govulncheck builds under GOTOOLCHAIN=auto"
+logged "go install golang.org/x/vuln/cmd/govulncheck@$govuln_version toolchain=auto" "govulncheck builds under GOTOOLCHAIN=auto"
 logged "go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1 toolchain=auto" "osv-scanner builds under GOTOOLCHAIN=auto"
+
+PLANT_OLD=1 t 0 "a govulncheck built with the current Go is kept" ""
+not_logged "go install golang.org/x/vuln/cmd/govulncheck" "a govulncheck built with the current Go was rebuilt"
+PLANT_OLD=1 t 0 "a govulncheck built with an older Go is rebuilt" "" STUB_BUILT_GO=go1.20.1
+logged "go install golang.org/x/vuln/cmd/govulncheck@$govuln_version toolchain=auto" "a stale govulncheck was rebuilt"
+PLANT_OLD=1 t 1 "a stale govulncheck that is rebuilt still runs and its findings fail the run" "found a reachable vulnerability in apps/api" STUB_BUILT_GO=go1.20.1 STUB_GOVULN_RC=3
 
 t 1 "a reachable vulnerability fails the run" "found a reachable vulnerability in apps/api" STUB_GOVULN_RC=3
 t 2 "a tools module that cannot list its tools exits 2" "go list tool failed in scripts/check/tools" STUB_LIST_RC=1
