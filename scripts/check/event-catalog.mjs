@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CatalogError, readEventCatalog } from "../spec/events.mjs";
-import { swiftCase } from "../spec/iosEvents.mjs";
+import { pascal, swiftCase } from "../spec/iosEvents.mjs";
 
 const usage = "usage: event-catalog.mjs [root]   holds the event catalog, spec/events/catalog.json, to the code and the shared cases: a live event is sent by every sender it lists (web: a build<Name> call; iOS: a build<Name> call, a ClientEvent(type: .name) or an OpenAPI _type: .name); no code of a platform sends an event that does not list it; a planned or legacy event is sent by nobody; every live event is named in the expect of a spec/cases/telemetry case; exit 0 pass, 1 a rule is broken, 2 usage or unreadable tree";
 
@@ -47,11 +47,6 @@ function sourceText(dirs, keep) {
 
 const isWebSource = (name) => /\.tsx?$/.test(name) && !/\.(test|generated)\.tsx?$/.test(name);
 const isSwiftSource = (name) => name.endsWith(".swift") && !name.endsWith(".generated.swift");
-
-function pascal(name) {
-  const camel = swiftCase(name);
-  return camel[0].toUpperCase() + camel.slice(1);
-}
 
 function sentByWeb(text, event) {
   return new RegExp(`\\bbuild${pascal(event.name)}\\b`).test(text);

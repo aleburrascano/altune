@@ -7,7 +7,7 @@ export function swiftCase(name) {
   return first + rest.map((word) => word[0].toUpperCase() + word.slice(1)).join("");
 }
 
-function pascal(name) {
+export function pascal(name) {
   const camel = swiftCase(name);
   return camel[0].toUpperCase() + camel.slice(1);
 }
