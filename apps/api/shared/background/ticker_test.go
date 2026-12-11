@@ -316,6 +316,20 @@ func TestRunJob_AFailedRunIsLoggedOnceWithTheJobAndTheError(t *testing.T) {
 	}
 }
 
+func TestRunJob_AFailureKeepsASecretOutOfTheLog(t *testing.T) {
+	ring := captureLogsAt(t, "info")
+	var jc background.JobControl
+
+	background.RunJob(t.Context(), &jc, clock.Now, "sync", time.Second, func(context.Context) error {
+		return errors.New("upstream sent Authorization: Bearer eyJhbGciOi.payload.sig rejected")
+	})
+
+	rec := onlyRecord(t, ring, "background job run failed")
+	if strings.Contains(rec.Attrs["error"], "eyJhbGciOi") {
+		t.Errorf("logged error %q carries the bearer token", rec.Attrs["error"])
+	}
+}
+
 func TestRunJob_ASuccessfulRunLogsNoFailure(t *testing.T) {
 	ring := captureLogsAt(t, "info")
 	var jc background.JobControl

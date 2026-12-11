@@ -4,6 +4,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
+	"altune/api/shared/redact"
 	"context"
 	"errors"
 	"fmt"
@@ -56,7 +57,7 @@ func RunJob(parent context.Context, control *JobControl, now clock.Func, name st
 		return
 	}
 	if err != nil && !overBudget && panicked == nil {
-		slog.WarnContext(jobCtx, "background job run failed", logging.KeyJob, name, logging.KeyError, err)
+		slog.WarnContext(jobCtx, "background job run failed", logging.KeyJob, name, logging.KeyError, redact.LogError(err))
 	}
 	control.Record(now(), err)
 }
