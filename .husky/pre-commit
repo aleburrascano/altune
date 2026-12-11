@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
+set -e
 
 SENSITIVE="$(git diff --cached --name-only 2>/dev/null | grep -E '(^|/)\.env($|\.)|(^|/)secrets/|\.(pem|key|p12|pfx)$' | awk '!/(^|\/)\.env(\.[^\/]*)?\.example$/ || /(^|\/)secrets\//' || true)"
 if [ -n "$SENSITIVE" ]; then

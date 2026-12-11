@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export name="pre-push hook, CI entry and scripts/runner self-tests"
 export tiers="ci"
-export inputs="scripts .husky .github .claude/skills/land"
+export inputs="scripts .husky .github .claude/skills/land package.json"
 export needs="node"
 export deps="."
 . "$(dirname "$0")/../lib.sh"
