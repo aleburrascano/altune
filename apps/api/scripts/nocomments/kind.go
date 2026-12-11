@@ -23,6 +23,7 @@ var kinds = []kind{
 	htmlKind,
 	shellKind,
 	sqlKind,
+	swiftKind,
 	tomlKind,
 	workflowKind,
 	yamlKind,
