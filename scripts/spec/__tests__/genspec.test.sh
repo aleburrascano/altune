@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
-script=$(cd ../spec && pwd)/genspec.mjs
+script=$PWD/genspec.mjs
+repo=$(git rev-parse --show-toplevel)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
@@ -14,11 +15,30 @@ event() {
     "$name" "$channel" "$status" "$senders" "$fields" "$example" "$extra"
 }
 
+copy_errors() {
+  local root=$1
+  mkdir -p "$root/spec/errors"
+  cp "$repo/spec/errors/codes.json" "$root/spec/errors/codes.json"
+  grep -o '"owner": "[^"]*"' "$repo/spec/errors/codes.json" | cut -d'"' -f4 | while read -r owner; do
+    mkdir -p "$root/$owner"
+  done
+}
+
 tree() {
   counter=$((counter + 1))
   local root=$work/t$counter
   mkdir -p "$root/spec/events"
   printf '%s\n' "$2" >"$root/spec/events/catalog.json"
+  copy_errors "$root"
+  echo "$root"
+}
+
+errors_tree() {
+  counter=$((counter + 1))
+  local root=$work/t$counter
+  mkdir -p "$root/spec/events"
+  cp "$repo/spec/events/catalog.json" "$root/spec/events/catalog.json"
+  copy_errors "$root"
   echo "$root"
 }
 
@@ -34,6 +54,19 @@ expect() {
   [ "$code" = "$want" ] || { fail "$desc: want exit $want, got $code: $out"; return; }
   [ -z "$pattern" ] || grep -qF -- "$pattern" <<<"$out" || fail "$desc: output lacks '$pattern': $out"
 }
+
+mutate() {
+  local root=$1 from=$2 to=$3
+  node -e '
+    const fs = require("node:fs");
+    const [file, from, to] = process.argv.slice(1);
+    const text = fs.readFileSync(file, "utf8");
+    if (!text.includes(from)) process.exit(3);
+    fs.writeFileSync(file, text.replace(from, to));
+  ' "$root/spec/errors/codes.json" "$from" "$to" || fail "test setup: '$from' is not in the error catalog"
+}
+
+expect 0 "the repo's generated files match its catalogs" "match spec/" --check "$repo"
 
 good=$(catalog "$(event screen_view operational live '["web","ios"]'),$(event results_shown discovery live '["web","ios"]')")
 root=$(tree good "$good")
@@ -116,8 +149,39 @@ expect 1 "a name with a doubled underscore is rejected" "name must be lower snak
 root=$(tree dup "$(catalog "$(event screen_view operational live '["web","ios"]'),$(event screen_view operational live '["web","ios"]')")")
 expect 1 "a duplicate name is rejected" 'the name "screen_view" is already used' "$root"
 
+root=$(errors_tree fresh)
+node "$script" "$root" >/dev/null
+go_file=$root/apps/api/shared/apierror/codes.generated.go
+printf '%s\n' "package apierror" >"$go_file"
+expect 1 "a hand-edited error file fails the check, naming it" "codes.generated.go differs" --check "$root"
+[ "$(cat "$go_file")" = "package apierror" ] || fail "--check wrote a file"
+
+root=$(errors_tree unknown-kind)
+mutate "$root" '"kind": "not_found", "go": "CodeCatalogTrackNotFound"' '"kind": "gone", "go": "CodeCatalogTrackNotFound"'
+expect 1 "an undeclared kind is refused with the entry and field" "codes[30] (library.track_not_found).kind" "$root"
+
+root=$(errors_tree unknown-field)
+mutate "$root" '"title": "Track not found"' '"title": "Track not found", "status": 404'
+expect 1 "a field of its own, such as a status on a code, is refused" 'unknown field "status"' "$root"
+
+root=$(errors_tree duplicate)
+mutate "$root" '"code": "library.playlist_not_found"' '"code": "library.track_not_found"'
+expect 1 "a duplicate code is refused" "already used by library.track_not_found" "$root"
+
+root=$(errors_tree missing-owner)
+rmdir "$root/apps/api/library"
+expect 1 "an owner folder that does not exist is refused" "apps/api/library does not exist" "$root"
+
+root=$(errors_tree auth-title)
+mutate "$root" '"code": "bad_json", "surface": "auth"' '"code": "bad_json", "title": "Bad", "surface": "auth"'
+expect 1 "an auth code with a title is refused" "an auth code has no title" "$root"
+
+root=$(errors_tree no-meaning)
+mutate "$root" '"meaning": "The request body is not valid JSON; nothing was changed."' '"meaning": ""'
+expect 1 "an empty meaning is refused" ".meaning" "$root"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
   exit 1
 fi
-echo "ok"
+echo "genspec: all cases passed"
