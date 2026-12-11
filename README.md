@@ -12,7 +12,7 @@ Self-hosted music manager: discover music across providers, build a library you 
 ## Getting started
 
 ```bash
-pnpm install                    # repo tooling: husky
+pnpm install                    # repo tooling, and points git at the hooks in .husky
 pnpm dev:up                     # Postgres + Redis for local work
 cd apps/api
 cp .env.example .env.development   # fill the blanks; every other setting has a default in config.go

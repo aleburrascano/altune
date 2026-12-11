@@ -101,12 +101,15 @@ func decodeFavorite(w http.ResponseWriter, r *http.Request) (ids.UserId, domain.
 
 func (h *favoritesHandler) mount(r chi.Router) {
 	apispec.Get(r.With(h.limiter), "/favorites", h.handleListFavorites,
+		asUser(), apispec.Rate(rateFavorites),
 		apispec.Returns[FavoritesResponse](http.StatusOK), discoveryErrors())
 	apispec.Put(r.With(h.limiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleAddFavorite,
+		asUser(), apispec.Rate(rateFavorites), apispec.Write(apispec.WriteNatural),
 		apispec.Body[FavoriteRequest](), apispec.Returns[FavoriteDTO](http.StatusOK),
 		bodyErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite,
 			apierror.CodeDiscoveryFavoritesFull))
 	apispec.Delete(r.With(h.limiter, httpserver.MaxBodySize(maxFavoriteBodyBytes)), "/favorites", h.handleRemoveFavorite,
+		asUser(), apispec.Rate(rateFavorites), apispec.Write(apispec.WriteNatural),
 		apispec.Body[FavoriteRequest](), apispec.Status(http.StatusNoContent),
 		bodyErrors(apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidFavorite))
 }

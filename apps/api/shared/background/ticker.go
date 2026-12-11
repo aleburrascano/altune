@@ -41,7 +41,8 @@ func RunJob(parent context.Context, control *JobControl, now clock.Func, name st
 	defer cancel()
 	jobCtx = bindRun(jobCtx, name)
 	var err error
-	if panicked := SafeRun(jobCtx, backgroundJobPanic, func() { err = fn(jobCtx) }, logging.KeyJob, name); panicked != nil {
+	panicked := SafeRun(jobCtx, backgroundJobPanic, func() { err = fn(jobCtx) }, logging.KeyJob, name)
+	if panicked != nil {
 		err = panicked
 	}
 	overBudget := err != nil && errors.Is(context.Cause(jobCtx), ErrRunBudgetExceeded)
@@ -53,6 +54,9 @@ func RunJob(parent context.Context, control *JobControl, now clock.Func, name st
 		slog.InfoContext(jobCtx, "background job run interrupted; not counted as a failure",
 			logging.KeyJob, name, "cause", context.Cause(parent))
 		return
+	}
+	if err != nil && !overBudget && panicked == nil {
+		slog.WarnContext(jobCtx, "background job run failed", logging.KeyJob, name, logging.KeyError, err)
 	}
 	control.Record(now(), err)
 }

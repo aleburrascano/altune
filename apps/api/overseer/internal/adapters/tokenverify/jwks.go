@@ -41,7 +41,7 @@ const (
 
 func newJWKSCache(url string, httpClient *http.Client, now clock.Func) *jwksCache {
 	if httpClient == nil {
-		httpClient = outbound.MustNewClient(jwksHTTPTimeout, outbound.DefaultTransport())
+		httpClient = outbound.MustNewClient("overseer-jwks", outbound.Policy{Timeout: jwksHTTPTimeout, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}, outbound.DefaultTransport())
 		httpClient.CheckRedirect = refuseRedirect
 	}
 	return &jwksCache{url: url, http: httpClient, keys: make(map[string]any), now: now}

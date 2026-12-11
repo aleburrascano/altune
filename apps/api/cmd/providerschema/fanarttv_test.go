@@ -47,7 +47,7 @@ func TestFanartTVFailsOnAnErrorStatusWithoutTheKey(t *testing.T) {
 
 func TestFanartTVProviderNeedsTheKey(t *testing.T) {
 	t.Setenv("FANARTTV_API_KEY", "")
-	if _, err := fanartTVProvider().source(outbound.MustNewClient(sourceFetchTimeout, nil)); err == nil {
+	if _, err := fanartTVProvider().source(outbound.MustNewClient("providerschema", sourceFetchPolicy(), nil)); err == nil {
 		t.Fatal("want an error")
 	}
 }

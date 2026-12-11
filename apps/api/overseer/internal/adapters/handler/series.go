@@ -3,6 +3,7 @@ package handler
 import (
 	"altune/api/overseer/internal/domain"
 	"altune/api/shared/clock"
+	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
 	"context"
 	"fmt"
@@ -10,8 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"time"
-
-	"github.com/go-chi/chi/v5"
 )
 
 const defaultSeriesRange = "1h"
@@ -46,7 +45,7 @@ type seriesEndpoint struct {
 }
 
 func (h *seriesEndpoint) handleSeries(w http.ResponseWriter, r *http.Request) {
-	id := domain.BucketID(chi.URLParam(r, "id"))
+	id := domain.BucketID(httpserver.URLParam(r, "id"))
 	if _, ok := h.registry.Get(id); !ok {
 		writeError(w, http.StatusNotFound, "unknown bucket")
 		return

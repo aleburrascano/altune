@@ -2,13 +2,24 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+const childProcessBudget = 30 * time.Second
+
+func childContext(t *testing.T) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), childProcessBudget)
+	t.Cleanup(cancel)
+	return ctx
+}
 
 func TestRunCheckExitsOneAndNamesFileLine(t *testing.T) {
 	dir := t.TempDir()
@@ -126,7 +137,7 @@ func writeFile(t *testing.T, dir, name, content string) {
 
 func gitCmd(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", args...)
+	cmd := exec.CommandContext(childContext(t), "git", args...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
@@ -135,7 +146,7 @@ func gitCmd(t *testing.T, dir string, args ...string) {
 
 func gitOutput(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", args...)
+	cmd := exec.CommandContext(childContext(t), "git", args...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
@@ -536,7 +547,7 @@ func bashStdout(t *testing.T, src string) string {
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatalf("write script: %v", err)
 	}
-	cmd := exec.CommandContext(t.Context(), "bash", path)
+	cmd := exec.CommandContext(childContext(t), "bash", path)
 	cmd.Dir = t.TempDir()
 	out, err := cmd.Output()
 	if err != nil {
@@ -611,12 +622,12 @@ func TestRunDiffDoesNotFlagCommentsCarriedAcrossARename(t *testing.T) {
 
 func trackedFilesMatching(t *testing.T, k kind) map[string][]byte {
 	t.Helper()
-	rootOut, err := exec.CommandContext(t.Context(), "git", "rev-parse", "--show-toplevel").Output()
+	rootOut, err := exec.CommandContext(childContext(t), "git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		t.Skip("git rev-parse --show-toplevel unavailable")
 	}
 	root := strings.TrimSpace(string(rootOut))
-	listing, err := exec.CommandContext(t.Context(), "git", "-C", root, "ls-files").Output()
+	listing, err := exec.CommandContext(childContext(t), "git", "-C", root, "ls-files").Output()
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}

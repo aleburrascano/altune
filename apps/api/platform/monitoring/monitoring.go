@@ -52,6 +52,8 @@ type (
 	RequestLatency           = domain.RequestLatency
 	RequestLatencyReader     = ports.RequestLatencyReader
 	RouteLatency             = domain.RouteLatency
+	SLOEvaluator             = service.SLOEvaluator
+	SLOReportReader          = ports.SLOReportReader
 	SnapshotReader           = ports.SnapshotReader
 	SourceSessions           = ports.SourceSessions
 	StatusClasses            = domain.StatusClasses
@@ -60,6 +62,7 @@ type (
 const (
 	DefaultProbeTimeout = service.DefaultProbeTimeout
 	EvalMeterInterval   = service.EvalMeterInterval
+	SLOLiveInterval     = service.SLOLiveInterval
 )
 
 var (
@@ -78,8 +81,19 @@ var (
 	NewPostgresOpenClientEventStore      = persistence.NewPostgresOpenClientEventStore
 	PruneOpenClientEvents                = service.PruneOpenClientEvents
 	NewPostgresHealthStore               = persistence.NewPostgresHealthStore
+	NewPostgresSLOStore                  = persistence.NewPostgresSLOStore
 	PruneClientEvents                    = service.PruneClientEvents
 )
+
+func NewSLOEvaluator(store ports.SLOStore, now clock.Func) (*SLOEvaluator, error) {
+	evaluator, err := service.NewSLOEvaluator(service.SLOEvalDeps{
+		Store: store, Clock: now, Specs: domain.SLOSpecs(), Queries: domain.SLOQueries(), Alerts: domain.SLOAlerts(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("slo evaluator: %w", err)
+	}
+	return evaluator, nil
+}
 
 func NewAlertNotifier(ctx context.Context, s NotifierSettings) AlertNotifier {
 	return notifier.Select(ctx, s)

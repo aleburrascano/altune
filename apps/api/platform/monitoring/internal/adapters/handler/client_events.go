@@ -19,6 +19,7 @@ import (
 )
 
 const (
+	rateClientEvents         = "client-events"
 	maxClientEventBodyBytes  = 32 << 10
 	defaultClientEventBudget = 300
 )
@@ -162,6 +163,7 @@ func parseClientTime(raw string) time.Time {
 func (h *ClientEventHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	apispec.Post(r.With(h.limiter, httpserver.MaxBodySize(maxClientEventBodyBytes)), "/events", h.handleRecord,
+		apispec.Auth(apispec.AuthUser), apispec.Rate(rateClientEvents), apispec.Write(apispec.WriteNatural),
 		apispec.Body[clientEventRequest](), apispec.Status(http.StatusNoContent),
 		apispec.Errors(apierror.CodeInternal, apierror.CodeDiscoveryRateLimited, apierror.CodeDiscoveryInvalidBody,
 			apierror.CodeRequestTooLarge, apierror.CodeDiscoveryInvalidEventType, apierror.CodeDiscoveryInvalidEvent))

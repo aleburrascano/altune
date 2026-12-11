@@ -17,7 +17,7 @@ The root holds only the door, `README.md`, `CLAUDE.md`, `internal/`, an optional
 `domain/`, `service/` and `ports/` import no adapter and no I/O package, and `domain/` no logging. Enforced by `lintdoors --shape` and `depguard` (`layer`, `core-logging`).
 
 ### Rule 6: only the owner writes its tables
-The owner of a table is the module whose `adapters/persistence/*_repo.go` writes it. A write by another module, a written table no repo file writes, or one two modules' repos write fails. A table renamed by a migration keeps its owner. Reads of another module's table, and of a view such as `auth_user_ids`, are allowed and unchecked. Enforced by `lintarch`.
+The owner of a table is the module whose `adapters/persistence/*_repo.go` writes it. A write by another module, a written table no repo file writes, or one two modules' repos write fails. A table renamed by a migration keeps its owner. Reads of another module's table, and of a view such as `auth_user_ids`, are allowed and unchecked. A repo function with two or more write statements runs them in one `database.InTx`, or takes the `pgx.Tx` of the caller that does; the check counts the writes written in the function itself, so independent batches (a prune) are split into one function each. Enforced by `lintarch`.
 
 ### Rule 7: one package per layer
 `internal/` holds only `domain`, `service`, `ports`, `contracttest`, `wiring` and one `adapters/<outside system>` folder each; `wiring` builds the module from `Deps` (the adapters, the services and the handler), the door's `New` calls it, and the door holds nothing else; nothing nests deeper except `testdata` and folders with no Go file (built assets). Enforced by `lintdoors --shape`.
@@ -32,7 +32,7 @@ The owner of a table is the module whose `adapters/persistence/*_repo.go` writes
 A module imports only itself and `shared` (`platform/outbound` is open to all). `app` and `cmd` import any door, a shared package imports no module, and outside a module only its door and `<module>test` are importable. A bridge `app/internal/adapters/<to>from<from>` serves the ports of `<to>` from `<from>`, translates types only, and passes a shared type whole. Enforced by `lintdoors`.
 
 ### Rules 15 and 16: context and errors
-A context is never stored in a struct (`containedctx`); an error is wrapped once, where it crosses a door (`wrapcheck`). Both run from `.golangci.strict.yml`.
+A context is never stored in a struct (`containedctx`); an error is wrapped once, where it crosses a door (`wrapcheck`) and logged once, at the edge, never logged and also returned (`_rules/errors.rules`). A handler reads a body, query value or path parameter only through `httpserver` (`_rules/boundary.rules`). All run from `.golangci.strict.yml`.
 
 ### Rule 18: no package-level mutable state
 No package-level `var` that non-test code changes, and none holding a `sync` or `atomic` type, in every package of the module outside `testdata`, test support included. A token source, counter set or cache is built once in the composition root and passed in; a test builds its own. Enforced by `lintdoors --shape`, which misses a change through a method call.

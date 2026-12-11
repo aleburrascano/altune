@@ -27,6 +27,7 @@ var startupChecks = []func(*Config) error{
 	validateAlerting,
 	validateDiscoverySearch,
 	validateUnreleasedSource,
+	validateSLOEval,
 	validateRedis,
 	validateAuth,
 }
@@ -43,6 +44,18 @@ func validate(c *Config) error {
 func validateUnreleasedSource(c *Config) error {
 	if c.UnreleasedSource != "store" && c.UnreleasedSource != "cache" {
 		return fmt.Errorf("UNRELEASED_SOURCE must be store or cache, got %q", c.UnreleasedSource)
+	}
+	return nil
+}
+
+const (
+	sloEvalOn  = "on"
+	sloEvalOff = "off"
+)
+
+func validateSLOEval(c *Config) error {
+	if c.SLOEval != sloEvalOn && c.SLOEval != sloEvalOff {
+		return fmt.Errorf("SLO_EVAL must be on or off, got %q", c.SLOEval)
 	}
 	return nil
 }

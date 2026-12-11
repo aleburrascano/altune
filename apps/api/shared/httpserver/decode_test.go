@@ -79,6 +79,25 @@ func TestDecodeJSONRejectsUnknownFields(t *testing.T) {
 	}
 }
 
+func TestQueryString(t *testing.T) {
+	cases := map[string]struct{ target, want string }{
+		"a present value":      {"/x?q=hello+world", "hello world"},
+		"the first of several": {"/x?q=a&q=b", "a"},
+		"an empty value":       {"/x?q=", ""},
+		"an absent value":      {"/x", ""},
+		"another name":         {"/x?other=1", ""},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tc.target, nil)
+
+			if got := httpserver.QueryString(req, "q"); got != tc.want {
+				t.Fatalf("QueryString(%q) = %q, want %q", tc.target, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestQueryInt(t *testing.T) {
 	code := apierror.CodeDiscoveryInvalidParam
 	cases := []struct {

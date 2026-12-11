@@ -4,10 +4,13 @@ import (
 	"altune/api/app/internal/jobs"
 	"altune/api/platform/monitoring"
 	"altune/api/platform/requestmetrics"
+	"altune/api/shared/clock"
 	"altune/api/shared/config"
 	"altune/api/shared/telemetry"
 	"context"
 	"net/http"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type (
@@ -32,6 +35,19 @@ func (s AuthSurface) Wrap(ctx context.Context, api http.Handler, transport http.
 }
 
 func (s AuthSurface) Close() { s.a.authWiring.closeAuthPool() }
+
+func SLOJobsRegistered(cfg *config.Config, pool *pgxpool.Pool) ([]string, error) {
+	runner := &jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
+	o := &observeWiring{infra: infra{cfg: cfg, pool: pool, jobs: runner}}
+	if err := o.startSLOEvaluator(); err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, h := range runner.Health() {
+		names = append(names, h.Name)
+	}
+	return names, nil
+}
 
 func LiveSourcesOf(metrics *telemetry.Registry, latency *requestmetrics.Registry) monitoring.LiveSources {
 	o := &observeWiring{infra: infra{metrics: metrics, latency: latency, jobs: &jobs.Runner{}}}

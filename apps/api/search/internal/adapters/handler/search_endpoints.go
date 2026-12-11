@@ -65,7 +65,7 @@ func (h *searchHandler) handleSuggest(w http.ResponseWriter, r *http.Request) {
 func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 	userId := requestuser.UserID(r)
 
-	q := r.URL.Query().Get("q")
+	q := httpserver.QueryString(r, "q")
 	if strings.TrimSpace(q) == "" {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryQueryRequired, "q parameter is required"))
 		return
@@ -81,14 +81,14 @@ func (h *searchHandler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	kinds, err := parseKinds(r.URL.Query().Get("kinds"))
+	kinds, err := parseKinds(httpserver.QueryString(r, "kinds"))
 	if err != nil {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidKind, err.Error()))
 		return
 	}
 
 	execute := h.searchSvc.ExecutePageRecorded
-	if r.URL.Query().Get("save_history") == "false" {
+	if httpserver.QueryString(r, "save_history") == "false" {
 		execute = h.searchSvc.ExecutePage
 	}
 
@@ -233,7 +233,7 @@ func anyProviderAnswered(statuses []domain.ProviderSearchResponse) bool {
 }
 
 func parseContinuedSearchId(w http.ResponseWriter, r *http.Request) (ids.EntityId, bool) {
-	raw := strings.TrimSpace(r.URL.Query().Get("search_id"))
+	raw := strings.TrimSpace(httpserver.QueryString(r, "search_id"))
 	if raw == "" {
 		return ids.EntityId{}, true
 	}
@@ -279,17 +279,22 @@ func parseKindTokens(csv string) (domain.ResultKindSet, []string) {
 
 func (h *searchHandler) mount(r chi.Router) {
 	apispec.Get(r.With(h.searchLimiter), "/search", h.handleSearch, apispec.Query[searchQuery](),
+		asUser(), apispec.Rate(rateSearch),
 		apispec.Returns[DiscoverySearchResponse](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam, apierror.CodeDiscoveryInvalidKind,
 			apierror.CodeDiscoveryAllProvidersFailed))
 	apispec.Get(r.With(h.suggestLimiter), "/suggest", h.handleSuggest, apispec.Query[suggestQuery](),
+		asUser(), apispec.Rate(rateSuggest),
 		apispec.Returns[SuggestResponse](http.StatusOK),
 		discoveryErrors(apierror.CodeDiscoveryQueryRequired, apierror.CodeDiscoveryInvalidParam))
 	apispec.Get(r.With(h.historyLimiter), "/search-history", h.handleSearchHistory, apispec.Query[searchHistoryQuery](),
+		asUser(), apispec.Rate(rateSearchHistory),
 		apispec.Returns[SearchHistoryResponse](http.StatusOK), discoveryErrors(apierror.CodeDiscoveryInvalidParam))
 	apispec.Post(r.With(h.historyLimiter, httpserver.MaxBodySize(maxHistoryBodyBytes)), "/search-history", h.handleRecordSearchHistory,
+		asUser(), apispec.Rate(rateSearchHistory), apispec.Write(apispec.WriteNatural),
 		apispec.Body[RecordSearchHistoryRequest](), apispec.Status(http.StatusNoContent),
 		bodyErrors(apierror.CodeDiscoveryInvalidParam))
 	apispec.Delete(r.With(h.historyLimiter), "/search-history", h.handleClearSearchHistory,
+		asUser(), apispec.Rate(rateSearchHistory), apispec.Write(apispec.WriteNatural),
 		apispec.Status(http.StatusNoContent), discoveryErrors())
 }

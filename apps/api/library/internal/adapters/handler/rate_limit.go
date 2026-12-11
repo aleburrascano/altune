@@ -1,12 +1,26 @@
 package handler
 
 import (
+	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/requestuser"
 	"net/http"
 	"time"
 )
+
+const (
+	rateAudioStream   = "audio-stream"
+	rateAudioURLs     = "audio-urls"
+	rateTrackWrite    = "track-write"
+	ratePlaylistWrite = "playlist-write"
+)
+
+func asUser() apispec.Option { return apispec.Auth(apispec.AuthUser) }
+
+func unlimited() apispec.Option { return apispec.Rate(apispec.RateNone) }
+
+func natural() apispec.Option { return apispec.Write(apispec.WriteNatural) }
 
 const (
 	audioURLRateInterval   = 250 * time.Millisecond

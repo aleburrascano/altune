@@ -63,13 +63,15 @@ func (rt Routes) LongLived(chi.Router) {}
 func (h *QueueHandler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Use(httpserver.UnavailableAs(apierror.CodePlaybackUnavailable))
-	apispec.Put(r.With(h.limiter), "/queue-state", h.handleSave,
+	user, limited := apispec.Auth(apispec.AuthUser), apispec.Rate(rateQueueState)
+	natural := apispec.Write(apispec.WriteNatural)
+	apispec.Put(r.With(h.limiter), "/queue-state", h.handleSave, user, limited, natural,
 		apispec.Body[saveQueueRequest](), apispec.Status(http.StatusNoContent), writeErrors())
-	apispec.Put(r.With(h.limiter), "/queue-state/position", h.handleSavePosition,
+	apispec.Put(r.With(h.limiter), "/queue-state/position", h.handleSavePosition, user, limited, natural,
 		apispec.Body[saveQueuePositionRequest](), apispec.Status(http.StatusNoContent), positionErrors())
-	apispec.Get(r.With(h.limiter), "/queue-state", h.handleGet,
+	apispec.Get(r.With(h.limiter), "/queue-state", h.handleGet, user, limited,
 		apispec.Returns[queueStateResponse](http.StatusOK), readErrors())
-	apispec.Delete(r, "/queue-state", h.handleForget,
+	apispec.Delete(r, "/queue-state", h.handleForget, user, apispec.Rate(apispec.RateNone), natural,
 		apispec.Status(http.StatusNoContent), apispec.Errors(apierror.CodeInternal, apierror.CodePlaybackUnavailable))
 	return r
 }

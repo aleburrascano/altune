@@ -1,0 +1,18 @@
+package gorules
+
+import "github.com/quasilyte/go-ruleguard/dsl"
+
+func logErrorOnce(m dsl.Matcher) {
+	m.Match(
+		`$f($*_, $e); return $*_, $e`,
+		`$f($*_, $w($e)); return $*_, $e`,
+		`$f($*_, $e); return $*_, $r($*_, $e)`,
+		`$f($*_, $w($e)); return $*_, $r($*_, $e)`,
+	).
+		Where(m["e"].Type.Is(`error`) &&
+			m["f"].Text.Matches(`^slog\.|\.(Debug|Info|Warn|Error)(Context)?$`) &&
+			m.File().PkgPath.Matches(`(/internal/service|/internal/adapters/[a-z]+|/logErrorOnce/probe)$`) &&
+			!m.File().PkgPath.Matches(`/internal/adapters/(handler|wiring|jobs)$`) &&
+			!m.File().Name.Matches(`_test\.go$`)).
+		Report("log an error once, at the edge: return it without logging it here, or log it and return a value that is not the error, so one failure is one log line")
+}

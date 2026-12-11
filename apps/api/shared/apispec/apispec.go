@@ -25,7 +25,9 @@ type operation struct {
 	events         reflect.Type
 	responses      []response
 	codes          []apierror.Code
-	public         bool
+	auth           AuthLevel
+	rate           string
+	write          WriteKind
 	noBody         bool
 	idempotencyMax int64
 }
@@ -68,10 +70,6 @@ func NoBody() Option {
 
 func Frame[T any]() Option {
 	return func(o *operation) { o.events = reflect.TypeFor[T]() }
-}
-
-func Public() Option {
-	return func(o *operation) { o.public = true }
 }
 
 func Status(status int) Option {

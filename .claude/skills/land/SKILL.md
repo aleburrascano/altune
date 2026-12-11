@@ -52,7 +52,9 @@ Call the review agent in the foreground (`Agent`, `subagent_type: "review"`) wit
 - A note you leave gets one line in the PR summary saying why.
 - On `redesign`, or the same blocker back after two fixes, stop and report it with the review: no fix on this branch reaches it.
 
-Done when: the saved report's `HEAD:` line is a prefix of `git rev-parse HEAD` and its last line is `VERDICT: approve`.
+A review survives a rebase. Review only reads the change, so a report whose `HEAD:` is the pre-rebase head still covers the rebased head when both make the same patch: `scripts/check/same-patch.sh` compares each head's diff from its own merge base with `gitea/main` (line numbers dropped, whitespace kept, unlike `git patch-id`), and `check-report.sh` and CI's `pr-reviewed-head.sh` both accept a match. Any other change fails the match and needs a new review: a commit added after the review, an edit, or a conflict resolution that changed the diff.
+
+Done when: the saved report's `HEAD:` line is a prefix of `git rev-parse HEAD`, or `bash scripts/check/same-patch.sh gitea/main <the HEAD: sha> HEAD` exits 0, and its last line is `VERDICT: approve`.
 
 ## 5. Open the PR
 
@@ -71,6 +73,7 @@ Done when: `bash scripts/check/pr-reviewed-head.sh <n>` passes.
 
 Run `forge pr checks <n> --watch --fail-fast` in the background and wait for its notification.
 
+- **Main moved and the PR needs only a rebase:** run step 1 and push with `update.sh`; the existing report still covers the rebased head when `same-patch.sh` matches, so no new review is needed. `update.sh` refuses with "review the new head" when the patch changed.
 - **Red, or any change to an open PR:** read the failing job's log, fix and commit, then step 1 (it fetches, and prints "in sync" when main has not moved), step 2 for what the fix touched, and step 4 on the local head: the review reads the worktree, so it needs no push. Do not run the checks by hand before pushing: CI is the gate and the push runs the push tier itself (`scripts/check/run.sh push`, which serves unchanged checks from its cache), so push once and let CI answer. Push only once the report approves `HEAD`, with the body update in the same command:
 
   ```bash

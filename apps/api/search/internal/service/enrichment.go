@@ -99,9 +99,7 @@ func (s *DetailsService) Execute(
 		func(ctx context.Context) (domain.MusicBrainzEnrichment, bool, error) {
 			mbid, err := s.enricher.ResolveMBID(ctx, kind, title, subtitle)
 			if err != nil {
-				slog.WarnContext(ctx, "enrichment.resolve_failed",
-					"kind", kind.String(), "title", title, logging.KeyError, err)
-				return domain.EmptyEnrichment(), false, err
+				return domain.EmptyEnrichment(), false, fmt.Errorf("resolve the musicbrainz id of %s %q: %w", kind, title, err)
 			}
 			if mbid == "" {
 				return domain.EmptyEnrichment(), false, nil
@@ -127,9 +125,7 @@ func (s *DetailsService) lookup(
 
 	e, err := s.enricher.Lookup(ctx, kind, mbid)
 	if err != nil {
-		slog.WarnContext(ctx, "enrichment.lookup_failed",
-			"kind", kind.String(), "mbid", mbid, logging.KeyError, err)
-		return domain.EmptyEnrichment(), degraded(err)
+		return domain.EmptyEnrichment(), degraded(fmt.Errorf("look up musicbrainz %s %s: %w", kind, mbid, err))
 	}
 
 	artworkErr := s.mergeArtwork(ctx, &e, kind, title, subtitle, mbid, origin)

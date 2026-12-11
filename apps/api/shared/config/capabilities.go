@@ -63,6 +63,10 @@ func (k capabilities) HasAlertEmail() bool {
 	return k.cfg.ResendAPIKey != "" && k.cfg.AlertEmailTo != ""
 }
 
+func (k capabilities) HasSLOEval() bool {
+	return k.cfg.SLOEval == sloEvalOn
+}
+
 func (k capabilities) HasNowPlayingEnrichment() bool {
 	return k.cfg.NowPlayingEnrichmentEnabled
 }

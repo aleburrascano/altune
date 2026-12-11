@@ -33,6 +33,7 @@ type Deps struct {
 	LiveMetrics LiveMetricsSource
 	Discography ports.DiscographyQualityReader
 	ClientSLI   ports.ClientSLIReader
+	SLOs        ports.SLOReportReader
 	Postgres    ports.PostgresHealthReader
 	Shutdown    <-chan struct{}
 	Streams     StreamBounds
@@ -104,6 +105,14 @@ func (h *Handler) serveClientSLI(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) serveSLOs(w http.ResponseWriter, _ *http.Request) {
+	if h.deps.SLOs == nil {
+		httpserver.WriteJSON(w, http.StatusOK, projectSLOs(domain.NotEvaluatingReport(domain.SLOSpecs())))
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, projectSLOs(h.deps.SLOs.SLOReport()))
+}
+
 func (h *Handler) serveHealth(w http.ResponseWriter, r *http.Request) {
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
@@ -156,7 +165,7 @@ func (h *Handler) serveDiscographyQuality(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	groupBy, err := groupByFromQuery(r.URL.Query().Get("by"))
+	groupBy, err := groupByFromQuery(httpserver.QueryString(r, "by"))
 	if err != nil {
 		httpserver.HandleServiceError(w, r, err)
 		return
@@ -200,30 +209,41 @@ func (h *Handler) serveMetricsLive(w http.ResponseWriter, _ *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, h.deps.LiveMetrics())
 }
 
+const rateStreamConnections = "stream-connections"
+
+func operatorOnly() apispec.Option { return apispec.Auth(apispec.AuthOperator) }
+
+func unlimited() apispec.Option { return apispec.Rate(apispec.RateNone) }
+
 func (h *Handler) Register(r chi.Router) {
-	apispec.Get(r, "/health", h.serveHealth, apispec.Returns[healthResponse](http.StatusOK), observeErrors())
+	apispec.Get(r, "/health", h.serveHealth, operatorOnly(), unlimited(), apispec.Returns[healthResponse](http.StatusOK), observeErrors())
 	h.registerReads(r)
 	h.registerStreams(r)
 }
 
 func (h *Handler) registerReads(r chi.Router) {
-	apispec.Get(r, "/metrics/live", h.serveMetricsLive, apispec.Returns[liveMetricsResponse](http.StatusOK), observeErrors())
-	apispec.Get(r, "/eval", h.serveEval, apispec.Returns[evalStatusDTO](http.StatusOK), observeErrors())
-	apispec.Get(r, "/acquisition", h.serveAcquisition, apispec.Returns[acquisitionStatusDTO](http.StatusOK), observeErrors())
+	apispec.Get(r, "/metrics/live", h.serveMetricsLive, operatorOnly(), unlimited(), apispec.Returns[liveMetricsResponse](http.StatusOK), observeErrors())
+	apispec.Get(r, "/eval", h.serveEval, operatorOnly(), unlimited(), apispec.Returns[evalStatusDTO](http.StatusOK), observeErrors())
+	apispec.Get(r, "/acquisition", h.serveAcquisition, operatorOnly(), unlimited(), apispec.Returns[acquisitionStatusDTO](http.StatusOK), observeErrors())
 	apispec.Get(r, "/quality/discography", h.serveDiscographyQuality, apispec.Query[discographyQualityQuery](),
+		operatorOnly(), unlimited(),
 		apispec.Returns[discographyQualityResponse](http.StatusOK),
 		observeErrors(apierror.CodeObserveInvalidGroupBy, apierror.CodeObserveInvalidWindowDays, apierror.CodeObserveQualityTimeout))
 	apispec.Get(r, "/slis/client", h.serveClientSLI, apispec.Query[clientSLIQuery](),
+		operatorOnly(), unlimited(),
 		apispec.Returns[clientSLIResponse](http.StatusOK),
 		observeErrors(apierror.CodeDiscoveryInvalidParam))
-	apispec.Get(r, "/postgres", h.servePostgresHealth,
+	apispec.Get(r, "/slos", h.serveSLOs, operatorOnly(), unlimited(), apispec.Returns[slosResponse](http.StatusOK), observeErrors())
+	apispec.Get(r, "/postgres", h.servePostgresHealth, operatorOnly(), unlimited(),
 		apispec.Returns[postgresHealthResponse](http.StatusOK), observeErrors())
 }
 
 func (h *Handler) registerStreams(r chi.Router) {
 	apispec.Stream(r.With(auditStreamOpen), "/events/stream", h.streamEvents, eventStreamMedia, apispec.Frame[tapEventDTO](),
+		operatorOnly(), apispec.Rate(rateStreamConnections),
 		observeErrors(apierror.CodeObserveEventFeedDown, apierror.CodeObserveStreamLimit, apierror.CodeObserveStreamingUnsupported))
 	apispec.Stream(r.With(auditStreamOpen), "/logs/stream", h.streamLogs, eventStreamMedia, apispec.Frame[logging.CapturedRecord](),
+		operatorOnly(), apispec.Rate(rateStreamConnections),
 		observeErrors(apierror.CodeObserveStreamUnavailable, apierror.CodeObserveStreamLimit, apierror.CodeObserveStreamingUnsupported))
 }
 

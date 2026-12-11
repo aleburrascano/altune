@@ -34,7 +34,7 @@ type WebhookNotifier struct {
 }
 
 func NewWebhookNotifier(webhookURL string) *WebhookNotifier {
-	return &WebhookNotifier{url: webhookURL, client: outbound.MustNewClient(webhookTimeout, nil)}
+	return &WebhookNotifier{url: webhookURL, client: outbound.MustNewClient("alert-webhook", outbound.Policy{Timeout: webhookTimeout, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}, nil)}
 }
 
 type webhookPayload struct {

@@ -166,7 +166,7 @@ func TestTrackedYamlFilesStripToEquivalentTrees(t *testing.T) {
 	if err != nil {
 		t.Skipf("no git root: %v", err)
 	}
-	listed, err := exec.CommandContext(t.Context(), "git", "-C", root, "ls-files", "*.yml", "*.yaml").Output()
+	listed, err := exec.CommandContext(childContext(t), "git", "-C", root, "ls-files", "*.yml", "*.yaml").Output()
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}

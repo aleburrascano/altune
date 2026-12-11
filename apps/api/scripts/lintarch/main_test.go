@@ -93,6 +93,52 @@ func TestTableWritesThatAreFineAreNotFlagged(t *testing.T) {
 	}
 }
 
+const twoWrites = "package persistence\n\nconst first = `INSERT INTO tracks (id) VALUES (1)`\n\nconst second = \"UPDATE tracks SET x = 1\"\n\n"
+
+func TestTwoWritesInOneRepoFunctionNeedOneTransaction(t *testing.T) {
+	cases := map[string]string{
+		"two literals":                  twoWrites + "func Save(pool pool) {\n\tpool.Exec(`INSERT INTO tracks (id) VALUES (1)`)\n\tpool.Exec(\"DELETE FROM tracks WHERE id = 2\")\n}\n",
+		"two named consts":              twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tpool.Exec(second)\n}\n",
+		"two statements in one literal": twoWrites + "func Save(pool pool) {\n\tpool.Exec(\"INSERT INTO tracks (id) VALUES (1); UPDATE tracks SET x = 1\")\n}\n",
+		"a write left outside InTx":     twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tdatabase.InTx(pool, func(tx pgx.Tx) error { return tx.Exec(second) })\n\tpool.Exec(second)\n}\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := newTree(t)
+			writeFile(t, dir, featRepo, body)
+
+			code, out, _ := lint(t, dir)
+
+			if code != 1 || !strings.Contains(out, "transaction: Save runs 2 write statements outside one transaction") {
+				t.Fatalf("exit = %d, want 1 naming Save:\n%s", code, out)
+			}
+		})
+	}
+}
+
+func TestWritesThatShareATransactionAreNotFlagged(t *testing.T) {
+	cases := map[string]string{
+		"inside InTx":              twoWrites + "func Save(pool pool) {\n\tdatabase.InTx(pool, func(tx pgx.Tx) error {\n\t\ttx.Exec(first)\n\t\treturn tx.Exec(second)\n\t})\n}\n",
+		"a pgx.Tx parameter":       twoWrites + "func Save(tx pgx.Tx) {\n\ttx.Exec(first)\n\ttx.Exec(second)\n}\n",
+		"a sql.Tx parameter":       twoWrites + "func Save(tx *sql.Tx) {\n\ttx.Exec(first)\n\ttx.Exec(second)\n}\n",
+		"a closure taking a tx":    twoWrites + "func Save(pool pool) {\n\tlock(func(tx pgx.Tx) error {\n\t\ttx.Exec(first)\n\t\treturn tx.Exec(second)\n\t})\n}\n",
+		"one statement with a CTE": twoWrites + "func Save(pool pool) {\n\tpool.Exec(\"WITH gone AS (DELETE FROM tracks WHERE id = 2) INSERT INTO tracks (id) VALUES (1)\")\n}\n",
+		"one write per function":   twoWrites + "func Add(pool pool) {\n\tpool.Exec(first)\n}\n\nfunc Change(pool pool) {\n\tpool.Exec(second)\n}\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := newTree(t)
+			writeFile(t, dir, featRepo, body)
+
+			code, out, _ := lint(t, dir)
+
+			if code != 0 {
+				t.Fatalf("exit = %d:\n%s", code, out)
+			}
+		})
+	}
+}
+
 func TestOwnedListsTheTablesAModuleOwns(t *testing.T) {
 	dir := newTree(t)
 	writeFile(t, dir, "feat/internal/adapters/persistence/play_repo.go", "package persistence\n\nconst q = \"INSERT INTO plays (id) VALUES (1)\"\n")
@@ -104,6 +150,14 @@ func TestOwnedListsTheTablesAModuleOwns(t *testing.T) {
 	}
 	if _, out, _ := lint(t, "--owned", "other", dir); out != "" {
 		t.Fatalf("a module with no repo file owns nothing, got:\n%s", out)
+	}
+}
+
+func TestTablesListsEveryTableWithItsOwner(t *testing.T) {
+	code, out, _ := lint(t, "--tables", newTree(t))
+
+	if code != 0 || out != "plays \ntracks feat\n" {
+		t.Fatalf("exit = %d, tables:\n%q", code, out)
 	}
 }
 

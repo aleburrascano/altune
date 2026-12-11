@@ -27,6 +27,8 @@ const (
 	AcquisitionUpgrade       Name = "acquisition upgrade"
 	UnreleasedRefresh        Name = "unreleased refresh"
 	AcquisitionRequeue       Name = "acquisition requeue"
+	SLOLive                  Name = "slo live eval"
+	SLORollup                Name = "slo rollup"
 )
 
 type jobSpec struct {
@@ -48,6 +50,8 @@ var jobTable = []jobSpec{
 	{name: AcquisitionUpgrade, alertable: true, switchable: true},
 	{name: UnreleasedRefresh, alertable: true, switchable: true},
 	{name: AcquisitionRequeue, alertable: true, switchable: true},
+	{name: SLOLive, alertable: true, switchable: true},
+	{name: SLORollup, alertable: true, switchable: true},
 }
 
 func AlertableJobs() []Name { return namesWhere(func(s jobSpec) bool { return s.alertable }) }

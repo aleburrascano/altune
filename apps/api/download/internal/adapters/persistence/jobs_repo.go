@@ -5,6 +5,7 @@ import (
 	"altune/api/download/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/correlation"
+	"altune/api/shared/database"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"context"
@@ -144,15 +145,23 @@ func (q *PostgresJobQueue) requeueTrack(ctx context.Context, trackID ids.TrackId
 }
 
 func (q *PostgresJobQueue) applyEnqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) (bool, error) {
-	if _, err := q.pool.Exec(ctx, ensureJobRowSQL, trackID.UUID()); err != nil {
-		return false, fmt.Errorf("enqueue acquisition job: %w", err)
-	}
-	tag, err := q.pool.Exec(ctx, enqueueJobSQL, trackID.UUID(), string(kind), delay.Seconds(), logging.CorrelationIDFromContext(ctx).String(),
-		domain.StatusWires(q.requeuer.Claimable()), domain.StatusWires(q.requeuer.Retryable()), domain.StatusWires(q.requeuer.Upgradable()))
+	applied := false
+	err := database.InTx(ctx, q.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, ensureJobRowSQL, trackID.UUID()); err != nil {
+			return fmt.Errorf("ensure the job row: %w", err)
+		}
+		tag, err := tx.Exec(ctx, enqueueJobSQL, trackID.UUID(), string(kind), delay.Seconds(), logging.CorrelationIDFromContext(ctx).String(),
+			domain.StatusWires(q.requeuer.Claimable()), domain.StatusWires(q.requeuer.Retryable()), domain.StatusWires(q.requeuer.Upgradable()))
+		if err != nil {
+			return fmt.Errorf("claim the job row: %w", err)
+		}
+		applied = tag.RowsAffected() > 0
+		return nil
+	})
 	if err != nil {
 		return false, fmt.Errorf("enqueue acquisition job: %w", err)
 	}
-	return tag.RowsAffected() > 0, nil
+	return applied, nil
 }
 
 func (q *PostgresJobQueue) resolveRefusedEnqueue(ctx context.Context, trackID ids.TrackId, kind domain.JobKind, delay time.Duration) (bool, error) {

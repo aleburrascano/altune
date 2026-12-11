@@ -40,9 +40,7 @@ func (p reacquirePolicy) reconcileReady(ctx context.Context, track *domain.Track
 	exists, existsErr := p.audioStore.Exists(ctx, *track.AudioRef)
 	switch {
 	case existsErr != nil:
-		slog.WarnContext(ctx, "acquire_exists_check_failed",
-			logging.KeyTrackID, track.ID.String(), "audio_ref", *track.AudioRef, logging.KeyError, existsErr)
-		return false, fmt.Errorf("reconcile exists check: %w", existsErr)
+		return false, fmt.Errorf("reconcile exists check of track %s audio %q: %w", track.ID, *track.AudioRef, existsErr)
 	case exists:
 		slog.InfoContext(ctx, "acquire_skip_already_ready", logging.KeyTrackID, track.ID.String())
 		return false, nil

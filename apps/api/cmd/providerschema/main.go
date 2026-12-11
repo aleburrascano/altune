@@ -17,6 +17,10 @@ import (
 
 const sourceFetchTimeout = 30 * time.Second
 
+func sourceFetchPolicy() outbound.Policy {
+	return outbound.Policy{Timeout: sourceFetchTimeout, Retry: outbound.RetryNone, Breaker: outbound.BreakerNone}
+}
+
 type source interface {
 	Reference(ctx context.Context, entity string) (providerfields.Observed, error)
 	Resource(ctx context.Context, entity, id string) (json.RawMessage, error)
@@ -56,7 +60,7 @@ func setup(name, envFile string) (provider, source, string, error) {
 	if err != nil {
 		return provider{}, nil, "", err
 	}
-	client, err := outbound.NewClient(sourceFetchTimeout, nil)
+	client, err := outbound.NewClient("providerschema", sourceFetchPolicy(), nil)
 	if err != nil {
 		return provider{}, nil, "", fmt.Errorf("new client: %w", err)
 	}

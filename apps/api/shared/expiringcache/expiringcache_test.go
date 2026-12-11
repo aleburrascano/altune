@@ -2,6 +2,7 @@ package expiringcache_test
 
 import (
 	"altune/api/shared/expiringcache"
+	"altune/api/shared/timingtest"
 	"strconv"
 	"testing"
 	"time"
@@ -29,8 +30,22 @@ func absent[V any](t *testing.T, m *expiringcache.Memo[string, V], key string) {
 	}
 }
 
+func TestMemo_ReportsItsName(t *testing.T) {
+	m := expiringcache.New[string, int]("related-tracks", time.Hour, 4, newClock().now)
+
+	if m.Name() != "related-tracks" {
+		t.Errorf("Name() = %q, want related-tracks", m.Name())
+	}
+}
+
+func TestNew_PanicsWithoutAName(t *testing.T) {
+	timingtest.ExpectPanic(t, "New with an empty name did not panic", func() {
+		expiringcache.New[string, int]("", time.Hour, 4, newClock().now)
+	})
+}
+
 func TestMemo_UnknownKeyIsNotServed(t *testing.T) {
-	m := expiringcache.New[string, int](time.Hour, 4, newClock().now)
+	m := expiringcache.New[string, int]("memo", time.Hour, 4, newClock().now)
 	m.Put("humble", 1)
 
 	absent(t, m, "dna")
@@ -41,7 +56,7 @@ func TestMemo_KeysAreNotLimitedToStrings(t *testing.T) {
 		artist string
 		page   int
 	}
-	m := expiringcache.New[key, string](time.Hour, 4, newClock().now)
+	m := expiringcache.New[key, string]("memo", time.Hour, 4, newClock().now)
 	m.Put(key{"kendrick", 1}, "first")
 
 	if got, ok := m.Get(key{"kendrick", 1}); !ok || got != "first" {
@@ -54,7 +69,7 @@ func TestMemo_KeysAreNotLimitedToStrings(t *testing.T) {
 
 func TestMemo_CapBoundsDistinctKeysToTheNewest(t *testing.T) {
 	const capacity = 4
-	m := expiringcache.New[string, int](time.Hour, capacity, newClock().now)
+	m := expiringcache.New[string, int]("memo", time.Hour, capacity, newClock().now)
 	for i := range capacity * 3 {
 		m.Put("artist-"+strconv.Itoa(i), i)
 	}
@@ -67,7 +82,7 @@ func TestMemo_CapBoundsDistinctKeysToTheNewest(t *testing.T) {
 }
 
 func TestMemo_FullOfLiveEntriesEvictsTheLeastRecentlyUsed(t *testing.T) {
-	m := expiringcache.New[string, string](time.Hour, 2, newClock().now)
+	m := expiringcache.New[string, string]("memo", time.Hour, 2, newClock().now)
 	m.Put("a", "A")
 	m.Put("b", "B")
 	present(t, m, "a", "A")
@@ -78,7 +93,7 @@ func TestMemo_FullOfLiveEntriesEvictsTheLeastRecentlyUsed(t *testing.T) {
 }
 
 func TestMemo_ACapBelowOneHoldsOneEntry(t *testing.T) {
-	m := expiringcache.New[string, int](time.Hour, 0, newClock().now)
+	m := expiringcache.New[string, int]("memo", time.Hour, 0, newClock().now)
 	m.Put("a", 1)
 	present(t, m, "a", 1)
 	m.Put("b", 2)
@@ -87,7 +102,7 @@ func TestMemo_ACapBelowOneHoldsOneEntry(t *testing.T) {
 }
 
 func TestMemo_ReputReplacesTheValueWithoutTakingAnotherSlot(t *testing.T) {
-	m := expiringcache.New[string, int](time.Hour, 2, newClock().now)
+	m := expiringcache.New[string, int]("memo", time.Hour, 2, newClock().now)
 	for i := range 10 {
 		m.Put("same", i)
 	}
@@ -101,7 +116,7 @@ func TestMemo_ReputReplacesTheValueWithoutTakingAnotherSlot(t *testing.T) {
 
 func TestMemo_ReputRenewsTheTTL(t *testing.T) {
 	c := newClock()
-	m := expiringcache.New[string, int](time.Hour, 2, c.now)
+	m := expiringcache.New[string, int]("memo", time.Hour, 2, c.now)
 	m.Put("a", 1)
 	c.advance(50 * time.Minute)
 	m.Put("a", 2)
@@ -111,7 +126,7 @@ func TestMemo_ReputRenewsTheTTL(t *testing.T) {
 
 func TestMemo_AnEntryExpiresAfterItsTTLAndCanBeStoredAgain(t *testing.T) {
 	c := newClock()
-	m := expiringcache.New[string, int](time.Hour, 50, c.now)
+	m := expiringcache.New[string, int]("memo", time.Hour, 50, c.now)
 	m.Put("a", 1)
 	c.advance(time.Hour)
 	present(t, m, "a", 1)
@@ -123,7 +138,7 @@ func TestMemo_AnEntryExpiresAfterItsTTLAndCanBeStoredAgain(t *testing.T) {
 
 func TestMemo_AFullMemoPurgesExpiredEntriesBeforeEvictingLiveOnes(t *testing.T) {
 	c := newClock()
-	m := expiringcache.New[string, string](time.Hour, 2, c.now)
+	m := expiringcache.New[string, string]("memo", time.Hour, 2, c.now)
 	m.Put("expiring", "E")
 	c.advance(30 * time.Minute)
 	m.Put("live", "L")
@@ -137,7 +152,7 @@ func TestMemo_AFullMemoPurgesExpiredEntriesBeforeEvictingLiveOnes(t *testing.T) 
 
 func TestMemo_AFullMemoSweepsAtMostOncePerTTL(t *testing.T) {
 	c := newClock()
-	m := expiringcache.New[string, string](time.Hour, 2, c.now)
+	m := expiringcache.New[string, string]("memo", time.Hour, 2, c.now)
 	c.advance(10 * time.Minute)
 	m.Put("x", "X")
 	c.advance(40 * time.Minute)
@@ -156,7 +171,7 @@ func TestMemo_AFullMemoSweepsAtMostOncePerTTL(t *testing.T) {
 
 func TestMemo_ReadingAnExpiredEntryFreesItsSlot(t *testing.T) {
 	c := newClock()
-	m := expiringcache.New[string, string](time.Hour, 2, c.now)
+	m := expiringcache.New[string, string]("memo", time.Hour, 2, c.now)
 	c.advance(10 * time.Minute)
 	m.Put("a", "A")
 	c.advance(50 * time.Minute)
@@ -175,7 +190,7 @@ func TestMemo_ReadingAnExpiredEntryFreesItsSlot(t *testing.T) {
 
 func TestMemo_StatsCountEveryGetAsAHitOrAMiss(t *testing.T) {
 	c := newClock()
-	m := expiringcache.New[string, int](time.Hour, 4, c.now)
+	m := expiringcache.New[string, int]("memo", time.Hour, 4, c.now)
 	absent(t, m, "a")
 	m.Put("a", 1)
 	present(t, m, "a", 1)
@@ -189,7 +204,7 @@ func TestMemo_StatsCountEveryGetAsAHitOrAMiss(t *testing.T) {
 }
 
 func TestMemo_PeekServesWithoutCounting(t *testing.T) {
-	m := expiringcache.New[string, int](time.Hour, 4, newClock().now)
+	m := expiringcache.New[string, int]("memo", time.Hour, 4, newClock().now)
 	m.Put("a", 1)
 
 	if got, ok := m.Peek("a"); !ok || got != 1 {

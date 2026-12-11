@@ -377,6 +377,23 @@ export interface paths {
       };
     };
   };
+  readonly '/observe/slos': {
+    readonly get: {
+      readonly responses: {
+        readonly '200': {
+          readonly headers: Record<string, unknown>;
+          readonly content: {
+            readonly 'application/json': components['schemas']['SlosResponse'];
+          };
+        };
+        readonly '401': SharedShape8;
+        readonly '403': SharedShape9;
+        readonly '429': SharedShape10;
+        readonly '500': SharedShape11;
+        readonly '503': SharedShape12;
+      };
+    };
+  };
   readonly '/v1/audio-urls': {
     readonly post: {
       readonly requestBody: {
@@ -2394,6 +2411,8 @@ export interface components {
       readonly status: components['schemas']['StatusClassStats'];
       readonly sum_ms: number;
     };
+    readonly SLOStatusText: 'ok' | 'burning' | 'pending-events' | 'not-evaluating' | 'stale';
+    readonly SLOTier: 'headline' | 'diagnostic' | 'aspirational';
     readonly SaveQueuePositionRequest: {
       readonly current_index?: number;
       readonly current_track_id?: string;
@@ -2448,6 +2467,31 @@ export interface components {
       readonly password?: string;
     };
     readonly SignUpResponse: components['schemas']['TokenBody'] | components['schemas']['UserBody'];
+    readonly SloStatusDTO: {
+      readonly attainment: null | number;
+      readonly budget_remaining: null | number;
+      readonly burn_1h: number;
+      readonly burn_24h: number;
+      readonly evaluated_at_ms: number;
+      readonly feature: string;
+      readonly good: number;
+      readonly name: string;
+      readonly status: components['schemas']['SLOStatusText'];
+      readonly target: number;
+      readonly tier: components['schemas']['SLOTier'];
+      readonly total: number;
+      readonly window_days: number;
+    };
+    readonly SlosResponse: {
+      readonly evaluating: boolean;
+      readonly last_live_ms: number;
+      readonly last_rollup_ms: number;
+      readonly live_cadence_lowered: boolean;
+      readonly live_interval_seconds: number;
+      readonly slos: readonly components['schemas']['SloStatusDTO'][];
+      readonly slowest_live_query: string;
+      readonly slowest_live_query_ms: number;
+    };
     readonly SourceRefDTO: SharedShape60;
     readonly SpellingHintsKind: 'artist' | 'track' | 'album' | 'query';
     readonly State: 'disabled' | 'no_data' | 'ok' | 'regression' | 'error';

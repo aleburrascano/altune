@@ -3,6 +3,8 @@ package apispec_test
 import (
 	"altune/api/shared/apierror"
 	"altune/api/shared/apispec"
+	"altune/api/shared/events"
+	"altune/api/shared/music"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -95,6 +97,12 @@ func v1(t *testing.T, mount func(r chi.Router)) *chi.Mux {
 
 func noop(http.ResponseWriter, *http.Request) {}
 
+var (
+	asUser      = apispec.Auth(apispec.AuthUser)
+	unthrottled = apispec.Rate(apispec.RateNone)
+	natural     = apispec.Write(apispec.WriteNatural)
+)
+
 func build(t *testing.T, r chi.Routes) map[string]any {
 	t.Helper()
 	out, err := apispec.Build(r)
@@ -135,10 +143,11 @@ func buildErr(t *testing.T, r chi.Routes) string {
 
 func TestBuild_RecordsMethodPathStatusAndParameters(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Get(r.With(func(h http.Handler) http.Handler { return h }), "/paints/{paintId}", noop,
+		apispec.Get(r.With(func(h http.Handler) http.Handler { return h }), "/paints/{paintId}", noop, asUser, unthrottled,
 			apispec.Query[paintQuery](), apispec.Returns[paint](http.StatusOK))
-		apispec.Post(r, "/paints", noop, apispec.Body[paintInput](), apispec.Returns[paint](http.StatusCreated), apispec.Returns[paint](http.StatusOK))
-		apispec.Delete(r, "/paints/{paintId}", noop, apispec.Status(http.StatusNoContent))
+		apispec.Post(r, "/paints", noop, asUser, unthrottled, natural, apispec.Body[paintInput](),
+			apispec.Returns[paint](http.StatusCreated), apispec.Returns[paint](http.StatusOK))
+		apispec.Delete(r, "/paints/{paintId}", noop, asUser, unthrottled, natural, apispec.Status(http.StatusNoContent))
 	})
 
 	doc := build(t, r)
@@ -171,9 +180,10 @@ func TestBuild_RecordsMethodPathStatusAndParameters(t *testing.T) {
 
 func TestBuild_DeclaresTheIdempotencyKeyHeaderOfARouteThatReadsIt(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Post(r, "/paints", noop, apispec.Body[paintInput](), apispec.IdempotencyKey(200),
-			apispec.Returns[paint](http.StatusCreated))
-		apispec.Post(r, "/inks", noop, apispec.Body[paintInput](), apispec.Returns[paint](http.StatusCreated))
+		apispec.Post(r, "/paints", noop, asUser, unthrottled, apispec.Write(apispec.WriteKey),
+			apispec.Body[paintInput](), apispec.IdempotencyKey(200), apispec.Returns[paint](http.StatusCreated))
+		apispec.Post(r, "/inks", noop, asUser, unthrottled, natural,
+			apispec.Body[paintInput](), apispec.Returns[paint](http.StatusCreated))
 	})
 
 	doc := build(t, r)
@@ -195,7 +205,7 @@ func TestBuild_DeclaresTheIdempotencyKeyHeaderOfARouteThatReadsIt(t *testing.T) 
 
 func TestBuild_DescribesTheShapeTheDTOSends(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Get(r, "/paints", noop, apispec.Returns[paint](http.StatusOK))
+		apispec.Get(r, "/paints", noop, asUser, unthrottled, apispec.Returns[paint](http.StatusOK))
 	})
 
 	doc := build(t, r)
@@ -217,13 +227,41 @@ func TestBuild_DescribesTheShapeTheDTOSends(t *testing.T) {
 	}
 }
 
+type spreadAcrossPackages struct {
+	Paint paint                       `json:"paint"`
+	State music.AcquisitionStatusName `json:"state"`
+	Code  music.FailureCode           `json:"code"`
+	Event events.EventType            `json:"event"`
+	Stage events.AcquisitionStage     `json:"stage"`
+}
+
+func TestBuild_ReadsTheEnumValuesOfTypesFromSeveralPackages(t *testing.T) {
+	r := v1(t, func(r chi.Router) {
+		apispec.Get(r, "/spread", noop, asUser, unthrottled, apispec.Returns[spreadAcrossPackages](http.StatusOK))
+	})
+
+	doc := build(t, r)
+
+	for _, name := range []string{"AcquisitionStatusName", "FailureCode", "EventType", "AcquisitionStage", "Shade"} {
+		schema := at(t, doc, "components", "schemas", name).(map[string]any)
+		if len(toStrings(schema["enum"])) == 0 {
+			t.Errorf("%s enum is empty, want the const block of its own package", name)
+		}
+	}
+	status := at(t, doc, "components", "schemas", "AcquisitionStatusName").(map[string]any)
+	want := []string{string(music.AcquisitionStatusPending), string(music.AcquisitionStatusReady), string(music.AcquisitionStatusFailed)}
+	if got := toStrings(status["enum"]); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("acquisition status enum = %v, want %v", got, want)
+	}
+}
+
 type holdsFormattedText struct {
 	Note string `json:"note" format:"text"`
 }
 
 func TestBuild_CarriesAFormatTagOntoTheStringSchema(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Get(r, "/notes", noop, apispec.Returns[holdsFormattedText](http.StatusOK))
+		apispec.Get(r, "/notes", noop, asUser, unthrottled, apispec.Returns[holdsFormattedText](http.StatusOK))
 	})
 
 	doc := build(t, r)
@@ -244,7 +282,7 @@ func toStrings(v any) []string {
 
 func TestBuild_ListsTheErrorCodesAsOneProblemSchema(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Get(r, "/paints", noop, apispec.Returns[paint](http.StatusOK),
+		apispec.Get(r, "/paints", noop, asUser, unthrottled, apispec.Returns[paint](http.StatusOK),
 			apispec.Errors(apierror.CodeRequestInvalid, apierror.CodeRequestInvalidID, apierror.CodeInternal))
 	})
 
@@ -270,7 +308,7 @@ func TestBuild_ListsTheErrorCodesAsOneProblemSchema(t *testing.T) {
 
 func TestBuild_DescribesAStreamByItsMediaType(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Stream(r, "/feed", noop, "text/event-stream")
+		apispec.Stream(r, "/feed", noop, "text/event-stream", asUser, unthrottled)
 	})
 
 	doc := build(t, r)
@@ -282,7 +320,9 @@ func TestBuild_DescribesAStreamByItsMediaType(t *testing.T) {
 }
 
 func TestBuild_IgnoresRoutesOutsideV1(t *testing.T) {
-	r := v1(t, func(r chi.Router) { apispec.Get(r, "/paints", noop, apispec.Returns[paint](http.StatusOK)) })
+	r := v1(t, func(r chi.Router) {
+		apispec.Get(r, "/paints", noop, asUser, unthrottled, apispec.Returns[paint](http.StatusOK))
+	})
 	r.Get("/health", noop)
 
 	doc := build(t, r)
@@ -336,7 +376,9 @@ type holdsTwinShapes struct {
 }
 
 func TestBuild_DescribesATaggedUnionAsOneOfWithADiscriminatorMapping(t *testing.T) {
-	r := v1(t, func(r chi.Router) { apispec.Get(r, "/shapes", noop, apispec.Returns[holdsShapes](http.StatusOK)) })
+	r := v1(t, func(r chi.Router) {
+		apispec.Get(r, "/shapes", noop, asUser, unthrottled, apispec.Returns[holdsShapes](http.StatusOK))
+	})
 
 	doc := build(t, r)
 
@@ -359,7 +401,9 @@ func TestBuild_DescribesATaggedUnionAsOneOfWithADiscriminatorMapping(t *testing.
 }
 
 func TestBuild_FailsOnAUnionWhoseMemberHasNoConstTagValue(t *testing.T) {
-	r := v1(t, func(r chi.Router) { apispec.Get(r, "/shapes", noop, apispec.Returns[holdsLooseShapes](http.StatusOK)) })
+	r := v1(t, func(r chi.Router) {
+		apispec.Get(r, "/shapes", noop, asUser, unthrottled, apispec.Returns[holdsLooseShapes](http.StatusOK))
+	})
 
 	if msg := buildErr(t, r); !strings.Contains(msg, "apispec_test.untaggedPaint has no const tag") {
 		t.Errorf("error = %q, want it to name the member without a const tag", msg)
@@ -367,7 +411,9 @@ func TestBuild_FailsOnAUnionWhoseMemberHasNoConstTagValue(t *testing.T) {
 }
 
 func TestBuild_FailsOnAUnionWhoseMembersShareATagValue(t *testing.T) {
-	r := v1(t, func(r chi.Router) { apispec.Get(r, "/shapes", noop, apispec.Returns[holdsTwinShapes](http.StatusOK)) })
+	r := v1(t, func(r chi.Router) {
+		apispec.Get(r, "/shapes", noop, asUser, unthrottled, apispec.Returns[holdsTwinShapes](http.StatusOK))
+	})
 
 	if msg := buildErr(t, r); !strings.Contains(msg, `share the tag value "round"`) {
 		t.Errorf("error = %q, want it to name the shared tag value", msg)
@@ -376,7 +422,7 @@ func TestBuild_FailsOnAUnionWhoseMembersShareATagValue(t *testing.T) {
 
 func TestBuild_FailsOnAV1RouteNotRegisteredThroughTheHelpers(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Get(r, "/paints", noop, apispec.Status(http.StatusOK))
+		apispec.Get(r, "/paints", noop, asUser, unthrottled, apispec.Status(http.StatusOK))
 		r.With(func(h http.Handler) http.Handler { return h }).Delete("/paints/{paintId}", noop)
 	})
 
@@ -396,36 +442,41 @@ func TestBuild_FailsOnAnOperationWithoutAResponse(t *testing.T) {
 }
 
 func TestBuild_FailsAndNamesTheTypeItCannotDescribe(t *testing.T) {
+	get := func(opts ...apispec.Option) func(r chi.Router) {
+		return func(r chi.Router) {
+			apispec.Get(r, "/a", noop, append([]apispec.Option{asUser, unthrottled}, opts...)...)
+		}
+	}
 	cases := map[string]struct {
 		register func(r chi.Router)
 		want     string
 	}{
 		"custom MarshalJSON": {
-			func(r chi.Router) { apispec.Get(r, "/a", noop, apispec.Returns[holdsWrapped](http.StatusOK)) },
+			get(apispec.Returns[holdsWrapped](http.StatusOK)),
 			"apispec_test.wrapped",
 		},
 		"unknown Go kind interface": {
-			func(r chi.Router) { apispec.Get(r, "/a", noop, apispec.Returns[holdsAny](http.StatusOK)) },
+			get(apispec.Returns[holdsAny](http.StatusOK)),
 			"apispec_test.holdsAny.Extra",
 		},
 		"unknown Go kind chan": {
-			func(r chi.Router) { apispec.Get(r, "/a", noop, apispec.Returns[holdsChan](http.StatusOK)) },
+			get(apispec.Returns[holdsChan](http.StatusOK)),
 			"apispec_test.holdsChan.Feed",
 		},
 		"unknown tag": {
-			func(r chi.Router) { apispec.Get(r, "/a", noop, apispec.Returns[holdsUnknownTag](http.StatusOK)) },
+			get(apispec.Returns[holdsUnknownTag](http.StatusOK)),
 			`apispec_test.holdsUnknownTag.Name: unknown tag "validate"`,
 		},
 		"unknown json option": {
-			func(r chi.Router) { apispec.Get(r, "/a", noop, apispec.Returns[holdsUnknownOption](http.StatusOK)) },
+			get(apispec.Returns[holdsUnknownOption](http.StatusOK)),
 			`unknown json option "string"`,
 		},
 		"untagged field": {
-			func(r chi.Router) { apispec.Get(r, "/a", noop, apispec.Returns[holdsUntagged](http.StatusOK)) },
+			get(apispec.Returns[holdsUntagged](http.StatusOK)),
 			"apispec_test.holdsUntagged.Name: exported field has no json tag",
 		},
 		"query that is not a struct": {
-			func(r chi.Router) { apispec.Get(r, "/a", noop, apispec.Query[string](), apispec.Status(http.StatusOK)) },
+			get(apispec.Query[string](), apispec.Status(http.StatusOK)),
 			"a query type is a struct",
 		},
 	}
@@ -441,7 +492,9 @@ func TestBuild_FailsAndNamesTheTypeItCannotDescribe(t *testing.T) {
 }
 
 func TestBuild_AcceptsACustomMarshalJSONThatNamesItsSchema(t *testing.T) {
-	r := v1(t, func(r chi.Router) { apispec.Get(r, "/a", noop, apispec.Returns[holdsExposed](http.StatusOK)) })
+	r := v1(t, func(r chi.Router) {
+		apispec.Get(r, "/a", noop, asUser, unthrottled, apispec.Returns[holdsExposed](http.StatusOK))
+	})
 
 	doc := build(t, r)
 
@@ -453,8 +506,8 @@ func TestBuild_AcceptsACustomMarshalJSONThatNamesItsSchema(t *testing.T) {
 
 func TestBuild_FailsWhenTwoTypesWouldShareASchemaName(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Get(r, "/a", noop, returnsFirstDup())
-		apispec.Get(r, "/b", noop, returnsSecondDup())
+		apispec.Get(r, "/a", noop, asUser, unthrottled, returnsFirstDup())
+		apispec.Get(r, "/b", noop, asUser, unthrottled, returnsSecondDup())
 	})
 
 	if msg := buildErr(t, r); !strings.Contains(msg, "share the schema name") {
@@ -477,7 +530,9 @@ func returnsSecondDup() apispec.Option {
 }
 
 func TestBuild_FailsOnAWriteThatSaysNothingAboutItsBody(t *testing.T) {
-	r := v1(t, func(r chi.Router) { apispec.Post(r, "/paints", noop, apispec.Status(http.StatusNoContent)) })
+	r := v1(t, func(r chi.Router) {
+		apispec.Post(r, "/paints", noop, asUser, unthrottled, natural, apispec.Status(http.StatusNoContent))
+	})
 
 	if msg := buildErr(t, r); !strings.Contains(msg, "POST /v1/paints") || !strings.Contains(msg, "NoBody") {
 		t.Errorf("error = %q, want it to name the route and NoBody", msg)
@@ -486,7 +541,8 @@ func TestBuild_FailsOnAWriteThatSaysNothingAboutItsBody(t *testing.T) {
 
 func TestBuild_AcceptsAWriteThatDeclaresItTakesNoBody(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Post(r, "/paints/{paintId}/retry", noop, apispec.NoBody(), apispec.Status(http.StatusAccepted))
+		apispec.Post(r, "/paints/{paintId}/retry", noop, asUser, unthrottled, natural,
+			apispec.NoBody(), apispec.Status(http.StatusAccepted))
 	})
 
 	doc := build(t, r)
@@ -498,7 +554,7 @@ func TestBuild_AcceptsAWriteThatDeclaresItTakesNoBody(t *testing.T) {
 
 func TestBuild_FailsOnASuccessStatusThatCarriesABodyButNoSchema(t *testing.T) {
 	for _, status := range []int{http.StatusOK, http.StatusCreated} {
-		r := v1(t, func(r chi.Router) { apispec.Get(r, "/paints", noop, apispec.Status(status)) })
+		r := v1(t, func(r chi.Router) { apispec.Get(r, "/paints", noop, asUser, unthrottled, apispec.Status(status)) })
 
 		if msg := buildErr(t, r); !strings.Contains(msg, "GET /v1/paints") || !strings.Contains(msg, "no schema") {
 			t.Errorf("status %d: error = %q, want it to name the route and say it has no schema", status, msg)
@@ -508,7 +564,7 @@ func TestBuild_FailsOnASuccessStatusThatCarriesABodyButNoSchema(t *testing.T) {
 
 func TestBuild_GivesAPartialContentStreamItsMediaType(t *testing.T) {
 	r := v1(t, func(r chi.Router) {
-		apispec.Stream(r, "/clip", noop, "audio/*", apispec.Status(http.StatusPartialContent))
+		apispec.Stream(r, "/clip", noop, "audio/*", asUser, unthrottled, apispec.Status(http.StatusPartialContent))
 	})
 
 	doc := build(t, r)
@@ -522,7 +578,8 @@ func TestBuild_GivesAPartialContentStreamItsMediaType(t *testing.T) {
 func TestBuild_DocumentsAnObserveRouteAndTheTypeOfEachStreamFrame(t *testing.T) {
 	r := chi.NewRouter()
 	r.Route("/observe", func(r chi.Router) {
-		apispec.Stream(r, "/feed", noop, "text/event-stream", apispec.Frame[paint]())
+		apispec.Stream(r, "/feed", noop, "text/event-stream", apispec.Auth(apispec.AuthOperator), unthrottled,
+			apispec.Frame[paint]())
 	})
 
 	doc := build(t, r)

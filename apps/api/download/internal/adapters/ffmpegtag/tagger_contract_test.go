@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func fakeFfmpeg(t *testing.T, body string) (binary, argvFile string) {
@@ -208,9 +209,11 @@ func probeTools(t *testing.T) (ffmpeg, ffprobe string) {
 	return ffmpeg, ffprobe
 }
 
+const probeBudget = time.Minute
+
 func probeRun(t *testing.T, name string, args ...string) []byte {
 	t.Helper()
-	stdout, stderr, err := childprocess.Run(t.Context(), name, args...)
+	stdout, stderr, err := childprocess.RunWithTimeout(t.Context(), probeBudget, name, args...)
 	if err != nil {
 		t.Fatalf("%s %q: %v %s%s", name, args, err, stdout, stderr)
 	}
@@ -219,7 +222,7 @@ func probeRun(t *testing.T, name string, args ...string) []byte {
 
 func probeFormatTags(t *testing.T, ffprobe, path string) map[string]string {
 	t.Helper()
-	out, _, err := childprocess.Run(t.Context(), ffprobe, "-v", "error", "-show_entries", "format_tags", "-of", "json", path)
+	out, _, err := childprocess.RunWithTimeout(t.Context(), probeBudget, ffprobe, "-v", "error", "-show_entries", "format_tags", "-of", "json", path)
 	if err != nil {
 		t.Fatalf("ffprobe %s: %v", path, err)
 	}
@@ -245,7 +248,7 @@ func probeAudioMD5(t *testing.T, ffmpeg, path string) string {
 
 func probeDecodesCleanly(t *testing.T, ffmpeg, path string) {
 	t.Helper()
-	stdout, stderr, err := childprocess.Run(t.Context(), ffmpeg, "-v", "error", "-i", path, "-f", "null", "-")
+	stdout, stderr, err := childprocess.RunWithTimeout(t.Context(), probeBudget, ffmpeg, "-v", "error", "-i", path, "-f", "null", "-")
 	if err != nil || len(stdout)+len(stderr) != 0 {
 		t.Fatalf("decode %s: %v %s%s", path, err, stdout, stderr)
 	}

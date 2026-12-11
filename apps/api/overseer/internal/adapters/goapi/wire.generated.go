@@ -153,6 +153,33 @@ type RouteLatencyStats struct {
 	SumMs   uint64             `json:"sum_ms"`
 }
 
+type SloStatusDTO struct {
+	Attainment      *float64 `json:"attainment"`
+	BudgetRemaining *float64 `json:"budget_remaining"`
+	Burn1h          float64  `json:"burn_1h"`
+	Burn24h         float64  `json:"burn_24h"`
+	EvaluatedAtMs   int64    `json:"evaluated_at_ms"`
+	Feature         string   `json:"feature"`
+	Good            uint64   `json:"good"`
+	Name            string   `json:"name"`
+	Status          string   `json:"status"`
+	Target          float64  `json:"target"`
+	Tier            string   `json:"tier"`
+	Total           uint64   `json:"total"`
+	WindowDays      int64    `json:"window_days"`
+}
+
+type SlosResponse struct {
+	Evaluating          bool           `json:"evaluating"`
+	LastLiveMs          int64          `json:"last_live_ms"`
+	LastRollupMs        int64          `json:"last_rollup_ms"`
+	LiveCadenceLowered  bool           `json:"live_cadence_lowered"`
+	LiveIntervalSeconds int64          `json:"live_interval_seconds"`
+	Slos                []SloStatusDTO `json:"slos"`
+	SlowestLiveQuery    string         `json:"slowest_live_query"`
+	SlowestLiveQueryMs  int64          `json:"slowest_live_query_ms"`
+}
+
 type StatusClassStats struct {
 	X2xx uint64 `json:"2xx"`
 	X4xx uint64 `json:"4xx"`

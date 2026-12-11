@@ -23,7 +23,7 @@ const (
 )
 
 func textParam(w http.ResponseWriter, r *http.Request, param string) (string, bool) {
-	value := strings.TrimSpace(r.URL.Query().Get(param))
+	value := strings.TrimSpace(httpserver.QueryString(r, param))
 	if utf8.RuneCountInString(value) > maxTextParamRunes {
 		httpserver.HandleServiceError(w, r, invalidParam(param+" is too long"))
 		return "", false
@@ -34,7 +34,7 @@ func textParam(w http.ResponseWriter, r *http.Request, param string) (string, bo
 const maxKnownIDs = 16
 
 func knownIDsParam(r *http.Request) map[domain.Provider]string {
-	raw := strings.TrimSpace(r.URL.Query().Get("ids"))
+	raw := strings.TrimSpace(httpserver.QueryString(r, "ids"))
 	if raw == "" {
 		return nil
 	}
@@ -53,7 +53,7 @@ func knownIDsParam(r *http.Request) map[domain.Provider]string {
 }
 
 func mbidParam(w http.ResponseWriter, r *http.Request) (string, bool) {
-	mbid := strings.TrimSpace(r.URL.Query().Get("mbid"))
+	mbid := strings.TrimSpace(httpserver.QueryString(r, "mbid"))
 	if mbid == "" || isCanonicalUUID(mbid) {
 		return mbid, true
 	}

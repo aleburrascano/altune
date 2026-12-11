@@ -322,8 +322,8 @@ func TestBackgroundScheduler_ShutdownMidSearch_ReleasesTheReplaceJobForAnotherWo
 	if settled.FailureReason != "" {
 		t.Errorf("persisted failure_reason = %q, want nil", settled.FailureReason)
 	}
-	if findLogRecord(t, logs, "track_acquisition_cancelled") == nil {
-		t.Error("want a track_acquisition_cancelled log for the scheduler-cancelled replace, got none")
+	if findLogRecord(t, logs, "acquisition.job_ended_with_error") == nil {
+		t.Error("want an acquisition.job_ended_with_error log for the scheduler-cancelled replace, got none")
 	}
 }
 

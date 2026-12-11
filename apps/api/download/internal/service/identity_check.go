@@ -374,7 +374,7 @@ type recordingFactsCache struct {
 }
 
 func newRecordingFactsCache(now clock.Func) *recordingFactsCache {
-	return &recordingFactsCache{memo: expiringcache.New[domain.MBID, recordedFacts](recordingFactsTTL, recordingFactsCap, now)}
+	return &recordingFactsCache{memo: expiringcache.New[domain.MBID, recordedFacts]("recording-facts", recordingFactsTTL, recordingFactsCap, now)}
 }
 
 type recordingFetch func(ctx context.Context, mbid domain.MBID) (domain.RecordingFacts, bool, error)

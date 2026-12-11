@@ -6,28 +6,83 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
 
+func testPolicy(timeout time.Duration) egress.Policy {
+	return egress.Policy{Timeout: timeout, Retry: egress.RetryNone, Breaker: egress.BreakerNone}
+}
+
 func TestNewClient_RefusesANonPositiveTimeout(t *testing.T) {
 	for _, timeout := range []time.Duration{0, -time.Second} {
-		if _, err := egress.NewClient(timeout, nil); !errors.Is(err, egress.ErrClientTimeoutRequired) {
+		if _, err := egress.NewClient("probe", testPolicy(timeout), nil); !errors.Is(err, egress.ErrClientTimeoutRequired) {
 			t.Fatalf("timeout %v: err = %v, want ErrClientTimeoutRequired", timeout, err)
 		}
 	}
 }
 
-func TestMustNewClient_PanicsOnANonPositiveTimeout(t *testing.T) {
-	timingtest.ExpectPanic(t, "MustNewClient(0) did not panic", func() {
-		egress.MustNewClient(0, nil)
+func TestNewClient_RefusesAnEmptyName(t *testing.T) {
+	if _, err := egress.NewClient("", testPolicy(time.Second), nil); !errors.Is(err, egress.ErrClientNameRequired) {
+		t.Fatalf("err = %v, want ErrClientNameRequired", err)
+	}
+	if _, err := egress.NewCappedClient("", testPolicy(time.Second), nil, 64); !errors.Is(err, egress.ErrClientNameRequired) {
+		t.Fatalf("capped err = %v, want ErrClientNameRequired", err)
+	}
+}
+
+func TestNewClient_NamesTheClientInItsError(t *testing.T) {
+	_, err := egress.NewClient("jwks", egress.Policy{}, nil)
+
+	if err == nil || !strings.Contains(err.Error(), "jwks") {
+		t.Fatalf("err = %v, want it to name the client jwks", err)
+	}
+}
+
+func TestNewClient_RefusesAPolicyThatLeavesAModeUnstated(t *testing.T) {
+	cases := map[string]struct {
+		policy egress.Policy
+		want   error
+	}{
+		"no retry mode":          {egress.Policy{Timeout: time.Second, Breaker: egress.BreakerNone}, egress.ErrClientRetryRequired},
+		"a retry mode past last": {egress.Policy{Timeout: time.Second, Retry: egress.RetryByCaller + 1, Breaker: egress.BreakerNone}, egress.ErrClientRetryRequired},
+		"no breaker mode":        {egress.Policy{Timeout: time.Second, Retry: egress.RetryNone}, egress.ErrClientBreakerRequired},
+		"a breaker mode past":    {egress.Policy{Timeout: time.Second, Retry: egress.RetryByTransport, Breaker: egress.BreakerByCaller + 1}, egress.ErrClientBreakerRequired},
+		"the zero policy":        {egress.Policy{}, egress.ErrClientTimeoutRequired},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if client, err := egress.NewClient("probe", tc.policy, nil); !errors.Is(err, tc.want) || client != nil {
+				t.Fatalf("NewClient = %v, %v, want nil and %v", client, err, tc.want)
+			}
+			if client, err := egress.NewCappedClient("probe", tc.policy, nil, 64); !errors.Is(err, tc.want) || client != nil {
+				t.Fatalf("NewCappedClient = %v, %v, want nil and %v", client, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestNewClient_AcceptsEveryStatedMode(t *testing.T) {
+	for _, retry := range []egress.RetryMode{egress.RetryNone, egress.RetryByTransport, egress.RetryByCaller} {
+		for _, breaker := range []egress.BreakerMode{egress.BreakerNone, egress.BreakerByCaller} {
+			if _, err := egress.NewClient("probe", egress.Policy{Timeout: time.Second, Retry: retry, Breaker: breaker}, nil); err != nil {
+				t.Fatalf("retry %d breaker %d: %v", retry, breaker, err)
+			}
+		}
+	}
+}
+
+func TestMustNewClient_PanicsOnAnIncompletePolicy(t *testing.T) {
+	timingtest.ExpectPanic(t, "MustNewClient(zero policy) did not panic", func() {
+		egress.MustNewClient("probe", egress.Policy{}, nil)
 	})
 }
 
 func TestNewClient_NilTransportKeepsTheNetHTTPDefault(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
 	t.Cleanup(srv.Close)
-	client, err := egress.NewClient(time.Second, nil)
+	client, err := egress.NewClient("probe", testPolicy(time.Second), nil)
 	if err != nil {
 		t.Fatalf("NewClient: %v", err)
 	}
@@ -46,7 +101,7 @@ func TestNewClient_NilTransportKeepsTheNetHTTPDefault(t *testing.T) {
 func TestNewClient_UsesTheGivenTransport(t *testing.T) {
 	errGiven := errors.New("given transport")
 	given := roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, errGiven })
-	client, err := egress.NewClient(time.Second, given)
+	client, err := egress.NewClient("probe", testPolicy(time.Second), given)
 	if err != nil {
 		t.Fatalf("NewClient: %v", err)
 	}

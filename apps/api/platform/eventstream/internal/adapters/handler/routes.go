@@ -8,7 +8,10 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const eventStreamMedia = "text/event-stream"
+const (
+	eventStreamMedia      = "text/event-stream"
+	rateStreamConnections = "stream-connections"
+)
 
 type Routes struct {
 	stream *EventStreamHandler
@@ -20,5 +23,6 @@ func NewRoutes(stream *EventStreamHandler) Routes {
 
 func (rt Routes) LongLived(r chi.Router) {
 	apispec.Stream(r, "/events", rt.stream.ServeHTTP, eventStreamMedia, apispec.Events[events.StreamFrame](),
+		apispec.Auth(apispec.AuthUser), apispec.Rate(rateStreamConnections),
 		apispec.Errors(apierror.CodeEventStreamUnsupported, apierror.CodeEventStreamTooManyStreams))
 }

@@ -42,6 +42,51 @@ type clientSLIQuery struct {
 	UntilMs int64 `query:"until_ms" minimum:"1" maximum:"9007199254740992"`
 }
 
+type SLOTier string
+
+const (
+	SLOTierHeadline     SLOTier = "headline"
+	SLOTierDiagnostic   SLOTier = "diagnostic"
+	SLOTierAspirational SLOTier = "aspirational"
+)
+
+type SLOStatusText string
+
+const (
+	SLOStatusOK            SLOStatusText = "ok"
+	SLOStatusBurning       SLOStatusText = "burning"
+	SLOStatusPendingEvents SLOStatusText = "pending-events"
+	SLOStatusNotEvaluating SLOStatusText = "not-evaluating"
+	SLOStatusStale         SLOStatusText = "stale"
+)
+
+type sloStatusDTO struct {
+	Name            string        `json:"name"`
+	Feature         string        `json:"feature"`
+	Tier            SLOTier       `json:"tier"`
+	Target          float64       `json:"target"`
+	WindowDays      int           `json:"window_days"`
+	Good            uint64        `json:"good"`
+	Total           uint64        `json:"total"`
+	Attainment      *float64      `json:"attainment"`
+	BudgetRemaining *float64      `json:"budget_remaining"`
+	Burn1h          float64       `json:"burn_1h"`
+	Burn24h         float64       `json:"burn_24h"`
+	Status          SLOStatusText `json:"status"`
+	EvaluatedAtMs   int64         `json:"evaluated_at_ms"`
+}
+
+type slosResponse struct {
+	Evaluating         bool           `json:"evaluating"`
+	LiveIntervalSecs   int64          `json:"live_interval_seconds"`
+	LiveCadenceLowered bool           `json:"live_cadence_lowered"`
+	SlowestQuery       string         `json:"slowest_live_query"`
+	SlowestQueryMs     int64          `json:"slowest_live_query_ms"`
+	LastLiveMs         int64          `json:"last_live_ms"`
+	LastRollupMs       int64          `json:"last_rollup_ms"`
+	SLOs               []sloStatusDTO `json:"slos"`
+}
+
 type postgresLimitsDTO struct {
 	WALBytes     int64 `json:"wal_bytes"`
 	ArchiveReady int   `json:"archive_ready"`

@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/expiringcache"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
 	"altune/api/shared/music"
 	"altune/api/shared/parallel"
 	"context"
@@ -50,7 +51,7 @@ func NewFindRelatedService(now clock.Func, sources ...LookupSource) (*FindRelate
 	return &FindRelatedService{
 		sources:   byKind,
 		perResult: perResult,
-		memo:      expiringcache.New[relatedMemoKey, []domain.SearchResult](relatedMemoTTL, relatedMemoMaxEntries, now),
+		memo:      expiringcache.New[relatedMemoKey, []domain.SearchResult]("related-tracks", relatedMemoTTL, relatedMemoMaxEntries, now),
 	}, nil
 }
 
@@ -162,7 +163,11 @@ func (f *relatedFanOut) fetchRelatedGroup(
 	f.lookups.Go(ctx, func() {
 		defer background.RecoverContext(ctx, lookup.panicLog.event, lookup.panicLog.key, lookup.panicLog.value)
 		items, err := fetch(ctx)
-		if err != nil || len(items) == 0 {
+		if err != nil {
+			slog.DebugContext(ctx, "related.group_lookup_failed", logging.KeyError, err)
+			return
+		}
+		if len(items) == 0 {
 			return
 		}
 		f.addGroup(lookup, items)

@@ -12,6 +12,8 @@ import (
 type QueueSaveLimit = httpserver.RateLimit
 
 const (
+	rateQueueState = "queue-state"
+
 	queueStateRateInterval = 2 * time.Second
 	queueStateRateBurst    = 20
 )

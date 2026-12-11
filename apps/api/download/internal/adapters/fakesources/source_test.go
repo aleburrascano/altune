@@ -21,6 +21,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -81,7 +82,7 @@ func TestSource_FetchWritesDirectlyInOutDir(t *testing.T) {
 }
 
 func TestSource_NoBinaryEmbedsAudio(t *testing.T) {
-	out, _, err := childprocess.Run(t.Context(), "go", "list", "-deps", "-f", `{{range .EmbedFiles}}{{$.ImportPath}} {{.}}{{"\n"}}{{end}}`, "altune/api/cmd/...")
+	out, _, err := childprocess.RunWithTimeout(t.Context(), 2*time.Minute, "go", "list", "-deps", "-f", `{{range .EmbedFiles}}{{$.ImportPath}} {{.}}{{"\n"}}{{end}}`, "altune/api/cmd/...")
 	if err != nil {
 		t.Fatalf("go list -deps: %v", err)
 	}

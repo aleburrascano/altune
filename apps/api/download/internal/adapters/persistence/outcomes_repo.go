@@ -63,14 +63,22 @@ WHERE id IN (
 	LIMIT $1)`
 
 func (s *PostgresOutcomeStore) Prune(ctx context.Context, now time.Time) (int64, error) {
-	pruned, err := pruneInBatches(ctx, s.pool, pruneOutcomesSQL, now.UTC().Add(-OutcomeRetention))
+	pruned, err := s.pruneExpired(ctx, now)
 	if err == nil {
 		var orphans int64
-		orphans, err = pruneInBatches(ctx, s.pool, pruneOrphanOutcomesSQL)
+		orphans, err = s.pruneOrphans(ctx)
 		pruned += orphans
 	}
 	if err != nil {
 		return pruned, fmt.Errorf("prune acquisition outcomes: %w", err)
 	}
 	return pruned, nil
+}
+
+func (s *PostgresOutcomeStore) pruneExpired(ctx context.Context, now time.Time) (int64, error) {
+	return pruneInBatches(ctx, s.pool, pruneOutcomesSQL, now.UTC().Add(-OutcomeRetention))
+}
+
+func (s *PostgresOutcomeStore) pruneOrphans(ctx context.Context) (int64, error) {
+	return pruneInBatches(ctx, s.pool, pruneOrphanOutcomesSQL)
 }

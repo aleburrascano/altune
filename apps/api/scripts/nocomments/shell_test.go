@@ -93,13 +93,13 @@ func TestShellCommentsFixtureKeepsCodeAndDirectives(t *testing.T) {
 }
 
 func TestShellCommentsRepoWideTrackedScripts(t *testing.T) {
-	rootOut, err := exec.CommandContext(t.Context(), "git", "rev-parse", "--show-toplevel").Output()
+	rootOut, err := exec.CommandContext(childContext(t), "git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		t.Skip("git rev-parse --show-toplevel unavailable")
 	}
 	root := strings.TrimSpace(string(rootOut))
 
-	lsOut, err := exec.CommandContext(t.Context(), "git", "-C", root, "ls-files").Output()
+	lsOut, err := exec.CommandContext(childContext(t), "git", "-C", root, "ls-files").Output()
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}

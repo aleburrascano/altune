@@ -40,7 +40,7 @@ func readAll(t *testing.T, client *http.Client, target string) ([]byte, error) {
 
 func TestNewCappedClient_FailsAStreamedBodyOverTheCap(t *testing.T) {
 	srv := chunkedServer(t, 100)
-	client := egress.MustNewCappedClient(time.Second, nil, 64)
+	client := egress.MustNewCappedClient("capped", testPolicy(time.Second), nil, 64)
 
 	got, err := readAll(t, client, srv.URL)
 
@@ -54,7 +54,7 @@ func TestNewCappedClient_FailsAStreamedBodyOverTheCap(t *testing.T) {
 
 func TestNewCappedClient_PassesABodyAtTheCap(t *testing.T) {
 	srv := chunkedServer(t, 64)
-	client := egress.MustNewCappedClient(time.Second, nil, 64)
+	client := egress.MustNewCappedClient("capped", testPolicy(time.Second), nil, 64)
 
 	got, err := readAll(t, client, srv.URL)
 
@@ -68,7 +68,7 @@ func TestNewCappedClient_RefusesAnAnnouncedLengthOverTheCap(t *testing.T) {
 		_, _ = io.WriteString(w, strings.Repeat("x", 100))
 	}))
 	t.Cleanup(srv.Close)
-	client := egress.MustNewCappedClient(time.Second, nil, 64)
+	client := egress.MustNewCappedClient("capped", testPolicy(time.Second), nil, 64)
 
 	_, err := readAll(t, client, srv.URL)
 
@@ -79,7 +79,7 @@ func TestNewCappedClient_RefusesAnAnnouncedLengthOverTheCap(t *testing.T) {
 
 func TestNewClient_WithoutABodyCapReadsTheWholeBody(t *testing.T) {
 	srv := chunkedServer(t, 4096)
-	client := egress.MustNewClient(time.Second, nil)
+	client := egress.MustNewClient("plain", testPolicy(time.Second), nil)
 
 	got, err := readAll(t, client, srv.URL)
 
@@ -90,7 +90,7 @@ func TestNewClient_WithoutABodyCapReadsTheWholeBody(t *testing.T) {
 
 func TestNewCappedClient_RefusesANonPositiveBodyCap(t *testing.T) {
 	for _, limit := range []int64{0, -1} {
-		if client, err := egress.NewCappedClient(time.Second, nil, limit); !errors.Is(err, egress.ErrBodyCapNotPositive) || client != nil {
+		if client, err := egress.NewCappedClient("capped", testPolicy(time.Second), nil, limit); !errors.Is(err, egress.ErrBodyCapNotPositive) || client != nil {
 			t.Fatalf("body cap %d = (%v, %v), want ErrBodyCapNotPositive and no client", limit, client, err)
 		}
 	}
