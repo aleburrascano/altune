@@ -7,5 +7,21 @@ export base_key="1"
 added=$(git -c core.quotePath=false diff --name-only --diff-filter=A "$CHECK_BASE" -- 'apps/api/migrations/*.sql')
 [ -n "$added" ] || exit 0
 mapfile -t files <<<"$added"
-pinned squawk -c apps/api/.squawk.toml "${files[@]}"
-bash scripts/check/migration-banned.sh "${files[@]}"
+wrapped=()
+autocommit=()
+for file in "${files[@]}"; do
+  if grep -Eqi '^[[:space:]]*--[[:space:]]*migrate:no-transaction[[:space:]]*$' "$file" || sed -E 's/--.*//' "$file" | grep -qiw CONCURRENTLY; then
+    autocommit+=("$file")
+  else
+    wrapped+=("$file")
+  fi
+done
+status=0
+if [ "${#wrapped[@]}" -gt 0 ]; then
+  pinned squawk -c apps/api/.squawk.toml "${wrapped[@]}" || status=1
+fi
+if [ "${#autocommit[@]}" -gt 0 ]; then
+  pinned squawk -c apps/api/.squawk.toml --no-assume-in-transaction "${autocommit[@]}" || status=1
+fi
+bash scripts/check/migration-banned.sh "${files[@]}" || status=1
+exit "$status"
