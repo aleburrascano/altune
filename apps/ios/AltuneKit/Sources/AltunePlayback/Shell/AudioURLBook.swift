@@ -1,16 +1,11 @@
 import AltuneShared
 import Foundation
 
-/// Holds presigned audio urls so a track starts without waiting for the server: urls for the
-/// tracks on screen (`warm`) and for the next track are asked for early, one batch at a time,
-/// and refreshed five minutes before they expire. A track asked for twice while a request is out
-/// shares it.
 @MainActor
 public final class AudioURLBook {
     public struct Resolved: Equatable, Sendable {
         public let url: URL
         public let expiresAt: Date
-        /// True when the url was already held or on its way, so the person did not wait for it.
         public let prefetched: Bool
         public let version: String?
     }
@@ -60,21 +55,17 @@ public final class AudioURLBook {
             version: entry.version)
     }
 
-    /// Asks early for the urls of tracks the person is likely to play. Failures are not shown:
-    /// `take` asks again when the track is played.
     public func warm(_ trackIDs: [String]) {
         wanted = Array(trackIDs.prefix(Self.maxPerRequest))
         fetchMissing(wanted)
         scheduleRefresh()
     }
 
-    /// Drops a url that did not play, so the next `take` asks for a new one.
     public func forget(_ trackID: String) {
         held[trackID] = nil
         heldOrder.removeAll { $0 == trackID }
     }
 
-    /// Forgets everything and ignores answers still on their way: they belong to the last user.
     public func clear() {
         generation += 1
         held = [:]

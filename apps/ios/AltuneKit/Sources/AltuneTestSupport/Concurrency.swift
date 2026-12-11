@@ -1,4 +1,3 @@
-/// How many calls are running now and the most there ever were at once.
 public actor Concurrency {
     public private(set) var current = 0
     public private(set) var highest = 0

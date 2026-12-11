@@ -1,9 +1,6 @@
 import AltunePlayback
 import Foundation
 
-/// A `PlayerEngine` that plays nothing. It records what it was asked, answers `positionMs` and
-/// `hasSource` the way a real engine must (`PlayerEngineContract`), and says nothing by itself:
-/// a test makes it speak with `emit`.
 @MainActor
 public final class FakePlayerEngine: PlayerEngine {
     public enum Call: Equatable, Sendable {
@@ -26,7 +23,6 @@ public final class FakePlayerEngine: PlayerEngine {
 
     public init() {}
 
-    /// Every source loaded so far.
     public var loads: [EngineSource] {
         calls.compactMap {
             if case .load(let source) = $0 { return source }
@@ -38,7 +34,6 @@ public final class FakePlayerEngine: PlayerEngine {
         calls.filter { $0 == call }.count
     }
 
-    /// What the engine tells the player.
     public func emit(_ event: EngineEvent) {
         listener?(event)
     }

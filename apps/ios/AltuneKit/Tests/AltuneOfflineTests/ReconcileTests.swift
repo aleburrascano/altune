@@ -14,7 +14,6 @@ struct ReconcileTests {
         }
         first.service.pinMany(["t1", "t2", "t3"])
         try await first.downloader.log.waitForCalls(2)
-        // The app is closed here: the index says queued or downloading, the files do not exist.
         let second = await first.relaunched().signedIn()
         try await second.settle()
         #expect(["t1", "t2", "t3"].allSatisfy { second.entry($0)?.status == .ready })

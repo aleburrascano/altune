@@ -3,9 +3,6 @@ import AltunePlayback
 import Foundation
 import OSLog
 
-/// The audio session for playback: it activates it, and turns its interruption and route-change
-/// notifications into the engine events the player understands. It reads only raw numbers out
-/// of the notifications; `AudioSessionSignals` says what they mean. It lives as long as the app.
 @MainActor
 final class AudioSessionBridge {
     private let session = AVAudioSession.sharedInstance()
@@ -17,8 +14,6 @@ final class AudioSessionBridge {
         observe()
     }
 
-    /// Takes the audio session for playback. When it cannot, the engine's own failure event says
-    /// that the sound did not start, the next play asks again, and the log says why.
     func activate() {
         do {
             try session.setCategory(.playback, mode: .default)

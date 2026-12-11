@@ -2,9 +2,6 @@ import AltuneOffline
 import AltuneTestSupport
 import Foundation
 
-/// An `AudioDownloader` a test steers. By default every url downloads the bytes `audio`. Queue
-/// answers for one url with `script`; a `hold` answer waits until the test calls `release(url)`,
-/// and ends with `cancelled` if the task is cancelled first, so a test never hangs on it.
 public final class FakeAudioDownloader: AudioDownloader, @unchecked Sendable {
     public enum Answer: Sendable {
         case succeed(Data)
@@ -34,7 +31,6 @@ public final class FakeAudioDownloader: AudioDownloader, @unchecked Sendable {
         lock.withLock { scripts[url] = answers }
     }
 
-    /// Lets every download of `url` that is held, and every later one, go on.
     public func release(_ url: URL) {
         let ready: [Waiter] = lock.withLock {
             released.insert(url)

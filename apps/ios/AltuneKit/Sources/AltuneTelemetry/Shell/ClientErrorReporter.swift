@@ -1,9 +1,6 @@
 import AltuneShared
 import Foundation
 
-/// Turns errors into `client_error` events. The same error (source, message and the start of its
-/// stack) inside a minute is sent once and counted; the count follows as `suppressed_repeats` when
-/// the minute ends. At most `ClientErrors.maxTracked` errors are tracked at once.
 public actor ClientErrorReporter {
     private struct Seen {
         let sequence: Int
@@ -48,8 +45,6 @@ public actor ClientErrorReporter {
         for entry in seen.values { entry.timer?.cancel() }
         seen = [:]
     }
-
-    // The state changes below are all synchronous, so no other report can run in the middle.
 
     private func open(_ key: String, payload: Payload, nowMs: Int) -> [ClientEvent] {
         var events: [ClientEvent] = []

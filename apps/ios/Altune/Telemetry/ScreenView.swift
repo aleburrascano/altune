@@ -7,7 +7,6 @@ private struct TelemetryRecorderKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Where screens report what happens on them. Silent unless the app sets it.
     var telemetry: TelemetryRecorder {
         get { self[TelemetryRecorderKey.self] }
         set { self[TelemetryRecorderKey.self] = newValue }
@@ -19,7 +18,6 @@ private struct ResultTappedKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Called when a search result is opened; the results screen sets it, since it knows the list.
     var resultTapped: @MainActor @Sendable (Hit) -> Void {
         get { self[ResultTappedKey.self] }
         set { self[ResultTappedKey.self] = newValue }
@@ -27,8 +25,6 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Records a `screen_view` for `route` each time the screen appears. Routes follow the web
-    /// app's, such as `/search` and `/track/:provider/:externalId`.
     func screenView(_ route: String) -> some View {
         modifier(ScreenViewModifier(route: route))
     }

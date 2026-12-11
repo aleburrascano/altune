@@ -42,8 +42,6 @@ struct FullPlayerView: View {
         }
     }
 
-    // MARK: Header
-
     private func header(_ snapshot: PlayerSnapshot) -> some View {
         HStack(spacing: Tokens.Spacing.md) {
             PlayerIconButton(systemImage: "chevron.down", label: "Close player", size: 22) {
@@ -85,8 +83,6 @@ struct FullPlayerView: View {
         }
     }
 
-    // MARK: Content
-
     private func page(_ snapshot: PlayerSnapshot, _ track: QueueTrack, side: CGFloat) -> some View {
         VStack(spacing: 0) {
             Artwork(url: track.artworkURL, size: side)
@@ -127,8 +123,6 @@ struct FullPlayerView: View {
         let fitsHeight = size.height - Self.controlsAndInfoHeight
         return max(Self.minArtwork, min(fitsWidth, fitsHeight))
     }
-
-    // MARK: Controls
 
     @ViewBuilder
     private func controls(_ snapshot: PlayerSnapshot, _ track: QueueTrack) -> some View {
@@ -201,8 +195,6 @@ struct FullPlayerView: View {
             }
         }
     }
-
-    // MARK: Sheets
 
     @ViewBuilder private func sheetContent(_ sheet: PlayerSheet) -> some View {
         switch sheet {

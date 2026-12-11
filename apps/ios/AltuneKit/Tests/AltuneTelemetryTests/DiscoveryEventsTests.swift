@@ -2,7 +2,6 @@ import AltuneTelemetry
 import Foundation
 import Testing
 
-/// The discovery event rules, read from the files the web tests run.
 @Suite(.timeLimit(.minutes(1)))
 struct DiscoveryEventsTests {
     private func ranked(_ row: JSONValue) -> RankedResult {
@@ -15,7 +14,6 @@ struct DiscoveryEventsTests {
         value.items.map(ranked)
     }
 
-    /// An event as a case writes it: `type`, `search_id` when there is one, and `payload`.
     private func json(_ event: ClientEvent?) -> JSONValue {
         guard let event else { return .null }
         var fields: [String: JSONValue] = ["type": .string(event.type.rawValue)]

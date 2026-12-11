@@ -12,8 +12,6 @@ public enum RepeatMode: String, Sendable, Equatable, CaseIterable {
     }
 }
 
-/// The play queue as keys. `order` is the play order, `natural` the list order that unshuffling
-/// restores, and `current` the position in `order` (`-1` when empty). A key may repeat.
 public struct QueueState: Equatable, Sendable {
     public var order: [String]
     public var natural: [String]
@@ -48,7 +46,6 @@ public struct QueueState: Equatable, Sendable {
 
 public struct QueueStep: Equatable, Sendable {
     public let state: QueueState
-    /// The key to start playing, or nil when nothing starts.
     public let play: String?
 
     public init(state: QueueState, play: String?) {
@@ -61,17 +58,12 @@ private func isPosition(_ index: Int, in keys: [String]) -> Bool {
     index >= 0 && index < keys.count
 }
 
-/// The queue rules. The cases in `packages/test-cases/playback` are the one source of them; the
-/// web player runs the same files.
 public enum PlayQueue {
-    /// How many equal keys come before `index`: tells repeated keys apart.
     public static func rank(in keys: [String], at index: Int) -> Int {
         guard isPosition(index, in: keys) else { return 0 }
         return keys[..<index].filter { $0 == keys[index] }.count
     }
 
-    /// The position of the `rank`-th copy of `key`, or the last copy when there are fewer; `-1`
-    /// when there is none.
     public static func occurrence(in keys: [String], of key: String, rank: Int) -> Int {
         let positions = keys.indices.filter { keys[$0] == key }
         guard !positions.isEmpty else { return -1 }
@@ -112,7 +104,6 @@ public enum PlayQueue {
         return state.repeatMode == .all ? move(state, to: 0) : stay(state)
     }
 
-    /// A track ended on its own.
     public static func advance(_ state: QueueState) -> QueueStep {
         if state.repeatMode == .one, !state.order.isEmpty { return move(state, to: state.current) }
         return skipNext(state)

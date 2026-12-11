@@ -2,8 +2,6 @@ import AltuneDownload
 import Observation
 import SwiftUI
 
-/// Counts the times the server said the library changed. A screen that shows library data
-/// reloads when `generation` changes; the app bumps it from `DownloadsService.onLibraryChanged`.
 @MainActor
 @Observable
 final class LibraryInvalidator {

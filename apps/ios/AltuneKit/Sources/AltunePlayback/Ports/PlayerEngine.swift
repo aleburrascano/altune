@@ -1,15 +1,10 @@
 import Foundation
 
-/// What the audio engine is doing, as the player cares about it.
 public enum TransportState: Equatable, Sendable {
-    /// Sound is coming out.
     case playing
-    /// It wants to play but is waiting for data.
     case buffering
     case paused
-    /// The track ran to its end.
     case ended
-    /// The source loaded and can play; the first time per load.
     case ready
 }
 
@@ -20,19 +15,16 @@ public enum EngineFailure: Equatable, Sendable {
     case unknown
 }
 
-/// Another app took the audio, or gave it back.
 public enum InterruptionEvent: Equatable, Sendable {
     case began
     case ended(shouldResume: Bool)
 }
 
 public enum RouteChange: Equatable, Sendable {
-    /// The output went away, such as headphones pulled out.
     case outputRemoved
     case other
 }
 
-/// Everything the engine tells the player, as plain values.
 public enum EngineEvent: Equatable, Sendable {
     case state(TransportState)
     case time(positionMs: Int)
@@ -54,16 +46,8 @@ public struct EngineSource: Equatable, Sendable {
     }
 }
 
-/// The transport the player drives: one source at a time. It plays, it tells the player what
-/// happened, and it decides nothing else. The AVPlayer adapter is the only real one, and
-/// `PlayerEngineContract` (in `AltunePlaybackTesting`) is what it must pass.
-///
-/// All calls and every event are on the main actor. `load` replaces the source; with `autoplay`
-/// it starts at once, and the engine reports `.playing` when sound starts. `release` drops the
-/// source and reports nothing more until the next `load`.
 @MainActor
 public protocol PlayerEngine: AnyObject {
-    /// The position now, for a retry that resumes where playback stopped.
     var positionMs: Int { get }
     var hasSource: Bool { get }
 

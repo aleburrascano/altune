@@ -78,9 +78,6 @@ public final class SearchModel {
         commit("")
     }
 
-    /// Waits for the suggestion request only. `settled()` also waits for the search pause, which
-    /// ends later than the suggestion pause, so a caller that has only let the suggestion pause
-    /// pass would wait for it forever.
     public func suggestionsSettled() async {
         await suggestionTask?.value
     }

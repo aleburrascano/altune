@@ -1,7 +1,6 @@
 import AltunePlayback
 import Testing
 
-/// `#expect` cannot call a mutating member, so the budget sits behind a reference.
 private final class Budget {
     private var inner = RecoveryBudget()
 

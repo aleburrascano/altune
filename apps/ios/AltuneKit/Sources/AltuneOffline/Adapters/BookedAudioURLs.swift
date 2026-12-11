@@ -1,15 +1,12 @@
 import AltunePlayback
 import AltuneShared
 
-/// Gets download urls from the player's `AudioURLBook`, so one batching, sharing and refresh
-/// rule serves both playing and pinning. Give the worker its own book: it must not warm or
-/// refresh urls for what the person is not playing.
 @MainActor
 public struct BookedAudioURLs: PinnedAudioURLs {
     private let book: AudioURLBook
 
-    public init(book: AudioURLBook) {
-        self.book = book
+    public init(dedicatedBook: AudioURLBook) {
+        self.book = dedicatedBook
     }
 
     public func link(for trackID: String) async throws(RequestFailure) -> PinnedAudioLink {

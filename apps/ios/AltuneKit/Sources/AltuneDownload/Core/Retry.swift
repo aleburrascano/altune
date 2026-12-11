@@ -1,6 +1,5 @@
 import AltuneShared
 
-/// Why a retry did not start a download.
 public enum RetryRefusal: Equatable, Sendable, CaseIterable {
     case alreadyRunning
     case notFailed
@@ -21,13 +20,9 @@ public enum RetryOutcome: Equatable, Sendable {
     case refused(RetryRefusal)
 }
 
-/// What went wrong when a retry could not be sent or was not accepted.
 public enum RetryFailure: Equatable, Sendable {
-    /// The request never reached the server (no connection).
     case offline
-    /// The server answered with this problem `code` (nil when it sent none) and this kind.
     case answered(code: String?, kind: FailureKind)
-    /// The server did not answer in time.
     case noAnswer
 }
 
@@ -47,7 +42,6 @@ extension RetryRefusal {
         "auth.unavailable": .unavailable,
     ]
 
-    /// A documented problem code wins over the bare status kind.
     public init(_ failure: RetryFailure) {
         switch failure {
         case .offline:
@@ -70,7 +64,6 @@ extension RetryRefusal {
         }
     }
 
-    /// What to tell the person, and what to do next. No status number appears in it.
     public var message: String {
         switch self {
         case .alreadyRunning:

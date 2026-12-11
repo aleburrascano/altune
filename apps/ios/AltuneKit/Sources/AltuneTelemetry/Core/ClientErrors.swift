@@ -33,7 +33,6 @@ public struct ErrorFacts: Equatable, Sendable {
     }
 }
 
-/// Held to `packages/test-cases/telemetry/client-errors.json`.
 public enum ClientErrors {
     public static let maxMessage = 500
     public static let maxStack = 4_000
@@ -57,8 +56,6 @@ public enum ClientErrors {
         }
     }
 
-    /// A cancelled or session-ended query or mutation is not an error; anything thrown out of a
-    /// screen or to the global handler is, whatever it was.
     public static func isReported(source: ClientErrorSource, kind: ErrorKind) -> Bool {
         kind == .failure || !filteredSources.contains(source)
     }
@@ -93,7 +90,6 @@ public enum ClientErrors {
         return elapsed >= 0 && elapsed < dedupeWindowMs
     }
 
-    /// Cut to `max` UTF-16 units (what the web counts) without splitting a character, and marked.
     static func trimmed(_ text: String, _ max: Int) -> String {
         text.utf16.count > max ? prefix(text, max) + "…" : text
     }

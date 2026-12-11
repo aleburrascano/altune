@@ -1,6 +1,5 @@
 import Foundation
 
-/// The real clock: `Task.sleep` on the main actor.
 public struct SystemScheduler: Scheduler {
     public init() {}
 

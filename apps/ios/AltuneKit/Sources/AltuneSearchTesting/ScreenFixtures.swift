@@ -2,9 +2,6 @@ import AltuneSearch
 import AltuneShared
 import Foundation
 
-/// A small catalogue the app's UI tests and screen captures run on, answered by plain servers so
-/// no backend and no async set-up is needed. It has one artist, two albums, tracks that are
-/// not saved, downloading, failed and ready, and two unreleased tracks, one with versions.
 public enum ScreenFixtures {
     public static let query = "daft punk"
     public static let artistName = "Daft Punk"

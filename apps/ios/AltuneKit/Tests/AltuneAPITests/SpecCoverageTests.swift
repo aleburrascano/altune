@@ -2,9 +2,6 @@ import AltuneAPI
 import Foundation
 import Testing
 
-/// The generated enums are closed, so every enum field on a reply the generated client decodes
-/// needs a rule in `EnumRules`. The operations are the ones the generator config lets through, so
-/// widening the filter without adding rules fails here.
 @Suite(.timeLimit(.minutes(1)))
 struct SpecCoverageTests {
     private struct Operation {

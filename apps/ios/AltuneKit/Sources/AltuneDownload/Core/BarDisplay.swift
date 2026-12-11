@@ -1,11 +1,7 @@
-/// What the live bar says for the entries it follows. Web's `core/barDisplay.ts` is the same
-/// rule; `packages/test-cases/download/bar-display.json` holds both to it.
 public struct BarDisplay: Equatable, Sendable {
-    /// The phases the bar draws as segments, in order.
     public static let segments: [Phase] = [.finding, .downloading, .finishing]
 
     public let phase: Phase
-    /// The segment that pulses; `segments.count` when everything settled, so all are filled.
     public let activeIndex: Int
     public let count: Int
     public let heading: String

@@ -4,7 +4,6 @@ import AltunePlaybackTesting
 import Foundation
 import Testing
 
-/// A whole player on fakes and two clocks the test moves by hand.
 @MainActor
 struct Rig {
     nonisolated static let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -38,7 +37,6 @@ struct Rig {
         feature(seed: seed).makePlayer(engine: engine)
     }
 
-    /// Plays the tracks and waits until the first one is loaded into the engine.
     func play(
         _ player: PlayerController,
         _ ids: [String],
@@ -49,7 +47,6 @@ struct Rig {
         await eventually("the engine never got the track") { engine.loads.count > before }
     }
 
-    /// What the url server answers: every asked-for track, expiring `urlLifetime` after `start`.
     nonisolated static func batch(_ ids: [String], prefetch: Bool = true) -> AudioURLBatch {
         AudioURLBatch(
             urls: ids.map {
@@ -63,8 +60,6 @@ struct Rig {
     }
 }
 
-/// Lets the main actor run pending tasks until a condition holds. It is bounded, so a condition
-/// that never comes fails the test instead of hanging it.
 @MainActor
 func eventually(
     _ message: Comment = "the condition never held",

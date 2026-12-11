@@ -1,12 +1,9 @@
 import AltuneShared
 
-/// Asks the server to repair a track's audio after the track failed to play, within the
-/// recovery budget, so a track that never plays cannot flood the server.
 @MainActor
 public final class AudioRecovery {
     public enum Outcome: Equatable, Sendable {
         case requested
-        /// The budget said not yet; nothing was sent.
         case skipped
         case failed(RequestFailure)
     }
@@ -30,7 +27,6 @@ public final class AudioRecovery {
         }
     }
 
-    /// Forgets every attempt: a new person signed in.
     public func reset() {
         budget.reset()
     }

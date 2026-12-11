@@ -1,8 +1,6 @@
 import AltuneShared
 import Observation
 
-/// The Library screen: which tab, which sort, what was typed, and the one list that shows.
-/// Only the active tab has a list; changing the tab, the sort or the search makes a new one.
 @MainActor
 @Observable
 public final class LibraryModel {
@@ -26,12 +24,10 @@ public final class LibraryModel {
         rebuild()
     }
 
-    /// What the server is asked for: empty until the text is long enough to search on.
     public var query: String {
         LibraryText.searchable(queryText)
     }
 
-    /// The playlists list, while the Playlists tab shows.
     public var playlists: PagedList<Playlist>? {
         chip == .playlists ? playlistsModel.list : nil
     }
@@ -40,7 +36,6 @@ public final class LibraryModel {
         chip.sortOptions
     }
 
-    /// Playlists are listed by sort only; the server has no text search for them.
     public var isSearchable: Bool {
         chip != .playlists
     }
@@ -64,8 +59,6 @@ public final class LibraryModel {
         if query != before { rebuild() }
     }
 
-    /// Loads the list that shows, unless it already has its first page. A tracks list that is
-    /// back on screen looks again at what is downloading.
     public func loadIfNeeded() async {
         switch chip {
         case .tracks:
@@ -79,7 +72,6 @@ public final class LibraryModel {
         }
     }
 
-    /// Pull to refresh: reads the pages shown again, quietly.
     public func refresh() async {
         switch chip {
         case .tracks:

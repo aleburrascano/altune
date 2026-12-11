@@ -3,7 +3,6 @@ import AltuneTelemetry
 import AltuneTestSupport
 import Foundation
 
-/// Takes every event unless a test says otherwise, and records each one it was asked to send.
 public actor FakeEventSender: EventSender {
     public typealias Reply = @Sendable (WireEvent) async -> Result<Void, SendFailure>
 
@@ -22,7 +21,6 @@ public actor FakeEventSender: EventSender {
     }
 }
 
-/// The in-memory outbox store: the same contract as the file store (`OutboxStoreContract`).
 public actor InMemoryOutboxStore: OutboxStore {
     private var held: [OutboxEntry]
     private var loadFailure: OutboxStoreError?
@@ -55,7 +53,6 @@ public actor InMemoryOutboxStore: OutboxStore {
     public var entries: [OutboxEntry] { held }
 }
 
-/// Ids `id-1`, `id-2`, ... and a `random` a test sets.
 public final class SequentialEntropy: TelemetryEntropy, @unchecked Sendable {
     private let lock = NSLock()
     private var next = 0

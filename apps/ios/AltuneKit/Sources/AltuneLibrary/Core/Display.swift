@@ -44,7 +44,6 @@ public enum LibraryDisplay {
         "Updated \(total.updated) of \(total.scanned) tracks."
     }
 
-    /// Nil when everything asked for is gone, or when the person stopped the run themselves.
     public static func bulkDeleteFailure(_ result: BulkDeleteResult) -> String? {
         guard !result.cancelled, result.deleted < result.requested else { return nil }
         let left = result.requested - result.deleted
@@ -67,7 +66,6 @@ public struct BackfillTotal: Equatable, Sendable {
 
 public struct BulkDeleteResult: Equatable, Sendable {
     public let requested: Int
-    /// The tracks now gone, including those the server said were already gone.
     public let deletedIDs: [String]
     public let failures: [String: RequestFailure]
     public let cancelled: Bool
@@ -86,10 +84,8 @@ public struct BulkDeleteResult: Equatable, Sendable {
 
     public var deleted: Int { deletedIDs.count }
 
-    /// Requests never sent because the run was stopped or ran out of time.
     public var skipped: Int { requested - deletedIDs.count - failures.count }
 
-    /// A sign-in problem outranks the rest, since it is the one the person must act on.
     public var dominantFailure: RequestFailure? {
         failures.values.first { $0 == .refused(.unauthorized) }
             ?? failures.min { $0.key < $1.key }?.value

@@ -1,8 +1,6 @@
 import AltuneDownload
 import SwiftUI
 
-/// The live acquisition bar above the mini player, with the list it opens and a notice while the
-/// event stream is down. It draws nothing when no download is being followed.
 struct DownloadsBar: View {
     @Environment(\.downloads) private var downloads
     @State private var isListOpen = false

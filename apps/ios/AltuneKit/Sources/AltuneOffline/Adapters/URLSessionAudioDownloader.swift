@@ -4,9 +4,6 @@ import Foundation
     import FoundationNetworking
 #endif
 
-/// Downloads a signed audio url with `URLSession`, straight to a temporary file (the audio is
-/// never held in memory), then hands the file to the store. The signed url is the credential, so
-/// no other header is sent.
 public struct URLSessionAudioDownloader: AudioDownloader {
     private struct DeadlineReached: Error {}
 
@@ -40,8 +37,6 @@ public struct URLSessionAudioDownloader: AudioDownloader {
         }
     }
 
-    /// The transfer against a deadline for the whole of it; the request's own timeout only
-    /// covers a stall.
     private func transfer(_ url: URL, timeoutSeconds: Double) async throws -> URL {
         var draft = URLRequest(url: url)
         draft.timeoutInterval = timeoutSeconds
@@ -49,7 +44,8 @@ public struct URLSessionAudioDownloader: AudioDownloader {
         let session = session
         return try await withThrowingTaskGroup(of: URL.self) { group in
             group.addTask {
-                let (file, response) = try await Self.download(request, with: session)
+                let (file, response) = try await Self.streamedToFileOrReadWhole(
+                    request, with: session)
                 guard let http = response as? HTTPURLResponse else {
                     try? FileManager.default.removeItem(at: file)
                     throw DownloadFailure.transport
@@ -70,10 +66,7 @@ public struct URLSessionAudioDownloader: AudioDownloader {
         }
     }
 
-    /// On Apple platforms the system streams the body to a file. The Linux Foundation (where the
-    /// package is built and tested) traps in `download(for:)` under a stubbed `URLProtocol`, so
-    /// there the body is read whole and written out; the app never runs that branch.
-    private static func download(
+    private static func streamedToFileOrReadWhole(
         _ request: URLRequest, with session: URLSession
     ) async throws -> (URL, URLResponse) {
         #if canImport(FoundationNetworking)

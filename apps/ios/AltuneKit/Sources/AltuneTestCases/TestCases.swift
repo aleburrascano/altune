@@ -1,10 +1,5 @@
 import Foundation
 
-/// Reads the shared cases under `packages/test-cases` by path, so the Swift tests run the same
-/// JSON files as the web tests.
-///
-/// The repo root is found by walking up from the calling file, so a test passes nothing but the
-/// path of the case file below `packages/test-cases`, such as `playback/insert.json`.
 public enum TestCases {
     public enum Failure: Error, Equatable {
         case rootNotFound(searchedFrom: String)
@@ -45,8 +40,6 @@ public enum TestCases {
         try JSONDecoder().decode(type, from: data(path, from: file))
     }
 
-    /// The `.json` files directly inside a directory below the cases root, as sorted paths that
-    /// `data` and `decode` accept.
     public static func jsonPaths(
         in directory: String,
         from file: String = #filePath

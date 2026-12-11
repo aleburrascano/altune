@@ -2,8 +2,6 @@ import AltuneShared
 import Foundation
 import Observation
 
-/// Multi-select over a list of tracks and the bulk delete of what is selected. Whether the
-/// person confirmed is the screen's question; `deleteSelected` is only called after a yes.
 @MainActor
 @Observable
 public final class TrackSelection {
@@ -36,8 +34,6 @@ public final class TrackSelection {
         selected = Set(trackIDs)
     }
 
-    /// Selects the rows shown, or none when they are all chosen already. Only the pages loaded
-    /// count; the screen says "selected" for what it shows.
     public func toggleAll(of trackIDs: [String]) {
         guard !isDeleting else { return }
         let all = Set(trackIDs)
@@ -50,7 +46,6 @@ public final class TrackSelection {
         failure = nil
     }
 
-    /// Keeps the selection that is still in the list after a reload.
     public func keep(only trackIDs: Set<String>) {
         guard !isDeleting else { return }
         selected.formIntersection(trackIDs)

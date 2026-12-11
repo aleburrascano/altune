@@ -1,8 +1,5 @@
 import UIKit
 
-/// Asks iOS for time to finish work after the app leaves the front. `begin` takes the
-/// assertion; `end` gives it back, and does nothing when it is already given back. When iOS
-/// says the time is up, `onExpire` runs and the assertion ends.
 @MainActor
 final class BackgroundAssertion {
     private let name: String

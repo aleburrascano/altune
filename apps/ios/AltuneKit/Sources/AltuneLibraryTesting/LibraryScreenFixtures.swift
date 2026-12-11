@@ -2,10 +2,6 @@ import AltuneLibrary
 import AltuneShared
 import Foundation
 
-/// A small library the app's UI tests and screen captures run on, answered by plain servers so no
-/// backend is needed. It has tracks that are ready, downloading and failed, three albums, three
-/// artists, three playlists and one featuring list. What it answers never changes: a delete or an
-/// add succeeds and the next read shows the same rows.
 public enum LibraryScreenFixtures {
     public static let playlistName = "Road Trip"
     public static let featuredName = "Pharrell Williams"

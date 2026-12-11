@@ -1,5 +1,3 @@
-/// A telemetry session ends after half an hour without an event. Held to
-/// `packages/test-cases/telemetry/events.json`.
 public enum SessionRules {
     private static let inactivityMs = 1_800_000
     private static let suffixDigits = 8
@@ -8,8 +6,6 @@ public enum SessionRules {
         nowMs - lastActivityMs > inactivityMs
     }
 
-    /// The moment in base 36, then up to eight base-36 digits of the fraction `random` (0 up to,
-    /// not including, 1), as the web writes it. The server only needs a string.
     public static func makeID(nowMs: Int, random: Double) -> String {
         var fraction = min(max(random, 0), 1 - Double.ulpOfOne)
         var digits = ""

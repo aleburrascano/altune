@@ -1,7 +1,6 @@
 import AltunePlayback
 import SwiftUI
 
-/// Playback speed and the sleep timer, as the Expo player's options sheet offers them.
 struct PlayerOptionsSheet: View {
     @Environment(PlayerController.self) private var player
     @Environment(\.palette) private var palette

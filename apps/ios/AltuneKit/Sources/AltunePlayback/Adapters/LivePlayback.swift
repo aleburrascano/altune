@@ -4,8 +4,6 @@ import Foundation
 import OpenAPIRuntime
 
 public enum LivePlayback {
-    /// The servers on one generated client. `playStarts` is where finished play starts go (the
-    /// telemetry module's sink), since this module does not own the event outbox.
     public static func servers(
         serverURL: URL,
         transport: any ClientTransport,

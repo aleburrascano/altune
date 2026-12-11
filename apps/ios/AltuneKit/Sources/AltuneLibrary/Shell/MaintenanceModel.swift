@@ -13,7 +13,6 @@ extension MaintenanceState {
         self == .running
     }
 
-    /// What happened, once it has: the summary or the failure.
     public var message: String? {
         switch self {
         case .idle, .running: return nil
@@ -27,12 +26,9 @@ extension MaintenanceState {
     }
 }
 
-/// The two Settings actions that change data on the server. Clearing the history cannot be
-/// undone, so the screen asks first; this model only runs it.
 @MainActor
 @Observable
 public final class MaintenanceModel {
-    /// A backfill that has not finished after this many pages is stopped, not left to run on.
     static let maximumBackfillPages = 1000
 
     public private(set) var backfill = MaintenanceState.idle
@@ -44,7 +40,6 @@ public final class MaintenanceModel {
         self.server = server
     }
 
-    /// Resolves featured artists across the whole library, one page after another.
     public func backfillFeatured() async {
         guard backfill != .running else { return }
         backfill = .running
@@ -64,7 +59,6 @@ public final class MaintenanceModel {
                 backfill = .done(LibraryDisplay.backfillSummary(total))
                 return
             }
-            // A page that does not move forward would repeat for ever.
             guard page.nextOffset > offset else { break }
             offset = page.nextOffset
         }

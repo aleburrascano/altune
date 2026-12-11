@@ -7,8 +7,6 @@ public struct DownloadsState: Equatable, Sendable {
     static let initial = DownloadsState(lifecycle: .empty, stream: .connecting)
 }
 
-/// What the live bar and the downloads list read. It applies lifecycle events through
-/// `Lifecycle.next` and runs the timers that table asks for; it decides nothing itself.
 @MainActor
 @Observable
 public final class DownloadsStore {
@@ -32,7 +30,6 @@ public final class DownloadsStore {
         state = DownloadsState(lifecycle: state.lifecycle, stream: stream)
     }
 
-    /// Sign-out, or leaving the screen that owns the stream: every entry and timer goes.
     public func reset() {
         send(.signedOut)
         state = .initial

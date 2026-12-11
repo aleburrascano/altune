@@ -7,7 +7,6 @@ public enum RequestFailure: Error, Equatable, Sendable {
 }
 
 extension RequestFailure {
-    /// True when the server says the thing is already gone, which a delete treats as done.
     public var isGone: Bool {
         self == .refused(.notFound)
     }
@@ -16,7 +15,6 @@ extension RequestFailure {
         "Couldn't \(action). \(advice)"
     }
 
-    /// Why it failed and what to do next, for a sentence that already says what was tried.
     public var advice: String {
         "\(reason) Try again."
     }

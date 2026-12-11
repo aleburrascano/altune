@@ -11,7 +11,6 @@ struct FixedTokens: AccessTokenSource {
     }
 }
 
-/// Answers every request with one status and records what was sent.
 final class StubTransport: ClientTransport, @unchecked Sendable {
     struct Sent: Equatable {
         let method: String
@@ -34,7 +33,6 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
         lock.withLock { sent }
     }
 
-    /// The client may pretty-print its JSON; tests compare it on one line with sorted keys.
     private static func compact(_ data: Data) -> String {
         guard !data.isEmpty,
             let value = try? JSONSerialization.jsonObject(with: data),

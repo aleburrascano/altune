@@ -1,8 +1,6 @@
 import AltuneOffline
 import Foundation
 
-/// A `FileStore` that keeps its files in memory. It passes `FileStoreContract`, and a test can
-/// make it fail to delete a file or report how much space is free.
 public final class InMemoryFileStore: FileStore, @unchecked Sendable {
     private let lock = NSLock()
     private var folders: [String: [String: Data]] = [:]
@@ -12,12 +10,10 @@ public final class InMemoryFileStore: FileStore, @unchecked Sendable {
 
     public init() {}
 
-    /// Deleting a file with one of these names fails with `io` until it is cleared.
     public func failDeleting(_ names: Set<String>) {
         lock.withLock { undeletable = names }
     }
 
-    /// Writing into one of these directories fails with `io` until it is cleared.
     public func failWriting(in directories: Set<String>) {
         lock.withLock { unwritable = directories }
     }

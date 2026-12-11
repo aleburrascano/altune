@@ -2,8 +2,6 @@ import AltuneSearch
 import Foundation
 import Testing
 
-/// The search a play started from is named in its listen events, as the web app does with the
-/// `sid` link parameter.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct SearchOriginTests {

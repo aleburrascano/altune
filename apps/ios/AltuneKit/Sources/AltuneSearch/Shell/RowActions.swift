@@ -6,8 +6,6 @@ import Observation
 @Observable
 public final class RowActions {
     @ObservationIgnored public var onLibraryChange: (@MainActor @Sendable () async -> Void)?
-    /// The search these rows came from, asked when a row is built or played so a new search is
-    /// picked up. A play, and the page a row opens, carry it.
     @ObservationIgnored var originID: @MainActor () -> String? = { nil }
 
     public private(set) var saveFailure: String?

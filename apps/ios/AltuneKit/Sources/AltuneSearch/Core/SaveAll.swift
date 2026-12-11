@@ -16,12 +16,10 @@ public struct SaveAllOutcome: Equatable, Sendable {
 public enum SaveAll {
     public static let maximumInFlight = 4
 
-    /// The tracks of an album the server does not mark as owned in any state.
     public static func unsaved(_ tracks: [Hit]) -> [Hit] {
         tracks.filter { $0.kind == .track && $0.ownership == nil }
     }
 
-    /// A track as saved from an album page: what the track lacks, the album fills in.
     public static func newTrack(_ track: Hit, from album: Hit) -> NewTrack {
         NewTrack(
             hit: Hit(

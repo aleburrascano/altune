@@ -4,8 +4,6 @@ public struct Sha256DigestContractViolation: Error, CustomStringConvertible {
     public let description: String
 }
 
-/// What every `Sha256Digest` must do: the FIPS 180-4 vectors, and the PKCE challenge of the
-/// RFC 7636 appendix B verifier. The app's CryptoKit adapter and the Linux double both run it.
 public enum Sha256DigestContract {
     private static let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
     private static let challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"

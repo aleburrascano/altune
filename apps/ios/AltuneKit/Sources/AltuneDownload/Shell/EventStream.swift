@@ -1,8 +1,5 @@
 import Foundation
 
-/// Keeps one event stream open for as long as it is started: parses its frames, reconnects with
-/// backoff and `Last-Event-ID`, waits at least as long as `Retry-After` asks, and treats 60
-/// seconds of silence as a dead connection.
 @MainActor
 public final class EventStream {
     public struct Dependencies: Sendable {
@@ -30,8 +27,6 @@ public final class EventStream {
     private let warn: @MainActor (String) -> Void
 
     private var stopped = true
-    /// Counts `start` calls, so a connection left over from before a `stop` cannot reconnect
-    /// the stream that was started after it.
     private var generation = 0
     private var attempt = 0
     private var lastEventID = ""
@@ -51,8 +46,6 @@ public final class EventStream {
         self.warn = warn
     }
 
-    /// Opens the stream. A fresh start forgets the last frame seen; `resuming` keeps it, so the
-    /// server replays what was missed while the stream was stopped.
     public func start(resuming: Bool = false) {
         guard stopped else { return }
         stopped = false

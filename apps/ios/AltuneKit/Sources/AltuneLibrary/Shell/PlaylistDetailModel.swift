@@ -1,8 +1,6 @@
 import AltuneShared
 import Observation
 
-/// One playlist and its tracks. The changes go through `PlaylistsModel`, so one change runs at a
-/// time and the list of playlists stays right; this page reads itself again after each one.
 @MainActor
 @Observable
 public final class PlaylistDetailModel {
@@ -61,8 +59,6 @@ public final class PlaylistDetailModel {
         await load()
     }
 
-    /// Reads it again after a change, keeping what is shown if the read fails, and looks again
-    /// every five seconds while a track is downloading.
     public func refresh() async {
         guard state.value != nil else { return await load() }
         if let detail = try? await server.detail(id: id) {
@@ -78,7 +74,6 @@ public final class PlaylistDetailModel {
         )
     }
 
-    /// The screen stops the looking when it goes away.
     public func stopPolling() {
         poll.stop()
     }

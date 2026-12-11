@@ -4,7 +4,6 @@ import AltuneTestCases
 import Foundation
 import Testing
 
-/// The rules of the outbox, retry, events and impressions, read from the files the web tests run.
 @Suite(.timeLimit(.minutes(1)))
 struct SharedCasesTests {
     private static let occurredAt = "2026-12-10T08:00:00.000Z"
@@ -15,8 +14,6 @@ struct SharedCasesTests {
         let names = paths.map { String($0.dropFirst("telemetry/".count)) }
         #expect(names == SharedCases.files.sorted())
     }
-
-    // MARK: - outbox.json
 
     private func entry(_ row: JSONValue) throws -> OutboxEntry {
         let typeName = row["type"].text ?? "screen_view"
@@ -84,8 +81,6 @@ struct SharedCasesTests {
         }
     }
 
-    // MARK: - retry.json
-
     @Test("the backoff is what the shared cases say")
     func backoff() throws {
         for row in try SharedCases.cases("retry.json", "backoff") {
@@ -122,8 +117,6 @@ struct SharedCasesTests {
             #expect(allowed == row["expectFlushNow"].flag, Comment(rawValue: row.name))
         }
     }
-
-    // MARK: - events.json
 
     @Test("the event types and their routes match the shared lists")
     func types() throws {
@@ -179,8 +172,6 @@ struct SharedCasesTests {
         #expect(base != SessionRules.makeID(nowMs: 2_000, random: 0.25))
         #expect(base != SessionRules.makeID(nowMs: 1_000, random: 0.75))
     }
-
-    // MARK: - impressions.json
 
     private func hits(_ row: JSONValue) -> [ImpressionHit] {
         row["results"].items.map { result in

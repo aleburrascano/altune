@@ -3,7 +3,6 @@ import AltuneSearch
 import Foundation
 
 extension QueueTrack {
-    /// A search result that is in the library, as the queue holds it.
     public init(_ track: PlayTrack) {
         self = .library(
             id: track.trackID,
@@ -16,7 +15,6 @@ extension QueueTrack {
     }
 }
 
-/// What the search screens ask of the player. They call it on the main actor, from their models.
 public struct SearchPlayback: PlaybackPort {
     private let player: PlayerController
 

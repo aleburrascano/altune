@@ -24,8 +24,6 @@ extension AuthFailure {
         }
     }
 
-    /// The server could not be reached or could not answer: nothing was decided, so a one-time
-    /// credential the request carried is still unspent and the request can be repeated.
     var isNetwork: Bool {
         switch self {
         case .unreachable:

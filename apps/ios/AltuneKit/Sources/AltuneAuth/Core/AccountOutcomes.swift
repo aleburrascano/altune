@@ -1,6 +1,3 @@
-/// What the server did with a sign-up. `alreadyRegistered` is told apart so the form can word
-/// it like any other failure (`AccountAction.signUp.failureMessage`) and never say that the
-/// address has an account.
 public enum SignUpOutcome: Equatable, Sendable {
     case signedIn(Session)
     case awaitingConfirmation
@@ -9,13 +6,11 @@ public enum SignUpOutcome: Equatable, Sendable {
 
 public enum PasswordUpdateOutcome: Equatable, Sendable {
     case updated
-    /// The password changed but the other devices could not be signed out.
     case updatedOtherSessionsRemain
 }
 
 public enum LinkLanding: Equatable, Sendable {
     case signedIn
-    /// A recovery link was spent: the person is signed in to choose a new password.
     case recovery
 }
 
@@ -34,8 +29,6 @@ extension LinkIntent {
     private static let expiredText =
         "This link has expired. Request a new one from the sign-in screen."
 
-    /// The words for a link that did not land, or nil when it did. Nothing the link itself says
-    /// is shown: only its error code picks one of these.
     public func failureMessage(for outcome: LinkOutcome) -> String? {
         switch outcome {
         case .landed:

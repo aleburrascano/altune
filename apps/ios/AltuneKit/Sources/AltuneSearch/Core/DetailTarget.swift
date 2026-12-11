@@ -23,8 +23,6 @@ public struct DetailTarget: Equatable, Hashable, Sendable {
     public let kind: DetailKind
     public let source: HitSource
     public let query: String
-    /// The search the person came from, as the web app's `sid` link parameter: plays on the
-    /// page name it in their listen events.
     public let searchID: String?
 
     public init(kind: DetailKind, source: HitSource, query: String, searchID: String? = nil) {

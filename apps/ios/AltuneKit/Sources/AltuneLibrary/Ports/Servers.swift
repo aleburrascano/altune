@@ -25,7 +25,6 @@ public protocol PlaylistsServer: Sendable {
     func removeTracks(_ trackIDs: [String], from playlistID: String) async throws(RequestFailure)
 }
 
-/// The two Settings actions that change data on the server.
 public protocol MaintenanceServer: Sendable {
     func backfillFeatured(offset: Int) async throws(RequestFailure) -> BackfillPage
     func clearSearchHistory() async throws(RequestFailure)

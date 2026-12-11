@@ -1,7 +1,5 @@
 public typealias Payload = [String: JSONValue]
 
-/// Every event type the server takes. Discovery types go to `/v1/discovery/events`, the rest to
-/// `/v1/telemetry/events`. The lists are held to `packages/test-cases/telemetry/events.json`.
 public enum EventType: String, CaseIterable, Codable, Sendable {
     case resultsShown = "results_shown"
     case resultClicked = "result_clicked"
@@ -40,7 +38,6 @@ public enum EventType: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// What a screen or model reports. The outbox adds the session, the id and the time.
 public struct ClientEvent: Equatable, Sendable {
     public let type: EventType
     public var searchID: String?
@@ -72,7 +69,6 @@ public struct ClientEvent: Equatable, Sendable {
     }
 }
 
-/// An event as the server takes it. Encodes with the server's key names.
 public struct WireEvent: Codable, Equatable, Sendable {
     public let type: EventType
     public let searchID: String?
@@ -106,8 +102,6 @@ public struct WireEvent: Codable, Equatable, Sendable {
         case clientOccurredAt = "client_occurred_at"
     }
 
-    /// An operational event carries its correlation id at the top level; one found in the
-    /// payload moves there (a top-level one wins). A discovery event is sent as it is.
     public static func make(
         from event: ClientEvent,
         eventID: String,

@@ -1,4 +1,3 @@
-/// What `GET /v1/playback/queue-state` holds. Ids are library track ids.
 public struct SavedQueue: Equatable, Sendable {
     public let trackIDs: [String]
     public let naturalOrder: [String]
@@ -6,7 +5,6 @@ public struct SavedQueue: Equatable, Sendable {
     public let positionMs: Int
     public let shuffled: Bool
     public let repeatMode: RepeatMode
-    /// The track at `currentIndex`, so the player can show it before the library has loaded.
     public let currentTrack: QueueTrack?
 
     public init(
@@ -28,7 +26,6 @@ public struct SavedQueue: Equatable, Sendable {
     }
 }
 
-/// What `PUT /v1/playback/queue-state` is sent.
 public struct QueueToSave: Equatable, Sendable {
     public let trackIDs: [String]
     public let naturalOrder: [String]
@@ -59,14 +56,9 @@ public struct RestoredQueue: Equatable, Sendable {
     public let positionMs: Int
 }
 
-/// The rules for saving the queue and rebuilding it from what the server kept. The cases in
-/// `packages/test-cases/playback/saved-queue.json` are the one source of them.
 public enum SavedQueueRules {
-    /// The server refuses more ids than this, so a longer queue is not saved.
     public static let maxSavedIDs = 10_000
 
-    /// The queue as the server stores it: library tracks only (a preview has no id). Nil when
-    /// there is nothing to save, or too much.
     public static func toSave(
         _ state: QueueState,
         entries: [String: QueueTrack],
@@ -84,8 +76,6 @@ public enum SavedQueueRules {
         )
     }
 
-    /// The saved queue limited to the tracks the person still has. Nil when none are left. The
-    /// position is kept only when the track that was playing survived.
     public static func restored(_ saved: SavedQueue, available: Set<String>) -> RestoredQueue? {
         let kept = saved.trackIDs.filter { available.contains($0) }
         guard !kept.isEmpty else { return nil }

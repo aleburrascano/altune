@@ -2,7 +2,6 @@ import AltuneDownload
 import Foundation
 import Testing
 
-/// A clock the test moves by hand. Nothing waits on real time, so no test can hang on it.
 @MainActor
 final class ManualScheduler: Scheduler {
     private struct Job {
@@ -31,7 +30,6 @@ final class ManualScheduler: Scheduler {
         return { [weak self] in self?.jobs.removeAll { $0.id == id } }
     }
 
-    /// Moves the clock on and runs every job that falls due, in order, including jobs they add.
     func advance(_ milliseconds: Double) {
         let target = now + milliseconds
         while let job = jobs.filter({ $0.due <= target }).min(by: { $0.due < $1.due }) {
@@ -43,8 +41,6 @@ final class ManualScheduler: Scheduler {
     }
 }
 
-/// Lets the main actor run the reader tasks until a condition holds. It is bounded, so a
-/// condition that never comes fails the test instead of hanging it.
 @MainActor
 func eventually(
     _ message: Comment = "the condition never held",

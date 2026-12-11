@@ -1,4 +1,3 @@
-/// What made a track start: a tap on a track, the queue moving on, resuming, or a remote control.
 public enum PlayTrigger: String, Equatable, Sendable {
     case play
     case queue
@@ -6,7 +5,6 @@ public enum PlayTrigger: String, Equatable, Sendable {
     case remote
 }
 
-/// One value of the `play_start` payload.
 public enum PlayStartValue: Equatable, Sendable {
     case number(Int)
     case flag(Bool)
@@ -15,7 +13,6 @@ public enum PlayStartValue: Equatable, Sendable {
 
 public typealias PlayStartPayload = [String: PlayStartValue]
 
-/// The moments of one play start, all in milliseconds on the monotonic clock.
 struct PlayMarks: Equatable {
     let requestedAtMs: Int
     let firstSinceLaunch: Bool
@@ -35,7 +32,6 @@ enum PlayStartRules {
         max(0, later - earlier)
     }
 
-    /// The fields every client sends for one play start. The names are the server's.
     static func payload(_ marks: PlayMarks, nowMs: Int) -> PlayStartPayload {
         var payload: PlayStartPayload = [
             "start_ms": .number(since(marks.requestedAtMs, nowMs)),

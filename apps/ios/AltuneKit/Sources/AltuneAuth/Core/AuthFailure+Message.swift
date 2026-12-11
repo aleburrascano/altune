@@ -1,6 +1,5 @@
 import AltuneShared
 
-/// An account request whose failures have their own fallback words.
 public enum AccountAction: Equatable, Sendable {
     case signUp
     case recover
@@ -22,13 +21,10 @@ extension AuthFailure {
     private static let weakPasswordMessage =
         "Choose a stronger password. \(AccountFormText.passwordRequirementsHint)"
 
-    /// Always our words: nothing the server said reaches the person.
     public var userMessage: String {
         message(fallback: Self.fallbackMessage)
     }
 
-    /// The words for a failure of `action`: the same as `userMessage`, except that a refusal
-    /// with no words of its own is worded for the action.
     public func userMessage(for action: AccountAction) -> String {
         message(fallback: action.failureMessage)
     }

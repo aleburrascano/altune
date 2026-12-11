@@ -1,11 +1,8 @@
 import AltuneShared
 import Foundation
 
-/// Deletes many tracks with at most `concurrency` requests in flight, as the Expo app does.
-/// A track the server says is already gone counts as deleted: the person wanted it gone.
 struct BulkDelete: Sendable {
     static let concurrency = 4
-    /// No request starts after this long; the ones in flight finish.
     static let deadline: TimeInterval = 60
 
     let library: any LibraryContentServer

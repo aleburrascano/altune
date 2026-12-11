@@ -10,12 +10,10 @@ public struct SyncedLine: Equatable, Sendable {
     private static let instrumentalMark = "♪"
     private static let instrumentalLabel = "Instrumental"
 
-    /// What a screen draws; an empty line is an instrumental break.
     public var text: String {
         line.isEmpty ? Self.instrumentalMark : line
     }
 
-    /// What VoiceOver reads.
     public var accessibilityLabel: String {
         line.isEmpty ? Self.instrumentalLabel : line
     }
@@ -35,7 +33,6 @@ public struct Lyrics: Equatable, Sendable {
     }
 }
 
-/// What the lyrics are asked for: the track's title and artist. The server matches them.
 public struct LyricsRequest: Equatable, Hashable, Sendable {
     public let title: String
     public let artist: String
@@ -54,10 +51,7 @@ public enum LyricsView: Equatable, Sendable {
     case plain
 }
 
-/// Which lyrics view shows, and which line is being sung (`extras/lyrics.json`).
 public enum LyricsRules {
-    /// The index of the last line at or before the position; `-1` before the first line, with
-    /// no lines, or with no position.
     public static func activeLine(in lines: [SyncedLine], positionMs: Int?) -> Int {
         guard let positionMs else { return -1 }
         var active = -1

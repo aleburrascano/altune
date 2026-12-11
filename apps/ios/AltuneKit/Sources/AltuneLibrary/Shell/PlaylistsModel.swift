@@ -4,9 +4,7 @@ import Observation
 
 public enum PlaylistOutcome<Value: Sendable>: Sendable {
     case done(Value)
-    /// Not done; the text says why and what to do next.
     case rejected(String)
-    /// Another change is in flight; nothing was sent.
     case busy
 }
 
@@ -17,7 +15,6 @@ extension PlaylistOutcome {
         "Another change is still running. Try again in a moment."
     }
 
-    /// What to tell the person when the change did not happen; nil when it did.
     public var failureText: String? {
         switch self {
         case .done: return nil
@@ -27,8 +24,6 @@ extension PlaylistOutcome {
     }
 }
 
-/// Making, renaming, filling, emptying and deleting playlists. One change at a time, so a second
-/// tap while one is in flight sends nothing. Adding and removing are one batch call each.
 @MainActor
 @Observable
 public final class PlaylistsModel {
@@ -38,8 +33,6 @@ public final class PlaylistsModel {
 
     @ObservationIgnored private let server: any PlaylistsServer
     @ObservationIgnored private let newKey: @Sendable () -> String
-    /// The key of a create that has not succeeded yet. The same name keeps the same key, so a
-    /// retry after a lost answer makes no second playlist.
     @ObservationIgnored private var pendingCreate: (name: String, key: String)?
 
     init(server: any PlaylistsServer, newKey: @escaping @Sendable () -> String) {
@@ -48,7 +41,6 @@ public final class PlaylistsModel {
         list = Self.makeList(server: server, sort: .recent)
     }
 
-    /// Lists the playlists in this order (`recent` or `az`) from the first page.
     public func setSort(_ sort: LibrarySort) {
         guard sort != self.sort else { return }
         self.sort = sort
@@ -115,7 +107,6 @@ public final class PlaylistsModel {
         }
     }
 
-    /// A playlist that is already gone counts as deleted.
     public func delete(_ playlist: Playlist) async -> PlaylistOutcome<Void> {
         guard !isBusy else { return .busy }
         isBusy = true
@@ -123,7 +114,6 @@ public final class PlaylistsModel {
         do throws(RequestFailure) {
             try await server.delete(id: playlist.id)
         } catch {
-            // Already gone is what the person asked for.
             guard error.isGone else {
                 return .rejected(error.message(whileTrying: "delete \(playlist.name)"))
             }

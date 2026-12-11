@@ -5,8 +5,6 @@ import Foundation
     import FoundationNetworking
 #endif
 
-/// Sends `POST /v1/tracks/{trackId}/retry`. It reads the problem `code` of a refusal itself, which
-/// the generated client's refusal middleware drops, because each documented code has its own words.
 public struct URLSessionAcquisition: AcquisitionPort {
     private struct Problem: Decodable {
         let code: String?

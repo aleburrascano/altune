@@ -8,7 +8,6 @@ enum SearchRoute: Hashable {
     case unreleased(DetailTarget)
     case featuring(FeaturedArtist)
 
-    /// The route pattern the web app reports for the same screen, never the ids in it.
     var telemetryRoute: String {
         switch self {
         case .track: "/track/:provider/:externalId"

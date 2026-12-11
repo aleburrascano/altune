@@ -4,7 +4,6 @@ public struct OutboxStoreContractViolation: Error, CustomStringConvertible {
     public let description: String
 }
 
-/// What every `OutboxStore` keeps, run against the in-memory fake and the file store.
 public enum OutboxStoreContract {
     private static func entry(_ id: String, owner: String? = nil) -> OutboxEntry {
         OutboxEntry(

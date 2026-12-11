@@ -1,10 +1,3 @@
-/// What `EnumFallbackMiddleware` does with an enum value the app does not know, for every reply
-/// the app reads. The generated enums are closed, so one unknown value would fail the whole reply.
-///
-/// Each rule lists the values the spec has today, written out here so that `SpecCoverageTests`
-/// fails when the spec gains or loses a value, or an enum field has no rule. The fallback is the
-/// value that does the least harm: a plain row, a pending state, the first option. A value is
-/// dropped only on a field the spec does not require.
 public enum EnumRules {
     public static let byOperation: [String: [EnumRule]] = [
         Operations.PostAuthV1Token.id: authFamily,

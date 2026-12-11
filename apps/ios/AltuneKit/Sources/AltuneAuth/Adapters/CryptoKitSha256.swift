@@ -11,7 +11,6 @@
     }
 
     extension AuthService {
-        /// The app's way in: PKCE hashes with CryptoKit.
         public init(
             server: any AuthServer,
             store: any SessionStore,

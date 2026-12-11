@@ -1,5 +1,3 @@
-/// Pauses playback after a chosen number of minutes. It wakes only when the minutes left change
-/// (and at the end), reading the monotonic clock, so a wall-clock change cannot cut it short.
 @MainActor
 final class SleepTimer {
     var onChange: @MainActor () -> Void = {}

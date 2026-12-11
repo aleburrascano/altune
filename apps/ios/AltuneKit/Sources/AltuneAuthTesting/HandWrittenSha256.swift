@@ -1,8 +1,5 @@
 import AltuneAuth
 
-/// SHA-256 (FIPS 180-4) for tests on Linux, where CryptoKit is not available. It is a test
-/// double, not production crypto: the app hashes with `CryptoKitSha256`, and both must pass
-/// `Sha256DigestContract`.
 public struct HandWrittenSha256: Sha256Digest {
     public init() {}
 

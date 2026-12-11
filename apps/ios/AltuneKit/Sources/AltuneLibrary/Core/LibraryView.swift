@@ -28,7 +28,6 @@ public enum LibraryChip: String, CaseIterable, Equatable, Sendable {
     }
 }
 
-/// The `sort` values the server accepts. The server owns the order; the client only names it.
 public enum LibrarySort: String, Equatable, Sendable {
     case recent
     case alphabetical = "az"
@@ -47,7 +46,6 @@ public enum LibraryText {
     public static let minimumQueryLength = 2
     public static let maximumQueryLength = 100
 
-    /// The text sent as `q`: empty when it is too short for the server to search on.
     public static func searchable(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= minimumQueryLength else { return "" }

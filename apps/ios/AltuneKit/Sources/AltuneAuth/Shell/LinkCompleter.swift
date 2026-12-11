@@ -1,7 +1,3 @@
-/// Spends the credential of an auth link, once. The same link can arrive twice (a cold start and
-/// the open-URL callback, say): a second delivery of a credential that is being spent, or that
-/// landed, gets the first one's outcome and sends nothing. A credential that did not land is
-/// released, so the person can try the link again.
 public actor LinkCompleter {
     private struct Claim {
         let id: Int
@@ -52,7 +48,6 @@ public actor LinkCompleter {
         }
     }
 
-    /// An email link must not replace the session of whoever is signed in now.
     private func refusalWhileSignedIn() async -> LinkOutcome? {
         switch await auth.currentSession() {
         case .signedOut: return nil

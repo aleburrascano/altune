@@ -6,7 +6,6 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
-/// The outbox and the session, through `Telemetry`, with a manual clock: nothing here sleeps.
 @Suite(.timeLimit(.minutes(1)))
 struct TelemetryTests {
     private static let start = TelemetryRig.start
@@ -16,8 +15,6 @@ struct TelemetryTests {
     private func entry(_ id: String, owner: String?) -> OutboxEntry {
         TelemetryRig.entry(id, owner: owner)
     }
-
-    // MARK: - Sending
 
     @Test("an event leaves one second after the first, with its session, id and time")
     func sendsAfterTheDelay() async throws {
@@ -88,8 +85,6 @@ struct TelemetryTests {
         #expect(await rig.sender.log.calls.count == 2)
     }
 
-    // MARK: - Failures
-
     @Test("a refused event is dropped and nothing is retried")
     func refusedIsDropped() async throws {
         let rig = Rig()
@@ -158,8 +153,6 @@ struct TelemetryTests {
         #expect(rig.log.warnings.contains { $0.contains("could not be saved") })
     }
 
-    // MARK: - The cap and the store
-
     @Test("the outbox holds fifty events and says when it drops the oldest")
     func cap() async throws {
         let rig = Rig()
@@ -176,8 +169,6 @@ struct TelemetryTests {
         await rig.telemetry.flush()
         #expect(Set(await rig.sender.log.calls.map(\.eventID)) == ["old-1", "id-1"])
     }
-
-    // MARK: - Who an event belongs to
 
     @Test("a signed-in user's events are sent, and another user's are dropped")
     func owner() async throws {
@@ -205,7 +196,8 @@ struct TelemetryTests {
         await rig.telemetry.setOwner("u1")
         await rig.record(2)
         let before = try #require(await rig.store.entries.first?.event)
-        rig.entropy.setRandom(0.5)  // the clock has not moved, so luck tells the sessions apart
+        let luckThatTellsTheNewSessionApart = 0.5
+        rig.entropy.setRandom(luckThatTellsTheNewSessionApart)
         await rig.telemetry.signOut()
         #expect(await rig.store.entries.isEmpty)
         #expect(rig.clock.pendingDeadlines.isEmpty)
@@ -220,7 +212,8 @@ struct TelemetryTests {
     @Test("a session lasts until half an hour passes without an event")
     func sessionRotation() async throws {
         let rig = Rig()
-        await rig.sender.onSend { _ in .failure(.api(status: 500)) }  // events stay queued
+        let keepEventsQueued: FakeEventSender.Reply = { _ in .failure(.api(status: 500)) }
+        await rig.sender.onSend(keepEventsQueued)
         var ids: [String] = []
         for minutes in [0, 0, 29, 31] {
             rig.clock.advance(by: Double(minutes * 60))
@@ -233,8 +226,6 @@ struct TelemetryTests {
         #expect(Set(ids.prefix(3)).count == 1)
         #expect(ids[3] != ids[0])
     }
-
-    // MARK: - Errors and events through the outbox
 
     @Test("a client error is reported with the app version and without a token")
     func clientError() async throws {

@@ -1,8 +1,5 @@
 import Observation
 
-/// Play, play all, shuffle and add to queue for the tracks a screen shows. Only tracks that are
-/// ready go to the player. Play all and shuffle read every page of a list first, so "all" is
-/// all; when a page fails they use what loaded and say so.
 @MainActor
 @Observable
 public final class PlaybackActions {
@@ -61,7 +58,6 @@ public final class PlaybackActions {
         notice = [notice, Self.partial].compactMap { $0 }.joined(separator: " ")
     }
 
-    /// Nil when a read is already running, so a second tap sends nothing.
     private func loadEverything(of list: PagedList<LibraryEntry>) async -> Bool? {
         guard !isLoadingAll else { return nil }
         isLoadingAll = true

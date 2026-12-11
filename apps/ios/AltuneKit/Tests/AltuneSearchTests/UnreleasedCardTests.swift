@@ -47,7 +47,6 @@ private struct ResultRow: Decodable {
     let expect: ResultExpect
 }
 
-/// The unreleased card rules, read from the file the web tests run.
 @Suite(.timeLimit(.minutes(1)))
 struct UnreleasedCardTests {
     private static func status(_ text: String?) throws -> OwnedStatus? {

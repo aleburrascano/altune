@@ -4,8 +4,6 @@
     import AltuneShared
     import Foundation
 
-    /// A player on fake servers and a fake engine, for the screen captures and UI tests. With
-    /// `ALTUNE_UI_PLAYER=playing` a three-track queue is playing, a minute into the first.
     enum FixturePlayer {
         static let variable = "ALTUNE_UI_PLAYER"
         static let playing = "playing"

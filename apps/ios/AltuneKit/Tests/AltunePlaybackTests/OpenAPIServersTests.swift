@@ -21,8 +21,6 @@ struct OpenAPIServersTests {
         """
     }
 
-    // MARK: Audio urls
-
     @Test("audio urls are asked for by id, with the bearer token, and read with their expiry")
     func audioURLs() async throws {
         let transport = StubTransport(json: Self.audioReply())
@@ -73,8 +71,6 @@ struct OpenAPIServersTests {
         #expect(sent.method == "POST")
         #expect(sent.path == "/v1/tracks/a%20b/audio/recover")
     }
-
-    // MARK: Queue state
 
     private static let queueReply = """
         {"track_ids":["a","b"],"natural_order":["a","b"],"current_index":1,"position_ms":4000,
@@ -167,8 +163,6 @@ struct OpenAPIServersTests {
         let transport = StubTransport(json: Self.page(["a"], hasMore: false, status: "pending"))
         #expect(try await servers(transport).queueState.libraryTracks().tracks.isEmpty)
     }
-
-    // MARK: Lyrics
 
     private static let lyricsReply = """
         {"plain":"la la","synced_lines":[

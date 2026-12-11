@@ -24,8 +24,6 @@ struct SavedQueueTests {
         for _ in 0..<50 { await Task.yield() }
     }
 
-    // MARK: Saving
-
     @Test("the queue is saved 1.5 seconds after it changes, with its ids, index and position")
     func savesAfterDelay() async throws {
         let rig = Rig()

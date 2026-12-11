@@ -3,8 +3,6 @@ import AltuneShared
 import Foundation
 
 struct OpenAPIQueueStateServer: QueueStateServer {
-    /// The server allows 2000 tracks a page; five pages cover a 10 000 track library, the most a
-    /// saved queue holds.
     static let libraryPageSize = 2_000
     static let maxLibraryPages = 5
 
@@ -75,7 +73,6 @@ struct OpenAPIQueueStateServer: QueueStateServer {
 }
 
 enum WireURL {
-    /// Only web links are kept, so an odd scheme from the server never reaches an image loader.
     static func web(_ raw: String?) -> URL? {
         guard let raw, let url = URL(string: raw), let scheme = url.scheme?.lowercased(),
             scheme == "https" || scheme == "http", url.host?.isEmpty == false

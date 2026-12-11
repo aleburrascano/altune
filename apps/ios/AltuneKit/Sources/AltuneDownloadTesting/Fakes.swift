@@ -1,7 +1,5 @@
 import AltuneDownload
 
-/// A clock that never fires. A fixture state therefore holds for as long as the screen is open,
-/// and nothing waits on real time.
 public struct FrozenScheduler: Scheduler {
     public init() {}
 
@@ -16,7 +14,6 @@ public struct FrozenScheduler: Scheduler {
     @MainActor private static func cancelNothing() {}
 }
 
-/// A stream that opens and then stays silent, so a fixture never sees a frame it did not script.
 public struct SilentStreamOpener: StreamOpener {
     public init() {}
 
@@ -25,7 +22,6 @@ public struct SilentStreamOpener: StreamOpener {
     }
 }
 
-/// Answers every retry the same way.
 public struct ScriptedAcquisition: AcquisitionPort {
     public let outcome: RetryOutcome
 

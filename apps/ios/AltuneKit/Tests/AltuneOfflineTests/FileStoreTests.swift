@@ -70,7 +70,6 @@ struct FileStoreTests {
     }
 }
 
-/// A folder under the system temporary folder that a test makes and removes.
 struct TempFolder {
     let url: URL
 
@@ -80,7 +79,6 @@ struct TempFolder {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 
-    /// A folder path nothing has made yet.
     func fresh() -> URL {
         url.appendingPathComponent(UUID().uuidString, isDirectory: true)
     }

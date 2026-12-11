@@ -1,5 +1,3 @@
-/// How a pinned track's file is named: `<track id>.<extension>`, and `<name>.tmp` while it is
-/// still downloading. Ids come from the server but name a file, so only plain ones are used.
 public enum PinnedNames {
     static let unfinishedSuffix = ".tmp"
     static let defaultExtension = "mp3"
@@ -11,7 +9,6 @@ public enum PinnedNames {
         return value.utf8.allSatisfy(isNameByte)
     }
 
-    /// The file name for a track downloaded from `url`; nil for an id that is not safe.
     public static func fileName(trackID: String, url: String) -> String? {
         guard isSafeID(trackID) else { return nil }
         return "\(trackID).\(fileExtension(of: url))"
@@ -25,8 +22,6 @@ public enum PinnedNames {
         name.hasSuffix(unfinishedSuffix)
     }
 
-    /// The track a finished file belongs to; nil for anything else (a stray, or a name
-    /// with more than one dot such as a half file `id.m4a.tmp`).
     public static func trackID(ofFile name: String) -> String? {
         let parts = name.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 2, !parts[1].isEmpty else { return nil }
@@ -34,13 +29,13 @@ public enum PinnedNames {
         return isSafeID(id) ? id : nil
     }
 
-    /// The url without its query, for logs: a signed query is a credential.
-    public static func unsigned(_ url: String) -> String {
+    public static func withoutSignedQuery(_ url: String) -> String {
         String(url.prefix { $0 != "?" })
     }
 
     private static func fileExtension(of url: String) -> String {
-        let segments = unsigned(url).split(separator: "/", omittingEmptySubsequences: false)
+        let segments = withoutSignedQuery(url)
+            .split(separator: "/", omittingEmptySubsequences: false)
         guard let last = segments.last, let dot = last.lastIndex(of: ".") else {
             return defaultExtension
         }

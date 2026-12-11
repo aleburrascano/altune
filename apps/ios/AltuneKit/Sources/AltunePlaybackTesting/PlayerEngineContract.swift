@@ -5,9 +5,6 @@ public struct PlayerEngineContractViolation: Error, CustomStringConvertible {
     public let description: String
 }
 
-/// What every `PlayerEngine` must do the moment it is asked, with no media played. It runs
-/// against `FakePlayerEngine` here, and against the AVPlayer adapter on the simulator, so the
-/// fake cannot drift from the real engine.
 @MainActor
 public enum PlayerEngineContract {
     private static let source = EngineSource(

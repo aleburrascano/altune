@@ -1,7 +1,5 @@
 import AltuneDownload
 
-/// The JSON shapes of `packages/test-cases/download/*.json`, read into the module's own types.
-
 struct CaseFile<Case: Decodable>: Decodable {
     let cases: [Case]
 }

@@ -6,7 +6,6 @@ import AltuneTestSupport
 import Foundation
 import Testing
 
-/// A store whose first read waits for the test, as a slow disk would.
 private actor SlowFirstLoadStore: OutboxStore {
     private let inner = InMemoryOutboxStore()
     private let gate = Gate()

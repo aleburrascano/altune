@@ -2,7 +2,6 @@ import AltuneTelemetry
 import Foundation
 import Testing
 
-/// The listen state machine, read from the files the web tests run.
 @Suite(.timeLimit(.minutes(1)))
 struct ListenSignalsTests {
     private struct Seen: Equatable {

@@ -6,7 +6,6 @@ import AltunePlaybackTesting
 import Foundation
 import Testing
 
-/// The player on the offline service as its `LocalAudioSource`, with fakes for the rest.
 @MainActor
 private struct PlayerRig {
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -101,7 +100,6 @@ struct PlayerIntegrationTests {
         #expect(rig.engine.loads[1].startMs == 12_000)
         #expect(rig.offline.entry("t1")?.status == .failed)
         #expect(rig.offline.audioFiles.isEmpty)
-        // The server's audio is fine: it is not asked to repair anything.
         #expect(await rig.recovery.log.calls.isEmpty)
     }
 

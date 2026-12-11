@@ -3,7 +3,6 @@ import AltuneTelemetry
 import AltuneTelemetryTesting
 import Foundation
 
-/// A `Telemetry` on a manual clock, a fake sender and an in-memory store.
 struct TelemetryRig {
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -30,7 +29,6 @@ struct TelemetryRig {
         return id
     }
 
-    /// An entry left by an earlier launch.
     static func entry(_ id: String, owner: String?) -> OutboxEntry {
         OutboxEntry(
             event: WireEvent(

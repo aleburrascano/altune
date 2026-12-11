@@ -200,7 +200,6 @@ struct DownloadsServiceTests {
         #expect(await outcome.value == .refused(.coolingDown))
         clock.advance(3_999)
         #expect(phase == .failed)
-        // Only the failure frame refreshed the library; a refused retry adds none.
         #expect(libraryRefreshes.values.count == 1)
         service.disconnect()
     }
