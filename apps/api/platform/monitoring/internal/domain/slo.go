@@ -15,3 +15,14 @@ var (
 func (s SLO) AlertKey() string {
 	return "slo_fast_burn:" + s.Journey + "/" + s.Kind
 }
+
+type SLODefinition struct {
+	Name    string
+	Feature string
+	Title   string
+	Target  float64
+}
+
+func FeatureBurnKey(feature string) string {
+	return "slo_burn." + feature
+}

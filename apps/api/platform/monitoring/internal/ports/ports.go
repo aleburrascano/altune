@@ -54,6 +54,10 @@ type AlertNotifier interface {
 	Silent() bool
 }
 
+type SLOCountReader interface {
+	SLOCounts(ctx context.Context, slo string, since, until time.Time) (domain.WindowCounts, error)
+}
+
 type ClientEventStore interface {
 	Append(ctx context.Context, event domain.ClientEvent) error
 	EraseRowsOfDeletedIdentities(ctx context.Context) (int64, error)
