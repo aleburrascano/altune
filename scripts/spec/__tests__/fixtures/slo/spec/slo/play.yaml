@@ -1,0 +1,145 @@
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: play-start-fast
+  annotations:
+    altune.app/start: play_requested
+    altune.app/end: audio_audible
+  labels:
+    tier: headline
+spec:
+  service: play
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: play-start-fast-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+              endWithinMs: 1000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+  objectives:
+  - displayName: 95% within 1 s
+    target: 0.95
+  alertPolicies:
+  - alertPolicyRef: default
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: play-start-tail
+  annotations:
+    altune.app/start: play_requested
+    altune.app/end: audio_audible
+  labels:
+    tier: diagnostic
+spec:
+  service: play
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: play-start-tail-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+              endWithinMs: 5000
+              source: network
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              journey: start
+  objectives:
+  - displayName: 99% within 5 s
+    target: 0.99
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: play-ready-cache
+  annotations:
+    altune.app/start: play_requested
+    altune.app/end: audio_audible
+  labels:
+    tier: diagnostic
+spec:
+  service: play
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: play-ready-cache-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              source: cache
+              notSource: network
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              ready: true
+              offline: false
+  objectives:
+  - displayName: 90% from cache
+    target: 0.9
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: play-download-fast
+  annotations:
+    altune.app/start: download_queued
+    altune.app/end: download_done
+  labels:
+    tier: aspirational
+spec:
+  service: play
+  budgetingMethod: Occurrences
+  timeWindow:
+  - duration: 4w
+    isRolling: true
+  indicator:
+    metadata:
+      name: play-download-fast-sli
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            metricSourceRef: client-events
+            spec:
+              endWithinMs: 60000
+        total:
+          metricSource:
+            metricSourceRef: client-events
+            spec: {}
+  objectives:
+  - displayName: 90% within 1 min
+    target: 0.9
