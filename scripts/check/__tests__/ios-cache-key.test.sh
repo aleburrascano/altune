@@ -11,7 +11,9 @@ expand() {
   local re='^(.*)\(([^()]*)\)(.*)$' s=$1
   if [[ $s =~ $re ]]; then
     local pre=${BASH_REMATCH[1]} alts=${BASH_REMATCH[2]} post=${BASH_REMATCH[3]} alt
-    for alt in ${alts//|/ }; do
+    local -a parts
+    IFS='|' read -ra parts <<<"$alts"
+    for alt in "${parts[@]}"; do
       expand "$pre$alt$post"
     done
   else
@@ -35,7 +37,7 @@ while IFS= read -r p; do
     continue
   fi
   listed+=("$p")
-done < <(expand "$body" | tr '|' '\n')
+done < <(expand "$body" | tr '|' '\n' | sort -u)
 [ "${#listed[@]}" -gt 0 ] || fail "changes.sh lists no paths for the iOS job"
 
 key=$(grep -F 'key: ios-build-' "$workflow" || true)
