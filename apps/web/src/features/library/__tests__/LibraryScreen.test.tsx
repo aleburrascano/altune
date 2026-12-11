@@ -25,7 +25,7 @@ const NO_TRACKS = /No songs yet/;
 const NO_ALBUMS = /No albums yet/;
 const NO_ARTISTS = /No artists yet/;
 const PLAY_BUTTON = /Play/;
-const PARTIAL_LOAD = /so only 1 track loaded so far will play/;
+const PARTIAL_LOAD = /so only 1 song loaded so far will play/;
 
 function rowOf(title: string): HTMLElement {
   const row = screen.getByText(title).closest('li');
@@ -382,7 +382,7 @@ describe('the library tracks', () => {
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Couldn't load your tracks. The server had a problem. Try again.",
+      "Couldn't load your songs. The server had a problem. Try again.",
     );
     expect(screen.getByText('First Light')).toBeInTheDocument();
   });
@@ -615,7 +615,7 @@ describe('deleting a track', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      "Couldn't delete the track. The server had a problem. Try again.",
+      "Couldn't delete the song. The server had a problem. Try again.",
     );
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText(NO_TRACKS)).toBeInTheDocument();
@@ -826,7 +826,7 @@ describe('selecting several tracks', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      "Couldn't delete 1 of the tracks. The server had a problem. Try again.",
+      "Couldn't delete 1 of the songs. The server had a problem. Try again.",
     );
     broken = false;
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));

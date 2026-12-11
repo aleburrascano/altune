@@ -37,6 +37,9 @@ extension Strings.Settings.ClearHistory {
     public enum Idle {}
     public enum Sheet {}
     public static let action = "Clear search history"
+    public static func failed(reason: String) -> String {
+        "Couldn't clear your search history. \(reason) Try again."
+    }
 }
 
 extension Strings.Settings.ClearHistory.Idle {
@@ -58,6 +61,9 @@ extension Strings.Settings.Featured {
     public enum Retry {}
     public enum Run {}
     public static let action = "Resolve featured artists"
+    public static func failed(reason: String) -> String {
+        "Couldn't resolve featured artists. \(reason) Try again."
+    }
 }
 
 extension Strings.Settings.Featured.Idle {

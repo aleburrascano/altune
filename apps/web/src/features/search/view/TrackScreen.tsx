@@ -31,7 +31,7 @@ function ownershipText(state: SaveState): string {
     case 'ready':
       return strings.search.ownership.ready.status;
     case 'failed':
-      return 'The download failed. Press Retry to try again.';
+      return strings.search.ownership.download.failed;
     case 'unknown':
       return strings.search.ownership.ready.status;
   }

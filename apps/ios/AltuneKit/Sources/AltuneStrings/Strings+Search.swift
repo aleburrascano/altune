@@ -15,6 +15,7 @@ extension Strings.Search {
     public enum Kind {}
     public enum Library {}
     public enum List {}
+    public enum Load {}
     public enum LoadMore {}
     public enum Owned {}
     public enum Ownership {}
@@ -48,6 +49,9 @@ extension Strings.Search.Album.PlayAll {
 extension Strings.Search.Album.SaveAll {
     public static func action(count: Int) -> String {
         "Save \(count)"
+    }
+    public static func failed(saved: Int, failed: Int) -> String {
+        "Saved \(saved), but \(failed) could not be saved. Try again."
     }
     public static func label(count: Int) -> String {
         count == 1 ? "Save \(count) song to your library" : "Save \(count) songs to your library"
@@ -91,6 +95,9 @@ extension Strings.Search.Detail {
 }
 
 extension Strings.Search.Detail.Missing {
+    public static let failed = """
+        This page was opened without enough to find it again, or it is no longer in the results.
+        """
     public static let title = "We couldn't find that"
 }
 
@@ -125,6 +132,9 @@ extension Strings.Search.Favorite {
     public enum Add {}
     public enum Added {}
     public enum Remove {}
+    public static func failed(reason: String) -> String {
+        "Couldn't favourite. \(reason) Try again."
+    }
 }
 
 extension Strings.Search.Favorite.Add {
@@ -196,15 +206,29 @@ extension Strings.Search.Library {
 
 extension Strings.Search.List {
     public enum Pending {}
+    public enum Source {}
 }
 
 extension Strings.Search.List.Pending {
     public static let status = "Still loading, check back in a moment."
 }
 
+extension Strings.Search.List.Source {
+    public static let failed = "Couldn't load this from its source right now. Try again."
+}
+
+extension Strings.Search.Load {
+    public static func failed(reason: String) -> String {
+        "Couldn't load. \(reason) Try again."
+    }
+}
+
 extension Strings.Search.LoadMore {
     public enum Loading {}
     public enum Retry {}
+    public static func failed(reason: String) -> String {
+        "Couldn't load more results. \(reason) Try again."
+    }
 }
 
 extension Strings.Search.LoadMore.Loading {
@@ -234,12 +258,17 @@ extension Strings.Search.Owned.Partial {
 
 extension Strings.Search.Ownership {
     public enum Add {}
+    public enum Download {}
     public enum Ready {}
     public enum Saving {}
 }
 
 extension Strings.Search.Ownership.Add {
     public static let status = "Not in your library yet. Save it to download it."
+}
+
+extension Strings.Search.Ownership.Download {
+    public static let failed = "The download failed. Press Retry to try again."
 }
 
 extension Strings.Search.Ownership.Ready {
@@ -262,25 +291,8 @@ extension Strings.Search.Query.Clear {
 extension Strings.Search.Recent {
     public enum Clear {}
     public enum ClearDialog {}
+    public enum Load {}
     public enum Loading {}
     public enum Start {}
     public static let title = "Recent searches"
-}
-
-extension Strings.Search.Recent.Clear {
-    public static let action = "Clear history"
-    public static let confirm = "Clear recent searches"
-}
-
-extension Strings.Search.Recent.ClearDialog {
-    public static let title = "Clear your recent searches?"
-}
-
-extension Strings.Search.Recent.Loading {
-    public static let status = "Loading recent searches…"
-}
-
-extension Strings.Search.Recent.Start {
-    public static let body = "Find songs, albums and artists to play or save."
-    public static let title = "Search for music"
 }

@@ -1,7 +1,8 @@
 import { useSettingsPorts } from '@features/settings/view/SettingsProvider';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 import { useMutation } from '@tanstack/react-query';
 
 export interface ClearHistoryControl {
@@ -25,7 +26,9 @@ export function useClearHistory(): ClearHistoryControl {
     clearing: mutation.isPending,
     cleared: mutation.isSuccess,
     failure: mutation.isError
-      ? failureText('clear your search history', failureKindOf(mutation.error))
+      ? strings.settings.clearHistory.failed({
+          reason: failureReason(failureKindOf(mutation.error)),
+        })
       : null,
     clear: (onDone) => {
       if (!mutation.isPending) mutation.mutate(undefined, { onSuccess: onDone });

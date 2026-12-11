@@ -109,7 +109,7 @@ describe('the featuring page', () => {
     );
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent("Couldn't load tracks. The server had a problem. Try again.");
+    expect(alert).toHaveTextContent("Couldn't load songs. The server had a problem. Try again.");
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Duet')).toBeInTheDocument();

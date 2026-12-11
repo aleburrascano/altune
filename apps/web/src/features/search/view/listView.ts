@@ -1,6 +1,7 @@
 import type { Hit, HitList } from '@features/search/core/hit';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 
 export type ListView =
   | { readonly kind: 'loading' }
@@ -28,7 +29,12 @@ function emptyView(list: HitList): ListView {
 }
 
 export function listViewOf({ status, list, error }: ListInput): ListView {
-  if (status === 'error') return { kind: 'error', text: failureText('load', failureKindOf(error)) };
+  if (status === 'error') {
+    return {
+      kind: 'error',
+      text: strings.search.load.failed({ reason: failureReason(failureKindOf(error)) }),
+    };
+  }
   if (list === undefined) return { kind: 'loading' };
   return list.items.length > 0 ? { kind: 'items', items: list.items } : emptyView(list);
 }

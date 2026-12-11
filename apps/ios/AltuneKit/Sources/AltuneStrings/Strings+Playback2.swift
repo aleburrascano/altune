@@ -1,3 +1,20 @@
+extension Strings.Playback.Sleep {
+    public enum Cancel {}
+    public enum Duration {}
+    public enum Pausing {}
+    public static let title = "Sleep timer"
+}
+
+extension Strings.Playback.Sleep.Cancel {
+    public static let action = "Turn off sleep timer"
+}
+
+extension Strings.Playback.Sleep.Duration {
+    public static func title(minutes: Int) -> String {
+        "\(minutes) minutes"
+    }
+}
+
 extension Strings.Playback.Sleep.Pausing {
     public static func status(minutes: Int) -> String {
         "Pausing in \(minutes) min"

@@ -9,8 +9,6 @@ interface SignOutPromptProps {
 
 const BUTTON_CLASS = 'button';
 
-const SIGN_OUT_FAILURE_TEXT = "Couldn't sign you out. Try again.";
-
 export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps) {
   const [asking, setAsking] = useState(false);
 
@@ -49,7 +47,7 @@ export function SignOutPrompt({ pending, failed, onConfirm }: SignOutPromptProps
       </button>
       {failed && (
         <p role="alert" className="alert">
-          {SIGN_OUT_FAILURE_TEXT}
+          {strings.account.signOut.failed}
         </p>
       )}
     </fieldset>

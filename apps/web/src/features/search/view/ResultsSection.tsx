@@ -32,13 +32,12 @@ import type { RowActions } from '@features/search/view/useRowActions';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { ActionMessages, failureText, Loading, RetryNotice } from '@shared/ui';
+import { ActionMessages, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const NO_PAGES: readonly SearchPage[] = [];
-const UNRELEASED_UNAVAILABLE = "Unreleased tracks aren't available right now.";
 
 interface SectionBlockProps {
   section: HitSection;
@@ -83,7 +82,8 @@ function UnreleasedBlock({ query, preview, onSeeAll }: UnreleasedBlockProps) {
   const { search } = useSearchPorts();
   const unreleased = useQuery(unreleasedSearchOptions(search, query));
   useReportQueryFailure(unreleased.error, 'unreleased_search');
-  if (unreleased.isError) return <p className="muted">{UNRELEASED_UNAVAILABLE}</p>;
+  if (unreleased.isError)
+    return <p className="muted">{strings.search.unreleased.unavailable.failed}</p>;
   if (unreleased.isPending) return <Loading label={strings.search.unreleased.looking.status} />;
   const hits = unreleased.data;
   if (hits.length === 0) {
@@ -150,7 +150,9 @@ export function ResultsSection({ query }: ResultsSectionProps) {
   if (view === 'error') {
     return (
       <RetryNotice
-        text={failureText('search', failureKindOf(results.error))}
+        text={strings.search.results.search.failed({
+          reason: failureReason(failureKindOf(results.error)),
+        })}
         onRetry={() => {
           void results.refetch();
         }}
@@ -175,7 +177,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
       )}
       {view === 'results' && first?.partial === true && (
         <p role="note" className="muted">
-          Some results may be missing. A music source did not answer in time.
+          {strings.search.results.partial.failed}
         </p>
       )}
       {view !== 'loading' && <FilterChips value={filter} onChange={setFilter} />}
@@ -212,7 +214,7 @@ export function ResultsSection({ query }: ResultsSectionProps) {
           )}
           {results.isFetchNextPageError && (
             <p role="alert" className="alert">
-              {failureText('load', failureKindOf(results.error))}
+              {strings.search.load.failed({ reason: failureReason(failureKindOf(results.error)) })}
             </p>
           )}
           {(results.hasNextPage || results.isFetchNextPageError) && (

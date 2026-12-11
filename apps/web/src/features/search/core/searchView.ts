@@ -50,7 +50,7 @@ export function announcement(view: SearchView, count: number, completeness: Comp
     case 'loading':
       return '';
     case 'error':
-      return 'Search failed';
+      return strings.search.results.announcement.failed;
     case 'empty':
       return strings.search.results.none.status;
     case 'results':

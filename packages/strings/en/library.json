@@ -489,5 +489,152 @@
       "scanned": "int"
     }
   },
-  "library.searchHistory.cleared.status": "Search history cleared."
+  "library.searchHistory.cleared.status": "Search history cleared.",
+  "library.tracks.failed": {
+    "text": "Couldn't load your songs. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.albums.failed": {
+    "text": "Couldn't load your albums. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.artists.failed": {
+    "text": "Couldn't load your artists. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.playlists.failed": {
+    "text": "Couldn't load your playlists. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.playlist.load.failed": {
+    "text": "Couldn't load the playlist. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.playlist.gone.failed": "This playlist no longer exists.",
+  "library.playlist.new.failed": {
+    "text": "Couldn't create the playlist. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.playlist.rename.failed": {
+    "text": "Couldn't rename the playlist. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.playlist.delete.failed": {
+    "text": "Couldn't delete the playlist. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.playlist.removeTrack.failed": {
+    "text": "Couldn't remove the song. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.addToPlaylist.failed": {
+    "text": "Couldn't add to the playlist. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.addToPlaylist.notAdded.failed": {
+    "text": "Created {name}, but the songs could not be added. Add them from the playlist.",
+    "args": {
+      "name": "string"
+    }
+  },
+  "library.track.delete.failed": {
+    "text": "Couldn't delete the song. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.selection.delete.failed": {
+    "text": "Couldn't delete {count} of the songs. {reason} Try again.",
+    "args": {
+      "count": "int",
+      "reason": "string"
+    }
+  },
+  "library.featuring.failed": {
+    "text": "Couldn't load songs. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "library.featuring.incomplete.failed": "This link is incomplete, so there is no artist to show.",
+  "library.group.unknown.failed": "We couldn't tell which one to show.",
+  "library.name.missing.failed": "Give the playlist a name.",
+  "library.name.tooLong.failed": {
+    "text": "Use a shorter name, up to {limit} bytes. Plain letters count as 1; accented, non-Latin and emoji characters count as 2 to 4.",
+    "args": {
+      "limit": "int"
+    }
+  },
+  "library.name.same.failed": "That is already its name.",
+  "library.playAll.partial.failed": {
+    "one": "Couldn't load your whole library, so only {count} song loaded so far will play.",
+    "other": "Couldn't load your whole library, so only {count} songs loaded so far will play.",
+    "args": {
+      "count": "int"
+    }
+  },
+  "library.loadMore.failed": {
+    "text": "Couldn't load more. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web list shows its own load sentence, such as library.tracks.failed, when a later page fails"
+  },
+  "library.playlist.createNamed.failed": {
+    "text": "Couldn't create {name}. {reason} Try again.",
+    "args": {
+      "name": "string",
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web sentence says the playlist with no name, library.playlist.new.failed"
+  },
+  "library.playlist.deleteNamed.failed": {
+    "text": "Couldn't delete {name}. {reason} Try again.",
+    "args": {
+      "name": "string",
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web sentence says the playlist with no name, library.playlist.delete.failed"
+  },
+  "library.track.removeNamed.failed": {
+    "text": "Couldn't remove {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web sentence says the song with no title, library.track.delete.failed"
+  },
+  "library.track.retryNamed.failed": {
+    "text": "Couldn't retry {title}. {reason} Try again.",
+    "args": {
+      "title": "string",
+      "reason": "string"
+    },
+    "platforms": ["ios"],
+    "why": "The web retry sentence says the download with no title, download.retry.failed"
+  }
 }

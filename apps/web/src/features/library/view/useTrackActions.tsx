@@ -8,7 +8,8 @@ import type { TrackRowActions } from '@features/library/view/TrackRows';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
-import { ConfirmDialog, failureText } from '@shared/ui';
+import type { FailedText } from '@shared/ui';
+import { ConfirmDialog, failureReason } from '@shared/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
@@ -21,7 +22,7 @@ export interface DangerAction {
   readonly title: string;
   readonly confirmLabel: string;
   readonly messageFor: (track: LibraryTrack) => string;
-  readonly failureAction: string;
+  readonly failed: FailedText;
   readonly run: (track: LibraryTrack) => Promise<void>;
 }
 
@@ -40,7 +41,7 @@ export function useDeleteDanger(): DangerAction {
     title: strings.library.track.delete.title,
     confirmLabel: strings.library.delete.action,
     messageFor: (track) => strings.library.track.delete.confirm({ track: trackLabel(track) }),
-    failureAction: 'delete the track',
+    failed: strings.library.track.delete.failed,
     run: async (track) => {
       try {
         await library.deleteTrack(track.id);
@@ -128,7 +129,9 @@ export function useTrackActions(
           confirmLabel={danger.confirmLabel}
           busy={remove.isPending}
           failure={
-            remove.isError ? failureText(danger.failureAction, failureKindOf(remove.error)) : null
+            remove.isError
+              ? danger.failed({ reason: failureReason(failureKindOf(remove.error)) })
+              : null
           }
           onConfirm={() => {
             if (!remove.isPending) remove.mutate(asked);
@@ -153,7 +156,9 @@ export function useTrackActions(
   return {
     rows,
     overlay,
-    failure: retry.isError ? failureText('retry the download', failureKindOf(retry.error)) : null,
+    failure: retry.isError
+      ? strings.download.retry.failed({ reason: failureReason(failureKindOf(retry.error)) })
+      : null,
     notice,
   };
 }

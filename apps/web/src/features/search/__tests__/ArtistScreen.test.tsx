@@ -198,7 +198,7 @@ describe('ArtistScreen', () => {
     });
     renderDetail(PATH, ports);
 
-    expect(await screen.findByText("Unreleased tracks aren't available right now.")).toBeVisible();
+    expect(await screen.findByText("Unreleased songs aren't available right now.")).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Ada Artist' })).toBeVisible();
   });
 

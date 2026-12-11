@@ -10,7 +10,7 @@ The web port of `apps/expo/src/features/library`. The Library page keeps its sta
 - Report a failed delete when the track is already gone (`not-found` or `library.audio_orphaned`): the person wanted it gone.
 - Delete or remove without asking first, or let a second click send twice: the confirm button and every save are disabled while the call is in flight, and a failure keeps the dialog and what was typed so it can be retried.
 - Build the player. Playback goes through `PlaybackPort` (play, queue next or last, and warm the visible tracks), which `src/web` fills from the `playback` feature.
-- Show a raw status or error text. `failureText` in `@shared/ui` words every failure and says what to do next.
+- Show a raw status or error text. `failureReason` in `@shared/ui` words why a request failed, and the feature's own `failed` sentence in `packages/strings` says what it was doing and what to do next.
 - Show an unknown acquisition status as a known one: it reads "In library".
 - Load only part of the library and call it "all". Play all and Shuffle fetch every remaining page first; when a page fails they play what loaded and say so.
 - Report a bulk delete as done while any track failed: the dialog stays open, the selection shrinks to the tracks that failed, and Delete retries only those.

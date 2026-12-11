@@ -2,9 +2,10 @@ import type { HistoryEntry } from '@features/search/core/hit';
 import { historyOptions, searchKeys } from '@features/search/core/queries';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useReportQueryFailure } from '@features/search/view/useDiscoverySignals';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 const NO_ENTRIES: readonly HistoryEntry[] = [];
@@ -64,7 +65,9 @@ export function useSearchHistory(): SearchHistoryControl {
       if (!clear.isPending) clear.mutate();
     },
     clearing: clear.isPending,
-    clearFailure: clear.isError ? failureText('clear history', failureKindOf(clear.error)) : null,
+    clearFailure: clear.isError
+      ? strings.search.recent.clear.failed({ reason: failureReason(failureKindOf(clear.error)) })
+      : null,
     record: (query) => {
       record.mutate(query);
     },

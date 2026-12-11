@@ -1,8 +1,9 @@
 import type { Hit } from '@features/search/core/hit';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
 import { useOriginId } from '@features/search/view/useOriginId';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -33,7 +34,9 @@ export function useWrongAlbum(hit: Hit): WrongAlbumControl {
   }
   return {
     state: stateOf(),
-    failure: mutation.isError ? failureText('send that', failureKindOf(mutation.error)) : null,
+    failure: mutation.isError
+      ? strings.search.wrongAlbum.failed({ reason: failureReason(failureKindOf(mutation.error)) })
+      : null,
     report: () => {
       if (!mutation.isPending && !mutation.isSuccess) mutation.mutate();
     },

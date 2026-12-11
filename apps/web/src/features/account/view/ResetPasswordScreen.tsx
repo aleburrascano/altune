@@ -1,7 +1,7 @@
 import { authFailureText } from '@features/account/core/authText';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { revokeOtherSessions } from '@features/account/core/revokeOthers';
-import { newPasswordProblems, PASSWORD_REQUIREMENTS_HINT } from '@features/account/core/validation';
+import { newPasswordProblems } from '@features/account/core/validation';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
@@ -13,10 +13,6 @@ import { useAuthSource } from '@shared/auth';
 import { useTelemetry } from '@shared/telemetry';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-
-const GENERIC_UPDATE_TEXT = "Couldn't update your password. Please try again.";
-const OTHERS_NOT_REVOKED_TEXT =
-  "We couldn't sign out your other devices. They may still be signed in.";
 
 interface NewPasswordFormProps {
   pending: boolean;
@@ -49,7 +45,7 @@ function NewPasswordForm({ pending, failure, onSubmit }: NewPasswordFormProps) {
         type="password"
         autoComplete="new-password"
         value={password}
-        hint={PASSWORD_REQUIREMENTS_HINT}
+        hint={strings.account.passwordRequirements.body}
         problem={attempted ? problems.password : null}
         onChange={setPassword}
       />
@@ -69,7 +65,7 @@ function InvalidRecoveryLinkNotice() {
   return (
     <AuthPage>
       <h1>{strings.account.invalidLink.title}</h1>
-      <p role="alert">Open the reset link from your email on this device, or request a new one.</p>
+      <p role="alert">{strings.account.invalidLink.body}</p>
       <Link to={ACCOUNT_PATH.forgotPassword}>{strings.account.invalidLink.action}</Link>
     </AuthPage>
   );
@@ -79,7 +75,7 @@ function PasswordUpdatedNotice() {
   return (
     <AuthPage>
       <h1>{strings.account.passwordUpdated.title}</h1>
-      <p role="alert">{OTHERS_NOT_REVOKED_TEXT}</p>
+      <p role="alert">{strings.account.newPassword.revokeOthers.failed}</p>
       <Link to="/">{strings.account.passwordUpdated.action}</Link>
     </AuthPage>
   );
@@ -89,9 +85,10 @@ function ChooseNewPassword() {
   const source = useAuthSource();
   const { state, run } = useAction<string, boolean>(async (password): Promise<Attempt<boolean>> => {
     const reply = await source.updatePassword(password);
-    if (!reply.ok) return { ok: false, text: authFailureText(reply.reason, GENERIC_UPDATE_TEXT) };
+    if (!reply.ok)
+      return { ok: false, text: authFailureText(reply.reason, strings.account.newPassword.failed) };
     return { ok: true, done: await revokeOtherSessions(source) };
-  }, GENERIC_UPDATE_TEXT);
+  }, strings.account.newPassword.failed);
   if (state.kind === 'done') {
     return state.done ? <Navigate to="/" replace /> : <PasswordUpdatedNotice />;
   }

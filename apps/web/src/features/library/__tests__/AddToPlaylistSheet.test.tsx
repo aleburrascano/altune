@@ -204,7 +204,7 @@ describe('the add to playlist sheet', () => {
 
     expect(
       await screen.findByText(
-        'Created Road trip, but the tracks could not be added. Add them from the playlist.',
+        'Created Road trip, but the songs could not be added. Add them from the playlist.',
       ),
     ).toBeInTheDocument();
   });

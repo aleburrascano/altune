@@ -53,5 +53,15 @@
     "text": "Dismiss",
     "platforms": ["ios"],
     "why": "The web shows a changed password on its own confirmation page, which has a Continue to Altune link instead"
+  },
+  "app.boundary.title": {
+    "text": "Something went wrong",
+    "platforms": ["web"],
+    "why": "The iOS app has no screen that replaces a view after a rendering error"
+  },
+  "app.boundary.body": {
+    "text": "The page hit a problem. Your changes on the server are safe.",
+    "platforms": ["web"],
+    "why": "The iOS app has no screen that replaces a view after a rendering error"
   }
 }

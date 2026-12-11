@@ -13,14 +13,14 @@ function utf8Length(text: string): number {
 
 export function checkName(raw: string, current: string | null): NameCheck {
   const name = raw.trim();
-  if (name === '') return { ok: false, problem: 'Give the playlist a name.' };
+  if (name === '') return { ok: false, problem: strings.library.name.missing.failed };
   if (utf8Length(name) > MAX_NAME_BYTES) {
     return {
       ok: false,
-      problem: `Use a shorter name, up to ${String(MAX_NAME_BYTES)} bytes. Plain letters count as 1; accented, non-Latin and emoji characters count as 2 to 4.`,
+      problem: strings.library.name.tooLong.failed({ limit: MAX_NAME_BYTES }),
     };
   }
-  if (name === current) return { ok: false, problem: 'That is already its name.' };
+  if (name === current) return { ok: false, problem: strings.library.name.same.failed };
   return { ok: true, name };
 }
 
@@ -41,7 +41,7 @@ export function addedText(outcome: AddOutcome, playlistName: string): string {
 
 export function createdText({ playlist, outcome }: CreatedPlaylist): string {
   if (outcome === null) {
-    return `Created ${playlist.name}, but the tracks could not be added. Add them from the playlist.`;
+    return strings.library.addToPlaylist.notAdded.failed({ name: playlist.name });
   }
   return `${strings.library.addToPlaylist.created.status({ name: playlist.name })} ${addedText(outcome, playlist.name)}`;
 }

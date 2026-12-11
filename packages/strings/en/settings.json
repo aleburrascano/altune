@@ -141,5 +141,17 @@
     "text": "Remove",
     "platforms": ["ios"],
     "why": "The web settings screen has no offline storage section"
+  },
+  "settings.featured.failed": {
+    "text": "Couldn't resolve featured artists. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "settings.clearHistory.failed": {
+    "text": "Couldn't clear your search history. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
   }
 }

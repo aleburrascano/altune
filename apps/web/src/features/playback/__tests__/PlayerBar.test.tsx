@@ -25,7 +25,7 @@ interface Recording {
   readonly calls: string[];
 }
 
-const PLAY_FAILURE_TEXT = /play this track/i;
+const PLAY_FAILURE_TEXT = /play this song/i;
 
 function recording(snapshot: PlayerSnapshot): Recording {
   const calls: string[] = [];

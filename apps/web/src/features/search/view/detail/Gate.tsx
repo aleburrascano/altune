@@ -20,9 +20,7 @@ export function DetailGate({ detail, children }: DetailGateProps) {
       return (
         <section aria-labelledby="missing-title" className="grid gap-2">
           <h1 id="missing-title">{strings.search.detail.missing.title}</h1>
-          <p className="muted">
-            This page was opened without enough to find it again, or it is no longer in the results.
-          </p>
+          <p className="muted">{strings.search.detail.missing.failed}</p>
           <p>
             <Link to={detail.backTo}>{strings.search.detail.missing.action}</Link>
           </p>

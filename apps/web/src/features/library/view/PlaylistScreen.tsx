@@ -12,7 +12,7 @@ import type { DangerAction } from '@features/library/view/useTrackActions';
 import { useTrackActions } from '@features/library/view/useTrackActions';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { ActionMessages, ConfirmDialog, failureText, Loading, RetryNotice } from '@shared/ui';
+import { ActionMessages, ConfirmDialog, failureReason, Loading, RetryNotice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -35,7 +35,7 @@ function useRemoveDanger(playlist: PlaylistDetail): DangerAction {
         track: trackLabel(track),
         playlist: playlist.name,
       }),
-    failureAction: 'remove the track',
+    failed: strings.library.playlist.removeTrack.failed,
     run: (track) => playlists.removeTracks(playlist.id, [track.id]),
   };
 }
@@ -167,12 +167,14 @@ export function PlaylistScreen() {
       </Link>
       {query.isError && failureKindOf(query.error) === 'not-found' && (
         <p role="alert" className="alert">
-          This playlist no longer exists.
+          {strings.library.playlist.gone.failed}
         </p>
       )}
       {query.isError && failureKindOf(query.error) !== 'not-found' && (
         <RetryNotice
-          text={failureText('load the playlist', failureKindOf(query.error))}
+          text={strings.library.playlist.load.failed({
+            reason: failureReason(failureKindOf(query.error)),
+          })}
           onRetry={() => {
             void query.refetch();
           }}

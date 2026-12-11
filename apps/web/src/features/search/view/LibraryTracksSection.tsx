@@ -3,7 +3,7 @@ import { libraryTracksOptions } from '@features/search/core/queries';
 import { useOpenPlaylistSheet, useSearchPorts } from '@features/search/view/SearchProvider';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { failureText, formatDuration, Loading, RetryNotice } from '@shared/ui';
+import { failureReason, formatDuration, Loading, RetryNotice } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 
@@ -92,7 +92,7 @@ export function LibraryTracksSection({ by, identityKey }: LibraryTracksSectionPr
       </h2>
       {library.isError && (
         <RetryNotice
-          text={failureText('load', failureKindOf(library.error))}
+          text={strings.search.load.failed({ reason: failureReason(failureKindOf(library.error)) })}
           onRetry={() => {
             void library.refetch();
           }}

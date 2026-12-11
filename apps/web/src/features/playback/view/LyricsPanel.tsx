@@ -101,7 +101,7 @@ export function LyricsPanel({ track, positionMs, onSeek, onBack }: LyricsPanelPr
       )}
       {view === 'error' && (
         <div role="alert" className="notice">
-          <p className="alert">Couldn&apos;t load lyrics.</p>
+          <p className="alert">{strings.playback.lyrics.load.failed}</p>
           <button type="button" className="button" onClick={retry}>
             {strings.common.retry.action}
           </button>

@@ -28,8 +28,8 @@ class Catcher extends Component<CatcherProps, CatcherState> {
     if (!this.state.failed) return this.props.children;
     return (
       <section role="alert" className="grid gap-2 p-4">
-        <h1>Something went wrong</h1>
-        <p>The page hit a problem. Your changes on the server are safe.</p>
+        <h1>{strings.app.boundary.title}</h1>
+        <p>{strings.app.boundary.body}</p>
         <div>
           <button
             type="button"

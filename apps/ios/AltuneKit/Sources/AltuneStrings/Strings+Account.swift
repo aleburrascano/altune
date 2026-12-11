@@ -3,6 +3,7 @@ extension Strings {
 }
 
 extension Strings.Account {
+    public enum Auth {}
     public enum BackToSignIn {}
     public enum CheckEmail {}
     public enum ConfirmNewPasswordField {}
@@ -11,14 +12,84 @@ extension Strings.Account {
     public enum EmailField {}
     public enum ForgotPassword {}
     public enum Google {}
+    public enum Link {}
     public enum LinkFailed {}
     public enum NewPassword {}
     public enum NewPasswordField {}
+    public enum Oauth {}
     public enum PasswordField {}
+    public enum PasswordRequirements {}
     public enum ResetRequest {}
     public enum SignIn {}
     public enum SignOut {}
     public enum SignUp {}
+}
+
+extension Strings.Account.Auth {
+    public enum CredentialsCheck {}
+    public enum EmailNotConfirmed {}
+    public enum InvalidCredentials {}
+    public enum Network {}
+    public enum Refused {}
+    public enum ServerTrouble {}
+    public enum SignUpClosed {}
+    public enum Storage {}
+    public enum Suspended {}
+    public enum TooManyAttempts {}
+    public enum Unreadable {}
+    public enum WeakPassword {}
+}
+
+extension Strings.Account.Auth.CredentialsCheck {
+    public static let failed = "That email and password don't match. Check them and try again."
+}
+
+extension Strings.Account.Auth.EmailNotConfirmed {
+    public static let failed =
+        "Confirm your email first. Check your inbox for the confirmation link."
+}
+
+extension Strings.Account.Auth.InvalidCredentials {
+    public static let failed = "Email or password is incorrect."
+}
+
+extension Strings.Account.Auth.Network {
+    public static let failed = "Can't reach the server. Check your connection and try again."
+}
+
+extension Strings.Account.Auth.Refused {
+    public static let failed = "Altune refused the request. Check your details and try again."
+}
+
+extension Strings.Account.Auth.ServerTrouble {
+    public static let failed = "Altune is having trouble right now. Try again in a moment."
+}
+
+extension Strings.Account.Auth.SignUpClosed {
+    public static let failed = "Sign-ups are closed right now."
+}
+
+extension Strings.Account.Auth.Storage {
+    public static let failed = "This device couldn't save the session. Try again."
+}
+
+extension Strings.Account.Auth.Suspended {
+    public static let failed = "This account is suspended."
+}
+
+extension Strings.Account.Auth.TooManyAttempts {
+    public static let failed = "Too many attempts. Wait a moment and try again."
+}
+
+extension Strings.Account.Auth.Unreadable {
+    public static let failed =
+        "Altune sent a reply this app can't read. Try again, or update the app."
+}
+
+extension Strings.Account.Auth.WeakPassword {
+    public static func failed(requirements: String) -> String {
+        "Choose a stronger password. \(requirements)"
+    }
 }
 
 extension Strings.Account.BackToSignIn {
@@ -39,7 +110,12 @@ extension Strings.Account.ConfirmNewPasswordField {
 }
 
 extension Strings.Account.ConfirmPasswordField {
+    public enum Mismatch {}
     public static let title = "Confirm password"
+}
+
+extension Strings.Account.ConfirmPasswordField.Mismatch {
+    public static let failed = "Passwords don't match."
 }
 
 extension Strings.Account.Divider {
@@ -47,7 +123,12 @@ extension Strings.Account.Divider {
 }
 
 extension Strings.Account.EmailField {
+    public enum Invalid {}
     public static let title = "Email"
+}
+
+extension Strings.Account.EmailField.Invalid {
+    public static let failed = "Enter a valid email address."
 }
 
 extension Strings.Account.ForgotPassword {
@@ -59,21 +140,58 @@ extension Strings.Account.Google {
     public static let title = "Google"
 }
 
+extension Strings.Account.Link {
+    public enum Expired {}
+    public enum Refused {}
+    public enum Unreachable {}
+}
+
+extension Strings.Account.Link.Expired {
+    public static let failed = "This link has expired. Request a new one from the sign-in screen."
+}
+
+extension Strings.Account.Link.Refused {
+    public static let failed =
+        "It may have expired or already been used. Request a new one from the sign-in screen."
+}
+
+extension Strings.Account.Link.Unreachable {
+    public static let failed =
+        "We could not reach the server. Check your connection and open the link again."
+}
+
 extension Strings.Account.LinkFailed {
     public static let title = "This link didn't work"
 }
 
 extension Strings.Account.NewPassword {
+    public enum RevokeOthers {}
     public static let action = "Update password"
+    public static let failed = "Couldn't update your password. Please try again."
     public static let title = "Choose a new password"
 }
 
+extension Strings.Account.NewPassword.RevokeOthers {
+    public static let failed =
+        "We couldn't sign out your other devices. They may still be signed in."
+}
+
 extension Strings.Account.NewPasswordField {
+    public enum Weak {}
     public static let title = "New password"
+}
+
+extension Strings.Account.NewPasswordField.Weak {
+    public static let failed = "That password doesn't meet the requirements."
+}
+
+extension Strings.Account.Oauth {
+    public static let failed = "Couldn't sign in with that provider. Please try again."
 }
 
 extension Strings.Account.PasswordField {
     public enum Hide {}
+    public enum Missing {}
     public enum Show {}
     public static let title = "Password"
 }
@@ -82,14 +200,24 @@ extension Strings.Account.PasswordField.Hide {
     public static let label = "Hide password"
 }
 
+extension Strings.Account.PasswordField.Missing {
+    public static let failed = "Enter your password."
+}
+
 extension Strings.Account.PasswordField.Show {
     public static let label = "Show password"
+}
+
+extension Strings.Account.PasswordRequirements {
+    public static let body =
+        "Use 8+ characters with upper- and lowercase letters, a number, and a symbol."
 }
 
 extension Strings.Account.ResetRequest {
     public enum Sent {}
     public static let action = "Send reset link"
     public static let body = "Enter your email and we'll send you a link to choose a new password."
+    public static let failed = "Couldn't send the reset email. Please try again."
     public static let title = "Reset your password"
 }
 
@@ -104,6 +232,7 @@ extension Strings.Account.SignIn {
     public enum Prompt {}
     public enum Welcome {}
     public static let action = "Sign in"
+    public static let failed = "Couldn't sign you in. Please try again."
 }
 
 extension Strings.Account.SignIn.Prompt {
@@ -117,6 +246,7 @@ extension Strings.Account.SignIn.Welcome {
 extension Strings.Account.SignOut {
     public static let action = "Sign out"
     public static let confirm = "Sign out of Altune?"
+    public static let failed = "Couldn't sign you out. Try again."
 }
 
 extension Strings.Account.SignUp {
@@ -124,6 +254,7 @@ extension Strings.Account.SignUp {
     public enum Prompt {}
     public enum Sent {}
     public static let action = "Sign up"
+    public static let failed = "Couldn't create your account. Please try again."
 }
 
 extension Strings.Account.SignUp.Pitch {

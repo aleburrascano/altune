@@ -3,10 +3,14 @@ language: typescript
 severity: error
 message: A word a user reads lives in packages/strings, and code reads it as strings.area.subject.role. Add the text to packages/strings/en/ and run npm run build there.
 files:
+  - apps/web/src/features/account/core/authLink.ts
+  - apps/web/src/features/account/core/authText.ts
   - apps/web/src/features/account/core/linkCompleter.ts
   - apps/web/src/features/account/core/paths.ts
   - apps/web/src/features/account/core/recoveryWindow.ts
   - apps/web/src/features/account/core/revokeOthers.ts
+  - apps/web/src/features/account/core/signIn.ts
+  - apps/web/src/features/account/core/validation.ts
   - apps/web/src/features/account/index.ts
   - apps/web/src/features/account/view/signIn/**/*.ts
   - apps/web/src/features/account/view/signOut/useSignOut.ts
@@ -19,6 +23,7 @@ files:
   - apps/web/src/features/download/core/frames.ts
   - apps/web/src/features/download/core/lifecycle.ts
   - apps/web/src/features/download/core/phase.ts
+  - apps/web/src/features/download/core/retry.ts
   - apps/web/src/features/download/core/signals.ts
   - apps/web/src/features/download/core/stream.ts
   - apps/web/src/features/download/index.ts
@@ -33,6 +38,7 @@ files:
   - apps/web/src/features/library/core/errors.ts
   - apps/web/src/features/library/core/featuring.ts
   - apps/web/src/features/library/core/libraryView.ts
+  - apps/web/src/features/library/core/playlistRules.ts
   - apps/web/src/features/library/core/queries.ts
   - apps/web/src/features/library/core/routes.ts
   - apps/web/src/features/library/core/selection.ts
@@ -40,6 +46,7 @@ files:
   - apps/web/src/features/library/index.ts
   - apps/web/src/features/library/ports/libraryPorts.ts
   - apps/web/src/features/library/view/useBulkDelete.ts
+  - apps/web/src/features/library/view/usePlayAll.ts
   - apps/web/src/features/library/view/usePlaylistMutations.ts
   - apps/web/src/features/library/view/useSelection.ts
   - apps/web/src/features/playback/adapters/audio/htmlAudio.ts
@@ -51,6 +58,7 @@ files:
   - apps/web/src/features/playback/adapters/storage/audioStore.ts
   - apps/web/src/features/playback/core/audioCache.ts
   - apps/web/src/features/playback/core/audioUrls.ts
+  - apps/web/src/features/playback/core/display.ts
   - apps/web/src/features/playback/core/listenSignals.ts
   - apps/web/src/features/playback/core/lyrics.ts
   - apps/web/src/features/playback/core/playStart.ts
@@ -86,7 +94,9 @@ files:
   - apps/web/src/features/search/core/queries.ts
   - apps/web/src/features/search/core/resultsFilter.ts
   - apps/web/src/features/search/core/routes.ts
+  - apps/web/src/features/search/core/saveAll.ts
   - apps/web/src/features/search/core/searchQuery.ts
+  - apps/web/src/features/search/core/searchView.ts
   - apps/web/src/features/search/core/unreleased.ts
   - apps/web/src/features/search/index.ts
   - apps/web/src/features/search/ports/searchPorts.ts
@@ -169,6 +179,7 @@ files:
   - apps/web/src/shared/timing/core/deadline.ts
   - apps/web/src/shared/timing/core/wallClock.ts
   - apps/web/src/shared/timing/index.ts
+  - apps/web/src/shared/ui/core/failureReason.ts
   - apps/web/src/shared/ui/core/format.ts
   - apps/web/src/shared/ui/core/webUrl.ts
   - apps/web/src/shared/ui/index.ts
@@ -214,10 +225,15 @@ language: tsx
 severity: error
 message: A word a user reads lives in packages/strings, and code reads it as strings.area.subject.role. Add the text to packages/strings/en/ and run npm run build there.
 files:
+  - apps/web/src/features/account/view/ForgotPasswordScreen.tsx
   - apps/web/src/features/account/view/FormField.tsx
+  - apps/web/src/features/account/view/OAuthButtons.tsx
+  - apps/web/src/features/account/view/ResetPasswordScreen.tsx
+  - apps/web/src/features/account/view/SignUpScreen.tsx
   - apps/web/src/features/account/view/auth/**/*.tsx
   - apps/web/src/features/account/view/signIn/**/*.tsx
   - apps/web/src/features/account/view/signOut/Button.tsx
+  - apps/web/src/features/account/view/signOut/Prompt.tsx
   - apps/web/src/features/download/view/DownloadsDock.tsx
   - apps/web/src/features/download/view/DownloadsProvider.tsx
   - apps/web/src/features/download/view/ListSheet.tsx
@@ -226,18 +242,22 @@ files:
   - apps/web/src/features/library/view/AddToPlaylistSheet.tsx
   - apps/web/src/features/library/view/AddTracksDialog.tsx
   - apps/web/src/features/library/view/Controls.tsx
+  - apps/web/src/features/library/view/FeaturingScreen.tsx
   - apps/web/src/features/library/view/GroupSections.tsx
+  - apps/web/src/features/library/view/GroupTracksScreen.tsx
   - apps/web/src/features/library/view/LibraryProvider.tsx
   - apps/web/src/features/library/view/LibraryScreen.tsx
   - apps/web/src/features/library/view/LinkRows.tsx
   - apps/web/src/features/library/view/NameDialog.tsx
   - apps/web/src/features/library/view/PagedBody.tsx
   - apps/web/src/features/library/view/PlayControls.tsx
+  - apps/web/src/features/library/view/PlaylistScreen.tsx
   - apps/web/src/features/library/view/SelectionBar.tsx
   - apps/web/src/features/library/view/TrackRows.tsx
   - apps/web/src/features/library/view/TracksSection.tsx
   - apps/web/src/features/library/view/useTrackActions.tsx
   - apps/web/src/features/playback/view/FailureNotice.tsx
+  - apps/web/src/features/playback/view/LyricsPanel.tsx
   - apps/web/src/features/playback/view/MiniPlayer.tsx
   - apps/web/src/features/playback/view/NowPlaying.tsx
   - apps/web/src/features/playback/view/Options.tsx
@@ -252,14 +272,20 @@ files:
   - apps/web/src/features/search/view/FilterChips.tsx
   - apps/web/src/features/search/view/LibraryTracksSection.tsx
   - apps/web/src/features/search/view/QueryBox.tsx
+  - apps/web/src/features/search/view/RecentSearches.tsx
   - apps/web/src/features/search/view/ResultRow.tsx
+  - apps/web/src/features/search/view/ResultsSection.tsx
   - apps/web/src/features/search/view/SearchProvider.tsx
   - apps/web/src/features/search/view/SearchScreen.tsx
   - apps/web/src/features/search/view/TopMatchButton.tsx
+  - apps/web/src/features/search/view/TrackScreen.tsx
+  - apps/web/src/features/search/view/detail/Gate.tsx
   - apps/web/src/features/search/view/detail/Header.tsx
   - apps/web/src/features/search/view/hit/Controls.tsx
   - apps/web/src/features/search/view/hit/List.tsx
+  - apps/web/src/features/search/view/hit/ListSection.tsx
   - apps/web/src/features/search/view/unreleased/List.tsx
+  - apps/web/src/features/search/view/unreleased/Rail.tsx
   - apps/web/src/features/search/view/unreleased/Screen.tsx
   - apps/web/src/features/search/view/unreleased/VersionsSheet.tsx
   - apps/web/src/features/settings/view/AppearanceSection.tsx
@@ -276,6 +302,7 @@ files:
   - apps/web/src/shared/ui/view/**/*.tsx
   - apps/web/src/web/view/App.tsx
   - apps/web/src/web/view/AppFrame.tsx
+  - apps/web/src/web/view/ErrorBoundary.tsx
   - apps/web/src/web/view/HomeScreen.tsx
   - apps/web/src/web/view/NotFoundScreen.tsx
   - apps/web/src/web/view/Routes.tsx

@@ -11,8 +11,6 @@ import { useAuthSource } from '@shared/auth';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
-const GENERIC_RESET_TEXT = "Couldn't send the reset email. Please try again.";
-
 interface ForgotPasswordFormProps {
   pending: boolean;
   failure: string | null;
@@ -57,8 +55,8 @@ export function ForgotPasswordScreen() {
     const reply = await source.requestPasswordReset(email);
     return reply.ok
       ? { ok: true, done: null }
-      : { ok: false, text: authFailureText(reply.reason, GENERIC_RESET_TEXT) };
-  }, GENERIC_RESET_TEXT);
+      : { ok: false, text: authFailureText(reply.reason, strings.account.resetRequest.failed) };
+  }, strings.account.resetRequest.failed);
   const sent = state.kind === 'done';
   return (
     <AuthPage>

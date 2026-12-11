@@ -1,10 +1,6 @@
 import { authFailureText } from '@features/account/core/authText';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
-import {
-  emailProblem,
-  newPasswordProblems,
-  PASSWORD_REQUIREMENTS_HINT,
-} from '@features/account/core/validation';
+import { emailProblem, newPasswordProblems } from '@features/account/core/validation';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
@@ -18,8 +14,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 type SignUpOutcome = Extract<SignUpReply, { ok: true }>['outcome'];
-
-const GENERIC_SIGN_UP_TEXT = "Couldn't create your account. Please try again.";
 
 interface SignUpFormProps {
   pending: boolean;
@@ -69,7 +63,7 @@ function SignUpForm({ pending, failure, onSubmit }: SignUpFormProps) {
         type="password"
         autoComplete="new-password"
         value={password}
-        hint={PASSWORD_REQUIREMENTS_HINT}
+        hint={strings.account.passwordRequirements.body}
         problem={attempted ? passwordIssues.password : null}
         onChange={setPassword}
       />
@@ -102,9 +96,9 @@ export function SignUpScreen() {
       const reply = await source.signUp(credentials);
       return reply.ok
         ? { ok: true, done: reply.outcome }
-        : { ok: false, text: authFailureText(reply.reason, GENERIC_SIGN_UP_TEXT) };
+        : { ok: false, text: authFailureText(reply.reason, strings.account.signUp.failed) };
     },
-    GENERIC_SIGN_UP_TEXT,
+    strings.account.signUp.failed,
   );
   if (state.kind === 'done' && state.done === 'awaiting-confirmation') return <CheckEmailNotice />;
   return (

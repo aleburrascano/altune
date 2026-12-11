@@ -1,0 +1,20 @@
+{
+  "error.kind.offline.body": "You seem to be offline.",
+  "error.kind.timeout.body": "The server took too long to answer.",
+  "error.kind.unauthorized.body": "Your session has ended. Sign in again.",
+  "error.kind.rateLimited.body": "Too many requests. Wait a moment.",
+  "error.kind.notAllowed.body": "That is not allowed right now.",
+  "error.kind.server.body": "The server had a problem.",
+  "error.kind.notFound.body": "It could not be found.",
+  "error.kind.unknown.body": "Something went wrong.",
+  "error.kind.unreadable.body": {
+    "text": "Altune sent a reply this app can't read.",
+    "platforms": ["ios"],
+    "why": "The web FailureKind has no unreadable-reply member; a reply that fails to decode throws ContractError, which failureKindOf reports as unknown"
+  },
+  "error.kind.cancelled.body": {
+    "text": "The request was cancelled.",
+    "platforms": ["ios"],
+    "why": "The web FailureKind has no cancelled member; failureKindOf reports an aborted request as unknown"
+  }
+}

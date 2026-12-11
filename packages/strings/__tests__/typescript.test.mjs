@@ -36,10 +36,16 @@ test('a text too long for its line moves under its key, as the formatter prints 
   assert.match(ts, new RegExp(`\\n {6}title:\\n {8}'${text}',\\n`));
 });
 
-test('a text too long even on its own line stays beside its key, as the formatter prints it', () => {
+test('a text too long even on its own line stays beside a key of four letters or fewer, as the formatter prints it', () => {
   const text = 'word '.repeat(30).trim();
-  const ts = renderTypescript(entriesOf({ 'library.abc.title': text }));
-  assert.match(ts, new RegExp(`\\n {6}title: '${text}',\\n`));
+  const ts = renderTypescript(entriesOf({ 'library.abc.body': text }));
+  assert.match(ts, new RegExp(`\\n {6}body: '${text}',\\n`));
+});
+
+test('a text too long even on its own line goes under a longer key, as the formatter prints it', () => {
+  const text = 'word '.repeat(30).trim();
+  const ts = renderTypescript(entriesOf({ 'library.abc.failed': text }));
+  assert.match(ts, new RegExp(`\\n {6}failed:\\n {8}'${text}',\\n`));
 });
 
 test('typescript leaves out a key marked for ios only', () => {

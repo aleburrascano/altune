@@ -1,9 +1,11 @@
 import { libraryKeys } from '@features/library/core/queries';
 import type { AddOutcome, CreatedPlaylist, Playlist } from '@features/library/core/types';
 import { useLibraryPorts } from '@features/library/view/LibraryProvider';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
 import { warn } from '@shared/log';
-import { failureText } from '@shared/ui';
+import type { FailedText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
@@ -37,14 +39,16 @@ export interface Control<Request, Reply> {
 
 function controlOf<Request, Reply>(
   mutation: UseMutationResult<Reply, Error, Request>,
-  action: string,
+  failed: FailedText,
 ): Control<Request, Reply> {
   return {
     run: (request, onDone) => {
       if (!mutation.isPending) mutation.mutate(request, { onSuccess: onDone });
     },
     busy: mutation.isPending,
-    failure: mutation.isError ? failureText(action, failureKindOf(mutation.error)) : null,
+    failure: mutation.isError
+      ? failed({ reason: failureReason(failureKindOf(mutation.error)) })
+      : null,
     reset: mutation.reset,
   };
 }
@@ -82,7 +86,7 @@ export function useCreatePlaylist(): Control<CreateRequest, CreatedPlaylist> {
     },
     onSettled: refresh,
   });
-  return controlOf(mutation, 'create the playlist');
+  return controlOf(mutation, strings.library.playlist.new.failed);
 }
 
 export function useAddToPlaylist(): Control<AddRequest, AddOutcome> {
@@ -92,7 +96,7 @@ export function useAddToPlaylist(): Control<AddRequest, AddOutcome> {
     mutationFn: ({ playlistId, trackIds }: AddRequest) => playlists.addTracks(playlistId, trackIds),
     onSettled: refresh,
   });
-  return controlOf(mutation, 'add to the playlist');
+  return controlOf(mutation, strings.library.addToPlaylist.failed);
 }
 
 export function useRenamePlaylist(): Control<RenameRequest, Playlist> {
@@ -102,7 +106,7 @@ export function useRenamePlaylist(): Control<RenameRequest, Playlist> {
     mutationFn: ({ playlistId, name }: RenameRequest) => playlists.rename(playlistId, name),
     onSettled: refresh,
   });
-  return controlOf(mutation, 'rename the playlist');
+  return controlOf(mutation, strings.library.playlist.rename.failed);
 }
 
 export function useDeletePlaylist(): Control<string, void> {
@@ -116,5 +120,5 @@ export function useDeletePlaylist(): Control<string, void> {
     },
     onSettled: refresh,
   });
-  return controlOf(mutation, 'delete the playlist');
+  return controlOf(mutation, strings.library.playlist.delete.failed);
 }

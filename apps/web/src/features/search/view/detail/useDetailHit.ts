@@ -4,8 +4,9 @@ import type { DetailKind } from '@features/search/core/routes';
 import { QUERY_PARAM, searchPath } from '@features/search/core/routes';
 import { isSearchableQuery } from '@features/search/core/searchQuery';
 import { useSearchPorts } from '@features/search/view/SearchProvider';
+import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
 
@@ -44,7 +45,7 @@ export function useDetailHit(kind: DetailKind): DetailState {
   if (resolved.isError) {
     return {
       status: 'failed',
-      text: failureText('load', failureKindOf(resolved.error)),
+      text: strings.search.load.failed({ reason: failureReason(failureKindOf(resolved.error)) }),
       retry: () => {
         void resolved.refetch();
       },

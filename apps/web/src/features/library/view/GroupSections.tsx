@@ -26,7 +26,7 @@ export function AlbumsSection({ q, sort }: GroupSectionProps) {
     <PagedBody
       query={query}
       count={albums.length}
-      failureNoun="albums"
+      failed={strings.library.albums.failed}
       loadingText={strings.library.albums.loading.status}
       emptyText={q === '' ? strings.library.albums.empty : strings.library.albums.noMatch.empty}
     >
@@ -52,7 +52,7 @@ export function ArtistsSection({ q, sort }: GroupSectionProps) {
     <PagedBody
       query={query}
       count={artists.length}
-      failureNoun="artists"
+      failed={strings.library.artists.failed}
       loadingText={strings.library.artists.loading.status}
       emptyText={q === '' ? strings.library.artists.empty : strings.library.artists.noMatch.empty}
     >
@@ -82,7 +82,7 @@ export function PlaylistsSection({ sort }: PlaylistsSectionProps) {
     <PagedBody
       query={query}
       count={items.length}
-      failureNoun="playlists"
+      failed={strings.library.playlists.failed}
       loadingText={strings.library.playlists.loading.status}
       emptyText={strings.library.playlists.empty}
     >

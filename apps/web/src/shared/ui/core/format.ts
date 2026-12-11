@@ -7,7 +7,3 @@ export function formatDuration(totalSeconds: number): string {
   const seconds = String(whole % SECONDS_PER_MINUTE).padStart(SECOND_DIGITS, '0');
   return `${String(minutes)}:${seconds}`;
 }
-
-export function countLabel(count: number, noun: string): string {
-  return count === 1 ? `${String(count)} ${noun}` : `${String(count)} ${noun}s`;
-}

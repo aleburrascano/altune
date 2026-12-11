@@ -3,7 +3,7 @@ import { refusalText } from '@features/download/core/retry';
 import { useDownloadsService } from '@features/download/view/DownloadsProvider';
 import { strings } from '@generated/strings';
 import { failureKindOf } from '@shared/failure';
-import { failureText } from '@shared/ui';
+import { failureReason } from '@shared/ui';
 import { useMutation } from '@tanstack/react-query';
 
 interface RetryButtonProps {
@@ -19,7 +19,7 @@ export function RetryButton({ entry }: RetryButtonProps) {
   const retry = useMutation({ mutationFn: () => service.retry(entry.trackId) });
   const refused = retry.data?.kind === 'refused' ? refusalText(retry.data.refusal) : null;
   const failed = retry.isError
-    ? failureText('retry the download', failureKindOf(retry.error))
+    ? strings.download.retry.failed({ reason: failureReason(failureKindOf(retry.error)) })
     : null;
   const message = refused ?? failed;
   return (

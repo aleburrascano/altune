@@ -57,7 +57,7 @@ function GroupTracksPage({ by }: GroupTracksPageProps) {
         {subtitle !== null && <p className="muted">{subtitle}</p>}
       </header>
       {scope === null ? (
-        <p className="muted">We couldn't tell which one to show.</p>
+        <p className="muted">{strings.library.group.unknown.failed}</p>
       ) : (
         <TracksSection scope={scope} q="" sort={null} emptyText={group.empty} />
       )}

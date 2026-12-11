@@ -438,5 +438,22 @@
     "text": "Forward 10 seconds",
     "platforms": ["web"],
     "why": "The iOS app has no keyboard shortcuts"
-  }
+  },
+  "playback.play.failed": {
+    "text": "Couldn't play this song. {reason} Try again.",
+    "args": {
+      "reason": "string"
+    }
+  },
+  "playback.play.unplayable.failed": {
+    "text": "This song can't be played in this browser.",
+    "platforms": ["web"],
+    "why": "The iOS player words the same refusal as playback.play.unavailable.failed, with no browser to name"
+  },
+  "playback.play.unavailable.failed": {
+    "text": "This song can't be played.",
+    "platforms": ["ios"],
+    "why": "The web player names the browser in the same refusal, playback.play.unplayable.failed"
+  },
+  "playback.lyrics.load.failed": "Couldn't load lyrics."
 }
