@@ -139,11 +139,11 @@ struct OfflineWiringTests {
     @Test("a track menu item saves, cancels or removes by the track's state")
     func toggleFollowsState() async {
         let rig = await Rig().signedIn()
-        #expect(rig.controls.display(for: "t1").menuLabel == "Download")
+        #expect(rig.controls.display(for: "t1").menuLabel == "Save offline")
         rig.controls.toggle("t1")
         #expect(rig.controls.display(for: "t1").menuLabel == "Cancel download")
         await rig.service.untilIdle()
-        #expect(rig.controls.display(for: "t1").menuLabel == "Remove download")
+        #expect(rig.controls.display(for: "t1").menuLabel == "Remove from offline")
         rig.controls.toggle("t1")
         #expect(rig.service.entries["t1"] == nil)
         #expect(rig.controls.alert == nil)
@@ -169,12 +169,12 @@ struct OfflineWiringTests {
         ]
         let eligibility = rig.controls.eligibility(of: tracks)
         #expect(eligibility.downloadableIDs == ["t1"])
-        #expect(eligibility.groupAction.label == "Download all (1)")
+        #expect(eligibility.groupAction.label == "Save all offline (1)")
         await rig.controls.apply(eligibility)
         await rig.service.untilIdle()
         #expect(rig.service.entries.keys.sorted() == ["t1"])
         let saved = rig.controls.eligibility(of: tracks)
-        #expect(saved.groupAction.label == "Remove downloads")
+        #expect(saved.groupAction.label == "Remove all from offline")
         await rig.controls.apply(saved)
         #expect(rig.service.entries.isEmpty)
     }

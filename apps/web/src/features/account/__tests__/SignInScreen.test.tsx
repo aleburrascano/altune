@@ -109,7 +109,7 @@ describe('SignInScreen', () => {
     ['invalid_credentials', 'Email or password is incorrect.'],
     [
       'email_not_confirmed',
-      'Confirm your email first. Check your inbox for the confirmation link.',
+      'Confirm your email first. Check your inbox for the confirmation link, then sign in.',
     ],
     ['network', "Can't reach the server. Check your connection and try again."],
     ['too_many_attempts', 'Too many attempts. Wait a moment and try again.'],

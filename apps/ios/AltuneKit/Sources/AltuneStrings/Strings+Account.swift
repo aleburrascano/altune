@@ -48,7 +48,7 @@ extension Strings.Account.Auth.CredentialsCheck {
 
 extension Strings.Account.Auth.EmailNotConfirmed {
     public static let failed =
-        "Confirm your email first. Check your inbox for the confirmation link."
+        "Confirm your email first. Check your inbox for the confirmation link, then sign in."
 }
 
 extension Strings.Account.Auth.Network {

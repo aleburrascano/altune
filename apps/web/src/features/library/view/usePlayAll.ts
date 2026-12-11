@@ -56,8 +56,9 @@ export function usePlayAll(query: PagedTracks): PlayAll {
       const everything = await loadEverything(query);
       const tracks = playablesOf(everything.tracks);
       const outcome = playback[how]({ kind: 'library', tracks });
-      const partial = everything.complete
-        ? null
+      const partial =
+        everything.complete || tracks.length === 0
+          ? null
         : strings.library.playAll.partial.failed({ count: tracks.length });
       setNotice(partial ?? outcome.notice);
     } finally {

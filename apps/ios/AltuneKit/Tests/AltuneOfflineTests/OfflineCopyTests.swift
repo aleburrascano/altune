@@ -7,12 +7,12 @@ struct OfflineCopyTests {
     func statusDisplay() {
         let never = SavedStatusDisplay.of(nil)
         #expect(never.glyph == nil)
-        #expect(never.menuLabel == "Download")
+        #expect(never.menuLabel == "Save offline")
         #expect(never.menuAction == .save)
 
         let ready = SavedStatusDisplay.of(.ready)
         #expect(ready.glyph == .downloaded)
-        #expect(ready.menuLabel == "Remove download")
+        #expect(ready.menuLabel == "Remove from offline")
         #expect(ready.menuAction == .remove)
 
         for waiting in [PinStatus.queued, .downloading] {
@@ -30,7 +30,7 @@ struct OfflineCopyTests {
 
     @Test("the glyphs are named for a screen reader")
     func glyphLabels() {
-        #expect(SavedGlyph.downloaded.label == "Downloaded")
+        #expect(SavedGlyph.downloaded.label == "Saved offline")
         #expect(SavedGlyph.downloading.label == "Downloading")
         #expect(SavedGlyph.failed.label == "Download failed")
     }
@@ -39,7 +39,7 @@ struct OfflineCopyTests {
     func nothingToDownload() {
         let none = OfflineEligibility(readyIDs: []) { _ in nil }
         #expect(none.groupAction == .nothing)
-        #expect(none.groupAction.label == "Nothing to download yet")
+        #expect(none.groupAction.label == "Nothing to save offline yet")
         #expect(!none.allSaved)
     }
 
@@ -47,25 +47,25 @@ struct OfflineCopyTests {
     func groupLabels() {
         let ids = ["a", "b", "c"]
         let fresh = OfflineEligibility(readyIDs: ids) { _ in nil }
-        #expect(fresh.groupAction.label == "Download all (3)")
-        #expect(fresh.selectionLabel == "Download")
+        #expect(fresh.groupAction.label == "Save all offline (3)")
+        #expect(fresh.selectionLabel == "Save offline")
 
         let partial = OfflineEligibility(readyIDs: ids) { $0 == "a" ? .ready : .queued }
-        #expect(partial.groupAction.label == "Download rest (2)")
+        #expect(partial.groupAction.label == "Save rest offline (2)")
         #expect(partial.savedCount == 1)
-        #expect(partial.selectionLabel == "Download")
+        #expect(partial.selectionLabel == "Save offline")
 
         let saved = OfflineEligibility(readyIDs: ids) { _ in .ready }
         #expect(saved.groupAction == .removeAll)
-        #expect(saved.groupAction.label == "Remove downloads")
-        #expect(saved.selectionLabel == "Remove download")
+        #expect(saved.groupAction.label == "Remove all from offline")
+        #expect(saved.selectionLabel == "Remove from offline")
     }
 
     @Test("a failed save still counts as remaining")
     func failedRemains() {
         let group = OfflineEligibility(readyIDs: ["a", "b"]) { $0 == "a" ? .ready : .failed }
         #expect(group.remaining == 1)
-        #expect(group.groupAction.label == "Download rest (1)")
+        #expect(group.groupAction.label == "Save rest offline (1)")
     }
 
     @Test("sizes read as the Expo app reads them")
@@ -104,11 +104,11 @@ struct OfflineCopyTests {
     func removeCopy() {
         let tracks = DownloadStats(readyCount: 3, bytes: 5_242_880)
         #expect(tracks.removeDetail == "Frees 5.0 MB \u{00B7} songs stay in your library")
-        let stays = "They stay in your library and can be downloaded again."
+        let stays = "They stay in your library and can be saved offline again."
         let deleted = "3 songs (5.0 MB) will be deleted from this device."
         #expect(tracks.removeConfirmBody == "\(deleted) \(stays)")
         let single = DownloadStats(readyCount: 1, bytes: 5_242_880)
-        let alone = "It stays in your library and can be downloaded again."
+        let alone = "It stays in your library and can be saved offline again."
         #expect(
             single.removeConfirmBody
                 == "1 song (5.0 MB) will be deleted from this device. \(alone)")

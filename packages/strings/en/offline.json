@@ -1,6 +1,6 @@
 {
   "offline.glyph.downloaded.label": {
-    "text": "Downloaded",
+    "text": "Saved offline",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so it has no saved glyph"
   },
@@ -10,12 +10,12 @@
     "why": "The web app does not keep songs on the device, so it has no saved glyph"
   },
   "offline.menu.save.action": {
-    "text": "Download",
+    "text": "Save offline",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so its menus have no such item"
   },
   "offline.menu.remove.action": {
-    "text": "Remove download",
+    "text": "Remove from offline",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so its menus have no such item"
   },
@@ -25,7 +25,7 @@
     "why": "The web app does not keep songs on the device, so its menus have no such item"
   },
   "offline.group.saveAll.action": {
-    "text": "Download all ({remaining})",
+    "text": "Save all offline ({remaining})",
     "args": {
       "remaining": "int"
     },
@@ -33,7 +33,7 @@
     "why": "The web app does not keep songs on the device, so its group menus have no such item"
   },
   "offline.group.saveRest.action": {
-    "text": "Download rest ({remaining})",
+    "text": "Save rest offline ({remaining})",
     "args": {
       "remaining": "int"
     },
@@ -41,12 +41,12 @@
     "why": "The web app does not keep songs on the device, so its group menus have no such item"
   },
   "offline.group.removeAll.action": {
-    "text": "Remove downloads",
+    "text": "Remove all from offline",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so its group menus have no such item"
   },
   "offline.group.nothing.empty": {
-    "text": "Nothing to download yet",
+    "text": "Nothing to save offline yet",
     "platforms": ["ios"],
     "why": "The web app does not keep songs on the device, so its group menus have no such item"
   },
@@ -77,8 +77,8 @@
     "why": "The web app keeps no download files on the device"
   },
   "offline.removeAll.songs.body": {
-    "one": "{count} song ({size}) will be deleted from this device. It stays in your library and can be downloaded again.",
-    "other": "{count} songs ({size}) will be deleted from this device. They stay in your library and can be downloaded again.",
+    "one": "{count} song ({size}) will be deleted from this device. It stays in your library and can be saved offline again.",
+    "other": "{count} songs ({size}) will be deleted from this device. They stay in your library and can be saved offline again.",
     "args": {
       "count": "int",
       "size": "string"
