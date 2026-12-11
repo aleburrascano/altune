@@ -25,6 +25,8 @@
 		AC00000000000000000000AB /* AltunePlayback in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000AC /* AltunePlayback */; };
 		AC0000000000000000000041 /* AltuneLibrary in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000043 /* AltuneLibrary */; };
 		AC0000000000000000000042 /* AltuneLibraryTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000044 /* AltuneLibraryTesting */; };
+		AC00000000000000000000B1 /* AltuneOffline in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000B3 /* AltuneOffline */; };
+		AC00000000000000000000B2 /* AltuneOfflineTesting in Frameworks */ = {isa = PBXBuildFile; productRef = AC00000000000000000000B4 /* AltuneOfflineTesting */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -88,6 +90,8 @@
 				AC00000000000000000000A7 /* AltunePlaybackTesting in Frameworks */,
 				AC0000000000000000000041 /* AltuneLibrary in Frameworks */,
 				AC0000000000000000000042 /* AltuneLibraryTesting in Frameworks */,
+				AC00000000000000000000B1 /* AltuneOffline in Frameworks */,
+				AC00000000000000000000B2 /* AltuneOfflineTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -175,6 +179,8 @@
 				AC00000000000000000000A8 /* AltunePlaybackTesting */,
 				AC0000000000000000000043 /* AltuneLibrary */,
 				AC0000000000000000000044 /* AltuneLibraryTesting */,
+				AC00000000000000000000B3 /* AltuneOffline */,
+				AC00000000000000000000B4 /* AltuneOfflineTesting */,
 			);
 			productName = Altune;
 			productReference = AC0000000000000000000007 /* Altune.app */;
@@ -636,6 +642,14 @@
 		AC0000000000000000000044 /* AltuneLibraryTesting */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AltuneLibraryTesting;
+		};
+		AC00000000000000000000B3 /* AltuneOffline */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltuneOffline;
+		};
+		AC00000000000000000000B4 /* AltuneOfflineTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltuneOfflineTesting;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

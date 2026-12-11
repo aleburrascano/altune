@@ -22,6 +22,8 @@ struct AppServices {
     let telemetry: AppTelemetry
     let session: SessionCoordinator?
     let nowPlaying: NowPlayingCenter?
+    let offline: OfflineControls?
+    let offlineSession: OfflineSession?
 }
 
 enum LaunchMode: Equatable {
@@ -87,7 +89,9 @@ enum AppComposition {
                     presentation: PlayerPresentation(),
                     telemetry: .silent(),
                     session: nil,
-                    nowPlaying: nil
+                    nowPlaying: nil,
+                    offline: FixtureOffline.makeControls(environment: environment),
+                    offlineSession: nil
                 )
             }
         #endif
@@ -109,19 +113,14 @@ enum AppComposition {
         let invalidator = LibraryInvalidator()
         let authModel = AuthModel(service: service, clock: clock)
         let telemetry = AppTelemetry.live(baseURL: baseURL, tokens: service)
-        let monotonic = SystemMonotonicClock()
-        let playback = PlaybackFeature(
-            servers: LivePlayback.servers(
-                serverURL: baseURL, transport: transport, tokens: service,
-                playStarts: TelemetryPlayStartSink(recorder: telemetry.recorder)),
-            wallClock: clock,
-            clock: monotonic,
-            timers: SystemTimers(),
-            probes: PlayProbes(
-                launchedAtMs: monotonic.nowMs(),
-                isSessionRenewing: { authModel.phase == .restoring }),
-            newSeed: { UInt32.random(in: .min ... .max) }
-        )
+        let servers = LivePlayback.servers(
+            serverURL: baseURL, transport: transport, tokens: service,
+            playStarts: TelemetryPlayStartSink(recorder: telemetry.recorder))
+        let offline = OfflineComposition.live(
+            urls: servers.urls, clock: clock, timers: SystemTimers())
+        let playback = makePlayback(
+            servers: servers, clock: clock, authModel: authModel,
+            localAudio: offline?.controls.service)
         let player = playback.makePlayer(engine: AVPlayerEngine())
         PlayerTelemetry.bindListenSignals(player: player, recorder: telemetry.recorder)
         PlayerTelemetry.bindFailures(player: player) { facts in
@@ -133,7 +132,8 @@ enum AppComposition {
                 serverURL: baseURL, transport: transport, tokens: service,
                 playback: SearchPlayback(player: player), clock: clock),
             downloads: DownloadsComposition.live(
-                baseURL: baseURL, tokens: service, invalidator: invalidator),
+                baseURL: baseURL, tokens: service, invalidator: invalidator,
+                onAudioReplaced: { offline?.session.audioReplaced(trackID: $0) }),
             libraryInvalidator: invalidator,
             library: LiveLibrary.feature(
                 serverURL: baseURL, transport: transport, tokens: service, clock: clock,
@@ -144,7 +144,30 @@ enum AppComposition {
             presentation: PlayerPresentation(),
             telemetry: telemetry,
             session: SessionCoordinator(player: player, telemetry: telemetry),
-            nowPlaying: NowPlayingCenter(player: player)
+            nowPlaying: NowPlayingCenter(player: player),
+            offline: offline?.controls,
+            offlineSession: offline?.session
+        )
+    }
+
+    @MainActor
+    private static func makePlayback(
+        servers: PlaybackServers,
+        clock: SystemWallClock,
+        authModel: AuthModel,
+        localAudio: (any LocalAudioSource)?
+    ) -> PlaybackFeature {
+        let monotonic = SystemMonotonicClock()
+        return PlaybackFeature(
+            servers: servers,
+            wallClock: clock,
+            clock: monotonic,
+            timers: SystemTimers(),
+            probes: PlayProbes(
+                launchedAtMs: monotonic.nowMs(),
+                isSessionRenewing: { authModel.phase == .restoring }),
+            newSeed: { UInt32.random(in: .min ... .max) },
+            localAudio: localAudio
         )
     }
 

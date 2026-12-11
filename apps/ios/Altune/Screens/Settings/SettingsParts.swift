@@ -33,6 +33,7 @@ struct SettingsRow: View {
     var tint: Color?
     var labelColor: Color?
     var detailColor: Color?
+    var statusColor: Color?
     var isBusy = false
 
     @Environment(\.palette) private var palette
@@ -61,7 +62,7 @@ struct SettingsRow: View {
             } else if let status {
                 Text(status)
                     .textStyle(.label)
-                    .foregroundStyle(palette.accentText)
+                    .foregroundStyle(statusColor ?? palette.accentText)
             }
         }
         .padding(.horizontal, Tokens.Spacing.md)

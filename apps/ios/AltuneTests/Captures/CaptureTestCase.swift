@@ -61,11 +61,13 @@ enum CaptureFixtures {
     static func services(
         _ fixture: String = AppComposition.signedInFixture,
         playing: Bool = false,
-        downloads: String? = nil
+        downloads: String? = nil,
+        offline: String? = nil
     ) -> AppServices {
         var environment = [AppComposition.fixtureVariable: fixture]
         if playing { environment[FixturePlayer.variable] = FixturePlayer.playing }
         if let downloads { environment[FixtureDownloads.sceneVariable] = downloads }
+        if let offline { environment[FixtureOffline.sceneVariable] = offline }
         return AppComposition.makeServices(environment: environment)
     }
 

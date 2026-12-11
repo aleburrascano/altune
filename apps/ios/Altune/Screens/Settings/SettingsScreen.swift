@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltuneOffline
 import SwiftUI
 
 struct SettingsScreen: View {
@@ -8,14 +9,17 @@ struct SettingsScreen: View {
     let onSignOut: () -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.offline) private var offline
     @State private var isConfirmingSignOut = false
     @State private var isConfirmingClear: Bool
+    @State private var isConfirmingRemoveDownloads: Bool
 
     init(
         email: String?,
         signOutMessage: String?,
         maintenance: MaintenanceModel,
         isConfirmingClear: Bool = false,
+        isConfirmingRemoveDownloads: Bool = false,
         onSignOut: @escaping () -> Void
     ) {
         self.email = email
@@ -23,6 +27,7 @@ struct SettingsScreen: View {
         self.maintenance = maintenance
         self.onSignOut = onSignOut
         _isConfirmingClear = State(initialValue: isConfirmingClear)
+        _isConfirmingRemoveDownloads = State(initialValue: isConfirmingRemoveDownloads)
     }
 
     private var versionLabel: String {
@@ -42,6 +47,9 @@ struct SettingsScreen: View {
                         )
                     }
                     AppearanceCard()
+                    if let offline {
+                        DownloadsCard(offline: offline)
+                    }
                     libraryCard
                     dangerCard
                     Text(versionLabel)
@@ -72,6 +80,23 @@ struct SettingsScreen: View {
         } message: {
             Text("Your recent searches are deleted. This cannot be undone.")
         }
+        .confirmationDialog(
+            "Remove all downloads?", isPresented: $isConfirmingRemoveDownloads,
+            titleVisibility: .visible
+        ) {
+            Button("Remove", role: .destructive) {
+                Task { await offline?.removeAll() }
+            }
+        } message: {
+            Text(offline?.stats.removeConfirmBody ?? "")
+        }
+    }
+
+    @ViewBuilder private var removeDownloadsRow: some View {
+        if let offline, offline.stats.usage != .none {
+            RemoveDownloadsRow(offline: offline) { isConfirmingRemoveDownloads = true }
+            SettingsDivider()
+        }
     }
 
     private var libraryCard: some View {
@@ -100,6 +125,7 @@ struct SettingsScreen: View {
         let history = maintenance.history
         return VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
             SettingsCard(label: "Danger zone") {
+                removeDownloadsRow
                 Button {
                     isConfirmingClear = true
                 } label: {
