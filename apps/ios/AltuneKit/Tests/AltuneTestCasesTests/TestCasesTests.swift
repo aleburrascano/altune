@@ -26,6 +26,13 @@ struct TestCasesTests {
         #expect(file.cases.allSatisfy { !$0.name.isEmpty && !$0.operation.isEmpty })
     }
 
+    @Test("the event catalog is read from spec/events")
+    func readsEventCatalog() throws {
+        let text = try #require(String(bytes: try TestCases.eventCatalog(), encoding: .utf8))
+
+        #expect(text.contains("\"results_shown\""))
+    }
+
     @Test("every json file of a directory is listed, sorted, and can be read")
     func listsDirectory() throws {
         let paths = try TestCases.jsonPaths(in: "playback")

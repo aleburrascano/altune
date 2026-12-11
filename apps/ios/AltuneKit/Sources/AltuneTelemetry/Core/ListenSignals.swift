@@ -2,17 +2,6 @@ public enum ListenSignalType: String, CaseIterable, Sendable {
     case play
     case skip
     case completed
-
-    public var eventType: EventType {
-        switch self {
-        case .play:
-            return .play
-        case .skip:
-            return .skip
-        case .completed:
-            return .completed
-        }
-    }
 }
 
 public enum ListenPhase: Equatable, Sendable {

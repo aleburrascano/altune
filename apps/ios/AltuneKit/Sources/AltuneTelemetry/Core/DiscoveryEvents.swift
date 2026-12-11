@@ -139,7 +139,7 @@ public enum DiscoveryEvents {
             "position": .int(rank >= 0 ? rank : rowPosition),
         ]
         addSignature(tapped.result.resultSignature, to: &payload)
-        return ClientEvent(type: .resultClicked, searchID: present(searchID), payload: payload)
+        return ClientEvent.buildResultClicked(searchID: present(searchID), payload: payload)
     }
 
     public static func libraryAdd(searchID: String?, added: LibraryAdd) -> ClientEvent {
@@ -150,7 +150,7 @@ public enum DiscoveryEvents {
             "year": added.year.map(JSONValue.int) ?? .null,
         ]
         addSignature(added.resultSignature, to: &payload)
-        return ClientEvent(type: .libraryAdd, searchID: present(searchID), payload: payload)
+        return ClientEvent.buildLibraryAdd(searchID: present(searchID), payload: payload)
     }
 
     public static func wrongAlbumPayload(_ report: WrongAlbum) -> Payload {
@@ -171,7 +171,7 @@ public enum DiscoveryEvents {
         var payload: Payload = ["source": .string(source.rawValue)]
         if let status { payload["status"] = .int(status) }
         if let correlationID { payload["correlationId"] = .string(correlationID) }
-        return ClientEvent(type: .searchFailed, payload: payload)
+        return ClientEvent.buildSearchFailed(payload: payload)
     }
 
     public static func searchDegraded(
@@ -180,8 +180,8 @@ public enum DiscoveryEvents {
         let degraded: [JSONValue] = providers.filter { $0.status != "ok" }.map {
             .object(["provider": .string($0.provider), "status": .string($0.status)])
         }
-        return ClientEvent(
-            type: .searchDegraded, searchID: present(searchID),
+        return ClientEvent.buildSearchDegraded(
+            searchID: present(searchID),
             payload: ["result_count": .int(resultCount), "degraded_providers": .array(degraded)])
     }
 
@@ -198,7 +198,11 @@ public enum DiscoveryEvents {
         addSignature(track.resultSignature, to: &payload)
         if let dwellMs { payload["dwell_ms"] = .number(dwellMs.rounded(.toNearestOrAwayFromZero)) }
         let searchID = present(track.searchID)
-        return ClientEvent(type: type.eventType, searchID: searchID, payload: payload)
+        switch type {
+        case .play: return ClientEvent.buildPlay(searchID: searchID, payload: payload)
+        case .skip: return ClientEvent.buildSkip(searchID: searchID, payload: payload)
+        case .completed: return ClientEvent.buildCompleted(searchID: searchID, payload: payload)
+        }
     }
 
     private static func isPresent(_ value: String?) -> Bool {

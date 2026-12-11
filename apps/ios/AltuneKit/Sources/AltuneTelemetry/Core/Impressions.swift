@@ -37,10 +37,6 @@ public enum Impressions {
                 "confidence": hit.confidence.map(JSONValue.string) ?? .null,
             ])
         }
-        return ClientEvent(
-            type: .resultsShown,
-            searchID: searchID,
-            payload: ["results": .array(rows)]
-        )
+        return ClientEvent.buildResultsShown(searchID: searchID, payload: ["results": .array(rows)])
     }
 }

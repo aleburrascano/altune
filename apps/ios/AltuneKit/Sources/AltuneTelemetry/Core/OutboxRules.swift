@@ -16,7 +16,7 @@ public enum OutboxLimits {
 }
 
 public enum OutboxRules {
-    private static let diagnosticTypes: Set<EventType> = [.downloadUI, .clientError]
+    private static let diagnosticTypes: Set<EventType> = [.downloadUi, .clientError]
 
     private static func isDiagnostic(_ entry: OutboxEntry) -> Bool {
         diagnosticTypes.contains(entry.event.type)

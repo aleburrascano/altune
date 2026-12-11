@@ -68,7 +68,7 @@ mutate() {
 
 expect 0 "the repo's generated files match its catalogs" "match spec/" --check "$repo"
 
-good=$(catalog "$(event screen_view operational live '["web","ios"]'),$(event results_shown discovery live '["web","ios"]'),$(event failure_shown operational planned '["web","ios"]'),$(event user_action operational legacy '[]')")
+good=$(catalog "$(event screen_view operational live '["web","ios"]'),$(event results_shown discovery live '["web","ios"]'),$(event wrong_album discovery live '["web","ios"]'),$(event failure_shown operational planned '["web","ios"]'),$(event user_action operational legacy '[]')")
 root=$(tree good "$good")
 expect 0 "a valid catalog is generated" "wrote apps/api/platform/monitoring/internal/domain/event_types.generated.go" "$root"
 expect 0 "a second generation finds every file current" "were already current" "$root"
@@ -82,6 +82,17 @@ grep -q 'export function buildScreenView' "$web" || fail "a live web event got n
 if grep -q 'buildFailureShown' "$web"; then fail "a planned event got a builder"; fi
 if grep -q 'buildUserAction' "$web"; then fail "a legacy event got a builder"; fi
 grep -q "'user_action'" "$web" || fail "a legacy event is missing from the event types"
+
+ios=$root/apps/ios/AltuneKit/Sources/AltuneTelemetry/Core/EventCatalog.generated.swift
+grep -q 'public static func buildScreenView(' "$ios" || fail "a live iOS event got no builder"
+grep -q 'case userAction = "user_action"' "$ios" || fail "an event name with two words is not a camel case with its wire name"
+grep -q 'case .resultsShown: return false' "$ios" || fail "a discovery event is not marked as not operational"
+grep -q 'case .screenView: return true' "$ios" || fail "an operational event is not marked operational"
+grep -q 'case wrongAlbum = "wrong_album"' "$ios" || fail "an event sent through the OpenAPI client is missing from the iOS event types"
+if grep -q 'buildWrongAlbum' "$ios"; then fail "an event iOS sends through the OpenAPI client got a builder nothing calls"; fi
+grep -q 'export function buildWrongAlbum' "$web" || fail "the web builder of that event is missing"
+if grep -q 'buildFailureShown' "$ios"; then fail "a planned event got an iOS builder"; fi
+if grep -q 'buildUserAction' "$ios"; then fail "a legacy event got an iOS builder"; fi
 
 root=$(tree empty "$good")
 rm "$root/spec/events/catalog.json"

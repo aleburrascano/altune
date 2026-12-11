@@ -1,6 +1,4 @@
 {
-  "discoveryTypes": ["results_shown", "result_clicked", "play", "skip", "completed", "library_add", "wrong_album", "search_failed", "search_degraded"],
-  "operationalTypes": ["playback_health", "search_detail_health", "download_ui", "client_error", "user_action", "failure_shown", "sse_reconnect", "outbox_flush_failed", "download_failed", "screen_view", "play_start"],
   "paths": { "discovery": "/v1/discovery/events", "operational": "/v1/telemetry/events" },
   "wire": [
     {
@@ -55,6 +53,24 @@
       "expect": {
         "type": "result_clicked", "search_id": "s-2", "payload": { "correlation_id": "corr-2", "session_id": "sess-1" },
         "event_id": "e-6", "client_occurred_at": "2026-12-10T08:00:05.000Z"
+      }
+    },
+    {
+      "name": "a wrong album report keeps its search id and gets the session id",
+      "event": { "type": "wrong_album", "search_id": "s-3", "payload": { "kind": "track" } },
+      "sessionId": "sess-1", "eventId": "e-7", "occurredAt": "2026-12-10T08:00:06.000Z", "owner": "u-1",
+      "expect": {
+        "type": "wrong_album", "search_id": "s-3", "payload": { "kind": "track", "session_id": "sess-1" },
+        "event_id": "e-7", "client_occurred_at": "2026-12-10T08:00:06.000Z"
+      }
+    },
+    {
+      "name": "a play start carries its timings and the session id",
+      "event": { "type": "play_start", "payload": { "ready_ms": 120 } },
+      "sessionId": "sess-1", "eventId": "e-8", "occurredAt": "2026-12-10T08:00:07.000Z", "owner": "u-1",
+      "expect": {
+        "type": "play_start", "payload": { "ready_ms": 120, "session_id": "sess-1" },
+        "event_id": "e-8", "client_occurred_at": "2026-12-10T08:00:07.000Z"
       }
     }
   ],

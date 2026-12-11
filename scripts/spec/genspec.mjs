@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ErrorCatalogError, readErrorCatalog } from "./errors.mjs";
 import { CatalogError, readEventCatalog } from "./events.mjs";
+import { IOS_EVENTS_SWIFT, iosEventsSwift } from "./iosEvents.mjs";
 import { WEB_EVENTS_TS, webEventsTs } from "./webEvents.mjs";
 
 const usage = "usage: genspec.mjs [--check] [root]   writes the files generated from spec/ (the event catalog, spec/events/catalog.json, and the error catalog, spec/errors/codes.json); with --check it writes nothing and fails when a file differs from a fresh generation; exit 0 pass, 1 differs or a catalog is invalid, 2 usage or a missing tool";
@@ -173,6 +174,7 @@ function outputsOf(events, errors) {
     { path: MONITORING_GO, content: gofmt(monitoringGo(events)) },
     { path: SEARCH_GO, content: gofmt(searchGo(events)) },
     { path: WEB_EVENTS_TS, content: biomeFormat(webEventsTs(events), WEB_EVENTS_TS) },
+    { path: IOS_EVENTS_SWIFT, content: iosEventsSwift(events) },
     { path: CODES_GO, content: gofmt(apierrorGo(errors)) },
     { path: KIND_STATUS_GO, content: gofmt(kindStatusGo(errors)) },
     { path: AUTH_KINDS_GO, content: gofmt(authKindsGo(errors)) },
