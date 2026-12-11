@@ -34,7 +34,7 @@ enum OfflineComposition {
             logger.warning(
                 "download of \(trackID, privacy: .public) failed: \(reason, privacy: .public)"
             )
-            logger.debug("will retry: \(willRetry, privacy: .public)")
+            logger.warning("download of \(trackID, privacy: .public) retries: \(willRetry)")
         }
         return (OfflineControls(service: service), OfflineSession(service: service))
     }
