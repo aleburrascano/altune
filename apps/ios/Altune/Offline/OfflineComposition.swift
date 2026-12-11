@@ -24,7 +24,7 @@ enum OfflineComposition {
         let book = AudioURLBook(server: urls, clock: clock, timers: timers)
         let service = OfflineService(
             store: store,
-            urls: BookedAudioURLs(book: book),
+            urls: BookedAudioURLs(dedicatedBook: book),
             downloader: URLSessionAudioDownloader(),
             clock: clock,
             random: { Double.random(in: 0..<1) }
