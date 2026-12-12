@@ -134,6 +134,19 @@ describe('the wrong_album payload: the cases shared with the Swift app', () => {
   });
 });
 
+describe('the wrong_album payload: values outside the catalog', () => {
+  it('sends no kind or id the catalog does not allow', () => {
+    const payload = wrongAlbumPayload({
+      kind: 'podcast',
+      provider: 'not a provider!',
+      externalId: null,
+      resultSignature: null,
+    });
+
+    expect(payload).toEqual({ kind: null, provider: null, external_id: null });
+  });
+});
+
 describe('search_failed: the cases shared with the Swift app', () => {
   it.each(discoveryCases('searchFailed'))('%s', (_name, row) => {
     const event = searchFailedEvent(

@@ -89,6 +89,8 @@ var specs = map[string][]fieldSpec{
 	},
 	"play_start": {
 		{Name: "outcome", Kind: kindEnum, Values: []string{"playing", "never_started"}},
+		{Name: "trigger", Kind: kindEnum, Values: []string{"play", "queue", "resume", "remote"}},
+		{Name: "cold", Kind: kindBoolean},
 		{Name: "route", Kind: kindID, MaxLength: 128},
 		{Name: "start_ms", Kind: kindInteger, Min: 0, Max: 86400000},
 		{Name: "urls_ms", Kind: kindInteger, Min: 0, Max: 86400000},

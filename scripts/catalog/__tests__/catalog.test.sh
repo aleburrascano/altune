@@ -48,6 +48,8 @@ shape '{"says": "x", "code": {"mac": []}}' 1 "an unknown platform fails" 'unknow
 shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "write": "key"}]}' 1 "a write mode on a read fails" "a read has no write mode"
 shape '{"says": "x", "code": {}, "actions": [{"id": "other.a.b", "screen": "home", "event": "e"}]}' 1 "an action id outside the feature fails" 'must be "feat.<noun>.<verb>"'
 shape '{"says": "x", "code": {}, "usecases": []}' 1 "the dropped usecases field fails as unknown" 'unknown field "usecases"'
+shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "absent": {"web": "iOS only"}}]}' 0 "a route absent on one client passes" ""
+shape '{"says": "x", "code": {}, "routes": [{"id": "GET /v1/x", "absent": {"web": "a", "ios": "b"}}]}' 1 "a route absent on both clients fails" "cannot be absent on both clients"
 shape '{not json' 1 "invalid JSON fails" "is not valid JSON"
 
 mkdir -p "$work/shape/features"
@@ -151,6 +153,16 @@ expect 1 "a web wrapper use naming an undeclared action fails" "names feat.go.gh
 root=$(action_tree action-undeclared-ios)
 printf 'struct Feat {\n    func load() { client.getV1X(input) }\n    func show() { telemetry.screenView(.home) }\n    var body: some View { ActionButton(.featGoPress) { } ActionButton(.featGoGhost) { } }\n}\n' >"$root/apps/ios/Altune/Feat/Feat.swift"
 expect 1 "an iOS wrapper use naming an undeclared action fails" "names featGoGhost" --root "$root"
+
+root=$(new_tree route-no-web-call)
+feature "$root" '{"says": "x", "code": {"web": ["apps/web/src/features/feat"], "ios": ["apps/ios/Altune/Feat"], "server": ["apps/api/feat"]}, "screens": ["home"], "routes": [{"id": "GET /v1/x"}], "strings": ["feat"], "cases": ["spec/cases/feat"]}'
+printf 'export const none = 1;\n' >"$root/apps/web/src/features/feat/index.ts"
+expect 1 "a route no web file calls fails" "calls route('/v1/x'" --root "$root"
+
+root=$(new_tree route-absent-web)
+feature "$root" '{"says": "x", "code": {"web": ["apps/web/src/features/feat"], "ios": ["apps/ios/Altune/Feat"], "server": ["apps/api/feat"]}, "screens": ["home"], "routes": [{"id": "GET /v1/x", "absent": {"web": "iOS only"}}], "strings": ["feat"], "cases": ["spec/cases/feat"]}'
+printf 'export const none = 1;\n' >"$root/apps/web/src/features/feat/index.ts"
+expect 0 "a route absent on web needs no web call" "" --root "$root"
 
 root=$(new_tree no-code)
 feature "$root" '{"says": "x", "code": {}, "screens": ["home"], "routes": [{"id": "GET /v1/x"}], "strings": ["feat"], "cases": ["spec/cases/feat"]}'

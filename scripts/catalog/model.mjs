@@ -8,6 +8,7 @@ export const ACTION_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a
 export const METHODS = ['GET', 'PUT', 'POST', 'DELETE', 'PATCH'];
 export const AUTH_LEVELS = ['public', 'user', 'operator'];
 export const WRITE_MODES = ['key', 'natural'];
+export const LEGACY_CALLER = 'expo';
 const ROUTE_ID = new RegExp(`^(${METHODS.join('|')}) /[^\\s]*$`);
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.:*-]*$/;
 const CASE_PATH = /^[A-Za-z0-9][A-Za-z0-9_./-]*[A-Za-z0-9_]$/;
@@ -188,11 +189,11 @@ function checkRoutes(problems, routes) {
       if (
         !Array.isArray(route.callers) ||
         route.callers.length !== 1 ||
-        route.callers[0] !== 'expo'
+        route.callers[0] !== LEGACY_CALLER
       )
         problems.add(
           `${at}.callers`,
-          'must be ["expo"]: the only caller is apps/expo, and the route is removed with it',
+          `must be ["${LEGACY_CALLER}"]: the only caller is apps/${LEGACY_CALLER}, and the route is removed with it`,
         );
       if ('absent' in route)
         problems.add(

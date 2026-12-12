@@ -1,5 +1,6 @@
 import { isTestFile, Unreadable } from '../files.mjs';
 import { defineKind, sourceFiles } from '../kind.mjs';
+import { LEGACY_CALLER } from '../model.mjs';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const FUNC = /public func (\w+)\(/g;
@@ -75,7 +76,7 @@ export default defineKind({
     for (const id of ids) {
       const declaredRoute = (feature.routes ?? []).find((route) => route.id === id);
       if (platform in (declaredRoute?.absent ?? {})) continue;
-      if ((declaredRoute?.callers ?? []).includes('expo') && platform !== 'server') continue;
+      if (platform !== 'server' && (declaredRoute?.callers ?? []).includes(LEGACY_CALLER)) continue;
       const { method, path } = operationsById.get(id);
       if (platform === 'web' && !webCalls(ctx, feature, path)) {
         problems.push(

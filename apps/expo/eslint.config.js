@@ -424,7 +424,8 @@ const localPlugin = {
     'one-home-per-effect': require('./eslint/rules/one-home-per-effect'),
     'no-type-assertions': require('../web/eslint/rules/type-assertions.js').default,
     'no-boolean-flag-parameter': require('../web/eslint/rules/boolean-flag-parameter.js').default,
-    'no-handwritten-wire-literals': require('../web/eslint/rules/handwritten-wire-literals.js').default,
+    'no-handwritten-wire-literals': require('../web/eslint/rules/handwritten-wire-literals.js')
+      .default,
     'readonly-array-inputs': require('../web/eslint/rules/readonly-array-inputs.js').default,
     'no-handwritten-wire-shape': require('./eslint/rules/no-handwritten-wire-shape'),
   },

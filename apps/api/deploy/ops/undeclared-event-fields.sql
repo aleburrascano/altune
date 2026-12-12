@@ -88,6 +88,8 @@ WITH declared(event_type, field) AS (VALUES
     ('screen_view', 'session_id'),
     ('screen_view', 'correlation_id'),
     ('play_start', 'outcome'),
+    ('play_start', 'trigger'),
+    ('play_start', 'cold'),
     ('play_start', 'route'),
     ('play_start', 'start_ms'),
     ('play_start', 'urls_ms'),

@@ -12,7 +12,7 @@ Only `says` and `code` are required. A missing key means none.
 | `absent` | `{ "web": "reason" }` | a platform the feature does not have by design, with the reason. A platform not listed is present |
 | `code` | `{ "web": [dirs], "ios": [dirs], "server": [dirs] }` | the directories that implement the feature on each present platform |
 | `screens` | screen names | claimed from `spec/events/catalog.json` |
-| `routes` | `[{ "id": "GET /path" }]` | claimed from `apps/api/openapi.json`. `auth`, `rate` and `write` are accepted but fail the full check until `apispec` emits them. `"callers": ["expo"]` marks a route only `apps/expo` calls, the way the event catalog marks a legacy event: web and iOS are not checked for it, and it is deleted with Expo. It cannot also carry `absent` |
+| `routes` | `[{ "id": "GET /path" }]` | claimed from `apps/api/openapi.json`. `auth`, `rate` and `write` are accepted but fail the full check until `apispec` emits them. `"absent": { "web": "reason" }` on a route excuses one client from calling it, and cannot name both. `"callers": ["expo"]` marks a route only `apps/expo` calls, the way the event catalog marks a legacy event: web and iOS are not checked for it, and it is deleted with Expo. It cannot also carry `absent` |
 | `events` | event names | claimed only when the SLOs do not already derive the event to this feature |
 | `errors` | codes or `prefix.*` | claimed only where the module that owns the namespace is shared |
 | `strings` | key prefixes, or `{ "prefix", "platforms", "reason" }` | claimed from `packages/strings/en` |

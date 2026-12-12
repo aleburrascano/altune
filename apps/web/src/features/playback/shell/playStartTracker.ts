@@ -57,7 +57,12 @@ export function createPlayStartTracker({
   let hasBegun = false;
 
   function send(start: Pending, outcome: Outcome, steps: PlayStartPayload): void {
-    const payload = { outcome, trigger: start.trigger, cold: start.cold, ...steps };
+    const payload: PlayStartPayload = {
+      outcome,
+      trigger: start.trigger,
+      cold: start.cold,
+      ...steps,
+    };
     telemetry.recordPlayStart(payload).catch((error: unknown) => {
       warn('[playback] failed to record a play start', error);
     });

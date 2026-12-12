@@ -226,7 +226,7 @@ run_job() {
       missing=1
       ;;
     *)
-      echo "FAIL  $name   (${secs}s, exit $rc: bash ${file#"$root"/})"
+      echo "FAIL  $name   (${secs}s, exit $rc: CHECK_ROOT=$root${CHECK_PROJECT:+ CHECK_PROJECT=$CHECK_PROJECT} bash ${file#"$root"/})"
       log_tail "$log" | sed 's/^/      /'
       record_fail "$name" "$rc" "$(log_tail "$log")"
       { mkdir -p "$cache_dir" && printf '%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$tier" "$name" >>"$failure_log"; } 2>/dev/null \

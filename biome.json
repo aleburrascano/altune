@@ -4,6 +4,10 @@
     "includes": [
       "apps/web/**",
       "apps/expo/src/**",
+      "apps/expo/*.js",
+      "apps/expo/__mocks__/*.js",
+      "apps/expo/eslint/*.js",
+      "apps/expo/jest/*.js",
       "apps/dashboard/**",
       "apps/*/scripts/**",
       "apps/*/checks/**",
