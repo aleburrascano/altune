@@ -336,6 +336,8 @@
       "meaning": "Playback of a track began, with the time each startup step took.",
       "fields": {
         "outcome": {"type": "enum", "values": ["playing", "never_started"]},
+        "trigger": {"type": "enum", "values": ["play", "queue", "resume", "remote"]},
+        "cold": {"type": "boolean"},
         "route": {"type": "id", "id": "route"},
         "start_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "urls_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},

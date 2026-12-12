@@ -2,6 +2,7 @@ import type { AudioUrl } from '@features/playback/core/audioUrls';
 import type { Lyrics, LyricsRequest } from '@features/playback/core/lyrics';
 import type { RepeatMode } from '@features/playback/core/queue';
 import type { QueueTrack } from '@features/playback/core/track';
+import type { buildPlayStart } from '@generated/events.generated';
 
 export interface AudioUrlBatch {
   readonly urls: readonly AudioUrl[];
@@ -53,7 +54,7 @@ export interface QueueStatePort {
   libraryTracks(signal?: AbortSignal): Promise<LibraryTracks>;
 }
 
-export type PlayStartPayload = Readonly<Record<string, string | number | boolean>>;
+export type PlayStartPayload = NonNullable<Parameters<typeof buildPlayStart>[0]>;
 
 export interface TelemetryPort {
   recordPlayStart(payload: PlayStartPayload): Promise<void>;

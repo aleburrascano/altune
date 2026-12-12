@@ -10,10 +10,12 @@ import {
   optionalId,
   RESULT_CLICKED_CONFIDENCE,
   RESULT_CLICKED_KIND,
+  WRONG_ALBUM_KIND,
 } from '@generated/events.generated';
+import type { buildWrongAlbum } from '@generated/events.generated';
 import { ApiError, correlationIdOf } from '@shared/failure';
 import { kindOfError } from '@shared/telemetry/core/clientErrors';
-import type { BuiltEvent, EventPayload, Row } from '@shared/telemetry/core/events';
+import type { BuiltEvent, Row } from '@shared/telemetry/core/events';
 
 export type QueryFailureSource =
   | 'search'
@@ -123,11 +125,13 @@ export function libraryAddEvent(searchId: string | null, added: LibraryAdd): Bui
   );
 }
 
-export function wrongAlbumPayload(report: RankedResult): EventPayload {
+export type WrongAlbumFields = NonNullable<Parameters<typeof buildWrongAlbum>[0]>;
+
+export function wrongAlbumPayload(report: RankedResult): WrongAlbumFields {
   return {
-    kind: report.kind,
-    provider: report.provider,
-    external_id: report.externalId,
+    kind: enumOf(WRONG_ALBUM_KIND, report.kind),
+    provider: optionalId('provider', report.provider),
+    external_id: optionalId('external_id', report.externalId),
     ...signatureField(report.resultSignature),
   };
 }

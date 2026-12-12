@@ -1116,8 +1116,12 @@ export function buildScreenView(fields: ScreenViewFields = {}): BuiltEvent<'scre
 
 export const PLAY_START_OUTCOME = ['playing', 'never_started'] as const;
 type PlayStartOutcome = (typeof PLAY_START_OUTCOME)[number];
+export const PLAY_START_TRIGGER = ['play', 'queue', 'resume', 'remote'] as const;
+type PlayStartTrigger = (typeof PLAY_START_TRIGGER)[number];
 type PlayStartFields = Readonly<{
   outcome?: PlayStartOutcome | null | undefined;
+  trigger?: PlayStartTrigger | null | undefined;
+  cold?: boolean | null | undefined;
   route?: Id<'route'> | null | undefined;
   start_ms?: number | null | undefined;
   urls_ms?: number | null | undefined;
