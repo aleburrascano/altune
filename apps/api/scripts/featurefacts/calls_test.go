@@ -66,7 +66,11 @@ import (
 
 var _ = time.Second
 var _ = http.StatusOK
-var _ eg.Policy
+var (
+	_ eg.Policy
+	_ = outbound.NewClient
+	_ = expiringcache.NewKeyed[string, int]
+)
 `
 
 func appBody(body string) map[string]string {
