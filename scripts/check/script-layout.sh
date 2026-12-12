@@ -10,10 +10,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, openSync, readFileSync, readSync, closeSync, statSync } from "node:fs";
 import { posix } from "node:path";
 
-const SCRIPT_PATHS = /^(scripts\/|apps\/expo\/scripts\/|apps\/api\/(scripts|deploy)\/)/;
+const SCRIPT_PATHS = /^(scripts\/|(apps|packages)\/[^/]+\/(scripts|checks)\/|apps\/api\/deploy\/)/;
 const NOT_SCRIPTS = /(^|\/)(__tests__|node_modules|testdata)\/|\.test\.[a-z]+$/;
 const TEST_EXTENSIONS = ["sh", "mjs", "js"];
-const TEST_REQUIRED_FOLDERS = new Set(["scripts/check", "scripts/ops/uptime", "apps/expo/scripts"]);
+const TEST_REQUIRED_FOLDERS = { has: (folder) => folder === "scripts/check" || folder === "scripts/ops/uptime" || /^(apps|packages)\/[^/]+\/scripts$/.test(folder) };
+const CHECK_FOLDER = /^(scripts\/check|(apps|packages)\/[^/]+)\/checks$/;
 const MAX_CALLER_BYTES = 2 * 1024 * 1024;
 const NUL_SNIFF_BYTES = 8192;
 
@@ -134,7 +135,7 @@ for (const file of scripts) {
   if (!tested) {
     fail(3, `${file} has no test: add ${folder}/__tests__/${stem}.test.sh, or name it in a test there that runs it`);
   }
-  if (folder !== "scripts/check/checks") {
+  if (!CHECK_FOLDER.test(folder)) {
     const info = { file, folder, base, readme: `${folder}/README.md`, called: false };
     needCaller.push(info);
     scriptInfo.set(file, info);

@@ -177,7 +177,7 @@ rm "$root/spec/events/catalog.json"
 expect 1 "a missing catalog fails" "spec/events/catalog.json: is missing" "$root"
 
 root=$(tree)
-mutate "$root/spec/slo/search.yaml" "count: '1-5'" "count: '5-1'"
+mutate "$root/spec/slo/search.yaml" 'count: "1-5"' 'count: "5-1"'
 expect 1 "a range that starts above its end fails" "the range starts above its end" "$root"
 
 root=$(tree)

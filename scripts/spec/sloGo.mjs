@@ -1,11 +1,11 @@
-export const SLO_GO = "apps/api/platform/monitoring/internal/domain/slo_definitions.generated.go";
+export const SLO_GO = 'apps/api/platform/monitoring/internal/domain/slo_definitions.generated.go';
 
 function goString(text) {
   return JSON.stringify(text);
 }
 
 function goStrings(list) {
-  return list.length === 0 ? "nil" : `[]string{${list.map(goString).join(", ")}}`;
+  return list.length === 0 ? 'nil' : `[]string{${list.map(goString).join(', ')}}`;
 }
 
 function specLiteral(slo) {
@@ -22,10 +22,10 @@ function specLiteral(slo) {
     `Route: ${goString(slo.route)}`,
     `RouteNotStatus: ${slo.routeNotStatus}`,
     `RouteNotRejectReason: ${goString(slo.routeNotRejectReason)}`,
-    `Query: ${goString(slo.query ?? "")}`,
-    `Column: ${goString(slo.column ?? "")}`,
+    `Query: ${goString(slo.query ?? '')}`,
+    `Column: ${goString(slo.column ?? '')}`,
   ];
-  return `{${parts.join(", ")}},`;
+  return `{${parts.join(', ')}},`;
 }
 
 function alertLiteral(alert) {
@@ -37,64 +37,66 @@ function alertLiteral(alert) {
     `MinTotal: ${alert.minTotal}`,
     `MinBad: ${alert.minBad}`,
   ];
-  return `{${parts.join(", ")}},`;
+  return `{${parts.join(', ')}},`;
 }
 
 export function sloDefinitionsGo(model) {
   return [
-    "package domain",
-    "",
-    "type SLOQueryID string",
-    "",
-    "type SLOSpec struct {",
-    "Name string",
-    "Feature string",
-    "Tier string",
-    "Shape string",
-    "Target float64",
-    "WindowDays int",
-    "Policy string",
-    "Events []string",
-    "Pending []string",
-    "Route string",
-    "RouteNotStatus int",
-    "RouteNotRejectReason string",
-    "Query SLOQueryID",
-    "Column string",
-    "}",
-    "",
-    "type SLOQuery struct {",
-    "ID SLOQueryID",
-    "SQL string",
-    "GraceMillis int",
-    "}",
-    "",
-    "type SLOAlertSpec struct {",
-    "Name string",
-    "Threshold float64",
-    "LongSeconds int",
-    "ShortSeconds int",
-    "MinTotal int",
-    "MinBad int",
-    "}",
-    "",
-    "func SLOSpecs() []SLOSpec {",
-    "return []SLOSpec{",
+    'package domain',
+    '',
+    'type SLOQueryID string',
+    '',
+    'type SLOSpec struct {',
+    'Name string',
+    'Feature string',
+    'Tier string',
+    'Shape string',
+    'Target float64',
+    'WindowDays int',
+    'Policy string',
+    'Events []string',
+    'Pending []string',
+    'Route string',
+    'RouteNotStatus int',
+    'RouteNotRejectReason string',
+    'Query SLOQueryID',
+    'Column string',
+    '}',
+    '',
+    'type SLOQuery struct {',
+    'ID SLOQueryID',
+    'SQL string',
+    'GraceMillis int',
+    '}',
+    '',
+    'type SLOAlertSpec struct {',
+    'Name string',
+    'Threshold float64',
+    'LongSeconds int',
+    'ShortSeconds int',
+    'MinTotal int',
+    'MinBad int',
+    '}',
+    '',
+    'func SLOSpecs() []SLOSpec {',
+    'return []SLOSpec{',
     ...model.slos.map(specLiteral),
-    "}",
-    "}",
-    "",
-    "func SLOQueries() []SLOQuery {",
-    "return []SLOQuery{",
-    ...model.queries.map((q) => `{ID: ${goString(q.id)}, SQL: ${goString(q.sql)}, GraceMillis: ${q.graceMs}},`),
-    "}",
-    "}",
-    "",
-    "func SLOAlerts() []SLOAlertSpec {",
-    "return []SLOAlertSpec{",
+    '}',
+    '}',
+    '',
+    'func SLOQueries() []SLOQuery {',
+    'return []SLOQuery{',
+    ...model.queries.map(
+      (q) => `{ID: ${goString(q.id)}, SQL: ${goString(q.sql)}, GraceMillis: ${q.graceMs}},`,
+    ),
+    '}',
+    '}',
+    '',
+    'func SLOAlerts() []SLOAlertSpec {',
+    'return []SLOAlertSpec{',
     ...model.alerts.map(alertLiteral),
-    "}",
-    "}",
-    "",
-  ].join("\n");
+    '}',
+    '}',
+    '',
+  ].join('\n');
 }

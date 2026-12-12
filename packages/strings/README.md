@@ -34,7 +34,7 @@ The build pipes each Swift file through `swift format` with `apps/ios/.swift-for
 
 ## Checks
 
-`scripts/check/checks/strings.sh` runs all three at the push and ci tiers:
+`packages/strings/checks/check.sh` runs all three at the push and ci tiers:
 
 - `npm run check` rebuilds in memory and fails when a committed output differs from the source.
 - `npm run usage` fails when a key is used by neither app, by one app without `platforms`, or by an app `platforms` does not list. It scans `apps/web/src` for `strings.library.delete.action` and `apps/ios` for `Strings.Library.Delete.action`, outside tests and generated files, so a key is always read by its full path (rule `strings-static-access` bans an alias, a destructure and an index on web).

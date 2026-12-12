@@ -1,21 +1,25 @@
 #!/usr/bin/env node
-import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const DEFAULT_JOURNEYS = join(ROOT, "apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json");
-const DEFAULT_CATALOG = join(ROOT, "spec/events/catalog.json");
-const ROUTES = { client_events: "/v1/telemetry/events", search_events: "/v1/discovery/events" };
-const PROBES = { client_events: "screen_view" };
-const PLATFORM = "synthetic";
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const DEFAULT_JOURNEYS = join(
+  ROOT,
+  'apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json',
+);
+const DEFAULT_CATALOG = join(ROOT, 'spec/events/catalog.json');
+const ROUTES = { client_events: '/v1/telemetry/events', search_events: '/v1/discovery/events' };
+const PROBES = { client_events: 'screen_view' };
+const PLATFORM = 'synthetic';
 const MAX_CORRELATION_ID = 64;
 const CHANNEL_BUDGET = 250;
 const ATTEMPTS = 3;
 const RETRYABLE = new Set([502, 503, 504]);
 
-const usage = "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven) and which wait on a planned event; send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
+const usage =
+  "usage: synthetic-sender.mjs plan | send <api-base-url>   plan prints which SLOs have every event live (driven) and which wait on a planned event; send posts one good and one bad journey per driven SLO, plus one probe event for a channel with a probe, to the tier's real event routes as the platform 'synthetic', and prints the run as JSON; env SLO_PROOF_SENDER_TOKEN (send only), SLO_PROOF_JOURNEYS and SLO_PROOF_CATALOG override the generated journeys file and the event catalog; exit 0 ok, 1 an event was refused or a channel got no accepted event, 2 usage or a missing input";
 
 function die(code, message) {
   console.error(`synthetic-sender: ${message}`);
@@ -24,16 +28,19 @@ function die(code, message) {
 
 function readJson(path, what) {
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    return JSON.parse(readFileSync(path, 'utf8'));
   } catch (err) {
     return die(2, `cannot read ${what} at ${path}: ${err.message}`);
   }
 }
 
 function inputs() {
-  const journeys = readJson(process.env.SLO_PROOF_JOURNEYS ?? DEFAULT_JOURNEYS, "the generated journeys (run node scripts/spec/genslo.mjs)");
-  const catalog = readJson(process.env.SLO_PROOF_CATALOG ?? DEFAULT_CATALOG, "the event catalog");
-  const live = new Set(catalog.events.filter((e) => e.status === "live").map((e) => e.name));
+  const journeys = readJson(
+    process.env.SLO_PROOF_JOURNEYS ?? DEFAULT_JOURNEYS,
+    'the generated journeys (run node scripts/spec/genslo.mjs)',
+  );
+  const catalog = readJson(process.env.SLO_PROOF_CATALOG ?? DEFAULT_CATALOG, 'the event catalog');
+  const live = new Set(catalog.events.filter((e) => e.status === 'live').map((e) => e.name));
   return { slos: journeys.slos, live, catalog };
 }
 
@@ -53,22 +60,36 @@ function describe(slo) {
 
 function plan(data) {
   const { driven, pending } = split(data);
-  console.log(JSON.stringify({ driven: driven.map(describe), pending: pending.map((s) => s.name) }));
+  console.log(
+    JSON.stringify({ driven: driven.map(describe), pending: pending.map((s) => s.name) }),
+  );
 }
 
 function requestsOf(slo, run, startMs) {
   const requests = [];
-  for (const [outcome, events] of [["good", slo.good], ["bad", slo.bad]]) {
+  for (const [outcome, events] of [
+    ['good', slo.good],
+    ['bad', slo.bad],
+  ]) {
     for (const event of events) {
-      const correlation = `p${run}-${event.correlation_id.replace(/^synth-/, "")}`;
-      if (correlation.length > MAX_CORRELATION_ID) die(1, `correlation id ${correlation} is over ${MAX_CORRELATION_ID} characters, so the server would drop it`);
-      requests.push({ slo: slo.name, outcome, table: event.table, body: {
-        type: event.event_type,
-        event_id: randomUUID(),
-        correlation_id: correlation,
-        client_occurred_at: new Date(startMs + event.offset_ms).toISOString(),
-        payload: event.payload,
-      } });
+      const correlation = `p${run}-${event.correlation_id.replace(/^synth-/, '')}`;
+      if (correlation.length > MAX_CORRELATION_ID)
+        die(
+          1,
+          `correlation id ${correlation} is over ${MAX_CORRELATION_ID} characters, so the server would drop it`,
+        );
+      requests.push({
+        slo: slo.name,
+        outcome,
+        table: event.table,
+        body: {
+          type: event.event_type,
+          event_id: randomUUID(),
+          correlation_id: correlation,
+          client_occurred_at: new Date(startMs + event.offset_ms).toISOString(),
+          payload: event.payload,
+        },
+      });
     }
   }
   return requests;
@@ -76,25 +97,34 @@ function requestsOf(slo, run, startMs) {
 
 function probesOf(catalog, startMs) {
   return Object.entries(PROBES).map(([table, name]) => {
-    const event = catalog.events.find((e) => e.name === name && e.status === "live");
+    const event = catalog.events.find((e) => e.name === name && e.status === 'live');
     if (event === undefined) die(1, `the ${table} probe event ${name} is not live in the catalog`);
-    return { slo: `probe:${name}`, outcome: "probe", table, body: {
-      type: name,
-      event_id: randomUUID(),
-      correlation_id: "",
-      client_occurred_at: new Date(startMs).toISOString(),
-      payload: event.example,
-    } };
+    return {
+      slo: `probe:${name}`,
+      outcome: 'probe',
+      table,
+      body: {
+        type: name,
+        event_id: randomUUID(),
+        correlation_id: '',
+        client_occurred_at: new Date(startMs).toISOString(),
+        payload: event.example,
+      },
+    };
   });
 }
 
 async function post(base, token, request) {
-  let last = "";
+  let last = '';
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     try {
       const res = await fetch(`${base}${ROUTES[request.table]}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "X-Altune-Platform": PLATFORM },
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          'X-Altune-Platform': PLATFORM,
+        },
         body: JSON.stringify(request.body),
         signal: AbortSignal.timeout(20000),
       });
@@ -105,30 +135,50 @@ async function post(base, token, request) {
       last = `network error ${err.message}`;
     }
   }
-  die(1, `${request.table} refused ${request.body.type} (${request.slo}, ${request.outcome}): ${last}`);
+  die(
+    1,
+    `${request.table} refused ${request.body.type} (${request.slo}, ${request.outcome}): ${last}`,
+  );
 }
 
 async function send(base, data) {
   const token = process.env.SLO_PROOF_SENDER_TOKEN;
-  if (!token) die(2, "SLO_PROOF_SENDER_TOKEN is not set");
+  if (!token) die(2, 'SLO_PROOF_SENDER_TOKEN is not set');
   const { driven } = split(data);
   const run = Math.floor(Date.now() / 1000);
   const startMs = Date.now();
-  const requests = [...driven.flatMap((slo) => requestsOf(slo, run, startMs)), ...probesOf(data.catalog, startMs)];
-  const perChannel = Object.fromEntries(Object.keys(ROUTES).map((t) => [t, requests.filter((r) => r.table === t).length]));
+  const requests = [
+    ...driven.flatMap((slo) => requestsOf(slo, run, startMs)),
+    ...probesOf(data.catalog, startMs),
+  ];
+  const perChannel = Object.fromEntries(
+    Object.keys(ROUTES).map((t) => [t, requests.filter((r) => r.table === t).length]),
+  );
   for (const [table, count] of Object.entries(perChannel)) {
     if (count === 0) die(1, `no event for ${table} would be sent, so that channel is not covered`);
-    if (count > CHANNEL_BUDGET) die(1, `${count} events for ${table} is over the per-minute budget of ${CHANNEL_BUDGET}; nothing was sent`);
+    if (count > CHANNEL_BUDGET)
+      die(
+        1,
+        `${count} events for ${table} is over the per-minute budget of ${CHANNEL_BUDGET}; nothing was sent`,
+      );
   }
   for (const request of requests) await post(base, token, request);
-  console.log(JSON.stringify({ run, sent_at_ms: startMs, driven: driven.map(describe), sent: perChannel }));
+  console.log(
+    JSON.stringify({ run, sent_at_ms: startMs, driven: driven.map(describe), sent: perChannel }),
+  );
 }
 
 async function main(args) {
   const [mode, base, ...rest] = args;
-  if (rest.length > 0 || (mode === "plan" && base !== undefined) || (mode === "send" && !/^https?:\/\/[^/]+$/.test(base ?? "")) || !["plan", "send"].includes(mode)) die(2, usage);
+  if (
+    rest.length > 0 ||
+    (mode === 'plan' && base !== undefined) ||
+    (mode === 'send' && !/^https?:\/\/[^/]+$/.test(base ?? '')) ||
+    !['plan', 'send'].includes(mode)
+  )
+    die(2, usage);
   const data = inputs();
-  if (mode === "plan") plan(data);
+  if (mode === 'plan') plan(data);
   else await send(base, data);
 }
 

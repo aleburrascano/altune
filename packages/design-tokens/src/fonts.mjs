@@ -1,5 +1,5 @@
-import { readFile, readdir } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
+import { readdir, readFile } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
 
 const FONT_EXTENSIONS = ['.ttf', '.otf', '.woff', '.woff2'];
 const FAMILY_EXTENSION = '.ttf';
@@ -23,12 +23,16 @@ export async function fontProblems(fontsDir, families) {
   for (const file of fontFiles) {
     const license = licenseFor(file);
     if (!present.has(license)) {
-      problems.push(`${file} has no ${license} beside it; the OFL requires the license text to ship with the font`);
+      problems.push(
+        `${file} has no ${license} beside it; the OFL requires the license text to ship with the font`,
+      );
     }
   }
   for (const family of families) {
     if (!present.has(`${family}${FAMILY_EXTENSION}`)) {
-      problems.push(`the fontFamily token ${family} names no file; expected ${family}${FAMILY_EXTENSION} in ${fontsDir}`);
+      problems.push(
+        `the fontFamily token ${family} names no file; expected ${family}${FAMILY_EXTENSION} in ${fontsDir}`,
+      );
     }
   }
   return problems;

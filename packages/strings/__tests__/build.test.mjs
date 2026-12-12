@@ -64,7 +64,11 @@ test('a built tree is current, and one edited output is the only one reported', 
 test('a source change without a rebuild is stale in the web and the area file', async () => {
   await inScratch(async (root) => {
     await build(root);
-    await put(root, 'packages/strings/en/library.json', JSON.stringify({ 'library.delete.action': 'Remove' }));
+    await put(
+      root,
+      'packages/strings/en/library.json',
+      JSON.stringify({ 'library.delete.action': 'Remove' }),
+    );
     assert.deepEqual(await stale(root), [`${SWIFT_DIR}/Strings+Library.swift`, WEB]);
   });
 });
@@ -88,7 +92,11 @@ test('a missing swift-format configuration fails loudly', async () => {
 
 test('usage reads both apps and reports a key one platform does not use', async () => {
   await inScratch(async (root) => {
-    await put(root, 'apps/web/src/features/a/view/A.tsx', 'export const t = strings.library.delete.action;');
+    await put(
+      root,
+      'apps/web/src/features/a/view/A.tsx',
+      'export const t = strings.library.delete.action;',
+    );
     const { count, problems } = await usage(root);
     assert.equal(count, 1);
     assert.match(problems.join('\n'), /only web uses it/);

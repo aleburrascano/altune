@@ -1,1 +1,1 @@
-{"gitea": {"precheck.yml": 480}, "github": {"pr-checks.yml": 360}}
+{ "gitea": { "precheck.yml": 480 }, "github": { "pr-checks.yml": 360 } }

@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSvg } from './svg.mjs';
@@ -15,11 +15,53 @@ const NAME_PATTERN = /^[a-z][a-zA-Z0-9]*$/;
 const SYMBOL_PATTERN = /^[a-z0-9]+(\.[a-z0-9]+)*$/;
 const SVG_FILE_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*\.svg$/;
 const SWIFT_KEYWORDS = new Set([
-  'as', 'break', 'case', 'catch', 'class', 'continue', 'default', 'defer', 'deinit', 'do', 'else',
-  'enum', 'extension', 'fallthrough', 'false', 'for', 'func', 'guard', 'if', 'import', 'in', 'init',
-  'inout', 'internal', 'is', 'let', 'nil', 'operator', 'private', 'protocol', 'public', 'repeat',
-  'rethrows', 'return', 'self', 'static', 'struct', 'subscript', 'super', 'switch', 'throw',
-  'throws', 'true', 'try', 'var', 'where', 'while',
+  'as',
+  'break',
+  'case',
+  'catch',
+  'class',
+  'continue',
+  'default',
+  'defer',
+  'deinit',
+  'do',
+  'else',
+  'enum',
+  'extension',
+  'fallthrough',
+  'false',
+  'for',
+  'func',
+  'guard',
+  'if',
+  'import',
+  'in',
+  'init',
+  'inout',
+  'internal',
+  'is',
+  'let',
+  'nil',
+  'operator',
+  'private',
+  'protocol',
+  'public',
+  'repeat',
+  'rethrows',
+  'return',
+  'self',
+  'static',
+  'struct',
+  'subscript',
+  'super',
+  'switch',
+  'throw',
+  'throws',
+  'true',
+  'try',
+  'var',
+  'where',
+  'while',
 ]);
 
 export const OUTPUTS = [
@@ -41,7 +83,9 @@ function problemsOf(icons) {
     if (typeof symbol !== 'string' || !SYMBOL_PATTERN.test(symbol)) {
       problems.push(`icon "${name}" needs an "ios" SF Symbol name such as "play.fill"`);
     } else if (symbolOwners.has(symbol)) {
-      problems.push(`icons "${symbolOwners.get(symbol)}" and "${name}" both use the SF Symbol "${symbol}"`);
+      problems.push(
+        `icons "${symbolOwners.get(symbol)}" and "${name}" both use the SF Symbol "${symbol}"`,
+      );
     } else {
       symbolOwners.set(symbol, name);
     }
@@ -54,7 +98,12 @@ function problemsOf(icons) {
 
 export function parseIcons(text) {
   const icons = JSON.parse(text);
-  if (icons === null || typeof icons !== 'object' || Array.isArray(icons) || Object.keys(icons).length === 0) {
+  if (
+    icons === null ||
+    typeof icons !== 'object' ||
+    Array.isArray(icons) ||
+    Object.keys(icons).length === 0
+  ) {
     throw new Error(`${SOURCE_PATH} must be an object with at least one icon`);
   }
   const problems = problemsOf(icons);
@@ -111,7 +160,9 @@ async function readSources(repoRoot) {
   const referenced = new Set(Object.values(icons).map(({ svg }) => svg));
   const problems = [];
   if ((await readOrNull(join(repoRoot, LICENSE_PATH))) === null) {
-    problems.push(`${LICENSE_PATH} is missing; the Lucide licence notice must ship with the svg files`);
+    problems.push(
+      `${LICENSE_PATH} is missing; the Lucide licence notice must ship with the svg files`,
+    );
   }
   for (const [name, { svg }] of Object.entries(icons)) {
     if (!files.includes(svg)) {
@@ -128,13 +179,21 @@ async function readSources(repoRoot) {
   }
   const shapesByFile = new Map();
   for (const file of referenced) {
-    shapesByFile.set(file, parseSvg(await readFile(join(repoRoot, SVG_DIRECTORY, file), 'utf8'), `${SVG_DIRECTORY}/${file}`));
+    shapesByFile.set(
+      file,
+      parseSvg(
+        await readFile(join(repoRoot, SVG_DIRECTORY, file), 'utf8'),
+        `${SVG_DIRECTORY}/${file}`,
+      ),
+    );
   }
   return { icons, shapesByFile };
 }
 
 function render({ icons, shapesByFile }) {
-  const shapesByName = Object.fromEntries(Object.entries(icons).map(([name, { svg }]) => [name, shapesByFile.get(svg)]));
+  const shapesByName = Object.fromEntries(
+    Object.entries(icons).map(([name, { svg }]) => [name, shapesByFile.get(svg)]),
+  );
   return new Map([
     [SWIFT_PATH, swiftSource(icons)],
     [TYPESCRIPT_PATH, typescriptSource(shapesByName)],

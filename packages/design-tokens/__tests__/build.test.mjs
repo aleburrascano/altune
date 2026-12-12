@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { OUTPUTS, build, stale } from '../src/build.mjs';
+import { build, OUTPUTS, stale } from '../src/build.mjs';
 import { colorText, parseColor } from '../src/color.mjs';
 import { pixels } from '../src/dimension.mjs';
 
@@ -25,7 +25,10 @@ test('the committed outputs match the tokens', async () => {
 
 test('an empty tree has every output missing', async () => {
   await inScratch(async (root) => {
-    assert.deepEqual(await stale(root), OUTPUTS.map(({ path }) => path));
+    assert.deepEqual(
+      await stale(root),
+      OUTPUTS.map(({ path }) => path),
+    );
   });
 });
 
@@ -50,12 +53,19 @@ test('the css gives each color once as light-dark(), following the system unless
 });
 
 test('the swift output names the same scale', async () => {
-  const swift = await readFile(join(REPO_ROOT, 'packages/design-tokens/generated/swift/Tokens.swift'), 'utf8');
+  const swift = await readFile(
+    join(REPO_ROOT, 'packages/design-tokens/generated/swift/Tokens.swift'),
+    'utf8',
+  );
   assert.match(swift, /public static let md: CGFloat = 12/);
   assert.match(swift, /public static let _2xs: CGFloat = 2/);
 });
 
-const ACCENT = { colorSpace: 'srgb', components: [0.17647058823529413, 0.3568627450980392, 1], alpha: 1 };
+const ACCENT = {
+  colorSpace: 'srgb',
+  components: [0.17647058823529413, 0.3568627450980392, 1],
+  alpha: 1,
+};
 
 test('a color gives hex when opaque and rgba when not', () => {
   assert.equal(colorText(parseColor({ ...ACCENT, hex: '#2d5bff' }, 'accent')), '#2D5BFF');
@@ -63,9 +73,18 @@ test('a color gives hex when opaque and rgba when not', () => {
 });
 
 test('a color that disagrees with itself or leaves sRGB is refused, naming the token', () => {
-  assert.throws(() => parseColor({ ...ACCENT, hex: '#000000' }, 'color.dark.accent'), /color\.dark\.accent: hex/);
-  assert.throws(() => parseColor({ ...ACCENT, colorSpace: 'display-p3' }, 'accent'), /accent: colorSpace/);
-  assert.throws(() => parseColor({ ...ACCENT, components: [2, 0, 0] }, 'accent'), /accent: components/);
+  assert.throws(
+    () => parseColor({ ...ACCENT, hex: '#000000' }, 'color.dark.accent'),
+    /color\.dark\.accent: hex/,
+  );
+  assert.throws(
+    () => parseColor({ ...ACCENT, colorSpace: 'display-p3' }, 'accent'),
+    /accent: colorSpace/,
+  );
+  assert.throws(
+    () => parseColor({ ...ACCENT, components: [2, 0, 0] }, 'accent'),
+    /accent: components/,
+  );
   assert.throws(() => parseColor('#2D5BFF', 'accent'), /accent: a color is an object/);
 });
 

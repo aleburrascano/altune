@@ -35,7 +35,7 @@ Font families are the Expo font asset names (`Inter_400Regular`), so a client mu
 2. Run `npm ci` once, then `npm run build` in `packages/design-tokens/`.
 3. Commit the source and the three outputs together.
 
-`npm run check` rebuilds into a temporary folder and fails when any committed output differs; `npm test` runs the package tests. Both run in `scripts/check/checks/design-tokens.sh` at the push and ci tiers.
+`npm run check` rebuilds into a temporary folder and fails when any committed output differs; `npm test` runs the package tests. Both run in `packages/design-tokens/checks/check.sh` at the push and ci tiers.
 
 ## File layout
 

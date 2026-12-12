@@ -6,13 +6,13 @@ export function exactMatch(claim, id) {
 
 export function starMatch(claim, id) {
   if (claim === id) return EXACT;
-  return claim.endsWith("*") && id.startsWith(claim.slice(0, -1)) ? claim.length - 1 : -1;
+  return claim.endsWith('*') && id.startsWith(claim.slice(0, -1)) ? claim.length - 1 : -1;
 }
 
 export function prefixMatch(separator) {
   return (claim, id) => {
     if (claim === id) return EXACT;
-    if (claim.endsWith("*")) return id.startsWith(claim.slice(0, -1)) ? claim.length - 1 : -1;
+    if (claim.endsWith('*')) return id.startsWith(claim.slice(0, -1)) ? claim.length - 1 : -1;
     return id.startsWith(`${claim}${separator}`) ? claim.length + 1 : -1;
   };
 }
@@ -24,7 +24,7 @@ export function defineKind(spec) {
     specificity: exactMatch,
     claimsOf: (feature) => feature[field] ?? [],
     describe: (id) => `${spec.name} ${id}`,
-    derivedFrom: "another catalog",
+    derivedFrom: 'another catalog',
     ...spec,
     field,
   };

@@ -8,7 +8,9 @@ const flags = process.argv.slice(2);
 const unknown = flags.filter((flag) => !FLAGS.includes(flag));
 
 if (unknown.length > 0 || flags.length > 1) {
-  console.error(`strings: unknown argument ${unknown.join(' ')}; the flags are ${FLAGS.join(' and ')}, one at a time`);
+  console.error(
+    `strings: unknown argument ${unknown.join(' ')}; the flags are ${FLAGS.join(' and ')}, one at a time`,
+  );
   process.exit(2);
 }
 
@@ -25,7 +27,9 @@ try {
   } else if (flags.includes('--usage')) {
     const { count, problems } = await usage();
     if (problems.length > 0) {
-      console.error(`strings: ${problems.length} key(s) break the usage rule:\n${problems.join('\n')}`);
+      console.error(
+        `strings: ${problems.length} key(s) break the usage rule:\n${problems.join('\n')}`,
+      );
       process.exit(1);
     }
     console.log(`strings: all ${count} keys are used as declared`);

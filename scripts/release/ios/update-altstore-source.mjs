@@ -1,27 +1,27 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const env = (name, fallback) => process.env[name] || fallback;
 
 const VERSION = process.env.VERSION;
 const SIZE = Number(process.env.SIZE);
 const REPO = process.env.REPO;
-const BUNDLE_ID = env("BUNDLE_ID", "com.altune.app");
-const MIN_OS = env("MIN_OS", "15.1");
-const APP_NAME = env("APP_NAME", "Altune");
-const APP_SUBTITLE = env("APP_SUBTITLE", "Self-hosted owned-library music streaming.");
-const TAG_PREFIX = env("TAG_PREFIX", "v");
-const IPA_NAME = env("IPA_NAME", "Altune.ipa");
-const SOURCE = env("SOURCE", "apps.json");
+const BUNDLE_ID = env('BUNDLE_ID', 'com.altune.app');
+const MIN_OS = env('MIN_OS', '15.1');
+const APP_NAME = env('APP_NAME', 'Altune');
+const APP_SUBTITLE = env('APP_SUBTITLE', 'Self-hosted owned-library music streaming.');
+const TAG_PREFIX = env('TAG_PREFIX', 'v');
+const IPA_NAME = env('IPA_NAME', 'Altune.ipa');
+const SOURCE = env('SOURCE', 'apps.json');
 
 if (!VERSION || !Number.isFinite(SIZE) || SIZE <= 0 || !REPO) {
-  console.error("Missing or invalid VERSION / SIZE / REPO env");
+  console.error('Missing or invalid VERSION / SIZE / REPO env');
   process.exit(1);
 }
 
 const date = new Date().toISOString().slice(0, 10);
 const downloadURL = `https://github.com/${REPO}/releases/download/${TAG_PREFIX}${VERSION}/${IPA_NAME}`;
 
-const source = JSON.parse(readFileSync(SOURCE, "utf8"));
+const source = JSON.parse(readFileSync(SOURCE, 'utf8'));
 if (!Array.isArray(source.apps)) {
   console.error(`${SOURCE} has no apps array`);
   process.exit(1);
@@ -45,7 +45,7 @@ if (!app) {
     localizedDescription: sibling.localizedDescription,
     iconURL: sibling.iconURL,
     tintColor: sibling.tintColor,
-    category: sibling.category ?? "music",
+    category: sibling.category ?? 'music',
     screenshotURLs: [],
     versions: [],
   };
@@ -73,5 +73,7 @@ app.downloadURL = downloadURL;
 app.size = SIZE;
 app.minOSVersion = MIN_OS;
 
-writeFileSync(SOURCE, JSON.stringify(source, null, 2) + "\n");
-console.log(`${SOURCE} ${created ? "gained" : "updated"} ${BUNDLE_ID} → v${VERSION} (${SIZE} bytes, min iOS ${MIN_OS})`);
+writeFileSync(SOURCE, `${JSON.stringify(source, null, 2)}\n`);
+console.log(
+  `${SOURCE} ${created ? 'gained' : 'updated'} ${BUNDLE_ID} → v${VERSION} (${SIZE} bytes, min iOS ${MIN_OS})`,
+);

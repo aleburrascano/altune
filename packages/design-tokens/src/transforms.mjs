@@ -108,7 +108,9 @@ function transformFor(platform, table, problems) {
       try {
         const convert = table[token.$type];
         if (convert === undefined) {
-          throw new Error(`${label(token)}: no ${platform} output for $type ${JSON.stringify(token.$type)}`);
+          throw new Error(
+            `${label(token)}: no ${platform} output for $type ${JSON.stringify(token.$type)}`,
+          );
         }
         return convert(token.$value, token);
       } catch (error) {

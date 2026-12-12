@@ -1,4 +1,4 @@
-import { OUTPUTS, build, stale } from './src/build.mjs';
+import { build, OUTPUTS, stale } from './src/build.mjs';
 
 const REGENERATE = 'npm run build';
 const flags = process.argv.slice(2);

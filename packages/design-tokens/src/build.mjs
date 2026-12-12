@@ -9,7 +9,9 @@ import { createTransforms } from './transforms.mjs';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
-const SOURCES = ['color', 'dimension', 'typography', 'effects'].map((name) => join(PACKAGE_ROOT, 'tokens', `${name}.json`));
+const SOURCES = ['color', 'dimension', 'typography', 'effects'].map((name) =>
+  join(PACKAGE_ROOT, 'tokens', `${name}.json`),
+);
 
 const FONTS_DIR = join(PACKAGE_ROOT, 'fonts');
 const TYPOGRAPHY = join(PACKAGE_ROOT, 'tokens', 'typography.json');
@@ -75,7 +77,10 @@ export async function stale(repoRoot = REPO_ROOT) {
     await buildInto(scratch);
     const differing = [];
     for (const { path } of OUTPUTS) {
-      const [fresh, committed] = await Promise.all([readFile(join(scratch, path), 'utf8'), readOrNull(join(repoRoot, path))]);
+      const [fresh, committed] = await Promise.all([
+        readFile(join(scratch, path), 'utf8'),
+        readOrNull(join(repoRoot, path)),
+      ]);
       if (fresh !== committed) {
         differing.push(path);
       }

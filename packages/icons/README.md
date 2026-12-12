@@ -26,7 +26,7 @@ An svg must be the plain Lucide form: a 24 by 24 viewBox, a 2 wide round stroke 
 | `apps/ios/AltuneKit/Sources/AltuneIcons/Icon.swift`         | The iOS app. `Icon.play.systemName` is `"play.fill"`; `Icon.allCases` lists every icon. |
 | `apps/web/src/generated/icons.ts`                           | The web app. `IconName` and `ICON_SHAPES`, the shapes of each icon, drawn by `<Icon name>` in `apps/web/src/shared/icons`. |
 
-Both are committed and never edited by hand. `npm run build` rewrites them, `npm run check` fails when either differs from a fresh build, and `npm test` runs the package tests. The `icons` check of `scripts/check` runs both.
+Both are committed and never edited by hand. `npm run build` rewrites them, `npm run check` fails when either differs from a fresh build, and `npm test` runs the package tests. `packages/icons/checks/check.sh` runs both.
 
 ## Using an icon
 

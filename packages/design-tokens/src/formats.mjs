@@ -72,13 +72,17 @@ function tsNode(node, depth) {
     return tsLiteral(node.value);
   }
   const inner = TS_INDENT.repeat(depth + 1);
-  const lines = [...node.entries].map(([key, child]) => `${inner}${tsKey(key)}: ${tsNode(child, depth + 1)},`);
+  const lines = [...node.entries].map(
+    ([key, child]) => `${inner}${tsKey(key)}: ${tsNode(child, depth + 1)},`,
+  );
   return `{\n${lines.join('\n')}\n${TS_INDENT.repeat(depth)}}`;
 }
 
 export function typescriptFormat({ dictionary }) {
   const root = buildTree(readTokens(dictionary));
-  const exports = [...root.entries].map(([name, node]) => `export const ${name} = ${tsNode(node, 0)} as const;`);
+  const exports = [...root.entries].map(
+    ([name, node]) => `export const ${name} = ${tsNode(node, 0)} as const;`,
+  );
   return `${exports.join('\n\n')}\n`;
 }
 
@@ -145,7 +149,9 @@ function swiftLines(name, node, depth) {
     return [swiftMember(name, node.value, pad)];
   }
   const members = isLeaf(node)
-    ? Object.entries(node.value.members).map(([key, descriptor]) => swiftMember(key, descriptor, SWIFT_INDENT.repeat(depth + 1)))
+    ? Object.entries(node.value.members).map(([key, descriptor]) =>
+        swiftMember(key, descriptor, SWIFT_INDENT.repeat(depth + 1)),
+      )
     : [...node.entries].flatMap(([key, child]) => swiftLines(key, child, depth + 1));
   return [`${pad}public enum ${pascal(swiftName(name))} {`, ...members, `${pad}}`];
 }

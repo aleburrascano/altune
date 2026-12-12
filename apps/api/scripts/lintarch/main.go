@@ -185,7 +185,7 @@ func discoverGroups(root string) (map[string]bool, error) {
 	return groups, nil
 }
 
-var programDirs = map[string]bool{"cmd": true, "deploy": true, "scripts": true, "migrations": true}
+var programDirs = map[string]bool{"cmd": true, "deploy": true, "scripts": true, "checks": true, "migrations": true}
 
 func isModuleDir(name string) bool {
 	return !programDirs[name] && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_")

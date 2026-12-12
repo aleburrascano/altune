@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import { CatalogError, readEventCatalog } from "../spec/events.mjs";
-import { swiftCase } from "../spec/iosEvents.mjs";
-import { namedScreens } from "../spec/iosScreens.mjs";
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { CatalogError, readEventCatalog } from '../spec/events.mjs';
+import { swiftCase } from '../spec/iosEvents.mjs';
+import { namedScreens } from '../spec/iosScreens.mjs';
 
-const usage = "usage: screens.mjs [root]   holds the iOS app to the screens of spec/events/catalog.json: every screen that lists ios is named in apps/ios/Altune, either as .screenView(.name) or as a case of a `var <name>: Screen` property that some `.screenView(...)` call passes, and the app names no other screen; exit 0 pass, 1 a screen is missing or extra, 2 usage or unreadable tree";
+const usage =
+  'usage: screens.mjs [root]   holds the iOS app to the screens of spec/events/catalog.json: every screen that lists ios is named in apps/ios/Altune, either as .screenView(.name) or as a case of a `var <name>: Screen` property that some `.screenView(...)` call passes, and the app names no other screen; exit 0 pass, 1 a screen is missing or extra, 2 usage or unreadable tree';
 
 if (process.argv.length > 3) {
   console.error(usage);
@@ -13,8 +14,8 @@ if (process.argv.length > 3) {
 }
 const root = process.argv[2] ?? process.cwd();
 
-const APP_DIR = "apps/ios/Altune";
-const SKIP_DIRS = new Set([".build", ".git", "Generated", "generated"]);
+const APP_DIR = 'apps/ios/Altune';
+const SKIP_DIRS = new Set(['.build', '.git', 'Generated', 'generated']);
 
 function fatal(message) {
   console.error(`screens: ${message}`);
@@ -32,35 +33,45 @@ function swiftFiles(dir, out = []) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name)) swiftFiles(path, out);
-    } else if (entry.isFile() && entry.name.endsWith(".swift")) {
+    } else if (entry.isFile() && entry.name.endsWith('.swift')) {
       out.push(path);
     }
   }
   return out;
 }
 
-
 function main() {
   let catalog;
   try {
     catalog = readEventCatalog(root);
   } catch (err) {
-    if (err instanceof CatalogError) fatal(`spec/events/catalog.json is not valid, so nothing was checked: ${err.message}`);
+    if (err instanceof CatalogError)
+      fatal(`spec/events/catalog.json is not valid, so nothing was checked: ${err.message}`);
     throw err;
   }
   const files = swiftFiles(join(root, APP_DIR));
-  if (files.length === 0) fatal(`${APP_DIR} holds no .swift file, so no screen can be matched; the folder moved or the root is wrong`);
-  const named = namedScreens(files.map((path) => ({ path: relative(root, path), text: readFileSync(path, "utf8") })));
-  const wanted = catalog.screens.filter((screen) => screen.platforms.includes("ios"));
+  if (files.length === 0)
+    fatal(
+      `${APP_DIR} holds no .swift file, so no screen can be matched; the folder moved or the root is wrong`,
+    );
+  const named = namedScreens(
+    files.map((path) => ({ path: relative(root, path), text: readFileSync(path, 'utf8') })),
+  );
+  const wanted = catalog.screens.filter((screen) => screen.platforms.includes('ios'));
   const problems = [];
   for (const screen of wanted) {
     if (!named.has(swiftCase(screen.name))) {
-      problems.push(`the catalog lists the ${screen.name} screen on ios, but ${APP_DIR} never names .${swiftCase(screen.name)}; show it with .screenView(.${swiftCase(screen.name)}), or drop ios from its platforms with a senderReason`);
+      problems.push(
+        `the catalog lists the ${screen.name} screen on ios, but ${APP_DIR} never names .${swiftCase(screen.name)}; show it with .screenView(.${swiftCase(screen.name)}), or drop ios from its platforms with a senderReason`,
+      );
     }
   }
   const known = new Set(wanted.map((screen) => swiftCase(screen.name)));
   for (const [name, paths] of named) {
-    if (!known.has(name)) problems.push(`${paths[0]} names the screen .${name}, which the catalog does not list on ios; add it to spec/events/catalog.json screens, or remove it`);
+    if (!known.has(name))
+      problems.push(
+        `${paths[0]} names the screen .${name}, which the catalog does not list on ios; add it to spec/events/catalog.json screens, or remove it`,
+      );
   }
   if (problems.length > 0) {
     for (const problem of problems) console.error(`screens: ${problem}`);

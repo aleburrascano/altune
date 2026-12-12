@@ -1,7 +1,17 @@
 {
   "platforms": ["web", "ios", "server"],
   "featuresDir": "spec/features",
-  "kinds": ["screens", "events", "actions", "routes", "errors", "strings", "cases", "slos", "icons"],
+  "kinds": [
+    "screens",
+    "events",
+    "actions",
+    "routes",
+    "errors",
+    "strings",
+    "cases",
+    "slos",
+    "icons"
+  ],
   "sources": {
     "screens": "spec/events/catalog.json",
     "events": "spec/events/catalog.json",

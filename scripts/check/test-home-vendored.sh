@@ -9,6 +9,8 @@ fresh=$(mktemp -d)
 trap 'rm -rf "$fresh"' EXIT
 mkdir "$fresh/scripts"
 bash "$vendor" "$fresh" || { echo "test-home-vendored: $vendor failed, so the copy could not be compared" >&2; exit 2; }
-cmp -s "$fresh/scripts/test-home.mjs" "$root/scripts/check/test-home.mjs" \
-  || { echo "test-home-vendored: scripts/check/test-home.mjs is stale against $vendor. Regenerate: d=\$(mktemp -d); mkdir \$d/scripts; bash $vendor \$d; cp \$d/scripts/test-home.mjs scripts/check/test-home.mjs" >&2; exit 1; }
+(cd "$root" && bash scripts/check/mise-run.sh biome format --stdin-file-path=scripts/check/test-home.mjs <"$fresh/scripts/test-home.mjs" >"$fresh/formatted.mjs") \
+  || { echo "test-home-vendored: biome could not format the fresh copy" >&2; exit 2; }
+cmp -s "$fresh/formatted.mjs" "$root/scripts/check/test-home.mjs" \
+  || { echo "test-home-vendored: scripts/check/test-home.mjs is stale against $vendor. Regenerate: d=\$(mktemp -d); mkdir \$d/scripts; bash $vendor \$d; bash scripts/check/mise-run.sh biome format --stdin-file-path=scripts/check/test-home.mjs <\$d/scripts/test-home.mjs >scripts/check/test-home.mjs" >&2; exit 1; }
 echo "test-home-vendored: scripts/check/test-home.mjs matches $vendor"

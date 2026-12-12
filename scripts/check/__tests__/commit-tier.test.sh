@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-checks=${CHECKS_DIR:-$(cd "$(dirname "$0")/../checks" && pwd)}
+root=$(cd "$(dirname "$0")/../../.." && pwd)
+mapfile -t files < <(bash "$root/scripts/check/check-files.sh" "$root" | cut -f2)
 fail=0
 count=0
 
-for file in "$checks"/*.sh; do
+for file in "${files[@]/#/$root/}"; do
   grep -qE '^export tiers="[^"]*\bcommit\b[^"]*"$' "$file" || continue
   count=$((count + 1))
   for banned in 'heavy ' 'npx ' 'go run' 'go test' 'go vet' '\.\./\.\.' 'ls-files'; do

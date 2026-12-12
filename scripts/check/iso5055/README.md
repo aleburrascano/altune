@@ -4,7 +4,7 @@ Which ISO/IEC 5055 weaknesses (CWEs) the repo's lint tools cover, and the check 
 - `map.csv`: one row per CWE, language and rule: `status` is `enabled` (the rule runs at zero violations) or `candidate` (the rule exists in the tool, is off, and fixing its findings is large); `basis` is `metadata` (the tool's own data names this CWE, such as gosec's `ruleToCWE` table) or `semantic` (judged from the rule's documentation, since most tools carry no CWE ids); `source` is the link or repo path that backs the row.
 - `scripts/check/iso5055.mjs` (the `iso5055` check, push and ci tiers) fails when a CSV is malformed, an `enabled` row's rule is disabled or missing in its tool's config, a `candidate` rule is on (promote the row), or the lines and `## Gaps` below differ from what the map computes. `node scripts/check/iso5055.mjs --report` prints the four lines.
 
-Tools read: golangci-lint (`apps/api/.golangci.strict.yml`), ESLint (`apps/web/eslint.config.js` only; `apps/expo` is not mapped), Biome (`biome.json`, linted on `apps/dashboard`), ast-grep (`tools/ast-grep/rules/`), SwiftLint (`apps/ios/.swiftlint.yml`, cross-checked with `swiftlint rules` when the pinned binary is installed), and the repo checks in `scripts/check/checks/`.
+Tools read: golangci-lint (`apps/api/.golangci.strict.yml`), ESLint (`apps/web/eslint.config.js` only; `apps/expo` is not mapped), Biome (`biome.json`, linted on `apps/dashboard`, `scripts` and every project's `scripts` and `checks` folders), ast-grep (`tools/ast-grep/rules/`), SwiftLint (`apps/ios/.swiftlint.yml`, cross-checked with `swiftlint rules` when the pinned binary is installed), and the repo checks in `scripts/check/checks/` and each project's `checks/` folder (a map row names a project check by its project folder and file name, with no `checks/`).
 
 A `ts` row counts as covered by the apps it is configured for: ESLint rules cover `apps/web`, Biome rules `apps/dashboard`, ast-grep rules the three TypeScript apps; the TypeScript in `apps/expo/src` gets only ast-grep. `secret-scan` (CWE-259, CWE-321, CWE-798) scans every commit as it comes in against main, not the files already in the tree.
 
@@ -24,6 +24,7 @@ performance_efficiency: mapped 2, unmapped 14, n/a 2
 Unmapped CWEs, with the cheapest cover. No new package is added by this change.
 
 Rule exists and is off because the fix is large (a `candidate` row each):
+
 - CWE-22, CWE-23, CWE-36 (go): gosec G304 (109 findings, 30 outside tests) and G703 (21); `G111` and `G305` are on. TypeScript and Swift path traversal have no rule.
 - CWE-77, CWE-78, CWE-88 (go): gosec G702 (3, the `git` helper of three dev tools) and G204 (16). gosec's own table tags G107 with CWE-88, but G107 flags a variable URL, not argument injection, so it is on without a map row.
 - CWE-194, CWE-195, CWE-196, CWE-197, CWE-681 (go): gosec G115 (16 integer conversions).

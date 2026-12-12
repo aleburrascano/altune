@@ -9,7 +9,7 @@ trap 'rm -rf "$WORK"' EXIT
 repo=$WORK/repo
 cache=$WORK/cache
 mkdir -p "$repo/scripts/check/checks" "$repo/src"
-cp "$HERE/run.sh" "$HERE/lib.sh" "$HERE/budgets" "$repo/scripts/check/"
+cp "$HERE/run.sh" "$HERE/lib.sh" "$HERE/budgets" "$HERE/check-files.sh" "$repo/scripts/check/"
 git init -qb main "$repo"
 g() { git -C "$repo" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false "$@"; }
 
@@ -210,6 +210,27 @@ out=$(run ci --shard 4/3 HEAD) && rc=0 || rc=$?
 out=$(run ci --shard x HEAD) && rc=0 || rc=$?
 [ "$rc" = 2 ] || fail "a malformed shard exits 2 (exit $rc): $out"
 rm -f "$repo"/scripts/check/checks/s?.sh "$repo/scripts/check/timings"
+
+mkdir -p "$repo/apps/demo/checks"
+{
+  printf '#!/usr/bin/env bash\nexport name="demo project check"\nexport tiers="push"\nexport inputs="src"\n'
+  printf '%s\n' ". \"\${CHECK_ROOT:?}/scripts/check/lib.sh\"" "echo \"project=\$CHECK_PROJECT\" >\"\$CHECK_ROOT/project.log\""
+} >"$repo/apps/demo/checks/probe.sh"
+printf 'project.log\n' >>"$repo/.gitignore"
+commit project
+out=$(run push HEAD) || fail "a project check runs in the push tier: $out"
+grep -qF "ok    demo project check" <<<"$out" || fail "the runner discovers apps/*/checks: $out"
+[ "$(cat "$repo/project.log")" = "project=apps/demo" ] || fail "a project check sees CHECK_PROJECT: $(cat "$repo/project.log")"
+printf 'apps/demo/probe 77\n' >"$repo/scripts/check/timings"
+out=$(run push --shard 1/2 HEAD) || fail "a shard run with a project timing key is green: $out"
+rm -f "$repo/scripts/check/timings"
+: >"$repo/apps/demo/checks/stray"
+rc=0
+out=$(run push HEAD) || rc=$?
+[ "$rc" != 0 ] || fail "a file without .sh in a checks folder must fail the run: $out"
+grep -qF "does not end in .sh" <<<"$out" || fail "the stray file is named: $out"
+rm -rf "$repo/apps/demo"
+commit "drop project"
 
 rc=0
 out=$(cd "$repo" && bash scripts/check/run.sh 2>&1) || rc=$?

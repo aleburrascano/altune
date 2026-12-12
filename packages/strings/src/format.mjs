@@ -4,7 +4,10 @@ import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 function swiftlyBin() {
-  return process.env.SWIFTLY_BIN_DIR ?? join(process.env.SWIFTLY_HOME_DIR ?? join(homedir(), '.local/share/swiftly'), 'bin');
+  return (
+    process.env.SWIFTLY_BIN_DIR ??
+    join(process.env.SWIFTLY_HOME_DIR ?? join(homedir(), '.local/share/swiftly'), 'bin')
+  );
 }
 
 export function formatSwift(text, configuration) {
@@ -18,7 +21,9 @@ export function formatSwift(text, configuration) {
     env,
   });
   if (run.error !== undefined) {
-    throw new Error(`swift format could not run (${run.error.message}); install the Swift toolchain with swiftly`);
+    throw new Error(
+      `swift format could not run (${run.error.message}); install the Swift toolchain with swiftly`,
+    );
   }
   if (run.status !== 0) {
     throw new Error(`swift format failed:\n${run.stderr}`);

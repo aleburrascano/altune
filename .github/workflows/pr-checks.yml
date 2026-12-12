@@ -82,13 +82,12 @@ jobs:
       - name: psql client
         run: command -v psql > /dev/null || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
       - name: apply migrations
-        working-directory: apps/api
-        run: bash ../../scripts/check/test-backend-migrate.sh
+        run: bash apps/api/scripts/test-backend-migrate.sh
       - name: go test with integration tests, under the race detector, this shard's packages
         env:
           INTEGRATION: "1"
           GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: bash scripts/check/go-test-shard.sh "$GO_TEST_SHARD"
+        run: bash apps/api/scripts/test-shard.sh "$GO_TEST_SHARD"
 
   backend-tests:
     needs: [changes, backend-tests-shard]
@@ -136,7 +135,7 @@ jobs:
           JEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           JEST_MAX_WORKERS: "100%"
           JEST_CACHE_DIR: .cache/jest
-        run: bash scripts/check/client-jest.sh "$RUNNER_TEMP/jest"
+        run: bash apps/expo/scripts/jest.sh "$RUNNER_TEMP/jest"
       - name: keep this shard's test names
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4.6.2
@@ -161,7 +160,7 @@ jobs:
           path: ${{ runner.temp }}/shards
       - name: merge them into one whole-suite list
         if: contains(fromJSON('["success","failure"]'), needs.mobile-tests-shard.result)
-        run: bash scripts/check/jest-test-names-merge.sh "$RUNNER_TEMP/shards" "$RUNNER_TEMP/jest-test-names.txt"
+        run: bash apps/expo/scripts/jest-test-names-merge.sh "$RUNNER_TEMP/shards" "$RUNNER_TEMP/jest-test-names.txt"
       - name: keep the test names
         if: contains(fromJSON('["success","failure"]'), needs.mobile-tests-shard.result)
         uses: actions/upload-artifact@v4.6.2
@@ -234,9 +233,9 @@ jobs:
           path: |
             apps/ios/DerivedData/Build
             apps/ios/DerivedData/ModuleCache.noindex
-          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/**', '!apps/ios/DerivedData/**', 'packages/design-tokens/**', 'packages/icons/**', 'packages/strings/**', 'spec/cases/**', 'apps/api/openapi.json', '.github/workflows/pr-checks.yml', 'scripts/check/changes.sh', 'scripts/check/swift-app.pin', 'scripts/check/xcodebuild-ios.sh') }}
+          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/**', '!apps/ios/DerivedData/**', 'packages/design-tokens/**', 'packages/icons/**', 'packages/strings/**', 'spec/cases/**', 'apps/api/openapi.json', '.github/workflows/pr-checks.yml', 'scripts/check/changes.sh') }}
       - name: build and test the app on an iOS simulator
-        run: bash scripts/check/xcodebuild-ios.sh
+        run: bash apps/ios/scripts/xcodebuild.sh
       - name: keep the screen captures
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4.6.2

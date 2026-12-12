@@ -10,8 +10,8 @@ spec:
   service: search
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: search-results-ok-sli
@@ -29,10 +29,10 @@ spec:
             spec:
               journey: results
   objectives:
-  - displayName: 99% not an error
-    target: 0.99
+    - displayName: 99% not an error
+      target: 0.99
   alertPolicies:
-  - alertPolicyRef: default
+    - alertPolicyRef: default
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -46,8 +46,8 @@ spec:
   service: search
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 1w
-    isRolling: true
+    - duration: 1w
+      isRolling: true
   indicator:
     metadata:
       name: search-results-few-sli
@@ -58,7 +58,7 @@ spec:
           metricSource:
             metricSourceRef: client-events
             spec:
-              count: '1-5'
+              count: "1-5"
               countMax: 4
         total:
           metricSource:
@@ -66,8 +66,8 @@ spec:
             spec:
               journey: results
   objectives:
-  - displayName: 80% a short list
-    target: 0.8
+    - displayName: 80% a short list
+      target: 0.8
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -81,8 +81,8 @@ spec:
   service: search
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: search-results-quirk-sli
@@ -101,8 +101,8 @@ spec:
             spec:
               journey: results
   objectives:
-  - displayName: 50% quirky
-    target: 0.5
+    - displayName: 50% quirky
+      target: 0.5
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -116,8 +116,8 @@ spec:
   service: search
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: search-route-token-sli
@@ -136,8 +136,8 @@ spec:
             spec:
               route: POST /auth/v1/token
   objectives:
-  - displayName: 99% answered
-    target: 0.99
+    - displayName: 99% answered
+      target: 0.99
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -152,8 +152,8 @@ spec:
   service: search
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: search-suggest-fast-sli
@@ -171,8 +171,8 @@ spec:
             spec:
               journey: probe
   objectives:
-  - displayName: 90% fast
-    target: 0.9
+    - displayName: 90% fast
+      target: 0.9
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -187,8 +187,8 @@ spec:
   service: search
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: search-page-fast-sli
@@ -206,8 +206,8 @@ spec:
             spec:
               journey: probe
   objectives:
-  - displayName: 90% fast
-    target: 0.9
+    - displayName: 90% fast
+      target: 0.9
 ---
 apiVersion: openslo/v1
 kind: SLO
@@ -221,8 +221,8 @@ spec:
   service: search
   budgetingMethod: Occurrences
   timeWindow:
-  - duration: 4w
-    isRolling: true
+    - duration: 4w
+      isRolling: true
   indicator:
     metadata:
       name: search-suggest-instant-sli
@@ -240,5 +240,5 @@ spec:
             spec:
               journey: probe
   objectives:
-  - displayName: 90% instant
-    target: 0.9
+    - displayName: 90% instant
+      target: 0.9

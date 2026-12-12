@@ -135,7 +135,7 @@ jobs:
       - name: go test, this shard's packages
         run: |
           set -e
-          bash scripts/check/go-test-shard.sh "$GO_TEST_SHARD"
+          bash apps/api/scripts/test-shard.sh "$GO_TEST_SHARD"
   mobile-quality:
     steps:
       - working-directory: apps/expo
@@ -149,7 +149,7 @@ cat >"$checks/go-tests-related.sh" <<'SH'
 #!/usr/bin/env bash
 export name="go tests of the change"
 export tiers="push"
-bash scripts/check/go-test-shard.sh --related "$CHECK_BASE"
+bash apps/api/scripts/test-shard.sh --related "$CHECK_BASE"
 SH
 printf '#!/usr/bin/env bash\nexport name="quality"\nexport tiers=""\nnpm run --silent react-doctor\n' >"$checks/quality.sh"
 t 1 "a check with no tier does not count as a local tier" "gate-parity: pr-checks job mobile-quality runs react-doctor, and no local tier"
@@ -163,18 +163,18 @@ cat >>"$repo/.github/workflows/pr-checks.yml" <<'YML'
     steps:
       - run: bash scripts/check/new-gate.sh
 YML
-t 1 "a CI script that is neither a judged suite nor setup is named" "gate-parity: pr-checks job lint-new runs scripts/.../new-gate.sh, which is neither a judged suite"
+t 1 "a CI script that is neither a judged suite nor setup is named" "gate-parity: pr-checks job lint-new runs scripts/check/new-gate.sh, which is neither a judged suite"
 
 cat >>"$repo/.github/workflows/pr-checks.yml" <<'YML'
   chained:
     steps:
-      - run: bash scripts/check/go-test-shard.sh 1/2 && bash scripts/check/second-gate.sh
+      - run: bash apps/api/scripts/test-shard.sh 1/2 && bash scripts/check/second-gate.sh
   inline-lint:
     steps:
       - run: actionlint .github/workflows/*.yml
 YML
 out=$(node "$gp" "$repo" 2>&1)
-grep -qF "pr-checks job chained runs scripts/.../second-gate.sh" <<<"$out" || { echo "FAIL a new script chained after a judged one is named: $out"; fail=1; }
+grep -qF "pr-checks job chained runs scripts/check/second-gate.sh" <<<"$out" || { echo "FAIL a new script chained after a judged one is named: $out"; fail=1; }
 grep -qF "pr-checks job inline-lint runs workflow lint" <<<"$out" || { echo "FAIL an inline actionlint call is judged as workflow lint: $out"; fail=1; }
 
 out=$(node "$gp" --table "$repo" 2>&1) && rc=0 || rc=$?

@@ -9,8 +9,8 @@ flag() {
   if [ "$changed" = all ] || grep -qE "$2" <<<"$changed"; then echo "$1=true"; else echo "$1=false"; fi
 }
 {
-  flag backend '^(apps/api/|scripts/ops/uptime/|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh|scripts/check/test-backend)'
-  flag mobile '^(apps/expo/|apps/api/(openapi\.json|shared/events/|search/internal/domain/events\.go)|\.github/workflows/pr-checks\.yml|scripts/check/(changes|client-mutate)\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh|scripts/check/test-mobile)'
+  flag backend '^(apps/api/|scripts/ops/uptime/|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh)'
+  flag mobile '^(apps/expo/|apps/api/(openapi\.json|shared/events/|search/internal/domain/events\.go)|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh)'
   flag overseer '^(apps/dashboard/|apps/api/overseer/|apps/api/cmd/overseer/|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh|scripts/runner/(checkout|cleanup|node-deps|postgres)\.sh)'
-  flag ios '^(apps/ios/|packages/design-tokens/|packages/icons/|packages/strings/|spec/cases/|apps/api/openapi\.json|\.github/workflows/pr-checks\.yml|scripts/check/(changes|xcodebuild-ios)\.sh|scripts/check/swift-app\.pin)'
+  flag ios '^(apps/ios/|packages/design-tokens/|packages/icons/|packages/strings/|spec/cases/|apps/api/openapi\.json|\.github/workflows/pr-checks\.yml|scripts/check/changes\.sh)'
 } | tee -a "${GITHUB_OUTPUT:-/dev/null}"

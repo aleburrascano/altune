@@ -1,25 +1,36 @@
-import { holds } from "./sloPredicates.mjs";
+import { holds } from './sloPredicates.mjs';
 
 function slotOf(predicate) {
   return `${predicate.role}:${predicate.field.name}`;
 }
 
 function domainOf(field, predicates) {
-  if (field.type === "boolean") return [true, false];
-  if (field.type === "enum") return field.values;
+  if (field.type === 'boolean') return [true, false];
+  if (field.type === 'enum') return field.values;
   const points = new Set([field.minimum, field.maximum]);
   for (const predicate of predicates) {
-    for (const bound of [predicate.value].flat()) for (const step of [-1, 0, 1]) points.add(bound + step);
+    for (const bound of [predicate.value].flat())
+      for (const step of [-1, 0, 1]) points.add(bound + step);
   }
-  const whole = field.type === "integer";
-  return [...points].filter((v) => v >= field.minimum && v <= field.maximum && (!whole || Number.isInteger(v))).sort((a, b) => a - b);
+  const whole = field.type === 'integer';
+  return [...points]
+    .filter((v) => v >= field.minimum && v <= field.maximum && (!whole || Number.isInteger(v)))
+    .sort((a, b) => a - b);
 }
 
 function slotsOf(slo) {
   const slots = new Map();
-  for (const [part, predicates] of [["total", slo.total], ["good", slo.good]]) {
+  for (const [part, predicates] of [
+    ['total', slo.total],
+    ['good', slo.good],
+  ]) {
     for (const predicate of predicates) {
-      const slot = slots.get(slotOf(predicate)) ?? { role: predicate.role, field: predicate.field, total: [], good: [] };
+      const slot = slots.get(slotOf(predicate)) ?? {
+        role: predicate.role,
+        field: predicate.field,
+        total: [],
+        good: [],
+      };
       slot[part].push(predicate);
       slots.set(slotOf(predicate), slot);
     }
@@ -32,14 +43,22 @@ function baseOf(event) {
 }
 
 function eventRow(slo, side, payload, outcome, offsetMs) {
-  const table = side.role === "start" ? slo.tables[0] : slo.tables.at(-1);
-  return { table, event_type: side.event.name, correlation_id: `synth-${slo.name}-${outcome}`, offset_ms: offsetMs, payload };
+  const table = side.role === 'start' ? slo.tables[0] : slo.tables.at(-1);
+  return {
+    table,
+    event_type: side.event.name,
+    correlation_id: `synth-${slo.name}-${outcome}`,
+    offset_ms: offsetMs,
+    payload,
+  };
 }
 
 function badSlot(slots) {
   for (const slot of slots.filter((s) => s.good.length > 0)) {
     const all = [...slot.total, ...slot.good];
-    const value = domainOf(slot.field, all).find((v) => slot.total.every((p) => holds(p, v)) && !slot.good.every((p) => holds(p, v)));
+    const value = domainOf(slot.field, all).find(
+      (v) => slot.total.every((p) => holds(p, v)) && !slot.good.every((p) => holds(p, v)),
+    );
     if (value !== undefined) return { slot, value };
   }
   return undefined;
@@ -49,7 +68,10 @@ function journey(slo, slots, outcome, override) {
   const payloads = new Map(slo.sides.map((side) => [side.role, baseOf(side.event)]));
   for (const slot of slots) {
     const all = [...slot.total, ...slot.good];
-    const value = override?.slot === slot ? override.value : domainOf(slot.field, all).find((v) => all.every((p) => holds(p, v)));
+    const value =
+      override?.slot === slot
+        ? override.value
+        : domainOf(slot.field, all).find((v) => all.every((p) => holds(p, v)));
     payloads.get(slot.role)[slot.field.name] = value;
   }
   const ordered = [...slo.sides].reverse();
@@ -63,22 +85,36 @@ export function synthOf(slo, problems) {
     return !domainOf(slot.field, all).some((v) => all.every((p) => holds(p, v)));
   });
   if (unsatisfiable !== undefined) {
-    problems.push(`${slo.file}: ${slo.name}: no value of ${unsatisfiable.field.name} satisfies its predicates, so no good instance exists`);
+    problems.push(
+      `${slo.file}: ${slo.name}: no value of ${unsatisfiable.field.name} satisfies its predicates, so no good instance exists`,
+    );
     return undefined;
   }
   const bad = badSlot(slots);
-  if (bad === undefined && slo.shape === "timed") {
-    return { name: slo.name, good: journey(slo, slots, "good"), bad: journey(slo, slots, "bad").slice(0, 1) };
+  if (bad === undefined && slo.shape === 'timed') {
+    return {
+      name: slo.name,
+      good: journey(slo, slots, 'good'),
+      bad: journey(slo, slots, 'bad').slice(0, 1),
+    };
   }
   if (bad === undefined) {
-    problems.push(`${slo.file}: ${slo.name}: good has no predicate beyond total that a value can break, so no bad instance exists`);
+    problems.push(
+      `${slo.file}: ${slo.name}: good has no predicate beyond total that a value can break, so no bad instance exists`,
+    );
     return undefined;
   }
-  return { name: slo.name, good: journey(slo, slots, "good"), bad: journey(slo, slots, "bad", bad) };
+  return {
+    name: slo.name,
+    good: journey(slo, slots, 'good'),
+    bad: journey(slo, slots, 'bad', bad),
+  };
 }
 
 export function synthModel(model) {
   const problems = [];
-  const synthesised = model.slos.filter((s) => s.shape !== "route").map((slo) => synthOf(slo, problems));
+  const synthesised = model.slos
+    .filter((s) => s.shape !== 'route')
+    .map((slo) => synthOf(slo, problems));
   return { problems, slos: synthesised.filter((s) => s !== undefined) };
 }
