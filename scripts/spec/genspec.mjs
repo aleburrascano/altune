@@ -258,7 +258,7 @@ function orphanBuilderFiles(root, outputs) {
   if (!existsSync(dir)) return [];
   const wanted = new Set(outputs.map((o) => o.path));
   return readdirSync(dir)
-    .filter((name) => name.startsWith("ClientEvent+") && name.endsWith(".generated.swift"))
+    .filter((name) => name.startsWith('ClientEvent+') && name.endsWith('.generated.swift'))
     .map((name) => `${IOS_EVENTS_DIR}/${name}`)
     .filter((path) => !wanted.has(path));
 }
