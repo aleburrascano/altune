@@ -1,3 +1,7 @@
+public protocol SaveReadyStarts: JourneyStart {}
+
+extension SaveRequestedStart: SaveReadyStarts {}
+
 public enum EventSaveFinishedFailureCause: String, EventValue, Sendable {
     case network
     case signedUrl = "signed_url"
@@ -43,18 +47,57 @@ extension AppOpenedStart: SavedVerifiedStarts {}
 extension StorageShownStart: SavedVerifiedStarts {}
 
 public enum StorageShownStart: JourneyStart {
+    public typealias Step = StorageShownStep
     public static let eventType = EventType.storageShown
 }
 
+public enum StorageShownStep: String, Sendable {
+    case ageMs = "age_ms"
+}
+
 public enum RemoveRequestedStart: JourneyStart {
+    public typealias Step = RemoveRequestedStep
     public static let eventType = EventType.removeRequested
 }
 
-public protocol RemoveFinishedStarts: JourneyStart {}
-
-extension RemoveRequestedStart: RemoveFinishedStarts {}
+public enum RemoveRequestedStep: String, Sendable {
+    case runMs = "run_ms"
+}
 
 extension ClientEvent {
+    private static let saveReadyStepLimits: [String: Int] = [
+        "queue_wait_ms": 86_400_000,
+        "resolve_signed_url_ms": 86_400_000,
+        "bytes_transfer_ms": 86_400_000,
+        "write_and_verify_ms": 86_400_000,
+    ]
+
+    public static func endSaveReady<Start: SaveReadyStarts>(
+        journey: Journey<Start>,
+        queueWaitMs: Int?? = nil,
+        resolveSignedUrlMs: Int?? = nil,
+        bytesTransferMs: Int?? = nil,
+        writeAndVerifyMs: Int?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        let event = ClientEvent(
+            type: .saveReady,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "queue_wait_ms": EventPayload.field(queueWaitMs),
+                "resolve_signed_url_ms": EventPayload.field(resolveSignedUrlMs),
+                "bytes_transfer_ms": EventPayload.field(bytesTransferMs),
+                "write_and_verify_ms": EventPayload.field(writeAndVerifyMs),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+        return journey.withSteps(event, limits: Self.saveReadyStepLimits)
+    }
+
+    private static let saveFinishedStepLimits: [String: Int] = [
+        "wait_between_attempts_ms": 86_400_000
+    ]
+
     public static func endSaveFinished<Start: SaveFinishedStarts>(
         journey: Journey<Start>,
         ready: Bool?? = nil,
@@ -69,7 +112,7 @@ extension ClientEvent {
         redownloadCause: EventSaveFinishedRedownloadCause?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .saveFinished,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -86,7 +129,10 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.saveFinishedStepLimits)
     }
+
+    private static let saveStateShownStepLimits: [String: Int] = ["state_shown_ms": 86_400_000]
 
     public static func endSaveStateShown<Start: SaveStateShownStarts>(
         journey: Journey<Start>,
@@ -98,7 +144,7 @@ extension ClientEvent {
         freeBytes: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .saveStateShown,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -111,6 +157,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.saveStateShownStepLimits)
     }
 
     public static func buildSavedListShown(
@@ -128,6 +175,12 @@ extension ClientEvent {
         )
     }
 
+    private static let savedListShownStepLimits: [String: Int] = [
+        "index_load_ms": 86_400_000,
+        "file_check_ms": 86_400_000,
+        "render_ms": 86_400_000,
+    ]
+
     public static func endSavedListShown<Start: SavedListShownStarts>(
         journey: Journey<Start>,
         indexLoadMs: Int?? = nil,
@@ -135,7 +188,7 @@ extension ClientEvent {
         renderMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .savedListShown,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -145,6 +198,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.savedListShownStepLimits)
     }
 
     public static func buildSavedVerified(
@@ -168,6 +222,8 @@ extension ClientEvent {
         )
     }
 
+    private static let savedVerifiedStepLimits: [String: Int] = ["age_ms": 100_000_000_000]
+
     public static func endSavedVerified<Start: SavedVerifiedStarts>(
         journey: Journey<Start>,
         intact: Bool?? = nil,
@@ -178,7 +234,7 @@ extension ClientEvent {
         errorPct: Double?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .savedVerified,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -191,6 +247,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.savedVerifiedStepLimits)
     }
 
     public static func beginStorageShown(
@@ -216,27 +273,6 @@ extension ClientEvent {
                 type: .removeRequested,
                 correlationID: journey.correlationID
             )
-        )
-    }
-
-    public static func endRemoveFinished<Start: RemoveFinishedStarts>(
-        journey: Journey<Start>,
-        requested: Int?? = nil,
-        removed: Int?? = nil,
-        leftBehind: Int?? = nil,
-        runMs: Int?? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
-            type: .removeFinished,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "requested": EventPayload.field(requested),
-                "removed": EventPayload.field(removed),
-                "left_behind": EventPayload.field(leftBehind),
-                "run_ms": EventPayload.field(runMs),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
         )
     }
 }

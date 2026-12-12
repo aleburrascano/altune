@@ -1,3 +1,31 @@
+public protocol StatusShownStarts: JourneyStart {}
+
+extension ServerStateChangedStart: StatusShownStarts {}
+
+public enum EventGradeWrittenGrade: String, EventValue, Sendable {
+    case aValue = "A"
+    case bValue = "B"
+    case cValue = "C"
+    case dValue = "D"
+    case fValue = "F"
+}
+
+public enum EventGradeWrittenFingerprintResult: String, EventValue, Sendable {
+    case match
+    case mismatch
+    case unknown
+}
+
+public enum EventGradeWrittenSourceKind: String, EventValue, Sendable {
+    case officialArtTrack = "official_art_track"
+    case upload
+    case other
+}
+
+public protocol GradeWrittenStarts: JourneyStart {}
+
+extension TrackPlayableStart: GradeWrittenStarts {}
+
 public enum EventVersionCheckedTitleLabel: String, EventValue, Sendable {
     case noneValue = "none"
     case live
@@ -29,7 +57,12 @@ public protocol SourceFormatWrittenStarts: JourneyStart {}
 extension TrackPlayableStart: SourceFormatWrittenStarts {}
 
 public enum TrackBelowFloorStart: JourneyStart {
+    public typealias Step = TrackBelowFloorStep
     public static let eventType = EventType.trackBelowFloor
+}
+
+public enum TrackBelowFloorStep: String, Sendable {
+    case betterMs = "better_ms"
 }
 
 public enum EventUpgradeStoredCooldownReason: String, EventValue, Sendable {
@@ -44,6 +77,48 @@ public protocol UpgradeStoredStarts: JourneyStart {}
 extension TrackBelowFloorStart: UpgradeStoredStarts {}
 
 extension ClientEvent {
+    public static func endStatusShown<Start: StatusShownStarts>(
+        journey: Journey<Start>,
+        shownMatchesServer: Bool?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        return ClientEvent(
+            type: .statusShown,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "shown_matches_server": EventPayload.field(shownMatchesServer),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+    }
+
+    public static func endGradeWritten<Start: GradeWrittenStarts>(
+        journey: Journey<Start>,
+        grade: EventGradeWrittenGrade?? = nil,
+        fingerprintResult: EventGradeWrittenFingerprintResult?? = nil,
+        sourceKind: EventGradeWrittenSourceKind?? = nil,
+        measuredSeconds: Int?? = nil,
+        targetSeconds: Int?? = nil,
+        verified: Bool?? = nil,
+        contradicted: Bool?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        return ClientEvent(
+            type: .gradeWritten,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "grade": EventPayload.field(grade),
+                "fingerprint_result": EventPayload.field(fingerprintResult),
+                "source_kind": EventPayload.field(sourceKind),
+                "measured_seconds": EventPayload.field(measuredSeconds),
+                "target_seconds": EventPayload.field(targetSeconds),
+                "verified": EventPayload.field(verified),
+                "contradicted": EventPayload.field(contradicted),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+    }
+
     public static func endVersionChecked<Start: VersionCheckedStarts>(
         journey: Journey<Start>,
         versionOk: Bool?? = nil,
@@ -152,6 +227,8 @@ extension ClientEvent {
         )
     }
 
+    private static let upgradeStoredStepLimits: [String: Int] = ["better_ms": 100_000_000]
+
     public static func endUpgradeStored<Start: UpgradeStoredStarts>(
         journey: Journey<Start>,
         betterMs: Int?? = nil,
@@ -159,7 +236,7 @@ extension ClientEvent {
         cooldownReason: EventUpgradeStoredCooldownReason?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .upgradeStored,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -169,5 +246,6 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.upgradeStoredStepLimits)
     }
 }

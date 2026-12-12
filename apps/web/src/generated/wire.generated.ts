@@ -2248,9 +2248,9 @@ export interface components {
     };
     readonly MetadataBody: Record<string, unknown>;
     readonly OpenEventType:
-      | 'signin_submitted'
-      | 'screen_view'
       | 'failure_shown'
+      | 'screen_view'
+      | 'signin_submitted'
       | 'oauth_started'
       | 'oauth_returned'
       | 'oauth_finished'
@@ -2263,11 +2263,11 @@ export interface components {
       | 'auth_link_opened'
       | 'link_outcome_shown'
       | 'password_submitted'
+      | 'session_resolved'
       | 'signed_out_screen_shown'
       | 'process_started'
-      | 'first_frame'
       | 'app_usable'
-      | 'session_resolved';
+      | 'first_frame';
     readonly PlaylistCreated: SharedShape63;
     readonly PlaylistCreatedFrame: {
       readonly data: components['schemas']['PlaylistCreated'];

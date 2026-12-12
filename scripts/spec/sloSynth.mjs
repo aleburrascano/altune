@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { holds } from './sloPredicates.mjs';
 
 function slotOf(predicate) {
@@ -42,12 +43,17 @@ function baseOf(event) {
   return Object.fromEntries(Object.entries(event.example).filter(([, value]) => value !== null));
 }
 
+function correlationOf(slo, outcome) {
+  const hex = createHash('sha1').update(`synth-${slo.name}-${outcome}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 function eventRow(slo, side, payload, outcome, offsetMs) {
   const table = side.role === 'start' ? slo.tables[0] : slo.tables.at(-1);
   return {
     table,
     event_type: side.event.name,
-    correlation_id: `synth-${slo.name}-${outcome}`,
+    correlation_id: correlationOf(slo, outcome),
     offset_ms: offsetMs,
     payload,
   };

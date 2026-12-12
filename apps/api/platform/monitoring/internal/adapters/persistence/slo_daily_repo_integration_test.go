@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
 	"context"
+	"crypto/sha1"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +22,8 @@ const (
 	burstUser    = "00000000-0000-4000-8000-000000000b02"
 	burstJourney = 25
 	maxBurstLag  = time.Minute
+
+	burstOpenVersion = "burst"
 
 	burstMonitorInterval = 3 * time.Hour
 )
@@ -58,15 +61,30 @@ func seedBurst(t *testing.T, pool *pgxpool.Pool, journeys synthJourneys, at time
 			if err != nil {
 				t.Fatalf("encode payload: %v", err)
 			}
-			correlation := fmt.Sprintf("%s-%d-%d", event.CorrelationID, at.Unix(), i)
-			if _, err := pool.Exec(t.Context(),
-				`INSERT INTO `+event.Table+` (user_id, event_type, correlation_id, payload, occurred_at, platform, app_version, synced_from_prod)
-				 VALUES ($1, $2, $3, $4::jsonb, $5, 'web', '1.0', false)`,
-				burstUser, event.EventType, correlation, string(payload), at.Add(time.Duration(event.OffsetMs)*time.Millisecond)); err != nil {
+			sum := sha1.Sum([]byte(fmt.Sprintf("%s-%d-%d", event.CorrelationID, at.Unix(), i)))
+			correlation := fmt.Sprintf("%x-%x-%x-%x-%x", sum[0:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16])
+			occurred := at.Add(time.Duration(event.OffsetMs) * time.Millisecond)
+			if _, err := pool.Exec(t.Context(), burstInsert(event.Table), burstArguments(event, correlation, string(payload), occurred)...); err != nil {
 				t.Fatalf("seed %s %s: %v", event.Table, event.EventType, err)
 			}
 		}
 	}
+}
+
+func burstInsert(table string) string {
+	if table == openTable {
+		return `INSERT INTO open_client_events (event_type, event_id, correlation_id, payload, occurred_at, platform, app_version)
+			 VALUES ($1, uuid_generate_v4(), $2, $3::jsonb, $4, 'web', $5)`
+	}
+	return `INSERT INTO ` + table + ` (user_id, event_type, correlation_id, payload, occurred_at, platform, app_version, synced_from_prod)
+		 VALUES ($1, $2, $3, $4::jsonb, $5, 'web', '1.0', false)`
+}
+
+func burstArguments(event synthEvent, correlation, payload string, occurred time.Time) []any {
+	if event.Table == openTable {
+		return []any{event.EventType, correlation, payload, occurred, burstOpenVersion}
+	}
+	return []any{burstUser, event.EventType, correlation, payload, occurred}
 }
 
 func clearBurst(t *testing.T, pool *pgxpool.Pool) {
@@ -75,6 +93,9 @@ func clearBurst(t *testing.T, pool *pgxpool.Pool) {
 		if _, err := pool.Exec(t.Context(), `DELETE FROM `+table+` WHERE user_id = $1`, burstUser); err != nil {
 			t.Fatalf("clear %s: %v", table, err)
 		}
+	}
+	if _, err := pool.Exec(t.Context(), `DELETE FROM open_client_events WHERE app_version = $1`, burstOpenVersion); err != nil {
+		t.Fatalf("clear open_client_events: %v", err)
 	}
 }
 

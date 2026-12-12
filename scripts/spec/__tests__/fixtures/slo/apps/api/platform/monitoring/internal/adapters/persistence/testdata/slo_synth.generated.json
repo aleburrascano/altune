@@ -6,14 +6,14 @@
         {
           "table": "client_events",
           "event_type": "download_queued",
-          "correlation_id": "synth-play-download-fast-good",
+          "correlation_id": "ed305ebd-9323-472b-8ca5-df2f5beedab7",
           "offset_ms": 0,
           "payload": {}
         },
         {
           "table": "client_events",
           "event_type": "download_done",
-          "correlation_id": "synth-play-download-fast-good",
+          "correlation_id": "ed305ebd-9323-472b-8ca5-df2f5beedab7",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 0
@@ -24,14 +24,14 @@
         {
           "table": "client_events",
           "event_type": "download_queued",
-          "correlation_id": "synth-play-download-fast-bad",
+          "correlation_id": "8fd547f3-1c10-4cc2-86c1-e503c8ae35b3",
           "offset_ms": 0,
           "payload": {}
         },
         {
           "table": "client_events",
           "event_type": "download_done",
-          "correlation_id": "synth-play-download-fast-bad",
+          "correlation_id": "8fd547f3-1c10-4cc2-86c1-e503c8ae35b3",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 60001
@@ -45,7 +45,7 @@
         {
           "table": "client_events",
           "event_type": "play_requested",
-          "correlation_id": "synth-play-ready-cache-good",
+          "correlation_id": "e4682261-0491-4c57-802c-bb1594113232",
           "offset_ms": 0,
           "payload": {
             "offline": false
@@ -54,7 +54,7 @@
         {
           "table": "client_events",
           "event_type": "audio_audible",
-          "correlation_id": "synth-play-ready-cache-good",
+          "correlation_id": "e4682261-0491-4c57-802c-bb1594113232",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 900,
@@ -67,7 +67,7 @@
         {
           "table": "client_events",
           "event_type": "play_requested",
-          "correlation_id": "synth-play-ready-cache-bad",
+          "correlation_id": "aee39ed0-9b1f-47f6-898a-87f2e5f0ce18",
           "offset_ms": 0,
           "payload": {
             "offline": false
@@ -76,7 +76,7 @@
         {
           "table": "client_events",
           "event_type": "audio_audible",
-          "correlation_id": "synth-play-ready-cache-bad",
+          "correlation_id": "aee39ed0-9b1f-47f6-898a-87f2e5f0ce18",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 900,
@@ -92,7 +92,7 @@
         {
           "table": "client_events",
           "event_type": "play_requested",
-          "correlation_id": "synth-play-start-answered-good",
+          "correlation_id": "fdb29d4f-d485-470d-88c0-f2094d596bc2",
           "offset_ms": 0,
           "payload": {
             "offline": false
@@ -101,7 +101,7 @@
         {
           "table": "client_events",
           "event_type": "audio_audible",
-          "correlation_id": "synth-play-start-answered-good",
+          "correlation_id": "fdb29d4f-d485-470d-88c0-f2094d596bc2",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 900,
@@ -114,7 +114,7 @@
         {
           "table": "client_events",
           "event_type": "play_requested",
-          "correlation_id": "synth-play-start-answered-bad",
+          "correlation_id": "1fc0eff1-c866-4313-8a55-2b37886535dc",
           "offset_ms": 0,
           "payload": {
             "offline": false
@@ -128,7 +128,7 @@
         {
           "table": "client_events",
           "event_type": "play_requested",
-          "correlation_id": "synth-play-start-fast-good",
+          "correlation_id": "78cd5e8d-8dbb-47a2-82ef-0d53ffc84326",
           "offset_ms": 0,
           "payload": {
             "offline": false
@@ -137,7 +137,7 @@
         {
           "table": "client_events",
           "event_type": "audio_audible",
-          "correlation_id": "synth-play-start-fast-good",
+          "correlation_id": "78cd5e8d-8dbb-47a2-82ef-0d53ffc84326",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 0,
@@ -150,7 +150,7 @@
         {
           "table": "client_events",
           "event_type": "play_requested",
-          "correlation_id": "synth-play-start-fast-bad",
+          "correlation_id": "6da89b7d-12fe-44ce-8d3f-aaf49b1b9eef",
           "offset_ms": 0,
           "payload": {
             "offline": false
@@ -159,7 +159,7 @@
         {
           "table": "client_events",
           "event_type": "audio_audible",
-          "correlation_id": "synth-play-start-fast-bad",
+          "correlation_id": "6da89b7d-12fe-44ce-8d3f-aaf49b1b9eef",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 1001,
@@ -175,7 +175,7 @@
         {
           "table": "client_events",
           "event_type": "play_requested",
-          "correlation_id": "synth-play-start-tail-good",
+          "correlation_id": "9d51184e-536e-48c8-8940-6441c42712c5",
           "offset_ms": 0,
           "payload": {
             "offline": false
@@ -184,7 +184,7 @@
         {
           "table": "client_events",
           "event_type": "audio_audible",
-          "correlation_id": "synth-play-start-tail-good",
+          "correlation_id": "9d51184e-536e-48c8-8940-6441c42712c5",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 0,
@@ -197,7 +197,7 @@
         {
           "table": "client_events",
           "event_type": "play_requested",
-          "correlation_id": "synth-play-start-tail-bad",
+          "correlation_id": "8120c755-6b2e-41dd-8412-b9d1f4a95f0d",
           "offset_ms": 0,
           "payload": {
             "offline": false
@@ -206,7 +206,7 @@
         {
           "table": "client_events",
           "event_type": "audio_audible",
-          "correlation_id": "synth-play-start-tail-bad",
+          "correlation_id": "8120c755-6b2e-41dd-8412-b9d1f4a95f0d",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 5001,
@@ -222,14 +222,14 @@
         {
           "table": "search_events",
           "event_type": "page_scrolled",
-          "correlation_id": "synth-search-page-fast-good",
+          "correlation_id": "7a058720-d777-41e9-82aa-5bf3919811a9",
           "offset_ms": 0,
           "payload": {}
         },
         {
           "table": "client_events",
           "event_type": "page_shown",
-          "correlation_id": "synth-search-page-fast-good",
+          "correlation_id": "7a058720-d777-41e9-82aa-5bf3919811a9",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 0
@@ -240,14 +240,14 @@
         {
           "table": "search_events",
           "event_type": "page_scrolled",
-          "correlation_id": "synth-search-page-fast-bad",
+          "correlation_id": "37da3c50-71cd-42a0-8dcc-6a1fa36e9c80",
           "offset_ms": 0,
           "payload": {}
         },
         {
           "table": "client_events",
           "event_type": "page_shown",
-          "correlation_id": "synth-search-page-fast-bad",
+          "correlation_id": "37da3c50-71cd-42a0-8dcc-6a1fa36e9c80",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 801
@@ -261,7 +261,7 @@
         {
           "table": "client_events",
           "event_type": "results_shown",
-          "correlation_id": "synth-search-results-few-good",
+          "correlation_id": "581eeb45-fbf5-4fbe-89cf-a044cf9c760b",
           "offset_ms": 0,
           "payload": {
             "count": 1,
@@ -274,7 +274,7 @@
         {
           "table": "client_events",
           "event_type": "results_shown",
-          "correlation_id": "synth-search-results-few-bad",
+          "correlation_id": "e8b723e7-b6a6-4545-8cd3-635b40c436e6",
           "offset_ms": 0,
           "payload": {
             "count": 0,
@@ -290,7 +290,7 @@
         {
           "table": "client_events",
           "event_type": "results_shown",
-          "correlation_id": "synth-search-results-ok-good",
+          "correlation_id": "bb086214-7436-4880-832c-5a32b915b40d",
           "offset_ms": 0,
           "payload": {
             "count": 3,
@@ -303,7 +303,7 @@
         {
           "table": "client_events",
           "event_type": "results_shown",
-          "correlation_id": "synth-search-results-ok-bad",
+          "correlation_id": "1ea64dc0-b8da-4c62-8c43-a330147944a6",
           "offset_ms": 0,
           "payload": {
             "count": 3,
@@ -319,7 +319,7 @@
         {
           "table": "client_events",
           "event_type": "results_shown",
-          "correlation_id": "synth-search-results-quirk-good",
+          "correlation_id": "0c9adec2-ff36-4313-8c75-c436d1a56883",
           "offset_ms": 0,
           "payload": {
             "count": 3,
@@ -332,7 +332,7 @@
         {
           "table": "client_events",
           "event_type": "results_shown",
-          "correlation_id": "synth-search-results-quirk-bad",
+          "correlation_id": "77719cb9-f8c1-4393-881a-b690cfb0d903",
           "offset_ms": 0,
           "payload": {
             "count": 3,
@@ -348,14 +348,14 @@
         {
           "table": "search_events",
           "event_type": "suggest_requested",
-          "correlation_id": "synth-search-suggest-fast-good",
+          "correlation_id": "1bf4f953-cebc-437a-8fcd-8a9de486e742",
           "offset_ms": 0,
           "payload": {}
         },
         {
           "table": "search_events",
           "event_type": "suggest_shown",
-          "correlation_id": "synth-search-suggest-fast-good",
+          "correlation_id": "1bf4f953-cebc-437a-8fcd-8a9de486e742",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 0
@@ -366,14 +366,14 @@
         {
           "table": "search_events",
           "event_type": "suggest_requested",
-          "correlation_id": "synth-search-suggest-fast-bad",
+          "correlation_id": "0fc3e2c6-ec88-4643-80d8-e53e93ddc9f6",
           "offset_ms": 0,
           "payload": {}
         },
         {
           "table": "search_events",
           "event_type": "suggest_shown",
-          "correlation_id": "synth-search-suggest-fast-bad",
+          "correlation_id": "0fc3e2c6-ec88-4643-80d8-e53e93ddc9f6",
           "offset_ms": 1,
           "payload": {
             "elapsed_ms": 501
@@ -387,7 +387,7 @@
         {
           "table": "search_events",
           "event_type": "suggest_shown",
-          "correlation_id": "synth-search-suggest-instant-good",
+          "correlation_id": "c5349e53-083b-4706-89dd-1592115a0721",
           "offset_ms": 0,
           "payload": {
             "elapsed_ms": 0
@@ -398,7 +398,7 @@
         {
           "table": "search_events",
           "event_type": "suggest_shown",
-          "correlation_id": "synth-search-suggest-instant-bad",
+          "correlation_id": "f6dc5760-0d52-4d34-83f2-2cc583bf4ada",
           "offset_ms": 0,
           "payload": {
             "elapsed_ms": 301

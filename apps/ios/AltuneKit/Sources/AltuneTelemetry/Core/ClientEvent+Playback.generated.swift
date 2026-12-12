@@ -1,5 +1,14 @@
 public enum TrackEndedStart: JourneyStart {
+    public typealias Step = TrackEndedStep
     public static let eventType = EventType.trackEnded
+}
+
+public enum TrackEndedStep: String, Sendable {
+    case decodeToAudibleMs = "decode_to_audible_ms"
+    case fileOpenMs = "file_open_ms"
+    case firstByteToAudibleMs = "first_byte_to_audible_ms"
+    case indexLookupMs = "index_lookup_ms"
+    case tapToRequestMs = "tap_to_request_ms"
 }
 
 public protocol QueueRestoredStarts: JourneyStart {}
@@ -39,6 +48,13 @@ extension ClientEvent {
         )
     }
 
+    private static let queueRestoredStepLimits: [String: Int] = [
+        "position_ms": 86_400_000,
+        "fetch_saved_queue_ms": 86_400_000,
+        "load_tracks_ms": 86_400_000,
+        "seek_to_position_ms": 86_400_000,
+    ]
+
     public static func endQueueRestored<Start: QueueRestoredStarts>(
         journey: Journey<Start>,
         sameTrack: Bool?? = nil,
@@ -48,7 +64,7 @@ extension ClientEvent {
         seekToPositionMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .queueRestored,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -60,5 +76,6 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.queueRestoredStepLimits)
     }
 }

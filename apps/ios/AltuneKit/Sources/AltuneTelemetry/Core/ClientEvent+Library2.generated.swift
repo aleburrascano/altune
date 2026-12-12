@@ -1,3 +1,23 @@
+public enum EventChangeAcknowledgedKind: String, EventValue, Sendable {
+    case save
+    case playlistCreate = "playlist_create"
+    case rename
+    case add
+    case remove
+    case reorder
+}
+
+public enum ChangeAcknowledgedStart: JourneyStart {
+    public typealias Step = ChangeAcknowledgedStep
+    public static let eventType = EventType.changeAcknowledged
+}
+
+public enum ChangeAcknowledgedStep: String, Sendable {
+    case eventPushToOtherDeviceMs = "event_push_to_other_device_ms"
+    case refetchMs = "refetch_ms"
+    case renderMs = "render_ms"
+}
+
 public protocol ChangeVisibleStarts: JourneyStart {}
 
 extension ChangeAcknowledgedStart: ChangeVisibleStarts {}
@@ -24,7 +44,12 @@ public enum EventLibraryReconciledReappearCause: String, EventValue, Sendable {
 }
 
 public enum ChangeRequestedStart: JourneyStart {
+    public typealias Step = ChangeRequestedStep
     public static let eventType = EventType.changeRequested
+}
+
+public enum ChangeRequestedStep: String, Sendable {
+    case knownOutcomeMs = "known_outcome_ms"
 }
 
 public enum EventChangeOutcomeKnownOutcome: String, EventValue, Sendable {
@@ -64,13 +89,26 @@ public protocol GroupSessionEndedStarts: JourneyStart {}
 
 extension GroupOpenedStart: GroupSessionEndedStarts {}
 
-public enum EventIdleMinuteCountedPollSource: String, EventValue, Sendable {
-    case timer
-    case eventStream = "event_stream"
-    case focus
-}
-
 extension ClientEvent {
+    public static func beginChangeAcknowledged(
+        env: JourneyEnv,
+        kind: EventChangeAcknowledgedKind?? = nil,
+        otherDeviceOnline: Bool?? = nil
+    ) -> StartedJourney<ChangeAcknowledgedStart> {
+        let journey = Journey<ChangeAcknowledgedStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .changeAcknowledged,
+                correlationID: journey.correlationID,
+                payload: EventPayload.object([
+                    "kind": EventPayload.field(kind),
+                    "other_device_online": EventPayload.field(otherDeviceOnline),
+                ])
+            )
+        )
+    }
+
     public static func buildChangeVisible(
         serverCommitMs: Int?? = nil,
         eventPushToOtherDeviceMs: Int?? = nil,
@@ -88,6 +126,12 @@ extension ClientEvent {
         )
     }
 
+    private static let changeVisibleStepLimits: [String: Int] = [
+        "event_push_to_other_device_ms": 86_400_000,
+        "refetch_ms": 86_400_000,
+        "render_ms": 86_400_000,
+    ]
+
     public static func endChangeVisible<Start: ChangeVisibleStarts>(
         journey: Journey<Start>,
         serverCommitMs: Int?? = nil,
@@ -96,7 +140,7 @@ extension ClientEvent {
         renderMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .changeVisible,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -107,6 +151,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.changeVisibleStepLimits)
     }
 
     public static func buildLibraryReconciled(
@@ -168,13 +213,17 @@ extension ClientEvent {
         )
     }
 
+    private static let changeOutcomeKnownStepLimits: [String: Int] = [
+        "known_outcome_ms": 100_000_000
+    ]
+
     public static func endChangeOutcomeKnown<Start: ChangeOutcomeKnownStarts>(
         journey: Journey<Start>,
         knownOutcomeMs: Int?? = nil,
         outcome: EventChangeOutcomeKnownOutcome?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .changeOutcomeKnown,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -183,6 +232,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.changeOutcomeKnownStepLimits)
     }
 
     public static func buildGroupTracksRead(
@@ -240,19 +290,6 @@ extension ClientEvent {
                 "fixed_by_hand": EventPayload.field(fixedByHand),
                 "group_kind": EventPayload.field(groupKind),
                 "fix_kind": EventPayload.field(fixKind),
-            ])
-        )
-    }
-
-    public static func buildIdleMinuteCounted(
-        requests: Int?? = nil,
-        pollSource: EventIdleMinuteCountedPollSource?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .idleMinuteCounted,
-            payload: EventPayload.object([
-                "requests": EventPayload.field(requests),
-                "poll_source": EventPayload.field(pollSource),
             ])
         )
     }

@@ -47,6 +47,9 @@ func (e ClientEvent) Validate() error {
 	if err := e.validateEventID(); err != nil {
 		return err
 	}
+	if signedOutOnly(string(e.Type), e.Payload) {
+		return NewInvalidClientEventError("this event is sent to the signed-out endpoint, never with a session")
+	}
 	if len(e.Payload) > MaxClientEventPayloadKeys {
 		return NewInvalidClientEventError(fmt.Sprintf("payload must hold at most %d keys", MaxClientEventPayloadKeys))
 	}

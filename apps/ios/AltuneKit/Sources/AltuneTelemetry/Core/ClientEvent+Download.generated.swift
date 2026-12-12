@@ -1,5 +1,24 @@
 public enum TrackSaveRequestedStart: JourneyStart {
+    public typealias Step = TrackSaveRequestedStep
     public static let eventType = EventType.trackSaveRequested
+}
+
+public enum TrackSaveRequestedStep: String, Sendable {
+    case downloadMs = "download_ms"
+    case firstProgressMs = "first_progress_ms"
+    case progressGapMs = "progress_gap_ms"
+    case queueWaitMs = "queue_wait_ms"
+    case responseToBarMs = "response_to_bar_ms"
+    case responseToRowShownMs = "response_to_row_shown_ms"
+    case searchMs = "search_ms"
+    case selectMs = "select_ms"
+    case settledMs = "settled_ms"
+    case storeMs = "store_ms"
+    case tagMs = "tag_ms"
+    case tapToOptimisticRowMs = "tap_to_optimistic_row_ms"
+    case tapToRequestMs = "tap_to_request_ms"
+    case updateTrackMs = "update_track_ms"
+    case verifyMs = "verify_ms"
 }
 
 public enum TrackPlayableStart: JourneyStart {
@@ -54,7 +73,14 @@ public enum EventRetryTappedReasonBefore: String, EventValue, Sendable {
 }
 
 public enum RetryTappedStart: JourneyStart {
+    public typealias Step = RetryTappedStep
     public static let eventType = EventType.retryTapped
+}
+
+public enum RetryTappedStep: String, Sendable {
+    case progressGapMs = "progress_gap_ms"
+    case queueWaitMs = "queue_wait_ms"
+    case settledMs = "settled_ms"
 }
 
 public protocol DownloadBarShowsTrackNameStarts: JourneyStart {}
@@ -71,34 +97,6 @@ public enum ServerStateChangedStart: JourneyStart {
     public static let eventType = EventType.serverStateChanged
 }
 
-public protocol StatusShownStarts: JourneyStart {}
-
-extension ServerStateChangedStart: StatusShownStarts {}
-
-public enum EventGradeWrittenGrade: String, EventValue, Sendable {
-    case aValue = "A"
-    case bValue = "B"
-    case cValue = "C"
-    case dValue = "D"
-    case fValue = "F"
-}
-
-public enum EventGradeWrittenFingerprintResult: String, EventValue, Sendable {
-    case match
-    case mismatch
-    case unknown
-}
-
-public enum EventGradeWrittenSourceKind: String, EventValue, Sendable {
-    case officialArtTrack = "official_art_track"
-    case upload
-    case other
-}
-
-public protocol GradeWrittenStarts: JourneyStart {}
-
-extension TrackPlayableStart: GradeWrittenStarts {}
-
 extension ClientEvent {
     public static func beginTrackSaveRequested(
         env: JourneyEnv
@@ -113,6 +111,17 @@ extension ClientEvent {
         )
     }
 
+    private static let trackPlayableStepLimits: [String: Int] = [
+        "queue_wait_ms": 86_400_000,
+        "search_ms": 86_400_000,
+        "select_ms": 86_400_000,
+        "download_ms": 86_400_000,
+        "verify_ms": 86_400_000,
+        "tag_ms": 86_400_000,
+        "store_ms": 86_400_000,
+        "update_track_ms": 86_400_000,
+    ]
+
     public static func endTrackPlayable<Start: TrackPlayableStarts>(
         journey: Journey<Start>,
         queueWaitMs: Int?? = nil,
@@ -125,7 +134,7 @@ extension ClientEvent {
         updateTrackMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .trackPlayable,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -140,6 +149,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.trackPlayableStepLimits)
     }
 
     public static func beginTrackPlayable(
@@ -173,6 +183,12 @@ extension ClientEvent {
         )
     }
 
+    private static let acquireFinishedStepLimits: [String: Int] = [
+        "settled_ms": 86_400_000,
+        "progress_gap_ms": 86_400_000,
+        "queue_wait_ms": 86_400_000,
+    ]
+
     public static func endAcquireFinished<Start: AcquireFinishedStarts>(
         journey: Journey<Start>,
         playable: Bool?? = nil,
@@ -200,7 +216,7 @@ extension ClientEvent {
         stageChanges: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .acquireFinished,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -230,6 +246,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.acquireFinishedStepLimits)
     }
 
     public static func beginRetryTapped(
@@ -251,6 +268,12 @@ extension ClientEvent {
         )
     }
 
+    private static let downloadBarShowsTrackNameStepLimits: [String: Int] = [
+        "first_progress_ms": 86_400_000,
+        "tap_to_optimistic_row_ms": 86_400_000,
+        "response_to_bar_ms": 86_400_000,
+    ]
+
     public static func endDownloadBarShowsTrackName<Start: DownloadBarShowsTrackNameStarts>(
         journey: Journey<Start>,
         firstProgressMs: Int?? = nil,
@@ -258,7 +281,7 @@ extension ClientEvent {
         responseToBarMs: Int?? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
+        let event = ClientEvent(
             type: .downloadBarShowsTrackName,
             correlationID: journey.correlationID,
             payload: EventPayload.object([
@@ -268,6 +291,7 @@ extension ClientEvent {
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
+        return journey.withSteps(event, limits: Self.downloadBarShowsTrackNameStepLimits)
     }
 
     public static func beginServerStateChanged(
@@ -286,48 +310,6 @@ extension ClientEvent {
                     "lag_ms": EventPayload.field(lagMs),
                 ])
             )
-        )
-    }
-
-    public static func endStatusShown<Start: StatusShownStarts>(
-        journey: Journey<Start>,
-        shownMatchesServer: Bool?? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
-            type: .statusShown,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "shown_matches_server": EventPayload.field(shownMatchesServer),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
-        )
-    }
-
-    public static func endGradeWritten<Start: GradeWrittenStarts>(
-        journey: Journey<Start>,
-        grade: EventGradeWrittenGrade?? = nil,
-        fingerprintResult: EventGradeWrittenFingerprintResult?? = nil,
-        sourceKind: EventGradeWrittenSourceKind?? = nil,
-        measuredSeconds: Int?? = nil,
-        targetSeconds: Int?? = nil,
-        verified: Bool?? = nil,
-        contradicted: Bool?? = nil
-    ) -> ClientEvent? {
-        guard let elapsedMs = journey.finish() else { return nil }
-        return ClientEvent(
-            type: .gradeWritten,
-            correlationID: journey.correlationID,
-            payload: EventPayload.object([
-                "grade": EventPayload.field(grade),
-                "fingerprint_result": EventPayload.field(fingerprintResult),
-                "source_kind": EventPayload.field(sourceKind),
-                "measured_seconds": EventPayload.field(measuredSeconds),
-                "target_seconds": EventPayload.field(targetSeconds),
-                "verified": EventPayload.field(verified),
-                "contradicted": EventPayload.field(contradicted),
-                "elapsed_ms": min(elapsedMs, 86_400_000).json,
-            ])
         )
     }
 }

@@ -41,6 +41,7 @@ type catalogEvent struct {
 	Channel string            `json:"channel"`
 	Senders map[string]string `json:"senders"`
 	Aliases []string          `json:"aliases"`
+	Session json.RawMessage   `json:"session"`
 }
 
 type catalogFile struct {
