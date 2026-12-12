@@ -18,15 +18,14 @@ const (
 )
 
 func namedCalls(ctx context.Context, root string) (clients, caches []string, err error) {
-	packages, err := loadTyped(ctx, root)
-	if err != nil {
-		return nil, nil, err
-	}
 	clientSet := map[string]bool{}
 	cacheSet := map[string]bool{}
 	var errs []error
-	for _, p := range packages {
+	err = eachTyped(ctx, root, func(p typedPackage) {
 		errs = append(errs, nameFinder{p}.collectNames(clientSet, cacheSet)...)
+	})
+	if err != nil {
+		return nil, nil, err
 	}
 	if len(errs) > 0 {
 		return nil, nil, errors.Join(errs...)

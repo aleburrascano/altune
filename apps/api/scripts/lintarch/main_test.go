@@ -152,6 +152,19 @@ func TestACreatedTableNoRepoFileWritesIsFlagged(t *testing.T) {
 	}
 }
 
+func TestAWriteToATableNoRepoFileWritesIsFlagged(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE orphans (id int);\n")
+	writeFile(t, dir, "feat/s.go", "package feat\n\nconst q = \"INSERT INTO orphans (id) VALUES (1)\"\n")
+
+	code, out, _ := lint(t, dir)
+
+	want := "feat/s.go:3: table: feat writes table orphans, but no module has an adapters/persistence/*_repo.go that writes it"
+	if code != 1 || !strings.Contains(out, want) {
+		t.Fatalf("exit = %d, want 1 naming the write:\n%s", code, out)
+	}
+}
+
 func TestACreatedTableRenamedAndWrittenIsNotFlagged(t *testing.T) {
 	dir := newTree(t)
 	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE orphans (id int);\nALTER TABLE orphans RENAME TO kept;\n")

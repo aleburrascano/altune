@@ -32,10 +32,10 @@ func (p typedPackage) where(pos token.Pos) string {
 	return fmt.Sprintf("%s:%d", filepath.ToSlash(rel), position.Line)
 }
 
-func loadTyped(ctx context.Context, root string) ([]typedPackage, error) {
+func eachTyped(ctx context.Context, root string, visit func(typedPackage)) error {
 	abs, err := filepath.Abs(root)
 	if err != nil {
-		return nil, fmt.Errorf("resolve %s: %w", root, err)
+		return fmt.Errorf("resolve %s: %w", root, err)
 	}
 	cfg := &packages.Config{
 		Context: ctx,
@@ -45,21 +45,19 @@ func loadTyped(ctx context.Context, root string) ([]typedPackage, error) {
 	}
 	loaded, err := packages.Load(cfg, "./...")
 	if err != nil {
-		return nil, fmt.Errorf("load packages under %s: %w", root, err)
+		return fmt.Errorf("load packages under %s: %w", root, err)
 	}
-	fset := token.NewFileSet()
-	checked := make([]typedPackage, 0, len(loaded))
 	for _, pkg := range loaded {
 		if len(pkg.Errors) > 0 {
-			return nil, fmt.Errorf("load package %s: %w", pkg.PkgPath, pkg.Errors[0])
+			return fmt.Errorf("load package %s: %w", pkg.PkgPath, pkg.Errors[0])
 		}
-		one, err := typeCheck(abs, fset, pkg)
+		one, err := typeCheck(abs, token.NewFileSet(), pkg)
 		if err != nil {
-			return nil, fmt.Errorf("type-check package %s: %w", pkg.PkgPath, err)
+			return fmt.Errorf("type-check package %s: %w", pkg.PkgPath, err)
 		}
-		checked = append(checked, one)
+		visit(one)
 	}
-	return checked, nil
+	return nil
 }
 
 func typeCheck(root string, fset *token.FileSet, pkg *packages.Package) (typedPackage, error) {
