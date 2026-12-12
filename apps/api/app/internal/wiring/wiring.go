@@ -57,6 +57,8 @@ type Module struct {
 	eventTap      *monitoring.EventTap
 	clientEvents  monitoring.ClientEventStore
 	openEvents    monitoring.OpenClientEventStore
+	refusalStore  monitoring.RefusalStore
+	refusals      *monitoring.RefusalCounter
 	logRing       *logging.RingBuffer
 	lifecycleDone <-chan struct{}
 	election      jobs.Election
@@ -75,7 +77,7 @@ type Module struct {
 func (a *Module) bindFeatures() {
 	a.authWiring = &authWiring{infra: a.infra, probes: &a.probes}
 	a.downloadWiring = &downloadWiring{infra: a.infra}
-	a.jobStarter = &jobStarter{infra: a.infra, clientEvents: a.clientEvents, openEvents: a.openEvents}
+	a.jobStarter = &jobStarter{infra: a.infra, clientEvents: a.clientEvents, openEvents: a.openEvents, refusalStore: a.refusalStore}
 	a.libraryWiring = &libraryWiring{infra: a.infra, downloadWiring: a.downloadWiring}
 	a.playbackWiring = &playbackWiring{infra: a.infra}
 	a.searchWiring = &searchWiring{infra: a.infra}
@@ -85,8 +87,9 @@ func (a *Module) bindOperations() {
 	a.observeWiring = &observeWiring{
 		infra: a.infra, probes: a.probes, download: a.download, eventBus: a.eventBus, eventTap: a.eventTap,
 		logRing: a.logRing, lifecycleDone: a.lifecycleDone, searchWiring: a.searchWiring,
+		refusals: a.refusals, refusalStore: a.refusalStore,
 	}
-	a.routing = &routing{infra: a.infra, eventBus: a.eventBus, lifecycleDone: a.lifecycleDone, observeWiring: a.observeWiring}
+	a.routing = &routing{infra: a.infra, eventBus: a.eventBus, lifecycleDone: a.lifecycleDone, observeWiring: a.observeWiring, refusals: a.refusals}
 	a.shutdownPlan = &shutdownPlan{infra: a.infra, download: a.download, observeWiring: a.observeWiring}
 }
 
@@ -200,6 +203,8 @@ func (a *Module) attach(ctx context.Context, h handles) {
 	a.pool = h.Pool
 	a.clientEvents = monitoring.NewPostgresClientEventStore(h.Pool)
 	a.openEvents = monitoring.NewPostgresOpenClientEventStore(h.Pool)
+	a.refusalStore = monitoring.NewPostgresRefusalStore(h.Pool)
+	a.refusals = monitoring.NewRefusalCounter(clock.Now)
 	a.probes.DB = h.Pool.Ping
 	a.redisClient = h.Redis
 	if h.Redis != nil {

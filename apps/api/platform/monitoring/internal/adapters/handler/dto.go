@@ -255,6 +255,58 @@ type discographyQualityResult struct {
 
 const eventStreamMedia = "text/event-stream"
 
+type CoverageChannelName string
+
+const (
+	CoverageChannelClientEvents     CoverageChannelName = "client_events"
+	CoverageChannelSearchEvents     CoverageChannelName = "search_events"
+	CoverageChannelOpenClientEvents CoverageChannelName = "open_client_events"
+)
+
+type CoveragePlatformName string
+
+const (
+	CoveragePlatformWeb       CoveragePlatformName = "web"
+	CoveragePlatformIOS       CoveragePlatformName = "ios"
+	CoveragePlatformSynthetic CoveragePlatformName = "synthetic"
+	CoveragePlatformOther     CoveragePlatformName = "other"
+)
+
+type coverageQuery struct {
+	WindowHours int `query:"window_hours" default:"24" minimum:"1" maximum:"168"`
+}
+
+type coverageChannelDTO struct {
+	Channel    CoverageChannelName `json:"channel"`
+	Events     int64               `json:"events"`
+	EventTypes int64               `json:"event_types"`
+}
+
+type coverageRefusalsDTO struct {
+	Invalid      int64 `json:"invalid"`
+	Unauthorized int64 `json:"unauthorized"`
+	TooLarge     int64 `json:"too_large"`
+	RateLimited  int64 `json:"rate_limited"`
+	Unavailable  int64 `json:"unavailable"`
+	Rejected     int64 `json:"rejected"`
+}
+
+type coveragePlatformDTO struct {
+	Platform      CoveragePlatformName `json:"platform"`
+	Channels      []coverageChannelDTO `json:"channels"`
+	EventsTotal   int64                `json:"events_total"`
+	RefusalsTotal int64                `json:"refusals_total"`
+	Refusals      coverageRefusalsDTO  `json:"refusals"`
+}
+
+type coverageResponse struct {
+	WindowHours int                   `json:"window_hours"`
+	Since       time.Time             `json:"since"`
+	Until       time.Time             `json:"until"`
+	QueryMs     int64                 `json:"query_ms"`
+	Platforms   []coveragePlatformDTO `json:"platforms"`
+}
+
 type discographyQualityQuery struct {
 	WindowDays int                      `query:"window_days" default:"30" minimum:"1" maximum:"365"`
 	By         ports.DiscographyGroupBy `query:"by"`

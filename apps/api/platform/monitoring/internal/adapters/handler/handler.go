@@ -34,6 +34,7 @@ type Deps struct {
 	Discography ports.DiscographyQualityReader
 	SLOs        ports.SLOReportReader
 	Postgres    ports.PostgresHealthReader
+	Coverage    ports.CoverageReader
 	Shutdown    <-chan struct{}
 	Streams     StreamBounds
 }
@@ -75,6 +76,21 @@ func (h *Handler) serveSLOs(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, projectSLOs(h.deps.SLOs.SLOReport()))
+}
+
+func (h *Handler) serveCoverage(w http.ResponseWriter, r *http.Request) {
+	hours, ok := httpserver.QueryInt(w, r, "window_hours", defaultCoverageWindowHours, 1, maxCoverageWindowHours, apierror.CodeObserveInvalidWindowDays)
+	if !ok {
+		return
+	}
+	until := h.now.UTC()
+	since := until.Add(-time.Duration(hours) * time.Hour)
+	report, err := readCoverage(r.Context(), h.deps.Coverage, since, until)
+	if err != nil {
+		httpserver.HandleServiceError(w, r, mapCoverageError(err))
+		return
+	}
+	httpserver.WriteJSON(w, http.StatusOK, coverageWire(hours, report))
 }
 
 func (h *Handler) serveHealth(w http.ResponseWriter, r *http.Request) {
@@ -194,6 +210,8 @@ func (h *Handler) registerReads(r chi.Router) {
 		apispec.Returns[discographyQualityResponse](http.StatusOK),
 		observeErrors(apierror.CodeObserveInvalidGroupBy, apierror.CodeObserveInvalidWindowDays, apierror.CodeObserveQualityTimeout))
 	apispec.Get(r, "/slos", h.serveSLOs, operatorOnly(), unlimited(), apispec.Returns[slosResponse](http.StatusOK), observeErrors())
+	apispec.Get(r, "/telemetry/coverage", h.serveCoverage, apispec.Query[coverageQuery](), operatorOnly(), unlimited(),
+		apispec.Returns[coverageResponse](http.StatusOK), observeErrors(apierror.CodeObserveInvalidWindowDays, apierror.CodeObserveQualityTimeout))
 	apispec.Get(r, "/postgres", h.servePostgresHealth, operatorOnly(), unlimited(),
 		apispec.Returns[postgresHealthResponse](http.StatusOK), observeErrors())
 }

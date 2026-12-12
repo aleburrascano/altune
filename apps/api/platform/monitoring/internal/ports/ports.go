@@ -87,6 +87,15 @@ type OpenClientEventStore interface {
 	Prune(ctx context.Context, now time.Time) (int64, error)
 }
 
+type RefusalStore interface {
+	Add(ctx context.Context, deltas []domain.RefusalDelta) error
+	Prune(ctx context.Context, now time.Time) (int64, error)
+}
+
+type CoverageReader interface {
+	Coverage(ctx context.Context, since, until time.Time) (domain.CoverageReport, error)
+}
+
 type ClientEventPruner interface {
 	Prune(ctx context.Context, now time.Time) (int64, error)
 }

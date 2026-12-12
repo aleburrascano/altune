@@ -28,6 +28,7 @@ type routing struct {
 	eventBus      *events.InProcessBus
 	lifecycleDone <-chan struct{}
 	observeWiring *observeWiring
+	refusals      *monitoring.RefusalCounter
 }
 
 func (a *routing) mountRoutes(
@@ -60,6 +61,7 @@ func (a *routing) mountRoutes(
 	r.Method(http.MethodGet, "/health", monitoring.NewHealthEndpoint(a.observeWiring.dependencyHealth, buildCommit, clock.Now))
 	server.MountV1(r, apiRequestTimeout, server.V1Routes{
 		Bounded: func(r chi.Router) {
+			r.Use(httpserver.ObserveRoutes(monitoring.NewRefusalObserver(a.refusals)))
 			discovery.PublicRoutes(r)
 			r.Mount("/public/telemetry", openEventRoutes)
 

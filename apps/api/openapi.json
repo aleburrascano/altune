@@ -2268,6 +2268,229 @@
         "x-rate-limit": "none"
       }
     },
+    "/observe/telemetry/coverage": {
+      "get": {
+        "parameters": [
+          {
+            "name": "window_hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 168,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.invalid_window_days"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.token_missing",
+                            "auth.token_malformed",
+                            "auth.token_invalid",
+                            "auth.token_signature_invalid",
+                            "auth.token_expired",
+                            "auth.token_revoked",
+                            "auth.token_claim_missing_exp",
+                            "auth.token_claim_invalid_iss",
+                            "auth.token_claim_invalid_aud",
+                            "auth.token_claim_invalid_sub",
+                            "auth.token_claim_invalid_iat"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.principal_required"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.throttled"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.unavailable",
+                            "service.unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "observe.discography_quality_timeout"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "operator"
+            ]
+          }
+        ],
+        "x-rate-limit": "none"
+      }
+    },
     "/v1/audio-urls": {
       "post": {
         "requestBody": {
@@ -13061,6 +13284,135 @@
           },
           "status": {
             "$ref": "#/components/schemas/ProviderStatusName"
+          }
+        },
+        "type": "object"
+      },
+      "CoverageChannelDTO": {
+        "required": [
+          "channel",
+          "events",
+          "event_types"
+        ],
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/CoverageChannelName"
+          },
+          "event_types": {
+            "type": "integer"
+          },
+          "events": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CoverageChannelName": {
+        "enum": [
+          "client_events",
+          "search_events",
+          "open_client_events"
+        ],
+        "type": "string"
+      },
+      "CoveragePlatformDTO": {
+        "required": [
+          "platform",
+          "channels",
+          "events_total",
+          "refusals_total",
+          "refusals"
+        ],
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageChannelDTO"
+            },
+            "type": "array"
+          },
+          "events_total": {
+            "type": "integer"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/CoveragePlatformName"
+          },
+          "refusals": {
+            "$ref": "#/components/schemas/CoverageRefusalsDTO"
+          },
+          "refusals_total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CoveragePlatformName": {
+        "enum": [
+          "web",
+          "ios",
+          "synthetic",
+          "other"
+        ],
+        "type": "string"
+      },
+      "CoverageRefusalsDTO": {
+        "required": [
+          "invalid",
+          "unauthorized",
+          "too_large",
+          "rate_limited",
+          "unavailable",
+          "rejected"
+        ],
+        "properties": {
+          "invalid": {
+            "type": "integer"
+          },
+          "rate_limited": {
+            "type": "integer"
+          },
+          "rejected": {
+            "type": "integer"
+          },
+          "too_large": {
+            "type": "integer"
+          },
+          "unauthorized": {
+            "type": "integer"
+          },
+          "unavailable": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CoverageResponse": {
+        "required": [
+          "window_hours",
+          "since",
+          "until",
+          "query_ms",
+          "platforms"
+        ],
+        "properties": {
+          "platforms": {
+            "items": {
+              "$ref": "#/components/schemas/CoveragePlatformDTO"
+            },
+            "type": "array"
+          },
+          "query_ms": {
+            "type": "integer"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "window_hours": {
+            "type": "integer"
           }
         },
         "type": "object"

@@ -46,6 +46,8 @@ type observeWiring struct {
 	eventFeed     *monitoring.EventFeed
 	evalMeter     *monitoring.EvalMeter
 	sloEval       *monitoring.SLOEvaluator
+	refusals      *monitoring.RefusalCounter
+	refusalStore  monitoring.RefusalStore
 }
 
 func (a *observeWiring) dependencyHealth(ctx context.Context) monitoring.DependencyHealth {
@@ -152,6 +154,7 @@ func (a *observeWiring) wireObserve(ctx context.Context, r *chi.Mux, verifier au
 	}
 	deps := monitoring.Deps{
 		SLOs:        a.sloReports(),
+		Coverage:    monitoring.NewPostgresCoverageReader(a.pool, clock.Now),
 		Postgres:    a.postgresHealth(),
 		Now:         clock.Now,
 		NewTicker:   clock.NewTicker,
@@ -177,6 +180,11 @@ func (a *observeWiring) startObserveSources(ctx context.Context, tap *monitoring
 	}
 	a.evalMeter = meter
 	a.jobs.Ticker(jobs.EvalMeter, monitoring.EvalMeterInterval, meter.Pass)
+	refusalFlusher, err := monitoring.NewRefusalFlusher(a.refusals, a.refusalStore)
+	if err != nil {
+		return fmt.Errorf("telemetry refusal flush: %w", err)
+	}
+	a.jobs.EveryInstance(ctx, jobs.TelemetryRefusalFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.TelemetryRefusalFlush, refusalFlusher.Flush))
 	return nil
 }
 
