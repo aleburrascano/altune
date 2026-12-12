@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage="usage: coverage-report.sh staging   reads GET /observe/telemetry/coverage as the operator and prints, per platform (web, ios, synthetic, other), the events seen in the window on each channel (client_events, search_events, open_client_events) and the refusals by reason, then the query time the server measured and the round trip; read-only, it sends no event and writes nothing; env SLO_PROOF_OBSERVE_EMAIL, SLO_PROOF_OBSERVE_PASSWORD (the staging OVERSEER_PRINCIPAL_ID user, the same one staging-proof.sh reads with), COVERAGE_WINDOW_HOURS (1 to 168, default 24), COVERAGE_STAGING_URL; this script refuses prod; exit 0 report printed, 1 the read failed or the answer was unreadable, 2 usage or refused tier or missing input"
 
-allowed_host='^https?://(staging\.altune\.app|127\.0\.0\.1|localhost)(:[0-9]+)?$'
+allowed_host='^(https://staging\.altune\.app|https?://(127\.0\.0\.1|localhost)(:[0-9]+)?)$'
 platforms='["web","ios","synthetic","other"]'
 channels='["client_events","search_events","open_client_events"]'
 reasons='["invalid","unauthorized","too_large","rate_limited","unavailable","rejected"]'
@@ -23,7 +23,7 @@ esac
 
 base=${COVERAGE_STAGING_URL:-https://staging.altune.app}
 base=${base%/}
-[[ $base =~ $allowed_host ]] || die "refusing ${base}: the target must be staging.altune.app (or a loopback address for the self-test)"
+[[ $base =~ $allowed_host ]] || die "refusing ${base}: the target must be staging.altune.app over https (or a loopback address for the self-test)"
 
 window=${COVERAGE_WINDOW_HOURS:-24}
 if ! [[ $window =~ ^[0-9]+$ ]] || [ "$window" -lt 1 ] || [ "$window" -gt 168 ]; then

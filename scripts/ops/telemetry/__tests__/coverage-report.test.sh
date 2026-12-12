@@ -85,6 +85,10 @@ STUB_BIN="$WORK/bin" STUB_LOG="$WORK/calls.log" URL_OVERRIDE=https://altune.app 
 expect 2 "refusing https://altune.app"
 [ ! -s "$WORK/calls.log" ] || fail "a tool ran before the refusal: $(cat "$WORK/calls.log")"
 
+begin "plain http to the staging host is refused so the password never travels in clear"
+URL_OVERRIDE=http://staging.altune.app report staging
+expect 2 "refusing http://staging.altune.app"
+
 begin "the old staging host is refused as a target"
 URL_OVERRIDE=https://altune-staging.duckdns.org report staging
 expect 2 "refusing https://altune-staging.duckdns.org"
@@ -97,7 +101,7 @@ begin "no tier is a usage error"
 report
 expect 2 "usage: coverage-report.sh staging"
 
-begin "a missing observe password fails by name and prints no secret"
+begin "a missing observe password fails by name"
 OBSERVE_PASSWORD='' report staging
 expect 2 "SLO_PROOF_OBSERVE_PASSWORD is not set"
 
