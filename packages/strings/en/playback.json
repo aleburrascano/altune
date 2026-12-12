@@ -4,18 +4,10 @@
     "platforms": ["web"],
     "why": "The iOS mini player is named by its description of the playing song, not by a region name"
   },
-  "playback.mini.open.label": {
-    "text": "Open now playing: {title}",
-    "args": {
-      "title": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS mini player is named by its description of the song and says Opens the player as a hint"
-  },
   "playback.mini.open.hint": {
     "text": "Opens the player",
     "platforms": ["ios"],
-    "why": "VoiceOver hint on the iOS mini player; the web button names itself with Open now playing"
+    "why": "VoiceOver hint on the iOS mini player; the web button names itself by the playing song"
   },
   "playback.nowPlaying.described.label": {
     "text": "Now playing: {title} by {artist}",

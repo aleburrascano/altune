@@ -161,20 +161,10 @@ describe('DownloadsCard', () => {
     expect(seeAll).toHaveFocus();
   });
 
-  it('[acquisition.list.close] closes the list with its Close button', async () => {
-    const { receive, user } = setup();
-    await receive(acquisitionStartedFrameFactory.build());
-    await user.click(screen.getByRole('button', { name: 'See all' }));
-
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
   it('[acquisition.list.close] closes the list with its Close button and records it', async () => {
     const { receive, user, recorded } = setup();
     await receive(acquisitionStartedFrameFactory.build());
-    await user.click(screen.getByRole('button', { name: isFirstLightBar }));
+    await user.click(screen.getByRole('button', { name: 'See all' }));
 
     await user.click(
       within(screen.getByRole('dialog', { name: 'Downloads' })).getByRole('button', {

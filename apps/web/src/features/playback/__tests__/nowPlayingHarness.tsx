@@ -26,8 +26,9 @@ export const PLAYING: PlayerSnapshot = {
 };
 
 const PLAYER_OPTIONS_BUTTON = /Player options/;
+const NOW_PLAYING_TITLE_A = /^Now playing: Title a/;
 
-export const OPEN_PANEL = { name: 'Open now playing: Title a' } as const;
+export const OPEN_PANEL = { name: NOW_PLAYING_TITLE_A } as const;
 
 export function recording(snapshot: PlayerSnapshot) {
   const calls: string[] = [];

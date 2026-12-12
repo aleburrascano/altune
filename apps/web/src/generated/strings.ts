@@ -237,10 +237,6 @@ interface PlaybackLyricsCreditsWritersBodyArgs {
   readonly writers: string;
 }
 
-interface PlaybackMiniOpenLabelArgs {
-  readonly title: string;
-}
-
 interface PlaybackPlayFailedArgs {
   readonly reason: string;
 }
@@ -630,6 +626,11 @@ export const strings = {
     },
   },
   app: {
+    account: {
+      menu: {
+        label: 'Account',
+      },
+    },
     boundary: {
       body: 'The page hit a problem. Your changes on the server are safe.',
       title: 'Something went wrong',
@@ -640,6 +641,9 @@ export const strings = {
       },
       nav: {
         label: 'Main',
+      },
+      sections: {
+        label: 'Sections',
       },
     },
     notFound: {
@@ -701,6 +705,11 @@ export const strings = {
       },
       unnamed: {
         title: 'Downloading "song"',
+      },
+    },
+    card: {
+      seeAll: {
+        action: 'See all',
       },
     },
     entry: {
@@ -1236,11 +1245,6 @@ export const strings = {
       title: 'Lyrics',
       unavailable: {
         empty: 'No lyrics for this song.',
-      },
-    },
-    mini: {
-      open: {
-        label: (a: PlaybackMiniOpenLabelArgs) => `Open now playing: ${a.title}`,
       },
     },
     nowPlaying: {

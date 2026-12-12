@@ -14,7 +14,7 @@ import { fakeLibraryPorts } from '@testing/libraryFakes';
 import { fakeSearchPorts } from '@testing/searchFakes';
 import { ShellProviders } from '@testing/shellProviders';
 import { recordingTelemetry } from '@testing/telemetryFakes';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -45,6 +45,14 @@ const SESSION: AuthSession = tokenBodyFactory.build({
 
 function signedInRead(): Promise<CurrentSession> {
   return Promise.resolve({ session: SESSION, error: null });
+}
+
+function rail(): HTMLElement {
+  return screen.getByRole('complementary', { name: 'Main' });
+}
+
+function findRail(): Promise<HTMLElement> {
+  return screen.findByRole('complementary', { name: 'Main' });
 }
 
 function renderAt(path: string, fake: FakeAuthSource, searchPorts = fakeSearchPorts()) {
@@ -118,13 +126,12 @@ describe('AppRoutes', () => {
     },
   );
 
-  it('shows a signed-in person the shell with their email, a sign-out button and the Discover landing', async () => {
+  it('shows a signed-in person the shell with the rail, an account button and the Discover landing', async () => {
     renderAt('/', fakeAuthSource({ session: signedInRead() }));
 
     expect(await screen.findByRole('heading', { name: 'Discover' })).toBeInTheDocument();
-    expect(screen.getByRole('banner')).toHaveTextContent('Altune');
-    expect(screen.getByRole('banner')).toHaveTextContent('ada@example.com');
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(rail()).toHaveTextContent('Altune');
+    expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
     expect(screen.getByRole('main')).not.toHaveTextContent('Nothing here yet');
     expect(screen.getByRole('combobox')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Recent searches' })).toBeInTheDocument();
@@ -166,7 +173,7 @@ describe('AppRoutes', () => {
   it('reaches search from the main navigation, and keeps a signed-out person away from it', async () => {
     const user = renderAt('/', fakeAuthSource({ session: signedInRead() }));
 
-    await user.click(await screen.findByRole('link', { name: 'Search' }));
+    await user.click(await within(await findRail()).findByRole('link', { name: 'Search' }));
 
     expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
     expect(screen.getByRole('combobox')).toBeInTheDocument();
@@ -175,20 +182,20 @@ describe('AppRoutes', () => {
   it('reaches the library from the main navigation and shows its sections', async () => {
     const user = renderAt('/', fakeAuthSource({ session: signedInRead() }));
 
-    await user.click(await screen.findByRole('link', { name: 'Library' }));
+    await user.click(await within(await findRail()).findByRole('link', { name: 'Library' }));
 
     expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Playlists' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(await screen.findByText(NO_PLAYLISTS)).toBeInTheDocument();
+    expect(await within(screen.getByRole('main')).findByText(NO_PLAYLISTS)).toBeInTheDocument();
   });
 
   it('reaches the settings from the main navigation and shows the email and the shortcut switch', async () => {
     const user = renderAt('/', fakeAuthSource({ session: signedInRead() }));
 
-    await user.click(await screen.findByRole('link', { name: 'Settings' }));
+    await user.click(await within(await findRail()).findByRole('link', { name: 'Settings' }));
 
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveTextContent('ada@example.com');
@@ -229,7 +236,7 @@ describe('AppRoutes', () => {
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(rail()).toBeInTheDocument();
   });
 
   it('moves from the sign-in screen to home when the person signs in', async () => {
@@ -258,7 +265,8 @@ describe('AppRoutes', () => {
       },
     });
     const user = renderAt('/', fake);
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await user.click(await screen.findByRole('button', { name: 'Account' }));
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
 
@@ -382,7 +390,7 @@ describe('the app shell events', () => {
   it('[app-shell.tab.select] starts nav_tapped on a tab and ends it as screen_content_visible under the same id once the screen is drawn', async () => {
     const { recorded, user } = renderSignedIn('/');
 
-    await user.click(await screen.findByRole('link', { name: 'Library' }));
+    await user.click(await within(await findRail()).findByRole('link', { name: 'Library' }));
 
     await waitFor(() => {
       expect(recorded.events.map((event) => event.type)).toContain('screen_content_visible');
@@ -397,9 +405,10 @@ describe('the app shell events', () => {
   it('[app-shell.tab.select] ends a tap on the tab already open, and marks a return to a screen as a revisit', async () => {
     const { recorded, user } = renderSignedIn('/library');
 
-    await user.click(await screen.findByRole('link', { name: 'Library' }));
-    await user.click(screen.getByRole('link', { name: 'Search' }));
-    await user.click(screen.getByRole('link', { name: 'Library' }));
+    const nav = within(await findRail());
+    await user.click(await nav.findByRole('link', { name: 'Library' }));
+    await user.click(nav.getByRole('link', { name: 'Search' }));
+    await user.click(nav.getByRole('link', { name: 'Library' }));
 
     await waitFor(() => {
       expect(

@@ -9,6 +9,16 @@
     "platforms": ["web"],
     "why": "The iOS tab bar is a system control with no group name"
   },
+  "app.frame.sections.label": {
+    "text": "Sections",
+    "platforms": ["web"],
+    "why": "The iOS tab bar is a system control with no group name"
+  },
+  "app.account.menu.label": {
+    "text": "Account",
+    "platforms": ["web"],
+    "why": "The iOS app has no account menu; its account details are on the Settings screen"
+  },
   "app.notFound.title": {
     "text": "Page not found",
     "platforms": ["web"],

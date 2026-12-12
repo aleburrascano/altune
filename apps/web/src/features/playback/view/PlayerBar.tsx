@@ -52,7 +52,6 @@ export function PlayerBar() {
         <ActionButton
           action="player-ui.player.open"
           className="now"
-          aria-label={strings.playback.mini.open.label({ title: current.title })}
           aria-expanded={panel.open}
           onAct={() => {
             panel.toggle();
@@ -60,6 +59,7 @@ export function PlayerBar() {
         >
           <Thumb url={current.artworkUrl} round="square" />
           <span className="now-text">
+            <span className="sr-only">{strings.playback.nowPlaying.title}: </span>
             <strong className="ellipsis">{current.title}</strong>
             <span className="ellipsis">{current.artist}</span>
           </span>

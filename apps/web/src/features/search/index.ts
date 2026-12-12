@@ -21,7 +21,7 @@ export type {
   WrongAlbumReport,
 } from '@features/search/core/hit';
 export { searchKeys } from '@features/search/core/queries';
-export { SEARCH_PATH, SEARCH_ROUTE_PATTERNS } from '@features/search/core/routes';
+export { SEARCH_PATH, SEARCH_ROUTE_PATTERNS, searchPath } from '@features/search/core/routes';
 export type {
   DetailPort,
   FavoritesPort,

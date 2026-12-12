@@ -91,7 +91,7 @@ describe('RailPlaylists', () => {
     expect(await screen.findByText(NO_PLAYLISTS)).toBeInTheDocument();
   });
 
-  it('shows why the list failed and loads it again on Try again', async () => {
+  it('[library-browse.playlists.retry] shows why the list failed and loads it again on Try again', async () => {
     let attempts = 0;
     const user = renderRail(
       portsWith({
