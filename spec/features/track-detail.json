@@ -19,7 +19,8 @@
     {"id": "track-detail.result.open", "screen": "search", "event": "result_tapped"},
     {"id": "track-detail.featuring.open", "screen": "track", "event": "action_performed"},
     {"id": "track-detail.load.retry", "screen": "track", "event": "action_performed"},
-    {"id": "track-detail.list.retry", "screen": "track", "event": "action_performed"}
+    {"id": "track-detail.list.retry", "screen": "track", "event": "action_performed"},
+    {"id": "track-detail.track.play", "screen": "track", "event": "action_performed"}
   ],
   "routes": [
     {

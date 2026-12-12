@@ -27,7 +27,8 @@
     {"id": "app-shell.tab.select", "screen": "home", "event": "nav_tapped"},
     {"id": "app-shell.boundary.retry", "screen": "home", "event": "action_performed", "absent": {"ios": "the app has no error boundary screen: a failure shows inside the screen it came from, with that screen's own retry"}},
     {"id": "app-shell.not-found.go-home", "screen": "not_found", "event": "action_performed", "absent": {"ios": "the app has no addresses to mistype, so it has no not-found screen"}},
-    {"id": "app-shell.password-notice.dismiss", "screen": "home", "event": "action_performed", "absent": {"web": "the web shows a changed password on its own confirmation page, which has a Continue to Altune link"}}
+    {"id": "app-shell.password-notice.dismiss", "screen": "home", "event": "action_performed", "absent": {"web": "the web shows a changed password on its own confirmation page, which has a Continue to Altune link"}},
+    {"id": "app-shell.session.retry", "screen": "home", "event": "action_performed"}
   ],
   "strings": [
     "app",

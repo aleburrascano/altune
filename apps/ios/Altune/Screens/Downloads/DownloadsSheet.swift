@@ -39,10 +39,12 @@ struct DownloadsSheet: View {
                     }
                 }
             }
-            Button(Strings.Download.List.Close.action) { dismiss() }
-                .buttonStyle(PillButtonStyle(kind: .secondary))
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("downloads-close")
+            ActionButton(Strings.Download.List.Close.action, action: .acquisitionListClose) {
+                dismiss()
+            }
+            .buttonStyle(PillButtonStyle(kind: .secondary))
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("downloads-close")
         }
         .padding(.horizontal, Tokens.Spacing.lg)
         .padding(.top, Tokens.Spacing.xl)

@@ -137,7 +137,7 @@ struct LibraryScreen: View {
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            Button {
+            ActionButton(.playlistsNewOpen) {
                 isCreating = true
             } label: {
                 Label(Strings.Library.Playlist.New.action, systemImage: Icon.add.systemName)

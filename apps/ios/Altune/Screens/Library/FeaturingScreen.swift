@@ -64,7 +64,10 @@ struct FeaturingScreen: View {
             titleVisibility: .visible,
             presenting: removing
         ) { track in
-            Button(Strings.Library.Delete.action, role: .destructive) {
+            ActionButton(
+                Strings.Library.Delete.action, action: .libraryBrowseTrackDelete,
+                role: .destructive
+            ) {
                 Task { await model.actions.delete(track) }
             }
         } message: { _ in
@@ -166,6 +169,7 @@ struct FeaturingScreen: View {
                         isAdding = true
                     },
                     removal: TrackMenuItems.Removal(
+                        name: .libraryBrowseTrackDeleteOpen,
                         title: Strings.Library.Track.DeleteFromLibrary.action, icon: Icon.delete,
                         action: { removing = track })
                 )

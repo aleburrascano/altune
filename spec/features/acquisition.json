@@ -19,7 +19,8 @@
   },
   "actions": [
     {"id": "acquisition.list.open", "screen": "search", "event": "action_performed"},
-    {"id": "acquisition.track.retry", "screen": "search", "event": "retry_tapped"}
+    {"id": "acquisition.track.retry", "screen": "search", "event": "retry_tapped"},
+    {"id": "acquisition.list.close", "screen": "search", "event": "action_performed"}
   ],
   "routes": [
     {

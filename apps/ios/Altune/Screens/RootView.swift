@@ -79,6 +79,7 @@ struct RootView: View {
                 title: Strings.Account.Session.Restore.failed,
                 message: message,
                 actionTitle: Strings.Common.Retry.action,
+                actionName: .appShellSessionRetry,
                 action: { Task { await model.retryRestore() } }
             )
         }

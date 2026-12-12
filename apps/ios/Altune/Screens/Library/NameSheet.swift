@@ -73,7 +73,10 @@ struct NameSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(Strings.Common.Cancel.action) { dismiss() }.disabled(isWorking)
+                    ActionButton(Strings.Common.Cancel.action, action: .playlistsNameCancel) {
+                        dismiss()
+                    }
+                    .disabled(isWorking)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isWorking {

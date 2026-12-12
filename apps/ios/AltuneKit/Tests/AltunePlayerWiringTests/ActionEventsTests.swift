@@ -37,6 +37,16 @@ struct ActionEventsTests {
         ("[artist-unreleased.versions.open]", .artistUnreleasedVersionsOpen),
     ]
 
+    private static func expectRecorded(_ id: String) {
+        guard let action = ActionName(rawValue: id) else {
+            Issue.record("\(id) is not an action name")
+            return
+        }
+        let event = ClientEvent.buildActionPerformed(action: action)
+        #expect(event.type == .actionPerformed, Comment(rawValue: id))
+        #expect(event.payload == ["action": .string(id)], Comment(rawValue: id))
+    }
+
     @Test("a control with no event of its own sends action_performed named by its catalog id")
     func namedByCatalogID() {
         for (tag, action) in Self.recorded {
@@ -47,16 +57,334 @@ struct ActionEventsTests {
         }
     }
 
-    @Test("[queue.clear] [queue.clear-all] the queue clear controls send action_performed by catalog id")
-    func queueClearControls() {
-        let pairs: [(String, ActionName)] = [
-            ("queue.clear", .queueClear), ("queue.clear-all", .queueClearAll),
-        ]
-        for (id, action) in pairs {
-            let event = ClientEvent.buildActionPerformed(action: action)
-            #expect(event.type == .actionPerformed, Comment(rawValue: id))
-            #expect(event.payload == ["action": .string(id)], Comment(rawValue: id))
-        }
+    @Test("[queue.clear] the control records its catalog id")
+    func queueClear() {
+        Self.expectRecorded("queue.clear")
+    }
+
+    @Test("[queue.clear-all] the control records its catalog id")
+    func queueClearAll() {
+        Self.expectRecorded("queue.clear-all")
+    }
+
+    @Test("[acquisition.list.close] the control records its catalog id")
+    func acquisitionListClose() {
+        Self.expectRecorded("acquisition.list.close")
+    }
+
+    @Test("[album-detail.tracks.play-all] the control records its catalog id")
+    func albumDetailTracksPlayAll() {
+        Self.expectRecorded("album-detail.tracks.play-all")
+    }
+
+    @Test("[app-shell.session.retry] the control records its catalog id")
+    func appShellSessionRetry() {
+        Self.expectRecorded("app-shell.session.retry")
+    }
+
+    @Test("[artist-unreleased.versions.close] the control records its catalog id")
+    func artistUnreleasedVersionsClose() {
+        Self.expectRecorded("artist-unreleased.versions.close")
+    }
+
+    @Test("[artist-unreleased.version.play] the control records its catalog id")
+    func artistUnreleasedVersionPlay() {
+        Self.expectRecorded("artist-unreleased.version.play")
+    }
+
+    @Test("[artist-unreleased.version.save] the control records its catalog id")
+    func artistUnreleasedVersionSave() {
+        Self.expectRecorded("artist-unreleased.version.save")
+    }
+
+    @Test("[discover.result.play] the control records its catalog id")
+    func discoverResultPlay() {
+        Self.expectRecorded("discover.result.play")
+    }
+
+    @Test("[discover.result.retry] the control records its catalog id")
+    func discoverResultRetry() {
+        Self.expectRecorded("discover.result.retry")
+    }
+
+    @Test("[discover.query.clear] the control records its catalog id")
+    func discoverQueryClear() {
+        Self.expectRecorded("discover.query.clear")
+    }
+
+    @Test("[discover.original.search] the control records its catalog id")
+    func discoverOriginalSearch() {
+        Self.expectRecorded("discover.original.search")
+    }
+
+    @Test("[discover.see-all.open] the control records its catalog id")
+    func discoverSeeAllOpen() {
+        Self.expectRecorded("discover.see-all.open")
+    }
+
+    @Test("[discover.recent-clear.open] the control records its catalog id")
+    func discoverRecentClearOpen() {
+        Self.expectRecorded("discover.recent-clear.open")
+    }
+
+    @Test("[library-browse.track.tap] the control records its catalog id")
+    func libraryBrowseTrackTap() {
+        Self.expectRecorded("library-browse.track.tap")
+    }
+
+    @Test("[library-browse.track.play] the control records its catalog id")
+    func libraryBrowseTrackPlay() {
+        Self.expectRecorded("library-browse.track.play")
+    }
+
+    @Test("[library-browse.track.queue] the control records its catalog id")
+    func libraryBrowseTrackQueue() {
+        Self.expectRecorded("library-browse.track.queue")
+    }
+
+    @Test("[library-browse.track.offline] the control records its catalog id")
+    func libraryBrowseTrackOffline() {
+        Self.expectRecorded("library-browse.track.offline")
+    }
+
+    @Test("[library-browse.track.retry] the control records its catalog id")
+    func libraryBrowseTrackRetry() {
+        Self.expectRecorded("library-browse.track.retry")
+    }
+
+    @Test("[library-browse.track-delete.open] the control records its catalog id")
+    func libraryBrowseTrackDeleteOpen() {
+        Self.expectRecorded("library-browse.track-delete.open")
+    }
+
+    @Test("[library-browse.track-number.save] the control records its catalog id")
+    func libraryBrowseTrackNumberSave() {
+        Self.expectRecorded("library-browse.track-number.save")
+    }
+
+    @Test("[library-browse.track-number.cancel] the control records its catalog id")
+    func libraryBrowseTrackNumberCancel() {
+        Self.expectRecorded("library-browse.track-number.cancel")
+    }
+
+    @Test("[library-selection.playlist.add] the control records its catalog id")
+    func librarySelectionPlaylistAdd() {
+        Self.expectRecorded("library-selection.playlist.add")
+    }
+
+    @Test("[library-selection.delete.open] the control records its catalog id")
+    func librarySelectionDeleteOpen() {
+        Self.expectRecorded("library-selection.delete.open")
+    }
+
+    @Test("[library-selection.offline.apply] the control records its catalog id")
+    func librarySelectionOfflineApply() {
+        Self.expectRecorded("library-selection.offline.apply")
+    }
+
+    @Test("[offline-downloads.remove-all.open] the control records its catalog id")
+    func offlineDownloadsRemoveAllOpen() {
+        Self.expectRecorded("offline-downloads.remove-all.open")
+    }
+
+    @Test("[offline-downloads.alert.dismiss] the control records its catalog id")
+    func offlineDownloadsAlertDismiss() {
+        Self.expectRecorded("offline-downloads.alert.dismiss")
+    }
+
+    @Test("[playlists.new.open] the control records its catalog id")
+    func playlistsNewOpen() {
+        Self.expectRecorded("playlists.new.open")
+    }
+
+    @Test("[playlists.name.cancel] the control records its catalog id")
+    func playlistsNameCancel() {
+        Self.expectRecorded("playlists.name.cancel")
+    }
+
+    @Test("[playlists.picker.open] the control records its catalog id")
+    func playlistsPickerOpen() {
+        Self.expectRecorded("playlists.picker.open")
+    }
+
+    @Test("[playlists.picker.cancel] the control records its catalog id")
+    func playlistsPickerCancel() {
+        Self.expectRecorded("playlists.picker.cancel")
+    }
+
+    @Test("[playlists.add-tracks.open] the control records its catalog id")
+    func playlistsAddTracksOpen() {
+        Self.expectRecorded("playlists.add-tracks.open")
+    }
+
+    @Test("[playlists.add-tracks.cancel] the control records its catalog id")
+    func playlistsAddTracksCancel() {
+        Self.expectRecorded("playlists.add-tracks.cancel")
+    }
+
+    @Test("[playlists.rename.open] the control records its catalog id")
+    func playlistsRenameOpen() {
+        Self.expectRecorded("playlists.rename.open")
+    }
+
+    @Test("[playlists.delete.open] the control records its catalog id")
+    func playlistsDeleteOpen() {
+        Self.expectRecorded("playlists.delete.open")
+    }
+
+    @Test("[playlists.track-remove.open] the control records its catalog id")
+    func playlistsTrackRemoveOpen() {
+        Self.expectRecorded("playlists.track-remove.open")
+    }
+
+    @Test("[playlists.offline.apply] the control records its catalog id")
+    func playlistsOfflineApply() {
+        Self.expectRecorded("playlists.offline.apply")
+    }
+
+    @Test("[settings.clear-history.open] the control records its catalog id")
+    func settingsClearHistoryOpen() {
+        Self.expectRecorded("settings.clear-history.open")
+    }
+
+    @Test("[settings.sign-out.open] the control records its catalog id")
+    func settingsSignOutOpen() {
+        Self.expectRecorded("settings.sign-out.open")
+    }
+
+    @Test("[sign-in.password.reveal] the control records its catalog id")
+    func signInPasswordReveal() {
+        Self.expectRecorded("sign-in.password.reveal")
+    }
+
+    @Test("[track-detail.track.play] the control records its catalog id")
+    func trackDetailTrackPlay() {
+        Self.expectRecorded("track-detail.track.play")
+    }
+
+    @Test("[acquisition.list.open] the control records its catalog id")
+    func acquisitionListOpen() {
+        Self.expectRecorded("acquisition.list.open")
+    }
+
+    @Test("[album-detail.list.retry] the control records its catalog id")
+    func albumDetailListRetry() {
+        Self.expectRecorded("album-detail.list.retry")
+    }
+
+    @Test("[album-detail.load.retry] the control records its catalog id")
+    func albumDetailLoadRetry() {
+        Self.expectRecorded("album-detail.load.retry")
+    }
+
+    @Test("[album-detail.tracks.save-all] the control records its catalog id")
+    func albumDetailTracksSaveAll() {
+        Self.expectRecorded("album-detail.tracks.save-all")
+    }
+
+    @Test("[app-shell.password-notice.dismiss] the control records its catalog id")
+    func appShellPasswordNoticeDismiss() {
+        Self.expectRecorded("app-shell.password-notice.dismiss")
+    }
+
+    @Test("[artist-detail.list.retry] the control records its catalog id")
+    func artistDetailListRetry() {
+        Self.expectRecorded("artist-detail.list.retry")
+    }
+
+    @Test("[artist-detail.load.retry] the control records its catalog id")
+    func artistDetailLoadRetry() {
+        Self.expectRecorded("artist-detail.load.retry")
+    }
+
+    @Test("[artist-detail.unreleased.open] the control records its catalog id")
+    func artistDetailUnreleasedOpen() {
+        Self.expectRecorded("artist-detail.unreleased.open")
+    }
+
+    @Test("[artist-detail.wrong-album.report] the control records its catalog id")
+    func artistDetailWrongAlbumReport() {
+        Self.expectRecorded("artist-detail.wrong-album.report")
+    }
+
+    @Test("[artist-unreleased.check-again] the control records its catalog id")
+    func artistUnreleasedCheckAgain() {
+        Self.expectRecorded("artist-unreleased.check-again")
+    }
+
+    @Test("[artist-unreleased.list.retry] the control records its catalog id")
+    func artistUnreleasedListRetry() {
+        Self.expectRecorded("artist-unreleased.list.retry")
+    }
+
+    @Test("[artist-unreleased.load.retry] the control records its catalog id")
+    func artistUnreleasedLoadRetry() {
+        Self.expectRecorded("artist-unreleased.load.retry")
+    }
+
+    @Test("[artist-unreleased.versions.open] the control records its catalog id")
+    func artistUnreleasedVersionsOpen() {
+        Self.expectRecorded("artist-unreleased.versions.open")
+    }
+
+    @Test("[discover.favorite.toggle] the control records its catalog id")
+    func discoverFavoriteToggle() {
+        Self.expectRecorded("discover.favorite.toggle")
+    }
+
+    @Test("[discover.filter.select] the control records its catalog id")
+    func discoverFilterSelect() {
+        Self.expectRecorded("discover.filter.select")
+    }
+
+    @Test("[discover.library.retry] the control records its catalog id")
+    func discoverLibraryRetry() {
+        Self.expectRecorded("discover.library.retry")
+    }
+
+    @Test("[discover.more.load] the control records its catalog id")
+    func discoverMoreLoad() {
+        Self.expectRecorded("discover.more.load")
+    }
+
+    @Test("[discover.recent.clear] the control records its catalog id")
+    func discoverRecentClear() {
+        Self.expectRecorded("discover.recent.clear")
+    }
+
+    @Test("[discover.recent.pick] the control records its catalog id")
+    func discoverRecentPick() {
+        Self.expectRecorded("discover.recent.pick")
+    }
+
+    @Test("[discover.recent.retry] the control records its catalog id")
+    func discoverRecentRetry() {
+        Self.expectRecorded("discover.recent.retry")
+    }
+
+    @Test("[discover.retry] the control records its catalog id")
+    func discoverRetry() {
+        Self.expectRecorded("discover.retry")
+    }
+
+    @Test("[discover.suggestion.pick] the control records its catalog id")
+    func discoverSuggestionPick() {
+        Self.expectRecorded("discover.suggestion.pick")
+    }
+
+    @Test("[track-detail.featuring.open] the control records its catalog id")
+    func trackDetailFeaturingOpen() {
+        Self.expectRecorded("track-detail.featuring.open")
+    }
+
+    @Test("[track-detail.list.retry] the control records its catalog id")
+    func trackDetailListRetry() {
+        Self.expectRecorded("track-detail.list.retry")
+    }
+
+    @Test("[track-detail.load.retry] the control records its catalog id")
+    func trackDetailLoadRetry() {
+        Self.expectRecorded("track-detail.load.retry")
     }
 
     @Test("the recorder sends the action it is asked to perform")

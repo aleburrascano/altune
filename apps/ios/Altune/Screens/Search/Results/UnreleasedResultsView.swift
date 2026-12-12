@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct UnreleasedResultsView: View {
@@ -36,12 +37,14 @@ struct UnreleasedResultsView: View {
                 SectionTitle(Strings.Search.Unreleased.title)
                 Spacer()
                 if hits.count > model.unreleasedPreviewCount {
-                    Button(Strings.Search.SeeAll.action) { model.select(.unreleased) }
-                        .textStyle(.bodyStrong)
-                        .foregroundStyle(palette.accentText)
-                        .frame(minHeight: Tokens.Size.touchTarget)
-                        .accessibilityLabel(Strings.Search.Unreleased.SeeAll.label)
-                        .accessibilityIdentifier("see-all-unreleased")
+                    ActionButton(Strings.Search.SeeAll.action, action: .discoverSeeAllOpen) {
+                        model.select(.unreleased)
+                    }
+                    .textStyle(.bodyStrong)
+                    .foregroundStyle(palette.accentText)
+                    .frame(minHeight: Tokens.Size.touchTarget)
+                    .accessibilityLabel(Strings.Search.Unreleased.SeeAll.label)
+                    .accessibilityIdentifier("see-all-unreleased")
                 }
             }
             rows(Array(hits.prefix(model.unreleasedPreviewCount)))

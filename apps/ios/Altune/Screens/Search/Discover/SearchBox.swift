@@ -27,6 +27,7 @@ struct SearchBox: View {
                 .accessibilityIdentifier("search-field")
             if !text.isEmpty {
                 IconButton(
+                    name: .discoverQueryClear,
                     icon: Icon.cancelCircleFilled,
                     label: Strings.Search.Query.Clear.label,
                     action: onClear

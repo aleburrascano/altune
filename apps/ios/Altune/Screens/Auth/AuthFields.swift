@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 import UIKit
 
@@ -91,7 +92,7 @@ struct AuthTextField: View {
     }
 
     private var revealButton: some View {
-        Button {
+        ActionButton(.signInPasswordReveal) {
             revealed.toggle()
         } label: {
             Image(systemName: (revealed ? Icon.hide : Icon.show).systemName)

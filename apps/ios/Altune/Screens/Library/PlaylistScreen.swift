@@ -137,7 +137,7 @@ struct PlaylistScreen: View {
 
     private func manage(tracks: [LibraryEntry]) -> some View {
         HStack(spacing: Tokens.Spacing.sm) {
-            Button {
+            ActionButton(.playlistsAddTracksOpen) {
                 isAddingTracks = true
             } label: {
                 Label(Strings.Library.Playlist.AddTracks.action, systemImage: Icon.add.systemName)
@@ -148,13 +148,13 @@ struct PlaylistScreen: View {
                 if let offline {
                     offlineAction(offline, tracks: tracks)
                 }
-                Button {
+                ActionButton(.playlistsRenameOpen) {
                     isRenaming = true
                 } label: {
                     Label(
                         Strings.Library.Playlist.Rename.action, systemImage: Icon.rename.systemName)
                 }
-                Button(role: .destructive) {
+                ActionButton(.playlistsDeleteOpen, role: .destructive) {
                     isDeleting = true
                 } label: {
                     Label(
@@ -172,7 +172,7 @@ struct PlaylistScreen: View {
     private func offlineAction(_ offline: OfflineControls, tracks: [LibraryEntry]) -> some View {
         let eligibility = offline.eligibility(of: tracks)
         let action = eligibility.groupAction
-        return Button {
+        return ActionButton(.playlistsOfflineApply) {
             Task { await offline.apply(eligibility) }
         } label: {
             Label(
@@ -202,6 +202,7 @@ struct PlaylistScreen: View {
                             Task { failure = await page.move(track, by: step).failureText }
                         }),
                     removal: TrackMenuItems.Removal(
+                        name: .playlistsTrackRemoveOpen,
                         title: Strings.Library.Playlist.RemoveTrack.title, icon: Icon.removeCircle,
                         action: { removing = track })
                 )

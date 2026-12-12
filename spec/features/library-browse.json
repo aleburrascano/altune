@@ -29,7 +29,15 @@
     {"id": "library-browse.tracks.retry", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.albums.retry", "screen": "library", "event": "action_performed"},
     {"id": "library-browse.artists.retry", "screen": "library", "event": "action_performed"},
-    {"id": "library-browse.playlists.retry", "screen": "library", "event": "action_performed"}
+    {"id": "library-browse.playlists.retry", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.tap", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.play", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.queue", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.offline", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track.retry", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-delete.open", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-number.save", "screen": "library", "event": "action_performed"},
+    {"id": "library-browse.track-number.cancel", "screen": "library", "event": "action_performed"}
   ],
   "routes": [
     {

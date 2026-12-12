@@ -47,17 +47,26 @@ struct UnreleasedRowView: View {
         actions.isSaving(row.saveHit) ? .saving : row.card
     }
 
+    private var saveTitle: String {
+        cardState == .failed
+            ? Strings.Search.Unreleased.Retry.action : Strings.Search.Unreleased.Save.action
+    }
+
     @ViewBuilder private var cardAction: some View {
         switch cardState {
         case .play:
-            Button(Strings.Library.Track.Play.action) { actions.play(row.saveHit) }
-                .buttonStyle(PillButtonStyle(kind: .primary))
-                .accessibilityLabel(Strings.Library.Track.Play.label(title: row.title))
-                .accessibilityIdentifier("unreleased-play-\(row.title)")
+            ActionButton(
+                Strings.Library.Track.Play.action, action: .artistUnreleasedVersionPlay
+            ) {
+                actions.play(row.saveHit)
+            }
+            .buttonStyle(PillButtonStyle(kind: .primary))
+            .accessibilityLabel(Strings.Library.Track.Play.label(title: row.title))
+            .accessibilityIdentifier("unreleased-play-\(row.title)")
         case .add, .failed:
-            Button(
-                cardState == .failed
-                    ? Strings.Search.Unreleased.Retry.action : Strings.Search.Unreleased.Save.action
+            ActionButton(
+                saveTitle,
+                action: .artistUnreleasedVersionSave
             ) {
                 Task { await actions.save(row.saveHit) }
             }

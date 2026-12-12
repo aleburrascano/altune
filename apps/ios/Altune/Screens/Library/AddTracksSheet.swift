@@ -64,7 +64,9 @@ struct AddTracksSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(Strings.Common.Cancel.action) { dismiss() }
+                    ActionButton(Strings.Common.Cancel.action, action: .playlistsAddTracksCancel) {
+                        dismiss()
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.isAdding {

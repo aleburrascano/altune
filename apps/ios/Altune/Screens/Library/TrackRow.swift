@@ -23,7 +23,7 @@ struct TrackRow<MenuItems: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button(action: onTap) { label }
+            ActionButton(.libraryBrowseTrackTap, perform: onTap) { label }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("track-\(track.title)")
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -101,9 +101,10 @@ struct TrackRow<MenuItems: View>: View {
 
 struct TrackMenuItems: View {
     struct Removal {
+        let name: ActionName
         let title: String
         let icon: Icon
-        let action: () -> Void
+        let action: @MainActor () -> Void
     }
 
     let track: LibraryEntry
@@ -126,25 +127,25 @@ struct TrackMenuItems: View {
 
     var body: some View {
         if track.status == .ready {
-            Button {
+            ActionButton(.libraryBrowseTrackPlay) {
                 playback.play(track, in: among)
             } label: {
                 Label(Strings.Library.Track.Play.action, systemImage: Icon.play.systemName)
             }
-            Button {
+            ActionButton(.libraryBrowseTrackQueue) {
                 playback.addToQueue([track])
             } label: {
                 Label(Strings.Library.Queue.Last.action, systemImage: Icon.addToQueue.systemName)
             }
         }
         if let onAddToPlaylist {
-            Button(action: onAddToPlaylist) {
+            ActionButton(.playlistsPickerOpen, perform: onAddToPlaylist) {
                 Label(Strings.Library.AddToPlaylist.action, systemImage: Icon.addCircle.systemName)
             }
         }
         if track.status == .ready, let offline {
             let display = offline.display(for: track.id)
-            Button {
+            ActionButton(.libraryBrowseTrackOffline) {
                 offline.toggle(track.id)
             } label: {
                 Label(
@@ -160,7 +161,7 @@ struct TrackMenuItems: View {
             }
         }
         if track.status == .failed {
-            Button {
+            ActionButton(.libraryBrowseTrackRetry) {
                 Task { await actions.retry(track) }
             } label: {
                 Label(Strings.Library.Track.Retry.action, systemImage: Icon.retry.systemName)
@@ -196,7 +197,7 @@ struct TrackMenuItems: View {
                 }
             }
         }
-        Button(role: .destructive, action: removal.action) {
+        ActionButton(removal.name, role: .destructive, perform: removal.action) {
             Label(removal.title, systemImage: removal.icon.systemName)
         }
     }

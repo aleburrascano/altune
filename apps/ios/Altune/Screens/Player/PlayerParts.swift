@@ -43,13 +43,9 @@ struct PlayerIconButton: View {
     let perform: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
-    @Environment(\.telemetry) private var telemetry
 
     var body: some View {
-        Button {
-            telemetry.perform(action)
-            perform()
-        } label: {
+        ActionButton(action, perform: perform) {
             Image(systemName: icon.systemName)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(color ?? palette.textPrimary)
