@@ -30,6 +30,7 @@ const (
 	SLOLive                  Name = "slo live eval"
 	SLORollup                Name = "slo rollup"
 	RouteOutcomeFlush        Name = "route outcome flush"
+	TelemetryRefusalFlush    Name = "telemetry refusal flush"
 )
 
 type jobSpec struct {
@@ -54,6 +55,7 @@ var jobTable = []jobSpec{
 	{name: SLOLive, alertable: true, switchable: true},
 	{name: SLORollup, alertable: true, switchable: true},
 	{name: RouteOutcomeFlush, alertable: true, switchable: true, everyInstance: true},
+	{name: TelemetryRefusalFlush, alertable: true, switchable: true, everyInstance: true},
 }
 
 func AlertableJobs() []Name { return namesWhere(func(s jobSpec) bool { return s.alertable }) }

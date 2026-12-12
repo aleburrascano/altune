@@ -19,5 +19,6 @@ schema_migrations skip owned by the migration runner
 slo_daily skip each tier rolls up its own client events, and a copied day would count prod's traffic as staging's
 open_client_events skip signed-out telemetry holds no user and each tier collects its own, and a copied row would count prod's traffic as staging's
 route_outcomes skip each tier records its own request outcomes, and a copied hour would count prod's traffic as staging's
+telemetry_refusals skip each tier counts its own refused event requests, and a copied hour would count prod's traffic as staging's
 unreleased_artists skip derived from Genius and tracker sheets, staging rebuilds it on visit
 unreleased_songs skip derived from Genius and tracker sheets, staging rebuilds it on visit

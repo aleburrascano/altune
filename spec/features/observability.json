@@ -38,6 +38,9 @@
     },
     {
       "id": "GET /observe/slos"
+    },
+    {
+      "id": "GET /observe/telemetry/coverage"
     }
   ]
 }

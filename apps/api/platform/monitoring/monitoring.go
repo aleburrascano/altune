@@ -23,6 +23,8 @@ type (
 	ClientEventStore         = ports.ClientEventStore
 	OpenClientEventStore     = ports.OpenClientEventStore
 	CoverageEvents           = ports.CoverageEvents
+	RefusalCounter           = service.RefusalCounter
+	RefusalStore             = ports.RefusalStore
 	DiscographyCase          = ports.DiscographyCase
 	DiscographyGroupBy       = ports.DiscographyGroupBy
 	DiscographyQualityReader = ports.DiscographyQualityReader
@@ -80,6 +82,12 @@ var (
 	NewPostgresClientEventStore          = persistence.NewPostgresClientEventStore
 	NewPostgresOpenClientEventStore      = persistence.NewPostgresOpenClientEventStore
 	PruneOpenClientEvents                = service.PruneOpenClientEvents
+	NewPostgresCoverageReader            = persistence.NewPostgresCoverageReader
+	NewPostgresRefusalStore              = persistence.NewPostgresRefusalStore
+	NewRefusalCounter                    = service.NewRefusalCounter
+	NewRefusalFlusher                    = service.NewRefusalFlusher
+	NewRefusalObserver                   = handler.NewRefusalObserver
+	PruneTelemetryRefusals               = service.PruneTelemetryRefusals
 	NewPostgresHealthStore               = persistence.NewPostgresHealthStore
 	NewPostgresSLOStore                  = persistence.NewPostgresSLOStore
 	PruneClientEvents                    = service.PruneClientEvents

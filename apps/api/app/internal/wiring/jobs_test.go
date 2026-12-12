@@ -555,7 +555,7 @@ type jobProof struct {
 func jobProofs(w *jobWorld, rig *jobRig) map[jobs.Name]jobProof {
 	return map[jobs.Name]jobProof{
 		jobs.OrphanedAudioReconcile:   {seed: w.seedOrphanedAudio, state: w.orphanedAudioState, shows: []string{"orphans=[]", "files=[orphan-kept.mp3 upgrade.mp3]"}},
-		jobs.DiscographyEventPrune:    {seed: w.seedStaleEvents, state: w.staleEventsState, shows: []string{"search_events/prune-new=1", "client_events/prune-new=1", "open_client_events/prune-new=1"}, hidden: []string{"prune-old"}},
+		jobs.DiscographyEventPrune:    {seed: w.seedStaleEvents, state: w.staleEventsState, shows: []string{"search_events/prune-new=1", "client_events/prune-new=1", "open_client_events/prune-new=1", "telemetry_refusals/prune-new=1"}, hidden: []string{"prune-old"}},
 		jobs.DeletedUserDataErasure:   {seed: w.seedDeletedIdentityRows, state: w.deletedIdentityState, shows: []string{"gone{" + erasedRows + "} live{" + keptRows + "}"}},
 		jobs.AcquisitionPrune:         {seed: w.seedStaleAcquisitionRows, state: w.staleAcquisitionState, shows: []string{"outcomes=[prune-new]", "rejections=[prune-new]"}},
 		jobs.AcquisitionRequeue:       {seed: w.seedUnqueuedTrack, state: w.unqueuedTrackState, shows: []string{"jobs=1"}},
@@ -568,6 +568,7 @@ func jobProofs(w *jobWorld, rig *jobRig) map[jobs.Name]jobProof {
 		jobs.AlertMonitor:             {seed: w.seedZeroResultSearches, state: alertState(rig), shows: []string{"coverage_zero_result fired=1"}},
 		jobs.EvalMeter:                {state: evalState(rig), shows: []string{"ran=true"}},
 		jobs.RouteOutcomeFlush:        {act: w.flushProbeOutcome(rig), state: w.flushedOutcomeState, shows: []string{"probe routes=1"}},
+		jobs.TelemetryRefusalFlush:    {act: w.refuseOneEvent(rig), state: w.refusalState, shows: []string{"refusal rows=1"}},
 		jobs.SLOLive:                  {state: w.sloState(rig), shows: []string{"evaluating=true live=true"}},
 		jobs.SLORollup:                {seed: w.seedGoodSearch, state: w.sloState(rig), shows: []string{"rollup=true", "search-fanout-cost=1/1", "search-zero-results-rare=1/1"}},
 	}
@@ -601,9 +602,18 @@ func (w *jobWorld) seedStaleEvents(t *testing.T) {
 	w.seedSearchEvent(t, w.live, "results_shown", "0 days", `{"seed":"prune-new"}`)
 	w.seedClientEvent(t, w.live, "40 days", `{"seed":"prune-old"}`)
 	w.seedClientEvent(t, w.live, "0 days", `{"seed":"prune-new"}`)
+	w.seedStaleRefusals(t)
 	for _, ago := range []struct{ age, seed string }{{"10 days", "prune-old"}, {"0 days", "prune-new"}} {
 		mustExec(t, w.pool, `INSERT INTO open_client_events (event_type, event_id, payload, occurred_at, platform, app_version)
 			VALUES ('screen_view', $1, jsonb_build_object('seed', $2::text), now() - $3::interval, 'web', '1.0.0')`, ids.Real(), ago.seed, ago.age)
+	}
+}
+
+func (w *jobWorld) seedStaleRefusals(t *testing.T) {
+	t.Helper()
+	for _, ago := range []string{"40 days", "0 days"} {
+		mustExec(t, w.pool, `INSERT INTO telemetry_refusals (hour, channel, platform, reason, count)
+			VALUES (date_trunc('hour', now() - $1::interval), 'client_events', 'synthetic', 'invalid', 1)`, ago)
 	}
 }
 
@@ -613,6 +623,8 @@ func (w *jobWorld) staleEventsState(t *testing.T) string {
 			SELECT 'search_events' AS tbl, payload->>'seed' AS seed FROM search_events
 			UNION ALL SELECT 'client_events', payload->>'seed' FROM client_events
 			UNION ALL SELECT 'open_client_events', payload->>'seed' FROM open_client_events
+			UNION ALL SELECT 'telemetry_refusals', CASE WHEN hour < now() - interval '31 days' THEN 'prune-old' ELSE 'prune-new' END
+				FROM telemetry_refusals WHERE platform = 'synthetic'
 		) rows WHERE seed LIKE 'prune-%' GROUP BY tbl, seed ORDER BY 1`)
 }
 
@@ -869,6 +881,27 @@ func (w *jobWorld) flushProbeOutcome(rig *jobRig) func(t *testing.T) {
 func (w *jobWorld) flushedOutcomeState(t *testing.T) string {
 	t.Helper()
 	return fmt.Sprintf("probe routes=%s", rowsAsText(t, w.pool, `SELECT count(DISTINCT route)::text FROM route_outcomes WHERE route LIKE '%metrics/live%'`))
+}
+
+func (w *jobWorld) refuseOneEvent(rig *jobRig) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/telemetry/events", strings.NewReader("{}"))
+		req.RemoteAddr = "192.0.2.1:1234"
+		req.Header.Set("X-Altune-Platform", "web")
+		rec := httptest.NewRecorder()
+		rig.handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("POST /v1/telemetry/events with no token = %d, want 401", rec.Code)
+		}
+		rig.passAgain(t, []jobs.Name{jobs.TelemetryRefusalFlush})
+	}
+}
+
+func (w *jobWorld) refusalState(t *testing.T) string {
+	t.Helper()
+	return fmt.Sprintf("refusal rows=%s", rowsAsText(t, w.pool, `SELECT count(*)::text FROM telemetry_refusals
+		WHERE channel = 'client_events' AND platform = 'web' AND reason = 'unauthorized'`))
 }
 
 func (w *jobWorld) seedGoodSearch(t *testing.T) {

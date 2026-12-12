@@ -51,6 +51,37 @@ type CapturedRecord struct {
 	Time  time.Time         `json:"time"`
 }
 
+type CoverageChannelDTO struct {
+	Channel    string `json:"channel"`
+	EventTypes int64  `json:"event_types"`
+	Events     int64  `json:"events"`
+}
+
+type CoveragePlatformDTO struct {
+	Channels      []CoverageChannelDTO `json:"channels"`
+	EventsTotal   int64                `json:"events_total"`
+	Platform      string               `json:"platform"`
+	Refusals      CoverageRefusalsDTO  `json:"refusals"`
+	RefusalsTotal int64                `json:"refusals_total"`
+}
+
+type CoverageRefusalsDTO struct {
+	Invalid      int64 `json:"invalid"`
+	RateLimited  int64 `json:"rate_limited"`
+	Rejected     int64 `json:"rejected"`
+	TooLarge     int64 `json:"too_large"`
+	Unauthorized int64 `json:"unauthorized"`
+	Unavailable  int64 `json:"unavailable"`
+}
+
+type CoverageResponse struct {
+	Platforms   []CoveragePlatformDTO `json:"platforms"`
+	QueryMs     int64                 `json:"query_ms"`
+	Since       time.Time             `json:"since"`
+	Until       time.Time             `json:"until"`
+	WindowHours int64                 `json:"window_hours"`
+}
+
 type DependencyDetailDTO struct {
 	AuthError      string    `json:"auth_error,omitempty"`
 	AuthLatencyMs  int64     `json:"auth_latency_ms"`
