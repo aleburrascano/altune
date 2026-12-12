@@ -176,6 +176,7 @@ test_sync_copies_matched_account() {
     check "unmatched account's search history never crosses" 0 "$(staging_value "SELECT count(*) FROM search_history WHERE query = 'secret'")"
     check "matched account's stale staging track is replaced" 0 "$(staging_value "SELECT count(*) FROM tracks WHERE id = '$T_STALE'")"
     check "staging-only account keeps its track" 1 "$(staging_value "SELECT count(*) FROM tracks WHERE id = '$T_SMOKE'")"
+    check "staging-only account keeps its auth row" 1 "$(staging_value "SELECT count(*) FROM auth.users WHERE id = '$S2' AND email = 'smoke@example.com'")"
     check "playlist tracks come across" 1 "$(staging_value "SELECT count(*) FROM playlist_tracks WHERE playlist_id = '$PL1' AND track_id = '$T1'")"
     check "featured artists come across" 1 "$(staging_value "SELECT count(*) FROM track_featured_artists WHERE track_id = '$T1'")"
     check "acquisition cooldowns come across" 1 "$(staging_value "SELECT count(*) FROM download_cooldowns WHERE track_id = '$T1'")"

@@ -27,6 +27,10 @@ var nonProdHookEnvs = map[string]bool{
 	"test":        true,
 }
 
+func (e environment) IsStaging() bool {
+	return e.normalizedEnv() == "staging"
+}
+
 func (e environment) TestAuthEnabled() bool {
 	if !e.cfg.TestAuthOptIn || e.cfg.envDefaulted {
 		return false

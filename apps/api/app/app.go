@@ -9,6 +9,7 @@ type (
 
 var (
 	AudioStoreSettings   = wiring.AudioStoreSettings
+	AuthSettings         = wiring.AuthSettings
 	BuildCommit          = wiring.BuildCommit
 	DownloadSettings     = wiring.DownloadSettings
 	NewEvalDiscovery     = wiring.NewEvalDiscovery

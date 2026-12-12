@@ -69,27 +69,83 @@ func (s *SignUps) register(ctx context.Context, tx ports.Tx, in SignUpInput, ema
 	if err == nil {
 		return s.registerExisting(ctx, tx, in, existing)
 	}
-	now := s.Now().UTC()
-	user := domain.User{
-		ID: domain.UserID(s.IDs.NewString()), Aud: s.Settings.Audience, Role: s.Settings.DefaultRole, Email: email, PasswordHash: hash,
-		AppMeta:  domain.Metadata{"provider": []byte(`"email"`), "providers": []byte(`["email"]`)},
-		UserMeta: in.Data, CreatedAt: now, UpdatedAt: now,
+	user, err := s.createUser(ctx, tx, in.Data, email, hash)
+	if err != nil {
+		return SignUpResult{}, err
 	}
-	if err := tx.Users().Create(ctx, user); err != nil {
-		return SignUpResult{}, fmt.Errorf("create user: %w", err)
-	}
-	identity := domain.Identity{
-		ID: domain.IdentityID(s.IDs.NewString()), UserID: user.ID, Provider: domain.ProviderEmail, ProviderID: domain.ProviderSubject(user.ID),
-		Data: identityData(user, in.Data), Email: email, CreatedAt: now, UpdatedAt: now,
-	}
-	if err := tx.Identities().Create(ctx, identity); err != nil {
-		return SignUpResult{}, fmt.Errorf("create identity: %w", err)
-	}
-	user.Identities = []domain.Identity{identity}
 	if s.Settings.Autoconfirm {
 		return s.confirmedSignUp(ctx, tx, user, c)
 	}
 	return s.pendingSignUp(ctx, tx, user, in)
+}
+
+func (s *SignUps) createUser(ctx context.Context, tx ports.Tx, profile domain.Metadata, email domain.Email, hash string) (domain.User, error) {
+	now := s.Now().UTC()
+	user := domain.User{
+		ID: domain.UserID(s.IDs.NewString()), Aud: s.Settings.Audience, Role: s.Settings.DefaultRole, Email: email, PasswordHash: hash,
+		AppMeta:  domain.Metadata{"provider": []byte(`"email"`), "providers": []byte(`["email"]`)},
+		UserMeta: profile, CreatedAt: now, UpdatedAt: now,
+	}
+	if err := tx.Users().Create(ctx, user); err != nil {
+		return domain.User{}, fmt.Errorf("create user: %w", err)
+	}
+	identity := domain.Identity{
+		ID: domain.IdentityID(s.IDs.NewString()), UserID: user.ID, Provider: domain.ProviderEmail, ProviderID: domain.ProviderSubject(user.ID),
+		Data: identityData(user, profile), Email: email, CreatedAt: now, UpdatedAt: now,
+	}
+	if err := tx.Identities().Create(ctx, identity); err != nil {
+		return domain.User{}, fmt.Errorf("create identity: %w", err)
+	}
+	user.Identities = []domain.Identity{identity}
+	return user, nil
+}
+
+func (s *SignUps) requireUnregistered(ctx context.Context, tx ports.Tx, email domain.Email) error {
+	_, err := tx.Users().ByEmailIdentity(ctx, s.Settings.Audience, email)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("find existing user: %w", err)
+	}
+	return domain.Reject(domain.KindUserAlreadyExists, "User already registered")
+}
+
+func (s *SignUps) Provision(ctx context.Context, rawEmail, password string) (domain.UserID, error) {
+	if password == "" {
+		return "", rejectValidation("A password is required")
+	}
+	if err := s.passwords.checkStrength(password); err != nil {
+		return "", err
+	}
+	email, err := normalizeEmail(rawEmail)
+	if err != nil {
+		return "", err
+	}
+	hash, err := s.passwords.hashPassword(password)
+	if err != nil {
+		return "", err
+	}
+	var id domain.UserID
+	err = s.Store.Do(ctx, func(tx ports.Tx) error {
+		if err := s.requireUnregistered(ctx, tx, email); err != nil {
+			return err
+		}
+		user, err := s.createUser(ctx, tx, nil, email, hash)
+		if err != nil {
+			return err
+		}
+		user, err = s.account.confirm(ctx, tx, user)
+		if err != nil {
+			return err
+		}
+		id = user.ID
+		return nil
+	})
+	if err != nil {
+		return "", wrapStore(err)
+	}
+	return id, nil
 }
 
 func identityData(user domain.User, extra domain.Metadata) domain.Metadata {
