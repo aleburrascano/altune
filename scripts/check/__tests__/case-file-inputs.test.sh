@@ -7,7 +7,7 @@ failures=0
 
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
-readers="apps/ios/build apps/web/test shared-cases"
+readers="apps/ios/build apps/web/test shared-cases case-event-ids"
 
 repo=$work/repo
 git init -qb main "$repo"
