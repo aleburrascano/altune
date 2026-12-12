@@ -114,7 +114,7 @@ describe('AppFrame', () => {
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
-  it('opens the account menu with the email, Settings and Sign out', async () => {
+  it('[app-shell.account-menu.open] opens the account menu with the email, Settings and Sign out', async () => {
     const user = renderFrame('/library');
     const button = await screen.findByRole('button', { name: 'Account' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
