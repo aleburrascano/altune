@@ -387,6 +387,136 @@ struct ActionEventsTests {
         Self.expectRecorded("track-detail.load.retry")
     }
 
+    @Test("[featuring.explore] the control records its catalog id")
+    func featuringExplore() {
+        Self.expectRecorded("featuring.explore")
+    }
+
+    @Test("[featuring.load.retry] the control records its catalog id")
+    func featuringLoadRetry() {
+        Self.expectRecorded("featuring.load.retry")
+    }
+
+    @Test("[library-browse.albums.retry] the control records its catalog id")
+    func libraryBrowseAlbumsRetry() {
+        Self.expectRecorded("library-browse.albums.retry")
+    }
+
+    @Test("[library-browse.artists.retry] the control records its catalog id")
+    func libraryBrowseArtistsRetry() {
+        Self.expectRecorded("library-browse.artists.retry")
+    }
+
+    @Test("[library-browse.filter.select] the control records its catalog id")
+    func libraryBrowseFilterSelect() {
+        Self.expectRecorded("library-browse.filter.select")
+    }
+
+    @Test("[library-browse.play-all] the control records its catalog id")
+    func libraryBrowsePlayAll() {
+        Self.expectRecorded("library-browse.play-all")
+    }
+
+    @Test("[library-browse.playlists.retry] the control records its catalog id")
+    func libraryBrowsePlaylistsRetry() {
+        Self.expectRecorded("library-browse.playlists.retry")
+    }
+
+    @Test("[library-browse.query.submit] the control records its catalog id")
+    func libraryBrowseQuerySubmit() {
+        Self.expectRecorded("library-browse.query.submit")
+    }
+
+    @Test("[library-browse.shuffle] the control records its catalog id")
+    func libraryBrowseShuffle() {
+        Self.expectRecorded("library-browse.shuffle")
+    }
+
+    @Test("[library-browse.track-delete.cancel] the control records its catalog id")
+    func libraryBrowseTrackDeleteCancel() {
+        Self.expectRecorded("library-browse.track-delete.cancel")
+    }
+
+    @Test("[library-browse.track-number.set] the control records its catalog id")
+    func libraryBrowseTrackNumberSet() {
+        Self.expectRecorded("library-browse.track-number.set")
+    }
+
+    @Test("[library-browse.track.delete] the control records its catalog id")
+    func libraryBrowseTrackDelete() {
+        Self.expectRecorded("library-browse.track.delete")
+    }
+
+    @Test("[library-browse.track.reacquire] the control records its catalog id")
+    func libraryBrowseTrackReacquire() {
+        Self.expectRecorded("library-browse.track.reacquire")
+    }
+
+    @Test("[library-browse.tracks.retry] the control records its catalog id")
+    func libraryBrowseTracksRetry() {
+        Self.expectRecorded("library-browse.tracks.retry")
+    }
+
+    @Test("[library-selection.begin] the control records its catalog id")
+    func librarySelectionBegin() {
+        Self.expectRecorded("library-selection.begin")
+    }
+
+    @Test("[library-selection.cancel] the control records its catalog id")
+    func librarySelectionCancel() {
+        Self.expectRecorded("library-selection.cancel")
+    }
+
+    @Test("[library-selection.delete.cancel] the control records its catalog id")
+    func librarySelectionDeleteCancel() {
+        Self.expectRecorded("library-selection.delete.cancel")
+    }
+
+    @Test("[library-selection.queue] the control records its catalog id")
+    func librarySelectionQueue() {
+        Self.expectRecorded("library-selection.queue")
+    }
+
+    @Test("[library-selection.select-all] the control records its catalog id")
+    func librarySelectionSelectAll() {
+        Self.expectRecorded("library-selection.select-all")
+    }
+
+    @Test("[playlists.add-tracks.retry] the control records its catalog id")
+    func playlistsAddTracksRetry() {
+        Self.expectRecorded("playlists.add-tracks.retry")
+    }
+
+    @Test("[playlists.delete.cancel] the control records its catalog id")
+    func playlistsDeleteCancel() {
+        Self.expectRecorded("playlists.delete.cancel")
+    }
+
+    @Test("[playlists.load.retry] the control records its catalog id")
+    func playlistsLoadRetry() {
+        Self.expectRecorded("playlists.load.retry")
+    }
+
+    @Test("[playlists.picker.retry] the control records its catalog id")
+    func playlistsPickerRetry() {
+        Self.expectRecorded("playlists.picker.retry")
+    }
+
+    @Test("[playlists.rename] the control records its catalog id")
+    func playlistsRename() {
+        Self.expectRecorded("playlists.rename")
+    }
+
+    @Test("[playlists.track-remove.cancel] the control records its catalog id")
+    func playlistsTrackRemoveCancel() {
+        Self.expectRecorded("playlists.track-remove.cancel")
+    }
+
+    @Test("[playlists.track.reorder] the control records its catalog id")
+    func playlistsTrackReorder() {
+        Self.expectRecorded("playlists.track.reorder")
+    }
+
     @Test("the recorder sends the action it is asked to perform")
     func recorderSends() {
         let sent = Sent()
