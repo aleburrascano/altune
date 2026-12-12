@@ -74,6 +74,9 @@ const CLIENT_EVENT_TYPES: Record<ClientEventType, true> = {
   backfill_finished: true,
   remove_downloads_confirmed: true,
   remove_result_shown: true,
+  save_requested: true,
+  remove_requested: true,
+  remove_finished: true,
 };
 
 function isClientEventType(value: unknown): value is ClientEventType {

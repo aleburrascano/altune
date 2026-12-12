@@ -1,4 +1,5 @@
 import AltuneIcons
+import AltunePlayerWiring
 import AltuneSearch
 import SwiftUI
 
@@ -84,6 +85,8 @@ struct SaveButton: View {
     var isDisabled = false
 
     @Environment(\.palette) private var palette
+    @Environment(\.telemetry) private var telemetry
+    @Environment(\.searchEvents) private var searchEvents
 
     private var state: SaveState {
         actions.isSaving(hit) ? .saving : hit.saveState
@@ -105,6 +108,7 @@ struct SaveButton: View {
                 icon: state == .failed ? Icon.retryCircle : Icon.addCircle,
                 label: state.label(for: hit.title)
             ) {
+                SearchTaps.added(hit, actions, telemetry, searchEvents)
                 Task { await actions.save(hit) }
             }
             .disabled(isDisabled)

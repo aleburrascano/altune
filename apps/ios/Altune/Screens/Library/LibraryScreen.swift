@@ -1,5 +1,6 @@
 import AltuneIcons
 import AltuneLibrary
+import AltunePlayerWiring
 import AltuneStrings
 import AltuneTelemetry
 import SwiftUI
@@ -71,8 +72,10 @@ struct LibraryScreen: View {
     @State private var text = ""
     @State private var notice: String?
     @State private var isCreating = false
+    @State private var opened: Journey<LibraryOpenedStart>?
 
     @Environment(\.palette) private var palette
+    @Environment(\.telemetry) private var telemetry
 
     private static var debounce: Duration { .milliseconds(300) }
 
@@ -106,7 +109,14 @@ struct LibraryScreen: View {
                     isConfirming: confirmingDelete)
             }
         }
-        .task(id: listIdentity) { await model.loadIfNeeded() }
+        .onAppear { opened = telemetry.begin { ClientEvent.beginLibraryOpened(env: $0) } }
+        .task(id: listIdentity) {
+            await model.loadIfNeeded()
+            if let opened, model.hasLoadedFirstPage {
+                telemetry.record(ClientEvent.endLibraryFirstPageShown(journey: opened))
+                self.opened = nil
+            }
+        }
         .task(id: text) { await search() }
         .reloadsOnLibraryChange { await model.refresh() }
         .onDisappear { model.stopPolling() }

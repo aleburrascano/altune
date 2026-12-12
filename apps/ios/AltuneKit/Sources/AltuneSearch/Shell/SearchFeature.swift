@@ -25,16 +25,19 @@ public struct SearchFeature: Sendable {
     let playback: any PlaybackPort
     let clock: any WallClock
     let makeEventID: @Sendable () -> String
+    let signals: SearchSignals
 
     public init(
         servers: SearchServers,
         playback: any PlaybackPort = PlayerComingSoon(),
         clock: any WallClock,
+        signals: SearchSignals = .silent,
         makeEventID: @escaping @Sendable () -> String = { UUID().uuidString }
     ) {
         self.servers = servers
         self.playback = playback
         self.clock = clock
+        self.signals = signals
         self.makeEventID = makeEventID
     }
 
@@ -46,6 +49,7 @@ public struct SearchFeature: Sendable {
             playback: playback
         )
         actions.originID = { searchID }
+        actions.signals = signals
         return actions
     }
 

@@ -1,6 +1,7 @@
 import AltuneLibrary
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct TrackScreen: View {
@@ -12,7 +13,7 @@ struct TrackScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, onRetry: retry) { hit in
+            DetailGate(resolution: model.resolution, kind: .track, onRetry: retry) { hit in
                 TrackBody(hit: hit, model: model)
             }
         }
@@ -76,10 +77,11 @@ private struct WrongAlbumButton: View {
     var body: some View {
         if hit.album != nil {
             VStack(spacing: Tokens.Spacing.sm) {
-                Button(
+                ActionButton(
                     model.state == .reported
                         ? Strings.Search.WrongAlbum.Thanks.status
-                        : Strings.Search.WrongAlbum.action
+                        : Strings.Search.WrongAlbum.action,
+                    action: .artistDetailWrongAlbumReport
                 ) {
                     Task { await model.report(hit) }
                 }
@@ -126,6 +128,7 @@ private struct FactsList: View {
                         .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
                 }
                 .buttonStyle(.plain)
+                .onActionTap(.trackDetailFeaturingOpen)
                 .accessibilityLabel(Strings.Search.Track.Featuring.label(name: guest))
                 .accessibilityIdentifier("featuring-\(guest)")
             }

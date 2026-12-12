@@ -1,6 +1,7 @@
 import AltunePlayerWiring
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct ResultsView: View {
@@ -12,6 +13,7 @@ struct ResultsView: View {
 
     @Environment(\.palette) private var palette
     @Environment(\.telemetry) private var telemetry
+    @Environment(\.searchEvents) private var searchEvents
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
@@ -23,7 +25,8 @@ struct ResultsView: View {
             case .error(let failure):
                 ErrorNotice(
                     message: Strings.Search.Results.Search.failed(reason: failure.reason),
-                    onRetry: { Task { await model.reload() } }
+                    onRetry: { Task { await model.reload() } },
+                    retryAction: .discoverRetry
                 )
             case .empty:
                 emptyNotice
@@ -34,7 +37,9 @@ struct ResultsView: View {
         .onChange(of: model.announcement) { _, announcement in
             if !announcement.isEmpty { AccessibilityNotification.Announcement(announcement).post() }
         }
-        .environment(\.resultTapped) { [telemetry, model] hit in
+        .environment(\.resultTapped) { [telemetry, searchEvents, model] hit in
+            DetailEntryEvents.resultTapped(
+                telemetry, searchEvents, searchID: model.firstPage?.searchID)
             telemetry.record(
                 ResultClicks.event(
                     tapped: hit, among: model.hits, searchID: model.firstPage?.searchID))

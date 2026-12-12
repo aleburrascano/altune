@@ -1,5 +1,6 @@
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct ArtistScreen: View {
@@ -13,7 +14,7 @@ struct ArtistScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, onRetry: retry) { hit in
+            DetailGate(resolution: model.resolution, kind: .artist, onRetry: retry) { hit in
                 ArtistBody(hit: hit, model: model, target: target)
             }
         }
@@ -100,6 +101,7 @@ private struct UnreleasedRail: View {
                         .foregroundStyle(palette.accentText)
                         .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
                 }
+                .onActionTap(.artistDetailUnreleasedOpen)
                 .accessibilityIdentifier("unreleased-see-all")
                 ForEach(model.unreleasedRail) { row in
                     UnreleasedRowView(row: row, actions: model.rows)

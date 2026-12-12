@@ -13,7 +13,7 @@ struct AlbumScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, onRetry: retry) { hit in
+            DetailGate(resolution: model.resolution, kind: .album, onRetry: retry) { hit in
                 AlbumBody(hit: hit, model: model)
             }
         }

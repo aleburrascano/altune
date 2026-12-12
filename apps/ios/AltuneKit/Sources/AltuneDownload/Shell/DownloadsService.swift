@@ -125,9 +125,29 @@ public final class DownloadsService {
     private func handle(_ frame: ServerFrame) {
         let signal = Signals.of(frame)
         if !signal.recognised { deps.warn("ignored an unknown \(frame.event) frame") }
-        if let lifecycle = signal.lifecycle { store.send(lifecycle) }
+        if let lifecycle = signal.lifecycle {
+            store.send(lifecycle)
+            reportSettled(lifecycle)
+        }
         if let trackID = signal.audioReplacedTrackID { deps.onAudioReplaced(trackID) }
         if signal.libraryChanged { refreshLibrary() }
+    }
+
+    private func reportSettled(_ lifecycle: LifecycleEvent) {
+        guard onSettled != nil else { return }
+        let trackID: String
+        switch lifecycle {
+        case .completed(let id), .failed(let id): trackID = id
+        default: return
+        }
+        let acquisition = deps.acquisition
+        let mine = session
+        Task {
+            guard case .reported(let reported) = await acquisition.status(trackID: trackID),
+                mine == session, reported.lifecycle != nil
+            else { return }
+            onSettled?(reported)
+        }
     }
 
     private func refreshLibrary() {

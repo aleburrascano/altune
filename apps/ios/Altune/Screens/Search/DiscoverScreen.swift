@@ -1,4 +1,5 @@
 import AltuneLibrary
+import AltunePlayerWiring
 import AltuneSearch
 import AltuneStrings
 import SwiftUI
@@ -38,6 +39,9 @@ struct DiscoverTab: View {
 struct DiscoverScreen: View {
     let model: SearchModel
 
+    @Environment(\.telemetry) private var telemetry
+    @Environment(\.searchEvents) private var searchEvents
+
     var body: some View {
         ScreenScaffold(title: Strings.Search.Discover.title) {
             ScrollView {
@@ -45,7 +49,7 @@ struct DiscoverScreen: View {
                     SearchBox(
                         prompt: Strings.Search.Query.placeholder,
                         text: Binding(get: { model.text }, set: { model.edit($0) }),
-                        onSubmit: { Task { await model.submit(model.text) } },
+                        onSubmit: { submit(model.text) },
                         onClear: { model.clear() }
                     )
                     if let hint = model.hint {
@@ -67,7 +71,7 @@ struct DiscoverScreen: View {
     @ViewBuilder private var content: some View {
         if !model.suggestions.isEmpty {
             SuggestionsList(suggestions: model.suggestions) { text in
-                Task { await model.submit(text) }
+                submit(text)
             }
         } else if let results = model.results {
             ResultsView(
@@ -77,8 +81,15 @@ struct DiscoverScreen: View {
             )
         } else {
             RecentSearchesView(model: model.recent) { query in
-                Task { await model.submit(query) }
+                submit(query)
             }
         }
+    }
+
+    private func submit(_ text: String) {
+        if SearchQuery.isSearchable(SearchQuery.committable(text)) {
+            SearchTaps.submitted(telemetry, searchEvents)
+        }
+        Task { await model.submit(text) }
     }
 }

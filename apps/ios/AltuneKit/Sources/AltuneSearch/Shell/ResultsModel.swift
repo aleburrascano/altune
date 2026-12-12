@@ -19,12 +19,19 @@ public final class ResultsModel {
 
     @ObservationIgnored private let search: any SearchServer
     @ObservationIgnored private let poll: AcquisitionPoll
+    @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private var isRefreshing = false
 
-    init(query: String, search: any SearchServer, poll: AcquisitionPoll) {
+    init(
+        query: String,
+        search: any SearchServer,
+        poll: AcquisitionPoll,
+        signals: SearchSignals = .silent
+    ) {
         self.query = query
         self.search = search
         self.poll = poll
+        self.signals = signals
         unreleased = Loader { [search] () async throws(RequestFailure) -> [UnreleasedHit] in
             try await search.unreleased(matching: query)
         }
@@ -122,12 +129,24 @@ public final class ResultsModel {
     private func loadFirstPage() async {
         do throws(RequestFailure) {
             pages = .loaded([try await search.search(NextPage.firstRequest(query: query))])
+            announceShown()
             followAcquisitions()
         } catch .cancelled {
             pages = .loading
         } catch {
             pages = .failed(error)
         }
+    }
+
+    private func announceShown() {
+        guard let searchID = firstPage?.searchID, !searchID.isEmpty, !hits.isEmpty else { return }
+        signals.resultsShown(
+            searchID,
+            hits.map {
+                ShownResult(
+                    resultSignature: $0.resultSignature, provider: $0.sources.first?.provider,
+                    confidence: $0.confidence?.rawValue)
+            })
     }
 
     private func followAcquisitions() {

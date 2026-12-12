@@ -1,5 +1,7 @@
 import AltuneLibrary
 import AltuneOffline
+import AltunePlayerWiring
+import AltuneTelemetry
 import Observation
 
 @MainActor
@@ -11,8 +13,11 @@ final class OfflineControls {
     private(set) var isRemoving = false
     var alert: OfflineAlert?
 
-    init(service: OfflineService) {
+    private let telemetry: TelemetryRecorder
+
+    init(service: OfflineService, telemetry: TelemetryRecorder = .silent) {
         self.service = service
+        self.telemetry = telemetry
     }
 
     var stats: DownloadStats {
@@ -36,21 +41,39 @@ final class OfflineControls {
     func toggle(_ trackID: String) {
         switch display(for: trackID).menuAction {
         case .save:
-            alert = OfflineAlert.refusal(service.pin(trackID), requested: 1)
+            let batch = service.pinMany([trackID])
+            beginSave(count: 1, queued: batch.queued)
+            alert = OfflineAlert.refusal(batch.refused, requested: 1)
         case .remove:
-            if !service.unpin(trackID) {
+            let journey = telemetry.begin { ClientEvent.beginRemoveRequested(env: $0) }
+            let removed = service.unpin(trackID)
+            if !removed {
                 alert = OfflineAlert.removeFailed(requested: 1, failed: 1)
             }
+            telemetry.record(
+                OfflineEvents.removeFinished(journey, requested: 1, failed: removed ? 0 : 1))
         }
     }
 
     func save(_ trackIDs: [String]) {
-        alert = OfflineAlert.refusal(service.pinMany(trackIDs).refused, requested: trackIDs.count)
+        let batch = service.pinMany(trackIDs)
+        beginSave(count: trackIDs.count, queued: batch.queued)
+        alert = OfflineAlert.refusal(batch.refused, requested: trackIDs.count)
     }
 
     func remove(_ trackIDs: [String]) async {
+        let journey = telemetry.begin { ClientEvent.beginRemoveRequested(env: $0) }
         let result = await service.unpinMany(trackIDs)
         alert = OfflineAlert.removeFailed(requested: result.requested, failed: result.failed)
+        telemetry.record(
+            OfflineEvents.removeFinished(
+                journey, requested: result.requested, failed: result.failed))
+    }
+
+    private func beginSave(count: Int, queued: Int) {
+        guard queued > 0 else { return }
+        let size = OfflineEvents.saveSize(forCount: count)
+        _ = telemetry.begin { ClientEvent.beginSaveRequested(env: $0, saveSize: size) }
     }
 
     func apply(_ eligibility: OfflineEligibility) async {

@@ -32,13 +32,15 @@ public enum LiveLibrary {
         tokens: any AccessTokenSource,
         clock: any WallClock,
         playback: any LibraryPlayback = NoLibraryPlayback(),
+        signals: LibrarySignals = .silent,
         newKey: @escaping @Sendable () -> String = { UUID().uuidString }
     ) -> LibraryFeature {
         LibraryFeature(
             servers: servers(serverURL: serverURL, transport: transport, tokens: tokens),
             clock: clock,
             newKey: newKey,
-            playback: playback
+            playback: playback,
+            signals: signals
         )
     }
 }

@@ -6,6 +6,8 @@ extension View {
             .environment(services.lyrics)
             .environment(services.presentation)
             .environment(\.telemetry, services.telemetry.recorder)
+            .environment(\.searchEvents, services.telemetry.searchEvents)
+            .environment(\.acquisitions, services.telemetry.acquisitions)
             .themed()
             .environment(\.appearance, services.appearance)
             .environment(\.downloads, services.downloads)

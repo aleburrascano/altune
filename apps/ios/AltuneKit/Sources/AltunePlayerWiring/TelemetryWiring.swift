@@ -68,6 +68,13 @@ public struct TelemetryRecorder: Sendable {
         return started.journey
     }
 
+    public func companion<Start: JourneyStart, Next: JourneyStart>(
+        of journey: Journey<Start>,
+        _ make: (JourneyEnv) -> StartedJourney<Next>
+    ) -> Journey<Next> {
+        make(journeys.continuing(journey)).journey
+    }
+
     public func screenView(_ screen: Screen) {
         send(ClientEvent.screenView(screen))
     }

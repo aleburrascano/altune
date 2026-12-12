@@ -113,7 +113,12 @@ let package = Package(
         ),
         .target(
             name: "AltuneDownload",
-            dependencies: ["AltuneShared", "AltuneStrings"],
+            dependencies: [
+                "AltuneAPI",
+                "AltuneShared",
+                "AltuneStrings",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+            ],
             exclude: ["README.md"]
         ),
         .target(
@@ -243,6 +248,8 @@ let package = Package(
             name: "AltuneDownloadTests",
             dependencies: [
                 "AltuneDownload", "AltuneDownloadTesting", "AltuneShared", "AltuneTestCases",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
             ]
         ),
         .testTarget(

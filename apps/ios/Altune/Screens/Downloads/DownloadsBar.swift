@@ -1,6 +1,8 @@
 import AltuneDownload
 import AltuneIcons
+import AltunePlayerWiring
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct DownloadsBar: View {
@@ -24,8 +26,17 @@ private struct DownloadsBarContent: View {
     @Binding var isListOpen: Bool
 
     @Environment(\.palette) private var palette
+    @Environment(\.acquisitions) private var acquisitions
 
     private var items: [DownloadEntry] { store.state.lifecycle.items }
+
+    private var named: [String] {
+        let heading = BarDisplay(items).heading
+        return items.compactMap { entry in
+            guard let title = entry.title, heading.contains(title) else { return nil }
+            return entry.trackID
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,6 +49,9 @@ private struct DownloadsBarContent: View {
         .animation(.easeOut(duration: 0.24), value: items.isEmpty)
         .onChange(of: items.isEmpty) { _, isEmpty in
             if isEmpty { isListOpen = false }
+        }
+        .onChange(of: named, initial: true) { _, trackIDs in
+            for trackID in trackIDs { acquisitions?.barShowsName(trackID: trackID) }
         }
     }
 
@@ -55,7 +69,7 @@ private struct DownloadsBarContent: View {
 
 private struct DownloadsBarButton: View {
     let display: BarDisplay
-    let onOpen: () -> Void
+    let onOpen: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
 
@@ -64,7 +78,7 @@ private struct DownloadsBarButton: View {
     }
 
     var body: some View {
-        Button(action: onOpen) {
+        ActionButton(.acquisitionListOpen, perform: onOpen) {
             HStack(spacing: Tokens.Spacing.md) {
                 Artwork(url: nil, size: 40)
                 VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
