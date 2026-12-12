@@ -123,10 +123,7 @@ enum AppComposition {
             servers: servers, clock: clock, authModel: authModel,
             localAudio: offline?.controls.service)
         let player = playback.makePlayer(engine: AVPlayerEngine())
-        PlayerTelemetry.bindListenSignals(player: player, recorder: telemetry.recorder)
-        PlayerTelemetry.bindFailures(player: player) { facts in
-            Task { @MainActor in telemetry.reportClientError(facts, source: .playback) }
-        }
+        bindTelemetry(player: player, telemetry: telemetry)
         return AppServices(
             authModel: authModel,
             search: LiveSearch.feature(
@@ -135,8 +132,9 @@ enum AppComposition {
                 signals: telemetry.searchEvents.signals),
             downloads: DownloadsComposition.live(
                 baseURL: baseURL, transport: transport, tokens: service, invalidator: invalidator,
-                onAudioReplaced: { offline?.session.audioReplaced(trackID: $0) },
-                onSettled: { telemetry.acquisitions.settled($0) }),
+                hooks: DownloadsComposition.Hooks(
+                    onAudioReplaced: { offline?.session.audioReplaced(trackID: $0) },
+                    onSettled: { telemetry.acquisitions.settled($0) })),
             libraryInvalidator: invalidator,
             library: LiveLibrary.feature(
                 serverURL: baseURL, transport: transport, tokens: service, clock: clock,
@@ -152,6 +150,14 @@ enum AppComposition {
             offline: offline?.controls,
             offlineSession: offline?.session
         )
+    }
+
+    @MainActor
+    private static func bindTelemetry(player: PlayerController, telemetry: AppTelemetry) {
+        PlayerTelemetry.bindListenSignals(player: player, recorder: telemetry.recorder)
+        PlayerTelemetry.bindFailures(player: player) { facts in
+            Task { @MainActor in telemetry.reportClientError(facts, source: .playback) }
+        }
     }
 
     @MainActor

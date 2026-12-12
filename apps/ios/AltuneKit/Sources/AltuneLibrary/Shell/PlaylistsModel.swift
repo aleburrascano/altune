@@ -38,7 +38,8 @@ public final class PlaylistsModel {
     @ObservationIgnored private let signals: LibrarySignals
 
     init(
-        server: any PlaylistsServer, newKey: @escaping @Sendable () -> String,
+        server: any PlaylistsServer,
+        newKey: @escaping @Sendable () -> String,
         signals: LibrarySignals = .silent
     ) {
         self.server = server

@@ -116,13 +116,18 @@ private struct DownloadRow: View {
 
     private var retryButton: some View {
         JourneyActionButton(
-            begin: { ClientEvent.beginRetryTapped(env: $0) }
-        ) { journey in
-            acquisitions?.retried(trackID: entry.trackID, journey: journey)
-            retry()
-        } label: {
-            Text(isRetrying ? Strings.Download.Retry.Pending.status : Strings.Download.Retry.action)
-        }
+            begin: { ClientEvent.beginRetryTapped(env: $0) },
+            perform: { journey in
+                acquisitions?.retried(trackID: entry.trackID, journey: journey)
+                retry()
+            },
+            label: {
+                Text(
+                    isRetrying
+                        ? Strings.Download.Retry.Pending.status : Strings.Download.Retry.action
+                )
+            }
+        )
         .buttonStyle(PillButtonStyle(kind: .secondary))
         .disabled(isRetrying)
         .accessibilityLabel(retryLabel)

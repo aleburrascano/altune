@@ -87,7 +87,9 @@ struct DiscoverScreen: View {
     }
 
     private func submit(_ text: String) {
-        SearchTaps.submitted(telemetry, searchEvents)
+        if SearchQuery.isSearchable(SearchQuery.committable(text)) {
+            SearchTaps.submitted(telemetry, searchEvents)
+        }
         Task { await model.submit(text) }
     }
 }

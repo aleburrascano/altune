@@ -59,6 +59,15 @@ public final class LibraryModel {
         if query != before { rebuild() }
     }
 
+    public var hasLoadedFirstPage: Bool {
+        switch chip {
+        case .tracks: tracks?.list.state.value != nil
+        case .albums: albums?.state.value != nil
+        case .artists: artists?.state.value != nil
+        case .playlists: playlistsModel.list.state.value != nil
+        }
+    }
+
     public func loadIfNeeded() async {
         switch chip {
         case .tracks:

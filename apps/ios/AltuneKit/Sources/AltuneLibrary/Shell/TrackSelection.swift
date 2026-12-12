@@ -15,7 +15,8 @@ public final class TrackSelection {
     @ObservationIgnored private let signals: LibrarySignals
 
     init(
-        library: any LibraryContentServer, clock: any WallClock,
+        library: any LibraryContentServer,
+        clock: any WallClock,
         signals: LibrarySignals = .silent
     ) {
         bulk = BulkDelete(library: library, clock: clock)

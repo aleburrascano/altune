@@ -15,15 +15,21 @@ private final class StatusTransport: ClientTransport, @unchecked Sendable {
         case failure(any Error)
     }
 
+    struct Seen {
+        let method: String
+        let path: String
+        let authorization: String?
+    }
+
     private let lock = NSLock()
-    private var seen: [(method: String, path: String, authorization: String?)] = []
+    private var seen: [Seen] = []
     private let reply: Reply
 
     init(_ reply: Reply) {
         self.reply = reply
     }
 
-    var requests: [(method: String, path: String, authorization: String?)] {
+    var requests: [Seen] {
         lock.withLock { seen }
     }
 
@@ -35,7 +41,9 @@ private final class StatusTransport: ClientTransport, @unchecked Sendable {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         lock.withLock {
             seen.append(
-                (request.method.rawValue, request.path ?? "", request.headerFields[.authorization]))
+                Seen(
+                    method: request.method.rawValue, path: request.path ?? "",
+                    authorization: request.headerFields[.authorization]))
         }
         switch reply {
         case .failure(let error):
@@ -81,7 +89,9 @@ struct LiveAcquisitionTests {
             .json(
                 200,
                 #"""
-                {"id":"t1","acquisition_status":"ready","server_facts":{"completed_at":"2026-12-11T10:00:00Z","elapsed_ms":1200,"queue_wait_ms":5,"search_ms":7,"download_ms":900,"store_ms":40}}
+                {"id":"t1","acquisition_status":"ready","server_facts":{
+                "completed_at":"2026-12-11T10:00:00Z","elapsed_ms":1200,"queue_wait_ms":5,
+                "search_ms":7,"download_ms":900,"store_ms":40}}
                 """#))
 
         let outcome = await adapter(transport).status(trackID: "t1")

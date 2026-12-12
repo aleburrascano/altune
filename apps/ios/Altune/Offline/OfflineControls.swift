@@ -41,8 +41,9 @@ final class OfflineControls {
     func toggle(_ trackID: String) {
         switch display(for: trackID).menuAction {
         case .save:
-            beginSave(count: 1)
-            alert = OfflineAlert.refusal(service.pin(trackID), requested: 1)
+            let batch = service.pinMany([trackID])
+            beginSave(count: 1, queued: batch.queued)
+            alert = OfflineAlert.refusal(batch.refused, requested: 1)
         case .remove:
             let journey = telemetry.begin { ClientEvent.beginRemoveRequested(env: $0) }
             let removed = service.unpin(trackID)
@@ -55,8 +56,9 @@ final class OfflineControls {
     }
 
     func save(_ trackIDs: [String]) {
-        beginSave(count: trackIDs.count)
-        alert = OfflineAlert.refusal(service.pinMany(trackIDs).refused, requested: trackIDs.count)
+        let batch = service.pinMany(trackIDs)
+        beginSave(count: trackIDs.count, queued: batch.queued)
+        alert = OfflineAlert.refusal(batch.refused, requested: trackIDs.count)
     }
 
     func remove(_ trackIDs: [String]) async {
@@ -68,7 +70,8 @@ final class OfflineControls {
                 journey, requested: result.requested, failed: result.failed))
     }
 
-    private func beginSave(count: Int) {
+    private func beginSave(count: Int, queued: Int) {
+        guard queued > 0 else { return }
         let size = OfflineEvents.saveSize(forCount: count)
         _ = telemetry.begin { ClientEvent.beginSaveRequested(env: $0, saveSize: size) }
     }

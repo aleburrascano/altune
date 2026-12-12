@@ -1182,8 +1182,7 @@
       "name": "download_bar_shows_track_name",
       "channel": "operational",
       "status": "live",
-      "senders": {"web": "outbox"},
-      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The download bar showed the name of the track being saved.",
       "fields": {
@@ -1388,8 +1387,7 @@
       "name": "track_row_shown",
       "channel": "operational",
       "status": "live",
-      "senders": {"web": "outbox"},
-      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "A saved track's row was shown in its list, even while it still downloads.",
       "fields": {
@@ -1848,8 +1846,7 @@
       "name": "detail_shown",
       "channel": "discovery",
       "status": "live",
-      "senders": {"web": "outbox"},
-      "senderReason": "the iOS send lands in the follow-up wiring PR of area AB",
+      "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
       "meaning": "The header and first rows of a detail screen were shown.",
       "fields": {

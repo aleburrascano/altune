@@ -117,12 +117,11 @@ public final class RowActions {
         let retrying = hit.saveState == .failed
         var added = false
         do throws(RequestFailure) {
-            if retrying, let ownership = hit.ownership {
+            if isRetry(hit), let ownership = hit.ownership {
                 signals.retryRequested(ownership.trackID)
                 try await library.retryDownload(trackID: ownership.trackID)
             } else {
-                signals.saveRequested(key)
-                let saved = try await library.addTrack(NewTrack(hit: hit))
+                let saved = try await addTrack(hit, key: key)
                 signals.trackCreated(key, saved.id)
                 added = true
             }
@@ -135,6 +134,23 @@ public final class RowActions {
         busySaves.remove(key)
         await onLibraryChange?()
         if added { signals.rowShowsAdded(key) }
+    }
+
+    private func addTrack(_ hit: Hit, key: String) async throws(RequestFailure) -> SavedTrack {
+        do {
+            return try await library.addTrack(NewTrack(hit: hit))
+        } catch {
+            signals.addFailed(key, AddFailure(error))
+            throw error
+        }
+    }
+
+    public func isRetry(_ hit: Hit) -> Bool {
+        hit.saveState == .failed && hit.ownership != nil
+    }
+
+    public var originSearchID: String? {
+        originID()
     }
 
     public func play(_ hit: Hit) {

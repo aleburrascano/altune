@@ -7,8 +7,14 @@ import Testing
 
 @MainActor
 private final class Seen {
+    struct Delete {
+        let items: Int
+        var done: Int
+        var failed: Int
+    }
+
     var changes: [(PlaylistChangeKind, Bool?)] = []
-    var deletes: [(items: Int, done: Int, failed: Int)] = []
+    var deletes: [Delete] = []
 
     var signals: LibrarySignals {
         LibrarySignals(
@@ -18,9 +24,11 @@ private final class Seen {
                 return { [self] succeeded in changes[index].1 = succeeded }
             },
             selectionDelete: { [self] items in
-                deletes.append((items, -1, -1))
+                deletes.append(Delete(items: items, done: -1, failed: -1))
                 let index = deletes.count - 1
-                return { [self] done, failed in deletes[index] = (items, done, failed) }
+                return { [self] done, failed in
+                    deletes[index] = Delete(items: items, done: done, failed: failed)
+                }
             })
     }
 }

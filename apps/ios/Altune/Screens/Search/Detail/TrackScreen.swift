@@ -13,7 +13,7 @@ struct TrackScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, onRetry: retry) { hit in
+            DetailGate(resolution: model.resolution, kind: .track, onRetry: retry) { hit in
                 TrackBody(hit: hit, model: model)
             }
         }

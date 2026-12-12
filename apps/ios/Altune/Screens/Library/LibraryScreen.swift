@@ -112,7 +112,7 @@ struct LibraryScreen: View {
         .onAppear { opened = telemetry.begin { ClientEvent.beginLibraryOpened(env: $0) } }
         .task(id: listIdentity) {
             await model.loadIfNeeded()
-            if let opened {
+            if let opened, model.hasLoadedFirstPage {
                 telemetry.record(ClientEvent.endLibraryFirstPageShown(journey: opened))
                 self.opened = nil
             }

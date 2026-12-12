@@ -12,7 +12,7 @@ struct UnreleasedScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, onRetry: retry) { hit in
+            DetailGate(resolution: model.resolution, kind: .unreleased, onRetry: retry) { hit in
                 UnreleasedBody(hit: hit, model: model)
             }
         }

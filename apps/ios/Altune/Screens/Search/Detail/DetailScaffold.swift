@@ -1,6 +1,8 @@
 import AltuneIcons
+import AltunePlayerWiring
 import AltuneSearch
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct DetailHeader<Controls: View>: View {
@@ -41,15 +43,20 @@ struct DetailHeader<Controls: View>: View {
 
 struct DetailGate<Content: View>: View {
     let resolution: HitResolution
+    let kind: EventDetailShownKind
     let onRetry: () -> Void
     let content: (Hit) -> Content
 
+    @Environment(\.searchEvents) private var searchEvents
+
     init(
         resolution: HitResolution,
+        kind: EventDetailShownKind,
         onRetry: @escaping () -> Void,
         @ViewBuilder content: @escaping (Hit) -> Content
     ) {
         self.resolution = resolution
+        self.kind = kind
         self.onRetry = onRetry
         self.content = content
     }
@@ -68,6 +75,7 @@ struct DetailGate<Content: View>: View {
             )
         case .ready(let hit):
             content(hit)
+                .onAppear { searchEvents?.detailShown(kind: kind) }
         }
     }
 }

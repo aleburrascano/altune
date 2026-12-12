@@ -23,7 +23,9 @@ public final class ResultsModel {
     @ObservationIgnored private var isRefreshing = false
 
     init(
-        query: String, search: any SearchServer, poll: AcquisitionPoll,
+        query: String,
+        search: any SearchServer,
+        poll: AcquisitionPoll,
         signals: SearchSignals = .silent
     ) {
         self.query = query

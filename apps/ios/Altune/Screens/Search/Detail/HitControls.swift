@@ -31,7 +31,7 @@ struct HitControls: View {
         }
         if let save = row.save {
             Button(save.text) {
-                SearchTaps.added(row.hit, telemetry, searchEvents)
+                SearchTaps.added(row.hit, actions, telemetry, searchEvents)
                 Task { await actions.save(row.hit) }
             }
             .buttonStyle(PillButtonStyle(kind: .secondary))

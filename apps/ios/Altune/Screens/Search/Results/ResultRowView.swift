@@ -108,7 +108,7 @@ struct SaveButton: View {
                 icon: state == .failed ? Icon.retryCircle : Icon.addCircle,
                 label: state.label(for: hit.title)
             ) {
-                SearchTaps.added(hit, telemetry, searchEvents)
+                SearchTaps.added(hit, actions, telemetry, searchEvents)
                 Task { await actions.save(hit) }
             }
             .disabled(isDisabled)

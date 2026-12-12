@@ -89,35 +89,48 @@ struct SearchEventsTests {
     @Test("[discover.result.add] an add ends when the track is created and the save runs on")
     func addThenPlayable() {
         events.added(key: "k", journey: recorder.begin { ClientEvent.beginAddTapped(env: $0) })
-        events.signals.saveRequested("k")
         events.signals.trackCreated("k", "t1")
 
         #expect(types == [.addTapped, .trackSaveRequested, .trackCreatedResponse])
         #expect(sent.events[2].payload?["confirmed"] == .bool(true))
+        #expect(sent.events[2].payload?["rollback_reason"] == .string("none"))
 
         events.signals.rowShowsAdded("k")
-        #expect(types.last == .rowShowsAdded)
+        #expect(types.suffix(2) == [.rowShowsAdded, .trackRowShown])
         #expect(sent.events[3].correlationID == sent.events[0].correlationID)
+        #expect(sent.events[4].correlationID == sent.events[1].correlationID)
         events.signals.rowShowsAdded("k")
-        #expect(types.count == 4)
+        #expect(types.count == 5)
+
+        acquisitions.barShowsName(trackID: "t1")
+        #expect(types.last == .downloadBarShowsTrackName)
+        acquisitions.barShowsName(trackID: "t1")
+        #expect(types.count == 6)
 
         acquisitions.settled(ServerStatus(trackID: "t1", status: .pending))
-        #expect(types.count == 4)
+        #expect(types.count == 6)
         acquisitions.settled(
             ServerStatus(
                 trackID: "t1", status: .ready, stages: AcquisitionStages(searchMs: 7)))
 
-        #expect(
-            types == [
-                .addTapped, .trackSaveRequested, .trackCreatedResponse, .rowShowsAdded,
-                .trackPlayable, .acquireFinished,
-            ])
-        #expect(sent.events[4].payload?["search_ms"] == .int(7))
-        #expect(sent.events[5].payload?["playable"] == .bool(true))
-        #expect(sent.events[4].correlationID == sent.events[1].correlationID)
+        #expect(types.suffix(2) == [.trackPlayable, .acquireFinished])
+        #expect(sent.events[6].payload?["search_ms"] == .int(7))
+        #expect(sent.events[7].payload?["playable"] == .bool(true))
+        #expect(sent.events[6].correlationID == sent.events[1].correlationID)
 
         acquisitions.settled(ServerStatus(trackID: "t1", status: .ready))
-        #expect(types.count == 6)
+        #expect(types.count == 8)
+    }
+
+    @Test("[discover.result.add] a failed add ends as not confirmed and starts no save")
+    func addFails() {
+        events.added(key: "k", journey: recorder.begin { ClientEvent.beginAddTapped(env: $0) })
+        events.signals.addFailed("k", .network)
+        events.signals.rowShowsAdded("k")
+
+        #expect(types == [.addTapped, .trackCreatedResponse])
+        #expect(sent.events[1].payload?["confirmed"] == .bool(false))
+        #expect(sent.events[1].payload?["rollback_reason"] == .string("network"))
     }
 
     @Test("[acquisition.track.retry] a retry from a result row ends on the track's status")
@@ -140,11 +153,27 @@ struct SearchEventsTests {
         #expect(sent.events[1].payload?["playable"] == .bool(true))
     }
 
-    @Test("[track-detail.result.open] opening a result starts the detail journey")
+    @Test("[track-detail.result.open] opening a result ends as the detail shown, once")
     func resultTapped() {
-        _ = recorder.begin { ClientEvent.beginResultTapped(env: $0, searchID: "s-9") }
+        let journey = recorder.begin { ClientEvent.beginResultTapped(env: $0, searchID: "s-9") }
+        events.resultTapped(journey, searchID: "s-9")
 
         #expect(types == [.resultTapped])
         #expect(sent.events[0].searchID == "s-9")
+
+        events.detailShown(kind: .album)
+        events.detailShown(kind: .album)
+
+        #expect(types == [.resultTapped, .detailShown])
+        #expect(sent.events[1].searchID == "s-9")
+        #expect(sent.events[1].payload?["kind"] == .string("album"))
+        #expect(sent.events[1].correlationID == sent.events[0].correlationID)
+    }
+
+    @Test("a detail shown without a tapped result sends nothing")
+    func detailWithoutTap() {
+        events.detailShown(kind: .track)
+
+        #expect(types.isEmpty)
     }
 }

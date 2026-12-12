@@ -9,9 +9,13 @@ enum SearchTaps {
     }
 
     @MainActor
-    static func added(_ hit: Hit, _ telemetry: TelemetryRecorder, _ events: SearchEvents?) {
+    static func added(
+        _ hit: Hit, _ actions: RowActions, _ telemetry: TelemetryRecorder, _ events: SearchEvents?
+    ) {
+        guard !actions.isRetry(hit) else { return }
+        let searchID = actions.originSearchID
         events?.added(
             key: RowActions.saveKey(hit),
-            journey: telemetry.begin { ClientEvent.beginAddTapped(env: $0) })
+            journey: telemetry.begin { ClientEvent.beginAddTapped(env: $0, searchID: searchID) })
     }
 }

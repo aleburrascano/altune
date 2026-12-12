@@ -7,14 +7,18 @@ import os
 enum DownloadsComposition {
     private static let logger = Logger(subsystem: "com.altune.app.native", category: "downloads")
 
+    struct Hooks {
+        let onAudioReplaced: @MainActor @Sendable (String) -> Void
+        let onSettled: @MainActor (ServerStatus) -> Void
+    }
+
     @MainActor
     static func live(
         baseURL: URL,
         transport: any ClientTransport,
         tokens: any AccessTokenSource,
         invalidator: LibraryInvalidator,
-        onAudioReplaced: @escaping @MainActor @Sendable (String) -> Void,
-        onSettled: @escaping @MainActor (ServerStatus) -> Void
+        hooks: Hooks
     ) -> DownloadsService {
         let service = DownloadsService(
             DownloadsService.Dependencies(
@@ -27,11 +31,11 @@ enum DownloadsComposition {
                 acquisition: LiveAcquisition(
                     baseURL: baseURL, transport: transport, tokens: tokens),
                 onLibraryChanged: { invalidator.invalidate() },
-                onAudioReplaced: onAudioReplaced,
+                onAudioReplaced: hooks.onAudioReplaced,
                 warn: { logger.warning("\($0, privacy: .public)") }
             )
         )
-        service.onSettled = onSettled
+        service.onSettled = hooks.onSettled
         return service
     }
 }

@@ -49,9 +49,9 @@ public struct LiveAcquisition: AcquisitionPort {
         }
     }
 
-    private static func stages(_ facts: Components.Schemas.AcquisitionFactsResponse)
-        -> AcquisitionStages
-    {
+    private static func stages(
+        _ facts: Components.Schemas.AcquisitionFactsResponse
+    ) -> AcquisitionStages {
         AcquisitionStages(
             queueWaitMs: facts.queueWaitMs, searchMs: facts.searchMs, selectMs: facts.selectMs,
             downloadMs: facts.downloadMs, verifyMs: facts.verifyMs, tagMs: facts.tagMs,

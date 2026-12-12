@@ -7,16 +7,24 @@ public final class AcquisitionJourneys {
 
     private let recorder: TelemetryRecorder
     private var open: [String: Ending] = [:]
+    private var bars: [String: Journey<TrackSaveRequestedStart>] = [:]
 
     public init(recorder: TelemetryRecorder) {
         self.recorder = recorder
     }
 
+    public func barShowsName(trackID: String) {
+        guard let journey = bars.removeValue(forKey: trackID) else { return }
+        recorder.record(ClientEvent.endDownloadBarShowsTrackName(journey: journey))
+    }
+
     public func saveRequested(
         trackID: String,
         playable: Journey<TrackSaveRequestedStart>,
-        finished: Journey<TrackSaveRequestedStart>
+        finished: Journey<TrackSaveRequestedStart>,
+        bar: Journey<TrackSaveRequestedStart>
     ) {
+        bars[trackID] = bar
         open[trackID] = { status in
             [
                 DownloadEvents.playable(playable, status: status),

@@ -14,7 +14,7 @@ struct ArtistScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, onRetry: retry) { hit in
+            DetailGate(resolution: model.resolution, kind: .artist, onRetry: retry) { hit in
                 ArtistBody(hit: hit, model: model, target: target)
             }
         }
