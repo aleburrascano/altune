@@ -163,13 +163,26 @@ function checkPlatform(slo, resolution) {
 
 function resolveSlo(catalog, slo, resolution) {
   checkPlatform(slo, resolution);
+  checkHold(slo, resolution);
   if (typeof slo.end !== 'string' && slo.source !== ROUTE_SOURCE) {
     resolution.add(slo, 'annotation altune.app/end must name the event that ends the journey');
     return undefined;
   }
   const resolved =
     slo.source === ROUTE_SOURCE ? routeOf(slo, resolution) : eventSlo(catalog, slo, resolution);
-  return resolved === undefined ? undefined : { ...slo, ...resolved };
+  if (resolved === undefined) return undefined;
+  const held = typeof slo.hold === 'string' ? [slo.hold.trim()] : [];
+  return { ...slo, ...resolved, pending: [...resolved.pending, ...held] };
+}
+
+function checkHold(slo, resolution) {
+  if (slo.hold === undefined) return;
+  if (typeof slo.hold !== 'string' || slo.hold.trim() === '' || slo.source === ROUTE_SOURCE) {
+    resolution.add(
+      slo,
+      'annotation altune.app/pending must be the reason, as non-empty text, on a client-events SLO',
+    );
+  }
 }
 
 function graceOf(slos) {

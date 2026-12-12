@@ -159,6 +159,7 @@ function readSlo(file, doc, problems) {
     start: annotations['altune.app/start'],
     end: annotations['altune.app/end'],
     platform: annotations['altune.app/platform'],
+    hold: annotations['altune.app/pending'],
     source: good.ref,
     good: good.entries,
     total: total.entries,

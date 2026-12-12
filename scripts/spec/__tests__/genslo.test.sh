@@ -94,6 +94,15 @@ node "$script" --synth "$root" | cmp -s - "$synth" || fail "--synth is not deter
 shape=$(node "$PWD/__tests__/synthShape.mjs" "$synth") || fail "the synthetic journeys are wrong: $shape"
 
 root=$(tree)
+mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/end: audio_audible\n    altune.app/pending: the end is sent only after sign-in'
+expect 0 "an SLO held with a reason is generated" "wrote $generated" "$root"
+grep -qF 'Name: "play-start-fast", Feature: "play", Tier: "headline", Shape: "timed", Target: 0.95, WindowDays: 28, Policy: "default", Events: []string{"play_requested", "audio_audible"}, Pending: []string{"the end is sent only after sign-in"}' "$root/$generated" || fail "a held SLO does not carry its reason in Pending"
+
+root=$(tree)
+mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/end: audio_audible\n    altune.app/pending: " "'
+expect 1 "a hold without a reason fails" "altune.app/pending must be the reason" "$root"
+
+root=$(tree)
 mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/end: audio_audible\n    altune.app/platform: ios'
 expect 0 "an SLO scoped to a platform is generated" "wrote $generated" "$root"
 scoped=$root/$generated
