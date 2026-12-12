@@ -44,6 +44,7 @@ struct DetailHeader<Controls: View>: View {
 struct DetailGate<Content: View>: View {
     let resolution: HitResolution
     let kind: EventDetailShownKind
+    let retryAction: ActionName
     let onRetry: @MainActor () -> Void
     let content: (Hit) -> Content
 
@@ -52,11 +53,13 @@ struct DetailGate<Content: View>: View {
     init(
         resolution: HitResolution,
         kind: EventDetailShownKind,
+        retryAction: ActionName,
         onRetry: @escaping @MainActor () -> Void,
         @ViewBuilder content: @escaping (Hit) -> Content
     ) {
         self.resolution = resolution
         self.kind = kind
+        self.retryAction = retryAction
         self.onRetry = onRetry
         self.content = content
     }
@@ -66,7 +69,7 @@ struct DetailGate<Content: View>: View {
         case .loading:
             LoadingRow(label: Strings.Library.Loading.status)
         case .failed(let message):
-            ErrorNotice(message: message, onRetry: onRetry)
+            ErrorNotice(message: message, onRetry: onRetry, retryAction: retryAction)
         case .missing:
             EmptyStateView(
                 icon: Icon.notFound,
@@ -86,6 +89,7 @@ struct HitListSection: View {
     let emptyText: String
     let actions: RowActions
     var savesDisabled = false
+    let retryAction: ActionName
     let onRetry: @MainActor () -> Void
 
     var body: some View {
@@ -95,7 +99,7 @@ struct HitListSection: View {
             case .loading:
                 LoadingRow(label: Strings.Library.Loading.status)
             case .error(let message):
-                ErrorNotice(message: message, onRetry: onRetry)
+                ErrorNotice(message: message, onRetry: onRetry, retryAction: retryAction)
             case .pending:
                 VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                     MutedText(Strings.Search.List.Pending.status)
@@ -105,7 +109,8 @@ struct HitListSection: View {
             case .failed:
                 ErrorNotice(
                     message: Strings.Search.List.Source.failed,
-                    onRetry: onRetry
+                    onRetry: onRetry,
+                    retryAction: retryAction
                 )
             case .empty:
                 MutedText(emptyText)

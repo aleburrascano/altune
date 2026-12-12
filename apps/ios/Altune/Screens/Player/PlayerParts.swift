@@ -1,5 +1,7 @@
 import AltuneIcons
 import AltunePlayback
+import AltunePlayerWiring
+import AltuneTelemetry
 import Observation
 import SwiftUI
 
@@ -33,16 +35,21 @@ extension PlayerController {
 }
 
 struct PlayerIconButton: View {
+    let action: ActionName
     let icon: Icon
     let label: String
     var size: CGFloat = 20
     var color: Color?
-    let action: () -> Void
+    let perform: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.telemetry) private var telemetry
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            telemetry.perform(action)
+            perform()
+        } label: {
             Image(systemName: icon.systemName)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(color ?? palette.textPrimary)

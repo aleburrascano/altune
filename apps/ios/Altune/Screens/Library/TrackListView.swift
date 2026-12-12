@@ -20,6 +20,7 @@ struct TrackListView: View {
         PagedBody(
             list: tracks.list,
             failed: Strings.Library.Tracks.failed(reason:),
+            retryAction: .libraryBrowseTracksRetry,
             emptyText: emptyText
         ) { items in
             ForEach(items) { track in
@@ -40,6 +41,10 @@ struct TrackListView: View {
             ) {
                 Task { await tracks.actions.delete(track) }
             }
+            ActionButton(
+                Strings.Common.Cancel.action, action: .libraryBrowseTrackDeleteCancel,
+                role: .cancel
+            ) {}
         } message: { _ in
             Text(Strings.Library.Track.DeleteDialog.body)
         }

@@ -14,7 +14,10 @@ struct ArtistScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, kind: .artist, onRetry: retry) { hit in
+            DetailGate(
+                resolution: model.resolution, kind: .artist, retryAction: .artistDetailLoadRetry,
+                onRetry: retry
+            ) { hit in
                 ArtistBody(hit: hit, model: model, target: target)
             }
         }
@@ -53,6 +56,7 @@ private struct ArtistBody: View {
                 view: model.topTracks,
                 emptyText: Strings.Search.Artist.TopTracks.empty,
                 actions: model.rows,
+                retryAction: .artistDetailListRetry,
                 onRetry: { Task { await model.content.load() } }
             )
             HitListSection(
@@ -60,6 +64,7 @@ private struct ArtistBody: View {
                 view: model.albums,
                 emptyText: Strings.Search.Artist.Albums.empty,
                 actions: model.rows,
+                retryAction: .artistDetailListRetry,
                 onRetry: { Task { await model.content.load() } }
             )
             UnreleasedRail(model: model, target: target)

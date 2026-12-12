@@ -13,7 +13,10 @@ struct TrackScreen: View {
 
     var body: some View {
         DetailPage {
-            DetailGate(resolution: model.resolution, kind: .track, onRetry: retry) { hit in
+            DetailGate(
+                resolution: model.resolution, kind: .track, retryAction: .trackDetailLoadRetry,
+                onRetry: retry
+            ) { hit in
                 TrackBody(hit: hit, model: model)
             }
         }
@@ -64,6 +67,7 @@ private struct TrackBody: View {
                 view: model.relatedView,
                 emptyText: Strings.Search.Track.Related.empty,
                 actions: model.rows,
+                retryAction: .trackDetailListRetry,
                 onRetry: { Task { await model.related.load() } }
             )
         }

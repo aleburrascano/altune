@@ -44,6 +44,16 @@ public final class ListenJourneys {
             fetchSavedQueueMs: restored.fetchSavedQueueMs, loadTracksMs: restored.loadTracksMs)
     }
 
+    public static func recordQueueRestored(
+        _ restored: QueueRestoreReport,
+        opened: Journey<AppOpenedStart>,
+        owner: String,
+        on recorder: TelemetryRecorder
+    ) {
+        recorder.setOwner(owner)
+        recorder.record(queueRestored(restored, opened: opened))
+    }
+
     public func observe(_ snapshot: PlayerSnapshot) {
         let previous = phase
         phase = snapshot.phase

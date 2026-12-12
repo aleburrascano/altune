@@ -85,12 +85,16 @@ struct SettingsScreen: View {
                 begin: { ClientEvent.beginClearHistoryConfirmed(env: $0) },
                 role: .destructive,
                 perform: { journey in
+                    telemetry.perform(.settingsClearHistoryConfirm)
                     Task {
                         let report = await maintenance.clearSearchHistory()
                         telemetry.record(SettingsEvents.historyCleared(journey, report: report))
                     }
                 },
                 label: { Text(Strings.Settings.ClearHistory.Sheet.action) })
+            ActionButton(
+                Strings.Common.Cancel.action, action: .settingsClearHistoryCancel, role: .cancel
+            ) {}
         } message: {
             Text(Strings.Settings.ClearHistory.Sheet.body)
         }

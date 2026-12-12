@@ -50,12 +50,40 @@ struct NavTapsTests {
         #expect(rig.taps.current == "/library")
     }
 
-    @Test("a screen that was shown before is a revisit")
+    @Test("a screen that was shown and then left is a revisit")
     func revisit() {
         let rig = Rig()
         rig.taps.visible("/library")
+        rig.taps.visible("/settings")
         rig.tap("/library")
         #expect(rig.sink.events[0].payload?["revisit"] == .bool(true))
+    }
+
+    @Test(
+        "a screen shown for the first time is not a revisit, whichever of tap and appear is first")
+    func firstVisitEitherOrder() {
+        let rig = Rig()
+        rig.taps.visible("/discover")
+        rig.tap("/library")
+        rig.taps.visible("/library")
+        rig.taps.visible("/settings")
+        rig.taps.visible("/library")
+        rig.tap("/settings")
+        #expect(rig.sink.events[0].payload?["revisit"] == .bool(false))
+        #expect(rig.sink.events[2].payload?["revisit"] == .bool(true))
+    }
+
+    @Test("[app-shell.tab.select] a screen that appears before the tap is recorded still ends it")
+    func appearBeforeTap() {
+        let rig = Rig()
+        rig.taps.visible("/discover")
+        rig.taps.visible("/library")
+        rig.clock.now += 40
+        rig.tap("/library")
+        #expect(rig.sink.events.map(\.type) == [.navTapped, .screenContentVisible])
+        #expect(rig.sink.events[0].payload?["revisit"] == .bool(false))
+        #expect(rig.sink.events[1].correlationID == "nav-1")
+        #expect(rig.taps.current == "/library")
     }
 
     @Test(

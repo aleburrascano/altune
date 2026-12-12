@@ -17,8 +17,12 @@ struct LyricsSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(Strings.Playback.Sheet.Done.action) { dismiss() }
-                            .accessibilityIdentifier("lyrics-close")
+                        ActionButton(
+                            Strings.Playback.Sheet.Done.action, action: .playerUiLyricsBack
+                        ) {
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("lyrics-close")
                     }
                 }
         }
@@ -41,8 +45,10 @@ struct LyricsSheet: View {
                 Text(Strings.Playback.Lyrics.Load.failed)
                     .textStyle(.body)
                     .foregroundStyle(palette.textSecondary)
-                Button(Strings.Common.Retry.action) { lyrics.retry() }
-                    .buttonStyle(PillButtonStyle(kind: .secondary))
+                ActionButton(Strings.Common.Retry.action, action: .playerUiLyricsRetry) {
+                    lyrics.retry()
+                }
+                .buttonStyle(PillButtonStyle(kind: .secondary))
             }
             .accessibilityIdentifier("lyrics-error")
         case .unavailable:
@@ -86,7 +92,7 @@ private struct SyncedLyrics: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                        Button {
+                        ActionButton(.playerUiLyricsSeekLine) {
                             player.seek(toMs: line.milliseconds)
                         } label: {
                             Text(line.text)

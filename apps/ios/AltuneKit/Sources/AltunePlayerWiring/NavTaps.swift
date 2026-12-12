@@ -31,14 +31,16 @@ public final class NavTaps: @unchecked Sendable {
 
     public func started(_ journey: Journey<NavTappedStart>, route: String) {
         lock.lock()
-        pending = Pending(route: route, journey: journey)
+        let alreadyShown = shown == route
+        if !alreadyShown { pending = Pending(route: route, journey: journey) }
         lock.unlock()
+        if alreadyShown { recorder.record(ClientEvent.endScreenContentVisible(journey: journey)) }
     }
 
     public func visible(_ route: String) {
         lock.lock()
+        if !shown.isEmpty, shown != route { visited.insert(shown) }
         shown = route
-        visited.insert(route)
         let waiting = pending?.route == route ? pending : nil
         if waiting != nil { pending = nil }
         lock.unlock()

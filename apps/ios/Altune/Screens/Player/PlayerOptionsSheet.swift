@@ -1,6 +1,7 @@
 import AltuneIcons
 import AltunePlayback
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct PlayerOptionsSheet: View {
@@ -16,7 +17,7 @@ struct PlayerOptionsSheet: View {
                     ForEach(PlaybackRate.options, id: \.self) { rate in
                         choice(
                             PlaybackRate.label(rate), isSelected: snapshot.rate == rate,
-                            id: "player-rate-\(rate)"
+                            id: "player-rate-\(rate)", tap: .rateSleepVolumeRateSet
                         ) {
                             player.setRate(rate)
                         }
@@ -28,13 +29,17 @@ struct PlayerOptionsSheet: View {
                     ForEach(SleepRules.minuteOptions, id: \.self) { minutes in
                         choice(
                             Strings.Playback.Sleep.Duration.title(minutes: minutes),
-                            isSelected: false, id: "player-sleep-\(minutes)"
+                            isSelected: false, id: "player-sleep-\(minutes)",
+                            tap: .rateSleepVolumeSleepSet
                         ) {
                             player.startSleep(minutes: minutes)
                         }
                     }
                     if snapshot.sleepMinutesLeft != nil {
-                        Button(Strings.Playback.Sleep.Cancel.action, role: .destructive) {
+                        ActionButton(
+                            Strings.Playback.Sleep.Cancel.action, action: .rateSleepVolumeSleepSet,
+                            role: .destructive
+                        ) {
                             player.cancelSleep()
                         }
                         .frame(minHeight: Tokens.Size.touchTarget)
@@ -59,8 +64,10 @@ struct PlayerOptionsSheet: View {
             .screenView(.playerOptions)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(Strings.Playback.Sheet.Done.action) { dismiss() }
-                        .accessibilityIdentifier("player-options-close")
+                    ActionButton(
+                        Strings.Playback.Sheet.Done.action, action: .rateSleepVolumeSheetClose
+                    ) { dismiss() }
+                    .accessibilityIdentifier("player-options-close")
                 }
             }
         }
@@ -73,9 +80,10 @@ struct PlayerOptionsSheet: View {
         _ title: String,
         isSelected: Bool,
         id: String,
-        action: @escaping () -> Void
+        tap: ActionName,
+        perform: @escaping @MainActor () -> Void
     ) -> some View {
-        Button(action: action) {
+        ActionButton(tap, perform: perform) {
             HStack {
                 Text(title)
                     .textStyle(.body)
