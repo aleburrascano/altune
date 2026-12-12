@@ -41,7 +41,12 @@ func (trackAddedToLibraryData) JSONSchema() (jsonschema.Schema, error) {
 	trackID.WithFormat("uuid")
 	var extra jsonschema.Schema
 	extra.AddType(jsonschema.Object)
-	extra.Properties = map[string]jsonschema.SchemaOrBool{"track_id": trackID.ToSchemaOrBool()}
+	var journey jsonschema.Schema
+	journey.AddType(jsonschema.String)
+	extra.Properties = map[string]jsonschema.SchemaOrBool{
+		"track_id":         trackID.ToSchemaOrBool(),
+		correlationIDField: journey.ToSchemaOrBool(),
+	}
 	extra.Required = []string{"track_id"}
 	return apispec.Extends(trackSchema, extra), nil
 }

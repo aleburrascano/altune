@@ -4,6 +4,10 @@ import { ROUTE_SOURCE, SloSpecError } from './sloSpec.mjs';
 export const GRACE_MS = 30000;
 const MAX_ROUTE_LENGTH = 200;
 const CHANNEL_TABLES = { operational: 'client_events', discovery: 'search_events' };
+const SHARED_EVENT_COLUMNS =
+  'event_type, event_id, correlation_id, payload, occurred_at, platform, app_version';
+const SIGNED_AND_OPEN_EVENTS = `(SELECT id, user_id, ${SHARED_EVENT_COLUMNS}, synced_from_prod FROM client_events UNION ALL SELECT id, NULL::uuid AS user_id, ${SHARED_EVENT_COLUMNS}, false AS synced_from_prod FROM open_client_events)`;
+const CHANNEL_SOURCES = { operational: SIGNED_AND_OPEN_EVENTS, discovery: 'search_events' };
 const ROUTE_KEYS = {
   notStatus: {
     holds: (v) => Number.isInteger(v) && v >= 100 && v <= 599,
@@ -76,6 +80,7 @@ function routeOf(slo, resolution) {
     events: [],
     pending: [],
     tables: [],
+    sources: [],
     routeNotStatus: found.notStatus,
     routeNotRejectReason: found.notRejectReason,
   };
@@ -131,6 +136,7 @@ function eventSlo(catalog, slo, resolution) {
     routeNotStatus: 0,
     routeNotRejectReason: '',
     tables,
+    sources: events.map((e) => CHANNEL_SOURCES[e.channel]),
     events: events.map((e) => e.name),
     pending: events.filter((e) => e.status !== 'live').map((e) => e.name),
     sides,
@@ -158,12 +164,18 @@ function graceOf(slos) {
 }
 
 function groupKey(slo) {
-  return [slo.shape, ...slo.events, ...slo.tables, predicatesSql(slo.total)].join('|');
+  return [slo.shape, ...slo.events, ...slo.sources, predicatesSql(slo.total)].join('|');
+}
+
+function sameJourneyOwner(startSource) {
+  return startSource === SIGNED_AND_OPEN_EVENTS
+    ? '(s.user_id IS NULL OR x.user_id = s.user_id)'
+    : 'x.user_id = s.user_id';
 }
 
 function timedSql(group, goods) {
   const [start, end] = group.events;
-  const [startTable, endTable] = group.tables;
+  const [startSource, endSource] = group.sources;
   const judged = `(e.payload IS NOT NULL OR s.occurred_at < $2::timestamptz - interval '${group.graceMs} milliseconds')`;
   const total = predicatesSql(group.total);
   const startTotal = predicatesSql(group.total.filter((p) => p.role === 'start'));
@@ -177,9 +189,9 @@ function timedSql(group, goods) {
     "SELECT COALESCE(s.platform, '') AS platform, COALESCE(s.app_version, '') AS app_version,",
     `count(*) FILTER (WHERE ${judged} AND ${counted}) AS total,`,
     `${columns.join(', ')}`,
-    `FROM ${startTable} s`,
-    `LEFT JOIN LATERAL (SELECT x.payload FROM ${endTable} x`,
-    `WHERE x.user_id = s.user_id AND x.correlation_id = s.correlation_id AND x.event_type = '${end}' AND NOT x.synced_from_prod`,
+    `FROM ${startSource} s`,
+    `LEFT JOIN LATERAL (SELECT x.payload FROM ${endSource} x`,
+    `WHERE ${sameJourneyOwner(startSource)} AND x.correlation_id = s.correlation_id AND x.event_type = '${end}' AND NOT x.synced_from_prod`,
     'ORDER BY x.occurred_at, x.id LIMIT 1) e ON TRUE',
     `WHERE s.event_type = '${start}' AND NOT s.synced_from_prod AND s.correlation_id IS NOT NULL AND s.occurred_at >= $1::timestamptz AND s.occurred_at < $2::timestamptz`,
     'GROUP BY 1, 2',
@@ -195,7 +207,7 @@ function instanceSql(group, goods) {
     "SELECT COALESCE(e.platform, '') AS platform, COALESCE(e.app_version, '') AS app_version,",
     `count(*) FILTER (WHERE ${total}) AS total,`,
     `${columns.join(', ')}`,
-    `FROM ${group.tables[0]} e`,
+    `FROM ${group.sources[0]} e`,
     `WHERE e.event_type = '${group.events[0]}' AND NOT e.synced_from_prod AND e.occurred_at >= $1::timestamptz AND e.occurred_at < $2::timestamptz`,
     'GROUP BY 1, 2',
   ].join(' ');
@@ -211,6 +223,7 @@ function queriesOf(slos) {
         shape: slo.shape,
         events: slo.events,
         tables: slo.tables,
+        sources: slo.sources,
         total: slo.total,
         members: [],
       });

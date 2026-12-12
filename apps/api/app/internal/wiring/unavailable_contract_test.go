@@ -1,8 +1,10 @@
 package wiring_test
 
 import (
+	"altune/api/app/internal/server"
 	"altune/api/app/internal/wiring"
 	"altune/api/auth"
+	"altune/api/platform/requestmetrics"
 	"altune/api/shared/clock"
 	"altune/api/shared/config"
 	"altune/api/shared/ids"
@@ -386,8 +388,10 @@ func routerOnAnUnreachableDatabase(t *testing.T, f jwksFixture) http.Handler {
 	if err != nil {
 		t.Fatalf("auth.New: %v", err)
 	}
+	surface := server.BuildOpenRouter(server.RouterSettings{WriteTimeout: time.Minute, Latency: requestmetrics.New()})
+	surface.Mount("/", authRoutes)
 	root := chi.NewRouter()
-	root.Mount(authMount, authRoutes)
+	root.Mount(authMount, surface)
 	root.Mount("/", assembly.Handler())
 	return root
 }

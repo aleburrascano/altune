@@ -15358,6 +15358,9 @@
           "name"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -15392,6 +15395,9 @@
           "playlist_id"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "playlist_id": {
             "type": "string"
           }
@@ -15471,6 +15477,9 @@
           "name"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -15506,6 +15515,9 @@
           "track_ids"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "playlist_id": {
             "type": "string"
           },
@@ -16927,6 +16939,9 @@
           "audio_ref": {
             "type": "string"
           },
+          "correlation_id": {
+            "type": "string"
+          },
           "track_id": {
             "type": "string"
           }
@@ -16959,6 +16974,9 @@
           "reason"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "reason": {
             "type": "string",
             "format": "text"
@@ -16998,6 +17016,9 @@
         ],
         "properties": {
           "artist": {
+            "type": "string"
+          },
+          "correlation_id": {
             "type": "string"
           },
           "stage": {
@@ -17042,6 +17063,9 @@
           "artist": {
             "type": "string"
           },
+          "correlation_id": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -17081,6 +17105,9 @@
               "track_id"
             ],
             "properties": {
+              "correlation_id": {
+                "type": "string"
+              },
               "track_id": {
                 "type": "string",
                 "format": "uuid"
@@ -17116,6 +17143,9 @@
           "track_id"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "playlist_id": {
             "type": "string"
           },
@@ -17252,6 +17282,9 @@
           "track_id"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "track_id": {
             "type": "string"
           }
@@ -17284,6 +17317,9 @@
           "track_id"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "playlist_id": {
             "type": "string"
           },
@@ -17319,6 +17355,9 @@
           "reason"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "reason": {
             "type": "string",
             "format": "text"
@@ -17377,6 +17416,9 @@
           "track_ids"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "playlist_id": {
             "type": "string"
           },
@@ -17415,6 +17457,9 @@
           "track_ids"
         ],
         "properties": {
+          "correlation_id": {
+            "type": "string"
+          },
           "playlist_id": {
             "type": "string"
           },

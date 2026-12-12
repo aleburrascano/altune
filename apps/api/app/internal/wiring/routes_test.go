@@ -2,13 +2,17 @@ package wiring_test
 
 import (
 	"altune/api/app/internal/wiring"
+	"altune/api/shared/clock"
 	"altune/api/shared/config"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
+	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"context"
+	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -416,5 +420,114 @@ func TestRun_APortAlreadyInUseIsReturnedInsteadOfServing(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), `msg="shutdown complete"`) {
 		t.Errorf("Run returned the listen error without shutting the assembly down and closing the datastores; log:\n%s", logs.String())
+	}
+}
+
+const (
+	probeRequestLog = "request.complete"
+	probeIDPrefix   = "probe-"
+)
+
+type probeRecord map[string]any
+
+func (r probeRecord) text(key string) string {
+	value, _ := r[key].(string)
+	return value
+}
+
+func capturedRecords(t *testing.T, c *logging.Capture) []probeRecord {
+	t.Helper()
+	var records []probeRecord
+	for _, line := range strings.Split(strings.TrimSpace(c.String()), "\n") {
+		if line == "" {
+			continue
+		}
+		var record probeRecord
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatalf("a captured log line is not JSON: %v: %s", err, line)
+		}
+		records = append(records, record)
+	}
+	return records
+}
+
+func recordsOfRequest(records []probeRecord, o specOperation, path string) []probeRecord {
+	var mine []probeRecord
+	for _, record := range records {
+		if record.text("route") == o.path || record.text("path") == path {
+			mine = append(mine, record)
+		}
+	}
+	return mine
+}
+
+func streamsEvents(o specOperation) bool {
+	for _, response := range asNode(o.op["responses"]) {
+		if _, ok := asNode(asNode(asNode(response)["content"]))["text/event-stream"]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func containsMessage(records []probeRecord, msg string) bool {
+	for _, record := range records {
+		if record.text("msg") == msg {
+			return true
+		}
+	}
+	return false
+}
+
+func TestRouter_EverySpecOperationEchoesTheCallersIdAndLogsEveryRecordUnderIt(t *testing.T) {
+	f := newJWKSFixture(t)
+	f.cfg.YtDLPEnabled = true
+	spec := buildProductionSpec(t, assembledRouter(t, f.cfg, unreachablePool(t)))
+	doc, ops := specOperations(t, spec)
+	router := routerOnAnUnreachableDatabase(t, f)
+	now := clock.Now()
+	apiToken, authToken := signedToken(t, f.key, f.operator), authAccessToken(t, now)
+	logs := logging.CaptureJSON(t, slog.LevelDebug)
+
+	for n, o := range ops {
+		token := apiToken
+		if strings.HasPrefix(o.path, authMount+"/") {
+			token = authToken
+		}
+		t.Run(o.name(), func(t *testing.T) {
+			req := requestFor(t, doc, o, token)
+			probeOperation(t, router, logs, o, req, fmt.Sprintf("%s%d", probeIDPrefix, n))
+		})
+	}
+}
+
+func probeOperation(t *testing.T, router http.Handler, logs *logging.Capture, o specOperation, req *http.Request, id string) {
+	t.Helper()
+	req.Header.Set(httpserver.CorrelationIDHeader, id)
+	if streamsEvents(o) {
+		cancelled, cancel := context.WithCancel(req.Context())
+		cancel()
+		req = req.WithContext(cancelled)
+	}
+	logs.Reset()
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	if got := rec.Header().Get(httpserver.CorrelationIDHeader); got != id {
+		t.Errorf("the reply echoes %q, want %q", got, id)
+	}
+	mine := recordsOfRequest(capturedRecords(t, logs), o, req.URL.Path)
+	if !containsMessage(mine, probeRequestLog) {
+		t.Fatalf("no %s record was logged for the request, so its logs cannot be traced", probeRequestLog)
+	}
+	for _, record := range mine {
+		got := record.text(logging.KeyCorrelationID)
+		if strings.HasPrefix(got, probeIDPrefix) && got != id {
+			continue
+		}
+		if got != id {
+			t.Errorf("log %q carries %s %q, want %q", record.text("msg"), logging.KeyCorrelationID, got, id)
+		}
 	}
 }

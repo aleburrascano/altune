@@ -15,12 +15,6 @@ func constCorrelationID(m dsl.Matcher) {
 		Report("get a correlation.ID from correlation.Parse, correlation.Lenient or correlation.New, which check the charset and length, and never pass a literal")
 }
 
-func correlationHeaderHome(m dsl.Matcher) {
-	m.Match(`$f($*_, "X-Correlation-ID", $*_)`).
-		Where(!m.File().PkgPath.Matches(`/shared/httpserver$|test$`)).
-		Report("read an inbound correlation id only in httpserver.CorrelationID, the one place that parses it, and name the header through httpserver.CorrelationIDHeader")
-}
-
 func correlationMintHome(m dsl.Matcher) {
 	m.Import("altune/api/shared/correlation")
 	m.Match(`correlation.New()`).

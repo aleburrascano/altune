@@ -176,6 +176,45 @@ func TestClientEventsCorrelationIndex_IsPartialOnUserAndCorrelationAndBuiltWitho
 	}
 }
 
+func TestClientEventsCorrelationAloneIndex_ServesAJoinOnTheCorrelationIdOfAnyOwner(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	tx := dbtest.Tx(t)
+	script := readMigration(t, "075_client_events_correlation_alone_index.sql")
+	if !strings.Contains(script, "CREATE INDEX CONCURRENTLY IF NOT EXISTS") {
+		t.Fatalf("the index must be built CONCURRENTLY and IF NOT EXISTS so it cannot lock writes to client_events:\n%s", script)
+	}
+	inline := strings.ReplaceAll(script, "CONCURRENTLY ", "")
+	for run := 1; run <= 2; run++ {
+		if _, err := tx.Exec(t.Context(), inline); err != nil {
+			t.Fatalf("run %d of the migration: %v", run, err)
+		}
+	}
+	if _, err := tx.Exec(t.Context(), `SET LOCAL enable_seqscan = off`); err != nil {
+		t.Fatalf("steer the planner: %v", err)
+	}
+
+	rows, err := tx.Query(t.Context(),
+		`EXPLAIN SELECT 1 FROM client_events WHERE correlation_id = 'journey-1'`)
+	if err != nil {
+		t.Fatalf("explain the join: %v", err)
+	}
+	defer rows.Close()
+	var plan strings.Builder
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			t.Fatalf("read the plan: %v", err)
+		}
+		plan.WriteString(line + "\n")
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read the plan: %v", err)
+	}
+	if !strings.Contains(plan.String(), "idx_client_events_correlation") {
+		t.Errorf("a join on the correlation id alone does not use idx_client_events_correlation:\n%s", plan.String())
+	}
+}
+
 func TestEventOriginMigration_RunsTwiceAndMarksNoExistingRowAsCopied(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	tx := dbtest.Tx(t)

@@ -5,8 +5,17 @@ import (
 	"altune/api/shared/correlation"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/logging"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -187,5 +196,103 @@ func TestCorrelationID_MintsWhenHeaderMalformed(t *testing.T) {
 	}
 	if _, err := uuid.Parse(rec.Header().Get("X-Correlation-ID")); err != nil {
 		t.Errorf("replacement id is not a minted UUID: %v", err)
+	}
+}
+
+func headerLiterals(t *testing.T, root string) []string {
+	t.Helper()
+	var found []string
+	walk := func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, relErr := filepath.Rel(root, path)
+		if relErr != nil {
+			return fmt.Errorf("relate %s to %s: %w", path, root, relErr)
+		}
+		if entry.IsDir() {
+			return skipFolder(rel)
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		found = append(found, literalsIn(t, path, rel)...)
+		return nil
+	}
+	if err := filepath.WalkDir(root, walk); err != nil {
+		t.Fatalf("walk %s: %v", root, err)
+	}
+	return found
+}
+
+func skipFolder(rel string) error {
+	switch filepath.Base(rel) {
+	case "testdata", "_rules", "node_modules", ".git":
+		return fs.SkipDir
+	}
+	if filepath.ToSlash(rel) == "shared/httpserver" {
+		return fs.SkipDir
+	}
+	return nil
+}
+
+func literalsIn(t *testing.T, path, rel string) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("parse %s: %v", path, err)
+	}
+	var found []string
+	ast.Inspect(file, func(n ast.Node) bool {
+		lit, ok := n.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return true
+		}
+		if value, err := strconv.Unquote(lit.Value); err == nil && strings.EqualFold(value, httpserver.CorrelationIDHeader) {
+			found = append(found, fmt.Sprintf("%s:%d", filepath.ToSlash(rel), fset.Position(lit.Pos()).Line))
+		}
+		return true
+	})
+	return found
+}
+
+func TestCorrelationIDHeader_ScanFindsEverySpellingInEverySyntaxOutsideItsHome(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"a/call.go":                   "package a\nfunc f(h func(string)) { h(\"X-Correlation-ID\") }\n",
+		"a/typed_const.go":            "package a\nconst h string = \"X-Correlation-ID\"\n",
+		"a/grouped_const.go":          "package a\nconst (\n\tn = 1\n\th = \"x-correlation-id\"\n)\n",
+		"a/shout.go":                  "package a\nvar h = \"X-CORRELATION-ID\"\n",
+		"a/index.go":                  "package a\nfunc f(m map[string]string) string { return m[\"X-Correlation-Id\"] }\n",
+		"a/define.go":                 "package a\nfunc f() string { h := \"X-Correlation-ID\"; return h }\n",
+		"a/raw.go":                    "package a\nvar h = `X-Correlation-ID`\n",
+		"a/clean.go":                  "package a\nvar h = \"X-Request-ID\"\n",
+		"a/own_test.go":               "package a\nvar h = \"X-Correlation-ID\"\n",
+		"a/testdata/fixture.go":       "package fixture\nvar h = \"X-Correlation-ID\"\n",
+		"shared/httpserver/header.go": "package httpserver\nconst H = \"X-Correlation-ID\"\n",
+	}
+	for name, content := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := headerLiterals(t, root)
+
+	slices.Sort(got)
+	want := []string{"a/call.go:2", "a/define.go:2", "a/grouped_const.go:4", "a/index.go:2", "a/raw.go:2", "a/shout.go:2", "a/typed_const.go:2"}
+	if !slices.Equal(got, want) {
+		t.Errorf("found %v, want %v", got, want)
+	}
+}
+
+func TestCorrelationIDHeader_OnlyTheHttpserverPackageSpellsTheName(t *testing.T) {
+	if found := headerLiterals(t, filepath.Join("..", "..")); len(found) > 0 {
+		t.Errorf("name the header through httpserver.CorrelationIDHeader, never as a literal in any spelling: %v", found)
 	}
 }

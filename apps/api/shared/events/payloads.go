@@ -40,6 +40,7 @@ func (p TrackAddedToLibrary) MarshalJSON() ([]byte, error) {
 }
 
 type TrackDeleted struct {
+	correlated
 	TrackID string `json:"track_id"`
 }
 
@@ -48,6 +49,7 @@ func (TrackDeleted) EventType() EventType { return typeTrackDeleted }
 func (p TrackDeleted) Subject() string { return p.TrackID }
 
 type TrackAcquisitionStarted struct {
+	correlated
 	TrackID string `json:"track_id"`
 	Title   string `json:"title"`
 	Artist  string `json:"artist"`
@@ -69,6 +71,7 @@ const (
 )
 
 type TrackAcquisitionProgress struct {
+	correlated
 	TrackID string           `json:"track_id"`
 	Stage   AcquisitionStage `json:"stage"`
 	Title   string           `json:"title"`
@@ -80,6 +83,7 @@ func (TrackAcquisitionProgress) EventType() EventType { return TypeTrackAcquisit
 func (p TrackAcquisitionProgress) Subject() string { return p.TrackID }
 
 type TrackAcquisitionCompleted struct {
+	correlated
 	TrackID  string `json:"track_id"`
 	AudioRef string `json:"audio_ref"`
 }
@@ -89,6 +93,7 @@ func (TrackAcquisitionCompleted) EventType() EventType { return typeTrackAcquisi
 func (p TrackAcquisitionCompleted) Subject() string { return p.TrackID }
 
 type TrackAcquisitionFailed struct {
+	correlated
 	TrackID string `json:"track_id"`
 	Reason  string `json:"reason" format:"text"`
 }
@@ -98,6 +103,7 @@ func (TrackAcquisitionFailed) EventType() EventType { return TypeTrackAcquisitio
 func (p TrackAcquisitionFailed) Subject() string { return p.TrackID }
 
 type TrackReplaceFailed struct {
+	correlated
 	TrackID string `json:"track_id"`
 	Reason  string `json:"reason" format:"text"`
 }
@@ -107,6 +113,7 @@ func (TrackReplaceFailed) EventType() EventType { return TypeTrackReplaceFailed 
 func (p TrackReplaceFailed) Subject() string { return p.TrackID }
 
 type TrackAddedToPlaylist struct {
+	correlated
 	PlaylistID string `json:"playlist_id"`
 	TrackID    string `json:"track_id"`
 }
@@ -116,6 +123,7 @@ func (TrackAddedToPlaylist) EventType() EventType { return typeTrackAddedToPlayl
 func (p TrackAddedToPlaylist) Subject() string { return p.TrackID }
 
 type TrackRemovedFromPlaylist struct {
+	correlated
 	PlaylistID string `json:"playlist_id"`
 	TrackID    string `json:"track_id"`
 }
@@ -125,6 +133,7 @@ func (TrackRemovedFromPlaylist) EventType() EventType { return typeTrackRemovedF
 func (p TrackRemovedFromPlaylist) Subject() string { return p.TrackID }
 
 type TracksAddedToPlaylist struct {
+	correlated
 	PlaylistID string   `json:"playlist_id"`
 	TrackIDs   []string `json:"track_ids"`
 }
@@ -132,6 +141,7 @@ type TracksAddedToPlaylist struct {
 func (TracksAddedToPlaylist) EventType() EventType { return typeTracksAddedToPlaylist }
 
 type TracksRemovedFromPlaylist struct {
+	correlated
 	PlaylistID string   `json:"playlist_id"`
 	TrackIDs   []string `json:"track_ids"`
 }
@@ -139,6 +149,7 @@ type TracksRemovedFromPlaylist struct {
 func (TracksRemovedFromPlaylist) EventType() EventType { return typeTracksRemovedFromPlaylist }
 
 type PlaylistReordered struct {
+	correlated
 	PlaylistID string   `json:"playlist_id"`
 	TrackIDs   []string `json:"track_ids"`
 }
@@ -146,6 +157,7 @@ type PlaylistReordered struct {
 func (PlaylistReordered) EventType() EventType { return typePlaylistReordered }
 
 type PlaylistCreated struct {
+	correlated
 	PlaylistID string `json:"playlist_id"`
 	Name       string `json:"name"`
 }
@@ -153,12 +165,14 @@ type PlaylistCreated struct {
 func (PlaylistCreated) EventType() EventType { return typePlaylistCreated }
 
 type PlaylistDeleted struct {
+	correlated
 	PlaylistID string `json:"playlist_id"`
 }
 
 func (PlaylistDeleted) EventType() EventType { return typePlaylistDeleted }
 
 type PlaylistRenamed struct {
+	correlated
 	PlaylistID string `json:"playlist_id"`
 	Name       string `json:"name"`
 }
