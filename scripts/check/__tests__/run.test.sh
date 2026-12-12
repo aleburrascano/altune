@@ -214,7 +214,7 @@ rm -f "$repo"/scripts/check/checks/s?.sh "$repo/scripts/check/timings"
 mkdir -p "$repo/apps/demo/checks"
 {
   printf '#!/usr/bin/env bash\nexport name="demo project check"\nexport tiers="push"\nexport inputs="src"\n'
-  printf '. "${CHECK_ROOT:?}/scripts/check/lib.sh"\necho "project=$CHECK_PROJECT" >"$CHECK_ROOT/project.log"\n'
+  printf '%s\n' ". \"\${CHECK_ROOT:?}/scripts/check/lib.sh\"" "echo \"project=\$CHECK_PROJECT\" >\"\$CHECK_ROOT/project.log\""
 } >"$repo/apps/demo/checks/probe.sh"
 printf 'project.log\n' >>"$repo/.gitignore"
 commit project
