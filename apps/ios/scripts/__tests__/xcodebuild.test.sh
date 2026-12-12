@@ -137,10 +137,8 @@ expect_log "xcresulttool export attachments"
 expect_out "exported 2 screen captures"
 expect_out "to $repo/$swift_app_dir/DerivedData/Results/screens/shard-1-of-1"
 expect_log "simctl bootstatus DDDDDDDD-0000-0000-0000-000000000004 -b"
-[ "$(grep -c '^simctl ' "$work/log")" = 1 ] || failed "the simulator boots once: $(cat "$work/log")"
-grep -q '^test-without-building ' "$work/log" && [ "$(grep -n -E '^(simctl|test-without-building) ' "$work/log" | head -1 | cut -d: -f2 | cut -d' ' -f1)" = simctl ] \
-  || failed "the simulator is booted before the test starts: $(cat "$work/log")"
-expect_out "booting simulator DDDDDDDD-0000-0000-0000-000000000004 in the background while the app builds"
+[ "$(grep -n -E '^(simctl|build-for-testing|test-without-building) ' "$work/log" | cut -d: -f2 | cut -d' ' -f1 | tr '\n' ' ')" = "build-for-testing simctl test-without-building " ] \
+  || failed "the simulator is warmed after the build and before the test: $(cat "$work/log")"
 
 STUB_ATTACH="AAA.png=Home-light_0_$uuid.png BBB.png=Home-light_0_$uuid.png" run_script "$repo"
 expect 1 "two captures with one name fail the run"

@@ -14,6 +14,8 @@ cat >"$work/test.log" <<'LOG'
 ✔ Suite CaptureSuite passed after 42.000 seconds.
 Test Case '-[AltuneUITests.SmokeTests testOpens]' passed (12.250 seconds).
 ✘ Test broken() failed after 3.000 seconds with 1 issue.
+Test case 'CloneSuite/testClone()' passed on 'Clone 1 of iPhone' (2.500 seconds)
+✔ Test run with 120 tests in 15 suites passed after 520.000 seconds.
 LOG
 cat >"$work/build.log" <<'LOG'
 CompileSwiftSources normal arm64
@@ -31,7 +33,8 @@ out=$(bash "$script" test "$work/test.log" 2>&1); rc=$?
 first=$(printf '%s\n' "$out" | awk '/slowest tests/ { getline; print $1, $2; exit }')
 [ "$first" = "41.500 slowCapture()" ] || failed "the slowest test is listed first: $first"
 grep -q "CaptureSuite" <<<"$out" || failed "suites are listed: $out"
-grep -q "4 tests" <<<"$out" || failed "xctest and failed tests are counted: $out"
+grep -q "5 tests, 59.3s summed" <<<"$out" || failed "xctest, clone and failed tests are counted and the run line is not: $out"
+grep -q "CloneSuite/testClone()" <<<"$out" || failed "a Test case line is named without a case prefix: $out"
 
 out=$(bash "$script" build "$work/build.log" 2>&1); rc=$?
 [ "$rc" = 0 ] || failed "build mode exits 0, got $rc: $out"

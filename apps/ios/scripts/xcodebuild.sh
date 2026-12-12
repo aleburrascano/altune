@@ -156,26 +156,15 @@ export_screens() {
   fi
 }
 
-boot_log=$derived/boot.log boot_pid="" boot_started=0
-
-start_simulator_boot() {
-  boot_started=$SECONDS
-  echo "xcodebuild-ios: booting simulator $udid in the background while the app builds"
-  xcrun simctl bootstatus "$udid" -b >"$boot_log" 2>&1 &
-  boot_pid=$!
-  trap '[ -z "$boot_pid" ] || kill "$boot_pid" 2>/dev/null || true' EXIT
-}
-
-wait_for_simulator() {
-  local waited=$SECONDS
-  if wait "$boot_pid"; then
-    boot_pid=""
-    echo "xcodebuild-ios: the simulator was ready $((SECONDS - boot_started))s after the boot started (the build waited $((SECONDS - waited))s for it)"
+warm_simulator() {
+  local log=$derived/boot.log started=$SECONDS
+  echo "xcodebuild-ios: booting simulator $udid and waiting until it is ready"
+  if xcrun simctl bootstatus "$udid" -b >"$log" 2>&1; then
+    echo "xcodebuild-ios: the simulator was ready after $((SECONDS - started))s"
     return 0
   fi
-  boot_pid=""
-  echo "xcodebuild-ios: the simulator did not finish booting; the last $log_tail_lines lines of $boot_log:" >&2
-  tail -n "$log_tail_lines" "$boot_log" >&2
+  echo "xcodebuild-ios: the simulator did not finish booting; the last $log_tail_lines lines of $log:" >&2
+  tail -n "$log_tail_lines" "$log" >&2
   return 1
 }
 
@@ -185,10 +174,9 @@ timing_summary() {
     || echo "xcodebuild-ios: warning: no $1 timing summary (the run itself is not affected)" >&2
 }
 
-start_simulator_boot
 run_action build-for-testing -showBuildTimingSummary || exit 1
 timing_summary build build-for-testing
-wait_for_simulator || exit 1
+warm_simulator || exit 1
 run_action test-without-building ${filters[@]+"${filters[@]}"} || rc=1
 timing_summary test test-without-building
 export_screens || rc=1

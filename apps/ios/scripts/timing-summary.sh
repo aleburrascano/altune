@@ -13,22 +13,23 @@ case $mode in
     printf '%s\n' "$summary"
     ;;
   test)
+    rows=$(mktemp)
+    trap 'rm -f "$rows"' EXIT
     awk '
       function secs(line,   m) {
         if (match(line, /after [0-9.]+ seconds/)) { m = substr(line, RSTART + 6, RLENGTH - 14); return m }
         if (match(line, /\([0-9.]+ seconds\)/)) { m = substr(line, RSTART + 1, RLENGTH - 10); return m }
         return ""
       }
+      /^[^A-Za-z]*Test run / { next }
       /(Test|Suite) .* (passed|failed)/ && secs($0) != "" {
         kind = ($0 ~ /Suite /) ? "suite" : "test"
         name = $0
-        sub(/^[^A-Za-z]*(Test Case |Test |Suite )/, "", name)
+        sub(/^[^A-Za-z]*(Test [Cc]ase |Test |Suite )/, "", name)
         sub(/ (passed|failed).*$/, "", name)
         printf "%s\t%s\t%s\n", kind, secs($0), name
       }
-    ' "$log" >"${TMPDIR:-/tmp}/timing-summary.$$"
-    trap 'rm -f "${TMPDIR:-/tmp}/timing-summary.$$"' EXIT
-    rows=${TMPDIR:-/tmp}/timing-summary.$$
+    ' "$log" >"$rows"
     [ -s "$rows" ] || { echo "timing-summary: $log has no test timing lines" >&2; exit 1; }
     echo "timing-summary: slowest suites (seconds)"
     awk -F'\t' '$1 == "suite"' "$rows" | sort -t$'\t' -k2,2 -rn | head -n 15 | awk -F'\t' '{ printf "  %8s  %s\n", $2, $3 }'
