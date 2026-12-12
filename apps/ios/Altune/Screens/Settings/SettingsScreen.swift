@@ -10,7 +10,7 @@ struct SettingsScreen: View {
     let email: String?
     let signOutMessage: String?
     let maintenance: MaintenanceModel
-    let onSignOut: () -> Void
+    let onSignOut: @MainActor @Sendable () -> Void
 
     @Environment(\.palette) private var palette
     @Environment(\.offline) private var offline
@@ -25,7 +25,7 @@ struct SettingsScreen: View {
         maintenance: MaintenanceModel,
         isConfirmingClear: Bool = false,
         isConfirmingRemoveDownloads: Bool = false,
-        onSignOut: @escaping () -> Void
+        onSignOut: @escaping @MainActor @Sendable () -> Void
     ) {
         self.email = email
         self.signOutMessage = signOutMessage
@@ -82,15 +82,15 @@ struct SettingsScreen: View {
             titleVisibility: .visible
         ) {
             JourneyActionButton(
-                begin: { ClientEvent.beginClearHistoryConfirmed(env: $0) }, role: .destructive
-            ) { journey in
-                Task {
-                    let report = await maintenance.clearSearchHistory()
-                    telemetry.record(SettingsEvents.historyCleared(journey, report: report))
-                }
-            } label: {
-                Text(Strings.Settings.ClearHistory.Sheet.action)
-            }
+                begin: { ClientEvent.beginClearHistoryConfirmed(env: $0) },
+                role: .destructive,
+                perform: { journey in
+                    Task {
+                        let report = await maintenance.clearSearchHistory()
+                        telemetry.record(SettingsEvents.historyCleared(journey, report: report))
+                    }
+                },
+                label: { Text(Strings.Settings.ClearHistory.Sheet.action) })
         } message: {
             Text(Strings.Settings.ClearHistory.Sheet.body)
         }
@@ -100,17 +100,17 @@ struct SettingsScreen: View {
             titleVisibility: .visible
         ) {
             JourneyActionButton(
-                begin: { ClientEvent.beginRemoveDownloadsConfirmed(env: $0) }, role: .destructive
-            ) { journey in
-                Task {
-                    guard let offline, let outcome = await offline.removeAll() else { return }
-                    telemetry.record(
-                        SettingsEvents.downloadsRemoved(
-                            journey, matchesUsage: offline.removalMatchesUsage(outcome)))
-                }
-            } label: {
-                Text(Strings.Settings.Offline.RemoveAll.Confirm.action)
-            }
+                begin: { ClientEvent.beginRemoveDownloadsConfirmed(env: $0) },
+                role: .destructive,
+                perform: { journey in
+                    Task {
+                        guard let offline, let outcome = await offline.removeAll() else { return }
+                        telemetry.record(
+                            SettingsEvents.downloadsRemoved(
+                                journey, matchesUsage: offline.removalMatchesUsage(outcome)))
+                    }
+                },
+                label: { Text(Strings.Settings.Offline.RemoveAll.Confirm.action) })
         } message: {
             Text(offline?.stats.removeConfirmBody ?? "")
         }
@@ -129,22 +129,24 @@ struct SettingsScreen: View {
             JourneyActionButton(
                 begin: {
                     ClientEvent.beginBackfillTapped(env: $0, rerun: maintenance.backfillRuns > 0)
+                },
+                perform: { journey in
+                    Task {
+                        let report = await maintenance.backfillFeatured()
+                        telemetry.record(SettingsEvents.backfilled(journey, report: report))
+                    }
+                },
+                label: {
+                    SettingsRow(
+                        icon: Icon.featured,
+                        label: Strings.Settings.Featured.action,
+                        detail: state.message ?? Strings.Settings.Featured.Idle.body,
+                        status: featuredStatus(state),
+                        detailColor: state.isFailure ? palette.danger : nil,
+                        isBusy: state.isRunning
+                    )
                 }
-            ) { journey in
-                Task {
-                    let report = await maintenance.backfillFeatured()
-                    telemetry.record(SettingsEvents.backfilled(journey, report: report))
-                }
-            } label: {
-                SettingsRow(
-                    icon: Icon.featured,
-                    label: Strings.Settings.Featured.action,
-                    detail: state.message ?? Strings.Settings.Featured.Idle.body,
-                    status: featuredStatus(state),
-                    detailColor: state.isFailure ? palette.danger : nil,
-                    isBusy: state.isRunning
-                )
-            }
+            )
             .buttonStyle(.plain)
             .disabled(state.isRunning)
             .accessibilityIdentifier("settings-backfill")

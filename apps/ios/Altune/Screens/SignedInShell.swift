@@ -8,7 +8,7 @@ struct SignedInShell: View {
     let search: SearchFeature
     let library: LibraryFeature
     let discover: SearchModel?
-    let onSignOut: () -> Void
+    let onSignOut: @MainActor @Sendable () -> Void
 
     @State private var selection: AppTab
     @Environment(PlayerPresentation.self) private var presentation
@@ -21,7 +21,7 @@ struct SignedInShell: View {
         library: LibraryFeature,
         initialTab: AppTab = .discover,
         discover: SearchModel? = nil,
-        onSignOut: @escaping () -> Void
+        onSignOut: @escaping @MainActor @Sendable () -> Void
     ) {
         self.email = email
         self.signOutMessage = signOutMessage

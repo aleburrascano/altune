@@ -48,7 +48,9 @@ public struct URLSessionAcquisition: AcquisitionPort {
                 return .unavailable(
                     RetryRefusal(.answered(code: code, kind: FailureKind(status: http.statusCode))))
             }
-            guard let wire = try? JSONDecoder().decode(StatusWire.self, from: body),
+            let decoder = JSONDecoder()
+            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            guard let wire = try? decoder.decode(StatusWire.self, from: body),
                 let status = TrackStatus(rawValue: wire.acquisitionStatus)
             else { return .unavailable(.unknown) }
             return .reported(
@@ -66,12 +68,6 @@ public struct URLSessionAcquisition: AcquisitionPort {
         let acquisitionStatus: String
         let failureReason: String?
         let serverFacts: Facts?
-
-        enum CodingKeys: String, CodingKey {
-            case acquisitionStatus = "acquisition_status"
-            case failureReason = "failure_reason"
-            case serverFacts = "server_facts"
-        }
     }
 
     private struct Facts: Decodable {
@@ -83,17 +79,6 @@ public struct URLSessionAcquisition: AcquisitionPort {
         let tagMs: Int?
         let storeMs: Int?
         let updateTrackMs: Int?
-
-        enum CodingKeys: String, CodingKey {
-            case queueWaitMs = "queue_wait_ms"
-            case searchMs = "search_ms"
-            case selectMs = "select_ms"
-            case downloadMs = "download_ms"
-            case verifyMs = "verify_ms"
-            case tagMs = "tag_ms"
-            case storeMs = "store_ms"
-            case updateTrackMs = "update_track_ms"
-        }
 
         var stages: AcquisitionStages {
             AcquisitionStages(

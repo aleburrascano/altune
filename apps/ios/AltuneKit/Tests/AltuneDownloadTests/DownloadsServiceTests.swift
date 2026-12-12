@@ -172,23 +172,14 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
-    @Test("a completed frame tells the app the audio was replaced")
-    func audioReplaced() async {
-        await connected()
-        opener.push(frame("track_acquisition_completed", #"{"track_id":"t1"}"#))
-        await eventually { replaced.values == ["t1"] }
-
-        #expect(phase == .finishing)
-        service.disconnect()
-    }
-
-    @Test("a finished track lingers as done, then leaves the bar")
+    @Test("a finished track tells the app its audio was replaced, lingers as done, then leaves")
     func lingers() async {
         await connected()
         opener.push(frame("track_acquisition_started", #"{"track_id":"t1"}"#))
         await eventually { phase == .finding }
         opener.push(frame("track_acquisition_completed", #"{"track_id":"t1"}"#, id: "2"))
         await eventually { phase == .finishing }
+        #expect(replaced.values == ["t1"])
 
         clock.advance(500)
         #expect(phase == .done)
@@ -211,7 +202,7 @@ struct DownloadsServiceTests {
         service.disconnect()
     }
 
-    @Test("a frame it does not know changes nothing")
+    @Test("a frame it does not know changes nothing and is logged")
     func unknownFrame() async {
         await connected()
         opener.push(frame("track_teleported", #"{"track_id":"t1"}"#))
@@ -219,14 +210,7 @@ struct DownloadsServiceTests {
         await eventually { service.store.state.lifecycle.entries["t2"] != nil }
 
         #expect(phase == nil)
-        service.disconnect()
-    }
-
-    @Test("an unknown frame is logged")
-    func unknownFrameLogged() async {
-        await connected()
-        opener.push(frame("track_teleported", "{}"))
-        await eventually { warnings.values.contains { $0.contains("track_teleported") } }
+        #expect(warnings.values.contains { $0.contains("track_teleported") })
         service.disconnect()
     }
 

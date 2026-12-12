@@ -9,9 +9,14 @@ public struct AcquisitionStages: Equatable, Sendable {
     public let updateTrackMs: Int?
 
     public init(
-        queueWaitMs: Int? = nil, searchMs: Int? = nil, selectMs: Int? = nil,
-        downloadMs: Int? = nil, verifyMs: Int? = nil, tagMs: Int? = nil,
-        storeMs: Int? = nil, updateTrackMs: Int? = nil
+        queueWaitMs: Int? = nil,
+        searchMs: Int? = nil,
+        selectMs: Int? = nil,
+        downloadMs: Int? = nil,
+        verifyMs: Int? = nil,
+        tagMs: Int? = nil,
+        storeMs: Int? = nil,
+        updateTrackMs: Int? = nil
     ) {
         self.queueWaitMs = queueWaitMs
         self.searchMs = searchMs
@@ -31,7 +36,9 @@ public struct ServerStatus: Equatable, Sendable {
     public let stages: AcquisitionStages?
 
     public init(
-        trackID: String, status: TrackStatus, failureReason: String? = nil,
+        trackID: String,
+        status: TrackStatus,
+        failureReason: String? = nil,
         stages: AcquisitionStages? = nil
     ) {
         self.trackID = trackID

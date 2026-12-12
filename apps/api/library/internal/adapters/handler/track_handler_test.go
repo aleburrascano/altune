@@ -702,8 +702,8 @@ func createTrackWithRawDuration(raw string) *strings.Reader {
 }
 
 func TestCreateTrack_ThrottlesPerUser(t *testing.T) {
-	clock := newFakeClock()
-	rig := newThrottledWriteRig(clock.now)
+	fake := newFakeClock()
+	rig := newThrottledWriteRig(fake.now)
 	user := ids.NewUserId(ids.Real())
 
 	for i := range trackWriteBurst {
@@ -720,7 +720,7 @@ func TestCreateTrack_ThrottlesPerUser(t *testing.T) {
 		t.Fatalf("stored tracks = %d, want %d: a throttled create must not insert", len(rig.tracks.Tracks), trackWriteBurst)
 	}
 
-	clock.advance(trackWriteEvery)
+	fake.advance(trackWriteEvery)
 	if rec := rig.createTrack(t, user, "After refill"); rec.Code != http.StatusCreated {
 		t.Fatalf("a refilled token must admit the next create, got %d (%s)", rec.Code, rec.Body.String())
 	}

@@ -132,7 +132,8 @@ struct URLSessionAcquisitionTests {
             .answer(
                 status: 200,
                 body: #"""
-                    {"id":"t1","acquisition_status":"ready","server_facts":{"queue_wait_ms":5,"search_ms":7,"download_ms":900,"store_ms":40}}
+                    {"id":"t1","acquisition_status":"ready",
+                    "server_facts":{"queue_wait_ms":5,"search_ms":7,"download_ms":900,"store_ms":40}}
                     """#))
 
         let outcome = await adapter().status(trackID: "t1")

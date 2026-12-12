@@ -22,9 +22,8 @@ struct SharedCasesTests {
 
     private func impression(searchID: String, hits: [ImpressionHit]) throws -> ClientEvent {
         let env = JourneyEnv(clock: FixedClock(), newCorrelationID: { "journey-1" })
-        let started = ClientEvent.beginSearchSubmitted(env: env)
-        return try #require(
-            Impressions.event(journey: started.journey, searchID: searchID, hits: hits))
+        let journey = ClientEvent.beginSearchSubmitted(env: env).journey
+        return try #require(Impressions.event(journey: journey, searchID: searchID, hits: hits))
     }
 
     private func entry(_ row: JSONValue) throws -> OutboxEntry {
