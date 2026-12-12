@@ -192,6 +192,22 @@ rate_limit_case() {
 rate_limit_case "a 429 on the open route is waited out by its Retry-After and no event is lost or doubled" header
 rate_limit_case "a 429 with no Retry-After is waited out for a second and no event is lost or doubled" none
 
+begin "a channel over its per-minute budget is paced, not refused, and every event still arrives once"
+before=$(curl -s "$SLO_PROOF_STAGING_URL/__received" | jq '[.[] | select(.table == "client_events")] | length')
+started=$(date +%s%3N)
+SLO_PROOF_CHANNEL_BUDGET=3 SLO_PROOF_BUDGET_WINDOW_MS=3000 proof send staging
+elapsed=$(($(date +%s%3N) - started))
+expect 0 "sent: 3 SLO journeys"
+after=$(curl -s "$SLO_PROOF_STAGING_URL/__received" | jq '[.[] | select(.table == "client_events")] | length')
+sent=$(jq -r '.sent.client_events' "$WORK/state.json")
+[ "$((after - before))" = "$sent" ] || fail "every client event must arrive exactly once, sent $sent and got $((after - before))"
+[ "$sent" -gt 3 ] || fail "the fixture must send more client events than the budget of 3, sent $sent"
+[ "$elapsed" -ge 1000 ] || fail "a send over its budget finished in ${elapsed} ms, so it was not paced"
+
+begin "a budget that is not a positive whole number is a usage error"
+SLO_PROOF_CHANNEL_BUDGET=0 proof send staging
+expect 2 "SLO_PROOF_CHANNEL_BUDGET must be a positive whole number, got '0'"
+
 begin "verify without a send names the missing state"
 rm -f "$WORK/state.json"
 proof verify staging
