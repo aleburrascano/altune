@@ -1793,7 +1793,7 @@
       "status": "live",
       "senders": {"web": "outbox", "ios": "outbox"},
       "aliases": [],
-      "meaning": "The person picked a result, by tapping it or adding it to the library; position counts from 1.",
+      "meaning": "The person picked a result, by tapping it or adding it to the library; position counts from 0.",
       "fields": {
         "position": {"type": "integer", "minimum": 0, "maximum": 1000},
         "kind": {"type": "enum", "values": ["track", "album", "artist", "unreleased"]},
