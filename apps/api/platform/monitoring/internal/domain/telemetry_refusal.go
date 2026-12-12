@@ -46,10 +46,6 @@ func RefusalChannels() []RefusalChannel {
 	return []RefusalChannel{RefusalChannelClient, RefusalChannelSearch, RefusalChannelOpen}
 }
 
-func RefusalPlatforms() []RefusalPlatform {
-	return []RefusalPlatform{RefusalPlatformWeb, RefusalPlatformIOS, RefusalPlatformSynthetic, RefusalPlatformOther}
-}
-
 const CoveragePlatformServer RefusalPlatform = ServerPlatform
 
 func CoveragePlatforms() []RefusalPlatform {
