@@ -1763,6 +1763,8 @@ export interface components {
       | 'save_ready'
       | 'save_finished'
       | 'save_state_shown'
+      | 'saved_list_shown'
+      | 'saved_verified'
       | 'storage_shown'
       | 'remove_requested'
       | 'remove_finished'

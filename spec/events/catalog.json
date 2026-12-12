@@ -1669,8 +1669,9 @@
     {
       "name": "saved_list_shown",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"ios": "outbox"},
+      "senderReason": "offline downloads exist only in the iOS app; the web has no saved-offline list",
       "aliases": [],
       "meaning": "The list of songs saved offline was shown, each marked as playable.",
       "fields": {
@@ -1684,10 +1685,11 @@
     {
       "name": "saved_verified",
       "channel": "operational",
-      "status": "planned",
-      "senders": {},
+      "status": "live",
+      "senders": {"ios": "outbox"},
+      "senderReason": "offline downloads exist only in the iOS app; the web has no saved-offline files to check",
       "aliases": [],
-      "meaning": "Every ready song saved offline was checked: its file exists, its size matches and it opens.",
+      "meaning": "Every ready song saved offline was checked: its file exists and its size matches.",
       "fields": {
         "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "intact": {"type": "boolean"},

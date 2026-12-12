@@ -70,6 +70,8 @@ var clientEventNames = map[string]bool{
 	"save_ready":                    true,
 	"save_requested":                true,
 	"save_state_shown":              true,
+	"saved_list_shown":              true,
+	"saved_verified":                true,
 	"screen_content_visible":        true,
 	"screen_view":                   true,
 	"scrolled_to_end_of_page":       true,
