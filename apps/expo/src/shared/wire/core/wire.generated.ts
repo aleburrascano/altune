@@ -1716,6 +1716,9 @@ export interface components {
       | 'playlist_change_finished'
       | 'selection_action_confirmed'
       | 'selection_action_finished'
+      | 'save_requested'
+      | 'remove_requested'
+      | 'remove_finished'
       | 'action_performed';
     readonly CollapsedArtistDTO: {
       readonly extras: components['schemas']['ExtrasDTO'];
@@ -2040,6 +2043,8 @@ export interface components {
       | 'playlist_change_finished'
       | 'playlist_change_requested'
       | 'remove_downloads_confirmed'
+      | 'remove_finished'
+      | 'remove_requested'
       | 'remove_result_shown'
       | 'result_clicked'
       | 'result_picked'
@@ -2047,6 +2052,7 @@ export interface components {
       | 'results_shown'
       | 'retry_tapped'
       | 'row_shows_added'
+      | 'save_requested'
       | 'screen_view'
       | 'scrolled_to_end_of_page'
       | 'search_degraded'

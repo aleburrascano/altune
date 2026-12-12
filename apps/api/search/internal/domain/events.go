@@ -74,6 +74,9 @@ const (
 	InteractionTypeBackfillFinished
 	InteractionTypeRemoveDownloadsConfirmed
 	InteractionTypeRemoveResultShown
+	InteractionTypeSaveRequested
+	InteractionTypeRemoveRequested
+	InteractionTypeRemoveFinished
 )
 
 var interactionTypeNames = map[InteractionType]string{
@@ -138,6 +141,9 @@ var interactionTypeNames = map[InteractionType]string{
 	InteractionTypeBackfillFinished:          "backfill_finished",
 	InteractionTypeRemoveDownloadsConfirmed:  "remove_downloads_confirmed",
 	InteractionTypeRemoveResultShown:         "remove_result_shown",
+	InteractionTypeSaveRequested:             "save_requested",
+	InteractionTypeRemoveRequested:           "remove_requested",
+	InteractionTypeRemoveFinished:            "remove_finished",
 }
 
 func (e InteractionType) String() string {

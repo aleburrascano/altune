@@ -40,7 +40,10 @@ export type OperationalEventType =
   | 'backfill_tapped'
   | 'backfill_finished'
   | 'remove_downloads_confirmed'
-  | 'remove_result_shown';
+  | 'remove_result_shown'
+  | 'save_requested'
+  | 'remove_requested'
+  | 'remove_finished';
 
 export type OperationalEvent = EventEnvelope &
   Loose<Pick<WireSchemas['ClientEventRequest'], 'correlation_id'>> & {
@@ -88,6 +91,9 @@ const OPERATIONAL_TYPES: ReadonlySet<ClientEventType> = new Set<OperationalEvent
   'backfill_finished',
   'remove_downloads_confirmed',
   'remove_result_shown',
+  'save_requested',
+  'remove_requested',
+  'remove_finished',
 ]);
 
 const LEGACY_EVENT_TYPES: Readonly<Record<string, OperationalEventType>> = {
