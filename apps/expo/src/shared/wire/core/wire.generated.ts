@@ -2133,6 +2133,8 @@ export interface components {
       | 'save_ready'
       | 'save_requested'
       | 'save_state_shown'
+      | 'saved_list_shown'
+      | 'saved_verified'
       | 'screen_content_visible'
       | 'screen_view'
       | 'scrolled_to_end_of_page'

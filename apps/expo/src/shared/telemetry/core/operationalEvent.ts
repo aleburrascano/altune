@@ -91,6 +91,8 @@ const OPERATIONAL_EVENT_TYPES = [
   'save_finished',
   'save_state_shown',
   'storage_shown',
+  'saved_list_shown',
+  'saved_verified',
 ] as const;
 
 export type OperationalEventType = (typeof OPERATIONAL_EVENT_TYPES)[number];
