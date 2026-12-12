@@ -57,6 +57,7 @@ let package = Package(
                 "AltuneAPI",
                 "AltuneShared",
                 "AltuneStrings",
+                "AltuneTelemetry",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
             ],
             exclude: ["README.md"]
@@ -196,6 +197,7 @@ let package = Package(
                 "AltuneAuth",
                 "AltuneAuthTesting",
                 "AltuneShared",
+                "AltuneTelemetry",
                 "AltuneTestCases",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),

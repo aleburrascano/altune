@@ -1,14 +1,17 @@
 import type { LinkFailure, LinkKind } from '@features/account/core/authLink';
 import { linkFailureText, linkIntentOf } from '@features/account/core/authLink';
+import type { LinkOutcome } from '@features/account/core/linkCompleter';
 import { createLinkCompleter } from '@features/account/core/linkCompleter';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
 import { recoveryEntryAt } from '@features/account/core/recoveryWindow';
+import { useAccountFlows } from '@features/account/view/AccountProvider';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { strings } from '@generated/strings';
+import { ActionLink } from '@shared/actions';
 import { useAuthSource } from '@shared/auth';
-import { wallNow } from '@shared/timing';
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { monotonicNow, wallNow } from '@shared/timing';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 const PENDING_TEXT: Readonly<Record<LinkKind, string>> = {
   oauth: strings.account.oauthLink.status,
@@ -22,16 +25,23 @@ interface AuthLinkScreenProps {
 
 export function AuthLinkScreen({ kind }: AuthLinkScreenProps) {
   const source = useAuthSource();
+  const flows = useAccountFlows();
   const location = useLocation();
   const navigate = useNavigate();
-  const [intent] = useState(() => linkIntentOf(kind, location.search, location.hash));
+  const [{ intent, parseMs }] = useState(() => {
+    const parsingStartedAt = monotonicNow();
+    const parsed = linkIntentOf(kind, location.search, location.hash);
+    return { intent: parsed, parseMs: Math.round(monotonicNow() - parsingStartedAt) };
+  });
   const [completer] = useState(() => createLinkCompleter(source));
   const [failed, setFailed] = useState<LinkFailure | null>(null);
+  const opened = useRef<Promise<LinkOutcome> | null>(null);
 
   useEffect(() => {
     let current = true;
     window.history.replaceState(window.history.state, '', window.location.pathname);
-    void completer.complete(intent).then((outcome) => {
+    opened.current ??= flows.openLink({ kind, intent, completer, parseMs });
+    void opened.current.then((outcome) => {
       if (!current) return;
       if (outcome !== 'landed') setFailed(outcome);
       else if (kind === 'recovery') {
@@ -44,7 +54,7 @@ export function AuthLinkScreen({ kind }: AuthLinkScreenProps) {
     return () => {
       current = false;
     };
-  }, [completer, intent, kind, navigate]);
+  }, [completer, flows, intent, kind, navigate, parseMs]);
 
   if (failed === null) {
     return (
@@ -59,7 +69,9 @@ export function AuthLinkScreen({ kind }: AuthLinkScreenProps) {
     <AuthPage>
       <h1>{strings.account.linkFailed.title}</h1>
       <p role="alert">{linkFailureText(intent, failed)}</p>
-      <Link to={ACCOUNT_PATH.signIn}>{strings.account.backToSignIn.action}</Link>
+      <ActionLink action="auth-links.failure.leave" to={ACCOUNT_PATH.signIn}>
+        {strings.account.backToSignIn.action}
+      </ActionLink>
     </AuthPage>
   );
 }

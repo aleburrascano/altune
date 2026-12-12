@@ -56,7 +56,7 @@ function idType(kind) {
   return `Event${pascal(kind.replace(/_id$/, ''))}ID`;
 }
 
-function swiftName(raw) {
+export function swiftName(raw) {
   const [first, ...rest] = raw.split(/[_.-]/);
   const camel =
     first +

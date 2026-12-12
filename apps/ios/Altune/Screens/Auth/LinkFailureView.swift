@@ -1,10 +1,12 @@
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct LinkFailureView: View {
     let message: String
     let actionTitle: String
-    let onBack: () -> Void
+    var leave = ActionName.authLinksFailureLeave
+    let onBack: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
 
@@ -19,8 +21,10 @@ struct LinkFailureView: View {
                 .textStyle(.body)
                 .foregroundStyle(palette.textSecondary)
                 .multilineTextAlignment(.center)
-            AuthPrimaryButton(title: actionTitle, action: onBack)
-                .frame(maxWidth: 420)
+            AuthPrimaryButton(title: actionTitle) { label in
+                ActionButton(leave, perform: onBack) { label }
+            }
+            .frame(maxWidth: 420)
         }
         .padding(Tokens.Spacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

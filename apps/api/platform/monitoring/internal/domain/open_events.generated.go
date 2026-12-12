@@ -18,6 +18,7 @@ const (
 	OpenEventAuthLinkOpened        OpenEventType = "auth_link_opened"
 	OpenEventLinkOutcomeShown      OpenEventType = "link_outcome_shown"
 	OpenEventPasswordSubmitted     OpenEventType = "password_submitted"
+	OpenEventAppOpened             OpenEventType = "app_opened"
 	OpenEventSessionResolved       OpenEventType = "session_resolved"
 	OpenEventSignedOutScreenShown  OpenEventType = "signed_out_screen_shown"
 	OpenEventProcessStarted        OpenEventType = "process_started"
@@ -41,6 +42,7 @@ var openEventTypes = map[string]OpenEventType{
 	"auth_link_opened":         OpenEventAuthLinkOpened,
 	"link_outcome_shown":       OpenEventLinkOutcomeShown,
 	"password_submitted":       OpenEventPasswordSubmitted,
+	"app_opened":               OpenEventAppOpened,
 	"session_resolved":         OpenEventSessionResolved,
 	"signed_out_screen_shown":  OpenEventSignedOutScreenShown,
 	"process_started":          OpenEventProcessStarted,

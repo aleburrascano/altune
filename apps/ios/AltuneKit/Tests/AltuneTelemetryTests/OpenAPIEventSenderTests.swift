@@ -130,6 +130,33 @@ struct OpenAPIEventSenderTests {
         #expect(sent.headers["x-altune-app-version"] == "9.9")
     }
 
+    @Test("the signed-out account journey goes to the public endpoint and the sign-in end does not")
+    func accountJourneyDoors() async throws {
+        let transport = StubTransport()
+        let (telemetry, _) = rig(transport, token: "tok-1")
+        let journey = await telemetry.begin { ClientEvent.beginSigninSubmitted(env: $0) }
+        await telemetry.record(ClientEvent.buildFailureShown(area: .signin, cause: .network))
+        await telemetry.flush()
+        await telemetry.setOwner("user-1")
+        await telemetry.record(ClientEvent.endSessionEstablished(journey: journey))
+        await telemetry.flush()
+
+        let sent = transport.requests
+        #expect(sent.count == 3, "sent \(sent.map { "\($0.path) \($0.body.prefix(60))" })")
+        let open = sent.filter { $0.path == "/v1/public/telemetry/events" }
+        #expect(open.count == 2)
+        #expect(open.allSatisfy { $0.authorization == nil })
+        let started = try JSONDecoder().decode(JSONValue.self, from: Data(open[0].body.utf8))
+        #expect(started["type"] == .string("signin_submitted"))
+        #expect(started["correlation_id"].text == journey.correlationID)
+        #expect(started["payload"]["session_id"].isNull)
+        let closed = try #require(sent.first { $0.path == "/v1/telemetry/events" })
+        #expect(closed.authorization == "Bearer tok-1")
+        let ended = try JSONDecoder().decode(JSONValue.self, from: Data(closed.body.utf8))
+        #expect(ended["type"] == .string("session_established"))
+        #expect(ended["correlation_id"].text == journey.correlationID)
+    }
+
     @Test("an open event is sent with no session at all")
     func openEventNeedsNoSession() async throws {
         let transport = StubTransport()

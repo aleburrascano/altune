@@ -1,11 +1,13 @@
 import { ResetPasswordScreen } from '@features/account';
+import { renderAccount } from '@features/account/__tests__/renderAccount';
 import { recoveryEntryAt } from '@features/account/core/recoveryWindow';
 import type { PasswordUpdateReply, UpdatePasswordFailureReason } from '@shared/auth';
-import { AuthProvider } from '@shared/auth';
 import { wallNow } from '@shared/timing';
+import { AccountTestBed } from '@testing/AccountTestBed';
 import { expectAccessible } from '@testing/axe';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
+import { eventTypes, performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -17,14 +19,14 @@ const TWO_CALLS = 2;
 
 function renderReset(fake: FakeAuthSource, state: unknown = recoveryEntryAt(wallNow())) {
   render(
-    <AuthProvider source={fake.source}>
+    <AccountTestBed source={fake.source}>
       <MemoryRouter initialEntries={[{ pathname: '/reset-password', state }]}>
         <Routes>
           <Route path="/reset-password" element={<ResetPasswordScreen />} />
           <Route path="*" element={<p>landed home</p>} />
         </Routes>
       </MemoryRouter>
-    </AuthProvider>,
+    </AccountTestBed>,
   );
   return userEvent.setup();
 }
@@ -170,5 +172,37 @@ describe('ResetPasswordScreen', () => {
     await fillAndSubmit(user);
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't update your password");
+  });
+
+  it('[password-recovery.password.submit] begins the password journey when the new password is sent', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(
+      fakeAuthSource({ updatePassword: () => Promise.resolve({ ok: true }) }),
+      <ResetPasswordScreen />,
+      { pathname: '/screen', state: recoveryEntryAt(wallNow()) },
+      recorded.telemetry,
+    );
+    await user.type(screen.getByLabelText('New password'), STRONG);
+    await user.type(screen.getByLabelText('Confirm new password'), STRONG);
+
+    await user.click(screen.getByRole('button', { name: 'Update password' }));
+
+    expect(eventTypes(recorded)).toContain('password_submitted');
+  });
+
+  it('[password-recovery.expired-link.leave] records the action when a new link is requested', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(
+      fakeAuthSource(),
+      <ResetPasswordScreen />,
+      '/screen',
+      recorded.telemetry,
+    );
+
+    await user.click(screen.getByRole('link', { name: 'Request a new link' }));
+
+    expect(performedActions(recorded)).toEqual([
+      { action: 'password-recovery.expired-link.leave' },
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-import { useAuthSource } from '@shared/auth';
+import { useAccountFlows } from '@features/account/view/AccountProvider';
 import { warn } from '@shared/log';
 import { useRef, useState } from 'react';
 
@@ -10,15 +10,14 @@ interface SignOutControl {
 }
 
 export function useSignOut(): SignOutControl {
-  const source = useAuthSource();
+  const flows = useAccountFlows();
   const [state, setState] = useState<SignOutState>('idle');
   const running = useRef(false);
 
   async function run(): Promise<void> {
     try {
-      const reply = await source.signOut();
-      if (reply.error !== null) warn('[account] sign-out was refused', reply.error);
-      setState(reply.error === null ? 'idle' : 'failed');
+      const done = await flows.signOut(flows.beginSignOut());
+      setState(done ? 'idle' : 'failed');
     } catch (error) {
       warn('[account] sign-out threw', error);
       setState('failed');

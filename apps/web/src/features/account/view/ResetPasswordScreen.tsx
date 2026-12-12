@@ -1,18 +1,22 @@
-import { authFailureText } from '@features/account/core/authText';
 import { ACCOUNT_PATH } from '@features/account/core/paths';
-import { revokeOtherSessions } from '@features/account/core/revokeOthers';
 import { newPasswordProblems } from '@features/account/core/validation';
+import { useAccountFlows } from '@features/account/view/AccountProvider';
 import { AuthForm } from '@features/account/view/auth/Form';
 import { AuthPage } from '@features/account/view/auth/Page';
 import { FormField } from '@features/account/view/FormField';
-import type { Attempt } from '@features/account/view/useAction';
 import { failureTextOf, useAction } from '@features/account/view/useAction';
 import { useRecoveryOpen } from '@features/account/view/useRecoveryOpen';
 import { strings } from '@generated/strings';
-import { useAuthSource } from '@shared/auth';
-import { useTelemetry } from '@shared/telemetry';
+import { ActionLink, useJourneyAction } from '@shared/actions';
+import type { Journey } from '@shared/telemetry';
+import { beginPasswordSubmitted, useTelemetry } from '@shared/telemetry';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
+
+interface ResetRun {
+  readonly password: string;
+  readonly journey: Journey<'password_submitted'>;
+}
 
 interface NewPasswordFormProps {
   pending: boolean;
@@ -66,7 +70,9 @@ function InvalidRecoveryLinkNotice() {
     <AuthPage>
       <h1>{strings.account.invalidLink.title}</h1>
       <p role="alert">{strings.account.invalidLink.body}</p>
-      <Link to={ACCOUNT_PATH.forgotPassword}>{strings.account.invalidLink.action}</Link>
+      <ActionLink action="password-recovery.expired-link.leave" to={ACCOUNT_PATH.forgotPassword}>
+        {strings.account.invalidLink.action}
+      </ActionLink>
     </AuthPage>
   );
 }
@@ -82,13 +88,20 @@ function PasswordUpdatedNotice() {
 }
 
 function ChooseNewPassword() {
-  const source = useAuthSource();
-  const { state, run } = useAction<string, boolean>(async (password): Promise<Attempt<boolean>> => {
-    const reply = await source.updatePassword(password);
-    if (!reply.ok)
-      return { ok: false, text: authFailureText(reply.reason, strings.account.newPassword.failed) };
-    return { ok: true, done: await revokeOtherSessions(source) };
-  }, strings.account.newPassword.failed);
+  const flows = useAccountFlows();
+  const startJourney = useJourneyAction();
+  const control = useAction<ResetRun, boolean>(
+    ({ password, journey }) => flows.resetPassword(journey, password),
+    strings.account.newPassword.failed,
+  );
+  const { state } = control;
+  function run(password: string): void {
+    if (state.kind === 'pending') return;
+    control.run({
+      password,
+      journey: startJourney('password-recovery.password.submit', beginPasswordSubmitted),
+    });
+  }
   if (state.kind === 'done') {
     return state.done ? <Navigate to="/" replace /> : <PasswordUpdatedNotice />;
   }

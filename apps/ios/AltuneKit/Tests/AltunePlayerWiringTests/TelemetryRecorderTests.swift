@@ -85,6 +85,41 @@ struct TelemetryRecorderTests {
         #expect(events[1].payload?["elapsed_ms"] != nil)
     }
 
+    @Test("a flush waits for every event recorded before it and sends them")
+    func flushSendsWhatWasRecorded() async {
+        let sender = FakeEventSender()
+        let clock = ManualWallClock(start: Date(timeIntervalSince1970: 1_800_000_000))
+        let telemetry = Telemetry(
+            clock: clock, monotonic: clock,
+            entropy: SequentialEntropy(), sender: sender, store: InMemoryOutboxStore(),
+            log: RecordingLog(), appVersion: "1.2.3", persistWindowMs: 0)
+        await telemetry.setOwner("user-1")
+        let recorder = TelemetryRecorder(telemetry)
+
+        recorder.screenView(.search)
+        recorder.screenView(.library)
+        await recorder.flush()
+
+        #expect(await sender.log.calls.count == 2)
+    }
+
+    @Test("an owner adopted through the recorder is in place before the event recorded after it")
+    func ownerBeforeTheEventAfterIt() async {
+        let sender = FakeEventSender()
+        let clock = ManualWallClock(start: Date(timeIntervalSince1970: 1_800_000_000))
+        let telemetry = Telemetry(
+            clock: clock, monotonic: clock,
+            entropy: SequentialEntropy(), sender: sender, store: InMemoryOutboxStore(),
+            log: RecordingLog(), appVersion: "1.2.3", persistWindowMs: 0)
+        let recorder = TelemetryRecorder(telemetry)
+
+        recorder.setOwner("user-1")
+        recorder.screenView(.search)
+        await recorder.flush()
+
+        #expect(await sender.log.calls.count == 1)
+    }
+
     @Test("events reach the outbox in the order they were recorded, even when the first is slow")
     func keepsOrder() async throws {
         let sender = FakeEventSender()

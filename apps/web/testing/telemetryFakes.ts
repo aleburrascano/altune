@@ -54,6 +54,16 @@ export function recordingTelemetry(): RecordingTelemetry {
   };
 }
 
+export function eventTypes(recorded: RecordingTelemetry): string[] {
+  return recorded.events.map((event) => event.type);
+}
+
+export function performedActions(recorded: RecordingTelemetry): unknown[] {
+  return recorded.events
+    .filter((event) => event.type === 'action_performed')
+    .map((event) => event.payload);
+}
+
 interface Watcher {
   readonly callback: IntersectionObserverCallback;
   readonly elements: Set<Element>;

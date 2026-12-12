@@ -1,3 +1,4 @@
+import type { Attempt } from '@features/account/core/attempt';
 import { warn } from '@shared/log';
 import { useRef, useState } from 'react';
 
@@ -7,9 +8,7 @@ export type ActionState<Done> =
   | { readonly kind: 'failed'; readonly text: string }
   | { readonly kind: 'done'; readonly done: Done };
 
-export type Attempt<Done> =
-  | { readonly ok: true; readonly done: Done }
-  | { readonly ok: false; readonly text: string };
+export type { Attempt };
 
 interface ActionControl<Arg, Done> {
   state: ActionState<Done>;

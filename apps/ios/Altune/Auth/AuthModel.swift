@@ -1,6 +1,7 @@
 import AltuneAuth
 import AltuneShared
 import AltuneStrings
+import AltuneTelemetry
 import Foundation
 import Observation
 
@@ -35,35 +36,37 @@ final class AuthModel {
     var draft = SignInDraft()
 
     private let service: AuthService
-    private let links: LinkCompleter
-    private let linkHost: AuthLinkHost
+    private let flows: AccountFlows
     private let authenticator: any WebAuthenticator
     let clock: any WallClock
 
     init(
         service: AuthService,
-        linkHost: AuthLinkHost = AppConfig.authLinkHost,
         authenticator: any WebAuthenticator = SystemWebAuthenticator(),
         clock: any WallClock = SystemWallClock()
     ) {
         self.clock = clock
         self.service = service
-        self.links = LinkCompleter(auth: service)
-        self.linkHost = linkHost
+        self.flows = AccountFlows(service: service)
         self.authenticator = authenticator
     }
 
     func start(opening launchLink: URL? = nil) async {
+        let opened = flows.openApp()
         let events = await service.events()
-        await restore()
+        await restore(resolving: opened)
         if let launchLink { await handle(url: launchLink) }
         for await event in events {
             apply(event)
         }
     }
 
-    func restore() async {
-        apply(await service.currentSession())
+    func restore(resolving opened: Journey<AppOpenedStart>? = nil) async {
+        guard let opened else {
+            apply(await service.currentSession())
+            return
+        }
+        apply(await flows.resolveSession(opened))
     }
 
     func retryRestore() async {
@@ -71,11 +74,14 @@ final class AuthModel {
         await restore()
     }
 
-    func signIn() async {
-        guard submission != .submitting, let request = draft.request() else { return }
+    func signIn(journey: Journey<SigninSubmittedStart>? = nil) async {
+        guard submission != .submitting, draft.canSubmit else { return }
         submission = .submitting
         do {
-            let session = try await service.signIn(request)
+            guard let session = try await flows.signIn(draft, journey: journey) else {
+                submission = .idle
+                return
+            }
             draft.password = ""
             submission = .idle
             phase = .signedIn(session.user)
@@ -86,10 +92,10 @@ final class AuthModel {
         }
     }
 
-    func signOut() async {
+    func signOut(journey: Journey<SignoutConfirmedStart>? = nil) async {
         signOutMessage = nil
         do {
-            try await service.signOut()
+            try await flows.signOut(journey: journey)
             phase = .signedOut
         } catch {
             signOutMessage = Strings.Account.SignOut.Reason.failed(reason: error.userMessage)
@@ -122,20 +128,10 @@ final class AuthModel {
     }
 }
 
-enum FormResult: Equatable {
-    case done
-    case failed(message: String)
-}
-
-enum SignUpResult: Equatable {
-    case signedIn
-    case checkEmail
-    case failed(message: String)
-}
+typealias FormResult = AccountFormResult
+typealias SignUpResult = SignUpFormResult
 
 extension AuthModel {
-    private static let providerFailure = Strings.Account.Oauth.failed
-
     func dismissLinkFailure() {
         linkFailure = nil
     }
@@ -149,73 +145,56 @@ extension AuthModel {
         linkFailure = intent.failureMessage(for: outcome)
     }
 
-    func signUp(_ draft: SignUpDraft) async -> SignUpResult {
-        guard let request = draft.request() else { return .failed(message: Self.invalidForm) }
-        do {
-            switch try await service.signUp(request) {
-            case .signedIn: return .signedIn
-            case .awaitingConfirmation: return .checkEmail
-            case .alreadyRegistered: return .failed(message: AccountAction.signUp.failureMessage)
-            }
-        } catch {
-            return .failed(message: error.userMessage(for: .signUp))
-        }
+    func signUp(
+        _ draft: SignUpDraft,
+        journey: Journey<SignupSubmittedStart>? = nil
+    ) async -> SignUpResult {
+        await flows.signUp(draft, journey: journey)
     }
 
-    func requestPasswordReset(_ draft: RecoveryDraft) async -> FormResult {
-        guard let request = draft.request() else { return .failed(message: Self.invalidForm) }
-        do {
-            try await service.requestPasswordReset(request)
-            return .done
-        } catch {
-            return .failed(message: error.userMessage(for: .recover))
-        }
+    func requestPasswordReset(
+        _ draft: RecoveryDraft,
+        journey: Journey<RecoverSubmittedStart>? = nil
+    ) async -> FormResult {
+        await flows.requestPasswordReset(draft, journey: journey)
     }
 
-    func updatePassword(_ draft: NewPasswordDraft) async -> FormResult {
-        guard let request = draft.request() else { return .failed(message: Self.invalidForm) }
-        do {
-            let outcome = try await service.updatePassword(request)
-            if outcome == .updatedOtherSessionsRemain {
-                passwordNotice = Self.othersRemainNotice
-            }
+    func updatePassword(
+        _ draft: NewPasswordDraft,
+        journey: Journey<PasswordSubmittedStart>? = nil
+    ) async -> FormResult {
+        switch await flows.updatePassword(draft, journey: journey) {
+        case .updated:
             recoveryPending = false
             return .done
-        } catch {
-            return .failed(message: error.userMessage(for: .updatePassword))
+        case .updatedOtherSessionsRemain:
+            passwordNotice = Self.othersRemainNotice
+            recoveryPending = false
+            return .done
+        case .failed(let message):
+            return .failed(message: message)
         }
     }
 
-    func continueWithGoogle() async -> FormResult {
-        let address: URL
-        do {
-            address = try await service.googleSignInURL()
-        } catch {
-            return .failed(message: error.userMessage)
-        }
-        let callback: URL?
-        do {
-            callback = try await authenticator.authenticate(
+    func continueWithGoogle(
+        journey: Journey<OauthStartedStart>? = nil,
+        area: EventFailureShownArea = .signin
+    ) async -> FormResult {
+        let authenticator = authenticator
+        return await flows.continueWithGoogle(journey: journey, area: area) { address in
+            try await authenticator.authenticate(
                 url: address, callbackScheme: AppConfig.authLinkScheme)
-        } catch {
-            return .failed(message: Self.providerFailure)
         }
-        guard let callback else { return .done }
-        guard let (intent, outcome) = await complete(url: callback) else {
-            return .failed(message: Self.providerFailure)
-        }
-        guard let message = intent.failureMessage(for: outcome) else { return .done }
-        return .failed(message: message)
     }
 
     private static let othersRemainNotice = Strings.Account.NewPassword.OthersRemain.status
-    private static let invalidForm = Strings.Account.Form.Invalid.failed
 
     private func complete(url: URL) async -> (LinkIntent, LinkOutcome)? {
-        guard let intent = linkHost.intent(of: url.absoluteString) else { return nil }
+        guard let link = flows.openLink(url) else { return nil }
+        let intent = link.intent
         let before = recoveryPending
         if intent.opensRecovery { recoveryPending = true }
-        let outcome = await links.complete(intent)
+        let outcome = await flows.spend(link)
         if intent.opensRecovery, outcome != .landed(.recovery) { recoveryPending = before }
         return (intent, outcome)
     }

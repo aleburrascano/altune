@@ -5,7 +5,7 @@ import { SignInForm } from '@features/account/view/signIn/Form';
 import { useSignIn } from '@features/account/view/signIn/useSignIn';
 import { failureTextOf } from '@features/account/view/useAction';
 import { strings } from '@generated/strings';
-import { Link } from 'react-router-dom';
+import { ActionLink } from '@shared/actions';
 
 export function SignInScreen() {
   const { state, run } = useSignIn();
@@ -16,10 +16,12 @@ export function SignInScreen() {
         failure={failureTextOf(state)}
         onSubmit={run}
       />
-      <OAuthButtons />
+      <OAuthButtons action="sign-in.google.start" />
       <p>
         {strings.account.signIn.prompt.body}{' '}
-        <Link to={ACCOUNT_PATH.signUp}>{strings.account.signUp.action}</Link>
+        <ActionLink action="sign-in.sign-up.open" to={ACCOUNT_PATH.signUp}>
+          {strings.account.signUp.action}
+        </ActionLink>
       </p>
     </AuthPage>
   );

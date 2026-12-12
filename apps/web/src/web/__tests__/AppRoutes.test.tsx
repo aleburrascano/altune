@@ -2,9 +2,9 @@ import { AddToPlaylistSheet, LibraryProvider } from '@features/library';
 import { PlayerProvider } from '@features/playback';
 import { SearchProvider } from '@features/search';
 import type { AuthSession, CurrentSession } from '@shared/auth';
-import { AuthProvider } from '@shared/auth';
 import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AccountTestBed } from '@testing/AccountTestBed';
 import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory, userBodyFactory } from '@testing/factories';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
@@ -46,7 +46,7 @@ function signedInRead(): Promise<CurrentSession> {
 
 function renderAt(path: string, fake: FakeAuthSource, searchPorts = fakeSearchPorts()) {
   render(
-    <AuthProvider source={fake.source}>
+    <AccountTestBed source={fake.source}>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
@@ -62,7 +62,7 @@ function renderAt(path: string, fake: FakeAuthSource, searchPorts = fakeSearchPo
           </PlayerProvider>
         </ShellProviders>
       </QueryClientProvider>
-    </AuthProvider>,
+    </AccountTestBed>,
   );
   return userEvent.setup();
 }
@@ -311,7 +311,10 @@ describe('screen views with no session', () => {
     async (path, heading) => {
       const { telemetry, screenViews, events } = recordingTelemetry();
       render(
-        <AuthProvider source={fakeAuthSource({ session: signedOutRead() }).source}>
+        <AccountTestBed
+          source={fakeAuthSource({ session: signedOutRead() }).source}
+          telemetry={telemetry}
+        >
           <QueryClientProvider client={new QueryClient()}>
             <ShellProviders>
               <TelemetryProvider telemetry={telemetry}>
@@ -321,7 +324,7 @@ describe('screen views with no session', () => {
               </TelemetryProvider>
             </ShellProviders>
           </QueryClientProvider>
-        </AuthProvider>,
+        </AccountTestBed>,
       );
 
       expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();

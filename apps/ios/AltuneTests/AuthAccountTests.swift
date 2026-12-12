@@ -38,7 +38,6 @@ struct AuthAccountTests {
         )
         return AuthModel(
             service: service,
-            linkHost: AppConfig.authLinkHost,
             authenticator: authenticator
         )
     }

@@ -1,15 +1,17 @@
 import AltuneAuth
 import AltuneStrings
+import AltuneTelemetry
 import SwiftUI
 
 struct ForgotPasswordView: View {
     @Binding var draft: RecoveryDraft
     let submission: FormSubmission
     let isSent: Bool
-    let onSubmit: () -> Void
-    let onBack: () -> Void
+    let onSubmit: @MainActor (Journey<RecoverSubmittedStart>) -> Void
+    let onBack: @MainActor () -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.telemetry) private var telemetry
     @FocusState private var focus: AuthField?
 
     private var showEmailError: Bool {
@@ -21,6 +23,7 @@ struct ForgotPasswordView: View {
             CheckEmailView(
                 tagline: nil,
                 message: Strings.Account.ResetRequest.Sent.body,
+                leave: .passwordRecoverySignInOpen,
                 onBack: onBack)
         } else {
             form
@@ -46,7 +49,7 @@ struct ForgotPasswordView: View {
                 hasError: showEmailError,
                 isDisabled: submission.isSubmitting,
                 submitLabel: .send,
-                onReturn: { if draft.canSubmit { onSubmit() } }
+                onReturn: submitFromKeyboard
             )
             if showEmailError, let problem = draft.emailProblem {
                 FieldError(text: problem)
@@ -54,13 +57,25 @@ struct ForgotPasswordView: View {
             AuthPrimaryButton(
                 title: Strings.Account.ResetRequest.action,
                 isLoading: submission.isSubmitting,
-                isEnabled: draft.canSubmit,
-                action: onSubmit
-            )
+                isEnabled: draft.canSubmit
+            ) { label in
+                JourneyActionButton(
+                    begin: { ClientEvent.beginRecoverSubmitted(env: $0) },
+                    perform: onSubmit,
+                    label: { label }
+                )
+            }
             if let message = submission.failure {
                 AuthBanner(tone: .danger, text: message)
             }
-            AuthLinkRow(action: Strings.Account.BackToSignIn.action, onTap: onBack)
+            AuthLinkRow(action: Strings.Account.BackToSignIn.action) { label in
+                ActionButton(.passwordRecoverySignInOpen, perform: onBack) { label }
+            }
         }
+    }
+
+    private func submitFromKeyboard() {
+        guard draft.canSubmit else { return }
+        onSubmit(telemetry.begin { ClientEvent.beginRecoverSubmitted(env: $0) })
     }
 }

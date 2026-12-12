@@ -15,6 +15,7 @@ export type {
   PasswordUpdateReply,
   SignInFailureReason,
   SignInReply,
+  SignOutOptions,
   SignOutReply,
   SignUpFailureReason,
   SignUpReply,
@@ -28,6 +29,13 @@ export type { AuthSource } from '@shared/auth/ports/authSource';
 export type { AuthStorage } from '@shared/auth/ports/authStorage';
 export type { AuthFetch } from '@shared/auth/ports/fetch';
 export type { CreatePkcePair, PkcePair } from '@shared/auth/ports/pkce';
+export type {
+  RefreshSteps,
+  RefreshTrigger,
+  RefreshWatch,
+  RestoreSteps,
+  SessionObserver,
+} from '@shared/auth/ports/sessionObserver';
 export { AuthProvider, useAuthSource } from '@shared/auth/view/AuthProvider';
 export type { SessionState } from '@shared/auth/view/useSession';
 export { useSession } from '@shared/auth/view/useSession';

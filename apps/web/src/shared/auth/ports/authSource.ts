@@ -7,6 +7,7 @@ import type {
   OAuthProvider,
   PasswordUpdateReply,
   SignInReply,
+  SignOutOptions,
   SignOutReply,
   SignUpReply,
   TransientReply,
@@ -22,6 +23,6 @@ export interface AuthSource {
   startOAuth(provider: OAuthProvider): Promise<TransientReply>;
   exchangeCode(code: string): Promise<LinkReply>;
   verifyLink(request: LinkRequest): Promise<LinkReply>;
-  signOut(): Promise<SignOutReply>;
+  signOut(options?: SignOutOptions): Promise<SignOutReply>;
   onAuthStateChange(listener: AuthChangeListener): () => void;
 }

@@ -17,13 +17,18 @@ import {
   SIGNED_OUT_MARK,
 } from '@shared/auth/core/session';
 import type { AuthStorage } from '@shared/auth/ports/authStorage';
+import type {
+  RefreshTrigger,
+  RefreshWatch,
+  SessionObserver,
+} from '@shared/auth/ports/sessionObserver';
 import { warn } from '@shared/log';
 import { wallNow } from '@shared/timing';
 
 const KEEPS_SIGNED_OUT_MARK: ReadonlySet<AuthChangeEvent> = new Set(['TOKEN_REFRESHED']);
 
 export interface SessionKeeper {
-  current(): Promise<CurrentSession>;
+  current(trigger?: RefreshTrigger): Promise<CurrentSession>;
   keep(session: AuthSession, event: AuthChangeEvent): Promise<void>;
   drop(): Promise<void>;
 }
@@ -33,6 +38,7 @@ interface KeeperParts {
   key: string;
   send: AuthApiSend;
   events: AuthEvents;
+  observer: SessionObserver;
 }
 
 function signedOutRead(error: AuthApiError | null): CurrentSession {
@@ -40,11 +46,14 @@ function signedOutRead(error: AuthApiError | null): CurrentSession {
 }
 
 export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
-  const { storage, key, send, events } = parts;
+  const { storage, key, send, events, observer } = parts;
   const signedOutKey = `${key}-signed-out`;
   let held: AuthSession | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inflight: Promise<CurrentSession> | null = null;
+  let restoreClaimed = false;
+  let lastRequestMs: number | undefined;
+  let lastPersistMs: number | undefined;
 
   function disarm(): void {
     if (timer !== undefined) clearTimeout(timer);
@@ -62,13 +71,15 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
 
   function wakeUp(): void {
     timer = undefined;
-    current().catch((error: unknown) => warn('[auth] the scheduled renewal failed', error));
+    current('timer').catch((error: unknown) => warn('[auth] the scheduled renewal failed', error));
   }
 
   async function keep(session: AuthSession, event: AuthChangeEvent): Promise<void> {
+    const persistStartedAt = observer.nowMs();
     held = session;
     await storage.removeItem(key);
     if (!KEEPS_SIGNED_OUT_MARK.has(event)) await storage.removeItem(signedOutKey);
+    lastPersistMs = observer.nowMs() - persistStartedAt;
     arm(session);
     events.emit(event, session);
   }
@@ -118,17 +129,40 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
     return { session, error: null };
   }
 
-  async function exchange(sent: AuthSession | null): Promise<CurrentSession> {
+  function reportRefresh(
+    watch: RefreshWatch | null,
+    outcome: AuthApiOutcome,
+    read: CurrentSession,
+  ): void {
+    if (watch === null) return;
+    if (outcome.ok && read.error === null && read.session !== null) {
+      watch.succeeded({ requestMs: lastRequestMs ?? 0, persistMs: lastPersistMs ?? 0 });
+    } else {
+      watch.failed(outcome.ok || !isDefinitiveRefusal(outcome.error), read.session !== null);
+    }
+  }
+
+  async function exchange(
+    sent: AuthSession | null,
+    trigger: RefreshTrigger,
+  ): Promise<CurrentSession> {
+    const watch = sent === null ? null : observer.refreshing(trigger);
+    lastRequestMs = undefined;
+    lastPersistMs = undefined;
+    const requestStartedAt = observer.nowMs();
     const outcome = await send({
       path: '/token',
       query: { grant_type: 'refresh_token' },
       body: {},
     });
-    return applyReply(sent, outcome);
+    lastRequestMs = observer.nowMs() - requestStartedAt;
+    const read = await applyReply(sent, outcome);
+    reportRefresh(watch, outcome, read);
+    return read;
   }
 
-  function refresh(sent: AuthSession | null): Promise<CurrentSession> {
-    inflight ??= exchange(sent).finally(() => {
+  function refresh(sent: AuthSession | null, trigger: RefreshTrigger): Promise<CurrentSession> {
+    inflight ??= exchange(sent, trigger).finally(() => {
       inflight = null;
     });
     return inflight;
@@ -139,12 +173,28 @@ export function createSessionKeeper(parts: KeeperParts): SessionKeeper {
     return signedOutRead(null);
   }
 
-  async function current(): Promise<CurrentSession> {
-    if ((await storage.getItem(signedOutKey)) !== null) return endMarkedSession();
-    if (held === null) return refresh(null);
-    if (!isFresh(held, wallNow())) return refresh(held);
+  async function resolve(trigger: RefreshTrigger): Promise<CurrentSession> {
+    if (held === null) return refresh(null, trigger);
+    if (!isFresh(held, wallNow())) return refresh(held, trigger);
     if (timer === undefined) arm(held);
     return { session: held, error: null };
+  }
+
+  async function current(trigger: RefreshTrigger = 'resume'): Promise<CurrentSession> {
+    const first = !restoreClaimed;
+    restoreClaimed = true;
+    const readStartedAt = observer.nowMs();
+    const marked = (await storage.getItem(signedOutKey)) !== null;
+    const readStoredMs = observer.nowMs() - readStartedAt;
+    const read = marked ? await endMarkedSession() : await resolve(trigger);
+    if (first) {
+      observer.restored(read.session !== null, {
+        readStoredMs,
+        refreshRequestMs: lastRequestMs,
+        persistMs: lastPersistMs,
+      });
+    }
+    return read;
   }
 
   return { current, keep, drop };

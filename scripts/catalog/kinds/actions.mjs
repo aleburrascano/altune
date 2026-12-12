@@ -1,7 +1,8 @@
 import { ACTION_EVENT } from '../../spec/events.mjs';
-import { pascal } from '../../spec/iosEvents.mjs';
+import { pascal, swiftName } from '../../spec/iosEvents.mjs';
 import { isTestFile } from '../files.mjs';
 import { defineKind, sourceFiles } from '../kind.mjs';
+import { NO_OWNER } from '../resolve.mjs';
 
 const EXTENSIONS = { web: ['.ts', '.tsx'], ios: ['.swift'] };
 
@@ -20,19 +21,56 @@ function files(ctx, feature, platform) {
   return sourceFiles(ctx, feature.code[platform] ?? [], EXTENSIONS[platform]);
 }
 
-function caseOf(id) {
-  const [first, ...rest] = id.split(/[^a-z0-9]+/);
-  return first + rest.map((word) => word[0].toUpperCase() + word.slice(1)).join('');
-}
-
-function sends(ctx, feature, platform, action) {
-  const pattern =
-    action.event === ACTION_EVENT
-      ? new RegExp(platform === 'web' ? `['"]${action.id}['"]` : `\\.${caseOf(action.id)}\\b`)
-      : new RegExp(`\\b(build|begin)${pascal(action.event)}\\b`);
+function uses(ctx, feature, platform, pattern) {
   return files(ctx, feature, platform).some(
     (path) => !isTestFile(path) && pattern.test(ctx.files.read(path)),
   );
+}
+
+function sends(ctx, feature, platform, event) {
+  return uses(ctx, feature, platform, new RegExp(`\\b(build|begin|continue)${pascal(event)}\\b`));
+}
+
+const WRAPPERS = {
+  web: /\b(ActionButton|ActionLink|ActionNavLink|usePerformAction|useJourneyAction)\b/,
+  ios: /\b(ActionButton|JourneyActionButton|onActionChange)\b|\btelemetry\.perform\b/,
+};
+const WEB_USE =
+  /\b(?:action=\{?\s*|perform\(\s*|ActionName\s*=\s*)["'`]([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+)["'`]/g;
+const IOS_USE =
+  /\b(?:ActionButton\(|action:\s*|telemetry\.perform\(|onActionChange\(of:[^,]+,\s*)\s*\.(\w+)/g;
+
+function passedToWrapper(ctx, feature, platform, pattern) {
+  const code = files(ctx, feature, platform).filter((path) => !isTestFile(path));
+  const hasWrapper = code.some((path) => WRAPPERS[platform].test(ctx.files.read(path)));
+  return hasWrapper && code.some((path) => pattern.test(ctx.files.read(path)));
+}
+
+function named(ctx, feature, platform, id) {
+  const pattern =
+    platform === 'ios'
+      ? new RegExp(`\\.${swiftName(id)}\\b`)
+      : new RegExp(`["'\`]${id.replaceAll('.', '\\.')}["'\`]`);
+  return passedToWrapper(ctx, feature, platform, pattern);
+}
+
+function wrapperUses(ctx) {
+  return ctx.memo('wrapperUses', () => {
+    const uses = [];
+    for (const [platform, root] of [
+      ['web', ctx.config.roots?.web?.source],
+      ['ios', ctx.config.roots?.ios?.app],
+    ]) {
+      if (root === undefined) continue;
+      const pattern = platform === 'web' ? WEB_USE : IOS_USE;
+      for (const path of sourceFiles(ctx, [root], EXTENSIONS[platform])) {
+        if (isTestFile(path)) continue;
+        for (const match of ctx.files.read(path).matchAll(pattern))
+          uses.push({ platform, path, name: match[1] });
+      }
+    }
+    return uses;
+  });
 }
 
 function tested(ctx, feature, platform, id) {
@@ -76,6 +114,15 @@ export default defineKind({
           message: `action ${action.id}: the event ${action.event} is ${event.status}; an action needs a live event`,
         });
     }
+    const names = new Set([...declared(ctx).keys()].map((id) => swiftName(id)));
+    for (const use of wrapperUses(ctx)) {
+      const known = use.platform === 'web' ? declared(ctx).has(use.name) : names.has(use.name);
+      if (!known)
+        problems.push({
+          feature: NO_OWNER,
+          message: `${use.path}: the action wrapper names ${use.name}, which no feature declares in its actions; declare it, or fix the name`,
+        });
+    }
     return problems;
   },
   wired: (ctx, feature, platform, ids) => {
@@ -83,15 +130,17 @@ export default defineKind({
     const problems = [];
     for (const id of ids) {
       const action = declared(ctx).get(id);
-      if (!sends(ctx, feature, platform, action)) {
-        const how =
-          action.event === ACTION_EVENT
-            ? `names the action ${id} in a wrapper call`
-            : `calls build${pascal(action.event)} or begin${pascal(action.event)}`;
-        problems.push(
-          `action ${id}: no non-test file under the feature's code ${how}; send the event from the action`,
-        );
+      const own = action.event !== ACTION_EVENT;
+      if (!own) {
+        if (!named(ctx, feature, platform, id))
+          problems.push(
+            `action ${id}: no non-test file under the feature's code passes the action to a wrapper; use the action wrapper with "${id}"`,
+          );
       }
+      if (own && !sends(ctx, feature, platform, action.event))
+        problems.push(
+          `action ${id}: no non-test file under the feature's code calls build${pascal(action.event)}, begin${pascal(action.event)} or continue${pascal(action.event)}; send the event from the action`,
+        );
       if (!tested(ctx, feature, platform, id))
         problems.push(
           `action ${id}: no test title carries [${id}]; tag the test that proves the action`,

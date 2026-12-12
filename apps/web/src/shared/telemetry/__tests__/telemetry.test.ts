@@ -1,4 +1,4 @@
-import { beginSigninSubmitted } from '@generated/events.generated';
+import { beginAppOpened, beginSigninSubmitted } from '@generated/events.generated';
 import { ApiError, NetworkFailure } from '@shared/failure';
 import type { Telemetry } from '@shared/telemetry';
 import { createTelemetry } from '@shared/telemetry';
@@ -340,6 +340,15 @@ describe('the telemetry outbox', () => {
     failWith(null);
     await telemetry.flush();
     expect(sent.map((event) => event.payload?.screen)).toEqual(['sign_in']);
+    expect(accesses).toEqual(['open']);
+  });
+
+  it('keeps the app opening made before anyone is known when the restored person signs in, and sends it open', async () => {
+    const { telemetry, sent, accesses } = rig();
+    telemetry.record(beginAppOpened(telemetry.journeyEnv).event);
+    telemetry.setOwner('user-1');
+    await telemetry.flush();
+    expect(sent.map((event) => event.type)).toEqual(['app_opened']);
     expect(accesses).toEqual(['open']);
   });
 

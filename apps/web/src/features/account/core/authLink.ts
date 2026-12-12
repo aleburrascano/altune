@@ -68,6 +68,19 @@ export function linkIntentOf(kind: LinkKind, search: string, hash: string): Link
   return hashIntent(kind, params);
 }
 
+export type OAuthFailureCause = 'redirect_lost' | 'code_refused' | 'exchange_failed';
+
+const CANCELLED_CODE = 'access_denied';
+
+export function isCancelledLink(intent: LinkIntent): boolean {
+  return intent.kind === 'refused' && intent.errorCode === CANCELLED_CODE;
+}
+
+export function oauthFailureCause(intent: LinkIntent, failure: LinkFailure): OAuthFailureCause {
+  if (intent.kind === 'invalid') return 'redirect_lost';
+  return failure === 'unreachable' ? 'exchange_failed' : 'code_refused';
+}
+
 export function credentialKeyOf(intent: LinkIntent): string | null {
   switch (intent.kind) {
     case 'code':

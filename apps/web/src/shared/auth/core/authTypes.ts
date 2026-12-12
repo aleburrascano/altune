@@ -92,6 +92,10 @@ export type LinkReply =
   | { readonly ok: true; readonly session: AuthSession }
   | { readonly ok: false; readonly reason: TransientFailureReason };
 
+export interface SignOutOptions {
+  readonly beforeLocalEnd?: (() => Promise<void>) | undefined;
+}
+
 export interface SignOutReply {
   readonly error: AuthApiError | null;
 }

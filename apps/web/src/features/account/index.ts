@@ -1,4 +1,10 @@
 export { ACCOUNT_PATH } from '@features/account/core/paths';
+export type { AccountFlows } from '@features/account/ports/accountFlows';
+export type { OAuthJourneyStore, PendingOAuth } from '@features/account/ports/oauthJourneyStore';
+export { createAccountFlows, createAppAccountFlows } from '@features/account/shell/flows';
+export type { SessionTelemetry } from '@features/account/shell/sessionTelemetry';
+export { createSessionTelemetry } from '@features/account/shell/sessionTelemetry';
+export { AccountProvider } from '@features/account/view/AccountProvider';
 export { AuthLinkScreen } from '@features/account/view/auth/LinkScreen';
 export { ForgotPasswordScreen } from '@features/account/view/ForgotPasswordScreen';
 export { ResetPasswordScreen } from '@features/account/view/ResetPasswordScreen';

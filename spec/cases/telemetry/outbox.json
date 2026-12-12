@@ -149,6 +149,8 @@
     { "name": "a download failure needs the session", "type": "failure_shown", "area": "download", "signedIn": false, "expectOpen": false },
     { "name": "a launch event is open until someone is signed in", "type": "app_usable", "signedIn": false, "expectOpen": true },
     { "name": "a launch event of a signed-in person is sent with the session", "type": "app_usable", "signedIn": true, "expectOpen": false },
+    { "name": "the app opening is open until someone is signed in", "type": "app_opened", "signedIn": false, "expectOpen": true },
+    { "name": "the app opening of a signed-in person is sent with the session", "type": "app_opened", "signedIn": true, "expectOpen": false },
     { "name": "a client error is never open", "type": "client_error", "signedIn": false, "expectOpen": false }
   ],
   "persistWindowMs": 1000,

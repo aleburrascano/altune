@@ -77,6 +77,31 @@ const (
 	InteractionTypeSaveRequested
 	InteractionTypeRemoveRequested
 	InteractionTypeRemoveFinished
+	InteractionTypeSigninSubmitted
+	InteractionTypeSessionEstablished
+	InteractionTypeOauthStarted
+	InteractionTypeOauthReturned
+	InteractionTypeOauthFinished
+	InteractionTypeSignupSubmitted
+	InteractionTypeSignupResult
+	InteractionTypeMailRequestSent
+	InteractionTypeMailHandoffReported
+	InteractionTypeRecoverSubmitted
+	InteractionTypeCheckEmailNoticeShown
+	InteractionTypeAuthLinkOpened
+	InteractionTypeLinkOutcomeShown
+	InteractionTypePasswordSubmitted
+	InteractionTypePasswordUpdated
+	InteractionTypeOthersRevokeFinished
+	InteractionTypeAppOpened
+	InteractionTypeSessionResolved
+	InteractionTypeRefreshStarted
+	InteractionTypeRefreshDone
+	InteractionTypeRefreshFailed
+	InteractionTypeSessionState
+	InteractionTypeSignoutConfirmed
+	InteractionTypeSignedOutScreenShown
+	InteractionTypeSignoutFinished
 )
 
 var interactionTypeNames = map[InteractionType]string{
@@ -144,6 +169,31 @@ var interactionTypeNames = map[InteractionType]string{
 	InteractionTypeSaveRequested:             "save_requested",
 	InteractionTypeRemoveRequested:           "remove_requested",
 	InteractionTypeRemoveFinished:            "remove_finished",
+	InteractionTypeSigninSubmitted:           "signin_submitted",
+	InteractionTypeSessionEstablished:        "session_established",
+	InteractionTypeOauthStarted:              "oauth_started",
+	InteractionTypeOauthReturned:             "oauth_returned",
+	InteractionTypeOauthFinished:             "oauth_finished",
+	InteractionTypeSignupSubmitted:           "signup_submitted",
+	InteractionTypeSignupResult:              "signup_result",
+	InteractionTypeMailRequestSent:           "mail_request_sent",
+	InteractionTypeMailHandoffReported:       "mail_handoff_reported",
+	InteractionTypeRecoverSubmitted:          "recover_submitted",
+	InteractionTypeCheckEmailNoticeShown:     "check_email_notice_shown",
+	InteractionTypeAuthLinkOpened:            "auth_link_opened",
+	InteractionTypeLinkOutcomeShown:          "link_outcome_shown",
+	InteractionTypePasswordSubmitted:         "password_submitted",
+	InteractionTypePasswordUpdated:           "password_updated",
+	InteractionTypeOthersRevokeFinished:      "others_revoke_finished",
+	InteractionTypeAppOpened:                 "app_opened",
+	InteractionTypeSessionResolved:           "session_resolved",
+	InteractionTypeRefreshStarted:            "refresh_started",
+	InteractionTypeRefreshDone:               "refresh_done",
+	InteractionTypeRefreshFailed:             "refresh_failed",
+	InteractionTypeSessionState:              "session_state",
+	InteractionTypeSignoutConfirmed:          "signout_confirmed",
+	InteractionTypeSignedOutScreenShown:      "signed_out_screen_shown",
+	InteractionTypeSignoutFinished:           "signout_finished",
 }
 
 func (e InteractionType) String() string {

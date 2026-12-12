@@ -85,6 +85,21 @@ public enum SignupSubmittedStep: String, Sendable {
     case validateFormMs = "validate_form_ms"
 }
 
+public protocol SignupResultStarts: JourneyStart {}
+
+extension SignupSubmittedStart: SignupResultStarts {}
+
+public enum MailRequestSentStart: JourneyStart {
+    public typealias Step = MailRequestSentStep
+    public static let eventType = EventType.mailRequestSent
+}
+
+public enum MailRequestSentStep: String, Sendable {
+    case queueWaitMs = "queue_wait_ms"
+    case smtpAcceptMs = "smtp_accept_ms"
+    case smtpConnectMs = "smtp_connect_ms"
+}
+
 extension ClientEvent {
     public static func buildFailureShown(
         area: EventFailureShownArea?? = nil,
@@ -111,43 +126,6 @@ extension ClientEvent {
                 type: .signinSubmitted,
                 correlationID: journey.correlationID
             )
-        )
-    }
-
-    public static func buildSessionEstablished(
-        validateFormMs: Int?? = nil,
-        tokenRequestMs: Int?? = nil,
-        serverCheckPasswordMs: Int?? = nil,
-        persistSessionMs: Int?? = nil,
-        routeToLibraryMs: Int?? = nil,
-        parseRedirectMs: Int?? = nil,
-        codeExchangeRequestMs: Int?? = nil,
-        serverExchangeMs: Int?? = nil,
-        updateRequestMs: Int?? = nil,
-        serverSetPasswordMs: Int?? = nil,
-        parseLinkMs: Int?? = nil,
-        verifyRequestMs: Int?? = nil,
-        serverVerifyMs: Int?? = nil,
-        routeMs: Int?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .sessionEstablished,
-            payload: EventPayload.object([
-                "validate_form_ms": EventPayload.field(validateFormMs),
-                "token_request_ms": EventPayload.field(tokenRequestMs),
-                "server_check_password_ms": EventPayload.field(serverCheckPasswordMs),
-                "persist_session_ms": EventPayload.field(persistSessionMs),
-                "route_to_library_ms": EventPayload.field(routeToLibraryMs),
-                "parse_redirect_ms": EventPayload.field(parseRedirectMs),
-                "code_exchange_request_ms": EventPayload.field(codeExchangeRequestMs),
-                "server_exchange_ms": EventPayload.field(serverExchangeMs),
-                "update_request_ms": EventPayload.field(updateRequestMs),
-                "server_set_password_ms": EventPayload.field(serverSetPasswordMs),
-                "parse_link_ms": EventPayload.field(parseLinkMs),
-                "verify_request_ms": EventPayload.field(verifyRequestMs),
-                "server_verify_ms": EventPayload.field(serverVerifyMs),
-                "route_ms": EventPayload.field(routeMs),
-            ])
         )
     }
 
@@ -232,21 +210,6 @@ extension ClientEvent {
         )
     }
 
-    public static func buildOauthFinished(
-        signedIn: Bool?? = nil,
-        cancelled: Bool?? = nil,
-        failureCause: EventOauthFinishedFailureCause?? = nil
-    ) -> ClientEvent {
-        ClientEvent(
-            type: .oauthFinished,
-            payload: EventPayload.object([
-                "signed_in": EventPayload.field(signedIn),
-                "cancelled": EventPayload.field(cancelled),
-                "failure_cause": EventPayload.field(failureCause),
-            ])
-        )
-    }
-
     public static func endOauthFinished<Start: OauthFinishedStarts>(
         journey: Journey<Start>,
         signedIn: Bool?? = nil,
@@ -274,6 +237,47 @@ extension ClientEvent {
             journey: journey,
             event: ClientEvent(
                 type: .signupSubmitted,
+                correlationID: journey.correlationID
+            )
+        )
+    }
+
+    private static let signupResultStepLimits: [String: Int] = [
+        "validate_form_ms": 86_400_000,
+        "signup_request_ms": 86_400_000,
+        "mail_handoff_ms": 86_400_000,
+    ]
+
+    public static func endSignupResult<Start: SignupResultStarts>(
+        journey: Journey<Start>,
+        validateFormMs: Int?? = nil,
+        signupRequestMs: Int?? = nil,
+        serverCreateUserMs: Int?? = nil,
+        mailHandoffMs: Int?? = nil
+    ) -> ClientEvent? {
+        guard let elapsedMs = journey.finish() else { return nil }
+        let event = ClientEvent(
+            type: .signupResult,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "validate_form_ms": EventPayload.field(validateFormMs),
+                "signup_request_ms": EventPayload.field(signupRequestMs),
+                "server_create_user_ms": EventPayload.field(serverCreateUserMs),
+                "mail_handoff_ms": EventPayload.field(mailHandoffMs),
+                "elapsed_ms": min(elapsedMs, 86_400_000).json,
+            ])
+        )
+        return journey.withSteps(event, limits: Self.signupResultStepLimits)
+    }
+
+    public static func beginMailRequestSent(
+        env: JourneyEnv
+    ) -> StartedJourney<MailRequestSentStart> {
+        let journey = Journey<MailRequestSentStart>(env: env)
+        return StartedJourney(
+            journey: journey,
+            event: ClientEvent(
+                type: .mailRequestSent,
                 correlationID: journey.correlationID
             )
         )

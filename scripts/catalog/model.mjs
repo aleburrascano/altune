@@ -24,13 +24,11 @@ const TOP_KEYS = [
   'errors',
   'strings',
   'cases',
-  'usecases',
   'server',
 ];
-const USECASE_KEYS = ['id', 'says'];
 const TOP_REQUIRED = ['says', 'code'];
 const ACTION_KEYS = ['id', 'screen', 'event'];
-const ROUTE_KEYS = ['id', 'auth', 'rate', 'write', 'absent'];
+const ROUTE_KEYS = ['id', 'auth', 'rate', 'write', 'absent', 'callers'];
 const ROUTE_ABSENT_PLATFORMS = ['web', 'ios'];
 const STRING_KEYS = ['prefix', 'platforms', 'reason'];
 const SERVER_KEYS = ['tables', 'jobs', 'outbound', 'publishes', 'caches', 'config'];
@@ -165,19 +163,6 @@ function checkActions(problems, id, actions) {
   });
 }
 
-function checkUsecases(problems, usecases) {
-  problems.listOf('usecases', usecases, (usecase, at) => {
-    if (!problems.keys(at, usecase, USECASE_KEYS, USECASE_KEYS)) return;
-    if (typeof usecase.id !== 'string' || !ID_PATTERN.test(usecase.id))
-      problems.add(
-        `${at}.id`,
-        `must be the use case in the person's words, lower-case kebab-case, got ${JSON.stringify(usecase.id)}`,
-      );
-    if (!isText(usecase.says) || usecase.says.length > MAX_SAYS)
-      problems.add(`${at}.says`, `must be one plain sentence of at most ${MAX_SAYS} characters`);
-  });
-}
-
 function checkRoutes(problems, routes) {
   problems.listOf('routes', routes, (route, at) => {
     if (!problems.keys(at, route, ROUTE_KEYS, ['id'])) return;
@@ -197,6 +182,22 @@ function checkRoutes(problems, routes) {
         problems.add(
           `${at}.absent`,
           'a route cannot be absent on both clients; the server owns it, so drop it from the feature instead',
+        );
+    }
+    if ('callers' in route) {
+      if (
+        !Array.isArray(route.callers) ||
+        route.callers.length !== 1 ||
+        route.callers[0] !== 'expo'
+      )
+        problems.add(
+          `${at}.callers`,
+          'must be ["expo"]: the only caller is apps/expo, and the route is removed with it',
+        );
+      if ('absent' in route)
+        problems.add(
+          `${at}.callers`,
+          'an expo-only route has no web or iOS caller to be absent; remove absent',
         );
     }
     if ('write' in route) {
@@ -321,7 +322,6 @@ export function parseFeature(file, text, platforms) {
     if ('code' in value) checkCode(problems, value.code, absent, platforms);
     if ('actions' in value) checkActions(problems, id, value.actions);
     if ('routes' in value) checkRoutes(problems, value.routes);
-    if ('usecases' in value) checkUsecases(problems, value.usecases);
     if ('strings' in value) checkStrings(problems, value.strings, platforms);
     if ('server' in value) checkServer(problems, value.server);
     for (const key of ['screens', 'events', 'errors']) {

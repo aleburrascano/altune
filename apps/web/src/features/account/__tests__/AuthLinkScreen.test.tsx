@@ -1,11 +1,13 @@
 import { AuthLinkScreen } from '@features/account';
+import { renderAccount } from '@features/account/__tests__/renderAccount';
 import type { LinkKind } from '@features/account/core/authLink';
 import type { LinkReply } from '@shared/auth';
-import { AuthProvider } from '@shared/auth';
+import { AccountTestBed } from '@testing/AccountTestBed';
 import { expectAccessible } from '@testing/axe';
 import { tokenBodyFactory } from '@testing/factories';
 import type { FakeAuthSource } from '@testing/fakeAuthSource';
 import { deferred, fakeAuthSource } from '@testing/fakeAuthSource';
+import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -22,14 +24,14 @@ function Where() {
 function renderLink(fake: FakeAuthSource, kind: LinkKind, entry: string) {
   render(
     <StrictMode>
-      <AuthProvider source={fake.source}>
+      <AccountTestBed source={fake.source}>
         <MemoryRouter initialEntries={[entry]}>
           <Routes>
             <Route path="/link" element={<AuthLinkScreen kind={kind} />} />
             <Route path="*" element={<Where />} />
           </Routes>
         </MemoryRouter>
-      </AuthProvider>
+      </AccountTestBed>
     </StrictMode>,
   );
 }
@@ -224,5 +226,19 @@ describe('AuthLinkScreen', () => {
     expect(
       await screen.findByRole('heading', { name: "This link didn't work" }),
     ).toBeInTheDocument();
+  });
+
+  it('[auth-links.failure.leave] records the action when the person leaves a failed link', async () => {
+    const recorded = recordingTelemetry();
+    const user = renderAccount(
+      fakeAuthSource({ exchange: () => Promise.resolve({ ok: false, reason: 'unknown' }) }),
+      <AuthLinkScreen kind="recovery" />,
+      '/screen?code=spent',
+      recorded.telemetry,
+    );
+
+    await user.click(await screen.findByRole('link', { name: 'Back to sign in' }));
+
+    expect(performedActions(recorded)).toEqual([{ action: 'auth-links.failure.leave' }]);
   });
 });

@@ -2,7 +2,9 @@
 
 An action is an `actions` entry of a feature file in `spec/features/` (`id`, `screen`, `event`), and `ActionName`, the union of those ids, comes from `src/generated/events.generated.ts`. `ActionButton`, `ActionLink` and `ActionNavLink` draw the native element, so focus, the label and the keyboard behave as before, and record the action when it is used. `usePerformAction()` returns the same recorder for a control that is not one of these (a form submit, a key handler, a class component that is handed the function). `perform(action)` sends `action_performed`, which carries the catalog name and no text; `perform(action, event)` sends the action's own event, built by its generated builder, so a journey start keeps its `correlation_id`.
 
-The catalog and the code are held equal by `scripts/check/actions.mjs`: an action the feature files do not list does not compile, and a listed action nobody uses is reported.
+`useJourneyAction()` returns `startJourney(action, begin)` for an action whose event starts a journey: it begins the journey with the telemetry's clock, records the start event and returns the `Journey` for the screen to hand to the flow that ends it.
+
+The catalog and the code are held equal by `scripts/check/actions.mjs`: an action the feature files do not list does not compile, and the feature check (`node scripts/catalog/cli.mjs`) reports a listed action that no wrapper call names on a platform that has it, and a wrapper call that names an action no feature lists.
 
 ## Must not
 

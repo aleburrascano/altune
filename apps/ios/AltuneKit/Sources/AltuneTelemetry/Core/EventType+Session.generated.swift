@@ -13,6 +13,7 @@ extension EventType {
         .authLinkOpened: .anonymous,
         .linkOutcomeShown: .anonymous,
         .passwordSubmitted: .anonymous,
+        .appOpened: .either,
         .sessionResolved: .either,
         .signedOutScreenShown: .anonymous,
         .processStarted: .either,

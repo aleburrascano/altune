@@ -22,6 +22,12 @@
       "id": "POST /auth/v1/signup"
     }
   ],
+  "actions": [
+    {"id": "sign-up.form.submit", "screen": "sign_up", "event": "signup_submitted"},
+    {"id": "sign-up.google.start", "screen": "sign_up", "event": "action_performed"},
+    {"id": "sign-up.sign-in.open", "screen": "sign_up", "event": "action_performed"},
+    {"id": "sign-up.notice.leave", "screen": "sign_up", "event": "action_performed"}
+  ],
   "errors": [
     "user_already_exists",
     "weak_password",
@@ -31,6 +37,9 @@
   ],
   "strings": [
     "account.signUp",
-    "account.confirmPasswordField"
+    "account.confirmPasswordField",
+    "account.passwordRequirements",
+    "account.auth.signUpClosed",
+    "account.auth.weakPassword"
   ]
 }
