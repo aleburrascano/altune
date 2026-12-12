@@ -80,7 +80,7 @@ func TestCoverage_WithNoReaderAnswersTheFullShapeOfZeros(t *testing.T) {
 			t.Errorf("platform %s counts %d events and %d refusals with no reader, want 0 and 0", p.Platform, p.EventsTotal, p.RefusalsTotal)
 		}
 	}
-	if want := []string{"web", "ios", "synthetic", "other"}; len(order) != 4 || order[0] != want[0] || order[1] != want[1] || order[2] != want[2] || order[3] != want[3] {
+	if want := []string{"web", "ios", "synthetic", "server", "other"}; len(order) != 5 || order[0] != want[0] || order[1] != want[1] || order[2] != want[2] || order[3] != want[3] || order[4] != want[4] {
 		t.Errorf("platforms = %v, want %v", order, want)
 	}
 }

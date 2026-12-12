@@ -36,7 +36,7 @@ const coverageEventsSQL = `WITH ev AS (
 			WHERE occurred_at >= $1 AND occurred_at < $2
 	)
 	SELECT channel,
-		CASE WHEN platform IN ('web', 'ios', 'synthetic') THEN platform ELSE 'other' END AS platform,
+		CASE WHEN platform IN ('web', 'ios', 'synthetic', 'server') THEN platform ELSE 'other' END AS platform,
 		count(*)::bigint, count(DISTINCT event_type)::bigint
 	FROM ev GROUP BY 1, 2`
 
@@ -58,7 +58,7 @@ func (r *PostgresCoverageReader) Coverage(ctx context.Context, since, until time
 		if err := events.Scan(&channel, &platform, &count, &types); err != nil {
 			return domain.CoverageReport{}, fmt.Errorf("scan event coverage: %w", err)
 		}
-		report.AddEvents(domain.RefusalPlatformOf(platform), domain.RefusalChannel(channel), count, types)
+		report.AddEvents(domain.CoveragePlatformOf(platform), domain.RefusalChannel(channel), count, types)
 	}
 	if err := events.Err(); err != nil {
 		return domain.CoverageReport{}, fmt.Errorf("read event coverage: %w", err)

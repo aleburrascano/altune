@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 
 const PASSWORD = 'pw';
-const PLATFORMS = ['web', 'ios', 'synthetic', 'other'];
+const PLATFORMS = ['web', 'ios', 'synthetic', 'server', 'other'];
 const CHANNELS = ['client_events', 'search_events', 'open_client_events'];
 const REASONS = ['invalid', 'unauthorized', 'too_large', 'rate_limited', 'unavailable', 'rejected'];
 
@@ -12,12 +12,14 @@ const events = {
   web: { client_events: [12, 5], search_events: [4, 2], open_client_events: [3, 1] },
   ios: { client_events: [9, 4], search_events: [2, 1], open_client_events: [0, 0] },
   synthetic: { client_events: [20, 8], search_events: [6, 3], open_client_events: [0, 0] },
+  server: { client_events: [6, 6], search_events: [0, 0], open_client_events: [0, 0] },
   other: { client_events: [0, 0], search_events: [0, 0], open_client_events: [0, 0] },
 };
 const refused = {
   web: { invalid: 2, rate_limited: 7 },
   ios: { unauthorized: 1 },
   synthetic: {},
+  server: {},
   other: { invalid: 3 },
 };
 

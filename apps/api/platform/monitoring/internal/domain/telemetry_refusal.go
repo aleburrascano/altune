@@ -46,8 +46,17 @@ func RefusalChannels() []RefusalChannel {
 	return []RefusalChannel{RefusalChannelClient, RefusalChannelSearch, RefusalChannelOpen}
 }
 
-func RefusalPlatforms() []RefusalPlatform {
-	return []RefusalPlatform{RefusalPlatformWeb, RefusalPlatformIOS, RefusalPlatformSynthetic, RefusalPlatformOther}
+const CoveragePlatformServer RefusalPlatform = ServerPlatform
+
+func CoveragePlatforms() []RefusalPlatform {
+	return []RefusalPlatform{RefusalPlatformWeb, RefusalPlatformIOS, RefusalPlatformSynthetic, CoveragePlatformServer, RefusalPlatformOther}
+}
+
+func CoveragePlatformOf(raw string) RefusalPlatform {
+	if raw == ServerPlatform {
+		return CoveragePlatformServer
+	}
+	return RefusalPlatformOf(raw)
 }
 
 func RefusalReasons() []RefusalReason {
@@ -74,14 +83,12 @@ func RefusalReasonOf(status int) (RefusalReason, bool) {
 }
 
 func RefusalPlatformOf(raw string) RefusalPlatform {
-	switch p := RefusalPlatform(raw); p {
-	case RefusalPlatformWeb, RefusalPlatformIOS, RefusalPlatformSynthetic:
-		return p
-	case RefusalPlatformOther:
-		return RefusalPlatformOther
-	default:
-		return RefusalPlatformOther
+	for _, p := range []RefusalPlatform{RefusalPlatformWeb, RefusalPlatformIOS, RefusalPlatformSynthetic} {
+		if string(p) == raw {
+			return p
+		}
 	}
+	return RefusalPlatformOther
 }
 
 type RefusalKey struct {
@@ -123,7 +130,7 @@ type CoverageReport struct {
 
 func EmptyCoverage(since, until time.Time) CoverageReport {
 	report := CoverageReport{Since: since.UTC(), Until: until.UTC()}
-	for _, p := range RefusalPlatforms() {
+	for _, p := range CoveragePlatforms() {
 		cp := CoveragePlatform{Platform: p, Refusals: map[RefusalReason]int64{}}
 		for _, c := range RefusalChannels() {
 			cp.Channels = append(cp.Channels, CoverageChannel{Channel: c})

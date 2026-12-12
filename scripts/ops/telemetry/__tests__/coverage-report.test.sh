@@ -125,6 +125,7 @@ expect 0 \
     "  refusals: invalid=2 unauthorized=0 too_large=0 rate_limited=7 unavailable=0 rejected=0" \
     "platform ios: 11 event(s), 1 refusal(s)" \
     "platform synthetic: 26 event(s), 0 refusal(s)" \
+    "platform server: 6 event(s), 0 refusal(s)" \
     "platform other: 0 event(s), 3 refusal(s)" \
     "query time: 17 ms on the server,"
 grep -qE 'ms round trip$' <<<"$OUT" || fail "the round trip is missing: $OUT"
