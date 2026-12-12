@@ -637,6 +637,21 @@ struct ActionEventsTests {
         Self.expectRecorded("rate-sleep-volume.volume.set")
     }
 
+    @Test("[settings.backfill.run] the control records its catalog id")
+    func settingsBackfillRun() {
+        Self.expectRecorded("settings.backfill.run")
+    }
+
+    @Test("[settings.clear-history.cancel] the control records its catalog id")
+    func settingsClearHistoryCancel() {
+        Self.expectRecorded("settings.clear-history.cancel")
+    }
+
+    @Test("[settings.clear-history.confirm] the control records its catalog id")
+    func settingsClearHistoryConfirm() {
+        Self.expectRecorded("settings.clear-history.confirm")
+    }
+
     @Test("the recorder sends the action it is asked to perform")
     func recorderSends() {
         let sent = Sent()
