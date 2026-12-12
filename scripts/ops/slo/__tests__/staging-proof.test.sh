@@ -30,13 +30,13 @@ begin() {
 }
 
 start_fake() {
-    coproc FAKE { exec node "$HERE/__tests__/fake-api.mjs" "$FIXTURES/journeys.json" "$FIXTURES/catalog.json"; }
+    coproc FAKE { exec node "$HERE/__tests__/fake-api.mjs" "${1-$FIXTURES/journeys.json}" "${2-$FIXTURES/catalog.json}"; }
     read -r PORT <&"${FAKE[0]}"
     export SLO_PROOF_STAGING_URL="http://127.0.0.1:$PORT"
 }
 
 stop_fake() {
-    if [ -n "$FAKE_PID" ]; then
+    if [ -n "${FAKE_PID-}" ]; then
         kill "$FAKE_PID" 2>/dev/null
         wait "$FAKE_PID" 2>/dev/null
         FAKE_PID=
@@ -52,7 +52,7 @@ proof() {
         PATH="${STUB_BIN:+$STUB_BIN:}$PATH" STUB_LOG="${STUB_LOG-}" SLO_PROOF_STAGING_URL="${URL_OVERRIDE-${SLO_PROOF_STAGING_URL-}}" \
         SLO_PROOF_SENDER_EMAIL="${SENDER_EMAIL-sender@x}" SLO_PROOF_SENDER_PASSWORD="${SENDER_PASSWORD-pw}" \
         SLO_PROOF_OBSERVE_EMAIL="${OBSERVE_EMAIL-observe@x}" SLO_PROOF_OBSERVE_PASSWORD="${OBSERVE_PASSWORD-pw}" \
-        SLO_PROOF_STATE="$WORK/state.json" SLO_PROOF_JOURNEYS="$FIXTURES/journeys.json" SLO_PROOF_CATALOG="$FIXTURES/catalog.json" \
+        SLO_PROOF_STATE="$WORK/state.json" SLO_PROOF_JOURNEYS="${JOURNEYS_OVERRIDE-$FIXTURES/journeys.json}" SLO_PROOF_CATALOG="${CATALOG_OVERRIDE-$FIXTURES/catalog.json}" \
         bash "$HERE/staging-proof.sh" "$@" 2>&1)
     RC=$?
 }
@@ -228,6 +228,39 @@ begin "verify without a send names the missing state"
 rm -f "$WORK/state.json"
 proof verify staging
 expect 2 "run 'staging-proof.sh send staging' first"
+
+stop_fake
+
+REPO=$(cd "$HERE/../../.." && pwd)
+OPEN_LIMITS="$REPO/apps/api/platform/monitoring/internal/domain/open_client_event.go"
+CLIENT_LIMITS="$REPO/apps/api/platform/monitoring/internal/adapters/handler/client_events.go"
+SEARCH_LIMITS="$REPO/apps/api/search/internal/adapters/handler/search_rate_limit.go"
+limit_of() {
+    local value
+    value=$(sed -nE "s/^[[:space:]]*$2[[:space:]]*[:=]+[[:space:]]*([0-9]+),?$/\1/p" "$1" | head -n 1)
+    [ -n "$value" ] || {
+        printf 'FAIL: could not read %s from %s\n' "$2" "$1"
+        exit 1
+    }
+    echo "$value"
+}
+SCALE_MS=1500
+ENFORCE=$(jq -nc --argjson ms "$SCALE_MS" \
+    --argjson open "$(limit_of "$OPEN_LIMITS" ClientPerMinute)" --argjson openburst "$(limit_of "$OPEN_LIMITS" ClientBurst)" \
+    --argjson client "$(limit_of "$CLIENT_LIMITS" defaultClientEventBudget)" \
+    --argjson search "$(limit_of "$SEARCH_LIMITS" eventsPerMinute)" \
+    '{windowMs: $ms, limits: {open_client_events: {perWindow: $open, burst: $openburst}, client_events: {perWindow: $client, burst: $client}, search_events: {perWindow: $search, burst: $search}}}')
+
+begin "a full proof run stays inside every route's own limit, so no event is refused"
+FAKE_ENFORCE=$ENFORCE start_fake "$REPO/apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json" "$REPO/spec/events/catalog.json"
+JOURNEYS_OVERRIDE="$REPO/apps/api/platform/monitoring/internal/adapters/persistence/testdata/slo_synth.generated.json" \
+    CATALOG_OVERRIDE="$REPO/spec/events/catalog.json" SLO_PROOF_BUDGET_WINDOW_MS=$SCALE_MS proof send staging
+expect 0 "sent:"
+open_sent=$(jq -r '.sent.open_client_events' "$WORK/state.json")
+burst=$(limit_of "$OPEN_LIMITS" ClientBurst)
+[ "$open_sent" -gt "$burst" ] || fail "the real journeys must send more open events than the route's burst of $burst to prove the pacing, sent $open_sent"
+refused=$(curl -s "$SLO_PROOF_STAGING_URL/__limited" | jq .limited)
+[ "$refused" = 0 ] || fail "the sender went over a route's limit $refused time(s), each one a refusal in the coverage report"
 
 stop_fake
 

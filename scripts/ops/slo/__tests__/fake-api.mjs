@@ -88,7 +88,7 @@ const CONDITIONAL_OPEN = new Map(
 
 function signedOutByPayload(body) {
   const when = CONDITIONAL_OPEN.get(body.type);
-  return when?.values.includes(body.payload?.[when.field]) === true;
+  return when !== undefined && (when.values ?? []).includes(body.payload?.[when.field]);
 }
 
 function opensWithoutSession(body) {
@@ -127,8 +127,32 @@ function rateLimited(res) {
   res.end();
 }
 
+const enforce = process.env.FAKE_ENFORCE === undefined ? undefined : JSON.parse(process.env.FAKE_ENFORCE);
+const buckets = new Map();
+
+function overLimit(table) {
+  const limit = enforce?.limits[table];
+  if (limit === undefined) return false;
+  const now = Date.now();
+  const bucket = buckets.get(table) ?? { tokens: limit.burst, at: now };
+  bucket.tokens = Math.min(
+    limit.burst,
+    bucket.tokens + ((now - bucket.at) * limit.perWindow) / enforce.windowMs,
+  );
+  bucket.at = now;
+  buckets.set(table, bucket);
+  if (bucket.tokens < 1) return true;
+  bucket.tokens -= 1;
+  return false;
+}
+
 function record(req, res, table, body) {
   const open = table === 'open_client_events';
+  if (overLimit(table)) {
+    limited += 1;
+    res.writeHead(429, { 'Retry-After': '1' });
+    return res.end();
+  }
   if (open && Number(flags.limit) > 0) return rateLimited(res);
   const refusal = open ? checkOpen(req, body) : checkSigned(req, table, body);
   if (refusal === 401) return reply(res, 401, { code: 'auth.token_invalid' });
