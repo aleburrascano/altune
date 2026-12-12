@@ -101,7 +101,7 @@ start_fake
 
 begin "send then verify before the rollup says to try again"
 proof staging
-expect 3 "sent: 3 SLO journeys" "open_client_events=3" "WAIT  search-fixture-live" "WAIT  play-fixture-live" "WAIT  signin-fixture-live" "have not counted the journeys yet"
+expect 3 "sent: 3 SLO journeys" "open_client_events=5" "WAIT  search-fixture-live" "WAIT  play-fixture-live" "WAIT  signin-fixture-live" "have not counted the journeys yet"
 grep -qF "ok  account-fixture-planned: pending-events" <<<"$OUT" || fail "the planned SLO was not asserted pending: $OUT"
 
 begin "verify passes once the rollup counted a good and a bad journey on both channels"
@@ -120,6 +120,10 @@ begin "the open channel gets the signed-out journey and its probe as platform we
 [ "$(jq '[.[] | select(.table == "open_client_events" and .type == "screen_view")] | length' <<<"$received")" = 1 ] || fail "open_client_events did not get its probe: $received"
 [ "$(jq '[.[] | select(.table == "open_client_events" and (.platform != "web" or .token))] | length' <<<"$received")" = 0 ] || fail "an open event carried the synthetic platform or a token: $received"
 [ "$(jq '[.[] | select(.table != "open_client_events" and .token == false)] | length' <<<"$received")" = 0 ] || fail "a signed-in event went without a token: $received"
+
+begin "an event the catalog makes signed-out by its payload goes to the open route, never to the signed-in one"
+[ "$(jq '[.[] | select(.table == "open_client_events" and .type == "failure_shown")] | length' <<<"$received")" = 2 ] || fail "failure_shown with a sign-in area did not reach the open route as one good and one bad: $received"
+[ "$(jq '[.[] | select(.table != "open_client_events" and .type == "failure_shown")] | length' <<<"$received")" = 0 ] || fail "failure_shown with a sign-in area was sent with a session: $received"
 
 begin "settled passes when nothing moved"
 proof settled staging 1
@@ -185,7 +189,7 @@ rate_limit_case() {
     after=$(curl -s "$SLO_PROOF_STAGING_URL/__received" | jq '[.[] | select(.table == "open_client_events")] | length')
     limited_after=$(curl -s "$SLO_PROOF_STAGING_URL/__limited" | jq .limited)
     [ "$((limited_after - limited_before))" = 4 ] || fail "the fake did not rate limit four times, more than the attempts: $limited_before then $limited_after"
-    [ "$((after - before))" = 3 ] || fail "each open event must arrive exactly once after the wait, got $((after - before)) new: $OUT"
+    [ "$((after - before))" = 5 ] || fail "each open event must arrive exactly once after the wait, got $((after - before)) new: $OUT"
     control "flag?key=retryafter&value=header"
 }
 
