@@ -198,12 +198,10 @@ const TYPE_KEYS = {
 export const REQUEST_CORRELATION_KIND = 'correlation_id';
 
 function isRequestCorrelation(name, raw) {
-  return (
-    name === 'correlation_id' && raw?.type === 'id' && raw.id === REQUEST_CORRELATION_KIND
-  );
+  return name === 'correlation_id' && raw?.type === 'id' && raw.id === REQUEST_CORRELATION_KIND;
 }
 
-const FREE_TEXT_TYPES =['string', 'text', 'any', 'object', 'array'];
+const FREE_TEXT_TYPES = ['string', 'text', 'any', 'object', 'array'];
 
 function readField(parent, eventName, name, raw, idKinds, problems, inRow) {
   const where = `${parent}.${name}`;
