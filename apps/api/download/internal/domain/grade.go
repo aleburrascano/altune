@@ -17,6 +17,8 @@ const (
 	BestAvailable Grade = "best_available"
 )
 
+func (g Grade) IsVerified() bool { return g == GradeA || g == GradeAUser || g == GradeB }
+
 type FingerprintResult int
 
 const (

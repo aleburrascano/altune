@@ -19,6 +19,8 @@ type SourceFormat struct {
 
 const MuxedFallbackFormatID = "18"
 
+func (f SourceFormat) IsMuxedFallback() bool { return f.ID == MuxedFallbackFormatID }
+
 func (f SourceFormat) IsLowBitrate(floorKbps int) bool {
 	if floorKbps <= 0 {
 		return false

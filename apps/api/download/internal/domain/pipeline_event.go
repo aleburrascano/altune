@@ -60,8 +60,6 @@ func GradeWire(g Grade) (string, bool) {
 	return "", false
 }
 
-func (g Grade) IsVerified() bool { return g == GradeA || g == GradeAUser || g == GradeB }
-
 func SourceKindWire(k SourceKind) string {
 	switch k {
 	case ArtTrack:
@@ -73,8 +71,6 @@ func SourceKindWire(k SourceKind) string {
 	}
 	return "other"
 }
-
-func (f SourceFormat) IsMuxedFallback() bool { return f.ID == MuxedFallbackFormatID }
 
 func CodecWire(codec string) string {
 	c := strings.ToLower(codec)
