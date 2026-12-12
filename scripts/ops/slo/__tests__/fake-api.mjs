@@ -44,7 +44,7 @@ const endOf = new Map(
 );
 const pending = new Set(
   journeys
-    .filter((s) => [...s.good, ...s.bad].some((e) => !live.has(e.event_type)))
+    .filter((s) => s.held === true || [...s.good, ...s.bad].some((e) => !live.has(e.event_type)))
     .map((s) => s.name),
 );
 const hidden = new Map(journeys.map((s) => [s.name, { good: 0, total: 0 }]));

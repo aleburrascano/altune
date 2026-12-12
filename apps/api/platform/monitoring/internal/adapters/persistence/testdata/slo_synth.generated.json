@@ -1433,7 +1433,8 @@
             "input_delay_ms": 250
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "app-update-keeps-launch-working",
@@ -1687,7 +1688,8 @@
             "contradicted": true
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "download-not-reported",
@@ -1716,7 +1718,8 @@
             "played_ms": 30000
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "download-once",
@@ -1892,7 +1895,8 @@
             "source_codec": "aac"
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "download-quality-floor",
@@ -1943,7 +1947,8 @@
             "source_codec": "aac"
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "download-queue-wait",
@@ -2203,7 +2208,8 @@
             "target_known": true
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "download-right-recording",
@@ -2256,7 +2262,8 @@
             "verified": false
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "download-right-version",
@@ -2307,7 +2314,8 @@
             "title_label": "none"
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "download-succeeds",
@@ -2451,7 +2459,8 @@
             "kind": "playlist"
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-correct-grouping",
@@ -2494,7 +2503,8 @@
             "fix_kind": "none"
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-correct-order",
@@ -2525,7 +2535,8 @@
             "order_matches": false
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-cost-bulk-requests",
@@ -2583,7 +2594,8 @@
             "poll_source": "timer"
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-cost-open-requests",
@@ -2645,7 +2657,8 @@
             "checked_delete": true
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-durable-never-lost",
@@ -2674,7 +2687,8 @@
             "acked_delete_reappeared": true
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-durable-no-duplicate",
@@ -2707,7 +2721,8 @@
             "copies": 2
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-durable-no-silent-drop",
@@ -2750,7 +2765,8 @@
             "outcome": "acknowledged"
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-next-page-1s",
@@ -3163,7 +3179,8 @@
             "event_push_to_other_device_ms": 250
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-sync-instant",
@@ -3212,7 +3229,8 @@
             "event_push_to_other_device_ms": 250
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "library-sync-tail",
@@ -3261,7 +3279,8 @@
             "event_push_to_other_device_ms": 250
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "offline-correct-audio",
@@ -3435,7 +3454,8 @@
           },
           "platform": "ios"
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "offline-durable-survives-updates",
@@ -3488,7 +3508,8 @@
           },
           "platform": "ios"
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "offline-open-1s",
@@ -3541,7 +3562,8 @@
           },
           "platform": "ios"
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "offline-play-continuous",
@@ -3973,7 +3995,8 @@
             "error_pct": 2
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "offline-storage-told-first",
@@ -4539,7 +4562,8 @@
             "kept_corrected": false
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "search-detail-1s",
@@ -4725,7 +4749,8 @@
             "server_first_byte_ms": 250
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "search-discover-chosen",
@@ -4776,7 +4801,8 @@
             "section": "top"
           }
         }
-      ]
+      ],
+      "held": true
     },
     {
       "name": "search-fanout-cost",

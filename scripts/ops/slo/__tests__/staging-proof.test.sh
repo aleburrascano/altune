@@ -131,6 +131,12 @@ plan=$(SLO_PROOF_JOURNEYS="$FIXTURES/journeys.json" SLO_PROOF_CATALOG="$FIXTURES
 [ "$(jq -c '.server' <<<"$plan")" = '["server-fixture-live"]' ] || fail "the plan does not list the server-driven SLO: $plan"
 [ "$(jq '[.driven[].name | select(. == "server-fixture-live")] | length' <<<"$plan")" = 0 ] || fail "a server-driven SLO is in the driven list: $plan"
 
+begin "an SLO the spec holds with a reason is not driven and must read pending-events"
+[ "$(jq -c '[.pending[] | select(. == "held-fixture-live")]' <<<"$plan")" = '["held-fixture-live"]' ] || fail "the held SLO is not in the pending list: $plan"
+[ "$(jq '[.driven[].name | select(. == "held-fixture-live")] | length' <<<"$plan")" = 0 ] || fail "a held SLO is in the driven list: $plan"
+proof verify staging
+expect 0 "ok  held-fixture-live: pending-events"
+
 begin "settled passes when nothing moved"
 proof settled staging 1
 expect 0 "settled: no SLO total moved"

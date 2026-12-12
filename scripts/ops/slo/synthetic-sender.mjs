@@ -73,7 +73,7 @@ function split({ slos, live, serverSent }) {
   const server = [];
   for (const slo of slos) {
     const types = [...slo.good, ...slo.bad].map((e) => e.event_type);
-    if (!types.every((t) => live.has(t))) pending.push(slo);
+    if (slo.held === true || !types.every((t) => live.has(t))) pending.push(slo);
     else if (types.some((t) => serverSent.has(t))) server.push(slo);
     else driven.push(slo);
   }

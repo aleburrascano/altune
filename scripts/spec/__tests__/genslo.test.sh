@@ -96,6 +96,12 @@ shape=$(node "$PWD/__tests__/synthShape.mjs" "$synth") || fail "the synthetic jo
 root=$(tree)
 mutate "$root/spec/slo/play.yaml" "altune.app/end: audio_audible" $'altune.app/end: audio_audible\n    altune.app/pending: the end is sent only after sign-in'
 expect 0 "an SLO held with a reason is generated" "wrote $generated" "$root"
+held=$(node "$script" --synth "$root" | node -e '
+  const out = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  const held = out.slos.filter((s) => s.held === true).map((s) => s.name);
+  process.stdout.write(held.join(","));
+')
+[ "$held" = "play-download-fast,play-start-fast" ] || fail "the journeys must mark the SLO held by a reason and the one held by a planned event, got: $held"
 grep -qF 'Name: "play-start-fast", Feature: "play", Tier: "headline", Shape: "timed", Target: 0.95, WindowDays: 28, Policy: "default", Events: []string{"play_requested", "audio_audible"}, Pending: []string{"the end is sent only after sign-in"}' "$root/$generated" || fail "a held SLO does not carry its reason in Pending"
 
 root=$(tree)

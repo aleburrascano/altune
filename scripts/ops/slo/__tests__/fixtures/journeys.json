@@ -106,6 +106,28 @@
       ]
     },
     {
+      "name": "held-fixture-live",
+      "held": true,
+      "good": [
+        {
+          "table": "client_events",
+          "event_type": "play_start",
+          "correlation_id": "synth-held-fixture-live-good",
+          "offset_ms": 0,
+          "payload": {}
+        }
+      ],
+      "bad": [
+        {
+          "table": "client_events",
+          "event_type": "play_start",
+          "correlation_id": "synth-held-fixture-live-bad",
+          "offset_ms": 0,
+          "payload": {}
+        }
+      ]
+    },
+    {
       "name": "server-fixture-live",
       "good": [
         {
