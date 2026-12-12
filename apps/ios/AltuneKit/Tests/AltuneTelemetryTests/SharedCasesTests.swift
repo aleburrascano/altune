@@ -169,6 +169,7 @@ struct SharedCasesTests {
         let events = try SharedCases.load("events.json")
         let catalog = try JSONDecoder().decode(
             JSONValue.self, from: try TestCases.eventCatalog())["events"].items
+            .filter { $0["senders"]["server"].text == nil }
         #expect(EventType.allCases.map(\.rawValue) == catalog.map { $0["name"].text ?? "" })
         for entry in catalog {
             let type = try #require(EventType(rawValue: entry["name"].text ?? ""))

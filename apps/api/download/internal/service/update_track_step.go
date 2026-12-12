@@ -28,6 +28,7 @@ func NewUpdateTrackStep(ledger ports.LibraryTracks, evidence ports.EvidenceCodec
 		evidence: evidence,
 		userId:   userId,
 		trackId:  trackId,
+		facts:    discardingFacts(),
 	}
 }
 

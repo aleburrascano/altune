@@ -33,17 +33,19 @@ type pipelineFacts struct {
 	floorKbps int
 }
 
+type discardPipelineEvents struct{}
+
+func (discardPipelineEvents) Record(context.Context, domain.PipelineEvent) error { return nil }
+
+func discardingFacts() pipelineFacts {
+	return pipelineFacts{recorder: discardPipelineEvents{}, now: clock.Now}
+}
+
 func (f pipelineFacts) writtenAt() time.Time {
-	if f.now == nil {
-		return time.Time{}
-	}
 	return f.now().UTC()
 }
 
 func (f pipelineFacts) recordSaved(ctx context.Context, ac *AcquisitionContext, evidence domain.AcquisitionEvidence) {
-	if f.recorder == nil || f.now == nil {
-		return
-	}
 	events := f.eventsFor(ctx, ac, evidence)
 	recordCtx, cancel := settleContext(ctx)
 	defer cancel()
