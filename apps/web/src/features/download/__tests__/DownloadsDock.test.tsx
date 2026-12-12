@@ -1,6 +1,7 @@
 import type { AcquisitionPort } from '@features/download';
 import { createDownloadsService, DownloadsDock, DownloadsProvider } from '@features/download';
 import type { RetryOutcome } from '@features/download/core/retry';
+import { TelemetryProvider } from '@shared/telemetry';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expectAccessible } from '@testing/axe';
 import type { WireFrame } from '@testing/downloadFakes';
@@ -13,7 +14,6 @@ import {
 } from '@testing/factories';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
-import { TelemetryProvider } from '@shared/telemetry';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

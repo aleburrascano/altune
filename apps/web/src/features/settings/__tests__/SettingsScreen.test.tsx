@@ -324,9 +324,7 @@ describe('clearing the search history', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(calls.clears).toBe(0);
-    expect(events.map((event) => event.payload?.['action'])).toContain(
-      'settings.clear-history.cancel',
-    );
+    expect(events.map((event) => event.payload?.action)).toContain('settings.clear-history.cancel');
   });
 
   it('[settings.history.clear] [settings.clear-history.confirm] clears once confirmed, closes the dialog and says so', async () => {

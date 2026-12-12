@@ -29,7 +29,7 @@ for file in "${files[@]}"; do
 done
 
 if [ "$found" -gt 0 ]; then
-  echo "raw-button: $found raw control(s); use ActionButton(.action) or or JourneyActionButton, and declare the action in its feature file" >&2
+  echo "raw-button: $found raw control(s); use ActionButton(.action) or JourneyActionButton, and declare the action in its feature file" >&2
   exit 1
 fi
 echo "raw-button: no raw Button or onTapGesture outside $wrapper in ${#files[@]} Swift files"
