@@ -23,7 +23,8 @@ grep -qF "apps/api/checks/stray" <<<"$out" || { echo "FAIL the stray file is not
 repo=$(cd "$(dirname "$0")/../../.." && pwd)
 for check in "$repo"/scripts/check/checks/*.sh; do
   mjs=$(grep -oE 'scripts/check/[A-Za-z0-9_-]+\.mjs' "$check" | head -n1)
-  [ -n "$mjs" ] && grep -q "check-files" "$repo/$mjs" || continue
+  [ -n "$mjs" ] || continue
+  grep -q "check-files" "$repo/$mjs" || continue
   inputs=$(grep -E '^export inputs=' "$check")
   [[ "$inputs" == *'="."'* ]] && continue
   for dir in apps packages; do

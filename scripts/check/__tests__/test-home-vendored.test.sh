@@ -16,8 +16,17 @@ cat >"$work/vendor.sh" <<'VENDOR'
 cp "$(dirname "$0")/source.mjs" "$1/scripts/test-home.mjs"
 VENDOR
 printf 'const same = 1;\n' >"$work/source.mjs"
+printf '#!/usr/bin/env bash\ncat\n' >"$repo/scripts/check/mise-run.sh"
 
 out=$(cd "$repo" && bash "$script" "$work/vendor.sh" 2>&1) || fail "a matching copy: $out"
+
+printf '#!/usr/bin/env bash\ntr "\\"" "\\047"\n' >"$repo/scripts/check/mise-run.sh"
+printf "const same = 'x';\\n" >"$repo/scripts/check/test-home.mjs"
+printf 'const same = "x";\n' >"$work/source.mjs"
+out=$(cd "$repo" && bash "$script" "$work/vendor.sh" 2>&1) || fail "a copy that matches once formatted: $out"
+printf '#!/usr/bin/env bash\ncat\n' >"$repo/scripts/check/mise-run.sh"
+printf 'const same = 1;\n' >"$repo/scripts/check/test-home.mjs"
+printf 'const same = 1;\n' >"$work/source.mjs"
 
 printf 'const drifted = 2;\n' >"$work/source.mjs"
 out=$(cd "$repo" && bash "$script" "$work/vendor.sh" 2>&1) && rc=0 || rc=$?
