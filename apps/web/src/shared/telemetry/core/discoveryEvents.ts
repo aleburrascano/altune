@@ -1,3 +1,4 @@
+import type { buildWrongAlbum } from '@generated/events.generated';
 import {
   buildCompleted,
   buildLibraryAdd,
@@ -12,7 +13,6 @@ import {
   RESULT_CLICKED_KIND,
   WRONG_ALBUM_KIND,
 } from '@generated/events.generated';
-import type { buildWrongAlbum } from '@generated/events.generated';
 import { ApiError, correlationIdOf } from '@shared/failure';
 import { kindOfError } from '@shared/telemetry/core/clientErrors';
 import type { BuiltEvent, Row } from '@shared/telemetry/core/events';
